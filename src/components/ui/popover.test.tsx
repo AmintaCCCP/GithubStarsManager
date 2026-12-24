@@ -15,14 +15,14 @@ describe('Radix Popover/DropdownMenu/Select keep-alive Portal suspension', () =>
   it('suspends an open Popover portal when the keep-alive view becomes inactive', async () => {
     const user = userEvent.setup();
     const renderView = (active: boolean) => (
-      <KeepAliveViewActiveContext.Provider value={active}>
+      <KeepAliveViewActiveContext value={active}>
         <Popover>
           <PopoverTrigger asChild>
             <button type="button">Open popover</button>
           </PopoverTrigger>
           <PopoverContent>Popover body</PopoverContent>
         </Popover>
-      </KeepAliveViewActiveContext.Provider>
+      </KeepAliveViewActiveContext>
     );
 
     const { rerender } = render(renderView(true));
@@ -36,7 +36,7 @@ describe('Radix Popover/DropdownMenu/Select keep-alive Portal suspension', () =>
   it('suspends an open DropdownMenu portal when the keep-alive view becomes inactive', async () => {
     const user = userEvent.setup();
     const renderView = (active: boolean) => (
-      <KeepAliveViewActiveContext.Provider value={active}>
+      <KeepAliveViewActiveContext value={active}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button">Open menu</button>
@@ -45,7 +45,7 @@ describe('Radix Popover/DropdownMenu/Select keep-alive Portal suspension', () =>
             <DropdownMenuItem>Menu item A</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </KeepAliveViewActiveContext.Provider>
+      </KeepAliveViewActiveContext>
     );
 
     const { rerender } = render(renderView(true));
@@ -59,7 +59,7 @@ describe('Radix Popover/DropdownMenu/Select keep-alive Portal suspension', () =>
   it('suspends an open Select portal when the keep-alive view becomes inactive', async () => {
     const user = userEvent.setup();
     const renderView = (active: boolean) => (
-      <KeepAliveViewActiveContext.Provider value={active}>
+      <KeepAliveViewActiveContext value={active}>
         <Select defaultValue="a">
           <SelectTrigger aria-label="Choose option">
             <SelectValue />
@@ -69,7 +69,7 @@ describe('Radix Popover/DropdownMenu/Select keep-alive Portal suspension', () =>
             <SelectItem value="b">Option B</SelectItem>
           </SelectContent>
         </Select>
-      </KeepAliveViewActiveContext.Provider>
+      </KeepAliveViewActiveContext>
     );
 
     const { rerender } = render(renderView(true));

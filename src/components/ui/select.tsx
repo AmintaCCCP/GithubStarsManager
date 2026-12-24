@@ -1,8 +1,8 @@
 import * as React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
-import { useKeepAliveViewActive } from '../../hooks/useKeepAliveViewActive';
 import { cn } from '../../lib/utils';
+import { useKeepAliveCloseAutoFocus, useKeepAliveDismissibleOverlay } from './useKeepAliveOverlay';
 
 const Select = ({
   open,
@@ -10,30 +10,11 @@ const Select = ({
   onOpenChange,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) => {
-  const isViewActive = useKeepAliveViewActive();
-  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false);
-  const isControlled = open !== undefined;
-  const currentOpen = isControlled ? open : uncontrolledOpen;
-  const effectiveOpen = currentOpen && isViewActive;
+  const overlay = useKeepAliveDismissibleOverlay({ open, defaultOpen, onOpenChange });
 
-  React.useEffect(() => {
-    if (!isViewActive && !isControlled && uncontrolledOpen) {
-      setUncontrolledOpen(false);
-    }
-  }, [isViewActive, isControlled, uncontrolledOpen]);
-
-  const handleOpenChange = React.useCallback(
-    (nextOpen: boolean) => {
-      if (!isViewActive && nextOpen) return;
-      if (!isControlled) {
-        setUncontrolledOpen(nextOpen);
-      }
-      onOpenChange?.(nextOpen);
-    },
-    [isViewActive, isControlled, onOpenChange],
+  return (
+    <SelectPrimitive.Root open={overlay.open} onOpenChange={overlay.onOpenChange} {...props} />
   );
-
-  return <SelectPrimitive.Root open={effectiveOpen} onOpenChange={handleOpenChange} {...props} />;
 };
 Select.displayName = SelectPrimitive.Root.displayName;
 const SelectValue = SelectPrimitive.Value;
@@ -98,21 +79,7 @@ const SelectContent = ({
   ref,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) => {
-  const isViewActive = useKeepAliveViewActive();
-  const isViewActiveRef = React.useRef(isViewActive);
-  React.useLayoutEffect(() => {
-    isViewActiveRef.current = isViewActive;
-  }, [isViewActive]);
-
-  const handleCloseAutoFocus: React.ComponentProps<
-    typeof SelectPrimitive.Content
-  >['onCloseAutoFocus'] = (event) => {
-    if (!isViewActiveRef.current) {
-      event.preventDefault();
-      return;
-    }
-    onCloseAutoFocus?.(event);
-  };
+  const handleCloseAutoFocus = useKeepAliveCloseAutoFocus(onCloseAutoFocus);
 
   return (
     <SelectPrimitive.Portal>

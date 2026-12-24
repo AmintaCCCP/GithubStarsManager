@@ -49,9 +49,7 @@ describe('useSafeWindowVirtualizer keep-alive gating', () => {
 
     let isActive = true;
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <KeepAliveViewActiveContext.Provider value={isActive}>
-        {children}
-      </KeepAliveViewActiveContext.Provider>
+      <KeepAliveViewActiveContext value={isActive}>{children}</KeepAliveViewActiveContext>
     );
 
     const { rerender } = renderHook(
@@ -103,9 +101,7 @@ describe('useSafeWindowVirtualizer keep-alive gating', () => {
 
     let isActive = false;
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <KeepAliveViewActiveContext.Provider value={isActive}>
-        {children}
-      </KeepAliveViewActiveContext.Provider>
+      <KeepAliveViewActiveContext value={isActive}>{children}</KeepAliveViewActiveContext>
     );
 
     const { rerender } = renderHook(

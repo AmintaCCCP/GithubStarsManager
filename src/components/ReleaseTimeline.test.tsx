@@ -2276,11 +2276,11 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
     };
 
     render(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <React.Profiler id="release-timeline-hidden" onRender={onRender}>
           <ReleaseTimeline />
         </React.Profiler>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     // Reset counters after initial mount
@@ -2349,9 +2349,9 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
     };
 
     render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <TrackedTimeline />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     const cardRendersBefore = releaseCardRenderCounts.byReleaseId.get(301) ?? 0;
@@ -2442,11 +2442,11 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
     };
 
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <React.Profiler id="release-timeline-transition" onRender={onRender}>
           <ReleaseTimeline />
         </React.Profiler>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     // Collapse the sources section (local UI state)
@@ -2456,11 +2456,11 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
 
     // Hide view
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <React.Profiler id="release-timeline-transition" onRender={onRender}>
           <ReleaseTimeline />
         </React.Profiler>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     commitCount = 0;
@@ -2474,11 +2474,11 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
 
     // Show view again -> new release appears AND local collapsed sources state is preserved
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <React.Profiler id="release-timeline-transition" onRender={onRender}>
           <ReleaseTimeline />
         </React.Profiler>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.getByText('v2.0.0')).toBeInTheDocument();

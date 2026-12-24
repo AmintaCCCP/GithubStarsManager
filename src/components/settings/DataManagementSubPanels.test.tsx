@@ -1,7 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DataManagementPanel } from './DataManagementPanel';
+import { CacheCleanupSubPanel } from './data-management/CacheCleanupSubPanel';
+import { DataBackupSubPanel } from './data-management/DataBackupSubPanel';
+import { FeedStorageSubPanel } from './data-management/FeedStorageSubPanel';
+import type { DataStatItem } from './data-management/types';
 import { makeT } from '../../i18n/useT';
 
 const mocks = vi.hoisted(() => ({
@@ -144,5 +148,118 @@ describe('DataManagementPanel modular sub-panels', () => {
         delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
       }
     }
+  });
+
+  it('renders or hides Data Overview in DataBackupSubPanel according to hideOverview', () => {
+    const sampleStats: DataStatItem[] = [
+      {
+        key: 'repositories',
+        label: 'Starred Repositories',
+        description: 'Repositories desc',
+        count: 42,
+        icon: <span data-testid="repo-icon" />,
+        category: 'core',
+      },
+    ];
+
+    const baseProps = {
+      t,
+      dataStats: sampleStats,
+      exportItems: [{ key: 'repositories', label: 'Repositories' }],
+      selectedExportTypes: ['repositories'],
+      onToggleExportType: vi.fn(),
+      isExporting: false,
+      onExportSelected: vi.fn(),
+      onImportFile: vi.fn(),
+      onImportFileChange: vi.fn(),
+      importPreview: { data: null, isOpen: false, fileName: '' },
+      isImporting: false,
+      onCloseImportPreview: vi.fn(),
+      onImportMerge: vi.fn(),
+      onImportReplace: vi.fn(),
+      hasMaskedSecrets: () => false,
+    };
+
+    const { rerender } = render(<DataBackupSubPanel {...baseProps} hideOverview={false} />);
+    expect(screen.getByText('Data Overview')).toBeInTheDocument();
+    expect(screen.getByText('Starred Repositories')).toBeInTheDocument();
+    expect(screen.getByText('42')).toBeInTheDocument();
+
+    rerender(<DataBackupSubPanel {...baseProps} hideOverview={true} dataStats={[]} />);
+    expect(screen.queryByText('Data Overview')).toBeNull();
+  });
+
+  it('keeps discoveryData and releaseSummaryCache delete enabled at zero count while disabling others', async () => {
+    const user = userEvent.setup();
+    const onRequestDelete = vi.fn();
+    const zeroStats: DataStatItem[] = [
+      {
+        key: 'discoveryData',
+        label: 'Discovery Cache',
+        description: 'Discovery cache desc',
+        count: 0,
+        icon: <span />,
+        category: 'cache',
+      },
+      {
+        key: 'releaseSummaryCache',
+        label: 'Release Summary Cache',
+        description: 'Summary cache desc',
+        count: 0,
+        icon: <span />,
+        category: 'cache',
+      },
+      {
+        key: 'searchHistory',
+        label: 'Search History',
+        description: 'Search history desc',
+        count: 0,
+        icon: <span />,
+        category: 'cache',
+      },
+    ];
+
+    const { unmount } = render(
+      <CacheCleanupSubPanel
+        t={t}
+        cleanupSuggestions={[]}
+        cacheStats={zeroStats}
+        onCleanup={vi.fn()}
+        onRequestDelete={onRequestDelete}
+      />,
+    );
+
+    const cacheButtons = screen.getAllByRole('button', { name: /Delete/i });
+    expect(cacheButtons).toHaveLength(3);
+    expect(cacheButtons[0]).toBeEnabled();
+    expect(cacheButtons[1]).toBeEnabled();
+    expect(cacheButtons[2]).toBeDisabled();
+
+    const cacheRow = screen.getByText('Discovery Cache').closest('[class*="px-"]');
+    expect(cacheRow?.className).not.toContain('hover:bg-fill-hover');
+
+    await user.click(cacheButtons[0]);
+    await user.click(cacheButtons[1]);
+    expect(onRequestDelete).toHaveBeenNthCalledWith(1, 'discoveryData');
+    expect(onRequestDelete).toHaveBeenNthCalledWith(2, 'releaseSummaryCache');
+
+    unmount();
+    onRequestDelete.mockClear();
+
+    const { container } = render(
+      <FeedStorageSubPanel t={t} dataStats={zeroStats} onRequestDelete={onRequestDelete} />,
+    );
+
+    const storageButtons = within(container).getAllByRole('button', { name: /Delete/i });
+    expect(storageButtons).toHaveLength(3);
+    expect(storageButtons[0]).toBeEnabled();
+    expect(storageButtons[1]).toBeEnabled();
+    expect(storageButtons[2]).toBeDisabled();
+
+    const hoverRow = container.querySelector('.hover\\:bg-fill-hover');
+    expect(hoverRow).not.toBeNull();
+
+    await user.click(storageButtons[0]);
+    expect(onRequestDelete).toHaveBeenCalledWith('discoveryData');
   });
 });

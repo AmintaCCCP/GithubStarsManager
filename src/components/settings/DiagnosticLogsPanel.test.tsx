@@ -103,9 +103,9 @@ describe('DiagnosticLogsPanel visibility gating', () => {
 
   it('performs zero polls and ignores log events when KeepAliveViewActiveContext is false', async () => {
     render(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <DiagnosticLogsPanel t={mockT} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     await act(async () => {
@@ -125,9 +125,9 @@ describe('DiagnosticLogsPanel visibility gating', () => {
 
   it('stops all timers and listeners when document.visibilityState becomes hidden, and catches up on resume while preserving filters', async () => {
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <DiagnosticLogsPanel t={mockT} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     await act(async () => {
@@ -174,9 +174,9 @@ describe('DiagnosticLogsPanel visibility gating', () => {
 
     // Also verify keep-alive view inactive keeps polling paused even if document becomes visible
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <DiagnosticLogsPanel t={mockT} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
     act(() => {
       setDocumentVisibilityState('visible');
@@ -191,9 +191,9 @@ describe('DiagnosticLogsPanel visibility gating', () => {
     // Resume keep-alive view -> immediate catch-up across all sources + filters preserved
     await act(async () => {
       rerender(
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <DiagnosticLogsPanel t={mockT} />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
       await Promise.resolve();
       await Promise.resolve();

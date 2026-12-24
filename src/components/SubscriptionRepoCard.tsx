@@ -45,7 +45,7 @@ interface StarTriagePopoverBodyProps {
   onSave: (categoryId: string | undefined, tags: string[]) => Promise<void>;
   onOpenInRepositories: () => void;
   onClose: () => void;
-  isAddingTagRef: React.MutableRefObject<boolean>;
+  isAddingTagRef: React.RefObject<boolean>;
 }
 
 const StarTriagePopoverBody: React.FC<StarTriagePopoverBodyProps> = ({

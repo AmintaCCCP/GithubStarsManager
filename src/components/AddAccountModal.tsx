@@ -45,7 +45,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
   const hasUnsavedChanges = token.trim().length > 0 || !copySettings;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!token.trim()) {
       setError(t('accountSwitcher.token-required'));

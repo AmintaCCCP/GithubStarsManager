@@ -114,9 +114,9 @@ describe('PluginSettingsPanel', () => {
     };
 
     render(
-      <SettingsDirtyContext.Provider value={{ registerDirtyState }}>
+      <SettingsDirtyContext value={{ registerDirtyState }}>
         <PluginSettingsPanel t={t} />
-      </SettingsDirtyContext.Provider>,
+      </SettingsDirtyContext>,
     );
 
     const input = await screen.findByLabelText(

@@ -794,9 +794,9 @@ describe('MarkdownRenderer', () => {
 
     it('suspends the lightbox portal when KeepAliveViewActiveContext becomes false and reopens on return', () => {
       const { rerender } = render(
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       const triggerImg = screen.getByAltText('Keep-alive diagram');
@@ -807,9 +807,9 @@ describe('MarkdownRenderer', () => {
 
       // Switch away to another keep-alive route: portal should unmount without losing zoomed state
       rerender(
-        <KeepAliveViewActiveContext.Provider value={false}>
+        <KeepAliveViewActiveContext value={false}>
           <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       expect(document.querySelector('[data-slot="lightbox-overlay"]')).not.toBeInTheDocument();
@@ -817,9 +817,9 @@ describe('MarkdownRenderer', () => {
 
       // Return to the route: lightbox should reopen automatically
       rerender(
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       expect(document.querySelector('[data-slot="lightbox-overlay"]')).toBeInTheDocument();
@@ -829,9 +829,9 @@ describe('MarkdownRenderer', () => {
     it('suppresses focus restoration while keep-alive view is inactive but restores focus on normal close', async () => {
       const user = userEvent.setup();
       const { rerender } = render(
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       const triggerImg = screen.getByAltText('Focus diagram');
@@ -840,9 +840,9 @@ describe('MarkdownRenderer', () => {
 
       // Deactivating the view suspends the lightbox without stealing focus back to the hidden trigger image
       rerender(
-        <KeepAliveViewActiveContext.Provider value={false}>
+        <KeepAliveViewActiveContext value={false}>
           <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
@@ -851,9 +851,9 @@ describe('MarkdownRenderer', () => {
 
       // Returning to the view reopens the lightbox, and normal Escape close restores focus to triggerImg
       rerender(
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
@@ -867,9 +867,9 @@ describe('MarkdownRenderer', () => {
 
     it('resets drag state when KeepAliveViewActiveContext becomes false mid-drag', () => {
       const { rerender } = render(
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       const triggerImg = screen.getByAltText('Draggable diagram');
@@ -886,16 +886,16 @@ describe('MarkdownRenderer', () => {
 
       // Switch away mid-drag and return
       rerender(
-        <KeepAliveViewActiveContext.Provider value={false}>
+        <KeepAliveViewActiveContext value={false}>
           <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
       expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
 
       rerender(
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       const reopenedStage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
