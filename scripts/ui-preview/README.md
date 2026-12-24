@@ -179,7 +179,7 @@ never leaves the browser.
 - The pipeline avoids `pull_request_target` and `allow-unsafe-pr-checkout: true`
   entirely by splitting across a `pull_request` / `workflow_run` trust boundary:
   - **`.github/workflows/ui-preview-build.yml` (`pull_request`)** runs `detect`
-    (checking out `.github/ui-preview` from the default branch) and `build`
+    (checking out `scripts/ui-preview` from the default branch) and `build`
     (`npm ci`, `vite build` on PR code) with read-only `contents: read`
     permissions and no secrets. Its only outputs are the static `ui-preview-dist`
     bundle and `ui-preview-meta` JSON artifact.
@@ -232,7 +232,7 @@ fi
 npx vite preview --host 127.0.0.1 --port 4173 &
 
 # 2. Install the pipeline deps (from this directory)
-cd .github/ui-preview && npm ci && npx playwright install chromium
+cd scripts/ui-preview && npm ci && npx playwright install chromium
 
 # 3. Shoot (add --only settings-plugins,plugin:repo-info-card to limit scenes;
 #    variant specs like settings-general-token-guide shoot their base scene
@@ -274,9 +274,9 @@ Screenshots land in `/tmp/ui-shots/<scene>.png`.
 
 ### Script fixes and the default-branch boundary
 
-Both workflows check out `.github/ui-preview` from the repository's default
+Both workflows check out `scripts/ui-preview` from the repository's default
 branch (`actions/checkout` with `ref: github.event.repository.default_branch`,
-`sparse-checkout: .github/ui-preview`), never from the PR head. That is what
+`sparse-checkout: scripts/ui-preview`), never from the PR head. That is what
 keeps the privileged `workflow_run` stage from executing PR code, but it also
 means a script fix in a PR does not affect that PR's own preview: the
 `pull_request` detect and the `workflow_run` shoot/publish runs keep using the

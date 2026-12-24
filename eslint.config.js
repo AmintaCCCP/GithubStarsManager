@@ -157,12 +157,7 @@ export default defineConfig([
   },
   {
     extends: [js.configs.recommended],
-    files: [
-      '*.js',
-      'scripts/**/*.mjs',
-      '.github/ui-preview/**/*.mjs',
-      'cloudflare-worker/deploy.mjs',
-    ],
+    files: ['*.js', 'scripts/**/*.mjs', 'cloudflare-worker/deploy.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -170,7 +165,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['.github/ui-preview/shoot.mjs', '.github/ui-preview/seed.mjs'],
+    files: ['scripts/ui-preview/shoot.mjs', 'scripts/ui-preview/seed.mjs'],
     languageOptions: {
       globals: {
         ...globals.node,

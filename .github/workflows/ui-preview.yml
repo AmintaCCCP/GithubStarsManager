@@ -3,7 +3,7 @@ name: UI preview
 # Privileged shoot-and-publish stage of the UI preview pipeline. Triggered by
 # workflow_run after ui-preview-build.yml completes on a pull_request event
 # (and by workflow_dispatch for manual re-runs).
-# See .github/ui-preview/README.md.
+# See scripts/ui-preview/README.md.
 #
 # Fork PRs are built in ui-preview-build.yml (pull_request, read-only) and
 # handed off as static artifacts. This workflow validates ui-preview-meta
@@ -166,7 +166,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: .github/ui-preview
+          sparse-checkout: scripts/ui-preview
           persist-credentials: false
 
       - name: Detect UI paths in pull request
@@ -175,7 +175,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr }}
-        run: node .github/ui-preview/detect.mjs
+        run: node scripts/ui-preview/detect.mjs
 
   build-dispatch:
     name: Build PR (manual dispatch)
@@ -248,7 +248,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: ui-preview-tools
-          sparse-checkout: .github/ui-preview
+          sparse-checkout: scripts/ui-preview
           persist-credentials: false
 
       - name: Setup Node.js
@@ -256,7 +256,7 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: ui-preview-tools/.github/ui-preview/package-lock.json
+          cache-dependency-path: ui-preview-tools/scripts/ui-preview/package-lock.json
 
       - name: Install CJK fonts
         run: |
@@ -273,10 +273,10 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/.pw
-          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('ui-preview-tools/.github/ui-preview/package-lock.json') }}
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('ui-preview-tools/scripts/ui-preview/package-lock.json') }}
 
       - name: Install Playwright Chromium
-        working-directory: ui-preview-tools/.github/ui-preview
+        working-directory: ui-preview-tools/scripts/ui-preview
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/.pw
         run: |
@@ -315,7 +315,7 @@ jobs:
           exit 1
 
       - name: Take screenshots
-        working-directory: ui-preview-tools/.github/ui-preview
+        working-directory: ui-preview-tools/scripts/ui-preview
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/.pw
           # Interpolating the scene list directly into the run script would
@@ -350,7 +350,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: .github/ui-preview
+          sparse-checkout: scripts/ui-preview
           persist-credentials: false
 
       - name: Download screenshots
@@ -366,7 +366,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          node .github/ui-preview/publish.mjs commit
+          node scripts/ui-preview/publish.mjs commit
           --pr "${{ needs.prepare.outputs.number }}"
           --sha "${{ needs.prepare.outputs.sha }}"
           --dir shots
@@ -377,7 +377,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
-          node .github/ui-preview/publish.mjs comment
+          node scripts/ui-preview/publish.mjs comment
           --pr "${{ needs.prepare.outputs.number }}"
           --sha "${{ needs.prepare.outputs.sha }}"
           --dir shots
@@ -389,7 +389,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
-          node .github/ui-preview/publish.mjs comment
+          node scripts/ui-preview/publish.mjs comment
           --pr "${{ needs.prepare.outputs.number }}"
           --failed
           --run-url "$RUN_URL"
