@@ -62,6 +62,20 @@ describe('LazyOverlayFallback', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('uses scoped desktop left-offset class and left border on toolbar variant to match BulkActionToolbar', () => {
+    render(<LazyOverlayFallback variant="toolbar" title="Loading bulk actions…" />);
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Loading bulk actions…' });
+    expect(toolbar).toHaveAttribute('data-bulk-action-toolbar', 'true');
+    expect(toolbar).toHaveClass('bulk-action-toolbar-dock', 'lg:border-s', 'lg:border-subtle');
+    expect(toolbar).not.toHaveClass('left-0');
+    expect(toolbar).not.toHaveClass('right-0');
+    expect(toolbar.style.left).toBe('');
+
+    const statusContainer = screen.getByRole('status');
+    expect(statusContainer).toHaveClass('w-full', 'lg:mx-0', 'lg:max-w-none');
+  });
+
   it('does not dismiss toolbar with Escape while another overlay owns Escape', () => {
     const onClose = vi.fn();
     render(
