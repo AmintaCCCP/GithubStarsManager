@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { GitHubApiService, GitHubRepoDetailRead } from './githubApi';
 import type { WeeklySyncStatus } from '../types';
 import { logger } from './logger';
+import { backend } from './backendAdapter';
 import {
   REST_ENRICH_THROTTLE_MS,
   REPO_DETAIL_TTL_MS,
@@ -21,6 +22,7 @@ import {
   isTimestampWithinWindow,
   isRecentlySynced,
   followsSignatureOf,
+  fetchHtmlViaDesktopOrBackend,
   type DiscoveryStoredRepoBase,
 } from './discoverySyncShared';
 
@@ -424,6 +426,105 @@ describe('discoverySyncShared', () => {
           now,
         ),
       ).toBe(false);
+    });
+  });
+
+  describe('fetchHtmlViaDesktopOrBackend', () => {
+    it('returns HTML from desktop IPC when available without calling fetch', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+      const html = await fetchHtmlViaDesktopOrBackend({
+        canUseDesktop: () => true,
+        fetchViaDesktop: async () => '<html>desktop</html>',
+        backendPath: '/test/path',
+        backendFailedMessage: (status) => `backend failed (${status})`,
+        unsupportedModeMessage: 'unsupported',
+      });
+
+      expect(html).toBe('<html>desktop</html>');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('falls back to backend when desktop IPC throws and returns validated HTML', async () => {
+      vi.spyOn(backend, 'backendUrl', 'get').mockReturnValue('http://localhost:3001/api');
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ html: '<html>backend</html>' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+      const html = await fetchHtmlViaDesktopOrBackend({
+        canUseDesktop: () => true,
+        fetchViaDesktop: async () => {
+          throw new Error('desktop IPC failed');
+        },
+        backendPath: '/telegram/channel/demo',
+        backendFailedMessage: (status) => `backend failed (${status})`,
+        unsupportedModeMessage: 'unsupported',
+      });
+
+      expect(html).toBe('<html>backend</html>');
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'http://localhost:3001/api/telegram/channel/demo',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+    });
+
+    it('throws backend status error on non-OK response and invalid payload error when html is missing', async () => {
+      vi.spyOn(backend, 'backendUrl', 'get').mockReturnValue('http://localhost:3001/api');
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('err', { status: 502 }));
+
+      await expect(
+        fetchHtmlViaDesktopOrBackend({
+          canUseDesktop: () => false,
+          fetchViaDesktop: async () => null,
+          backendPath: '/xtweet/profile/demo',
+          backendFailedMessage: (status) => `backend failed (${status})`,
+          unsupportedModeMessage: 'unsupported',
+        }),
+      ).rejects.toThrow('backend failed (502)');
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify({ html: 123 }), { status: 200 }),
+      );
+
+      await expect(
+        fetchHtmlViaDesktopOrBackend({
+          canUseDesktop: () => false,
+          fetchViaDesktop: async () => null,
+          backendPath: '/xtweet/profile/demo',
+          backendFailedMessage: (status) => `backend failed (${status})`,
+          unsupportedModeMessage: 'unsupported',
+        }),
+      ).rejects.toThrow('服务端返回数据无效');
+    });
+
+    it('rethrows desktopError when backend is unavailable, otherwise throws unsupportedModeMessage', async () => {
+      vi.spyOn(backend, 'backendUrl', 'get').mockReturnValue('');
+      const desktopErr = new Error('electron ipc timeout');
+
+      await expect(
+        fetchHtmlViaDesktopOrBackend({
+          canUseDesktop: () => true,
+          fetchViaDesktop: async () => {
+            throw desktopErr;
+          },
+          backendPath: '/test',
+          backendFailedMessage: (status) => `failed (${status})`,
+          unsupportedModeMessage: 'unsupported mode',
+        }),
+      ).rejects.toBe(desktopErr);
+
+      await expect(
+        fetchHtmlViaDesktopOrBackend({
+          canUseDesktop: () => false,
+          fetchViaDesktop: async () => null,
+          backendPath: '/test',
+          backendFailedMessage: (status) => `failed (${status})`,
+          unsupportedModeMessage: 'unsupported mode',
+        }),
+      ).rejects.toThrow('unsupported mode');
     });
   });
 });

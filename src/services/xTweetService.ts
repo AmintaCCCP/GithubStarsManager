@@ -41,6 +41,7 @@ import { extractRepoFullNames } from './weeklyIssuesService';
 import {
   createExclusiveSyncRunner,
   enrichRepos,
+  fetchHtmlViaDesktopOrBackend,
   followsSignatureOf,
   isAbortError,
   isPersistenceError,
@@ -79,32 +80,15 @@ export type XTimelineTransport = (handle: string) => Promise<string>;
  * 传输层：抓取 x.com 未登录主页 HTML。桌面端走主进程 IPC（跟随应用代理），
  * 失败时回退 fullstack 服务端路由；两者都不可用时抛错（纯浏览器模式不支持）。
  */
-export const defaultXTimelineTransport: XTimelineTransport = async (handle) => {
-  let desktopError: unknown = null;
-  if (typeof window !== 'undefined' && window.electronAPI?.xFetchTimeline) {
-    try {
-      const html = await fetchXTimelineViaDesktop(handle);
-      if (html !== null) return html;
-    } catch (error) {
-      desktopError = error;
-    }
-  }
-  const backendUrl = backend.backendUrl;
-  if (backendUrl) {
-    const response = await fetch(`${backendUrl}/xtweet/profile/${encodeURIComponent(handle)}`, {
-      headers: getBackendAuthHeaders(),
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) {
-      throw new Error(`服务端抓取 x.com 失败 (${response.status})`);
-    }
-    const data = await response.json();
-    if (typeof data?.html === 'string') return data.html;
-    throw new Error('服务端返回数据无效');
-  }
-  if (desktopError) throw desktopError;
-  throw new Error('当前运行模式不支持 X 推文抓取：需要桌面版（Electron）或服务端模式');
-};
+export const defaultXTimelineTransport: XTimelineTransport = async (handle) =>
+  fetchHtmlViaDesktopOrBackend({
+    canUseDesktop: () =>
+      typeof window !== 'undefined' && Boolean(window.electronAPI?.xFetchTimeline),
+    fetchViaDesktop: () => fetchXTimelineViaDesktop(handle),
+    backendPath: `/xtweet/profile/${encodeURIComponent(handle)}`,
+    backendFailedMessage: (status) => `服务端抓取 x.com 失败 (${status})`,
+    unsupportedModeMessage: '当前运行模式不支持 X 推文抓取：需要桌面版（Electron）或服务端模式',
+  });
 
 /** 从 Flight 的 client 引用解码推文 ID（VHdlZXQ6… == base64("Tweet:<id>")） */
 export function decodeTweetRef(ref: string): string | null {
@@ -807,34 +791,17 @@ export async function syncXTweetChannel(
         succeeded++;
         await sleep(HANDLE_THROTTLE_MS);
       }
-      if (succeeded === 0 && handles.length > 0) {
-        throw firstError instanceof Error
-          ? firstError
-          : new Error('X 推文抓取失败：所有博主的时间线均不可达');
-      }
-
-      const enrichTargets = reposNeedingDetail(repos, touchedRepoKeys, Date.now());
-      const touchedRepos = () =>
-        [...touchedRepoKeys]
-          .map((key) => repos.get(key))
-          .filter((repo): repo is XStoredRepo => Boolean(repo));
-      try {
-        await enrichRepos(api, enrichTargets, onStatus, {
-          loggerCategory: 'xTweet',
-          signal,
-        });
-        // 成功路径：详情与水位同一事务提交——若失败回滚，下轮会重抓而不是
-        // 带着新水位跳过、把缺详情的仓库晾到 TTL 才补
-        meta.lastSyncedAt = new Date().toISOString();
-        await xTweetStorage.saveSyncBatch({ tweets: [], repos: touchedRepos(), meta });
-      } catch (error) {
-        if (isAbortError(error)) {
-          // 取消：保留已获取的详情，但不推进水位（下轮继续补全）
-          await xTweetStorage.saveSyncBatch({ tweets: [], repos: touchedRepos(), meta });
-        }
-        // 限流/令牌错误：不提交部分或降级详情，也不推进水位
-        throw error;
-      }
+      await finalizeXTweetSyncBatch({
+        api,
+        repos,
+        touchedRepoKeys,
+        meta,
+        succeeded,
+        targetCount: handles.length,
+        firstError,
+        onStatus,
+        signal,
+      });
     }, onStatus);
   }
 
@@ -947,31 +914,17 @@ async function syncXTweetChannelWithAuth(
       succeeded++;
       await sleep(HANDLE_THROTTLE_MS);
     }
-    if (succeeded === 0 && targets.length > 0) {
-      throw firstError instanceof Error
-        ? firstError
-        : new Error('X 推文抓取失败：所有博主的时间线均不可达');
-    }
-
-    const enrichTargets = reposNeedingDetail(repos, touchedRepoKeys, Date.now());
-    const touchedRepos = () =>
-      [...touchedRepoKeys]
-        .map((key) => repos.get(key))
-        .filter((repo): repo is XStoredRepo => Boolean(repo));
-    try {
-      await enrichRepos(api, enrichTargets, onStatus, {
-        loggerCategory: 'xTweet',
-        signal,
-      });
-      meta.lastSyncedAt = new Date().toISOString();
-      await xTweetStorage.saveSyncBatch({ tweets: [], repos: touchedRepos(), meta });
-    } catch (error) {
-      if (isAbortError(error)) {
-        // 取消：保留已获取的详情，但不推进水位（下轮继续补全）
-        await xTweetStorage.saveSyncBatch({ tweets: [], repos: touchedRepos(), meta });
-      }
-      throw error;
-    }
+    await finalizeXTweetSyncBatch({
+      api,
+      repos,
+      touchedRepoKeys,
+      meta,
+      succeeded,
+      targetCount: targets.length,
+      firstError,
+      onStatus,
+      signal,
+    });
 
     snapshot = {
       tweets: await xTweetStorage.getAllTweets(),
@@ -996,6 +949,59 @@ async function syncXTweetChannelWithAuth(
     nextPageIndex: page + 1,
     totalCount: accumulated.length,
   };
+}
+
+/** 免登录与鉴权双路径共用的同步收尾：全量失败兜底、详情补全、成功推进水位落盘与中止保底落盘。 */
+async function finalizeXTweetSyncBatch(params: {
+  api: GitHubApiService;
+  repos: Map<string, XStoredRepo>;
+  touchedRepoKeys: Set<string>;
+  meta: XTweetSyncMeta;
+  succeeded: number;
+  targetCount: number;
+  firstError: unknown;
+  onStatus: StatusCallback;
+  signal: AbortSignal;
+}): Promise<void> {
+  const {
+    api,
+    repos,
+    touchedRepoKeys,
+    meta,
+    succeeded,
+    targetCount,
+    firstError,
+    onStatus,
+    signal,
+  } = params;
+  if (succeeded === 0 && targetCount > 0) {
+    throw firstError instanceof Error
+      ? firstError
+      : new Error('X 推文抓取失败：所有博主的时间线均不可达');
+  }
+
+  const enrichTargets = reposNeedingDetail(repos, touchedRepoKeys, Date.now());
+  const touchedRepos = () =>
+    [...touchedRepoKeys]
+      .map((key) => repos.get(key))
+      .filter((repo): repo is XStoredRepo => Boolean(repo));
+  try {
+    await enrichRepos(api, enrichTargets, onStatus, {
+      loggerCategory: 'xTweet',
+      signal,
+    });
+    // 成功路径：详情与水位同一事务提交——若失败回滚，下轮会重抓而不是
+    // 带着新水位跳过、把缺详情的仓库晾到 TTL 才补
+    meta.lastSyncedAt = new Date().toISOString();
+    await xTweetStorage.saveSyncBatch({ tweets: [], repos: touchedRepos(), meta });
+  } catch (error) {
+    if (isAbortError(error)) {
+      // 取消：保留已获取的详情，但不推进水位（下轮继续补全）
+      await xTweetStorage.saveSyncBatch({ tweets: [], repos: touchedRepos(), meta });
+    }
+    // 限流/令牌错误：不提交部分或降级详情，也不推进水位
+    throw error;
+  }
 }
 
 /** 设置弹窗"测试连接"：真实抓取一位博主主页并解析，返回可验证的结果。
