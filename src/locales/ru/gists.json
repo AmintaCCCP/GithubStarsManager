@@ -97,7 +97,8 @@
     "analyzed-count": "Проанализировано: {{count}}",
     "sync-gists": "Синхронизировать Gist",
     "create-new-gist": "Создать новый Gist",
-    "clear-all-filters": "Сбросить все фильтры"
+    "clear-all-filters": "Сбросить все фильтры",
+    "ai-search-active": "Применён ИИ-поиск"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Токен GitHub не найден. Войдите снова.",

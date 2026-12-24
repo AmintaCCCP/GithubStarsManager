@@ -58,6 +58,7 @@ export const ForkTimeline: React.FC = () => {
     lastRefreshTime,
     expandedWorkflows,
     workflowsMap,
+    workflowErrors,
     loadingWorkflows,
     syncingForks,
     retryingForks,
@@ -74,6 +75,7 @@ export const ForkTimeline: React.FC = () => {
     retryForkSyncCheck,
     handleForkOwnerChange,
     toggleWorkflows,
+    retryLoadWorkflows,
     handleSyncUpstream,
     confirmSyncUpstream,
     openBatchSync,
@@ -588,6 +590,8 @@ export const ForkTimeline: React.FC = () => {
                         handleRunWorkflow(fork.id, workflowPath, workflowName)
                       }
                       workflows={workflows}
+                      workflowError={workflowErrors[fork.id]}
+                      onRetryWorkflows={() => void retryLoadWorkflows(fork.id)}
                       isLoadingWorkflows={isLoadingWf}
                       isSyncing={isSyncing}
                       isRetryingCheck={isRetrying}

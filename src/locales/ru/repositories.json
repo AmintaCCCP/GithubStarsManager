@@ -184,7 +184,11 @@
     "sync-scope-stars-only-hint": "Синхронизировать все ваши избранные репозитории",
     "sync-scope-stars-and-lists-hint": "Также загрузить GitHub Lists как теги и категории",
     "clear-search": "Очистить поиск",
-    "no-matching-repositories-hint": "Подходящие репозитории не найдены. Попробуйте изменить запрос или фильтры."
+    "no-matching-repositories-hint": "Подходящие репозитории не найдены. Попробуйте изменить запрос или фильтры.",
+    "paused-v1-v2": "Приостановлено ({{v1}}/{{v2}})",
+    "analysis-paused": "Приостановлено",
+    "paused-at-item": "Приостановлено на {{item}}",
+    "paused-progress-preserved-hint": "Прогресс сохранён — нажмите «Продолжить», чтобы возобновить анализ"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Отменить звездное подтверждение",
@@ -360,7 +364,10 @@
     "ai-search-active": "Показаны результаты умного ИИ-поиска",
     "ai-search-tooltip": "Умный ИИ-поиск по смыслу и намерению (Shift+Enter)",
     "ai-display-short": "ИИ",
-    "original-display-short": "Оригинал"
+    "original-display-short": "Оригинал",
+    "syncing": "Синхронизация…",
+    "syncing-page-progress": "Синхронизация · стр. {{page}} ({{fetched}})",
+    "syncing-lists": "Синхронизация списков…"
   },
   "readmeModal": {
     "workspace-actions": "Действия с репозиторием",

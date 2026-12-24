@@ -8,8 +8,11 @@ import {
   I18N_NAMESPACES,
   __resetLocaleLoaderForTests,
   changeAppLanguage,
+  ensureDeferredTierLoaded,
   ensureLanguageTierLoaded,
+  hasLanguageTierLoaded,
   i18n,
+  isDeferredNamespace,
 } from './index';
 import { desktopBridge } from '../services/electronProxy';
 
@@ -267,6 +270,114 @@ describe('tiered static JSON locale bundle loader', () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(readSpy).not.toHaveBeenCalled();
+  });
+
+  it('identifies deferred namespaces and tracks loaded tier state via hasLanguageTierLoaded', async () => {
+    expect(isDeferredNamespace('chat')).toBe(true);
+    expect(isDeferredNamespace('releases')).toBe(true);
+    expect(isDeferredNamespace('gists')).toBe(true);
+    expect(isDeferredNamespace('common')).toBe(false);
+    expect(isDeferredNamespace('repositories')).toBe(false);
+    expect(isDeferredNamespace(undefined)).toBe(false);
+
+    expect(hasLanguageTierLoaded('zh', 'core')).toBe(false);
+    expect(hasLanguageTierLoaded('zh', 'deferred')).toBe(false);
+    expect(hasLanguageTierLoaded('invalid' as unknown as 'zh', 'deferred')).toBe(false);
+
+    const fetchMock = vi.fn((url: string) => {
+      if (url === './locales/zh/deferred.json') {
+        return Promise.resolve(
+          makeJsonResponse({
+            gists: {},
+            releases: { title: '版本动态' },
+            discovery: {},
+            chat: { history: '问答历史' },
+            plugins: {},
+            settings: {},
+            search: {},
+            ai: {},
+            services: {},
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await ensureDeferredTierLoaded('zh');
+
+    expect(hasLanguageTierLoaded('zh', 'deferred')).toBe(true);
+    expect(hasLanguageTierLoaded('zh', 'core')).toBe(false);
+    expect(i18n.getFixedT('zh', 'chat')('history')).toBe('问答历史');
+    expect(i18n.getFixedT('zh', 'releases')('title')).toBe('版本动态');
+  });
+
+  it('loads post-hydration language deferred tier and deduplicates concurrent ensureDeferredTierLoaded calls', async () => {
+    const zhDeferred = createDeferred<Response>();
+    const fetchMock = vi.fn((url: string) => {
+      if (url === './locales/en/core.json') {
+        return Promise.resolve(
+          makeJsonResponse({
+            common: { ok: 'OK' },
+            app: {},
+            login: {},
+            repositories: {},
+            errors: {},
+          }),
+        );
+      }
+      if (url === './locales/zh/core.json') {
+        return Promise.resolve(
+          makeJsonResponse({
+            common: { ok: '确定' },
+            app: {},
+            login: {},
+            repositories: {},
+            errors: {},
+          }),
+        );
+      }
+      if (url === './locales/zh/deferred.json') {
+        return zhDeferred.promise;
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Simulate pre-hydration en core load followed by post-hydration switch to zh
+    await ensureLanguageTierLoaded('en', 'core');
+    await changeAppLanguage('zh');
+    expect(hasLanguageTierLoaded('zh', 'deferred')).toBe(false);
+
+    // Concurrent deferred loads for zh (e.g., idle prefetch + drawer open) deduplicate to 1 fetch
+    const p1 = ensureDeferredTierLoaded('zh');
+    const p2 = ensureDeferredTierLoaded('zh');
+    const p3 = ensureDeferredTierLoaded(undefined);
+
+    expect(fetchMock).toHaveBeenCalledWith('./locales/zh/deferred.json');
+    expect(fetchMock).not.toHaveBeenCalledWith('./locales/en/deferred.json');
+    const zhDeferredCalls = fetchMock.mock.calls.filter(
+      ([url]) => url === './locales/zh/deferred.json',
+    );
+    expect(zhDeferredCalls).toHaveLength(1);
+
+    zhDeferred.resolve(
+      makeJsonResponse({
+        gists: {},
+        releases: {},
+        discovery: {},
+        chat: { title: '仓库问答' },
+        plugins: {},
+        settings: {},
+        search: {},
+        ai: {},
+        services: {},
+      }),
+    );
+    await Promise.all([p1, p2, p3]);
+
+    expect(hasLanguageTierLoaded('zh', 'deferred')).toBe(true);
+    expect(i18n.getFixedT('zh', 'chat')('title')).toBe('仓库问答');
   });
 
   it('regression guard: src/i18n/index.ts never reintroduces import.meta.glob for locales and tiers partition I18N_NAMESPACES', () => {

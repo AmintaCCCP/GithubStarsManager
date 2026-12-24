@@ -5,6 +5,13 @@ import type { Category, Repository } from '../../../types';
 import { useAppStore, getAllCategories } from '../../../store/useAppStore';
 import { AIService, isAbortError } from '../../../services/aiService';
 import { GITHUB_TOKEN_INVALID_ERROR } from '../../../services/githubApi';
+import { githubStatusStore } from '../../../hooks/githubStatusStore';
+import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
+import {
+  isAbortError as isUserFacingAbortError,
+  isGitHubRateLimitError,
+  isGitHubTokenInvalidError,
+} from '../../../utils/userFacingError';
 import {
   NAVIGATE_SETTINGS_TAB_EVENT,
   PENDING_SETTINGS_TAB_KEY,
@@ -43,6 +50,24 @@ const aiSearchAbortRef: { current: AbortController | null } = { current: null };
 
 export const cancelActiveAiSearch = () => {
   aiSearchAbortRef.current?.abort();
+};
+
+// 当前在途星标同步的控制器与会话标识（模块级）：支持跨组件取消及切换账号自动中止
+const starSyncAbortRef: {
+  current: { controller: AbortController; authIdentity: string } | null;
+} = { current: null };
+
+export const cancelActiveStarSync = () => {
+  const active = starSyncAbortRef.current;
+  if (!active) return;
+  starSyncAbortRef.current = null;
+  active.controller.abort();
+  if (githubStatusStore.getSnapshot().rateLimitWait?.source === 'stars') {
+    githubStatusStore.cancelRateLimitWait();
+  }
+  const storeState = useAppStore.getState?.();
+  storeState?.setStarSyncProgress?.(null);
+  storeState?.setSyncingStars?.(false);
 };
 
 /** 统计本次同步中真正新增的仓库数（与合并口径一致）。 */
@@ -225,13 +250,17 @@ export interface SearchActions {
   // 会扩大改动面、引入漂移风险，"只搬运不改语义"约束下这是风险最低的切法。
   vectorScoreMapRef: RefObject<{ query: string; scores: Map<string, number> } | null>;
   skipNextTextSearchRef: RefObject<boolean>;
-  aiSearch: (query: string, applyFilters: (repos: Repository[]) => Repository[]) => Promise<void>;
+  aiSearch: (
+    query: string,
+    applyFilters: (repos: Repository[]) => Repository[],
+  ) => Promise<boolean>;
   keywordSearch: (
     query: string,
     applyFilters: (repos: Repository[]) => Repository[],
     options?: { signal?: AbortSignal },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   syncStars: (mode?: 'auto' | 'stars-only' | 'stars-and-lists') => Promise<void>;
+  cancelSync: () => void;
 }
 
 export const useSearchActions = (): SearchActions => {
@@ -246,6 +275,7 @@ export const useSearchActions = (): SearchActions => {
     setRepositories,
     setLastSync,
     setSyncingStars,
+    setStarSyncProgress,
     syncMode,
     user,
     addCustomCategory,
@@ -264,6 +294,7 @@ export const useSearchActions = (): SearchActions => {
       setRepositories: state.setRepositories,
       setLastSync: state.setLastSync,
       setSyncingStars: state.setSyncingStars,
+      setStarSyncProgress: state.setStarSyncProgress,
       syncMode: state.syncMode,
       user: state.user,
       addCustomCategory: state.addCustomCategory,
@@ -272,6 +303,15 @@ export const useSearchActions = (): SearchActions => {
       defaultCategoryOverrides: state.defaultCategoryOverrides,
     })),
   );
+
+  const authSessionIdentity = `${githubToken ?? ''}\u0000${user?.id ?? ''}`;
+  const { captureSession, isCurrentSession } = useAuthSessionGeneration(authSessionIdentity);
+
+  useEffect(() => {
+    if (starSyncAbortRef.current && starSyncAbortRef.current.authIdentity !== authSessionIdentity) {
+      cancelActiveStarSync();
+    }
+  }, [authSessionIdentity]);
 
   const { toast } = useDialog();
   const [isSearching, setIsSearching] = useState(false);
@@ -306,7 +346,7 @@ export const useSearchActions = (): SearchActions => {
       query: string,
       applyFilters: (repos: Repository[]) => Repository[],
       options?: { signal?: AbortSignal },
-    ): Promise<void> => {
+    ): Promise<boolean> => {
       const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
 
       let filtered = repositories;
@@ -376,8 +416,9 @@ export const useSearchActions = (): SearchActions => {
       }
       setSearchResults(finalFiltered);
 
-      // Update search filters to mark that AI search was performed
+      // Update search filters to keep query synchronized
       setSearchFilters({ query });
+      return Boolean(activeConfig);
     },
     [
       repositories,
@@ -392,8 +433,11 @@ export const useSearchActions = (): SearchActions => {
   );
 
   const aiSearch = useCallback(
-    async (query: string, applyFilters: (repos: Repository[]) => Repository[]): Promise<void> => {
-      if (!query.trim()) return;
+    async (
+      query: string,
+      applyFilters: (repos: Repository[]) => Repository[],
+    ): Promise<boolean> => {
+      if (!query.trim()) return false;
 
       // 新搜索接管：中止上一次仍在途的 AI 请求（搜索进行中按 Enter 可再次触发），
       // 防止过期结果落盘覆盖新结果。被取代的搜索在 finally 里不复位搜索状态。
@@ -455,11 +499,13 @@ export const useSearchActions = (): SearchActions => {
             }
             if (result === null || result.degradation?.fallbackToKeyword) {
               const fallbackReason = getVectorFallbackReason(result?.degradation?.reason);
-              await keywordSearch(query, applyFilters, { signal: controller.signal });
+              const ranAiKeyword = await keywordSearch(query, applyFilters, {
+                signal: controller.signal,
+              });
               if (!controller.signal.aborted && aiSearchAbortRef.current === controller) {
                 setSearchOutcome({ status: 'fallback', reason: fallbackReason });
               }
-              return;
+              return ranAiKeyword;
             }
 
             const finalFiltered = applyFilters([...result.repositories]);
@@ -483,7 +529,7 @@ export const useSearchActions = (): SearchActions => {
             } else {
               setSearchOutcome({ status: 'vector', reason: null });
             }
-            return;
+            return true;
           } catch (vectorError) {
             if (controller.signal.aborted || isAbortError(vectorError)) {
               throw new DOMException('Search superseded', 'AbortError');
@@ -494,7 +540,9 @@ export const useSearchActions = (): SearchActions => {
         }
         // ====== 向量搜索分支结束 ======
 
-        await keywordSearch(query, applyFilters, { signal: controller.signal });
+        const ranAiKeyword = await keywordSearch(query, applyFilters, {
+          signal: controller.signal,
+        });
         if (
           vectorFallbackReason &&
           !controller.signal.aborted &&
@@ -502,11 +550,12 @@ export const useSearchActions = (): SearchActions => {
         ) {
           setSearchOutcome({ status: 'fallback', reason: vectorFallbackReason });
         }
+        return ranAiKeyword;
       } catch (error) {
         // 取消不是失败：静默结束当前搜索（不产出结果），不当作可恢复的 AI 失败
         if (controller.signal.aborted || isAbortError(error)) {
           console.log('🚫 AI search cancelled');
-          return;
+          return false;
         }
         console.error('💥 Search failed:', error);
         if (aiSearchAbortRef.current === controller) {
@@ -514,6 +563,7 @@ export const useSearchActions = (): SearchActions => {
           toast(errorReason, 'error');
           setSearchOutcome({ status: 'error', reason: errorReason });
         }
+        return false;
       } finally {
         // 仅当本次搜索仍是"当前搜索"时才复位状态：被新搜索取代的旧搜索
         // 不把新搜索的 isSearching/searchPhase 状态清掉
@@ -538,6 +588,31 @@ export const useSearchActions = (): SearchActions => {
     ],
   );
 
+  const showTokenExpiredToast = useCallback(() => {
+    toast(t('useSearchActions.github-token-has-expired-or-is-invalid-please-lo'), 'error', {
+      action: {
+        label: t('useSearchActions.update-token'),
+        onClick: () => {
+          try {
+            sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, 'general');
+          } catch {
+            // Ignore storage restrictions and still attempt view + event navigation.
+          }
+          const storeState = useAppStore.getState?.();
+          const originView =
+            storeState?.currentView && storeState.currentView !== 'settings'
+              ? storeState.currentView
+              : 'repositories';
+          storeState?.setSettingsReturnView?.(originView);
+          storeState?.setCurrentView?.('settings');
+          window.dispatchEvent(
+            new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: 'general' } }),
+          );
+        },
+      },
+    });
+  }, [t, toast]);
+
   const syncStars = useCallback(
     async (mode: 'auto' | 'stars-only' | 'stars-and-lists' = 'auto') => {
       if (!githubToken) {
@@ -549,10 +624,45 @@ export const useSearchActions = (): SearchActions => {
         return;
       }
 
+      const session = captureSession();
+      const controller = new AbortController();
+      starSyncAbortRef.current = { controller, authIdentity: authSessionIdentity };
+
+      const isActiveSync = () => {
+        if (controller.signal.aborted || starSyncAbortRef.current?.controller !== controller) {
+          return false;
+        }
+        if (!isCurrentSession(session)) {
+          return false;
+        }
+        const latestState = useAppStore.getState?.();
+        if (latestState) {
+          if (
+            'githubToken' in latestState &&
+            (latestState.githubToken ?? '') !== (githubToken ?? '')
+          ) {
+            return false;
+          }
+          if ('user' in latestState && (latestState.user?.id ?? '') !== (user?.id ?? '')) {
+            return false;
+          }
+        }
+        return true;
+      };
+
       setSyncingStars(true);
+      setStarSyncProgress?.({ phase: 'stars', page: 0, fetchedCount: 0 });
       try {
         const githubApi = createGitHubApiService(githubToken);
-        const newRepositories = await githubApi.getAllStarredRepositories();
+        const newRepositories = await githubApi.getAllStarredRepositories(
+          controller.signal,
+          ({ page, fetchedCount }) => {
+            if (isActiveSync()) {
+              setStarSyncProgress?.({ phase: 'stars', page, fetchedCount });
+            }
+          },
+        );
+        if (!isActiveSync()) return;
 
         const storeRepos = useAppStore.getState().repositories;
         const mergedRepositories = mergeStarredRepositories(newRepositories, storeRepos);
@@ -575,7 +685,13 @@ export const useSearchActions = (): SearchActions => {
                 t('useSearchActions.failed-to-get-github-username-please-login-again'),
               );
             }
-            const lists = await listsApi.getUserLists(login);
+            setStarSyncProgress?.({
+              phase: 'lists',
+              page: 0,
+              fetchedCount: newRepositories.length,
+            });
+            const lists = await listsApi.getUserLists(login, controller.signal);
+            if (!isActiveSync()) return;
 
             // allCategories 与 View 的 useMemo 同源同值（getAllCategories 四参口径）
             const allCategories = getAllCategories(
@@ -632,21 +748,38 @@ export const useSearchActions = (): SearchActions => {
               );
             }
           } catch (listError) {
-            if (isAbortError(listError)) {
+            if (
+              isAbortError(listError) ||
+              isUserFacingAbortError(listError) ||
+              controller.signal.aborted ||
+              !isActiveSync()
+            ) {
               return;
             }
             console.error('List sync failed:', listError);
-            toast(t('useSearchActions.list-sync-failed-starred-repositories-were-synce'), 'error', {
-              action: {
-                label: t('useSearchActions.retry'),
-                onClick: () => {
-                  void syncStarsRef.current?.(mode);
+            if (isGitHubTokenInvalidError(listError)) {
+              showTokenExpiredToast();
+            } else if (isGitHubRateLimitError(listError)) {
+              toast(t('common:githubStatus.rate-limit-exceeded-toast'), 'error');
+            } else {
+              toast(
+                t('useSearchActions.list-sync-failed-starred-repositories-were-synce'),
+                'error',
+                {
+                  action: {
+                    label: t('useSearchActions.retry'),
+                    onClick: () => {
+                      void syncStarsRef.current?.(mode);
+                    },
+                  },
                 },
-              },
-            });
+              );
+            }
             // 不中断：星标同步结果仍然生效
           }
         }
+
+        if (!isActiveSync()) return;
 
         // 「新增仓库」计数必须与 mergeStarredRepositories 用同一套匹配口径
         // （id 优先，full_name 兜底）：否则被 full_name 兜底救回的存量仓库
@@ -655,6 +788,7 @@ export const useSearchActions = (): SearchActions => {
 
         setRepositories(finalRepositories);
         await forceSyncToBackend();
+        if (!isActiveSync()) return;
 
         setLastSync(new Date().toISOString());
 
@@ -669,36 +803,23 @@ export const useSearchActions = (): SearchActions => {
           toast(t('useSearchActions.sync-completed-all-repositories-are-up-to-date'), 'info');
         }
       } catch (error) {
-        if (isAbortError(error)) {
+        if (
+          isAbortError(error) ||
+          isUserFacingAbortError(error) ||
+          controller.signal.aborted ||
+          !isActiveSync()
+        ) {
           return;
         }
         console.error('Sync failed:', error);
         if (
-          error instanceof Error &&
-          (error.message === GITHUB_TOKEN_INVALID_ERROR || error.message.includes('token'))
+          isGitHubTokenInvalidError(error) ||
+          (error instanceof Error &&
+            (error.message === GITHUB_TOKEN_INVALID_ERROR || error.message.includes('token')))
         ) {
-          toast(t('useSearchActions.github-token-has-expired-or-is-invalid-please-lo'), 'error', {
-            action: {
-              label: t('useSearchActions.update-token'),
-              onClick: () => {
-                try {
-                  sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, 'general');
-                } catch {
-                  // Ignore storage restrictions and still attempt view + event navigation.
-                }
-                const storeState = useAppStore.getState?.();
-                const originView =
-                  storeState?.currentView && storeState.currentView !== 'settings'
-                    ? storeState.currentView
-                    : 'repositories';
-                storeState?.setSettingsReturnView?.(originView);
-                storeState?.setCurrentView?.('settings');
-                window.dispatchEvent(
-                  new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: 'general' } }),
-                );
-              },
-            },
-          });
+          showTokenExpiredToast();
+        } else if (isGitHubRateLimitError(error)) {
+          toast(t('common:githubStatus.rate-limit-exceeded-toast'), 'error');
         } else {
           toast(t('useSearchActions.sync-failed-please-check-your-network-connection'), 'error', {
             action: {
@@ -710,16 +831,25 @@ export const useSearchActions = (): SearchActions => {
           });
         }
       } finally {
-        setSyncingStars(false);
+        if (starSyncAbortRef.current?.controller === controller) {
+          starSyncAbortRef.current = null;
+          setStarSyncProgress?.(null);
+          setSyncingStars(false);
+        }
       }
     },
     [
       githubToken,
+      authSessionIdentity,
+      captureSession,
+      isCurrentSession,
       setSyncingStars,
+      setStarSyncProgress,
       syncMode,
       user,
       t,
       toast,
+      showTokenExpiredToast,
       addCustomCategory,
       customCategories,
       language,
@@ -746,6 +876,7 @@ export const useSearchActions = (): SearchActions => {
       aiSearch,
       keywordSearch,
       syncStars,
+      cancelSync: cancelActiveStarSync,
     }),
     [
       isSearching,

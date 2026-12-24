@@ -184,7 +184,11 @@
     "sync-scope-stars-only-hint": "Sync all your starred repositories",
     "sync-scope-stars-and-lists-hint": "Also pull GitHub Lists as tags and categories",
     "clear-search": "Clear search",
-    "no-matching-repositories-hint": "No matching repositories found. Try adjusting your search or filters."
+    "no-matching-repositories-hint": "No matching repositories found. Try adjusting your search or filters.",
+    "paused-v1-v2": "Paused ({{v1}}/{{v2}})",
+    "analysis-paused": "Paused",
+    "paused-at-item": "Paused at {{item}}",
+    "paused-progress-preserved-hint": "Progress is saved — click Resume to continue"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Unstar Confirmation",
@@ -360,7 +364,10 @@
     "ai-search-active": "Showing AI smart search results",
     "ai-search-tooltip": "Use AI smart search to match by meaning and intent (Shift+Enter)",
     "ai-display-short": "AI",
-    "original-display-short": "Original"
+    "original-display-short": "Original",
+    "syncing": "Syncing…",
+    "syncing-page-progress": "Syncing · Page {{page}} ({{fetched}})",
+    "syncing-lists": "Syncing lists…"
   },
   "readmeModal": {
     "workspace-actions": "Repository actions",

@@ -97,7 +97,8 @@
     "analyzed-count": "{{count}} analisados",
     "sync-gists": "Sincronizar Gists",
     "create-new-gist": "Criar novo Gist",
-    "clear-all-filters": "Limpar todos os filtros"
+    "clear-all-filters": "Limpar todos os filtros",
+    "ai-search-active": "Busca com IA aplicada"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Token GitHub não encontrado, faça login novamente.",

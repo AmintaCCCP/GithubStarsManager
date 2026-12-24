@@ -443,9 +443,11 @@ describe('App route-aware context sidebars', () => {
     const sidebar = await screen.findByLabelText('Gist 上下文侧栏', {}, { timeout: 5000 });
     expect(sidebar.getAttribute('data-context-sidebar')).toBe('gists');
     expect(getActiveSidebars()).toHaveLength(1);
-    expect(within(sidebar).getByRole('button', { name: /^全部 gist/ })).toBeInTheDocument();
-    expect(within(sidebar).getByRole('button', { name: /^星标 gist/ })).toBeInTheDocument();
-    expect(within(sidebar).getByRole('button', { name: /^我的 gist/ })).toBeInTheDocument();
+    expect(
+      within(sidebar).getAllByRole('button', { name: /^全部 Gist/ }).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(within(sidebar).getByRole('button', { name: /^星标 Gist/ })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: /^我的 Gist/ })).toBeInTheDocument();
     expectNoForeignControls();
   });
 

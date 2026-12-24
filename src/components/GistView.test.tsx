@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GistView } from './GistView';
@@ -311,6 +311,90 @@ describe('GistView sort dropdown', () => {
       'warning',
     );
   });
+
+  it('stops spinning the AI analyze icon and shows paused status when batch AI analysis is paused', async () => {
+    const user = userEvent.setup();
+    const secondGist: Gist = { ...sampleGist, id: 'gist-2', description: 'Second gist' };
+    storeState.language = 'en' as unknown as 'zh';
+    storeState.gists = [sampleGist, secondGist];
+    storeState.gistSearchResults = [sampleGist, secondGist];
+    storeState.aiConfigs = [
+      {
+        id: 'ai-1',
+        name: 'OpenAI',
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'test-key',
+        model: 'gpt-4o-mini',
+      },
+    ] as unknown as never[];
+    storeState.activeAIConfig = 'ai-1' as unknown as null;
+
+    dialogMocks.confirm.mockResolvedValue(true);
+    dialogMocks.getGistForAnalysis.mockImplementation(
+      async (_id: string, existing: Gist) => existing,
+    );
+    dialogMocks.analyzeGist.mockResolvedValueOnce('Summary 1').mockImplementationOnce(
+      (_detail: Gist, _preview: string, signal?: AbortSignal) =>
+        new Promise<string>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        }),
+    );
+
+    render(<GistView />);
+
+    const analyzeButton = screen.getByRole('button', { name: 'AI analyze' });
+    await user.click(analyzeButton);
+    expect(await screen.findByText('1/2 · 50%')).toBeInTheDocument();
+    expect(analyzeButton.querySelector('.animate-spin')).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+
+    expect(analyzeButton.querySelector('.animate-spin')).toBeNull();
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(screen.queryByText(/Runs in foreground/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('renders gist-count once in the page header and places search-applied in header meta', () => {
+    const { container, rerender } = render(<GistView />);
+
+    const header = container.querySelector('header');
+    expect(header).not.toBeNull();
+    expect(screen.getAllByText('1 个 Gist')).toHaveLength(1);
+    expect(header).toHaveTextContent('1 个 Gist');
+
+    const sidebarFoot = container.querySelector('.context-sidebar-foot');
+    expect(sidebarFoot).not.toBeNull();
+    expect(sidebarFoot).not.toHaveTextContent('1 个 Gist');
+    expect(sidebarFoot).toHaveTextContent('0 个已分析');
+
+    storeState.gistSearchFilters = {
+      ...storeState.gistSearchFilters,
+      query: 'nonexistent',
+    };
+    storeState.gistSearchResults = [];
+    rerender(<GistView />);
+
+    expect(screen.getAllByText('0 个 Gist')).toHaveLength(1);
+    expect(header).toHaveTextContent('0 个 Gist');
+    expect(header).toHaveTextContent('已应用搜索');
+  });
+
+  it('uses uppercase Gist consistently across zh sidebar scope, analysis status, and search placeholder', () => {
+    render(<GistView />);
+
+    expect(screen.getAllByRole('button', { name: /全部 Gist/ })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /星标 Gist/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /我的 Gist/ })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('搜索 Gist、文件名、摘要…')).toBeInTheDocument();
+  });
 });
 
 describe('SelectTrigger alignment', () => {
@@ -421,5 +505,63 @@ describe('GistView loading skeletons and sync guards', () => {
     expect(
       sidebarHead?.querySelector('button[aria-label="Gist access requires the gist scope"]'),
     ).not.toBeNull();
+  });
+
+  it('debounces gist text search by 300ms, respects IME composition, and submits immediately on Enter', () => {
+    vi.useFakeTimers();
+    try {
+      render(<GistView />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+
+      // IME composition pauses debounced filtering
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: 'zhongwen' } });
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(storeState.setGistSearchFilters).not.toHaveBeenCalled();
+
+      // Ending composition arms 300ms debounce
+      fireEvent.compositionEnd(input);
+      act(() => {
+        vi.advanceTimersByTime(299);
+      });
+      expect(storeState.setGistSearchFilters).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: 'zhongwen' });
+
+      storeState.setGistSearchFilters.mockClear();
+
+      // Pressing Enter submits immediately without waiting 300ms
+      fireEvent.change(input, { target: { value: 'docker' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: 'docker' });
+
+      storeState.setGistSearchFilters.mockClear();
+
+      // Clearing input resets query immediately
+      fireEvent.change(input, { target: { value: '' } });
+      expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: '' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('wraps unconfigured Gist AI Search with AISetupPopover and indicator dot even on empty query', async () => {
+    const user = userEvent.setup();
+    storeState.aiConfigs = [];
+    storeState.activeAIConfig = null;
+
+    render(<GistView />);
+
+    const aiSearchButton = screen.getByRole('button', { name: 'AI search' });
+    expect(aiSearchButton).not.toBeDisabled();
+    expect(aiSearchButton.querySelector('[data-testid="ai-setup-indicator"]')).not.toBeNull();
+
+    await user.click(aiSearchButton);
+    expect(await screen.findByText('AI provider not configured')).toBeInTheDocument();
   });
 });

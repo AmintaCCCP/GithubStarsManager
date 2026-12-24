@@ -27,7 +27,9 @@
     "risk-active-workflows": "Aktive Workflows",
     "risk-archived": "Archiviert",
     "compare-changes": "Auf GitHub vergleichen",
-    "retry-check": "Erneut prüfen"
+    "retry-check": "Erneut prüfen",
+    "workflows-load-failed": "Workflows konnten nicht geladen werden",
+    "retry-workflows": "Erneut versuchen"
   },
   "forkTimeline": {
     "personal-account": "Persönliches Konto",
@@ -248,7 +250,13 @@
     "unsubscribe-source": "{{repo}} abbestellen",
     "search-sources": "Quellen durchsuchen",
     "search-source-repositories": "Repository-Namen suchen…",
-    "no-matching-source-repositories": "Keine passenden Quell-Repositories"
+    "no-matching-source-repositories": "Keine passenden Quell-Repositories",
+    "mark-all-read-count": "Alle als gelesen ({{count}})",
+    "mark-filtered-read": "Gefilterte als gelesen ({{count}})",
+    "mark-all-read-menu-item": "Alle als gelesen markieren ({{count}})",
+    "mark-read-scope-menu": "Weitere Optionen zum Als-gelesen-Markieren",
+    "mark-filtered-read-hint": "Betrifft nur die aktuellen Filterergebnisse",
+    "mark-all-read-hint": "Leert alle abonnierten Repositories"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Für diese Version gibt es keine herunterladbaren Assets.",
@@ -320,7 +328,15 @@
     "v1-is-not-in-any-release-source-confirming-will": "„{{v1}}“ befindet sich derzeit in keiner Release-Quelle. Nach der Bestätigung werden nur die lokal zwischengespeicherten Release-Datensätze entfernt.",
     "v1-comes-from-multiple-release-sources-v2-confir": "„{{v1}}“ stammt aus mehreren Release-Quellen gleichzeitig: {{v2}}. Durch die Bestätigung werden auch diese Quellen abgemeldet.",
     "releases-updated_one": ", {{count}} Release aktualisiert",
-    "releases-updated_other": ", {{count}} Releases aktualisiert"
+    "releases-updated_other": ", {{count}} Releases aktualisiert",
+    "filtered-marked-as-read_one": "{{count}} gefiltertes Release als gelesen markiert",
+    "filtered-marked-as-read_other": "{{count}} gefilterte Releases als gelesen markiert",
+    "all-marked-as-read-count_one": "{{count}} ungelesenes Release als gelesen markiert",
+    "all-marked-as-read-count_other": "Alle {{count}} ungelesenen Releases als gelesen markiert",
+    "undo": "Rückgängig",
+    "undo-mark-read-success": "Sammelmarkierung als gelesen rückgängig gemacht",
+    "undo-mark-read-failed": "Rückgängigmachen der Markierung fehlgeschlagen",
+    "failed-to-mark-filtered-as-read": "Gefilterte Releases konnten nicht als gelesen markiert werden"
   },
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} Watch-Repositorys wurden synchronisiert.",

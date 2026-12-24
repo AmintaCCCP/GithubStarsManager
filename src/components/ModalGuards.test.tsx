@@ -228,9 +228,37 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
     expect(screen.getByTestId('modal-scroll-area')).toBeInTheDocument();
     expect(screen.getByTestId('modal-footer')).toBeInTheDocument();
 
+    // JSON example is collapsed by default behind an accessible disclosure trigger
+    const jsonToggle = screen.getByRole('button', { name: 'View JSON format example' });
+    expect(jsonToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
+
+    // Footer Close button is secondary while Add feed remains primary
+    const addFeedButton = screen.getByRole('button', { name: 'Add feed' });
+    expect(addFeedButton).toHaveClass('bg-accent-solid');
+
     const footerClose = screen
       .getByTestId('modal-footer')
       .querySelector('button') as HTMLButtonElement;
+    expect(footerClose).toHaveClass('bg-secondary');
+    expect(footerClose).not.toHaveClass('bg-accent-solid');
+
+    // Bottom overflow indicator appears when scrollHeight > clientHeight and hides at bottom
+    const scrollArea = screen.getByTestId('modal-scroll-area');
+    Object.defineProperty(scrollArea, 'clientHeight', { value: 300, configurable: true });
+    Object.defineProperty(scrollArea, 'scrollHeight', { value: 600, configurable: true });
+    Object.defineProperty(scrollArea, 'scrollTop', {
+      value: 0,
+      writable: true,
+      configurable: true,
+    });
+    fireEvent.scroll(scrollArea);
+    expect(screen.getByTestId('modal-scroll-overflow-indicator')).toBeInTheDocument();
+
+    scrollArea.scrollTop = 300;
+    fireEvent.scroll(scrollArea);
+    expect(screen.queryByTestId('modal-scroll-overflow-indicator')).not.toBeInTheDocument();
+
     await user.click(footerClose);
     expect(onClose).toHaveBeenCalledTimes(1);
 

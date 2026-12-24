@@ -3,7 +3,13 @@ import type { Repository } from '../../types';
 import { logger } from '../../services/logger';
 import { mapPool } from '../../services/githubListsApi';
 import { matchesCategory } from '../../utils/categoryUtils';
-import type { AppStoreSlice } from '../types';
+import type { AppStoreSlice, AppStoreState } from '../types';
+
+export interface StarSyncProgress {
+  phase: 'stars' | 'lists';
+  page: number;
+  fetchedCount: number;
+}
 import { initialSearchFilters } from '../schema';
 import { getAllCategories } from '../helpers/categoryHelpers';
 import {
@@ -167,8 +173,14 @@ export const createRepositorySlice: AppStoreSlice<
     | 'exitSimilarView'
     | 'setSearchFilters'
     | 'setSearchResults'
-  >
+  > & {
+    starSyncProgress: StarSyncProgress | null;
+    setStarSyncProgress: (progress: StarSyncProgress | null) => void;
+  }
 > = (set, get) => ({
+  starSyncProgress: null,
+  setStarSyncProgress: (starSyncProgress) =>
+    set({ starSyncProgress } as unknown as Partial<AppStoreState>),
   // Repository actions
   setRepositories: (repositories, options) =>
     set((state) => {
@@ -308,7 +320,12 @@ export const createRepositorySlice: AppStoreSlice<
       };
     }),
   setLoading: (isLoading) => set({ isLoading }),
-  setSyncingStars: (isSyncingStars) => set({ isSyncingStars }),
+  setSyncingStars: (isSyncingStars) =>
+    set(
+      (isSyncingStars
+        ? { isSyncingStars }
+        : { isSyncingStars, starSyncProgress: null }) as unknown as Partial<AppStoreState>,
+    ),
   setLastSync: (lastSync) => set({ lastSync }),
   setSyncMode: (syncMode) => set({ syncMode }),
   resetListsPush: () =>

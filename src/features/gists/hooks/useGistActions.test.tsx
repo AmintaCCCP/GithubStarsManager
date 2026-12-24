@@ -542,7 +542,7 @@ describe('useGistActions AI search', () => {
     const { result } = renderHook(() => useGistActions());
     const onReranked = vi.fn();
 
-    let searchPromise: Promise<void>;
+    let searchPromise: Promise<boolean>;
     await act(async () => {
       searchPromise = result.current.aiSearch('query', [gist], onReranked);
       await Promise.resolve();
@@ -576,6 +576,23 @@ describe('useGistActions AI search', () => {
     expect(mocks.toast).toHaveBeenCalledWith('AI 搜索失败，已降级为关键词筛选结果。', 'warning');
     expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: 'docker' });
     expect(onReranked).not.toHaveBeenCalled();
+  });
+
+  it('notifies user and returns false without calling onReranked when AI config is missing', async () => {
+    storeState.aiConfigs = [];
+    (storeState as { activeAIConfig: string | null }).activeAIConfig = null;
+    const { result } = renderHook(() => useGistActions());
+    const onReranked = vi.fn();
+
+    let ranAi = true;
+    await act(async () => {
+      ranAi = await result.current.aiSearch('docker', [gist], onReranked);
+    });
+
+    expect(ranAi).toBe(false);
+    expect(onReranked).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith('请先在设置中配置AI服务。', 'info');
+    expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: 'docker' });
   });
 });
 

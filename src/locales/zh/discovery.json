@@ -29,7 +29,9 @@
     "feed-type-json": "JSON 订阅",
     "detected-as-rss": "已自动识别为 RSS / Atom 订阅",
     "detected-as-json": "已自动识别为 JSON 订阅",
-    "show-json-example": "JSON 格式示例"
+    "show-json-example": "JSON 格式示例",
+    "view-json-example": "查看 JSON 格式示例",
+    "hide-json-example": "收起 JSON 格式示例"
   },
   "discoverySidebar": {
     "just-now": "刚刚",

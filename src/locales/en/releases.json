@@ -27,7 +27,9 @@
     "risk-active-workflows": "Active workflows",
     "risk-archived": "Archived",
     "compare-changes": "Compare on GitHub",
-    "retry-check": "Retry check"
+    "retry-check": "Retry check",
+    "workflows-load-failed": "Failed to load workflows",
+    "retry-workflows": "Retry"
   },
   "forkTimeline": {
     "personal-account": "Personal account",
@@ -248,7 +250,13 @@
     "unsubscribe-source": "Unsubscribe {{repo}}",
     "search-sources": "Search sources",
     "search-source-repositories": "Search repositories…",
-    "no-matching-source-repositories": "No matching source repositories"
+    "no-matching-source-repositories": "No matching source repositories",
+    "mark-all-read-count": "Mark all read ({{count}})",
+    "mark-filtered-read": "Mark filtered read ({{count}})",
+    "mark-all-read-menu-item": "Mark all as read ({{count}})",
+    "mark-read-scope-menu": "More mark-as-read options",
+    "mark-filtered-read-hint": "Only affects current filtered results",
+    "mark-all-read-hint": "Clears all subscribed repositories"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "This release has no downloadable assets.",
@@ -320,7 +328,15 @@
     "v1-is-not-in-any-release-source-confirming-will": "\"{{v1}}\" is not in any release source. Confirming will only remove locally cached releases.",
     "v1-comes-from-multiple-release-sources-v2-confir": "\"{{v1}}\" comes from multiple release sources: {{v2}}. Confirming will unsubscribe it from all of these sources.",
     "releases-updated_one": ", {{count}} release updated",
-    "releases-updated_other": ", {{count}} releases updated"
+    "releases-updated_other": ", {{count}} releases updated",
+    "filtered-marked-as-read_one": "Marked {{count}} filtered release as read",
+    "filtered-marked-as-read_other": "Marked {{count}} filtered releases as read",
+    "all-marked-as-read-count_one": "Marked {{count}} unread release as read",
+    "all-marked-as-read-count_other": "Marked all {{count}} unread releases as read",
+    "undo": "Undo",
+    "undo-mark-read-success": "Undid batch mark as read",
+    "undo-mark-read-failed": "Failed to undo batch mark as read",
+    "failed-to-mark-filtered-as-read": "Failed to mark filtered releases as read"
   },
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "Synced {{v1}} Watch repositories.",

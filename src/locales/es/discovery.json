@@ -29,7 +29,9 @@
     "feed-type-json": "Feed JSON",
     "detected-as-rss": "Detectado automáticamente como feed RSS / Atom",
     "detected-as-json": "Detectado automáticamente como feed JSON",
-    "show-json-example": "Ejemplo de formato JSON"
+    "show-json-example": "Ejemplo de formato JSON",
+    "view-json-example": "Ver ejemplo de formato JSON",
+    "hide-json-example": "Ocultar ejemplo de formato JSON"
   },
   "discoverySidebar": {
     "just-now": "justo",
