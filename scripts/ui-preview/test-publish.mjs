@@ -10,9 +10,7 @@ let failures = 0;
 const check = (name, actual, expected) => {
   if (actual !== expected) {
     failures += 1;
-    console.error(
-      `FAIL ${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
-    );
+    console.error(`FAIL ${name}`);
   } else {
     console.log(`ok   ${name}`);
   }
