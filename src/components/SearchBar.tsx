@@ -65,6 +65,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Alert } from './ui/alert';
 import { Button } from './ui/button';
 import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
+import { LiveStatusRegion } from './ui/live-status-region';
+import { composeAccessibleName } from '../utils/accessibleName';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -362,71 +364,80 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
 
       {analysisActions &&
         (aiConfigStatus.isConfigured ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                disabled={analysisActions.isLoading}
-                aria-label={t('repositories:repositoryList.ai-analysis-actions')}
-                className="h-control w-auto min-w-28 justify-between gap-1.5 rounded-md px-2.5 text-label font-medium shadow-elev-0"
-              >
-                {analysisActions.isLoading && analysisActions.isPaused ? (
-                  <Pause className="size-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Bot className="size-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>
-                  {analysisActions.isLoading
-                    ? analysisActions.isPaused
-                      ? t('repositories:repositoryList.paused-v1-v2', {
-                          v1: analysisActions.progress.current,
-                          v2: analysisActions.progress.total,
-                        })
-                      : t('repositories:repositoryList.analyzing-v1-v2', {
-                          v1: analysisActions.progress.current,
-                          v2: analysisActions.progress.total,
-                        })
-                    : t('repositories:repositoryList.ai-analysis')}
-                </span>
-                <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem
-                disabled={analysisActions.isLoading || analysisActions.totalCount === 0}
-                onSelect={() => analysisActions.onAnalyze(false)}
-              >
-                {t('repositories:repositoryList.analyze-all-v1', {
-                  v1: analysisActions.totalCount,
-                })}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={analysisActions.isLoading || analysisActions.unanalyzedCount === 0}
-                onSelect={() => analysisActions.onAnalyze(true)}
-              >
-                {t('repositories:repositoryList.analyze-unanalyzed-unanalyzedcount', {
-                  unanalyzedCount: analysisActions.unanalyzedCount,
-                })}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={analysisActions.isLoading || analysisActions.failedCount === 0}
-                onSelect={() => analysisActions.onAnalyze(false, true)}
-              >
-                {t('repositories:repositoryList.re-analyze-failed-failedcount', {
-                  failedCount: analysisActions.failedCount,
-                })}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          (() => {
+            const aiAnalysisLabel = analysisActions.isLoading
+              ? analysisActions.isPaused
+                ? t('repositories:repositoryList.paused-v1-v2', {
+                    v1: analysisActions.progress.current,
+                    v2: analysisActions.progress.total,
+                  })
+                : t('repositories:repositoryList.analyzing-v1-v2', {
+                    v1: analysisActions.progress.current,
+                    v2: analysisActions.progress.total,
+                  })
+              : t('repositories:repositoryList.ai-analysis');
+            return (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    disabled={analysisActions.isLoading}
+                    aria-label={composeAccessibleName(
+                      aiAnalysisLabel,
+                      t('repositories:repositoryList.ai-analysis-actions'),
+                    )}
+                    className="h-control w-auto min-w-28 justify-between gap-1.5 rounded-md px-2.5 text-label font-medium shadow-elev-0"
+                  >
+                    {analysisActions.isLoading && analysisActions.isPaused ? (
+                      <Pause className="size-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Bot className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{aiAnalysisLabel}</span>
+                    <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem
+                    disabled={analysisActions.isLoading || analysisActions.totalCount === 0}
+                    onSelect={() => analysisActions.onAnalyze(false)}
+                  >
+                    {t('repositories:repositoryList.analyze-all-v1', {
+                      v1: analysisActions.totalCount,
+                    })}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={analysisActions.isLoading || analysisActions.unanalyzedCount === 0}
+                    onSelect={() => analysisActions.onAnalyze(true)}
+                  >
+                    {t('repositories:repositoryList.analyze-unanalyzed-unanalyzedcount', {
+                      unanalyzedCount: analysisActions.unanalyzedCount,
+                    })}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={analysisActions.isLoading || analysisActions.failedCount === 0}
+                    onSelect={() => analysisActions.onAnalyze(false, true)}
+                  >
+                    {t('repositories:repositoryList.re-analyze-failed-failedcount', {
+                      failedCount: analysisActions.failedCount,
+                    })}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            );
+          })()
         ) : (
           <AISetupPopover reason={aiConfigStatus.reason} align="end">
             <Button
               type="button"
               variant="primary"
               size="md"
-              aria-label={t('repositories:repositoryList.ai-analysis-actions')}
+              aria-label={composeAccessibleName(
+                t('repositories:repositoryList.ai-analysis'),
+                t('repositories:repositoryList.ai-analysis-actions'),
+              )}
               className="h-control w-auto min-w-28 justify-between gap-1.5 rounded-md px-2.5 text-label font-medium shadow-elev-0"
             >
               <Bot className="size-3.5 shrink-0" aria-hidden="true" />
@@ -695,6 +706,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const [searchHistory, setSearchHistory] = useState<string[]>(loadSearchHistory);
   const [showSearchHistory, setShowSearchHistory] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeOptionIndex, setActiveOptionIndex] = useState(-1);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchDropdownRef = useRef<HTMLDivElement>(null);
   const filterChipBaseClass =
@@ -760,7 +772,35 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       .slice(0, 5);
   }, [showSuggestions, searchQuery, searchSuggestions]);
 
+  const isHistoryVisible = showSearchHistory && searchHistory.length > 0;
   const isSuggestionsVisible = showSuggestions && filteredSuggestions.length > 0;
+  const isPopupOpen = isHistoryVisible || isSuggestionsVisible;
+  const activeListboxId = isHistoryVisible
+    ? 'search-history-listbox'
+    : isSuggestionsVisible
+      ? 'search-suggestions-listbox'
+      : undefined;
+  const activeOptions = isHistoryVisible
+    ? searchHistory
+    : isSuggestionsVisible
+      ? filteredSuggestions
+      : EMPTY_STRING_ARRAY;
+  const activeOptionPrefix = isHistoryVisible
+    ? 'search-history-option'
+    : 'search-suggestion-option';
+  const activeDescendantId =
+    isPopupOpen && activeOptionIndex >= 0 && activeOptionIndex < activeOptions.length
+      ? `${activeOptionPrefix}-${activeOptionIndex}`
+      : undefined;
+
+  useEffect(() => {
+    setActiveOptionIndex(-1);
+  }, [isPopupOpen, activeListboxId, searchQuery]);
+
+  useEffect(() => {
+    if (!activeDescendantId) return;
+    document.getElementById(activeDescendantId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeDescendantId]);
 
   const realTimeDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasRealTimeResultsRef = useRef(false);
@@ -1178,83 +1218,85 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   };
 
   const handleHistoryItemClick = (historyQuery: string) => {
+    setActiveOptionIndex(-1);
     setSearchQuery(historyQuery);
     runUnifiedTextSearch(historyQuery, { closeDropdowns: true });
   };
 
   const handleSuggestionClick = (suggestion: string) => {
+    setActiveOptionIndex(-1);
     setSearchQuery(suggestion);
     runUnifiedTextSearch(suggestion, { addToHistory: true, closeDropdowns: true });
   };
 
   const clearSearchHistory = () => {
+    setActiveOptionIndex(-1);
     setSearchHistory([]);
     localStorage.removeItem(scopedKey('github-stars-search-history'));
     setShowSearchHistory(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    const dropdownOpen = showSearchHistory || isSuggestionsVisible;
-
-    // Escape first dismisses the open dropdown without firing the global
-    // "clear search" shortcut; a second Escape (dropdown closed) clears the query.
-    if (e.key === 'Escape' && dropdownOpen) {
-      e.preventDefault();
-      e.stopPropagation();
-      setShowSearchHistory(false);
-      setShowSuggestions(false);
+    if (e.nativeEvent.isComposing || isComposing) {
       return;
     }
 
-    // Arrow keys move focus into and across the option buttons (roving focus).
-    if (
-      dropdownOpen &&
-      (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
-      !e.nativeEvent.isComposing
-    ) {
+    // Escape first dismisses the open listbox without firing the global
+    // "clear search" shortcut; a second Escape (listbox closed) clears the query.
+    if (e.key === 'Escape' && isPopupOpen) {
       e.preventDefault();
-      focusSearchOption(e.key === 'ArrowDown' ? 0 : -1);
+      e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation?.();
+      setShowSearchHistory(false);
+      setShowSuggestions(false);
+      setActiveOptionIndex(-1);
+      return;
     }
 
-    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+    // Manage active option via aria-activedescendant while keeping DOM focus on the combobox input.
+    if (isPopupOpen && activeOptions.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveOptionIndex((prev) => (prev < 0 ? 0 : (prev + 1) % activeOptions.length));
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveOptionIndex((prev) =>
+          prev < 0
+            ? activeOptions.length - 1
+            : (prev - 1 + activeOptions.length) % activeOptions.length,
+        );
+        return;
+      }
+      if (activeOptionIndex >= 0 && e.key === 'Home') {
+        e.preventDefault();
+        setActiveOptionIndex(0);
+        return;
+      }
+      if (activeOptionIndex >= 0 && e.key === 'End') {
+        e.preventDefault();
+        setActiveOptionIndex(activeOptions.length - 1);
+        return;
+      }
+      if (e.key === 'Enter' && activeOptionIndex >= 0 && activeOptionIndex < activeOptions.length) {
+        e.preventDefault();
+        const selectedOption = activeOptions[activeOptionIndex];
+        if (isHistoryVisible) {
+          handleHistoryItemClick(selectedOption);
+        } else {
+          handleSuggestionClick(selectedOption);
+        }
+        return;
+      }
+    }
+
+    if (e.key === 'Enter') {
       if (e.shiftKey) {
         void handleAISearch();
       } else {
         runUnifiedTextSearch(searchQuery, { addToHistory: true, closeDropdowns: true });
       }
-    }
-  };
-
-  // 焦点漫游：ArrowDown/ArrowUp 在搜索历史/建议项之间移动。index 为负时从
-  // 末尾开始计数，-1 即最后一项，使输入框内按 ArrowUp 直达最后一项。
-  const focusSearchOption = (index: number) => {
-    const options = searchDropdownRef.current?.querySelectorAll<HTMLButtonElement>(
-      'button[data-search-option]',
-    );
-    if (!options || options.length === 0) return;
-    const resolved = index < 0 ? options.length + index : index;
-    options[Math.min(resolved, options.length - 1)]?.focus();
-  };
-
-  const handleSearchOptionKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      e.stopPropagation();
-      const options = searchDropdownRef.current?.querySelectorAll<HTMLButtonElement>(
-        'button[data-search-option]',
-      );
-      if (!options || options.length === 0) return;
-      const delta = e.key === 'ArrowDown' ? 1 : -1;
-      const next = (index + delta + options.length) % options.length;
-      options[next]?.focus();
-      return;
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      setShowSearchHistory(false);
-      setShowSuggestions(false);
-      searchInputRef.current?.focus();
     }
   };
 
@@ -1371,14 +1413,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     searchQuery && (isRealTimeSearch || (searchFilters.query && !showSearchOutcomeBanner)),
   );
 
-  const searchHistoryDropdown = showSearchHistory && searchHistory.length > 0 && (
+  const searchHistoryDropdown = isHistoryVisible && (
     <div
       id="search-history-dropdown"
       ref={searchDropdownRef}
       className="popover-styled motion-popover absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto p-1"
     >
       <div className="flex items-center justify-between border-b border-subtle px-2 py-1.5">
-        <span className="text-label-sm font-medium text-tertiary">
+        <span id="search-history-listbox-label" className="text-label-sm font-medium text-tertiary">
           {t('searchBar.search-history')}
         </span>
         <Button
@@ -1391,21 +1433,33 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           {t('searchBar.clear')}
         </Button>
       </div>
-      <div className="pt-1">
-        {searchHistory.map((historyQuery, index) => (
-          <Button
-            type="button"
-            variant="ghost"
-            key={index}
-            data-search-option
-            onClick={() => handleHistoryItemClick(historyQuery)}
-            onKeyDown={(e) => handleSearchOptionKeyDown(e, index)}
-            className="flex min-h-row-menu w-full items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover"
-          >
-            <Search className="size-3.5 shrink-0 text-tertiary" />
-            <span className="truncate">{historyQuery}</span>
-          </Button>
-        ))}
+      <div
+        id="search-history-listbox"
+        role="listbox"
+        aria-labelledby="search-history-listbox-label"
+        className="pt-1"
+      >
+        {searchHistory.map((historyQuery, index) => {
+          const isActive = activeOptionIndex === index;
+          return (
+            <div
+              key={`${historyQuery}-${index}`}
+              id={`search-history-option-${index}`}
+              role="option"
+              aria-selected={isActive}
+              data-search-option
+              onMouseEnter={() => setActiveOptionIndex(index)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleHistoryItemClick(historyQuery)}
+              className={`flex min-h-row-menu w-full cursor-pointer items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover ${
+                isActive ? 'bg-fill-selected' : ''
+              }`}
+            >
+              <Search className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+              <span className="truncate">{historyQuery}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -1417,27 +1471,42 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       className="popover-styled motion-popover absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto p-1"
     >
       <div className="border-b border-subtle px-2 py-1.5">
-        <span className="text-label-sm font-medium text-tertiary">
+        <span
+          id="search-suggestions-listbox-label"
+          className="text-label-sm font-medium text-tertiary"
+        >
           {t('searchBar.search-suggestions')}
         </span>
       </div>
-      <div className="pt-1">
-        {filteredSuggestions.map((suggestion, index) => (
-          <Button
-            type="button"
-            variant="ghost"
-            key={index}
-            data-search-option
-            onClick={() => handleSuggestionClick(suggestion)}
-            onKeyDown={(e) => handleSearchOptionKeyDown(e, index)}
-            className="flex min-h-row-menu w-full items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover"
-          >
-            <span className="flex size-3.5 items-center justify-center">
-              <span className="size-1.5 rounded-full bg-border-strong" />
-            </span>
-            <span className="truncate">{suggestion}</span>
-          </Button>
-        ))}
+      <div
+        id="search-suggestions-listbox"
+        role="listbox"
+        aria-labelledby="search-suggestions-listbox-label"
+        className="pt-1"
+      >
+        {filteredSuggestions.map((suggestion, index) => {
+          const isActive = activeOptionIndex === index;
+          return (
+            <div
+              key={`${suggestion}-${index}`}
+              id={`search-suggestion-option-${index}`}
+              role="option"
+              aria-selected={isActive}
+              data-search-option
+              onMouseEnter={() => setActiveOptionIndex(index)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleSuggestionClick(suggestion)}
+              className={`flex min-h-row-menu w-full cursor-pointer items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover ${
+                isActive ? 'bg-fill-selected' : ''
+              }`}
+            >
+              <span className="flex size-3.5 items-center justify-center" aria-hidden="true">
+                <span className="size-1.5 rounded-full bg-border-strong" />
+              </span>
+              <span className="truncate">{suggestion}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -1490,15 +1559,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           <Input
             ref={searchInputRef}
             type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-haspopup="listbox"
             aria-label={t('searchBar.search-repositories')}
-            aria-expanded={showSearchHistory || isSuggestionsVisible}
-            aria-controls={
-              showSearchHistory
-                ? 'search-history-dropdown'
-                : isSuggestionsVisible
-                  ? 'search-suggestions-dropdown'
-                  : undefined
-            }
+            aria-expanded={isPopupOpen}
+            aria-controls={activeListboxId}
+            aria-activedescendant={activeDescendantId}
             placeholder={t('searchBar.search-repositories')}
             value={searchQuery}
             onChange={handleInputChange}
@@ -1516,7 +1583,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   type="button"
                   onClick={handleClearSearch}
                   aria-label={t('searchBar.clear-search')}
-                  className="motion-press absolute right-1 top-1/2 -translate-y-1/2 inline-grid size-7 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="motion-press absolute right-1 top-1/2 -translate-y-1/2 inline-grid size-7 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
@@ -1798,15 +1865,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <Input
                 ref={searchInputRef}
                 type="text"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
                 aria-label={t('searchBar.search-repositories')}
-                aria-expanded={showSearchHistory || isSuggestionsVisible}
-                aria-controls={
-                  showSearchHistory
-                    ? 'search-history-dropdown'
-                    : isSuggestionsVisible
-                      ? 'search-suggestions-dropdown'
-                      : undefined
-                }
+                aria-expanded={isPopupOpen}
+                aria-controls={activeListboxId}
+                aria-activedescendant={activeDescendantId}
                 placeholder={repositoryT('searchBar.search-placeholder')}
                 value={searchQuery}
                 onChange={handleInputChange}
@@ -1824,7 +1889,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       type="button"
                       onClick={handleClearSearch}
                       aria-label={t('searchBar.clear-search')}
-                      className="motion-press absolute right-1 top-1/2 -translate-y-1/2 inline-grid size-6 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                      className="motion-press absolute right-1 top-1/2 -translate-y-1/2 inline-grid size-6 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <X className="size-3.5" aria-hidden="true" />
                     </button>
@@ -1890,6 +1955,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   {searchPhase}
                 </span>
               )}
+              <LiveStatusRegion message={isSearching && searchPhase ? searchPhase : ''} />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

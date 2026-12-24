@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectLabelInAccessibleName } from '../../test/accessibleNameHelpers';
 import { ColorPicker, type ColorPickerProps } from './ColorPicker';
 
 const PRESETS = [
@@ -104,8 +105,9 @@ describe('ColorPicker', () => {
       />,
     );
 
-    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    const trigger = screen.getByRole('button', { name: '#2563eb, Accent color' });
     expect(trigger).toHaveTextContent('#2563eb');
+    expectLabelInAccessibleName(trigger, '#2563eb');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     rerender(
@@ -118,6 +120,8 @@ describe('ColorPicker', () => {
       />,
     );
     expect(trigger).toHaveTextContent('Follow preset');
+    expect(trigger).toHaveAttribute('aria-label', 'Follow preset, Accent color');
+    expectLabelInAccessibleName(trigger, 'Follow preset');
 
     rerender(
       <ColorPicker
@@ -128,13 +132,15 @@ describe('ColorPicker', () => {
       />,
     );
     expect(trigger).toHaveTextContent('#1e293b');
+    expect(trigger).toHaveAttribute('aria-label', '#1e293b, Accent color');
+    expectLabelInAccessibleName(trigger, '#1e293b');
   });
 
   it('opens and closes the popover via trigger click and Escape key', async () => {
     const user = userEvent.setup();
     render(<ControlledColorPicker />);
 
-    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    const trigger = screen.getByRole('button', { name: /Accent color$/ });
     expect(screen.queryByRole('textbox', { name: 'Hex color' })).not.toBeInTheDocument();
 
     await user.click(trigger);
@@ -155,7 +161,7 @@ describe('ColorPicker', () => {
     const user = userEvent.setup();
     render(<ControlledColorPicker disabled />);
 
-    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    const trigger = screen.getByRole('button', { name: /Accent color$/ });
     expect(trigger).toBeDisabled();
 
     await user.click(trigger);
@@ -167,7 +173,7 @@ describe('ColorPicker', () => {
     const onChangeSpy = vi.fn();
     render(<ControlledColorPicker initialValue={null} onChangeSpy={onChangeSpy} />);
 
-    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: /Accent color$/ }));
 
     const bluePreset = screen.getByRole('button', { name: 'Blue (#2563eb)' });
     const emeraldPreset = screen.getByRole('button', { name: 'Emerald (#10b981)' });
@@ -180,7 +186,9 @@ describe('ColorPicker', () => {
     expect(emeraldPreset).toHaveAttribute('aria-pressed', 'true');
     expect(bluePreset).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('textbox', { name: 'Hex color' })).toHaveValue('#10b981');
-    expect(screen.getByRole('button', { name: 'Accent color' })).toHaveTextContent('#10b981');
+    expect(screen.getByRole('button', { name: '#10b981, Accent color' })).toHaveTextContent(
+      '#10b981',
+    );
   });
 
   it('accepts valid 6-digit hex with or without # and reverts invalid hex on blur', async () => {
@@ -188,7 +196,7 @@ describe('ColorPicker', () => {
     const onChangeSpy = vi.fn();
     render(<ControlledColorPicker initialValue="#2563eb" onChangeSpy={onChangeSpy} />);
 
-    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: /Accent color$/ }));
     const hexInput = screen.getByRole('textbox', { name: 'Hex color' });
 
     // Typing without # in uppercase commits normalized lowercase #rrggbb
@@ -226,7 +234,7 @@ describe('ColorPicker', () => {
       />,
     );
 
-    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    const trigger = screen.getByRole('button', { name: /Accent color$/ });
     await user.click(trigger);
 
     const hexInput = screen.getByRole('textbox', { name: 'Hex color' });
@@ -240,6 +248,7 @@ describe('ColorPicker', () => {
 
     expect(onResetSpy).toHaveBeenCalledTimes(1);
     expect(trigger).toHaveTextContent('Default');
+    expect(trigger).toHaveAttribute('aria-label', 'Default, Accent color');
     expect(hexInput).toHaveValue('#64748b');
   });
 
@@ -247,7 +256,7 @@ describe('ColorPicker', () => {
     const user = userEvent.setup();
     render(<ControlledColorPicker withReset={false} presets={[]} />);
 
-    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: /Accent color$/ }));
     expect(screen.queryByRole('button', { name: 'Follow preset' })).not.toBeInTheDocument();
   });
 
@@ -256,7 +265,7 @@ describe('ColorPicker', () => {
     const onChangeSpy = vi.fn();
     render(<ControlledColorPicker initialValue="#ff0000" onChangeSpy={onChangeSpy} />);
 
-    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: /Accent color$/ }));
 
     const pad = screen.getByRole('slider', { name: 'Saturation and brightness' });
     expect(pad).toHaveAttribute('aria-valuenow', '100');
@@ -297,7 +306,7 @@ describe('ColorPicker', () => {
     const onChangeSpy = vi.fn();
     render(<ControlledColorPicker initialValue="#ff0000" onChangeSpy={onChangeSpy} />);
 
-    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: /Accent color$/ }));
 
     const hueSlider = screen.getByRole('slider', { name: 'Hue' });
     const hueRectSpy = vi.spyOn(hueSlider, 'getBoundingClientRect').mockReturnValue(hueRect);
@@ -329,7 +338,7 @@ describe('ColorPicker', () => {
     const onChangeSpy = vi.fn();
 
     const { unmount } = render(<ControlledColorPicker onChangeSpy={onChangeSpy} />);
-    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: /Accent color$/ }));
     expect(
       screen.queryByRole('button', { name: 'Pick color from screen' }),
     ).not.toBeInTheDocument();
@@ -341,7 +350,7 @@ describe('ColorPicker', () => {
     });
 
     render(<ControlledColorPicker onChangeSpy={onChangeSpy} />);
-    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: /Accent color$/ }));
 
     const dropperBtn = screen.getByRole('button', { name: 'Pick color from screen' });
     await user.click(dropperBtn);
@@ -369,7 +378,7 @@ describe('ColorPicker', () => {
     });
 
     const { unmount } = render(<ControlledColorPicker onChangeSpy={onChangeSpy} />);
-    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: /Accent color$/ }));
     await user.click(screen.getByRole('button', { name: 'Pick color from screen' }));
 
     expect(capturedSignal).toBeInstanceOf(AbortSignal);
@@ -395,7 +404,7 @@ describe('ColorPicker', () => {
       />,
     );
 
-    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    const trigger = screen.getByRole('button', { name: /Accent color$/ });
     await user.click(trigger);
 
     const hexInput = screen.getByRole('textbox', { name: 'Hex color' });
@@ -444,7 +453,7 @@ describe('ColorPicker', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Couleur' }));
+    await user.click(screen.getByRole('button', { name: '#ff0000, Couleur' }));
     const pad = screen.getByRole('slider', { name: 'Saturation et luminosité' });
     expect(pad).toHaveAttribute('aria-roledescription', 'Sélecteur 2D');
     expect(pad).toHaveAttribute('aria-valuetext', 'S 100% / B 100%');
@@ -458,7 +467,7 @@ describe('ColorPicker', () => {
     const user = userEvent.setup();
     render(<ControlledColorPicker initialValue="#ffffff" />);
 
-    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: /Accent color$/ }));
     const hueSlider = screen.getByRole('slider', { name: 'Hue' });
     hueSlider.focus();
     await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
@@ -478,7 +487,7 @@ describe('ColorPicker', () => {
       />,
     );
 
-    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    const trigger = screen.getByRole('button', { name: /Accent color$/ });
     await user.click(trigger);
 
     const hexInput = screen.getByRole('textbox', { name: 'Hex color' });
@@ -504,7 +513,7 @@ describe('ColorPicker', () => {
       />,
     );
 
-    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    const trigger = screen.getByRole('button', { name: /Accent color$/ });
     await user.click(trigger);
 
     const hexInput = screen.getByRole('textbox', { name: 'Hex color' });

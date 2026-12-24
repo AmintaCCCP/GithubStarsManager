@@ -8,6 +8,8 @@ import { Badge } from '../ui/badge';
 import { Alert, AlertDescription } from '../ui/alert';
 import { Switch } from '../ui/switch';
 import { NumberInput } from '../ui/NumberInput';
+import { LiveStatusRegion, useProgressMilestoneAnnouncement } from '../ui/live-status-region';
+import { ProgressBar } from '../ui/progress-bar';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
 import React, { useState } from 'react';
 import {
@@ -498,6 +500,24 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     }
   }
 
+  const indexingPhaseLabel =
+    phase === 'readme'
+      ? t('vectorSearchSettings.fetching-readme')
+      : phase === 'embedding'
+        ? t('vectorSearchSettings.generating-embeddings')
+        : phase === 'uploading'
+          ? t('vectorSearchSettings.uploading-vectors')
+          : t('vectorSearchSettings.preparing');
+  const indexingProgressPercent = phaseTotal > 0 ? Math.round((phaseDone / phaseTotal) * 100) : 0;
+  const indexingProgressAnnouncement = useProgressMilestoneAnnouncement({
+    active: isIndexing && phaseTotal > 0,
+    current: phaseDone,
+    total: phaseTotal,
+    phase: indexingPhaseLabel,
+    formatMessage: ({ current, total, percent, phase: activePhase }) =>
+      `${activePhase || t('vectorSearchSettings.preparing')} ${current}/${total} (${percent}%)`,
+  });
+
   return (
     <SettingsPageStack>
       <SettingsSection
@@ -610,26 +630,24 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               <SettingsDivider />
               <div className="space-y-2 px-3.5 py-3">
                 <div className="flex justify-between text-label-sm text-secondary">
-                  <span>
-                    {phase === 'readme' && t('vectorSearchSettings.fetching-readme')}
-                    {phase === 'embedding' && t('vectorSearchSettings.generating-embeddings')}
-                    {phase === 'uploading' && t('vectorSearchSettings.uploading-vectors')}
-                    {!phase && t('vectorSearchSettings.preparing')}
-                  </span>
+                  <span>{indexingPhaseLabel}</span>
                   <span className="tabular-nums text-tertiary">
-                    {phaseDone}/{phaseTotal} ({Math.round((phaseDone / phaseTotal) * 100)}%)
+                    {phaseDone}/{phaseTotal} ({indexingProgressPercent}%)
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill-hover">
-                  <div
-                    className="h-full w-full origin-left bg-accent-solid transition-transform duration-200"
-                    style={{ transform: `scaleX(${phaseDone / phaseTotal})` }}
-                  />
-                </div>
+                <ProgressBar
+                  value={phaseDone}
+                  max={phaseTotal}
+                  mode="scale"
+                  ariaLabel={indexingPhaseLabel}
+                  ariaValueText={`${indexingPhaseLabel} ${phaseDone}/${phaseTotal} (${indexingProgressPercent}%)`}
+                />
               </div>
             </>
           )}
         </SettingsCard>
+
+        <LiveStatusRegion message={indexingProgressAnnouncement} />
 
         {indexResult && (
           <Alert
