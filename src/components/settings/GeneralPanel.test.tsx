@@ -80,9 +80,9 @@ describe('GeneralPanel', () => {
     };
 
     render(
-      <SettingsDirtyContext.Provider value={{ registerDirtyState }}>
+      <SettingsDirtyContext value={{ registerDirtyState }}>
         <GeneralPanel t={t} />
-      </SettingsDirtyContext.Provider>,
+      </SettingsDirtyContext>,
     );
 
     expect(holder.current?.isDirty).toBe(false);

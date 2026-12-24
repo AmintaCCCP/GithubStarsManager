@@ -21,6 +21,7 @@ import {
   SettingsPageStack,
   SettingsSection,
 } from '../SettingsPrimitives';
+import { DataOverviewSection } from './DataStatSharedViews';
 import type { DataStatItem, ExportData, ExportItemOption, ImportPreviewState } from './types';
 
 interface DataBackupSubPanelProps {
@@ -112,25 +113,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
 
   return (
     <SettingsPageStack>
-      {!hideOverview && (
-        <SettingsSection title={t('dataManagementPanel.data-overview')}>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {dataStats.map((stat) => (
-              <SettingsCard key={stat.key} className="flex items-center gap-3 px-3.5 py-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary [&_svg]:size-4">
-                  {stat.icon}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-label-sm text-secondary">{stat.label}</p>
-                  <p className="text-title font-semibold text-foreground tabular-nums">
-                    {stat.count}
-                  </p>
-                </div>
-              </SettingsCard>
-            ))}
-          </div>
-        </SettingsSection>
-      )}
+      {!hideOverview && <DataOverviewSection t={t} dataStats={dataStats} />}
 
       <SettingsSection title={t('dataManagementPanel.data-export-import')}>
         {!hideIncludeKeysToggle && <IncludeKeysToggle t={t} />}

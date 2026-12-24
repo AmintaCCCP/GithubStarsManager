@@ -1,5 +1,5 @@
 import React from 'react';
-import { CircleCheckBig, Trash2 } from 'lucide-react';
+import { CircleCheckBig } from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { Button } from '../../ui/button';
 import {
@@ -10,6 +10,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '../SettingsPrimitives';
+import { DataStatDeleteCard } from './DataStatSharedViews';
 import type { DataCleanupSuggestion, DataStatItem, DeleteOperation } from './types';
 
 interface CacheCleanupSubPanelProps {
@@ -67,40 +68,7 @@ export const CacheCleanupSubPanel: React.FC<CacheCleanupSubPanelProps> = ({
     </SettingsSection>
 
     <SettingsSection title={t('dataManagementPanel.cache-storage-section')}>
-      <SettingsCard>
-        {cacheStats.map((stat, index) => (
-          <React.Fragment key={stat.key}>
-            {index > 0 && <SettingsDivider />}
-            <SettingsRow
-              icon={stat.icon}
-              title={stat.label}
-              badge={
-                <span className="text-label-sm text-tertiary tabular-nums">
-                  {stat.count} {t('dataManagementPanel.records')}
-                </span>
-              }
-              description={stat.description}
-              align="start"
-              controlLayout="stack-on-mobile"
-            >
-              <Button
-                type="button"
-                variant="danger"
-                size="sm"
-                onClick={() => onRequestDelete(stat.key)}
-                disabled={
-                  stat.key !== 'discoveryData' &&
-                  stat.key !== 'releaseSummaryCache' &&
-                  stat.count === 0
-                }
-              >
-                <Trash2 className="size-3.5" />
-                <span>{t('dataManagementPanel.delete')}</span>
-              </Button>
-            </SettingsRow>
-          </React.Fragment>
-        ))}
-      </SettingsCard>
+      <DataStatDeleteCard t={t} stats={cacheStats} onRequestDelete={onRequestDelete} />
     </SettingsSection>
   </SettingsPageStack>
 );

@@ -241,25 +241,25 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
 
     const repo = makeRepo({ archived: false, topics: ['llm'] });
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <DialogProvider>
           <TooltipProvider>
             <SubscriptionRepoCard repo={repo} />
           </TooltipProvider>
         </DialogProvider>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     await user.click(screen.getByRole('button', { name: '添加Star' }));
     // Navigate away while star() is still pending
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <DialogProvider>
           <TooltipProvider>
             <SubscriptionRepoCard repo={repo} />
           </TooltipProvider>
         </DialogProvider>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     await act(async () => {
@@ -270,26 +270,26 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
 
     // Re-activate view, star to open popover, then deactivate view
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <DialogProvider>
           <TooltipProvider>
             <SubscriptionRepoCard repo={repo} />
           </TooltipProvider>
         </DialogProvider>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
     mocks.actions.star.mockResolvedValueOnce(true);
     await user.click(screen.getByRole('button', { name: '添加Star' }));
     expect(await screen.findByText('整理新收藏')).toBeInTheDocument();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <DialogProvider>
           <TooltipProvider>
             <SubscriptionRepoCard repo={repo} />
           </TooltipProvider>
         </DialogProvider>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
     expect(screen.queryByText('整理新收藏')).not.toBeInTheDocument();
   });

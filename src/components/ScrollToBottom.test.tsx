@@ -84,18 +84,18 @@ describe('ScrollToBottom', () => {
     const ref: React.RefObject<HTMLElement | null> = { current: container };
 
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <ScrollToBottom scrollContainerRef={ref} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
     expect(
       screen.getByRole('button', { name: /scroll to bottom|滚动到底部/i }),
     ).toBeInTheDocument();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <ScrollToBottom scrollContainerRef={ref} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
     expect(
       screen.queryByRole('button', { name: /scroll to bottom|滚动到底部/i }),

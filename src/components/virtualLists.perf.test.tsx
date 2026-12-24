@@ -300,11 +300,11 @@ describe('Virtual list & shared observer performance regressions', () => {
 
       const { container, rerender } = render(
         <Wrapper>
-          <KeepAliveViewActiveContext.Provider value={true}>
+          <KeepAliveViewActiveContext value={true}>
             <Profiler id="repo-list-keepalive" onRender={onRender}>
               <RepositoryList repositories={repos} selectedCategory="all" />
             </Profiler>
-          </KeepAliveViewActiveContext.Provider>
+          </KeepAliveViewActiveContext>
         </Wrapper>,
       );
 
@@ -313,11 +313,11 @@ describe('Virtual list & shared observer performance regressions', () => {
       // Hide view via KeepAliveViewActiveContext
       rerender(
         <Wrapper>
-          <KeepAliveViewActiveContext.Provider value={false}>
+          <KeepAliveViewActiveContext value={false}>
             <Profiler id="repo-list-keepalive" onRender={onRender}>
               <RepositoryList repositories={repos} selectedCategory="all" />
             </Profiler>
-          </KeepAliveViewActiveContext.Provider>
+          </KeepAliveViewActiveContext>
         </Wrapper>,
       );
 
@@ -337,11 +337,11 @@ describe('Virtual list & shared observer performance regressions', () => {
       currentScrollY = 1200;
       rerender(
         <Wrapper>
-          <KeepAliveViewActiveContext.Provider value={true}>
+          <KeepAliveViewActiveContext value={true}>
             <Profiler id="repo-list-keepalive" onRender={onRender}>
               <RepositoryList repositories={repos} selectedCategory="all" />
             </Profiler>
-          </KeepAliveViewActiveContext.Provider>
+          </KeepAliveViewActiveContext>
         </Wrapper>,
       );
 
@@ -378,11 +378,11 @@ describe('Virtual list & shared observer performance regressions', () => {
 
       const { container, rerender } = render(
         <Wrapper>
-          <KeepAliveViewActiveContext.Provider value={true}>
+          <KeepAliveViewActiveContext value={true}>
             <Profiler id="gist-view-keepalive" onRender={onRender}>
               <GistView />
             </Profiler>
-          </KeepAliveViewActiveContext.Provider>
+          </KeepAliveViewActiveContext>
         </Wrapper>,
       );
 
@@ -391,11 +391,11 @@ describe('Virtual list & shared observer performance regressions', () => {
       // Hide view via KeepAliveViewActiveContext
       rerender(
         <Wrapper>
-          <KeepAliveViewActiveContext.Provider value={false}>
+          <KeepAliveViewActiveContext value={false}>
             <Profiler id="gist-view-keepalive" onRender={onRender}>
               <GistView />
             </Profiler>
-          </KeepAliveViewActiveContext.Provider>
+          </KeepAliveViewActiveContext>
         </Wrapper>,
       );
 
@@ -417,11 +417,11 @@ describe('Virtual list & shared observer performance regressions', () => {
       currentScrollY = 800;
       rerender(
         <Wrapper>
-          <KeepAliveViewActiveContext.Provider value={true}>
+          <KeepAliveViewActiveContext value={true}>
             <Profiler id="gist-view-keepalive" onRender={onRender}>
               <GistView />
             </Profiler>
-          </KeepAliveViewActiveContext.Provider>
+          </KeepAliveViewActiveContext>
         </Wrapper>,
       );
 

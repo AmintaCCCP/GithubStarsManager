@@ -73,7 +73,7 @@ describe('NetworkPanel', () => {
 
     let registered: SettingsDirtyRegistration | null = null;
     render(
-      <SettingsDirtyContext.Provider
+      <SettingsDirtyContext
         value={{
           registerDirtyState: (entry) => {
             registered = entry;
@@ -81,7 +81,7 @@ describe('NetworkPanel', () => {
         }}
       >
         <NetworkPanel t={makeT('en', 'app')} />
-      </SettingsDirtyContext.Provider>,
+      </SettingsDirtyContext>,
     );
 
     const saveButton = screen.getByRole('button', { name: 'Save' });

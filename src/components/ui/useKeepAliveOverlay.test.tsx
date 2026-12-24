@@ -1,8 +1,12 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { KeepAliveViewActiveContext } from '../../hooks/useKeepAliveViewActive';
-import { useKeepAliveCloseAutoFocus, useKeepAliveOverlayOpen } from './useKeepAliveOverlay';
+import {
+  useKeepAliveCloseAutoFocus,
+  useKeepAliveDismissibleOverlay,
+  useKeepAliveOverlayOpen,
+} from './useKeepAliveOverlay';
 
 const createWrapper = (isActive: boolean) => {
   return ({ children }: { children: ReactNode }) => (
@@ -115,5 +119,108 @@ describe('useKeepAliveCloseAutoFocus', () => {
     result.current(inactiveEvent);
     expect(inactiveEvent.defaultPrevented).toBe(true);
     expect(onCloseAutoFocus).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useKeepAliveDismissibleOverlay', () => {
+  it('initializes uncontrolled open state from defaultOpen and updates via onOpenChange when active', () => {
+    const onOpenChange = vi.fn();
+    const { result } = renderHook(
+      () => useKeepAliveDismissibleOverlay({ defaultOpen: true, onOpenChange }),
+      { wrapper: createWrapper(true) },
+    );
+
+    expect(result.current.open).toBe(true);
+
+    act(() => {
+      result.current.onOpenChange(false);
+    });
+    expect(result.current.open).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    act(() => {
+      result.current.onOpenChange(true);
+    });
+    expect(result.current.open).toBe(true);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it('defaults uncontrolled open state to false when defaultOpen is omitted', () => {
+    const { result } = renderHook(() => useKeepAliveDismissibleOverlay({}), {
+      wrapper: createWrapper(true),
+    });
+    expect(result.current.open).toBe(false);
+  });
+
+  it('resets uncontrolled open state when view becomes inactive and stays closed on reactivation', () => {
+    let isActive = true;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <KeepAliveViewActiveContext value={isActive}>{children}</KeepAliveViewActiveContext>
+    );
+
+    const { result, rerender } = renderHook(
+      () => useKeepAliveDismissibleOverlay({ defaultOpen: true }),
+      { wrapper },
+    );
+
+    expect(result.current.open).toBe(true);
+
+    isActive = false;
+    rerender();
+    expect(result.current.open).toBe(false);
+
+    isActive = true;
+    rerender();
+    expect(result.current.open).toBe(false);
+  });
+
+  it('suspends controlled open state while inactive and restores it when reactivated', () => {
+    let isActive = true;
+    const onOpenChange = vi.fn();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <KeepAliveViewActiveContext value={isActive}>{children}</KeepAliveViewActiveContext>
+    );
+
+    const { result, rerender } = renderHook(
+      ({ open }: { open: boolean }) => useKeepAliveDismissibleOverlay({ open, onOpenChange }),
+      {
+        initialProps: { open: true },
+        wrapper,
+      },
+    );
+
+    expect(result.current.open).toBe(true);
+
+    isActive = false;
+    rerender({ open: true });
+    expect(result.current.open).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    isActive = true;
+    rerender({ open: true });
+    expect(result.current.open).toBe(true);
+
+    rerender({ open: false });
+    expect(result.current.open).toBe(false);
+  });
+
+  it('blocks opening while inactive but still allows closing callbacks', () => {
+    const onOpenChange = vi.fn();
+    const { result } = renderHook(() => useKeepAliveDismissibleOverlay({ onOpenChange }), {
+      wrapper: createWrapper(false),
+    });
+
+    act(() => {
+      result.current.onOpenChange(true);
+    });
+    expect(result.current.open).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.onOpenChange(false);
+    });
+    expect(result.current.open).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

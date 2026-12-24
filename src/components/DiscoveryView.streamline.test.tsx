@@ -231,13 +231,13 @@ const createActionsState = (overrides: Record<string, unknown> = {}) => ({
 
 const renderView = (actionsState: Record<string, unknown>, active = true) =>
   render(
-    <KeepAliveContext.Provider value={active}>
-      <ActionsContext.Provider value={actionsState}>
+    <KeepAliveContext value={active}>
+      <ActionsContext value={actionsState}>
         <TooltipProvider>
           <DiscoveryView />
         </TooltipProvider>
-      </ActionsContext.Provider>
-    </KeepAliveContext.Provider>,
+      </ActionsContext>
+    </KeepAliveContext>,
   );
 
 describe('DiscoveryView streamlined UX', () => {
@@ -374,8 +374,8 @@ describe('DiscoveryView streamlined UX', () => {
     expect(mocks.handleAbortAnalysis).toHaveBeenCalledTimes(1);
 
     rerender(
-      <KeepAliveContext.Provider value={true}>
-        <ActionsContext.Provider
+      <KeepAliveContext value={true}>
+        <ActionsContext
           value={createActionsState({
             isAnalyzing: true,
             isAnalysisPaused: true,
@@ -385,8 +385,8 @@ describe('DiscoveryView streamlined UX', () => {
           <TooltipProvider>
             <DiscoveryView />
           </TooltipProvider>
-        </ActionsContext.Provider>
-      </KeepAliveContext.Provider>,
+        </ActionsContext>
+      </KeepAliveContext>,
     );
 
     expect(screen.getByText('Paused')).toBeInTheDocument();
@@ -401,13 +401,13 @@ describe('DiscoveryView streamlined UX', () => {
     expect(window.scrollTo).not.toHaveBeenCalled();
 
     rerender(
-      <KeepAliveContext.Provider value={true}>
-        <ActionsContext.Provider value={actionsState}>
+      <KeepAliveContext value={true}>
+        <ActionsContext value={actionsState}>
           <TooltipProvider>
             <DiscoveryView />
           </TooltipProvider>
-        </ActionsContext.Provider>
-      </KeepAliveContext.Provider>,
+        </ActionsContext>
+      </KeepAliveContext>,
     );
 
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
@@ -439,13 +439,13 @@ describe('DiscoveryView streamlined UX', () => {
 
     // Re-render to reflect updated store repositories
     rerender(
-      <KeepAliveContext.Provider value={true}>
-        <ActionsContext.Provider value={actionsState}>
+      <KeepAliveContext value={true}>
+        <ActionsContext value={actionsState}>
           <TooltipProvider>
             <DiscoveryView />
           </TooltipProvider>
-        </ActionsContext.Provider>
-      </KeepAliveContext.Provider>,
+        </ActionsContext>
+      </KeepAliveContext>,
     );
 
     // Card stays mounted in place with grace indicator and triage popover open
@@ -502,13 +502,13 @@ describe('DiscoveryView streamlined UX', () => {
     });
 
     rerender(
-      <KeepAliveContext.Provider value={true}>
-        <ActionsContext.Provider value={actionsState}>
+      <KeepAliveContext value={true}>
+        <ActionsContext value={actionsState}>
           <TooltipProvider>
             <DiscoveryView />
           </TooltipProvider>
-        </ActionsContext.Provider>
-      </KeepAliveContext.Provider>,
+        </ActionsContext>
+      </KeepAliveContext>,
     );
 
     // Still mounted while triage is open — no premature empty state
@@ -555,13 +555,13 @@ describe('DiscoveryView streamlined UX', () => {
     });
 
     rerender(
-      <KeepAliveContext.Provider value={true}>
-        <ActionsContext.Provider value={actionsState}>
+      <KeepAliveContext value={true}>
+        <ActionsContext value={actionsState}>
           <TooltipProvider>
             <DiscoveryView />
           </TooltipProvider>
-        </ActionsContext.Provider>
-      </KeepAliveContext.Provider>,
+        </ActionsContext>
+      </KeepAliveContext>,
     );
 
     expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
@@ -594,20 +594,20 @@ describe('DiscoveryView streamlined UX', () => {
     });
 
     rerender(
-      <KeepAliveContext.Provider value={true}>
-        <ActionsContext.Provider value={actionsState}>
+      <KeepAliveContext value={true}>
+        <ActionsContext value={actionsState}>
           <TooltipProvider>
             <DiscoveryView />
           </TooltipProvider>
-        </ActionsContext.Provider>
-      </KeepAliveContext.Provider>,
+        </ActionsContext>
+      </KeepAliveContext>,
     );
     expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
 
     // Switch to another channel -> grace state is cleared (badge gone, and re-enabling Hide starred hides it)
     rerender(
-      <KeepAliveContext.Provider value={true}>
-        <ActionsContext.Provider
+      <KeepAliveContext value={true}>
+        <ActionsContext
           value={createActionsState({
             selectedDiscoveryChannel: 'hot-release',
             discoveryRepos: { trending: sampleRepos, 'hot-release': sampleRepos },
@@ -616,8 +616,8 @@ describe('DiscoveryView streamlined UX', () => {
           <TooltipProvider>
             <DiscoveryView />
           </TooltipProvider>
-        </ActionsContext.Provider>
-      </KeepAliveContext.Provider>,
+        </ActionsContext>
+      </KeepAliveContext>,
     );
 
     expect(screen.queryByText('Just starred · hides on close')).not.toBeInTheDocument();

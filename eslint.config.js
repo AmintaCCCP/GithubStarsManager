@@ -246,13 +246,12 @@ export default defineConfig([
   },
   {
     /**
-     * React 19 Context guardrail across production source files:
+     * React 19 Context guardrail across production source files and frontend tests:
      * render <MyContext value={...}> directly instead of deprecated <MyContext.Provider>.
      * Non-context Radix primitives (e.g. ToastPrimitive.Provider, TooltipPrimitive.Provider)
      * remain allowed.
      */
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', BANNED_REACT_CONTEXT_PROVIDER_SELECTOR],
     },
