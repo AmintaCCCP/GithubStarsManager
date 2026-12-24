@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useT } from '../../i18n/useT';
 import { useKeepAliveCloseAutoFocus, useKeepAliveOverlayOpen } from './useKeepAliveOverlay';
 
 const Dialog = ({ open, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) => {
@@ -32,7 +33,7 @@ const DialogContent = ({
   className,
   children,
   showClose = true,
-  closeLabel = 'Close',
+  closeLabel,
   fullscreen = false,
   onOverlayPointerDown,
   onCloseAutoFocus,
@@ -44,6 +45,8 @@ const DialogContent = ({
   fullscreen?: boolean;
   onOverlayPointerDown?: React.PointerEventHandler<HTMLDivElement>;
 }) => {
+  const t = useT('common');
+  const resolvedCloseLabel = closeLabel ?? t('overlayLoading.close');
   const handleCloseAutoFocus = useKeepAliveCloseAutoFocus(onCloseAutoFocus);
 
   return (
@@ -63,9 +66,9 @@ const DialogContent = ({
       >
         {children}
         {showClose && (
-          <DialogPrimitive.Close className="app-dialog-close motion-press inline-grid size-control place-items-center rounded-md text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-            <X className="size-4" />
-            <span className="sr-only">{closeLabel}</span>
+          <DialogPrimitive.Close className="app-dialog-close motion-press inline-grid size-control place-items-center rounded-md text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <X className="size-4" aria-hidden="true" />
+            <span className="sr-only">{resolvedCloseLabel}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>

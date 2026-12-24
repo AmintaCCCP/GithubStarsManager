@@ -1,5 +1,5 @@
 import { makeT, useT } from '../../../i18n/useT';
-import type { AppLanguage } from '../../../i18n/languages';
+import { languageDefinition, type AppLanguage } from '../../../i18n/languages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -636,12 +636,10 @@ export const useRepositoryChat = ({
             }
           }
           if (mountedRef.current && fallbackTitle !== latestSession.title) {
+            const targetLanguageName = languageDefinition(language).englishName;
             void new AIService(aiConfig, language)
               .generateChatText({
-                system:
-                  language === 'zh'
-                    ? '为仓库问答会话生成一个不超过 16 个汉字、不加引号和标点的标题。只输出标题。'
-                    : 'Write a repository-chat title of at most 8 words. Output only the title, without quotes or punctuation.',
+                system: `Write a repository-chat title in ${targetLanguageName} of at most 8 words (or 16 CJK characters). Output only the title, without quotes or punctuation.`,
                 user: `Question: ${normalizedQuestion}\nAnswer: ${result.content.slice(0, 1200)}`,
                 temperature: 0,
                 maxTokens: 64,

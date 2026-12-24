@@ -48,4 +48,22 @@ describe('useTurnStatusAnnouncement', () => {
     // aborted → complete 未经过 streaming：不重复通报
     expect(result.current).toBe('Generation stopped.');
   });
+
+  it('announces localized status messages for non-zh/en locales via i18next', () => {
+    const { result, rerender } = renderHook(
+      (props: HookProps) => useTurnStatusAnnouncement(props.status, 'ja'),
+      { initialProps: { status: 'streaming' } },
+    );
+
+    rerender({ status: 'complete' });
+    expect(result.current).toBe('回答が完了しました。');
+
+    rerender({ status: 'streaming' });
+    rerender({ status: 'error' });
+    expect(result.current).toBe('回答の生成に失敗しました。');
+
+    rerender({ status: 'streaming' });
+    rerender({ status: 'aborted' });
+    expect(result.current).toBe('生成を停止しました。');
+  });
 });

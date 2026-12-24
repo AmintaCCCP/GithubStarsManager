@@ -287,7 +287,9 @@
     "release-pagination": "Liberar paginação",
     "regenerate-summary": "Resumir novamente",
     "summary-cached": "Em cache",
-    "summary-cached-at": "Em cache {{time}}"
+    "summary-cached-at": "Em cache {{time}}",
+    "pagination-previous-page": "{{label}}: página anterior",
+    "pagination-next-page": "{{label}}: próxima página"
   },
   "subscriptionRepoCard": {
     "no-description": "Ainda não há descrição",

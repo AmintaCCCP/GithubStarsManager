@@ -67,7 +67,7 @@ describe('PluginSourcesDialog', () => {
       },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
 
     await waitFor(() => {
       expect(screen.getByRole('alertdialog')).toBeInTheDocument();

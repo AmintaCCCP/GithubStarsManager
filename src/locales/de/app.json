@@ -267,9 +267,15 @@
     "zoom-out": "herauszoomen",
     "reset": "zurücksetzen",
     "close-esc": "Schließen (Esc)",
-    "scroll-to-zoom-drag-to-pan": "Radzoom · Ziehen und verschieben",
+    "scroll-to-zoom-drag-to-pan": "Scrollen zum Zoomen · Ziehen oder Pfeiltasten zum Verschieben",
     "esc-or-click-background-to-close": "Esc oder klicken Sie auf den Hintergrund, um ihn zu schließen",
-    "image-preview": "Bildvorschau"
+    "image-preview": "Bildvorschau",
+    "copy-code": "Code kopieren",
+    "pan-up": "Nach oben verschieben",
+    "pan-down": "Nach unten verschieben",
+    "pan-left": "Nach links verschieben",
+    "pan-right": "Nach rechts verschieben",
+    "mermaid-render-failed": "Mermaid-Diagramm konnte nicht gerendert werden"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "Die Plugin-Seite konnte nicht geladen werden",
@@ -1707,5 +1713,8 @@
   "passwordInput": {
     "show": "Anzeigen",
     "hide": "Ausblenden"
+  },
+  "debugModeIndicator": {
+    "disable-and-open-logs": "Klicken, um den Debug-Modus zu deaktivieren und Protokolle zu öffnen"
   }
 }

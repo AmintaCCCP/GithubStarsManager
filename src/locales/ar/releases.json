@@ -287,7 +287,9 @@
     "release-pagination": "ترقيم الإصدارات",
     "regenerate-summary": "إعادة إنشاء الملخص",
     "summary-cached": "مخزَّن مؤقتًا",
-    "summary-cached-at": "مخزَّن مؤقتًا في {{time}}"
+    "summary-cached-at": "مخزَّن مؤقتًا في {{time}}",
+    "pagination-previous-page": "{{label}} الصفحة السابقة",
+    "pagination-next-page": "{{label}} الصفحة التالية"
   },
   "subscriptionRepoCard": {
     "no-description": "لا يوجد وصف متاح",

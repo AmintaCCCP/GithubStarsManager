@@ -54,6 +54,7 @@ const Pagination: React.FC<{
   onPageChange: (page: number) => void;
   label: string;
 }> = ({ page, totalPages, onPageChange, label }) => {
+  const t = useT('releases');
   if (totalPages <= 1) return null;
 
   return (
@@ -65,7 +66,7 @@ const Pagination: React.FC<{
         className="size-control-sm rounded-sm"
         disabled={page === 1}
         onClick={() => onPageChange(page - 1)}
-        aria-label={`${label} previous page`}
+        aria-label={t('repositoryReleaseSheet.pagination-previous-page', { label })}
       >
         <ChevronLeft className="size-3.5" aria-hidden="true" />
       </Button>
@@ -82,7 +83,7 @@ const Pagination: React.FC<{
         className="size-control-sm rounded-sm"
         disabled={page === totalPages}
         onClick={() => onPageChange(page + 1)}
-        aria-label={`${label} next page`}
+        aria-label={t('repositoryReleaseSheet.pagination-next-page', { label })}
       >
         <ChevronRight className="size-3.5" aria-hidden="true" />
       </Button>

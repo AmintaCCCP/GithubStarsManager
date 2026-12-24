@@ -182,5 +182,10 @@
     "unverified-heading": "## 未確認または不足している情報",
     "unverified-note": "以下の段落は、正確な情報源を使って項目ごとに検証することができないため、注意して受け入れてください。",
     "evidence-insufficient-default-reason": "フォレンジック予算内では完全な回答を確認できません。"
+  },
+  "useTurnStatusAnnouncement": {
+    "answer-complete": "回答が完了しました。",
+    "answer-generation-failed": "回答の生成に失敗しました。",
+    "generation-stopped": "生成を停止しました。"
   }
 }

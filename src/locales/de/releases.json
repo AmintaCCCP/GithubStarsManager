@@ -287,7 +287,9 @@
     "release-pagination": "Paging freigeben",
     "regenerate-summary": "Neu zusammenfassen",
     "summary-cached": "Zwischengespeichert",
-    "summary-cached-at": "Zwischengespeichert {{time}}"
+    "summary-cached-at": "Zwischengespeichert {{time}}",
+    "pagination-previous-page": "{{label}}: vorherige Seite",
+    "pagination-next-page": "{{label}}: nächste Seite"
   },
   "subscriptionRepoCard": {
     "no-description": "Noch keine Beschreibung",

@@ -112,11 +112,11 @@ describe('RepositoryReleaseSheet', () => {
     expect(releaseList().getByText('v1')).toBeInTheDocument();
     expect(releaseList().queryByText('v11')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Release 分页 next page' }));
+    await user.click(screen.getByRole('button', { name: 'Release 分页 下一页' }));
     expect(releaseList().getByText('v11')).toBeInTheDocument();
     expect(releaseList().queryByText('v1')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Release 分页 previous page' }));
+    await user.click(screen.getByRole('button', { name: 'Release 分页 上一页' }));
     await user.click(releaseList().getByText('v1').closest('button')!);
 
     expect(screen.getByText('Source code (v1.zip)')).toBeInTheDocument();
@@ -130,7 +130,7 @@ describe('RepositoryReleaseSheet', () => {
     );
     expect(screen.queryByText('Source code (v1.tar.gz)')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'v1 资产分页 next page' }));
+    await user.click(screen.getByRole('button', { name: 'v1 资产分页 下一页' }));
     expect(screen.getByText('Source code (v1.tar.gz)')).toBeInTheDocument();
   });
 

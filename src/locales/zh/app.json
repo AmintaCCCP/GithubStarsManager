@@ -267,9 +267,15 @@
     "zoom-out": "缩小",
     "reset": "重置",
     "close-esc": "关闭 (Esc)",
-    "scroll-to-zoom-drag-to-pan": "滚轮缩放 · 拖拽移动",
+    "scroll-to-zoom-drag-to-pan": "滚轮缩放 · 拖拽或方向键平移",
     "esc-or-click-background-to-close": "Esc 或点击背景关闭",
-    "image-preview": "图片预览"
+    "image-preview": "图片预览",
+    "copy-code": "复制代码",
+    "pan-up": "向上平移",
+    "pan-down": "向下平移",
+    "pan-left": "向左平移",
+    "pan-right": "向右平移",
+    "mermaid-render-failed": "Mermaid 图表渲染失败"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "插件页面加载失败",
@@ -1707,5 +1713,8 @@
   "passwordInput": {
     "show": "显示",
     "hide": "隐藏"
+  },
+  "debugModeIndicator": {
+    "disable-and-open-logs": "点击关闭调试模式并打开日志"
   }
 }

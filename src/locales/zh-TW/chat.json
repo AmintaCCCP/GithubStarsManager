@@ -182,5 +182,10 @@
     "unverified-heading": "## 未證實或缺失的訊息",
     "unverified-note": "以下段落未能與精確來源逐條核驗，請謹慎採信：",
     "evidence-insufficient-default-reason": "未能在取證預算內確認完整答案。"
+  },
+  "useTurnStatusAnnouncement": {
+    "answer-complete": "回覆已完成。",
+    "answer-generation-failed": "回覆產生失敗。",
+    "generation-stopped": "已停止產生。"
   }
 }

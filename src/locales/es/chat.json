@@ -182,5 +182,10 @@
     "unverified-heading": "## Información no verificada o faltante",
     "unverified-note": "Los siguientes párrafos no pueden verificarse artículo por artículo con fuentes precisas, así que acéptelos con precaución:",
     "evidence-insufficient-default-reason": "No se pueden confirmar respuestas completas dentro del presupuesto forense."
+  },
+  "useTurnStatusAnnouncement": {
+    "answer-complete": "Respuesta completada.",
+    "answer-generation-failed": "Error al generar la respuesta.",
+    "generation-stopped": "Generación detenida."
   }
 }

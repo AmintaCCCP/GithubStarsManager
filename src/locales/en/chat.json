@@ -182,5 +182,10 @@
     "unverified-heading": "## Unverified or missing information",
     "unverified-note": "The paragraphs below could not be verified against exact sources; take them with caution:",
     "evidence-insufficient-default-reason": "A complete answer could not be confirmed within the research budget."
+  },
+  "useTurnStatusAnnouncement": {
+    "answer-complete": "Answer complete.",
+    "answer-generation-failed": "Answer generation failed.",
+    "generation-stopped": "Generation stopped."
   }
 }

@@ -267,9 +267,15 @@
     "zoom-out": "تصغير",
     "reset": "إعادة التعيين",
     "close-esc": "إغلاق (Esc)",
-    "scroll-to-zoom-drag-to-pan": "التمرير للتكبير · السحب للتحريك",
+    "scroll-to-zoom-drag-to-pan": "التمرير للتكبير · السحب أو استخدام مفاتيح الأسهم للتحريك",
     "esc-or-click-background-to-close": "اضغط Esc أو انقر على الخلفية للإغلاق",
-    "image-preview": "معاينة الصورة"
+    "image-preview": "معاينة الصورة",
+    "copy-code": "نسخ الكود",
+    "pan-up": "تحريك لأعلى",
+    "pan-down": "تحريك لأسفل",
+    "pan-left": "تحريك لليسار",
+    "pan-right": "تحريك لليمين",
+    "mermaid-render-failed": "فشل عرض مخطط Mermaid"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "تعذّر تحميل صفحة الإضافة",
@@ -1707,5 +1713,8 @@
   "passwordInput": {
     "show": "إظهار",
     "hide": "إخفاء"
+  },
+  "debugModeIndicator": {
+    "disable-and-open-logs": "انقر لتعطيل وضع التصحيح وفتح السجلات"
   }
 }

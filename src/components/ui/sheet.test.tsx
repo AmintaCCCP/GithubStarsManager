@@ -53,6 +53,20 @@ describe('Sheet portal event boundaries', () => {
     // tailwind-merge 保证 top-2 覆盖默认 top-3（与头部行垂直居中）
     expect(closeButton.className).toContain('top-2');
     expect(closeButton.className).not.toMatch(/\btop-3\b/);
+    expect(closeButton.className).toContain('focus-visible:ring-ring');
+    expect(closeButton.className).not.toContain('focus-visible:ring-ring/50');
+  });
+
+  it('resolves localized default closeLabel when closeLabel prop is omitted', () => {
+    render(
+      <Sheet open>
+        <SheetContent side="right">
+          <div>Sheet default close</div>
+        </SheetContent>
+      </Sheet>,
+    );
+
+    expect(screen.getByRole('button', { name: '关闭' })).toBeInTheDocument();
   });
 
   it.each(['top', 'right', 'bottom', 'left'] as const)(

@@ -267,9 +267,15 @@
     "zoom-out": "축소",
     "reset": "다시 놓기",
     "close-esc": "닫기(Esc)",
-    "scroll-to-zoom-drag-to-pan": "휠 줌 · 드래그 앤 이동",
+    "scroll-to-zoom-drag-to-pan": "스크롤로 확대/축소 · 드래그 또는 방향키로 이동",
     "esc-or-click-background-to-close": "Esc를 누르거나 배경을 클릭하여 닫습니다.",
-    "image-preview": "이미지 미리보기"
+    "image-preview": "이미지 미리보기",
+    "copy-code": "코드 복사",
+    "pan-up": "위로 이동",
+    "pan-down": "아래로 이동",
+    "pan-left": "왼쪽으로 이동",
+    "pan-right": "오른쪽으로 이동",
+    "mermaid-render-failed": "Mermaid 다이어그램을 렌더링하지 못했습니다"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "플러그인 페이지를 로드하지 못했습니다.",
@@ -1707,5 +1713,8 @@
   "passwordInput": {
     "show": "표시",
     "hide": "숨기기"
+  },
+  "debugModeIndicator": {
+    "disable-and-open-logs": "클릭하여 디버그 모드를 비활성화하고 로그 열기"
   }
 }

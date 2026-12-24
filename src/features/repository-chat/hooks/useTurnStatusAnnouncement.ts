@@ -1,4 +1,5 @@
 import type { AppLanguage } from '../../../i18n/languages';
+import { makeT } from '../../../i18n/useT';
 import { useEffect, useRef, useState } from 'react';
 import type { RepositoryChatMessage } from '../../../types/repositoryChat';
 
@@ -23,13 +24,13 @@ export const useTurnStatusAnnouncement = (
       return;
     }
     if (previous !== 'streaming') return;
-    const zh = language === 'zh';
+    const t = makeT(language, 'chat');
     if (lastAssistantStatus === 'complete')
-      setAnnouncement(zh ? '回答已完成。' : 'Answer complete.');
+      setAnnouncement(t('useTurnStatusAnnouncement.answer-complete'));
     else if (lastAssistantStatus === 'error')
-      setAnnouncement(zh ? '回答生成失败。' : 'Answer generation failed.');
+      setAnnouncement(t('useTurnStatusAnnouncement.answer-generation-failed'));
     else if (lastAssistantStatus === 'aborted')
-      setAnnouncement(zh ? '已停止生成。' : 'Generation stopped.');
+      setAnnouncement(t('useTurnStatusAnnouncement.generation-stopped'));
   }, [lastAssistantStatus, language]);
 
   return announcement;

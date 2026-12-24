@@ -267,9 +267,15 @@
     "zoom-out": "dézoomer",
     "reset": "réinitialiser",
     "close-esc": "Fermer (Échap)",
-    "scroll-to-zoom-drag-to-pan": "Zoom sur la molette · Faites glisser et déplacez",
+    "scroll-to-zoom-drag-to-pan": "Molette pour zoomer · Glissez ou utilisez les flèches pour déplacer",
     "esc-or-click-background-to-close": "Echap ou cliquez sur l'arrière-plan pour fermer",
-    "image-preview": "Aperçu de l’image"
+    "image-preview": "Aperçu de l’image",
+    "copy-code": "Copier le code",
+    "pan-up": "Déplacer vers le haut",
+    "pan-down": "Déplacer vers le bas",
+    "pan-left": "Déplacer vers la gauche",
+    "pan-right": "Déplacer vers la droite",
+    "mermaid-render-failed": "Échec du rendu du diagramme Mermaid"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "La page du plugin n'a pas pu être chargée",
@@ -1707,5 +1713,8 @@
   "passwordInput": {
     "show": "Afficher",
     "hide": "Masquer"
+  },
+  "debugModeIndicator": {
+    "disable-and-open-logs": "Cliquer pour désactiver le mode débogage et ouvrir les journaux"
   }
 }

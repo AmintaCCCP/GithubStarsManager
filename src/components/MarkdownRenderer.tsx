@@ -24,6 +24,10 @@ import rehypeSanitize from 'rehype-sanitize';
 import remarkAlert from 'remark-github-blockquote-alert';
 import remarkGemoji from 'remark-gemoji';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   Copy,
   Check,
   Download,
@@ -90,6 +94,7 @@ const CodeBlock: React.FC<{
   children: React.ReactNode;
   language: string;
 }> = ({ children, language }) => {
+  const t = useT('app');
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   const { language: uiLanguage } = useAppStore(
@@ -161,8 +166,8 @@ const CodeBlock: React.FC<{
         variant="ghost"
         size="icon"
         onClick={handleCopy}
-        aria-label={uiLanguage === 'zh' ? '复制代码' : 'Copy code'}
-        title={copyError || (uiLanguage === 'zh' ? '复制代码' : 'Copy code')}
+        aria-label={t('markdownRenderer.copy-code')}
+        title={copyError || t('markdownRenderer.copy-code')}
         className={`absolute top-2 right-2 z-10 h-7 w-7 rounded-md p-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 ${
           copyError
             ? 'text-destructive opacity-100'
@@ -253,6 +258,60 @@ const isSafeExternalLinkUrl = (rawUrl: string): boolean => {
   return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
 };
 
+const ParentLinkContext = React.createContext<string | null>(null);
+
+const PAN_STEP = 80;
+
+const isPictureWithImage = (element: React.ReactElement): boolean => {
+  const props = element.props as {
+    node?: {
+      tagName?: string;
+      children?: Array<{ type?: string; tagName?: string; value?: string }>;
+    };
+    children?: React.ReactNode;
+  };
+  if (props.node?.tagName === 'picture' && Array.isArray(props.node.children)) {
+    let hasImg = false;
+    for (const child of props.node.children) {
+      if (child.type === 'text' && (!child.value || child.value.trim() === '')) continue;
+      if (child.tagName === 'source') continue;
+      if (child.tagName === 'img') {
+        hasImg = true;
+        continue;
+      }
+      return false;
+    }
+    return hasImg;
+  }
+  const nodes = React.Children.toArray(props.children);
+  let hasImg = false;
+  for (const node of nodes) {
+    if (typeof node === 'string' && node.trim() === '') continue;
+    if (!React.isValidElement(node)) return false;
+    const tag = (node.props as { node?: { tagName?: string } }).node?.tagName;
+    if (tag === 'source' || node.type === 'source') continue;
+    if (tag === 'img' || node.type === 'img' || node.type === MarkdownImage) {
+      hasImg = true;
+      continue;
+    }
+    return false;
+  }
+  return hasImg;
+};
+
+const isImageOnlyLinkChildren = (children: React.ReactNode): boolean => {
+  const nodes = React.Children.toArray(children).filter(
+    (node) => !(typeof node === 'string' && node.trim() === ''),
+  );
+  if (nodes.length !== 1) return false;
+  const only = nodes[0];
+  if (!React.isValidElement(only)) return false;
+  const tag = (only.props as { node?: { tagName?: string } }).node?.tagName;
+  if (tag === 'img' || only.type === 'img' || only.type === MarkdownImage) return true;
+  if (tag === 'picture' || only.type === 'picture') return isPictureWithImage(only);
+  return false;
+};
+
 /** Anchor that externalizes non-anchor links and keeps in-page TOC jumps smooth. */
 const MarkdownLink: React.FC<{
   href?: string;
@@ -327,6 +386,10 @@ const MarkdownLink: React.FC<{
   const isMailto = /^mailto:/i.test(resolvedHref);
   const isTel = /^tel:/i.test(resolvedHref);
   const isSpecialLink = isMailto || isTel;
+
+  if (!isHashLink && !isSpecialLink && isImageOnlyLinkChildren(children)) {
+    return <ParentLinkContext value={resolvedHref}>{children}</ParentLinkContext>;
+  }
 
   const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.stopPropagation();
@@ -509,15 +572,19 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
   baseUrl,
 }) => {
   const t = useT('app');
+  const contextParentHref = useContext(ParentLinkContext);
   const [hasError, setHasError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isZoomed, setIsZoomed] = useState(false);
-  const [isInsideLink, setIsInsideLink] = useState(false);
-  const [parentLinkHref, setParentLinkHref] = useState<string | null>(null);
+  const [domIsInsideLink, setDomIsInsideLink] = useState(false);
+  const [domParentLinkHref, setDomParentLinkHref] = useState<string | null>(null);
+  const isInsideLink = Boolean(contextParentHref) || domIsInsideLink;
+  const parentLinkHref = contextParentHref ?? domParentLinkHref;
   const [isDownloading, setIsDownloading] = useState(false);
   const [naturalWidth, setNaturalWidth] = useState<number>(0);
   const [naturalHeight, setNaturalHeight] = useState<number>(0);
   const [zoomScale, setZoomScale] = useState(1);
+  const zoomScaleRef = useRef(1);
   const [zoomPos, setZoomPos] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [imageSizeKnown, setImageSizeKnown] = useState(false);
@@ -525,6 +592,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
   const dragStartRef = useRef({ x: 0, y: 0, posX: 0, posY: 0 });
   const didDragRef = useRef(false);
   const imgRef = useRef<HTMLImageElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const isViewActive = useKeepAliveViewActive();
   const isViewActiveRef = useRef(isViewActive);
   useLayoutEffect(() => {
@@ -552,18 +620,32 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
   }, [imageUrl]);
 
   useEffect(() => {
-    if (!src) return;
+    if (!src || contextParentHref) return;
     if (imgRef.current) {
       const parent = imgRef.current.closest('a');
-      setIsInsideLink(!!parent);
+      setDomIsInsideLink(!!parent);
       if (parent) {
-        setParentLinkHref(parent.getAttribute('href'));
+        setDomParentLinkHref(parent.getAttribute('href'));
       }
     }
-  }, [src]);
+  }, [src, contextParentHref]);
+
+  const panBy = useCallback((dx: number, dy: number) => {
+    setZoomPos((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+  }, []);
+
+  const applyZoomScale = useCallback((next: number) => {
+    const clamped = Math.min(5, Math.max(0.5, next));
+    zoomScaleRef.current = clamped;
+    setZoomScale(clamped);
+    if (clamped <= 1) {
+      setZoomPos({ x: 0, y: 0 });
+    }
+  }, []);
 
   const closeZoom = useCallback(() => {
     setIsZoomed(false);
+    zoomScaleRef.current = 1;
     setZoomScale(1);
     setZoomPos({ x: 0, y: 0 });
     setIsDragging(false);
@@ -576,12 +658,12 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
       const delta = e.deltaY > 0 ? -0.15 : 0.15;
-      setZoomScale((prev) => Math.min(5, Math.max(0.5, prev + delta)));
+      applyZoomScale(zoomScaleRef.current + delta);
     };
 
     lightboxContentEl.addEventListener('wheel', handleWheel, { passive: false });
     return () => lightboxContentEl.removeEventListener('wheel', handleWheel);
-  }, [lightboxContentEl]);
+  }, [lightboxContentEl, applyZoomScale]);
 
   const handleImageClick = useCallback(
     (e: React.MouseEvent) => {
@@ -717,33 +799,43 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
   // Inside a `<picture>` the `<img>` must stay its direct child, so the
   // `<picture>` is rebuilt around the image here while every tool wrapper
   // (skeleton, ring, captions, error state) stays outside of it.
-  const renderMedia = (className: string, style: React.CSSProperties) => {
+  const renderMedia = (
+    className: string,
+    style: React.CSSProperties,
+    buttonClassName: string,
+    overlayNode?: React.ReactNode,
+  ) => {
     const image = (
       <img
         ref={imgRef}
         src={imageUrl}
         alt={alt || ''}
-        tabIndex={isInsideLink ? -1 : 0}
         className={className}
         style={style}
         onLoad={handleImageLoad}
         onError={handleImageError}
-        onClick={handleImageClick}
-        onKeyDown={(e) => {
-          if (!isInsideLink && (e.key === 'Enter' || e.key === ' ')) {
-            e.preventDefault();
-            e.stopPropagation();
-            setIsZoomed(true);
-          }
-        }}
       />
     );
-    if (pictureSources === null) return image;
+    const media =
+      pictureSources === null ? (
+        image
+      ) : (
+        <picture>
+          {pictureSources}
+          {image}
+        </picture>
+      );
     return (
-      <picture>
-        {pictureSources}
-        {image}
-      </picture>
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={handleImageClick}
+        aria-label={!alt ? t('markdownRenderer.image-preview') : undefined}
+        className={buttonClassName}
+      >
+        {media}
+        {overlayNode}
+      </button>
     );
   };
 
@@ -808,6 +900,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                 width: `${naturalWidth}px`,
                 objectFit: 'contain',
               },
+              'relative inline-flex items-center p-0 border-0 bg-transparent rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
             )}
           </span>
         </span>
@@ -835,7 +928,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
           )}
 
           <span
-            className={`relative inline-block rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow duration-300 ${isLoading ? 'hidden' : ''}`}
+            className={`relative inline-block rounded-xl shadow-sm hover:shadow-lg transition-shadow duration-300 ${isLoading ? 'hidden' : ''}`}
           >
             {renderMedia(
               `
@@ -852,14 +945,15 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                 width: 'auto',
                 objectFit: 'contain',
               },
+              'relative block p-0 border-0 bg-transparent rounded-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              <span className="absolute inset-0 rounded-xl ring-1 ring-inset ring-foreground/5 dark:ring-foreground/10 pointer-events-none" />,
             )}
-            <span className="absolute inset-0 rounded-xl ring-1 ring-inset ring-foreground/5 dark:ring-foreground/10 pointer-events-none" />
           </span>
 
           {!isLoading && !hasError && (
             <span
               data-translate="false"
-              className="text-center mt-2 text-xs text-muted-foreground dark:text-muted-foreground opacity-0 group-hover/img:opacity-100 transition-opacity duration-200 flex items-center gap-3"
+              className="text-center mt-2 text-xs text-muted-foreground dark:text-muted-foreground opacity-0 group-hover/img:opacity-100 group-focus-within/img:opacity-100 transition-opacity duration-200 flex items-center gap-3"
             >
               <span>
                 {isInsideLink
@@ -875,31 +969,38 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
             </span>
           )}
 
-          {!isLoading && !hasError && isInsideLink && parentLinkHref && (
-            <span
-              data-translate="false"
-              className="text-center mt-1 text-xs text-primary dark:text-primary opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center gap-1 cursor-pointer"
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                if (isSafeExternalLinkUrl(parentLinkHref)) {
-                  window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
-                }
-              }}
-            >
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
-                />
-              </svg>
-              <span className="truncate max-w-[200px]" title={parentLinkHref}>
-                {truncateUrl(parentLinkHref)}
-              </span>
-            </span>
-          )}
+          {!isLoading &&
+            !hasError &&
+            isInsideLink &&
+            parentLinkHref &&
+            isSafeExternalLinkUrl(parentLinkHref) && (
+              <a
+                data-translate="false"
+                href={parentLinkHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="text-center mt-1 text-xs text-primary dark:text-primary opacity-0 group-hover/img:opacity-100 group-focus-within/img:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-sm transition-opacity inline-flex items-center justify-center gap-1"
+              >
+                <svg
+                  className="w-3 h-3 shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+                  />
+                </svg>
+                <span className="truncate max-w-[200px]" title={parentLinkHref}>
+                  {truncateUrl(parentLinkHref)}
+                </span>
+              </a>
+            )}
         </span>
       )}
 
@@ -933,14 +1034,30 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                 closeZoom();
               }
             }}
+            onKeyDown={(e) => {
+              if (zoomScale <= 1) return;
+              if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                panBy(PAN_STEP, 0);
+              } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                panBy(-PAN_STEP, 0);
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                panBy(0, PAN_STEP);
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                panBy(0, -PAN_STEP);
+              }
+            }}
             onCloseAutoFocus={(e) => {
               if (!isViewActiveRef.current) {
                 e.preventDefault();
                 return;
               }
-              if (imgRef.current) {
+              if (triggerRef.current) {
                 e.preventDefault();
-                imgRef.current.focus();
+                triggerRef.current.focus();
               }
             }}
           >
@@ -1088,9 +1205,9 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                   size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setZoomScale((prev) => Math.min(5, prev + 0.5));
+                    applyZoomScale(zoomScaleRef.current + 0.5);
                   }}
-                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
+                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                   title={t('markdownRenderer.zoom-in')}
                   aria-label={t('markdownRenderer.zoom-in')}
                 >
@@ -1105,24 +1222,91 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                   size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setZoomScale((prev) => Math.max(0.5, prev - 0.5));
+                    applyZoomScale(zoomScaleRef.current - 0.5);
                   }}
-                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
+                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                   title={t('markdownRenderer.zoom-out')}
                   aria-label={t('markdownRenderer.zoom-out')}
                 >
                   <ZoomOut className="w-4 h-4" aria-hidden="true" />
                 </Button>
+                {zoomScale > 1 && (
+                  <>
+                    <div
+                      aria-hidden="true"
+                      className="w-px h-5 bg-overlay-foreground/20 mx-0.5 shrink-0"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        panBy(PAN_STEP, 0);
+                      }}
+                      className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+                      title={t('markdownRenderer.pan-left')}
+                      aria-label={t('markdownRenderer.pan-left')}
+                    >
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        panBy(0, PAN_STEP);
+                      }}
+                      className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+                      title={t('markdownRenderer.pan-up')}
+                      aria-label={t('markdownRenderer.pan-up')}
+                    >
+                      <ArrowUp className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        panBy(0, -PAN_STEP);
+                      }}
+                      className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+                      title={t('markdownRenderer.pan-down')}
+                      aria-label={t('markdownRenderer.pan-down')}
+                    >
+                      <ArrowDown className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        panBy(-PAN_STEP, 0);
+                      }}
+                      className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+                      title={t('markdownRenderer.pan-right')}
+                      aria-label={t('markdownRenderer.pan-right')}
+                    >
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                    <div
+                      aria-hidden="true"
+                      className="w-px h-5 bg-overlay-foreground/20 mx-0.5 shrink-0"
+                    />
+                  </>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setZoomScale(1);
-                    setZoomPos({ x: 0, y: 0 });
+                    applyZoomScale(1);
                   }}
-                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
+                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                   title={t('markdownRenderer.reset')}
                   aria-label={t('markdownRenderer.reset')}
                 >

@@ -267,9 +267,15 @@
     "zoom-out": "縮小",
     "reset": "重置",
     "close-esc": "關閉 (Esc)",
-    "scroll-to-zoom-drag-to-pan": "滾輪縮放 · 拖曳移動",
+    "scroll-to-zoom-drag-to-pan": "滾輪縮放 · 拖曳或方向鍵移動",
     "esc-or-click-background-to-close": "Esc 或點選背景關閉",
-    "image-preview": "圖片預覽"
+    "image-preview": "圖片預覽",
+    "copy-code": "複製程式碼",
+    "pan-up": "向上移動",
+    "pan-down": "向下移動",
+    "pan-left": "向左移動",
+    "pan-right": "向右移動",
+    "mermaid-render-failed": "Mermaid 圖表算繪失敗"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "插件頁面載入失敗",
@@ -1707,5 +1713,8 @@
   "passwordInput": {
     "show": "顯示",
     "hide": "隱藏"
+  },
+  "debugModeIndicator": {
+    "disable-and-open-logs": "點擊關閉除錯模式並開啟日誌"
   }
 }

@@ -289,7 +289,7 @@ test('zh-TW values that copy Simplified Chinese fail on new phrases', () =>
     assert.match(blocked.stderr, /Simplified Chinese/);
   }));
 
-test('newly added language === zh branch in src/components/ fails the gate', () =>
+test('newly added language === zh and uiLanguage === zh branches fail the gate', () =>
   withRepo((root) => {
     fs.writeFileSync(
       path.join(root, 'src', 'components', 'Hello.tsx'),
@@ -300,6 +300,49 @@ test('newly added language === zh branch in src/components/ fails the gate', () 
     const blocked = runScript(root, ['--base', 'HEAD~1', '--head', 'HEAD']);
     assert.equal(blocked.code, 1, blocked.stderr);
     assert.match(blocked.stderr, /binary language === 'zh' check/);
+
+    fs.writeFileSync(
+      path.join(root, 'src', 'components', 'Hello.tsx'),
+      "export const Hello = ({ uiLanguage }: { uiLanguage: string }) => <span>{uiLanguage === 'zh' ? 'A' : 'B'}</span>;\n",
+    );
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'binary uiLanguage zh check']);
+    const blockedUiLang = runScript(root, ['--base', 'HEAD~2', '--head', 'HEAD']);
+    assert.equal(blockedUiLang.code, 1, blockedUiLang.stderr);
+    assert.match(blockedUiLang.stderr, /binary language === 'zh' check/);
+  }));
+
+test('ARIA/UI prop JsxExpression template literals and conditionals fail unless annotated with i18n-allow-literal', () =>
+  withRepo((root) => {
+    fs.writeFileSync(
+      path.join(root, 'src', 'components', 'Hello.tsx'),
+      'export const Hello = ({ label, ok }: { label: string; ok: boolean }) => (\n  <button aria-label={`${label} next page`} title={ok ? "Copy code" : "Retry now"} />\n);\n',
+    );
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'hardcoded aria expressions']);
+    const blocked = runScript(root, ['--base', 'HEAD~1', '--head', 'HEAD']);
+    assert.equal(blocked.code, 1, blocked.stderr);
+    assert.match(blocked.stderr, /hardcoded UI string "next page"/);
+    assert.match(blocked.stderr, /hardcoded UI string "Copy code"/);
+    assert.match(blocked.stderr, /hardcoded UI string "Retry now"/);
+
+    fs.writeFileSync(
+      path.join(root, 'src', 'components', 'Hello.tsx'),
+      'export const Hello = ({ label }: { label: string }) => (\n  <button aria-label={`${label} next page`} /> // i18n-allow-literal\n);\n',
+    );
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'allow aria literal']);
+    const allowed = runScript(root, ['--base', 'HEAD~2', '--head', 'HEAD']);
+    assert.equal(allowed.code, 0, allowed.stderr);
+
+    fs.writeFileSync(
+      path.join(root, 'src', 'components', 'Hello.tsx'),
+      "import { useT } from '../i18n/useT';\nexport const Hello = () => {\n  const t = useT('app');\n  return <button aria-label={t('hello')} title={t('hello')} />;\n};\n",
+    );
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'localized aria expression']);
+    const localized = runScript(root, ['--base', 'HEAD~3', '--head', 'HEAD']);
+    assert.equal(localized.code, 0, localized.stderr);
   }));
 
 test('direct date-fns/locale imports and bare toLocaleString fail outside src/i18n/ but are allowed inside src/i18n/', () =>

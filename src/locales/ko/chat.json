@@ -182,5 +182,10 @@
     "unverified-heading": "## 확인되지 않았거나 누락된 정보",
     "unverified-note": "다음 문단은 항목별로 정확한 출처를 확인할 수 없으므로 주의해서 받아들여 주시기 바랍니다.",
     "evidence-insufficient-default-reason": "포렌식 예산 내에서 완전한 답변을 확인할 수 없습니다."
+  },
+  "useTurnStatusAnnouncement": {
+    "answer-complete": "답변이 완료되었습니다.",
+    "answer-generation-failed": "답변 생성에 실패했습니다.",
+    "generation-stopped": "생성이 중지되었습니다."
   }
 }
