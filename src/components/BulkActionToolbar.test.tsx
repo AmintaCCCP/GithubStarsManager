@@ -311,7 +311,7 @@ describe('BulkActionToolbar desktop sidebar offset layout', () => {
 
     const toolbar = container.querySelector('[data-bulk-action-toolbar="true"]');
     expect(toolbar).not.toBeNull();
-    expect(toolbar).toHaveClass('bulk-action-toolbar-dock', 'lg:border-l', 'lg:border-subtle');
+    expect(toolbar).toHaveClass('bulk-action-toolbar-dock', 'lg:border-s', 'lg:border-subtle');
     expect(toolbar).not.toHaveClass('left-0');
     expect(toolbar).not.toHaveClass('right-0');
     expect((toolbar as HTMLElement).style.left).toBe('');

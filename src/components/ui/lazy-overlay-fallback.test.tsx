@@ -67,7 +67,7 @@ describe('LazyOverlayFallback', () => {
 
     const toolbar = screen.getByRole('toolbar', { name: 'Loading bulk actions…' });
     expect(toolbar).toHaveAttribute('data-bulk-action-toolbar', 'true');
-    expect(toolbar).toHaveClass('bulk-action-toolbar-dock', 'lg:border-l', 'lg:border-subtle');
+    expect(toolbar).toHaveClass('bulk-action-toolbar-dock', 'lg:border-s', 'lg:border-subtle');
     expect(toolbar).not.toHaveClass('left-0');
     expect(toolbar).not.toHaveClass('right-0');
     expect(toolbar.style.left).toBe('');

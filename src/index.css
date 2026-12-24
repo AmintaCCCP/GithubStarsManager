@@ -1634,8 +1634,7 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
 }
 
 .bulk-action-toolbar-dock {
-  left: 0;
-  right: 0;
+  inset-inline: 0;
 }
 
 .workspace-content,
@@ -1671,7 +1670,7 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
   }
 
   .route-workspace .bulk-action-toolbar-dock {
-    left: calc(var(--app-sidebar-width, 256px) + 0.5rem);
+    inset-inline-start: calc(var(--app-sidebar-width, 256px) + 0.5rem);
   }
 
   .route-workspace > [data-context-sidebar] {

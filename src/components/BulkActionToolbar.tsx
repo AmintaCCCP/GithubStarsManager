@@ -252,12 +252,12 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
     <div
       ref={toolbarRef}
       data-bulk-action-toolbar="true"
-      className={`bulk-action-toolbar-dock fixed bottom-0 z-toolbar border-t border-subtle bg-floating shadow-elev-3 lg:border-l lg:border-subtle ${
+      className={`bulk-action-toolbar-dock fixed bottom-0 z-toolbar border-t border-subtle bg-floating shadow-elev-3 lg:border-s lg:border-subtle ${
         isClosing ? 'animate-slide-down' : 'animate-slide-up'
       } ${isShaking ? 'animate-shake' : ''}`}
       onClick={handleToolbarClick}
     >
-      <div className="mx-auto w-full max-w-7xl px-4 py-2.5 sm:px-6 lg:mx-0 lg:max-w-none lg:pl-5 lg:pr-7">
+      <div className="mx-auto w-full max-w-7xl px-4 py-2.5 sm:px-6 lg:mx-0 lg:max-w-none lg:ps-5 lg:pe-7">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* Selection Info */}
           <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-start">
