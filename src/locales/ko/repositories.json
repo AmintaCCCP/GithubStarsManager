@@ -364,7 +364,10 @@
     "ai-search-active": "AI 스마트 검색 결과 표시 중",
     "ai-search-tooltip": "의미와 의도로 매칭하는 AI 스마트 검색 실행 (Shift+Enter)",
     "ai-display-short": "AI",
-    "original-display-short": "원문"
+    "original-display-short": "원문",
+    "syncing": "동기화 중…",
+    "syncing-page-progress": "동기화 중 · {{page}}페이지 ({{fetched}}개)",
+    "syncing-lists": "목록 동기화 중…"
   },
   "readmeModal": {
     "workspace-actions": "저장소 작업",

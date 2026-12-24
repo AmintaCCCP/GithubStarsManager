@@ -32,7 +32,7 @@ import {
 import type { MobileRepositoryAnalysisActions } from './RepositoryList';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { getPlatformDisplayName, getPlatformIcon } from './platformMeta';
-import { useAppStore, getAllCategories } from '../store/useAppStore';
+import { useAppStore, getAllCategories, type StarSyncProgress } from '../store/useAppStore';
 import { scopedKey } from '../services/profileStorage';
 import { useShallow } from 'zustand/react/shallow';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
@@ -40,6 +40,7 @@ import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/
 import {
   useSearchActions,
   cancelActiveAiSearch,
+  cancelActiveStarSync,
 } from '../features/repositories/hooks/useSearchActions';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
@@ -141,20 +142,35 @@ const SortByDropdown: React.FC<SortByDropdownProps> = ({ value, onChange, trigge
 
 interface SyncSplitButtonProps {
   isSyncingStars: boolean;
+  starSyncProgress?: StarSyncProgress | null;
   onSync: () => void;
   onSyncStarsOnly: () => void;
   onSyncStarsAndLists: () => void;
+  onCancelSync?: () => void;
   heightClassName: string;
 }
 
 const SyncSplitButton: React.FC<SyncSplitButtonProps> = ({
   isSyncingStars,
+  starSyncProgress,
   onSync,
   onSyncStarsOnly,
   onSyncStarsAndLists,
+  onCancelSync,
   heightClassName,
 }) => {
   const t = useT('app');
+
+  const syncLabel = !isSyncingStars
+    ? t('searchBar.sync')
+    : starSyncProgress?.phase === 'lists'
+      ? t('repositories:searchBar.syncing-lists')
+      : starSyncProgress && starSyncProgress.page > 0
+        ? t('repositories:searchBar.syncing-page-progress', {
+            page: starSyncProgress.page,
+            fetched: starSyncProgress.fetchedCount,
+          })
+        : t('repositories:searchBar.syncing');
 
   return (
     <DropdownMenu>
@@ -169,34 +185,62 @@ const SyncSplitButton: React.FC<SyncSplitButtonProps> = ({
                 variant="ghost"
                 onClick={onSync}
                 disabled={isSyncingStars}
-                className={`${heightClassName} state-overlay rounded-none border-0 bg-transparent px-2.5 text-label font-medium text-on-accent shadow-none hover:bg-primary-foreground/10 hover:text-on-accent disabled:opacity-50`}
+                className={`${heightClassName} state-overlay rounded-none border-0 bg-transparent px-2.5 text-label font-medium text-on-accent shadow-none hover:bg-primary-foreground/10 hover:text-on-accent disabled:opacity-90`}
               >
-                <RefreshCw className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`} />
-                <span className="whitespace-nowrap">{t('searchBar.sync')}</span>
+                <RefreshCw
+                  className={`size-3.5 shrink-0 ${isSyncingStars ? 'animate-spin' : ''}`}
+                />
+                <span
+                  className={
+                    isSyncingStars
+                      ? 'max-w-[14rem] truncate whitespace-nowrap tabular-nums'
+                      : 'whitespace-nowrap'
+                  }
+                >
+                  {syncLabel}
+                </span>
               </Button>
             </span>
           </TooltipTrigger>
           <TooltipContent side="bottom">{t('searchBar.sync-starred-repositories')}</TooltipContent>
         </Tooltip>
         <span className="my-1.5 w-px bg-primary-foreground/20" aria-hidden="true" />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex shrink-0">
-              <DropdownMenuTrigger asChild>
+        {isSyncingStars ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex shrink-0">
                 <Button
                   type="button"
                   variant="ghost"
-                  disabled={isSyncingStars}
-                  aria-label={t('searchBar.more-sync-options')}
-                  className={`group ${heightClassName} state-overlay rounded-none border-0 bg-transparent px-1.5 text-on-accent shadow-none hover:bg-primary-foreground/10 hover:text-on-accent disabled:opacity-50`}
+                  onClick={onCancelSync}
+                  aria-label={t('common:githubStatus.cancel-sync')}
+                  className={`${heightClassName} state-overlay rounded-none border-0 bg-transparent px-1.5 text-on-accent shadow-none hover:bg-primary-foreground/10 hover:text-on-accent`}
                 >
-                  <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+                  <X className="size-3.5" aria-hidden="true" />
                 </Button>
-              </DropdownMenuTrigger>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t('searchBar.more-sync-options')}</TooltipContent>
-        </Tooltip>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t('common:githubStatus.cancel-sync')}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex shrink-0">
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={t('searchBar.more-sync-options')}
+                    className={`group ${heightClassName} state-overlay rounded-none border-0 bg-transparent px-1.5 text-on-accent shadow-none hover:bg-primary-foreground/10 hover:text-on-accent disabled:opacity-50`}
+                  >
+                    <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t('searchBar.more-sync-options')}</TooltipContent>
+          </Tooltip>
+        )}
       </div>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuItem
@@ -227,11 +271,12 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
 }) => {
   const t = useT('app');
   const [batchStarOpen, setBatchStarOpen] = useState(false);
-  const { language, lastSync, isSyncingStars } = useAppStore(
+  const { language, lastSync, isSyncingStars, starSyncProgress } = useAppStore(
     useShallow((state) => ({
       language: state.language,
       lastSync: state.lastSync,
       isSyncingStars: state.isSyncingStars,
+      starSyncProgress: state.starSyncProgress ?? null,
     })),
   );
   const { confirm } = useDialog();
@@ -376,6 +421,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
       <div className="flex items-center gap-1">
         <SyncSplitButton
           isSyncingStars={isSyncingStars}
+          starSyncProgress={starSyncProgress}
           onSync={() => {
             void syncStars();
           }}
@@ -385,6 +431,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
           onSyncStarsAndLists={() => {
             void handleStarAndListSync();
           }}
+          onCancelSync={cancelActiveStarSync}
           heightClassName="h-control"
         />
         <Tooltip>
@@ -463,6 +510,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,
     isSyncingStars,
+    starSyncProgress,
+    vectorSearchConfig,
+    embeddingConfigs,
     repositoryViewMode,
     setRepositoryViewMode,
   } = useAppStore(
@@ -482,10 +532,21 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
       defaultCategoryOverrides: state.defaultCategoryOverrides,
       isSyncingStars: state.isSyncingStars,
+      starSyncProgress: state.starSyncProgress ?? null,
+      vectorSearchConfig: state.vectorSearchConfig,
+      embeddingConfigs: state.embeddingConfigs,
       repositoryViewMode: state.repositoryViewMode ?? 'grid',
       setRepositoryViewMode: state.setRepositoryViewMode,
     })),
   );
+
+  const aiConfigStatus = useAIConfigStatus();
+  const hasValidVectorSearch = Boolean(
+    vectorSearchConfig?.enabled &&
+    vectorSearchConfig?.workerUrl?.trim() &&
+    (embeddingConfigs ?? []).some((config) => config.id === vectorSearchConfig.embeddingConfigId),
+  );
+  const canUseAiSearch = aiConfigStatus.isConfigured || hasValidVectorSearch;
 
   const { confirm } = useDialog();
   // 搜索动作（向量/关键词/AI 搜索、星标同步）由 hook 承担；
@@ -936,6 +997,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   // 搜索编排（向量 → 关键词，含 HyDE/rerank 与降级路径）在 useSearchActions.aiSearch。
   const handleAISearch = async () => {
     if (!searchQuery.trim()) return;
+    if (!canUseAiSearch) return;
 
     // Switch to AI search mode and trigger advanced search
     clearRealTimeDebounce();
@@ -951,19 +1013,25 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       localStorage.setItem(scopedKey('github-stars-search-history'), JSON.stringify(newHistory));
     }
 
-    await aiSearch(searchQuery, applyFilters);
+    const ranAi = await aiSearch(searchQuery, applyFilters);
+    if (!ranAi) {
+      setIsAiSearchActive(false);
+    }
   };
 
   const handleRetryAISearch = async () => {
     const activeQuery = searchQuery.trim() || searchFilters.query.trim();
-    if (!activeQuery) return;
+    if (!activeQuery || !canUseAiSearch) return;
 
     clearRealTimeDebounce();
     setIsRealTimeSearch(false);
     setIsAiSearchActive(true);
     setShowSearchHistory(false);
     setShowSuggestions(false);
-    await aiSearch(activeQuery, applyFilters);
+    const ranAi = await aiSearch(activeQuery, applyFilters);
+    if (!ranAi) {
+      setIsAiSearchActive(false);
+    }
   };
 
   const handleNavigateToAISettings = () => {
@@ -1489,6 +1557,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         <div className="flex shrink-0 items-center gap-1.5">
           <SyncSplitButton
             isSyncingStars={isSyncingStars}
+            starSyncProgress={starSyncProgress}
             onSync={() => {
               void syncStars();
             }}
@@ -1498,6 +1567,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             onSyncStarsAndLists={() => {
               void handleStarAndListSync();
             }}
+            onCancelSync={cancelActiveStarSync}
             heightClassName="h-9 min-h-9"
           />
 
@@ -1523,15 +1593,25 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               </TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" className="max-h-[70dvh] w-60 overflow-y-auto">
-              <DropdownMenuItem
-                disabled={isSearching || !searchQuery.trim()}
-                onSelect={() => {
-                  void handleAISearch();
-                }}
-              >
-                <Bot className="size-4" aria-hidden="true" />
-                <span>{isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}</span>
-              </DropdownMenuItem>
+              {canUseAiSearch ? (
+                <DropdownMenuItem
+                  disabled={isSearching || !searchQuery.trim()}
+                  onSelect={() => {
+                    void handleAISearch();
+                  }}
+                >
+                  <Bot className="size-4" aria-hidden="true" />
+                  <span>
+                    {isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}
+                  </span>
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={handleNavigateToAISettings}>
+                  <Bot className="size-4" aria-hidden="true" />
+                  <span>{t('searchBar.ai-search')}</span>
+                  <AISetupIndicatorDot className="ms-auto" />
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => setShowFilters((prev) => !prev)}>
                 <SlidersHorizontal className="size-4" aria-hidden="true" />
                 <span className="flex-1">{t('searchBar.filters')}</span>
@@ -1744,35 +1824,51 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               {searchSuggestionsDropdown}
             </div>
             <div className="relative flex shrink-0 items-center gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex shrink-0">
-                    <Button
-                      type="button"
-                      onClick={handleAISearch}
-                      variant="secondary"
-                      size="md"
-                      aria-label={
-                        isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')
-                      }
-                      disabled={isSearching || !searchQuery.trim()}
-                      className={`h-control shrink-0 rounded-md px-2.5 gap-1.5 ${
-                        isAiSearchActive || isSearching
-                          ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
-                          : ''
-                      }`}
-                    >
-                      <Bot className="size-3.5" aria-hidden="true" />
-                      <span>
-                        {isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}
-                      </span>
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="max-w-xs whitespace-normal">
-                  {repositoryT('searchBar.ai-search-tooltip')}
-                </TooltipContent>
-              </Tooltip>
+              {canUseAiSearch ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex shrink-0">
+                      <Button
+                        type="button"
+                        onClick={handleAISearch}
+                        variant="secondary"
+                        size="md"
+                        aria-label={
+                          isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')
+                        }
+                        disabled={isSearching || !searchQuery.trim()}
+                        className={`h-control shrink-0 rounded-md px-2.5 gap-1.5 ${
+                          isAiSearchActive || isSearching
+                            ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
+                            : ''
+                        }`}
+                      >
+                        <Bot className="size-3.5" aria-hidden="true" />
+                        <span>
+                          {isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}
+                        </span>
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="max-w-xs whitespace-normal">
+                    {repositoryT('searchBar.ai-search-tooltip')}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <AISetupPopover reason={aiConfigStatus.reason} align="end">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    aria-label={t('searchBar.ai-search')}
+                    className="h-control shrink-0 rounded-md px-2.5 gap-1.5"
+                  >
+                    <Bot className="size-3.5" aria-hidden="true" />
+                    <span>{t('searchBar.ai-search')}</span>
+                    <AISetupIndicatorDot />
+                  </Button>
+                </AISetupPopover>
+              )}
               {isSearching && searchPhase && (
                 <span className="max-w-[12rem] truncate text-label-sm text-tertiary animate-pulse whitespace-nowrap">
                   {searchPhase}
@@ -1799,7 +1895,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                     {t('searchBar.about-ai-search-2')}
                   </p>
                   <p className="leading-relaxed text-secondary">
-                    {activeAIConfig
+                    {canUseAiSearch || activeAIConfig
                       ? repositoryT('searchBar.ai-search-tooltip')
                       : t('searchBar.fallback-mode-basic-text-search-with-default-sor')}
                   </p>

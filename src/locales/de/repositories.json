@@ -364,7 +364,10 @@
     "ai-search-active": "Ergebnisse der KI-Suche",
     "ai-search-tooltip": "KI-Suche nach Bedeutung und Absicht ausführen (Shift+Enter)",
     "ai-display-short": "KI",
-    "original-display-short": "Original"
+    "original-display-short": "Original",
+    "syncing": "Synchronisiere…",
+    "syncing-page-progress": "Synchronisiere · Seite {{page}} ({{fetched}})",
+    "syncing-lists": "Listen werden synchronisiert…"
   },
   "readmeModal": {
     "workspace-actions": "Repository-Aktionen",

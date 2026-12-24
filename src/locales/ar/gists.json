@@ -97,7 +97,8 @@
     "analyzed-count": "عدد Gists المُحلَّلة: {{count}}",
     "sync-gists": "مزامنة مقتطفات Gist",
     "create-new-gist": "إنشاء مقتطف Gist جديد",
-    "clear-all-filters": "مسح جميع عوامل التصفية"
+    "clear-all-filters": "مسح جميع عوامل التصفية",
+    "ai-search-active": "تم تطبيق بحث الذكاء الاصطناعي"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "رمز الوصول GitHub غير موجود. يرجى تسجيل الدخول مرة أخرى.",

@@ -364,7 +364,10 @@
     "ai-search-active": "正在展示 AI 智能搜索结果",
     "ai-search-tooltip": "使用 AI 智能搜索按语义和意图匹配仓库（Shift+Enter）",
     "ai-display-short": "AI",
-    "original-display-short": "原始"
+    "original-display-short": "原始",
+    "syncing": "同步中…",
+    "syncing-page-progress": "同步中 · 第 {{page}} 页（{{fetched}} 个）",
+    "syncing-lists": "同步列表中…"
   },
   "readmeModal": {
     "workspace-actions": "仓库操作",

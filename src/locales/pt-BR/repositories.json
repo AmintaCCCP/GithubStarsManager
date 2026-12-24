@@ -364,7 +364,10 @@
     "ai-search-active": "Exibindo resultados da busca inteligente IA",
     "ai-search-tooltip": "Usar busca inteligente IA por significado e intenção (Shift+Enter)",
     "ai-display-short": "IA",
-    "original-display-short": "Original"
+    "original-display-short": "Original",
+    "syncing": "Sincronizando…",
+    "syncing-page-progress": "Sincronizando · Página {{page}} ({{fetched}})",
+    "syncing-lists": "Sincronizando listas…"
   },
   "readmeModal": {
     "workspace-actions": "Ações do repositório",

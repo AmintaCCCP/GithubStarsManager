@@ -136,8 +136,16 @@ const baseStoreState = () => ({
   repositories: [] as Repository[],
   releaseSubscriptions: new Set<number>(),
   releaseSourceSettings: defaultReleaseSourceSettings,
-  aiConfigs: [],
-  activeAIConfig: null,
+  aiConfigs: [] as Array<{
+    id: string;
+    name: string;
+    apiType: 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'custom';
+    baseUrl: string;
+    apiKey: string;
+    model: string;
+    isActive: boolean;
+  }>,
+  activeAIConfig: null as string | null,
   language: 'zh',
   isSyncingStars: false,
   setSearchFilters: vi.fn(),
@@ -1188,6 +1196,18 @@ describe('SearchBar', () => {
       const repo = createRepository({ id: 1, name: 'ollama', full_name: 'ollama/ollama' });
       const storeState = createStoreState({
         repositories: [repo],
+        aiConfigs: [
+          {
+            id: 'ai-1',
+            name: 'Test AI',
+            apiType: 'openai',
+            baseUrl: 'https://api.example.com/v1',
+            apiKey: 'sk-test-key',
+            model: 'gpt-4o-mini',
+            isActive: true,
+          },
+        ],
+        activeAIConfig: 'ai-1',
         setSearchResults: vi.fn(() => {
           throw new Error('store crash');
         }),
@@ -1777,23 +1797,26 @@ describe('SearchBar', () => {
     { layout: 'desktop', viewportWidth: 1280 },
     { layout: 'mobile', viewportWidth: 390 },
   ])(
-    'disables SyncSplitButton triggers and spins the refresh icon while syncing on $layout',
+    'shows syncing progress, spins the refresh icon, and switches split trigger to active cancel button on $layout',
     ({ viewportWidth }) => {
       const originalWidth = window.innerWidth;
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewportWidth });
-      currentState = createStoreState({ isSyncingStars: true });
+      currentState = createStoreState({
+        isSyncingStars: true,
+        starSyncProgress: { phase: 'stars', page: 4, fetchedCount: 400 },
+      } as Partial<ReturnType<typeof baseStoreState>>);
       mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
         selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
       try {
         render(viewportWidth >= 1024 ? <RepositoriesHeaderActions /> : <SearchBar />);
 
-        const syncButton = screen.getByRole('button', { name: '同步' });
-        const moreOptionsButton = screen.getByRole('button', { name: '更多同步选项' });
+        const syncButton = screen.getByRole('button', { name: '同步中 · 第 4 页（400 个）' });
+        const cancelButton = screen.getByRole('button', { name: '取消同步' });
         const refreshIcon = syncButton.querySelector('svg');
 
         expect(syncButton).toBeDisabled();
-        expect(moreOptionsButton).toBeDisabled();
+        expect(cancelButton).not.toBeDisabled();
         expect(refreshIcon).toHaveClass('animate-spin');
       } finally {
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
@@ -2112,6 +2135,105 @@ describe('SearchBar', () => {
       const aiSearchButton = screen.getByRole('button', { name: 'AI搜索' });
       expect(aiSearchButton).toHaveClass('bg-secondary', 'text-secondary-foreground');
       expect(aiSearchButton).not.toHaveClass('bg-accent-solid');
+      // Unconfigured AI Search stays clickable so users can open AISetupPopover even on empty query
+      expect(aiSearchButton).not.toBeDisabled();
+      expect(aiSearchButton.querySelector('[data-testid="ai-setup-indicator"]')).not.toBeNull();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
+  it('routes mobile AI Search to AI settings with a setup indicator when AI is unconfigured', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const setCurrentView = vi.fn();
+    currentState = createStoreState();
+    (currentState as Record<string, unknown>).setCurrentView = setCurrentView;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+    sessionStorage.clear();
+
+    try {
+      render(<SearchBar />);
+      const moreButton = screen.getByRole('button', { name: '更多操作' });
+      fireEvent.pointerDown(moreButton);
+      fireEvent.click(moreButton);
+
+      const aiSearchItem = await screen.findByRole('menuitem', { name: /AI搜索/ });
+      expect(aiSearchItem.querySelector('[data-testid="ai-setup-indicator"]')).not.toBeNull();
+      expect(aiSearchItem).not.toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(aiSearchItem);
+
+      expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBe('ai');
+      expect(setCurrentView).toHaveBeenCalledWith('settings');
+      expect(runVectorSearchPipeline).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
+  it('opens AISetupPopover without activating AI search banner when AI and vector search are unconfigured', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    currentState = createStoreState({
+      repositories: [createRepository({ id: 1, name: 'react', full_name: 'facebook/react' })],
+    });
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+    try {
+      render(<SearchBar />);
+
+      const input = screen.getByRole('textbox', { name: '搜索仓库' });
+      fireEvent.change(input, { target: { value: 'react' } });
+
+      const aiSearchButton = screen.getByRole('button', { name: 'AI搜索' });
+      expect(aiSearchButton.querySelector('[data-testid="ai-setup-indicator"]')).not.toBeNull();
+
+      fireEvent.click(aiSearchButton);
+
+      expect(await screen.findByText('尚未配置 AI 服务')).toBeInTheDocument();
+      expect(screen.queryByText('正在展示 AI 智能搜索结果')).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
+  it('enables desktop AI Search without setup dot when vector search is configured even without LLM config', () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    currentState = createStoreState({
+      aiConfigs: [],
+      activeAIConfig: null,
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb-1',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [
+        {
+          id: 'emb-1',
+          name: 'Test Emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://emb.example/v1',
+          apiKey: 'key',
+          model: 'text-embedding',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
+    });
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+    try {
+      render(<SearchBar />);
+
+      const aiSearchButton = screen.getByRole('button', { name: 'AI搜索' });
+      expect(aiSearchButton.querySelector('[data-testid="ai-setup-indicator"]')).toBeNull();
       expect(aiSearchButton).toBeDisabled();
 
       fireEvent.change(screen.getByRole('textbox', { name: '搜索仓库' }), {

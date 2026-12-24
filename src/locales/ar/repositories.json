@@ -364,7 +364,10 @@
     "ai-search-active": "عرض نتائج البحث الذكي بالذكاء الاصطناعي",
     "ai-search-tooltip": "استخدم البحث الذكي بالذكاء الاصطناعي للمطابقة حسب المعنى (Shift+Enter)",
     "ai-display-short": "AI",
-    "original-display-short": "الأصلي"
+    "original-display-short": "الأصلي",
+    "syncing": "جارٍ المزامنة…",
+    "syncing-page-progress": "جارٍ المزامنة · صفحة {{page}} ({{fetched}})",
+    "syncing-lists": "جارٍ مزامنة القوائم…"
   },
   "readmeModal": {
     "workspace-actions": "إجراءات المستودع",
