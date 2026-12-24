@@ -736,7 +736,6 @@
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "팁: 서버(국내 VPS 등)가 GitHub에 접속할 수 없는 경우 \"브라우저 직접 연결\"을 선택하세요. aria2의 다운로드 트래픽은 aria2 프로세스가 있는 시스템에서 전송되며 이 설정과 관련이 없습니다. 브라우저에서 인증된 대규모 자산을 직접 다운로드하면 탭 페이지 메모리를 차지합니다.",
     "backend-url": "백엔드 주소",
     "api-secret": "API 키",
-    "enter-backend-api-secret-optional": "백엔드 비밀 키 입력 (선택 사항)",
     "test-connection": "테스트 연결",
     "the-backend-url-is-shared-with-the-login-screen": "로그인 화면과 공유됩니다. URL을 수정한 뒤 연결 테스트를 클릭해 저장하거나 비워 두어 자동 감지할 수 있습니다.",
     "sync-to-backend": "백엔드와 동기화",
@@ -752,7 +751,9 @@
     "webdav-configurations": "WebDAV 구성",
     "category-visibility-settings": "카테고리 표시 설정",
     "technical-details": "기술 세부 정보",
-    "api-secret-env-note": "백엔드 서버에 API_SECRET 환경 변수가 설정되어 있다면 위의 API 시크릿 입력란에 동일한 값을 입력하세요. 설정하지 않았다면 비워 두세요."
+    "api-secret-env-note": "서버는 기본적으로 API 비밀 키 인증을 적용합니다. API_SECRET 환경 변수를 설정한 경우 해당 값을 입력하고, 설정하지 않은 경우 서버의 data/.api-secret에서 자동 생성된 키를 확인하세요. ALLOW_INSECURE_NO_AUTH를 명시적으로 활성화한 개발 모드에서만 키 없이 연결할 수 있습니다.",
+    "enter-backend-api-secret": "서버 API_SECRET 또는 data/.api-secret 키 입력",
+    "api-secret-helper": "서버는 기본적으로 API 비밀 키 인증을 적용합니다. API_SECRET을 설정하지 않은 경우 서버의 data/.api-secret 파일에서 자동 생성된 키를 확인하세요."
   },
   "backupPanel": {
     "backup-restore": "백업 및 복구",
@@ -1314,7 +1315,8 @@
     "default-icon": "기본 아이콘",
     "search-icons": "아이콘 검색…",
     "reset-icon": "기본 아이콘으로 복원",
-    "no-icons-found": "일치하는 아이콘을 찾을 수 없습니다"
+    "no-icons-found": "일치하는 아이콘을 찾을 수 없습니다",
+    "search-endpoint-invalid": "유효한 HTTP 또는 HTTPS 검색 서비스 URL을 입력하세요"
   },
   "pushCategoriesModal": {
     "push-selected-categories": "선택한 카테고리 푸시",
@@ -1701,5 +1703,9 @@
     "resume": "재개",
     "stop": "중지",
     "return-to-view": "{{view}}(으)로 돌아가기"
+  },
+  "passwordInput": {
+    "show": "표시",
+    "hide": "숨기기"
   }
 }

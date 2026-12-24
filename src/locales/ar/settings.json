@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "عنوان URL للخادم الخلفي غير صالح: يجب أن تستخدم الخوادم الخلفية البعيدة HTTPS، ولا يُسمح باستخدام HTTP إلا مع localhost.",
-    "backend-connection-failed-please-check-the-serve": "تعذّر الاتصال بالخادم الخلفي. يرجى التحقق من حالة الخادم وصحة المفتاح السري لواجهة API.",
     "backend-connection-successful": "تم الاتصال بالخادم الخلفي بنجاح!",
     "backend-not-available": "الخادم الخلفي غير متاح",
     "partial-sync-failure-v1-failed-v2-succeeded": "المزامنة جزئية. الفاشل: {{v1}}، الناجح: {{v2}}",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "ستؤدي المزامنة من الخادم الخلفي إلى استبدال البيانات المحلية. هل تريد المتابعة؟",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "تمت المزامنة من الخادم الخلفي. المستودعات: {{v1}}، والإصدارات: {{v2}}، وتهيئات الذكاء الاصطناعي: {{v3}}، وتهيئات WebDAV: {{v4}}",
     "webdav-sync-conflict-warning": "تتعارض تهيئة WebDAV للمزامنة مع الحساب {{account}}. استخدم مجلدًا فرعيًا منفصلًا لتجنب استبدال النسخ الاحتياطية.",
-    "sync-and-overwrite": "مزامنة واستبدال"
+    "sync-and-overwrite": "مزامنة واستبدال",
+    "backend-unreachable": "تعذّر الوصول إلى الخادم الخلفي. يرجى التحقق من العنوان وحالة الخادم؛ تم الاحتفاظ بإعدادات الاتصال السابقة.",
+    "api-secret-missing": "يتطلب الخادم الخلفي مفتاح API سريًا. أدخل API_SECRET أو المفتاح من data/.api-secret على الخادم؛ تم الاحتفاظ بالمفتاح السابق.",
+    "api-secret-invalid": "فشل التحقق من مفتاح API السري. يرجى مراجعة API_SECRET أو data/.api-secret على الخادم؛ تم الاحتفاظ بالمفتاح السابق."
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "يرجى تهيئة خدمة WebDAV وتفعيلها أولًا.",
@@ -57,7 +59,9 @@
     "reset-token": "إعادة تعيين الرمز"
   },
   "useNetworkActions": {
-    "save-failed": "تعذّر الحفظ"
+    "save-failed": "تعذّر الحفظ",
+    "host-is-required": "عنوان المضيف مطلوب",
+    "port-must-be-between-1-and-65535": "يجب أن يكون المنفذ بين 1 و 65535"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "غير متصل بـ GitHub بعد",

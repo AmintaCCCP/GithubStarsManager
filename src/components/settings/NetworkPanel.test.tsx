@@ -1,7 +1,8 @@
 import { makeT } from '../../i18n/useT';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NetworkPanel } from './NetworkPanel';
+import { SettingsDirtyContext, type SettingsDirtyRegistration } from './SettingsDirtyContext';
 
 const mocks = vi.hoisted(() => ({ useNetworkActions: vi.fn() }));
 
@@ -9,7 +10,7 @@ vi.mock('../../features/settings/hooks/useNetworkActions', () => ({
   useNetworkActions: mocks.useNetworkActions,
 }));
 
-const actions = {
+const baseActions = () => ({
   canUseProxy: true,
   form: {
     enabled: true,
@@ -36,23 +37,72 @@ const actions = {
   setForm: vi.fn(),
   setRpcForm: vi.fn(),
   clearStoredSecret: vi.fn(),
-  saveProxy: vi.fn(),
+  resetDrafts: vi.fn(),
+  validateProxy: vi.fn(() => ({})),
+  validateRpc: vi.fn(() => ({})),
+  saveProxy: vi.fn().mockResolvedValue(true),
   testProxy: vi.fn(),
   toggleProxy: vi.fn(),
-  saveRpc: vi.fn(),
+  saveRpc: vi.fn().mockResolvedValue(true),
   testRpc: vi.fn(),
   toggleRpc: vi.fn(),
-};
+});
 
 describe('NetworkPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.useNetworkActions.mockReturnValue(actions);
+    mocks.useNetworkActions.mockReturnValue(baseActions());
   });
 
   it('automatically expands proxy authentication when restored credentials exist', () => {
     render(<NetworkPanel t={makeT('en', 'app')} />);
 
     expect(screen.getByLabelText('Username')).toHaveValue('stored-user');
+  });
+
+  it('keeps Save clickable when dirty, shows inline errors on invalid host/port, and focuses first invalid field', async () => {
+    const actions = baseActions();
+    actions.form = { ...actions.form, host: '', port: 0 };
+    actions.hasProxyChanges = true;
+    actions.isFormValid = false;
+    actions.validateProxy.mockReturnValue({
+      proxyHost: 'Host is required',
+      proxyPort: 'Port must be between 1 and 65535',
+    });
+    mocks.useNetworkActions.mockReturnValue(actions);
+
+    let registered: SettingsDirtyRegistration | null = null;
+    render(
+      <SettingsDirtyContext.Provider
+        value={{
+          registerDirtyState: (entry) => {
+            registered = entry;
+          },
+        }}
+      >
+        <NetworkPanel t={makeT('en', 'app')} />
+      </SettingsDirtyContext.Provider>,
+    );
+
+    const saveButton = screen.getByRole('button', { name: 'Save' });
+    expect(saveButton).toBeEnabled();
+
+    fireEvent.click(saveButton);
+
+    const hostInput = screen.getByLabelText('Host');
+    const portInput = screen.getByLabelText('Port');
+    expect(screen.getByText('Host is required')).toBeInTheDocument();
+    expect(screen.getByText('Port must be between 1 and 65535')).toBeInTheDocument();
+    expect(hostInput).toHaveAttribute('aria-invalid', 'true');
+    expect(portInput).toHaveAttribute('aria-invalid', 'true');
+    expect(portInput).toHaveAttribute('aria-describedby', 'proxy-port-error');
+    expect(document.activeElement).toBe(hostInput);
+    expect(actions.saveProxy).not.toHaveBeenCalled();
+
+    let saved: boolean | void = true;
+    await act(async () => {
+      saved = await registered?.onSave?.();
+    });
+    expect(saved).toBe(false);
   });
 });

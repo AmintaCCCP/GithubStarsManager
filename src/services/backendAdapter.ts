@@ -1265,7 +1265,18 @@ class BackendAdapter {
   }
 
   async verifyAuth(): Promise<boolean> {
-    if (!this._backendUrl) return false;
+    return (await this.verifyAuthDetails()).ok;
+  }
+
+  /**
+   * Verifies the API secret while distinguishing rejected credentials from
+   * transient connectivity or server failures.
+   */
+  async verifyAuthDetails(): Promise<{
+    ok: boolean;
+    code?: 'AUTH_NOT_CONFIGURED' | 'UNAUTHORIZED' | 'BACKEND_UNAVAILABLE';
+  }> {
+    if (!this._backendUrl) return { ok: false, code: 'BACKEND_UNAVAILABLE' };
 
     try {
       const res = await this.fetchWithTimeout(
@@ -1275,9 +1286,23 @@ class BackendAdapter {
         },
         5000,
       );
-      return res.ok;
+      if (res.ok) return { ok: true };
+      if (res.status === 401 || res.status === 403) {
+        let code: string | undefined;
+        try {
+          const body = (await res.json()) as { code?: unknown } | null;
+          if (typeof body?.code === 'string') code = body.code;
+        } catch {
+          // Non-JSON auth responses still count as credential failures.
+        }
+        return {
+          ok: false,
+          code: code === 'AUTH_NOT_CONFIGURED' ? 'AUTH_NOT_CONFIGURED' : 'UNAUTHORIZED',
+        };
+      }
+      return { ok: false, code: 'BACKEND_UNAVAILABLE' };
     } catch {
-      return false;
+      return { ok: false, code: 'BACKEND_UNAVAILABLE' };
     }
   }
 

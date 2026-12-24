@@ -736,7 +736,6 @@
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "Tip: pick \"Browser direct\" when the server (e.g. a mainland-China VPS) cannot reach GitHub. aria2 download traffic leaves from wherever aria2 runs and is unaffected. Authenticated large assets downloaded via browser direct consume tab memory.",
     "backend-url": "Backend URL",
     "api-secret": "API Secret",
-    "enter-backend-api-secret-optional": "Enter backend secret (optional)",
     "test-connection": "Test Connection",
     "the-backend-url-is-shared-with-the-login-screen": "Shared with the login screen. Edit the URL and click Test Connection to save it, or leave it blank to detect automatically.",
     "sync-to-backend": "Sync to Backend",
@@ -752,7 +751,9 @@
     "webdav-configurations": "WebDAV configurations",
     "category-visibility-settings": "Category visibility settings",
     "technical-details": "Technical details",
-    "api-secret-env-note": "If your backend server sets an API_SECRET environment variable, enter the same value in the API Secret field above. Leave it empty otherwise."
+    "api-secret-env-note": "The server enforces API secret authentication by default: enter the configured API_SECRET environment variable, or read the auto-generated key from data/.api-secret on the server. Unauthenticated connections are only allowed in dev mode when ALLOW_INSECURE_NO_AUTH is explicitly enabled.",
+    "enter-backend-api-secret": "Enter server API_SECRET or data/.api-secret key",
+    "api-secret-helper": "The server enforces API secret authentication by default. If API_SECRET is not set, read the auto-generated key from data/.api-secret on the server."
   },
   "backupPanel": {
     "backup-restore": "Backup & Restore",
@@ -1314,7 +1315,8 @@
     "default-icon": "Default icon",
     "search-icons": "Search icons…",
     "reset-icon": "Restore default icon",
-    "no-icons-found": "No matching icons found"
+    "no-icons-found": "No matching icons found",
+    "search-endpoint-invalid": "Please enter a valid HTTP or HTTPS search service URL"
   },
   "pushCategoriesModal": {
     "push-selected-categories": "Push selected categories",
@@ -1701,5 +1703,9 @@
     "resume": "Resume",
     "stop": "Stop",
     "return-to-view": "Return to {{view}}"
+  },
+  "passwordInput": {
+    "show": "Show",
+    "hide": "Hide"
   }
 }

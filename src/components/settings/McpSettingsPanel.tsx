@@ -1,19 +1,11 @@
 import { TranslateFn } from '../../i18n/useT';
 import { Input } from '../ui/input';
+import { PasswordInput } from '../ui/password-input';
 import { Button } from '../ui/button';
 import { Switch } from '../ui/switch';
 import { NumberInput } from '../ui/NumberInput';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Cable,
-  CircleCheckBig,
-  Copy,
-  Eye,
-  EyeOff,
-  LoaderCircle,
-  RefreshCw,
-  CircleAlert,
-} from 'lucide-react';
+import { Cable, CircleCheckBig, Copy, LoaderCircle, RefreshCw, CircleAlert } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { isElectron } from '../../services/electronProxy';
@@ -259,27 +251,18 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
       >
         <SettingsCard className="px-3.5 py-3">
           <div className="flex items-center gap-2">
-            <Input
+            <PasswordInput
               aria-label={t('mcpSettingsPanel.access-token')}
-              type={showToken ? 'text' : 'password'}
               readOnly
+              visible={showToken}
+              onVisibleChange={setShowToken}
               value={mcpConfig.token || ''}
               placeholder={t('mcpSettingsPanel.generated-when-enabled')}
-              className="flex-1 font-mono text-mono-ui"
+              showLabel={t('mcpSettingsPanel.show')}
+              hideLabel={t('mcpSettingsPanel.hide')}
+              containerClassName="flex-1"
+              className="font-mono text-mono-ui"
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setShowToken((v) => !v)}
-              aria-label={showToken ? t('mcpSettingsPanel.hide') : t('mcpSettingsPanel.show')}
-            >
-              {showToken ? (
-                <EyeOff className="size-4 text-secondary" />
-              ) : (
-                <Eye className="size-4 text-secondary" />
-              )}
-            </Button>
             <Button
               type="button"
               variant="ghost"

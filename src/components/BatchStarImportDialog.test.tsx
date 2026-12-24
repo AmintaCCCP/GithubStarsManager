@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BatchStarImportDialog } from './BatchStarImportDialog';
+import { DialogProvider } from '../hooks/useDialog';
 
 const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
@@ -426,5 +427,45 @@ describe('BatchStarImportDialog', () => {
     expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/queued', {
       supersede: true,
     });
+  });
+
+  it('prompts before closing via the footer Close button when draft text or unfinished preview rows exist', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    mocks.rows = [];
+
+    render(
+      <DialogProvider>
+        <BatchStarImportDialog isOpen onClose={onClose} />
+      </DialogProvider>,
+    );
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'batchStar.input-label' }),
+      'https://github.com/owner/draft',
+    );
+    await user.click(screen.getByRole('button', { name: 'batchStar.close' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes directly without prompting once all preview rows are starred', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    mocks.rows = [row({ status: 'starred' })];
+
+    render(
+      <DialogProvider>
+        <BatchStarImportDialog isOpen onClose={onClose} />
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'batchStar.close' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

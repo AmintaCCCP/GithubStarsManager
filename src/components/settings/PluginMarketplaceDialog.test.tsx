@@ -428,7 +428,7 @@ describe('PluginMarketplaceDialog', () => {
 
     await user.click(screen.getByTestId('plugin-sources-add'));
     await user.type(
-      screen.getByLabelText('源地址'),
+      screen.getByLabelText('源地址', { exact: false }),
       'https://github.com/owner/other/tree/main/plugins',
     );
     await user.click(screen.getByRole('button', { name: '保存' }));
@@ -447,12 +447,12 @@ describe('PluginMarketplaceDialog', () => {
 
     await user.click(screen.getByTestId('marketplace-manage-sources'));
     await user.click(screen.getByTestId('plugin-sources-add'));
-    await user.type(screen.getByLabelText('源地址'), 'https://gitlab.com/owner/repo');
+    const urlInput = screen.getByLabelText('源地址', { exact: false });
+    await user.type(urlInput, 'https://gitlab.com/owner/repo');
     await user.click(screen.getByRole('button', { name: '保存' }));
 
-    expect(screen.getByTestId('plugin-sources-form-error')).toHaveTextContent(
-      '请输入有效的 GitHub 仓库目录地址',
-    );
+    expect(urlInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('请输入有效的 GitHub 仓库目录地址');
     expect(mocks.addSource).not.toHaveBeenCalled();
   });
 

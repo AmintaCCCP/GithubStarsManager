@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "無効なバックエンド アドレス: リモート バックエンドには HTTPS が必要です。HTTP を使用できるのはローカルホストのみです",
-    "backend-connection-failed-please-check-the-serve": "バックエンド接続に失敗しました。サーバーのステータスまたは API シークレットが正しいかどうかを確認してください。",
     "backend-connection-successful": "バックエンド接続に成功しました!",
     "backend-not-available": "バックエンドが利用できません",
     "partial-sync-failure-v1-failed-v2-succeeded": "部分的な同期に失敗しました: {{v1}} は失敗しました、{{v2}} は成功しました",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "バックエンドから同期するとローカル データが上書きされます。続行しますか?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "バックエンドから同期: ウェアハウス {{v1}}、リリース {{v2}}、AI 構成 {{v3}}、WebDAV 構成 {{v4}}",
     "webdav-sync-conflict-warning": "同期された WebDAV 設定がアカウント {{account}} と競合しています。バックアップの上書きを防ぐため別のサブディレクトリを使用してください。",
-    "sync-and-overwrite": "同期して上書き"
+    "sync-and-overwrite": "同期して上書き",
+    "backend-unreachable": "バックエンドサーバーに接続できません。URL とサーバーの状態を確認してください。以前の接続設定は保持されました。",
+    "api-secret-missing": "バックエンドサーバーには API シークレットが必要です。API_SECRET またはサーバーの data/.api-secret のキーを入力してください。以前のキーは保持されました。",
+    "api-secret-invalid": "API シークレットの認証に失敗しました。API_SECRET またはサーバーの data/.api-secret を確認してください。以前のキーは保持されました。"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "最初に WebDAV サービスを設定してアクティブ化してください。",
@@ -57,7 +59,9 @@
     "reset-token": "トークンをリセット"
   },
   "useNetworkActions": {
-    "save-failed": "保存に失敗しました"
+    "save-failed": "保存に失敗しました",
+    "host-is-required": "ホストを入力してください",
+    "port-must-be-between-1-and-65535": "ポートは 1 から 65535 の間で指定してください"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "GitHub にログインしていません。最初に接続してください",

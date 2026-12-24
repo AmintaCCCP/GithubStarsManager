@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "后端地址无效：远程后端需使用 HTTPS，仅 localhost 可使用 HTTP",
-    "backend-connection-failed-please-check-the-serve": "后端连接失败，请检查服务器状态或 API Secret 是否正确。",
     "backend-connection-successful": "后端连接成功！",
     "backend-not-available": "后端不可用",
     "partial-sync-failure-v1-failed-v2-succeeded": "同步部分失败：{{v1}} 项失败，{{v2}} 项成功",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "从后端同步将覆盖本地数据，是否继续？",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "已从后端同步：仓库 {{v1}}，发布 {{v2}}，AI配置 {{v3}}，WebDAV配置 {{v4}}",
     "webdav-sync-conflict-warning": "同步的 WebDAV 配置与账户 {{account}} 冲突，请使用独立子目录以避免覆盖备份。",
-    "sync-and-overwrite": "同步并覆盖"
+    "sync-and-overwrite": "同步并覆盖",
+    "backend-unreachable": "无法连接到后端服务器，请检查后端地址与服务运行状态；已保留原有连接配置。",
+    "api-secret-missing": "后端服务需要访问密钥，请填写环境变量 API_SECRET 或服务端 data/.api-secret 中的密钥；已自动保留原有可用密钥。",
+    "api-secret-invalid": "API 密钥校验失败，请核对环境变量 API_SECRET 或服务端 data/.api-secret 文件中的密钥；已自动保留原有可用密钥。"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "请先配置并激活WebDAV服务。",
@@ -57,7 +59,9 @@
     "reset-token": "重置令牌"
   },
   "useNetworkActions": {
-    "save-failed": "保存失败"
+    "save-failed": "保存失败",
+    "host-is-required": "请输入主机地址",
+    "port-must-be-between-1-and-65535": "端口必须在 1 到 65535 之间"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "未登录 GitHub，请先连接",

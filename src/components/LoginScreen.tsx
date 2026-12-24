@@ -7,8 +7,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Database,
-  Eye,
-  EyeOff,
   Key,
   Link,
   LoaderCircle,
@@ -29,6 +27,7 @@ import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Input } from './ui/input';
+import { PasswordInput } from './ui/password-input';
 import { Label } from './ui/label';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -602,64 +601,46 @@ export const LoginScreen: React.FC = () => {
                       </a>
                     )}
                   </div>
-                  <div className="relative">
-                    <Key className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-tertiary" />
-                    <Input
-                      id={
-                        loginMode === 'github'
-                          ? 'github-token'
-                          : backendStep === 'credentials'
-                            ? 'backend-api-key'
-                            : 'backend-github-token'
+                  <PasswordInput
+                    id={
+                      loginMode === 'github'
+                        ? 'github-token'
+                        : backendStep === 'credentials'
+                          ? 'backend-api-key'
+                          : 'backend-github-token'
+                    }
+                    leadingIcon={<Key className="size-4" aria-hidden="true" />}
+                    visible={showCredential}
+                    onVisibleChange={setShowCredential}
+                    showLabel={t('loginScreen.show-credential')}
+                    hideLabel={t('loginScreen.hide-credential')}
+                    autoComplete="current-password"
+                    placeholder={
+                      loginMode === 'github' || backendStep === 'githubToken'
+                        ? 'ghp_xxxxxxxxxxxxxxxxxxxx'
+                        : t('loginScreen.enter-backend-api-secret')
+                    }
+                    value={
+                      loginMode === 'github'
+                        ? token
+                        : backendStep === 'credentials'
+                          ? backendApiKey
+                          : backendGithubToken
+                    }
+                    onChange={(e) => {
+                      if (loginMode === 'github') {
+                        setToken(e.target.value);
+                        setPendingAuth(null);
+                      } else if (backendStep === 'githubToken') {
+                        setBackendGithubToken(e.target.value);
+                      } else {
+                        setBackendApiKey(e.target.value);
                       }
-                      type={showCredential ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      placeholder={
-                        loginMode === 'github' || backendStep === 'githubToken'
-                          ? 'ghp_xxxxxxxxxxxxxxxxxxxx'
-                          : t('loginScreen.enter-backend-api-secret')
-                      }
-                      value={
-                        loginMode === 'github'
-                          ? token
-                          : backendStep === 'credentials'
-                            ? backendApiKey
-                            : backendGithubToken
-                      }
-                      onChange={(e) => {
-                        if (loginMode === 'github') {
-                          setToken(e.target.value);
-                          setPendingAuth(null);
-                        } else if (backendStep === 'githubToken') {
-                          setBackendGithubToken(e.target.value);
-                        } else {
-                          setBackendApiKey(e.target.value);
-                        }
-                        setError('');
-                      }}
-                      onKeyDown={handleKeyPress}
-                      disabled={isBusy}
-                      className="pl-8 pr-9"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCredential((prev) => !prev)}
-                      disabled={isBusy}
-                      aria-pressed={showCredential}
-                      aria-label={
-                        showCredential
-                          ? t('loginScreen.hide-credential')
-                          : t('loginScreen.show-credential')
-                      }
-                      className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-tertiary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
-                    >
-                      {showCredential ? (
-                        <EyeOff className="size-4" aria-hidden />
-                      ) : (
-                        <Eye className="size-4" aria-hidden />
-                      )}
-                    </button>
-                  </div>
+                      setError('');
+                    }}
+                    onKeyDown={handleKeyPress}
+                    disabled={isBusy}
+                  />
                 </div>
 
                 {loginMode === 'github' && (

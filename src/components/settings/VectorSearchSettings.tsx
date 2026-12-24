@@ -1,6 +1,7 @@
 import { TranslateFn } from '../../i18n/useT';
 import { formatDate, formatNumber, parseValidDate } from '../../i18n/format';
 import { Input } from '../ui/input';
+import { PasswordInput } from '../ui/password-input';
 import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -11,8 +12,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
 import React, { useState } from 'react';
 import {
   Search,
-  Eye,
-  EyeOff,
   LoaderCircle,
   CircleCheckBig,
   CircleX,
@@ -120,10 +119,8 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const [formDimensions, setFormDimensions] = useState(savedDimensions);
   const [formDimensionsInput, setFormDimensionsInput] = useState(String(savedDimensions));
   const dimensionsInputRef = React.useRef<HTMLInputElement>(null);
-  const [showApiKey, setShowApiKey] = useState(false);
   const [formWorkerUrl, setFormWorkerUrl] = useState(savedWorkerUrl);
   const [formAuthToken, setFormAuthToken] = useState(savedAuthToken);
-  const [showAuthToken, setShowAuthToken] = useState(false);
   const [formIndexMode, setFormIndexMode] = useState<'description' | 'readme'>(savedIndexMode);
   const [formReadmeMaxChars, setFormReadmeMaxChars] = useState(savedReadmeMaxChars);
   const [formReadmeMaxCharsInput, setFormReadmeMaxCharsInput] = useState(
@@ -727,35 +724,17 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             >
               {t('vectorSearchSettings.api-key')}
             </label>
-            <div className="relative">
-              <Input
-                id="embedding-api-key"
-                type={showApiKey ? 'text' : 'password'}
-                value={formApiKey}
-                onChange={(e) => {
-                  setFormApiKey(e.target.value);
-                  invalidateEmbeddingProbe();
-                }}
-                placeholder={
-                  formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'
-                }
-                className="pr-9"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={
-                  showApiKey
-                    ? t('vectorSearchSettings.hide-api-key')
-                    : t('vectorSearchSettings.show-api-key')
-                }
-                onClick={() => setShowApiKey(!showApiKey)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
-              >
-                {showApiKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              </Button>
-            </div>
+            <PasswordInput
+              id="embedding-api-key"
+              value={formApiKey}
+              onChange={(e) => {
+                setFormApiKey(e.target.value);
+                invalidateEmbeddingProbe();
+              }}
+              placeholder={formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'}
+              showLabel={t('vectorSearchSettings.show-api-key')}
+              hideLabel={t('vectorSearchSettings.hide-api-key')}
+            />
             {formApiType === 'ollama' && (
               <p className="mt-1.5 text-label-sm text-secondary">
                 {t('vectorSearchSettings.ollama-local-models-can-leave-this-empty')}
@@ -919,30 +898,14 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             >
               {t('vectorSearchSettings.auth-token')}
             </label>
-            <div className="relative">
-              <Input
-                id="vectorize-auth-token"
-                type={showAuthToken ? 'text' : 'password'}
-                value={formAuthToken}
-                onChange={(e) => setFormAuthToken(e.target.value)}
-                placeholder={t('vectorSearchSettings.worker-authentication-token')}
-                className="pr-9"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={
-                  showAuthToken
-                    ? t('vectorSearchSettings.hide-auth-token')
-                    : t('vectorSearchSettings.show-auth-token')
-                }
-                onClick={() => setShowAuthToken(!showAuthToken)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
-              >
-                {showAuthToken ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              </Button>
-            </div>
+            <PasswordInput
+              id="vectorize-auth-token"
+              value={formAuthToken}
+              onChange={(e) => setFormAuthToken(e.target.value)}
+              placeholder={t('vectorSearchSettings.worker-authentication-token')}
+              showLabel={t('vectorSearchSettings.show-auth-token')}
+              hideLabel={t('vectorSearchSettings.hide-auth-token')}
+            />
           </div>
 
           <div>

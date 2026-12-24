@@ -1,22 +1,19 @@
 import { TranslateFn } from '../../i18n/useT';
 import { Input } from '../ui/input';
+import { PasswordInput } from '../ui/password-input';
+import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Switch } from '../ui/switch';
 import { NumberInput } from '../ui/NumberInput';
 import React, { useEffect, useState } from 'react';
-import {
-  Wifi,
-  Download,
-  Eye,
-  EyeOff,
-  LoaderCircle,
-  CircleCheck,
-  CircleX,
-  Plug,
-} from 'lucide-react';
+import { Wifi, Download, LoaderCircle, CircleCheck, CircleX, Plug } from 'lucide-react';
 import type { ProxyType } from '../../types';
-import { useNetworkActions } from '../../features/settings/hooks/useNetworkActions';
+import {
+  useNetworkActions,
+  type NetworkFormField,
+} from '../../features/settings/hooks/useNetworkActions';
+import { useFormValidation } from '../../hooks/useFormValidation';
 import { cn } from '../../lib/utils';
 import {
   SettingsCard,
@@ -46,24 +43,45 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
     isRpcToggling,
     rpcTestResult,
     hasStoredSecret,
-    isFormValid,
-    isRpcFormValid,
     hasProxyChanges: hasChanges,
     hasRpcChanges: rpcHasChanges,
     setForm,
     setRpcForm,
     clearStoredSecret,
     resetDrafts,
-    saveProxy: handleSave,
+    validateProxy,
+    validateRpc,
+    saveProxy,
     testProxy: handleTest,
     toggleProxy: handleProxyToggle,
-    saveRpc: handleRpcSave,
+    saveRpc,
     testRpc: handleRpcTest,
     toggleRpc: handleRpcToggle,
   } = useNetworkActions();
-  const [showPassword, setShowPassword] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
-  const [showSecret, setShowSecret] = useState(false);
+  const validation = useFormValidation<NetworkFormField>();
+
+  const handleSave = async (): Promise<boolean> => {
+    const errors = validateProxy();
+    if (Object.keys(errors).length > 0) {
+      validation.setFieldErrors(errors, { fieldOrder: ['proxyHost', 'proxyPort'] });
+      return false;
+    }
+    validation.clearError('proxyHost');
+    validation.clearError('proxyPort');
+    return saveProxy();
+  };
+
+  const handleRpcSave = async (): Promise<boolean> => {
+    const errors = validateRpc();
+    if (Object.keys(errors).length > 0) {
+      validation.setFieldErrors(errors, { fieldOrder: ['rpcHost', 'rpcPort'] });
+      return false;
+    }
+    validation.clearError('rpcHost');
+    validation.clearError('rpcPort');
+    return saveRpc();
+  };
 
   const isDirty = (canUseProxy && hasChanges) || rpcHasChanges;
 
@@ -80,7 +98,10 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
       }
       return true;
     },
-    onDiscard: resetDrafts,
+    onDiscard: () => {
+      resetDrafts();
+      validation.clearAllErrors();
+    },
   });
 
   useEffect(() => {
@@ -148,39 +169,47 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                   </div>
 
                   <div className="grid grid-cols-3 gap-3">
-                    <div className="col-span-2">
-                      <label
-                        htmlFor="proxy-host"
-                        className="mb-1.5 block text-label font-medium text-foreground"
-                      >
-                        {t('networkPanel.host')}
-                      </label>
-                      <Input
-                        id="proxy-host"
-                        type="text"
-                        value={form.host}
-                        onChange={(e) => setForm({ ...form, host: e.target.value })}
-                        placeholder="127.0.0.1"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="proxy-port"
-                        className="mb-1.5 block text-label font-medium text-foreground"
-                      >
-                        {t('networkPanel.port')}
-                      </label>
-                      <NumberInput
-                        id="proxy-port"
-                        value={form.port || undefined}
-                        onChange={(value) => setForm({ ...form, port: value ?? 0 })}
-                        placeholder="7890"
-                        min={1}
-                        max={65535}
-                        allowUndefined
-                        className="w-full"
-                      />
-                    </div>
+                    <FormField
+                      id="proxy-host"
+                      label={t('networkPanel.host')}
+                      error={validation.errors.proxyHost}
+                      className="col-span-2"
+                    >
+                      {(fieldProps) => (
+                        <Input
+                          {...fieldProps}
+                          ref={validation.registerField('proxyHost')}
+                          type="text"
+                          value={form.host}
+                          onChange={(e) => {
+                            validation.clearError('proxyHost');
+                            setForm({ ...form, host: e.target.value });
+                          }}
+                          placeholder="127.0.0.1"
+                        />
+                      )}
+                    </FormField>
+                    <FormField
+                      id="proxy-port"
+                      label={t('networkPanel.port')}
+                      error={validation.errors.proxyPort}
+                    >
+                      {(fieldProps) => (
+                        <NumberInput
+                          {...fieldProps}
+                          ref={validation.registerField('proxyPort')}
+                          value={form.port || undefined}
+                          onChange={(value) => {
+                            validation.clearError('proxyPort');
+                            setForm({ ...form, port: value ?? 0 });
+                          }}
+                          placeholder="7890"
+                          min={0}
+                          allowUndefined
+                          className="w-full"
+                        />
+                      )}
+                    </FormField>
                   </div>
 
                   <div>
@@ -222,36 +251,16 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                           >
                             {t('networkPanel.password')}
                           </label>
-                          <div className="relative">
-                            <Input
-                              id="proxy-password"
-                              type={showPassword ? 'text' : 'password'}
-                              value={form.password || ''}
-                              onChange={(e) =>
-                                setForm({ ...form, password: e.target.value || undefined })
-                              }
-                              placeholder={t('networkPanel.optional')}
-                              className="pr-9"
-                            />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={
-                                showPassword
-                                  ? t('networkPanel.hide-password')
-                                  : t('networkPanel.show-password')
-                              }
-                              onClick={() => setShowPassword(!showPassword)}
-                              className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
-                            >
-                              {showPassword ? (
-                                <EyeOff className="size-3.5" />
-                              ) : (
-                                <Eye className="size-3.5" />
-                              )}
-                            </Button>
-                          </div>
+                          <PasswordInput
+                            id="proxy-password"
+                            value={form.password || ''}
+                            onChange={(e) =>
+                              setForm({ ...form, password: e.target.value || undefined })
+                            }
+                            placeholder={t('networkPanel.optional')}
+                            showLabel={t('networkPanel.show-password')}
+                            hideLabel={t('networkPanel.hide-password')}
+                          />
                         </div>
                       </div>
                     )}
@@ -282,8 +291,8 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                       type="button"
                       variant="primary"
                       size="md"
-                      onClick={handleSave}
-                      disabled={saving || !hasChanges || !isFormValid}
+                      onClick={() => void handleSave()}
+                      disabled={saving || !hasChanges}
                     >
                       {saving ? (
                         <>
@@ -329,39 +338,47 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
               <SettingsDivider />
               <div className="space-y-4 px-3.5 py-3.5">
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="col-span-2">
-                    <label
-                      htmlFor="rpc-host"
-                      className="mb-1.5 block text-label font-medium text-foreground"
-                    >
-                      {t('networkPanel.host')}
-                    </label>
-                    <Input
-                      id="rpc-host"
-                      type="text"
-                      value={rpcForm.host}
-                      onChange={(e) => setRpcForm({ ...rpcForm, host: e.target.value })}
-                      placeholder="127.0.0.1"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="rpc-port"
-                      className="mb-1.5 block text-label font-medium text-foreground"
-                    >
-                      {t('networkPanel.port')}
-                    </label>
-                    <NumberInput
-                      id="rpc-port"
-                      value={rpcForm.port || undefined}
-                      onChange={(value) => setRpcForm({ ...rpcForm, port: value ?? 0 })}
-                      placeholder="6800"
-                      min={1}
-                      max={65535}
-                      allowUndefined
-                      className="w-full"
-                    />
-                  </div>
+                  <FormField
+                    id="rpc-host"
+                    label={t('networkPanel.host')}
+                    error={validation.errors.rpcHost}
+                    className="col-span-2"
+                  >
+                    {(fieldProps) => (
+                      <Input
+                        {...fieldProps}
+                        ref={validation.registerField('rpcHost')}
+                        type="text"
+                        value={rpcForm.host}
+                        onChange={(e) => {
+                          validation.clearError('rpcHost');
+                          setRpcForm({ ...rpcForm, host: e.target.value });
+                        }}
+                        placeholder="127.0.0.1"
+                      />
+                    )}
+                  </FormField>
+                  <FormField
+                    id="rpc-port"
+                    label={t('networkPanel.port')}
+                    error={validation.errors.rpcPort}
+                  >
+                    {(fieldProps) => (
+                      <NumberInput
+                        {...fieldProps}
+                        ref={validation.registerField('rpcPort')}
+                        value={rpcForm.port || undefined}
+                        onChange={(value) => {
+                          validation.clearError('rpcPort');
+                          setRpcForm({ ...rpcForm, port: value ?? 0 });
+                        }}
+                        placeholder="6800"
+                        min={0}
+                        allowUndefined
+                        className="w-full"
+                      />
+                    )}
+                  </FormField>
                 </div>
 
                 <div>
@@ -371,35 +388,21 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                   >
                     {t('networkPanel.secret')}
                   </label>
-                  <div className="relative">
-                    <Input
-                      id="rpc-secret"
-                      type={showSecret ? 'text' : 'password'}
-                      value={rpcForm.secret || ''}
-                      onChange={(e) => {
-                        setRpcForm({ ...rpcForm, secret: e.target.value || undefined });
-                        if (e.target.value) clearStoredSecret();
-                      }}
-                      placeholder={
-                        hasStoredSecret
-                          ? t('networkPanel.secret-saved-leave-blank-to-keep')
-                          : t('networkPanel.optional-aria2-rpc-secret')
-                      }
-                      className="pr-9"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={
-                        showSecret ? t('networkPanel.hide-secret') : t('networkPanel.show-secret')
-                      }
-                      onClick={() => setShowSecret(!showSecret)}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
-                    >
-                      {showSecret ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                    </Button>
-                  </div>
+                  <PasswordInput
+                    id="rpc-secret"
+                    value={rpcForm.secret || ''}
+                    onChange={(e) => {
+                      setRpcForm({ ...rpcForm, secret: e.target.value || undefined });
+                      if (e.target.value) clearStoredSecret();
+                    }}
+                    placeholder={
+                      hasStoredSecret
+                        ? t('networkPanel.secret-saved-leave-blank-to-keep')
+                        : t('networkPanel.optional-aria2-rpc-secret')
+                    }
+                    showLabel={t('networkPanel.show-secret')}
+                    hideLabel={t('networkPanel.hide-secret')}
+                  />
                 </div>
 
                 <div className="space-y-1 text-label-sm text-secondary">
@@ -432,8 +435,8 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                     type="button"
                     variant="primary"
                     size="md"
-                    onClick={handleRpcSave}
-                    disabled={rpcSaving || !rpcHasChanges || !isRpcFormValid}
+                    onClick={() => void handleRpcSave()}
+                    disabled={rpcSaving || !rpcHasChanges}
                   >
                     {rpcSaving ? (
                       <>

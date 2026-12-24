@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "잘못된 백엔드 주소: 원격 백엔드에는 HTTPS가 필요하며 로컬 호스트만 HTTP를 사용할 수 있습니다.",
-    "backend-connection-failed-please-check-the-serve": "백엔드 연결에 실패했습니다. 서버 상태나 API 비밀번호가 올바른지 확인하세요.",
     "backend-connection-successful": "백엔드 연결 성공!",
     "backend-not-available": "백엔드를 사용할 수 없습니다.",
     "partial-sync-failure-v1-failed-v2-succeeded": "부분 동기화 실패: {{v1}} 실패, {{v2}} 성공",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "백엔드에서 동기화하면 로컬 데이터를 덮어쓰게 됩니다. 계속하시겠습니까?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "백엔드에서 동기화됨: 웨어하우스 {{v1}}, 릴리스 {{v2}}, AI 구성 {{v3}}, WebDAV 구성 {{v4}}",
     "webdav-sync-conflict-warning": "동기화된 WebDAV 설정이 계정 {{account}}와(과) 충돌합니다. 백업 덮어쓰기를 방지하려면 별도의 하위 디렉터리를 사용하세요.",
-    "sync-and-overwrite": "동기화 및 덮어쓰기"
+    "sync-and-overwrite": "동기화 및 덮어쓰기",
+    "backend-unreachable": "백엔드 서버에 연결할 수 없습니다. 주소와 서버 상태를 확인하세요. 기존 연결 설정은 유지되었습니다.",
+    "api-secret-missing": "백엔드 서버에 API 비밀 키가 필요합니다. API_SECRET 또는 서버의 data/.api-secret 키를 입력하세요. 기존 키는 유지되었습니다.",
+    "api-secret-invalid": "API 비밀 키 인증에 실패했습니다. API_SECRET 또는 서버의 data/.api-secret을 확인하세요. 기존 키는 유지되었습니다."
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "먼저 WebDAV 서비스를 구성하고 활성화하십시오.",
@@ -57,7 +59,9 @@
     "reset-token": "토큰 재설정"
   },
   "useNetworkActions": {
-    "save-failed": "저장 실패"
+    "save-failed": "저장 실패",
+    "host-is-required": "호스트를 입력하세요",
+    "port-must-be-between-1-and-65535": "포트는 1에서 65535 사이여야 합니다"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "GitHub에 로그인되어 있지 않습니다. 먼저 연결하세요.",
