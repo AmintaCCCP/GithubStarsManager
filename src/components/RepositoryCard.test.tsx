@@ -9,7 +9,8 @@ import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { pluginPageSession } from '../plugins/pluginPageSession';
 import { pluginRegistry } from '../plugins/pluginRegistry';
 import { DialogProvider } from '../hooks/useDialog';
-import type { Repository } from '../types';
+import type { Category, Repository } from '../types';
+import * as categoryUtils from '../utils/categoryUtils';
 import { DEFAULT_REPOSITORY_CARD_ACTIONS } from '../types/repositoryCardActions';
 
 const actionMocks = vi.hoisted(() => ({
@@ -1651,4 +1652,93 @@ describe('RepositoryCard footer typography', () => {
       expect(timestamp).not.toBeNull();
     },
   );
+});
+
+describe('RepositoryCard isRepoCustomized short-circuiting', () => {
+  const sampleCategories: Category[] = [
+    {
+      id: 'dev-tools',
+      name: '开发工具',
+      icon: 'Wrench',
+      keywords: ['typescript', 'cli', 'test'],
+    },
+  ];
+
+  const renderCardWithRepo = (repo: Repository) =>
+    render(
+      <DialogProvider>
+        <TooltipProvider delayDuration={0}>
+          <RepositoryCard repository={repo} allCategories={sampleCategories} viewMode="grid" />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+  it('skips getAICategory and getDefaultCategory when custom_category is undefined', () => {
+    const aiSpy = vi.spyOn(categoryUtils, 'getAICategory');
+    const defaultSpy = vi.spyOn(categoryUtils, 'getDefaultCategory');
+    try {
+      renderCardWithRepo({ ...repository, custom_category: undefined });
+      expect(aiSpy).not.toHaveBeenCalled();
+      expect(defaultSpy).not.toHaveBeenCalled();
+    } finally {
+      aiSpy.mockRestore();
+      defaultSpy.mockRestore();
+    }
+  });
+
+  it('skips getAICategory and getDefaultCategory when custom_category is explicitly cleared ("")', () => {
+    const aiSpy = vi.spyOn(categoryUtils, 'getAICategory');
+    const defaultSpy = vi.spyOn(categoryUtils, 'getDefaultCategory');
+    try {
+      renderCardWithRepo({ ...repository, custom_category: '' });
+      expect(aiSpy).not.toHaveBeenCalled();
+      expect(defaultSpy).not.toHaveBeenCalled();
+    } finally {
+      aiSpy.mockRestore();
+      defaultSpy.mockRestore();
+    }
+  });
+
+  it('skips getAICategory and getDefaultCategory when already customized via description or tags', () => {
+    const aiSpy = vi.spyOn(categoryUtils, 'getAICategory');
+    const defaultSpy = vi.spyOn(categoryUtils, 'getDefaultCategory');
+    try {
+      renderCardWithRepo({
+        ...repository,
+        custom_description: 'Edited description',
+        custom_category: '开发工具',
+      });
+      expect(aiSpy).not.toHaveBeenCalled();
+      expect(defaultSpy).not.toHaveBeenCalled();
+
+      cleanup();
+      renderCardWithRepo({
+        ...repository,
+        custom_tags: ['custom-tag'],
+        custom_category: '开发工具',
+      });
+      expect(aiSpy).not.toHaveBeenCalled();
+      expect(defaultSpy).not.toHaveBeenCalled();
+    } finally {
+      aiSpy.mockRestore();
+      defaultSpy.mockRestore();
+    }
+  });
+
+  it('skips getDefaultCategory when custom_category matches getAICategory', () => {
+    const aiSpy = vi.spyOn(categoryUtils, 'getAICategory').mockReturnValue('开发工具');
+    const defaultSpy = vi.spyOn(categoryUtils, 'getDefaultCategory');
+    try {
+      renderCardWithRepo({
+        ...repository,
+        ai_tags: ['cli'],
+        custom_category: '开发工具',
+      });
+      expect(aiSpy).toHaveBeenCalledTimes(1);
+      expect(defaultSpy).not.toHaveBeenCalled();
+    } finally {
+      aiSpy.mockRestore();
+      defaultSpy.mockRestore();
+    }
+  });
 });

@@ -12,6 +12,7 @@ const render = (ui: React.ReactElement) =>
   });
 import { useAppStore } from '../store/useAppStore';
 import { isRepoCustomized } from '../utils/repoUtils';
+import { buildLanguageFacets, buildTagFacets } from '../utils/repoSearch';
 import {
   defaultReleaseSourceSettings,
   type EmbeddingConfig,
@@ -53,6 +54,15 @@ vi.mock('../utils/repoUtils', async (importOriginal) => {
   return {
     ...actual,
     isRepoCustomized: vi.fn(actual.isRepoCustomized),
+  };
+});
+
+vi.mock('../utils/repoSearch', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/repoSearch')>();
+  return {
+    ...actual,
+    buildLanguageFacets: vi.fn(actual.buildLanguageFacets),
+    buildTagFacets: vi.fn(actual.buildTagFacets),
   };
 });
 
@@ -2240,6 +2250,116 @@ describe('SearchBar', () => {
         target: { value: 'react' },
       });
       expect(aiSearchButton).not.toBeDisabled();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
+  it('skips facet recomputation and localStorage history re-reads on repository updates when filters and suggestions are closed', () => {
+    const mockBuildLanguageFacets = vi.mocked(buildLanguageFacets);
+    const mockBuildTagFacets = vi.mocked(buildTagFacets);
+    localStorageMock.setItem('github-stars-search-history', JSON.stringify(['react']));
+    localStorageMock.getItem.mockClear();
+    mockBuildLanguageFacets.mockClear();
+    mockBuildTagFacets.mockClear();
+
+    currentState = createStoreState({
+      repositories: [
+        createRepository({
+          id: 1,
+          language: 'TypeScript',
+          topics: ['frontend'],
+          ai_platforms: ['web'],
+          license: 'MIT',
+        }),
+      ],
+    });
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+    const { rerender } = render(<SearchBar />);
+
+    expect(mockBuildLanguageFacets).not.toHaveBeenCalled();
+    expect(mockBuildTagFacets).not.toHaveBeenCalled();
+    const initialHistoryReads = localStorageMock.getItem.mock.calls.filter(([key]) =>
+      key.includes('github-stars-search-history'),
+    ).length;
+    expect(initialHistoryReads).toBe(1);
+
+    // Simulate incremental repository list updates while filters & suggestions remain closed
+    currentState = createStoreState({
+      repositories: [
+        ...currentState.repositories,
+        createRepository({
+          id: 2,
+          name: 'vue',
+          full_name: 'vuejs/vue',
+          language: 'JavaScript',
+          topics: ['ui'],
+          ai_platforms: ['web', 'cli'],
+          license: 'Apache-2.0',
+        }),
+      ],
+    });
+    rerender(<SearchBar />);
+
+    expect(mockBuildLanguageFacets).not.toHaveBeenCalled();
+    expect(mockBuildTagFacets).not.toHaveBeenCalled();
+    const afterUpdateHistoryReads = localStorageMock.getItem.mock.calls.filter(([key]) =>
+      key.includes('github-stars-search-history'),
+    ).length;
+    expect(afterUpdateHistoryReads).toBe(1);
+  });
+
+  it('computes all facets when filters open and shows/hides suggestions with accurate aria-expanded', () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    const mockBuildLanguageFacets = vi.mocked(buildLanguageFacets);
+    const mockBuildTagFacets = vi.mocked(buildTagFacets);
+    mockBuildLanguageFacets.mockClear();
+    mockBuildTagFacets.mockClear();
+
+    currentState = createStoreState({
+      repositories: [
+        createRepository({
+          id: 1,
+          language: 'TypeScript',
+          topics: ['react-hooks'],
+          ai_platforms: ['macos'],
+          license: 'MIT',
+        }),
+      ],
+    });
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+    try {
+      render(<SearchBar />);
+
+      const input = screen.getByRole('textbox', { name: '搜索仓库' });
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      // Typing >= 2 matching characters opens suggestions dropdown on demand
+      fireEvent.change(input, { target: { value: 'Ty' } });
+      expect(mockBuildLanguageFacets).toHaveBeenCalled();
+      expect(mockBuildTagFacets).toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(input).toHaveAttribute('aria-controls', 'search-suggestions-dropdown');
+      expect(screen.getByText('TypeScript')).toBeInTheDocument();
+
+      // Typing >= 2 non-matching characters keeps dropdown hidden and aria-expanded="false"
+      fireEvent.change(input, { target: { value: 'zzzzz' } });
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(input).not.toHaveAttribute('aria-controls');
+      expect(document.getElementById('search-suggestions-dropdown')).toBeNull();
+
+      // Clear input and open filters panel to verify all 4 facets render
+      fireEvent.change(input, { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: /过滤器/ }));
+      expect(screen.getByText('TypeScript')).toBeInTheDocument();
+      expect(screen.getByText('react-hooks')).toBeInTheDocument();
+      expect(screen.getByText('MIT')).toBeInTheDocument();
+      expect(screen.getByText('macOS')).toBeInTheDocument();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     }

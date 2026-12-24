@@ -622,4 +622,67 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
       detail: 'macOS; dmg; arm64',
     });
   });
+
+  it('handles compound architecture tokens, underscore platform boundaries, nupkg precedence, and Chinese source archives', () => {
+    const macArm = evaluate(
+      [
+        'Tool-1.0-apple_silicon.dmg',
+        'Tool-1.0-arm-64.dmg',
+        'Tool-1.0-aarch_64.dmg',
+        'Tool-1.0-x86_64.dmg',
+        'Tool-1.0-源码.dmg',
+        'Tool-1.0.nupkg',
+      ],
+      device('macos', 'arm64'),
+    );
+    expect(macArm.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      platform: 'macos',
+      architecture: 'arm64',
+    });
+    expect(macArm.verdicts.get(1)).toMatchObject({
+      kind: 'compatible',
+      platform: 'macos',
+      architecture: 'arm64',
+    });
+    expect(macArm.verdicts.get(2)).toMatchObject({
+      kind: 'compatible',
+      platform: 'macos',
+      architecture: 'arm64',
+    });
+    expect(macArm.verdicts.get(3)).toMatchObject({
+      kind: 'incompatible',
+      detail: 'emulated build hidden because a native build is available',
+    });
+    expect(macArm.verdicts.get(4)).toMatchObject({
+      kind: 'non-installable',
+      reason: 'source-archive',
+    });
+    expect(macArm.verdicts.get(5)).toMatchObject({
+      kind: 'non-installable',
+      reason: 'update-metadata',
+    });
+
+    // Windows 64-bit / 32_bit compound tokens
+    const winX64 = evaluate(
+      ['App-1.0-windows-64-bit.zip', 'App-1.0-windows-32_bit.zip'],
+      device('windows', 'x64'),
+    );
+    expect(winX64.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      platform: 'windows',
+      architecture: 'x64',
+    });
+    expect(winX64.verdicts.get(1)).toMatchObject({
+      kind: 'incompatible',
+      detail: 'emulated build hidden because a native build is available',
+    });
+
+    // Platform name tiebreaker preserves \b semantics (underscore-adjacent _linux_ does not beat -linux-)
+    const linuxTie = evaluate(
+      ['App_linux_x86_64.tar.gz', 'App-linux-x86_64.tar.gz'],
+      device('linux', 'x64'),
+    );
+    expect(linuxTie.orderedIndexes).toEqual([1, 0]);
+  });
 });
