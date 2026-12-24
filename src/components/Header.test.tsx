@@ -57,7 +57,8 @@ vi.mock('../services/electronProxy', () => ({
   isElectron: () => false,
 }));
 vi.mock('./AddAccountModal', () => ({
-  AddAccountModal: () => null,
+  AddAccountModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="add-account-modal" /> : null,
 }));
 
 import { TooltipProvider } from './ui/tooltip';
@@ -203,5 +204,18 @@ describe('Header', () => {
     // Click 3: dark -> system
     await user.click(getThemeButton());
     expect(mocks.state.setThemeMode).toHaveBeenNthCalledWith(3, 'system');
+  });
+
+  it('mounts AddAccountModal lazily only after clicking Add account', async () => {
+    const user = userEvent.setup();
+    renderHeader();
+
+    expect(screen.queryByTestId('add-account-modal')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    const addAccountItem = await screen.findByRole('menuitem', { name: 'Add Account' });
+    await user.click(addAccountItem);
+
+    expect(await screen.findByTestId('add-account-modal')).toBeInTheDocument();
   });
 });

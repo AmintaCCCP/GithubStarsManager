@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepositoryList } from './RepositoryList';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
+import * as categoryUtils from '../utils/categoryUtils';
 import type { Category, Repository, SearchFilters, SimilarViewState } from '../types';
 
 const syncStarsMock = vi.fn().mockResolvedValue(undefined);
@@ -676,5 +677,81 @@ describe('RepositoryList bulk toolbar bottom padding', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('RepositoryList isCategoryFiltered deduplication', () => {
+  const aiCategory: Category = {
+    id: 'ai',
+    name: 'AI/机器学习',
+    icon: 'bot',
+    keywords: ['ai'],
+  };
+
+  it('skips filterRepositoriesByCategory when isCategoryFiltered is true while still sorting by preference', () => {
+    vi.mocked(getAllCategories).mockReturnValue([aiCategory]);
+    const filterSpy = vi.spyOn(categoryUtils, 'filterRepositoriesByCategory');
+    try {
+      const lowStarsRepo: Repository = {
+        ...repository,
+        id: 10,
+        name: 'low-stars',
+        stargazers_count: 5,
+        ai_tags: ['unrelated'],
+      };
+      const highStarsRepo: Repository = {
+        ...repository,
+        id: 20,
+        name: 'high-stars',
+        stargazers_count: 500,
+        ai_tags: ['unrelated'],
+      };
+
+      render(
+        <RepositoryList
+          repositories={[lowStarsRepo, highStarsRepo]}
+          selectedCategory="ai"
+          isCategoryFiltered
+        />,
+      );
+
+      expect(filterSpy).not.toHaveBeenCalled();
+      const cards = screen.getAllByTestId(/^repository-card-/);
+      expect(cards.map((node) => node.getAttribute('data-testid'))).toEqual([
+        'repository-card-20',
+        'repository-card-10',
+      ]);
+    } finally {
+      filterSpy.mockRestore();
+    }
+  });
+
+  it('uses filterRepositoriesByCategory once when isCategoryFiltered is false (default)', () => {
+    vi.mocked(getAllCategories).mockReturnValue([aiCategory]);
+    const filterSpy = vi.spyOn(categoryUtils, 'filterRepositoriesByCategory');
+    try {
+      const matchingRepo: Repository = {
+        ...repository,
+        id: 11,
+        name: 'ai-repo',
+        ai_tags: ['ai'],
+      };
+      const nonMatchingRepo: Repository = {
+        ...repository,
+        id: 12,
+        name: 'other-repo',
+        ai_tags: ['web'],
+      };
+
+      render(
+        <RepositoryList repositories={[matchingRepo, nonMatchingRepo]} selectedCategory="ai" />,
+      );
+
+      expect(filterSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('repository-card-11')).toBeInTheDocument();
+      expect(screen.queryByTestId('repository-card-12')).not.toBeInTheDocument();
+    } finally {
+      filterSpy.mockRestore();
+    }
   });
 });

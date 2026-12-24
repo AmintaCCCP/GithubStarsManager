@@ -5,6 +5,7 @@ import {
   getDefaultCategory,
   getEffectiveTags,
   matchesCategory,
+  filterRepositoriesByCategory,
   countRepositoriesByCategory,
   resolveCategoryAssignment,
   buildCategoryHints,
@@ -1070,6 +1071,156 @@ describe('countRepositoriesByCategory parity with matchesCategory', () => {
       };
       expect(matchesCategory(lockedRepo, webCategory, 'effective')).toBe(true);
       expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('filterRepositoriesByCategory', () => {
+  const allCategory: Category = {
+    id: 'all',
+    name: '全部',
+    icon: 'layers',
+    keywords: [],
+  };
+
+  const customCategory: Category = {
+    id: 'custom-skills',
+    name: 'Agent Skills',
+    icon: 'sparkles',
+    keywords: ['  Skill  ', 'skill', '', '   ', 'PROMPT'],
+    isCustom: true,
+  };
+
+  const arabicEducationCategory: Category = {
+    id: 'education',
+    name: 'التعليم',
+    icon: 'book-open',
+    keywords: ['تعليم', 'education'],
+  };
+
+  const sampleRepositories: Repository[] = [
+    {
+      ...baseRepository,
+      id: 101,
+      name: 'ai-agent',
+      ai_tags: ['AI/机器学习'],
+    },
+    {
+      ...baseRepository,
+      id: 102,
+      name: 'locked-cross-locale-web',
+      ai_tags: ['unrelated'],
+      custom_category: 'Web Apps',
+      category_locked: true,
+    },
+    {
+      ...baseRepository,
+      id: 103,
+      name: 'locked-custom-skills',
+      ai_tags: ['unrelated'],
+      custom_category: 'Agent Skills',
+      category_locked: true,
+    },
+    {
+      ...baseRepository,
+      id: 104,
+      name: 'explicitly-cleared',
+      ai_tags: ['AI/机器学习', 'Web', 'skill'],
+      custom_category: '',
+      category_locked: false,
+    },
+    {
+      ...baseRepository,
+      id: 105,
+      name: 'custom-name-substring',
+      custom_tags: ['Agent Skills Pack'],
+      ai_tags: ['unrelated'],
+    },
+    {
+      ...baseRepository,
+      id: 106,
+      name: 'fallback-web-repo',
+      description: 'A modern Web dashboard',
+      ai_tags: [],
+      topics: [],
+    },
+    {
+      ...baseRepository,
+      id: 107,
+      name: 'arabic-instructions',
+      description: 'تعليمات التثبيت',
+      ai_tags: [],
+      topics: [],
+    },
+    {
+      ...baseRepository,
+      id: 108,
+      name: 'arabic-harakat-instructions',
+      description: 'تعليمَات التثبيت',
+      ai_tags: [],
+      topics: [],
+    },
+    {
+      ...baseRepository,
+      id: 109,
+      name: 'arabic-education-exact',
+      description: 'منصة تعليم مفتوحة',
+      ai_tags: [],
+      topics: [],
+    },
+    {
+      ...baseRepository,
+      id: 110,
+      name: 'duplicate-keyword-match',
+      ai_tags: ['prompt-engineering'],
+    },
+  ];
+
+  it.each(['legacy', 'effective'] as const)(
+    'matches repositories.filter(matchesCategory) across built-in, custom, locked, cleared, and Arabic edge cases in %s mode',
+    (mode) => {
+      const testCategories = [
+        allCategory,
+        aiCategory,
+        webCategory,
+        customCategory,
+        arabicEducationCategory,
+      ];
+
+      for (const category of testCategories) {
+        const expected = sampleRepositories.filter((repo) => matchesCategory(repo, category, mode));
+        const actual = filterRepositoriesByCategory(sampleRepositories, category, mode);
+        expect(actual).toEqual(expected);
+      }
+    },
+  );
+
+  it('returns the original array for "all" and empty array for empty input', () => {
+    expect(filterRepositoriesByCategory(sampleRepositories, allCategory, 'effective')).toBe(
+      sampleRepositories,
+    );
+    expect(filterRepositoriesByCategory([], webCategory, 'effective')).toEqual([]);
+  });
+
+  it('precompiles builtinCategoryNameVariants at most once per call instead of per repository', () => {
+    const spy = vi.spyOn(categoryI18n, 'builtinCategoryNameVariants');
+    try {
+      const lockedWebRepos: Repository[] = Array.from({ length: 10 }, (_, index) => ({
+        ...baseRepository,
+        id: 200 + index,
+        custom_category: 'Web Apps',
+        category_locked: true,
+      }));
+
+      const matched = filterRepositoriesByCategory(lockedWebRepos, webCategory, 'effective');
+      expect(matched).toHaveLength(10);
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      spy.mockClear();
+      filterRepositoriesByCategory(lockedWebRepos, customCategory, 'effective');
+      expect(spy).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
     }

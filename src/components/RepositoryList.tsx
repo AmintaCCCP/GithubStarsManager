@@ -14,7 +14,7 @@ import { cn } from '../lib/utils';
 
 import { Repository } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
-import { matchesCategory } from '../utils/categoryUtils';
+import { filterRepositoriesByCategory } from '../utils/categoryUtils';
 import { isArchivedRepository } from '../utils/repositoryHealth';
 import {
   createResetSearchFilters,
@@ -113,6 +113,7 @@ const computeGridColumns = (
 interface RepositoryListProps {
   repositories: Repository[];
   selectedCategory: string;
+  isCategoryFiltered?: boolean;
   isPreSorted?: boolean;
   showAISummary?: boolean;
   onShowAISummaryChange?: (value: boolean) => void;
@@ -122,6 +123,7 @@ interface RepositoryListProps {
 export const RepositoryList: React.FC<RepositoryListProps> = ({
   repositories,
   selectedCategory,
+  isCategoryFiltered = false,
   isPreSorted = false,
   showAISummary: controlledShowAISummary,
   onShowAISummaryChange,
@@ -222,14 +224,12 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   const filteredRepositories = useMemo(() => {
     const categoryRepositories =
-      selectedCategory === 'all'
+      isCategoryFiltered || selectedCategory === 'all'
         ? repositories
         : (() => {
             const selectedCategoryObj = allCategories.find((cat) => cat.id === selectedCategory);
             return selectedCategoryObj
-              ? repositories.filter((repo) =>
-                  matchesCategory(repo, selectedCategoryObj, categoryMatchMode),
-                )
+              ? filterRepositoriesByCategory(repositories, selectedCategoryObj, categoryMatchMode)
               : [];
           })();
     // Similar results arrive pre-ranked by the vector worker's cosine score.
@@ -244,6 +244,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     selectedCategory,
     allCategories,
     categoryMatchMode,
+    isCategoryFiltered,
     searchFilters.query,
     searchFilters.sortBy,
     searchFilters.sortOrder,

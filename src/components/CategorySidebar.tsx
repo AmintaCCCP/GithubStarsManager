@@ -1,6 +1,6 @@
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
-import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import {
   Plus,
   PencilLine,
@@ -17,7 +17,6 @@ import { Category, Repository } from '../types';
 import { useAppStore, getAllCategories, sortCategoriesByOrder } from '../store/useAppStore';
 import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { useShallow } from 'zustand/react/shallow';
-import { CategoryEditModal } from './CategoryEditModal';
 import { useCategoryMutationActions } from '../features/categories/hooks/useCategoryMutationActions';
 import { cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
 import {
@@ -38,6 +37,10 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import { useIsMobile } from '../hooks/useIsMobile';
+
+const LazyCategoryEditModal = React.lazy(() =>
+  import('./CategoryEditModal').then((module) => ({ default: module.CategoryEditModal })),
+);
 
 interface CategorySidebarProps {
   repositories: Repository[];
@@ -562,12 +565,16 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
           </SheetContent>
         </Sheet>
 
-        <CategoryEditModal
-          isOpen={editModalOpen}
-          onClose={handleCloseModal}
-          category={editingCategory}
-          isCreating={isCreatingCategory}
-        />
+        {editModalOpen && (
+          <Suspense fallback={null}>
+            <LazyCategoryEditModal
+              isOpen={editModalOpen}
+              onClose={handleCloseModal}
+              category={editingCategory}
+              isCreating={isCreatingCategory}
+            />
+          </Suspense>
+        )}
       </>
     );
   }
@@ -841,12 +848,16 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
         </div>
       </div>
 
-      <CategoryEditModal
-        isOpen={editModalOpen}
-        onClose={handleCloseModal}
-        category={editingCategory}
-        isCreating={isCreatingCategory}
-      />
+      {editModalOpen && (
+        <Suspense fallback={null}>
+          <LazyCategoryEditModal
+            isOpen={editModalOpen}
+            onClose={handleCloseModal}
+            category={editingCategory}
+            isCreating={isCreatingCategory}
+          />
+        </Suspense>
+      )}
     </aside>
   );
 };

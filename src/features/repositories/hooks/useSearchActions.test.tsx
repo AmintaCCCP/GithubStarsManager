@@ -1432,3 +1432,41 @@ describe('useSearchActions.syncStars cancellation, progress, rate-limit & sessio
     expect(ranAi).toBe(false);
   });
 });
+
+describe('useSearchActions cold lazy pipeline import', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    setupStoreMocks();
+    storeState.vectorSearchConfig = {
+      enabled: true,
+      workerUrl: 'https://worker.example',
+      authToken: 'token',
+      embeddingConfigId: 'emb',
+      indexMode: 'description',
+      readmeMaxChars: 6000,
+      enableHyDE: true,
+      enableReranking: true,
+    };
+  });
+
+  it('drops a search aborted while the cold lazy vector module import is still pending', async () => {
+    // A fresh module instance has an empty lazy-import cache, so the first search
+    // must yield to the dynamic import before the pipeline can run.
+    vi.resetModules();
+    const fresh = await import('./useSearchActions');
+    const { result } = renderHook(() => fresh.useSearchActions());
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.aiSearch('first', identity);
+      fresh.cancelActiveAiSearch();
+    });
+    let outcome = true;
+    await act(async () => {
+      outcome = await first;
+    });
+
+    expect(outcome).toBe(false);
+    expect(mocks.runVectorSearchPipeline).not.toHaveBeenCalled();
+    expect(storeState.setSearchResults).not.toHaveBeenCalled();
+  });
+});
