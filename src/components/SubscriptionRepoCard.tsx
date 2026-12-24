@@ -414,10 +414,13 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
       onStarStart?.(repo);
       void Promise.resolve(star(onStar))
         .then((starred) => {
-          if (starred && mountedRef.current && isViewActiveRef.current) {
-            openTriage();
-          } else if (!starred) {
+          if (!starred) {
             onStarFailed?.(repo);
+          } else if (mountedRef.current && isViewActiveRef.current) {
+            openTriage();
+          } else {
+            // Star succeeded after leaving the view: release the grace-retained card.
+            onTriageEnd?.(repo);
           }
         })
         .catch(() => {
