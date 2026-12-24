@@ -50,6 +50,8 @@ vi.mock('../../../services/githubApiFactory', () => ({
 const backendMocks = vi.hoisted(() => ({
   markAllReleasesAsRead: vi.fn().mockResolvedValue(undefined),
   updateReleasesReadStatus: vi.fn().mockResolvedValue({ status: 'ok', missingIds: [] }),
+  updateReleaseReadStatus: vi.fn().mockResolvedValue(true),
+  syncReleases: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../../../services/backendAdapter', () => ({
@@ -1290,6 +1292,8 @@ describe('useReleaseTimelineActions scoped batch mark-read and undo', () => {
     vi.clearAllMocks();
     backendMocks.markAllReleasesAsRead.mockResolvedValue(undefined);
     backendMocks.updateReleasesReadStatus.mockResolvedValue({ status: 'ok', missingIds: [] });
+    backendMocks.updateReleaseReadStatus.mockResolvedValue(true);
+    backendMocks.syncReleases.mockResolvedValue(undefined);
     const initial = useAppStore.getInitialState();
     useAppStore.setState({
       ...initial,
@@ -1384,6 +1388,63 @@ describe('useReleaseTimelineActions scoped batch mark-read and undo', () => {
     expect(state.releases[0].is_read).toBe(false);
     expect(state.releases[0].updated_asset_ids).toEqual([501, 502]);
     expect(dialogMocks.toast).toHaveBeenCalledWith('标记全部已读失败', 'error');
+  });
+
+  it('falls back to single-release patches when batch-read is unsupported', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha');
+    const r1 = makeRelease(101, alpha, { is_read: false, updated_asset_ids: [501] });
+    useAppStore.setState({
+      repositories: [alpha],
+      releaseSubscriptions: new Set([1]),
+      releases: [r1],
+      readReleases: new Set(),
+    });
+    backendMocks.updateReleasesReadStatus.mockResolvedValueOnce({ status: 'unsupported' });
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    await act(async () => {
+      await result.current.handleMarkAllRead({ scope: 'filtered', releaseIds: [101] });
+    });
+
+    expect(backendMocks.updateReleaseReadStatus).toHaveBeenCalledWith(101, true);
+    expect(useAppStore.getState().readReleases).toEqual(new Set([101]));
+    expect(useAppStore.getState().releases[0].is_read).toBe(true);
+    expect(dialogMocks.toast).toHaveBeenCalledWith(
+      '已将当前筛选的 1 条 Release 标为已读',
+      'success',
+      expect.any(Object),
+    );
+  });
+
+  it('upserts releases reported missing by batch-read instead of reporting a false success', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha');
+    const r1 = makeRelease(101, alpha, { is_read: false, updated_asset_ids: [501] });
+    useAppStore.setState({
+      repositories: [alpha],
+      releaseSubscriptions: new Set([1]),
+      releases: [r1],
+      readReleases: new Set(),
+    });
+    backendMocks.updateReleasesReadStatus.mockResolvedValueOnce({
+      status: 'ok',
+      missingIds: [101],
+    });
+    backendMocks.updateReleaseReadStatus.mockResolvedValueOnce(false);
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    await act(async () => {
+      await result.current.handleMarkAllRead({ scope: 'filtered', releaseIds: [101] });
+    });
+
+    expect(backendMocks.updateReleaseReadStatus).toHaveBeenCalledWith(101, true);
+    expect(backendMocks.syncReleases).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 101, is_read: true }),
+    ]);
+    expect(dialogMocks.toast).toHaveBeenCalledWith(
+      '已将当前筛选的 1 条 Release 标为已读',
+      'success',
+      expect.any(Object),
+    );
   });
 
   it('invalidates stale undo callbacks when a newer batch mark-read runs or auth session changes', async () => {

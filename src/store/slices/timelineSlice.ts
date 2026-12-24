@@ -127,7 +127,9 @@ export const applyRestoreReleasesReadSnapshot = (
       ...release,
       is_read: item.is_read,
     };
-    if (item.updated_asset_ids !== undefined) {
+    if (release.updated_asset_ids && release.updated_asset_ids.length > 0) {
+      // New asset-update badges arrived after the batch mark-read; keep them.
+    } else if (item.updated_asset_ids !== undefined) {
       restored.updated_asset_ids = [...item.updated_asset_ids];
     } else {
       delete restored.updated_asset_ids;

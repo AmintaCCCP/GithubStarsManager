@@ -380,6 +380,47 @@ export interface MarkReleasesReadOptions {
 const MARK_READ_UNDO_TOAST_DURATION_MS = 8000;
 
 /**
+ * Persists release read flags for a scoped batch. Falls back to single-release
+ * patches when batch-read is unsupported and upserts releases the backend does
+ * not know about yet, matching the incremental auto-sync path.
+ */
+const persistReleaseReadUpdates = async (
+  updates: Array<{ id: number; is_read: boolean }>,
+): Promise<void> => {
+  if (updates.length === 0) return;
+
+  let remaining = updates;
+  if (typeof backend.updateReleasesReadStatus === 'function') {
+    const batchResult = await backend.updateReleasesReadStatus(updates);
+    if (batchResult.status === 'ok') {
+      if (batchResult.missingIds.length === 0) return;
+      const missingIdSet = new Set(batchResult.missingIds);
+      remaining = updates.filter((update) => missingIdSet.has(update.id));
+    }
+  }
+
+  const missingIds = new Set<number>();
+  if (typeof backend.updateReleaseReadStatus === 'function') {
+    for (const update of remaining) {
+      const updated = await backend.updateReleaseReadStatus(update.id, update.is_read);
+      if (!updated) missingIds.add(update.id);
+    }
+  } else {
+    for (const update of remaining) missingIds.add(update.id);
+  }
+
+  if (missingIds.size === 0) return;
+  const releasesToUpsert = useAppStore
+    .getState()
+    .releases.filter((release) => missingIds.has(release.id));
+  if (releasesToUpsert.length === 0) return;
+  if (typeof backend.syncReleases !== 'function') {
+    throw new Error('Release read state fallback is unavailable');
+  }
+  await backend.syncReleases(releasesToUpsert);
+};
+
+/**
  * Keeps ReleaseTimeline presentation-only by owning remote refresh, optimistic
  * unsubscribe with rollback, and backend read-state synchronization.
  */
@@ -656,7 +697,7 @@ export const useReleaseTimelineActions = ({
           useAppStore.setState((current) => applyMarkReleasesAsReadByIds(current, affectedIds));
         }
         if (scope === 'filtered') {
-          await backend.updateReleasesReadStatus(affectedIds.map((id) => ({ id, is_read: true })));
+          await persistReleaseReadUpdates(affectedIds.map((id) => ({ id, is_read: true })));
         } else {
           await backend.markAllReleasesAsRead();
         }
@@ -685,7 +726,7 @@ export const useReleaseTimelineActions = ({
           useAppStore.setState((current) => applyRestoreReleasesReadSnapshot(current, snapshot));
           try {
             if (unreadRestoredIds.length > 0) {
-              await backend.updateReleasesReadStatus(
+              await persistReleaseReadUpdates(
                 unreadRestoredIds.map((id) => ({ id, is_read: false })),
               );
             }

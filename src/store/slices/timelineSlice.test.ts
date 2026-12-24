@@ -99,4 +99,24 @@ describe('timelineSlice scoped batch mark-read helpers', () => {
     expect(restored.releases[2].is_read).toBeUndefined();
     expect(restored.releases[2].updated_asset_ids).toBeUndefined();
   });
+
+  it('preserves asset-update badges that arrived after the batch mark-read when undo runs', () => {
+    const initialRelease = makeRelease(1, { is_read: false, updated_asset_ids: [101] });
+    const initialState = {
+      releases: [initialRelease],
+      readReleases: new Set<number>(),
+    };
+    const snapshot = captureReleaseReadSnapshot(initialState, [1]);
+    const marked = applyMarkReleasesAsReadByIds(initialState, [1]);
+    const refreshed = {
+      releases: [{ ...marked.releases[0], is_read: true, updated_asset_ids: [777] }],
+      readReleases: marked.readReleases,
+    };
+
+    const restored = applyRestoreReleasesReadSnapshot(refreshed, snapshot);
+
+    expect(restored.readReleases).toEqual(new Set());
+    expect(restored.releases[0].is_read).toBe(false);
+    expect(restored.releases[0].updated_asset_ids).toEqual([777]);
+  });
 });
