@@ -53,6 +53,62 @@ const REFRESH_BATCH_BUDGET_MS = 10 * 60_000;
 const RELEASE_GRAPHQL_BATCH_SIZE = 40;
 const DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES = 1;
 const MAX_PRERELEASE_SCAN_PAGES = 5;
+const DEFAULT_PAGINATION_CONCURRENCY = 4;
+const GIST_PAGINATION_CONCURRENCY = 3;
+const ADAPTIVE_RATE_LIMIT_THRESHOLD = 200;
+const MAX_ADAPTIVE_RETRY_AFTER_MS = 5000;
+
+interface GitHubResponseHeaders {
+  link: string | null;
+  rateLimitRemaining: number | null;
+  retryAfterSeconds: number | null;
+}
+
+function parseOptionalInt(raw: string | null): number | null {
+  if (!raw) return null;
+  const parsed = Number.parseInt(raw.trim(), 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseRetryAfterSeconds(raw: string | null): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number.parseInt(trimmed, 10);
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+  }
+  const dateMs = Date.parse(trimmed);
+  if (!Number.isNaN(dateMs)) {
+    return Math.max(0, Math.ceil((dateMs - Date.now()) / 1000));
+  }
+  return null;
+}
+
+/**
+ * 解析 GitHub 分页响应头 `Link` 中的 `rel="last"` 页码。
+ * 例如 `<https://api.github.com/user/starred?page=30&per_page=100>; rel="last"` → `30`。
+ * 缺少 `Link` 头、不含 `rel="last"` 或页码非法时返回 `null`。
+ */
+export function parseLastPageFromLinkHeader(linkHeader: string | null): number | null {
+  if (!linkHeader) return null;
+  const segmentPattern = /<([^>]+)>\s*;([^,]*)/g;
+  let match: RegExpExecArray | null;
+  while ((match = segmentPattern.exec(linkHeader)) !== null) {
+    const [, urlPart, paramsPart] = match;
+    if (!/\brel\s*=\s*"?last"?/i.test(paramsPart)) continue;
+    try {
+      const parsedUrl = new URL(urlPart, 'https://api.github.com');
+      const pageRaw = parsedUrl.searchParams.get('page');
+      if (!pageRaw || !/^\d+$/.test(pageRaw)) return null;
+      const page = Number.parseInt(pageRaw, 10);
+      return Number.isSafeInteger(page) && page >= 1 ? page : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
 
 /** 超时中止与用户主动取消都表现为 AbortError；父信号未中止时才算超时。 */
 function isTimeoutAbort(error: unknown, parentSignal: AbortSignal | undefined): boolean {
@@ -973,6 +1029,15 @@ export class GitHubApiService {
     options: RequestInit & { operationTag?: string } = {},
     signal?: AbortSignal,
   ): Promise<T> {
+    const { data } = await this.makeRequestWithHeaders<T>(endpoint, options, signal);
+    return data;
+  }
+
+  private async makeRequestWithHeaders<T>(
+    endpoint: string,
+    options: RequestInit & { operationTag?: string } = {},
+    signal?: AbortSignal,
+  ): Promise<{ data: T; headers: GitHubResponseHeaders }> {
     if (signal?.aborted) {
       throw new Error('Aborted');
     }
@@ -1311,9 +1376,15 @@ export class GitHubApiService {
       });
     }
 
+    const responseHeadersInfo: GitHubResponseHeaders = {
+      link: finalResponse.headers.get('Link'),
+      rateLimitRemaining: parseOptionalInt(finalResponse.headers.get('X-RateLimit-Remaining')),
+      retryAfterSeconds: parseRetryAfterSeconds(finalResponse.headers.get('Retry-After')),
+    };
+
     // 如果是starred repositories的响应，需要处理特殊格式
     if (endpoint.includes('/user/starred') && Array.isArray(data)) {
-      return (data as GitHubStarredItem[]).map((item) => {
+      const normalized = (data as GitHubStarredItem[]).map((item) => {
         // 如果使用了star+json格式，数据结构会不同
         if (item.starred_at && item.repo) {
           return {
@@ -1328,9 +1399,240 @@ export class GitHubApiService {
           license: toLicenseSpdxId(item.license),
         };
       }) as T;
+      return { data: normalized, headers: responseHeadersInfo };
     }
 
-    return data as T;
+    return { data: data as T, headers: responseHeadersInfo };
+  }
+
+  /**
+   * 通用分页拉取引擎：
+   * 1. 先请求第 1 页；若返回为空、不足一页或 `Link: rel="last"` 为 1，直接保序去重返回。
+   * 2. 若响应头包含 `Link: rel="last"` 且 `lastPage > 1`，使用有界并发池拉取第 `2..lastPage` 页，
+   *    写入按页码索引的槽位并在结束后一次性顺序拼接 + 主键去重（消除二次方数组拷贝）。
+   * 3. 若缺少 `Link` 头（如被代理剥离），自动无缝降级为顺序分页，不再执行固定 100ms 休眠。
+   * 4. 当 `X-RateLimit-Remaining` 低于保守阈值时自动将并发度降为 1 并按需退避；
+   *    任一页失败（401 / 429 / 限流 / AbortError 等）立即中止子 AbortController 取消同批在途请求。
+   */
+  private async fetchAllPages<T>(options: {
+    fetchPage: (
+      page: number,
+      perPage: number,
+      signal: AbortSignal,
+    ) => Promise<{ data: T[]; headers: GitHubResponseHeaders }>;
+    perPage?: number;
+    concurrency?: number;
+    signal?: AbortSignal;
+    getKey: (item: T) => string | number;
+    onPageFetched?: (progress: { page: number; fetchedCount: number }) => void;
+  }): Promise<T[]> {
+    const {
+      fetchPage,
+      perPage = 100,
+      concurrency = DEFAULT_PAGINATION_CONCURRENCY,
+      signal,
+      getKey,
+      onPageFetched,
+    } = options;
+
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+
+    const childController = new AbortController();
+    const onExternalAbort = () => {
+      childController.abort();
+    };
+    signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+    const deduplicateOrdered = (pages: Array<T[] | undefined>): T[] => {
+      const merged: T[] = [];
+      const seen = new Set<string | number>();
+      for (const items of pages) {
+        if (!items) continue;
+        for (const item of items) {
+          const key = getKey(item);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          merged.push(item);
+        }
+      }
+      return merged;
+    };
+
+    const isLowQuota = (headers: GitHubResponseHeaders): boolean =>
+      (headers.rateLimitRemaining !== null &&
+        headers.rateLimitRemaining < ADAPTIVE_RATE_LIMIT_THRESHOLD) ||
+      (this.rateLimitRemaining !== null && this.rateLimitRemaining < ADAPTIVE_RATE_LIMIT_THRESHOLD);
+
+    const applyAdaptiveBackoff = async (headers: GitHubResponseHeaders): Promise<void> => {
+      if (headers.retryAfterSeconds !== null && headers.retryAfterSeconds > 0) {
+        const waitMs = Math.min(headers.retryAfterSeconds * 1000, MAX_ADAPTIVE_RETRY_AFTER_MS);
+        await delayWithAbort(waitMs, childController.signal);
+      }
+    };
+
+    // 并发抓页时各页完成顺序不确定（第 4 页可能先于第 2 页返回），而调用方把
+    // page/fetchedCount 直接渲染到同步进度条。这里统一收口，只上报单调不减的
+    // 快照，避免进度条页码回跳。
+    let reportedPage = 0;
+    let reportedFetchedCount = 0;
+    const reportProgress = (page: number, fetchedCount: number): void => {
+      const nextPage = Math.max(reportedPage, page);
+      const nextCount = Math.max(reportedFetchedCount, fetchedCount);
+      if (nextPage === reportedPage && nextCount === reportedFetchedCount) return;
+      reportedPage = nextPage;
+      reportedFetchedCount = nextCount;
+      onPageFetched?.({ page: nextPage, fetchedCount: nextCount });
+    };
+
+    try {
+      const firstResponse = await fetchPage(1, perPage, childController.signal);
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
+      const firstItems = Array.isArray(firstResponse.data) ? firstResponse.data : [];
+      if (firstItems.length === 0) {
+        return [];
+      }
+
+      let fetchedCount = firstItems.length;
+      reportProgress(1, fetchedCount);
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
+
+      const lastPage = parseLastPageFromLinkHeader(firstResponse.headers.link);
+      if (firstItems.length < perPage || (lastPage !== null && lastPage <= 1)) {
+        return deduplicateOrdered([firstItems]);
+      }
+
+      let throttled = isLowQuota(firstResponse.headers);
+      let pendingRetryAfterSeconds = firstResponse.headers.retryAfterSeconds;
+
+      // 路径 A：有 Link: rel="last"，按有界并发拉取第 2..lastPage 页
+      if (lastPage !== null && lastPage > 1) {
+        const pageSlots: Array<T[] | undefined> = new Array(lastPage);
+        pageSlots[0] = firstItems;
+
+        let nextPage = 2;
+        let fatalError: unknown = null;
+        const maxWorkers = Math.min(Math.max(1, concurrency), lastPage - 1);
+        const initialWorkers = throttled ? 1 : maxWorkers;
+
+        const worker = async (workerIndex: number): Promise<void> => {
+          while (true) {
+            if (fatalError !== null || childController.signal.aborted) {
+              return;
+            }
+            if (throttled && workerIndex > 0) {
+              return;
+            }
+            const page = nextPage++;
+            if (page > lastPage) {
+              return;
+            }
+            try {
+              if (throttled && pendingRetryAfterSeconds !== null && pendingRetryAfterSeconds > 0) {
+                const retrySeconds = pendingRetryAfterSeconds;
+                pendingRetryAfterSeconds = null;
+                await delayWithAbort(
+                  Math.min(retrySeconds * 1000, MAX_ADAPTIVE_RETRY_AFTER_MS),
+                  childController.signal,
+                );
+              }
+              const res = await fetchPage(page, perPage, childController.signal);
+              if (signal?.aborted) {
+                if (fatalError === null) fatalError = createAbortError();
+                childController.abort();
+                return;
+              }
+              if (isLowQuota(res.headers)) {
+                throttled = true;
+              }
+              if (res.headers.retryAfterSeconds !== null && res.headers.retryAfterSeconds > 0) {
+                throttled = true;
+                pendingRetryAfterSeconds = res.headers.retryAfterSeconds;
+              }
+              const items = Array.isArray(res.data) ? res.data : [];
+              pageSlots[page - 1] = items;
+              fetchedCount += items.length;
+              reportProgress(page, fetchedCount);
+              if (signal?.aborted) {
+                if (fatalError === null) fatalError = createAbortError();
+                childController.abort();
+                return;
+              }
+            } catch (err) {
+              if (fatalError === null) {
+                fatalError = signal?.aborted || isGitHubAbortError(err) ? createAbortError() : err;
+              }
+              childController.abort();
+              return;
+            }
+          }
+        };
+
+        await Promise.all(Array.from({ length: initialWorkers }, (_, idx) => worker(idx)));
+
+        if (fatalError !== null) {
+          throw fatalError;
+        }
+        if (signal?.aborted) {
+          throw createAbortError();
+        }
+        return deduplicateOrdered(pageSlots);
+      }
+
+      // 路径 B：缺少 Link 头，无固定 100ms 休眠顺序分页降级
+      const merged: T[] = [];
+      const seen = new Set<string | number>();
+      const appendUnique = (items: T[]) => {
+        for (const item of items) {
+          const key = getKey(item);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          merged.push(item);
+        }
+      };
+      appendUnique(firstItems);
+
+      await applyAdaptiveBackoff(firstResponse.headers);
+
+      let page = 2;
+      while (true) {
+        if (signal?.aborted) {
+          throw createAbortError();
+        }
+        const res = await fetchPage(page, perPage, childController.signal);
+        if (signal?.aborted) {
+          throw createAbortError();
+        }
+        const items = Array.isArray(res.data) ? res.data : [];
+        if (items.length === 0) break;
+
+        appendUnique(items);
+        fetchedCount += items.length;
+        reportProgress(page, fetchedCount);
+        if (signal?.aborted) {
+          throw createAbortError();
+        }
+        if (items.length < perPage) break;
+
+        await applyAdaptiveBackoff(res.headers);
+        page++;
+      }
+
+      return merged;
+    } catch (err) {
+      childController.abort();
+      if (signal?.aborted || isGitHubAbortError(err)) {
+        throw createAbortError();
+      }
+      throw err;
+    } finally {
+      signal?.removeEventListener('abort', onExternalAbort);
+    }
   }
 
   async getCurrentUser(signal?: AbortSignal): Promise<GitHubUser> {
@@ -1358,27 +1660,23 @@ export class GitHubApiService {
     signal?: AbortSignal,
     onProgress?: (progress: { page: number; fetchedCount: number }) => void,
   ): Promise<Repository[]> {
-    let allRepos: Repository[] = [];
-    let page = 1;
-    const perPage = 100;
-
-    while (true) {
-      if (signal?.aborted) throw createAbortError();
-      const repos = await this.getStarredRepositories(page, perPage, signal);
-      if (signal?.aborted) throw createAbortError();
-      if (repos.length === 0) break;
-
-      allRepos = [...allRepos, ...repos];
-      onProgress?.({ page, fetchedCount: allRepos.length });
-
-      if (repos.length < perPage) break;
-      page++;
-
-      // Rate limiting protection
-      await delayWithAbort(100, signal);
-    }
-
-    return allRepos;
+    return this.fetchAllPages<Repository>({
+      fetchPage: (page, perPage, pageSignal) =>
+        this.makeRequestWithHeaders<Repository[]>(
+          `/user/starred?page=${page}&per_page=${perPage}&sort=updated`,
+          {
+            headers: {
+              Accept: 'application/vnd.github.star+json',
+            },
+          },
+          pageSignal,
+        ),
+      perPage: 100,
+      concurrency: DEFAULT_PAGINATION_CONCURRENCY,
+      signal,
+      getKey: (repo) => repo.id,
+      onPageFetched: onProgress,
+    });
   }
 
   private mergeGistMetadata(existing: Gist | undefined, incoming: Gist, starred?: boolean): Gist {
@@ -1427,27 +1725,21 @@ export class GitHubApiService {
   }
 
   async getAllGists(existingGists: Gist[] = [], signal?: AbortSignal): Promise<Gist[]> {
-    let allGists: Gist[] = [];
-    let page = 1;
-    const perPage = 100;
     const existingById = new Map(existingGists.map((gist) => [gist.id, gist]));
+    const rawGists = await this.fetchAllPages<Gist>({
+      fetchPage: (page, perPage, pageSignal) =>
+        this.makeRequestWithHeaders<Gist[]>(
+          `/gists?page=${page}&per_page=${perPage}`,
+          {},
+          pageSignal,
+        ),
+      perPage: 100,
+      concurrency: GIST_PAGINATION_CONCURRENCY,
+      signal,
+      getKey: (gist) => gist.id,
+    });
 
-    while (true) {
-      if (signal?.aborted) throw createAbortError();
-      const gists = await this.getGists(page, perPage, signal);
-      if (gists.length === 0) break;
-
-      allGists = [
-        ...allGists,
-        ...gists.map((gist) => this.mergeGistMetadata(existingById.get(gist.id), gist)),
-      ];
-
-      if (gists.length < perPage) break;
-      page++;
-      await delayWithAbort(100, signal);
-    }
-
-    return allGists;
+    return rawGists.map((gist) => this.mergeGistMetadata(existingById.get(gist.id), gist));
   }
 
   async getStarredGists(page = 1, perPage = 100, signal?: AbortSignal): Promise<Gist[]> {
@@ -1455,27 +1747,21 @@ export class GitHubApiService {
   }
 
   async getAllStarredGists(existingGists: Gist[] = [], signal?: AbortSignal): Promise<Gist[]> {
-    let allGists: Gist[] = [];
-    let page = 1;
-    const perPage = 100;
     const existingById = new Map(existingGists.map((gist) => [gist.id, gist]));
+    const rawGists = await this.fetchAllPages<Gist>({
+      fetchPage: (page, perPage, pageSignal) =>
+        this.makeRequestWithHeaders<Gist[]>(
+          `/gists/starred?page=${page}&per_page=${perPage}`,
+          {},
+          pageSignal,
+        ),
+      perPage: 100,
+      concurrency: GIST_PAGINATION_CONCURRENCY,
+      signal,
+      getKey: (gist) => gist.id,
+    });
 
-    while (true) {
-      if (signal?.aborted) throw createAbortError();
-      const gists = await this.getStarredGists(page, perPage, signal);
-      if (gists.length === 0) break;
-
-      allGists = [
-        ...allGists,
-        ...gists.map((gist) => this.mergeGistMetadata(existingById.get(gist.id), gist, true)),
-      ];
-
-      if (gists.length < perPage) break;
-      page++;
-      await delayWithAbort(100, signal);
-    }
-
-    return allGists;
+    return rawGists.map((gist) => this.mergeGistMetadata(existingById.get(gist.id), gist, true));
   }
 
   async getGist(gistId: string, existing?: Gist, signal?: AbortSignal): Promise<Gist> {

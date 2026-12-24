@@ -9,6 +9,7 @@ import {
   BACKEND_PROXY_UNAUTHORIZED_ERROR,
   GITHUB_TOKEN_INVALID_ERROR,
   GitHubApiService,
+  parseLastPageFromLinkHeader,
 } from './githubApi';
 
 beforeEach(() => {
@@ -2593,5 +2594,347 @@ describe('GitHubApiService gist safety, status store, and AbortSignal threading'
 
     expect(abortedProgress).toEqual([{ page: 1, fetchedCount: 100 }]);
     expect(fetchMockAbort).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('GitHubApiService Link-header bounded concurrent pagination', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    githubStatusStore.resetForTest();
+  });
+
+  const makeStarredPayload = (ids: number[]) =>
+    ids.map((id) => ({
+      starred_at: '2026-01-01T00:00:00Z',
+      repo: {
+        id,
+        name: `repo-${id}`,
+        full_name: `owner/repo-${id}`,
+        description: null,
+        html_url: `https://github.com/owner/repo-${id}`,
+        stargazers_count: id,
+        forks_count: 1,
+        forks: 1,
+        language: 'TypeScript',
+        created_at: '2025-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        pushed_at: '2026-01-01T00:00:00Z',
+        owner: { login: 'owner', avatar_url: '' },
+        topics: [],
+        license: { spdx_id: 'MIT' },
+      },
+    }));
+
+  const makeGistPayload = (ids: string[]) =>
+    ids.map((id) => ({
+      id,
+      description: `gist-${id}`,
+      public: true,
+      created_at: '2025-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      html_url: `https://gist.github.com/${id}`,
+      files: {
+        'note.md': {
+          filename: 'note.md',
+          type: 'text/markdown',
+          language: 'Markdown',
+          raw_url: `https://gist.githubusercontent.com/raw/${id}/note.md`,
+          size: 12,
+        },
+      },
+      owner: { login: 'owner', avatar_url: '' },
+    }));
+
+  it('parseLastPageFromLinkHeader extracts rel="last" page numbers and ignores invalid inputs', () => {
+    expect(
+      parseLastPageFromLinkHeader(
+        '<https://api.github.com/user/starred?page=2&per_page=100&sort=updated>; rel="next", <https://api.github.com/user/starred?page=30&per_page=100&sort=updated>; rel="last"',
+      ),
+    ).toBe(30);
+    expect(
+      parseLastPageFromLinkHeader('<https://api.github.com/gists?per_page=100&page=7>; rel=last'),
+    ).toBe(7);
+    expect(
+      parseLastPageFromLinkHeader('<https://api.github.com/user/starred?page=2>; rel="next"'),
+    ).toBeNull();
+    expect(parseLastPageFromLinkHeader(null)).toBeNull();
+    expect(
+      parseLastPageFromLinkHeader('<https://api.github.com/user/starred?page=abc>; rel="last"'),
+    ).toBeNull();
+  });
+
+  it('fetches pages 2..N concurrently with bounded concurrency, preserves page order, and deduplicates cross-page IDs', async () => {
+    const totalPages = 6;
+    let inFlight = 0;
+    let peakInFlight = 0;
+
+    // Make later pages resolve faster than earlier pages to verify index-order assembly
+    const pageDelays: Record<number, number> = { 1: 0, 2: 35, 3: 25, 4: 15, 5: 5, 6: 1 };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page') ?? '1');
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((r) => setTimeout(r, pageDelays[page] ?? 0));
+        // Page 1..5 have 100 items, page 6 has 10 items.
+        // Inject a cross-page duplicate (id 100 repeated at start of page 2).
+        const ids =
+          page === 6
+            ? Array.from({ length: 10 }, (_, idx) => 501 + idx)
+            : page === 2
+              ? [100, ...Array.from({ length: 99 }, (_, idx) => 101 + idx)]
+              : Array.from({ length: 100 }, (_, idx) => (page - 1) * 100 + idx + 1);
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-RateLimit-Remaining': '4500',
+        };
+        if (page === 1) {
+          headers.Link = `<https://api.github.com/user/starred?page=2&per_page=100>; rel="next", <https://api.github.com/user/starred?page=${totalPages}&per_page=100>; rel="last"`;
+        }
+        return new Response(JSON.stringify(makeStarredPayload(ids)), { status: 200, headers });
+      } finally {
+        inFlight--;
+      }
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const repos = await service.getAllStarredRepositories();
+
+    expect(fetchMock).toHaveBeenCalledTimes(totalPages);
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(4);
+    // 509 unique items (id 100 was duplicated on page 2 and deduplicated in order)
+    expect(repos).toHaveLength(509);
+    expect(repos[0].id).toBe(1);
+    expect(repos[99].id).toBe(100);
+    expect(repos[100].id).toBe(101);
+    expect(repos[repos.length - 1].id).toBe(510);
+    expect(repos[0].license).toBe('MIT');
+    expect(repos[0].starred_at).toBe('2026-01-01T00:00:00Z');
+  });
+
+  it('emits monotonically non-decreasing pagination progress when pages resolve out of order', async () => {
+    const totalPages = 4;
+    // 后发先至：第 4 页最先返回，第 2 页最后返回，用来暴露页码回跳
+    const pageDelays: Record<number, number> = { 1: 0, 2: 40, 3: 20, 4: 5 };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page') ?? '1');
+      await new Promise((r) => setTimeout(r, pageDelays[page] ?? 0));
+      const ids = Array.from({ length: 100 }, (_, idx) => (page - 1) * 100 + idx + 1);
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-RateLimit-Remaining': '4500',
+      };
+      if (page === 1) {
+        headers.Link = `<https://api.github.com/user/starred?page=${totalPages}&per_page=100>; rel="last"`;
+      }
+      return new Response(JSON.stringify(makeStarredPayload(ids)), { status: 200, headers });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const progress: Array<{ page: number; fetchedCount: number }> = [];
+    const repos = await service.getAllStarredRepositories(undefined, (p) => progress.push(p));
+
+    expect(repos).toHaveLength(400);
+    expect(progress[0]).toEqual({ page: 1, fetchedCount: 100 });
+    for (let i = 1; i < progress.length; i++) {
+      expect(progress[i].page).toBeGreaterThanOrEqual(progress[i - 1].page);
+      expect(progress[i].fetchedCount).toBeGreaterThanOrEqual(progress[i - 1].fetchedCount);
+    }
+    expect(progress[progress.length - 1]).toEqual({ page: totalPages, fetchedCount: 400 });
+  });
+
+  it('falls back to sequential pagination without 100ms fixed delay when Link header is absent', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page') ?? '1');
+      const count = page < 4 ? 100 : 12;
+      const ids = Array.from({ length: count }, (_, idx) => (page - 1) * 100 + idx + 1);
+      return new Response(JSON.stringify(makeStarredPayload(ids)), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'X-RateLimit-Remaining': '4900' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const start = Date.now();
+    const repos = await service.getAllStarredRepositories();
+    const elapsed = Date.now() - start;
+
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(repos).toHaveLength(312);
+    // Previously 3 * 100ms = 300ms minimum fixed sleep; now completes well under 150ms
+    expect(elapsed).toBeLessThan(150);
+  });
+
+  it('drops concurrency to 1 when X-RateLimit-Remaining is below 200', async () => {
+    let inFlight = 0;
+    let peakInFlight = 0;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page') ?? '1');
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((r) => setTimeout(r, 10));
+        const count = page < 4 ? 100 : 10;
+        const ids = Array.from({ length: count }, (_, idx) => (page - 1) * 100 + idx + 1);
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-RateLimit-Remaining': '150',
+        };
+        if (page === 1) {
+          headers.Link = `<https://api.github.com/user/starred?page=4&per_page=100>; rel="last"`;
+        }
+        return new Response(JSON.stringify(makeStarredPayload(ids)), { status: 200, headers });
+      } finally {
+        inFlight--;
+      }
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const repos = await service.getAllStarredRepositories();
+
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(repos).toHaveLength(310);
+    expect(peakInFlight).toBe(1);
+  });
+
+  it('aborts sibling in-flight page requests immediately on 429 or 401 and rethrows the root error', async () => {
+    for (const failureMode of ['429', '401'] as const) {
+      const abortedPages: number[] = [];
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        const page = Number(url.searchParams.get('page') ?? '1');
+        if (page === 1) {
+          const ids = Array.from({ length: 100 }, (_, idx) => idx + 1);
+          return new Response(JSON.stringify(makeStarredPayload(ids)), {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json',
+              'X-RateLimit-Remaining': '4500',
+              Link: '<https://api.github.com/user/starred?page=8&per_page=100>; rel="last"',
+            },
+          });
+        }
+        if (page === 2) {
+          if (failureMode === '429') {
+            return new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+              status: 429,
+              statusText: 'Too Many Requests',
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          return new Response(JSON.stringify({ message: 'Bad credentials' }), {
+            status: 401,
+            statusText: 'Unauthorized',
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        // Sibling pages hang until their child AbortSignal is aborted
+        return new Promise<Response>((_resolve, reject) => {
+          const onAbort = () => {
+            abortedPages.push(page);
+            const err = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+          };
+          if (init?.signal?.aborted) {
+            onAbort();
+          } else {
+            init?.signal?.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const service = new GitHubApiService('ghp_test');
+      service.setReportAuthStatus(false);
+
+      const expectedPattern =
+        failureMode === '429' ? /GitHub API error: 429/ : GITHUB_TOKEN_INVALID_ERROR;
+      await expect(service.getAllStarredRepositories()).rejects.toThrow(expectedPattern);
+      expect(abortedPages.length).toBeGreaterThan(0);
+      // Pages beyond the first wave (6, 7, 8) were never started
+      expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('paginates getAllGists and getAllStarredGists concurrently with Link header, dedup, and mergeGistMetadata', async () => {
+    let peakInFlight = 0;
+    let inFlight = 0;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page') ?? '1');
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((r) => setTimeout(r, page === 2 ? 20 : 5));
+        const ids =
+          page === 1
+            ? Array.from({ length: 100 }, (_, i) => `g-${i + 1}`)
+            : page === 2
+              ? ['g-100', ...Array.from({ length: 99 }, (_, i) => `g-${101 + i}`)]
+              : ['g-200', 'g-201'];
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-RateLimit-Remaining': '4800',
+        };
+        if (page === 1) {
+          headers.Link = `<https://api.github.com${url.pathname}?page=3&per_page=100>; rel="last"`;
+        }
+        return new Response(JSON.stringify(makeGistPayload(ids)), { status: 200, headers });
+      } finally {
+        inFlight--;
+      }
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const existingGist: Gist = {
+      id: 'g-1',
+      description: 'cached',
+      public: true,
+      created_at: '2025-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      html_url: 'https://gist.github.com/g-1',
+      files: {
+        'note.md': {
+          filename: 'note.md',
+          type: 'text/markdown',
+          language: 'Markdown',
+          raw_url: 'https://gist.githubusercontent.com/raw/g-1/note.md',
+          size: 12,
+          content: 'cached content',
+        },
+      },
+      owner: { login: 'owner', avatar_url: '' },
+      comments: 0,
+      ai_summary: 'existing summary',
+    };
+
+    const service = new GitHubApiService('ghp_test');
+    const personal = await service.getAllGists([existingGist]);
+    expect(personal).toHaveLength(201);
+    expect(personal[0].id).toBe('g-1');
+    expect(personal[0].files['note.md'].content).toBe('cached content');
+    expect(personal[0].ai_summary).toBe('existing summary');
+    expect(personal[personal.length - 1].id).toBe('g-201');
+    expect(peakInFlight).toBeLessThanOrEqual(3);
+
+    const starred = await service.getAllStarredGists([existingGist]);
+    expect(starred).toHaveLength(201);
+    expect(starred[0].starred).toBe(true);
+    expect(starred[0].files['note.md'].content).toBe('cached content');
   });
 });

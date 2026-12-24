@@ -37,6 +37,9 @@ export interface OptimizerConfig {
   rateLimiter?: AIRateLimitConfig;
 }
 
+const GRAPHQL_README_BATCH_SIZE = 32;
+const FALLBACK_README_CONCURRENCY = 8;
+
 const DEFAULT_CONFIG: OptimizerConfig = {
   initialConcurrency: 3,
   maxConcurrency: 10,
@@ -193,46 +196,117 @@ export class AIAnalysisOptimizer {
     }
   }
 
+  private canUseBatchGraphQLReadme(githubApi: GitHubApiService): boolean {
+    return (
+      typeof githubApi.canUseGraphQL === 'function' &&
+      typeof githubApi.graphqlFetchRepositoryReadmes === 'function' &&
+      githubApi.canUseGraphQL()
+    );
+  }
+
+  private async fetchReadmesFallbackPool(
+    repos: Repository[],
+    githubApi: GitHubApiService,
+    signal: AbortSignal,
+    onItemComplete?: (repo: Repository, content: string) => void,
+  ): Promise<Map<number, string>> {
+    const result = new Map<number, string>();
+    if (repos.length === 0) return result;
+
+    let cursor = 0;
+    const workerCount = Math.min(FALLBACK_README_CONCURRENCY, repos.length);
+    const workers = Array.from({ length: workerCount }, async () => {
+      while (cursor < repos.length) {
+        if (this.aborted || signal.aborted) return;
+        await this.waitWhilePaused();
+        if (this.aborted || signal.aborted) return;
+
+        const repo = repos[cursor++];
+        if (!repo) return;
+        try {
+          const content = await this.fetchReadme(repo, githubApi, signal);
+          result.set(repo.id, content);
+          onItemComplete?.(repo, content);
+        } catch {
+          result.set(repo.id, '');
+          onItemComplete?.(repo, '');
+        }
+      }
+    });
+
+    await Promise.all(workers);
+    return result;
+  }
+
+  private async fetchReadmesBatch(
+    repos: Repository[],
+    githubApi: GitHubApiService,
+    signal: AbortSignal,
+  ): Promise<Map<number, string>> {
+    const mapped = new Map<number, string>();
+    if (repos.length === 0 || this.aborted || signal.aborted) {
+      return mapped;
+    }
+
+    const fullNames = repos.map((repo) => repo.full_name);
+    try {
+      const readmeByFullName = await githubApi.graphqlFetchRepositoryReadmes(fullNames, {
+        signal,
+        batchSize: GRAPHQL_README_BATCH_SIZE,
+      });
+      for (const repo of repos) {
+        mapped.set(repo.id, readmeByFullName.get(repo.full_name) ?? '');
+      }
+      return mapped;
+    } catch (error) {
+      if (this.aborted || signal.aborted) {
+        return mapped;
+      }
+      console.warn('Batch GraphQL README fetch failed, falling back to REST pool:', error);
+      return this.fetchReadmesFallbackPool(repos, githubApi, signal);
+    }
+  }
+
   async prefetchReadmes(
     repos: Repository[],
     githubApi: GitHubApiService,
     onProgress?: (completed: number, total: number) => void,
   ): Promise<Map<number, string>> {
     const readmeCache = new Map<number, string>();
-    const concurrency = Math.min(10, repos.length);
-    const results = new Map<number, { content: string | null; error?: Error }>();
+    if (repos.length === 0) {
+      return readmeCache;
+    }
 
-    const fetchReadme = async (repo: Repository): Promise<void> => {
-      if (this.aborted || this.batchAbortController.signal.aborted) return;
-      await this.waitWhilePaused();
-      if (this.aborted || this.batchAbortController.signal.aborted) return;
+    const signal = this.batchAbortController.signal;
+    if (this.canUseBatchGraphQLReadme(githubApi)) {
+      let completed = 0;
+      for (let i = 0; i < repos.length; i += GRAPHQL_README_BATCH_SIZE) {
+        if (this.aborted || signal.aborted) break;
+        await this.waitWhilePaused();
+        if (this.aborted || signal.aborted) break;
 
-      try {
-        const content = await this.fetchReadme(repo, githubApi, this.batchAbortController.signal);
-        results.set(repo.id, { content });
-      } catch (error) {
-        results.set(repo.id, { content: '', error: error as Error });
+        const batch = repos.slice(i, i + GRAPHQL_README_BATCH_SIZE);
+        const batchResult = await this.fetchReadmesBatch(batch, githubApi, signal);
+        for (const repo of batch) {
+          readmeCache.set(repo.id, batchResult.get(repo.id) ?? '');
+        }
+
+        completed = Math.min(i + batch.length, repos.length);
+        if (onProgress) {
+          onProgress(completed, repos.length);
+        }
       }
-    };
+      return readmeCache;
+    }
 
-    for (let i = 0; i < repos.length; i += concurrency) {
-      if (this.aborted) break;
-
-      const batch = repos.slice(i, i + concurrency);
-      await Promise.all(batch.map((repo) => fetchReadme(repo)));
-
+    let completed = 0;
+    await this.fetchReadmesFallbackPool(repos, githubApi, signal, (repo, content) => {
+      readmeCache.set(repo.id, content || '');
+      completed++;
       if (onProgress) {
-        onProgress(Math.min(i + concurrency, repos.length), repos.length);
+        onProgress(completed, repos.length);
       }
-
-      if (i + concurrency < repos.length && !this.aborted) {
-        await this.abortableDelay(100);
-      }
-    }
-
-    for (const [repoId, result] of results) {
-      readmeCache.set(repoId, result.content || '');
-    }
+    });
 
     return readmeCache;
   }
@@ -450,8 +524,62 @@ export class AIAnalysisOptimizer {
   ): Promise<AnalysisResult[]> {
     const readmeCache = new Map<number, string>();
     const readmeFetching = new Map<number, Promise<string>>();
+    const useBatchGraphQL = this.canUseBatchGraphQLReadme(githubApi);
 
-    const prefetchReadme = async (repo: Repository): Promise<string> => {
+    const scheduleGraphQLBatch = (batch: Repository[]): void => {
+      if (batch.length === 0 || this.aborted || this.batchAbortController.signal.aborted) {
+        return;
+      }
+      const batchPromise = this.fetchReadmesBatch(
+        batch,
+        githubApi,
+        this.batchAbortController.signal,
+      );
+      for (const item of batch) {
+        const itemPromise = batchPromise
+          .then((batchMap) => {
+            const content = batchMap.get(item.id) ?? '';
+            readmeCache.set(item.id, content);
+            readmeFetching.delete(item.id);
+            return content;
+          })
+          .catch(() => {
+            readmeCache.set(item.id, '');
+            readmeFetching.delete(item.id);
+            return '';
+          });
+        readmeFetching.set(item.id, itemPromise);
+      }
+    };
+
+    const collectUncachedBatch = (
+      initial: Repository | null,
+      pendingRepos: readonly Repository[],
+    ): Repository[] => {
+      const batch: Repository[] = [];
+      const seenIds = new Set<number>();
+      const tryAdd = (candidate: Repository) => {
+        if (batch.length >= GRAPHQL_README_BATCH_SIZE) return;
+        if (
+          seenIds.has(candidate.id) ||
+          readmeCache.has(candidate.id) ||
+          readmeFetching.has(candidate.id)
+        ) {
+          return;
+        }
+        seenIds.add(candidate.id);
+        batch.push(candidate);
+      };
+      if (initial) {
+        tryAdd(initial);
+      }
+      for (let i = 0; i < pendingRepos.length && batch.length < GRAPHQL_README_BATCH_SIZE; i++) {
+        tryAdd(pendingRepos[i]);
+      }
+      return batch;
+    };
+
+    const prefetchReadmeSingle = async (repo: Repository): Promise<string> => {
       if (readmeCache.has(repo.id)) {
         return readmeCache.get(repo.id)!;
       }
@@ -480,11 +608,40 @@ export class AIAnalysisOptimizer {
       aiService,
       categoryNames,
       async (repo, pendingRepos) => {
-        const readmeContent = await prefetchReadme(repo);
+        if (useBatchGraphQL) {
+          if (!readmeCache.has(repo.id) && !readmeFetching.has(repo.id)) {
+            const batch = collectUncachedBatch(repo, pendingRepos);
+            scheduleGraphQLBatch(batch);
+          }
+
+          const readmeContent = readmeCache.has(repo.id)
+            ? readmeCache.get(repo.id)!
+            : await (readmeFetching.get(repo.id) ?? Promise.resolve(''));
+
+          if (!this.aborted && !this.batchAbortController.signal.aborted) {
+            const lookaheadWindow = Math.min(this.currentConcurrency * 2, pendingRepos.length);
+            let needsLookahead = false;
+            for (let i = 0; i < lookaheadWindow; i++) {
+              const candidate = pendingRepos[i];
+              if (!readmeCache.has(candidate.id) && !readmeFetching.has(candidate.id)) {
+                needsLookahead = true;
+                break;
+              }
+            }
+            if (needsLookahead) {
+              const lookaheadBatch = collectUncachedBatch(null, pendingRepos);
+              scheduleGraphQLBatch(lookaheadBatch);
+            }
+          }
+
+          return readmeContent;
+        }
+
+        const readmeContent = await prefetchReadmeSingle(repo);
 
         const readmePrefetchCount = Math.min(this.currentConcurrency * 2, pendingRepos.length);
         for (let i = 0; i < readmePrefetchCount; i++) {
-          void prefetchReadme(pendingRepos[i]);
+          void prefetchReadmeSingle(pendingRepos[i]);
         }
 
         return readmeContent;

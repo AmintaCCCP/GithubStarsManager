@@ -21,7 +21,12 @@
  * （对齐 aiService 现有语义）；结果写入 'search' 频道，不分页（≤20 个）。
  */
 
-import type { DiscoveryRepo, PaginatedDiscoveryRepositories, ProgrammingLanguage } from '../types';
+import type {
+  DiscoveryRepo,
+  PaginatedDiscoveryRepositories,
+  ProgrammingLanguage,
+  Repository,
+} from '../types';
 import type { GitHubApiService, GitHubRepoDetailRead } from './githubApi';
 import { AIService, isAbortError, type RepoSearchQuery } from './aiService';
 import {
@@ -58,6 +63,8 @@ const FALLBACK_QUERY_LIMIT = 3;
 const FALLBACK_INTERVAL_MS = 250;
 /** GitHub Search 单条查询返回数；5 条查询合并后截断到 RECALL_POOL_LIMIT。 */
 const GITHUB_SEARCH_PER_PAGE = 25;
+/** GitHub Search 召回有界并发数：覆盖 3-5 条查询并限制瞬时并发。 */
+const GITHUB_RECALL_CONCURRENCY = 3;
 /** 少于 3 条有效语法槽查询时视为生成失败，直接走 grep.app 回退。 */
 const GITHUB_QUERY_MIN_VALID = 3;
 const GITHUB_QUERY_MAX_VALID = 5;
@@ -261,9 +268,9 @@ export function assembleGithubQuery(
 }
 
 /**
- * GitHub Search 召回：5 条语法槽查询串行执行，按 full_name 去重、查询优先级与
- * 返回位次排序并截断到 60。单条非限流失败跳过；403/429 与 abort 立即上抛；
- * 全部失败也上抛，由主流程回退到 grep.app。
+ * GitHub Search 召回：3-5 条语法槽查询按有界并发执行，再按原始查询下标顺序确定性归并，
+ * 按 full_name 去重、查询优先级与返回位次排序并截断到 60。单条非限流失败跳过；
+ * 429/限流与 abort 立即中止同批在途请求并上抛；全部失败也上抛，由主流程回退到 grep.app。
  */
 export async function runGithubSearchRecall(
   query: string,
@@ -288,45 +295,99 @@ export async function runGithubSearchRecall(
     return { aggregation: new Map(), evidence: new Map() };
   }
 
-  const byRepo = new Map<string, RecallAggregatedEntry>();
-  const evidence = new Map<string, string>();
-  let successfulRequests = 0;
-  for (let i = 0; i < assembled.length; i++) {
-    const q = assembled[i];
-    try {
-      const repos = await api.searchRepositoriesRaw(q, GITHUB_SEARCH_PER_PAGE, signal);
-      successfulRequests += 1;
-      const queryWeight = assembled.length - i;
-      for (let rank = 0; rank < repos.length; rank++) {
-        const repo = repos[rank];
-        if (!repo.full_name) continue;
-        const key = repo.full_name.toLowerCase();
-        // GitHub returns best-match order; earlier queries (metadata) and
-        // earlier ranks are stronger signals than stars.
-        const score = queryWeight * GITHUB_SEARCH_PER_PAGE - rank;
-        const existing = byRepo.get(key);
-        if (existing) {
-          if (score > existing.count) existing.count = score;
-          continue;
-        }
-        byRepo.set(key, {
-          repo: repo.full_name,
-          count: score,
-          paths: [],
-          langs: new Set(repo.language ? [repo.language] : []),
-        });
-        evidence.set(key, `gh_search=${q}`);
-      }
-    } catch (error) {
-      if (signal?.aborted || isAbortError(error) || isGithubRateLimitError(error)) throw error;
-      logger.warn('semanticSearch', 'GitHub search query failed, skipping', {
-        query: q,
-        error: errorMessage(error),
-      });
+  const recallController = new AbortController();
+  const onExternalAbort = () => {
+    recallController.abort();
+  };
+  if (signal) {
+    if (signal.aborted) {
+      recallController.abort();
+    } else {
+      signal.addEventListener('abort', onExternalAbort, { once: true });
     }
+  }
+
+  const slotResults: Array<Repository[] | null> = new Array(assembled.length).fill(null);
+  let successfulRequests = 0;
+  let fatalError: unknown = null;
+  let cursor = 0;
+
+  const workerCount = Math.min(GITHUB_RECALL_CONCURRENCY, assembled.length);
+  const worker = async (): Promise<void> => {
+    while (cursor < assembled.length) {
+      if (fatalError !== null || recallController.signal.aborted) return;
+      const index = cursor++;
+      const q = assembled[index];
+      try {
+        const repos = await api.searchRepositoriesRaw(
+          q,
+          GITHUB_SEARCH_PER_PAGE,
+          recallController.signal,
+        );
+        if (fatalError !== null || recallController.signal.aborted) return;
+        slotResults[index] = repos;
+        successfulRequests += 1;
+      } catch (error) {
+        if (signal?.aborted || isAbortError(error) || isGithubRateLimitError(error)) {
+          if (fatalError === null) {
+            fatalError = error;
+          }
+          recallController.abort();
+          return;
+        }
+        logger.warn('semanticSearch', 'GitHub search query failed, skipping', {
+          query: q,
+          error: errorMessage(error),
+        });
+      }
+    }
+  };
+
+  try {
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  } finally {
+    signal?.removeEventListener('abort', onExternalAbort);
+  }
+
+  if (fatalError !== null) {
+    throw fatalError;
+  }
+  if (signal?.aborted) {
+    const abortErr = new Error('Aborted');
+    abortErr.name = 'AbortError';
+    throw abortErr;
   }
   if (successfulRequests === 0) {
     throw new Error('GitHub search unavailable: all recall requests failed');
+  }
+
+  const byRepo = new Map<string, RecallAggregatedEntry>();
+  const evidence = new Map<string, string>();
+  for (let i = 0; i < assembled.length; i++) {
+    const repos = slotResults[i];
+    if (!repos) continue;
+    const q = assembled[i];
+    const queryWeight = assembled.length - i;
+    for (let rank = 0; rank < repos.length; rank++) {
+      const repo = repos[rank];
+      if (!repo.full_name) continue;
+      const key = repo.full_name.toLowerCase();
+      // GitHub returns best-match order; earlier queries (metadata) and
+      // earlier ranks are stronger signals than stars.
+      const score = queryWeight * GITHUB_SEARCH_PER_PAGE - rank;
+      const existing = byRepo.get(key);
+      if (existing) {
+        if (score > existing.count) existing.count = score;
+        continue;
+      }
+      byRepo.set(key, {
+        repo: repo.full_name,
+        count: score,
+        paths: [],
+        langs: new Set(repo.language ? [repo.language] : []),
+      });
+      evidence.set(key, `gh_search=${q}`);
+    }
   }
 
   const sorted = [...byRepo.entries()]

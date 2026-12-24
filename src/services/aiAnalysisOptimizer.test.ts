@@ -634,3 +634,271 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
     }
   });
 });
+
+describe('AIAnalysisOptimizer GraphQL batch README fetching', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('prefetchReadmes batches 64 repos into 2 GraphQL calls (32 each) without 100ms inter-batch sleep', async () => {
+    const optimizer = new AIAnalysisOptimizer();
+    const graphqlFetchRepositoryReadmes = vi.fn(
+      async (fullNames: string[], options?: { signal?: AbortSignal; batchSize?: number }) => {
+        void options;
+        const map = new Map<string, string>();
+        for (const fullName of fullNames) {
+          map.set(fullName, `# README for ${fullName}`);
+        }
+        return map;
+      },
+    );
+    const getRepositoryReadme = vi.fn();
+    const githubApi = {
+      canUseGraphQL: vi.fn(() => true),
+      graphqlFetchRepositoryReadmes,
+      getRepositoryReadme,
+    } as unknown as GitHubApiService;
+
+    const repos = Array.from({ length: 64 }, (_, idx) => makeRepo(idx + 1));
+    const progressCalls: Array<[number, number]> = [];
+    const start = Date.now();
+    const cache = await optimizer.prefetchReadmes(repos, githubApi, (completed, total) => {
+      progressCalls.push([completed, total]);
+    });
+    const elapsed = Date.now() - start;
+
+    expect(graphqlFetchRepositoryReadmes).toHaveBeenCalledTimes(2);
+    expect(graphqlFetchRepositoryReadmes.mock.calls[0][0]).toHaveLength(32);
+    expect(graphqlFetchRepositoryReadmes.mock.calls[1][0]).toHaveLength(32);
+    expect(graphqlFetchRepositoryReadmes.mock.calls[0][1]?.batchSize).toBe(32);
+    expect(getRepositoryReadme).not.toHaveBeenCalled();
+    expect(progressCalls).toEqual([
+      [32, 64],
+      [64, 64],
+    ]);
+    expect(cache.size).toBe(64);
+    expect(cache.get(1)).toBe('# README for acme/repo-1');
+    expect(cache.get(64)).toBe('# README for acme/repo-64');
+    expect(elapsed).toBeLessThan(100);
+  });
+
+  it('prefetchReadmes compresses 500 repos into 16 GraphQL batch requests with 0 REST requests', async () => {
+    const optimizer = new AIAnalysisOptimizer();
+    const graphqlFetchRepositoryReadmes = vi.fn(async (fullNames: string[]) => {
+      const map = new Map<string, string>();
+      for (const fullName of fullNames) {
+        map.set(fullName, `content:${fullName}`);
+      }
+      return map;
+    });
+    const getRepositoryReadme = vi.fn();
+    const githubApi = {
+      canUseGraphQL: vi.fn(() => true),
+      graphqlFetchRepositoryReadmes,
+      getRepositoryReadme,
+    } as unknown as GitHubApiService;
+
+    const repos = Array.from({ length: 500 }, (_, idx) => makeRepo(idx + 1));
+    const cache = await optimizer.prefetchReadmes(repos, githubApi);
+
+    expect(graphqlFetchRepositoryReadmes).toHaveBeenCalledTimes(16);
+    expect(getRepositoryReadme).not.toHaveBeenCalled();
+    expect(cache.size).toBe(500);
+    expect(cache.get(500)).toBe('content:acme/repo-500');
+  });
+
+  it('prefetchReadmes honors pause()/resume() between GraphQL chunks and aborts in-flight chunk on abort()', async () => {
+    vi.useFakeTimers();
+    const optimizer = new AIAnalysisOptimizer();
+    let chunkCount = 0;
+
+    const graphqlFetchRepositoryReadmes = vi.fn(
+      async (fullNames: string[], options?: { signal?: AbortSignal }) => {
+        chunkCount++;
+        if (chunkCount === 1) {
+          optimizer.pause();
+        }
+        const map = new Map<string, string>();
+        for (const fullName of fullNames) {
+          map.set(fullName, `readme:${fullName}`);
+        }
+        if (options?.signal?.aborted) {
+          throw new Error('Aborted');
+        }
+        return map;
+      },
+    );
+    const githubApi = {
+      canUseGraphQL: vi.fn(() => true),
+      graphqlFetchRepositoryReadmes,
+      getRepositoryReadme: vi.fn(),
+    } as unknown as GitHubApiService;
+
+    const repos = Array.from({ length: 64 }, (_, idx) => makeRepo(idx + 1));
+    const runPromise = optimizer.prefetchReadmes(repos, githubApi);
+
+    await vi.advanceTimersByTimeAsync(1500);
+    // Paused after chunk 1 — chunk 2 must not start yet
+    expect(graphqlFetchRepositoryReadmes).toHaveBeenCalledTimes(1);
+
+    optimizer.resume();
+    await vi.advanceTimersByTimeAsync(1000);
+    const cache = await runPromise;
+    expect(graphqlFetchRepositoryReadmes).toHaveBeenCalledTimes(2);
+    expect(cache.size).toBe(64);
+
+    // Abort mid-flight
+    vi.useRealTimers();
+    const abortOptimizer = new AIAnalysisOptimizer();
+    let signalAborted = false;
+    let markStarted = () => {};
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const hangingApi = {
+      canUseGraphQL: vi.fn(() => true),
+      graphqlFetchRepositoryReadmes: vi.fn(
+        (_fullNames: string[], options?: { signal?: AbortSignal }) => {
+          markStarted();
+          return new Promise<Map<string, string>>((_resolve, reject) => {
+            options?.signal?.addEventListener(
+              'abort',
+              () => {
+                signalAborted = true;
+                reject(new Error('Aborted'));
+              },
+              { once: true },
+            );
+          });
+        },
+      ),
+      getRepositoryReadme: vi.fn(),
+    } as unknown as GitHubApiService;
+
+    const pendingAbort = abortOptimizer.prefetchReadmes(repos, hangingApi);
+    await started;
+    abortOptimizer.abort();
+    await pendingAbort;
+    expect(signalAborted).toBe(true);
+    expect(hangingApi.graphqlFetchRepositoryReadmes).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefetchReadmes falls back to bounded concurrent REST pool without fixed 100ms sleep when GraphQL is unavailable', async () => {
+    const optimizer = new AIAnalysisOptimizer();
+    let inFlight = 0;
+    let peakInFlight = 0;
+
+    const getRepositoryReadme = vi.fn(async (_owner: string, name: string) => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((r) => setTimeout(r, 5));
+        return `# rest ${name}`;
+      } finally {
+        inFlight--;
+      }
+    });
+    const githubApi = {
+      canUseGraphQL: vi.fn(() => false),
+      graphqlFetchRepositoryReadmes: vi.fn(),
+      getRepositoryReadme,
+    } as unknown as GitHubApiService;
+
+    const repos = Array.from({ length: 20 }, (_, idx) => makeRepo(idx + 1));
+    const cache = await optimizer.prefetchReadmes(repos, githubApi);
+
+    expect(githubApi.graphqlFetchRepositoryReadmes).not.toHaveBeenCalled();
+    expect(getRepositoryReadme).toHaveBeenCalledTimes(20);
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(8);
+    expect(cache.size).toBe(20);
+    expect(cache.get(20)).toBe('# rest repo-20');
+  });
+
+  it('analyzeRepositoriesPipelined deduplicates GraphQL batch fetches across concurrent workers and preserves stats', async () => {
+    const optimizer = new AIAnalysisOptimizer({
+      initialConcurrency: 4,
+      maxRetries: 0,
+      enableAdaptiveConcurrency: false,
+      rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0 },
+    });
+
+    const requestedFullNames: string[] = [];
+    const graphqlFetchRepositoryReadmes = vi.fn(async (fullNames: string[]) => {
+      requestedFullNames.push(...fullNames);
+      await new Promise((r) => setTimeout(r, 5));
+      const map = new Map<string, string>();
+      for (const fullName of fullNames) {
+        map.set(fullName, `# gql ${fullName}`);
+      }
+      return map;
+    });
+    const getRepositoryReadme = vi.fn();
+    const githubApi = {
+      canUseGraphQL: vi.fn(() => true),
+      graphqlFetchRepositoryReadmes,
+      getRepositoryReadme,
+    } as unknown as GitHubApiService;
+
+    const seenReadmes = new Map<number, string>();
+    const fakeAi = {
+      analyzeRepository: vi.fn(async (repo: Repository, readme: string) => {
+        seenReadmes.set(repo.id, readme);
+        return { summary: `ok-${repo.id}`, tags: [], platforms: [] };
+      }),
+    } as unknown as AIService;
+
+    const repos = Array.from({ length: 64 }, (_, idx) => makeRepo(idx + 1));
+    const results = await optimizer.analyzeRepositoriesPipelined(repos, githubApi, fakeAi, []);
+
+    expect(results).toHaveLength(64);
+    expect(results.every((r) => r.success)).toBe(true);
+    expect(graphqlFetchRepositoryReadmes).toHaveBeenCalledTimes(2);
+    expect(getRepositoryReadme).not.toHaveBeenCalled();
+    // Every repo requested exactly once (no duplicate fetches across 4 concurrent workers)
+    expect(requestedFullNames).toHaveLength(64);
+    expect(new Set(requestedFullNames).size).toBe(64);
+    expect(seenReadmes.get(1)).toBe('# gql acme/repo-1');
+    expect(seenReadmes.get(64)).toBe('# gql acme/repo-64');
+    expect(optimizer.getStats().totalRequests).toBe(20);
+  });
+
+  it('analyzeRepositoriesPipelined falls back to REST pool when GraphQL batch throws', async () => {
+    const optimizer = new AIAnalysisOptimizer({
+      initialConcurrency: 2,
+      maxRetries: 0,
+      enableAdaptiveConcurrency: false,
+      rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0 },
+    });
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const graphqlFetchRepositoryReadmes = vi.fn().mockRejectedValue(new Error('GraphQL 502'));
+    const getRepositoryReadme = vi.fn(async (_owner: string, name: string) => `# fallback ${name}`);
+    const githubApi = {
+      canUseGraphQL: vi.fn(() => true),
+      graphqlFetchRepositoryReadmes,
+      getRepositoryReadme,
+    } as unknown as GitHubApiService;
+
+    const received: Array<[number, string]> = [];
+    const fakeAi = {
+      analyzeRepository: vi.fn(async (repo: Repository, readme: string) => {
+        received.push([repo.id, readme]);
+        return { summary: `ok-${repo.id}`, tags: [], platforms: [] };
+      }),
+    } as unknown as AIService;
+
+    const repos = [makeRepo(1), makeRepo(2), makeRepo(3)];
+    const results = await optimizer.analyzeRepositoriesPipelined(repos, githubApi, fakeAi, []);
+    warnSpy.mockRestore();
+
+    expect(results).toHaveLength(3);
+    expect(results.every((r) => r.success)).toBe(true);
+    expect(getRepositoryReadme).toHaveBeenCalledTimes(3);
+    expect(received.sort((a, b) => a[0] - b[0])).toEqual([
+      [1, '# fallback repo-1'],
+      [2, '# fallback repo-2'],
+      [3, '# fallback repo-3'],
+    ]);
+  });
+});
