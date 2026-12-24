@@ -125,7 +125,8 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     const previousApiSecret = state.backendApiSecret;
     const previousStatus = status;
     const previousHealth = health;
-    const trimmedSecret = secretInput.trim();
+    // The backend preserves API_SECRET whitespace exactly; do not trim the candidate.
+    const candidateSecret = secretInput;
 
     // With an address entered, probe exactly that URL; empty opts in to
     // auto-detect (remembered URL, else same-origin/localhost) on manual test.
@@ -139,17 +140,29 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       return { ok: false, fieldErrors: { url: message } };
     }
 
-    state.setBackendApiSecret(trimmedSecret || null);
+    state.setBackendApiSecret(candidateSecret || null);
     try {
-      const authOk = await backend.verifyAuth();
-      if (!authOk) {
+      const authResult: {
+        ok: boolean;
+        code?: 'AUTH_NOT_CONFIGURED' | 'UNAUTHORIZED' | 'BACKEND_UNAVAILABLE';
+      } =
+        typeof backend.verifyAuthDetails === 'function'
+          ? await backend.verifyAuthDetails()
+          : { ok: await backend.verifyAuth() };
+      if (!authResult.ok) {
         state.setBackendApiSecret(previousApiSecret);
         await backend.init(previousUrl ?? undefined);
         setStatus(previousStatus);
         setHealth(previousHealth);
-        const message = trimmedSecret
-          ? t('useBackendSettingsActions.api-secret-invalid')
-          : t('useBackendSettingsActions.api-secret-missing');
+        if (authResult.code === 'BACKEND_UNAVAILABLE') {
+          const message = t('useBackendSettingsActions.backend-unreachable');
+          toast(message, 'error');
+          return { ok: false, fieldErrors: { url: message } };
+        }
+        const message =
+          !candidateSecret || authResult.code === 'AUTH_NOT_CONFIGURED'
+            ? t('useBackendSettingsActions.api-secret-missing')
+            : t('useBackendSettingsActions.api-secret-invalid');
         toast(message, 'error');
         return { ok: false, fieldErrors: { secret: message } };
       }
@@ -169,7 +182,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       setHealth(previousHealth);
       const code = (error as { code?: string } | null)?.code;
       const message =
-        code === 'AUTH_NOT_CONFIGURED' || (!trimmedSecret && code !== 'UNAUTHORIZED')
+        !candidateSecret || code === 'AUTH_NOT_CONFIGURED'
           ? t('useBackendSettingsActions.api-secret-missing')
           : t('useBackendSettingsActions.api-secret-invalid');
       toast(message, 'error');

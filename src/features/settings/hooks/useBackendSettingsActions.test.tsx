@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   backendInit: vi.fn(),
   backendCheckHealth: vi.fn(),
   backendVerifyAuth: vi.fn(),
+  backendVerifyAuthDetails: vi.fn(),
   backendRememberActiveUrl: vi.fn(),
   setBackendApiSecret: vi.fn(),
   toast: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('../../../services/backendAdapter', () => ({
     init: mocks.backendInit,
     checkHealth: mocks.backendCheckHealth,
     verifyAuth: mocks.backendVerifyAuth,
+    verifyAuthDetails: mocks.backendVerifyAuthDetails,
     rememberActiveUrl: mocks.backendRememberActiveUrl,
   },
 }));
@@ -72,6 +74,9 @@ describe('useBackendSettingsActions 后端地址配置', () => {
       timestamp: '2026-09-05T00:00:00Z',
     });
     mocks.backendVerifyAuth.mockResolvedValue(true);
+    mocks.backendVerifyAuthDetails.mockImplementation(async () => ({
+      ok: await mocks.backendVerifyAuth(),
+    }));
     mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
       selector ? selector(storeState) : storeState) as never);
   });
@@ -190,7 +195,7 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     });
 
     act(() => {
-      result.current.setSecretInput('   ');
+      result.current.setSecretInput('');
     });
     mocks.backendVerifyAuth.mockResolvedValue(false);
 
@@ -211,6 +216,54 @@ describe('useBackendSettingsActions 后端地址配置', () => {
       expect.stringContaining('后端服务需要访问密钥'),
       'error',
     );
+  });
+
+  it('后端鉴权探测遇到瞬态服务错误时不归咎于 API 密钥', async () => {
+    storeState.backendApiSecret = 'existing-secret';
+    const { result } = render();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      result.current.setUrlInput('https://new.example.com');
+      result.current.setSecretInput('candidate');
+    });
+    mocks.backendVerifyAuthDetails.mockResolvedValueOnce({
+      ok: false,
+      code: 'BACKEND_UNAVAILABLE',
+    });
+
+    let res!: Awaited<ReturnType<typeof result.current.testConnection>>;
+    await act(async () => {
+      res = await result.current.testConnection();
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.fieldErrors?.url).toContain('无法连接到后端服务器');
+      expect(res.fieldErrors?.secret).toBeUndefined();
+    }
+    expect(mocks.setBackendApiSecret).toHaveBeenLastCalledWith('existing-secret');
+    expect(mocks.backendInit).toHaveBeenLastCalledWith('https://stored.example/api');
+    expect(mocks.backendRememberActiveUrl).not.toHaveBeenCalled();
+  });
+
+  it('按原样提交带首尾空白的 API 密钥', async () => {
+    const { result } = render();
+    act(() => {
+      result.current.setUrlInput('https://new.example.com');
+      result.current.setSecretInput('  spaced-secret  ');
+    });
+
+    let res!: Awaited<ReturnType<typeof result.current.testConnection>>;
+    await act(async () => {
+      res = await result.current.testConnection();
+    });
+
+    expect(res.ok).toBe(true);
+    expect(mocks.setBackendApiSecret).toHaveBeenCalledWith('  spaced-secret  ');
+    expect(mocks.backendVerifyAuth).toHaveBeenCalledOnce();
   });
 
   it('verifyAuth 抛出 AUTH_NOT_CONFIGURED 时区分缺失密钥并回滚原密钥', async () => {
