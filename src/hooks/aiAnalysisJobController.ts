@@ -10,9 +10,9 @@ import {
   type Repository,
 } from '../types';
 import { getAllCategories, useAppStore } from '../store/useAppStore';
+import { AdaptiveBatchRunner } from '../services/adaptiveBatchRunner';
 import { AIAnalysisOptimizer, type AnalysisResult } from '../services/aiAnalysisOptimizer';
-import { AIRateLimiter } from '../services/aiRequestLimiter';
-import { AIService, getRetryAfterMsFromError, isRateLimitedError } from '../services/aiService';
+import { AIService } from '../services/aiService';
 import { createGitHubApiService } from '../services/githubApiFactory';
 import { forceSyncToBackend } from '../services/autoSync';
 import { discoveryAnalysisStorage } from '../services/discoveryAnalysisStorage';
@@ -117,237 +117,21 @@ interface GistBatchResult {
   aborted?: boolean;
 }
 
-class GistBatchOptimizer implements ControllableOptimizer {
-  private readonly maxConcurrency = 10;
-  private readonly minConcurrency = 1;
-  private readonly targetResponseTime = 5000;
-  private readonly maxRetries = 3;
-  private readonly retryDelayBaseMs = 1000;
-  private currentConcurrency: number;
-  private responseTimes: number[] = [];
-  private aborted = false;
-  private paused = false;
-  private activeWorkers = 0;
-  private shouldExitWorkers = false;
-  private readonly batchAbortController = new AbortController();
-  private readonly sharedLimiter: AIRateLimiter;
-
-  constructor(concurrency?: number, requestsPerMinute?: number) {
-    this.currentConcurrency = Math.max(1, concurrency || 3);
-    this.sharedLimiter = new AIRateLimiter({
+const createGistBatchRunner = (concurrency?: number, requestsPerMinute?: number) =>
+  new AdaptiveBatchRunner({
+    initialConcurrency: Math.max(1, concurrency || 3),
+    maxConcurrency: 10,
+    minConcurrency: 1,
+    targetResponseTime: 5000,
+    maxRetries: 3,
+    retryDelayBaseMs: 1000,
+    enableAdaptiveConcurrency: true,
+    pausePollIntervalMs: 200,
+    rateLimiter: {
       maxConcurrency: 0,
       requestsPerMinute: requestsPerMinute || 0,
-    });
-  }
-
-  abort(): void {
-    this.aborted = true;
-    this.shouldExitWorkers = true;
-    this.batchAbortController.abort();
-  }
-
-  pause(): void {
-    this.paused = true;
-  }
-
-  resume(): void {
-    this.paused = false;
-  }
-
-  isAborted(): boolean {
-    return this.aborted;
-  }
-
-  isPaused(): boolean {
-    return this.paused;
-  }
-
-  private abortableDelay(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-      const signal = this.batchAbortController.signal;
-      if (signal.aborted) {
-        resolve();
-        return;
-      }
-      const onAbort = () => {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      };
-      const timer = setTimeout(() => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      }, ms);
-      signal.addEventListener('abort', onAbort);
-    });
-  }
-
-  private async waitWhilePaused(): Promise<void> {
-    while (this.paused && !this.aborted) {
-      await this.abortableDelay(200);
-    }
-  }
-
-  private recordResponseTime(duration: number): void {
-    this.responseTimes.push(duration);
-    if (this.responseTimes.length > 20) {
-      this.responseTimes.shift();
-    }
-    if (this.responseTimes.length >= 5) {
-      const recent = this.responseTimes.slice(-5);
-      const recentAvg = recent.reduce((acc, value) => acc + value, 0) / recent.length;
-      const oldConcurrency = this.currentConcurrency;
-      if (recentAvg > this.targetResponseTime * 1.5) {
-        this.currentConcurrency = Math.max(
-          this.minConcurrency,
-          Math.floor(this.currentConcurrency * 0.8),
-        );
-      } else if (
-        recentAvg < this.targetResponseTime * 0.7 &&
-        this.currentConcurrency < this.maxConcurrency
-      ) {
-        this.currentConcurrency = Math.min(this.maxConcurrency, this.currentConcurrency + 1);
-      }
-      if (this.currentConcurrency < oldConcurrency) {
-        this.shouldExitWorkers = true;
-      }
-    }
-  }
-
-  private calculateRetryDelay(attempt: number): number {
-    return this.retryDelayBaseMs * Math.pow(2, attempt) + Math.random() * 500;
-  }
-
-  private async analyzeGistWithRetry(
-    gist: Gist,
-    githubApi: ReturnType<typeof createGitHubApiService>,
-    aiService: AIService,
-  ): Promise<GistBatchResult> {
-    let lastError: Error | undefined;
-    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
-      if (this.aborted) {
-        return { gist, success: false, aborted: true };
-      }
-      await this.waitWhilePaused();
-      if (this.aborted) {
-        return { gist, success: false, aborted: true };
-      }
-
-      try {
-        const release = await this.sharedLimiter.acquire(this.batchAbortController.signal);
-        try {
-          const analysisStart = Date.now();
-          const detail = await githubApi.getGistForAnalysis(
-            gist.id,
-            gist,
-            this.batchAbortController.signal,
-          );
-          if (this.aborted) {
-            return { gist, success: false, aborted: true };
-          }
-          const summary = await aiService.analyzeGist(
-            detail,
-            githubApi.getGistContentPreview(detail),
-            this.batchAbortController.signal,
-          );
-          const duration = Date.now() - analysisStart;
-          this.sharedLimiter.notifySuccess();
-          this.recordResponseTime(duration);
-          return { gist, detail, success: true, summary };
-        } finally {
-          release();
-        }
-      } catch (error) {
-        if (this.aborted || this.batchAbortController.signal.aborted) {
-          return { gist, success: false, aborted: true };
-        }
-        lastError = error instanceof Error ? error : new Error(String(error));
-        if (isRateLimitedError(error)) {
-          this.sharedLimiter.notifyRateLimit(getRetryAfterMsFromError(error));
-        }
-        if (attempt < this.maxRetries) {
-          const cooldownWait = this.sharedLimiter.getStatus().cooldownRemainingMs;
-          const delayMs = Math.max(this.calculateRetryDelay(attempt), cooldownWait);
-          await this.abortableDelay(delayMs);
-        }
-      }
-    }
-
-    return { gist, success: false, error: lastError };
-  }
-
-  async analyzeGists(
-    gists: Gist[],
-    githubApi: ReturnType<typeof createGitHubApiService>,
-    aiService: AIService,
-    callbacks: {
-      onItemStart?: (gist: Gist) => void;
-      onItemFinish?: (gist: Gist) => void;
-      onResult?: (result: GistBatchResult) => void;
-      onProgress?: (completed: number, total: number) => void;
     },
-  ): Promise<GistBatchResult[]> {
-    const results: GistBatchResult[] = [];
-    const pending = [...gists];
-    const total = gists.length;
-    let completed = 0;
-    const workerPromises: Promise<void>[] = [];
-    let totalWorkersStarted = 0;
-
-    const worker = async (workerId: number): Promise<void> => {
-      this.activeWorkers++;
-      try {
-        while (pending.length > 0) {
-          if (this.aborted) break;
-          if (this.shouldExitWorkers && workerId >= this.currentConcurrency) break;
-
-          await this.waitWhilePaused();
-          if (this.aborted) break;
-          if (this.shouldExitWorkers && workerId >= this.currentConcurrency) break;
-
-          const gist = pending.shift();
-          if (!gist) break;
-
-          callbacks.onItemStart?.(gist);
-          try {
-            const result = await this.analyzeGistWithRetry(gist, githubApi, aiService);
-            if (result.aborted || this.aborted) break;
-            completed += 1;
-            results.push(result);
-            callbacks.onResult?.(result);
-            callbacks.onProgress?.(completed, total);
-          } finally {
-            callbacks.onItemFinish?.(gist);
-          }
-        }
-      } finally {
-        this.activeWorkers--;
-      }
-    };
-
-    const initialWorkers = Math.min(this.currentConcurrency, gists.length);
-    for (let i = 0; i < initialWorkers; i++) {
-      workerPromises.push(worker(totalWorkersStarted++));
-    }
-
-    const concurrencyMonitor = async (): Promise<void> => {
-      while (pending.length > 0 && !this.aborted) {
-        await this.abortableDelay(1000);
-        if (this.shouldExitWorkers) {
-          this.shouldExitWorkers = false;
-          continue;
-        }
-        if (this.activeWorkers < this.currentConcurrency) {
-          workerPromises.push(worker(totalWorkersStarted++));
-        }
-      }
-    };
-
-    workerPromises.push(concurrencyMonitor());
-    await Promise.all(workerPromises);
-    return results;
-  }
-}
+  });
 
 const createIdleJobSnapshot = (
   kind: AIAnalysisJobKind,
@@ -998,10 +782,7 @@ async function runGistsJob(params: RunGistsJobParams): Promise<boolean> {
   if (!confirmed) return false;
   if (snapshot.gists.isRunning) return false;
 
-  const optimizer = new GistBatchOptimizer(
-    activeConfig.concurrency,
-    activeConfig.requestsPerMinute,
-  );
+  const optimizer = createGistBatchRunner(activeConfig.concurrency, activeConfig.requestsPerMinute);
   const runtime = runtimes.gists;
   runtime.optimizer = optimizer;
   runtime.stopRequested = false;
@@ -1025,49 +806,80 @@ async function runGistsJob(params: RunGistsJobParams): Promise<boolean> {
     const githubApi = createGitHubApiService(githubToken);
     const aiService = new AIService(activeConfig, language);
 
-    await optimizer.analyzeGists(targets, githubApi, aiService, {
-      onItemStart: (gist) => {
-        if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
-        setAnalyzingGist(gist.id, true);
-        updateJobSnapshot('gists', (prev) => ({
-          ...prev,
-          currentItemLabel: getGistTitle(gist),
-        }));
-      },
-      onItemFinish: (gist) => {
-        setAnalyzingGist(gist.id, false);
-      },
-      onResult: (result) => {
-        if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
-        const now = new Date().toISOString();
-        if (result.success && result.detail && result.summary !== undefined) {
-          updateGist({
-            ...result.detail,
-            ai_summary: result.summary.trim(),
-            analyzed_at: now,
-            analysis_failed: false,
-            analysis_error: undefined,
-          });
-          success += 1;
-        } else {
-          updateGist({
-            ...result.gist,
-            analyzed_at: now,
-            analysis_failed: true,
-            analysis_error: result.error?.message || String(result.error || ''),
-          });
-          failed += 1;
+    await optimizer.runPool<Gist, GistBatchResult>(
+      targets,
+      async (gist) => {
+        const outcome = await optimizer.executeWithRetry(async (signal) => {
+          const detail = await githubApi.getGistForAnalysis(gist.id, gist, signal);
+          if (optimizer.isAborted() || signal.aborted) {
+            throw new DOMException('Aborted', 'AbortError');
+          }
+          const summary = await aiService.analyzeGist(
+            detail,
+            githubApi.getGistContentPreview(detail),
+            signal,
+          );
+          return { detail, summary };
+        });
+
+        if (outcome.ok) {
+          return {
+            gist,
+            detail: outcome.value.detail,
+            success: true,
+            summary: outcome.value.summary,
+          };
         }
-        completedCount += 1;
+        if (outcome.aborted) {
+          return { gist, success: false, aborted: true };
+        }
+        return { gist, success: false, error: outcome.error };
       },
-      onProgress: (current, total) => {
-        if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
-        updateJobSnapshot('gists', (prev) => ({
-          ...prev,
-          progress: { current, total },
-        }));
+      {
+        shouldSkipResult: (result) => Boolean(result.aborted) || optimizer.isAborted(),
+        onItemStart: (gist) => {
+          if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+          setAnalyzingGist(gist.id, true);
+          updateJobSnapshot('gists', (prev) => ({
+            ...prev,
+            currentItemLabel: getGistTitle(gist),
+          }));
+        },
+        onItemFinish: (gist) => {
+          setAnalyzingGist(gist.id, false);
+        },
+        onResult: (result) => {
+          if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+          const now = new Date().toISOString();
+          if (result.success && result.detail && result.summary !== undefined) {
+            updateGist({
+              ...result.detail,
+              ai_summary: result.summary.trim(),
+              analyzed_at: now,
+              analysis_failed: false,
+              analysis_error: undefined,
+            });
+            success += 1;
+          } else {
+            updateGist({
+              ...result.gist,
+              analyzed_at: now,
+              analysis_failed: true,
+              analysis_error: result.error?.message || String(result.error || ''),
+            });
+            failed += 1;
+          }
+          completedCount += 1;
+        },
+        onProgress: (current, total) => {
+          if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+          updateJobSnapshot('gists', (prev) => ({
+            ...prev,
+            progress: { current, total },
+          }));
+        },
       },
-    });
+    );
 
     if (runtime.silentAbort) {
       return false;

@@ -24,13 +24,13 @@ import type {
   TelegramFollow,
 } from '../types';
 import { logger } from './logger';
-import { backend, getBackendAuthHeaders } from './backendAdapter';
 import { fetchTelegramChannelViaDesktop } from './electronProxy';
 import type { GitHubApiService } from './githubApi';
 import { extractRepoFullNames } from './weeklyIssuesService';
 import {
   createExclusiveSyncRunner,
   enrichRepos,
+  fetchHtmlViaDesktopOrBackend,
   followsSignatureOf,
   isAbortError,
   isPersistenceError,
@@ -73,34 +73,16 @@ export const defaultTelegramChannelTransport: TelegramChannelTransport = async (
   channel,
   before,
 ) => {
-  let desktopError: unknown = null;
-  if (typeof window !== 'undefined' && window.electronAPI?.telegramFetchChannel) {
-    try {
-      const html = await fetchTelegramChannelViaDesktop(channel, before);
-      if (html !== null) return html;
-    } catch (error) {
-      desktopError = error;
-    }
-  }
-  const backendUrl = backend.backendUrl;
-  if (backendUrl) {
-    const suffix = before ? `?before=${encodeURIComponent(before)}` : '';
-    const response = await fetch(
-      `${backendUrl}/telegram/channel/${encodeURIComponent(channel)}${suffix}`,
-      {
-        headers: getBackendAuthHeaders(),
-        signal: AbortSignal.timeout(30_000),
-      },
-    );
-    if (!response.ok) {
-      throw new Error(`服务端抓取 t.me 失败 (${response.status})`);
-    }
-    const data = await response.json();
-    if (typeof data?.html === 'string') return data.html;
-    throw new Error('服务端返回数据无效');
-  }
-  if (desktopError) throw desktopError;
-  throw new Error('当前运行模式不支持 Telegram 频道抓取：需要桌面版（Electron）或服务端模式');
+  const suffix = before ? `?before=${encodeURIComponent(before)}` : '';
+  return fetchHtmlViaDesktopOrBackend({
+    canUseDesktop: () =>
+      typeof window !== 'undefined' && Boolean(window.electronAPI?.telegramFetchChannel),
+    fetchViaDesktop: () => fetchTelegramChannelViaDesktop(channel, before),
+    backendPath: `/telegram/channel/${encodeURIComponent(channel)}${suffix}`,
+    backendFailedMessage: (status) => `服务端抓取 t.me 失败 (${status})`,
+    unsupportedModeMessage:
+      '当前运行模式不支持 Telegram 频道抓取：需要桌面版（Electron）或服务端模式',
+  });
 };
 
 /**

@@ -11,6 +11,7 @@
 
 import type { WeeklySyncStatus } from '../types';
 import { isAbortError } from '../utils/abortUtils';
+import { backend, getBackendAuthHeaders } from './backendAdapter';
 import { logger } from './logger';
 import type { GitHubApiService, GitHubRepoDetailRead } from './githubApi';
 
@@ -269,6 +270,47 @@ export const isRecentlySynced = (
 ): boolean =>
   meta.followsSignature === signature &&
   isTimestampWithinWindow(meta.lastSyncedAt, windowMs, nowMs);
+
+export interface FetchHtmlViaDesktopOrBackendOptions {
+  canUseDesktop: () => boolean;
+  fetchViaDesktop: () => Promise<string | null>;
+  backendPath: string;
+  backendFailedMessage: (status: number) => string;
+  unsupportedModeMessage: string;
+}
+
+/**
+ * 桌面 IPC 优先、服务端回退的 HTML 抓取原语（供 Telegram / X 推文频道传输层共用）。
+ * 保持 30 秒超时、鉴权头附带、响应体校验以及错误抛出顺序。
+ */
+export async function fetchHtmlViaDesktopOrBackend(
+  options: FetchHtmlViaDesktopOrBackendOptions,
+): Promise<string> {
+  let desktopError: unknown = null;
+  if (options.canUseDesktop()) {
+    try {
+      const html = await options.fetchViaDesktop();
+      if (html !== null) return html;
+    } catch (error) {
+      desktopError = error;
+    }
+  }
+  const backendUrl = backend.backendUrl;
+  if (backendUrl) {
+    const response = await fetch(`${backendUrl}${options.backendPath}`, {
+      headers: getBackendAuthHeaders(),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) {
+      throw new Error(options.backendFailedMessage(response.status));
+    }
+    const data = await response.json();
+    if (typeof data?.html === 'string') return data.html;
+    throw new Error('服务端返回数据无效');
+  }
+  if (desktopError) throw desktopError;
+  throw new Error(options.unsupportedModeMessage);
+}
 
 /** 关注列表签名：规范化名称排序拼接（大小写不敏感去重后的集合身份）。 */
 export const followsSignatureOf = (items: string[]): string =>
