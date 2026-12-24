@@ -60,5 +60,14 @@
     "token-expired-toast": "GitHub 權杖無效或已過期，請在設定中更新權杖。",
     "rate-limit-exceeded-toast": "已達到 GitHub API 速率限制，請稍後再試。",
     "update-token": "更新權杖"
+  },
+  "vectorIndexingOverlay": {
+    "title": "向量索引 · 進行中",
+    "phase-readme": "正在取得 README",
+    "phase-embedding": "正在產生向量",
+    "phase-uploading": "正在上傳向量",
+    "phase-preparing": "正在準備索引",
+    "abort": "中止",
+    "return-to-vector-search": "返回向量搜尋"
   }
 }

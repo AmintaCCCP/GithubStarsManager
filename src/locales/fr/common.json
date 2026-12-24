@@ -60,5 +60,14 @@
     "token-expired-toast": "Le jeton GitHub est invalide ou expiré. Veuillez le mettre à jour dans les paramètres.",
     "rate-limit-exceeded-toast": "Limite de débit de l’API GitHub atteinte. Veuillez patienter un instant et réessayer.",
     "update-token": "Mettre à jour le jeton"
+  },
+  "vectorIndexingOverlay": {
+    "title": "Indexation vectorielle · En cours",
+    "phase-readme": "Récupération des README",
+    "phase-embedding": "Génération des vecteurs",
+    "phase-uploading": "Téléversement des vecteurs",
+    "phase-preparing": "Préparation de l’index",
+    "abort": "Arrêter",
+    "return-to-vector-search": "Retour à la recherche vectorielle"
   }
 }

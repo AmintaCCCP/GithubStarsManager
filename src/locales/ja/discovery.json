@@ -145,7 +145,8 @@
     "clear-filters": "絞り込みを解除",
     "pause-analysis": "分析を一時停止",
     "resume-analysis": "分析を再開",
-    "analysis-paused": "一時停止中"
+    "analysis-paused": "一時停止中",
+    "grace-retained-badge": "スター済み · 閉じると非表示"
   },
   "weeklyIssueModal": {
     "submission-v1": "貢献番号{{v1}}",

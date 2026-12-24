@@ -35,8 +35,10 @@ import { UpdateNotificationBanner } from './components/UpdateNotificationBanner'
 import { ProfileStatusBanners } from './components/ProfileStatusBanners';
 import { ListsPushIndicator } from './components/ListsPushIndicator';
 import { BackgroundAIAnalysisIndicator } from './components/BackgroundAIAnalysisIndicator';
+import { BackgroundVectorIndexingIndicator } from './components/BackgroundVectorIndexingIndicator';
 import { FloatingOverlayDock } from './components/FloatingOverlayDock';
 import { aiAnalysisJobController } from './hooks/aiAnalysisJobController';
+import { vectorIndexingJobController } from './hooks/vectorIndexingJobController';
 import { githubStatusStore } from './hooks/githubStatusStore';
 import type { AppState } from './types';
 import { PluginPageHost } from './components/PluginPageHost';
@@ -406,7 +408,7 @@ const RepositoriesView = React.memo(
     return (
       <div
         ref={workspaceRef}
-        className="route-workspace lg:[&_.linear-sidebar]:border-e-0 data-[resizing=true]:select-none"
+        className="route-workspace data-[resizing=true]:select-none"
         style={{ '--app-sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
       >
         <CategorySidebar
@@ -673,6 +675,7 @@ function App() {
     if (prevAuthSessionIdentityRef.current === authSessionIdentity) return;
     prevAuthSessionIdentityRef.current = authSessionIdentity;
     aiAnalysisJobController.abortAllJobs();
+    vectorIndexingJobController.abortSilentlyAndReset();
     githubStatusStore.resetSession();
     scrollOffsetsRef.current = {};
     setSettingsReturnView?.(null);
@@ -849,6 +852,7 @@ function App() {
       <FloatingOverlayDock>
         <BackToTop />
         <BackgroundAIAnalysisIndicator />
+        <BackgroundVectorIndexingIndicator />
         <ListsPushIndicator />
         <DebugModeIndicator />
       </FloatingOverlayDock>

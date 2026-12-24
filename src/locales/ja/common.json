@@ -60,5 +60,14 @@
     "token-expired-toast": "GitHub トークンが無効または期限切れです。設定でトークンを更新してください。",
     "rate-limit-exceeded-toast": "GitHub API のレート制限に達しました。しばらく待ってから再試行してください。",
     "update-token": "トークンを更新"
+  },
+  "vectorIndexingOverlay": {
+    "title": "ベクトル索引 · 進行中",
+    "phase-readme": "README を取得中",
+    "phase-embedding": "埋め込みを生成中",
+    "phase-uploading": "ベクトルをアップロード中",
+    "phase-preparing": "索引を準備中",
+    "abort": "中止",
+    "return-to-vector-search": "ベクトル検索に戻る"
   }
 }

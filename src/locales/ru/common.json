@@ -60,5 +60,14 @@
     "token-expired-toast": "Токен GitHub недействителен или истёк. Пожалуйста, обновите его в настройках.",
     "rate-limit-exceeded-toast": "Достигнут лимит запросов GitHub API. Подождите немного и повторите попытку.",
     "update-token": "Обновить токен"
+  },
+  "vectorIndexingOverlay": {
+    "title": "Векторная индексация · Выполняется",
+    "phase-readme": "Загрузка README",
+    "phase-embedding": "Генерация эмбеддингов",
+    "phase-uploading": "Загрузка векторов",
+    "phase-preparing": "Подготовка индекса",
+    "abort": "Прервать",
+    "return-to-vector-search": "Вернуться к векторному поиску"
   }
 }

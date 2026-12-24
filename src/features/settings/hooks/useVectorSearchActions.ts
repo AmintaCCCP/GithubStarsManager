@@ -1,25 +1,10 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { EmbeddingApiType } from '../../../types';
-import {
-  EMBEDDING_FORMAT_VERSION,
-  EmbeddingClient,
-  indexAllRepos,
-  selectIndexableRepos,
-  VectorSearchService,
-} from '../../../services/vectorSearchService';
-import { createGitHubApiService } from '../../../services/githubApiFactory';
-import {
-  findConflictingVectorProfile,
-  normalizeVectorWorkerUrl,
-} from '../../../services/profileStorage';
+import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
 import { useT } from '../../../i18n/useT';
-import {
-  LEGACY_EMBEDDING_FORMAT_VERSION,
-  isKnownEmbeddingFormatVersion,
-  useAppStore,
-} from '../../../store/useAppStore';
-import { normalizeLicense } from '../../../utils/licenseFilter';
+import { useAppStore } from '../../../store/useAppStore';
+import { vectorIndexingJobController } from '../../../hooks/vectorIndexingJobController';
 import { useVectorIndexCounts } from './useUnindexedRepoCount';
 
 export interface EmbeddingDraft {
@@ -71,22 +56,14 @@ export interface VectorSearchActions {
 }
 
 /**
- * Owns all vector service integration while retaining the store's persisted
- * embedding-format metadata and per-repository indexing stamps unchanged.
+ * Owns all vector service integration while delegating long-running indexing
+ * lifecycle and abort control to the module-level vectorIndexingJobController.
  */
 export const useVectorSearchActions = (): VectorSearchActions => {
   const t = useT('app');
-  const state = useAppStore(
+  const { setVectorSearchStatus } = useAppStore(
     useShallow((store) => ({
-      embeddingConfigs: store.embeddingConfigs,
-      activeEmbeddingConfig: store.activeEmbeddingConfig,
-      vectorSearchConfig: store.vectorSearchConfig,
-      repositories: store.repositories,
-      githubToken: store.githubToken,
       setVectorSearchStatus: store.setVectorSearchStatus,
-      setVectorIndexingState: store.setVectorIndexingState,
-      setVectorSearchConfig: store.setVectorSearchConfig,
-      updateRepositoriesMetadata: store.updateRepositoriesMetadata,
     })),
   );
   const [testingEmbedding, setTestingEmbedding] = useState(false);
@@ -102,12 +79,9 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     dimensions: number;
     error?: string;
   } | null>(null);
-  const [abortController, setAbortController] = useState<AbortController | null>(null);
   const embeddingTestRequestRef = useRef(0);
-  const activeConfig = useMemo(
-    () => state.embeddingConfigs.find((config) => config.id === state.activeEmbeddingConfig),
-    [state.activeEmbeddingConfig, state.embeddingConfigs],
-  );
+
+  useEffect(() => vectorIndexingJobController.registerSettingsPanelMount(), []);
 
   const { incrementalTargetCount, unindexedRepoCount } = useVectorIndexCounts();
 
@@ -162,7 +136,7 @@ export const useVectorSearchActions = (): VectorSearchActions => {
         const result = await new VectorSearchService(draft).testConnection();
         setWorkerTestResult(result);
         if (result.success) {
-          state.setVectorSearchStatus({
+          setVectorSearchStatus({
             connected: true,
             vectorCount: result.vectorCount,
             dimensions: result.dimensions,
@@ -179,247 +153,22 @@ export const useVectorSearchActions = (): VectorSearchActions => {
         setTestingWorker(false);
       }
     },
-    [state],
+    [setVectorSearchStatus],
   );
 
-  const createClients = useCallback(
-    (draft: VectorIndexDraft) => {
-      if (!activeConfig) return null;
-      const embeddingClient = new EmbeddingClient({
-        ...activeConfig,
-        ...draft,
-        isActive: activeConfig.isActive,
-      });
-      const vectorService = new VectorSearchService({
-        workerUrl: draft.workerUrl,
-        authToken: draft.authToken,
-      });
-      const githubApi = state.githubToken ? createGitHubApiService(state.githubToken) : null;
-      const readmeFetcher = githubApi
-        ? (owner: string, repository: string, signal?: AbortSignal) =>
-            githubApi.getRepositoryReadme(owner, repository, signal)
-        : undefined;
-      const readmeBatchFetcher = githubApi
-        ? (fullNames: string[], signal?: AbortSignal) =>
-            githubApi.graphqlFetchRepositoryReadmes(fullNames, { signal })
-        : undefined;
-      return { embeddingClient, vectorService, readmeFetcher, readmeBatchFetcher };
-    },
-    [activeConfig, state.githubToken],
+  const rebuildIndex = useCallback(
+    (draft: VectorIndexDraft) =>
+      vectorIndexingJobController.startIndex({ draft, incremental: false, t }),
+    [t],
   );
-
-  const runIndex = useCallback(
-    async (draft: VectorIndexDraft, incremental: boolean) => {
-      if (draft.workerUrl.trim()) {
-        // Indexing writes vectors to the draft URL. If that differs from the saved
-        // config the search path keeps querying the old worker, so require a save
-        // first instead of silently filling a worker the app will not use.
-        if (
-          normalizeVectorWorkerUrl(draft.workerUrl) !==
-          normalizeVectorWorkerUrl(state.vectorSearchConfig.workerUrl)
-        ) {
-          state.setVectorIndexingState({
-            isIndexing: false,
-            phase: null,
-            phaseDone: 0,
-            phaseTotal: 0,
-            result: {
-              indexed: 0,
-              skipped: 0,
-              errors: 1,
-              error: t('vectorSearchSettings.worker-url-unsaved'),
-            },
-          });
-          return;
-        }
-        const conflict = findConflictingVectorProfile(draft.workerUrl);
-        if (conflict) {
-          state.setVectorIndexingState({
-            isIndexing: false,
-            phase: null,
-            phaseDone: 0,
-            phaseTotal: 0,
-            result: {
-              indexed: 0,
-              skipped: 0,
-              errors: 1,
-              error: t('vectorSearchSettings.worker-url-conflict', {
-                account: conflict.login || conflict.id,
-              }),
-            },
-          });
-          return;
-        }
-      }
-      const clients = createClients(draft);
-      if (!clients) return;
-      const controller = new AbortController();
-      setAbortController(controller);
-      state.setVectorIndexingState({
-        isIndexing: true,
-        phase: null,
-        phaseDone: 0,
-        phaseTotal: 0,
-        result: null,
-      });
-      let currentFormatVersion = LEGACY_EMBEDDING_FORMAT_VERSION;
-      try {
-        const currentState = useAppStore.getState();
-        const repositories = currentState.repositories;
-        const excludedVectorIds = repositories
-          .filter(
-            (repository) =>
-              Boolean(repository.vector_indexed_at) &&
-              (!repository.analyzed_at || repository.analysis_failed),
-          )
-          .map((repository) => String(repository.id));
-        const excludedVectorIdSet = new Set(excludedVectorIds);
-        currentFormatVersion = isKnownEmbeddingFormatVersion(
-          currentState.vectorSearchConfig.embeddingFormatVersion,
-        )
-          ? currentState.vectorSearchConfig.embeddingFormatVersion
-          : LEGACY_EMBEDDING_FORMAT_VERSION;
-        const now = new Date().toISOString();
-        // 标记必须来自实际上传的副本：与 indexAllRepos 共用同一候选选择规则
-        // （分析/增量过滤 + 按 id 首条去重），避免重复 id 时标记与向量元数据错位。
-        const uploadCandidates = selectIndexableRepos(repositories, {
-          incremental,
-          formatVersion: currentFormatVersion,
-          currentFormatVersion: EMBEDDING_FORMAT_VERSION,
-        });
-        const licenseById = new Map<number, string | null>();
-        for (const repository of uploadCandidates) {
-          if (!licenseById.has(repository.id))
-            licenseById.set(repository.id, repository.license ?? null);
-        }
-        const stamp = (id: number) => ({
-          id,
-          patch: {
-            vector_indexed_at: now,
-            vector_indexed_license: normalizeLicense(licenseById.get(id) ?? null),
-          },
-        });
-        const newlyIndexed = new Set(
-          repositories
-            .filter((repository) => !repository.vector_indexed_at)
-            .map((repository) => repository.id),
-        );
-        if (!incremental) {
-          state.updateRepositoriesMetadata(
-            repositories
-              .filter(
-                (repository) =>
-                  repository.vector_indexed_at && !excludedVectorIdSet.has(String(repository.id)),
-              )
-              .map((repository) => ({
-                id: repository.id,
-                patch: { vector_indexed_at: undefined, vector_indexed_license: undefined },
-              })),
-          );
-        }
-        const stamped: number[] = [];
-        const flushStamped = () => {
-          if (stamped.length) state.updateRepositoriesMetadata(stamped.splice(0).map(stamp));
-        };
-        let result: Awaited<ReturnType<typeof indexAllRepos>>;
-        try {
-          result = await indexAllRepos(
-            repositories,
-            clients.embeddingClient,
-            clients.vectorService,
-            {
-              onProgress: (progress) =>
-                state.setVectorIndexingState({
-                  phase: progress.phase,
-                  phaseDone: progress.done,
-                  phaseTotal: progress.total,
-                }),
-              signal: controller.signal,
-              readmeFetcher: clients.readmeFetcher,
-              readmeBatchFetcher: clients.readmeBatchFetcher,
-              indexMode: draft.indexMode,
-              readmeMaxChars: draft.readmeMaxChars,
-              batchSize: draft.batchSize,
-              embedConcurrency: draft.embedConcurrency,
-              incremental,
-              ...(incremental
-                ? {
-                    formatVersion: currentFormatVersion,
-                    currentFormatVersion: EMBEDDING_FORMAT_VERSION,
-                  }
-                : {}),
-              onRepoIndexed: (id) => {
-                stamped.push(id);
-                if (stamped.length % 32 === 0) flushStamped();
-              },
-            },
-          );
-        } finally {
-          // 取消或异常退出时也要落盘已确认上传的标记（可能不足 32 条），
-          // 否则下次增量索引会重复生成并上传这些向量。
-          flushStamped();
-        }
-        if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        if (!incremental && result.errors === 0) {
-          const cleanupKeepIds = [
-            ...new Set([...result.indexedRepoIds.map(String), ...excludedVectorIds]),
-          ];
-          await clients.vectorService.cleanup(cleanupKeepIds, controller.signal);
-        }
-        if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        state.setVectorIndexingState({ result, isIndexing: false, phase: null });
-        const previousCount = useAppStore.getState().vectorSearchStatus?.vectorCount ?? 0;
-        state.setVectorSearchStatus({
-          connected: true,
-          vectorCount: incremental
-            ? previousCount + result.indexedRepoIds.filter((id) => newlyIndexed.has(id)).length
-            : result.indexed + excludedVectorIdSet.size,
-          dimensions: draft.dimensions,
-          lastSyncAt: new Date().toISOString(),
-        });
-        const hasExcludedLegacyVector =
-          currentFormatVersion < EMBEDDING_FORMAT_VERSION && excludedVectorIds.length > 0;
-        if (result.errors === 0 && !hasExcludedLegacyVector) {
-          state.setVectorSearchConfig({ embeddingFormatVersion: EMBEDDING_FORMAT_VERSION });
-        }
-      } catch (reason) {
-        const isCancelled =
-          controller.signal.aborted ||
-          (reason instanceof Error &&
-            (reason.name === 'AbortError' || reason.message === 'Aborted'));
-        if (isCancelled) {
-          state.setVectorIndexingState({ isIndexing: false, phase: null, result: null });
-        } else {
-          const repositories = useAppStore.getState().repositories;
-          const indexable = selectIndexableRepos(repositories, {
-            incremental,
-            formatVersion: currentFormatVersion,
-            currentFormatVersion: EMBEDDING_FORMAT_VERSION,
-          }).length;
-          state.setVectorIndexingState({
-            isIndexing: false,
-            phase: null,
-            result: {
-              indexed: 0,
-              skipped: repositories.length - indexable,
-              errors: indexable,
-              error: reason instanceof Error ? reason.message : String(reason),
-            },
-          });
-        }
-      } finally {
-        setAbortController(null);
-      }
-    },
-    [createClients, state, t],
-  );
-
-  const rebuildIndex = useCallback((draft: VectorIndexDraft) => runIndex(draft, false), [runIndex]);
   const incrementalIndex = useCallback(
-    (draft: VectorIndexDraft) => runIndex(draft, true),
-    [runIndex],
+    (draft: VectorIndexDraft) =>
+      vectorIndexingJobController.startIndex({ draft, incremental: true, t }),
+    [t],
   );
-  const abortIndexing = useCallback(() => abortController?.abort(), [abortController]);
+  const abortIndexing = useCallback(() => {
+    vectorIndexingJobController.abortIndexing();
+  }, []);
 
   return {
     testingEmbedding,

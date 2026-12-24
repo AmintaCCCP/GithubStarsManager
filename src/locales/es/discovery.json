@@ -145,7 +145,8 @@
     "clear-filters": "Limpiar filtros",
     "pause-analysis": "Pausar análisis",
     "resume-analysis": "Reanudar análisis",
-    "analysis-paused": "En pausa"
+    "analysis-paused": "En pausa",
+    "grace-retained-badge": "Recién destacado · se oculta al cerrar"
   },
   "weeklyIssueModal": {
     "submission-v1": "Contribución #{{v1}}",

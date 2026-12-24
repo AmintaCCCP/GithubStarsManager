@@ -60,5 +60,14 @@
     "token-expired-toast": "رمز GitHub غير صالح أو منتهي الصلاحية. يرجى تحديث الرمز في الإعدادات.",
     "rate-limit-exceeded-toast": "تم الوصول إلى حد معدل GitHub API. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.",
     "update-token": "تحديث الرمز"
+  },
+  "vectorIndexingOverlay": {
+    "title": "فهرسة المتجهات · قيد التنفيذ",
+    "phase-readme": "جارٍ جلب ملفات README",
+    "phase-embedding": "جارٍ إنشاء التضمينات",
+    "phase-uploading": "جارٍ رفع المتجهات",
+    "phase-preparing": "جارٍ تحضير الفهرس",
+    "abort": "إيقاف",
+    "return-to-vector-search": "العودة إلى البحث بالمتجهات"
   }
 }

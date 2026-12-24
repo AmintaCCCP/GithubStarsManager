@@ -68,6 +68,7 @@ import type {
   DiscoveryChannelId,
   DiscoveryChannelIcon,
   DiscoveryPlatform,
+  DiscoveryRepo,
   ProgrammingLanguage,
   SortBy,
   SortOrder,
@@ -472,6 +473,23 @@ const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({ onLoadMore, isLoading, 
 };
 
 const REFRESH_ALL_CONCURRENCY = 3;
+const GRACE_EXIT_DURATION_MS = 200;
+
+function getDiscoveryRepoGraceKey(repo: DiscoveryRepo): string {
+  return repo.id > 0 ? String(repo.id) : repo.full_name.toLowerCase();
+}
+
+function prefersReducedMotion(): boolean {
+  const storeReduce =
+    typeof useAppStore.getState === 'function'
+      ? useAppStore.getState()?.themeTokens?.animation === 'reduced'
+      : false;
+  if (storeReduce) return true;
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  return false;
+}
 
 export const DiscoveryView: React.FC = React.memo(() => {
   const isViewActive = useKeepAliveViewActive();
@@ -546,6 +564,125 @@ export const DiscoveryView: React.FC = React.memo(() => {
   const [localKeyword, setLocalKeyword] = useState('');
   const [localLanguage, setLocalLanguage] = useState('All');
   const [hideStarred, setHideStarred] = useState(false);
+  const [graceRetainedKeys, setGraceRetainedKeys] = useState<Set<string>>(() => new Set());
+  const [graceExitingKeys, setGraceExitingKeys] = useState<Set<string>>(() => new Set());
+  const graceExitTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  const clearGraceState = useCallback(() => {
+    for (const timer of graceExitTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    graceExitTimersRef.current.clear();
+    setGraceRetainedKeys((prev) => (prev.size === 0 ? prev : new Set()));
+    setGraceExitingKeys((prev) => (prev.size === 0 ? prev : new Set()));
+  }, []);
+
+  useEffect(() => {
+    const timers = graceExitTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  const removeGraceKeyImmediately = useCallback((key: string) => {
+    const existingTimer = graceExitTimersRef.current.get(key);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      graceExitTimersRef.current.delete(key);
+    }
+    setGraceExitingKeys((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+    setGraceRetainedKeys((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  }, []);
+
+  const handleCardStarStart = useCallback(
+    (repo: DiscoveryRepo) => {
+      if (!hideStarred) return;
+      const key = getDiscoveryRepoGraceKey(repo);
+      const existingTimer = graceExitTimersRef.current.get(key);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        graceExitTimersRef.current.delete(key);
+      }
+      setGraceExitingKeys((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      setGraceRetainedKeys((prev) => {
+        if (prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.add(key);
+        return next;
+      });
+    },
+    [hideStarred],
+  );
+
+  const handleCardStarFailed = useCallback(
+    (repo: DiscoveryRepo) => {
+      removeGraceKeyImmediately(getDiscoveryRepoGraceKey(repo));
+    },
+    [removeGraceKeyImmediately],
+  );
+
+  const handleCardUnstarConfirmed = useCallback(
+    (repo: DiscoveryRepo) => {
+      removeGraceKeyImmediately(getDiscoveryRepoGraceKey(repo));
+    },
+    [removeGraceKeyImmediately],
+  );
+
+  const handleCardTriageEnd = useCallback(
+    (repo: DiscoveryRepo) => {
+      const key = getDiscoveryRepoGraceKey(repo);
+      if (!graceRetainedKeys.has(key)) return;
+      if (prefersReducedMotion()) {
+        removeGraceKeyImmediately(key);
+        return;
+      }
+      const existingTimer = graceExitTimersRef.current.get(key);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+      }
+      setGraceExitingKeys((prev) => {
+        if (prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.add(key);
+        return next;
+      });
+      const timer = setTimeout(() => {
+        graceExitTimersRef.current.delete(key);
+        setGraceExitingKeys((prev) => {
+          if (!prev.has(key)) return prev;
+          const next = new Set(prev);
+          next.delete(key);
+          return next;
+        });
+        setGraceRetainedKeys((prev) => {
+          if (!prev.has(key)) return prev;
+          const next = new Set(prev);
+          next.delete(key);
+          return next;
+        });
+      }, GRACE_EXIT_DURATION_MS);
+      graceExitTimersRef.current.set(key, timer);
+    },
+    [graceRetainedKeys, removeGraceKeyImmediately],
+  );
 
   useSearchShortcuts({
     inputRef: searchInputRef,
@@ -645,7 +782,11 @@ export const DiscoveryView: React.FC = React.memo(() => {
       ) {
         return false;
       }
-      if (hideStarred && findIdentityMatch(repo, safeStarredRepos)) {
+      if (
+        hideStarred &&
+        findIdentityMatch(repo, safeStarredRepos) &&
+        !graceRetainedKeys.has(getDiscoveryRepoGraceKey(repo))
+      ) {
         return false;
       }
       if (trimmedLocalKeyword) {
@@ -673,6 +814,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
     localLanguage,
     hideStarred,
     safeStarredRepos,
+    graceRetainedKeys,
     trimmedLocalKeyword,
   ]);
 
@@ -741,6 +883,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
 
   // 切换频道时重置本地筛选并自动加载空数据
   useEffect(() => {
+    clearGraceState();
     setLocalKeyword('');
     setLocalLanguage('All');
     setHideStarred(false);
@@ -762,7 +905,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
       autoFetchChannelRef.current = selectedDiscoveryChannel;
       refreshChannel(selectedDiscoveryChannel, 1, false);
     }
-  }, [selectedDiscoveryChannel, refreshChannel]);
+  }, [selectedDiscoveryChannel, refreshChannel, clearGraceState]);
 
   // 仅当 Discovery 视图处于 keep-alive 激活状态时才恢复频道滚动位置；
   // 后台隐藏期间频道变化会推迟到视图重新激活后再恢复，避免抢占其它视图的滚动位置。
@@ -1055,7 +1198,10 @@ export const DiscoveryView: React.FC = React.memo(() => {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
+                        onClick={() => {
+                          clearGraceState();
+                          void refreshChannel(selectedDiscoveryChannel, 1, false);
+                        }}
                         disabled={currentIsLoading || isAnalyzing}
                         className="ui-icon-button"
                         aria-label={t('discoveryView.refresh')}
@@ -1270,7 +1416,10 @@ export const DiscoveryView: React.FC = React.memo(() => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setHideStarred((prev) => !prev)}
+                      onClick={() => {
+                        clearGraceState();
+                        setHideStarred((prev) => !prev);
+                      }}
                       aria-pressed={hideStarred}
                       className={`inline-flex h-control items-center gap-1.5 rounded-md border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant ${
                         hideStarred
@@ -1753,6 +1902,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                       variant="outline"
                       size="sm"
                       onClick={() => {
+                        clearGraceState();
                         setLocalKeyword('');
                         setLocalLanguage('All');
                         setHideStarred(false);
@@ -1765,11 +1915,25 @@ export const DiscoveryView: React.FC = React.memo(() => {
 
                 {filteredRepos.length > 0 && (
                   <div className="app-flat-list app-discovery-list">
-                    {filteredRepos.map((repo, index) => (
-                      <div key={repoKeys[index]} data-repo-index={index}>
-                        <SubscriptionRepoCard repo={repo} desktopSafeMode={isDesktopSafeMode} />
-                      </div>
-                    ))}
+                    {filteredRepos.map((repo, index) => {
+                      const graceKey = getDiscoveryRepoGraceKey(repo);
+                      const isGraceRetained = hideStarred && graceRetainedKeys.has(graceKey);
+                      const isGraceExiting = hideStarred && graceExitingKeys.has(graceKey);
+                      return (
+                        <div key={repoKeys[index]} data-repo-index={index}>
+                          <SubscriptionRepoCard
+                            repo={repo}
+                            onStarStart={handleCardStarStart}
+                            onStarFailed={handleCardStarFailed}
+                            onTriageEnd={handleCardTriageEnd}
+                            onUnstarConfirmed={handleCardUnstarConfirmed}
+                            isGraceRetained={isGraceRetained}
+                            isGraceExiting={isGraceExiting}
+                            desktopSafeMode={isDesktopSafeMode}
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
 

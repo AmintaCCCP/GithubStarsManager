@@ -60,5 +60,14 @@
     "token-expired-toast": "GitHub 토큰이 유효하지 않거나 만료되었습니다. 설정에서 토큰을 업데이트하세요.",
     "rate-limit-exceeded-toast": "GitHub API 속도 제한에 도달했습니다. 잠시 후 다시 시도하세요.",
     "update-token": "토큰 업데이트"
+  },
+  "vectorIndexingOverlay": {
+    "title": "벡터 인덱싱 · 진행 중",
+    "phase-readme": "README 가져오는 중",
+    "phase-embedding": "임베딩 생성 중",
+    "phase-uploading": "벡터 업로드 중",
+    "phase-preparing": "인덱스 준비 중",
+    "abort": "중단",
+    "return-to-vector-search": "벡터 검색으로 돌아가기"
   }
 }

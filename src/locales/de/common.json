@@ -60,5 +60,14 @@
     "token-expired-toast": "Das GitHub-Token ist ungültig oder abgelaufen. Bitte aktualisieren Sie es in den Einstellungen.",
     "rate-limit-exceeded-toast": "GitHub-API-Ratenlimit erreicht. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
     "update-token": "Token aktualisieren"
+  },
+  "vectorIndexingOverlay": {
+    "title": "Vektorindexierung · Läuft",
+    "phase-readme": "READMEs werden geladen",
+    "phase-embedding": "Embeddings werden erzeugt",
+    "phase-uploading": "Vektoren werden hochgeladen",
+    "phase-preparing": "Index wird vorbereitet",
+    "abort": "Abbrechen",
+    "return-to-vector-search": "Zur Vektorsuche"
   }
 }

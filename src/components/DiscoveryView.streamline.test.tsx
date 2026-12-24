@@ -17,15 +17,22 @@ const mocks = vi.hoisted(() => ({
   handleAbortAnalysis: vi.fn(),
   handleAbortSearch: vi.fn(),
   useDiscoveryActions: vi.fn(),
+  starRepo: vi.fn(),
+  executeUnstar: vi.fn(),
+  saveTriage: vi.fn(),
+  confirm: vi.fn(),
   storeState: {
     language: 'en' as const,
     githubToken: 'token',
     toggleDiscoveryChannel: vi.fn(),
     repositories: [] as { id: number; full_name: string }[],
+    customCategories: [] as unknown[],
+    hiddenDefaultCategoryIds: [] as string[],
+    defaultCategoryOverrides: {} as Record<string, unknown>,
     discoveryRepos: {} as Record<string, DiscoveryRepo[]>,
     discoveryIsLoading: {} as Record<string, boolean>,
     discoveryError: {} as Record<string, string | null>,
-    themeTokens: { animation: { reduceMotion: false } },
+    themeTokens: { animation: 'normal' as 'normal' | 'reduced' },
   },
 }));
 
@@ -62,17 +69,24 @@ vi.mock('../features/discovery/components/TrendingHistoryPanel', () => ({
 }));
 
 vi.mock('../features/discovery/hooks/useDiscoveryRepoActions', () => ({
-  useDiscoveryRepoActions: () => ({
-    analyze: vi.fn(),
-    star: vi.fn(),
-    executeUnstar: vi.fn(),
-    saveTriage: vi.fn(),
-    openInRepositories: vi.fn(),
-    isAnalyzing: false,
-    isStarring: false,
-    isStarred: false,
-    isArchived: false,
-  }),
+  useDiscoveryRepoActions: ({ repo }: { repo: DiscoveryRepo }) => {
+    const isStarred = mocks.storeState.repositories.some(
+      (item) =>
+        item.id === repo.id || item.full_name.toLowerCase() === repo.full_name.toLowerCase(),
+    );
+    return {
+      analyze: vi.fn(),
+      star: (onStar?: (r: DiscoveryRepo) => void) => mocks.starRepo(repo, onStar),
+      executeUnstar: () => mocks.executeUnstar(repo),
+      saveTriage: (categoryId: string | undefined, tags: string[]) =>
+        mocks.saveTriage(repo, categoryId, tags),
+      openInRepositories: vi.fn(),
+      isAnalyzing: false,
+      isStarring: false,
+      isStarred,
+      isArchived: false,
+    };
+  },
 }));
 
 vi.mock('./ReadmeModal', () => ({ ReadmeModal: () => null }));
@@ -83,8 +97,8 @@ vi.mock('./CodeSearchView', () => ({
   CodeSearchView: () => <div data-testid="code-search-view" />,
 }));
 vi.mock('../hooks/useDialog', () => ({
-  useDialog: () => ({ toast: vi.fn(), toastUndo: vi.fn(), confirm: vi.fn() }),
-  useOptionalDialog: () => ({ toast: vi.fn(), toastUndo: vi.fn(), confirm: vi.fn() }),
+  useDialog: () => ({ toast: vi.fn(), toastUndo: vi.fn(), confirm: mocks.confirm }),
+  useOptionalDialog: () => ({ toast: vi.fn(), toastUndo: vi.fn(), confirm: mocks.confirm }),
 }));
 
 const makeRepo = (
@@ -231,6 +245,11 @@ describe('DiscoveryView streamlined UX', () => {
     vi.clearAllMocks();
     mocks.storeState.repositories = [{ id: 1, full_name: 'vercel/ai' }];
     mocks.storeState.discoveryRepos = { trending: sampleRepos };
+    mocks.storeState.themeTokens = { animation: 'normal' };
+    mocks.starRepo.mockResolvedValue(true);
+    mocks.executeUnstar.mockResolvedValue(undefined);
+    mocks.saveTriage.mockResolvedValue(undefined);
+    mocks.confirm.mockResolvedValue(true);
     window.scrollTo = vi.fn();
     Element.prototype.scrollTo = vi.fn();
     mocks.useDiscoveryActions.mockReturnValue(createActionsState());
@@ -392,5 +411,217 @@ describe('DiscoveryView streamlined UX', () => {
     );
 
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
+  });
+
+  it('keeps a newly starred card mounted during hideStarred grace period until triage saves or closes', async () => {
+    const actionsState = createActionsState();
+    const { rerender } = renderView(actionsState);
+
+    // Enable Hide starred -> vercel/ai is hidden; biomejs/biome and astral-sh/uv remain
+    fireEvent.click(screen.getByRole('button', { name: 'Hide starred' }));
+    expect(screen.queryByText('vercel/ai')).not.toBeInTheDocument();
+    expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
+    expect(screen.getByTestId('discovery-header-count')).toHaveTextContent('2 of 3 items');
+
+    mocks.starRepo.mockImplementation(async (repo: DiscoveryRepo) => {
+      mocks.storeState.repositories = [
+        ...mocks.storeState.repositories,
+        { id: repo.id, full_name: repo.full_name },
+      ];
+      return true;
+    });
+
+    const starButtons = screen.getAllByRole('button', { name: 'Add Star' });
+    await act(async () => {
+      fireEvent.click(starButtons[0]);
+      await Promise.resolve();
+    });
+
+    // Re-render to reflect updated store repositories
+    rerender(
+      <KeepAliveContext.Provider value={true}>
+        <ActionsContext.Provider value={actionsState}>
+          <TooltipProvider>
+            <DiscoveryView />
+          </TooltipProvider>
+        </ActionsContext.Provider>
+      </KeepAliveContext.Provider>,
+    );
+
+    // Card stays mounted in place with grace indicator and triage popover open
+    expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
+    expect(screen.getByText('Just starred · hides on close')).toBeInTheDocument();
+    expect(screen.getByText('Organize new star')).toBeInTheDocument();
+    expect(screen.getByTestId('discovery-header-count')).toHaveTextContent('2 of 3 items');
+
+    vi.useFakeTimers();
+    try {
+      // Save triage -> starts 200ms fade-out exit
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await Promise.resolve();
+      });
+
+      expect(mocks.saveTriage).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
+
+      await act(async () => {
+        vi.advanceTimersByTime(220);
+      });
+
+      expect(screen.queryByText('biomejs/biome')).not.toBeInTheDocument();
+      expect(screen.getByTestId('discovery-header-count')).toHaveTextContent('1 of 3 items');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not prematurely show empty filter state when starring the last visible unstarred card', async () => {
+    mocks.storeState.repositories = [
+      { id: 1, full_name: 'vercel/ai' },
+      { id: 3, full_name: 'astral-sh/uv' },
+    ];
+    const actionsState = createActionsState();
+    const { rerender } = renderView(actionsState);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide starred' }));
+    expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
+    expect(screen.queryByText('No loaded repositories match the current filters')).toBeNull();
+
+    mocks.starRepo.mockImplementation(async (repo: DiscoveryRepo) => {
+      mocks.storeState.repositories = [
+        ...mocks.storeState.repositories,
+        { id: repo.id, full_name: repo.full_name },
+      ];
+      return true;
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add Star' }));
+      await Promise.resolve();
+    });
+
+    rerender(
+      <KeepAliveContext.Provider value={true}>
+        <ActionsContext.Provider value={actionsState}>
+          <TooltipProvider>
+            <DiscoveryView />
+          </TooltipProvider>
+        </ActionsContext.Provider>
+      </KeepAliveContext.Provider>,
+    );
+
+    // Still mounted while triage is open — no premature empty state
+    expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
+    expect(screen.getByText('Organize new star')).toBeInTheDocument();
+    expect(screen.queryByText('No loaded repositories match the current filters')).toBeNull();
+
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(220);
+      });
+
+      expect(screen.queryByText('biomejs/biome')).not.toBeInTheDocument();
+      expect(
+        screen.getByText('No loaded repositories match the current filters'),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removes grace-retained card immediately without exit delay when reduceMotion is enabled', async () => {
+    mocks.storeState.themeTokens = { animation: 'reduced' };
+    const actionsState = createActionsState();
+    const { rerender } = renderView(actionsState);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide starred' }));
+    mocks.starRepo.mockImplementation(async (repo: DiscoveryRepo) => {
+      mocks.storeState.repositories = [
+        ...mocks.storeState.repositories,
+        { id: repo.id, full_name: repo.full_name },
+      ];
+      return true;
+    });
+
+    const starButtons = screen.getAllByRole('button', { name: 'Add Star' });
+    await act(async () => {
+      fireEvent.click(starButtons[0]);
+      await Promise.resolve();
+    });
+
+    rerender(
+      <KeepAliveContext.Provider value={true}>
+        <ActionsContext.Provider value={actionsState}>
+          <TooltipProvider>
+            <DiscoveryView />
+          </TooltipProvider>
+        </ActionsContext.Provider>
+      </KeepAliveContext.Provider>,
+    );
+
+    expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    });
+
+    // Removed immediately without waiting for 200ms timer
+    expect(screen.queryByText('biomejs/biome')).not.toBeInTheDocument();
+  });
+
+  it('clears grace-retained cards when switching discovery channels', async () => {
+    const actionsState = createActionsState();
+    const { rerender } = renderView(actionsState);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide starred' }));
+    mocks.starRepo.mockImplementation(async (repo: DiscoveryRepo) => {
+      mocks.storeState.repositories = [
+        ...mocks.storeState.repositories,
+        { id: repo.id, full_name: repo.full_name },
+      ];
+      return true;
+    });
+
+    const starButtons = screen.getAllByRole('button', { name: 'Add Star' });
+    await act(async () => {
+      fireEvent.click(starButtons[0]);
+      await Promise.resolve();
+    });
+
+    rerender(
+      <KeepAliveContext.Provider value={true}>
+        <ActionsContext.Provider value={actionsState}>
+          <TooltipProvider>
+            <DiscoveryView />
+          </TooltipProvider>
+        </ActionsContext.Provider>
+      </KeepAliveContext.Provider>,
+    );
+    expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
+
+    // Switch to another channel -> grace state is cleared (badge gone, and re-enabling Hide starred hides it)
+    rerender(
+      <KeepAliveContext.Provider value={true}>
+        <ActionsContext.Provider
+          value={createActionsState({
+            selectedDiscoveryChannel: 'hot-release',
+            discoveryRepos: { trending: sampleRepos, 'hot-release': sampleRepos },
+          })}
+        >
+          <TooltipProvider>
+            <DiscoveryView />
+          </TooltipProvider>
+        </ActionsContext.Provider>
+      </KeepAliveContext.Provider>,
+    );
+
+    expect(screen.queryByText('Just starred · hides on close')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide starred' }));
+    expect(screen.queryByText('biomejs/biome')).not.toBeInTheDocument();
   });
 });

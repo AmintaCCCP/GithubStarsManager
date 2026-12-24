@@ -1,0 +1,415 @@
+import { useSyncExternalStore } from 'react';
+import type { EmbeddingApiType } from '../types';
+import {
+  EMBEDDING_FORMAT_VERSION,
+  EmbeddingClient,
+  indexAllRepos,
+  selectIndexableRepos,
+  VectorSearchService,
+} from '../services/vectorSearchService';
+import { createGitHubApiService } from '../services/githubApiFactory';
+import { findConflictingVectorProfile, normalizeVectorWorkerUrl } from '../services/profileStorage';
+import {
+  LEGACY_EMBEDDING_FORMAT_VERSION,
+  isKnownEmbeddingFormatVersion,
+  useAppStore,
+} from '../store/useAppStore';
+import { normalizeLicense } from '../utils/licenseFilter';
+import { retainForegroundGuard } from './useForegroundTaskGuard';
+import type { TranslateFn } from '../i18n/useT';
+
+export interface VectorIndexRunDraft {
+  apiType: EmbeddingApiType;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  dimensions: number;
+  workerUrl: string;
+  authToken: string;
+  indexMode: 'description' | 'readme';
+  readmeMaxChars: number;
+  batchSize?: number;
+  embedConcurrency?: number;
+}
+
+export interface VectorIndexingControllerSnapshot {
+  isRunning: boolean;
+  isSettingsPanelMounted: boolean;
+}
+
+export const INITIAL_VECTOR_INDEXING_STATE = {
+  isIndexing: false,
+  phase: null as 'readme' | 'embedding' | 'uploading' | null,
+  phaseDone: 0,
+  phaseTotal: 0,
+  result: null as {
+    indexed: number;
+    skipped: number;
+    errors: number;
+    error?: string;
+  } | null,
+};
+
+let activeController: AbortController | null = null;
+let activeRunToken = 0;
+let isRunning = false;
+let silentAbortRunToken = 0;
+let settingsPanelMountCount = 0;
+let releaseForegroundGuard: (() => void) | null = null;
+
+let snapshot: VectorIndexingControllerSnapshot = {
+  isRunning: false,
+  isSettingsPanelMounted: false,
+};
+
+const listeners = new Set<() => void>();
+
+function syncForegroundGuard(): void {
+  if (isRunning && !releaseForegroundGuard) {
+    releaseForegroundGuard = retainForegroundGuard();
+  } else if (!isRunning && releaseForegroundGuard) {
+    const release = releaseForegroundGuard;
+    releaseForegroundGuard = null;
+    release();
+  }
+}
+
+function emitChange(): void {
+  syncForegroundGuard();
+  const nextIsMounted = settingsPanelMountCount > 0;
+  if (snapshot.isRunning !== isRunning || snapshot.isSettingsPanelMounted !== nextIsMounted) {
+    snapshot = {
+      isRunning,
+      isSettingsPanelMounted: nextIsMounted,
+    };
+  }
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getSnapshot(): VectorIndexingControllerSnapshot {
+  return snapshot;
+}
+
+function registerSettingsPanelMount(): () => void {
+  settingsPanelMountCount += 1;
+  emitChange();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    settingsPanelMountCount = Math.max(0, settingsPanelMountCount - 1);
+    emitChange();
+  };
+}
+
+function isCurrentRun(runToken: number): boolean {
+  return activeRunToken === runToken && silentAbortRunToken !== runToken;
+}
+
+async function startIndex(params: {
+  draft: VectorIndexRunDraft;
+  incremental: boolean;
+  t: TranslateFn;
+}): Promise<void> {
+  const { draft, incremental, t } = params;
+
+  // Synchronous re-entrancy guard: ignore concurrent starts while a run is active.
+  if (isRunning) return;
+
+  const initialStore = useAppStore.getState();
+  if (draft.workerUrl.trim()) {
+    // Indexing writes vectors to the draft URL. If that differs from the saved
+    // config the search path keeps querying the old worker, so require a save
+    // first instead of silently filling a worker the app will not use.
+    if (
+      normalizeVectorWorkerUrl(draft.workerUrl) !==
+      normalizeVectorWorkerUrl(initialStore.vectorSearchConfig.workerUrl)
+    ) {
+      initialStore.setVectorIndexingState({
+        isIndexing: false,
+        phase: null,
+        phaseDone: 0,
+        phaseTotal: 0,
+        result: {
+          indexed: 0,
+          skipped: 0,
+          errors: 1,
+          error: t('vectorSearchSettings.worker-url-unsaved'),
+        },
+      });
+      return;
+    }
+    const conflict = findConflictingVectorProfile(draft.workerUrl);
+    if (conflict) {
+      initialStore.setVectorIndexingState({
+        isIndexing: false,
+        phase: null,
+        phaseDone: 0,
+        phaseTotal: 0,
+        result: {
+          indexed: 0,
+          skipped: 0,
+          errors: 1,
+          error: t('vectorSearchSettings.worker-url-conflict', {
+            account: conflict.login || conflict.id,
+          }),
+        },
+      });
+      return;
+    }
+  }
+
+  const activeConfig = initialStore.embeddingConfigs.find(
+    (config) => config.id === initialStore.activeEmbeddingConfig,
+  );
+  if (!activeConfig) return;
+
+  const embeddingClient = new EmbeddingClient({
+    ...activeConfig,
+    ...draft,
+    isActive: activeConfig.isActive,
+  });
+  const vectorService = new VectorSearchService({
+    workerUrl: draft.workerUrl,
+    authToken: draft.authToken,
+  });
+  const githubApi = initialStore.githubToken
+    ? createGitHubApiService(initialStore.githubToken)
+    : null;
+  const readmeFetcher = githubApi
+    ? (owner: string, repository: string, signal?: AbortSignal) =>
+        githubApi.getRepositoryReadme(owner, repository, signal)
+    : undefined;
+  const readmeBatchFetcher = githubApi
+    ? (fullNames: string[], signal?: AbortSignal) =>
+        githubApi.graphqlFetchRepositoryReadmes(fullNames, { signal })
+    : undefined;
+
+  const runToken = ++activeRunToken;
+  const controller = new AbortController();
+  activeController = controller;
+  isRunning = true;
+  emitChange();
+
+  initialStore.setVectorIndexingState({
+    isIndexing: true,
+    phase: null,
+    phaseDone: 0,
+    phaseTotal: 0,
+    result: null,
+  });
+
+  let currentFormatVersion = LEGACY_EMBEDDING_FORMAT_VERSION;
+  try {
+    const currentState = useAppStore.getState();
+    const repositories = currentState.repositories;
+    const excludedVectorIds = repositories
+      .filter(
+        (repository) =>
+          Boolean(repository.vector_indexed_at) &&
+          (!repository.analyzed_at || repository.analysis_failed),
+      )
+      .map((repository) => String(repository.id));
+    const excludedVectorIdSet = new Set(excludedVectorIds);
+    currentFormatVersion = isKnownEmbeddingFormatVersion(
+      currentState.vectorSearchConfig.embeddingFormatVersion,
+    )
+      ? currentState.vectorSearchConfig.embeddingFormatVersion
+      : LEGACY_EMBEDDING_FORMAT_VERSION;
+    const now = new Date().toISOString();
+    // 标记必须来自实际上传的副本：与 indexAllRepos 共用同一候选选择规则
+    // （分析/增量过滤 + 按 id 首条去重），避免重复 id 时标记与向量元数据错位。
+    const uploadCandidates = selectIndexableRepos(repositories, {
+      incremental,
+      formatVersion: currentFormatVersion,
+      currentFormatVersion: EMBEDDING_FORMAT_VERSION,
+    });
+    const licenseById = new Map<number, string | null>();
+    for (const repository of uploadCandidates) {
+      if (!licenseById.has(repository.id)) {
+        licenseById.set(repository.id, repository.license ?? null);
+      }
+    }
+    const stamp = (id: number) => ({
+      id,
+      patch: {
+        vector_indexed_at: now,
+        vector_indexed_license: normalizeLicense(licenseById.get(id) ?? null),
+      },
+    });
+    const newlyIndexed = new Set(
+      repositories
+        .filter((repository) => !repository.vector_indexed_at)
+        .map((repository) => repository.id),
+    );
+    if (!incremental) {
+      currentState.updateRepositoriesMetadata(
+        repositories
+          .filter(
+            (repository) =>
+              repository.vector_indexed_at && !excludedVectorIdSet.has(String(repository.id)),
+          )
+          .map((repository) => ({
+            id: repository.id,
+            patch: { vector_indexed_at: undefined, vector_indexed_license: undefined },
+          })),
+      );
+    }
+
+    const stamped: number[] = [];
+    const flushStamped = () => {
+      if (!stamped.length || !isCurrentRun(runToken)) return;
+      useAppStore.getState().updateRepositoriesMetadata(stamped.splice(0).map(stamp));
+    };
+
+    let result: Awaited<ReturnType<typeof indexAllRepos>>;
+    try {
+      result = await indexAllRepos(repositories, embeddingClient, vectorService, {
+        onProgress: (progress) => {
+          if (!isCurrentRun(runToken)) return;
+          useAppStore.getState().setVectorIndexingState({
+            phase: progress.phase,
+            phaseDone: progress.done,
+            phaseTotal: progress.total,
+          });
+        },
+        signal: controller.signal,
+        readmeFetcher,
+        readmeBatchFetcher,
+        indexMode: draft.indexMode,
+        readmeMaxChars: draft.readmeMaxChars,
+        batchSize: draft.batchSize,
+        embedConcurrency: draft.embedConcurrency,
+        incremental,
+        ...(incremental
+          ? {
+              formatVersion: currentFormatVersion,
+              currentFormatVersion: EMBEDDING_FORMAT_VERSION,
+            }
+          : {}),
+        onRepoIndexed: (id) => {
+          if (!isCurrentRun(runToken)) return;
+          stamped.push(id);
+          if (stamped.length % 32 === 0) flushStamped();
+        },
+      });
+    } finally {
+      // 取消或异常退出时也要落盘已确认上传的标记（可能不足 32 条），
+      // 否则下次增量索引会重复生成并上传这些向量。
+      // 登出或切号触发的静默中止（isCurrentRun 为 false）不写回新会话。
+      flushStamped();
+    }
+
+    if (!isCurrentRun(runToken)) return;
+    if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+    if (!incremental && result.errors === 0) {
+      const cleanupKeepIds = [
+        ...new Set([...result.indexedRepoIds.map(String), ...excludedVectorIds]),
+      ];
+      await vectorService.cleanup(cleanupKeepIds, controller.signal);
+    }
+
+    if (!isCurrentRun(runToken)) return;
+    if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+    const latestStore = useAppStore.getState();
+    latestStore.setVectorIndexingState({ result, isIndexing: false, phase: null });
+    const previousCount = latestStore.vectorSearchStatus?.vectorCount ?? 0;
+    latestStore.setVectorSearchStatus({
+      connected: true,
+      vectorCount: incremental
+        ? previousCount + result.indexedRepoIds.filter((id) => newlyIndexed.has(id)).length
+        : result.indexed + excludedVectorIdSet.size,
+      dimensions: draft.dimensions,
+      lastSyncAt: new Date().toISOString(),
+    });
+    const hasExcludedLegacyVector =
+      currentFormatVersion < EMBEDDING_FORMAT_VERSION && excludedVectorIds.length > 0;
+    if (result.errors === 0 && !hasExcludedLegacyVector) {
+      latestStore.setVectorSearchConfig({ embeddingFormatVersion: EMBEDDING_FORMAT_VERSION });
+    }
+  } catch (reason) {
+    if (!isCurrentRun(runToken)) return;
+    const latestStore = useAppStore.getState();
+    const isCancelled =
+      controller.signal.aborted ||
+      (reason instanceof Error && (reason.name === 'AbortError' || reason.message === 'Aborted'));
+    if (isCancelled) {
+      latestStore.setVectorIndexingState({ isIndexing: false, phase: null, result: null });
+    } else {
+      const repositories = latestStore.repositories;
+      const indexable = selectIndexableRepos(repositories, {
+        incremental,
+        formatVersion: currentFormatVersion,
+        currentFormatVersion: EMBEDDING_FORMAT_VERSION,
+      }).length;
+      latestStore.setVectorIndexingState({
+        isIndexing: false,
+        phase: null,
+        result: {
+          indexed: 0,
+          skipped: repositories.length - indexable,
+          errors: indexable,
+          error: reason instanceof Error ? reason.message : String(reason),
+        },
+      });
+    }
+  } finally {
+    if (activeRunToken === runToken) {
+      activeController = null;
+      isRunning = false;
+      emitChange();
+    }
+  }
+}
+
+function abortIndexing(): void {
+  activeController?.abort();
+}
+
+function abortSilentlyAndReset(): void {
+  const controller = activeController;
+  silentAbortRunToken = activeRunToken;
+  activeRunToken += 1;
+  activeController = null;
+  isRunning = false;
+  controller?.abort();
+  const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+  store?.setVectorIndexingState?.({ ...INITIAL_VECTOR_INDEXING_STATE });
+  emitChange();
+}
+
+function _resetForTests(): void {
+  const controller = activeController;
+  silentAbortRunToken = activeRunToken;
+  activeRunToken += 1;
+  activeController = null;
+  isRunning = false;
+  settingsPanelMountCount = 0;
+  controller?.abort();
+  emitChange();
+}
+
+export const vectorIndexingJobController = {
+  subscribe,
+  getSnapshot,
+  registerSettingsPanelMount,
+  startIndex,
+  abortIndexing,
+  abortSilentlyAndReset,
+  _resetForTests,
+};
+
+export function useVectorIndexingController(): VectorIndexingControllerSnapshot {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}

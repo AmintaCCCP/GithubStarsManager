@@ -60,5 +60,14 @@
     "token-expired-toast": "El token de GitHub no es válido o ha expirado. Actualízalo en Configuración.",
     "rate-limit-exceeded-toast": "Se alcanzó el límite de velocidad de la API de GitHub. Espera un momento e inténtalo de nuevo.",
     "update-token": "Actualizar token"
+  },
+  "vectorIndexingOverlay": {
+    "title": "Indexación vectorial · En curso",
+    "phase-readme": "Obteniendo READMEs",
+    "phase-embedding": "Generando embeddings",
+    "phase-uploading": "Subiendo vectores",
+    "phase-preparing": "Preparando índice",
+    "abort": "Detener",
+    "return-to-vector-search": "Volver a búsqueda vectorial"
   }
 }
