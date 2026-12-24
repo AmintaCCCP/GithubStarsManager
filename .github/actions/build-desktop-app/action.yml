@@ -211,7 +211,24 @@ runs:
         artifacts=""
         case "$RUNNER_OS" in
           Windows)
-            artifacts="$(find release -maxdepth 1 -type f \( -name '*.exe' -o -name '*.msi' \) -print -quit)"
+            win_x64="$(find release -maxdepth 1 -type f -name '*.exe' ! -name '*-arm64.exe' -print -quit 2>/dev/null || true)"
+            win_arm64="$(find release -maxdepth 1 -type f -name '*-arm64.exe' -print -quit 2>/dev/null || true)"
+            missing=0
+            if [ -z "$win_x64" ]; then
+              echo "::error::Missing Windows x64 installer (.exe not ending in -arm64.exe) in release/"
+              missing=1
+            fi
+            if [ -z "$win_arm64" ]; then
+              echo "::error::Missing Windows ARM64 installer (*-arm64.exe) in release/"
+              missing=1
+            fi
+            if [ "$missing" -ne 0 ]; then
+              ls -la release/ 2>/dev/null || true
+              exit 1
+            fi
+            echo "Found Windows x64 installer: $win_x64"
+            echo "Found Windows ARM64 installer: $win_arm64"
+            artifacts="$win_x64, $win_arm64"
             ;;
           macOS)
             artifacts="$(find release -maxdepth 1 -type f -name '*.dmg' -print -quit)"

@@ -46,7 +46,7 @@ publish: null
 # 打包后钩子：在未配置开发者证书时对 macOS .app 补全完整的 ad-hoc 签名封条（#569）
 afterPack: scripts/mac/after-pack.cjs
 
-# 目标矩阵与 0.8.4 起实际发布的产物一致（Setup.exe / dmg x64+arm64 / AppImage）。
+# 目标矩阵与实际发布的产物一致（Setup.exe x64+arm64 / dmg x64+arm64 / AppImage）。
 # 旧版 yml 中的 win.ia32 与 linux.deb/rpm 从未生效：CI 一直用运行时注入的
 # package.json build 字段（已由 `loaded configuration file=package.json` 日志证实），
 # 本地构建则会因缺包失败——Electron 44 不再发布 win32-ia32 发行包；deb/rpm 即便
@@ -58,6 +58,7 @@ win:
     - target: nsis
       arch:
         - x64
+        - arm64
   icon: build/icon.png
   requestedExecutionLevel: asInvoker
 
@@ -67,6 +68,7 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: GitHub Stars Manager
+  buildUniversalInstaller: false
 
 # macOS 配置
 mac:
