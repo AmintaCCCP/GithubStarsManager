@@ -460,4 +460,18 @@ describe('VectorSearchSettings', () => {
       screen.queryByText('vectorSearchSettings.connection-successful-dimensions(dimensions=3072)'),
     ).not.toBeInTheDocument();
   });
+
+  it('renders Index Content once as an h3 and links the mode group via aria-labelledby', () => {
+    render(<VectorSearchSettings t={t} />);
+
+    const headings = screen.getAllByRole('heading', {
+      name: 'vectorSearchSettings.index-content',
+    });
+    expect(headings).toHaveLength(1);
+    expect(headings[0].tagName).toBe('H3');
+    expect(headings[0]).toHaveAttribute('id', 'embedding-index-content-label');
+
+    const group = screen.getByRole('group', { name: 'vectorSearchSettings.index-content' });
+    expect(group).toHaveAttribute('aria-labelledby', 'embedding-index-content-label');
+  });
 });
