@@ -40,7 +40,9 @@ const makeConfig = () => ({
   isActive: true,
 });
 
-const makeRepo = (partial: Partial<Repository> & Pick<Repository, 'id' | 'name' | 'full_name'>): Repository => ({
+const makeRepo = (
+  partial: Partial<Repository> & Pick<Repository, 'id' | 'name' | 'full_name'>,
+): Repository => ({
   description: 'A sample repository for fixture snapshots',
   html_url: `https://github.com/${partial.full_name}`,
   stargazers_count: 120,
@@ -55,80 +57,94 @@ const makeRepo = (partial: Partial<Repository> & Pick<Repository, 'id' | 'name' 
   ...partial,
 });
 
-const makeGist = () => ({
-  id: 'gist-1',
-  description: 'A sample gist with a small script',
-  public: true,
-  owner: { login: 'acme' },
-  files: {
-    'hello.js': { filename: 'hello.js', language: 'JavaScript', size: 42, type: 'application/javascript' },
-  },
-}) as never;
+const makeGist = () =>
+  ({
+    id: 'gist-1',
+    description: 'A sample gist with a small script',
+    public: true,
+    owner: { login: 'acme' },
+    files: {
+      'hello.js': {
+        filename: 'hello.js',
+        language: 'JavaScript',
+        size: 42,
+        type: 'application/javascript',
+      },
+    },
+  }) as never;
 
-const README = '# Sample App\n\nA demo repository used by the i18n fixture guard.\n\n## Install\n\nnpm install sample-app\n';
+const README =
+  '# Sample App\n\nA demo repository used by the i18n fixture guard.\n\n## Install\n\nnpm install sample-app\n';
 
 type CapturedCall = { url: string; body: unknown };
 
 const capturedCalls: CapturedCall[] = [];
 
 const installFetchStub = (): void => {
-  (window.fetch as ReturnType<typeof vi.fn>).mockImplementation(async (url: string | URL, init?: RequestInit) => {
-    let parsed: unknown = null;
-    try {
-      parsed = JSON.parse(String(init?.body ?? '{}'));
-    } catch {
-      parsed = null;
-    }
-    capturedCalls.push({ url: String(url), body: parsed });
-    return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  });
+  (window.fetch as ReturnType<typeof vi.fn>).mockImplementation(
+    async (url: string | URL, init?: RequestInit) => {
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(String(init?.body ?? '{}'));
+      } catch {
+        parsed = null;
+      }
+      capturedCalls.push({ url: String(url), body: parsed });
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  );
 };
 
-const captureRequests = async (run: () => Promise<unknown>): Promise<Array<{ role: string; content: string }>[]> => {
+const captureRequests = async (
+  run: () => Promise<unknown>,
+): Promise<Array<{ role: string; content: string }>[]> => {
   capturedCalls.length = 0;
   await run().catch(() => {
     // 请求已捕获；解析失败/重试耗尽等错误与快照无关
   });
   return capturedCalls.map((call) => {
-    const body = call.body as { messages?: Array<{ role: string; content: string }>; input?: Array<{ role: string; content: string }> };
+    const body = call.body as {
+      messages?: Array<{ role: string; content: string }>;
+      input?: Array<{ role: string; content: string }>;
+    };
     return body?.messages ?? body?.input ?? [];
   });
 };
 
-const makeChatInput = (language: 'zh' | 'en', question: string): RepositoryChatTurnInput => ({
-  repository: makeRepo({ id: 42, name: 'sample-app', full_name: 'acme/sample-app' }),
-  session: {
-    id: 'session-1',
-    repositoryId: 42,
-    title: language === 'zh' ? '新对话' : 'New conversation',
-    sourceRefSha: 'abc123def456',
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
-  },
-  messages: [
-    { id: 'm1', role: 'user', content: question, createdAt: '2024-01-01T00:00:00Z' },
-  ],
-  question,
-  githubToken: 'fixture-token',
-  aiConfig: makeConfig() as never,
-  language,
-  maxToolsPerTurn: 3,
-  taskDepth: 'default',
-} as unknown as RepositoryChatTurnInput);
+const makeChatInput = (language: 'zh' | 'en', question: string): RepositoryChatTurnInput =>
+  ({
+    repository: makeRepo({ id: 42, name: 'sample-app', full_name: 'acme/sample-app' }),
+    session: {
+      id: 'session-1',
+      repositoryId: 42,
+      title: language === 'zh' ? '新对话' : 'New conversation',
+      sourceRefSha: 'abc123def456',
+      createdAt: '2024-01-01T00:00:00Z',
+      updatedAt: '2024-01-01T00:00:00Z',
+    },
+    messages: [{ id: 'm1', role: 'user', content: question, createdAt: '2024-01-01T00:00:00Z' }],
+    question,
+    githubToken: 'fixture-token',
+    aiConfig: makeConfig() as never,
+    language,
+    maxToolsPerTurn: 3,
+    taskDepth: 'default',
+  }) as unknown as RepositoryChatTurnInput;
 
-const makeEvidenceForFixture = (repo: Repository) => makeEvidence({
-  source: 'github',
-  repoFullName: repo.full_name,
-  refSha: 'abc123def456',
-  path: 'README.md',
-  lineStart: 1,
-  lineEnd: 12,
-  url: `https://github.com/${repo.full_name}/blob/abc123def456/README.md#L1-L12`,
-  excerpt: '# Sample App\n\nA demo repository used by the i18n fixture guard.',
-} as never);
+const makeEvidenceForFixture = (repo: Repository) =>
+  makeEvidence({
+    source: 'github',
+    repoFullName: repo.full_name,
+    refSha: 'abc123def456',
+    path: 'README.md',
+    lineStart: 1,
+    lineEnd: 12,
+    url: `https://github.com/${repo.full_name}/blob/abc123def456/README.md#L1-L12`,
+    excerpt: '# Sample App\n\nA demo repository used by the i18n fixture guard.',
+  } as never);
 
 const UNDERSTANDING = {
   intent: 'usage',
@@ -136,7 +152,9 @@ const UNDERSTANDING = {
   searchConcepts: ['deployment', 'container'],
   likelyDocumentTopics: ['Installation', 'Getting started'],
   informationScope: 'both',
-  answerRequirements: [{ id: 'req-1', text: 'how to install the app', kind: 'explicit', status: 'missing' }],
+  answerRequirements: [
+    { id: 'req-1', text: 'how to install the app', kind: 'explicit', status: 'missing' },
+  ],
   optionalEnrichment: ['project history'],
 } as never;
 
@@ -144,25 +162,33 @@ const buildAIServiceFixtures = async (language: 'zh' | 'en') => {
   const makeService = () => new AIService(makeConfig() as never, language);
   const repo = makeRepo({ id: 42, name: 'sample-app', full_name: 'acme/sample-app' });
   const repoB = makeRepo({ id: 43, name: 'sample-cli', full_name: 'acme/sample-cli' });
-  const customCategoryHint = language === 'zh' ? '自定义分类（custom,自定义）' : 'Custom (custom,customized)';
+  const customCategoryHint =
+    language === 'zh' ? '自定义分类（custom,自定义）' : 'Custom (custom,customized)';
   const customCategories = [language === 'zh' ? '自定义分类' : 'Custom'];
   const result: Record<string, unknown> = {};
 
   result.analyzeRepository = await captureRequests(() =>
-    makeService().analyzeRepository(repo, README, customCategories, customCategoryHint));
-  result.analyzeGist = await captureRequests(() => makeService().analyzeGist(makeGist(), 'console.log("hello");'));
+    makeService().analyzeRepository(repo, README, customCategories, customCategoryHint),
+  );
+  result.analyzeGist = await captureRequests(() =>
+    makeService().analyzeGist(makeGist(), 'console.log("hello");'),
+  );
   result.analyzeReleaseSummary = await captureRequests(() =>
     makeService().analyzeReleaseSummary('## Changes\n\n- Added feature A\n- Fixed bug B', {
       repoName: 'acme/sample-app',
       tagName: 'v1.2.0',
       releaseName: 'Summer release',
-    }));
+    }),
+  );
   result.analyzeVectorSearchQuery = await captureRequests(() =>
-    makeService().analyzeVectorSearchQuery('优化 GitHub README 的技能'));
+    makeService().analyzeVectorSearchQuery('优化 GitHub README 的技能'),
+  );
   result.analyzeSimilarRepositorySource = await captureRequests(() =>
-    makeService().analyzeSimilarRepositorySource(repo, README));
+    makeService().analyzeSimilarRepositorySource(repo, README),
+  );
   result.rerankRepositoriesGraded = await captureRequests(() =>
-    makeService().rerankRepositoriesGraded([repo, repoB], 'state management', null));
+    makeService().rerankRepositoriesGraded([repo, repoB], 'state management', null),
+  );
   result.rerankSimilarRepositoriesGraded = await captureRequests(() =>
     makeService().rerankSimilarRepositoriesGraded(repo, [repoB, repo], {
       intent: 'manage react state',
@@ -176,22 +202,38 @@ const buildAIServiceFixtures = async (language: 'zh' | 'en') => {
       },
       highPrecisionTerms: ['react', 'state'],
       lowConfidenceFacets: [],
-    }));
+    }),
+  );
   result.searchGistsWithReranking = await captureRequests(() =>
-    makeService().searchGistsWithReranking([makeGist()], 'state management'));
+    makeService().searchGistsWithReranking([makeGist()], 'state management'),
+  );
   result.searchRepositoriesWithSelection = await captureRequests(() =>
-    makeService().searchRepositoriesWithSelection([repo, repoB], 'react state management'));
+    makeService().searchRepositoriesWithSelection([repo, repoB], 'react state management'),
+  );
   result.translateTexts = await captureRequests(() =>
-    makeService().translateTexts(['Hello world', 'Install the app'], language === 'zh' ? 'en' : 'zh', undefined));
+    makeService().translateTexts(
+      ['Hello world', 'Install the app'],
+      language === 'zh' ? 'en' : 'zh',
+      undefined,
+    ),
+  );
 
   const customConfig = {
     ...makeConfig(),
-    customPrompt: 'Analyze {LANGUAGE}.\n{REPO_INFO}\n{CATEGORIES_INFO}\nCategories hint: {CATEGORIES_HINT}',
+    customPrompt:
+      'Analyze {LANGUAGE}.\n{REPO_INFO}\n{CATEGORIES_INFO}\nCategories hint: {CATEGORIES_HINT}',
   };
   const customService = new AIService(customConfig as never, language);
-  result.createCustomAnalysisPrompt = (customService as unknown as {
-    createCustomAnalysisPrompt: (repo: Repository, readme: string, cats: string[], hints: string) => string;
-  }).createCustomAnalysisPrompt(repo, README, customCategories, customCategoryHint);
+  result.createCustomAnalysisPrompt = (
+    customService as unknown as {
+      createCustomAnalysisPrompt: (
+        repo: Repository,
+        readme: string,
+        cats: string[],
+        hints: string,
+      ) => string;
+    }
+  ).createCustomAnalysisPrompt(repo, README, customCategories, customCategoryHint);
 
   return result;
 };
@@ -244,7 +286,11 @@ const buildChatServiceFixtures = (language: 'zh' | 'en') => {
     evidences,
     language,
   );
-  result.buildQueryUnderstandingPrompt = buildQueryUnderstandingPrompt(chatInput, ['README.md', 'docs/guide.md', 'src/index.ts']);
+  result.buildQueryUnderstandingPrompt = buildQueryUnderstandingPrompt(chatInput, [
+    'README.md',
+    'docs/guide.md',
+    'src/index.ts',
+  ]);
   result.buildRetrievalPlanPrompt = buildRetrievalPlanPrompt(
     chatInput,
     UNDERSTANDING,
@@ -268,7 +314,11 @@ const buildChatServiceFixtures = (language: 'zh' | 'en') => {
   );
   result.evidenceAgentInsufficientResponse = {
     plain: evidenceAgentInsufficientResponse(language, '', false),
-    withReason: evidenceAgentInsufficientResponse(language, language === 'zh' ? '预算内未确认。' : 'Not confirmed within budget.', false),
+    withReason: evidenceAgentInsufficientResponse(
+      language,
+      language === 'zh' ? '预算内未确认。' : 'Not confirmed within budget.',
+      false,
+    ),
     withToolError: evidenceAgentInsufficientResponse(language, '', true),
   };
   return result;
@@ -279,7 +329,11 @@ const buildToolLoopFixtures = (language: 'zh' | 'en') => {
   const chatInput = makeChatInput(language, question);
   return {
     buildToolLoopSystemPrompt: buildToolLoopSystemPrompt(language),
-    buildToolLoopUserPrompt: buildToolLoopUserPrompt(chatInput, ['README.md', 'docs/guide.md'], ['src/index.ts']),
+    buildToolLoopUserPrompt: buildToolLoopUserPrompt(
+      chatInput,
+      ['README.md', 'docs/guide.md'],
+      ['src/index.ts'],
+    ),
     buildToolLoopTools: buildToolLoopTools(language),
   };
 };

@@ -48,7 +48,9 @@ const makeLocalSnapshots = (repos: Repository[]): Map<string, LocalReleaseSnapsh
   return map;
 };
 
-const parseGraphqlBatchAliases = (query: string): Array<{ alias: string; owner: string; name: string }> => {
+const parseGraphqlBatchAliases = (
+  query: string,
+): Array<{ alias: string; owner: string; name: string }> => {
   const matches: Array<{ alias: string; owner: string; name: string }> = [];
   const pattern = /(a\d+):\s*repository\(owner:\s*"([^"]+)",\s*name:\s*"([^"]+)"\)/g;
   let match: RegExpExecArray | null;
@@ -58,7 +60,10 @@ const parseGraphqlBatchAliases = (query: string): Array<{ alias: string; owner: 
   return matches;
 };
 
-const makeRestReleasePayload = (repoIndex: number, changed: boolean): Array<Partial<Release> & { draft: boolean }> => {
+const makeRestReleasePayload = (
+  repoIndex: number,
+  changed: boolean,
+): Array<Partial<Release> & { draft: boolean }> => {
   if (changed) {
     return [
       {
@@ -141,70 +146,76 @@ describe('Release refresh GraphQL pre-filter before-and-after benchmark', () => 
       let graphqlCount = 0;
       let restCount = 0;
 
-      vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
-        const pathname = new URL(String(input)).pathname;
-        await delay(SIMULATED_RTT_MS);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string | URL, init?: RequestInit) => {
+          const pathname = new URL(String(input)).pathname;
+          await delay(SIMULATED_RTT_MS);
 
-        if (pathname === '/graphql' && init?.method === 'POST') {
-          graphqlCount++;
-          const parsedBody = JSON.parse(String(init.body ?? '{}')) as { query?: string };
-          const aliases = parseGraphqlBatchAliases(parsedBody.query ?? '');
-          const data: Record<string, unknown> = {};
-          for (const { alias, name } of aliases) {
-            const idx = Number(name.replace('repo-', ''));
-            const isChanged = changedRepoIndices.has(idx);
-            const releaseNode = isChanged
-              ? {
-                  databaseId: (idx + 1) * 100 + 1,
-                  tagName: 'v1.1.0',
-                  name: 'Release 1.1.0',
-                  description: 'New release notes',
-                  publishedAt: '2026-01-06T00:00:00Z',
-                  updatedAt: '2026-01-06T00:00:00Z',
-                  isDraft: false,
-                  isPrerelease: false,
-                  releaseAssets: {
-                    totalCount: 1,
-                    nodes: [{ name: 'app.dmg', size: 2048, updatedAt: '2026-01-06T00:00:00Z' }],
-                  },
-                }
-              : {
-                  databaseId: (idx + 1) * 100,
-                  tagName: 'v1.0.0',
-                  name: 'Release 1.0.0',
-                  description: 'Stable notes',
-                  publishedAt: '2026-01-03T00:00:00Z',
-                  updatedAt: '2026-01-03T00:00:00Z',
-                  isDraft: false,
-                  isPrerelease: false,
-                  releaseAssets: {
-                    totalCount: 1,
-                    nodes: [{ name: 'app.dmg', size: 1024, updatedAt: '2026-01-03T00:00:00Z' }],
-                  },
-                };
-            data[alias] = {
-              latestRelease: releaseNode,
-              releases: { nodes: [releaseNode] },
-            };
+          if (pathname === '/graphql' && init?.method === 'POST') {
+            graphqlCount++;
+            const parsedBody = JSON.parse(String(init.body ?? '{}')) as { query?: string };
+            const aliases = parseGraphqlBatchAliases(parsedBody.query ?? '');
+            const data: Record<string, unknown> = {};
+            for (const { alias, name } of aliases) {
+              const idx = Number(name.replace('repo-', ''));
+              const isChanged = changedRepoIndices.has(idx);
+              const releaseNode = isChanged
+                ? {
+                    databaseId: (idx + 1) * 100 + 1,
+                    tagName: 'v1.1.0',
+                    name: 'Release 1.1.0',
+                    description: 'New release notes',
+                    publishedAt: '2026-01-06T00:00:00Z',
+                    updatedAt: '2026-01-06T00:00:00Z',
+                    isDraft: false,
+                    isPrerelease: false,
+                    releaseAssets: {
+                      totalCount: 1,
+                      nodes: [{ name: 'app.dmg', size: 2048, updatedAt: '2026-01-06T00:00:00Z' }],
+                    },
+                  }
+                : {
+                    databaseId: (idx + 1) * 100,
+                    tagName: 'v1.0.0',
+                    name: 'Release 1.0.0',
+                    description: 'Stable notes',
+                    publishedAt: '2026-01-03T00:00:00Z',
+                    updatedAt: '2026-01-03T00:00:00Z',
+                    isDraft: false,
+                    isPrerelease: false,
+                    releaseAssets: {
+                      totalCount: 1,
+                      nodes: [{ name: 'app.dmg', size: 1024, updatedAt: '2026-01-03T00:00:00Z' }],
+                    },
+                  };
+              data[alias] = {
+                latestRelease: releaseNode,
+                releases: { nodes: [releaseNode] },
+              };
+            }
+            return new Response(JSON.stringify({ data }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            });
           }
-          return new Response(JSON.stringify({ data }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
 
-        const repoMatch = /^\/repos\/org\/repo-(\d+)\/releases$/.exec(pathname);
-        if (repoMatch) {
-          restCount++;
-          const idx = Number(repoMatch[1]);
-          return new Response(JSON.stringify(makeRestReleasePayload(idx, changedRepoIndices.has(idx))), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
+          const repoMatch = /^\/repos\/org\/repo-(\d+)\/releases$/.exec(pathname);
+          if (repoMatch) {
+            restCount++;
+            const idx = Number(repoMatch[1]);
+            return new Response(
+              JSON.stringify(makeRestReleasePayload(idx, changedRepoIndices.has(idx))),
+              {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+              },
+            );
+          }
 
-        throw new Error(`Unexpected request path: ${pathname}`);
-      }));
+          throw new Error(`Unexpected request path: ${pathname}`);
+        }),
+      );
 
       return {
         getCounts: () => ({ graphqlCount, restCount, totalCount: graphqlCount + restCount }),
@@ -216,14 +227,16 @@ describe('Release refresh GraphQL pre-filter before-and-after benchmark', () => 
     const baselineService = new GitHubApiService('');
     const baselineStart = Date.now();
     let baselineDurationMs = -1;
-    const baselinePromise = baselineService.getMultipleRepositoryReleases(repos, {
-      includePreRelease: true,
-      refreshExistingAssets: true,
-      localLatestReleasesByRepo: localSnapshots,
-    }).then((res) => {
-      baselineDurationMs = Date.now() - baselineStart;
-      return res;
-    });
+    const baselinePromise = baselineService
+      .getMultipleRepositoryReleases(repos, {
+        includePreRelease: true,
+        refreshExistingAssets: true,
+        localLatestReleasesByRepo: localSnapshots,
+      })
+      .then((res) => {
+        baselineDurationMs = Date.now() - baselineStart;
+        return res;
+      });
     await vi.runAllTimersAsync();
     const baselineResult = await baselinePromise;
     const baselineCounts = baselineCounters.getCounts();
@@ -233,14 +246,16 @@ describe('Release refresh GraphQL pre-filter before-and-after benchmark', () => 
     const afterService = new GitHubApiService('test-token');
     const afterStart = Date.now();
     let afterDurationMs = -1;
-    const afterPromise = afterService.getMultipleRepositoryReleases(repos, {
-      includePreRelease: true,
-      refreshExistingAssets: true,
-      localLatestReleasesByRepo: localSnapshots,
-    }).then((res) => {
-      afterDurationMs = Date.now() - afterStart;
-      return res;
-    });
+    const afterPromise = afterService
+      .getMultipleRepositoryReleases(repos, {
+        includePreRelease: true,
+        refreshExistingAssets: true,
+        localLatestReleasesByRepo: localSnapshots,
+      })
+      .then((res) => {
+        afterDurationMs = Date.now() - afterStart;
+        return res;
+      });
     await vi.runAllTimersAsync();
     const afterResult = await afterPromise;
     const afterCounts = afterCounters.getCounts();
@@ -274,7 +289,8 @@ describe('Release refresh GraphQL pre-filter before-and-after benchmark', () => 
     expect(afterCounts.graphqlCount).toBeGreaterThan(0);
     expect(afterCounts.restCount).toBe(3);
 
-    const requestReduction = (baselineCounts.totalCount - afterCounts.totalCount) / baselineCounts.totalCount;
+    const requestReduction =
+      (baselineCounts.totalCount - afterCounts.totalCount) / baselineCounts.totalCount;
     const durationReduction = (baselineDurationMs - afterDurationMs) / baselineDurationMs;
 
     expect(requestReduction).toBeGreaterThanOrEqual(0.8);
@@ -304,7 +320,8 @@ describe('Release refresh GraphQL pre-filter before-and-after benchmark', () => 
     expect(afterCounts.totalCount).toBeLessThanOrEqual(15);
     expect(afterDurationMs).toBeLessThan(4_000);
 
-    const requestReduction = (baselineCounts.totalCount - afterCounts.totalCount) / baselineCounts.totalCount;
+    const requestReduction =
+      (baselineCounts.totalCount - afterCounts.totalCount) / baselineCounts.totalCount;
     const durationReduction = (baselineDurationMs - afterDurationMs) / baselineDurationMs;
 
     expect(requestReduction).toBeGreaterThanOrEqual(0.8);

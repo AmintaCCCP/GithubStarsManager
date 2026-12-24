@@ -22,7 +22,9 @@ describe('discovery RSS parsing', () => {
   });
 
   it('skips GitHub site sections and caps at 30 entries', () => {
-    const links = Array.from({ length: 40 }, (_, index) => RSS_ITEM(`https://github.com/owner/repo-${index}`));
+    const links = Array.from({ length: 40 }, (_, index) =>
+      RSS_ITEM(`https://github.com/owner/repo-${index}`),
+    );
     const xml = `<rss><channel>${links.join('')}
       ${RSS_ITEM('https://github.com/topics/javascript')}
       ${RSS_ITEM('https://github.com/trending')}
@@ -30,13 +32,16 @@ describe('discovery RSS parsing', () => {
     const result = parseDiscoveryRssRepositories(xml);
     expect(result).toHaveLength(30);
     expect(result[0]).toBe('owner/repo-0');
-    expect(result.every(name => !name.startsWith('topics/'))).toBe(true);
+    expect(result.every((name) => !name.startsWith('topics/'))).toBe(true);
   });
 
   it('rejects non-feed documents and feeds without repository links', () => {
     expect(() => parseDiscoveryRssRepositories('<html><body>hello</body></html>')).toThrow();
     expect(() => parseDiscoveryRssRepositories('')).toThrow();
-    expect(() => parseDiscoveryRssRepositories('<rss><channel><item><title>no links</title></item></channel></rss>'))
-      .toThrow('No GitHub repository links');
+    expect(() =>
+      parseDiscoveryRssRepositories(
+        '<rss><channel><item><title>no links</title></item></channel></rss>',
+      ),
+    ).toThrow('No GitHub repository links');
   });
 });

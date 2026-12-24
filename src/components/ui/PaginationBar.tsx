@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { Button } from './button';
 
 export type PageNumberItem = number | '…';
@@ -35,7 +30,11 @@ export function getPageNumbers(currentPage: number, totalPages: number): PageNum
   const rangeWithDots: PageNumberItem[] = [];
   const activePage = Math.max(1, Math.min(currentPage, totalPages));
 
-  for (let i = Math.max(2, activePage - delta); i <= Math.min(totalPages - 1, activePage + delta); i++) {
+  for (
+    let i = Math.max(2, activePage - delta);
+    i <= Math.min(totalPages - 1, activePage + delta);
+    i++
+  ) {
     range.push(i);
   }
 
@@ -96,7 +95,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
           <ChevronLeft className="size-4" />
         </Button>
 
-        {getPageNumbers(clampedPage, totalPages).map((page, index) => (
+        {getPageNumbers(clampedPage, totalPages).map((page, index) =>
           typeof page === 'number' ? (
             <Button
               key={index}
@@ -112,8 +111,8 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
             <span key={index} className="px-2 text-label text-tertiary">
               {page}
             </span>
-          )
-        ))}
+          ),
+        )}
 
         <Button
           type="button"

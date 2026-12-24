@@ -74,11 +74,15 @@ describe('Skeleton primitives', () => {
     }
     unmount();
 
-    const compactResult = render(<TimelineCardSkeletonList compact label="Loading latest releases…" />);
+    const compactResult = render(
+      <TimelineCardSkeletonList compact label="Loading latest releases…" />,
+    );
     const compactStatus = screen.getByRole('status');
     expect(compactStatus).toHaveAttribute('aria-live', 'polite');
     expect(compactStatus).toHaveTextContent('Loading latest releases…');
-    expect(compactResult.container.querySelectorAll('[data-slot="timeline-card-skeleton"]')).toHaveLength(3);
+    expect(
+      compactResult.container.querySelectorAll('[data-slot="timeline-card-skeleton"]'),
+    ).toHaveLength(3);
   });
 
   it('renders SettingsSectionSkeleton with polite sr-only status and structured settings rows', () => {

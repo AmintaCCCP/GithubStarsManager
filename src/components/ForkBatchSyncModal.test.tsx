@@ -31,7 +31,9 @@ describe('ForkBatchSyncModal plain-language copy and collapsible disclosure', ()
 
     // Plain-language primary copy (no fast-forwardable / merge-upstream inline)
     expect(
-      screen.getByText(/Only forks that are behind upstream with no conflicting local commits are listed/i),
+      screen.getByText(
+        /Only forks that are behind upstream with no conflicting local commits are listed/i,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/No forks are eligible for safe batch sync right now/i),

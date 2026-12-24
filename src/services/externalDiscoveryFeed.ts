@@ -1,4 +1,9 @@
-import type { DiscoveryChannelId, DiscoveryRepo, ExternalFeedKind, PaginatedDiscoveryRepositories } from '../types';
+import type {
+  DiscoveryChannelId,
+  DiscoveryRepo,
+  ExternalFeedKind,
+  PaginatedDiscoveryRepositories,
+} from '../types';
 import {
   isGitHubAbortError,
   isGitHubRateLimitError,
@@ -20,13 +25,18 @@ async function fetchFeedBytes(url: string): Promise<Uint8Array> {
   try {
     let response: Response;
     try {
-      response = await fetch(url, { headers: { Accept: 'application/json, application/rss+xml, application/xml, text/xml' }, credentials: 'omit', signal: controller.signal });
+      response = await fetch(url, {
+        headers: { Accept: 'application/json, application/rss+xml, application/xml, text/xml' },
+        credentials: 'omit',
+        signal: controller.signal,
+      });
     } catch {
       if (controller.signal.aborted) throw new Error('Feed request timed out');
       throw new Error('Could not read the feed. Check its URL and browser CORS permissions.');
     }
     if (!response.ok) throw new Error(`Feed request failed: ${response.status}`);
-    if (Number(response.headers.get('content-length')) > MAX_RESPONSE_BYTES) throw new Error('Feed response is too large');
+    if (Number(response.headers.get('content-length')) > MAX_RESPONSE_BYTES)
+      throw new Error('Feed response is too large');
 
     const reader = response.body?.getReader();
     if (!reader) throw new Error('Feed did not return valid JSON');
@@ -90,18 +100,23 @@ async function fetchExternalFeedDetailsViaRest(
   for (let start = 0; start < names.length; start += REST_FALLBACK_CONCURRENCY) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const slice = names.slice(start, start + REST_FALLBACK_CONCURRENCY);
-    const batch = await Promise.all(slice.map(async (fullName) => {
-      const [owner, repo] = fullName.split('/');
-      if (!owner || !repo) return [fullName.toLowerCase(), null] as const;
-      try {
-        return [fullName.toLowerCase(), await api.getRepositoryDetails(owner, repo, signal)] as const;
-      } catch (error) {
-        if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
-          throw error;
+    const batch = await Promise.all(
+      slice.map(async (fullName) => {
+        const [owner, repo] = fullName.split('/');
+        if (!owner || !repo) return [fullName.toLowerCase(), null] as const;
+        try {
+          return [
+            fullName.toLowerCase(),
+            await api.getRepositoryDetails(owner, repo, signal),
+          ] as const;
+        } catch (error) {
+          if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
+            throw error;
+          }
+          return [fullName.toLowerCase(), null] as const;
         }
-        return [fullName.toLowerCase(), null] as const;
-      }
-    }));
+      }),
+    );
     for (const [key, detail] of batch) {
       details.set(key, detail);
     }
@@ -117,17 +132,19 @@ export async function loadExternalDiscoveryFeed(
   kind: ExternalFeedKind = 'json',
   signal?: AbortSignal,
 ): Promise<PaginatedDiscoveryRepositories> {
-  const names = kind === 'rss'
-    ? await readExternalDiscoveryRssFeed(sourceUrl)
-    : await readExternalDiscoveryFeed(sourceUrl);
+  const names =
+    kind === 'rss'
+      ? await readExternalDiscoveryRssFeed(sourceUrl)
+      : await readExternalDiscoveryFeed(sourceUrl);
   if (names.length === 0) {
     return { repos: [], hasMore: false, nextPageIndex: 2, totalCount: 0 };
   }
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
   let details: Map<string, GitHubRepoDetailRead | null> | null = null;
-  const canUseGraphQL = typeof api.graphqlFetchRepositories === 'function'
-    && (typeof api.canUseGraphQL !== 'function' || api.canUseGraphQL());
+  const canUseGraphQL =
+    typeof api.graphqlFetchRepositories === 'function' &&
+    (typeof api.canUseGraphQL !== 'function' || api.canUseGraphQL());
 
   if (canUseGraphQL) {
     try {
@@ -136,7 +153,11 @@ export async function loadExternalDiscoveryFeed(
       if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
         throw error;
       }
-      logger.warn('externalDiscoveryFeed', 'GraphQL batch enrichment failed, falling back to REST', error);
+      logger.warn(
+        'externalDiscoveryFeed',
+        'GraphQL batch enrichment failed, falling back to REST',
+        error,
+      );
     }
   }
 
@@ -159,7 +180,11 @@ export async function loadExternalDiscoveryFeed(
       } catch (error) {
         // 复核只是补救，失败不应丢掉已经批量解析成功的条目；用户中止仍要向上抛。
         if (signal?.aborted || isGitHubAbortError(error)) throw error;
-        logger.warn('externalDiscoveryFeed', 'REST recovery for unresolved feed entries failed', error);
+        logger.warn(
+          'externalDiscoveryFeed',
+          'REST recovery for unresolved feed entries failed',
+          error,
+        );
       }
     }
   }
@@ -167,8 +192,10 @@ export async function loadExternalDiscoveryFeed(
   const repos: DiscoveryRepo[] = [];
   for (const fullName of names) {
     const detail = details.get(fullName.toLowerCase());
-    if (detail) repos.push({ ...detail, rank: repos.length + 1, channel: channelId, platform: 'All' });
+    if (detail)
+      repos.push({ ...detail, rank: repos.length + 1, channel: channelId, platform: 'All' });
   }
-  if (names.length > 0 && repos.length === 0) throw new Error('None of the feed repositories could be loaded from GitHub');
+  if (names.length > 0 && repos.length === 0)
+    throw new Error('None of the feed repositories could be loaded from GitHub');
   return { repos, hasMore: false, nextPageIndex: 2, totalCount: repos.length };
 }

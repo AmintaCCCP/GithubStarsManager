@@ -49,13 +49,7 @@ describe('PluginIconPickerDialog', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={onClose}
-      />
-    );
+    render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={onClose} />);
 
     expect(screen.getByText('Custom Icon: Test Plugin')).toBeInTheDocument();
 
@@ -81,13 +75,7 @@ describe('PluginIconPickerDialog', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={onClose}
-      />
-    );
+    render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={onClose} />);
 
     const searchInput = screen.getByPlaceholderText('Search icons…');
     await user.type(searchInput, 'rocket');
@@ -110,13 +98,7 @@ describe('PluginIconPickerDialog', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={onClose}
-      />
-    );
+    render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={onClose} />);
 
     const resetBtn = screen.getByRole('button', { name: 'Reset icon' });
     expect(resetBtn).toBeInTheDocument();
@@ -141,11 +123,7 @@ describe('PluginIconPickerDialog', () => {
     }) as unknown as typeof useAppStore);
 
     const { rerender } = render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={onClose}
-      />
+      <PluginIconPickerDialog target={dummyPlugin} t={t} onClose={onClose} />,
     );
 
     const searchInput = screen.getByPlaceholderText(/search icons/i);
@@ -156,13 +134,7 @@ describe('PluginIconPickerDialog', () => {
       ...dummyPlugin,
       manifest: { ...dummyPlugin.manifest, id: 'com.example.another' },
     };
-    rerender(
-      <PluginIconPickerDialog
-        target={anotherPlugin}
-        t={t}
-        onClose={onClose}
-      />
-    );
+    rerender(<PluginIconPickerDialog target={anotherPlugin} t={t} onClose={onClose} />);
 
     expect(screen.getByPlaceholderText(/search icons/i)).toHaveValue('');
 
@@ -182,13 +154,7 @@ describe('PluginIconPickerDialog', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={vi.fn()}
-      />
-    );
+    render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={vi.fn()} />);
 
     const rocketBtn = screen.getByRole('button', { name: /Rocket/i });
     expect(rocketBtn).toHaveAttribute('aria-pressed', 'true');
@@ -216,13 +182,7 @@ describe('PluginIconPickerDialog', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={vi.fn()}
-      />
-    );
+    render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={vi.fn()} />);
 
     expect(screen.getAllByText('Cohete / Publicación')).toHaveLength(2);
 
@@ -243,13 +203,7 @@ describe('PluginIconPickerDialog', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={vi.fn()}
-      />
-    );
+    render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={vi.fn()} />);
 
     expect(screen.queryByText(/lucide:unknown-icon/)).not.toBeInTheDocument();
     expect(screen.getAllByText('Plug')).toHaveLength(2);
@@ -274,13 +228,7 @@ describe('PluginIconPickerDialog', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={vi.fn()}
-      />
-    );
+    render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={vi.fn()} />);
 
     expect(screen.queryByText('Default icon')).not.toBeInTheDocument();
     expect(screen.getAllByText('Plug')).toHaveLength(2);
@@ -302,18 +250,14 @@ describe('PluginIconPickerDialog', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={vi.fn()}
-      />
-    );
+    render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={vi.fn()} />);
 
     expect(screen.getByText('Default icon')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Plug' })).toHaveAttribute('aria-pressed', 'false');
     expect(
-      screen.getAllByRole('button').filter((button) => button.getAttribute('aria-pressed') === 'true'),
+      screen
+        .getAllByRole('button')
+        .filter((button) => button.getAttribute('aria-pressed') === 'true'),
     ).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Reset icon' })).not.toBeInTheDocument();
   });
@@ -328,13 +272,7 @@ describe('PluginIconPickerDialog', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    render(
-      <PluginIconPickerDialog
-        target={dummyPlugin}
-        t={t}
-        onClose={vi.fn()}
-      />
-    );
+    render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={vi.fn()} />);
 
     const rocketBtn = screen.getByRole('button', { name: /火箭 \/ 发布/i });
     expect(rocketBtn).toHaveAttribute('aria-pressed', 'true');

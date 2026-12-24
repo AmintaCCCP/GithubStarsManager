@@ -75,7 +75,7 @@ const renderSidebar = (repositories: Repository[]) =>
       repositories={repositories}
       selectedCategory="cat-b"
       onCategorySelect={vi.fn()}
-    />
+    />,
   );
 
 const dropOnCategory = async (categoryName: string, repoId: string) => {
@@ -90,9 +90,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   useRepositoryDragStore.getState().endDrag();
   syncMocks.forceSyncToBackend.mockReset().mockResolvedValue(undefined);
-  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-    selector ? selector(storeState) : storeState
-  )) as typeof useAppStore);
+  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+    selector ? selector(storeState) : storeState) as typeof useAppStore);
 });
 
 describe('CategorySidebar drop-to-uncategorize (issue #353 suggestion)', () => {

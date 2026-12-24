@@ -27,9 +27,7 @@ export const AIAnalysisInlineProgressBar: React.FC<AIAnalysisInlineProgressBarPr
   if (total <= 0) return null;
 
   const percent = Math.min(100, Math.round((current / total) * 100));
-  const pauseResumeLabel = isPaused
-    ? t('repositoryList.resume')
-    : t('repositoryList.pause');
+  const pauseResumeLabel = isPaused ? t('repositoryList.resume') : t('repositoryList.pause');
 
   return (
     <div
@@ -61,7 +59,11 @@ export const AIAnalysisInlineProgressBar: React.FC<AIAnalysisInlineProgressBarPr
         aria-label={pauseResumeLabel}
         title={pauseResumeLabel}
       >
-        {isPaused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
+        {isPaused ? (
+          <Play className="size-3.5" aria-hidden="true" />
+        ) : (
+          <Pause className="size-3.5" aria-hidden="true" />
+        )}
       </Button>
       <Button
         type="button"

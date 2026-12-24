@@ -5,7 +5,10 @@ import type { DiscoveryRepo } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDiscoveryActions } from './useDiscoveryActions';
 
-vi.mock('../../../store/useAppStore', async () => await vi.importActual('../../../store/useAppStore'));
+vi.mock(
+  '../../../store/useAppStore',
+  async () => await vi.importActual('../../../store/useAppStore'),
+);
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -73,10 +76,17 @@ const makeUnhydratedRepo = (owner: string, name: string, rank: number): Discover
 describe('useDiscoveryActions & discoverySlice — degraded id: 0 isolation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.loadAllAnalyses.mockResolvedValue(new Map([[0, {
-      ai_summary: 'Poisoned zero-key summary',
-      analyzed_at: '2026-01-01T00:00:00.000Z',
-    }]]));
+    mocks.loadAllAnalyses.mockResolvedValue(
+      new Map([
+        [
+          0,
+          {
+            ai_summary: 'Poisoned zero-key summary',
+            analyzed_at: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      ]),
+    );
     mocks.purgeExpired.mockResolvedValue(0);
     mocks.saveAnalysis.mockResolvedValue(undefined);
     mocks.prefetchReadmes.mockResolvedValue(new Map());
@@ -98,14 +108,16 @@ describe('useDiscoveryActions & discoverySlice — degraded id: 0 isolation', ()
         trending: null,
       },
       activeAIConfig: 'cfg-1',
-      aiConfigs: [{
-        id: 'cfg-1',
-        name: 'cfg',
-        baseUrl: 'https://api.example.test',
-        apiKey: 'key',
-        model: 'model-x',
-        isActive: true,
-      }],
+      aiConfigs: [
+        {
+          id: 'cfg-1',
+          name: 'cfg',
+          baseUrl: 'https://api.example.test',
+          apiKey: 'key',
+          model: 'model-x',
+          isActive: true,
+        },
+      ],
     });
   });
 
@@ -133,10 +145,7 @@ describe('useDiscoveryActions & discoverySlice — degraded id: 0 isolation', ()
     });
 
     mocks.getTrendingRepositories.mockResolvedValueOnce({
-      repos: [
-        makeUnhydratedRepo('OwnerA', 'Alpha', 1),
-        makeUnhydratedRepo('OwnerB', 'Beta', 2),
-      ],
+      repos: [makeUnhydratedRepo('OwnerA', 'Alpha', 1), makeUnhydratedRepo('OwnerB', 'Beta', 2)],
       hasMore: false,
       nextPageIndex: 2,
       totalCount: 2,
@@ -162,8 +171,18 @@ describe('useDiscoveryActions & discoverySlice — degraded id: 0 isolation', ()
     // Subsequent full hydration clears the banner and preserves Alpha analysis by full_name
     mocks.getTrendingRepositories.mockResolvedValueOnce({
       repos: [
-        { ...makeUnhydratedRepo('OwnerA', 'Alpha', 1), id: 1001, metadataHydrated: true, stargazers_count: 99 },
-        { ...makeUnhydratedRepo('OwnerB', 'Beta', 2), id: 1002, metadataHydrated: true, stargazers_count: 50 },
+        {
+          ...makeUnhydratedRepo('OwnerA', 'Alpha', 1),
+          id: 1001,
+          metadataHydrated: true,
+          stargazers_count: 99,
+        },
+        {
+          ...makeUnhydratedRepo('OwnerB', 'Beta', 2),
+          id: 1002,
+          metadataHydrated: true,
+          stargazers_count: 50,
+        },
       ],
       hasMore: false,
       nextPageIndex: 2,
@@ -182,17 +201,19 @@ describe('useDiscoveryActions & discoverySlice — degraded id: 0 isolation', ()
   });
 
   it('does not persist id: 0 analyses to discoveryAnalysisStorage during handleAnalyzePage', async () => {
-    mocks.analyzeRepositories.mockImplementation(async (repos, _cache, _svc, _cats, _hints, _onProgress, onResult) => {
-      const target = repos[0];
-      onResult({
-        repo: target,
-        success: true,
-        summary: 'Alpha AI summary',
-        tags: ['security'],
-        platforms: ['Linux'],
-      });
-      return [{ repo: target, success: true }];
-    });
+    mocks.analyzeRepositories.mockImplementation(
+      async (repos, _cache, _svc, _cats, _hints, _onProgress, onResult) => {
+        const target = repos[0];
+        onResult({
+          repo: target,
+          success: true,
+          summary: 'Alpha AI summary',
+          tags: ['security'],
+          platforms: ['Linux'],
+        });
+        return [{ repo: target, success: true }];
+      },
+    );
 
     const scrollRef: RefObject<HTMLDivElement | null> = { current: null };
     const { result } = renderHook(() => useDiscoveryActions(scrollRef));

@@ -147,7 +147,7 @@ export interface GrepSearchOptions {
  */
 export async function searchGrepApp(
   params: GrepSearchParams,
-  options: GrepSearchOptions = {}
+  options: GrepSearchOptions = {},
 ): Promise<GrepSearchResult> {
   const q = params.q.trim();
   if (!q) {
@@ -188,7 +188,10 @@ export async function searchGrepApp(
  * 收藏过滤：按 full_name 大小写不敏感匹配。
  * grep 命中只有 `owner/repo` 字符串，本地 star 列表是唯一可信来源。
  */
-export function filterStarredHits(hits: GrepCodeHit[], starredFullNames: Iterable<string>): GrepCodeHit[] {
+export function filterStarredHits(
+  hits: GrepCodeHit[],
+  starredFullNames: Iterable<string>,
+): GrepCodeHit[] {
   const starred = new Set<string>();
   for (const name of starredFullNames) {
     if (typeof name === 'string' && name) starred.add(name.toLowerCase());
@@ -204,8 +207,17 @@ export function filterStarredHits(hits: GrepCodeHit[], starredFullNames: Iterabl
 export function sanitizeGrepSnippet(html: string): string {
   if (!html) return '';
   const allowed = new Set([
-    'TABLE', 'TBODY', 'THEAD', 'TR', 'TD', 'DIV',
-    'PRE', 'SPAN', 'MARK', 'BR', 'CODE',
+    'TABLE',
+    'TBODY',
+    'THEAD',
+    'TR',
+    'TD',
+    'DIV',
+    'PRE',
+    'SPAN',
+    'MARK',
+    'BR',
+    'CODE',
   ]);
   const doc = new DOMParser().parseFromString(html, 'text/html');
   // 可执行/样式元素连内容整体移除，避免解包后残留脚本正文

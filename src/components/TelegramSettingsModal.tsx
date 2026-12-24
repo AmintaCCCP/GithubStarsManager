@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
 import React from 'react';
@@ -21,10 +17,13 @@ interface TelegramSettingsModalProps {
  * 数据由应用内置抓取器直连 t.me 公开预览获取（桌面版走主进程、网页端走
  * 服务端），无需用户配置任何第三方实例。
  */
-export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({ isOpen, onClose }) => {
-  const telegramFollows = useAppStore(state => state.telegramFollows);
-  const addTelegramFollow = useAppStore(state => state.addTelegramFollow);
-  const removeTelegramFollow = useAppStore(state => state.removeTelegramFollow);
+export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({
+  isOpen,
+  onClose,
+}) => {
+  const telegramFollows = useAppStore((state) => state.telegramFollows);
+  const addTelegramFollow = useAppStore((state) => state.addTelegramFollow);
+  const removeTelegramFollow = useAppStore((state) => state.removeTelegramFollow);
   const probeState = useTelegramProbe();
 
   const t = useT('plugins');
@@ -38,11 +37,7 @@ export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({ is
       scrollable
       footer={({ requestClose }) => (
         <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={requestClose}
-          >
+          <Button type="button" variant="primary" onClick={requestClose}>
             {t('telegramSettingsModal.done')}
           </Button>
         </div>
@@ -54,7 +49,7 @@ export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({ is
         </div>
 
         <SocialFollowListCard
-          items={telegramFollows.map(follow => follow.channel)}
+          items={telegramFollows.map((follow) => follow.channel)}
           normalizeInput={normalizeTelegramChannelInput}
           onAdd={addTelegramFollow}
           onRemove={removeTelegramFollow}
@@ -63,7 +58,9 @@ export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({ is
           probeState={probeState}
           labels={{
             title: t('telegramSettingsModal.follow-list'),
-            description: t('telegramSettingsModal.accepts-a-t-me-channel-url-name-or-a-bare-channe'),
+            description: t(
+              'telegramSettingsModal.accepts-a-t-me-channel-url-name-or-a-bare-channe',
+            ),
             invalidAdd: t('telegramSettingsModal.enter-a-valid-channel-name-e-g-https-t-me-geekhu'),
             duplicate: t('telegramSettingsModal.this-channel-is-already-in-the-list'),
             added: t('telegramSettingsModal.channel-added-to-the-follow-list'),

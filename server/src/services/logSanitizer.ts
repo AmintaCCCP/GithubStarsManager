@@ -5,14 +5,40 @@
 
 // Sensitive field names that trigger masking
 const SENSITIVE_FIELD_NAMES = new Set([
-  'apiKey', 'api_key', 'api_key_encrypted', 'password', 'password_encrypted',
-  'secret', 'token', 'githubToken', 'accessToken', 'authorization',
-  'x-api-key', 'credentials', 'passwd', 'pwd', 'backendApiSecret',
-  'mcp_token', 'mcpToken', 'authToken', 'auth_token_encrypted', 'ct0',
+  'apiKey',
+  'api_key',
+  'api_key_encrypted',
+  'password',
+  'password_encrypted',
+  'secret',
+  'token',
+  'githubToken',
+  'accessToken',
+  'authorization',
+  'x-api-key',
+  'credentials',
+  'passwd',
+  'pwd',
+  'backendApiSecret',
+  'mcp_token',
+  'mcpToken',
+  'authToken',
+  'auth_token_encrypted',
+  'ct0',
 ]);
 
 // URL query param keys to redact
-const SENSITIVE_URL_PARAMS = ['key', 'api_key', 'apikey', 'token', 'access_token', 'secret', 'client_secret', 'password', 'auth'];
+const SENSITIVE_URL_PARAMS = [
+  'key',
+  'api_key',
+  'apikey',
+  'token',
+  'access_token',
+  'secret',
+  'client_secret',
+  'password',
+  'auth',
+];
 
 // Patterns for token/key detection
 const GITHUB_TOKEN_RE = /^ghp_[a-zA-Z0-9]{36}$/;
@@ -90,12 +116,16 @@ function sanitizeString(value: string): string {
   if (looksLikeSecret(value)) return maskSecret(value);
   if (EMAIL_RE.test(value)) return maskEmail(value);
   if (value.startsWith('http://') || value.startsWith('https://')) return redactUrl(value);
-  if (value.startsWith('Bearer ') || value.startsWith('bearer ')) return value.slice(0, 7) + maskSecret(value.slice(7));
+  if (value.startsWith('Bearer ') || value.startsWith('bearer '))
+    return value.slice(0, 7) + maskSecret(value.slice(7));
   if (value.startsWith('Basic ') || value.startsWith('basic ')) return value.slice(0, 6) + '***';
   return value;
 }
 
-function sanitizeObject(obj: Record<string, unknown>, seen: WeakSet<object>): Record<string, unknown> {
+function sanitizeObject(
+  obj: Record<string, unknown>,
+  seen: WeakSet<object>,
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
     const lowerKey = key.toLowerCase();
@@ -111,7 +141,11 @@ function sanitizeObject(obj: Record<string, unknown>, seen: WeakSet<object>): Re
       result[key] = typeof value === 'string' ? maskSecret(value) : '****';
       continue;
     }
-    if (typeof value === 'object' && value !== null && (lowerKey === 'headers' || lowerKey === 'header')) {
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      (lowerKey === 'headers' || lowerKey === 'header')
+    ) {
       result[key] = sanitizeHeaders(value as Record<string, unknown>, seen);
       continue;
     }
@@ -120,7 +154,10 @@ function sanitizeObject(obj: Record<string, unknown>, seen: WeakSet<object>): Re
   return result;
 }
 
-function sanitizeHeaders(headers: Record<string, unknown>, seen: WeakSet<object>): Record<string, unknown> {
+function sanitizeHeaders(
+  headers: Record<string, unknown>,
+  seen: WeakSet<object>,
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(headers)) {
     const lowerKey = key.toLowerCase();
@@ -165,6 +202,8 @@ export function sanitizeError(err: unknown): { message: string; stack?: string; 
   return {
     name: err.name,
     message: redactInline(sanitizeString(err.message)),
-    stack: err.stack ? redactInline(sanitizeString(err.stack)).slice(0, MAX_STACK_LENGTH) : undefined,
+    stack: err.stack
+      ? redactInline(sanitizeString(err.stack)).slice(0, MAX_STACK_LENGTH)
+      : undefined,
   };
 }

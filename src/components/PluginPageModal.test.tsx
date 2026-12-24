@@ -10,7 +10,9 @@ vi.mock('../features/plugins/hooks/usePluginPageReadme', () => ({
 
 // 被测对象是弹窗容器（全屏/非全屏形态），viewer 内部行为另有覆盖。
 vi.mock('./PluginPageViewer', () => ({
-  PluginPageViewer: ({ pageId }: { pageId: string }) => <div data-testid="plugin-page-viewer">{pageId}</div>,
+  PluginPageViewer: ({ pageId }: { pageId: string }) => (
+    <div data-testid="plugin-page-viewer">{pageId}</div>
+  ),
 }));
 
 vi.mock('../store/useAppStore', () => ({

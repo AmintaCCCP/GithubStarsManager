@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { ReleaseAsset } from '../types';
-import {
-  detectInstallableAssets,
-} from './installableAssets';
+import { detectInstallableAssets } from './installableAssets';
 
 function asset(id: number, name: string, contentType = 'application/octet-stream'): ReleaseAsset {
   return {
@@ -134,7 +132,10 @@ describe('detectInstallableAssets — 排除非安装资产', () => {
   });
 
   it('does not discard an installer merely because its build name contains debug', () => {
-    const result = detectInstallableAssets([asset(1, 'App-1.2.0-debug-x64-setup.exe')], WINDOWS_DEVICE);
+    const result = detectInstallableAssets(
+      [asset(1, 'App-1.2.0-debug-x64-setup.exe')],
+      WINDOWS_DEVICE,
+    );
     expect(result.matches).toHaveLength(1);
   });
 
@@ -156,14 +157,19 @@ describe('detectInstallableAssets — 排除非安装资产', () => {
   });
 
   it('refuses names that declare conflicting platforms', () => {
-    const result = detectInstallableAssets([asset(1, 'project-win32-linux-x64.zip')], WINDOWS_DEVICE);
+    const result = detectInstallableAssets(
+      [asset(1, 'project-win32-linux-x64.zip')],
+      WINDOWS_DEVICE,
+    );
 
     expect(result.matches).toEqual([]);
     expect(result.excluded[0].reason).toContain('multiple platforms');
   });
 
   it('refuses an asset whose extension contradicts its filename', () => {
-    const result = detectInstallableAssets([asset(1, 'app-1.2.0-linux.dmg')], { platform: 'macos' });
+    const result = detectInstallableAssets([asset(1, 'app-1.2.0-linux.dmg')], {
+      platform: 'macos',
+    });
 
     expect(result.matches).toEqual([]);
     expect(result.excluded[0].reason).toContain('package extension targets macos');
@@ -192,20 +198,19 @@ describe('detectInstallableAssets — 排除非安装资产', () => {
   });
 
   it('keeps universal builds for every device architecture', () => {
-    const result = detectInstallableAssets(
-      [asset(1, 'App-1.2.0-universal.dmg')],
-      { platform: 'macos', architecture: 'x64' },
-    );
+    const result = detectInstallableAssets([asset(1, 'App-1.2.0-universal.dmg')], {
+      platform: 'macos',
+      architecture: 'x64',
+    });
     expect(result.matches).toHaveLength(1);
   });
 });
 
 describe('detectInstallableAssets — 不确定时并列候选', () => {
   it('keeps every architecture when the device architecture is unknown', () => {
-    const result = detectInstallableAssets(
-      [asset(1, 'App-x64.dmg'), asset(2, 'App-arm64.dmg')],
-      { platform: 'macos' },
-    );
+    const result = detectInstallableAssets([asset(1, 'App-x64.dmg'), asset(2, 'App-arm64.dmg')], {
+      platform: 'macos',
+    });
 
     expect(result.matches.map((match) => match.assetId)).toEqual([2, 1]);
     expect(result.matches.every((match) => match.confidence === 'high')).toBe(true);
@@ -291,7 +296,10 @@ describe('detectInstallableAssets — 边界与非目标', () => {
   });
 
   it('handles missing asset lists', () => {
-    expect(detectInstallableAssets(undefined, WINDOWS_DEVICE)).toEqual({ matches: [], excluded: [] });
+    expect(detectInstallableAssets(undefined, WINDOWS_DEVICE)).toEqual({
+      matches: [],
+      excluded: [],
+    });
   });
 
   it('falls back to the MIME type when the filename carries no platform signal', () => {

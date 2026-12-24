@@ -80,7 +80,7 @@ const bootstrap = async (): Promise<void> => {
             </TooltipProvider>
           </DialogProvider>
         </ErrorBoundary>
-      </StrictMode>
+      </StrictMode>,
     );
 
     logger.info('app', 'React app rendered');
@@ -113,24 +113,27 @@ const bootstrap = async (): Promise<void> => {
       });
     });
   } catch (error) {
-  logger.error('app', 'Failed to render React app', error);
-  const strings = (() => {
-    const lang = navigator.language?.startsWith('zh') ? 'zh' : 'en';
-    return {
-      title: lang === 'zh' ? '应用加载失败' : 'Application Failed to Load',
-      desc: lang === 'zh'
-        ? '您的浏览器可能不支持运行此应用。请尝试使用最新版本的 Chrome、Firefox、Safari 或 Edge。'
-        : 'Your browser may not support running this app. Please try using the latest version of Chrome, Firefox, Safari, or Edge.',
-      button: lang === 'zh' ? '重新加载' : 'Reload',
-    };
-  })();
-  const fallback = document.getElementById('root') || (() => {
-    const el = document.createElement('div');
-    el.id = 'root';
-    document.body.appendChild(el);
-    return el;
-  })();
-  fallback.innerHTML = `
+    logger.error('app', 'Failed to render React app', error);
+    const strings = (() => {
+      const lang = navigator.language?.startsWith('zh') ? 'zh' : 'en';
+      return {
+        title: lang === 'zh' ? '应用加载失败' : 'Application Failed to Load',
+        desc:
+          lang === 'zh'
+            ? '您的浏览器可能不支持运行此应用。请尝试使用最新版本的 Chrome、Firefox、Safari 或 Edge。'
+            : 'Your browser may not support running this app. Please try using the latest version of Chrome, Firefox, Safari, or Edge.',
+        button: lang === 'zh' ? '重新加载' : 'Reload',
+      };
+    })();
+    const fallback =
+      document.getElementById('root') ||
+      (() => {
+        const el = document.createElement('div');
+        el.id = 'root';
+        document.body.appendChild(el);
+        return el;
+      })();
+    fallback.innerHTML = `
     <div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; font-family: system-ui, -apple-system, sans-serif;">
       <div style="max-width: 400px; text-align: center;">
         <div style="font-size: 48px; margin-bottom: 16px;">😵</div>

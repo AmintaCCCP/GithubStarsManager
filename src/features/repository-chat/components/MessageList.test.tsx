@@ -35,27 +35,28 @@ const renderMessages = (
     onRetry?: () => void;
     onUpdateGitHubToken?: () => void;
   } = {},
-) => render(
-  <MessageList
-    repository={repository}
-    messages={options.messages ?? [answer()]}
-    toolEvents={[]}
-    evidenceById={{}}
-    feedbackById={{}}
-    language="zh"
-    isSending={false}
-    canRegenerate={options.canRegenerate ?? true}
-    errorMessage={options.errorMessage ?? null}
-    errorKind={options.errorKind ?? null}
-    onUpdateGitHubToken={options.onUpdateGitHubToken}
-    isAnswerCopyable={isAnswerCopyable}
-    onCopy={options.onCopy ?? vi.fn()}
-    onEdit={vi.fn()}
-    onRegenerate={vi.fn()}
-    onRetry={options.onRetry ?? vi.fn()}
-    onFeedback={vi.fn()}
-  />,
-);
+) =>
+  render(
+    <MessageList
+      repository={repository}
+      messages={options.messages ?? [answer()]}
+      toolEvents={[]}
+      evidenceById={{}}
+      feedbackById={{}}
+      language="zh"
+      isSending={false}
+      canRegenerate={options.canRegenerate ?? true}
+      errorMessage={options.errorMessage ?? null}
+      errorKind={options.errorKind ?? null}
+      onUpdateGitHubToken={options.onUpdateGitHubToken}
+      isAnswerCopyable={isAnswerCopyable}
+      onCopy={options.onCopy ?? vi.fn()}
+      onEdit={vi.fn()}
+      onRegenerate={vi.fn()}
+      onRetry={options.onRetry ?? vi.fn()}
+      onFeedback={vi.fn()}
+    />,
+  );
 
 describe('MessageList', () => {
   it('hides copy for answers rejected by the copyability rule', () => {
@@ -87,7 +88,9 @@ describe('MessageList', () => {
     expect(container.querySelector('pre code')).toHaveTextContent('const answer = 42;');
     expect(container.textContent).not.toContain('▍');
     expect(screen.getByText('已停止')).toBeInTheDocument();
-    expect(container.querySelector('.text-destructive.border-destructive\\/25')).not.toBeInTheDocument();
+    expect(
+      container.querySelector('.text-destructive.border-destructive\\/25'),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('复制回答'));
     expect(onCopy).toHaveBeenCalledWith(abortedMessage);
@@ -147,7 +150,9 @@ describe('MessageList', () => {
     });
 
     expect(container.querySelector('.text-destructive')).toBeInTheDocument();
-    expect(screen.getByText('GitHub Token 已过期或无效。请在通用设置中更新 Token 后重试。')).toBeInTheDocument();
+    expect(
+      screen.getByText('GitHub Token 已过期或无效。请在通用设置中更新 Token 后重试。'),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '更新 Token' }));
     expect(onUpdateGitHubToken).toHaveBeenCalledOnce();

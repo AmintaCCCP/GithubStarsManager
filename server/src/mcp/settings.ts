@@ -20,8 +20,7 @@ export function generateMcpToken(): string {
 export function getSettingRaw(key: string): string | null {
   const db = getDb();
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
-    | { value: string | null }
-    | undefined;
+    { value: string | null } | undefined;
   return row?.value ?? null;
 }
 

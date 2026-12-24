@@ -12,7 +12,11 @@ import { logger } from '../services/logger.js';
 
 const router = Router();
 
-function buildMcpEndpoints(req: Request): { streamableHttp: string; sse: string; messages: string } {
+function buildMcpEndpoints(req: Request): {
+  streamableHttp: string;
+  sse: string;
+  messages: string;
+} {
   const profileHeader = req.header('X-GSM-Profile')?.trim();
   const query =
     profileHeader && profileHeader !== 'default' && isValidProfileId(profileHeader)

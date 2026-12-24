@@ -5,25 +5,71 @@ import { BatchStarImportDialog } from './BatchStarImportDialog';
 
 const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
-  duplicateCount: 0, inputError: '', isResolving: false, isStarring: false, syncError: '',
-  isTranslating: false, translationError: '', translationsVisible: false, translations: {} as Record<string, string>,
-  preview: vi.fn(), toggleRow: vi.fn(), selectAll: vi.fn(), invertSelection: vi.fn(),
-  clearPreview: vi.fn(), starSelected: vi.fn(), toggleTranslations: vi.fn(),
-  history: [] as { text: string; generatedAt: number }[], historyError: false, record: vi.fn(() => true), edit: vi.fn(),
+  duplicateCount: 0,
+  inputError: '',
+  isResolving: false,
+  isStarring: false,
+  syncError: '',
+  isTranslating: false,
+  translationError: '',
+  translationsVisible: false,
+  translations: {} as Record<string, string>,
+  preview: vi.fn(),
+  toggleRow: vi.fn(),
+  selectAll: vi.fn(),
+  invertSelection: vi.fn(),
+  clearPreview: vi.fn(),
+  starSelected: vi.fn(),
+  toggleTranslations: vi.fn(),
+  history: [] as { text: string; generatedAt: number }[],
+  historyError: false,
+  record: vi.fn(() => true),
+  edit: vi.fn(),
   readmeShouldFail: false,
 }));
-vi.mock('../features/repositories/hooks/useBatchStarHistory', () => ({ useBatchStarHistory: () => mocks }));
-vi.mock('./ReadmeModal', () => ({ ReadmeModal: ({ repository, onClose }: { repository: { full_name: string }; onClose: () => void }) => {
-  if (mocks.readmeShouldFail) throw new Error('readme chunk failed');
-  return <div role="dialog" aria-label="README"><span>{repository.full_name}</span><button onClick={onClose}>Close README</button></div>;
-} }));
-vi.mock('../features/repositories/hooks/useBatchStarImport', () => ({ useBatchStarImport: () => mocks }));
-vi.mock('../i18n/useT', () => ({ useT: () => (key: string, params?: Record<string, unknown>) => `${key}${params?.name ? ` ${params.name}` : ''}` }));
+vi.mock('../features/repositories/hooks/useBatchStarHistory', () => ({
+  useBatchStarHistory: () => mocks,
+}));
+vi.mock('./ReadmeModal', () => ({
+  ReadmeModal: ({
+    repository,
+    onClose,
+  }: {
+    repository: { full_name: string };
+    onClose: () => void;
+  }) => {
+    if (mocks.readmeShouldFail) throw new Error('readme chunk failed');
+    return (
+      <div role="dialog" aria-label="README">
+        <span>{repository.full_name}</span>
+        <button onClick={onClose}>Close README</button>
+      </div>
+    );
+  },
+}));
+vi.mock('../features/repositories/hooks/useBatchStarImport', () => ({
+  useBatchStarImport: () => mocks,
+}));
+vi.mock('../i18n/useT', () => ({
+  useT: () => (key: string, params?: Record<string, unknown>) =>
+    `${key}${params?.name ? ` ${params.name}` : ''}`,
+}));
 
 const row = (overrides: Record<string, unknown> = {}) => ({
-  candidate: { repositoryFullName: 'owner/repo', originalValue: 'https://github.com/owner/repo', confidence: 'high' },
-  detail: { full_name: 'owner/repo', html_url: 'https://github.com/owner/repo', description: 'Example repository', language: 'TypeScript', stargazers_count: 10 },
-  status: 'ready', selected: true,
+  candidate: {
+    repositoryFullName: 'owner/repo',
+    originalValue: 'https://github.com/owner/repo',
+    confidence: 'high',
+  },
+  detail: {
+    full_name: 'owner/repo',
+    html_url: 'https://github.com/owner/repo',
+    description: 'Example repository',
+    language: 'TypeScript',
+    stargazers_count: 10,
+  },
+  status: 'ready',
+  selected: true,
   ...overrides,
 });
 
@@ -47,8 +93,14 @@ describe('BatchStarImportDialog', () => {
   it('previews pasted text without starring until the user confirms', async () => {
     const user = userEvent.setup();
     render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
-    expect(screen.getByRole('link', { name: 'batchStar.open-github owner/repo' })).toHaveAttribute('href', 'https://github.com/owner/repo');
-    await user.type(screen.getByRole('textbox', { name: 'batchStar.input-label' }), 'https://github.com/owner/repo');
+    expect(screen.getByRole('link', { name: 'batchStar.open-github owner/repo' })).toHaveAttribute(
+      'href',
+      'https://github.com/owner/repo',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'batchStar.input-label' }),
+      'https://github.com/owner/repo',
+    );
     await user.click(screen.getByRole('button', { name: 'batchStar.preview' }));
     expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/repo');
     expect(mocks.record).toHaveBeenCalledWith('https://github.com/owner/repo', undefined);
@@ -72,10 +124,22 @@ describe('BatchStarImportDialog', () => {
     const user = userEvent.setup();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mocks.readmeShouldFail = true;
-    mocks.rows = [row({
-      candidate: { repositoryFullName: 'broken/repo', originalValue: 'https://github.com/broken/repo', confidence: 'high' },
-      detail: { full_name: 'broken/repo', html_url: 'https://github.com/broken/repo', description: 'Broken', language: 'TypeScript', stargazers_count: 1 },
-    })];
+    mocks.rows = [
+      row({
+        candidate: {
+          repositoryFullName: 'broken/repo',
+          originalValue: 'https://github.com/broken/repo',
+          confidence: 'high',
+        },
+        detail: {
+          full_name: 'broken/repo',
+          html_url: 'https://github.com/broken/repo',
+          description: 'Broken',
+          language: 'TypeScript',
+          stargazers_count: 1,
+        },
+      }),
+    ];
     render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'batchStar.view-readme broken/repo' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('batchStar.readme-load-error');
@@ -131,7 +195,9 @@ describe('BatchStarImportDialog', () => {
   it('allows editing the repository selection', async () => {
     const user = userEvent.setup();
     render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
-    await user.click(screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' }),
+    );
     expect(mocks.toggleRow).toHaveBeenCalledWith(0);
   });
 
@@ -139,22 +205,44 @@ describe('BatchStarImportDialog', () => {
     mocks.rows = [
       row({ status: 'already-starred', selected: false }),
       row({
-        candidate: { repositoryFullName: 'other/repo', originalValue: 'https://github.com/other/repo', confidence: 'high' },
-        detail: { full_name: 'other/repo', html_url: 'https://github.com/other/repo', description: 'Other', language: 'Go', stargazers_count: 1 },
+        candidate: {
+          repositoryFullName: 'other/repo',
+          originalValue: 'https://github.com/other/repo',
+          confidence: 'high',
+        },
+        detail: {
+          full_name: 'other/repo',
+          html_url: 'https://github.com/other/repo',
+          description: 'Other',
+          language: 'Go',
+          stargazers_count: 1,
+        },
       }),
     ];
     render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
-    expect(screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'batchStar.select-repository other/repo' })).toBeEnabled();
-    expect(screen.getByRole('checkbox', { name: 'batchStar.select-repository other/repo' })).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'batchStar.select-repository other/repo' }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('checkbox', { name: 'batchStar.select-repository other/repo' }),
+    ).toBeChecked();
   });
 
   it('shows repositories starred in this batch as checked and disabled too', () => {
     mocks.rows = [row({ status: 'starred', selected: false })];
     render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
-    expect(screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' })).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('checkbox', { name: 'batchStar.select-repository owner/repo' }),
+    ).toBeChecked();
   });
 
   it('selects all and inverts the parsed repositories', async () => {
@@ -206,7 +294,9 @@ describe('BatchStarImportDialog', () => {
   it('reports a translation failure separately from star results', () => {
     mocks.translationError = 'Translation failed: 429';
     render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('batchStar.translation-failed: Translation failed: 429');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'batchStar.translation-failed: Translation failed: 429',
+    );
   });
 
   it('disables editing and closing while a Star batch is running', () => {
@@ -228,9 +318,13 @@ describe('BatchStarImportDialog', () => {
         requestKey="dl-1"
       />,
     );
-    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue('https://github.com/owner/repo');
+    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue(
+      'https://github.com/owner/repo',
+    );
     expect(mocks.preview).toHaveBeenCalledTimes(1);
-    expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/repo', { supersede: true });
+    expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/repo', {
+      supersede: true,
+    });
     expect(mocks.record).not.toHaveBeenCalled();
     expect(mocks.starSelected).not.toHaveBeenCalled();
   });
@@ -246,9 +340,13 @@ describe('BatchStarImportDialog', () => {
         requestKey="dl-1"
       />,
     );
-    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue('https://github.com/owner/first');
+    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue(
+      'https://github.com/owner/first',
+    );
     expect(mocks.preview).toHaveBeenCalledTimes(1);
-    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/first', { supersede: true });
+    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/first', {
+      supersede: true,
+    });
 
     // Re-rendering with the same requestKey must not re-trigger preview.
     rerender(
@@ -271,15 +369,20 @@ describe('BatchStarImportDialog', () => {
         requestKey="dl-2"
       />,
     );
-    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue('https://github.com/owner/second');
+    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue(
+      'https://github.com/owner/second',
+    );
     expect(mocks.preview).toHaveBeenCalledTimes(2);
-    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/second', { supersede: true });
+    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/second', {
+      supersede: true,
+    });
     expect(mocks.record).not.toHaveBeenCalled();
     expect(mocks.starSelected).not.toHaveBeenCalled();
   });
 
   it('populates textarea with multi-line Markdown content and triggers preview without recording history', () => {
-    const markdown = '## Picks\n- [React](https://github.com/facebook/react)\n- [Vue](https://github.com/vuejs/core)';
+    const markdown =
+      '## Picks\n- [React](https://github.com/facebook/react)\n- [Vue](https://github.com/vuejs/core)';
     render(
       <BatchStarImportDialog
         isOpen
@@ -320,6 +423,8 @@ describe('BatchStarImportDialog', () => {
       />,
     );
     expect(mocks.preview).toHaveBeenCalledTimes(1);
-    expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/queued', { supersede: true });
+    expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/queued', {
+      supersede: true,
+    });
   });
 });

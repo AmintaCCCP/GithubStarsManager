@@ -90,7 +90,8 @@ export function parseRetryAfterMs(value: string | null, now = Date.now()): numbe
     return Math.min(seconds * 1000, EMBEDDING_RATE_LIMIT_MAX_DELAY_MS);
   }
   const date = Date.parse(value);
-  if (Number.isFinite(date)) return Math.min(Math.max(0, date - now), EMBEDDING_RATE_LIMIT_MAX_DELAY_MS);
+  if (Number.isFinite(date))
+    return Math.min(Math.max(0, date - now), EMBEDDING_RATE_LIMIT_MAX_DELAY_MS);
   return undefined;
 }
 
@@ -103,10 +104,7 @@ export function parseRetryAfterMs(value: string | null, now = Date.now()): numbe
 export function rateLimitDelayMs(attempt: number, retryAfterMs?: number): number {
   const exponential = Math.min(2000 * 2 ** Math.max(0, attempt), 30_000);
   const jittered = Math.round(exponential * (0.75 + Math.random() * 0.5));
-  return Math.min(
-    Math.max(jittered, retryAfterMs ?? 0),
-    EMBEDDING_RATE_LIMIT_MAX_DELAY_MS,
-  );
+  return Math.min(Math.max(jittered, retryAfterMs ?? 0), EMBEDDING_RATE_LIMIT_MAX_DELAY_MS);
 }
 
 export function isRateLimitError(err: unknown): boolean {
@@ -143,7 +141,11 @@ export class EmbeddingClient {
    * 批量生成 embedding 向量
    * @param purpose 'document' 用于索引, 'query' 用于搜索查询
    */
-  async embed(texts: string[], purpose: 'document' | 'query' = 'document', signal?: AbortSignal): Promise<number[][]> {
+  async embed(
+    texts: string[],
+    purpose: 'document' | 'query' = 'document',
+    signal?: AbortSignal,
+  ): Promise<number[][]> {
     // 发送前清洗非法 Unicode 字符并限制单条长度，避免 400 invalid_json。
     // 正常文本清洗后保持不变，因此不会改变已索引向量的内容。
     const sanitized = texts.map((text) => sanitizeEmbeddingText(text));
@@ -178,7 +180,11 @@ export class EmbeddingClient {
     }
   }
 
-  private dispatch(texts: string[], purpose: 'document' | 'query', signal?: AbortSignal): Promise<number[][]> {
+  private dispatch(
+    texts: string[],
+    purpose: 'document' | 'query',
+    signal?: AbortSignal,
+  ): Promise<number[][]> {
     switch (this.config.apiType) {
       case 'openai':
       case 'openai-compatible':
@@ -284,7 +290,11 @@ export class EmbeddingClient {
   // Google Gemini
   // POST /v1beta/models/{model}:batchEmbedContents
   // ----------------------------------------------------------
-  private async embedGemini(texts: string[], purpose: 'document' | 'query' = 'document', signal?: AbortSignal): Promise<number[][]> {
+  private async embedGemini(
+    texts: string[],
+    purpose: 'document' | 'query' = 'document',
+    signal?: AbortSignal,
+  ): Promise<number[][]> {
     const baseUrl = this.config.baseUrl.replace(/\/+$/, '');
     const url = `${baseUrl}/v1beta/models/${this.config.model}:batchEmbedContents?key=${this.config.apiKey}`;
     const taskType = purpose === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT';
@@ -319,7 +329,11 @@ export class EmbeddingClient {
   // Cohere
   // POST /v1/embed
   // ----------------------------------------------------------
-  private async embedCohere(texts: string[], purpose: 'document' | 'query' = 'document', signal?: AbortSignal): Promise<number[][]> {
+  private async embedCohere(
+    texts: string[],
+    purpose: 'document' | 'query' = 'document',
+    signal?: AbortSignal,
+  ): Promise<number[][]> {
     const url = `${this.config.baseUrl.replace(/\/+$/, '')}/v1/embed`;
 
     const response = await fetch(url, {
@@ -400,7 +414,11 @@ export class VectorSearchService {
     this.authToken = config.authToken;
   }
 
-  private async request<T>(path: string, options: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+  private async request<T>(
+    path: string,
+    options: RequestInit = {},
+    signal?: AbortSignal,
+  ): Promise<T> {
     const url = `${this.workerUrl}${path}`;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -426,10 +444,14 @@ export class VectorSearchService {
    * 批量 upsert 向量到 Vectorize
    */
   async upsert(vectors: VectorizeVector[], signal?: AbortSignal): Promise<{ upserted: number }> {
-    return this.request<{ upserted: number }>('/upsert', {
-      method: 'POST',
-      body: JSON.stringify({ vectors }),
-    }, signal);
+    return this.request<{ upserted: number }>(
+      '/upsert',
+      {
+        method: 'POST',
+        body: JSON.stringify({ vectors }),
+      },
+      signal,
+    );
   }
 
   /**
@@ -441,10 +463,14 @@ export class VectorSearchService {
     signal?: AbortSignal,
   ): Promise<VectorQueryResult[]> {
     const { topK = 20, threshold = 0.35 } = options;
-    const result = await this.request<{ matches: VectorQueryResult[] }>('/query', {
-      method: 'POST',
-      body: JSON.stringify({ vector, topK, threshold }),
-    }, signal);
+    const result = await this.request<{ matches: VectorQueryResult[] }>(
+      '/query',
+      {
+        method: 'POST',
+        body: JSON.stringify({ vector, topK, threshold }),
+      },
+      signal,
+    );
     return result.matches;
   }
 
@@ -452,20 +478,28 @@ export class VectorSearchService {
    * 删除指定 ID 的向量
    */
   async delete(ids: string[], signal?: AbortSignal): Promise<{ deleted: number }> {
-    return this.request<{ deleted: number }>('/delete', {
-      method: 'POST',
-      body: JSON.stringify({ ids }),
-    }, signal);
+    return this.request<{ deleted: number }>(
+      '/delete',
+      {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      },
+      signal,
+    );
   }
 
   /**
    * 清理不在 keepIds 列表中的向量（删除已 unstar 的仓库）
    */
   async cleanup(keepIds: string[], signal?: AbortSignal): Promise<{ deleted: number }> {
-    return this.request<{ deleted: number }>('/cleanup', {
-      method: 'POST',
-      body: JSON.stringify({ keepIds }),
-    }, signal);
+    return this.request<{ deleted: number }>(
+      '/cleanup',
+      {
+        method: 'POST',
+        body: JSON.stringify({ keepIds }),
+      },
+      signal,
+    );
   }
 
   /**
@@ -478,7 +512,12 @@ export class VectorSearchService {
   /**
    * 测试 Worker 连通性
    */
-  async testConnection(): Promise<{ success: boolean; vectorCount: number; dimensions: number; error?: string }> {
+  async testConnection(): Promise<{
+    success: boolean;
+    vectorCount: number;
+    dimensions: number;
+    error?: string;
+  }> {
     try {
       const status = await this.getStatus();
       return {
@@ -514,7 +553,11 @@ export const EMBEDDING_FORMAT_VERSION = 3;
  * @param readmeContent README 内容（可选）
  * @param maxChars README 最大字符数，默认 6000
  */
-export function buildEmbeddingText(repo: Repository, readmeContent?: string, maxChars = 6000): string {
+export function buildEmbeddingText(
+  repo: Repository,
+  readmeContent?: string,
+  maxChars = 6000,
+): string {
   const parts: string[] = [];
 
   // 结构化字段标签，帮助 embedding 模型理解字段角色和权重
@@ -532,11 +575,9 @@ export function buildEmbeddingText(repo: Repository, readmeContent?: string, max
   if (aiSummary) parts.push(`Summary: ${aiSummary}`);
 
   // 合并 topics 和 tags，去重
-  const allTopics = [...new Set([
-    ...(repo.topics || []),
-    ...(repo.ai_tags || []),
-    ...(repo.custom_tags || []),
-  ])];
+  const allTopics = [
+    ...new Set([...(repo.topics || []), ...(repo.ai_tags || []), ...(repo.custom_tags || [])]),
+  ];
   if (allTopics.length > 0) parts.push(`Topics: ${allTopics.join(', ')}`);
 
   if (repo.language) parts.push(`Language: ${repo.language}`);
@@ -573,18 +614,27 @@ export function buildEmbeddingText(repo: Repository, readmeContent?: string, max
  * 该模块与 `VectorSearchSettings.tsx` 的 `unindexedCount` / `attemptedCount` 谓词
  * 必须保持一致，故统一抽取为可选导出供复用，避免三处副本分别漂移。
  */
-export function needsReindex(repo: Pick<Repository, 'last_edited' | 'analyzed_at' | 'license' | 'vector_indexed_at' | 'vector_indexed_license'>, formatVersionChanged: boolean): boolean {
+export function needsReindex(
+  repo: Pick<
+    Repository,
+    'last_edited' | 'analyzed_at' | 'license' | 'vector_indexed_at' | 'vector_indexed_license'
+  >,
+  formatVersionChanged: boolean,
+): boolean {
   if (!repo.vector_indexed_at) return true; // 从未索引
   if (formatVersionChanged) return true; // 格式版本升级，需要重新索引
   // 取 last_edited 与 analyzed_at 中较新者作为内容时间，更新后需要重新索引
-  const contentTime = [repo.last_edited, repo.analyzed_at]
-    .filter((t): t is string => !!t)
-    .sort()
-    .pop() || '';
+  const contentTime =
+    [repo.last_edited, repo.analyzed_at]
+      .filter((t): t is string => !!t)
+      .sort()
+      .pop() || '';
   if (contentTime > repo.vector_indexed_at) return true;
   // license 变化（归一化后比对）：GitHub 同步可能仅更新 license 而 last_edited 不变，
   // 此时向量元数据与嵌入文本中的 License 字段会过时，故需重新索引。
-  return normalizeLicense(repo.vector_indexed_license ?? null) !== normalizeLicense(repo.license ?? null);
+  return (
+    normalizeLicense(repo.vector_indexed_license ?? null) !== normalizeLicense(repo.license ?? null)
+  );
 }
 
 /**
@@ -600,7 +650,8 @@ export function selectIndexableRepos(
   if (options.incremental) {
     // 嵌入文本格式版本变化时，强制重新索引所有向量以避免混合格式
     // 缺失版本号视为 v1（旧格式），仍需触发升级
-    const formatVersionChanged = (options.formatVersion ?? 1) < (options.currentFormatVersion ?? EMBEDDING_FORMAT_VERSION);
+    const formatVersionChanged =
+      (options.formatVersion ?? 1) < (options.currentFormatVersion ?? EMBEDDING_FORMAT_VERSION);
     indexable = indexable.filter((r) => needsReindex(r, formatVersionChanged));
   }
   const seenRepoIds = new Set<number>();
@@ -679,7 +730,7 @@ export async function embedWithFallback(
   texts: string[],
   embeddingClient: EmbeddingClient,
   signal: AbortSignal | undefined,
-  retryMaxChars: number
+  retryMaxChars: number,
 ): Promise<(number[] | null)[]> {
   const results: (number[] | null)[] = new Array(texts.length).fill(null);
   if (texts.length === 0) return results;
@@ -689,7 +740,9 @@ export async function embedWithFallback(
     if (Array.isArray(vectors) && vectors.length >= slice.length) {
       return vectors.slice(0, slice.length);
     }
-    throw new Error(`Embedding API returned ${vectors?.length ?? 0} vectors for ${slice.length} texts`);
+    throw new Error(
+      `Embedding API returned ${vectors?.length ?? 0} vectors for ${slice.length} texts`,
+    );
   };
 
   const embedSingleWithTruncation = async (original: string): Promise<number[] | null> => {
@@ -771,7 +824,10 @@ export async function indexAllRepos(
     onProgress?: (progress: IndexProgress) => void;
     signal?: AbortSignal;
     readmeFetcher?: (owner: string, repo: string, signal?: AbortSignal) => Promise<string>;
-    readmeBatchFetcher?: (fullNames: string[], signal?: AbortSignal) => Promise<Map<string, string>>;
+    readmeBatchFetcher?: (
+      fullNames: string[],
+      signal?: AbortSignal,
+    ) => Promise<Map<string, string>>;
     indexMode?: 'description' | 'readme';
     readmeMaxChars?: number;
     incremental?: boolean;
@@ -782,8 +838,14 @@ export async function indexAllRepos(
     formatVersion?: number;
     /** 最新格式版本号（EMBEDDING_FORMAT_VERSION） */
     currentFormatVersion?: number;
-  } = {}
-): Promise<{ indexed: number; skipped: number; errors: number; error?: string; indexedRepoIds: number[] }> {
+  } = {},
+): Promise<{
+  indexed: number;
+  skipped: number;
+  errors: number;
+  error?: string;
+  indexedRepoIds: number[];
+}> {
   const {
     batchSize = 32,
     onProgress,
@@ -799,11 +861,16 @@ export async function indexAllRepos(
   if (!Number.isInteger(batchSize) || batchSize <= 0) {
     throw new Error('batchSize must be a positive integer');
   }
-  const embedConcurrency = Number.isInteger(options.embedConcurrency) && (options.embedConcurrency ?? 0) > 0
-    ? Math.min(options.embedConcurrency as number, 8)
-    : 1;
+  const embedConcurrency =
+    Number.isInteger(options.embedConcurrency) && (options.embedConcurrency ?? 0) > 0
+      ? Math.min(options.embedConcurrency as number, 8)
+      : 1;
 
-  const indexable = selectIndexableRepos(repos, { incremental, formatVersion: options.formatVersion, currentFormatVersion: options.currentFormatVersion });
+  const indexable = selectIndexableRepos(repos, {
+    incremental,
+    formatVersion: options.formatVersion,
+    currentFormatVersion: options.currentFormatVersion,
+  });
   let indexed = 0;
   let errors = 0;
   let lastError = '';
@@ -815,10 +882,9 @@ export async function indexAllRepos(
   let uploadStarted = false;
   let readmeFetchChain: Promise<void> = Promise.resolve();
 
-  const isAbortReason = (err: unknown): boolean => (
-    Boolean(signal?.aborted)
-    || (err instanceof Error && (err.name === 'AbortError' || err.message === 'Aborted'))
-  );
+  const isAbortReason = (err: unknown): boolean =>
+    Boolean(signal?.aborted) ||
+    (err instanceof Error && (err.name === 'AbortError' || err.message === 'Aborted'));
 
   const fetchBatchReadmes = async (batch: Repository[]): Promise<Map<string, string>> => {
     if (!shouldFetchReadme || batch.length === 0) {
@@ -828,7 +894,10 @@ export async function indexAllRepos(
 
     if (readmeBatchFetcher) {
       try {
-        const fetched = await readmeBatchFetcher(batch.map((repo) => repo.full_name), signal);
+        const fetched = await readmeBatchFetcher(
+          batch.map((repo) => repo.full_name),
+          signal,
+        );
         if (signal?.aborted) throw new Error('Aborted');
         return fetched;
       } catch (err) {
@@ -889,9 +958,11 @@ export async function indexAllRepos(
       if (!uploadStarted) {
         onProgress?.({ phase: 'readme', done: fetchedReadmes, total: indexable.length });
       }
-      texts = batch.map(repo => buildEmbeddingText(repo, batchReadmes.get(repo.full_name), readmeMaxChars));
+      texts = batch.map((repo) =>
+        buildEmbeddingText(repo, batchReadmes.get(repo.full_name), readmeMaxChars),
+      );
     } else {
-      texts = batch.map(repo => buildEmbeddingText(repo, undefined, readmeMaxChars));
+      texts = batch.map((repo) => buildEmbeddingText(repo, undefined, readmeMaxChars));
     }
 
     try {
@@ -930,9 +1001,10 @@ export async function indexAllRepos(
         uploadStarted = true;
         onProgress?.({ phase: 'uploading', done: completedBatches + 1, total: totalBatches });
         const upsertResult = await vectorService.upsert(vectorizeVectors, signal);
-        const upsertedCount = typeof upsertResult?.upserted === 'number'
-          ? Math.min(upsertResult.upserted, vectorizeVectors.length)
-          : vectorizeVectors.length;
+        const upsertedCount =
+          typeof upsertResult?.upserted === 'number'
+            ? Math.min(upsertResult.upserted, vectorizeVectors.length)
+            : vectorizeVectors.length;
         indexed += upsertedCount;
         // 仅标记确认 upserted 的 repo（按顺序）
         for (let j = 0; j < upsertedCount; j++) {
@@ -998,5 +1070,11 @@ export async function indexAllRepos(
       : `Indexing paused by rate limit; ${unattempted} repo(s) not sent`;
   }
 
-  return { indexed, skipped: repos.length - indexable.length, errors, error: lastError || undefined, indexedRepoIds };
+  return {
+    indexed,
+    skipped: repos.length - indexable.length,
+    errors,
+    error: lastError || undefined,
+    indexedRepoIds,
+  };
 }

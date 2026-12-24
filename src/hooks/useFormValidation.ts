@@ -16,7 +16,10 @@ export interface FormValidationResult<TField extends string> {
   hasErrors: boolean;
   registerField: (field: TField) => (element: HTMLElement | null) => void;
   setFieldError: (field: TField, message: string, options?: SetFieldErrorOptions) => void;
-  setFieldErrors: (nextErrors: FieldErrors<TField>, options?: SetFieldErrorsOptions<TField>) => void;
+  setFieldErrors: (
+    nextErrors: FieldErrors<TField>,
+    options?: SetFieldErrorsOptions<TField>,
+  ) => void;
   clearError: (field: TField) => void;
   clearAllErrors: () => void;
   focusField: (field: TField) => void;
@@ -50,49 +53,51 @@ export function useFormValidation<TField extends string = string>(): FormValidat
     }
   }, []);
 
-  const focusFirstError = useCallback((
-    targetErrors: FieldErrors<TField> = errors,
-    fieldOrder?: readonly TField[],
-  ) => {
-    const orderedKeys: TField[] = fieldOrder
-      ? [...fieldOrder, ...(Object.keys(targetErrors) as TField[]).filter((key) => !fieldOrder.includes(key))]
-      : (Object.keys(targetErrors) as TField[]);
+  const focusFirstError = useCallback(
+    (targetErrors: FieldErrors<TField> = errors, fieldOrder?: readonly TField[]) => {
+      const orderedKeys: TField[] = fieldOrder
+        ? [
+            ...fieldOrder,
+            ...(Object.keys(targetErrors) as TField[]).filter((key) => !fieldOrder.includes(key)),
+          ]
+        : (Object.keys(targetErrors) as TField[]);
 
-    for (const key of orderedKeys) {
-      if (targetErrors[key]) {
-        focusField(key);
-        return;
+      for (const key of orderedKeys) {
+        if (targetErrors[key]) {
+          focusField(key);
+          return;
+        }
       }
-    }
-  }, [errors, focusField]);
+    },
+    [errors, focusField],
+  );
 
-  const setFieldError = useCallback((
-    field: TField,
-    message: string,
-    options: SetFieldErrorOptions = {},
-  ) => {
-    setErrors((prev) => (prev[field] === message ? prev : { ...prev, [field]: message }));
-    if (options.focus !== false) {
-      focusField(field);
-    }
-  }, [focusField]);
-
-  const setFieldErrors = useCallback((
-    nextErrors: FieldErrors<TField>,
-    options: SetFieldErrorsOptions<TField> = {},
-  ) => {
-    const cleaned: FieldErrors<TField> = {};
-    for (const key of Object.keys(nextErrors) as TField[]) {
-      const value = nextErrors[key];
-      if (value) {
-        cleaned[key] = value;
+  const setFieldError = useCallback(
+    (field: TField, message: string, options: SetFieldErrorOptions = {}) => {
+      setErrors((prev) => (prev[field] === message ? prev : { ...prev, [field]: message }));
+      if (options.focus !== false) {
+        focusField(field);
       }
-    }
-    setErrors(cleaned);
-    if (options.focusFirst !== false) {
-      focusFirstError(cleaned, options.fieldOrder);
-    }
-  }, [focusFirstError]);
+    },
+    [focusField],
+  );
+
+  const setFieldErrors = useCallback(
+    (nextErrors: FieldErrors<TField>, options: SetFieldErrorsOptions<TField> = {}) => {
+      const cleaned: FieldErrors<TField> = {};
+      for (const key of Object.keys(nextErrors) as TField[]) {
+        const value = nextErrors[key];
+        if (value) {
+          cleaned[key] = value;
+        }
+      }
+      setErrors(cleaned);
+      if (options.focusFirst !== false) {
+        focusFirstError(cleaned, options.fieldOrder);
+      }
+    },
+    [focusFirstError],
+  );
 
   const clearError = useCallback((field: TField) => {
     setErrors((prev) => {

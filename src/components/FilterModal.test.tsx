@@ -48,12 +48,7 @@ const renderModal = (props: Partial<Parameters<typeof FilterModal>[0]> = {}) => 
   const onSave = vi.fn();
   render(
     <TooltipProvider>
-      <FilterModal
-        isOpen
-        onClose={onClose}
-        onSave={onSave}
-        {...props}
-      />
+      <FilterModal isOpen onClose={onClose} onSave={onSave} {...props} />
     </TooltipProvider>,
   );
   return { onClose, onSave };
@@ -62,8 +57,14 @@ const renderModal = (props: Partial<Parameters<typeof FilterModal>[0]> = {}) => 
 describe('FilterModal tabs', () => {
   it('defaults to the assets tab with rule counts for new and edited filters', async () => {
     const { onSave } = renderModal();
-    expect(screen.getByRole('tab', { name: '资产过滤 · 0' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: '仓库过滤 · 0' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tab', { name: '资产过滤 · 0' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('tab', { name: '仓库过滤 · 0' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -78,7 +79,10 @@ describe('FilterModal tabs', () => {
     };
     renderModal({ filter });
 
-    expect(screen.getByRole('tab', { name: '资产过滤 · 3' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '资产过滤 · 3' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     expect(screen.getByRole('tab', { name: '仓库过滤 · 2' })).toBeInTheDocument();
   });
 
@@ -118,11 +122,19 @@ describe('FilterModal tabs', () => {
     // 编辑对象变化时重置：总是回到「资产过滤」并回显当前值
     rerender(
       <TooltipProvider>
-        <FilterModal isOpen onClose={vi.fn()} onSave={vi.fn()} filter={{ ...filter, name: 'Renamed' }} />
+        <FilterModal
+          isOpen
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          filter={{ ...filter, name: 'Renamed' }}
+        />
       </TooltipProvider>,
     );
 
-    expect(screen.getByRole('tab', { name: '资产过滤 · 1' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '资产过滤 · 1' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     expect(screen.getByLabelText('过滤器名称')).toHaveValue('Renamed');
     expect(screen.getByText('setup')).toBeInTheDocument();
   });
@@ -153,13 +165,15 @@ describe('FilterModal save rules', () => {
     await user.click(screen.getByRole('button', { name: '创建' }));
 
     await waitFor(() => {
-      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-        name: 'Beta only',
-        keywords: [],
-        excludeKeywords: [],
-        includeRepos: ['owner/repo'],
-        alwaysExcludeRepos: [],
-      }));
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Beta only',
+          keywords: [],
+          excludeKeywords: [],
+          includeRepos: ['owner/repo'],
+          alwaysExcludeRepos: [],
+        }),
+      );
     });
   });
 
@@ -174,18 +188,25 @@ describe('FilterModal save rules', () => {
     await user.click(screen.getByRole('button', { name: '创建' }));
 
     await waitFor(() => {
-      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-        keywords: [],
-        excludeKeywords: ['setup'],
-        includeRepos: [],
-        alwaysExcludeRepos: [],
-      }));
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          keywords: [],
+          excludeKeywords: ['setup'],
+          includeRepos: [],
+          alwaysExcludeRepos: [],
+        }),
+      );
     });
   });
 
   it('keeps the filter id when saving an edited filter', async () => {
     const user = userEvent.setup();
-    const filter: AssetFilter = { id: 'f1', name: 'Old', keywords: ['old'], alwaysExcludeRepos: [] };
+    const filter: AssetFilter = {
+      id: 'f1',
+      name: 'Old',
+      keywords: ['old'],
+      alwaysExcludeRepos: [],
+    };
     const { onSave } = renderModal({ filter });
 
     await user.type(screen.getByLabelText('包含关键词（可选）'), 'new');
@@ -193,11 +214,13 @@ describe('FilterModal save rules', () => {
     await user.click(screen.getByRole('button', { name: '保存' }));
 
     await waitFor(() => {
-      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-        id: 'f1',
-        keywords: ['old', 'new'],
-        alwaysExcludeRepos: [],
-      }));
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'f1',
+          keywords: ['old', 'new'],
+          alwaysExcludeRepos: [],
+        }),
+      );
     });
   });
 });

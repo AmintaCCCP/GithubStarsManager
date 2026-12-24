@@ -12,7 +12,14 @@ export function normalizeExternalFeedKind(value: unknown): ExternalFeedKind | un
 export function normalizeDiscoveryFeedUrl(input: string): string | null {
   try {
     const url = new URL(input.trim());
-    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password || input.length > 2048) return null;
+    if (
+      url.protocol !== 'https:' ||
+      !url.hostname ||
+      url.username ||
+      url.password ||
+      input.length > 2048
+    )
+      return null;
     url.hash = '';
     return url.href;
   } catch {
@@ -56,8 +63,14 @@ export function normalizeExternalDiscoveryChannels(input: unknown): DiscoveryCha
 }
 
 export function parseDiscoveryFeedRepositories(input: unknown): string[] {
-  if (!input || typeof input !== 'object' || !Array.isArray((input as { repositories?: unknown }).repositories)) {
-    throw new Error('Invalid feed format: expected { "repositories": ["https://github.com/owner/repo"] }');
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !Array.isArray((input as { repositories?: unknown }).repositories)
+  ) {
+    throw new Error(
+      'Invalid feed format: expected { "repositories": ["https://github.com/owner/repo"] }',
+    );
   }
   const repositories = (input as { repositories: unknown[] }).repositories;
   if (repositories.length > 30) throw new Error('Feed contains more than 30 repositories');
@@ -67,11 +80,12 @@ export function parseDiscoveryFeedRepositories(input: unknown): string[] {
     let fullName = value.trim();
     if (fullName.startsWith('https://github.com/')) {
       const url = new URL(fullName);
-      if (url.hostname !== 'github.com' || url.search || url.hash) throw new Error('Feed contains an invalid repository link');
+      if (url.hostname !== 'github.com' || url.search || url.hash)
+        throw new Error('Feed contains an invalid repository link');
       fullName = url.pathname.replace(/^\//, '').replace(/\/$/, '');
     }
     const parts = fullName.split('/');
-    if (parts.length !== 2 || !parts.every(part => REPOSITORY_NAME.test(part))) {
+    if (parts.length !== 2 || !parts.every((part) => REPOSITORY_NAME.test(part))) {
       throw new Error('Feed contains an invalid repository link');
     }
     if (!names.has(fullName.toLowerCase())) names.set(fullName.toLowerCase(), fullName);

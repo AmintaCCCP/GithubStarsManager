@@ -71,7 +71,8 @@ describe('parseDeepLinkUrl (add-repo)', () => {
       'vuejs/core',
     );
     assert.equal(
-      parseDeepLinkUrl('github-stars-manager://add-repo?repo=&url=sveltejs/svelte').repositoryFullName,
+      parseDeepLinkUrl('github-stars-manager://add-repo?repo=&url=sveltejs/svelte')
+        .repositoryFullName,
       'sveltejs/svelte',
     );
     assert.deepEqual(parseDeepLinkUrl('github-stars-manager://add-repo'), {
@@ -135,10 +136,22 @@ describe('parseDeepLinkUrl (add-repo)', () => {
 
     for (const input of invalidInputs) {
       const url = `github-stars-manager://add-repo?repo=${encodeURIComponent(input)}`;
-      assert.deepEqual(parseDeepLinkUrl(url), { ok: false, errorCode: 'invalid-repo' }, `expected invalid-repo for ${input}`);
+      assert.deepEqual(
+        parseDeepLinkUrl(url),
+        { ok: false, errorCode: 'invalid-repo' },
+        `expected invalid-repo for ${input}`,
+      );
     }
 
-    for (const reserved of ['settings', 'Explore', 'TOPICS', 'marketplace', 'sitemap', 'orgs', 'customer-stories']) {
+    for (const reserved of [
+      'settings',
+      'Explore',
+      'TOPICS',
+      'marketplace',
+      'sitemap',
+      'orgs',
+      'customer-stories',
+    ]) {
       assert.ok(RESERVED_GITHUB_ROOTS.has(reserved.toLowerCase()));
       const url = `github-stars-manager://add-repo?repo=${encodeURIComponent(`https://github.com/${reserved}/something`)}`;
       assert.deepEqual(parseDeepLinkUrl(url), { ok: false, errorCode: 'invalid-repo' });
@@ -148,12 +161,16 @@ describe('parseDeepLinkUrl (add-repo)', () => {
   it('parses star parameter aliases and rejects invalid values', () => {
     for (const key of ['star', 'starred', 'addStar', 'autoStar']) {
       for (const truthy of ['true', 'TRUE', '1', 'yes', 'y', 'on', ' Yes ']) {
-        const parsed = parseDeepLinkUrl(`github-stars-manager://add-repo?repo=a/b&${key}=${encodeURIComponent(truthy)}`);
+        const parsed = parseDeepLinkUrl(
+          `github-stars-manager://add-repo?repo=a/b&${key}=${encodeURIComponent(truthy)}`,
+        );
         assert.equal(parsed.ok, true);
         assert.equal(parsed.star, true);
       }
       for (const falsy of ['', 'false', 'FALSE', '0', 'no', 'n', 'off', ' Off ']) {
-        const parsed = parseDeepLinkUrl(`github-stars-manager://add-repo?repo=a/b&${key}=${encodeURIComponent(falsy)}`);
+        const parsed = parseDeepLinkUrl(
+          `github-stars-manager://add-repo?repo=a/b&${key}=${encodeURIComponent(falsy)}`,
+        );
         assert.equal(parsed.ok, true);
         assert.equal(parsed.star, false);
       }
@@ -173,8 +190,17 @@ describe('parseDeepLinkUrl (add-repo)', () => {
 
 describe('parseDeepLinkUrl (batch-star)', () => {
   it('supports batch-star and all action/content aliases while preserving multi-line markdown', () => {
-    const markdown = '\n# 推荐项目\n- https://github.com/facebook/react\n- https://github.com/vuejs/core\n';
-    for (const action of ['batch-star', 'import-text', 'import-article', 'article', 'batch', 'import', 'BATCH-STAR']) {
+    const markdown =
+      '\n# 推荐项目\n- https://github.com/facebook/react\n- https://github.com/vuejs/core\n';
+    for (const action of [
+      'batch-star',
+      'import-text',
+      'import-article',
+      'article',
+      'batch',
+      'import',
+      'BATCH-STAR',
+    ]) {
       const url = `github-stars-manager://${action}?content=${encodeURIComponent(markdown)}`;
       const parsed = parseDeepLinkUrl(url);
       assert.deepEqual(parsed, {
@@ -194,7 +220,19 @@ describe('parseDeepLinkUrl (batch-star)', () => {
       });
     }
 
-    for (const enc of ['', 'plain', 'text', 'txt', 'utf8', 'UTF-8', 'markdown', 'MD', 'html', 'raw', 'urlencoded']) {
+    for (const enc of [
+      '',
+      'plain',
+      'text',
+      'txt',
+      'utf8',
+      'UTF-8',
+      'markdown',
+      'MD',
+      'html',
+      'raw',
+      'urlencoded',
+    ]) {
       const url = `github-stars-manager://batch-star?content=${encodeURIComponent(markdown)}&encoding=${encodeURIComponent(enc)}`;
       assert.deepEqual(parseDeepLinkUrl(url), {
         ok: true,
@@ -232,12 +270,15 @@ describe('parseDeepLinkUrl (batch-star)', () => {
   });
 
   it('decodes UTF-8 base64 and base64url content accurately (including unencoded plus signs and trailing +)', () => {
-    const markdown = '## 每日精选 🚀\nhttps://github.com/vercel/next.js\nhttps://github.com/tailwindlabs/tailwindcss\n';
+    const markdown =
+      '## 每日精选 🚀\nhttps://github.com/vercel/next.js\nhttps://github.com/tailwindlabs/tailwindcss\n';
     const b64 = Buffer.from(markdown, 'utf8').toString('base64');
     const b64Url = Buffer.from(markdown, 'utf8').toString('base64url');
 
     assert.deepEqual(
-      parseDeepLinkUrl(`github-stars-manager://batch-star?content=${encodeURIComponent(b64)}&encoding=base64`),
+      parseDeepLinkUrl(
+        `github-stars-manager://batch-star?content=${encodeURIComponent(b64)}&encoding=base64`,
+      ),
       { ok: true, action: 'batch-star', content: markdown },
     );
     assert.deepEqual(
@@ -245,7 +286,9 @@ describe('parseDeepLinkUrl (batch-star)', () => {
       { ok: true, action: 'batch-star', content: markdown },
     );
     assert.deepEqual(
-      parseDeepLinkUrl(`github-stars-manager://batch-star?content=${encodeURIComponent(b64Url)}&encoding=base64url`),
+      parseDeepLinkUrl(
+        `github-stars-manager://batch-star?content=${encodeURIComponent(b64Url)}&encoding=base64url`,
+      ),
       { ok: true, action: 'batch-star', content: markdown },
     );
 
@@ -296,7 +339,9 @@ describe('parseDeepLinkUrl (batch-star)', () => {
 
     const whitespaceB64 = Buffer.from('   \n\t  ', 'utf8').toString('base64');
     assert.deepEqual(
-      parseDeepLinkUrl(`github-stars-manager://batch-star?content=${encodeURIComponent(whitespaceB64)}&encoding=base64`),
+      parseDeepLinkUrl(
+        `github-stars-manager://batch-star?content=${encodeURIComponent(whitespaceB64)}&encoding=base64`,
+      ),
       { ok: false, errorCode: 'missing-content' },
     );
   });
@@ -307,7 +352,9 @@ describe('parseDeepLinkUrl (batch-star)', () => {
       { ok: false, errorCode: 'invalid-content' },
     );
     assert.deepEqual(
-      parseDeepLinkUrl('github-stars-manager://batch-star?content=not!valid!base64&encoding=base64'),
+      parseDeepLinkUrl(
+        'github-stars-manager://batch-star?content=not!valid!base64&encoding=base64',
+      ),
       { ok: false, errorCode: 'invalid-content' },
     );
     assert.deepEqual(
@@ -329,7 +376,9 @@ describe('parseDeepLinkUrl (batch-star)', () => {
 
     const oversizedB64 = Buffer.from(oversizedPlain, 'utf8').toString('base64');
     assert.deepEqual(
-      parseDeepLinkUrl(`github-stars-manager://batch-star?content=${encodeURIComponent(oversizedB64)}&encoding=base64`),
+      parseDeepLinkUrl(
+        `github-stars-manager://batch-star?content=${encodeURIComponent(oversizedB64)}&encoding=base64`,
+      ),
       { ok: false, errorCode: 'content-too-large' },
     );
 
@@ -380,7 +429,11 @@ describe('registerProtocolClient', () => {
     assert.equal(
       registerProtocolClient({
         app: mockApp,
-        processObj: { defaultApp: true, argv: ['electron', 'electron/main.js'], execPath: '/bin/electron' },
+        processObj: {
+          defaultApp: true,
+          argv: ['electron', 'electron/main.js'],
+          execPath: '/bin/electron',
+        },
         pathModule: path,
       }),
       true,

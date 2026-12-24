@@ -12,8 +12,14 @@ const {
 
 describe('xAuthStorage path helper', () => {
   it('nests x-auth.enc under userDataPath for default and scopes secondary profiles', () => {
-    assert.equal(getXAuthPath('/mock/user/data', path), path.join('/mock/user/data', X_AUTH_FILENAME));
-    assert.equal(getXAuthPath('/mock/user/data', path, 'default'), path.join('/mock/user/data', X_AUTH_FILENAME));
+    assert.equal(
+      getXAuthPath('/mock/user/data', path),
+      path.join('/mock/user/data', X_AUTH_FILENAME),
+    );
+    assert.equal(
+      getXAuthPath('/mock/user/data', path, 'default'),
+      path.join('/mock/user/data', X_AUTH_FILENAME),
+    );
     assert.equal(
       getXAuthPath('/mock/user/data', path, 'p_work_1'),
       path.join('/mock/user/data', 'profiles', 'p_work_1', X_AUTH_FILENAME),
@@ -40,7 +46,12 @@ describe('xAuthStorage save, load, clear', () => {
         return str.slice(4);
       },
     };
-    const ctx = { fs: fakeFs, pathModule: path, userDataPath: '/test/data', safeStorage: fakeSafeStorage };
+    const ctx = {
+      fs: fakeFs,
+      pathModule: path,
+      userDataPath: '/test/data',
+      safeStorage: fakeSafeStorage,
+    };
 
     // Initial load: missing file yields null
     assert.equal(loadEncryptedXAuth(ctx), null);
@@ -70,7 +81,12 @@ describe('xAuthStorage save, load, clear', () => {
     const fakeSafeStorage = {
       isEncryptionAvailable: () => false,
     };
-    const ctx = { fs: fakeFs, pathModule: path, userDataPath: '/test/data', safeStorage: fakeSafeStorage };
+    const ctx = {
+      fs: fakeFs,
+      pathModule: path,
+      userDataPath: '/test/data',
+      safeStorage: fakeSafeStorage,
+    };
 
     const saveRes = saveEncryptedXAuth(ctx, { authToken: 'my_auth', ct0: 'my_ct0' });
     assert.equal(saveRes.success, false);
@@ -111,7 +127,12 @@ describe('xAuthStorage save, load, clear', () => {
       isEncryptionAvailable: () => true,
       encryptString: (str) => Buffer.from(str),
     };
-    const ctx = { fs: fakeFs, pathModule: path, userDataPath: '/test/data', safeStorage: fakeSafeStorage };
+    const ctx = {
+      fs: fakeFs,
+      pathModule: path,
+      userDataPath: '/test/data',
+      safeStorage: fakeSafeStorage,
+    };
 
     // Oversized token
     const longToken = 'a'.repeat(513);
@@ -120,7 +141,10 @@ describe('xAuthStorage save, load, clear', () => {
     assert.equal(resOversized.error, 'invalid auth cookies');
 
     // Invalid characters (e.g. newline or control chars)
-    const resInvalidChar = saveEncryptedXAuth(ctx, { authToken: 'token\ninvalid', ct0: 'valid_ct0' });
+    const resInvalidChar = saveEncryptedXAuth(ctx, {
+      authToken: 'token\ninvalid',
+      ct0: 'valid_ct0',
+    });
     assert.equal(resInvalidChar.success, false);
     assert.equal(resInvalidChar.error, 'invalid auth cookies');
   });

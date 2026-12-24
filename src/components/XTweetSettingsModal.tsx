@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -29,12 +25,12 @@ interface XTweetSettingsModalProps {
  * 网页端走服务端），无需用户配置任何第三方实例。
  */
 export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen, onClose }) => {
-  const xTweetFollows = useAppStore(state => state.xTweetFollows);
-  const xTweetAuth = useAppStore(state => state.xTweetAuth);
-  const addXTweetFollow = useAppStore(state => state.addXTweetFollow);
-  const removeXTweetFollow = useAppStore(state => state.removeXTweetFollow);
-  const setXTweetAuth = useAppStore(state => state.setXTweetAuth);
-  const clearXTweetAuth = useAppStore(state => state.clearXTweetAuth);
+  const xTweetFollows = useAppStore((state) => state.xTweetFollows);
+  const xTweetAuth = useAppStore((state) => state.xTweetAuth);
+  const addXTweetFollow = useAppStore((state) => state.addXTweetFollow);
+  const removeXTweetFollow = useAppStore((state) => state.removeXTweetFollow);
+  const setXTweetAuth = useAppStore((state) => state.setXTweetAuth);
+  const clearXTweetAuth = useAppStore((state) => state.clearXTweetAuth);
   const { toast, confirm } = useDialog();
   const probeState = useXTweetProbe();
 
@@ -57,8 +53,12 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
   const handleSaveAuth = async () => {
     const sanitized = normalizeXTweetAuth({ authToken: authTokenInput, ct0: ct0Input });
     if (!sanitized) {
-      const errorMessage = t('xTweetSettingsModal.both-auth-token-and-ct0-must-contain-valid-value');
-      const authTokenValid = Boolean(normalizeXTweetAuth({ authToken: authTokenInput, ct0: 'placeholder' }));
+      const errorMessage = t(
+        'xTweetSettingsModal.both-auth-token-and-ct0-must-contain-valid-value',
+      );
+      const authTokenValid = Boolean(
+        normalizeXTweetAuth({ authToken: authTokenInput, ct0: 'placeholder' }),
+      );
       const ct0Valid = Boolean(normalizeXTweetAuth({ authToken: 'placeholder', ct0: ct0Input }));
       const fieldErrors: Partial<Record<'authToken' | 'ct0', string>> = {};
       if (!authTokenValid) fieldErrors.authToken = errorMessage;
@@ -82,11 +82,12 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
         await saveEncryptedXAuthViaDesktop(sanitized);
         toast(t('xTweetSettingsModal.auth-cookies-saved-refreshes-now-use-the-graphql'), 'success');
       } catch (err: unknown) {
-        logger.errorFromError('xAuth', 'Disk persistence of X auth failed after setXTweetAuth', err);
-        toast(
-          t('xTweetSettingsModal.auth-cookies-applied-but-failed-to-persist-to-di'),
-          'warning',
+        logger.errorFromError(
+          'xAuth',
+          'Disk persistence of X auth failed after setXTweetAuth',
+          err,
         );
+        toast(t('xTweetSettingsModal.auth-cookies-applied-but-failed-to-persist-to-di'), 'warning');
       }
     } else {
       toast(t('xTweetSettingsModal.auth-cookies-saved-current-session-only'), 'success');
@@ -121,11 +122,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
       scrollable
       footer={({ requestClose }) => (
         <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={requestClose}
-          >
+          <Button type="button" variant="primary" onClick={requestClose}>
             {t('xTweetSettingsModal.done')}
           </Button>
         </div>
@@ -137,7 +134,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
         </div>
 
         <SocialFollowListCard
-          items={xTweetFollows.map(follow => follow.handle)}
+          items={xTweetFollows.map((follow) => follow.handle)}
           normalizeInput={normalizeXTweetHandleInput}
           onAdd={addXTweetFollow}
           onRemove={removeXTweetFollow}
@@ -198,7 +195,11 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
                     type="button"
                     onClick={() => setShowAuthToken((prev) => !prev)}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground transition-colors"
-                    aria-label={showAuthToken ? t('xTweetSettingsModal.hide-auth-token') : t('xTweetSettingsModal.show-auth-token')}
+                    aria-label={
+                      showAuthToken
+                        ? t('xTweetSettingsModal.hide-auth-token')
+                        : t('xTweetSettingsModal.show-auth-token')
+                    }
                   >
                     {showAuthToken ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                   </button>
@@ -226,7 +227,11 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
                     type="button"
                     onClick={() => setShowCt0((prev) => !prev)}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground transition-colors"
-                    aria-label={showCt0 ? t('xTweetSettingsModal.hide-ct0') : t('xTweetSettingsModal.show-ct0')}
+                    aria-label={
+                      showCt0
+                        ? t('xTweetSettingsModal.hide-ct0')
+                        : t('xTweetSettingsModal.show-ct0')
+                    }
                   >
                     {showCt0 ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                   </button>
@@ -246,7 +251,9 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => { void handleClearAuth(); }}
+                  onClick={() => {
+                    void handleClearAuth();
+                  }}
                   className="gap-1.5 text-tertiary hover:bg-destructive-tint hover:text-destructive"
                 >
                   <X className="size-3.5" />
@@ -261,7 +268,11 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
                 className="gap-1.5"
               >
                 <PlugZap className="size-3.5" />
-                {xTweetAuth ? (isAuthDirty ? t('xTweetSettingsModal.update-auth') : t('xTweetSettingsModal.saved')) : t('xTweetSettingsModal.save-auth')}
+                {xTweetAuth
+                  ? isAuthDirty
+                    ? t('xTweetSettingsModal.update-auth')
+                    : t('xTweetSettingsModal.saved')
+                  : t('xTweetSettingsModal.save-auth')}
               </Button>
             </div>
           </div>

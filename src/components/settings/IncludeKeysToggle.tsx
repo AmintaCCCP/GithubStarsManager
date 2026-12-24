@@ -13,10 +13,12 @@ interface IncludeKeysToggleProps {
 }
 
 export const IncludeKeysToggle: FC<IncludeKeysToggleProps> = ({ t, disabled = false }) => {
-  const { includeKeysInBackup, setIncludeKeysInBackup } = useAppStore(useShallow((state) => ({
-    includeKeysInBackup: state.includeKeysInBackup,
-    setIncludeKeysInBackup: state.setIncludeKeysInBackup,
-  })));
+  const { includeKeysInBackup, setIncludeKeysInBackup } = useAppStore(
+    useShallow((state) => ({
+      includeKeysInBackup: state.includeKeysInBackup,
+      setIncludeKeysInBackup: state.setIncludeKeysInBackup,
+    })),
+  );
   const label = t('includeKeysToggle.include-keys-in-backup-export');
   // 每实例稳定的 id（本组件在备份面板与数据管理面板各渲染一份，不能写死同一个 id）。
   const warningId = useId();

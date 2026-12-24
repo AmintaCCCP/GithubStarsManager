@@ -61,9 +61,10 @@ export function truncateUtf8(value: string, maxBytes: number): string {
 
 /** Coerce an arbitrary input into the well-typed six-field schema. Only used as a fallback. */
 function normalizeMetadata(input: unknown): CompactMetadata {
-  const source = input && typeof input === 'object' && !Array.isArray(input)
-    ? input as Record<string, unknown>
-    : {};
+  const source =
+    input && typeof input === 'object' && !Array.isArray(input)
+      ? (input as Record<string, unknown>)
+      : {};
   const metadata: CompactMetadata = {
     full_name: typeof source.full_name === 'string' ? source.full_name : '',
     description: typeof source.description === 'string' ? source.description : '',
@@ -123,9 +124,10 @@ function truncateTags(tags: string[], maxBytes: number): string[] {
  *    repository name.
  */
 export function compactVectorMetadata(input: unknown): Record<string, VectorMetadata> {
-  const source = input && typeof input === 'object' && !Array.isArray(input)
-    ? input as Record<string, unknown>
-    : null;
+  const source =
+    input && typeof input === 'object' && !Array.isArray(input)
+      ? (input as Record<string, unknown>)
+      : null;
   if (source && jsonByteLength(source) <= VECTORIZE_METADATA_SAFE_BYTES) {
     return { ...source } as Record<string, VectorMetadata>;
   }

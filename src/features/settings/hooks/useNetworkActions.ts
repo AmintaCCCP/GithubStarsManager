@@ -1,4 +1,3 @@
-
 import { useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -48,13 +47,16 @@ export interface NetworkActions {
  */
 export const useNetworkActions = (): NetworkActions => {
   const t = useT('settings');
-  const { proxyConfig, setProxyConfig, rpcDownloadConfig, setRpcDownloadConfig, backendApiSecret } = useAppStore(useShallow((state) => ({
-    proxyConfig: state.proxyConfig,
-    setProxyConfig: state.setProxyConfig,
-    rpcDownloadConfig: state.rpcDownloadConfig,
-    setRpcDownloadConfig: state.setRpcDownloadConfig,
-    backendApiSecret: state.backendApiSecret,
-  })));
+  const { proxyConfig, setProxyConfig, rpcDownloadConfig, setRpcDownloadConfig, backendApiSecret } =
+    useAppStore(
+      useShallow((state) => ({
+        proxyConfig: state.proxyConfig,
+        setProxyConfig: state.setProxyConfig,
+        rpcDownloadConfig: state.rpcDownloadConfig,
+        setRpcDownloadConfig: state.setRpcDownloadConfig,
+        backendApiSecret: state.backendApiSecret,
+      })),
+    );
   const [form, setForm] = useState<ProxyConfig>(proxyConfig);
   const [rpcForm, setRpcForm] = useState<RpcDownloadConfig>(rpcDownloadConfig);
   const [testing, setTesting] = useState(false);
@@ -90,7 +92,9 @@ export const useNetworkActions = (): NetworkActions => {
         };
         const response = await fetch(`${base}/settings/rpc-download`, { headers });
         if (!response.ok) return;
-        const data = await response.json() as Partial<RpcDownloadConfig> & { hasSecret?: boolean };
+        const data = (await response.json()) as Partial<RpcDownloadConfig> & {
+          hasSecret?: boolean;
+        };
         if (data.hasSecret) setHasStoredSecret(true);
         if (data.enabled !== undefined || data.host || data.port) {
           const currentStoreConfig = useAppStore.getState().rpcDownloadConfig;
@@ -100,7 +104,11 @@ export const useNetworkActions = (): NetworkActions => {
             host: data.host || currentStoreConfig.host,
             port: data.port || currentStoreConfig.port,
           };
-          setRpcForm((current) => JSON.stringify(current) === JSON.stringify(currentStoreConfig) ? hydratedConfig : current);
+          setRpcForm((current) =>
+            JSON.stringify(current) === JSON.stringify(currentStoreConfig)
+              ? hydratedConfig
+              : current,
+          );
           setRpcDownloadConfig(hydratedConfig);
         }
       } catch {
@@ -110,24 +118,34 @@ export const useNetworkActions = (): NetworkActions => {
     void loadRpcConfig();
   }, [backendApiSecret, getRpcBaseUrl, setRpcDownloadConfig]);
 
-  const backendHeaders = useCallback((): Record<string, string> => ({
-    'Content-Type': 'application/json',
-    ...(backendApiSecret ? { Authorization: `Bearer ${backendApiSecret}` } : {}),
-    ...getProfileHeader(),
-  }), [backendApiSecret]);
+  const backendHeaders = useCallback(
+    (): Record<string, string> => ({
+      'Content-Type': 'application/json',
+      ...(backendApiSecret ? { Authorization: `Bearer ${backendApiSecret}` } : {}),
+      ...getProfileHeader(),
+    }),
+    [backendApiSecret],
+  );
 
-  const putProxy = useCallback(async (config: ProxyConfig) => {
-    if (isElectron()) await electronProxy.setProxy(config);
-    if (backend.isAvailable) {
-      const response = await fetch('/api/settings/proxy', {
-        method: 'PUT', headers: backendHeaders(), body: JSON.stringify(config),
-      });
-      if (!response.ok) throw new Error(`Backend returned ${response.status}`);
-    }
-  }, [backendHeaders]);
+  const putProxy = useCallback(
+    async (config: ProxyConfig) => {
+      if (isElectron()) await electronProxy.setProxy(config);
+      if (backend.isAvailable) {
+        const response = await fetch('/api/settings/proxy', {
+          method: 'PUT',
+          headers: backendHeaders(),
+          body: JSON.stringify(config),
+        });
+        if (!response.ok) throw new Error(`Backend returned ${response.status}`);
+      }
+    },
+    [backendHeaders],
+  );
 
-  const isFormValid = !form.enabled || Boolean(form.host.trim() && form.port >= 1 && form.port <= 65535);
-  const isRpcFormValid = !rpcForm.enabled || Boolean(rpcForm.host.trim() && rpcForm.port >= 1 && rpcForm.port <= 65535);
+  const isFormValid =
+    !form.enabled || Boolean(form.host.trim() && form.port >= 1 && form.port <= 65535);
+  const isRpcFormValid =
+    !rpcForm.enabled || Boolean(rpcForm.host.trim() && rpcForm.port >= 1 && rpcForm.port <= 65535);
 
   const saveProxy = useCallback(async (): Promise<boolean> => {
     if (!isFormValid) return false;
@@ -141,9 +159,16 @@ export const useNetworkActions = (): NetworkActions => {
       return true;
     } catch (reason) {
       if (isElectron()) {
-        try { await electronProxy.setProxy(previous); } catch { /* best-effort rollback */ }
+        try {
+          await electronProxy.setProxy(previous);
+        } catch {
+          /* best-effort rollback */
+        }
       }
-      setTestResult({ success: false, error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed') });
+      setTestResult({
+        success: false,
+        error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed'),
+      });
       return false;
     } finally {
       setSaving(false);
@@ -158,50 +183,74 @@ export const useNetworkActions = (): NetworkActions => {
         setTestResult(await electronProxy.testProxy(form));
       } else if (backend.isAvailable) {
         const response = await fetch('/api/settings/proxy/test', {
-          method: 'POST', headers: backendHeaders(), body: JSON.stringify(form),
+          method: 'POST',
+          headers: backendHeaders(),
+          body: JSON.stringify(form),
         });
-        setTestResult(await response.json() as ConnectionResult);
+        setTestResult((await response.json()) as ConnectionResult);
       }
     } catch (reason) {
-      setTestResult({ success: false, error: reason instanceof Error ? reason.message : 'Unknown error' });
+      setTestResult({
+        success: false,
+        error: reason instanceof Error ? reason.message : 'Unknown error',
+      });
     } finally {
       setTesting(false);
     }
   }, [backendHeaders, form]);
 
-  const toggleProxy = useCallback(async (enabled: boolean) => {
-    if (isProxyToggling) return;
-    const previousForm = form;
-    const previousConfig = proxyConfig;
-    const nextConfig = { ...proxyConfig, enabled };
-    setIsProxyToggling(true);
-    setForm((current) => ({ ...current, enabled }));
-    setTestResult(null);
-    try {
-      await putProxy(nextConfig);
-      setProxyConfig(nextConfig);
-    } catch (reason) {
-      if (isElectron()) {
-        try { await electronProxy.setProxy(previousConfig); } catch { /* best-effort rollback */ }
+  const toggleProxy = useCallback(
+    async (enabled: boolean) => {
+      if (isProxyToggling) return;
+      const previousForm = form;
+      const previousConfig = proxyConfig;
+      const nextConfig = { ...proxyConfig, enabled };
+      setIsProxyToggling(true);
+      setForm((current) => ({ ...current, enabled }));
+      setTestResult(null);
+      try {
+        await putProxy(nextConfig);
+        setProxyConfig(nextConfig);
+      } catch (reason) {
+        if (isElectron()) {
+          try {
+            await electronProxy.setProxy(previousConfig);
+          } catch {
+            /* best-effort rollback */
+          }
+        }
+        setForm(previousForm);
+        setTestResult({
+          success: false,
+          error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed'),
+        });
+      } finally {
+        setIsProxyToggling(false);
       }
-      setForm(previousForm);
-      setTestResult({ success: false, error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed') });
-    } finally {
-      setIsProxyToggling(false);
-    }
-  }, [form, isProxyToggling, proxyConfig, putProxy, setProxyConfig, t]);
+    },
+    [form, isProxyToggling, proxyConfig, putProxy, setProxyConfig, t],
+  );
 
-  const putRpc = useCallback(async (config: RpcDownloadConfig) => {
-    if (!backend.isAvailable) return;
-    const base = await getRpcBaseUrl();
-    const body: Record<string, unknown> = { enabled: config.enabled, host: config.host, port: config.port };
-    // Empty field means retain existing backend secret; non-empty updates it.
-    if (config.secret) body.secret = config.secret;
-    const response = await fetch(`${base}/settings/rpc-download`, {
-      method: 'PUT', headers: backendHeaders(), body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`Backend returned ${response.status}`);
-  }, [backendHeaders, getRpcBaseUrl]);
+  const putRpc = useCallback(
+    async (config: RpcDownloadConfig) => {
+      if (!backend.isAvailable) return;
+      const base = await getRpcBaseUrl();
+      const body: Record<string, unknown> = {
+        enabled: config.enabled,
+        host: config.host,
+        port: config.port,
+      };
+      // Empty field means retain existing backend secret; non-empty updates it.
+      if (config.secret) body.secret = config.secret;
+      const response = await fetch(`${base}/settings/rpc-download`, {
+        method: 'PUT',
+        headers: backendHeaders(),
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) throw new Error(`Backend returned ${response.status}`);
+    },
+    [backendHeaders, getRpcBaseUrl],
+  );
 
   const saveRpc = useCallback(async (): Promise<boolean> => {
     if (!isRpcFormValid) return false;
@@ -214,7 +263,10 @@ export const useNetworkActions = (): NetworkActions => {
       if (rpcForm.secret) setHasStoredSecret(true);
       return true;
     } catch (reason) {
-      setRpcTestResult({ success: false, error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed') });
+      setRpcTestResult({
+        success: false,
+        error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed'),
+      });
       return false;
     } finally {
       setRpcSaving(false);
@@ -227,29 +279,38 @@ export const useNetworkActions = (): NetworkActions => {
     try {
       setRpcTestResult(await testRpcDownload(rpcForm, backendApiSecret || undefined));
     } catch (reason) {
-      setRpcTestResult({ success: false, error: reason instanceof Error ? reason.message : 'Unknown error' });
+      setRpcTestResult({
+        success: false,
+        error: reason instanceof Error ? reason.message : 'Unknown error',
+      });
     } finally {
       setRpcTesting(false);
     }
   }, [backendApiSecret, rpcForm]);
 
-  const toggleRpc = useCallback(async (enabled: boolean) => {
-    if (isRpcToggling) return;
-    const previous = rpcForm;
-    const nextConfig = { ...rpcDownloadConfig, enabled };
-    setIsRpcToggling(true);
-    setRpcForm((current) => ({ ...current, enabled }));
-    setRpcTestResult(null);
-    try {
-      await putRpc(nextConfig);
-      setRpcDownloadConfig(nextConfig);
-    } catch (reason) {
-      setRpcForm(previous);
-      setRpcTestResult({ success: false, error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed') });
-    } finally {
-      setIsRpcToggling(false);
-    }
-  }, [isRpcToggling, putRpc, rpcDownloadConfig, rpcForm, setRpcDownloadConfig, t]);
+  const toggleRpc = useCallback(
+    async (enabled: boolean) => {
+      if (isRpcToggling) return;
+      const previous = rpcForm;
+      const nextConfig = { ...rpcDownloadConfig, enabled };
+      setIsRpcToggling(true);
+      setRpcForm((current) => ({ ...current, enabled }));
+      setRpcTestResult(null);
+      try {
+        await putRpc(nextConfig);
+        setRpcDownloadConfig(nextConfig);
+      } catch (reason) {
+        setRpcForm(previous);
+        setRpcTestResult({
+          success: false,
+          error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed'),
+        });
+      } finally {
+        setIsRpcToggling(false);
+      }
+    },
+    [isRpcToggling, putRpc, rpcDownloadConfig, rpcForm, setRpcDownloadConfig, t],
+  );
 
   const resetDrafts = useCallback(() => {
     setForm(proxyConfig);
@@ -258,13 +319,30 @@ export const useNetworkActions = (): NetworkActions => {
 
   return {
     canUseProxy: isElectron() || backend.isAvailable,
-    form, rpcForm, testing, saving, isProxyToggling, testResult,
-    rpcTesting, rpcSaving, isRpcToggling, rpcTestResult, hasStoredSecret,
-    isFormValid, isRpcFormValid,
+    form,
+    rpcForm,
+    testing,
+    saving,
+    isProxyToggling,
+    testResult,
+    rpcTesting,
+    rpcSaving,
+    isRpcToggling,
+    rpcTestResult,
+    hasStoredSecret,
+    isFormValid,
+    isRpcFormValid,
     hasProxyChanges: JSON.stringify(form) !== JSON.stringify(proxyConfig),
     hasRpcChanges: JSON.stringify(rpcForm) !== JSON.stringify(rpcDownloadConfig),
-    setForm, setRpcForm, clearStoredSecret: () => setHasStoredSecret(false),
+    setForm,
+    setRpcForm,
+    clearStoredSecret: () => setHasStoredSecret(false),
     resetDrafts,
-    saveProxy, testProxy, toggleProxy, saveRpc, testRpc, toggleRpc,
+    saveProxy,
+    testProxy,
+    toggleProxy,
+    saveRpc,
+    testRpc,
+    toggleRpc,
   };
 };

@@ -16,16 +16,28 @@ AlertDialog.displayName = AlertDialogPrimitive.Root.displayName;
 
 const AlertDialogPortal = AlertDialogPrimitive.Portal;
 
-const AlertDialogCancel = ({ className, ref, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) => (
+const AlertDialogCancel = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) => (
   <AlertDialogPrimitive.Cancel
     ref={ref}
-    className={cn(buttonVariants({ variant: 'outline' }), 'mt-2 text-foreground sm:mt-0', className)}
+    className={cn(
+      buttonVariants({ variant: 'outline' }),
+      'mt-2 text-foreground sm:mt-0',
+      className,
+    )}
     {...props}
   />
 );
 AlertDialogCancel.displayName = AlertDialogPrimitive.Cancel.displayName;
 
-const AlertDialogOverlay = ({ className, ref, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) => (
+const AlertDialogOverlay = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) => (
   <AlertDialogPrimitive.Overlay
     ref={ref}
     className={cn('motion-scrim fixed inset-0 z-modal bg-scrim', className)}
@@ -65,21 +77,44 @@ const AlertDialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDiv
 AlertDialogHeader.displayName = 'AlertDialogHeader';
 
 const AlertDialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)} {...props} />
+  <div
+    className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+    {...props}
+  />
 );
 AlertDialogFooter.displayName = 'AlertDialogFooter';
 
-const AlertDialogTitle = ({ className, ref, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Title>) => (
-  <AlertDialogPrimitive.Title ref={ref} className={cn('text-label-lg font-semibold', className)} {...props} />
+const AlertDialogTitle = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Title>) => (
+  <AlertDialogPrimitive.Title
+    ref={ref}
+    className={cn('text-label-lg font-semibold', className)}
+    {...props}
+  />
 );
 AlertDialogTitle.displayName = AlertDialogPrimitive.Title.displayName;
 
-const AlertDialogDescription = ({ className, ref, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Description>) => (
-  <AlertDialogPrimitive.Description ref={ref} className={cn('text-label text-secondary', className)} {...props} />
+const AlertDialogDescription = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Description>) => (
+  <AlertDialogPrimitive.Description
+    ref={ref}
+    className={cn('text-label text-secondary', className)}
+    {...props}
+  />
 );
 AlertDialogDescription.displayName = AlertDialogPrimitive.Description.displayName;
 
-const AlertDialogAction = ({ className, ref, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Action>) => (
+const AlertDialogAction = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Action>) => (
   <AlertDialogPrimitive.Action ref={ref} className={cn(buttonVariants(), className)} {...props} />
 );
 AlertDialogAction.displayName = AlertDialogPrimitive.Action.displayName;

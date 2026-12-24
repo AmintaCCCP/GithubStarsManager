@@ -1,4 +1,4 @@
-import { useT } from "../../../i18n/useT";
+import { useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { DiscoveryRepo, Repository } from '../../../types';
@@ -9,7 +9,10 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { isGitHubArchivedRepositoryError } from '../../../services/githubApi';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
-import { applyDiscoveryAnalysisFailure, applyDiscoveryAnalysisSuccess } from '../../repositories/application/discoveryRepoPatches';
+import {
+  applyDiscoveryAnalysisFailure,
+  applyDiscoveryAnalysisSuccess,
+} from '../../repositories/application/discoveryRepoPatches';
 import { findIdentityMatch } from '../../../utils/repositoryIdentity';
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
 import { createResetSearchFilters } from '../../../utils/repoSearch';
@@ -36,15 +39,18 @@ export interface DiscoveryRepoActions {
 // 原 SubscriptionRepoCard.handleStar 的 repositoryToAdd 字面量提纯：
 // 抹去发现页特有字段（键保留、值置 undefined）并补 Star 时间。
 // cast 是必须的——Repository 没有 rank/channel/platform 键，运行时形状与原实现逐字一致。
-export const discoveryRepoToRepository = (repo: DiscoveryRepo, starredAt: string): Repository => ({
-  ...repo,
-  rank: undefined,
-  channel: undefined,
-  platform: undefined,
-  starred_at: starredAt,
-} as Repository);
+export const discoveryRepoToRepository = (repo: DiscoveryRepo, starredAt: string): Repository =>
+  ({
+    ...repo,
+    rank: undefined,
+    channel: undefined,
+    platform: undefined,
+    starred_at: starredAt,
+  }) as Repository;
 
-export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions): DiscoveryRepoActions => {
+export const useDiscoveryRepoActions = ({
+  repo,
+}: UseDiscoveryRepoActionsOptions): DiscoveryRepoActions => {
   const {
     githubToken,
     aiConfigs,
@@ -54,16 +60,18 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     updateDiscoveryRepo,
     addRepository,
     deleteRepository,
-  } = useAppStore(useShallow((state) => ({
-    githubToken: state.githubToken,
-    aiConfigs: state.aiConfigs,
-    activeAIConfig: state.activeAIConfig,
-    language: state.language,
-    customCategories: state.customCategories,
-    updateDiscoveryRepo: state.updateDiscoveryRepo,
-    addRepository: state.addRepository,
-    deleteRepository: state.deleteRepository,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      githubToken: state.githubToken,
+      aiConfigs: state.aiConfigs,
+      activeAIConfig: state.activeAIConfig,
+      language: state.language,
+      customCategories: state.customCategories,
+      updateDiscoveryRepo: state.updateDiscoveryRepo,
+      addRepository: state.addRepository,
+      deleteRepository: state.deleteRepository,
+    })),
+  );
 
   // 检查仓库是否已在本地存在（已被Star）。
   // 必须按 GitHub 身份判定（id 优先，合成 id 的名称兜底），不能只比 full_name：
@@ -148,7 +156,9 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
       if (isGitHubArchivedRepositoryError(error)) {
         toast(t('useDiscoveryRepoActions.archived-repository-star-restricted'), 'warning');
       } else {
-        const errorMessage = t('useDiscoveryRepoActions.failed-to-unstar-repository-please-check-your-ne');
+        const errorMessage = t(
+          'useDiscoveryRepoActions.failed-to-unstar-repository-please-check-your-ne',
+        );
         toast(errorMessage, 'error');
       }
     } finally {
@@ -165,159 +175,200 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     store?.setCurrentView?.('repositories');
   }, [repo.full_name]);
 
-  const saveTriage = useCallback(async (categoryId: string | undefined, tags: string[]) => {
-    const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
-    const matched = store ? findIdentityMatch(repo, store.repositories ?? []) : undefined;
-    if (!matched || !store?.updateRepository) return;
-    const normalizedTags = Array.from(new Set(tags.map((tag) => tag.trim()).filter(Boolean)));
-    store.updateRepository({
-      ...matched,
-      custom_category: categoryId || undefined,
-      category_locked: Boolean(categoryId),
-      custom_tags: normalizedTags,
-    });
-    await forceSyncToBackend();
-  }, [repo]);
+  const saveTriage = useCallback(
+    async (categoryId: string | undefined, tags: string[]) => {
+      const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+      const matched = store ? findIdentityMatch(repo, store.repositories ?? []) : undefined;
+      if (!matched || !store?.updateRepository) return;
+      const normalizedTags = Array.from(new Set(tags.map((tag) => tag.trim()).filter(Boolean)));
+      store.updateRepository({
+        ...matched,
+        custom_category: categoryId || undefined,
+        category_locked: Boolean(categoryId),
+        custom_tags: normalizedTags,
+      });
+      await forceSyncToBackend();
+    },
+    [repo],
+  );
 
   // 添加Star（取消Star路径由 View 确认 Modal 承担，不在本方法内）
-  const star = useCallback(async (onStar?: (repo: DiscoveryRepo) => void): Promise<boolean> => {
-    if (!githubToken || isStarring) return false;
-    if (isArchived) {
-      toast(t('useDiscoveryRepoActions.archived-repository-star-restricted'), 'warning');
-      return false;
-    }
-
-    setIsStarring(true);
-
-    try {
-      const githubApi = createGitHubApiService(githubToken);
-      const [owner, name] = repo.full_name.split('/');
-
-      // 乐观更新：立即更新UI状态
-      setOptimisticStarred(true);
-
-      await githubApi.starRepository(owner, name);
-
-      addRepository(discoveryRepoToRepository(repo, new Date().toISOString()));
-
-      if (onStar) {
-        onStar(repo);
-      }
-
-      await forceSyncToBackend();
-
-      // 操作成功，清除乐观状态
-      setOptimisticStarred(null);
-
-      toast(t('useDiscoveryRepoActions.successfully-starred'), 'success', {
-        action: {
-          label: t('useDiscoveryRepoActions.open-in-repositories'),
-          onClick: openInRepositories,
-        },
-      });
-      return true;
-    } catch (error) {
-      // 操作失败，回滚乐观状态
-      setOptimisticStarred(null);
-      console.error('Failed to star repository:', error);
-      if (isGitHubArchivedRepositoryError(error)) {
+  const star = useCallback(
+    async (onStar?: (repo: DiscoveryRepo) => void): Promise<boolean> => {
+      if (!githubToken || isStarring) return false;
+      if (isArchived) {
         toast(t('useDiscoveryRepoActions.archived-repository-star-restricted'), 'warning');
-      } else {
-        const errorMessage = t('useDiscoveryRepoActions.failed-to-star-repository-please-check-your-netw');
-        toast(errorMessage, 'error');
+        return false;
       }
-      return false;
-    } finally {
-      setIsStarring(false);
-    }
-  }, [githubToken, isArchived, isStarring, repo, t, toast, addRepository, openInRepositories]);
+
+      setIsStarring(true);
+
+      try {
+        const githubApi = createGitHubApiService(githubToken);
+        const [owner, name] = repo.full_name.split('/');
+
+        // 乐观更新：立即更新UI状态
+        setOptimisticStarred(true);
+
+        await githubApi.starRepository(owner, name);
+
+        addRepository(discoveryRepoToRepository(repo, new Date().toISOString()));
+
+        if (onStar) {
+          onStar(repo);
+        }
+
+        await forceSyncToBackend();
+
+        // 操作成功，清除乐观状态
+        setOptimisticStarred(null);
+
+        toast(t('useDiscoveryRepoActions.successfully-starred'), 'success', {
+          action: {
+            label: t('useDiscoveryRepoActions.open-in-repositories'),
+            onClick: openInRepositories,
+          },
+        });
+        return true;
+      } catch (error) {
+        // 操作失败，回滚乐观状态
+        setOptimisticStarred(null);
+        console.error('Failed to star repository:', error);
+        if (isGitHubArchivedRepositoryError(error)) {
+          toast(t('useDiscoveryRepoActions.archived-repository-star-restricted'), 'warning');
+        } else {
+          const errorMessage = t(
+            'useDiscoveryRepoActions.failed-to-star-repository-please-check-your-netw',
+          );
+          toast(errorMessage, 'error');
+        }
+        return false;
+      } finally {
+        setIsStarring(false);
+      }
+    },
+    [githubToken, isArchived, isStarring, repo, t, toast, addRepository, openInRepositories],
+  );
 
   // 单卡 AI 分析（无 forceSync、成功无 toast、重新分析无 confirm——与 RepositoryCard 不同，勿"补齐"）
-  const analyze = useCallback(async (onAnalyzed?: (repo: DiscoveryRepo) => void) => {
-    if (!githubToken) {
-      toast(t('useDiscoveryRepoActions.github-token-not-found-please-login-again'), 'error');
-      return;
-    }
+  const analyze = useCallback(
+    async (onAnalyzed?: (repo: DiscoveryRepo) => void) => {
+      if (!githubToken) {
+        toast(t('useDiscoveryRepoActions.github-token-not-found-please-login-again'), 'error');
+        return;
+      }
 
-    const activeConfig = requireActiveAIConfig({
+      const activeConfig = requireActiveAIConfig({
+        aiConfigs,
+        activeAIConfig,
+        toast,
+        language,
+      });
+      if (!activeConfig) {
+        return;
+      }
+
+      if (isAnalyzing) return;
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      setIsAnalyzing(true);
+
+      try {
+        const allCategories = getAllCategories(customCategories, language);
+
+        const result = await analyzeRepository({
+          repository: repo,
+          githubToken,
+          aiConfig: activeConfig,
+          language,
+          categories: allCategories,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) return;
+
+        const updatedRepo = applyDiscoveryAnalysisSuccess(repo, {
+          summary: result.summary,
+          tags: result.tags,
+          platforms: result.platforms,
+          analyzedAt: result.analyzed_at,
+          analysisFailed: result.analysis_failed,
+        });
+        updateDiscoveryRepo(updatedRepo);
+
+        if (onAnalyzed) {
+          onAnalyzed(updatedRepo);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error('AI analysis error:', error);
+          const errorMsg =
+            error instanceof Error && error.message
+              ? error.message
+              : t('useDiscoveryRepoActions.ai-analysis-failed-please-check-ai-configuration');
+          const failedResult = createFailedAnalysisResult(errorMsg);
+          const failedRepo = applyDiscoveryAnalysisFailure(repo, {
+            analyzedAt: failedResult.analyzed_at,
+            analysisFailed: failedResult.analysis_failed,
+            analysisError: failedResult.analysis_error,
+          });
+          updateDiscoveryRepo(failedRepo);
+          toast(
+            t('useDiscoveryRepoActions.ai-analysis-failed-please-check-your-ai-configur'),
+            'error',
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsAnalyzing(false);
+        }
+      }
+    },
+    [
+      githubToken,
       aiConfigs,
       activeAIConfig,
-      toast,
       language,
-    });
-    if (!activeConfig) {
-      return;
-    }
-
-    if (isAnalyzing) return;
-
-    abortControllerRef.current?.abort();
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    setIsAnalyzing(true);
-
-    try {
-      const allCategories = getAllCategories(customCategories, language);
-
-      const result = await analyzeRepository({
-        repository: repo,
-        githubToken,
-        aiConfig: activeConfig,
-        language,
-        categories: allCategories,
-        signal: controller.signal,
-      });
-
-      if (controller.signal.aborted) return;
-
-      const updatedRepo = applyDiscoveryAnalysisSuccess(repo, {
-        summary: result.summary,
-        tags: result.tags,
-        platforms: result.platforms,
-        analyzedAt: result.analyzed_at,
-        analysisFailed: result.analysis_failed,
-      });
-      updateDiscoveryRepo(updatedRepo);
-
-      if (onAnalyzed) {
-        onAnalyzed(updatedRepo);
-      }
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        console.error('AI analysis error:', error);
-        const errorMsg = error instanceof Error && error.message
-          ? error.message
-          : t('useDiscoveryRepoActions.ai-analysis-failed-please-check-ai-configuration');
-        const failedResult = createFailedAnalysisResult(errorMsg);
-        const failedRepo = applyDiscoveryAnalysisFailure(repo, {
-          analyzedAt: failedResult.analyzed_at,
-          analysisFailed: failedResult.analysis_failed,
-          analysisError: failedResult.analysis_error,
-        });
-        updateDiscoveryRepo(failedRepo);
-        toast(t('useDiscoveryRepoActions.ai-analysis-failed-please-check-your-ai-configur'), 'error');
-      }
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsAnalyzing(false);
-      }
-    }
-  }, [githubToken, aiConfigs, activeAIConfig, language, repo, isAnalyzing, customCategories, updateDiscoveryRepo, t, toast]);
+      repo,
+      isAnalyzing,
+      customCategories,
+      updateDiscoveryRepo,
+      t,
+      toast,
+    ],
+  );
 
   const aiConfigStatus = useAIConfigStatus();
 
-  return useMemo(() => ({
-    analyze,
-    star,
-    executeUnstar,
-    saveTriage,
-    openInRepositories,
-    isAnalyzing,
-    isStarring,
-    isStarred,
-    isArchived,
-    optimisticStarred,
-    aiConfigStatus,
-  }), [aiConfigStatus, analyze, star, executeUnstar, saveTriage, openInRepositories, isAnalyzing, isStarring, isStarred, isArchived, optimisticStarred]);
+  return useMemo(
+    () => ({
+      analyze,
+      star,
+      executeUnstar,
+      saveTriage,
+      openInRepositories,
+      isAnalyzing,
+      isStarring,
+      isStarred,
+      isArchived,
+      optimisticStarred,
+      aiConfigStatus,
+    }),
+    [
+      aiConfigStatus,
+      analyze,
+      star,
+      executeUnstar,
+      saveTriage,
+      openInRepositories,
+      isAnalyzing,
+      isStarring,
+      isStarred,
+      isArchived,
+      optimisticStarred,
+    ],
+  );
 };

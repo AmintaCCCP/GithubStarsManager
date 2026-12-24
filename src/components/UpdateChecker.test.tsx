@@ -21,9 +21,9 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('../store/useAppStore', () => ({ useAppStore: mocks.useAppStore }));
 vi.mock('../features/settings/hooks/useUpdateActions', async () => {
-  const actual = await vi.importActual<typeof import('../features/settings/hooks/useUpdateActions')>(
-    '../features/settings/hooks/useUpdateActions',
-  );
+  const actual = await vi.importActual<
+    typeof import('../features/settings/hooks/useUpdateActions')
+  >('../features/settings/hooks/useUpdateActions');
   return {
     ...actual,
     useUpdateActions: () => ({
@@ -62,7 +62,11 @@ beforeEach(() => {
     setUpdateNotification: vi.fn(),
     setUpdatePromptDismissedVersion: vi.fn(),
   });
-  mocks.checkForUpdates.mockResolvedValue({ hasUpdate: true, currentVersion: '1.0.0', latestVersion });
+  mocks.checkForUpdates.mockResolvedValue({
+    hasUpdate: true,
+    currentVersion: '1.0.0',
+    latestVersion,
+  });
 });
 
 describe('UpdateChecker', () => {
@@ -76,7 +80,11 @@ describe('UpdateChecker', () => {
   it('records the dismissed version, clears the banner notification and closes the dialog', async () => {
     const user = await openUpdateDialog();
 
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('updateChecker.dont-remind-again') }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: t('updateChecker.dont-remind-again'),
+      }),
+    );
 
     expect(mocks.state.setUpdatePromptDismissedVersion).toHaveBeenCalledWith('1.2.0');
     expect(mocks.state.setUpdateNotification).toHaveBeenCalledWith(null);
@@ -86,7 +94,9 @@ describe('UpdateChecker', () => {
   it('closes without recording anything when choosing "Later"', async () => {
     const user = await openUpdateDialog();
 
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('updateChecker.later') }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('updateChecker.later') }),
+    );
 
     expect(mocks.state.setUpdatePromptDismissedVersion).not.toHaveBeenCalled();
     // 检查到更新时组件会同步横幅通知（既有行为）；"稍后提醒"不得清除它
@@ -100,7 +110,10 @@ describe('UpdateChecker', () => {
     render(<UpdateChecker />);
     await user.click(screen.getByRole('button', { name: t('updateChecker.check-for-updates') }));
 
-    expect(mocks.toast).toHaveBeenCalledWith(t('updateChecker.you-are-already-using-the-latest-version'), 'info');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      t('updateChecker.you-are-already-using-the-latest-version'),
+      'info',
+    );
   });
 
   it.each([
@@ -141,7 +154,10 @@ describe('UpdateChecker', () => {
 
     expect(mocks.checkForUpdates).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(mocks.toast).toHaveBeenCalledWith(t('updateChecker.you-are-already-using-the-latest-version'), 'info');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      t('updateChecker.you-are-already-using-the-latest-version'),
+      'info',
+    );
     consoleError.mockRestore();
   });
 });

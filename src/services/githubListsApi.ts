@@ -24,7 +24,7 @@ export async function mapPool<T, R>(
   items: readonly T[],
   mapper: (item: T, index: number) => Promise<R>,
   concurrency: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let nextIndex = 0;
@@ -59,9 +59,12 @@ export async function mapPool<T, R>(
   };
   const workers: Promise<void>[] = [];
   // 防止 NaN / 小数 / 非正数导致 worker 数量为 0 或超过 concurrency 的向上取整
-  const limit = concurrency === Infinity
-    ? items.length
-    : Number.isFinite(concurrency) ? Math.floor(concurrency) : 1;
+  const limit =
+    concurrency === Infinity
+      ? items.length
+      : Number.isFinite(concurrency)
+        ? Math.floor(concurrency)
+        : 1;
   const n = Math.max(1, Math.min(limit, items.length || 1));
   for (let i = 0; i < n; i++) workers.push(worker());
   await Promise.all(workers);
@@ -219,7 +222,12 @@ export class GitHubListsApiService {
   private async request<T>(
     query: string,
     variables: Record<string, unknown> = {},
-    options: { toleratePartialErrors?: boolean; signal?: AbortSignal; timeoutMs?: number; replayableMutation?: boolean } = {}
+    options: {
+      toleratePartialErrors?: boolean;
+      signal?: AbortSignal;
+      timeoutMs?: number;
+      replayableMutation?: boolean;
+    } = {},
   ): Promise<T> {
     const body = JSON.stringify({ query, variables });
     const parentSignal = options.signal;
@@ -251,7 +259,9 @@ export class GitHubListsApiService {
           if (!mayReplay) {
             if (e.proxyLayerFailure && this.backendUrl && !this.proxyFailed) {
               this.proxyFailed = true;
-              logger.warn('githubLists', 'Mutation outcome unknown, not auto-replaying', { error: e.message });
+              logger.warn('githubLists', 'Mutation outcome unknown, not auto-replaying', {
+                error: e.message,
+              });
             }
             break;
           }
@@ -259,11 +269,13 @@ export class GitHubListsApiService {
           // 健康代理转发的 GitHub 瞬时错误（限流、上游 5xx）保持走代理按退避重试。
           if (e.proxyLayerFailure && this.backendUrl && !this.proxyFailed) {
             this.proxyFailed = true;
-            logger.warn('githubLists', 'Backend proxy failed, falling back to direct connection', { error: e.message });
+            logger.warn('githubLists', 'Backend proxy failed, falling back to direct connection', {
+              error: e.message,
+            });
           }
           // 最后一次不再等待，直接抛出
           if (attempt === MAX_ATTEMPTS - 1) break;
-          const backoffMs = e.retryAfterMs ?? (1000 * Math.pow(2, attempt));
+          const backoffMs = e.retryAfterMs ?? 1000 * Math.pow(2, attempt);
           await this.sleep(backoffMs, parentSignal);
           continue;
         }
@@ -340,7 +352,7 @@ export class GitHubListsApiService {
     body: string,
     signal: AbortSignal,
     options: { toleratePartialErrors?: boolean },
-    useProxy: boolean
+    useProxy: boolean,
   ): Promise<T> {
     let response: Response;
     try {
@@ -352,7 +364,7 @@ export class GitHubListsApiService {
           signal,
           body: JSON.stringify({
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.parse(body),
           }),
         });
@@ -360,9 +372,9 @@ export class GitHubListsApiService {
         response = await fetch(GITHUB_GRAPHQL_ENDPOINT, {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${this.token}`,
+            Authorization: `Bearer ${this.token}`,
             'Content-Type': 'application/json',
-            'Accept': 'application/json',
+            Accept: 'application/json',
             'X-GitHub-Api-Version': '2022-11-28',
           },
           signal,
@@ -379,7 +391,7 @@ export class GitHubListsApiService {
       throw new RetriableError(
         `GitHub GraphQL 网络请求失败：${e instanceof Error ? e.message : String(e)}`,
         undefined,
-        useProxy
+        useProxy,
       );
     }
 
@@ -392,7 +404,7 @@ export class GitHubListsApiService {
         throw new RetriableError(
           `GitHub GraphQL 响应解析失败（HTTP ${response.status}）。`,
           this.parseRetryAfterMs(response),
-          useProxy
+          useProxy,
         );
       }
       throw new Error('GitHub GraphQL 响应解析失败（非 JSON）。');
@@ -400,7 +412,11 @@ export class GitHubListsApiService {
 
     // 后端未配置 token（400 GITHUB_TOKEN_NOT_CONFIGURED）：前端持有 token，直连即可。
     // 抛专用错误由 request 切到直连模式重试（无需退避）。
-    if (useProxy && response.status === 400 && (payload as unknown as BackendProxyErrorBody).code === 'GITHUB_TOKEN_NOT_CONFIGURED') {
+    if (
+      useProxy &&
+      response.status === 400 &&
+      (payload as unknown as BackendProxyErrorBody).code === 'GITHUB_TOKEN_NOT_CONFIGURED'
+    ) {
       throw new BackendTokenMissingError('后端未配置 GitHub token，切换到直连模式重试。');
     }
 
@@ -415,7 +431,7 @@ export class GitHubListsApiService {
       // 若未提供 Retry-After，凭退避序列退避。
       throw new RetriableError(
         `GitHub API 触发速率限制（HTTP 403）。`,
-        this.parseRetryAfterMs(response)
+        this.parseRetryAfterMs(response),
       );
     }
 
@@ -430,18 +446,22 @@ export class GitHubListsApiService {
         throw new RetriableError(
           `${message}${diagnostics}`,
           this.parseRetryAfterMs(response),
-          useProxy && diagnostics !== ''
+          useProxy && diagnostics !== '',
         );
       }
       // 鉴权类错误：GraphQL 通常返回 "401 Unauthorized" 或错误信息包含 scope/权限相关字眼。
       // 无论是否容忍部分失败，鉴权错误都必须抛出，不能静默吞掉。
-      if (response.status === 401 || response.status === 403 || /scope|permission|authorized|not granted/i.test(message)) {
+      if (
+        response.status === 401 ||
+        response.status === 403 ||
+        /scope|permission|authorized|not granted/i.test(message)
+      ) {
         throw new Error(
           '当前 GitHub Token 缺少操作星标列表（star lists）的权限。\n\n' +
-          '请按以下任一方式修复：\n' +
-          '· 经典 Token：为其添加 `user` scope\n' +
-          '· 终端执行：gh auth refresh -h github.com -s user\n' +
-          '· 或改用含 star lists 权限的 token 重新登录。'
+            '请按以下任一方式修复：\n' +
+            '· 经典 Token：为其添加 `user` scope\n' +
+            '· 终端执行：gh auth refresh -h github.com -s user\n' +
+            '· 或改用含 star lists 权限的 token 重新登录。',
         );
       }
       // 非鉴权错误：若允许部分失败且响应 200 且存在部分 data，则保留部分结果继续；否则抛出。
@@ -454,10 +474,10 @@ export class GitHubListsApiService {
     if (response.status === 401 || response.status === 403) {
       throw new Error(
         '当前 GitHub Token 缺少操作星标列表（star lists）的权限。\n\n' +
-        '请按以下任一方式修复：\n' +
-        '· 经典 Token：为其添加 `user` scope\n' +
-        '· 终端执行：gh auth refresh -h github.com -s user\n' +
-        '· 或改用含 star lists 权限的 token 重新登录。'
+          '请按以下任一方式修复：\n' +
+          '· 经典 Token：为其添加 `user` scope\n' +
+          '· 终端执行：gh auth refresh -h github.com -s user\n' +
+          '· 或改用含 star lists 权限的 token 重新登录。',
       );
     }
 
@@ -469,7 +489,7 @@ export class GitHubListsApiService {
       throw new RetriableError(
         `GitHub GraphQL 请求失败：${response.status} ${response.statusText}${diagnostics}`,
         this.parseRetryAfterMs(response),
-        useProxy && diagnostics !== ''
+        useProxy && diagnostics !== '',
       );
     }
 
@@ -515,11 +535,12 @@ export class GitHubListsApiService {
   async getUserLists(
     login: string,
     signal?: AbortSignal,
-    options: { concurrency?: number } = {}
+    options: { concurrency?: number } = {},
   ): Promise<GitHubList[]> {
     logger.info('githubLists', 'Fetching user lists', { login });
 
-    const summaries: Array<{ id: string; name: string; description?: string; isPrivate: boolean }> = [];
+    const summaries: Array<{ id: string; name: string; description?: string; isPrivate: boolean }> =
+      [];
     let hasNextPage = true;
     let cursor: string | null = null;
 
@@ -534,7 +555,7 @@ export class GitHubListsApiService {
           }
         }`,
         { login, cursor },
-        { signal }
+        { signal },
       );
 
       // user 为 null 表示该 login 不存在或当前 token 无权访问
@@ -546,7 +567,7 @@ export class GitHubListsApiService {
       summaries.push(
         ...nodes
           .filter((node): node is UserListNode => node !== null)
-          .map((node) => ({ ...node, description: node.description ?? undefined }))
+          .map((node) => ({ ...node, description: node.description ?? undefined })),
       );
       hasNextPage = data.user.lists.pageInfo.hasNextPage;
       const nextCursor: string | null = data.user.lists.pageInfo.endCursor;
@@ -573,7 +594,7 @@ export class GitHubListsApiService {
         } satisfies GitHubList;
       },
       concurrency,
-      signal
+      signal,
     );
 
     logger.info('githubLists', 'Fetched user lists', { count: results.length });
@@ -604,7 +625,7 @@ export class GitHubListsApiService {
           }
         }`,
         { listId, itemCursor },
-        { signal }
+        { signal },
       );
       if (!itemPage.node) break;
       for (const item of itemPage.node.items.nodes ?? []) {
@@ -638,7 +659,7 @@ export class GitHubListsApiService {
           list { id name }
         }
       }`,
-        { name, isPrivate, description: description ?? null }
+        { name, isPrivate, description: description ?? null },
       );
       return data.createUserList.list.id;
     } catch (error) {
@@ -681,12 +702,14 @@ export class GitHubListsApiService {
             }
           }
         }`,
-        { cursor }
+        { cursor },
       );
-      const lists: {
-        pageInfo: { hasNextPage: boolean; endCursor: string | null };
-        nodes: Array<{ id: string; name: string }>;
-      } | undefined = data.viewer?.lists;
+      const lists:
+        | {
+            pageInfo: { hasNextPage: boolean; endCursor: string | null };
+            nodes: Array<{ id: string; name: string }>;
+          }
+        | undefined = data.viewer?.lists;
       if (!lists) return null;
       for (const list of lists.nodes) {
         if (list.name.toLowerCase() === target) return list.id;
@@ -710,7 +733,7 @@ export class GitHubListsApiService {
       }`,
       { listId },
       // 按 node id 删除具备幂等语义：重放至多命中"已删除"，不会造成额外副作用。
-      { replayableMutation: true }
+      { replayableMutation: true },
     );
   }
   /**
@@ -721,7 +744,10 @@ export class GitHubListsApiService {
    * 自然重试，无需在请求层重放。
    */
   async updateUserList(listId: string, name: string, description?: string | null): Promise<void> {
-    const variables: { listId: string; name: string; description?: string | null } = { listId, name };
+    const variables: { listId: string; name: string; description?: string | null } = {
+      listId,
+      name,
+    };
     if (description !== undefined) {
       variables.description = description;
     }
@@ -732,7 +758,7 @@ export class GitHubListsApiService {
         }
       }`,
       variables,
-      { replayableMutation: false }
+      { replayableMutation: false },
     );
   }
 
@@ -751,7 +777,7 @@ export class GitHubListsApiService {
       { itemId, listIds },
       // 整集替换语义（服务端按集合去重）：无论重放多少次，最终成员集合相同，
       // 因此未知结果后可安全重放，与 query 一致。
-      { replayableMutation: true }
+      { replayableMutation: true },
     );
   }
 
@@ -765,7 +791,7 @@ export class GitHubListsApiService {
   async resolveRepositoryNodeIds(
     ownerNamePairs: Array<{ owner: string; name: string }>,
     signal?: AbortSignal,
-    options: { concurrency?: number } = {}
+    options: { concurrency?: number } = {},
   ): Promise<Map<string, string>> {
     const result = new Map<string, string>();
     const BATCH = 50;
@@ -797,17 +823,21 @@ export class GitHubListsApiService {
               variables[ownerVar] = owner;
               variables[nameVar] = name;
               aliases.push(
-                `${alias}: repository(owner: $${ownerVar}, name: $${nameVar}) { id nameWithOwner }`
+                `${alias}: repository(owner: $${ownerVar}, name: $${nameVar}) { id nameWithOwner }`,
               );
             });
 
-            const variableDecls = Object.keys(variables).map(v => `$${v}: String!`).join(', ');
-            return await this.request<Record<string, { id?: string; nameWithOwner?: string } | null>>(
+            const variableDecls = Object.keys(variables)
+              .map((v) => `$${v}: String!`)
+              .join(', ');
+            return await this.request<
+              Record<string, { id?: string; nameWithOwner?: string } | null>
+            >(
               `query(${variableDecls}) { ${aliases.join(' ')} }`,
               variables,
               // 容忍部分失败：个别仓库解析失败（如已被删除/改名）不应丢弃整批已成功的结果。
               // 鉴权类错误仍会抛出。
-              { toleratePartialErrors: true, signal: batchController.signal }
+              { toleratePartialErrors: true, signal: batchController.signal },
             );
           } catch (err) {
             if (!hasBatchError) {
@@ -819,7 +849,7 @@ export class GitHubListsApiService {
           }
         },
         concurrency,
-        batchController.signal
+        batchController.signal,
       );
 
       for (const data of batchResults) {

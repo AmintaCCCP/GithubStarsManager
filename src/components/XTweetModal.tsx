@@ -1,5 +1,5 @@
 import { getIntlLocale } from '../i18n/format';
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import React from 'react';
 import { ExternalLink, Calendar } from 'lucide-react';
 import { Modal } from './Modal';
@@ -18,12 +18,13 @@ interface XTweetModalProps {
  * 渲染走 rehype-sanitize），页脚附作者、时间与原推链接。
  */
 export const XTweetModal: React.FC<XTweetModalProps> = ({ isOpen, onClose, tweet }) => {
-  const language = useAppStore(state => state.language);
+  const language = useAppStore((state) => state.language);
   const t = useT('plugins');
 
-  const tweetDate = tweet.createdAt && Number.isFinite(Date.parse(tweet.createdAt))
-    ? new Date(tweet.createdAt).toLocaleString(getIntlLocale(language))
-    : '';
+  const tweetDate =
+    tweet.createdAt && Number.isFinite(Date.parse(tweet.createdAt))
+      ? new Date(tweet.createdAt).toLocaleString(getIntlLocale(language))
+      : '';
 
   return (
     <Modal
@@ -58,11 +59,7 @@ export const XTweetModal: React.FC<XTweetModalProps> = ({ isOpen, onClose, tweet
       }
     >
       {tweet.content ? (
-        <MarkdownRenderer
-          content={tweet.content}
-          enableHtml
-          baseUrl={tweet.html_url}
-        />
+        <MarkdownRenderer content={tweet.content} enableHtml baseUrl={tweet.html_url} />
       ) : (
         <div className="py-10 text-center text-label text-tertiary">
           {t('xTweetModal.this-tweet-has-no-text-content')}

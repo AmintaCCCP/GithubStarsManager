@@ -91,7 +91,11 @@ function ingest(entry: LogEntry): void {
   // window, keeping the first entry's data payload and bumping repeatCount.
   for (let i = pending.length - 1; i >= 0 && i >= pending.length - 32; i--) {
     const candidate = pending[i];
-    if (candidate.timestamp && now - new Date(candidate.timestamp).getTime() > AGGREGATION_WINDOW_MS) break;
+    if (
+      candidate.timestamp &&
+      now - new Date(candidate.timestamp).getTime() > AGGREGATION_WINDOW_MS
+    )
+      break;
     if (aggregationKey(candidate) === aggregationKey(entry)) {
       candidate.repeatCount = ((candidate.repeatCount as number | undefined) ?? 1) + 1;
       return;

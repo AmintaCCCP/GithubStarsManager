@@ -19,14 +19,17 @@ export interface ParsedCitation {
 
 // 分隔符容差：模型会输出 `-`、全角/半角破折号（—–）；行区间后可跟 `、397-481`
 // 形式的补充区间（解析时忽略，Badge 只链接第一段）。
-const CITATION_DASH_PATTERN = /^(.+?)\s*[-—–]\s+(\d+)(?:\s*-\s*(\d+))?(?:\s*[、,]\s*\d+(?:\s*-\s*\d+)?)*$/;
+const CITATION_DASH_PATTERN =
+  /^(.+?)\s*[-—–]\s+(\d+)(?:\s*-\s*(\d+))?(?:\s*[、,]\s*\d+(?:\s*-\s*\d+)?)*$/;
 const CITATION_COLON_PATTERN = /^\/?([^\s`]+?):(\d+)(?:-(\d+))?$/;
 const CITATION_CODE_SPAN_RE = /(?<!`)`([^`\n]+)`(?!`)/g;
 const LIST_MARKER_RE = /^([ \t]*)(?:[-*+]|\d+[.)])([ \t]+)/;
 /** 常见源码/文档扩展名，用于把 file:line 与 host:port 区分开。 */
-const SOURCE_FILE_EXT = /\.(?:md|mdx|markdown|txt|ts|tsx|js|jsx|mjs|cjs|json|ya?ml|toml|sh|bash|zsh|py|go|rs|java|kt|rb|php|cs|html?|css|scss|less|sql|vue|svelte|c|cpp|cc|h|hpp|swift|dart|lua|scala|ex|exs|erl|clj|groovy|ini|cfg|conf|env|properties|gradle|lock)$/i;
+const SOURCE_FILE_EXT =
+  /\.(?:md|mdx|markdown|txt|ts|tsx|js|jsx|mjs|cjs|json|ya?ml|toml|sh|bash|zsh|py|go|rs|java|kt|rb|php|cs|html?|css|scss|less|sql|vue|svelte|c|cpp|cc|h|hpp|swift|dart|lua|scala|ex|exs|erl|clj|groovy|ini|cfg|conf|env|properties|gradle|lock)$/i;
 /** 无扩展名的仓库特殊文件。 */
-const SOURCE_FILE_NAME = /^(?:dockerfile|makefile|license|procfile|jenkinsfile|vagrantfile|cmakelists\.txt)$/i;
+const SOURCE_FILE_NAME =
+  /^(?:dockerfile|makefile|license|procfile|jenkinsfile|vagrantfile|cmakelists\.txt)$/i;
 
 const isSourceLikePath = (path: string): boolean => {
   // 仓库绝对路径（/docs/...、/src/...）直接放行。
@@ -53,7 +56,13 @@ export const parseCitationToken = (raw: string): ParsedCitation | null => {
     const path = rawPath.trim().replace(/^\/+/, '').replace(/\/+$/, '');
     const lineStart = Number(start);
     const lineEnd = Number(end ?? start);
-    if (!path || !isSourceLikePath(path) || !Number.isFinite(lineStart) || !Number.isFinite(lineEnd)) return null;
+    if (
+      !path ||
+      !isSourceLikePath(path) ||
+      !Number.isFinite(lineStart) ||
+      !Number.isFinite(lineEnd)
+    )
+      return null;
     return { path, lineStart, lineEnd: Math.max(lineStart, lineEnd) };
   }
   const colonMatch = CITATION_COLON_PATTERN.exec(token);
@@ -70,9 +79,8 @@ export const parseCitationToken = (raw: string): ParsedCitation | null => {
 };
 
 const normalizeEvidencePath = (path: string): string => path.replace(/^\/+/, '');
-const indentationWidth = (text: string): number => [...text].reduce((width, char) => (
-  char === '\t' ? width + 4 : width + 1
-), 0);
+const indentationWidth = (text: string): number =>
+  [...text].reduce((width, char) => (char === '\t' ? width + 4 : width + 1), 0);
 /** CommonMark 中列表项的四空格续行仍是正文；只有超过列表内容缩进四格才是代码块。 */
 const createIndentedCodeDetector = () => {
   let listContentIndent: number | null = null;
@@ -106,29 +114,39 @@ export interface CitationSource extends ResolvedCitation {
   number: number;
 }
 
-export const citationSourceKey = (target: Pick<ResolvedCitation, 'path' | 'lineStart' | 'lineEnd'>): string => (
-  `${normalizeEvidencePath(target.path)}:${target.lineStart}-${target.lineEnd}`
-);
+export const citationSourceKey = (
+  target: Pick<ResolvedCitation, 'path' | 'lineStart' | 'lineEnd'>,
+): string => `${normalizeEvidencePath(target.path)}:${target.lineStart}-${target.lineEnd}`;
 
 /** 把行内引用匹配到本轮证据：路径精确 + 行区间重叠优先（取最精确区间），其次路径相同，再次路径后缀匹配。 */
-export const resolveCitation = (raw: string, evidences: ToolEvidence[]): ResolvedCitation | null => {
+export const resolveCitation = (
+  raw: string,
+  evidences: ToolEvidence[],
+): ResolvedCitation | null => {
   const parsed = parseCitationToken(raw);
   if (!parsed || evidences.length === 0) return null;
   const path = normalizeEvidencePath(parsed.path);
-  const withPath = evidences.filter((evidence): evidence is ToolEvidence & { path: string } => Boolean(evidence.path));
-  const lineSpan = (evidence: ToolEvidence & { path: string }): number => (evidence.lineEnd ?? evidence.lineStart ?? 1) - (evidence.lineStart ?? 1) + 1;
+  const withPath = evidences.filter((evidence): evidence is ToolEvidence & { path: string } =>
+    Boolean(evidence.path),
+  );
+  const lineSpan = (evidence: ToolEvidence & { path: string }): number =>
+    (evidence.lineEnd ?? evidence.lineStart ?? 1) - (evidence.lineStart ?? 1) + 1;
   const overlaps = (evidence: ToolEvidence & { path: string }): boolean => {
     const evidenceStart = evidence.lineStart ?? 1;
     const evidenceEnd = evidence.lineEnd ?? evidenceStart;
     return evidenceStart <= parsed.lineEnd && evidenceEnd >= parsed.lineStart;
   };
-  const mostSpecific = (candidates: Array<ToolEvidence & { path: string }>): ToolEvidence | undefined => (
-    [...candidates].sort((left, right) => lineSpan(left) - lineSpan(right))[0]
-  );
+  const mostSpecific = (
+    candidates: Array<ToolEvidence & { path: string }>,
+  ): ToolEvidence | undefined =>
+    [...candidates].sort((left, right) => lineSpan(left) - lineSpan(right))[0];
   const samePath = withPath.filter((evidence) => normalizeEvidencePath(evidence.path) === path);
   const suffixMatch = withPath.filter((evidence) => {
     const evidencePath = normalizeEvidencePath(evidence.path);
-    return evidencePath !== path && (evidencePath.endsWith(`/${path}`) || path.endsWith(`/${evidencePath}`));
+    return (
+      evidencePath !== path &&
+      (evidencePath.endsWith(`/${path}`) || path.endsWith(`/${evidencePath}`))
+    );
   });
   const candidates = [
     mostSpecific(samePath.filter(overlaps)),
@@ -136,14 +154,19 @@ export const resolveCitation = (raw: string, evidences: ToolEvidence[]): Resolve
     mostSpecific(suffixMatch.filter(overlaps)),
     mostSpecific(suffixMatch),
   ];
-  const evidence = candidates.find((candidate): candidate is ToolEvidence & { path: string } => Boolean(candidate));
+  const evidence = candidates.find((candidate): candidate is ToolEvidence & { path: string } =>
+    Boolean(candidate),
+  );
   if (!evidence) return null;
   // Badge 展示与跳转使用引用令牌自身的行范围，而不是证据窗口的范围。
   return { evidence, path: evidence.path, lineStart: parsed.lineStart, lineEnd: parsed.lineEnd };
 };
 
 /** Build the per-message citation numbering once; repeated source ranges reuse the number. */
-export const collectCitationSources = (content: string, evidences: ToolEvidence[]): CitationSource[] => {
+export const collectCitationSources = (
+  content: string,
+  evidences: ToolEvidence[],
+): CitationSource[] => {
   if (!content || evidences.length === 0) return [];
   const sources: CitationSource[] = [];
   const numberByKey = new Map<string, number>();
@@ -180,7 +203,11 @@ export const citationExcerptPreview = (excerpt: string, maxChars = 600): string 
 };
 
 /** 悬停与点击共用的跳转地址：以给定行号（缺省用证据窗口）覆盖 URL 上已有的 #L 锚点。 */
-export const citationAnchorUrl = (evidence: ToolEvidence, lineStart?: number, lineEnd?: number): string => {
+export const citationAnchorUrl = (
+  evidence: ToolEvidence,
+  lineStart?: number,
+  lineEnd?: number,
+): string => {
   // Release/Issue 等元信息证据没有固定 SHA 的 blob 锚点（不带 refSha），
   // 证据上的 url 本身就是最终跳转地址（release 页 / issue 页）。
   if (!evidence.refSha || !evidence.path) return evidence.url;
@@ -207,13 +234,21 @@ export const stripCitationsForCopy = (content: string): string => {
     }
     if (inFence) return line;
     if (indentedCodeLine(line)) return line;
-    return line.replace(/([ \t]?)(?<!`)`([^`\n]+)`(?!`)([ \t]?)/g, (whole, before: string, token: string, after: string) => {
-      if (!parseCitationToken(token)) return whole;
-      if (before && after) return ' ';
-      return before || after || '';
-    }).replace(/[ \t]+$/, '');
+    return line
+      .replace(
+        /([ \t]?)(?<!`)`([^`\n]+)`(?!`)([ \t]?)/g,
+        (whole, before: string, token: string, after: string) => {
+          if (!parseCitationToken(token)) return whole;
+          if (before && after) return ' ';
+          return before || after || '';
+        },
+      )
+      .replace(/[ \t]+$/, '');
   });
-  return cleaned.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return cleaned
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 };
 
 /** Copy format used by ChatGPT-style source lists: inline `[n]` plus a numbered source footer. */
@@ -228,26 +263,34 @@ export const formatAnswerForCopy = (
   const numberByKey = new Map(sources.map((source) => [source.key, source.number]));
   let fence: FenceMarker | null = null;
   const indentedCodeLine = createIndentedCodeDetector();
-  const body = processed.split('\n').map((line) => {
-    if (fence) {
-      if (isClosingFence(line, fence)) fence = null;
-      return line;
-    }
-    const opened = fenceMarker(line);
-    if (opened) {
-      fence = opened;
-      return line;
-    }
-    if (indentedCodeLine(line)) return line;
-    return line.replace(CITATION_CODE_SPAN_RE, (whole, token: string) => {
-      const resolved = resolveCitation(token, evidences);
-      if (!resolved) return whole;
-      const number = numberByKey.get(citationSourceKey(resolved));
-      return number ? `[${number}]` : whole;
-    });
-  }).join('\n').replace(/[ \t]+$/gm, '').trim();
-  const footer = sources.map((source) => (
-    `${source.number}. ${source.path}:L${source.lineStart}${source.lineEnd > source.lineStart ? `-L${source.lineEnd}` : ''} - ${citationAnchorUrl(source.evidence, source.lineStart, source.lineEnd)}`
-  )).join('\n');
+  const body = processed
+    .split('\n')
+    .map((line) => {
+      if (fence) {
+        if (isClosingFence(line, fence)) fence = null;
+        return line;
+      }
+      const opened = fenceMarker(line);
+      if (opened) {
+        fence = opened;
+        return line;
+      }
+      if (indentedCodeLine(line)) return line;
+      return line.replace(CITATION_CODE_SPAN_RE, (whole, token: string) => {
+        const resolved = resolveCitation(token, evidences);
+        if (!resolved) return whole;
+        const number = numberByKey.get(citationSourceKey(resolved));
+        return number ? `[${number}]` : whole;
+      });
+    })
+    .join('\n')
+    .replace(/[ \t]+$/gm, '')
+    .trim();
+  const footer = sources
+    .map(
+      (source) =>
+        `${source.number}. ${source.path}:L${source.lineStart}${source.lineEnd > source.lineStart ? `-L${source.lineEnd}` : ''} - ${citationAnchorUrl(source.evidence, source.lineStart, source.lineEnd)}`,
+    )
+    .join('\n');
   return `${body}\n\n${sourcesHeading}\n${footer}`;
 };

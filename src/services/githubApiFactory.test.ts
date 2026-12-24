@@ -25,8 +25,12 @@ vi.mock('./githubListsApi', () => ({
 
 vi.mock('./backendAdapter', () => ({
   backend: {
-    get backendUrl() { return mocks.backendUrlGet(); },
-    get isAvailable() { return mocks.isAvailableGet(); },
+    get backendUrl() {
+      return mocks.backendUrlGet();
+    },
+    get isAvailable() {
+      return mocks.isAvailableGet();
+    },
   },
 }));
 

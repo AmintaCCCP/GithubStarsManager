@@ -23,11 +23,7 @@ export type ImportSource = 'text' | 'json' | 'clipboard' | 'file';
  * - `unavailable`：能归一化但解析失败（不存在 / 私有 / 改名 / 限流等），Resolve 阶段填充。
  */
 export type ImportCandidateStatus =
-  | 'pending'
-  | 'resolved'
-  | 'duplicate'
-  | 'invalid'
-  | 'unavailable';
+  'pending' | 'resolved' | 'duplicate' | 'invalid' | 'unavailable';
 
 /** 候选是怎么被识别出来的，供预览界面区分可信度。 */
 export type ImportCandidateMatchedBy = 'github-url' | 'bare-slug';

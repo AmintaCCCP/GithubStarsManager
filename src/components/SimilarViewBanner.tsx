@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React from 'react';
@@ -20,7 +16,6 @@ interface SimilarViewBannerProps {
 export const SimilarViewBanner: React.FC<SimilarViewBannerProps> = ({
   anchorRepoName,
   onReset,
-
 }) => {
   const t = useT('app');
 
@@ -29,18 +24,18 @@ export const SimilarViewBanner: React.FC<SimilarViewBannerProps> = ({
       <div className="flex min-w-0 items-center gap-2">
         <Search className="size-3.5 shrink-0 text-accent-text" />
         <p className="truncate text-label text-secondary">
-          <span>
-            {t('similarViewBanner.viewing-similar-repositories-of')}
-          </span>
-          <span className="font-medium text-foreground">
-            {anchorRepoName}
-          </span>
-          <span>
-            {t('similarViewBanner.text', { defaultValue: '' })}
-          </span>
+          <span>{t('similarViewBanner.viewing-similar-repositories-of')}</span>
+          <span className="font-medium text-foreground">{anchorRepoName}</span>
+          <span>{t('similarViewBanner.text', { defaultValue: '' })}</span>
         </p>
       </div>
-      <Button type="button" variant="outline" size="md" onClick={onReset} className="h-control shrink-0 gap-1.5 rounded-md">
+      <Button
+        type="button"
+        variant="outline"
+        size="md"
+        onClick={onReset}
+        className="h-control shrink-0 gap-1.5 rounded-md"
+      >
         <RotateCcw className="size-3.5" />
         {t('similarViewBanner.reset')}
       </Button>

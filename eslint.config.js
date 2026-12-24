@@ -4,6 +4,7 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
+import eslintConfigPrettier from 'eslint-config-prettier/flat';
 
 /**
  * Business services a View component may never import directly. These modules own remote
@@ -49,7 +50,7 @@ const BANNED_DATE_FNS_LOCALE_IMPORT_PATTERN = {
 };
 
 const BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR = {
-  selector: "ImportExpression > Literal[value=/^date-fns\\/locale(\\/|$)/]",
+  selector: 'ImportExpression > Literal[value=/^date-fns\\/locale(\\/|$)/]',
   message:
     'Do not dynamically import() date-fns/locale outside src/i18n/. Use getDateFnsLocale(language) from src/i18n/format.ts instead.',
 };
@@ -61,7 +62,8 @@ const BANNED_GITHUB_API_NEW_SELECTOR = {
 };
 
 const BANNED_REACT_CONTEXT_PROVIDER_SELECTOR = {
-  selector: "JSXOpeningElement > JSXMemberExpression[object.name=/Context$/][property.name='Provider']",
+  selector:
+    "JSXOpeningElement > JSXMemberExpression[object.name=/Context$/][property.name='Provider']",
   message:
     'Use React 19 direct context syntax <MyContext value={...}> instead of deprecated <MyContext.Provider value={...}>.',
 };
@@ -95,7 +97,8 @@ const BANNED_UI_I18N_SYNTAX_SELECTORS = [
     message: BANNED_BINARY_ZH_MESSAGE,
   },
   {
-    selector: "BinaryExpression[operator=/^[!=]==?$/][left.property.name='language'][right.value='zh']",
+    selector:
+      "BinaryExpression[operator=/^[!=]==?$/][left.property.name='language'][right.value='zh']",
     message: BANNED_BINARY_ZH_MESSAGE,
   },
   {
@@ -103,7 +106,8 @@ const BANNED_UI_I18N_SYNTAX_SELECTORS = [
     message: BANNED_BINARY_ZH_MESSAGE,
   },
   {
-    selector: "BinaryExpression[operator=/^[!=]==?$/][left.value='zh'][right.property.name='language']",
+    selector:
+      "BinaryExpression[operator=/^[!=]==?$/][left.value='zh'][right.property.name='language']",
     message: BANNED_BINARY_ZH_MESSAGE,
   },
   ...BANNED_BARE_LOCALE_METHOD_SELECTORS,
@@ -153,7 +157,12 @@ export default defineConfig([
   },
   {
     extends: [js.configs.recommended],
-    files: ['*.js', 'scripts/**/*.mjs', '.github/ui-preview/**/*.mjs', 'cloudflare-worker/deploy.mjs'],
+    files: [
+      '*.js',
+      'scripts/**/*.mjs',
+      '.github/ui-preview/**/*.mjs',
+      'cloudflare-worker/deploy.mjs',
+    ],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -311,14 +320,8 @@ export default defineConfig([
      * - No direct new GitHubApiService(...).
      * Tests are exempt so vi.mock('../services/...') in *.test.tsx stays legal.
      */
-    files: [
-      'src/components/**/*.{ts,tsx}',
-      'src/features/*/components/**/*.{ts,tsx}',
-    ],
-    ignores: [
-      'src/components/**/*.test.{ts,tsx}',
-      'src/features/*/components/**/*.test.{ts,tsx}',
-    ],
+    files: ['src/components/**/*.{ts,tsx}', 'src/features/*/components/**/*.{ts,tsx}'],
+    ignores: ['src/components/**/*.test.{ts,tsx}', 'src/features/*/components/**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -453,4 +456,5 @@ export default defineConfig([
       ],
     },
   },
+  eslintConfigPrettier,
 ]);

@@ -36,7 +36,9 @@ const useSelectorTestStore = create<SelectorTestState>()(() => ({
 const renderSpy = vi.fn();
 
 const ForkTimelineSelectorProbe = () => {
-  const selection = useSelectorTestStore(useShallow((state) => selectForkTimelineState(state as unknown as AppStoreState)));
+  const selection = useSelectorTestStore(
+    useShallow((state) => selectForkTimelineState(state as unknown as AppStoreState)),
+  );
   renderSpy();
   return <output data-testid="fork-count">{selection.forks.length}</output>;
 };

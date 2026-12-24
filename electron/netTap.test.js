@@ -3,11 +3,7 @@
 const { describe, it, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 
-const {
-  wrapFetch,
-  resetBodyBudgetForTest,
-  BODY_CAPTURE_BUDGET_PER_MINUTE,
-} = require('./netTap');
+const { wrapFetch, resetBodyBudgetForTest, BODY_CAPTURE_BUDGET_PER_MINUTE } = require('./netTap');
 
 function makeResponse(body, { status = 200, headers = {} } = {}) {
   const headerMap = new Map(Object.entries(headers));
@@ -17,7 +13,9 @@ function makeResponse(body, { status = 200, headers = {} } = {}) {
     status,
     headers: {
       get: (k) => headerMap.get(k.toLowerCase()) ?? null,
-      forEach: (fn) => { for (const [k, v] of headerList) fn(v, k); },
+      forEach: (fn) => {
+        for (const [k, v] of headerList) fn(v, k);
+      },
     },
     // Realistic body stream: the tap reads via getReader with a byte cap.
     body: new ReadableStream({
@@ -26,8 +24,12 @@ function makeResponse(body, { status = 200, headers = {} } = {}) {
         controller.close();
       },
     }),
-    async text() { return body; },
-    clone() { return makeResponse(body, { status, headers }); },
+    async text() {
+      return body;
+    },
+    clone() {
+      return makeResponse(body, { status, headers });
+    },
   };
 }
 
@@ -55,7 +57,8 @@ describe('netTap.wrapFetch', () => {
   it('normal mode records failures only: 2xx silent, 4xx/5xx warn', async () => {
     const { entries, record } = collect();
     const tapped = wrapFetch(
-      async (input) => (String(input).endsWith('bad') ? makeResponse('no', { status: 404 }) : makeResponse('ok')),
+      async (input) =>
+        String(input).endsWith('bad') ? makeResponse('no', { status: 404 }) : makeResponse('ok'),
       { source: 'test', record },
     );
     await tapped('https://api.example.com/good');
@@ -70,9 +73,19 @@ describe('netTap.wrapFetch', () => {
 
   it('normal mode records network-layer failures as error and rethrows untouched', async () => {
     const { entries, record } = collect();
-    const boom = Object.assign(new Error('fetch failed'), { cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }) });
-    const tapped = wrapFetch(async () => { throw boom; }, { source: 'test', record });
-    await assert.rejects(() => tapped('https://api.example.com/x'), (err) => err === boom);
+    const boom = Object.assign(new Error('fetch failed'), {
+      cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+    });
+    const tapped = wrapFetch(
+      async () => {
+        throw boom;
+      },
+      { source: 'test', record },
+    );
+    await assert.rejects(
+      () => tapped('https://api.example.com/x'),
+      (err) => err === boom,
+    );
     assert.equal(entries.length, 1);
     assert.equal(entries[0].level, 'error');
     assert.equal(entries[0].data.causeCode, 'ECONNREFUSED');
@@ -81,9 +94,19 @@ describe('netTap.wrapFetch', () => {
 
   it('records user aborts (net::ERR_ABORTED) as info', async () => {
     const { entries, record } = collect();
-    const boom = Object.assign(new Error('Failed to fetch'), { cause: new Error('net::ERR_ABORTED') });
-    const tapped = wrapFetch(async () => { throw boom; }, { source: 'test', record });
-    await assert.rejects(() => tapped('https://api.example.com/x'), (err) => err === boom);
+    const boom = Object.assign(new Error('Failed to fetch'), {
+      cause: new Error('net::ERR_ABORTED'),
+    });
+    const tapped = wrapFetch(
+      async () => {
+        throw boom;
+      },
+      { source: 'test', record },
+    );
+    await assert.rejects(
+      () => tapped('https://api.example.com/x'),
+      (err) => err === boom,
+    );
     assert.equal(entries.length, 1);
     assert.equal(entries[0].level, 'info');
     assert.match(entries[0].message, / aborted$/);
@@ -96,8 +119,16 @@ describe('netTap.wrapFetch', () => {
     const { entries, record } = collect();
     // AbortController.abort() 抛出的异常只有 name，cause 链里没有 net::ERR_*
     const boom = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
-    const tapped = wrapFetch(async () => { throw boom; }, { source: 'test', record });
-    await assert.rejects(() => tapped('https://api.example.com/x'), (err) => err === boom);
+    const tapped = wrapFetch(
+      async () => {
+        throw boom;
+      },
+      { source: 'test', record },
+    );
+    await assert.rejects(
+      () => tapped('https://api.example.com/x'),
+      (err) => err === boom,
+    );
     assert.equal(entries.length, 1);
     assert.equal(entries[0].level, 'info');
     assert.match(entries[0].message, / aborted$/);
@@ -106,8 +137,16 @@ describe('netTap.wrapFetch', () => {
   it('records TimeoutError DOMException aborts as info', async () => {
     const { entries, record } = collect();
     const boom = new DOMException('The operation timed out', 'TimeoutError');
-    const tapped = wrapFetch(async () => { throw boom; }, { source: 'test', record });
-    await assert.rejects(() => tapped('https://api.example.com/x'), (err) => err === boom);
+    const tapped = wrapFetch(
+      async () => {
+        throw boom;
+      },
+      { source: 'test', record },
+    );
+    await assert.rejects(
+      () => tapped('https://api.example.com/x'),
+      (err) => err === boom,
+    );
     assert.equal(entries.length, 1);
     assert.equal(entries[0].level, 'info');
     assert.match(entries[0].message, / aborted$/);
@@ -115,9 +154,19 @@ describe('netTap.wrapFetch', () => {
 
   it('records transient network conditions (net::ERR_NETWORK_CHANGED) as warn', async () => {
     const { entries, record } = collect();
-    const boom = Object.assign(new Error('Failed to fetch'), { cause: new Error('net::ERR_NETWORK_CHANGED') });
-    const tapped = wrapFetch(async () => { throw boom; }, { source: 'test', record });
-    await assert.rejects(() => tapped('https://api.example.com/x'), (err) => err === boom);
+    const boom = Object.assign(new Error('Failed to fetch'), {
+      cause: new Error('net::ERR_NETWORK_CHANGED'),
+    });
+    const tapped = wrapFetch(
+      async () => {
+        throw boom;
+      },
+      { source: 'test', record },
+    );
+    await assert.rejects(
+      () => tapped('https://api.example.com/x'),
+      (err) => err === boom,
+    );
     assert.equal(entries.length, 1);
     assert.equal(entries[0].level, 'warn');
     assert.match(entries[0].message, / failed$/);
@@ -141,7 +190,8 @@ describe('netTap.wrapFetch', () => {
   it('debug mode records success requests with sanitized headers', async () => {
     const { entries, record } = collect();
     const tapped = wrapFetch(
-      async () => makeResponse('hello', { headers: { 'content-type': 'text/plain', 'content-length': '5' } }),
+      async () =>
+        makeResponse('hello', { headers: { 'content-type': 'text/plain', 'content-length': '5' } }),
       { source: 'test', record, isDebugMode: () => true },
     );
     await tapped('https://api.example.com/x?token=secret', {
@@ -158,9 +208,12 @@ describe('netTap.wrapFetch', () => {
   it('skips body capture for SSE and binary responses', async () => {
     const { entries, record } = collect();
     const tapped = wrapFetch(
-      async (input) => makeResponse('data', {
-        headers: { 'content-type': String(input).endsWith('sse') ? 'text/event-stream' : 'image/png' },
-      }),
+      async (input) =>
+        makeResponse('data', {
+          headers: {
+            'content-type': String(input).endsWith('sse') ? 'text/event-stream' : 'image/png',
+          },
+        }),
       { source: 'test', record, isDebugMode: () => true },
     );
     await tapped('https://api.example.com/sse');
@@ -188,7 +241,10 @@ describe('netTap.wrapFetch', () => {
   it('skips body capture when content-length exceeds the size guard', async () => {
     const { entries, record } = collect();
     const tapped = wrapFetch(
-      async () => makeResponse('never read', { headers: { 'content-type': 'text/plain', 'content-length': String(300 * 1024) } }),
+      async () =>
+        makeResponse('never read', {
+          headers: { 'content-type': 'text/plain', 'content-length': String(300 * 1024) },
+        }),
       { source: 'test', record, isDebugMode: () => true },
     );
     await tapped('https://api.example.com/big');
@@ -214,10 +270,11 @@ describe('netTap.wrapFetch', () => {
 
   it('masks credentials embedded in JSON request bodies', async () => {
     const { entries, record } = collect();
-    const tapped = wrapFetch(
-      async () => makeResponse('ok'),
-      { source: 'test', record, isDebugMode: () => true },
-    );
+    const tapped = wrapFetch(async () => makeResponse('ok'), {
+      source: 'test',
+      record,
+      isDebugMode: () => true,
+    });
     const payload = JSON.stringify({ username: 'alice', password: 'wonderland-secret-value' });
     await tapped('https://nas.example.com/dav', { method: 'PROPFIND', body: payload });
     const requestBody = String(entries[0].data.requestBody);

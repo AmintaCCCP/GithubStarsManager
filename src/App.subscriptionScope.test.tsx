@@ -51,9 +51,17 @@ vi.mock('./components/SearchBar', () => ({
   SearchBar: () => <div data-testid="mock-search-bar" />,
   RepositoriesHeaderActions: () => null,
 }));
-vi.mock('./components/CategorySidebar', () => ({ CategorySidebar: () => <aside data-testid="mock-sidebar" /> }));
+vi.mock('./components/CategorySidebar', () => ({
+  CategorySidebar: () => <aside data-testid="mock-sidebar" />,
+}));
 vi.mock('./components/RepositoryList', () => ({
-  RepositoryList: ({ repositories, isPreSorted }: { repositories: Repository[]; isPreSorted?: boolean }) => (
+  RepositoryList: ({
+    repositories,
+    isPreSorted,
+  }: {
+    repositories: Repository[];
+    isPreSorted?: boolean;
+  }) => (
     <div data-testid="mock-repo-list" data-pre-sorted={String(Boolean(isPreSorted))}>
       {repositories.length}
     </div>
@@ -67,7 +75,9 @@ vi.mock('./hooks/useAutoUpdateCheck', () => ({ useAutoUpdateCheck: () => undefin
 vi.mock('./hooks/useWebHashRouting', () => ({ useWebHashRouting: () => undefined }));
 vi.mock('./hooks/useSystemThemeSync', () => ({ useSystemThemeSync: () => undefined }));
 vi.mock('./hooks/useAICacheMaintenance', () => ({ useAICacheMaintenance: () => undefined }));
-vi.mock('./features/lifecycle/hooks/useBackendLifecycle', () => ({ useBackendLifecycle: () => undefined }));
+vi.mock('./features/lifecycle/hooks/useBackendLifecycle', () => ({
+  useBackendLifecycle: () => undefined,
+}));
 vi.mock('./lib/themePresets', () => ({ applyThemePreset: () => undefined }));
 vi.mock('./utils/themeTokens', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./utils/themeTokens')>();
@@ -180,11 +190,9 @@ describe('App shell store subscription scoping', () => {
     expect(screen.getByTestId('mock-repo-list')).toHaveTextContent('2');
 
     act(() => {
-      useAppStore.getState().setRepositories([
-        makeRepository(1),
-        makeRepository(2),
-        makeRepository(3),
-      ]);
+      useAppStore
+        .getState()
+        .setRepositories([makeRepository(1), makeRepository(2), makeRepository(3)]);
     });
 
     expect(screen.getByTestId('mock-repo-list')).toHaveTextContent('3');

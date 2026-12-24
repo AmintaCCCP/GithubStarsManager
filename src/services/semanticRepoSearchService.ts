@@ -24,7 +24,12 @@
 import type { DiscoveryRepo, PaginatedDiscoveryRepositories, ProgrammingLanguage } from '../types';
 import type { GitHubApiService, GitHubRepoDetailRead } from './githubApi';
 import { AIService, isAbortError, type RepoSearchQuery } from './aiService';
-import { isGrepRateLimitError, searchGrepApp, type GrepMatchMode, type GrepSearchResult } from './grepAppService';
+import {
+  isGrepRateLimitError,
+  searchGrepApp,
+  type GrepMatchMode,
+  type GrepSearchResult,
+} from './grepAppService';
 import { logger } from './logger';
 
 /** grep.app 单次查询超时（正则查询通常数百毫秒返回，15s 已很宽裕）。 */
@@ -102,7 +107,8 @@ export interface RecallAggregatedEntry {
   langs: Set<string>;
 }
 
-const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 /** REST 单仓补全时"仓库不可用"（404 已删除/改名、403 无权限）的判定。 */
 function isRestRepoUnavailable(error: unknown): boolean {
@@ -156,9 +162,11 @@ const GITHUB_GENERIC_WORDS = new Set([
 function isGithubRateLimitError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if ((error as { status?: unknown }).status === 429) return true;
-  return /rate limit exceeded/i.test(error.message)
-    || /GitHub API error:\s*429\b/.test(error.message)
-    || /too many requests/i.test(error.message);
+  return (
+    /rate limit exceeded/i.test(error.message) ||
+    /GitHub API error:\s*429\b/.test(error.message) ||
+    /too many requests/i.test(error.message)
+  );
 }
 
 /** 用户查询与扩展词的去重小写词集合，用于校验生成查询是否锁定主题。 */
@@ -180,7 +188,10 @@ function topicWordSet(...sources: string[]): Set<string> {
  * 或以 `-`/`+` 开头的词的查询整条丢弃；传入用户词时只保留至少命中一个主题词的查询。有效查询
  * 少于 3 条，或缺少 ≥2 条 metadata / ≥1 条 readme 时返回 null，触发 grep 回退。
  */
-export function assembleGithubQuery(queries: RepoSearchQuery[], userText?: string): string[] | null {
+export function assembleGithubQuery(
+  queries: RepoSearchQuery[],
+  userText?: string,
+): string[] | null {
   const topicWords = userText ? topicWordSet(userText) : null;
   const hasTopicFilter = topicWords !== null && topicWords.size > 0;
   const assembled: string[] = [];
@@ -216,14 +227,16 @@ export function assembleGithubQuery(queries: RepoSearchQuery[], userText?: strin
     }
     if (hasQuerySyntax) continue;
     if (words.length === 0 || words.length > 3) continue;
-    if (words.every(word => GITHUB_GENERIC_WORDS.has(word.toLowerCase()))) continue;
-    if (hasTopicFilter && topicWords && !words.some(word => topicWords.has(word.toLowerCase()))) continue;
+    if (words.every((word) => GITHUB_GENERIC_WORDS.has(word.toLowerCase()))) continue;
+    if (hasTopicFilter && topicWords && !words.some((word) => topicWords.has(word.toLowerCase())))
+      continue;
 
-    const suffix = query.scope === 'metadata'
-      ? ' in:name,description,topics'
-      : query.scope === 'readme'
-        ? ' in:readme'
-        : '';
+    const suffix =
+      query.scope === 'metadata'
+        ? ' in:name,description,topics'
+        : query.scope === 'readme'
+          ? ' in:readme'
+          : '';
     const q = `${words.join(' ')}${suffix}`;
     const key = q.toLowerCase();
     if (seen.has(key)) continue;
@@ -233,17 +246,18 @@ export function assembleGithubQuery(queries: RepoSearchQuery[], userText?: strin
     if (query.scope === 'metadata') metadataCount++;
     else if (query.scope === 'readme') readmeCount++;
   }
-  if (assembled.length < GITHUB_QUERY_MIN_VALID || metadataCount < 2 || readmeCount < 1) return null;
+  if (assembled.length < GITHUB_QUERY_MIN_VALID || metadataCount < 2 || readmeCount < 1)
+    return null;
   // Keep the required scoped queries inside the cap even if the model listed
   // five `any` queries first.
   const required = new Set<string>([
-    ...assembled.filter(q => scopeByQuery.get(q) === 'metadata').slice(0, 2),
-    ...assembled.filter(q => scopeByQuery.get(q) === 'readme').slice(0, 1),
+    ...assembled.filter((q) => scopeByQuery.get(q) === 'metadata').slice(0, 2),
+    ...assembled.filter((q) => scopeByQuery.get(q) === 'readme').slice(0, 1),
   ]);
-  return [
-    ...required,
-    ...assembled.filter(q => !required.has(q)),
-  ].slice(0, GITHUB_QUERY_MAX_VALID);
+  return [...required, ...assembled.filter((q) => !required.has(q))].slice(
+    0,
+    GITHUB_QUERY_MAX_VALID,
+  );
 }
 
 /**
@@ -259,11 +273,18 @@ export async function runGithubSearchRecall(
   const { api, aiService, signal } = options;
   const startTime = Date.now();
   const generated = await aiService.generateRepoSearchQueries(query, intent, signal);
-  const assembled = assembleGithubQuery(generated, [query, ...(options.topicTerms ?? [])].join(' '));
+  const assembled = assembleGithubQuery(
+    generated,
+    [query, ...(options.topicTerms ?? [])].join(' '),
+  );
   if (!assembled) {
-    logger.warn('semanticSearch', 'GitHub search query generation produced fewer than 3 valid queries', {
-      generated: generated.length,
-    });
+    logger.warn(
+      'semanticSearch',
+      'GitHub search query generation produced fewer than 3 valid queries',
+      {
+        generated: generated.length,
+      },
+    );
     return { aggregation: new Map(), evidence: new Map() };
   }
 
@@ -397,9 +418,12 @@ export function buildSpecificRecallRegex(terms: string[]): string | null {
     seen.add(key);
     valid.push(term);
   }
-  let members = valid.filter(term => /[\u4e00-\u9fff]/.test(term));
+  let members = valid.filter((term) => /[\u4e00-\u9fff]/.test(term));
   if (members.length === 0) {
-    members = valid.filter(term => term.includes(' ')).sort((a, b) => b.length - a.length).slice(0, 2);
+    members = valid
+      .filter((term) => term.includes(' '))
+      .sort((a, b) => b.length - a.length)
+      .slice(0, 2);
   }
   // 与 buildRecallRegex 相同的 64 字符预算机制（按转义后长度贪心纳入）
   const picked: string[] = [];
@@ -470,14 +494,24 @@ async function runGrepQuery(
   paginate: boolean,
   langs?: string[],
 ): Promise<GrepSearchResult> {
-  const first = await searchGrepApp({ q, mode, langs }, { signal: options.signal, timeoutMs: GREP_TIMEOUT_MS, fetchImpl: options.fetchImpl });
+  const first = await searchGrepApp(
+    { q, mode, langs },
+    { signal: options.signal, timeoutMs: GREP_TIMEOUT_MS, fetchImpl: options.fetchImpl },
+  );
   collected.push(first);
   if (!paginate) return first;
   let fetchedHits = first.hits.length;
   let page = 1;
-  while (page < MAX_RECALL_PAGES && fetchedHits < first.total && aggregateRecall(collected).size < RECALL_POOL_LIMIT) {
+  while (
+    page < MAX_RECALL_PAGES &&
+    fetchedHits < first.total &&
+    aggregateRecall(collected).size < RECALL_POOL_LIMIT
+  ) {
     page += 1;
-    const next = await searchGrepApp({ q, mode, langs, page }, { signal: options.signal, timeoutMs: GREP_TIMEOUT_MS, fetchImpl: options.fetchImpl });
+    const next = await searchGrepApp(
+      { q, mode, langs, page },
+      { signal: options.signal, timeoutMs: GREP_TIMEOUT_MS, fetchImpl: options.fetchImpl },
+    );
     // facets 是整个查询的全局分布，同一查询的每一页返回相同 repoFacets：
     // 翻页结果清空 facets，只保留首页的，避免同仓库计数被页数成倍放大
     // （污染证据行 matches=N 与词法兜底排序）；跨查询求和语义不受影响
@@ -519,7 +553,14 @@ async function recallRepositories(
       // README.md 直接出现在 "terminal file manager" 查询命中里）；全库代码搜索
       // 则易被变量名/泛词污染刷屏
       attemptedRequests += 1;
-      const first = await runGrepQuery(regex, 'regexp', collected, options, true, RECALL_MARKDOWN_LANGS);
+      const first = await runGrepQuery(
+        regex,
+        'regexp',
+        collected,
+        options,
+        true,
+        RECALL_MARKDOWN_LANGS,
+      );
       if (first.total === 0) needFallback = true;
       else {
         // 辅路：高具体性成员单独成查，把被泛词计数淹没的相关仓库标记出来。
@@ -528,18 +569,29 @@ async function recallRepositories(
         if (specificRegex && specificRegex !== regex) {
           attemptedRequests += 1;
           try {
-            await runGrepQuery(specificRegex, 'regexp', specificCollected, options, false, RECALL_MARKDOWN_LANGS);
+            await runGrepQuery(
+              specificRegex,
+              'regexp',
+              specificCollected,
+              options,
+              false,
+              RECALL_MARKDOWN_LANGS,
+            );
           } catch (error) {
             if (options.signal?.aborted || isAbortError(error)) throw error;
             if (isGrepRateLimitError(error)) throw error;
-            logger.warn('semanticSearch', '高具体性召回查询失败，忽略辅路加权', { error: errorMessage(error) });
+            logger.warn('semanticSearch', '高具体性召回查询失败，忽略辅路加权', {
+              error: errorMessage(error),
+            });
           }
         }
       }
     } catch (error) {
       if (options.signal?.aborted || isAbortError(error)) throw error;
       if (isGrepRateLimitError(error)) throw error;
-      logger.warn('semanticSearch', 'Markdown 正则召回查询失败，回退逐词 fuzzy 查询', { error: errorMessage(error) });
+      logger.warn('semanticSearch', 'Markdown 正则召回查询失败，回退逐词 fuzzy 查询', {
+        error: errorMessage(error),
+      });
       needFallback = true;
     }
   }
@@ -547,7 +599,8 @@ async function recallRepositories(
     // fuzzy 回退不带语言过滤（Markdown 域零命中不代表全库零命中）
     const seen = new Set<string>();
     const isValidFallbackWord = (word: string, isQuery: boolean): boolean => {
-      if (word.length < RECALL_TERM_MIN_LENGTH || word.length > RECALL_TERM_MAX_LENGTH) return false;
+      if (word.length < RECALL_TERM_MIN_LENGTH || word.length > RECALL_TERM_MAX_LENGTH)
+        return false;
       // 术语与正则成员同门槛：泛词不发起回退请求；query 成员不受限
       if (!isQuery && !isSpecificRecallTerm(word)) return false;
       const key = word.toLowerCase();
@@ -580,7 +633,10 @@ async function recallRepositories(
         }
       }
     }
-    const fallbackWords = [...(hasQuery ? [queryWord] : []), ...interleaved].slice(0, FALLBACK_QUERY_LIMIT);
+    const fallbackWords = [...(hasQuery ? [queryWord] : []), ...interleaved].slice(
+      0,
+      FALLBACK_QUERY_LIMIT,
+    );
     for (let i = 0; i < fallbackWords.length; i++) {
       if (i > 0) await sleep(FALLBACK_INTERVAL_MS, options.signal);
       attemptedRequests += 1;
@@ -589,7 +645,9 @@ async function recallRepositories(
       } catch (error) {
         if (options.signal?.aborted || isAbortError(error)) throw error;
         if (isGrepRateLimitError(error)) throw error;
-        logger.warn('semanticSearch', 'fuzzy 回退查询失败，跳过该词继续', { error: errorMessage(error) });
+        logger.warn('semanticSearch', 'fuzzy 回退查询失败，跳过该词继续', {
+          error: errorMessage(error),
+        });
       }
     }
   }
@@ -634,7 +692,10 @@ async function enrichViaRest(
           throw error;
         }
         if (!isRestRepoUnavailable(error)) {
-          logger.warn('semanticSearch', 'REST 单仓补全失败，跳过该仓库', { fullName, error: errorMessage(error) });
+          logger.warn('semanticSearch', 'REST 单仓补全失败，跳过该仓库', {
+            fullName,
+            error: errorMessage(error),
+          });
         }
         details.set(fullName.toLowerCase(), null);
       }
@@ -651,7 +712,10 @@ const LANGUAGE_NAME_MAP: Record<string, string> = {
 };
 
 /** 语言后过滤：与 GitHub language 字段大小写不敏感比较。 */
-function matchesLanguageFilter(repoLanguage: string | null | undefined, filter: ProgrammingLanguage): boolean {
+function matchesLanguageFilter(
+  repoLanguage: string | null | undefined,
+  filter: ProgrammingLanguage,
+): boolean {
   if (!repoLanguage) return false;
   const key = filter.toLowerCase();
   const expected = LANGUAGE_NAME_MAP[key] ?? key;
@@ -669,12 +733,12 @@ function orderPoolByLexicalRelevance<T extends { repo: DiscoveryRepo; count: num
   specificRepoKeys: Set<string>,
 ): T[] {
   const scored = AIService.rankLexicalCandidates(
-    pool.map(candidate => candidate.repo),
+    pool.map((candidate) => candidate.repo),
     query,
     terms,
     { includePopularity: false },
   );
-  const scoreByKey = new Map(scored.map(item => [item.repo.full_name.toLowerCase(), item.score]));
+  const scoreByKey = new Map(scored.map((item) => [item.repo.full_name.toLowerCase(), item.score]));
   return pool.slice().sort((a, b) => {
     const specificA = specificRepoKeys.has(a.repo.full_name.toLowerCase()) ? 1 : 0;
     const specificB = specificRepoKeys.has(b.repo.full_name.toLowerCase()) ? 1 : 0;
@@ -712,7 +776,9 @@ export async function searchRepositoriesSemantically(
     intent = expanded.intent;
   } catch (error) {
     if (signal?.aborted || isAbortError(error)) throw error;
-    logger.warn('semanticSearch', '查询扩展失败，使用原始查询词法召回', { error: errorMessage(error) });
+    logger.warn('semanticSearch', '查询扩展失败，使用原始查询词法召回', {
+      error: errorMessage(error),
+    });
   }
 
   // ② GitHub Search 召回；生成/召回为空或非限流失败时回退 grep.app 词法召回。
@@ -733,9 +799,13 @@ export async function searchRepositoriesSemantically(
     }
   } catch (error) {
     if (signal?.aborted || isAbortError(error)) throw error;
-    logger.warn('semanticSearch', isGithubRateLimitError(error)
-      ? 'GitHub search rate limited, falling back to grep.app'
-      : 'GitHub search recall failed, falling back to grep.app', { error: errorMessage(error) });
+    logger.warn(
+      'semanticSearch',
+      isGithubRateLimitError(error)
+        ? 'GitHub search rate limited, falling back to grep.app'
+        : 'GitHub search recall failed, falling back to grep.app',
+      { error: errorMessage(error) },
+    );
   }
   if (!githubEvidence) {
     const grepRecall = await recallRepositories(trimmed, terms, { signal, fetchImpl });
@@ -752,7 +822,9 @@ export async function searchRepositoriesSemantically(
   const buildCandidates = async (
     pool: Map<string, RecallAggregatedEntry>,
     specific: Set<string>,
-  ): Promise<Array<{ repo: DiscoveryRepo; count: number; paths: string[]; langs: Set<string> }>> => {
+  ): Promise<
+    Array<{ repo: DiscoveryRepo; count: number; paths: string[]; langs: Set<string> }>
+  > => {
     const topEntries = [...pool.values()]
       .sort((a, b) => {
         const aSpecific = specific.has(a.repo.toLowerCase()) ? 1 : 0;
@@ -760,7 +832,7 @@ export async function searchRepositoriesSemantically(
         return bSpecific - aSpecific || b.count - a.count;
       })
       .slice(0, RECALL_POOL_LIMIT);
-    const fullNames = topEntries.map(entry => entry.repo);
+    const fullNames = topEntries.map((entry) => entry.repo);
     onPhase?.('enriching');
     let details: Map<string, GitHubRepoDetailRead | null>;
     try {
@@ -778,12 +850,19 @@ export async function searchRepositoriesSemantically(
       // （rateLimitRemaining/rateLimitReset），会静默等待限流窗口重置（最长约 1 小时）
       // 且不向用户报错，与 enrichViaRest 的"限流即上抛"约定保持一致
       if (isGithubRateLimitError(error)) throw error;
-      logger.warn('semanticSearch', 'GraphQL 批量补全失败，回退 REST 逐仓补全', { error: errorMessage(error) });
+      logger.warn('semanticSearch', 'GraphQL 批量补全失败，回退 REST 逐仓补全', {
+        error: errorMessage(error),
+      });
       details = await enrichViaRest(api, fullNames, signal);
     }
 
     // 组装候选：null（已删除/不可访问）与 id===0（GraphQL 映射失败）的仓库直接跳过
-    const built: Array<{ repo: DiscoveryRepo; count: number; paths: string[]; langs: Set<string> }> = [];
+    const built: Array<{
+      repo: DiscoveryRepo;
+      count: number;
+      paths: string[];
+      langs: Set<string>;
+    }> = [];
     for (const entry of topEntries) {
       const detail = details.get(entry.repo.toLowerCase());
       if (!detail || detail.id === 0) continue;
@@ -816,7 +895,9 @@ export async function searchRepositoriesSemantically(
   let pool = candidates;
   const languageFilter = options.language;
   if (languageFilter && languageFilter !== 'All') {
-    const filtered = candidates.filter(candidate => matchesLanguageFilter(candidate.repo.language, languageFilter));
+    const filtered = candidates.filter((candidate) =>
+      matchesLanguageFilter(candidate.repo.language, languageFilter),
+    );
     if (filtered.length >= LANGUAGE_FILTER_MIN_RESULT) pool = filtered;
   }
   pool = orderPoolByLexicalRelevance(pool, trimmed, terms, specificRepoKeys);
@@ -827,8 +908,8 @@ export async function searchRepositoriesSemantically(
     const key = candidate.repo.full_name.toLowerCase();
     evidence.set(
       key,
-      githubEvidence?.get(key)
-        ?? `matches=${candidate.count}; paths=${candidate.paths.slice(0, 3).join(',')}; langs=${[...candidate.langs].join(',')}`,
+      githubEvidence?.get(key) ??
+        `matches=${candidate.count}; paths=${candidate.paths.slice(0, 3).join(',')}; langs=${[...candidate.langs].join(',')}`,
     );
   }
 
@@ -837,7 +918,7 @@ export async function searchRepositoriesSemantically(
   let ordered: DiscoveryRepo[];
   try {
     const ranked = await aiService.selectRelevantRepositories(
-      pool.map(candidate => candidate.repo),
+      pool.map((candidate) => candidate.repo),
       trimmed,
       intent,
       signal,
@@ -846,14 +927,14 @@ export async function searchRepositoriesSemantically(
     if (ranked === null) {
       // 响应缺失/格式非法：按词法相关性兜底
       onFallback?.('unparseable');
-      ordered = pool.slice(0, MAX_RESULT_COUNT).map(candidate => candidate.repo);
+      ordered = pool.slice(0, MAX_RESULT_COUNT).map((candidate) => candidate.repo);
     } else if (ranked.length === 0) {
       // 全网搜索语境下召回池按扩展词构造，"所有候选都与查询无关"几乎不可能是真命题：
       // 模型判空基本是塌缩失败而非真实空态（实测提示词过严时 flash 模型 3/3 判空，
       // 候选里明明有直接对口仓库）。尊重判空信号（ai_empty 照常上报）但不清空结果，
       // 按池序（辅路命中优先、并集计数降序）词法兜底；结果非空时 UI 不会展示空态。
       onFallback?.('ai_empty');
-      ordered = pool.slice(0, MAX_RESULT_COUNT).map(candidate => candidate.repo);
+      ordered = pool.slice(0, MAX_RESULT_COUNT).map((candidate) => candidate.repo);
     } else {
       // selectRelevantRepositories 返回的 Repository 即带 rank/channel/platform 的 DiscoveryRepo
       ordered = ranked as DiscoveryRepo[];
@@ -861,9 +942,11 @@ export async function searchRepositoriesSemantically(
   } catch (error) {
     if (signal?.aborted || isAbortError(error)) throw error;
     onFallback?.('ai_failed');
-    ordered = pool.slice(0, MAX_RESULT_COUNT).map(candidate => candidate.repo);
+    ordered = pool.slice(0, MAX_RESULT_COUNT).map((candidate) => candidate.repo);
   }
 
-  const repos = ordered.slice(0, MAX_RESULT_COUNT).map((repo, index) => ({ ...repo, rank: index + 1 }));
+  const repos = ordered
+    .slice(0, MAX_RESULT_COUNT)
+    .map((repo, index) => ({ ...repo, rank: index + 1 }));
   return { repos, hasMore: false, nextPageIndex: 1, totalCount: repos.length };
 }

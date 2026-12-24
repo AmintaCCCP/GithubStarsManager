@@ -70,13 +70,22 @@ const repo: DiscoveryRepo = {
 
 const createStoreState = () => ({
   githubToken: 'github-token' as string | null,
-  aiConfigs: [{
-    id: 'ai-config',
-    name: 'Test AI',
-    baseUrl: 'https://example.com/v1',
-    apiKey: 'ai-key',
-    model: 'ai-model',
-  }] as Array<{ id: string; name: string; baseUrl?: string; apiKey?: string; model?: string; apiKeyStatus?: 'ok' | 'decrypt_failed' | 'empty' }>,
+  aiConfigs: [
+    {
+      id: 'ai-config',
+      name: 'Test AI',
+      baseUrl: 'https://example.com/v1',
+      apiKey: 'ai-key',
+      model: 'ai-model',
+    },
+  ] as Array<{
+    id: string;
+    name: string;
+    baseUrl?: string;
+    apiKey?: string;
+    model?: string;
+    apiKeyStatus?: 'ok' | 'decrypt_failed' | 'empty';
+  }>,
   activeAIConfig: 'ai-config',
   language: 'zh' as const,
   customCategories: [],
@@ -92,7 +101,8 @@ const createStoreState = () => ({
 let storeState = createStoreState();
 const mockUseAppStore = vi.mocked(mocks.useAppStore);
 mockUseAppStore.mockImplementation((selector?: (state: typeof storeState) => unknown) =>
-  selector ? selector(storeState) : storeState);
+  selector ? selector(storeState) : storeState,
+);
 (mockUseAppStore as unknown as { getState: () => typeof storeState }).getState = () => storeState;
 
 describe('useDiscoveryRepoActions.analyze', () => {
@@ -104,37 +114,64 @@ describe('useDiscoveryRepoActions.analyze', () => {
   it('runs the four validations in order with the card-specific wording', async () => {
     storeState.githubToken = null;
     const { result, rerender } = renderHook(() => useDiscoveryRepoActions({ repo }));
-    await act(async () => { await result.current.analyze(); });
+    await act(async () => {
+      await result.current.analyze();
+    });
     expect(mocks.toast).toHaveBeenNthCalledWith(1, 'GitHub Token 未找到，请重新登录。', 'error');
 
     storeState.githubToken = 'github-token';
     storeState.aiConfigs = [];
     rerender();
-    await act(async () => { await result.current.analyze(); });
+    await act(async () => {
+      await result.current.analyze();
+    });
     const aiSettingsAction = expect.objectContaining({
       action: expect.objectContaining({
         label: '打开 AI 设置',
         onClick: expect.any(Function),
       }),
     });
-    expect(mocks.toast).toHaveBeenNthCalledWith(2, '请先在设置中配置AI服务。', 'error', aiSettingsAction);
+    expect(mocks.toast).toHaveBeenNthCalledWith(
+      2,
+      '请先在设置中配置AI服务。',
+      'error',
+      aiSettingsAction,
+    );
 
-    storeState.aiConfigs = [{
-      id: 'ai-config',
-      name: 'Broken',
-      baseUrl: 'https://example.com/v1',
-      apiKey: '',
-      model: 'ai-model',
-      apiKeyStatus: 'decrypt_failed',
-    }];
+    storeState.aiConfigs = [
+      {
+        id: 'ai-config',
+        name: 'Broken',
+        baseUrl: 'https://example.com/v1',
+        apiKey: '',
+        model: 'ai-model',
+        apiKeyStatus: 'decrypt_failed',
+      },
+    ];
     rerender();
-    await act(async () => { await result.current.analyze(); });
-    expect(mocks.toast).toHaveBeenNthCalledWith(3, 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。', 'error', aiSettingsAction);
+    await act(async () => {
+      await result.current.analyze();
+    });
+    expect(mocks.toast).toHaveBeenNthCalledWith(
+      3,
+      'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。',
+      'error',
+      aiSettingsAction,
+    );
 
-    storeState.aiConfigs = [{ id: 'ai-config', name: 'Incomplete', baseUrl: '', apiKey: '', model: '' }];
+    storeState.aiConfigs = [
+      { id: 'ai-config', name: 'Incomplete', baseUrl: '', apiKey: '', model: '' },
+    ];
     rerender();
-    await act(async () => { await result.current.analyze(); });
-    expect(mocks.toast).toHaveBeenNthCalledWith(4, 'AI服务配置不完整，请检查API端点、密钥和模型名称。', 'error', aiSettingsAction);
+    await act(async () => {
+      await result.current.analyze();
+    });
+    expect(mocks.toast).toHaveBeenNthCalledWith(
+      4,
+      'AI服务配置不完整，请检查API端点、密钥和模型名称。',
+      'error',
+      aiSettingsAction,
+    );
     expect(mocks.analyzeRepository).not.toHaveBeenCalled();
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
   });
@@ -149,7 +186,9 @@ describe('useDiscoveryRepoActions.analyze', () => {
     });
     const onAnalyzed = vi.fn();
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
-    await act(async () => { await result.current.analyze(onAnalyzed); });
+    await act(async () => {
+      await result.current.analyze(onAnalyzed);
+    });
 
     expect(storeState.updateDiscoveryRepo).toHaveBeenCalledTimes(1);
     const patch = storeState.updateDiscoveryRepo.mock.calls[0][0] as DiscoveryRepo;
@@ -172,7 +211,9 @@ describe('useDiscoveryRepoActions.analyze', () => {
   it('stores the failure result and toasts on analysis error', async () => {
     mocks.analyzeRepository.mockRejectedValue(new Error('network down'));
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
-    await act(async () => { await result.current.analyze(); });
+    await act(async () => {
+      await result.current.analyze();
+    });
 
     expect(mocks.createFailedAnalysisResult).toHaveBeenCalledWith('network down');
     expect(storeState.updateDiscoveryRepo).toHaveBeenCalledWith({
@@ -186,14 +227,15 @@ describe('useDiscoveryRepoActions.analyze', () => {
 
   it('stays silent after unmount aborts an in-flight analysis', async () => {
     let rejectAnalysis!: (error: Error) => void;
-    mocks.analyzeRepository.mockImplementation(({ signal }: { signal: AbortSignal }) =>
-      new Promise((_resolve, reject) => {
-        rejectAnalysis = (error: Error) => {
-          if (signal.aborted) {
-            reject(error);
-          }
-        };
-      }),
+    mocks.analyzeRepository.mockImplementation(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          rejectAnalysis = (error: Error) => {
+            if (signal.aborted) {
+              reject(error);
+            }
+          };
+        }),
     );
     const { result, unmount } = renderHook(() => useDiscoveryRepoActions({ repo }));
     let pending!: Promise<void>;
@@ -202,7 +244,9 @@ describe('useDiscoveryRepoActions.analyze', () => {
     });
     unmount();
     rejectAnalysis(new Error('Aborted'));
-    await act(async () => { await pending.catch(() => undefined); });
+    await act(async () => {
+      await pending.catch(() => undefined);
+    });
 
     expect(storeState.updateDiscoveryRepo).not.toHaveBeenCalled();
     expect(mocks.toast).not.toHaveBeenCalled();
@@ -219,7 +263,9 @@ describe('useDiscoveryRepoActions.star', () => {
     mocks.starRepository.mockResolvedValue(undefined);
     const onStar = vi.fn();
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
-    await act(async () => { await result.current.star(onStar); });
+    await act(async () => {
+      await result.current.star(onStar);
+    });
 
     expect(mocks.starRepository).toHaveBeenCalledWith('owner', 'discovered-repo');
     expect(storeState.addRepository).toHaveBeenCalledTimes(1);
@@ -296,9 +342,12 @@ describe('useDiscoveryRepoActions.star', () => {
 
   it('rolls back the optimistic state and toasts when starring fails', async () => {
     let rejectStar!: (error: Error) => void;
-    mocks.starRepository.mockImplementation(() => new Promise((_resolve, reject) => {
-      rejectStar = reject;
-    }));
+    mocks.starRepository.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectStar = reject;
+        }),
+    );
     storeState.repositories = [{ id: 1, full_name: 'other/repo' }];
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
 
@@ -309,19 +358,26 @@ describe('useDiscoveryRepoActions.star', () => {
     await waitFor(() => expect(result.current.optimisticStarred).toBe(true));
 
     rejectStar(new Error('network'));
-    await act(async () => { await pending; });
+    await act(async () => {
+      await pending;
+    });
 
     expect(result.current.optimisticStarred).toBeNull();
     expect(storeState.addRepository).not.toHaveBeenCalled();
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
-    expect(mocks.toast).toHaveBeenCalledWith('Star 操作失败，请检查网络连接或 GitHub Token 权限。', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'Star 操作失败，请检查网络连接或 GitHub Token 权限。',
+      'error',
+    );
   });
 
   it('adds the repository for a repo that is not yet starred', async () => {
     mocks.starRepository.mockResolvedValue(undefined);
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
     expect(result.current.isStarred).toBe(false);
-    await act(async () => { await result.current.star(); });
+    await act(async () => {
+      await result.current.star();
+    });
     expect(storeState.addRepository).toHaveBeenCalledTimes(1);
     expect(storeState.addRepository.mock.calls[0][0]).toMatchObject({
       id: repo.id,
@@ -341,7 +397,9 @@ describe('useDiscoveryRepoActions.star', () => {
     );
     expect(archivedCardResult.current.isArchived).toBe(true);
 
-    await act(async () => { await archivedCardResult.current.star(); });
+    await act(async () => {
+      await archivedCardResult.current.star();
+    });
     expect(mocks.starRepository).not.toHaveBeenCalled();
     expect(storeState.addRepository).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(
@@ -355,7 +413,9 @@ describe('useDiscoveryRepoActions.star', () => {
       useDiscoveryRepoActions({ repo: { ...repo, archived: undefined } }),
     );
     expect(matchedLocalArchivedResult.current.isArchived).toBe(true);
-    await act(async () => { await matchedLocalArchivedResult.current.star(); });
+    await act(async () => {
+      await matchedLocalArchivedResult.current.star();
+    });
     expect(mocks.starRepository).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(
       '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
@@ -367,7 +427,9 @@ describe('useDiscoveryRepoActions.star', () => {
     mocks.starRepository.mockRejectedValue(new GitHubArchivedRepositoryError());
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
 
-    await act(async () => { await result.current.star(); });
+    await act(async () => {
+      await result.current.star();
+    });
 
     expect(result.current.optimisticStarred).toBeNull();
     expect(storeState.addRepository).not.toHaveBeenCalled();
@@ -393,7 +455,9 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
     rerender();
     expect(result.current.isStarred).toBe(true);
 
-    await act(async () => { await result.current.executeUnstar(); });
+    await act(async () => {
+      await result.current.executeUnstar();
+    });
 
     expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'discovered-repo');
     expect(storeState.deleteRepository).toHaveBeenCalledWith(repo.id);
@@ -415,7 +479,9 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
     rerender();
     expect(result.current.isStarred).toBe(true);
 
-    await act(async () => { await result.current.executeUnstar(); });
+    await act(async () => {
+      await result.current.executeUnstar();
+    });
 
     expect(storeState.deleteRepository).toHaveBeenCalledWith(legacyId);
   });
@@ -431,7 +497,9 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
     // 不应被误判为已在库中
     expect(result.current.isStarred).toBe(false);
 
-    await act(async () => { await result.current.executeUnstar(); });
+    await act(async () => {
+      await result.current.executeUnstar();
+    });
 
     // 取消 Star 的对象是 id 7，与本地 id 999 无关，不得删除该记录
     expect(storeState.deleteRepository).not.toHaveBeenCalled();
@@ -442,12 +510,17 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
     storeState.repositories = [{ id: 42, full_name: repo.full_name }];
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
 
-    await act(async () => { await result.current.executeUnstar(); });
+    await act(async () => {
+      await result.current.executeUnstar();
+    });
 
     expect(result.current.optimisticStarred).toBeNull();
     expect(storeState.deleteRepository).not.toHaveBeenCalled();
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
-    expect(mocks.toast).toHaveBeenCalledWith('取消 Star 失败，请检查网络连接或 GitHub Token 权限。', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '取消 Star 失败，请检查网络连接或 GitHub Token 权限。',
+      'error',
+    );
   });
 
   it('prefers explicit discovery repo archived=false over stale local archived=true', async () => {
@@ -457,7 +530,9 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo: unarchivedDiscoveryRepo }));
     expect(result.current.isArchived).toBe(false);
 
-    await act(async () => { await result.current.executeUnstar(); });
+    await act(async () => {
+      await result.current.executeUnstar();
+    });
 
     expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'discovered-repo');
     expect(storeState.deleteRepository).toHaveBeenCalledWith(repo.id);
@@ -470,7 +545,9 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
     expect(result.current.isArchived).toBe(true);
 
-    await act(async () => { await result.current.executeUnstar(); });
+    await act(async () => {
+      await result.current.executeUnstar();
+    });
 
     expect(mocks.unstarRepository).not.toHaveBeenCalled();
     expect(storeState.deleteRepository).not.toHaveBeenCalled();
@@ -486,7 +563,9 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
     storeState.repositories = [{ id: repo.id, full_name: repo.full_name, archived: false }];
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
 
-    await act(async () => { await result.current.executeUnstar(); });
+    await act(async () => {
+      await result.current.executeUnstar();
+    });
 
     expect(result.current.optimisticStarred).toBeNull();
     expect(storeState.deleteRepository).not.toHaveBeenCalled();
@@ -518,7 +597,9 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
       { id: legacyId, full_name: repo.full_name },
     ];
 
-    await act(async () => { await result.current.executeUnstar(); });
+    await act(async () => {
+      await result.current.executeUnstar();
+    });
     expect(storeState.deleteRepository).toHaveBeenCalledWith(legacyId);
   });
 });

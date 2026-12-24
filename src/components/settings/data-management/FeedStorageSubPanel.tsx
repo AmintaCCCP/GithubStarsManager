@@ -31,11 +31,11 @@ export const FeedStorageSubPanel: React.FC<FeedStorageSubPanelProps> = ({
             <SettingsRow
               icon={stat.icon}
               title={stat.label}
-              badge={(
+              badge={
                 <span className="text-label-sm text-tertiary tabular-nums">
                   {stat.count} {t('dataManagementPanel.records')}
                 </span>
-              )}
+              }
               description={stat.description}
               align="start"
               controlLayout="stack-on-mobile"
@@ -46,7 +46,11 @@ export const FeedStorageSubPanel: React.FC<FeedStorageSubPanelProps> = ({
                 variant="danger"
                 size="sm"
                 onClick={() => onRequestDelete(stat.key)}
-                disabled={stat.key !== 'discoveryData' && stat.key !== 'releaseSummaryCache' && stat.count === 0}
+                disabled={
+                  stat.key !== 'discoveryData' &&
+                  stat.key !== 'releaseSummaryCache' &&
+                  stat.count === 0
+                }
               >
                 <Trash2 className="size-3.5" />
                 <span>{t('dataManagementPanel.delete')}</span>

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { shouldPreserveLocalVectorSearch, shouldQueueVectorSearchRepairPush, vectorSearchFingerprint } from './autoSync';
+import {
+  shouldPreserveLocalVectorSearch,
+  shouldQueueVectorSearchRepairPush,
+  vectorSearchFingerprint,
+} from './autoSync';
 
 const canonical = {
   enabled: true,
@@ -72,86 +76,142 @@ describe('vectorSearchFingerprint (loop-breaker)', () => {
   });
 
   it('normalizes defaults so absent optional search fields do not drift', () => {
-    const backendEmpty = vectorSearchFingerprint({ enabled: false, workerUrl: '', authToken: '', embeddingConfigId: '', indexMode: 'readme', readmeMaxChars: 6000 });
-    const storeEmpty = vectorSearchFingerprint({ enabled: false, workerUrl: '', authToken: '', embeddingConfigId: '', indexMode: 'readme', readmeMaxChars: 6000, searchThreshold: 0.35, searchTopK: 30, enableHyDE: true, enableReranking: true, embeddingFormatVersion: null });
+    const backendEmpty = vectorSearchFingerprint({
+      enabled: false,
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    });
+    const storeEmpty = vectorSearchFingerprint({
+      enabled: false,
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+      searchThreshold: 0.35,
+      searchTopK: 30,
+      enableHyDE: true,
+      enableReranking: true,
+      embeddingFormatVersion: null,
+    });
     expect(backendEmpty).toBe(storeEmpty);
   });
 });
 
 describe('shouldPreserveLocalVectorSearch (bootstrap guard)', () => {
   it('preserves a configured local config when the backend is empty on first sync', () => {
-    expect(shouldPreserveLocalVectorSearch(
-      { enabled: false, workerUrl: '', embeddingConfigId: '', indexMode: 'readme', readmeMaxChars: 6000 },
-      { enabled: true, workerUrl: 'https://example.com', embeddingConfigId: 'emb_1' },
-      true,
-    )).toBe(true);
+    expect(
+      shouldPreserveLocalVectorSearch(
+        {
+          enabled: false,
+          workerUrl: '',
+          embeddingConfigId: '',
+          indexMode: 'readme',
+          readmeMaxChars: 6000,
+        },
+        { enabled: true, workerUrl: 'https://example.com', embeddingConfigId: 'emb_1' },
+        true,
+      ),
+    ).toBe(true);
   });
 
   it('does not preserve when the local config is unconfigured', () => {
-    expect(shouldPreserveLocalVectorSearch(
-      { enabled: false, workerUrl: '', embeddingConfigId: '' },
-      { enabled: false, workerUrl: '', embeddingConfigId: '' },
-      true,
-    )).toBe(false);
+    expect(
+      shouldPreserveLocalVectorSearch(
+        { enabled: false, workerUrl: '', embeddingConfigId: '' },
+        { enabled: false, workerUrl: '', embeddingConfigId: '' },
+        true,
+      ),
+    ).toBe(false);
   });
 
   it('does not preserve when the backend already has a stored config (not first sync)', () => {
-    expect(shouldPreserveLocalVectorSearch(
-      { enabled: false, workerUrl: '', embeddingConfigId: '' },
-      { enabled: true, workerUrl: 'https://example.com', embeddingConfigId: 'emb_1' },
-      false,
-    )).toBe(false);
-    expect(shouldPreserveLocalVectorSearch(
-      { enabled: false, workerUrl: 'https://example.com', embeddingConfigId: 'emb_1' },
-      { enabled: true, workerUrl: '', embeddingConfigId: '' },
-      true,
-    )).toBe(false);
+    expect(
+      shouldPreserveLocalVectorSearch(
+        { enabled: false, workerUrl: '', embeddingConfigId: '' },
+        { enabled: true, workerUrl: 'https://example.com', embeddingConfigId: 'emb_1' },
+        false,
+      ),
+    ).toBe(false);
+    expect(
+      shouldPreserveLocalVectorSearch(
+        { enabled: false, workerUrl: 'https://example.com', embeddingConfigId: 'emb_1' },
+        { enabled: true, workerUrl: '', embeddingConfigId: '' },
+        true,
+      ),
+    ).toBe(false);
   });
 });
 
 describe('shouldQueueVectorSearchRepairPush (decrypt_failed / empty token)', () => {
   it('queues a repair push when the backend token is decrypt_failed and local has one', () => {
-    expect(shouldQueueVectorSearchRepairPush(
-      { authTokenStatus: 'decrypt_failed', authToken: '' },
-      { authToken: 'local-token' },
-    )).toBe(true);
+    expect(
+      shouldQueueVectorSearchRepairPush(
+        { authTokenStatus: 'decrypt_failed', authToken: '' },
+        { authToken: 'local-token' },
+      ),
+    ).toBe(true);
   });
 
   it('queues a repair push when the backend token is empty but local has one', () => {
-    expect(shouldQueueVectorSearchRepairPush(
-      { authToken: '', authTokenStatus: 'empty' },
-      { authToken: 'local-token' },
-    )).toBe(true);
+    expect(
+      shouldQueueVectorSearchRepairPush(
+        { authToken: '', authTokenStatus: 'empty' },
+        { authToken: 'local-token' },
+      ),
+    ).toBe(true);
   });
 
   it('does not queue when the backend token is usable', () => {
-    expect(shouldQueueVectorSearchRepairPush(
-      { authToken: 'backend-token', authTokenStatus: 'ok' },
-      { authToken: 'local-token' },
-    )).toBe(false);
+    expect(
+      shouldQueueVectorSearchRepairPush(
+        { authToken: 'backend-token', authTokenStatus: 'ok' },
+        { authToken: 'local-token' },
+      ),
+    ).toBe(false);
   });
 
   it('does not queue when the local client has no token to preserve', () => {
-    expect(shouldQueueVectorSearchRepairPush(
-      { authTokenStatus: 'decrypt_failed', authToken: '' },
-      { authToken: '' },
-    )).toBe(false);
+    expect(
+      shouldQueueVectorSearchRepairPush(
+        { authTokenStatus: 'decrypt_failed', authToken: '' },
+        { authToken: '' },
+      ),
+    ).toBe(false);
   });
 
   it('converges after two pull cycles once the repair push lands', () => {
-    const localConfig = { workerUrl: 'https://example.com', authToken: 'local-token', embeddingConfigId: 'emb_1' };
+    const localConfig = {
+      workerUrl: 'https://example.com',
+      authToken: 'local-token',
+      embeddingConfigId: 'emb_1',
+    };
 
     // Cycle 1: backend token is unusable; repair push must be queued.
-    const cycle1Backend = { workerUrl: 'https://example.com', authTokenStatus: 'decrypt_failed', authToken: '', embeddingConfigId: 'emb_1' };
+    const cycle1Backend = {
+      workerUrl: 'https://example.com',
+      authTokenStatus: 'decrypt_failed',
+      authToken: '',
+      embeddingConfigId: 'emb_1',
+    };
     expect(shouldQueueVectorSearchRepairPush(cycle1Backend, localConfig)).toBe(true);
     // Effective store config now carries the preserved local token.
     const effectiveAfterRepair = { ...cycle1Backend, authToken: localConfig.authToken };
 
     // Cycle 2: the repair push landed, backend now returns the token.
-    const cycle2Backend = { ...cycle1Backend, authTokenStatus: 'ok', authToken: localConfig.authToken };
+    const cycle2Backend = {
+      ...cycle1Backend,
+      authTokenStatus: 'ok',
+      authToken: localConfig.authToken,
+    };
 
     // The stored fingerprint (effective config, cycle 1) must match the backend
     // payload (cycle 2) so the second poll detects no change.
-    expect(vectorSearchFingerprint(effectiveAfterRepair)).toBe(vectorSearchFingerprint(cycle2Backend));
+    expect(vectorSearchFingerprint(effectiveAfterRepair)).toBe(
+      vectorSearchFingerprint(cycle2Backend),
+    );
   });
 });

@@ -20,7 +20,8 @@ const MAX_SOURCE_NAME_BYTES = 200;
 
 /** 源必须是 GitHub 仓库目录（或仓库根）；完整形态校验在添加时由解析器完成。 */
 function isPlausibleSourceUrl(url) {
-  if (typeof url !== 'string' || url.length === 0 || url.length > MAX_SOURCE_URL_BYTES) return false;
+  if (typeof url !== 'string' || url.length === 0 || url.length > MAX_SOURCE_URL_BYTES)
+    return false;
   if (/\s/.test(url)) return false;
   try {
     const parsed = new URL(url);
@@ -34,16 +35,18 @@ function normalizeSource(input) {
   if (!input || typeof input !== 'object') return null;
   if (typeof input.id !== 'string' || !/^src-[0-9a-f-]{4,64}$/.test(input.id)) return null;
   if (!isPlausibleSourceUrl(input.url)) return null;
-  const name = typeof input.name === 'string' && input.name.trim() !== ''
-    ? input.name.trim().slice(0, MAX_SOURCE_NAME_BYTES)
-    : null;
+  const name =
+    typeof input.name === 'string' && input.name.trim() !== ''
+      ? input.name.trim().slice(0, MAX_SOURCE_NAME_BYTES)
+      : null;
   return {
     id: input.id,
     url: input.url,
     ...(name ? { name } : {}),
-    addedAt: typeof input.addedAt === 'string' && input.addedAt !== ''
-      ? input.addedAt
-      : new Date(0).toISOString(),
+    addedAt:
+      typeof input.addedAt === 'string' && input.addedAt !== ''
+        ? input.addedAt
+        : new Date(0).toISOString(),
   };
 }
 

@@ -65,10 +65,11 @@ const mockResult: GrepSearchResult = {
 
 describe('CodeSearchView', () => {
   beforeEach(() => {
-    mockedStore.mockImplementation(
-      ((selector: (s: unknown) => unknown) =>
-        selector({ repositories: [createRepository({})], language: 'zh' })) as unknown as typeof useAppStore
-    );
+    mockedStore.mockImplementation(((selector: (s: unknown) => unknown) =>
+      selector({
+        repositories: [createRepository({})],
+        language: 'zh',
+      })) as unknown as typeof useAppStore);
     mockedSearch.mockResolvedValue(mockResult);
   });
 
@@ -96,7 +97,7 @@ describe('CodeSearchView', () => {
     await waitFor(() => expect(mockedSearch).toHaveBeenCalledTimes(1));
     expect(mockedSearch).toHaveBeenCalledWith(
       expect.objectContaining({ q: 'hello', mode: 'fuzzy', page: 1 }),
-      expect.anything()
+      expect.anything(),
     );
     expect(await screen.findByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
     // 路径含空格需做分段编码
@@ -111,7 +112,9 @@ describe('CodeSearchView', () => {
     fireEvent.change(screen.getByLabelText('代码搜索关键词'), { target: { value: 'hello' } });
     await screen.findByRole('link', { name: 'other/repo' });
     fireEvent.click(screen.getByLabelText('只显示我收藏的仓库'));
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'other/repo' })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'other/repo' })).not.toBeInTheDocument(),
+    );
     expect(screen.getByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
   });
 
@@ -123,7 +126,7 @@ describe('CodeSearchView', () => {
     await waitFor(() => expect(mockedSearch).toHaveBeenCalledTimes(2));
     expect(mockedSearch).toHaveBeenLastCalledWith(
       expect.objectContaining({ langs: ['TypeScript'] }),
-      expect.anything()
+      expect.anything(),
     );
   });
 

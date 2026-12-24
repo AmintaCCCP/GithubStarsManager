@@ -1,10 +1,5 @@
 import * as React from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from './ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import * as dialogHook from '../hooks/useDialog';
 import { useScrollbarFlash } from '../hooks/useScrollbarFlash';
 import { useT } from '../i18n/useT';
@@ -161,10 +156,7 @@ export const Modal: React.FC<ModalProps> = ({
       });
   }, [closeDisabled, dialog, hasUnsavedChanges, onClose, t, unsavedChangesConfirm]);
 
-  const renderContext = React.useMemo<ModalRenderContext>(
-    () => ({ requestClose }),
-    [requestClose],
-  );
+  const renderContext = React.useMemo<ModalRenderContext>(() => ({ requestClose }), [requestClose]);
 
   const resolvedChildren = typeof children === 'function' ? children(renderContext) : children;
   const resolvedFooter = typeof footer === 'function' ? footer(renderContext) : footer;
@@ -176,7 +168,11 @@ export const Modal: React.FC<ModalProps> = ({
       </DialogHeader>
       <div
         data-testid="modal-scroll-area"
-        className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-on-scroll', isScrolling && 'scrolling', contentClassName)}
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-on-scroll',
+          isScrolling && 'scrolling',
+          contentClassName,
+        )}
         onScroll={handleScroll}
       >
         {resolvedChildren}
@@ -197,7 +193,12 @@ export const Modal: React.FC<ModalProps> = ({
   );
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) requestClose(); }}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) requestClose();
+      }}
+    >
       <DialogContent
         aria-describedby={undefined}
         fullscreen={fullscreen}
@@ -210,9 +211,7 @@ export const Modal: React.FC<ModalProps> = ({
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
         onPointerDownOutside={
-          onPointerDownOutside
-            ? (event) => onPointerDownOutside(event, requestClose)
-            : undefined
+          onPointerDownOutside ? (event) => onPointerDownOutside(event, requestClose) : undefined
         }
         onOverlayPointerDown={onOverlayPointerDown}
         onCloseAutoFocus={onCloseAutoFocus}

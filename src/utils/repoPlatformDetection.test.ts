@@ -51,17 +51,18 @@ describe('inferPlatformsFromReleases', () => {
       makeRelease(['app-arm64.dmg', 'app-x64.dmg', 'setup.exe']), // macos + windows
       makeRelease(['app.tar.gz', 'app-linux.tar.gz'], '2025-12-01T00:00:00.000Z'), // linux only（.tar.gz 无 OS 词不计 macos）
     ]);
-    const byPlatform = Object.fromEntries(signals.map(s => [s.platform, s.weight]));
+    const byPlatform = Object.fromEntries(signals.map((s) => [s.platform, s.weight]));
     expect(byPlatform.macos).toBe(10); // 单个 release 内多个 dmg 只计一次
     expect(byPlatform.windows).toBe(10);
     expect(byPlatform.linux).toBe(10);
-    expect(signals.every(s => s.source === 'release-assets')).toBe(true);
+    expect(signals.every((s) => s.source === 'release-assets')).toBe(true);
   });
 
   it('only considers the most recent releases', () => {
     const oldRelease = makeRelease(['app.exe'], '2020-01-01T00:00:00.000Z');
     const newReleases = Array.from({ length: 10 }, (_, i) =>
-      makeRelease(['app.dmg'], `2026-${String(i + 1).padStart(2, '0')}-01T00:00:00.000Z`));
+      makeRelease(['app.dmg'], `2026-${String(i + 1).padStart(2, '0')}-01T00:00:00.000Z`),
+    );
     const signals = inferPlatformsFromReleases([oldRelease, ...newReleases]);
     // 10 个新 release 都是 macos，最老的 windows release 被截断
     expect(signals).toHaveLength(1);
@@ -70,14 +71,18 @@ describe('inferPlatformsFromReleases', () => {
   });
 
   it('returns nothing when assets carry no platform signal', () => {
-    expect(inferPlatformsFromReleases([makeRelease(['checksums.txt', 'Source code (v1.0).zip'])])).toEqual([]);
+    expect(
+      inferPlatformsFromReleases([makeRelease(['checksums.txt', 'Source code (v1.0).zip'])]),
+    ).toEqual([]);
   });
 });
 
 describe('inferPlatformsFromRepositoryMetadata', () => {
   it('maps topics to platforms at topic weight', () => {
-    const signals = inferPlatformsFromRepositoryMetadata(makeRepo({ topics: ['cross-platform', 'terminal'] }));
-    const byPlatform = Object.fromEntries(signals.map(s => [s.platform, s.weight]));
+    const signals = inferPlatformsFromRepositoryMetadata(
+      makeRepo({ topics: ['cross-platform', 'terminal'] }),
+    );
+    const byPlatform = Object.fromEntries(signals.map((s) => [s.platform, s.weight]));
     expect(byPlatform.macos).toBe(4);
     expect(byPlatform.windows).toBe(4);
     expect(byPlatform.linux).toBe(4);
@@ -89,7 +94,11 @@ describe('inferPlatformsFromRepositoryMetadata', () => {
       makeRepo({ description: 'A fast terminal emulator with a search-friendly UI for macOS' }),
     );
     expect(signals).toEqual([{ platform: 'macos', weight: 2, source: 'description' }]);
-    expect(inferPlatformsFromRepositoryMetadata(makeRepo({ description: 'Search and archive anything' }))).toEqual([]);
+    expect(
+      inferPlatformsFromRepositoryMetadata(
+        makeRepo({ description: 'Search and archive anything' }),
+      ),
+    ).toEqual([]);
   });
 
   it('maps the primary language as a weak signal', () => {
@@ -128,7 +137,9 @@ describe('resolveRepositoryPlatformsFromIndex', () => {
   });
 
   it('returns an empty list when there is no signal at all', () => {
-    expect(resolveRepositoryPlatformsFromIndex(makeRepo(), getCachedReleasePlatformIndex([]))).toEqual([]);
+    expect(
+      resolveRepositoryPlatformsFromIndex(makeRepo(), getCachedReleasePlatformIndex([])),
+    ).toEqual([]);
   });
 
   it('regression: only counts releases of the same repository (no cross-repo bleed)', () => {
@@ -139,10 +150,7 @@ describe('resolveRepositoryPlatformsFromIndex', () => {
       repository: { id: repo.id, full_name: repo.full_name, name: repo.name },
     });
 
-    const releases = [
-      releaseFor(repoA, ['app.dmg']),
-      releaseFor(repoB, ['setup.exe', 'app.apk']),
-    ];
+    const releases = [releaseFor(repoA, ['app.dmg']), releaseFor(repoB, ['setup.exe', 'app.apk'])];
     const index = getCachedReleasePlatformIndex(releases);
 
     // A 的列表只来自 A 的资产；B 的 windows/android 不许串台

@@ -29,7 +29,13 @@ vi.mock('../services/logger', () => ({
   },
 }));
 
-function ThrowOnRender({ shouldThrow, message = 'Boom!' }: { shouldThrow: boolean; message?: string }) {
+function ThrowOnRender({
+  shouldThrow,
+  message = 'Boom!',
+}: {
+  shouldThrow: boolean;
+  message?: string;
+}) {
   if (shouldThrow) {
     throw new Error(message);
   }
@@ -67,7 +73,9 @@ describe('ErrorBoundary', () => {
     expect(wrapper).not.toBeNull();
     expect(wrapper?.className).not.toContain('min-h-screen');
     expect(wrapper?.className).toContain('min-h-[calc(100dvh-var(--app-header-offset))]');
-    expect(screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle }),
+    ).toBeInTheDocument();
     expect(screen.getByText(enErrors.errorBoundary.viewDescription)).toBeInTheDocument();
     expect(screen.getByText('Cannot read properties of undefined')).toBeInTheDocument();
   });
@@ -104,7 +112,9 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
 
-    expect(screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle }),
+    ).toBeInTheDocument();
 
     shouldThrow = false;
     fireEvent.click(screen.getByRole('button', { name: enErrors.errorBoundary.tryAgain }));
@@ -138,7 +148,9 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
 
-    expect(screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle }),
+    ).toBeInTheDocument();
 
     rerender(
       <ErrorBoundary scope="view" resetKey="repositories:frontend">
@@ -175,7 +187,9 @@ describe('ErrorBoundary', () => {
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(screen.getByRole('button', { name: enErrors.errorBoundary.copyError })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: enErrors.errorBoundary.copyError }),
+    ).toBeInTheDocument();
 
     // Trigger copy again and unmount before timer completes to ensure timer cleanup
     await act(async () => {
@@ -210,7 +224,9 @@ describe('ErrorBoundary', () => {
       'Failed to copy',
       expect.any(Error),
     );
-    expect(screen.getByRole('button', { name: enErrors.errorBoundary.copyError })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: enErrors.errorBoundary.copyError }),
+    ).toBeInTheDocument();
   });
 
   it('updates localized copy from app i18n language instead of navigator.language', async () => {
@@ -220,14 +236,20 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
 
-    expect(screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle }),
+    ).toBeInTheDocument();
 
     await act(async () => {
       await i18n.changeLanguage('ja');
     });
 
-    expect(screen.getByRole('heading', { name: jaErrors.errorBoundary.viewTitle })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: jaErrors.errorBoundary.tryAgain })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: jaErrors.errorBoundary.viewTitle }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: jaErrors.errorBoundary.tryAgain }),
+    ).toBeInTheDocument();
   });
 
   it('falls back to inline strings when errors i18n bundle is not loaded', () => {
@@ -278,10 +300,9 @@ describe('ErrorBoundary', () => {
     expect(screen.queryByText(`${enErrors.errorBoundary.stackTrace}:`)).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
-    expect(screen.getByRole('button', { name: enErrors.errorBoundary.hideDetails })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: enErrors.errorBoundary.hideDetails }),
+    ).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText(`${enErrors.errorBoundary.stackTrace}:`)).toBeInTheDocument();
   });
 
@@ -303,7 +324,9 @@ describe('ErrorBoundary', () => {
 
     const toggles = screen.getAllByRole('button', { name: enErrors.errorBoundary.showDetails });
     expect(toggles).toHaveLength(2);
-    expect(toggles[0].getAttribute('aria-controls')).not.toBe(toggles[1].getAttribute('aria-controls'));
+    expect(toggles[0].getAttribute('aria-controls')).not.toBe(
+      toggles[1].getAttribute('aria-controls'),
+    );
   });
 
   it('prefers i18n.language over navigator.language for inline fallback strings', async () => {

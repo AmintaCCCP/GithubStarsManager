@@ -46,7 +46,7 @@ the two new non-vector tools still remain available.
 Input:
 
 ```json
-{"idsOrFullNames":["owner/repo","123"]}
+{ "idsOrFullNames": ["owner/repo", "123"] }
 ```
 
 The array is required, non-empty, and bounded to 50 entries. Every input entry
@@ -55,9 +55,9 @@ result entry; it is not silently deduplicated. Each item has:
 
 ```json
 {
-  "input":"owner/repo",
-  "status":"found",
-  "repository":{}
+  "input": "owner/repo",
+  "status": "found",
+  "repository": {}
 }
 ```
 
@@ -65,9 +65,9 @@ or, for a partial miss:
 
 ```json
 {
-  "input":"missing/repo",
-  "status":"not_found",
-  "repository":null
+  "input": "missing/repo",
+  "status": "not_found",
+  "repository": null
 }
 ```
 
@@ -81,7 +81,7 @@ the input limit.
 Input:
 
 ```json
-{"idOrFullName":"owner/repo"}
+{ "idOrFullName": "owner/repo" }
 ```
 
 The repository is resolved from the local database or Electron snapshot. The
@@ -105,7 +105,7 @@ any inferred value.
 Input:
 
 ```json
-{"idOrFullName":"owner/source","topK":10,"threshold":0.35}
+{ "idOrFullName": "owner/source", "topK": 10, "threshold": 0.35 }
 ```
 
 The tool reuses the existing vector query path. It builds the query from the

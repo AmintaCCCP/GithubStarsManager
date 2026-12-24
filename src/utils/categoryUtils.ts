@@ -1,17 +1,19 @@
-
 import { Category, CategoryMatchMode, Repository } from '../types';
-import { builtinCategoryNameVariants, isBuiltinCategoryDisplayName } from '../constants/categoryI18n';
+import {
+  builtinCategoryNameVariants,
+  isBuiltinCategoryDisplayName,
+} from '../constants/categoryI18n';
 
 export type CategoryNameValidation =
-  | { value: string; error: null }
-  | { value: null; error: string };
+  { value: string; error: null } | { value: null; error: string };
 
-export const isReservedCategoryName = (name: string): boolean => name.trim().toLowerCase() === 'none';
+export const isReservedCategoryName = (name: string): boolean =>
+  name.trim().toLowerCase() === 'none';
 
 export const validateCategoryName = (
   name: string,
   t: (key: string, params?: Record<string, unknown>) => string,
-  emptyMessageKey: string = 'categoryUtils.empty-name'
+  emptyMessageKey: string = 'categoryUtils.empty-name',
 ): CategoryNameValidation => {
   const trimmedName = name.trim();
   if (!trimmedName) {
@@ -61,7 +63,7 @@ interface PreparedCategory {
 const containsLowercasedKeyword = (
   haystackLower: string,
   needleLower: string,
-  requiresArabicWordEnd: boolean
+  requiresArabicWordEnd: boolean,
 ): boolean => {
   if (!needleLower || !requiresArabicWordEnd) return haystackLower.includes(needleLower);
   let from = 0;
@@ -142,7 +144,7 @@ const matchesRawKeywords = (textLower: string, rawKeywords: string[] | undefined
 
 const anyLowerTagMatchesRawKeywords = (
   lowerTags: string[],
-  rawKeywords: string[] | undefined
+  rawKeywords: string[] | undefined,
 ): boolean => {
   if (!rawKeywords || rawKeywords.length === 0 || lowerTags.length === 0) return false;
   for (let i = 0; i < rawKeywords.length; i += 1) {
@@ -169,7 +171,7 @@ const buildRepoFallbackText = (repo: Repository): string => {
  * 归一化标签数组：去除前后空白并过滤空白项，避免空白标签匹配任意分类
  */
 const normalizeTags = (tags: string[] | undefined): string[] => {
-  return (tags || []).map(tag => tag.trim()).filter(tag => tag.length > 0);
+  return (tags || []).map((tag) => tag.trim()).filter((tag) => tag.length > 0);
 };
 
 /**
@@ -203,7 +205,7 @@ export const getAICategory = (repo: Repository, allCategories: Category[]): stri
     if (category.id === 'all') continue;
 
     if (lowerTags === null) {
-      lowerTags = repo.ai_tags.map(tag => tag.toLowerCase());
+      lowerTags = repo.ai_tags.map((tag) => tag.toLowerCase());
     }
 
     if (anyLowerTagMatchesRawKeywords(lowerTags, category.keywords)) {
@@ -248,7 +250,7 @@ export const getDefaultCategory = (repo: Repository, allCategories: Category[]):
 export const computeCustomCategory = (
   categoryName: string,
   aiCategory: string | undefined,
-  defaultCategory: string | undefined
+  defaultCategory: string | undefined,
 ): string | undefined => {
   // 如果分类为空，保存为空字符串（明确清空）
   if (categoryName === '') {
@@ -270,7 +272,7 @@ export const computeCustomCategory = (
  * 归一化分类关键词：去除前后空白并过滤空串，避免空白关键词匹配任意仓库
  */
 const getCategoryKeywords = (category: Category): string[] => {
-  return (category.keywords || []).map(k => k.trim()).filter(k => k.length > 0);
+  return (category.keywords || []).map((k) => k.trim()).filter((k) => k.length > 0);
 };
 
 /**
@@ -280,7 +282,7 @@ const getCategoryKeywords = (category: Category): string[] => {
 const tagMatchesPreparedCategory = (
   tagLower: string,
   prepared: PreparedCategory,
-  matchCategoryName: boolean
+  matchCategoryName: boolean,
 ): boolean => {
   if (matchesPreparedKeywords(tagLower, prepared.keywords)) {
     return true;
@@ -288,9 +290,7 @@ const tagMatchesPreparedCategory = (
 
   if (matchCategoryName) {
     const nameLower = prepared.nameLower;
-    return nameLower === tagLower ||
-      nameLower.includes(tagLower) ||
-      tagLower.includes(nameLower);
+    return nameLower === tagLower || nameLower.includes(tagLower) || tagLower.includes(nameLower);
   }
 
   return false;
@@ -299,7 +299,7 @@ const tagMatchesPreparedCategory = (
 export const matchesCategory = (
   repo: Repository,
   category: Category,
-  mode: CategoryMatchMode = 'legacy'
+  mode: CategoryMatchMode = 'legacy',
 ): boolean => {
   if (category.id === 'all') return true;
 
@@ -319,7 +319,7 @@ export const matchesCategory = (
 
   const tags = mode === 'effective' ? getEffectiveTags(repo) : normalizeTags(repo.ai_tags);
   if (tags.length > 0) {
-    const lowerTags = tags.map(tag => tag.toLowerCase());
+    const lowerTags = tags.map((tag) => tag.toLowerCase());
     if (anyLowerTagMatchesRawKeywords(lowerTags, category.keywords)) {
       return true;
     }
@@ -351,7 +351,7 @@ export const matchesCategory = (
 export const countRepositoriesByCategory = (
   repositories: Repository[],
   allCategories: Category[],
-  mode: CategoryMatchMode = 'legacy'
+  mode: CategoryMatchMode = 'legacy',
 ): Map<string, number> => {
   const counts = new Map<string, number>();
   counts.set('all', repositories.length);
@@ -439,7 +439,12 @@ export const countRepositoriesByCategory = (
  * 聚合仓库元数据文本，用于自定义分类的 metadata 兜底匹配
  * 与 matchesCategory 的 repoText 兜底一致，可命中无 AI tags 或 tags 未覆盖的场景
  */
-const getRepoText = (repo: Pick<Repository, 'name' | 'description' | 'language' | 'topics' | 'ai_summary' | 'full_name'>): string => {
+const getRepoText = (
+  repo: Pick<
+    Repository,
+    'name' | 'description' | 'language' | 'topics' | 'ai_summary' | 'full_name'
+  >,
+): string => {
   return [
     repo.name,
     repo.full_name,
@@ -447,7 +452,9 @@ const getRepoText = (repo: Pick<Repository, 'name' | 'description' | 'language' 
     repo.language || '',
     ...(repo.topics || []),
     repo.ai_summary || '',
-  ].join(' ').toLowerCase();
+  ]
+    .join(' ')
+    .toLowerCase();
 };
 
 /**
@@ -457,10 +464,11 @@ const getRepoText = (repo: Pick<Repository, 'name' | 'description' | 'language' 
  */
 export const buildCategoryHints = (customCategories: Category[]): string => {
   const lines = customCategories
-    .filter(category => category.id !== 'all' && category.isCustom)
-    .map(category => {
+    .filter((category) => category.id !== 'all' && category.isCustom)
+    .map((category) => {
       const keywords = getCategoryKeywords(category);
-      const kwText = keywords.length > 0 ? keywords.join(',') : `(no keywords, match by name: ${category.name})`;
+      const kwText =
+        keywords.length > 0 ? keywords.join(',') : `(no keywords, match by name: ${category.name})`;
       return `${category.name}（${kwText}）`;
     });
   return lines.join('\n');
@@ -472,15 +480,22 @@ export const buildCategoryHints = (customCategories: Category[]): string => {
  */
 const matchCustomCategoryByMetadata = (
   customCategories: Category[],
-  repository: Pick<Repository, 'name' | 'description' | 'language' | 'topics' | 'ai_summary' | 'full_name'>
+  repository: Pick<
+    Repository,
+    'name' | 'description' | 'language' | 'topics' | 'ai_summary' | 'full_name'
+  >,
 ): Category | undefined => {
   if (customCategories.length === 0) return undefined;
   const repoText = getRepoText(repository);
-  return customCategories.find(category => {
+  return customCategories.find((category) => {
     const keywords = getCategoryKeywords(category);
-    const keywordMatch = keywords.length > 0 && keywords.some(keyword => containsCategoryKeyword(repoText, keyword));
+    const keywordMatch =
+      keywords.length > 0 && keywords.some((keyword) => containsCategoryKeyword(repoText, keyword));
     // 无有效关键词时才回退到分类名包含匹配，并保留现有语义
-    const nameFallback = keywordMatch === false && keywords.length === 0 && repoText.includes(category.name.toLowerCase());
+    const nameFallback =
+      keywordMatch === false &&
+      keywords.length === 0 &&
+      repoText.includes(category.name.toLowerCase());
     return keywordMatch || nameFallback;
   });
 };
@@ -488,12 +503,12 @@ const matchCustomCategoryByMetadata = (
 export const resolveCategoryAssignment = (
   repository: Repository,
   aiTags: string[] | undefined,
-  allCategories: Category[]
+  allCategories: Category[],
 ): string | undefined => {
   // 验证分类是否仍然有效（存在于当前分类列表中）
   const isValidCategory = (name: string | undefined): boolean => {
     if (!name) return false;
-    if (allCategories.some(cat => cat.name === name)) return true;
+    if (allCategories.some((cat) => cat.name === name)) return true;
     // 内置分类的历史语言显示名仍视为有效（跨语言锁定保持）
     return isBuiltinCategoryDisplayName(name);
   };
@@ -510,40 +525,44 @@ export const resolveCategoryAssignment = (
 
   const normalizedTags = Array.isArray(aiTags) ? normalizeTags(aiTags) : [];
 
-  const customCategories = allCategories.filter(category => category.id !== 'all' && category.isCustom);
-  const defaultCategories = allCategories.filter(category => category.id !== 'all' && !category.isCustom);
+  const customCategories = allCategories.filter(
+    (category) => category.id !== 'all' && category.isCustom,
+  );
+  const defaultCategories = allCategories.filter(
+    (category) => category.id !== 'all' && !category.isCustom,
+  );
 
   // 无 AI 标签时：自定义分类按 metadata 兜底，仍可归类
   if (normalizedTags.length === 0) {
     const customMetaMatch = matchCustomCategoryByMetadata(customCategories, repository);
     if (customMetaMatch) return customMetaMatch.name;
     // 如果没有AI标签，但分类被锁定且自定义分类有效，保持当前分类
-    return (repository.category_locked && isValidCategory(repository.custom_category))
+    return repository.category_locked && isValidCategory(repository.custom_category)
       ? repository.custom_category
       : undefined;
   }
 
-  const matchCustomCategory = (categories: Category[]) => categories.find(category => {
-    const keywords = getCategoryKeywords(category);
-    return normalizedTags.some(tag =>
-      category.name.toLowerCase() === tag.toLowerCase() ||
-      category.name.toLowerCase().includes(tag.toLowerCase()) ||
-      tag.toLowerCase().includes(category.name.toLowerCase()) ||
-      keywords.some(keyword =>
-        containsCategoryKeyword(tag, keyword)
-      )
-    );
-  });
+  const matchCustomCategory = (categories: Category[]) =>
+    categories.find((category) => {
+      const keywords = getCategoryKeywords(category);
+      return normalizedTags.some(
+        (tag) =>
+          category.name.toLowerCase() === tag.toLowerCase() ||
+          category.name.toLowerCase().includes(tag.toLowerCase()) ||
+          tag.toLowerCase().includes(category.name.toLowerCase()) ||
+          keywords.some((keyword) => containsCategoryKeyword(tag, keyword)),
+      );
+    });
 
-  const matchDefaultCategory = (categories: Category[]) => categories.find(category => {
-    const keywords = getCategoryKeywords(category);
-    return normalizedTags.some(tag =>
-      category.name.toLowerCase() === tag.toLowerCase() ||
-      keywords.some(keyword =>
-        containsCategoryKeyword(tag, keyword)
-      )
-    );
-  });
+  const matchDefaultCategory = (categories: Category[]) =>
+    categories.find((category) => {
+      const keywords = getCategoryKeywords(category);
+      return normalizedTags.some(
+        (tag) =>
+          category.name.toLowerCase() === tag.toLowerCase() ||
+          keywords.some((keyword) => containsCategoryKeyword(tag, keyword)),
+      );
+    });
 
   const customMatch = matchCustomCategory(customCategories);
   if (customMatch) return customMatch.name;
@@ -557,7 +576,7 @@ export const resolveCategoryAssignment = (
   if (defaultMatch) return undefined;
 
   // 如果没有匹配到任何分类，但分类被锁定且自定义分类有效，保持当前分类
-  return (repository.category_locked && isValidCategory(repository.custom_category))
+  return repository.category_locked && isValidCategory(repository.custom_category)
     ? repository.custom_category
     : undefined;
 };

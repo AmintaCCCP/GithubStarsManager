@@ -58,18 +58,20 @@ describe('repositoryPatches', () => {
         analyzedAt,
       });
 
-      expect(result).toEqual(expect.objectContaining({
-        ai_summary: 'New summary',
-        ai_tags: ['new-tag'],
-        ai_platforms: ['web'],
-        custom_category: 'AI category',
-        category_locked: true,
-        analyzed_at: analyzedAt,
-        analysis_failed: false,
-        analysis_error: undefined,
-        custom_description: 'User description',
-        custom_tags: ['user-tag'],
-      }));
+      expect(result).toEqual(
+        expect.objectContaining({
+          ai_summary: 'New summary',
+          ai_tags: ['new-tag'],
+          ai_platforms: ['web'],
+          custom_category: 'AI category',
+          category_locked: true,
+          analyzed_at: analyzedAt,
+          analysis_failed: false,
+          analysis_error: undefined,
+          custom_description: 'User description',
+          custom_tags: ['user-tag'],
+        }),
+      );
       expectInputUnchanged(repository, before);
     });
 
@@ -79,7 +81,10 @@ describe('repositoryPatches', () => {
       { category: 'Default category', categoryLocked: false, label: 'default category' },
       { category: 'AI category', categoryLocked: false, label: 'AI category' },
     ])('keeps the supplied $label distinct from the lock state', ({ category, categoryLocked }) => {
-      const repository = createRepository({ category_locked: true, custom_category: 'Manual category' });
+      const repository = createRepository({
+        category_locked: true,
+        custom_category: 'Manual category',
+      });
       const before = structuredClone(repository);
 
       const result = applyAnalysisSuccess(repository, {
@@ -110,16 +115,18 @@ describe('repositoryPatches', () => {
 
       const result = applyAnalysisFailure(repository, { analyzedAt, error: 'AI unavailable' });
 
-      expect(result).toEqual(expect.objectContaining({
-        analyzed_at: analyzedAt,
-        analysis_failed: true,
-        analysis_error: 'AI unavailable',
-        ai_summary: 'Keep prior AI summary',
-        custom_description: 'User description',
-        custom_tags: ['user-tag'],
-        custom_category: 'Manual category',
-        category_locked: true,
-      }));
+      expect(result).toEqual(
+        expect.objectContaining({
+          analyzed_at: analyzedAt,
+          analysis_failed: true,
+          analysis_error: 'AI unavailable',
+          ai_summary: 'Keep prior AI summary',
+          custom_description: 'User description',
+          custom_tags: ['user-tag'],
+          custom_category: 'Manual category',
+          category_locked: true,
+        }),
+      );
       expectInputUnchanged(repository, before);
     });
 
@@ -151,25 +158,31 @@ describe('repositoryPatches', () => {
       });
       const before = structuredClone(repository);
 
-      const result = restoreRepositoryFields(repository, {
-        description: { enabled: true, target: 'original' },
-        tags: { enabled: true, target: 'original' },
-        category: { enabled: true, target: 'original' },
-      }, editedAt);
+      const result = restoreRepositoryFields(
+        repository,
+        {
+          description: { enabled: true, target: 'original' },
+          tags: { enabled: true, target: 'original' },
+          category: { enabled: true, target: 'original' },
+        },
+        editedAt,
+      );
 
-      expect(result).toEqual(expect.objectContaining({
-        custom_description: undefined,
-        custom_tags: undefined,
-        custom_category: undefined,
-        category_locked: false,
-        ai_summary: undefined,
-        ai_tags: undefined,
-        ai_platforms: undefined,
-        analyzed_at: undefined,
-        analysis_failed: undefined,
-        analysis_error: undefined,
-        last_edited: editedAt,
-      }));
+      expect(result).toEqual(
+        expect.objectContaining({
+          custom_description: undefined,
+          custom_tags: undefined,
+          custom_category: undefined,
+          category_locked: false,
+          ai_summary: undefined,
+          ai_tags: undefined,
+          ai_platforms: undefined,
+          analyzed_at: undefined,
+          analysis_failed: undefined,
+          analysis_error: undefined,
+          last_edited: editedAt,
+        }),
+      );
       expectInputUnchanged(repository, before);
     });
 
@@ -187,24 +200,30 @@ describe('repositoryPatches', () => {
       });
       const before = structuredClone(repository);
 
-      const result = restoreRepositoryFields(repository, {
-        description: { enabled: true, target: 'ai' },
-        tags: { enabled: true, target: 'ai' },
-        category: { enabled: true, target: 'ai' },
-      }, editedAt);
+      const result = restoreRepositoryFields(
+        repository,
+        {
+          description: { enabled: true, target: 'ai' },
+          tags: { enabled: true, target: 'ai' },
+          category: { enabled: true, target: 'ai' },
+        },
+        editedAt,
+      );
 
-      expect(result).toEqual(expect.objectContaining({
-        custom_description: undefined,
-        custom_tags: undefined,
-        custom_category: undefined,
-        category_locked: false,
-        ai_summary: 'AI summary',
-        ai_tags: ['ai-tag'],
-        ai_platforms: ['web'],
-        analyzed_at: analyzedAt,
-        analysis_failed: false,
-        last_edited: editedAt,
-      }));
+      expect(result).toEqual(
+        expect.objectContaining({
+          custom_description: undefined,
+          custom_tags: undefined,
+          custom_category: undefined,
+          category_locked: false,
+          ai_summary: 'AI summary',
+          ai_tags: ['ai-tag'],
+          ai_platforms: ['web'],
+          analyzed_at: analyzedAt,
+          analysis_failed: false,
+          last_edited: editedAt,
+        }),
+      );
       expectInputUnchanged(repository, before);
     });
 
@@ -212,11 +231,15 @@ describe('repositoryPatches', () => {
       const repository = createRepository({ analysis_error: 'orphaned failure message' });
       const before = structuredClone(repository);
 
-      const result = restoreRepositoryFields(repository, {
-        description: { enabled: true, target: 'original' },
-        tags: { enabled: false, target: 'ai' },
-        category: { enabled: false, target: 'ai' },
-      }, editedAt);
+      const result = restoreRepositoryFields(
+        repository,
+        {
+          description: { enabled: true, target: 'original' },
+          tags: { enabled: false, target: 'ai' },
+          category: { enabled: false, target: 'ai' },
+        },
+        editedAt,
+      );
 
       expect(result).toBeUndefined();
       expectInputUnchanged(repository, before);
@@ -225,22 +248,34 @@ describe('repositoryPatches', () => {
 
   describe('category commands', () => {
     it.each([
-      { category: undefined, expectedLocked: false, label: 'AI/default category without an override' },
+      {
+        category: undefined,
+        expectedLocked: false,
+        label: 'AI/default category without an override',
+      },
       { category: '', expectedLocked: false, label: 'explicitly empty category' },
       { category: 'Manual category', expectedLocked: true, label: 'manual category' },
-    ])('assigns $label without conflating it with category locking', ({ category, expectedLocked }) => {
-      const repository = createRepository({ custom_category: 'Previous category', category_locked: true });
-      const before = structuredClone(repository);
+    ])(
+      'assigns $label without conflating it with category locking',
+      ({ category, expectedLocked }) => {
+        const repository = createRepository({
+          custom_category: 'Previous category',
+          category_locked: true,
+        });
+        const before = structuredClone(repository);
 
-      const result = applyCategoryAssignment(repository, category, editedAt);
+        const result = applyCategoryAssignment(repository, category, editedAt);
 
-      expect(result).toEqual(expect.objectContaining({
-        custom_category: category,
-        category_locked: expectedLocked,
-        last_edited: editedAt,
-      }));
-      expectInputUnchanged(repository, before);
-    });
+        expect(result).toEqual(
+          expect.objectContaining({
+            custom_category: category,
+            category_locked: expectedLocked,
+            last_edited: editedAt,
+          }),
+        );
+        expectInputUnchanged(repository, before);
+      },
+    );
 
     it.each([
       { category: undefined, label: 'undefined category' },
@@ -254,22 +289,29 @@ describe('repositoryPatches', () => {
     });
 
     it('locks a non-empty custom category and unlocks without modifying that category', () => {
-      const repository = createRepository({ custom_category: 'Manual category', category_locked: false });
+      const repository = createRepository({
+        custom_category: 'Manual category',
+        category_locked: false,
+      });
       const before = structuredClone(repository);
 
       const locked = lockRepositoryCategory(repository, editedAt);
       const unlocked = unlockRepositoryCategory(locked!, analyzedAt);
 
-      expect(locked).toEqual(expect.objectContaining({
-        custom_category: 'Manual category',
-        category_locked: true,
-        last_edited: editedAt,
-      }));
-      expect(unlocked).toEqual(expect.objectContaining({
-        custom_category: 'Manual category',
-        category_locked: false,
-        last_edited: analyzedAt,
-      }));
+      expect(locked).toEqual(
+        expect.objectContaining({
+          custom_category: 'Manual category',
+          category_locked: true,
+          last_edited: editedAt,
+        }),
+      );
+      expect(unlocked).toEqual(
+        expect.objectContaining({
+          custom_category: 'Manual category',
+          category_locked: false,
+          last_edited: analyzedAt,
+        }),
+      );
       expectInputUnchanged(repository, before);
     });
   });

@@ -40,9 +40,5 @@ export function enqueueToast(
   }
   const evictIndex = queue.findIndex((item) => item.type !== 'error');
   const indexToRemove = evictIndex !== -1 ? evictIndex : 0;
-  return [
-    ...queue.slice(0, indexToRemove),
-    ...queue.slice(indexToRemove + 1),
-    nextToast,
-  ];
+  return [...queue.slice(0, indexToRemove), ...queue.slice(indexToRemove + 1), nextToast];
 }

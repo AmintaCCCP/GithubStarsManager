@@ -10,11 +10,7 @@ export interface FieldErrorProps {
 export const FieldError: React.FC<FieldErrorProps> = ({ id, message, className }) => {
   if (!message) return null;
   return (
-    <p
-      id={id}
-      role="alert"
-      className={cn('text-label-sm text-destructive', className)}
-    >
+    <p id={id} role="alert" className={cn('text-label-sm text-destructive', className)}>
       {message}
     </p>
   );
@@ -59,10 +55,8 @@ export const FormField: React.FC<FormFieldProps> = ({
   const hintId = `${fieldId}-hint`;
   const hasError = Boolean(error);
 
-  const describedBy = [
-    hasError ? errorId : null,
-    hint ? hintId : null,
-  ].filter(Boolean).join(' ') || undefined;
+  const describedBy =
+    [hasError ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
 
   const controlProps: FormFieldControlProps = {
     id: fieldId,
@@ -72,15 +66,17 @@ export const FormField: React.FC<FormFieldProps> = ({
 
   return (
     <div className={cn('space-y-1.5', className)}>
-      {label && (
-        labelId ? (
+      {label &&
+        (labelId ? (
           <label
             id={labelId}
             className={cn('block text-label font-medium text-foreground', labelClassName)}
           >
             {label}
             {required && (
-              <span className="ml-0.5 text-destructive" aria-hidden="true">*</span>
+              <span className="ml-0.5 text-destructive" aria-hidden="true">
+                *
+              </span>
             )}
           </label>
         ) : (
@@ -90,11 +86,12 @@ export const FormField: React.FC<FormFieldProps> = ({
           >
             {label}
             {required && (
-              <span className="ml-0.5 text-destructive" aria-hidden="true">*</span>
+              <span className="ml-0.5 text-destructive" aria-hidden="true">
+                *
+              </span>
             )}
           </label>
-        )
-      )}
+        ))}
 
       {typeof children === 'function' ? children(controlProps) : children}
 

@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { ToolEvidence } from '../../types/repositoryChat';
-import { ensureVerifiableSources, extractReferenceToken, groupMarkdownBlocks, hasCompleteSourceReferences, pruneUnverifiableSections } from './citations';
+import {
+  ensureVerifiableSources,
+  extractReferenceToken,
+  groupMarkdownBlocks,
+  hasCompleteSourceReferences,
+  pruneUnverifiableSections,
+} from './citations';
 
-const evidence = (path: string, lineStart: number, lineEnd: number): ToolEvidence => ({
-  id: `evidence-${path}-${lineStart}`,
-  path,
-  lineStart,
-  lineEnd,
-  excerpt: 'content',
-  retrievedAt: '2026-01-01T00:00:00.000Z',
-} as ToolEvidence);
+const evidence = (path: string, lineStart: number, lineEnd: number): ToolEvidence =>
+  ({
+    id: `evidence-${path}-${lineStart}`,
+    path,
+    lineStart,
+    lineEnd,
+    excerpt: 'content',
+    retrievedAt: '2026-01-01T00:00:00.000Z',
+  }) as ToolEvidence;
 
 const evidences = [evidence('README.md', 94, 119)];
 const citation = '`/README.md - 94-119`';
@@ -38,10 +45,16 @@ describe('hasCompleteSourceReferences', () => {
       const reference = index < 7 ? ` \`/README.md - ${index + 1}-${index + 1}\`` : '';
       return `## Topic ${index + 1}\n\nVersion ${index + 1} is documented.${reference}`;
     });
-    const sectionEvidences = Array.from({ length: 10 }, (_, index) => evidence('README.md', index + 1, index + 1));
+    const sectionEvidences = Array.from({ length: 10 }, (_, index) =>
+      evidence('README.md', index + 1, index + 1),
+    );
     expect(hasCompleteSourceReferences(sections.join('\n\n'), sectionEvidences)).toBe(true);
-    expect(hasCompleteSourceReferences(sections.slice(0, 9).join('\n\n'), sectionEvidences.slice(0, 9))).toBe(true);
-    expect(hasCompleteSourceReferences(sections.slice(0, 8).join('\n\n'), sectionEvidences.slice(0, 8))).toBe(true);
+    expect(
+      hasCompleteSourceReferences(sections.slice(0, 9).join('\n\n'), sectionEvidences.slice(0, 9)),
+    ).toBe(true);
+    expect(
+      hasCompleteSourceReferences(sections.slice(0, 8).join('\n\n'), sectionEvidences.slice(0, 8)),
+    ).toBe(true);
     const belowThreshold = [...sections.slice(0, 4), ...sections.slice(7, 9)].join('\n\n');
     expect(hasCompleteSourceReferences(belowThreshold, sectionEvidences)).toBe(false);
   });
@@ -58,28 +71,16 @@ describe('hasCompleteSourceReferences', () => {
   });
 
   it('does not let a tab-indented fence hide later citations', () => {
-    const content = [
-      '\t```',
-      '',
-      'Facts:',
-      '',
-      `Version 2 is available. ${citation}`,
-    ].join('\n');
+    const content = ['\t```', '', 'Facts:', '', `Version 2 is available. ${citation}`].join('\n');
     expect(hasCompleteSourceReferences(content, evidences)).toBe(true);
   });
 });
 
 describe('groupMarkdownBlocks', () => {
   it('attaches fenced code and lists to the preceding prose block', () => {
-    const blocks = groupMarkdownBlocks([
-      'Install with npm.',
-      '',
-      '```bash',
-      'npm install',
-      '```',
-      '',
-      '- Node.js',
-    ].join('\n'));
+    const blocks = groupMarkdownBlocks(
+      ['Install with npm.', '', '```bash', 'npm install', '```', '', '- Node.js'].join('\n'),
+    );
     expect(blocks).toHaveLength(1);
     expect(blocks[0]?.kind).toBe('prose');
     expect(blocks[0]?.text).toContain('npm install');
@@ -199,12 +200,18 @@ describe('ensureVerifiableSources', () => {
 
 describe('extractReferenceToken', () => {
   it('extracts the reference from an annotated evidence string (HAR R2 shape)', () => {
-    expect(extractReferenceToken('/README.md - 94-119（## Install：Install dependencies with pnpm install）')).toBe('/README.md - 94-119');
+    expect(
+      extractReferenceToken(
+        '/README.md - 94-119（## Install：Install dependencies with pnpm install）',
+      ),
+    ).toBe('/README.md - 94-119');
   });
 
   it('strips wrapping backticks and tolerates annotations before the reference', () => {
     expect(extractReferenceToken('`/docs/setup.md - 3-9`')).toBe('/docs/setup.md - 3-9');
-    expect(extractReferenceToken('See （## Usage：/docs/usage.md - 10-12）')).toBe('/docs/usage.md - 10-12');
+    expect(extractReferenceToken('See （## Usage：/docs/usage.md - 10-12）')).toBe(
+      '/docs/usage.md - 10-12',
+    );
   });
 
   it('passes plain references through unchanged', () => {

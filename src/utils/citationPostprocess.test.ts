@@ -21,13 +21,15 @@ describe('liftStandaloneCitationLines', () => {
       '`/README.md - 94-119`',
     ].join('\n');
     const result = liftStandaloneCitationLines(content);
-    expect(result).toBe([
-      'Install with one command: `/README.md - 94-119`',
-      '',
-      '```bash',
-      'npx skills add owner/repo',
-      '```',
-    ].join('\n'));
+    expect(result).toBe(
+      [
+        'Install with one command: `/README.md - 94-119`',
+        '',
+        '```bash',
+        'npx skills add owner/repo',
+        '```',
+      ].join('\n'),
+    );
   });
 
   it('moves a citation after consecutive code blocks onto the introducing sentence', () => {
@@ -45,17 +47,19 @@ describe('liftStandaloneCitationLines', () => {
       '`/README.md - 94-119`',
     ].join('\n');
     const result = liftStandaloneCitationLines(content);
-    expect(result).toBe([
-      'Install with one command: `/README.md - 94-119`',
-      '',
-      '```bash',
-      'npx skills add owner/repo',
-      '```',
-      '',
-      '```bash',
-      'npx skills list',
-      '```',
-    ].join('\n'));
+    expect(result).toBe(
+      [
+        'Install with one command: `/README.md - 94-119`',
+        '',
+        '```bash',
+        'npx skills add owner/repo',
+        '```',
+        '',
+        '```bash',
+        'npx skills list',
+        '```',
+      ].join('\n'),
+    );
   });
 
   it('keeps a Setext underline intact when lifting a citation after a code block', () => {
@@ -71,14 +75,16 @@ describe('liftStandaloneCitationLines', () => {
         '`/README.md - 94-119`',
       ].join('\n');
       const result = liftStandaloneCitationLines(content);
-      expect(result).toBe([
-        'Installation `/README.md - 94-119`',
-        underline,
-        '',
-        '```bash',
-        'npx skills add owner/repo',
-        '```',
-      ].join('\n'));
+      expect(result).toBe(
+        [
+          'Installation `/README.md - 94-119`',
+          underline,
+          '',
+          '```bash',
+          'npx skills add owner/repo',
+          '```',
+        ].join('\n'),
+      );
     }
   });
 
@@ -95,15 +101,17 @@ describe('liftStandaloneCitationLines', () => {
       '`/README.md - 94-119`',
     ].join('\n');
     const result = liftStandaloneCitationLines(content);
-    expect(result).toBe([
-      'Runtime requirements: `/README.md - 94-119`',
-      '',
-      '---',
-      '',
-      '```bash',
-      'npx skills add owner/repo',
-      '```',
-    ].join('\n'));
+    expect(result).toBe(
+      [
+        'Runtime requirements: `/README.md - 94-119`',
+        '',
+        '---',
+        '',
+        '```bash',
+        'npx skills add owner/repo',
+        '```',
+      ].join('\n'),
+    );
   });
 
   it('moves citations after tables onto the introducing sentence', () => {
@@ -148,16 +156,18 @@ describe('liftStandaloneCitationLines', () => {
       '`/README.md - 1-5`',
     ].join('\n');
     const result = liftStandaloneCitationLines(content);
-    expect(result).toBe([
-      'Run this:',
-      '',
-      '```bash',
-      'npm install',
-      '```',
-      '',
-      '- Node.js',
-      '- ffmpeg `/README.md - 1-5`',
-    ].join('\n'));
+    expect(result).toBe(
+      [
+        'Run this:',
+        '',
+        '```bash',
+        'npm install',
+        '```',
+        '',
+        '- Node.js',
+        '- ffmpeg `/README.md - 1-5`',
+      ].join('\n'),
+    );
   });
 });
 
@@ -188,16 +198,14 @@ describe('postprocessCitationLayout', () => {
   });
 
   it('preserves list indentation and internal spacing while deduplicating', () => {
-    const result = postprocessCitationLayout([
-      'Root fact `/README.md - 1`',
-      '  - child fact `/README.md - 1`',
-      '  - other   spaced',
-    ].join('\n'));
-    expect(result).toBe([
-      'Root fact',
-      '  - child fact `/README.md - 1`',
-      '  - other   spaced',
-    ].join('\n'));
+    const result = postprocessCitationLayout(
+      ['Root fact `/README.md - 1`', '  - child fact `/README.md - 1`', '  - other   spaced'].join(
+        '\n',
+      ),
+    );
+    expect(result).toBe(
+      ['Root fact', '  - child fact `/README.md - 1`', '  - other   spaced'].join('\n'),
+    );
   });
 
   it('does not rewrite citation-like text inside fenced code blocks', () => {
@@ -232,7 +240,9 @@ describe('postprocessCitationLayout', () => {
   });
 
   it('repairs a malformed citation range and removes an empty parenthesis', () => {
-    const result = postprocessCitationLayout('Runs on TTYs () and shipped in `/release.md - 1-以24`.');
+    const result = postprocessCitationLayout(
+      'Runs on TTYs () and shipped in `/release.md - 1-以24`.',
+    );
 
     expect(result).toBe('Runs on TTYs and shipped in `/release.md - 1-24`.');
   });

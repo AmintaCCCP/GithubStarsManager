@@ -103,7 +103,11 @@ function openSqliteFile(filePath: string): Database.Database {
         instance.close();
       }
     } catch (closeErr) {
-      logger.warn('db.connection', `Failed to close SQLite handle after pragma error (${filePath})`, closeErr);
+      logger.warn(
+        'db.connection',
+        `Failed to close SQLite handle after pragma error (${filePath})`,
+        closeErr,
+      );
     }
     throw error;
   }
@@ -151,10 +155,18 @@ function getProfileDb(profileId: string): Database.Database {
       try {
         instance.close();
       } catch (closeErr) {
-        logger.warn('db.connection', `Failed to close profile DB ${profileId} after init error`, closeErr);
+        logger.warn(
+          'db.connection',
+          `Failed to close profile DB ${profileId} after init error`,
+          closeErr,
+        );
       }
     }
-    logger.errorFromError('db.connection', `Failed to initialize profile database ${profileId}`, error);
+    logger.errorFromError(
+      'db.connection',
+      `Failed to initialize profile database ${profileId}`,
+      error,
+    );
     throw new Error('Profile database initialization failed', { cause: error });
   }
 }
@@ -197,7 +209,7 @@ function extractProfileMetadataFromDb(db: Database.Database): Omit<ProfileSummar
         `SELECT key, value FROM settings WHERE key IN (
           'github_user', 'user', 'profile_user', 'profile_meta',
           'github_login', 'github_avatar_url', 'github_name'
-        )`
+        )`,
       )
       .all() as Array<{ key: string; value: string | null }>;
 
@@ -303,7 +315,11 @@ export function deleteProfileDb(profileId: string): boolean {
       try {
         cached.close();
       } catch (closeErr) {
-        logger.warn('db.connection', `Failed to close profile DB ${profileId} before delete`, closeErr);
+        logger.warn(
+          'db.connection',
+          `Failed to close profile DB ${profileId} before delete`,
+          closeErr,
+        );
       }
     }
   }

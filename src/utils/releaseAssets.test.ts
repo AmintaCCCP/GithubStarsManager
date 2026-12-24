@@ -135,16 +135,24 @@ describe('findReleasesWithChangedAssets', () => {
   });
 
   it('returns releases whose assets fingerprint changed against local', () => {
-    const local = [makeRelease({ id: 1, assets: [makeAsset({ updated_at: '2026-01-01T00:00:00.000Z' })] })];
-    const incoming = [makeRelease({ id: 1, assets: [makeAsset({ updated_at: '2026-01-05T00:00:00.000Z' })] })];
+    const local = [
+      makeRelease({ id: 1, assets: [makeAsset({ updated_at: '2026-01-01T00:00:00.000Z' })] }),
+    ];
+    const incoming = [
+      makeRelease({ id: 1, assets: [makeAsset({ updated_at: '2026-01-05T00:00:00.000Z' })] }),
+    ];
     const updated = findReleasesWithChangedAssets(incoming, local);
-    expect(updated.map(r => r.id)).toEqual([1]);
+    expect(updated.map((r) => r.id)).toEqual([1]);
     expect(updated[0].updated_asset_ids).toEqual([1]);
   });
 
   it('skips releases with unchanged assets', () => {
-    const local = [makeRelease({ id: 1, assets: [makeAsset({ updated_at: '2026-01-05T00:00:00.000Z' })] })];
-    const incoming = [makeRelease({ id: 1, assets: [makeAsset({ updated_at: '2026-01-05T00:00:00.000Z' })] })];
+    const local = [
+      makeRelease({ id: 1, assets: [makeAsset({ updated_at: '2026-01-05T00:00:00.000Z' })] }),
+    ];
+    const incoming = [
+      makeRelease({ id: 1, assets: [makeAsset({ updated_at: '2026-01-05T00:00:00.000Z' })] }),
+    ];
     expect(findReleasesWithChangedAssets(incoming, local)).toHaveLength(0);
   });
 
@@ -164,7 +172,7 @@ describe('findReleasesWithChangedAssets', () => {
     const local = [makeRelease({ id: 1, body: '' })];
     const incoming = [makeRelease({ id: 1, body: '## What changed' })];
     const updated = findReleasesWithChangedAssets(incoming, local);
-    expect(updated.map(r => r.id)).toEqual([1]);
+    expect(updated.map((r) => r.id)).toEqual([1]);
     expect(updated[0].body).toBe('## What changed');
     // 仅正文变化时不产生资产级标识，避免误挂“资产已更新”
     expect(updated[0].updated_asset_ids).toEqual([]);
@@ -179,7 +187,7 @@ describe('findReleasesWithChangedAssets', () => {
   it('detects release name changes', () => {
     const local = [makeRelease({ id: 1, name: 'Old name' })];
     const incoming = [makeRelease({ id: 1, name: 'New name' })];
-    expect(findReleasesWithChangedAssets(incoming, local).map(r => r.id)).toEqual([1]);
+    expect(findReleasesWithChangedAssets(incoming, local).map((r) => r.id)).toEqual([1]);
   });
 
   it('ignores legacy null names covered by the tag_name fallback (no false update)', () => {
@@ -193,7 +201,7 @@ describe('findReleasesWithChangedAssets', () => {
   it('detects tag_name changes even when the display name is unchanged', () => {
     const local = [makeRelease({ id: 1, tag_name: 'v1', name: 'Fixed name' })];
     const incoming = [makeRelease({ id: 1, tag_name: 'v2', name: 'Fixed name' })];
-    expect(findReleasesWithChangedAssets(incoming, local).map(r => r.id)).toEqual([1]);
+    expect(findReleasesWithChangedAssets(incoming, local).map((r) => r.id)).toEqual([1]);
   });
 });
 
@@ -212,7 +220,9 @@ describe('effectiveReleaseTime', () => {
 
   it('falls back to published_at when there are no assets', () => {
     expect(effectiveReleaseTime(makeRelease())).toBe('2026-01-01T00:00:00.000Z');
-    expect(effectiveReleaseTime(makeRelease({ assets: undefined }))).toBe('2026-01-01T00:00:00.000Z');
+    expect(effectiveReleaseTime(makeRelease({ assets: undefined }))).toBe(
+      '2026-01-01T00:00:00.000Z',
+    );
   });
 
   it('normalizes timestamps without millisecond precision', () => {
@@ -238,7 +248,9 @@ describe('effectiveReleaseTime', () => {
   });
 
   it('preserves Invalid Date RangeError behavior for malformed published_at', () => {
-    expect(() => effectiveReleaseTime(makeRelease({ published_at: 'not-a-date' }))).toThrow(RangeError);
+    expect(() => effectiveReleaseTime(makeRelease({ published_at: 'not-a-date' }))).toThrow(
+      RangeError,
+    );
   });
 });
 
@@ -257,7 +269,9 @@ describe('effectiveReleaseTimestamp', () => {
 
   it('returns published_at timestamp when there are no newer assets', () => {
     expect(effectiveReleaseTimestamp(makeRelease())).toBe(Date.parse('2026-01-01T00:00:00.000Z'));
-    expect(effectiveReleaseTimestamp(makeRelease({ assets: undefined }))).toBe(Date.parse('2026-01-01T00:00:00.000Z'));
+    expect(effectiveReleaseTimestamp(makeRelease({ assets: undefined }))).toBe(
+      Date.parse('2026-01-01T00:00:00.000Z'),
+    );
   });
 
   it('returns the newest valid asset updated_at timestamp when newer than published_at', () => {
@@ -304,7 +318,9 @@ describe('latestEffectiveRelease', () => {
       assets: [makeAsset({ updated_at: '2026-03-01T00:00:00.000Z' })],
     });
 
-    expect(latestEffectiveRelease([latestPublished, olderReleaseWithUpdatedAsset])).toBe(olderReleaseWithUpdatedAsset);
+    expect(latestEffectiveRelease([latestPublished, olderReleaseWithUpdatedAsset])).toBe(
+      olderReleaseWithUpdatedAsset,
+    );
   });
 
   it('uses the newest published release when no asset is newer', () => {
@@ -407,7 +423,9 @@ describe('detectAssetPlatform', () => {
   });
 
   it('falls back to platform-signalling content types', () => {
-    expect(detectAssetPlatform('dropdown-installer', 'application/vnd.android.package-archive')).toBe('android');
+    expect(
+      detectAssetPlatform('dropdown-installer', 'application/vnd.android.package-archive'),
+    ).toBe('android');
     expect(detectAssetPlatform('image', 'application/x-apple-diskimage')).toBe('macos');
     expect(detectAssetPlatform('binary', 'application/octet-stream')).toBeNull();
   });

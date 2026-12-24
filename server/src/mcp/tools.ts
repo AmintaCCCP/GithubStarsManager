@@ -76,7 +76,7 @@ export function registerMcpTools(server: McpServer): void {
           : 'gsm_find_similar_repos and gsm_vector_search are not listed until vector search is configured and enabled',
         ...toolAvailability,
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -92,7 +92,9 @@ export function registerMcpTools(server: McpServer): void {
         licenses: z
           .array(z.string())
           .optional()
-          .describe('SPDX id list (e.g. ["MIT","Apache-2.0"]); use "__NO_LICENSE__" for repos with no license'),
+          .describe(
+            'SPDX id list (e.g. ["MIT","Apache-2.0"]); use "__NO_LICENSE__" for repos with no license',
+          ),
         category: z.string().optional().describe('custom_category exact match'),
         minStars: z.number().optional(),
         maxStars: z.number().optional(),
@@ -101,7 +103,9 @@ export function registerMcpTools(server: McpServer): void {
         healthArchived: z
           .boolean()
           .optional()
-          .describe('Repository Health fact filter: true = only archived repositories, false = only non-archived'),
+          .describe(
+            'Repository Health fact filter: true = only archived repositories, false = only non-archived',
+          ),
         healthRecentActivity: z
           .boolean()
           .optional()
@@ -109,7 +113,9 @@ export function registerMcpTools(server: McpServer): void {
         healthHasLicense: z
           .boolean()
           .optional()
-          .describe('Repository Health fact filter: true = has a declared SPDX license, false = no declared license'),
+          .describe(
+            'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
+          ),
         sortBy: z.enum(['stars', 'updated', 'name', 'starred', 'created']).optional(),
         sortOrder: z.enum(['asc', 'desc']).optional(),
         limit: z.number().min(1).max(100).optional(),
@@ -137,7 +143,7 @@ export function registerMcpTools(server: McpServer): void {
         offset: args.offset,
       });
       return textResult(result);
-    }
+    },
   );
 
   server.registerTool(
@@ -155,7 +161,7 @@ export function registerMcpTools(server: McpServer): void {
         return textResult({ error: 'not_found', idOrFullName: args.idOrFullName });
       }
       return textResult(projectRepoForAgent(repo, { summaryMaxChars: 2000 }));
-    }
+    },
   );
 
   server.registerTool(
@@ -171,7 +177,7 @@ export function registerMcpTools(server: McpServer): void {
           .describe('One to 50 repository ids or full_name values'),
       },
     },
-    async (args) => textResult(getRepositories(args.idsOrFullNames))
+    async (args) => textResult(getRepositories(args.idsOrFullNames)),
   );
 
   server.registerTool(
@@ -183,7 +189,7 @@ export function registerMcpTools(server: McpServer): void {
         idOrFullName: z.string().trim().min(1).describe('Repository id or full_name'),
       },
     },
-    async (args) => textResult(getRepoEvidence(args.idOrFullName))
+    async (args) => textResult(getRepoEvidence(args.idOrFullName)),
   );
 
   server.registerTool(
@@ -191,7 +197,7 @@ export function registerMcpTools(server: McpServer): void {
     {
       description: 'List custom categories stored in GithubStarsManager.',
     },
-    async () => textResult({ categories: listCategories() })
+    async () => textResult({ categories: listCategories() }),
   );
 
   server.registerTool(
@@ -205,7 +211,9 @@ export function registerMcpTools(server: McpServer): void {
         healthArchived: z
           .boolean()
           .optional()
-          .describe('Repository Health fact filter: true = only archived repositories, false = only non-archived'),
+          .describe(
+            'Repository Health fact filter: true = only archived repositories, false = only non-archived',
+          ),
         healthRecentActivity: z
           .boolean()
           .optional()
@@ -213,7 +221,9 @@ export function registerMcpTools(server: McpServer): void {
         healthHasLicense: z
           .boolean()
           .optional()
-          .describe('Repository Health fact filter: true = has a declared SPDX license, false = no declared license'),
+          .describe(
+            'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
+          ),
         sortBy: z.enum(['stars', 'updated', 'name', 'starred', 'created']).optional(),
         sortOrder: z.enum(['asc', 'desc']).optional(),
       },
@@ -230,16 +240,15 @@ export function registerMcpTools(server: McpServer): void {
         sortOrder: args.sortOrder,
       });
       return textResult(result);
-    }
+    },
   );
 
   server.registerTool(
     'gsm_stats',
     {
-      description:
-        'Aggregate stats over starred repositories (language, analysis, tags).',
+      description: 'Aggregate stats over starred repositories (language, analysis, tags).',
     },
-    async () => textResult(getStats())
+    async () => textResult(getStats()),
   );
 
   // Only list vector tool when vector search is fully configured
@@ -261,8 +270,8 @@ export function registerMcpTools(server: McpServer): void {
           await findSimilarRepositories(args.idOrFullName, {
             topK: args.topK,
             threshold: args.threshold,
-          })
-        )
+          }),
+        ),
     );
 
     server.registerTool(
@@ -303,7 +312,7 @@ export function registerMcpTools(server: McpServer): void {
           isSubscribed: args.isSubscribed,
         });
         return textResult(result);
-      }
+      },
     );
   }
 }

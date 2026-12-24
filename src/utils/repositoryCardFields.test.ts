@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isRepositoryCardFieldVisible, normalizeRepositoryCardFields } from './repositoryCardFields';
-import { DEFAULT_REPOSITORY_CARD_FIELDS, REPOSITORY_CARD_FIELD_IDS } from '../types/repositoryCardFields';
+import {
+  isRepositoryCardFieldVisible,
+  normalizeRepositoryCardFields,
+} from './repositoryCardFields';
+import {
+  DEFAULT_REPOSITORY_CARD_FIELDS,
+  REPOSITORY_CARD_FIELD_IDS,
+} from '../types/repositoryCardFields';
 
 describe('normalizeRepositoryCardFields', () => {
   it('falls back to showing everything for junk input', () => {
@@ -35,7 +41,9 @@ describe('isRepositoryCardFieldVisible', () => {
   });
 
   it('only hides a field that is explicitly false', () => {
-    expect(isRepositoryCardFieldVisible({ ...DEFAULT_REPOSITORY_CARD_FIELDS, stars: false }, 'stars')).toBe(false);
+    expect(
+      isRepositoryCardFieldVisible({ ...DEFAULT_REPOSITORY_CARD_FIELDS, stars: false }, 'stars'),
+    ).toBe(false);
     expect(isRepositoryCardFieldVisible({ ...DEFAULT_REPOSITORY_CARD_FIELDS }, 'stars')).toBe(true);
   });
 });

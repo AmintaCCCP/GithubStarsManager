@@ -88,9 +88,7 @@ interface TranslationState {
  * 返回当前应展示的翻译文本；`undefined` 表示本次渲染没有可用的译文，
  * 调用方应显示原始描述。
  */
-export const useTranslatedDescription = (
-  text: string | null | undefined
-): string | undefined => {
+export const useTranslatedDescription = (text: string | null | undefined): string | undefined => {
   const enabled = useAppStore((state) => state.autoTranslateRepoDescription);
   const language = useAppStore((state) => state.language);
 

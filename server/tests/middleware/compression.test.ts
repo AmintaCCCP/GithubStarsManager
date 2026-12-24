@@ -31,7 +31,7 @@ function rawHttpRequest(
   requestPath: string,
   headers: Record<string, string> = {},
   method = 'GET',
-  body?: string
+  body?: string,
 ): Promise<{ statusCode: number; headers: http.IncomingHttpHeaders; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const { port } = server.address() as AddressInfo;
@@ -53,7 +53,7 @@ function rawHttpRequest(
             body: Buffer.concat(chunks),
           });
         });
-      }
+      },
     );
     req.on('error', reject);
     if (body) {
@@ -67,7 +67,7 @@ function rawHttpRequest(
 function inspectSseHeaders(
   server: http.Server,
   requestPath: string,
-  headers: Record<string, string>
+  headers: Record<string, string>,
 ): Promise<{ statusCode: number; headers: http.IncomingHttpHeaders }> {
   return new Promise((resolve, reject) => {
     const { port } = server.address() as AddressInfo;
@@ -87,7 +87,7 @@ function inspectSseHeaders(
         res.destroy();
         req.destroy();
         resolve(result);
-      }
+      },
     );
     req.on('error', (err: NodeJS.ErrnoException) => {
       if (err.code === 'ECONNRESET') return;
@@ -103,7 +103,7 @@ describeIfDb('Express dynamic gzip compression', () => {
   let createApp: () => import('express').Express;
   let shouldCompressResponse: (
     req: import('express').Request,
-    res: import('express').Response
+    res: import('express').Response,
   ) => boolean;
   let setMcpEnabled: (enabled: boolean) => void;
   let ensureMcpToken: () => string;
@@ -127,7 +127,7 @@ describeIfDb('Express dynamic gzip compression', () => {
 
     const insertRepo = db.prepare(
       `INSERT INTO repositories (id, name, full_name, description, html_url, stargazers_count, language, owner_login, topics, ai_summary, ai_tags)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     // Seed enough repositories so GET /api/repositories exceeds the 1,024-byte threshold
     for (let i = 1; i <= 25; i++) {
@@ -142,7 +142,7 @@ describeIfDb('Express dynamic gzip compression', () => {
         'acme',
         JSON.stringify(['compression', 'gzip', 'express']),
         `AI summary for repository ${i}`,
-        JSON.stringify(['backend', 'performance'])
+        JSON.stringify(['backend', 'performance']),
       );
     }
   });
@@ -214,10 +214,7 @@ describeIfDb('Express dynamic gzip compression', () => {
 
   it('keeps small responses below 1 KiB uncompressed', async () => {
     const app = createApp();
-    const res = await request(app)
-      .get('/api/health')
-      .set('Accept-Encoding', 'gzip')
-      .expect(200);
+    const res = await request(app).get('/api/health').set('Accept-Encoding', 'gzip').expect(200);
 
     expect(res.headers['content-encoding']).toBeUndefined();
     expect(res.body.status).toBe('ok');
@@ -263,10 +260,7 @@ describeIfDb('Express dynamic gzip compression', () => {
     try {
       const app = createApp();
 
-      const jsRes = await request(app)
-        .get('/entry.js')
-        .set('Accept-Encoding', 'gzip')
-        .expect(200);
+      const jsRes = await request(app).get('/entry.js').set('Accept-Encoding', 'gzip').expect(200);
       expect(jsRes.headers['content-encoding']).toBe('gzip');
       expect(String(jsRes.headers['vary'] ?? '').toLowerCase()).toContain('accept-encoding');
       expect(jsRes.text).toBe(jsPayload);
@@ -279,10 +273,7 @@ describeIfDb('Express dynamic gzip compression', () => {
       expect(String(cssRes.headers['vary'] ?? '').toLowerCase()).toContain('accept-encoding');
       expect(cssRes.text).toBe(cssPayload);
 
-      const pngRes = await request(app)
-        .get('/logo.png')
-        .set('Accept-Encoding', 'gzip')
-        .expect(200);
+      const pngRes = await request(app).get('/logo.png').set('Accept-Encoding', 'gzip').expect(200);
       expect(pngRes.headers['content-encoding']).toBeUndefined();
     } finally {
       delete process.env.STATIC_DIR;
@@ -328,7 +319,8 @@ describeIfDb('Express dynamic gzip compression', () => {
   it('shouldCompressResponse skips text/event-stream and excluded streaming paths', () => {
     const makeRes = (contentType: string) =>
       ({
-        getHeader: (name: string) => (name.toLowerCase() === 'content-type' ? contentType : undefined),
+        getHeader: (name: string) =>
+          name.toLowerCase() === 'content-type' ? contentType : undefined,
       }) as unknown as import('express').Response;
 
     const makeReq = (reqPath: string, headers: Record<string, string> = {}) =>
@@ -337,14 +329,21 @@ describeIfDb('Express dynamic gzip compression', () => {
         headers,
       }) as unknown as import('express').Request;
 
-    expect(shouldCompressResponse(makeReq('/api/events'), makeRes('text/event-stream; charset=utf-8'))).toBe(false);
+    expect(
+      shouldCompressResponse(makeReq('/api/events'), makeRes('text/event-stream; charset=utf-8')),
+    ).toBe(false);
     expect(shouldCompressResponse(makeReq('/mcp'), makeRes('application/json'))).toBe(false);
     expect(shouldCompressResponse(makeReq('/mcp/sse'), makeRes('application/json'))).toBe(false);
     expect(shouldCompressResponse(makeReq('/sse'), makeRes('application/json'))).toBe(false);
     expect(shouldCompressResponse(makeReq('/messages'), makeRes('application/json'))).toBe(false);
     expect(
-      shouldCompressResponse(makeReq('/api/repositories', { 'x-no-compression': 'true' }), makeRes('application/json'))
+      shouldCompressResponse(
+        makeReq('/api/repositories', { 'x-no-compression': 'true' }),
+        makeRes('application/json'),
+      ),
     ).toBe(false);
-    expect(shouldCompressResponse(makeReq('/api/repositories'), makeRes('application/json'))).toBe(true);
+    expect(shouldCompressResponse(makeReq('/api/repositories'), makeRes('application/json'))).toBe(
+      true,
+    );
   });
 });

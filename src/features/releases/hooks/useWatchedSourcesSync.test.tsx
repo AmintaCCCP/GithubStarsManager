@@ -31,7 +31,11 @@ const createStoreState = () => ({
   releaseSourceSettings: {
     enabledSourceIds: ['watch-custom-release'],
     watchCustomReleaseRepos: [
-      { full_name: 'owner/watched', html_url: 'https://github.com/owner/watched', release_hidden: true },
+      {
+        full_name: 'owner/watched',
+        html_url: 'https://github.com/owner/watched',
+        release_hidden: true,
+      },
     ],
     customReleaseRepos: [],
   },
@@ -43,7 +47,8 @@ const createStoreState = () => ({
 let storeState = createStoreState();
 const mockUseAppStore = vi.mocked(mocks.useAppStore);
 mockUseAppStore.mockImplementation((selector?: (state: typeof storeState) => unknown) =>
-  selector ? selector(storeState) : storeState);
+  selector ? selector(storeState) : storeState,
+);
 (mockUseAppStore as unknown as { getState: () => typeof storeState }).getState = () => storeState;
 
 describe('useWatchedSourcesSync', () => {
@@ -55,7 +60,9 @@ describe('useWatchedSourcesSync', () => {
   it('returns silently without token or while a sync is running', async () => {
     storeState.githubToken = null;
     const { result } = renderHook(() => useWatchedSourcesSync());
-    await act(async () => { await result.current.syncWatchedSources(); });
+    await act(async () => {
+      await result.current.syncWatchedSources();
+    });
     expect(mocks.getAllWatchedRepositories).not.toHaveBeenCalled();
     expect(mocks.toast).not.toHaveBeenCalled();
     expect(mocks.setReleaseSourceRepositories).not.toHaveBeenCalled();
@@ -97,13 +104,17 @@ describe('useWatchedSourcesSync', () => {
       },
     ]);
     const { result } = renderHook(() => useWatchedSourcesSync());
-    await act(async () => { await result.current.syncWatchedSources(); });
+    await act(async () => {
+      await result.current.syncWatchedSources();
+    });
 
     expect(mocks.setReleaseSourceRepositories).toHaveBeenCalledTimes(1);
     const [sourceId, repos] = mocks.setReleaseSourceRepositories.mock.calls[0];
     expect(sourceId).toBe('watch-custom-release');
     expect(repos).toHaveLength(2);
-    const previouslyHidden = repos.find((repo: { full_name: string }) => repo.full_name === 'owner/watched');
+    const previouslyHidden = repos.find(
+      (repo: { full_name: string }) => repo.full_name === 'owner/watched',
+    );
     expect(previouslyHidden.release_hidden).toBe(true);
     const fresh = repos.find((repo: { full_name: string }) => repo.full_name === 'owner/fresh');
     expect(fresh.release_hidden).toBeUndefined();
@@ -115,9 +126,12 @@ describe('useWatchedSourcesSync', () => {
     // 模拟同步期间用户在设置面板切换隐藏状态：await 挂起时改 store，
     // 完成后写入的 sourceRepos 必须保留切换后的值而非调用时的旧快照。
     let resolveWatched!: (repos: unknown[]) => void;
-    mocks.getAllWatchedRepositories.mockImplementation(() => new Promise((resolve) => {
-      resolveWatched = resolve;
-    }));
+    mocks.getAllWatchedRepositories.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveWatched = resolve;
+        }),
+    );
     const { result } = renderHook(() => useWatchedSourcesSync());
 
     let pending!: Promise<void>;
@@ -129,7 +143,11 @@ describe('useWatchedSourcesSync', () => {
       storeState.releaseSourceSettings = {
         ...storeState.releaseSourceSettings,
         watchCustomReleaseRepos: [
-          { full_name: 'owner/watched', html_url: 'https://github.com/owner/watched', release_hidden: false },
+          {
+            full_name: 'owner/watched',
+            html_url: 'https://github.com/owner/watched',
+            release_hidden: false,
+          },
         ],
       };
     });
@@ -151,7 +169,9 @@ describe('useWatchedSourcesSync', () => {
         topics: [],
       },
     ]);
-    await act(async () => { await pending; });
+    await act(async () => {
+      await pending;
+    });
 
     const repos = mocks.setReleaseSourceRepositories.mock.calls[0][1];
     expect(repos[0].release_hidden).toBeUndefined();
@@ -161,10 +181,15 @@ describe('useWatchedSourcesSync', () => {
   it('toasts a failure without writing the store when the api rejects', async () => {
     mocks.getAllWatchedRepositories.mockRejectedValue(new Error('rate limited'));
     const { result } = renderHook(() => useWatchedSourcesSync());
-    await act(async () => { await result.current.syncWatchedSources(); });
+    await act(async () => {
+      await result.current.syncWatchedSources();
+    });
 
     expect(mocks.setReleaseSourceRepositories).not.toHaveBeenCalled();
-    expect(mocks.toast).toHaveBeenCalledWith('同步 Watch 仓库失败，请检查网络或 Token 权限。', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '同步 Watch 仓库失败，请检查网络或 Token 权限。',
+      'error',
+    );
     expect(result.current.isSyncingWatchedSources).toBe(false);
   });
 });

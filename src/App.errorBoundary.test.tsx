@@ -133,7 +133,9 @@ describe('App RepositoriesView ErrorBoundary isolation', () => {
 
     expect(screen.getByTestId('app-header')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Switch Tab' })).toBeEnabled();
-    expect(screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: enErrors.errorBoundary.viewTitle }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Cannot read properties of undefined (reading 'stargazers_count')"),
     ).toBeInTheDocument();

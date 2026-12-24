@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowDown } from 'lucide-react';
@@ -13,24 +9,22 @@ interface ScrollToBottomProps {
   scrollContainerRef: React.RefObject<HTMLElement | null>;
 }
 
-export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({ 
-  scrollContainerRef 
-}) => {
+export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({ scrollContainerRef }) => {
   const t = useT('app');
   const isViewActive = useKeepAliveViewActive();
   const [isVisible, setIsVisible] = useState(false);
   // 当 README 模态框打开时隐藏按钮，避免遮挡模态框内容
-  const readmeModalOpen = useAppStore(state => state.readmeModalOpen);
-  const reduceMotion = useAppStore(state => state.themeTokens.animation === 'reduced');
+  const readmeModalOpen = useAppStore((state) => state.readmeModalOpen);
+  const reduceMotion = useAppStore((state) => state.themeTokens.animation === 'reduced');
   const containerRef = useRef<HTMLElement | null>(null);
 
   const checkVisibility = useCallback(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
-    
+
     const { scrollTop, scrollHeight, clientHeight } = container;
     const containerCanScroll = scrollHeight > clientHeight + 50;
-    
+
     if (containerCanScroll) {
       const isNearBottom = scrollTop + clientHeight >= scrollHeight - 50;
       setIsVisible(scrollTop > 50 && !isNearBottom);
@@ -49,10 +43,11 @@ export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({
 
     const { scrollHeight, clientHeight } = container;
     const containerCanScroll = scrollHeight > clientHeight + 50;
-    const systemReduceMotion = typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const systemReduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const behavior: ScrollBehavior = reduceMotion || systemReduceMotion ? 'auto' : 'smooth';
-    
+
     if (containerCanScroll) {
       container.scrollTo({
         top: scrollHeight,
@@ -80,7 +75,7 @@ export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({
     container.addEventListener('scroll', checkVisibility, { passive: true });
     window.addEventListener('scroll', checkVisibility, { passive: true });
     checkVisibility();
-    
+
     return () => {
       if (containerRef.current) {
         containerRef.current.removeEventListener('scroll', checkVisibility);
@@ -102,9 +97,10 @@ export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({
         transition-[opacity,transform,background-color,color] duration-micro ease-out-subtle
         hover:bg-fill-hover hover:text-foreground hover:duration-instant
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50
-        ${isVisible && !readmeModalOpen
-          ? 'opacity-100 translate-y-0 pointer-events-auto'
-          : 'opacity-0 translate-y-3 pointer-events-none'
+        ${
+          isVisible && !readmeModalOpen
+            ? 'opacity-100 translate-y-0 pointer-events-auto'
+            : 'opacity-0 translate-y-3 pointer-events-none'
         }
         bottom-24 left-4
         sm:bottom-28 sm:left-6

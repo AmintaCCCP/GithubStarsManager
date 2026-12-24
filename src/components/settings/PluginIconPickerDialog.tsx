@@ -111,7 +111,9 @@ export const PluginIconPickerDialog: React.FC<PluginIconPickerDialogProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5 rounded-md bg-sunken px-3 py-2 text-label shadow-elev-0">
-          <span className="text-label-sm text-secondary">{t('pluginSettingsPanel.select-icon')}:</span>
+          <span className="text-label-sm text-secondary">
+            {t('pluginSettingsPanel.select-icon')}:
+          </span>
           <div className="flex items-center gap-2 font-medium text-foreground">
             <PluginIcon pluginId={pluginId} className="size-4 text-accent-text" />
             <span>{previewIconLabel}</span>
@@ -123,7 +125,8 @@ export const PluginIconPickerDialog: React.FC<PluginIconPickerDialogProps> = ({
             const isSelected = selectedIconKey === choice.key;
             const IconComp = choice.icon;
             const choiceLabel = getPluginIconLabel(choice, language);
-            const choiceTitle = language === 'en' ? choiceLabel : `${choiceLabel} (${choice.labels.en})`;
+            const choiceTitle =
+              language === 'en' ? choiceLabel : `${choiceLabel} (${choice.labels.en})`;
             return (
               <button
                 key={choice.key}

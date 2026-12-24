@@ -59,7 +59,13 @@ vi.mock('../services/autoSync', () => ({
 }));
 
 vi.mock('./RepositoryCard', () => ({
-  RepositoryCard: ({ repository, onSelect }: { repository: Repository; onSelect?: (id: number) => void }) => (
+  RepositoryCard: ({
+    repository,
+    onSelect,
+  }: {
+    repository: Repository;
+    onSelect?: (id: number) => void;
+  }) => (
     <button type="button" onClick={() => onSelect?.(repository.id)}>
       select-{repository.id}
     </button>
@@ -77,9 +83,27 @@ vi.mock('./BulkActionToolbar', () => ({
     onBulkAction: (action: string, repos: Repository[]) => void;
   }) => (
     <div data-all-archived={String(Boolean(allSelectedArchived))}>
-      <button type="button" aria-label="contract-run-bulk-ai" onClick={() => void onBulkAction('ai-summary', repositories)}>AI</button>
-      <button type="button" aria-label="contract-run-unstar" onClick={() => void onBulkAction('unstar', repositories)}>Unstar</button>
-      <button type="button" aria-label="contract-run-restore" onClick={() => void onBulkAction('restore', repositories)}>Restore</button>
+      <button
+        type="button"
+        aria-label="contract-run-bulk-ai"
+        onClick={() => void onBulkAction('ai-summary', repositories)}
+      >
+        AI
+      </button>
+      <button
+        type="button"
+        aria-label="contract-run-unstar"
+        onClick={() => void onBulkAction('unstar', repositories)}
+      >
+        Unstar
+      </button>
+      <button
+        type="button"
+        aria-label="contract-run-restore"
+        onClick={() => void onBulkAction('restore', repositories)}
+      >
+        Restore
+      </button>
     </div>
   ),
 }));
@@ -89,21 +113,28 @@ vi.mock('./BulkCategorizeModal', () => ({
 }));
 
 vi.mock('./BulkRestoreModal', () => ({
-  BulkRestoreModal: ({ isOpen, onRestore }: { isOpen: boolean; onRestore: (config: unknown) => Promise<void> }) => (
+  BulkRestoreModal: ({
+    isOpen,
+    onRestore,
+  }: {
+    isOpen: boolean;
+    onRestore: (config: unknown) => Promise<void>;
+  }) =>
     isOpen ? (
       <button
         type="button"
         aria-label="contract-confirm-restore"
-        onClick={() => void onRestore({
-          description: { enabled: true, target: 'original' },
-          tags: { enabled: true, target: 'original' },
-          category: { enabled: true, target: 'original' },
-        })}
+        onClick={() =>
+          void onRestore({
+            description: { enabled: true, target: 'original' },
+            tags: { enabled: true, target: 'original' },
+            category: { enabled: true, target: 'original' },
+          })
+        }
       >
         Confirm restore
       </button>
-    ) : null
-  ),
+    ) : null,
 }));
 
 type StoreState = {
@@ -166,11 +197,13 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-const renderWithRepositories = (repositories: Repository[]) => render(
-  <RepositoryList repositories={repositories} selectedCategory="all" />,
-);
+const renderWithRepositories = (repositories: Repository[]) =>
+  render(<RepositoryList repositories={repositories} selectedCategory="all" />);
 
-const selectRepositories = async (user: ReturnType<typeof userEvent.setup>, repositories: Repository[]) => {
+const selectRepositories = async (
+  user: ReturnType<typeof userEvent.setup>,
+  repositories: Repository[],
+) => {
   for (const repository of repositories) {
     await user.click(screen.getByRole('button', { name: `select-${repository.id}` }));
   }
@@ -183,7 +216,15 @@ beforeEach(() => {
   mocks.confirm.mockResolvedValue(true);
   storeState = {
     githubToken: 'github-token',
-    aiConfigs: [{ id: 'ai-config', baseUrl: 'https://ai.example.com', apiKey: 'api-key', model: 'test-model', concurrency: 1 }],
+    aiConfigs: [
+      {
+        id: 'ai-config',
+        baseUrl: 'https://ai.example.com',
+        apiKey: 'api-key',
+        model: 'test-model',
+        concurrency: 1,
+      },
+    ],
     activeAIConfig: 'ai-config',
     isLoading: false,
     setLoading: (isLoading) => setStoreState({ isLoading }),
@@ -209,9 +250,14 @@ beforeEach(() => {
     setRepositoryViewMode: vi.fn(),
   };
 
-  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-    selector ? selector(storeState) : (useSyncExternalStore(subscribe, () => storeState, () => storeState))
-  )) as unknown as typeof useAppStore);
+  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+    selector
+      ? selector(storeState)
+      : useSyncExternalStore(
+          subscribe,
+          () => storeState,
+          () => storeState,
+        )) as unknown as typeof useAppStore);
   Object.assign(mockUseAppStore, { getState: () => storeState });
 });
 
@@ -247,27 +293,31 @@ describe('RepositoryList repository workflow contracts', () => {
     await user.click(screen.getByRole('button', { name: 'contract-run-bulk-ai' }));
 
     await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalledTimes(2));
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: lockedRepository.id,
-      ai_summary: 'AI summary',
-      ai_tags: ['ai-tag'],
-      ai_platforms: ['web'],
-      custom_category: '已锁定',
-      category_locked: true,
-      custom_description: 'Keep this description',
-      custom_tags: ['keep-tag'],
-      analysis_failed: false,
-      analysis_error: undefined,
-    }));
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: failedRepository.id,
-      custom_description: 'Do not erase',
-      custom_tags: ['do-not-erase'],
-      custom_category: '已锁定',
-      category_locked: true,
-      analysis_failed: true,
-      analysis_error: 'AI unavailable',
-    }));
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: lockedRepository.id,
+        ai_summary: 'AI summary',
+        ai_tags: ['ai-tag'],
+        ai_platforms: ['web'],
+        custom_category: '已锁定',
+        category_locked: true,
+        custom_description: 'Keep this description',
+        custom_tags: ['keep-tag'],
+        analysis_failed: false,
+        analysis_error: undefined,
+      }),
+    );
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: failedRepository.id,
+        custom_description: 'Do not erase',
+        custom_tags: ['do-not-erase'],
+        custom_category: '已锁定',
+        category_locked: true,
+        analysis_failed: true,
+        analysis_error: 'AI unavailable',
+      }),
+    );
   });
 
   it('clears description, tags, category lock, and AI-derived fields when bulk restore targets original values', async () => {
@@ -314,7 +364,9 @@ describe('RepositoryList repository workflow contracts', () => {
   it('keeps local repositories whose remote batch unstar operation fails', async () => {
     const first = createRepository(1);
     const second = createRepository(2);
-    mocks.unstarRepository.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('network failure'));
+    mocks.unstarRepository
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('network failure'));
 
     const user = userEvent.setup();
     renderWithRepositories([first, second]);
@@ -334,10 +386,14 @@ describe('RepositoryList repository workflow contracts', () => {
     renderWithRepositories([archivedRepo, activeRepo]);
     await selectRepositories(user, [archivedRepo]);
 
-    expect(screen.getByRole('button', { name: 'contract-run-unstar' }).parentElement).toHaveAttribute('data-all-archived', 'true');
+    expect(
+      screen.getByRole('button', { name: 'contract-run-unstar' }).parentElement,
+    ).toHaveAttribute('data-all-archived', 'true');
 
     await user.click(screen.getByRole('button', { name: `select-${activeRepo.id}` }));
-    expect(screen.getByRole('button', { name: 'contract-run-unstar' }).parentElement).toHaveAttribute('data-all-archived', 'false');
+    expect(
+      screen.getByRole('button', { name: 'contract-run-unstar' }).parentElement,
+    ).toHaveAttribute('data-all-archived', 'false');
   });
 
   it('retains completed AI results after the user stops a running batch', async () => {
@@ -363,18 +419,24 @@ describe('RepositoryList repository workflow contracts', () => {
     await selectRepositories(user, [repository]);
     await user.click(screen.getByRole('button', { name: 'contract-run-bulk-ai' }));
 
-    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: repository.id,
-      ai_summary: 'Completed before stop',
-      custom_description: 'User description',
-    })));
+    await waitFor(() =>
+      expect(storeState.updateRepository).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: repository.id,
+          ai_summary: 'Completed before stop',
+          custom_description: 'User description',
+        }),
+      ),
+    );
     await user.click(await screen.findByRole('button', { name: '停止' }));
 
     await waitFor(() => expect(mocks.abort).toHaveBeenCalledTimes(1));
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: repository.id,
-      ai_summary: 'Completed before stop',
-      custom_description: 'User description',
-    }));
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: repository.id,
+        ai_summary: 'Completed before stop',
+        custom_description: 'User description',
+      }),
+    );
   });
 });

@@ -1,8 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import {
-  setToastBottomObstacle,
-  useBulkToolbarOffsetValue,
-} from '../hooks/useToastViewportOffset';
+import { setToastBottomObstacle, useBulkToolbarOffsetValue } from '../hooks/useToastViewportOffset';
 
 const DOCK_OBSTACLE_ID = 'floating-overlay-dock';
 const DOCK_GAP_PX = 16;
@@ -36,27 +33,30 @@ export const FloatingOverlayDock: React.FC<FloatingOverlayDockProps> = ({ childr
       }
 
       const fallbackBottom = DOCK_GAP_PX + bulkToolbarOffset;
-      const computedBottom = typeof window !== 'undefined'
-        ? Number.parseFloat(window.getComputedStyle(node).bottom)
-        : Number.NaN;
+      const computedBottom =
+        typeof window !== 'undefined'
+          ? Number.parseFloat(window.getComputedStyle(node).bottom)
+          : Number.NaN;
       const effectiveBottom = Number.isFinite(computedBottom)
         ? Math.max(fallbackBottom, computedBottom)
         : fallbackBottom;
 
       const layoutHeight = node.offsetHeight;
-      const untransformedClearance = layoutHeight > 0
-        ? Math.ceil(effectiveBottom + layoutHeight) + TOAST_CLEARANCE_GAP_PX
-        : 0;
+      const untransformedClearance =
+        layoutHeight > 0 ? Math.ceil(effectiveBottom + layoutHeight) + TOAST_CLEARANCE_GAP_PX : 0;
 
       const rect = node.getBoundingClientRect();
-      const rectClearance = rect.height > 0 && typeof window !== 'undefined' && window.innerHeight > 0
-        ? Math.ceil(window.innerHeight - rect.top) + TOAST_CLEARANCE_GAP_PX
-        : 0;
+      const rectClearance =
+        rect.height > 0 && typeof window !== 'undefined' && window.innerHeight > 0
+          ? Math.ceil(window.innerHeight - rect.top) + TOAST_CLEARANCE_GAP_PX
+          : 0;
 
       const clearance = Math.max(untransformedClearance, rectClearance);
       setToastBottomObstacle(
         DOCK_OBSTACLE_ID,
-        clearance > 0 ? clearance : effectiveBottom + FALLBACK_DOCK_HEIGHT_PX + TOAST_CLEARANCE_GAP_PX,
+        clearance > 0
+          ? clearance
+          : effectiveBottom + FALLBACK_DOCK_HEIGHT_PX + TOAST_CLEARANCE_GAP_PX,
       );
     };
 

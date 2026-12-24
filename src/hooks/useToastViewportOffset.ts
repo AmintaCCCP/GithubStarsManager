@@ -154,14 +154,14 @@ export function useToastBottomObstacle(
         const computedBottom = Number.parseFloat(window.getComputedStyle(node).bottom);
         const bottomInset = Number.isFinite(computedBottom) ? Math.max(0, computedBottom) : 0;
         const layoutHeight = node.offsetHeight;
-        const untransformedClearance = layoutHeight > 0
-          ? Math.ceil(bottomInset + layoutHeight) + gapPx
-          : 0;
+        const untransformedClearance =
+          layoutHeight > 0 ? Math.ceil(bottomInset + layoutHeight) + gapPx : 0;
 
         const rect = node.getBoundingClientRect();
-        const rectClearance = rect.height > 0 && window.innerHeight > 0
-          ? Math.ceil(window.innerHeight - rect.top) + gapPx
-          : 0;
+        const rectClearance =
+          rect.height > 0 && window.innerHeight > 0
+            ? Math.ceil(window.innerHeight - rect.top) + gapPx
+            : 0;
 
         const clearance = Math.max(untransformedClearance, rectClearance);
         if (clearance > 0) {

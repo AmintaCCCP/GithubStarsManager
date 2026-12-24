@@ -54,9 +54,7 @@ export const SearchFacetGroup: React.FC<SearchFacetGroupProps> = ({
     }
 
     const topItems = items.slice(0, maxShown);
-    const selectedOverflow = items
-      .slice(maxShown)
-      .filter((item) => selectedSet.has(item.value));
+    const selectedOverflow = items.slice(maxShown).filter((item) => selectedSet.has(item.value));
     return selectedOverflow.length > 0 ? [...topItems, ...selectedOverflow] : topItems;
   }, [expanded, filterQuery, items, maxShown, selectedSet]);
 
@@ -77,8 +75,7 @@ export const SearchFacetGroup: React.FC<SearchFacetGroupProps> = ({
     <div>
       <div className="mb-2 flex items-center justify-between gap-2">
         <h4 className="text-label-sm font-medium text-tertiary">
-          {title}{' '}
-          <span className="opacity-70 tabular-nums">({items.length})</span>
+          {title} <span className="opacity-70 tabular-nums">({items.length})</span>
         </h4>
         {expanded && (
           <div className="relative w-40 max-w-full shrink-0">
@@ -106,9 +103,7 @@ export const SearchFacetGroup: React.FC<SearchFacetGroupProps> = ({
 
       {visibleItems.length > 0 ? (
         <div
-          className={`flex flex-wrap gap-1.5${
-            expanded ? ' max-h-48 overflow-y-auto pr-1' : ''
-          }`}
+          className={`flex flex-wrap gap-1.5${expanded ? ' max-h-48 overflow-y-auto pr-1' : ''}`}
         >
           {visibleItems.map((item) => {
             const active = selectedSet.has(item.value);

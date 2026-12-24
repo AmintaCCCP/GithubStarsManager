@@ -77,7 +77,11 @@ describe('syncLocalGitHubTokenToBackend', () => {
     mockBackend.syncSettings.mockImplementation(
       (_settings: Record<string, unknown>, signal: AbortSignal) =>
         new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+          signal.addEventListener(
+            'abort',
+            () => reject(new DOMException('Aborted', 'AbortError')),
+            { once: true },
+          );
         }),
     );
 

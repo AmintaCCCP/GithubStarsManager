@@ -19,8 +19,8 @@ vi.mock('axios', () => {
     isAxiosError: (e: unknown): boolean =>
       Boolean(
         e &&
-          ((e as { isAxiosError?: boolean }).isAxiosError ||
-            (e as { name?: string }).name === 'AbortError')
+        ((e as { isAxiosError?: boolean }).isAxiosError ||
+          (e as { name?: string }).name === 'AbortError'),
       ),
   });
   return { default: fn };
@@ -343,8 +343,16 @@ describe('proxyRequest redirect & DNS hardening', () => {
 
   it('follows a redirect hop-by-hop with maxRedirects disabled per hop', async () => {
     axiosMock
-      .mockResolvedValueOnce({ status: 302, headers: { location: 'https://api.github.com/other' }, data: '' })
-      .mockResolvedValueOnce({ status: 200, headers: { 'content-type': 'application/json' }, data: { ok: 1 } });
+      .mockResolvedValueOnce({
+        status: 302,
+        headers: { location: 'https://api.github.com/other' },
+        data: '',
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        data: { ok: 1 },
+      });
 
     const result = await proxyRequest({ url: 'https://api.github.com/first', method: 'GET' });
 
@@ -373,8 +381,16 @@ describe('proxyRequest redirect & DNS hardening', () => {
 
   it('allows a redirect hop to a private address in allowPrivate mode', async () => {
     axiosMock
-      .mockResolvedValueOnce({ status: 302, headers: { location: 'http://192.168.1.10:11434/v1' }, data: '' })
-      .mockResolvedValueOnce({ status: 200, headers: { 'content-type': 'application/json' }, data: { ok: 1 } });
+      .mockResolvedValueOnce({
+        status: 302,
+        headers: { location: 'http://192.168.1.10:11434/v1' },
+        data: '',
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        data: { ok: 1 },
+      });
 
     const result = await proxyRequest({
       url: 'https://api.github.com/first',
@@ -419,8 +435,16 @@ describe('proxyRequest redirect & DNS hardening', () => {
 
   it('strips credential headers on same-host HTTPS-to-HTTP downgrade redirect', async () => {
     axiosMock
-      .mockResolvedValueOnce({ status: 302, headers: { location: 'http://api.github.com/final' }, data: '' })
-      .mockResolvedValueOnce({ status: 200, headers: { 'content-type': 'application/json' }, data: { ok: 1 } });
+      .mockResolvedValueOnce({
+        status: 302,
+        headers: { location: 'http://api.github.com/final' },
+        data: '',
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        data: { ok: 1 },
+      });
 
     const result = await proxyRequest({
       url: 'https://api.github.com/first',
@@ -459,8 +483,16 @@ describe('proxyRequest redirect & DNS hardening', () => {
 
   it('strips credential headers on cross-host redirect and converts 303 to GET', async () => {
     axiosMock
-      .mockResolvedValueOnce({ status: 303, headers: { location: 'https://other.example.com/final' }, data: '' })
-      .mockResolvedValueOnce({ status: 200, headers: { 'content-type': 'application/json' }, data: { done: true } });
+      .mockResolvedValueOnce({
+        status: 303,
+        headers: { location: 'https://other.example.com/final' },
+        data: '',
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        data: { done: true },
+      });
 
     const result = await proxyRequest({
       url: 'https://api.github.com/first',
@@ -476,8 +508,6 @@ describe('proxyRequest redirect & DNS hardening', () => {
     expect(second.data).toBeUndefined();
     expect(second.headers.Authorization).toBeUndefined();
   });
-
-
 });
 
 describe('IMDS protection in allowPrivate mode', () => {
@@ -588,7 +618,9 @@ describe('createSafeLookup (connection-level pinning)', () => {
   });
 
   it('propagates DNS resolution failures', async () => {
-    dnsLookupMock.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }));
+    dnsLookupMock.mockRejectedValue(
+      Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }),
+    );
     const res = await run(true, 'missing.example.com');
     expect(res.err?.message).toContain('ENOTFOUND');
   });
@@ -647,11 +679,14 @@ describe('proxyService agent pooling and keep-alive', () => {
       }
 
       // Verify the attached lookup still enforces SSRF policy for this allowPrivate mode
-      const lookupFn = (firstCfg.httpsAgent as { options?: { lookup?: LookupFn } }).options!.lookup!;
+      const lookupFn = (firstCfg.httpsAgent as { options?: { lookup?: LookupFn } }).options!
+        .lookup!;
       dnsLookupMock.mockResolvedValueOnce([{ address: '10.0.0.5', family: 4 }]);
-      const privateResult = await new Promise<{ err: Error | null; address?: string }>((resolve) => {
-        lookupFn('internal.example.com', {}, (err, address) => resolve({ err, address }));
-      });
+      const privateResult = await new Promise<{ err: Error | null; address?: string }>(
+        (resolve) => {
+          lookupFn('internal.example.com', {}, (err, address) => resolve({ err, address }));
+        },
+      );
       if (allowPrivate) {
         expect(privateResult.err).toBeNull();
         expect(privateResult.address).toBe('10.0.0.5');
@@ -672,10 +707,19 @@ describe('proxyService agent pooling and keep-alive', () => {
     axiosMock.mockResolvedValueOnce(okResponse()).mockResolvedValueOnce(okResponse());
 
     const configA = { enabled: true, type: 'socks5' as const, host: 'proxy.local', port: 1080 };
-    const configANormalized = { enabled: true, type: 'socks5' as const, host: ' PROXY.LOCAL ', port: 1080 };
+    const configANormalized = {
+      enabled: true,
+      type: 'socks5' as const,
+      host: ' PROXY.LOCAL ',
+      port: 1080,
+    };
 
     await proxyRequest({ url: 'https://api.github.com/a', method: 'GET', proxyConfig: configA });
-    await proxyRequest({ url: 'https://api.github.com/b', method: 'GET', proxyConfig: configANormalized });
+    await proxyRequest({
+      url: 'https://api.github.com/b',
+      method: 'GET',
+      proxyConfig: configANormalized,
+    });
 
     const firstCfg = axiosMock.mock.calls[0][0];
     const secondCfg = axiosMock.mock.calls[1][0];
@@ -704,17 +748,35 @@ describe('proxyService agent pooling and keep-alive', () => {
     await proxyRequest({
       url: 'https://api.github.com/1',
       method: 'GET',
-      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080, username: 'alice' },
+      proxyConfig: {
+        enabled: true,
+        type: 'socks5',
+        host: 'proxy.local',
+        port: 1080,
+        username: 'alice',
+      },
     });
     await proxyRequest({
       url: 'https://api.github.com/2',
       method: 'GET',
-      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1081, username: 'alice' },
+      proxyConfig: {
+        enabled: true,
+        type: 'socks5',
+        host: 'proxy.local',
+        port: 1081,
+        username: 'alice',
+      },
     });
     await proxyRequest({
       url: 'https://api.github.com/3',
       method: 'GET',
-      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080, username: 'bob' },
+      proxyConfig: {
+        enabled: true,
+        type: 'socks5',
+        host: 'proxy.local',
+        port: 1080,
+        username: 'bob',
+      },
     });
 
     const a1 = axiosMock.mock.calls[0][0].httpAgent;
@@ -741,9 +803,21 @@ describe('proxyService agent pooling and keep-alive', () => {
     };
     const quoted = 'p@ss:word/%';
 
-    await proxyRequest({ url: 'https://api.github.com/1', method: 'GET', proxyConfig: { ...base, password: quoted } });
-    await proxyRequest({ url: 'https://api.github.com/2', method: 'GET', proxyConfig: { ...base, password: quoted } });
-    await proxyRequest({ url: 'https://api.github.com/3', method: 'GET', proxyConfig: { ...base, password: 'different' } });
+    await proxyRequest({
+      url: 'https://api.github.com/1',
+      method: 'GET',
+      proxyConfig: { ...base, password: quoted },
+    });
+    await proxyRequest({
+      url: 'https://api.github.com/2',
+      method: 'GET',
+      proxyConfig: { ...base, password: quoted },
+    });
+    await proxyRequest({
+      url: 'https://api.github.com/3',
+      method: 'GET',
+      proxyConfig: { ...base, password: 'different' },
+    });
 
     const a1 = axiosMock.mock.calls[0][0].httpAgent as SocksProxyAgent;
     const a2 = axiosMock.mock.calls[1][0].httpAgent as SocksProxyAgent;

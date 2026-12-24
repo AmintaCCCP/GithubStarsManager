@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import { useEffect, useMemo, useState } from 'react';
@@ -104,21 +100,34 @@ export const CitationBadge = ({ target, index }: CitationBadgeProps) => {
           rel="noopener noreferrer"
           onClick={(event) => event.stopPropagation()}
           className="mx-0.5 inline-flex h-4 min-w-4 translate-y-[-1px] items-center justify-center rounded-full bg-muted px-1 align-baseline text-[10px] font-medium leading-4 text-muted-foreground no-underline transition-colors hover:bg-primary/15 hover:text-foreground"
-          aria-label={t('citationBadge.open-source-path-linestart', { path: path, lineStart: lineStart })}
+          aria-label={t('citationBadge.open-source-path-linestart', {
+            path: path,
+            lineStart: lineStart,
+          })}
         >
           [{index}]
         </a>
       </HoverCardTrigger>
       <HoverCardContent>
         <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="min-w-0 truncate font-mono text-foreground" title={`/${path}`}>[{index}] /{path}</span>
+          <span className="min-w-0 truncate font-mono text-foreground" title={`/${path}`}>
+            [{index}] /{path}
+          </span>
           <span className="shrink-0 text-muted-foreground">
-            L{lineStart}{lineEnd > lineStart ? `-L${lineEnd}` : ''}
+            L{lineStart}
+            {lineEnd > lineStart ? `-L${lineEnd}` : ''}
           </span>
         </div>
-        {evidence.refSha && <p className="mt-1 font-mono text-[0.7rem] text-muted-foreground">{evidence.refSha.slice(0, 12)}</p>}
+        {evidence.refSha && (
+          <p className="mt-1 font-mono text-[0.7rem] text-muted-foreground">
+            {evidence.refSha.slice(0, 12)}
+          </p>
+        )}
         <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap wrap-break-word rounded bg-muted/40 p-2 text-xs leading-5 text-foreground [&_.hljs]:bg-transparent [&_.hljs]:p-0">
-          <code className="hljs" dangerouslySetInnerHTML={highlightedHtml ? { __html: highlightedHtml } : undefined}>
+          <code
+            className="hljs"
+            dangerouslySetInnerHTML={highlightedHtml ? { __html: highlightedHtml } : undefined}
+          >
             {highlightedHtml ? undefined : previewText}
           </code>
         </pre>

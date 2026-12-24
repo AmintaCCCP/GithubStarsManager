@@ -6,7 +6,16 @@ import { SliderInput } from './SliderInput';
 
 function ControlledSlider() {
   const [value, setValue] = useState(1);
-  return <SliderInput value={value} onChange={setValue} min={1} max={10} label="Concurrency" showMarks={false} />;
+  return (
+    <SliderInput
+      value={value}
+      onChange={setValue}
+      min={1}
+      max={10}
+      label="Concurrency"
+      showMarks={false}
+    />
+  );
 }
 
 const sliderRootRect = {
@@ -31,9 +40,15 @@ describe('SliderInput', () => {
     expect(sliderRoot).toHaveAttribute('data-orientation', 'horizontal');
     expect(slider).toHaveAttribute('aria-valuenow', '1');
 
-    const getBoundingClientRect = vi.spyOn(sliderRoot as HTMLElement, 'getBoundingClientRect').mockReturnValue(sliderRootRect);
+    const getBoundingClientRect = vi
+      .spyOn(sliderRoot as HTMLElement, 'getBoundingClientRect')
+      .mockReturnValue(sliderRootRect);
     try {
-      await user.pointer({ target: sliderRoot as HTMLElement, coords: { clientX: 60, clientY: 10 }, keys: '[MouseLeft]' });
+      await user.pointer({
+        target: sliderRoot as HTMLElement,
+        coords: { clientX: 60, clientY: 10 },
+        keys: '[MouseLeft]',
+      });
 
       await waitFor(() => expect(slider).toHaveAttribute('aria-valuenow', '6'));
     } finally {

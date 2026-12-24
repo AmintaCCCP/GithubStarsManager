@@ -9,12 +9,8 @@ export const cleanTranslatedText = (text: string): string => {
   cleaned = cleaned.replace(/\uFEFF/g, '');
   cleaned = cleaned.replace(/\u00A0/g, ' ');
 
-  cleaned = cleaned.replace(/[\uFF08\uFF09]/g, (match) =>
-    match === '\uFF08' ? '(' : ')'
-  );
-  cleaned = cleaned.replace(/[\uFF3B\uFF3D]/g, (match) =>
-    match === '\uFF3B' ? '[' : ']'
-  );
+  cleaned = cleaned.replace(/[\uFF08\uFF09]/g, (match) => (match === '\uFF08' ? '(' : ')'));
+  cleaned = cleaned.replace(/[\uFF3B\uFF3D]/g, (match) => (match === '\uFF3B' ? '[' : ']'));
   cleaned = cleaned.replace(/\uFF1A/g, ':');
   cleaned = cleaned.replace(/\uFF0C/g, ',');
   cleaned = cleaned.replace(/\uFF1B/g, ';');
@@ -26,16 +22,7 @@ export const cleanTranslatedText = (text: string): string => {
 };
 
 export type DetectedLanguage =
-  | 'zh'
-  | 'en'
-  | 'ja'
-  | 'ko'
-  | 'fr'
-  | 'de'
-  | 'es'
-  | 'ru'
-  | 'pt'
-  | 'unknown';
+  'zh' | 'en' | 'ja' | 'ko' | 'fr' | 'de' | 'es' | 'ru' | 'pt' | 'unknown';
 
 const LANGUAGE_PATTERNS: { lang: DetectedLanguage; regex: RegExp }[] = [
   { lang: 'zh', regex: /[\u4e00-\u9fa5]/g },
@@ -65,7 +52,7 @@ export const detectLanguage = (content: string): DetectedLanguage => {
 
 export const getTranslateDirection = (
   detected: DetectedLanguage,
-  target: AppLanguage
+  target: AppLanguage,
 ): { from?: string; to: string } => {
   if (detected === 'unknown') {
     return { to: target };
@@ -74,5 +61,5 @@ export const getTranslateDirection = (
     from: detected,
     to: target,
   };
-};import type { AppLanguage } from '../i18n/languages';
-
+};
+import type { AppLanguage } from '../i18n/languages';

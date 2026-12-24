@@ -32,9 +32,9 @@ const mocks = vi.hoisted(() => {
     emitOpen(event: DeepLinkEvent) {
       openListener?.(event);
     },
-    notifyResult: vi.fn<(payload: { title: string; body: string }) => Promise<{ success: boolean }>>(
-      async () => ({ success: true }),
-    ),
+    notifyResult: vi.fn<
+      (payload: { title: string; body: string }) => Promise<{ success: boolean }>
+    >(async () => ({ success: true })),
     desktopShow: vi.fn(async () => ({ success: true })),
     getRepositoryDetails: vi.fn(),
     isRepositoryStarred: vi.fn(),
@@ -244,9 +244,7 @@ describe('useDesktopDeepLink', () => {
 
   it('preserves existing starred_at and skips starRepository when already starred', async () => {
     mocks.isRepositoryStarred.mockResolvedValueOnce(true);
-    mocks.storeState.repositories = [
-      makeRepoDetail({ starred_at: '2023-05-01T12:00:00.000Z' }),
-    ];
+    mocks.storeState.repositories = [makeRepoDetail({ starred_at: '2023-05-01T12:00:00.000Z' })];
 
     renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
     await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
@@ -394,7 +392,8 @@ describe('useDesktopDeepLink', () => {
   });
 
   it('sets previewRequest.text for batch-star events with multi-line Markdown content', async () => {
-    const markdown = '# Repositories\n- https://github.com/facebook/react\n- https://github.com/vuejs/core';
+    const markdown =
+      '# Repositories\n- https://github.com/facebook/react\n- https://github.com/vuejs/core';
     const { result } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
     await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
 
@@ -462,9 +461,10 @@ describe('useDesktopDeepLink', () => {
   it('preserves queued consumePending deep links across StrictMode effect replay', async () => {
     let resolvePending!: (events: DeepLinkEvent[]) => void;
     mocks.consumePending.mockImplementationOnce(
-      () => new Promise<DeepLinkEvent[]>((resolve) => {
-        resolvePending = resolve;
-      }),
+      () =>
+        new Promise<DeepLinkEvent[]>((resolve) => {
+          resolvePending = resolve;
+        }),
     );
 
     const startupEvent: DeepLinkEvent = {
@@ -496,9 +496,10 @@ describe('useDesktopDeepLink', () => {
   it('delivers buffered consumePending links when DeepLinkHost unmounts and remounts before IPC resolves', async () => {
     let resolvePending!: (events: DeepLinkEvent[]) => void;
     mocks.consumePending.mockImplementationOnce(
-      () => new Promise<DeepLinkEvent[]>((resolve) => {
-        resolvePending = resolve;
-      }),
+      () =>
+        new Promise<DeepLinkEvent[]>((resolve) => {
+          resolvePending = resolve;
+        }),
     );
 
     const startupEvent: DeepLinkEvent = {
@@ -529,9 +530,10 @@ describe('useDesktopDeepLink', () => {
   it('skips addRepository, sync, toast, and notification if user logs out while starring is in flight', async () => {
     let resolveStar!: () => void;
     mocks.starRepository.mockImplementationOnce(
-      () => new Promise<void>((resolve) => {
-        resolveStar = resolve;
-      }),
+      () =>
+        new Promise<void>((resolve) => {
+          resolveStar = resolve;
+        }),
     );
 
     renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
@@ -570,9 +572,10 @@ describe('useDesktopDeepLink', () => {
   it('skips addRepository on already-starred branch if account switches or hook unmounts mid-flight', async () => {
     let resolveAlreadyStarred!: (starred: boolean) => void;
     mocks.isRepositoryStarred.mockImplementationOnce(
-      () => new Promise<boolean>((resolve) => {
-        resolveAlreadyStarred = resolve;
-      }),
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveAlreadyStarred = resolve;
+        }),
     );
 
     const { unmount } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
@@ -610,9 +613,10 @@ describe('useDesktopDeepLink', () => {
   it('aborts a queued second star=true event if the account switches while the first is in flight', async () => {
     let resolveFirstDetails!: (value: Repository) => void;
     mocks.getRepositoryDetails.mockImplementationOnce(
-      () => new Promise<Repository>((resolve) => {
-        resolveFirstDetails = resolve;
-      }),
+      () =>
+        new Promise<Repository>((resolve) => {
+          resolveFirstDetails = resolve;
+        }),
     );
 
     renderHook(() => useDesktopDeepLink({ hasHydrated: true }));

@@ -116,7 +116,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       <AlertDialogContent className={contentClassName} data-confirm-type={type}>
         <AlertDialogHeader>
           <div className="flex items-start gap-3.5">
-            <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${severity.badgeClassName}`}>
+            <div
+              className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${severity.badgeClassName}`}
+            >
               <TriangleAlert className={`size-4 ${severity.iconClassName}`} aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -135,13 +137,15 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               <AlertDialogAction
                 onClick={handleConfirm}
                 disabled={confirmDisabled}
-                className={isDanger ? 'border border-destructive/40 bg-transparent text-destructive hover:bg-destructive-tint hover:text-destructive' : undefined}
+                className={
+                  isDanger
+                    ? 'border border-destructive/40 bg-transparent text-destructive hover:bg-destructive-tint hover:text-destructive'
+                    : undefined
+                }
               >
                 {confirmText}
               </AlertDialogAction>
-              <AlertDialogAction onClick={handleExtraAction}>
-                {extraActionText}
-              </AlertDialogAction>
+              <AlertDialogAction onClick={handleExtraAction}>{extraActionText}</AlertDialogAction>
             </div>
           ) : (
             <>
@@ -149,7 +153,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 <AlertDialogAction
                   onClick={handleSecondaryAction}
                   disabled={secondaryAction.disabled}
-                  className={secondaryAction.className ?? 'bg-raised text-foreground shadow-elev-1 hover:bg-fill-hover'}
+                  className={
+                    secondaryAction.className ??
+                    'bg-raised text-foreground shadow-elev-1 hover:bg-fill-hover'
+                  }
                 >
                   {secondaryAction.label}
                 </AlertDialogAction>

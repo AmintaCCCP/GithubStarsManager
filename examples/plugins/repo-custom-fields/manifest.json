@@ -6,12 +6,7 @@
   "description": "Attaches custom fields (single-line text, markdown/code notes and clickable URLs) to each repository, edited and previewed in a compact popup instead of a fullscreen page.",
   "author": "GithubStarsManager",
   "apiVersion": "1",
-  "permissions": [
-    "repositories:read",
-    "storage",
-    "clipboard:write",
-    "external:open"
-  ],
+  "permissions": ["repositories:read", "storage", "clipboard:write", "external:open"],
   "contributes": {
     "repositoryActions": [
       {

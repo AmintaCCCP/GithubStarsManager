@@ -4,11 +4,21 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { downloadReleaseAsset, isAllowedGitHubDownloadUrl, safeAssetName } = require('./releaseDownload');
+const {
+  downloadReleaseAsset,
+  isAllowedGitHubDownloadUrl,
+  safeAssetName,
+} = require('./releaseDownload');
 
 test('allows only HTTPS GitHub release download hosts', () => {
-  assert.equal(isAllowedGitHubDownloadUrl('https://github.com/o/r/releases/download/v1/a.exe'), true);
-  assert.equal(isAllowedGitHubDownloadUrl('https://release-assets.githubusercontent.com/file'), true);
+  assert.equal(
+    isAllowedGitHubDownloadUrl('https://github.com/o/r/releases/download/v1/a.exe'),
+    true,
+  );
+  assert.equal(
+    isAllowedGitHubDownloadUrl('https://release-assets.githubusercontent.com/file'),
+    true,
+  );
   assert.equal(isAllowedGitHubDownloadUrl('http://github.com/file'), false);
   assert.equal(isAllowedGitHubDownloadUrl('https://github.com.evil.example/file'), false);
   assert.equal(isAllowedGitHubDownloadUrl('https://user:pass@github.com/file'), false);
@@ -37,7 +47,8 @@ test('streams an approved GitHub asset to the user-selected path', async (t) => 
     asset: {
       name: 'setup.exe',
       size: 5,
-      browser_download_url: 'https://github.com/owner/repository/releases/download/v1.0.0/setup.exe',
+      browser_download_url:
+        'https://github.com/owner/repository/releases/download/v1.0.0/setup.exe',
     },
   });
 
@@ -64,7 +75,8 @@ test('replaces an existing destination file without a pre-delete race', async (t
     asset: {
       name: 'setup.exe',
       size: 5,
-      browser_download_url: 'https://github.com/owner/repository/releases/download/v1.0.0/setup.exe',
+      browser_download_url:
+        'https://github.com/owner/repository/releases/download/v1.0.0/setup.exe',
     },
   });
 

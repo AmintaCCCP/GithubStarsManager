@@ -55,15 +55,9 @@ describe('PUT /api/settings', () => {
     const values = createSettingsDb();
     const app = createTestApp();
 
-    await request(app)
-      .put('/api/settings')
-      .send({ github_token: 'ghp-local-token' })
-      .expect(200);
+    await request(app).put('/api/settings').send({ github_token: 'ghp-local-token' }).expect(200);
 
-    await request(app)
-      .put('/api/settings')
-      .send({ activeAIConfig: 'default' })
-      .expect(200);
+    await request(app).put('/api/settings').send({ activeAIConfig: 'default' }).expect(200);
 
     expect(values.get('github_token')).toBe('encrypted:ghp-local-token');
     expect(values.get('activeAIConfig')).toBe('default');

@@ -53,7 +53,7 @@ describeIfDb('MCP admin + transport auth', () => {
     migrations.runMigrations(db);
     db.prepare(
       `INSERT INTO repositories (id, name, full_name, description, html_url, stargazers_count, language, owner_login, topics, ai_summary, ai_tags)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       1,
       'alpha',
@@ -65,7 +65,7 @@ describeIfDb('MCP admin + transport auth', () => {
       'acme',
       '[]',
       'A CRDT library',
-      JSON.stringify(['crdt'])
+      JSON.stringify(['crdt']),
     );
     // Default: MCP off — mount must not mint tokens
     setMcpEnabled(false);
@@ -102,7 +102,9 @@ describeIfDb('MCP admin + transport auth', () => {
   });
 
   it('rejects /mcp with 404 when disabled (no surface leak)', async () => {
-    const res = await request(app).post('/mcp').send({ jsonrpc: '2.0', method: 'initialize', id: 1 });
+    const res = await request(app)
+      .post('/mcp')
+      .send({ jsonrpc: '2.0', method: 'initialize', id: 1 });
     expect(res.status).toBe(404);
   });
 

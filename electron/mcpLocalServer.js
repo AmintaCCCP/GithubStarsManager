@@ -119,7 +119,8 @@ async function embedQuery(text, emb) {
     body = { model, texts: [text], input_type: 'search_query' };
   } else if (apiType === 'openai-compatible') {
     // App: use baseUrl as full embeddings endpoint URL
-    if (!baseUrl) throw new Error('openai-compatible baseUrl is required (full embeddings endpoint)');
+    if (!baseUrl)
+      throw new Error('openai-compatible baseUrl is required (full embeddings endpoint)');
     url = baseUrl;
     if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
     body = { model, input: [text] };
@@ -142,9 +143,7 @@ async function embedQuery(text, emb) {
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     const snippet = redactSecretSnippet(errText, apiKey, 200);
-    throw new Error(
-      `Embedding API error ${res.status} (${apiType} ${redactUrl(url)}): ${snippet}`
-    );
+    throw new Error(`Embedding API error ${res.status} (${apiType} ${redactUrl(url)}): ${snippet}`);
   }
   const data = await res.json();
 
@@ -306,7 +305,8 @@ function getMcpToolDefinitions(vectorAvailable) {
           licenses: {
             type: 'array',
             items: { type: 'string' },
-            description: 'SPDX id list (e.g. ["MIT","Apache-2.0"]); use "__NO_LICENSE__" for repos with no license',
+            description:
+              'SPDX id list (e.g. ["MIT","Apache-2.0"]); use "__NO_LICENSE__" for repos with no license',
           },
           category: { type: 'string' },
           minStars: { type: 'number' },
@@ -315,7 +315,8 @@ function getMcpToolDefinitions(vectorAvailable) {
           isSubscribed: { type: 'boolean' },
           healthArchived: {
             type: 'boolean',
-            description: 'Repository Health fact filter: true = only archived repositories, false = only non-archived',
+            description:
+              'Repository Health fact filter: true = only archived repositories, false = only non-archived',
           },
           healthRecentActivity: {
             type: 'boolean',
@@ -323,7 +324,8 @@ function getMcpToolDefinitions(vectorAvailable) {
           },
           healthHasLicense: {
             type: 'boolean',
-            description: 'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
+            description:
+              'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
           },
           sortBy: { type: 'string', enum: ['stars', 'updated', 'name', 'starred', 'created'] },
           sortOrder: { type: 'string', enum: ['asc', 'desc'] },
@@ -384,7 +386,8 @@ function getMcpToolDefinitions(vectorAvailable) {
           offset: { type: 'number' },
           healthArchived: {
             type: 'boolean',
-            description: 'Repository Health fact filter: true = only archived repositories, false = only non-archived',
+            description:
+              'Repository Health fact filter: true = only archived repositories, false = only non-archived',
           },
           healthRecentActivity: {
             type: 'boolean',
@@ -392,7 +395,8 @@ function getMcpToolDefinitions(vectorAvailable) {
           },
           healthHasLicense: {
             type: 'boolean',
-            description: 'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
+            description:
+              'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
           },
           sortBy: { type: 'string', enum: ['stars', 'updated', 'name', 'starred', 'created'] },
           sortOrder: { type: 'string', enum: ['asc', 'desc'] },
@@ -457,7 +461,7 @@ function findSnapshotRepository(repos, idOrFullName) {
   return repos.find(
     (repo) =>
       String(repo.id) === key ||
-      (repo.full_name && String(repo.full_name).toLowerCase() === key.toLowerCase())
+      (repo.full_name && String(repo.full_name).toLowerCase() === key.toLowerCase()),
   );
 }
 
@@ -523,7 +527,7 @@ async function callTool(name, args, snapshot) {
       }
       const normalizedInputs = inputs.map((input) => input.trim());
       return text(
-        buildBatchLookupResult(normalizedInputs, (input) => findSnapshotRepository(repos, input))
+        buildBatchLookupResult(normalizedInputs, (input) => findSnapshotRepository(repos, input)),
       );
     }
     case 'gsm_get_repo_evidence': {
@@ -564,7 +568,7 @@ async function callTool(name, args, snapshot) {
       const result = await runVectorSearch(
         buildRepositoryEmbeddingText(source),
         { topK: Math.min(50, requestedTopK + 8), threshold: args?.threshold },
-        snapshot
+        snapshot,
       );
       if (!result.available) return text(result);
 
@@ -572,7 +576,9 @@ async function callTool(name, args, snapshot) {
       for (const match of result.matches) {
         const matchId = String(match.id || '');
         if (!matchId || matchId === String(source.id)) continue;
-        const score = Number.isFinite(Number(match.score)) ? Number(match.score) : Number.NEGATIVE_INFINITY;
+        const score = Number.isFinite(Number(match.score))
+          ? Number(match.score)
+          : Number.NEGATIVE_INFINITY;
         const current = bestById.get(matchId);
         if (!current || score > current.score) bestById.set(matchId, { score, match });
       }
@@ -580,7 +586,7 @@ async function callTool(name, args, snapshot) {
         .sort(
           (left, right) =>
             right.score - left.score ||
-            String(left.match.full_name || '').localeCompare(String(right.match.full_name || ''))
+            String(left.match.full_name || '').localeCompare(String(right.match.full_name || '')),
         )
         .slice(0, requestedTopK)
         .map(({ match }) => match);
@@ -712,7 +718,7 @@ function createMcpLocalServer(getState) {
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Content-Type, Authorization, X-MCP-Token, Mcp-Session-Id'
+        'Content-Type, Authorization, X-MCP-Token, Mcp-Session-Id',
       );
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, DELETE');
       if (req.method === 'OPTIONS') {
@@ -742,13 +748,11 @@ function createMcpLocalServer(getState) {
         (req.method === 'GET' || req.method === 'HEAD') &&
         (pathname === '/sse' || pathname === '/mcp/sse');
       const isSseMessage =
-        req.method === 'POST' &&
-        (pathname === '/messages' || pathname === '/mcp/sse/messages');
+        req.method === 'POST' && (pathname === '/messages' || pathname === '/mcp/sse/messages');
 
       if (isSseOpen) {
         const sessionId = crypto.randomUUID();
-        const messagesPath =
-          pathname === '/mcp/sse' ? '/mcp/sse/messages' : '/messages';
+        const messagesPath = pathname === '/mcp/sse' ? '/mcp/sse/messages' : '/messages';
         res.writeHead(200, {
           'Content-Type': 'text/event-stream',
           'Cache-Control': 'no-cache, no-transform',
@@ -820,7 +824,7 @@ function createMcpLocalServer(getState) {
             path: '/mcp',
             sse: '/sse',
             mode: 'electron-local',
-          })
+          }),
         );
         return;
       }
@@ -889,10 +893,7 @@ function createMcpLocalServer(getState) {
   function getStatus() {
     const state = getState();
     const cfg = state?.config || {};
-    const host =
-      !cfg.host || cfg.host === '0.0.0.0' || cfg.host === '::'
-        ? '127.0.0.1'
-        : cfg.host;
+    const host = !cfg.host || cfg.host === '0.0.0.0' || cfg.host === '::' ? '127.0.0.1' : cfg.host;
     return {
       running: !!server,
       url: server ? `http://${host}:${cfg.port || 3927}/mcp` : undefined,

@@ -49,11 +49,15 @@ describe('withTimeoutSignal', () => {
 
     const liveCaller = new AbortController();
     const reason = new Error('cancelled mid-flight');
-    const promise = withTimeoutSignal(liveCaller.signal, 5_000, 'timed out', async (signal) => (
-      await new Promise<void>((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-      })
-    ));
+    const promise = withTimeoutSignal(
+      liveCaller.signal,
+      5_000,
+      'timed out',
+      async (signal) =>
+        await new Promise<void>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }),
+    );
     liveCaller.abort(reason);
     await expect(promise).rejects.toBe(reason);
   });

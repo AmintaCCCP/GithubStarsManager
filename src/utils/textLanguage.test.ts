@@ -45,7 +45,9 @@ describe('isLikelySameLanguage', () => {
     expect(isLikelySameLanguage('تیز رفتار لائبریری برائے ویب ایپس', 'ar')).toBe(false);
     // Several Latin tool names outnumber the Arabic letters: translating is the harmless side
     // (one extra request, no wrong output), so keep this false.
-    expect(isLikelySameLanguage('أدوات React و Vue و Angular و Svelte و Next.js لبناء التطبيقات', 'ar')).toBe(false);
+    expect(
+      isLikelySameLanguage('أدوات React و Vue و Angular و Svelte و Next.js لبناء التطبيقات', 'ar'),
+    ).toBe(false);
     // Combining marks and other non-letter code points in the Arabic script are not letters.
     expect(isLikelySameLanguage('中\u0670', 'ar')).toBe(false);
     expect(isLikelySameLanguage('一个快速构建工具 \u064B\u064C', 'ar')).toBe(false);
@@ -62,15 +64,21 @@ describe('isLikelySameLanguage', () => {
   });
 
   it('detects romance / german languages from stopwords', () => {
-    expect(isLikelySameLanguage('Une bibliothèque pour construire des interfaces', 'fr')).toBe(true);
+    expect(isLikelySameLanguage('Une bibliothèque pour construire des interfaces', 'fr')).toBe(
+      true,
+    );
     expect(isLikelySameLanguage('Eine schnelle Lösung für die Datenvalidierung', 'de')).toBe(true);
     expect(isLikelySameLanguage('Una biblioteca para validar formularios', 'es')).toBe(true);
-    expect(isLikelySameLanguage('Uma ferramenta para gerenciar suas tarefas diárias', 'pt-BR')).toBe(true);
+    expect(
+      isLikelySameLanguage('Uma ferramenta para gerenciar suas tarefas diárias', 'pt-BR'),
+    ).toBe(true);
   });
 
   it('translates same-script texts across latin languages', () => {
     expect(isLikelySameLanguage('The most popular framework for building apps', 'fr')).toBe(false);
-    expect(isLikelySameLanguage('Une bibliothèque pour construire des interfaces', 'en')).toBe(false);
+    expect(isLikelySameLanguage('Une bibliothèque pour construire des interfaces', 'en')).toBe(
+      false,
+    );
   });
 
   it('translates non-latin text against latin targets', () => {

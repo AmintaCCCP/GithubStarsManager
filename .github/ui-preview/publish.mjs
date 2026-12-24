@@ -87,7 +87,7 @@ const CRC32_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {
     let c = n;
-    for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     table[n] = c >>> 0;
   }
   return table;
@@ -106,7 +106,13 @@ const crc32 = (buffer) => {
  */
 function isWellFormedPng(buffer) {
   if (buffer.length < 8 + 12 || !buffer.subarray(0, 8).equals(PNG_MAGIC)) return false;
-  const allowedBitDepths = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
+  const allowedBitDepths = {
+    0: [1, 2, 4, 8, 16],
+    2: [8, 16],
+    3: [1, 2, 4, 8],
+    4: [8, 16],
+    6: [8, 16],
+  };
   let offset = 8;
   let sawIhdr = false;
   let sawIend = false;
@@ -114,7 +120,11 @@ function isWellFormedPng(buffer) {
     const length = buffer.readUInt32BE(offset);
     const type = buffer.subarray(offset + 4, offset + 8).toString('latin1');
     if (offset + 12 + length > buffer.length) return false;
-    if (crc32(buffer.subarray(offset + 4, offset + 8 + length)) !== buffer.readUInt32BE(offset + 8 + length)) return false;
+    if (
+      crc32(buffer.subarray(offset + 4, offset + 8 + length)) !==
+      buffer.readUInt32BE(offset + 8 + length)
+    )
+      return false;
     if (type === 'IHDR') {
       if (sawIhdr) return false;
       sawIhdr = true;
@@ -122,7 +132,13 @@ function isWellFormedPng(buffer) {
       const height = buffer.readUInt32BE(offset + 12);
       const bitDepth = buffer[offset + 16];
       const colorType = buffer[offset + 17];
-      if (width === 0 || height === 0 || !(colorType in allowedBitDepths) || !allowedBitDepths[colorType].includes(bitDepth)) return false;
+      if (
+        width === 0 ||
+        height === 0 ||
+        !(colorType in allowedBitDepths) ||
+        !allowedBitDepths[colorType].includes(bitDepth)
+      )
+        return false;
     }
     offset += 12 + length;
     if (type === 'IEND') {
@@ -185,7 +201,9 @@ async function listShotFiles(dir) {
     const file = path.join(dir, name);
     const { size } = await stat(file);
     if (size > MAX_SHOT_BYTES) {
-      console.error(`publish: ${name} is ${size} bytes (limit ${MAX_SHOT_BYTES}); refusing to publish`);
+      console.error(
+        `publish: ${name} is ${size} bytes (limit ${MAX_SHOT_BYTES}); refusing to publish`,
+      );
       process.exit(1);
     }
     if (!(await isPng(file))) {
@@ -194,7 +212,9 @@ async function listShotFiles(dir) {
     }
     totalBytes += size;
     if (totalBytes > MAX_TOTAL_BYTES) {
-      console.error(`publish: screenshots exceed ${MAX_TOTAL_BYTES} bytes in total; refusing to publish`);
+      console.error(
+        `publish: screenshots exceed ${MAX_TOTAL_BYTES} bytes in total; refusing to publish`,
+      );
       process.exit(1);
     }
     shots.push(name);
@@ -219,11 +239,12 @@ async function commitShots(args) {
   const workdir = await mkdtemp(path.join(tmpdir(), 'ui-previews-'));
 
   try {
-    const gitInit = (...args) => execFileSync('git', args, {
-      cwd: workdir,
-      encoding: 'utf8',
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-    });
+    const gitInit = (...args) =>
+      execFileSync('git', args, {
+        cwd: workdir,
+        encoding: 'utf8',
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      });
     gitInit('init', '-q', workdir);
     gitInit('config', 'user.name', 'github-actions[bot]');
     gitInit('config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com');
@@ -231,12 +252,19 @@ async function commitShots(args) {
     gitInit('remote', 'add', 'origin', remote);
     // Credentials go through a helper instead of the remote URL so the token
     // can never leak via a git error message echoing the command line.
-    gitInit('config', 'credential.helper', `!f() { echo "username=x-access-token"; echo "password=${token}"; }; f`);
+    gitInit(
+      'config',
+      'credential.helper',
+      `!f() { echo "username=x-access-token"; echo "password=${token}"; }; f`,
+    );
 
     // The branch usually exists; a missing one is the very first preview.
     let hasBranch = true;
     try {
-      execFileSync('git', ['fetch', '-q', '--depth', '1', 'origin', branch], { cwd: workdir, encoding: 'utf8' });
+      execFileSync('git', ['fetch', '-q', '--depth', '1', 'origin', branch], {
+        cwd: workdir,
+        encoding: 'utf8',
+      });
     } catch {
       hasBranch = false;
     }
@@ -269,7 +297,13 @@ async function commitShots(args) {
       console.log('publish: screenshots unchanged; nothing to commit');
       return;
     }
-    git(workdir, 'commit', '-q', '-m', `ui-preview: screenshots for PR #${pr} @ ${sha.slice(0, 7)}`);
+    git(
+      workdir,
+      'commit',
+      '-q',
+      '-m',
+      `ui-preview: screenshots for PR #${pr} @ ${sha.slice(0, 7)}`,
+    );
     const previewCommit = git(workdir, 'rev-parse', 'HEAD').trim();
 
     // Push with one retry: concurrency groups cancel same-PR runs, but two
@@ -283,11 +317,13 @@ async function commitShots(args) {
           encoding: 'utf8',
           env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
         });
-        console.log(`publish: pushed ${shots.length} screenshot(s) to ${branch} under pr-${pr}/${sha}`);
+        console.log(
+          `publish: pushed ${shots.length} screenshot(s) to ${branch} under pr-${pr}/${sha}`,
+        );
         return;
       } catch (error) {
         if (attempt === 2) throw error;
-        console.warn('publish: push rejected (branch moved); replaying only this run\'s commit');
+        console.warn("publish: push rejected (branch moved); replaying only this run's commit");
         execFileSync('git', ['fetch', '-q', '--depth', '1', 'origin', branch], {
           cwd: workdir,
           encoding: 'utf8',
@@ -315,7 +351,9 @@ const api = async (repo, token, pathName, init) => {
   });
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(`GitHub API ${init?.method ?? 'GET'} ${pathName} failed: ${response.status} ${text.slice(0, 500)}`);
+    throw new Error(
+      `GitHub API ${init?.method ?? 'GET'} ${pathName} failed: ${response.status} ${text.slice(0, 500)}`,
+    );
   }
   return response.json();
 };
@@ -326,12 +364,16 @@ async function findPreviewComment(repo, token, pr) {
   const MAX_PAGES = 100; // 10k comments; a runaway guard, not an expected hit
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const batch = await api(repo, token, `issues/${pr}/comments?per_page=100&page=${page}`);
-    const existing = batch.find((comment) =>
-      comment.body?.includes(MARKER_BEGIN) && comment.user?.login === 'github-actions[bot]');
+    const existing = batch.find(
+      (comment) =>
+        comment.body?.includes(MARKER_BEGIN) && comment.user?.login === 'github-actions[bot]',
+    );
     if (existing) return existing;
     if (batch.length < 100) return null;
   }
-  console.warn('publish: comment listing hit the page cap; an older preview comment may exist beyond it');
+  console.warn(
+    'publish: comment listing hit the page cap; an older preview comment may exist beyond it',
+  );
   return null;
 }
 
@@ -390,12 +432,14 @@ function buildSuccessBody({ repo, branch, pr, sha, runUrl, shots, labels = null 
     lines.push(`![${sceneLabel(shot, labels)}](${rawBase}/${encodeURIComponent(shot)})`);
     lines.push('');
   }
-  lines.push(...[
-    `> 截图托管于 [\`${branch}\`](https://github.com/${repo}/tree/${branch}) 分支；`,
-    'PR 中新的 UI 提交会自动刷新本评论。',
-    MARKER_END,
-    '',
-  ]);
+  lines.push(
+    ...[
+      `> 截图托管于 [\`${branch}\`](https://github.com/${repo}/tree/${branch}) 分支；`,
+      'PR 中新的 UI 提交会自动刷新本评论。',
+      MARKER_END,
+      '',
+    ],
+  );
   return lines.join('\n');
 }
 
@@ -431,10 +475,16 @@ async function upsertComment(args) {
 
   const existing = await findPreviewComment(repo, token, pr);
   if (existing) {
-    await api(repo, token, `issues/comments/${existing.id}`, { method: 'PATCH', body: JSON.stringify({ body }) });
+    await api(repo, token, `issues/comments/${existing.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ body }),
+    });
     console.log(`publish: updated existing preview comment ${existing.id} on PR #${pr}`);
   } else {
-    const created = await api(repo, token, `issues/${pr}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
+    const created = await api(repo, token, `issues/${pr}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    });
     console.log(`publish: created preview comment ${created.id} on PR #${pr}`);
   }
 }
@@ -447,7 +497,9 @@ async function main() {
   } else if (mode === 'comment') {
     await upsertComment(args);
   } else {
-    console.error('Usage: publish.mjs commit|comment [--pr n] [--sha sha] [--dir shots] [--failed] [--run-url url]');
+    console.error(
+      'Usage: publish.mjs commit|comment [--pr n] [--sha sha] [--dir shots] [--failed] [--run-url url]',
+    );
     process.exitCode = 2;
     return;
   }

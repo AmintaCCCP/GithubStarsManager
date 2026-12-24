@@ -119,7 +119,9 @@ describe('BackupPanel import dropzone', () => {
       </DialogProvider>,
     );
     await waitFor(() => {
-      expect(screen.getByText('dataManagementPanel.click-to-select-or-drag-file-here')).toBeInTheDocument();
+      expect(
+        screen.getByText('dataManagementPanel.click-to-select-or-drag-file-here'),
+      ).toBeInTheDocument();
     });
     return view;
   };
@@ -184,7 +186,9 @@ describe('BackupPanel import dropzone', () => {
     const viewport = document.querySelector('ol');
     expect(viewport).not.toBeNull();
     expect(viewport?.className).toContain('z-toast');
-    expect(viewport?.textContent).toContain('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f');
+    expect(viewport?.textContent).toContain(
+      'dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f',
+    );
     expect(screen.queryByText('dataManagementPanel.import-data-preview')).not.toBeInTheDocument();
   });
 

@@ -55,7 +55,12 @@ const makeRepository = (id: number): Repository => ({
   ai_platforms: ['cli'],
 });
 
-const makeRelease = (id: number, repoId: number, assetName: string, updatedAssetIds: number[] = []): Release => ({
+const makeRelease = (
+  id: number,
+  repoId: number,
+  assetName: string,
+  updatedAssetIds: number[] = [],
+): Release => ({
   id,
   tag_name: `v1.0.${id}`,
   name: `Release ${id}`,
@@ -192,9 +197,7 @@ describe('RepositoryCard store subscription scoping', () => {
     // Add a release for an unmounted repository (id 9999)
     const addStart = performance.now();
     act(() => {
-      useAppStore.getState().addReleases([
-        makeRelease(2001, 9999, 'other-setup.exe'),
-      ]);
+      useAppStore.getState().addReleases([makeRelease(2001, 9999, 'other-setup.exe')]);
     });
     const addElapsedMs = performance.now() - addStart;
     const addRerenders = [...renderCounts.values()].reduce((sum, count) => sum + count, 0);
@@ -207,9 +210,7 @@ describe('RepositoryCard store subscription scoping', () => {
     // Adding a release that changes repo 3's detected platforms should re-render ONLY repo 3
     renderCounts.clear();
     act(() => {
-      useAppStore.getState().addReleases([
-        makeRelease(2002, 3, 'repo3-setup.exe'),
-      ]);
+      useAppStore.getState().addReleases([makeRelease(2002, 3, 'repo3-setup.exe')]);
     });
     expect(renderCounts.size).toBe(1);
     expect(renderCounts.has(3)).toBe(true);

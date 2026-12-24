@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../../../i18n/useT';
 import { useCallback, useState } from 'react';
 import { probeXTweetSource } from '../../../services/xTweetService';
@@ -22,9 +18,11 @@ export const useXTweetProbe = () => {
     const auth = useAppStore.getState().xTweetAuth;
     try {
       const result = await probeXTweetSource(handle, undefined, auth);
-      setProbeResult(result.ok
-        ? `OK|${result.tweetCount ?? 0}|${result.repoCount ?? 0}`
-        : `FAIL|${result.error ?? '未知错误'}`);
+      setProbeResult(
+        result.ok
+          ? `OK|${result.tweetCount ?? 0}|${result.repoCount ?? 0}`
+          : `FAIL|${result.error ?? '未知错误'}`,
+      );
     } catch (error) {
       setProbeResult(`FAIL|${error instanceof Error ? error.message : String(error)}`);
     } finally {
@@ -32,17 +30,21 @@ export const useXTweetProbe = () => {
     }
   }, []);
 
-  const message = probeResult === null
-    ? null
-    : probeResult.startsWith('OK|')
-      ? (() => {
-          const [, tweetCount, repoCount] = probeResult.split('|');
-          return t('useXTweetProbe.connected-parsed-tweetcount-tweets-with-repocoun', { tweetCount: tweetCount, repoCount: repoCount });
-        })()
-      : (() => {
-          const [, error] = probeResult.split('|');
-          return t('useXTweetProbe.failed-error', { error: error });
-        })();
+  const message =
+    probeResult === null
+      ? null
+      : probeResult.startsWith('OK|')
+        ? (() => {
+            const [, tweetCount, repoCount] = probeResult.split('|');
+            return t('useXTweetProbe.connected-parsed-tweetcount-tweets-with-repocoun', {
+              tweetCount: tweetCount,
+              repoCount: repoCount,
+            });
+          })()
+        : (() => {
+            const [, error] = probeResult.split('|');
+            return t('useXTweetProbe.failed-error', { error: error });
+          })();
   const probeOk = probeResult?.startsWith('OK|') ?? null;
 
   return { probe, isProbing, message, probeOk };

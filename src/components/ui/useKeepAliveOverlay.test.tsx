@@ -99,10 +99,9 @@ describe('useKeepAliveCloseAutoFocus', () => {
       <KeepAliveViewActiveContext value={isActive}>{children}</KeepAliveViewActiveContext>
     );
 
-    const { result, rerender } = renderHook(
-      () => useKeepAliveCloseAutoFocus(onCloseAutoFocus),
-      { wrapper },
-    );
+    const { result, rerender } = renderHook(() => useKeepAliveCloseAutoFocus(onCloseAutoFocus), {
+      wrapper,
+    });
 
     const activeEvent = new Event('focus', { cancelable: true });
     result.current(activeEvent);

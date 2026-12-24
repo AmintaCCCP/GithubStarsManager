@@ -11,10 +11,14 @@ const SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000;
  */
 export const useAICacheMaintenance = (hasHydrated: boolean): void => {
   const releaseSummaryRetentionDays = useAppStore(
-    (state) => state.aiCacheSettings?.releaseSummary?.retentionDays ?? DEFAULT_AI_CACHE_SETTINGS.releaseSummary.retentionDays,
+    (state) =>
+      state.aiCacheSettings?.releaseSummary?.retentionDays ??
+      DEFAULT_AI_CACHE_SETTINGS.releaseSummary.retentionDays,
   );
   const discoveryAnalysisRetentionDays = useAppStore(
-    (state) => state.aiCacheSettings?.discoveryAnalysis?.retentionDays ?? DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis.retentionDays,
+    (state) =>
+      state.aiCacheSettings?.discoveryAnalysis?.retentionDays ??
+      DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis.retentionDays,
   );
 
   useEffect(() => {

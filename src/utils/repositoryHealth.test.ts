@@ -36,7 +36,9 @@ function makeRepo(overrides: Partial<Repository> = {}): Repository {
   };
 }
 
-function makeRelease(overrides: Partial<Release> & Pick<Release, 'id' | 'tag_name' | 'published_at'>): Release {
+function makeRelease(
+  overrides: Partial<Release> & Pick<Release, 'id' | 'tag_name' | 'published_at'>,
+): Release {
   return {
     name: null,
     body: null,
@@ -157,7 +159,9 @@ describe('deriveRepositoryHealthSnapshot', () => {
   });
 
   it('prefers forks_count and falls back to the legacy forks field', () => {
-    expect(deriveRepositoryHealthSnapshot(makeRepo({ forks_count: 7 }), [], undefined, NOW).forks).toBe(7);
+    expect(
+      deriveRepositoryHealthSnapshot(makeRepo({ forks_count: 7 }), [], undefined, NOW).forks,
+    ).toBe(7);
     expect(
       deriveRepositoryHealthSnapshot(
         makeRepo({ forks_count: undefined as unknown as number, forks: 3 }),
@@ -257,15 +261,30 @@ describe('conservative health signals', () => {
   });
 
   it('only reports no-releases once releases were actually synced', () => {
-    const neverSynced = deriveRepositoryHealthSnapshot(makeRepo({ has_fetched_releases: false }), [], undefined, NOW);
+    const neverSynced = deriveRepositoryHealthSnapshot(
+      makeRepo({ has_fetched_releases: false }),
+      [],
+      undefined,
+      NOW,
+    );
     expect(neverSynced.signals.map((signal) => signal.id)).not.toContain('no-releases');
 
-    const syncedEmpty = deriveRepositoryHealthSnapshot(makeRepo({ has_fetched_releases: true }), [], undefined, NOW);
+    const syncedEmpty = deriveRepositoryHealthSnapshot(
+      makeRepo({ has_fetched_releases: true }),
+      [],
+      undefined,
+      NOW,
+    );
     expect(syncedEmpty.signals.map((signal) => signal.id)).toContain('no-releases');
   });
 
   it('does not claim release facts when the caller has no release data at all', () => {
-    const snapshot = deriveRepositoryHealthSnapshot(makeRepo({ has_fetched_releases: true }), undefined, undefined, NOW);
+    const snapshot = deriveRepositoryHealthSnapshot(
+      makeRepo({ has_fetched_releases: true }),
+      undefined,
+      undefined,
+      NOW,
+    );
     expect(snapshot.releasesFetched).toBe(false);
     expect(snapshot.signals.map((signal) => signal.id)).not.toContain('no-releases');
   });
@@ -293,7 +312,12 @@ describe('conservative health signals', () => {
 
   it('keeps signal order stable', () => {
     const snapshot = deriveRepositoryHealthSnapshot(
-      makeRepo({ archived: true, disabled: true, pushed_at: '2020-01-01T00:00:00.000Z', has_fetched_releases: true }),
+      makeRepo({
+        archived: true,
+        disabled: true,
+        pushed_at: '2020-01-01T00:00:00.000Z',
+        has_fetched_releases: true,
+      }),
       [],
       undefined,
       NOW,
@@ -309,7 +333,12 @@ describe('conservative health signals', () => {
 
 describe('groupRepositoryHealthFacts', () => {
   it('groups every fact in the fixed Activity/Maintenance/Community/Maturity order', () => {
-    const snapshot = deriveRepositoryHealthSnapshot(makeRepo({ has_fetched_releases: true }), [], undefined, NOW);
+    const snapshot = deriveRepositoryHealthSnapshot(
+      makeRepo({ has_fetched_releases: true }),
+      [],
+      undefined,
+      NOW,
+    );
     const views = groupRepositoryHealthFacts(snapshot);
 
     expect(views.map((view) => view.group)).toEqual([...REPOSITORY_HEALTH_GROUP_ORDER]);
@@ -317,7 +346,12 @@ describe('groupRepositoryHealthFacts', () => {
   });
 
   it('distinguishes unknown facts from known-empty facts', () => {
-    const noLicense = deriveRepositoryHealthSnapshot(makeRepo({ license: null }), [], undefined, NOW);
+    const noLicense = deriveRepositoryHealthSnapshot(
+      makeRepo({ license: null }),
+      [],
+      undefined,
+      NOW,
+    );
     const licenseFact = groupRepositoryHealthFacts(noLicense)
       .flatMap((view) => view.facts)
       .find((fact) => fact.id === 'license');
@@ -332,7 +366,12 @@ describe('groupRepositoryHealthFacts', () => {
   });
 
   it('treats NOASSERTION as no declared license', () => {
-    const snapshot = deriveRepositoryHealthSnapshot(makeRepo({ license: 'NOASSERTION' }), [], undefined, NOW);
+    const snapshot = deriveRepositoryHealthSnapshot(
+      makeRepo({ license: 'NOASSERTION' }),
+      [],
+      undefined,
+      NOW,
+    );
     const licenseFact = groupRepositoryHealthFacts(snapshot)
       .flatMap((view) => view.facts)
       .find((fact) => fact.id === 'license');
@@ -340,13 +379,23 @@ describe('groupRepositoryHealthFacts', () => {
   });
 
   it('reports hasReleases as unknown until releases were synced', () => {
-    const unsynced = deriveRepositoryHealthSnapshot(makeRepo({ has_fetched_releases: false }), [], undefined, NOW);
+    const unsynced = deriveRepositoryHealthSnapshot(
+      makeRepo({ has_fetched_releases: false }),
+      [],
+      undefined,
+      NOW,
+    );
     const fact = groupRepositoryHealthFacts(unsynced)
       .flatMap((view) => view.facts)
       .find((item) => item.id === 'hasReleases');
     expect(fact?.value).toBeUndefined();
 
-    const synced = deriveRepositoryHealthSnapshot(makeRepo({ has_fetched_releases: true }), [], undefined, NOW);
+    const synced = deriveRepositoryHealthSnapshot(
+      makeRepo({ has_fetched_releases: true }),
+      [],
+      undefined,
+      NOW,
+    );
     const syncedFact = groupRepositoryHealthFacts(synced)
       .flatMap((view) => view.facts)
       .find((item) => item.id === 'hasReleases');

@@ -27,7 +27,9 @@ const storage = vi.hoisted(() => {
     setLastSyncedAt(v: string | null) {
       metaRef.current = { ...metaRef.current, lastSyncedAt: v };
     },
-    setFailWalkPage(v: boolean) { failWalkPage = v; },
+    setFailWalkPage(v: boolean) {
+      failWalkPage = v;
+    },
     failWalkPageNow: () => failWalkPage,
     reset() {
       issuesStore.clear();
@@ -59,7 +61,11 @@ vi.mock('./weeklyIssuesStorage', () => ({
     },
     getAllRepos: async () => new Map(storage.reposStore) as Map<string, never>,
     getSyncMeta: async () => ({ ...storage.metaRef.current }),
-    saveSyncMeta: async (m: { lastSyncedAt: string | null; deepNextPage: number; historyComplete: boolean }) => {
+    saveSyncMeta: async (m: {
+      lastSyncedAt: string | null;
+      deepNextPage: number;
+      historyComplete: boolean;
+    }) => {
       storage.metaRef.current = { ...m };
     },
     saveWalkPage: async (payload: {
@@ -75,7 +81,9 @@ vi.mock('./weeklyIssuesStorage', () => ({
   },
 }));
 
-const makeIssue = (overrides: Partial<GitHubIssueListRead> & { number: number }): GitHubIssueListRead => ({
+const makeIssue = (
+  overrides: Partial<GitHubIssueListRead> & { number: number },
+): GitHubIssueListRead => ({
   title: '【开源自荐】some tool',
   state: 'open',
   html_url: `https://github.com/ruanyf/weekly/issues/${overrides.number}`,
@@ -101,7 +109,10 @@ const makeDetail = (fullName: string, stars = 10): GitHubRepoDetailRead => ({
   updated_at: '2026-01-01T00:00:00Z',
   pushed_at: '2026-01-02T00:00:00Z',
   topics: ['cli'],
-  owner: { login: fullName.split('/')[0], avatar_url: `https://github.com/${fullName.split('/')[0]}.png` },
+  owner: {
+    login: fullName.split('/')[0],
+    avatar_url: `https://github.com/${fullName.split('/')[0]}.png`,
+  },
   license: 'MIT',
 });
 
@@ -112,9 +123,13 @@ describe('extractRepoFullNames', () => {
   });
 
   it('strips subpaths, www prefix and .git suffix', () => {
-    expect(extractRepoFullNames('see https://www.github.com/foo/bar/tree/main/docs')).toEqual(['foo/bar']);
+    expect(extractRepoFullNames('see https://www.github.com/foo/bar/tree/main/docs')).toEqual([
+      'foo/bar',
+    ]);
     expect(extractRepoFullNames('git clone https://github.com/foo/bar.git')).toEqual(['foo/bar']);
-    expect(extractRepoFullNames('https://github.com/foo/bar/blob/master/README.md')).toEqual(['foo/bar']);
+    expect(extractRepoFullNames('https://github.com/foo/bar/blob/master/README.md')).toEqual([
+      'foo/bar',
+    ]);
   });
 
   it('excludes user-attachments, site paths and the weekly repo itself', () => {
@@ -153,9 +168,25 @@ describe('processWeeklyIssue', () => {
     const issues = new Map<number, WeeklyStoredIssue>();
     const repos = new Map<string, WeeklyStoredRepo>();
 
-    expect(processWeeklyIssue(makeIssue({ number: 1, isPullRequest: true }), issues, repos, marks())).toBe(false);
-    expect(processWeeklyIssue(makeIssue({ number: 2, title: '【文章推荐】weekly blog' }), issues, repos, marks())).toBe(false);
-    expect(processWeeklyIssue(makeIssue({ number: 3, body: '看这里 https://example.com/x' }), issues, repos, marks())).toBe(false);
+    expect(
+      processWeeklyIssue(makeIssue({ number: 1, isPullRequest: true }), issues, repos, marks()),
+    ).toBe(false);
+    expect(
+      processWeeklyIssue(
+        makeIssue({ number: 2, title: '【文章推荐】weekly blog' }),
+        issues,
+        repos,
+        marks(),
+      ),
+    ).toBe(false);
+    expect(
+      processWeeklyIssue(
+        makeIssue({ number: 3, body: '看这里 https://example.com/x' }),
+        issues,
+        repos,
+        marks(),
+      ),
+    ).toBe(false);
     expect(issues.size).toBe(0);
     expect(repos.size).toBe(0);
   });
@@ -165,7 +196,14 @@ describe('processWeeklyIssue', () => {
     const repos = new Map<string, WeeklyStoredRepo>();
     const changeMarks = marks();
 
-    expect(processWeeklyIssue(makeIssue({ number: 10, body: 'https://github.com/Foo/Bar' }), issues, repos, changeMarks)).toBe(true);
+    expect(
+      processWeeklyIssue(
+        makeIssue({ number: 10, body: 'https://github.com/Foo/Bar' }),
+        issues,
+        repos,
+        changeMarks,
+      ),
+    ).toBe(true);
     expect(issues.get(10)?.repoFullNames).toEqual(['foo/bar']);
     expect(repos.get('foo/bar')?.fullName).toBe('Foo/Bar');
     expect(repos.get('foo/bar')?.sourceIssueNumber).toBe(10);
@@ -176,14 +214,29 @@ describe('processWeeklyIssue', () => {
     const issues = new Map<number, WeeklyStoredIssue>();
     const repos = new Map<string, WeeklyStoredRepo>();
 
-    processWeeklyIssue(makeIssue({ number: 1, created_at: '2026-01-01T00:00:00Z', labels: [] }), issues, repos, marks());
-    processWeeklyIssue(makeIssue({ number: 2, created_at: '2026-02-01T00:00:00Z', labels: ['weekly'] }), issues, repos, marks());
+    processWeeklyIssue(
+      makeIssue({ number: 1, created_at: '2026-01-01T00:00:00Z', labels: [] }),
+      issues,
+      repos,
+      marks(),
+    );
+    processWeeklyIssue(
+      makeIssue({ number: 2, created_at: '2026-02-01T00:00:00Z', labels: ['weekly'] }),
+      issues,
+      repos,
+      marks(),
+    );
     expect(repos.get('foo/bar')?.sourceIssueNumber).toBe(2);
     expect(repos.get('foo/bar')?.issueLabels).toEqual(['weekly']);
 
     // 同一原贴 label 补加（issue 编辑后 updated_at 变化）
     const updateMarks = marks();
-    processWeeklyIssue(makeIssue({ number: 2, updated_at: '2026-02-05T00:00:00Z', labels: ['weekly', 'issue-300'] }), issues, repos, updateMarks);
+    processWeeklyIssue(
+      makeIssue({ number: 2, updated_at: '2026-02-05T00:00:00Z', labels: ['weekly', 'issue-300'] }),
+      issues,
+      repos,
+      updateMarks,
+    );
     expect(repos.get('foo/bar')?.issueLabels).toEqual(['weekly', 'issue-300']);
     // 已知仓库的再次变更必须登记到页级脏集合（跨页重复变更不丢）
     expect([...updateMarks.dirtyRepoKeys]).toEqual(['foo/bar']);
@@ -215,53 +268,118 @@ describe('enrichment target selection', () => {
   it('pendingReposFromKeys only returns never-fetched repos from the given keys', () => {
     const repos = new Map<string, WeeklyStoredRepo>([
       ['a/a', repo({ fullName: 'a/a' })],
-      ['b/b', repo({ fullName: 'b/b', lastFetchedAt: '2026-06-01T00:00:00Z', detail: makeDetail('b/b') })],
+      [
+        'b/b',
+        repo({ fullName: 'b/b', lastFetchedAt: '2026-06-01T00:00:00Z', detail: makeDetail('b/b') }),
+      ],
       ['c/c', repo({ fullName: 'c/c' })],
     ]);
     const result = pendingReposFromKeys(repos, new Set(['a/a', 'b/b', 'd/d']));
-    expect(result.map(r => r.fullName)).toEqual(['a/a']);
+    expect(result.map((r) => r.fullName)).toEqual(['a/a']);
   });
 
   it('maintenance caps stale snapshots and TTL-gated unavailable retries, excludes changed pendings', () => {
     const now = Date.parse('2026-07-01T00:00:00Z');
     const repos = new Map<string, WeeklyStoredRepo>([
-      ['stale/stale', repo({
-        fullName: 'stale/stale',
-        lastFetchedAt: '2026-01-01T00:00:00Z',
-        detail: makeDetail('stale/stale'),
-        issueCreatedAt: '2026-05-01T00:00:00Z',
-      })],
-      ['dead/dead', repo({
-        fullName: 'dead/dead',
-        lastFetchedAt: '2026-06-28T00:00:00Z', // 3 天前，未到 7 天重试期
-        detail: null,
-      })],
+      [
+        'stale/stale',
+        repo({
+          fullName: 'stale/stale',
+          lastFetchedAt: '2026-01-01T00:00:00Z',
+          detail: makeDetail('stale/stale'),
+          issueCreatedAt: '2026-05-01T00:00:00Z',
+        }),
+      ],
+      [
+        'dead/dead',
+        repo({
+          fullName: 'dead/dead',
+          lastFetchedAt: '2026-06-28T00:00:00Z', // 3 天前，未到 7 天重试期
+          detail: null,
+        }),
+      ],
       ['new/new', repo({ fullName: 'new/new' })],
     ]);
     const changedKeys = new Set(['new/new']);
     const result = refreshMaintenanceRepos(repos, changedKeys, now);
-    expect(result.map(r => r.fullName)).toEqual(['stale/stale']);
+    expect(result.map((r) => r.fullName)).toEqual(['stale/stale']);
     // 不在 changed 集合内的游离 pending 会被维护队列兜底收录
     const resultWithoutChanged = refreshMaintenanceRepos(repos, new Set<string>(), now);
-    expect(resultWithoutChanged.map(r => r.fullName)).toContain('new/new');
+    expect(resultWithoutChanged.map((r) => r.fullName)).toContain('new/new');
   });
 });
 
 describe('buildWeeklyDiscoveryRepos', () => {
   it('sorts by submission time desc, assigns ranks and skips un-enriched repos', () => {
     const issues = new Map<number, WeeklyStoredIssue>([
-      [1, { number: 1, title: 'old', body: null, labels: [], state: 'open', createdAt: '2026-01-01T00:00:00Z', updatedAt: '', htmlUrl: 'u1', repoFullNames: ['a/a'] }],
-      [2, { number: 2, title: 'new', body: null, labels: ['weekly'], state: 'open', createdAt: '2026-02-01T00:00:00Z', updatedAt: '', htmlUrl: 'u2', repoFullNames: ['b/b'] }],
+      [
+        1,
+        {
+          number: 1,
+          title: 'old',
+          body: null,
+          labels: [],
+          state: 'open',
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '',
+          htmlUrl: 'u1',
+          repoFullNames: ['a/a'],
+        },
+      ],
+      [
+        2,
+        {
+          number: 2,
+          title: 'new',
+          body: null,
+          labels: ['weekly'],
+          state: 'open',
+          createdAt: '2026-02-01T00:00:00Z',
+          updatedAt: '',
+          htmlUrl: 'u2',
+          repoFullNames: ['b/b'],
+        },
+      ],
     ]);
     const repos = new Map<string, WeeklyStoredRepo>([
-      ['a/a', { fullName: 'a/a', detail: makeDetail('a/a'), lastFetchedAt: '2026-06-01T00:00:00Z', sourceIssueNumber: 1, issueLabels: [], issueCreatedAt: '2026-01-01T00:00:00Z' }],
-      ['b/b', { fullName: 'b/b', detail: makeDetail('b/b'), lastFetchedAt: '2026-06-01T00:00:00Z', sourceIssueNumber: 2, issueLabels: ['weekly'], issueCreatedAt: '2026-02-01T00:00:00Z' }],
-      ['c/c', { fullName: 'c/c', detail: null, lastFetchedAt: '', sourceIssueNumber: 3, issueLabels: [], issueCreatedAt: '2026-03-01T00:00:00Z' }],
+      [
+        'a/a',
+        {
+          fullName: 'a/a',
+          detail: makeDetail('a/a'),
+          lastFetchedAt: '2026-06-01T00:00:00Z',
+          sourceIssueNumber: 1,
+          issueLabels: [],
+          issueCreatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      [
+        'b/b',
+        {
+          fullName: 'b/b',
+          detail: makeDetail('b/b'),
+          lastFetchedAt: '2026-06-01T00:00:00Z',
+          sourceIssueNumber: 2,
+          issueLabels: ['weekly'],
+          issueCreatedAt: '2026-02-01T00:00:00Z',
+        },
+      ],
+      [
+        'c/c',
+        {
+          fullName: 'c/c',
+          detail: null,
+          lastFetchedAt: '',
+          sourceIssueNumber: 3,
+          issueLabels: [],
+          issueCreatedAt: '2026-03-01T00:00:00Z',
+        },
+      ],
     ]);
 
     const list = buildWeeklyDiscoveryRepos(repos, issues, false);
-    expect(list.map(r => r.full_name)).toEqual(['b/b', 'a/a']);
-    expect(list.map(r => r.rank)).toEqual([1, 2]);
+    expect(list.map((r) => r.full_name)).toEqual(['b/b', 'a/a']);
+    expect(list.map((r) => r.rank)).toEqual([1, 2]);
     expect(list[0].weeklyIssue?.number).toBe(2);
     expect(list[0].channel).toBe('weekly');
   });
@@ -269,10 +387,30 @@ describe('buildWeeklyDiscoveryRepos', () => {
   it('filters by weekly-collected label when onlyCollected is on', () => {
     const issues = new Map<number, WeeklyStoredIssue>();
     const repos = new Map<string, WeeklyStoredRepo>([
-      ['a/a', { fullName: 'a/a', detail: makeDetail('a/a'), lastFetchedAt: 'x', sourceIssueNumber: 1, issueLabels: ['weekly'], issueCreatedAt: '2026-01-01T00:00:00Z' }],
-      ['b/b', { fullName: 'b/b', detail: makeDetail('b/b'), lastFetchedAt: 'x', sourceIssueNumber: 2, issueLabels: [], issueCreatedAt: '2026-02-01T00:00:00Z' }],
+      [
+        'a/a',
+        {
+          fullName: 'a/a',
+          detail: makeDetail('a/a'),
+          lastFetchedAt: 'x',
+          sourceIssueNumber: 1,
+          issueLabels: ['weekly'],
+          issueCreatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      [
+        'b/b',
+        {
+          fullName: 'b/b',
+          detail: makeDetail('b/b'),
+          lastFetchedAt: 'x',
+          sourceIssueNumber: 2,
+          issueLabels: [],
+          issueCreatedAt: '2026-02-01T00:00:00Z',
+        },
+      ],
     ]);
-    expect(buildWeeklyDiscoveryRepos(repos, issues, true).map(r => r.full_name)).toEqual(['a/a']);
+    expect(buildWeeklyDiscoveryRepos(repos, issues, true).map((r) => r.full_name)).toEqual(['a/a']);
     expect(buildWeeklyDiscoveryRepos(repos, issues, false).length).toBe(2);
   });
 
@@ -286,28 +424,47 @@ describe('syncWeeklyChannel on-demand paging', () => {
   /** 构造按页返回的 mock API；issues 数组的每页条目 number 连续。 */
   const makeApi = (pages: GitHubIssueListRead[][]) => {
     return {
-      listRepositoryIssues: vi.fn(async (_owner: string, _repo: string, opts?: { page?: number; since?: string }) => {
-        const idx = (opts?.page ?? 1) - 1;
-        return pages[idx] ?? [];
-      }),
+      listRepositoryIssues: vi.fn(
+        async (_owner: string, _repo: string, opts?: { page?: number; since?: string }) => {
+          const idx = (opts?.page ?? 1) - 1;
+          return pages[idx] ?? [];
+        },
+      ),
       graphqlFetchRepositories: vi.fn(async (fullNames: string[]) => {
         const map = new Map<string, GitHubRepoDetailRead | null>();
         for (const fullName of fullNames) map.set(fullName.toLowerCase(), makeDetail(fullName));
         return map;
       }),
-      getRepositoryDetails: vi.fn(async (owner: string, name: string) => makeDetail(`${owner}/${name}`)),
-    } as unknown as GitHubApiService & { listRepositoryIssues: ReturnType<typeof vi.fn>; graphqlFetchRepositories: ReturnType<typeof vi.fn>; getRepositoryDetails: ReturnType<typeof vi.fn> };
+      getRepositoryDetails: vi.fn(async (owner: string, name: string) =>
+        makeDetail(`${owner}/${name}`),
+      ),
+    } as unknown as GitHubApiService & {
+      listRepositoryIssues: ReturnType<typeof vi.fn>;
+      graphqlFetchRepositories: ReturnType<typeof vi.fn>;
+      getRepositoryDetails: ReturnType<typeof vi.fn>;
+    };
   };
 
   /** 生成一页 100 条 issue，仓库 full_name 由 nameOf(i) 决定。 */
-  const issuePage = (startNumber: number, nameOf: (i: number) => string, count = 100, labelOf?: (i: number) => string[]) =>
-    Array.from({ length: count }, (_, i) => makeIssue({
-      number: startNumber + i,
-      body: `https://github.com/${nameOf(i)}`,
-      created_at: new Date(Date.parse('2026-01-01T00:00:00Z') + (startNumber + i) * 60_000).toISOString(),
-      updated_at: new Date(Date.parse('2026-01-01T00:00:00Z') + (startNumber + i) * 60_000).toISOString(),
-      labels: labelOf?.(i) ?? [],
-    }));
+  const issuePage = (
+    startNumber: number,
+    nameOf: (i: number) => string,
+    count = 100,
+    labelOf?: (i: number) => string[],
+  ) =>
+    Array.from({ length: count }, (_, i) =>
+      makeIssue({
+        number: startNumber + i,
+        body: `https://github.com/${nameOf(i)}`,
+        created_at: new Date(
+          Date.parse('2026-01-01T00:00:00Z') + (startNumber + i) * 60_000,
+        ).toISOString(),
+        updated_at: new Date(
+          Date.parse('2026-01-01T00:00:00Z') + (startNumber + i) * 60_000,
+        ).toISOString(),
+        labels: labelOf?.(i) ?? [],
+      }),
+    );
 
   beforeEach(() => {
     storage.reset();
@@ -359,7 +516,12 @@ describe('syncWeeklyChannel on-demand paging', () => {
     // 页 3 需要 150 张卡片 > 100 → 深度遍历：重叠重读 P1（跳过）+ P2（更新 + 新增）
     await syncWeeklyChannel(api, 3, false, () => {});
 
-    const stored = (storage.reposStore as Map<string, WeeklyStoredRepo & { sourceIssueNumber: number; issueCreatedAt: string }>).get('dup/repo');
+    const stored = (
+      storage.reposStore as Map<
+        string,
+        WeeklyStoredRepo & { sourceIssueNumber: number; issueCreatedAt: string }
+      >
+    ).get('dup/repo');
     expect(stored?.sourceIssueNumber).toBe(101);
     expect(stored?.issueCreatedAt).toBe(p2[0].created_at);
   });
@@ -370,12 +532,18 @@ describe('syncWeeklyChannel on-demand paging', () => {
     // 旧实现把游离 pending 计入 → P2 后 prospective=160≥150 提前停，页 3 永远差卡；
     // 新实现继续到 P3 → 200 张卡
     const strays = Array.from({ length: 60 }, (_, i) => ({
-      fullName: `stray${i}/repo${i}`, detail: null, lastFetchedAt: '',
-      sourceIssueNumber: 101 + i, issueLabels: [], issueCreatedAt: '2025-06-01T00:00:00Z',
+      fullName: `stray${i}/repo${i}`,
+      detail: null,
+      lastFetchedAt: '',
+      sourceIssueNumber: 101 + i,
+      issueLabels: [],
+      issueCreatedAt: '2025-06-01T00:00:00Z',
     }));
     for (const stray of strays) storage.reposStore.set(stray.fullName.toLowerCase(), stray);
     const p1 = issuePage(1, (i) => `org${i}/repo${i}`);
-    const p2 = issuePage(101, (i) => (i < 60 ? `stray${i}/repo${i}` : `org${i - 60}/repo${i - 60}`));
+    const p2 = issuePage(101, (i) =>
+      i < 60 ? `stray${i}/repo${i}` : `org${i - 60}/repo${i - 60}`,
+    );
     // 预置已知 issue（WeeklyStoredIssue 形状，updatedAt 与拉取一致）→ P2 全部快速跳过
     for (const issue of p2) {
       storage.issuesStore.set(issue.number, {
@@ -442,7 +610,10 @@ describe('syncWeeklyChannel on-demand paging', () => {
   });
 
   it('refresh walk passes since and does not advance the deep cursor', async () => {
-    const api = makeApi([issuePage(1, (i) => `org${i}/repo${i}`), issuePage(101, (i) => `late${i}/repo${i}`, 3)]);
+    const api = makeApi([
+      issuePage(1, (i) => `org${i}/repo${i}`),
+      issuePage(101, (i) => `late${i}/repo${i}`, 3),
+    ]);
     // 预置旧同步水位（不在 60 秒窗口内）
     storage.setLastSyncedAt('2026-06-01T00:00:00Z');
 
@@ -470,15 +641,27 @@ describe('syncWeeklyChannel on-demand paging', () => {
 
   it('deep-walks to fill a filtered page when onlyCollected is on', async () => {
     // P1: 100 条中仅 10 条带 weekly label；P2: 100 条中 45 条带 label
-    const p1 = issuePage(1, (i) => `org${i}/repo${i}`, 100, (i) => (i < 10 ? ['weekly'] : []));
-    const p2 = issuePage(101, (i) => `zed${i}/repo${i}`, 100, (i) => (i < 45 ? ['weekly'] : []));
+    const p1 = issuePage(
+      1,
+      (i) => `org${i}/repo${i}`,
+      100,
+      (i) => (i < 10 ? ['weekly'] : []),
+    );
+    const p2 = issuePage(
+      101,
+      (i) => `zed${i}/repo${i}`,
+      100,
+      (i) => (i < 45 ? ['weekly'] : []),
+    );
     const api = makeApi([p1, p2, []]);
 
     const result = await syncWeeklyChannel(api, 1, true, () => {});
     // 刷新遍历 1 页 + 深度遍历补足过滤后的 50 张卡片（重叠重读 P1 + P2）
     expect(api.listRepositoryIssues).toHaveBeenCalledTimes(3);
     expect(result.repos).toHaveLength(50);
-    expect(result.repos.every(r => r.weeklyIssue?.labels.some(l => l.toLowerCase() === 'weekly'))).toBe(true);
+    expect(
+      result.repos.every((r) => r.weeklyIssue?.labels.some((l) => l.toLowerCase() === 'weekly')),
+    ).toBe(true);
   });
 });
 
@@ -517,7 +700,9 @@ describe('fetchWeeklyIssueBody without token', () => {
 
   it('falls back to live fetch only when cache misses and api is provided', async () => {
     const api = {
-      getRepositoryIssue: vi.fn(async (_o: string, _r: string, n: number) => makeIssue({ number: n, body: 'live body' })),
+      getRepositoryIssue: vi.fn(async (_o: string, _r: string, n: number) =>
+        makeIssue({ number: n, body: 'live body' }),
+      ),
     } as unknown as GitHubApiService;
     const miss = await fetchWeeklyIssueBody(api, 9);
     expect(miss?.body).toBe('live body');

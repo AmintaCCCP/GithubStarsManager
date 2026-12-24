@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * scripts/deploy-vector.mjs
- * 
+ *
  * GitHub Stars Manager — 向量搜索 Cloudflare Worker & Vectorize 一键部署向导 (TUI)
  * 适配全平台 (macOS / Linux / Windows)，零第三方依赖，纯 Node.js 原生运行。
  * 支持完整双语 (中文 / English)，自动识别并保护历史老用户已有部署。
@@ -22,7 +22,8 @@ const __dirname = path.dirname(__filename);
 // 根目录与 worker 目录路径
 const WORKER_DIR = __dirname;
 const ROOT_DIR = path.resolve(__dirname, '..');
-const CONFIG_FILE = process.env.DEPLOY_CONFIG_FILE || path.resolve(WORKER_DIR, '.deploy-config.json');
+const CONFIG_FILE =
+  process.env.DEPLOY_CONFIG_FILE || path.resolve(WORKER_DIR, '.deploy-config.json');
 const WRANGLER_TOML = path.resolve(WORKER_DIR, 'wrangler.toml');
 
 // ======================== 多语言 i18n 系统 ========================
@@ -46,7 +47,13 @@ function detectInitialLocale() {
     // Ignore unreadable or malformed local config and fall back to env/system locale.
   }
 
-  const envLang = (process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || process.env.LANGUAGE || '').toLowerCase();
+  const envLang = (
+    process.env.LC_ALL ||
+    process.env.LC_MESSAGES ||
+    process.env.LANG ||
+    process.env.LANGUAGE ||
+    ''
+  ).toLowerCase();
   if (envLang.startsWith('zh')) return 'zh';
 
   try {
@@ -137,7 +144,8 @@ const MESSAGES = {
     vec_model_select_prompt: '请选择你计划在客户端使用的 Embedding 模型',
     vec_custom_dim_prompt: '请输入向量维度 (正整数，例如 1536, 768, 1024)',
     vec_custom_dim_invalid: '⚠️ 请输入合法的正整数维度。',
-    vec_creating_index: '🛠 正在创建 Cloudflare Vectorize 索引 "{name}" (维度: {dim}, metric: {metric})...',
+    vec_creating_index:
+      '🛠 正在创建 Cloudflare Vectorize 索引 "{name}" (维度: {dim}, metric: {metric})...',
     vec_create_failed: '❌ 创建 Vectorize 索引失败:',
     vec_create_success: '✅ 向量索引 "{name}" 创建成功！',
     token_card_title: '💡 什么是 AUTH_TOKEN？为什么需要它？',
@@ -167,7 +175,8 @@ const MESSAGES = {
     test_info: '   - 当前已存向量数量: {count} 条 | 远端向量维度: {dim} 维',
     test_warn_status: '⚠️ Worker 返回了非 200 状态码: {status} {statusText}',
     test_warn_err: '⚠️ 自动连通性检测遇到提示: {err}',
-    test_warn_dns: '   (初次部署 Cloudflare DNS 全球生效通常需要几秒到一分钟，请稍后在 App 设置中重试)',
+    test_warn_dns:
+      '   (初次部署 Cloudflare DNS 全球生效通常需要几秒到一分钟，请稍后在 App 设置中重试)',
     local_record_title: '✨ 检测到本地已有部署记录',
     local_record_url: '• Worker 地址:   {url}',
     local_record_index: '• 向量索引名称: {index} ({dim} 维)',
@@ -198,7 +207,8 @@ const MESSAGES = {
     remote_opt_claim_only_hint: '仅将云端已发现的参数保存到本地 .deploy-config.json',
     remote_opt_reconfigure: '🛠 重新配置参数',
     remote_opt_reconfigure_hint: '覆盖并重新指定部署参数',
-    remote_token_claim_prompt: '由于 Cloudflare 安全限制，云端密钥不可反向明文读取。如果你在 App 设置页记录了该 Token，建议输入保存；若留空，脚本将完整保留云端已有密钥：',
+    remote_token_claim_prompt:
+      '由于 Cloudflare 安全限制，云端密钥不可反向明文读取。如果你在 App 设置页记录了该 Token，建议输入保存；若留空，脚本将完整保留云端已有密钥：',
     remote_claimed_saved: '✅ 已成功认领云端部署并生成本地配置: {file}',
     final_success_title: '🎉 向量搜索部署圆满成功！',
     final_card_title: '📋 请将以下参数复制填入 GitHub Stars Manager 设置中：',
@@ -213,7 +223,8 @@ const MESSAGES = {
     prompt_enter_number: '请输入序号 (1-{max})',
     prompt_invalid_number: '⚠️ 请输入有效序号 (1-{max})',
     prompt_yn_invalid: '⚠️ 请输入 y 或 n',
-    worker_url_prompt: '请输入你的 Worker URL (例如: https://github-stars-vectorize.xxx.workers.dev)',
+    worker_url_prompt:
+      '请输入你的 Worker URL (例如: https://github-stars-vectorize.xxx.workers.dev)',
     worker_url_missing: 'ℹ️ 未能从输出中自动提取 Worker URL。',
   },
   en: {
@@ -227,7 +238,8 @@ const MESSAGES = {
     help_opt_status: 'Test connectivity of current configured Worker',
     help_opt_lang: 'Specify language (en or zh)',
     sigint_exit: '👋 Deployment interrupted by user, exiting safely.',
-    node_version_low: '❌ Node.js version too low (current: v{version}), please upgrade to Node.js 18 or higher.',
+    node_version_low:
+      '❌ Node.js version too low (current: v{version}), please upgrade to Node.js 18 or higher.',
     installing_deps: '📦 Automatically preparing deployment environment (wrangler CLI)...',
     install_deps_failed: '❌ Dependency installation failed. Please check network connection.',
     install_deps_success: '✅ Deployment environment ready!',
@@ -253,7 +265,8 @@ const MESSAGES = {
     cf_opt_token_hint: 'Ideal for headless servers or users with an existing token',
     cf_opt_signup: "Don't have a Cloudflare account yet? (Free Sign-up)",
     cf_opt_signup_hint: 'Opens signup page in browser, free & no credit card required',
-    cf_signup_opening: '🌐 Opening Cloudflare free sign-up page: https://dash.cloudflare.com/sign-up',
+    cf_signup_opening:
+      '🌐 Opening Cloudflare free sign-up page: https://dash.cloudflare.com/sign-up',
     cf_signup_guide_title: '🌐 Cloudflare Free Account Sign-up Guide',
     cf_signup_guide_lines: [
       'Opened sign-up page in your browser: https://dash.cloudflare.com/sign-up',
@@ -293,7 +306,8 @@ const MESSAGES = {
     vec_model_select_prompt: 'Select the Embedding model you plan to use in client App',
     vec_custom_dim_prompt: 'Enter vector dimensions (positive integer, e.g. 1536, 768, 1024)',
     vec_custom_dim_invalid: '⚠️ Please enter a valid positive integer.',
-    vec_creating_index: '🛠 Creating Cloudflare Vectorize index "{name}" (dim: {dim}, metric: {metric})...',
+    vec_creating_index:
+      '🛠 Creating Cloudflare Vectorize index "{name}" (dim: {dim}, metric: {metric})...',
     vec_create_failed: '❌ Failed to create Vectorize index:',
     vec_create_success: '✅ Vectorize index "{name}" created successfully!',
     token_card_title: '💡 What is AUTH_TOKEN? Why is it required?',
@@ -323,7 +337,8 @@ const MESSAGES = {
     test_info: '   - Indexed vectors: {count} | Remote dimensions: {dim}',
     test_warn_status: '⚠️ Worker returned non-200 status code: {status} {statusText}',
     test_warn_err: '⚠️ Connectivity check notice: {err}',
-    test_warn_dns: '   (Initial Cloudflare DNS propagation may take a few moments. You can retry later in App)',
+    test_warn_dns:
+      '   (Initial Cloudflare DNS propagation may take a few moments. You can retry later in App)',
     local_record_title: '✨ Local Deployment Record Found',
     local_record_url: '• Worker URL:     {url}',
     local_record_index: '• Vector Index:   {index} ({dim} dims)',
@@ -348,28 +363,35 @@ const MESSAGES = {
       '• Existing remote AUTH_TOKEN secret will be safely preserved without forced override.',
       '• This wizard will create a local configuration file for seamless one-click updates.',
     ],
-    remote_opt_claim_deploy: '⚡ Claim & Quick Redeploy (Recommended - updates code & preserves data)',
+    remote_opt_claim_deploy:
+      '⚡ Claim & Quick Redeploy (Recommended - updates code & preserves data)',
     remote_opt_claim_deploy_hint: 'Syncs remote config locally and deploys latest Worker code',
     remote_opt_claim_only: '📥 Claim & Save Local Config Only (no deploy)',
-    remote_opt_claim_only_hint: 'Saves discovered settings to local .deploy-config.json without redeploying',
+    remote_opt_claim_only_hint:
+      'Saves discovered settings to local .deploy-config.json without redeploying',
     remote_opt_reconfigure: '🛠 Reconfigure from scratch',
     remote_opt_reconfigure_hint: 'Overwrite and re-specify all deployment parameters',
-    remote_token_claim_prompt: 'Cloudflare does not return secret values in plain text. If you know your original token from App settings, enter it here (or press Enter to keep remote secret untouched):',
+    remote_token_claim_prompt:
+      'Cloudflare does not return secret values in plain text. If you know your original token from App settings, enter it here (or press Enter to keep remote secret untouched):',
     remote_claimed_saved: '✅ Successfully claimed remote deployment and saved config: {file}',
     final_success_title: '🎉 Vector Search Deployed Successfully!',
     final_card_title: '📋 Please copy these values into GitHub Stars Manager settings:',
-    final_card_settings_path: '[Settings -> Vector Semantic Search -> ② Cloudflare Vectorize Connection]',
+    final_card_settings_path:
+      '[Settings -> Vector Semantic Search -> ② Cloudflare Vectorize Connection]',
     final_card_url: '1. Worker Address (URL):',
     final_card_token: '2. Auth Token (AUTH_TOKEN):',
-    final_card_token_keep: '   (Existing remote secret preserved. Please use your previously configured Token in client)',
+    final_card_token_keep:
+      '   (Existing remote secret preserved. Please use your previously configured Token in client)',
     final_card_dim: '📐 Matching Dimensions: {dim} (Ensure client Embedding model matches)',
     final_card_saved_tip: '💡 Configuration saved locally: cloudflare-worker/.deploy-config.json',
     final_card_next_tip: '   Next time, simply run quick redeploy without re-entering parameters!',
-    final_next_step: '👉 Now click "Test Worker Connection" in your App, and start indexing once connected!',
+    final_next_step:
+      '👉 Now click "Test Worker Connection" in your App, and start indexing once connected!',
     prompt_enter_number: 'Enter choice (1-{max})',
     prompt_invalid_number: '⚠️ Please enter a valid number (1-{max})',
     prompt_yn_invalid: '⚠️ Please enter y or n',
-    worker_url_prompt: 'Enter your Worker URL (e.g. https://github-stars-vectorize.xxx.workers.dev)',
+    worker_url_prompt:
+      'Enter your Worker URL (e.g. https://github-stars-vectorize.xxx.workers.dev)',
     worker_url_missing: 'ℹ️ Unable to automatically extract Worker URL from output.',
   },
 };
@@ -452,7 +474,9 @@ function banner() {
 function printCard(title, lines, borderColor = 'cyan') {
   const colorFn = c[borderColor] || c.cyan;
   const maxWidth = 74;
-  console.log(colorFn(`┌─ ${c.bold(title)} ${'─'.repeat(Math.max(2, maxWidth - title.length - 4))}┐`));
+  console.log(
+    colorFn(`┌─ ${c.bold(title)} ${'─'.repeat(Math.max(2, maxWidth - title.length - 4))}┐`),
+  );
   for (const line of lines) {
     console.log(colorFn('│') + `  ${line}`);
   }
@@ -512,14 +536,16 @@ async function askSelect(promptText, options, defaultIndex = 0) {
     const num = `  [${idx + 1}]`;
     const label = isDefault ? c.green(c.bold(opt.label)) : opt.label;
     const hint = opt.hint ? c.gray(` (${opt.hint})`) : '';
-    const defTag = isDefault ? c.yellow(currentLocale === 'zh' ? ' [推荐/默认]' : ' [Default]') : '';
+    const defTag = isDefault
+      ? c.yellow(currentLocale === 'zh' ? ' [推荐/默认]' : ' [Default]')
+      : '';
     console.log(`${c.cyan(num)} ${label}${hint}${defTag}`);
   });
 
   while (true) {
     const answer = await askQuestion(
       t('prompt_enter_number', { max: options.length }),
-      String(defaultIndex + 1)
+      String(defaultIndex + 1),
     );
     const chosen = parseInt(answer, 10);
     if (!isNaN(chosen) && chosen >= 1 && chosen <= options.length) {
@@ -532,7 +558,9 @@ async function askSelect(promptText, options, defaultIndex = 0) {
 async function askConfirm(promptText, defaultYes = true) {
   const def = defaultYes ? 'Y/n' : 'y/N';
   while (true) {
-    const ans = (await askQuestion(`${promptText} (${def})`, defaultYes ? 'Y' : 'N')).trim().toLowerCase();
+    const ans = (await askQuestion(`${promptText} (${def})`, defaultYes ? 'Y' : 'N'))
+      .trim()
+      .toLowerCase();
     if (ans === 'y' || ans === 'yes') return true;
     if (ans === 'n' || ans === 'no') return false;
     console.log(c.red(`  ${t('prompt_yn_invalid')}`));
@@ -619,9 +647,13 @@ function getLocalWranglerBin() {
     // Fall through to the missing-dependency error below.
   }
 
-  console.error(c.red(currentLocale === 'zh'
-    ? '❌ 未找到本地 Wrangler 依赖。请先在 cloudflare-worker 目录下运行 npm install。'
-    : '❌ Local Wrangler binary not found. Please run "npm install" inside cloudflare-worker directory.'));
+  console.error(
+    c.red(
+      currentLocale === 'zh'
+        ? '❌ 未找到本地 Wrangler 依赖。请先在 cloudflare-worker 目录下运行 npm install。'
+        : '❌ Local Wrangler binary not found. Please run "npm install" inside cloudflare-worker directory.',
+    ),
+  );
   throw new Error('Local wrangler binary not found');
 }
 
@@ -696,7 +728,7 @@ async function ensureDependencies() {
   console.log(c.yellow(t('installing_deps')));
   const isWindows = process.platform === 'win32';
   const npmCmd = isWindows ? 'npm.cmd' : 'npm';
-  
+
   let res = spawnSync(npmCmd, ['install', '--no-fund', '--no-audit'], {
     cwd: WORKER_DIR,
     stdio: 'inherit',
@@ -708,11 +740,15 @@ async function ensureDependencies() {
     const tryMirror = await askConfirm(t('deps_retry_prompt'), true);
     if (tryMirror) {
       console.log(c.cyan('🚀 Switching to npmmirror and retrying...'));
-      res = spawnSync(npmCmd, ['install', '--registry=https://registry.npmmirror.com', '--no-fund', '--no-audit'], {
-        cwd: WORKER_DIR,
-        stdio: 'inherit',
-        shell: isWindows,
-      });
+      res = spawnSync(
+        npmCmd,
+        ['install', '--registry=https://registry.npmmirror.com', '--no-fund', '--no-audit'],
+        {
+          cwd: WORKER_DIR,
+          stdio: 'inherit',
+          shell: isWindows,
+        },
+      );
     }
   }
 
@@ -729,10 +765,17 @@ function checkCloudflareAuth() {
   const res = runWrangler(['whoami']);
   if (res.status === 0 && res.stdout) {
     const text = stripAnsi(res.stdout);
-    const match = text.match(/You are logged in with an API token, associated with the account ['"]?([^'".\n]+)['"]?/i) ||
-                  text.match(/associated with the account ['"]?([^'".\n]+)['"]?/i) ||
-                  text.match(/logged in with .*? account ['"]?([^'".\n]+)['"]?/i);
-    const accountName = match ? match[1] : (currentLocale === 'zh' ? '已认证 Cloudflare 用户' : 'Authenticated Cloudflare User');
+    const match =
+      text.match(
+        /You are logged in with an API token, associated with the account ['"]?([^'".\n]+)['"]?/i,
+      ) ||
+      text.match(/associated with the account ['"]?([^'".\n]+)['"]?/i) ||
+      text.match(/logged in with .*? account ['"]?([^'".\n]+)['"]?/i);
+    const accountName = match
+      ? match[1]
+      : currentLocale === 'zh'
+        ? '已认证 Cloudflare 用户'
+        : 'Authenticated Cloudflare User';
     return { loggedIn: true, accountName, raw: text };
   }
   return { loggedIn: false };
@@ -770,7 +813,7 @@ async function handleCloudflareAuth() {
           value: 'signup',
         },
       ],
-      0
+      0,
     );
 
     if (choice.value === 'signup') {
@@ -946,9 +989,10 @@ async function handleVectorizeConfig(savedConfig) {
   printStep(2, 4, t('step_2_title'));
   printCard(t('vec_card_title'), t('vec_card_lines'));
 
-  const defaultIndexName = (savedConfig?.indexName && /^[a-zA-Z0-9_-]+$/.test(savedConfig.indexName))
-    ? savedConfig.indexName
-    : 'github-stars';
+  const defaultIndexName =
+    savedConfig?.indexName && /^[a-zA-Z0-9_-]+$/.test(savedConfig.indexName)
+      ? savedConfig.indexName
+      : 'github-stars';
   let indexName;
   while (true) {
     const raw = await askQuestion(t('vec_index_prompt'), defaultIndexName);
@@ -957,9 +1001,13 @@ async function handleVectorizeConfig(savedConfig) {
       indexName = trimmed;
       break;
     }
-    console.log(c.red(currentLocale === 'zh'
-      ? '❌ 索引名称仅允许包含字母、数字、下划线和连字符。'
-      : '❌ Index name may only contain letters, numbers, underscores, and hyphens.'));
+    console.log(
+      c.red(
+        currentLocale === 'zh'
+          ? '❌ 索引名称仅允许包含字母、数字、下划线和连字符。'
+          : '❌ Index name may only contain letters, numbers, underscores, and hyphens.',
+      ),
+    );
   }
 
   console.log(c.cyan(t('vec_checking_remote', { name: indexName })));
@@ -968,7 +1016,14 @@ async function handleVectorizeConfig(savedConfig) {
   if (existing.exists) {
     console.log(c.green('\n' + t('vec_remote_found', { name: indexName })));
     if (existing.dimensions) {
-      console.log(c.gray(t('vec_dim_info', { dim: c.bold(existing.dimensions), metric: existing.metric || 'cosine' })));
+      console.log(
+        c.gray(
+          t('vec_dim_info', {
+            dim: c.bold(existing.dimensions),
+            metric: existing.metric || 'cosine',
+          }),
+        ),
+      );
     }
     console.log(c.green(t('vec_preserve_note') + '\n'));
     return {
@@ -982,16 +1037,12 @@ async function handleVectorizeConfig(savedConfig) {
   console.log(c.yellow(t('vec_not_found_create', { name: indexName }) + '\n'));
 
   const modelOptions = MODEL_PRESETS.map((m) => ({
-    label: `${m.name} (${m.dimensions ? m.dimensions + (currentLocale === 'zh' ? ' 维' : ' dims') : (currentLocale === 'zh' ? '自定义' : 'Custom')})`,
+    label: `${m.name} (${m.dimensions ? m.dimensions + (currentLocale === 'zh' ? ' 维' : ' dims') : currentLocale === 'zh' ? '自定义' : 'Custom'})`,
     hint: currentLocale === 'zh' ? m.hint_zh : m.hint_en,
     value: m,
   }));
 
-  const selectedOpt = await askSelect(
-    t('vec_model_select_prompt'),
-    modelOptions,
-    0
-  );
+  const selectedOpt = await askSelect(t('vec_model_select_prompt'), modelOptions, 0);
 
   let dimensions = selectedOpt.value.dimensions;
   let modelName = selectedOpt.value.name;
@@ -1009,7 +1060,9 @@ async function handleVectorizeConfig(savedConfig) {
     }
   }
 
-  console.log(c.cyan('\n' + t('vec_creating_index', { name: indexName, dim: dimensions, metric: 'cosine' })));
+  console.log(
+    c.cyan('\n' + t('vec_creating_index', { name: indexName, dim: dimensions, metric: 'cosine' })),
+  );
   const createRes = runWrangler([
     'vectorize',
     'create',
@@ -1044,15 +1097,35 @@ async function handleAuthTokenConfig(savedConfig, keepRemoteSecret = false) {
   printCard(t('token_card_title'), t('token_card_lines'));
 
   if (keepRemoteSecret) {
-    console.log(c.green('ℹ️ ' + (currentLocale === 'zh' ? '远端已有 AUTH_TOKEN，默认保留无需重置。' : 'Remote AUTH_TOKEN detected, preserved by default.')));
-    const override = await askConfirm(currentLocale === 'zh' ? '是否要重新生成并覆盖 AUTH_TOKEN？' : 'Do you want to regenerate and overwrite AUTH_TOKEN?', false);
+    console.log(
+      c.green(
+        'ℹ️ ' +
+          (currentLocale === 'zh'
+            ? '远端已有 AUTH_TOKEN，默认保留无需重置。'
+            : 'Remote AUTH_TOKEN detected, preserved by default.'),
+      ),
+    );
+    const override = await askConfirm(
+      currentLocale === 'zh'
+        ? '是否要重新生成并覆盖 AUTH_TOKEN？'
+        : 'Do you want to regenerate and overwrite AUTH_TOKEN?',
+      false,
+    );
     if (!override) {
       return { token: savedConfig?.authToken || '', keepRemote: true };
     }
   }
 
   if (savedConfig?.authToken) {
-    console.log(c.green(t('token_detected_saved', { token: c.bold(savedConfig.authToken.slice(0, 8) + '...' + savedConfig.authToken.slice(-6)) })));
+    console.log(
+      c.green(
+        t('token_detected_saved', {
+          token: c.bold(
+            savedConfig.authToken.slice(0, 8) + '...' + savedConfig.authToken.slice(-6),
+          ),
+        }),
+      ),
+    );
     const keepExisting = await askConfirm(t('token_keep_prompt'), true);
     if (keepExisting) {
       return { token: savedConfig.authToken, keepRemote: false };
@@ -1074,7 +1147,7 @@ async function handleAuthTokenConfig(savedConfig, keepRemoteSecret = false) {
         value: 'custom',
       },
     ],
-    0
+    0,
   );
 
   let finalToken = generated;
@@ -1100,7 +1173,7 @@ function syncWranglerToml(indexName) {
     if (/index_name\s*=\s*["'][^"']+["']/.test(content)) {
       const updated = content.replace(
         /index_name\s*=\s*["'][^"']+["']/,
-        `index_name = "${indexName}"`
+        `index_name = "${indexName}"`,
       );
       if (updated !== content) {
         fs.writeFileSync(WRANGLER_TOML, updated, 'utf-8');
@@ -1175,11 +1248,15 @@ async function testWorkerConnectivity(workerUrl, authToken) {
       const data = await resp.json();
       console.log(c.green(t('test_success')));
       if (data.vectorCount !== undefined) {
-        console.log(c.gray(t('test_info', { count: c.bold(data.vectorCount), dim: c.bold(data.dimensions) })));
+        console.log(
+          c.gray(t('test_info', { count: c.bold(data.vectorCount), dim: c.bold(data.dimensions) })),
+        );
       }
       return true;
     } else {
-      console.warn(c.yellow(t('test_warn_status', { status: resp.status, statusText: resp.statusText })));
+      console.warn(
+        c.yellow(t('test_warn_status', { status: resp.status, statusText: resp.statusText })),
+      );
       return false;
     }
   } catch (err) {
@@ -1221,7 +1298,13 @@ async function main() {
   // 命令行参数: --status
   if (args.includes('-s') || args.includes('--status')) {
     if (!savedConfig?.workerUrl || !savedConfig?.authToken) {
-      console.error(c.red(currentLocale === 'zh' ? '❌ 未找到本地配置记录，请先运行部署向导。' : '❌ No local config found, please run deployment wizard first.'));
+      console.error(
+        c.red(
+          currentLocale === 'zh'
+            ? '❌ 未找到本地配置记录，请先运行部署向导。'
+            : '❌ No local config found, please run deployment wizard first.',
+        ),
+      );
       process.exit(1);
     }
     const ok = await testWorkerConnectivity(savedConfig.workerUrl, savedConfig.authToken);
@@ -1233,7 +1316,13 @@ async function main() {
   // 命令行参数: --quick
   if (args.includes('-q') || args.includes('--quick')) {
     if (!savedConfig?.workerUrl) {
-      console.error(c.red(currentLocale === 'zh' ? '❌ 未找到本地配置记录，无法执行快速部署。' : '❌ No local config found for quick deployment.'));
+      console.error(
+        c.red(
+          currentLocale === 'zh'
+            ? '❌ 未找到本地配置记录，无法执行快速部署。'
+            : '❌ No local config found for quick deployment.',
+        ),
+      );
       process.exit(1);
     }
     console.log(c.cyan(t('quick_start')));
@@ -1254,12 +1343,25 @@ async function main() {
 
   // 1. 若已有本地配置，提供快速通道
   if (savedConfig && savedConfig.workerUrl) {
-    printCard(t('local_record_title'), [
-      t('local_record_url', { url: c.bold(savedConfig.workerUrl) }),
-      t('local_record_index', { index: c.bold(savedConfig.indexName || 'github-stars'), dim: savedConfig.dimensions || 1536 }),
-      t('local_record_token', { token: savedConfig.authToken ? savedConfig.authToken.slice(0, 8) : '(Remote)' }),
-      t('local_record_time', { time: savedConfig.lastDeployedAt ? new Date(savedConfig.lastDeployedAt).toLocaleString() : 'N/A' }),
-    ], 'green');
+    printCard(
+      t('local_record_title'),
+      [
+        t('local_record_url', { url: c.bold(savedConfig.workerUrl) }),
+        t('local_record_index', {
+          index: c.bold(savedConfig.indexName || 'github-stars'),
+          dim: savedConfig.dimensions || 1536,
+        }),
+        t('local_record_token', {
+          token: savedConfig.authToken ? savedConfig.authToken.slice(0, 8) : '(Remote)',
+        }),
+        t('local_record_time', {
+          time: savedConfig.lastDeployedAt
+            ? new Date(savedConfig.lastDeployedAt).toLocaleString()
+            : 'N/A',
+        }),
+      ],
+      'green',
+    );
 
     const mode = await askSelect(
       t('mode_select_prompt'),
@@ -1290,7 +1392,7 @@ async function main() {
           value: 'exit',
         },
       ],
-      0
+      0,
     );
 
     if (mode.value === 'lang') {
@@ -1339,20 +1441,31 @@ async function main() {
   }
 
   // 3. 自动执行老用户远端历史部署探测，避免覆盖老部署！
-  console.log(c.cyan('🔍 ' + (currentLocale === 'zh' ? '正在探测 Cloudflare 账号中是否已存在历史部署...' : 'Probing Cloudflare for existing deployments...')));
+  console.log(
+    c.cyan(
+      '🔍 ' +
+        (currentLocale === 'zh'
+          ? '正在探测 Cloudflare 账号中是否已存在历史部署...'
+          : 'Probing Cloudflare for existing deployments...'),
+    ),
+  );
   const remoteProbe = probeRemoteDeployment();
 
   if (remoteProbe.isExisting) {
     const existingDim = remoteProbe.vec.dimensions || 1536;
     const existingMetric = remoteProbe.vec.metric || 'cosine';
 
-    printCard(t('remote_found_title'), [
-      ...t('remote_claim_desc'),
-      '',
-      `• Worker:      ${c.bold(remoteProbe.defaultWorkerName)}`,
-      `• Vectorize:   ${c.bold(remoteProbe.defaultIndexName)} (${existingDim} dims, ${existingMetric})`,
-      `• AUTH_TOKEN:  ${remoteProbe.secrets.hasAuthToken ? c.green(currentLocale === 'zh' ? '已在云端生效 (保留)' : 'Active remotely (Preserved)') : c.gray('Not detected')}`,
-    ], 'yellow');
+    printCard(
+      t('remote_found_title'),
+      [
+        ...t('remote_claim_desc'),
+        '',
+        `• Worker:      ${c.bold(remoteProbe.defaultWorkerName)}`,
+        `• Vectorize:   ${c.bold(remoteProbe.defaultIndexName)} (${existingDim} dims, ${existingMetric})`,
+        `• AUTH_TOKEN:  ${remoteProbe.secrets.hasAuthToken ? c.green(currentLocale === 'zh' ? '已在云端生效 (保留)' : 'Active remotely (Preserved)') : c.gray('Not detected')}`,
+      ],
+      'yellow',
+    );
 
     const claimAction = await askSelect(
       t('mode_select_prompt'),
@@ -1378,7 +1491,7 @@ async function main() {
           value: 'lang',
         },
       ],
-      0
+      0,
     );
 
     if (claimAction.value === 'lang') {
@@ -1390,7 +1503,7 @@ async function main() {
       console.log('');
       console.log(c.cyan('📌 ' + t('remote_token_claim_prompt')));
       const tokenInput = await askQuestion(t('step_3_title'), savedConfig?.authToken || '');
-      
+
       let finalAuthToken = (tokenInput || '').trim() || savedConfig?.authToken || '';
       let workerUrl = '';
 
@@ -1426,7 +1539,11 @@ async function main() {
       };
       saveLocalConfig(claimedConfig);
 
-      console.log(c.green('\n' + t('remote_claimed_saved', { file: 'cloudflare-worker/.deploy-config.json' })));
+      console.log(
+        c.green(
+          '\n' + t('remote_claimed_saved', { file: 'cloudflare-worker/.deploy-config.json' }),
+        ),
+      );
       showFinalSuccessCard(workerUrl, finalAuthToken, existingDim);
       return;
     }
@@ -1434,14 +1551,17 @@ async function main() {
 
   // 4. 全新部署向导流程
   const vecConfig = await handleVectorizeConfig(savedConfig);
-  const tokenConfig = await handleAuthTokenConfig(savedConfig, Boolean(remoteProbe.secrets?.hasAuthToken));
+  const tokenConfig = await handleAuthTokenConfig(
+    savedConfig,
+    Boolean(remoteProbe.secrets?.hasAuthToken),
+  );
 
   printStep(4, 4, t('step_4_title'));
   syncWranglerToml(vecConfig.indexName);
   if (!tokenConfig.keepRemote) {
     putWranglerSecret(tokenConfig.token);
   }
-  
+
   let workerUrl = deployWorker();
   if (!workerUrl) {
     if (savedConfig?.workerUrl) {
@@ -1474,28 +1594,38 @@ async function main() {
 
 function showFinalSuccessCard(workerUrl, authToken, dimensions) {
   console.log('');
-  console.log(c.green('┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓'));
-  console.log(c.green('┃') + c.bold(`  ${t('final_success_title').padEnd(70).slice(0, 70)}`) + c.green('┃'));
-  console.log(c.green('┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛'));
+  console.log(
+    c.green('┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓'),
+  );
+  console.log(
+    c.green('┃') + c.bold(`  ${t('final_success_title').padEnd(70).slice(0, 70)}`) + c.green('┃'),
+  );
+  console.log(
+    c.green('┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛'),
+  );
   console.log('');
-  
+
   const tokenDisplay = authToken
     ? c.green(c.bold(authToken))
     : c.yellow(t('final_card_token_keep'));
 
-  printCard(t('final_card_title'), [
-    t('final_card_settings_path'),
-    '',
-    t('final_card_url'),
-    `   ${c.cyan(c.bold(workerUrl))}`,
-    '',
-    t('final_card_token'),
-    `   ${tokenDisplay}`,
-    '',
-    t('final_card_dim', { dim: c.bold(dimensions) }),
-    c.gray(t('final_card_saved_tip')),
-    c.gray(t('final_card_next_tip')),
-  ], 'green');
+  printCard(
+    t('final_card_title'),
+    [
+      t('final_card_settings_path'),
+      '',
+      t('final_card_url'),
+      `   ${c.cyan(c.bold(workerUrl))}`,
+      '',
+      t('final_card_token'),
+      `   ${tokenDisplay}`,
+      '',
+      t('final_card_dim', { dim: c.bold(dimensions) }),
+      c.gray(t('final_card_saved_tip')),
+      c.gray(t('final_card_next_tip')),
+    ],
+    'green',
+  );
 
   console.log(c.bold(c.cyan(t('final_next_step') + '\n')));
 }

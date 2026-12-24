@@ -31,9 +31,7 @@ function normalizeDesktopPrefs(raw, fallbackLanguage = DEFAULT_DESKTOP_PREFS.lan
   const source = raw && typeof raw === 'object' ? raw : {};
   return {
     autoLaunch:
-      typeof source.autoLaunch === 'boolean'
-        ? source.autoLaunch
-        : DEFAULT_DESKTOP_PREFS.autoLaunch,
+      typeof source.autoLaunch === 'boolean' ? source.autoLaunch : DEFAULT_DESKTOP_PREFS.autoLaunch,
     closeToTray:
       typeof source.closeToTray === 'boolean'
         ? source.closeToTray

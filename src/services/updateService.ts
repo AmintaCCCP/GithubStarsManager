@@ -40,13 +40,13 @@ export class UpdateCheckError extends Error {
 }
 
 export const isUpdateCheckError = (error: unknown): error is UpdateCheckError =>
-  error instanceof UpdateCheckError
-  || (typeof error === 'object'
-    && error !== null
-    && 'code' in error
-    && ((error as { code?: unknown }).code === 'NETWORK_ERROR'
-      || (error as { code?: unknown }).code === 'HTTP_ERROR'
-      || (error as { code?: unknown }).code === 'PARSE_ERROR'));
+  error instanceof UpdateCheckError ||
+  (typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    ((error as { code?: unknown }).code === 'NETWORK_ERROR' ||
+      (error as { code?: unknown }).code === 'HTTP_ERROR' ||
+      (error as { code?: unknown }).code === 'PARSE_ERROR'));
 
 export class UpdateService {
   private static readonly REPO_URL = VERSION_INFO_URL;
@@ -63,20 +63,28 @@ export class UpdateService {
       try {
         response = await fetch(this.REPO_URL);
       } catch (fetchError) {
-        throw new UpdateCheckError('NETWORK_ERROR', 'Failed to reach update server', { cause: fetchError });
+        throw new UpdateCheckError('NETWORK_ERROR', 'Failed to reach update server', {
+          cause: fetchError,
+        });
       }
 
       if (!response.ok) {
-        throw new UpdateCheckError('HTTP_ERROR', `Update server returned status ${response.status}`, {
-          status: response.status,
-        });
+        throw new UpdateCheckError(
+          'HTTP_ERROR',
+          `Update server returned status ${response.status}`,
+          {
+            status: response.status,
+          },
+        );
       }
 
       let xmlText: string;
       try {
         xmlText = await response.text();
       } catch (readError) {
-        throw new UpdateCheckError('NETWORK_ERROR', 'Failed to read update response', { cause: readError });
+        throw new UpdateCheckError('NETWORK_ERROR', 'Failed to read update response', {
+          cause: readError,
+        });
       }
 
       const versions = this.parseVersionXML(xmlText);
@@ -84,7 +92,7 @@ export class UpdateService {
       if (versions.length === 0) {
         return {
           hasUpdate: false,
-          currentVersion
+          currentVersion,
         };
       }
 
@@ -95,7 +103,7 @@ export class UpdateService {
       return {
         hasUpdate,
         currentVersion,
-        latestVersion: hasUpdate ? latestVersion : undefined
+        latestVersion: hasUpdate ? latestVersion : undefined,
       };
     } catch (error) {
       const typedError = isUpdateCheckError(error)
@@ -119,7 +127,7 @@ export class UpdateService {
     const versions: VersionInfo[] = [];
     const versionNodes = xmlDoc.querySelectorAll('version');
 
-    versionNodes.forEach(versionNode => {
+    versionNodes.forEach((versionNode) => {
       const number = versionNode.querySelector('number')?.textContent?.trim();
       const releaseDate = versionNode.querySelector('releaseDate')?.textContent?.trim();
       const downloadUrl = versionNode.querySelector('downloadUrl')?.textContent?.trim();
@@ -130,7 +138,7 @@ export class UpdateService {
 
       const changelog: string[] = [];
       const changelogItems = versionNode.querySelectorAll('changelog item');
-      changelogItems.forEach(item => {
+      changelogItems.forEach((item) => {
         const text = item.textContent?.trim();
         if (text) {
           changelog.push(text);
@@ -141,7 +149,7 @@ export class UpdateService {
         number,
         releaseDate,
         changelog,
-        downloadUrl
+        downloadUrl,
       });
     });
 

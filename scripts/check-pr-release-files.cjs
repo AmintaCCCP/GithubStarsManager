@@ -115,9 +115,10 @@ function packageVersion(doc) {
 
 function lockfileRootVersions(doc) {
   if (!doc || typeof doc !== 'object') return { version: undefined, packagesRoot: undefined };
-  const packagesRoot = doc.packages && doc.packages[''] && typeof doc.packages[''].version === 'string'
-    ? doc.packages[''].version
-    : undefined;
+  const packagesRoot =
+    doc.packages && doc.packages[''] && typeof doc.packages[''].version === 'string'
+      ? doc.packages[''].version
+      : undefined;
   return {
     version: typeof doc.version === 'string' ? doc.version : undefined,
     packagesRoot,
@@ -151,7 +152,9 @@ function collectViolations(root, base, head) {
     const before = lockfileRootVersions(
       readJson(showFile(root, comparisonBase, filePath), `${comparisonBase}:${filePath}`),
     );
-    const after = lockfileRootVersions(readJson(showFile(root, head, filePath), `${head}:${filePath}`));
+    const after = lockfileRootVersions(
+      readJson(showFile(root, head, filePath), `${head}:${filePath}`),
+    );
     if (before.version !== after.version) {
       violations.push(
         `${filePath}: root version changed (${before.version ?? '(missing)'} → ${after.version ?? '(missing)'}).`,
@@ -176,7 +179,9 @@ function run(argv = process.argv.slice(2), env = process.env, io = console) {
     return 2;
   }
   if (args.help) {
-    io.log('Usage: node scripts/check-pr-release-files.cjs --base <sha-or-ref> [--head HEAD] [--root <dir>]');
+    io.log(
+      'Usage: node scripts/check-pr-release-files.cjs --base <sha-or-ref> [--head HEAD] [--root <dir>]',
+    );
     return 0;
   }
 
@@ -201,7 +206,9 @@ function run(argv = process.argv.slice(2), env = process.env, io = console) {
   }
 
   if (violations.length > 0) {
-    io.error('check-pr-release-files: contributor PRs must not bump the app version or update feed.');
+    io.error(
+      'check-pr-release-files: contributor PRs must not bump the app version or update feed.',
+    );
     for (const violation of violations) io.error(`✖ ${violation}`);
     return 1;
   }

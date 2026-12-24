@@ -45,7 +45,9 @@ vi.mock('../services/aiService', () => ({
 }));
 
 vi.mock('./GistCard', () => ({
-  GistCard: ({ gist }: { gist: Gist }) => <div data-testid={`gist-card-${gist.id}`}>{gist.description}</div>,
+  GistCard: ({ gist }: { gist: Gist }) => (
+    <div data-testid={`gist-card-${gist.id}`}>{gist.description}</div>
+  ),
 }));
 
 vi.mock('./GistDetailModal', () => ({
@@ -88,7 +90,13 @@ const createStoreState = () => {
     isAnalyzed: undefined,
   };
   return {
-    user: { id: 1, login: 'tamina', name: 'Tamina', avatar_url: 'https://github.com/tamina.png', email: null },
+    user: {
+      id: 1,
+      login: 'tamina',
+      name: 'Tamina',
+      avatar_url: 'https://github.com/tamina.png',
+      email: null,
+    },
     githubToken: 'token',
     gists: [sampleGist],
     starredGists: [] as Gist[],
@@ -118,8 +126,9 @@ describe('GistView sort dropdown', () => {
     vi.clearAllMocks();
     storeState = createStoreState();
     mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
-      (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
-    (mockUseAppStore as unknown as { getState: () => typeof storeState }).getState = () => storeState;
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
+    (mockUseAppStore as unknown as { getState: () => typeof storeState }).getState = () =>
+      storeState;
   });
 
   it('renders a left-aligned, unified sort dropdown trigger inside the gist toolbar', () => {
@@ -196,7 +205,10 @@ describe('GistView sort dropdown', () => {
     expect(screen.queryByRole('button', { name: '同步 Gist' })).not.toBeInTheDocument();
     const clearButton = screen.getByRole('button', { name: '清除全部筛选' });
     await user.click(clearButton);
-    expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: '', isAnalyzed: undefined });
+    expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({
+      query: '',
+      isAnalyzed: undefined,
+    });
   });
 
   it('opens and closes the Gist scope help popover via keyboard and close button without group-hover', async () => {
@@ -250,27 +262,31 @@ describe('GistView sort dropdown', () => {
     storeState.language = 'en' as unknown as 'zh';
     storeState.gists = [sampleGist, secondGist];
     storeState.gistSearchResults = [sampleGist, secondGist];
-    storeState.aiConfigs = [{
-      id: 'ai-1',
-      name: 'OpenAI',
-      baseUrl: 'https://api.example.com/v1',
-      apiKey: 'test-key',
-      model: 'gpt-4o-mini',
-    }] as unknown as never[];
+    storeState.aiConfigs = [
+      {
+        id: 'ai-1',
+        name: 'OpenAI',
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'test-key',
+        model: 'gpt-4o-mini',
+      },
+    ] as unknown as never[];
     storeState.activeAIConfig = 'ai-1' as unknown as null;
 
     dialogMocks.confirm.mockResolvedValue(true);
-    dialogMocks.getGistForAnalysis.mockImplementation(async (_id: string, existing: Gist) => existing);
-    dialogMocks.analyzeGist
-      .mockResolvedValueOnce('Summary 1')
-      .mockImplementationOnce((_detail: Gist, _preview: string, signal?: AbortSignal) =>
+    dialogMocks.getGistForAnalysis.mockImplementation(
+      async (_id: string, existing: Gist) => existing,
+    );
+    dialogMocks.analyzeGist.mockResolvedValueOnce('Summary 1').mockImplementationOnce(
+      (_detail: Gist, _preview: string, signal?: AbortSignal) =>
         new Promise<string>((_resolve, reject) => {
           signal?.addEventListener('abort', () => {
             const abortErr = new Error('Aborted');
             abortErr.name = 'AbortError';
             reject(abortErr);
           });
-        }));
+        }),
+    );
 
     render(<GistView />);
 
@@ -278,7 +294,9 @@ describe('GistView sort dropdown', () => {
     await user.click(analyzeButton);
 
     expect(await screen.findByText('1/2 · 50%')).toBeInTheDocument();
-    expect(screen.getByText('Runs in foreground — keep this tab open and awake')).toBeInTheDocument();
+    expect(
+      screen.getByText('Runs in foreground — keep this tab open and awake'),
+    ).toBeInTheDocument();
     const progressBar = screen.getByRole('progressbar');
     expect(progressBar).toHaveAttribute('aria-valuenow', '1');
     expect(progressBar).toHaveAttribute('aria-valuemax', '2');
@@ -319,7 +337,7 @@ describe('GistView loading skeletons and sync guards', () => {
     storeState = createStoreState();
     storeState.language = 'en' as unknown as 'zh';
     mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
-      (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
   });
 
   it('renders TimelineCardSkeletonList instead of empty state while refreshing empty gist list', async () => {
@@ -330,7 +348,12 @@ describe('GistView loading skeletons and sync guards', () => {
     let resolveGists!: (value: Gist[]) => void;
     const githubApiFactory = await import('../services/githubApiFactory');
     const spy = vi.spyOn(githubApiFactory, 'createGitHubApiService').mockReturnValue({
-      getAllGists: vi.fn(() => new Promise<Gist[]>(resolve => { resolveGists = resolve; })),
+      getAllGists: vi.fn(
+        () =>
+          new Promise<Gist[]>((resolve) => {
+            resolveGists = resolve;
+          }),
+      ),
       getAllStarredGists: vi.fn().mockResolvedValue([]),
       getGistForAnalysis: dialogMocks.getGistForAnalysis,
       getGistContentPreview: dialogMocks.getGistContentPreview,
@@ -338,12 +361,16 @@ describe('GistView loading skeletons and sync guards', () => {
 
     const { container } = render(<GistView />);
 
-    expect(screen.getByText('No gists yet. Sync to fetch data, or create a new gist.')).toBeInTheDocument();
+    expect(
+      screen.getByText('No gists yet. Sync to fetch data, or create a new gist.'),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Sync Gists' }));
 
     expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).not.toBeNull();
-    expect(screen.queryByText('No gists yet. Sync to fetch data, or create a new gist.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('No gists yet. Sync to fetch data, or create a new gist.'),
+    ).not.toBeInTheDocument();
 
     resolveGists([]);
     await screen.findByText('No gists yet. Sync to fetch data, or create a new gist.');
@@ -356,7 +383,12 @@ describe('GistView loading skeletons and sync guards', () => {
     let resolveGists!: (value: Gist[]) => void;
     const githubApiFactory = await import('../services/githubApiFactory');
     const spy = vi.spyOn(githubApiFactory, 'createGitHubApiService').mockReturnValue({
-      getAllGists: vi.fn(() => new Promise<Gist[]>(resolve => { resolveGists = resolve; })),
+      getAllGists: vi.fn(
+        () =>
+          new Promise<Gist[]>((resolve) => {
+            resolveGists = resolve;
+          }),
+      ),
       getAllStarredGists: vi.fn().mockResolvedValue([]),
       getGistForAnalysis: dialogMocks.getGistForAnalysis,
       getGistContentPreview: dialogMocks.getGistContentPreview,
@@ -377,13 +409,17 @@ describe('GistView loading skeletons and sync guards', () => {
   it('renders a single compact sidebar title without redundant app-side-eyebrow', () => {
     const { container } = render(<GistView />);
 
-    const sidebarHead = container.querySelector('[data-context-sidebar="gists"] .context-sidebar-head');
+    const sidebarHead = container.querySelector(
+      '[data-context-sidebar="gists"] .context-sidebar-head',
+    );
     expect(sidebarHead).not.toBeNull();
     expect(sidebarHead).toHaveClass('min-h-[44px]!', 'px-4!', 'pt-3!', 'pb-1.5!');
     expect(sidebarHead?.querySelector('.app-side-eyebrow')).toBeNull();
 
     const heading = sidebarHead?.querySelector('h2.app-side-title');
     expect(heading).toHaveTextContent('Gist library');
-    expect(sidebarHead?.querySelector('button[aria-label="Gist access requires the gist scope"]')).not.toBeNull();
+    expect(
+      sidebarHead?.querySelector('button[aria-label="Gist access requires the gist scope"]'),
+    ).not.toBeNull();
   });
 });

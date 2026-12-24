@@ -12,17 +12,44 @@
 
 // Union of the sensitive field names from the renderer and backend copies.
 const SENSITIVE_FIELD_NAMES = new Set([
-  'apiKey', 'api_key', 'api_key_encrypted', 'password', 'password_encrypted',
-  'secret', 'token', 'githubToken', 'accessToken', 'authorization',
-  'x-api-key', 'credentials', 'passwd', 'pwd', 'backendApiSecret',
-  'mcp_token', 'mcpToken', 'authToken', 'auth_token', 'auth_token_encrypted', 'ct0',
+  'apiKey',
+  'api_key',
+  'api_key_encrypted',
+  'password',
+  'password_encrypted',
+  'secret',
+  'token',
+  'githubToken',
+  'accessToken',
+  'authorization',
+  'x-api-key',
+  'credentials',
+  'passwd',
+  'pwd',
+  'backendApiSecret',
+  'mcp_token',
+  'mcpToken',
+  'authToken',
+  'auth_token',
+  'auth_token_encrypted',
+  'ct0',
 ]);
 
 // Header names whose values are always dropped entirely (cookie values are
 // full credentials; the sanitizer keeps key names but never cookie payloads).
 const DROPPED_HEADER_VALUES = new Set(['cookie', 'set-cookie']);
 
-const SENSITIVE_URL_PARAMS = ['key', 'api_key', 'apikey', 'token', 'access_token', 'secret', 'client_secret', 'password', 'auth'];
+const SENSITIVE_URL_PARAMS = [
+  'key',
+  'api_key',
+  'apikey',
+  'token',
+  'access_token',
+  'secret',
+  'client_secret',
+  'password',
+  'auth',
+];
 
 const GITHUB_TOKEN_RE = /^ghp_[a-zA-Z0-9]{36}$/;
 const GENERIC_SECRET_RE = /^[a-zA-Z0-9+/=_-]{20,}$/;
@@ -73,7 +100,8 @@ function sanitizeString(value) {
   if (looksLikeSecret(value)) return maskSecret(value);
   if (EMAIL_RE.test(value)) return maskEmail(value);
   if (value.startsWith('http://') || value.startsWith('https://')) return redactUrl(value);
-  if (value.startsWith('Bearer ') || value.startsWith('bearer ')) return value.slice(0, 7) + maskSecret(value.slice(7));
+  if (value.startsWith('Bearer ') || value.startsWith('bearer '))
+    return value.slice(0, 7) + maskSecret(value.slice(7));
   if (value.startsWith('Basic ') || value.startsWith('basic ')) return value.slice(0, 6) + '***';
   return value;
 }
@@ -112,7 +140,11 @@ function sanitizeObject(obj, seen) {
       result[key] = typeof value === 'string' ? maskSecret(value) : '****';
       continue;
     }
-    if (typeof value === 'object' && value !== null && (lowerKey === 'headers' || lowerKey === 'header')) {
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      (lowerKey === 'headers' || lowerKey === 'header')
+    ) {
       result[key] = sanitizeHeaders(value, seen);
       continue;
     }
@@ -130,7 +162,9 @@ function sanitizeForLog(input, seen = new Set()) {
   if (input === null || input === undefined) return input;
   if (typeof input === 'string') {
     const sanitized = sanitizeString(input);
-    return sanitized.length > MAX_STRING_LENGTH ? sanitized.slice(0, MAX_STRING_LENGTH) + '…[truncated]' : sanitized;
+    return sanitized.length > MAX_STRING_LENGTH
+      ? sanitized.slice(0, MAX_STRING_LENGTH) + '…[truncated]'
+      : sanitized;
   }
   if (typeof input === 'number' || typeof input === 'boolean') return input;
   if (typeof input === 'object') {
@@ -179,7 +213,9 @@ function sanitizeError(err) {
   return {
     name: err.name,
     message: redactInline(sanitizeString(err.message)),
-    stack: err.stack ? redactInline(sanitizeString(err.stack)).slice(0, MAX_STACK_LENGTH) : undefined,
+    stack: err.stack
+      ? redactInline(sanitizeString(err.stack)).slice(0, MAX_STACK_LENGTH)
+      : undefined,
   };
 }
 

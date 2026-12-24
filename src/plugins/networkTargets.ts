@@ -57,7 +57,10 @@ export function isAllowedNetworkTarget(input: unknown): boolean {
   if (!GITHUB_OWNER_RE.test(owner) || !GITHUB_REPO_RE.test(repo)) return false;
   const templateMatches = NETWORK_ALLOWED_REPO_PATHS.some((template) => {
     const templateTail = template.split('/').filter(Boolean).slice(3);
-    return templateTail.length === tail.length && templateTail.every((part, index) => part === tail[index]);
+    return (
+      templateTail.length === tail.length &&
+      templateTail.every((part, index) => part === tail[index])
+    );
   });
   if (!templateMatches) return false;
   // 与主进程一致：query 仅允许 per_page / page（1–100 的整数）与 pulls 的 state。
@@ -65,8 +68,18 @@ export function isAllowedNetworkTarget(input: unknown): boolean {
   if (!args.query || typeof args.query !== 'object' || Array.isArray(args.query)) return false;
   const query = args.query as Record<string, unknown>;
   if (Object.keys(query).some((key) => !NETWORK_QUERY_KEYS.has(key))) return false;
-  if ('per_page' in query && (!Number.isInteger(query.per_page) || (query.per_page as number) < 1 || (query.per_page as number) > 100)) return false;
-  if ('page' in query && (!Number.isInteger(query.page) || (query.page as number) < 1 || (query.page as number) > 100)) return false;
+  if (
+    'per_page' in query &&
+    (!Number.isInteger(query.per_page) ||
+      (query.per_page as number) < 1 ||
+      (query.per_page as number) > 100)
+  )
+    return false;
+  if (
+    'page' in query &&
+    (!Number.isInteger(query.page) || (query.page as number) < 1 || (query.page as number) > 100)
+  )
+    return false;
   if ('state' in query && !['open', 'closed', 'all'].includes(query.state as string)) return false;
   return true;
 }

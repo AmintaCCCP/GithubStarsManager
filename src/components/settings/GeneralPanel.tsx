@@ -1,6 +1,16 @@
 import { TranslateFn } from '../../i18n/useT';
 import React, { useState } from 'react';
-import { ArrowRight, ExternalLink, EyeOff, Key, Mail, Monitor, Package, PanelBottomClose, RefreshCw } from 'lucide-react';
+import {
+  ArrowRight,
+  ExternalLink,
+  EyeOff,
+  Key,
+  Mail,
+  Monitor,
+  Package,
+  PanelBottomClose,
+  RefreshCw,
+} from 'lucide-react';
 import { Github, Twitter } from '../ui/brand-icons';
 import { UpdateChecker } from '../UpdateChecker';
 import { useAppStore } from '../../store/useAppStore';
@@ -13,7 +23,10 @@ import { FormField } from '../ui/form-field';
 import { Input } from '../ui/input';
 import { Switch } from '../ui/switch';
 import { useDesktopActions } from '../../features/settings/hooks/useDesktopActions';
-import { useGitHubTokenActions, type GitHubTokenField } from '../../features/settings/hooks/useGitHubTokenActions';
+import {
+  useGitHubTokenActions,
+  type GitHubTokenField,
+} from '../../features/settings/hooks/useGitHubTokenActions';
 import { useFormValidation } from '../../hooks/useFormValidation';
 import { GitHubTokenPermissions } from '../GitHubTokenPermissions';
 import {
@@ -30,11 +43,13 @@ interface GeneralPanelProps {
 }
 
 export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
-  const { user, autoUpdateCheckEnabled, setAutoUpdateCheckEnabled } = useAppStore(useShallow((state) => ({
-    user: state.user,
-    autoUpdateCheckEnabled: state.autoUpdateCheckEnabled,
-    setAutoUpdateCheckEnabled: state.setAutoUpdateCheckEnabled,
-  })));
+  const { user, autoUpdateCheckEnabled, setAutoUpdateCheckEnabled } = useAppStore(
+    useShallow((state) => ({
+      user: state.user,
+      autoUpdateCheckEnabled: state.autoUpdateCheckEnabled,
+      setAutoUpdateCheckEnabled: state.setAutoUpdateCheckEnabled,
+    })),
+  );
   const desktop = useDesktopActions();
   const githubToken = useGitHubTokenActions();
   const tokenValidation = useFormValidation<GitHubTokenField>();
@@ -80,7 +95,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
 
       <SettingsSection
         title={t('generalPanel.github-token')}
-        actions={(
+        actions={
           <Button
             type="button"
             variant="ghost"
@@ -91,7 +106,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
             <span>{t('generalPanel.token-permission-guide')}</span>
             <ArrowRight className="size-3.5" />
           </Button>
-        )}
+        }
       >
         <SettingsCard>
           <div className="flex flex-col gap-3 px-3.5 py-3">
@@ -138,10 +153,14 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                     type="button"
                     variant="primary"
                     size="lg"
-                    onClick={() => { void handleUpdateToken(); }}
+                    onClick={() => {
+                      void handleUpdateToken();
+                    }}
                     disabled={githubToken.isSaving}
                   >
-                    {githubToken.isSaving ? t('generalPanel.updating') : t('generalPanel.update-token')}
+                    {githubToken.isSaving
+                      ? t('generalPanel.updating')
+                      : t('generalPanel.update-token')}
                   </Button>
                 </div>
               )}
@@ -171,7 +190,9 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 aria-label={t('generalPanel.launch-at-startup')}
                 checked={desktop.prefs.autoLaunch}
                 disabled={desktop.loading || desktop.saving}
-                onCheckedChange={(checked) => { void desktop.toggleAutoLaunch(checked); }}
+                onCheckedChange={(checked) => {
+                  void desktop.toggleAutoLaunch(checked);
+                }}
               />
             </SettingsRow>
             <SettingsDivider />
@@ -184,7 +205,9 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 aria-label={t('generalPanel.minimize-to-tray-on-close')}
                 checked={desktop.prefs.closeToTray}
                 disabled={desktop.loading || desktop.saving}
-                onCheckedChange={(checked) => { void desktop.toggleCloseToTray(checked); }}
+                onCheckedChange={(checked) => {
+                  void desktop.toggleCloseToTray(checked);
+                }}
               />
             </SettingsRow>
             <SettingsDivider />
@@ -197,7 +220,9 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 aria-label={t('generalPanel.hide-to-tray-on-minimize')}
                 checked={desktop.prefs.minimizeToTray}
                 disabled={desktop.loading || desktop.saving}
-                onCheckedChange={(checked) => { void desktop.toggleMinimizeToTray(checked); }}
+                onCheckedChange={(checked) => {
+                  void desktop.toggleMinimizeToTray(checked);
+                }}
               />
             </SettingsRow>
           </SettingsCard>
@@ -224,7 +249,11 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 variant="outline"
                 size="md"
                 onClick={() => {
-                  const newWindow = window.open('https://x.com/GoodMan_Lee', '_blank', 'noopener,noreferrer');
+                  const newWindow = window.open(
+                    'https://x.com/GoodMan_Lee',
+                    '_blank',
+                    'noopener,noreferrer',
+                  );
                   if (newWindow) newWindow.opener = null;
                 }}
               >

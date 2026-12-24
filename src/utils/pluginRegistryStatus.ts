@@ -4,13 +4,15 @@ const compareNumericIdentifiers = (left: string, right: string): number => {
   const a = left.replace(/^0+(?=\d)/, '');
   const b = right.replace(/^0+(?=\d)/, '');
   if (a.length !== b.length) return a.length > b.length ? 1 : -1;
-  return a === b ? 0 : (a > b ? 1 : -1);
+  return a === b ? 0 : a > b ? 1 : -1;
 };
 
 /** 语义化版本比较；无法解析时返回 NaN，调用者须单独处理。 */
 export const comparePluginVersions = (left: string, right: string): number => {
   const parse = (value: string) => {
-    const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(value).trim());
+    const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
+      String(value).trim(),
+    );
     return match ? { numbers: [match[1], match[2], match[3]], prerelease: match[4] ?? null } : null;
   };
   const a = parse(left);
@@ -49,17 +51,22 @@ const REMOVAL_ACTION_PRIORITY: Record<PluginRemovalEntry['action'], number> = {
   block: 1,
 };
 
-const findRemoval = (removed: PluginRemovalEntry[], pluginId: string, version: string): PluginRemovalEntry | null => (
+const findRemoval = (
+  removed: PluginRemovalEntry[],
+  pluginId: string,
+  version: string,
+): PluginRemovalEntry | null =>
   removed
-    .filter((candidate) => (
-      candidate.id === pluginId
-      && (candidate.versions.length === 0 || candidate.versions.includes(version))
-    ))
-    .sort((left, right) => (
-      REMOVAL_ACTION_PRIORITY[right.action] - REMOVAL_ACTION_PRIORITY[left.action]
-      || right.date.localeCompare(left.date)
-    ))[0] ?? null
-);
+    .filter(
+      (candidate) =>
+        candidate.id === pluginId &&
+        (candidate.versions.length === 0 || candidate.versions.includes(version)),
+    )
+    .sort(
+      (left, right) =>
+        REMOVAL_ACTION_PRIORITY[right.action] - REMOVAL_ACTION_PRIORITY[left.action] ||
+        right.date.localeCompare(left.date),
+    )[0] ?? null;
 
 /**
  * 在撤销/拉黑表里找匹配 (pluginId, version) 的记录；多条命中时 revoke 优先、

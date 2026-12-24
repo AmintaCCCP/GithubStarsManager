@@ -21,38 +21,50 @@ export function installGlobalErrorHandlers(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
 
-  window.addEventListener('error', (event) => {
-    try {
-      // Resource-load failures (img/script/link) dispatch a plain Event whose
-      // target is the element; script errors carry a message and no target.
-      const errEvent = event as ErrorEvent;
-      const target = (event as Event).target as { tagName?: string; src?: string; href?: string } | null;
-      if (typeof errEvent.message === 'string' && errEvent.message && !target?.tagName) {
-        // sanitizeError keeps the full stack AND inline-redacts it (Bearer /
-        // token / email shapes embedded mid-line that the generic sanitizer's
-        // whole-value string rules cannot see), capping it like other errors.
-        const { stack } = sanitizeError(errEvent.error);
-        logger.error('ui.global', 'Uncaught script error', {
-          message: errEvent.message,
-          source: errEvent.filename || undefined,
-          line: errEvent.lineno || undefined,
-          column: errEvent.colno || undefined,
-          ...(stack ? { stack } : {}),
-        });
-        return;
+  window.addEventListener(
+    'error',
+    (event) => {
+      try {
+        // Resource-load failures (img/script/link) dispatch a plain Event whose
+        // target is the element; script errors carry a message and no target.
+        const errEvent = event as ErrorEvent;
+        const target = (event as Event).target as {
+          tagName?: string;
+          src?: string;
+          href?: string;
+        } | null;
+        if (typeof errEvent.message === 'string' && errEvent.message && !target?.tagName) {
+          // sanitizeError keeps the full stack AND inline-redacts it (Bearer /
+          // token / email shapes embedded mid-line that the generic sanitizer's
+          // whole-value string rules cannot see), capping it like other errors.
+          const { stack } = sanitizeError(errEvent.error);
+          logger.error('ui.global', 'Uncaught script error', {
+            message: errEvent.message,
+            source: errEvent.filename || undefined,
+            line: errEvent.lineno || undefined,
+            column: errEvent.colno || undefined,
+            ...(stack ? { stack } : {}),
+          });
+          return;
+        }
+        if (target && typeof target.tagName === 'string') {
+          logger.error('ui.global', `Resource failed to load: ${target.tagName.toLowerCase()}`, {
+            tag: target.tagName.toLowerCase(),
+            url: target.src || target.href || undefined,
+          });
+        }
+      } catch {
+        /* handler must never throw */
       }
-      if (target && typeof target.tagName === 'string') {
-        logger.error('ui.global', `Resource failed to load: ${target.tagName.toLowerCase()}`, {
-          tag: target.tagName.toLowerCase(),
-          url: target.src || target.href || undefined,
-        });
-      }
-    } catch { /* handler must never throw */ }
-  }, true);
+    },
+    true,
+  );
 
   window.addEventListener('unhandledrejection', (event) => {
     try {
       logger.errorFromError('ui.global', 'Unhandled promise rejection', event.reason);
-    } catch { /* handler must never throw */ }
+    } catch {
+      /* handler must never throw */
+    }
   });
 }

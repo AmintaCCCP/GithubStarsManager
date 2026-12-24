@@ -36,13 +36,27 @@ test('rejects invalid keys, non-JSON values, and oversized values', async (t) =>
   const storage = createPluginStorage({ dataRoot: root, pluginId: 'com.example.quota' });
 
   await assert.rejects(() => storage.set('', true), { code: 'PLUGIN_STORAGE_KEY_INVALID' });
-  await assert.rejects(() => storage.set('__proto__', { polluted: true }), { code: 'PLUGIN_STORAGE_KEY_INVALID' });
-  await assert.rejects(() => storage.set('constructor', true), { code: 'PLUGIN_STORAGE_KEY_INVALID' });
-  await assert.rejects(() => storage.set('undef', undefined), { code: 'PLUGIN_STORAGE_VALUE_INVALID' });
+  await assert.rejects(() => storage.set('__proto__', { polluted: true }), {
+    code: 'PLUGIN_STORAGE_KEY_INVALID',
+  });
+  await assert.rejects(() => storage.set('constructor', true), {
+    code: 'PLUGIN_STORAGE_KEY_INVALID',
+  });
+  await assert.rejects(() => storage.set('undef', undefined), {
+    code: 'PLUGIN_STORAGE_VALUE_INVALID',
+  });
   await assert.rejects(() => storage.set('fn', () => {}), { code: 'PLUGIN_STORAGE_VALUE_INVALID' });
   await assert.rejects(
-    () => storage.set('cyclic', (() => { const value = {}; value.self = value; return value; })()),
-    { code: 'PLUGIN_STORAGE_VALUE_INVALID' }
+    () =>
+      storage.set(
+        'cyclic',
+        (() => {
+          const value = {};
+          value.self = value;
+          return value;
+        })(),
+      ),
+    { code: 'PLUGIN_STORAGE_VALUE_INVALID' },
   );
   await assert.rejects(() => storage.set('large', 'x'.repeat(MAX_STORAGE_VALUE_BYTES + 1)), {
     code: 'PLUGIN_STORAGE_VALUE_TOO_LARGE',
@@ -59,7 +73,7 @@ test('round-trips own properties without inheriting Object.prototype keys', asyn
   assert.equal(await storage.get('toString'), 'own-value');
   assert.equal(
     await createPluginStorage({ dataRoot: root, pluginId: 'com.example.proto' }).get('toString'),
-    'own-value'
+    'own-value',
   );
 });
 
@@ -96,7 +110,9 @@ test('deduplicates concurrent initial loads with a single async readFile call', 
     if (args[0] === dataPath) readCount += 1;
     return originalReadFile.apply(this, args);
   };
-  t.after(() => { fs.promises.readFile = originalReadFile; });
+  t.after(() => {
+    fs.promises.readFile = originalReadFile;
+  });
 
   const storage = createPluginStorage({ dataRoot: root, pluginId: 'com.example.dedup' });
   const [a, b, c] = await Promise.all([
@@ -123,7 +139,9 @@ test('preserves concurrent set ordering and coalesces queued disk writes', async
     if (args[1] === dataPath) renameCount += 1;
     return originalRename.apply(this, args);
   };
-  t.after(() => { fs.promises.rename = originalRename; });
+  t.after(() => {
+    fs.promises.rename = originalRename;
+  });
 
   const operations = [];
   for (let i = 1; i <= 25; i += 1) {
@@ -199,7 +217,9 @@ test('rolls back in-memory mutations when the disk write fails', async (t) => {
     }
     return originalRename.apply(this, arguments);
   };
-  t.after(() => { fs.promises.rename = originalRename; });
+  t.after(() => {
+    fs.promises.rename = originalRename;
+  });
 
   await assert.rejects(() => storage.set('settings', { mode: 'new' }), { code: 'ENOSPC' });
   assert.deepEqual(await storage.get('settings'), { mode: 'old' });

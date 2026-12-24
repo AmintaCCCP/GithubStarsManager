@@ -22,26 +22,28 @@ const Select = ({
     }
   }, [isViewActive, isControlled, uncontrolledOpen]);
 
-  const handleOpenChange = React.useCallback((nextOpen: boolean) => {
-    if (!isViewActive && nextOpen) return;
-    if (!isControlled) {
-      setUncontrolledOpen(nextOpen);
-    }
-    onOpenChange?.(nextOpen);
-  }, [isViewActive, isControlled, onOpenChange]);
-
-  return (
-    <SelectPrimitive.Root
-      open={effectiveOpen}
-      onOpenChange={handleOpenChange}
-      {...props}
-    />
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (!isViewActive && nextOpen) return;
+      if (!isControlled) {
+        setUncontrolledOpen(nextOpen);
+      }
+      onOpenChange?.(nextOpen);
+    },
+    [isViewActive, isControlled, onOpenChange],
   );
+
+  return <SelectPrimitive.Root open={effectiveOpen} onOpenChange={handleOpenChange} {...props} />;
 };
 Select.displayName = SelectPrimitive.Root.displayName;
 const SelectValue = SelectPrimitive.Value;
 
-const SelectTrigger = ({ className, children, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) => (
+const SelectTrigger = ({
+  className,
+  children,
+  ref,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Trigger>) => (
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
@@ -58,15 +60,31 @@ const SelectTrigger = ({ className, children, ref, ...props }: React.ComponentPr
 );
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
 
-const SelectScrollUpButton = ({ className, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.ScrollUpButton>) => (
-  <SelectPrimitive.ScrollUpButton ref={ref} className={cn('flex cursor-default items-center justify-center py-1 text-tertiary', className)} {...props}>
+const SelectScrollUpButton = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.ScrollUpButton>) => (
+  <SelectPrimitive.ScrollUpButton
+    ref={ref}
+    className={cn('flex cursor-default items-center justify-center py-1 text-tertiary', className)}
+    {...props}
+  >
     <ChevronUp className="size-3.5" />
   </SelectPrimitive.ScrollUpButton>
 );
 SelectScrollUpButton.displayName = SelectPrimitive.ScrollUpButton.displayName;
 
-const SelectScrollDownButton = ({ className, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.ScrollDownButton>) => (
-  <SelectPrimitive.ScrollDownButton ref={ref} className={cn('flex cursor-default items-center justify-center py-1 text-tertiary', className)} {...props}>
+const SelectScrollDownButton = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.ScrollDownButton>) => (
+  <SelectPrimitive.ScrollDownButton
+    ref={ref}
+    className={cn('flex cursor-default items-center justify-center py-1 text-tertiary', className)}
+    {...props}
+  >
     <ChevronDown className="size-3.5" />
   </SelectPrimitive.ScrollDownButton>
 );
@@ -86,7 +104,9 @@ const SelectContent = ({
     isViewActiveRef.current = isViewActive;
   }, [isViewActive]);
 
-  const handleCloseAutoFocus: React.ComponentProps<typeof SelectPrimitive.Content>['onCloseAutoFocus'] = (event) => {
+  const handleCloseAutoFocus: React.ComponentProps<
+    typeof SelectPrimitive.Content
+  >['onCloseAutoFocus'] = (event) => {
     if (!isViewActiveRef.current) {
       event.preventDefault();
       return;
@@ -100,7 +120,8 @@ const SelectContent = ({
         ref={ref}
         className={cn(
           'popover-styled motion-popover relative z-dropdown max-h-96 min-w-[8rem] overflow-hidden rounded-lg bg-floating text-foreground shadow-elev-2',
-          position === 'popper' && 'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1',
+          position === 'popper' &&
+            'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1',
           className,
         )}
         position={position}
@@ -108,7 +129,13 @@ const SelectContent = ({
         {...props}
       >
         <SelectScrollUpButton />
-        <SelectPrimitive.Viewport className={cn('p-1', position === 'popper' && 'h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width)')}>
+        <SelectPrimitive.Viewport
+          className={cn(
+            'p-1',
+            position === 'popper' &&
+              'h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width)',
+          )}
+        >
           {children}
         </SelectPrimitive.Viewport>
         <SelectScrollDownButton />
@@ -118,7 +145,12 @@ const SelectContent = ({
 };
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
-const SelectItem = ({ className, children, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) => (
+const SelectItem = ({
+  className,
+  children,
+  ref,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Item>) => (
   <SelectPrimitive.Item
     ref={ref}
     className={cn(

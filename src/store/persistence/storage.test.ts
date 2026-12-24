@@ -11,7 +11,11 @@ import {
 import { appPersistenceOptions } from './options';
 import { createInitialState } from '../initialState';
 import { logger } from '../../services/logger';
-import { flushPendingPersistSnapshot, __resetLargeShardWarnStateForTest, __setPersistTimingsForTest } from './storage';
+import {
+  flushPendingPersistSnapshot,
+  __resetLargeShardWarnStateForTest,
+  __setPersistTimingsForTest,
+} from './storage';
 import { debouncedPersistStorage, removePersistedSnapshot } from './storage';
 import { normalizeAccountWorkspaces } from '../helpers/accountWorkspace';
 import {
@@ -67,7 +71,8 @@ vi.mock('../../services/indexedDbStorage', async (importOriginal) => {
     ...actual,
     // 真实签名是 (name, entries)——转发参数必须一一对应，否则会静默改写调用语义。
     setStorageEntries: vi.fn((name: string, entries: ReadonlyArray<readonly [string, string]>) =>
-      commitGate.wrap(() => actual.setStorageEntries(name, entries))),
+      commitGate.wrap(() => actual.setStorageEntries(name, entries)),
+    ),
   };
 });
 
@@ -105,7 +110,11 @@ const buildState = (): Record<string, unknown> => ({
       releaseSubscriptions: [1],
       hiddenDefaultCategoryIds: ['cat-b'],
       selectedGistCategory: 'all',
-      releaseSourceSettings: { enabledSourceIds: ['starred-release-subscription'], watchCustomReleaseRepos: [], customReleaseRepos: [] },
+      releaseSourceSettings: {
+        enabledSourceIds: ['starred-release-subscription'],
+        watchCustomReleaseRepos: [],
+        customReleaseRepos: [],
+      },
       defaultCategoryOverrides: {},
       categoryListIdMap: {},
       syncMode: 'stars',
@@ -125,11 +134,17 @@ const buildState = (): Record<string, unknown> => ({
 
 const readRaw = async (key: string): Promise<string | null> => indexedDBStorage.getItem(key);
 const readStrict = async (key: string): Promise<string | null> => getStorageItemStrict(KEY, key);
-const readMeta = async (): Promise<{ savedAt: string; version: number; shards: string[] } | null> => {
+const readMeta = async (): Promise<{
+  savedAt: string;
+  version: number;
+  shards: string[];
+} | null> => {
   const raw = await readRaw(metaKeyFor(KEY));
   return raw ? JSON.parse(raw) : null;
 };
-const readShardState = async (shard: Parameters<typeof shardKeyFor>[1]): Promise<Record<string, unknown>> => {
+const readShardState = async (
+  shard: Parameters<typeof shardKeyFor>[1],
+): Promise<Record<string, unknown>> => {
   const raw = await readRaw(shardKeyFor(KEY, shard));
   expect(raw).not.toBeNull();
   return JSON.parse(raw as string).state as Record<string, unknown>;
@@ -140,7 +155,10 @@ const markShardsOnDisk = async (): Promise<void> => {
   for (const shard of PERSISTENCE_SHARD_NAMES) {
     const rawJson = await readRaw(shardKeyFor(KEY, shard));
     if (rawJson) {
-      await indexedDBStorage.setItem(shardKeyFor(KEY, shard), JSON.stringify(JSON.parse(rawJson), null, 2));
+      await indexedDBStorage.setItem(
+        shardKeyFor(KEY, shard),
+        JSON.stringify(JSON.parse(rawJson), null, 2),
+      );
     }
   }
 };
@@ -190,7 +208,9 @@ describe('persistence shard layout', () => {
     const persistedKeys = Object.keys(partialize(createInitialState() as never));
     expect(persistedKeys.length).toBeGreaterThan(0);
 
-    const covered = PERSISTENCE_SHARD_NAMES.flatMap((shard) => [...PERSISTENCE_SHARD_FIELDS[shard]]);
+    const covered = PERSISTENCE_SHARD_NAMES.flatMap((shard) => [
+      ...PERSISTENCE_SHARD_FIELDS[shard],
+    ]);
     expect(new Set(covered).size).toBe(covered.length);
     for (const key of persistedKeys) {
       expect(covered, `persisted key "${key}" must be assigned to a shard`).toContain(key);
@@ -203,10 +223,15 @@ describe('persistence shard layout', () => {
     const normalized = normalizeAccountWorkspaces({ '1': {} })['1'];
     const covered = new Set<string>([...WORKSPACE_REFERENCE_FIELDS, ...WORKSPACE_VALUE_FIELDS]);
     for (const field of Object.keys(normalized)) {
-      expect(covered.has(field), `workspace field "${field}" must be in a comparison list`).toBe(true);
+      expect(covered.has(field), `workspace field "${field}" must be in a comparison list`).toBe(
+        true,
+      );
     }
     for (const field of covered) {
-      expect(field in normalized, `comparison list field "${field}" must exist on the workspace`).toBe(true);
+      expect(
+        field in normalized,
+        `comparison list field "${field}" must exist on the workspace`,
+      ).toBe(true);
     }
   });
 });
@@ -237,7 +262,10 @@ describe('persistence shard dirty detection', () => {
     const baseline = viewsOf(state);
     const normalized = normalizeAccountWorkspaces(state.accountWorkspaces);
 
-    const untouched = findDirtyShards(viewsOf({ ...state, accountWorkspaces: normalized }), baseline);
+    const untouched = findDirtyShards(
+      viewsOf({ ...state, accountWorkspaces: normalized }),
+      baseline,
+    );
     expect(untouched).toEqual([]);
 
     // 真实变更（logout 快照替换了重数组引用）必须判脏
@@ -247,8 +275,9 @@ describe('persistence shard dirty detection', () => {
         repositories: [{ id: 2, name: 'repo-two' }],
       },
     };
-    expect(findDirtyShards(viewsOf({ ...state, accountWorkspaces: changedWorkspaces }), baseline))
-      .toEqual(['accountWorkspaces']);
+    expect(
+      findDirtyShards(viewsOf({ ...state, accountWorkspaces: changedWorkspaces }), baseline),
+    ).toEqual(['accountWorkspaces']);
   });
 
   it('keeps trendingSnapshots reference when normalization is content-equal', () => {
@@ -272,7 +301,9 @@ describe('persistence shard dirty detection', () => {
     expect(findDirtyShards(viewsOf(second as Record<string, unknown>), baseline)).toEqual([]);
 
     const changed = appPersistenceOptions.partialize!({ ...state, themeMode: 'light' } as never);
-    expect(findDirtyShards(viewsOf(changed as Record<string, unknown>), baseline)).toEqual(['core']);
+    expect(findDirtyShards(viewsOf(changed as Record<string, unknown>), baseline)).toEqual([
+      'core',
+    ]);
   });
 });
 
@@ -311,11 +342,17 @@ describe('sharded persist storage', () => {
   it('skips the write entirely when two real partialize calls produce equal content', async () => {
     // 生产路径中 partialize 每次都重建小对象，只有 core 按内容判脏才能跳过。
     const state = buildState();
-    debouncedPersistStorage.setItem(KEY, { state: appPersistenceOptions.partialize!(state as never) as Record<string, unknown>, version: 16 });
+    debouncedPersistStorage.setItem(KEY, {
+      state: appPersistenceOptions.partialize!(state as never) as Record<string, unknown>,
+      version: 16,
+    });
     await flushPendingPersistSnapshot();
     const savedAtAfterFirstWrite = (await readMeta())?.savedAt;
 
-    debouncedPersistStorage.setItem(KEY, { state: appPersistenceOptions.partialize!(state as never) as Record<string, unknown>, version: 16 });
+    debouncedPersistStorage.setItem(KEY, {
+      state: appPersistenceOptions.partialize!(state as never) as Record<string, unknown>,
+      version: 16,
+    });
     await flushPendingPersistSnapshot();
     expect((await readMeta())?.savedAt).toBe(savedAtAfterFirstWrite);
   });
@@ -345,7 +382,9 @@ describe('sharded persist storage', () => {
     await flushPendingPersistSnapshot();
 
     debouncedPersistStorage.setItem(KEY, { state: { ...state, language: 'en' }, version: 16 });
-    vi.mocked(setStorageEntries).mockImplementationOnce(() => Promise.reject(new Error('disk full')));
+    vi.mocked(setStorageEntries).mockImplementationOnce(() =>
+      Promise.reject(new Error('disk full')),
+    );
     await expect(flushPendingPersistSnapshot(true)).rejects.toThrow('disk full');
 
     // A failed commit does not advance the dirty cache, so a plain flush retries.
@@ -373,13 +412,22 @@ describe('sharded persist storage', () => {
     // 契约：水合 → merge → partialize 的启动序列不得重写任何重数据分片
     //（accountWorkspaces/trendingSnapshots 的规整化引用保留 + lastSync 归 core）。
     const seedState = appPersistenceOptions.partialize!(buildState() as never);
-    debouncedPersistStorage.setItem(KEY, { state: seedState as Record<string, unknown>, version: 16 });
+    debouncedPersistStorage.setItem(KEY, {
+      state: seedState as Record<string, unknown>,
+      version: 16,
+    });
     await flushPendingPersistSnapshot();
     await markShardsOnDisk();
 
     const hydrated = await debouncedPersistStorage.getItem(KEY);
-    const merged = appPersistenceOptions.merge!(hydrated!.state as never, createInitialState() as never);
-    debouncedPersistStorage.setItem(KEY, { state: appPersistenceOptions.partialize!(merged as never) as Record<string, unknown>, version: 16 });
+    const merged = appPersistenceOptions.merge!(
+      hydrated!.state as never,
+      createInitialState() as never,
+    );
+    debouncedPersistStorage.setItem(KEY, {
+      state: appPersistenceOptions.partialize!(merged as never) as Record<string, unknown>,
+      version: 16,
+    });
     await flushPendingPersistSnapshot();
 
     expect(await rewrittenShards()).toEqual([]);
@@ -454,13 +502,28 @@ describe('sharded persist storage', () => {
     const legacyState = { ...buildState(), gists: [{ id: 'legacy-gist' }], themeMode: 'light' };
     await indexedDBStorage.setItem(KEY, JSON.stringify({ state: legacyState, version: 16 }));
     await setStorageEntries(KEY, [
-      [metaKeyFor(KEY), JSON.stringify({ format: 1, version: 16, shards: [...PERSISTENCE_SHARD_NAMES], savedAt: 't0' })],
-      [shardKeyFor(KEY, 'core'), JSON.stringify({ format: 1, version: 16, state: { themeMode: 'dark', language: 'zh' } })],
+      [
+        metaKeyFor(KEY),
+        JSON.stringify({
+          format: 1,
+          version: 16,
+          shards: [...PERSISTENCE_SHARD_NAMES],
+          savedAt: 't0',
+        }),
+      ],
+      [
+        shardKeyFor(KEY, 'core'),
+        JSON.stringify({ format: 1, version: 16, state: { themeMode: 'dark', language: 'zh' } }),
+      ],
     ]);
 
     const hydrated = await debouncedPersistStorage.getItem(KEY);
     // 存在的分片内容（更新）覆盖旧快照，缺失分片回退旧快照
-    expect(hydrated?.state).toMatchObject({ themeMode: 'dark', language: 'zh', gists: [{ id: 'legacy-gist' }] });
+    expect(hydrated?.state).toMatchObject({
+      themeMode: 'dark',
+      language: 'zh',
+      gists: [{ id: 'legacy-gist' }],
+    });
 
     // 下一次写入强制提交全部分片并退役旧键（收敛迁移）
     debouncedPersistStorage.setItem(KEY, { state: buildState(), version: 16 });
@@ -489,7 +552,10 @@ describe('sharded persist storage', () => {
     const legacyValue: StorageValue<unknown> = { state: buildState(), version: 16 };
     await indexedDBStorage.setItem(KEY, JSON.stringify(legacyValue));
     await setStorageEntries(KEY, [
-      [metaKeyFor(KEY), JSON.stringify({ format: 999, version: 99, shards: ['core'], savedAt: 't0' })],
+      [
+        metaKeyFor(KEY),
+        JSON.stringify({ format: 999, version: 99, shards: ['core'], savedAt: 't0' }),
+      ],
     ]);
 
     const hydrated = await debouncedPersistStorage.getItem(KEY);
@@ -504,24 +570,41 @@ describe('sharded persist storage', () => {
       version: 16,
     };
     await indexedDBStorage.setItem(KEY, JSON.stringify(legacyValue));
-    for (const shards of [['core'], ['core', 'core'], [...PERSISTENCE_SHARD_NAMES.slice(0, -1)], ['core', 'unknown-shard']]) {
+    for (const shards of [
+      ['core'],
+      ['core', 'core'],
+      [...PERSISTENCE_SHARD_NAMES.slice(0, -1)],
+      ['core', 'unknown-shard'],
+    ]) {
       await setStorageEntries(KEY, [
         [metaKeyFor(KEY), JSON.stringify({ format: 1, version: 16, shards, savedAt: 't0' })],
-        [shardKeyFor(KEY, 'core'), JSON.stringify({ format: 1, version: 16, state: { themeMode: 'dark' } })],
+        [
+          shardKeyFor(KEY, 'core'),
+          JSON.stringify({ format: 1, version: 16, state: { themeMode: 'dark' } }),
+        ],
       ]);
       await indexedDBStorage.setItem(KEY, JSON.stringify(legacyValue));
 
       const hydrated = await debouncedPersistStorage.getItem(KEY);
       expect(hydrated?.state).toMatchObject({ themeMode: 'light', gists: [{ id: 'keep' }] });
       await tick();
-      expect(await readRaw(KEY), `legacy must survive invalid meta ${JSON.stringify(shards)}`).not.toBeNull();
+      expect(
+        await readRaw(KEY),
+        `legacy must survive invalid meta ${JSON.stringify(shards)}`,
+      ).not.toBeNull();
     }
   });
 
   it('salvages readable orphaned shards when meta and legacy are both gone', async () => {
     await setStorageEntries(KEY, [
-      [shardKeyFor(KEY, 'core'), JSON.stringify({ format: 1, version: 16, state: { themeMode: 'dark', language: 'zh' } })],
-      [shardKeyFor(KEY, 'repositories'), JSON.stringify({ format: 1, version: 16, state: { repositories: [{ id: 7 }] } })],
+      [
+        shardKeyFor(KEY, 'core'),
+        JSON.stringify({ format: 1, version: 16, state: { themeMode: 'dark', language: 'zh' } }),
+      ],
+      [
+        shardKeyFor(KEY, 'repositories'),
+        JSON.stringify({ format: 1, version: 16, state: { repositories: [{ id: 7 }] } }),
+      ],
     ]);
 
     const hydrated = await debouncedPersistStorage.getItem(KEY);
@@ -538,7 +621,15 @@ describe('sharded persist storage', () => {
     const legacyState = buildState();
     await indexedDBStorage.setItem(KEY, JSON.stringify({ state: legacyState, version: 16 }));
     await setStorageEntries(KEY, [
-      [metaKeyFor(KEY), JSON.stringify({ format: 1, version: 16, shards: [...PERSISTENCE_SHARD_NAMES], savedAt: 't0' })],
+      [
+        metaKeyFor(KEY),
+        JSON.stringify({
+          format: 1,
+          version: 16,
+          shards: [...PERSISTENCE_SHARD_NAMES],
+          savedAt: 't0',
+        }),
+      ],
       [shardKeyFor(KEY, 'core'), 'not-json'],
     ]);
 
@@ -548,8 +639,19 @@ describe('sharded persist storage', () => {
 
   it('hydrates best-effort from readable shards when nothing else is available', async () => {
     await setStorageEntries(KEY, [
-      [metaKeyFor(KEY), JSON.stringify({ format: 1, version: 16, shards: [...PERSISTENCE_SHARD_NAMES], savedAt: 't0' })],
-      [shardKeyFor(KEY, 'core'), JSON.stringify({ format: 1, version: 16, state: { themeMode: 'dark' } })],
+      [
+        metaKeyFor(KEY),
+        JSON.stringify({
+          format: 1,
+          version: 16,
+          shards: [...PERSISTENCE_SHARD_NAMES],
+          savedAt: 't0',
+        }),
+      ],
+      [
+        shardKeyFor(KEY, 'core'),
+        JSON.stringify({ format: 1, version: 16, state: { themeMode: 'dark' } }),
+      ],
     ]);
 
     const hydrated = await debouncedPersistStorage.getItem(KEY);
@@ -568,9 +670,15 @@ describe('sharded persist storage', () => {
 
     // 兜底插曲：仅 core 经兜底路径写入 localStorage；模拟兜底期间的 IDB 删除
     // 失败（IDB 刚出过故障，这并不罕见），旧 core 留在 IndexedDB
-    const fallbackCore = JSON.stringify({ format: 1, version: 16, state: { themeMode: 'light', language: 'en' } });
+    const fallbackCore = JSON.stringify({
+      format: 1,
+      version: 16,
+      state: { themeMode: 'light', language: 'en' },
+    });
     const originalDelete = IDBObjectStore.prototype.delete;
-    IDBObjectStore.prototype.delete = function () { throw new Error('simulated delete failure'); };
+    IDBObjectStore.prototype.delete = function () {
+      throw new Error('simulated delete failure');
+    };
     try {
       await writeEntriesToFallbackStorage(KEY, [[shardKeyFor(KEY, 'core'), fallbackCore]]);
     } finally {
@@ -581,8 +689,19 @@ describe('sharded persist storage', () => {
 
     // 之后一批不含 core 的写入经 IndexedDB 成功：LS 仍持有较新的 core → 标记必须保留
     await setStorageEntries(KEY, [
-      [shardKeyFor(KEY, 'releases'), JSON.stringify({ format: 1, version: 16, state: { releases: [{ id: 202 }] } })],
-      [metaKeyFor(KEY), JSON.stringify({ format: 1, version: 16, shards: [...PERSISTENCE_SHARD_NAMES], savedAt: 't2' })],
+      [
+        shardKeyFor(KEY, 'releases'),
+        JSON.stringify({ format: 1, version: 16, state: { releases: [{ id: 202 }] } }),
+      ],
+      [
+        metaKeyFor(KEY),
+        JSON.stringify({
+          format: 1,
+          version: 16,
+          shards: [...PERSISTENCE_SHARD_NAMES],
+          savedAt: 't2',
+        }),
+      ],
     ]);
     expect(window.localStorage.getItem(`${KEY}#fallback`)).not.toBeNull();
 
@@ -597,7 +716,11 @@ describe('sharded persist storage', () => {
 
     // 自愈：当批写入覆盖 core 且经 IDB 成功后，LS 镜像被清、不再有派生键残留，
     // 标记这才清除；之后的读取回到 IDB 优先
-    const healedCore = JSON.stringify({ format: 1, version: 16, state: { themeMode: 'dark', language: 'zh' } });
+    const healedCore = JSON.stringify({
+      format: 1,
+      version: 16,
+      state: { themeMode: 'dark', language: 'zh' },
+    });
     await setStorageEntries(KEY, [[shardKeyFor(KEY, 'core'), healedCore]]);
     expect(window.localStorage.getItem(`${KEY}#fallback`)).toBeNull();
     expect(await readStrict(shardKeyFor(KEY, 'core'))).toBe(healedCore);
@@ -613,7 +736,9 @@ describe('sharded persist storage', () => {
     const gistsBefore = await readRaw(shardKeyFor(KEY, 'gists'));
 
     const originalGet = IDBObjectStore.prototype.get;
-    IDBObjectStore.prototype.get = function () { throw new Error('simulated transient IDB failure'); };
+    IDBObjectStore.prototype.get = function () {
+      throw new Error('simulated transient IDB failure');
+    };
     try {
       const hydrated = await debouncedPersistStorage.getItem(KEY);
       expect(hydrated).toBeNull();
@@ -676,7 +801,9 @@ describe('sharded persist storage', () => {
     expect(await readMeta()).not.toBeNull();
 
     const originalDelete = IDBObjectStore.prototype.delete;
-    IDBObjectStore.prototype.delete = function () { throw new Error('simulated delete failure'); };
+    IDBObjectStore.prototype.delete = function () {
+      throw new Error('simulated delete failure');
+    };
     try {
       await expect(removePersistedSnapshot(KEY)).rejects.toThrow('simulated delete failure');
     } finally {
@@ -710,7 +837,11 @@ describe('idle 大分片写入节流', () => {
   const DEBOUNCE_MS = 5;
   const INTERVAL_MS = 300;
   /** 轮询磁盘直到 check 成立；按实际经过时间截止（默认 5s），两次检查之间短暂真实等待——迭代数上限在极慢环境下可能先于防抖耗尽。 */
-  const settleUntil = async (check: () => Promise<boolean>, message: string, deadlineMs = 5000): Promise<void> => {
+  const settleUntil = async (
+    check: () => Promise<boolean>,
+    message: string,
+    deadlineMs = 5000,
+  ): Promise<void> => {
     const deadline = Date.now() + deadlineMs;
     for (;;) {
       if (await check()) return;
@@ -727,11 +858,19 @@ describe('idle 大分片写入节流', () => {
   };
 
   beforeEach(() => {
-    __setPersistTimingsForTest({ debounceMs: DEBOUNCE_MS, idleTimeoutMs: 10, largeShardIdleMinIntervalMs: INTERVAL_MS });
+    __setPersistTimingsForTest({
+      debounceMs: DEBOUNCE_MS,
+      idleTimeoutMs: 10,
+      largeShardIdleMinIntervalMs: INTERVAL_MS,
+    });
   });
 
   afterEach(() => {
-    __setPersistTimingsForTest({ debounceMs: 1000, idleTimeoutMs: 3000, largeShardIdleMinIntervalMs: 60_000 });
+    __setPersistTimingsForTest({
+      debounceMs: 1000,
+      idleTimeoutMs: 3000,
+      largeShardIdleMinIntervalMs: 60_000,
+    });
   });
 
   it('冷却期内的多次 idle 写入合并为一次最终写，落盘为最新值', async () => {
@@ -744,7 +883,10 @@ describe('idle 大分片写入节流', () => {
     // 负向断言必须等防抖派发确实发生（防抖 5ms + 空闲回调上限 10ms + 余量），
     // 否则断言可能在派发前通过、即使节流被移除也检测不到。
     const releasesV2 = [{ id: 2, blob: bigBlob('y') }];
-    debouncedPersistStorage.setItem(KEY, { state: { ...baseState, releases: releasesV2 }, version: 16 });
+    debouncedPersistStorage.setItem(KEY, {
+      state: { ...baseState, releases: releasesV2 },
+      version: 16,
+    });
     await realWait(60);
     expect(await diskReleasesEquals(bigReleases)).toBe(true);
 
@@ -771,7 +913,10 @@ describe('idle 大分片写入节流', () => {
     // 距上次写入超过冷却间隔：防抖+idle 到点后直接写入，无额外推迟
     await realWait(INTERVAL_MS + 150);
     const releasesV2 = [{ id: 2, blob: bigBlob('y') }];
-    debouncedPersistStorage.setItem(KEY, { state: { ...baseState, releases: releasesV2 }, version: 16 });
+    debouncedPersistStorage.setItem(KEY, {
+      state: { ...baseState, releases: releasesV2 },
+      version: 16,
+    });
     await settleUntil(() => diskReleasesEquals(releasesV2), '冷却期外写入应立即落盘 v2');
   });
 
@@ -782,7 +927,10 @@ describe('idle 大分片写入节流', () => {
 
     // 刚写完大分片（冷却期内）：flush（pagehide/visibilitychange 路径）必须立即落盘
     const releasesV2 = [{ id: 2, blob: bigBlob('y') }];
-    debouncedPersistStorage.setItem(KEY, { state: { ...baseState, releases: releasesV2 }, version: 16 });
+    debouncedPersistStorage.setItem(KEY, {
+      state: { ...baseState, releases: releasesV2 },
+      version: 16,
+    });
     await flushPendingPersistSnapshot();
     await settleUntil(() => diskReleasesEquals(releasesV2), 'flush 应绕过冷却立即落盘 v2');
   });
@@ -793,8 +941,14 @@ describe('idle 大分片写入节流', () => {
     await flushPendingPersistSnapshot();
 
     // releases 引用未变（仅 core 的 themeMode 变化）：不落入大分片冷却，防抖后立即写入
-    debouncedPersistStorage.setItem(KEY, { state: { ...baseState, themeMode: 'light' }, version: 16 });
-    await settleUntil(async () => (await readShardState('core')).themeMode === 'light', '仅小分片变化应立即落盘');
+    debouncedPersistStorage.setItem(KEY, {
+      state: { ...baseState, themeMode: 'light' },
+      version: 16,
+    });
+    await settleUntil(
+      async () => (await readShardState('core')).themeMode === 'light',
+      '仅小分片变化应立即落盘',
+    );
     expect((await readShardState('releases')).releases).toEqual(bigReleases);
   });
 
@@ -809,7 +963,10 @@ describe('idle 大分片写入节流', () => {
       state: { ...baseState, releases: releasesV2, themeMode: 'light' },
       version: 16,
     });
-    await settleUntil(async () => (await readShardState('core')).themeMode === 'light', 'core 变更不应被大分片冷却拖住');
+    await settleUntil(
+      async () => (await readShardState('core')).themeMode === 'light',
+      'core 变更不应被大分片冷却拖住',
+    );
     expect(await diskReleasesEquals(bigReleases)).toBe(true); // 冷却期内 releases 未落盘
 
     await settleUntil(() => diskReleasesEquals(releasesV2), '冷却到期后 releases 应落盘 v2');
@@ -826,13 +983,19 @@ describe('idle 大分片写入节流', () => {
     try {
       commitGate.arm();
       const releasesV2 = [{ id: 2, blob: bigBlob('y') }];
-      debouncedPersistStorage.setItem(KEY, { state: { ...baseState, releases: releasesV2 }, version: 16 });
+      debouncedPersistStorage.setItem(KEY, {
+        state: { ...baseState, releases: releasesV2 },
+        version: 16,
+      });
       const flushing = flushPendingPersistSnapshot(); // v2 写入开始并在提交点挂停（在途）
       await commitGate.waitReached();
 
       // 派发 v3：按旧基准（v1）看冷却已过期 → 立即入队，排在在途 v2 之后
       const releasesV3 = [{ id: 3, blob: bigBlob('z') }];
-      debouncedPersistStorage.setItem(KEY, { state: { ...baseState, releases: releasesV3 }, version: 16 });
+      debouncedPersistStorage.setItem(KEY, {
+        state: { ...baseState, releases: releasesV3 },
+        version: 16,
+      });
       await realWait(60);
 
       commitGate.release(); // v2 提交（lastShardWriteAt 更新为此刻）
@@ -858,7 +1021,10 @@ describe('idle 大分片写入节流', () => {
     try {
       commitGate.arm();
       const releasesV2 = [{ id: 2, blob: bigBlob('y') }];
-      debouncedPersistStorage.setItem(KEY, { state: { ...baseState, releases: releasesV2 }, version: 16 });
+      debouncedPersistStorage.setItem(KEY, {
+        state: { ...baseState, releases: releasesV2 },
+        version: 16,
+      });
       const flushing = flushPendingPersistSnapshot(); // v2 写入开始并在提交点挂停
       await commitGate.waitReached(); // v2 已在途、未提交
       debouncedPersistStorage.setItem(KEY, { state: baseState, version: 16 }); // 改回旧基准
@@ -877,9 +1043,12 @@ describe('idle 大分片写入节流', () => {
     // 告警基准是模块级状态：重置后本用例自建基准，--repeats 重复运行也成立。
     __resetLargeShardWarnStateForTest();
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
-    const largeWarnCount = () => warnSpy.mock.calls.filter(([, message]) =>
-      message === 'Large state stringify completed' || message === 'Large state shard serialized'
-    ).length;
+    const largeWarnCount = () =>
+      warnSpy.mock.calls.filter(
+        ([, message]) =>
+          message === 'Large state stringify completed' ||
+          message === 'Large state shard serialized',
+      ).length;
     const releasesOf = (ch: string): unknown[] => [{ id: 1, blob: ch.repeat(6 * 1024 * 1024) }];
 
     // 基准已重置，首次写入必然 warn。
@@ -900,7 +1069,10 @@ describe('idle 大分片写入节流', () => {
 
 describe('indexedDbStorage batch helpers', () => {
   it('writes every entry to localStorage on the fallback path', async () => {
-    await writeEntriesToFallbackStorage(KEY, [['fallback-a', '1'], ['fallback-b', '2']]);
+    await writeEntriesToFallbackStorage(KEY, [
+      ['fallback-a', '1'],
+      ['fallback-b', '2'],
+    ]);
     expect(window.localStorage.getItem('fallback-a')).toBe('1');
     expect(window.localStorage.getItem('fallback-b')).toBe('2');
     window.localStorage.removeItem('fallback-a');
@@ -934,7 +1106,12 @@ describe('indexedDbStorage batch helpers', () => {
     const savedDescriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
     Object.defineProperty(window, 'localStorage', { configurable: true, value: failingStorage });
     try {
-      await expect(writeEntriesToFallbackStorage(KEY, [['fallback-a', '1'], ['fallback-b', '2']])).rejects.toThrow();
+      await expect(
+        writeEntriesToFallbackStorage(KEY, [
+          ['fallback-a', '1'],
+          ['fallback-b', '2'],
+        ]),
+      ).rejects.toThrow();
       // 已覆盖的键恢复旧值；本批新增的键回滚删除；批次外的键不受影响
       expect(backing.get('fallback-a')).toBe('old-committed-core');
       expect(backing.has('fallback-b')).toBe(false);
@@ -951,10 +1128,15 @@ describe('indexedDbStorage batch helpers', () => {
   it('marks localStorage as the authority after a fallback write so stale IDB values cannot shadow it', async () => {
     // F1 回归（CodeRabbit 线程 r4164377998）：IDB 批量写失败而回退写入成功后，
     // 旧的 IndexedDB 分片/meta 必须失效，否则重启水合会静默回滚到旧状态。
-    await setStorageEntries(KEY, [[`${KEY}#shard:core`, 'OLD-FROM-IDB'], [metaKeyFor(KEY), '{"format":1}']]);
+    await setStorageEntries(KEY, [
+      [`${KEY}#shard:core`, 'OLD-FROM-IDB'],
+      [metaKeyFor(KEY), '{"format":1}'],
+    ]);
 
     const originalPut = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function () { throw new Error('simulated quota exceeded'); };
+    IDBObjectStore.prototype.put = function () {
+      throw new Error('simulated quota exceeded');
+    };
     try {
       await setStorageEntries(KEY, [[`${KEY}#shard:core`, 'NEW-FROM-FALLBACK']]);
     } finally {
@@ -987,7 +1169,10 @@ describe('indexedDbStorage batch helpers', () => {
   });
 
   it('writes batch entries through the IndexedDB path and reads them back', async () => {
-    await setStorageEntries(KEY, [['idb-a', '1'], ['idb-b', '2']]);
+    await setStorageEntries(KEY, [
+      ['idb-a', '1'],
+      ['idb-b', '2'],
+    ]);
     expect(await indexedDBStorage.getItem('idb-a')).toBe('1');
     expect(await indexedDBStorage.getItem('idb-b')).toBe('2');
     await indexedDBStorage.removeItem('idb-a');

@@ -4,14 +4,7 @@ import type { AppLanguage } from '../i18n/languages';
 import { makeT, useT, type TranslateFn } from '../i18n/useT';
 
 export type ErrorCategory =
-  | 'network'
-  | 'timeout'
-  | 'auth'
-  | 'rate_limit'
-  | 'not_found'
-  | 'plugin'
-  | 'storage'
-  | 'unknown';
+  'network' | 'timeout' | 'auth' | 'rate_limit' | 'not_found' | 'plugin' | 'storage' | 'unknown';
 
 export interface UserFacingErrorOptions {
   /** Contextual localized fallback used when the error classifies as `unknown`. */
@@ -154,10 +147,12 @@ export function isGitHubTokenInvalidError(error: unknown): boolean {
 export function isGitHubRateLimitError(error: unknown): boolean {
   const { status, message } = extractErrorMetadata(error);
   if (status === 429) return true;
-  return /github api rate limit exceeded/i.test(message)
-    || /github api error:\s*429\b/i.test(message)
-    || (status === 403 && /rate[\s_-]*limit|secondary rate limit|abuse detection/i.test(message))
-    || /rate limit exceeded/i.test(message);
+  return (
+    /github api rate limit exceeded/i.test(message) ||
+    /github api error:\s*429\b/i.test(message) ||
+    (status === 403 && /rate[\s_-]*limit|secondary rate limit|abuse detection/i.test(message)) ||
+    /rate limit exceeded/i.test(message)
+  );
 }
 
 /**
@@ -169,8 +164,8 @@ export function classifyGitHubError(error: unknown): GitHubErrorKind {
   if (isGitHubRateLimitError(error)) return 'rate_limit';
   const { name, message } = extractErrorMetadata(error);
   if (
-    name === 'GitHubTokenPermissionError'
-    || /resource not accessible by personal access token/i.test(message)
+    name === 'GitHubTokenPermissionError' ||
+    /resource not accessible by personal access token/i.test(message)
   ) {
     return 'permission';
   }
@@ -189,16 +184,21 @@ function resolvePluginCodeKey(code: string): string | null {
  * Classifies an unknown error into a stable, user-facing category.
  * Raw error messages are inspected strictly for classification and are never returned.
  */
-export function classifyError(error: unknown, options?: { domain?: 'default' | 'plugin' }): ErrorCategory {
+export function classifyError(
+  error: unknown,
+  options?: { domain?: 'default' | 'plugin' },
+): ErrorCategory {
   const { name, code, status, message } = extractErrorMetadata(error);
   const upperCode = code.toUpperCase();
   const lowerName = name.toLowerCase();
   const combined = `${code} ${name} ${message}`;
 
   const isRateLimitSignal =
-    upperCode.includes('RATE_LIMIT')
-    || upperCode === 'TOO_MANY_REQUESTS'
-    || /rate[\s_-]*limit|too many requests|\b429\b|secondary rate limit|abuse detection/i.test(combined);
+    upperCode.includes('RATE_LIMIT') ||
+    upperCode === 'TOO_MANY_REQUESTS' ||
+    /rate[\s_-]*limit|too many requests|\b429\b|secondary rate limit|abuse detection/i.test(
+      combined,
+    );
 
   // 1. Explicit status codes
   if (status === 408 || status === 504) return 'timeout';
@@ -208,79 +208,109 @@ export function classifyError(error: unknown, options?: { domain?: 'default' | '
   if (status !== null && status >= 500 && status < 600) return 'network';
 
   // 2. Structured codes and DOM/Storage error names
-  if (upperCode === 'GATEWAY_TIMEOUT' || upperCode === 'ETIMEDOUT' || upperCode === 'ECONNABORTED' || upperCode.endsWith('TIMEOUT') || lowerName === 'timeouterror') {
+  if (
+    upperCode === 'GATEWAY_TIMEOUT' ||
+    upperCode === 'ETIMEDOUT' ||
+    upperCode === 'ECONNABORTED' ||
+    upperCode.endsWith('TIMEOUT') ||
+    lowerName === 'timeouterror'
+  ) {
     return 'timeout';
   }
-  if (upperCode.includes('RATE_LIMIT') || upperCode === 'TOO_MANY_REQUESTS' || (upperCode === 'FORBIDDEN' && isRateLimitSignal)) {
+  if (
+    upperCode.includes('RATE_LIMIT') ||
+    upperCode === 'TOO_MANY_REQUESTS' ||
+    (upperCode === 'FORBIDDEN' && isRateLimitSignal)
+  ) {
     return 'rate_limit';
   }
   if (
-    upperCode === 'UNAUTHORIZED'
-    || upperCode === 'AUTH_NOT_CONFIGURED'
-    || upperCode === 'GITHUB_TOKEN_NOT_CONFIGURED'
-    || upperCode === 'GITHUB_TOKEN_DECRYPT_FAILED'
-    || upperCode === 'FORBIDDEN'
+    upperCode === 'UNAUTHORIZED' ||
+    upperCode === 'AUTH_NOT_CONFIGURED' ||
+    upperCode === 'GITHUB_TOKEN_NOT_CONFIGURED' ||
+    upperCode === 'GITHUB_TOKEN_DECRYPT_FAILED' ||
+    upperCode === 'FORBIDDEN'
   ) {
     return 'auth';
   }
   if (
-    upperCode === 'REPOSITORY_NOT_FOUND'
-    || upperCode === 'RELEASE_NOT_FOUND'
-    || upperCode === 'CATEGORY_NOT_FOUND'
-    || upperCode === 'ASSET_FILTER_NOT_FOUND'
-    || upperCode === 'AI_CONFIG_NOT_FOUND'
-    || upperCode === 'WEBDAV_CONFIG_NOT_FOUND'
-    || upperCode === 'SOURCE_PATH_NOT_FOUND'
-    || upperCode === 'ENOENT'
+    upperCode === 'REPOSITORY_NOT_FOUND' ||
+    upperCode === 'RELEASE_NOT_FOUND' ||
+    upperCode === 'CATEGORY_NOT_FOUND' ||
+    upperCode === 'ASSET_FILTER_NOT_FOUND' ||
+    upperCode === 'AI_CONFIG_NOT_FOUND' ||
+    upperCode === 'WEBDAV_CONFIG_NOT_FOUND' ||
+    upperCode === 'SOURCE_PATH_NOT_FOUND' ||
+    upperCode === 'ENOENT'
   ) {
     return 'not_found';
   }
   if (
-    lowerName === 'quotaexceedederror'
-    || lowerName === 'transactioninactiveerror'
-    || lowerName === 'dataerror'
-    || lowerName === 'versionerror'
-    || upperCode.startsWith('STORAGE_')
-    || upperCode.startsWith('IDB_')
+    lowerName === 'quotaexceedederror' ||
+    lowerName === 'transactioninactiveerror' ||
+    lowerName === 'dataerror' ||
+    lowerName === 'versionerror' ||
+    upperCode.startsWith('STORAGE_') ||
+    upperCode.startsWith('IDB_')
   ) {
     return 'storage';
   }
   if (
-    upperCode.startsWith('PLUGIN_')
-    || upperCode.startsWith('MARKETPLACE_')
-    || upperCode.startsWith('SOURCE_')
+    upperCode.startsWith('PLUGIN_') ||
+    upperCode.startsWith('MARKETPLACE_') ||
+    upperCode.startsWith('SOURCE_')
   ) {
     return 'plugin';
   }
   if (
-    upperCode === 'BAD_GATEWAY'
-    || upperCode === 'ERR_NETWORK'
-    || upperCode === 'ECONNREFUSED'
-    || upperCode === 'ECONNRESET'
-    || upperCode === 'ENOTFOUND'
-    || upperCode === 'EAI_AGAIN'
-    || upperCode === 'DO_REQUEST_FAILED'
+    upperCode === 'BAD_GATEWAY' ||
+    upperCode === 'ERR_NETWORK' ||
+    upperCode === 'ECONNREFUSED' ||
+    upperCode === 'ECONNRESET' ||
+    upperCode === 'ENOTFOUND' ||
+    upperCode === 'EAI_AGAIN' ||
+    upperCode === 'DO_REQUEST_FAILED'
   ) {
     return 'network';
   }
 
   // 3. Message heuristics (classification only)
-  if (/timed?\s*out|timeout|etimedout|econnaborted|gateway\s*timeout|deadline\s*exceeded|\b(?:408|504)\b/i.test(combined)) {
+  if (
+    /timed?\s*out|timeout|etimedout|econnaborted|gateway\s*timeout|deadline\s*exceeded|\b(?:408|504)\b/i.test(
+      combined,
+    )
+  ) {
     return 'timeout';
   }
-  if (/rate[\s_-]*limit|too many requests|\b429\b|secondary rate limit|abuse detection/i.test(combined)) {
+  if (
+    /rate[\s_-]*limit|too many requests|\b429\b|secondary rate limit|abuse detection/i.test(
+      combined,
+    )
+  ) {
     return 'rate_limit';
   }
-  if (/unauthorized|forbidden|\b(?:401|403)\b|bad credentials|invalid token|token expired|api secret|invalid api key|authentication failed|permission denied/i.test(combined)) {
+  if (
+    /unauthorized|forbidden|\b(?:401|403)\b|bad credentials|invalid token|token expired|api secret|invalid api key|authentication failed|permission denied/i.test(
+      combined,
+    )
+  ) {
     return 'auth';
   }
-  if (/indexeddb|localstorage|sessionstorage|quota\s*exceeded|sqlite|disk full|storage\s+(?:error|failed|unavailable)/i.test(combined)) {
+  if (
+    /indexeddb|localstorage|sessionstorage|quota\s*exceeded|sqlite|disk full|storage\s+(?:error|failed|unavailable)/i.test(
+      combined,
+    )
+  ) {
     return 'storage';
   }
   if (/\b404\b|not found|does not exist|enoent/i.test(combined)) {
     return 'not_found';
   }
-  if (/failed to fetch|network\s*error|networkerror|load failed|fetch failed|econnrefused|econnreset|enotfound|err_network|err_connection|err_internet|err_name_not_resolved|offline|dns|socket|bad gateway|service unavailable|temporarily unavailable|do_request_failed|upstream|\b5\d\d\b/i.test(combined)) {
+  if (
+    /failed to fetch|network\s*error|networkerror|load failed|fetch failed|econnrefused|econnreset|enotfound|err_network|err_connection|err_internet|err_name_not_resolved|offline|dns|socket|bad gateway|service unavailable|temporarily unavailable|do_request_failed|upstream|\b5\d\d\b/i.test(
+      combined,
+    )
+  ) {
     return 'network';
   }
   if (options?.domain === 'plugin' || /\bplugin\b|marketplace|manifest/i.test(combined)) {

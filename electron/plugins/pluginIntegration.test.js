@@ -47,7 +47,10 @@ test('runs the full trusted-local V1 lifecycle with the example plugin', async (
     repositories: [repository()],
   });
   assert.equal(action.success, true);
-  assert.match(action.result.content, /\[owner\/project\]\(https:\/\/github\.com\/owner\/project\)/);
+  assert.match(
+    action.result.content,
+    /\[owner\/project\]\(https:\/\/github\.com\/owner\/project\)/,
+  );
 
   const processor = await manager.runProcessor({
     pluginId,
@@ -73,12 +76,13 @@ test('runs the full trusted-local V1 lifecycle with the example plugin', async (
   assert.deepEqual(await manager.disable(pluginId), { success: true });
   assert.equal((await manager.list()).plugins[0].status, 'disabled');
   assert.equal(
-    JSON.parse(fs.readFileSync(path.join(workspace, 'plugin-data', `${pluginId}.json`), 'utf8')).activations,
-    1
+    JSON.parse(fs.readFileSync(path.join(workspace, 'plugin-data', `${pluginId}.json`), 'utf8'))
+      .activations,
+    1,
   );
   assert.match(
     fs.readFileSync(path.join(workspace, 'plugin-logs', `${pluginId}.log`), 'utf8'),
-    /Markdown exporter deactivated/
+    /Markdown exporter deactivated/,
   );
 });
 
@@ -93,7 +97,9 @@ test('runs the V1.1 Smart Release Recommendation example without exposing downlo
   const source = path.resolve(__dirname, '../../examples/plugins/smart-release-recommender');
   const pluginId = 'com.githubstarsmanager.smart-release-recommender';
   assert.deepEqual(await manager.installFromDirectory(source), { success: true, pluginId });
-  assert.deepEqual(await manager.enable(pluginId, ['releases:read', 'downloads:create']), { success: true });
+  assert.deepEqual(await manager.enable(pluginId, ['releases:read', 'downloads:create']), {
+    success: true,
+  });
   const names = {
     win32: `project-${process.arch}-setup.exe`,
     darwin: `project-${process.arch}.dmg`,
@@ -101,19 +107,42 @@ test('runs the V1.1 Smart Release Recommendation example without exposing downlo
   };
   const selectedName = names[process.platform] || `project-${process.arch}-installer`;
   const release = {
-    id: 20, tag_name: 'v2', name: 'Two', body: 'Notes', published_at: '2026-02-01',
+    id: 20,
+    tag_name: 'v2',
+    name: 'Two',
+    body: 'Notes',
+    published_at: '2026-02-01',
     html_url: 'https://github.com/owner/project/releases/tag/v2',
     repository: { id: 1, full_name: 'owner/project', name: 'project' },
     assets: [
-      { id: 21, name: selectedName, size: 100, download_count: 1,
+      {
+        id: 21,
+        name: selectedName,
+        size: 100,
+        download_count: 1,
         browser_download_url: `https://github.com/owner/project/releases/download/v2/${selectedName}`,
-        content_type: 'application/octet-stream', created_at: '2026-02-01', updated_at: '2026-02-01' },
-      { id: 22, name: 'source-code.zip', size: 50, download_count: 1,
-        browser_download_url: 'https://github.com/owner/project/releases/download/v2/source-code.zip',
-        content_type: 'application/zip', created_at: '2026-02-01', updated_at: '2026-02-01' },
+        content_type: 'application/octet-stream',
+        created_at: '2026-02-01',
+        updated_at: '2026-02-01',
+      },
+      {
+        id: 22,
+        name: 'source-code.zip',
+        size: 50,
+        download_count: 1,
+        browser_download_url:
+          'https://github.com/owner/project/releases/download/v2/source-code.zip',
+        content_type: 'application/zip',
+        created_at: '2026-02-01',
+        updated_at: '2026-02-01',
+      },
     ],
   };
-  const operation = await manager.runReleaseProcessor({ pluginId, processorId: 'recommend-platform-asset', release });
+  const operation = await manager.runReleaseProcessor({
+    pluginId,
+    processorId: 'recommend-platform-asset',
+    release,
+  });
   assert.equal(operation.success, true);
   assert.equal(operation.result.recommendedAssetId, 21);
   assert.equal(manager.getDownloadAsset(pluginId, 20, 21).success, true);
@@ -126,11 +155,19 @@ test('runs the V1.1 Smart Release Recommendation example without exposing downlo
   const incompatibleRelease = {
     ...release,
     id: 23,
-    assets: [{ ...release.assets[0], id: 24, name: incompatibleName,
-      browser_download_url: `https://github.com/owner/project/releases/download/v2/${incompatibleName}` }],
+    assets: [
+      {
+        ...release.assets[0],
+        id: 24,
+        name: incompatibleName,
+        browser_download_url: `https://github.com/owner/project/releases/download/v2/${incompatibleName}`,
+      },
+    ],
   };
   const incompatible = await manager.runReleaseProcessor({
-    pluginId, processorId: 'recommend-platform-asset', release: incompatibleRelease,
+    pluginId,
+    processorId: 'recommend-platform-asset',
+    release: incompatibleRelease,
   });
   assert.equal(incompatible.success, false);
   assert.equal(incompatible.error.code, 'NO_COMPATIBLE_RELEASE_ASSET');
@@ -148,13 +185,21 @@ test('installs and serves the V1.2 page-only example without starting a Worker',
   const pluginId = 'com.githubstarsmanager.repo-insights';
   assert.deepEqual(await manager.installFromDirectory(source), { success: true, pluginId });
   assert.deepEqual(
-    await manager.enable(pluginId, ['repositories:read', 'network:api.github.com', 'storage', 'ai:invoke']),
-    { success: true }
+    await manager.enable(pluginId, [
+      'repositories:read',
+      'network:api.github.com',
+      'storage',
+      'ai:invoke',
+    ]),
+    { success: true },
   );
   const page = manager.getPage(pluginId, 'insights');
   assert.equal(page.success, true);
   assert.match((await manager.readPageResource(page.url)).body.toString(), /Repository Insights/);
-  assert.match((await manager.readPageResource(page.url.replace('index.html', 'index.js'))).body.toString(), /repositories\.search/);
+  assert.match(
+    (await manager.readPageResource(page.url.replace('index.html', 'index.js'))).body.toString(),
+    /repositories\.search/,
+  );
   await manager.disable(pluginId);
   assert.equal(await manager.readPageResource(page.url), null);
 });
@@ -167,7 +212,10 @@ test('installs the V1.4 modal-action example and serves its opensPage without a 
     pluginsRoot: path.join(workspace, 'plugins'),
     statePath: path.join(workspace, 'plugins-state.json'),
     hostOperations: {
-      clipboardWrite: (args) => { calls.push(['write', args]); return null; },
+      clipboardWrite: (args) => {
+        calls.push(['write', args]);
+        return null;
+      },
       clipboardWriteImage: () => null,
       saveFile: async (args) => ({ fileName: args.fileName }),
     },
@@ -176,23 +224,38 @@ test('installs the V1.4 modal-action example and serves its opensPage without a 
   const pluginId = 'com.githubstarsmanager.repo-info-card';
   assert.deepEqual(await manager.installFromDirectory(source), { success: true, pluginId });
   assert.deepEqual(
-    await manager.enable(pluginId, ['repositories:read', 'ai:invoke', 'clipboard:write', 'downloads:create']),
-    { success: true }
+    await manager.enable(pluginId, [
+      'repositories:read',
+      'ai:invoke',
+      'clipboard:write',
+      'downloads:create',
+    ]),
+    { success: true },
   );
   // opensPage 动作不启动 Worker，宿主通过 getPage 弹出页面。
   const page = manager.getPage(pluginId, 'info-card');
   assert.equal(page.success, true);
   assert.match((await manager.readPageResource(page.url)).body.toString(), /Repository Info Card/);
-  assert.match((await manager.readPageResource(page.url.replace('index.html', 'index.js'))).body.toString(), /ai\.generate/);
+  assert.match(
+    (await manager.readPageResource(page.url.replace('index.html', 'index.js'))).body.toString(),
+    /ai\.generate/,
+  );
 
   // 页面 Bridge 新增的输出方法按权限放行并解码载荷。
   const saved = await manager.requestPageCapability({
-    pluginId, pageId: 'info-card', method: 'downloads.saveFile',
-    args: { fileName: 'project-info-card-1x1.png', dataBase64: Buffer.from('png').toString('base64') },
+    pluginId,
+    pageId: 'info-card',
+    method: 'downloads.saveFile',
+    args: {
+      fileName: 'project-info-card-1x1.png',
+      dataBase64: Buffer.from('png').toString('base64'),
+    },
   });
   assert.deepEqual(saved, { success: true, value: { fileName: 'project-info-card-1x1.png' } });
   const copied = await manager.requestPageCapability({
-    pluginId, pageId: 'info-card', method: 'clipboard.write',
+    pluginId,
+    pageId: 'info-card',
+    method: 'clipboard.write',
     args: { text: '<!doctype html>' },
   });
   assert.deepEqual(copied, { success: true, value: null });

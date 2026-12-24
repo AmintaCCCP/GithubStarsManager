@@ -53,7 +53,7 @@ function createFixture({ version = '1.2.3', derivedVersion = '0.1.0' } = {}) {
   });
   fs.writeFileSync(
     path.join(root, 'versions', 'version-info.xml'),
-    '<?xml version="1.0" encoding="UTF-8"?>\n<versions>\n</versions>\n'
+    '<?xml version="1.0" encoding="UTF-8"?>\n<versions>\n</versions>\n',
   );
 
   return fs.realpathSync(root);
@@ -77,7 +77,7 @@ function transactionPaths(root) {
 
 function readVersions(root) {
   const [packageLock, serverPackage, serverPackageLock] = targetPaths(root).map((filePath) =>
-    JSON.parse(fs.readFileSync(filePath, 'utf8'))
+    JSON.parse(fs.readFileSync(filePath, 'utf8')),
   );
   return {
     root: JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version,
@@ -91,11 +91,15 @@ function readVersions(root) {
 
 function runScript(root, args, env = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(root, 'scripts', 'update-version.cjs'), ...args], {
-      cwd: root,
-      env: { ...process.env, ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = spawn(
+      process.execPath,
+      [path.join(root, 'scripts', 'update-version.cjs'), ...args],
+      {
+        cwd: root,
+        env: { ...process.env, ...env },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => {
@@ -135,7 +139,7 @@ fs.renameSync = function patchedRenameSync(source, destination) {
   }
   return result;
 };
-`
+`,
   );
   return preloadPath;
 }
@@ -161,7 +165,7 @@ async function interruptedTransactionFixture(root, { pid } = {}) {
   });
 
   const rootVersion = readVersions(root).root;
-  const lockPid = pid ?? await createExitedProcessPid();
+  const lockPid = pid ?? (await createExitedProcessPid());
   writeJson(paths.journal, {
     transaction: 'package-version-sync',
     version: rootVersion,
@@ -193,7 +197,7 @@ test('normal release update synchronizes all derived files and removes transacti
     });
     assert.match(
       fs.readFileSync(path.join(root, 'versions', 'version-info.xml'), 'utf8'),
-      /<number>1\.2\.3<\/number>/
+      /<number>1\.2\.3<\/number>/,
     );
     const paths = transactionPaths(root);
     assert.equal(fs.existsSync(paths.journal), false);
@@ -341,7 +345,7 @@ test('concurrent syncs recover the interrupted transaction in single flight', as
 
     assert.ok(
       results.some((result) => result.code === 0),
-      results.map((result) => result.stderr).join('\n')
+      results.map((result) => result.stderr).join('\n'),
     );
     for (const result of results) {
       assert.ok([0, 1].includes(result.code), result.stderr);
@@ -360,8 +364,6 @@ test('concurrent syncs recover the interrupted transaction in single flight', as
     assert.equal(fs.existsSync(paths.lock), false);
   });
 });
-
-
 
 test('a live lock owner is never taken over during recovery', async () => {
   await withFixture(async (root) => {

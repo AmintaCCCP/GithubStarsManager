@@ -138,7 +138,9 @@ describe('Header', () => {
     const logoImg = screen.getByAltText('GitHub Stars Manager');
     const logoGroup = logoImg.closest('div')?.parentElement;
     expect(logoGroup).toContainElement(menuButton);
-    expect(menuButton.compareDocumentPosition(logoImg) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      menuButton.compareDocumentPosition(logoImg) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     await user.click(menuButton);
     const menuContent = await screen.findByRole('menu');
@@ -150,8 +152,7 @@ describe('Header', () => {
     const user = userEvent.setup();
     const { rerender } = renderHeader();
 
-    const getThemeButton = () =>
-      screen.getByRole('button', { name: /^Theme:/ });
+    const getThemeButton = () => screen.getByRole('button', { name: /^Theme:/ });
 
     // Initial: system -> next: light
     expect(getThemeButton()).toHaveAttribute(

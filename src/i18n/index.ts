@@ -95,7 +95,9 @@ async function fetchLocaleBundle(
     }
     const protocol = typeof window !== 'undefined' ? window.location?.protocol : undefined;
     if (protocol !== 'http:' && protocol !== 'https:') {
-      throw new Error(result.error || `Failed to read locale bundle ${language}/${tier} via desktop IPC`);
+      throw new Error(
+        result.error || `Failed to read locale bundle ${language}/${tier} via desktop IPC`,
+      );
     }
   }
 

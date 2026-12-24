@@ -16,6 +16,7 @@ npm run update-version 0.1.3 "修复搜索功能bug" "添加新的过滤选项" 
 ```
 
 这个命令会：
+
 - 更新 `package.json` 中的版本号
 - 在 `version-info.xml` 中添加新版本记录
 - 更新 `src/services/updateService.ts` 中的当前版本号

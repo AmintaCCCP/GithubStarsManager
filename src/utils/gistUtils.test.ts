@@ -30,7 +30,10 @@ describe('filterAndSortGists analysis filter', () => {
       isAnalyzed: false,
     } satisfies GistSearchFilters;
 
-    expect(filterAndSortGists(gists, filters).map((gist) => gist.id)).toEqual(['pending', 'failed']);
+    expect(filterAndSortGists(gists, filters).map((gist) => gist.id)).toEqual([
+      'pending',
+      'failed',
+    ]);
   });
 });
 
@@ -42,7 +45,12 @@ describe('resolveGistAiSearchResults', () => {
     ] as Gist[];
     const currentItems = [
       { id: 'a', analyzed_at: null, analysis_failed: false, description: 'semantic result a' },
-      { id: 'b', analyzed_at: '2026-10-28T00:00:00.000Z', analysis_failed: false, description: 'semantic result b' },
+      {
+        id: 'b',
+        analyzed_at: '2026-10-28T00:00:00.000Z',
+        analysis_failed: false,
+        description: 'semantic result b',
+      },
     ] as Gist[];
     const baseFilters = {
       query: 'semantic query',
@@ -50,23 +58,29 @@ describe('resolveGistAiSearchResults', () => {
       sortOrder: 'desc',
     } satisfies Omit<GistSearchFilters, 'isAnalyzed'>;
 
-    expect(resolveGistAiSearchResults(
-      aiResults,
-      currentItems,
-      { ...baseFilters, isAnalyzed: undefined },
-      true,
-    ).map((gist) => gist.id)).toEqual(['b', 'a']);
-    expect(resolveGistAiSearchResults(
-      aiResults,
-      currentItems,
-      { ...baseFilters, isAnalyzed: true },
-      true,
-    ).map((gist) => gist.id)).toEqual(['b']);
-    expect(resolveGistAiSearchResults(
-      aiResults,
-      currentItems,
-      { ...baseFilters, isAnalyzed: false },
-      true,
-    ).map((gist) => gist.id)).toEqual(['a']);
+    expect(
+      resolveGistAiSearchResults(
+        aiResults,
+        currentItems,
+        { ...baseFilters, isAnalyzed: undefined },
+        true,
+      ).map((gist) => gist.id),
+    ).toEqual(['b', 'a']);
+    expect(
+      resolveGistAiSearchResults(
+        aiResults,
+        currentItems,
+        { ...baseFilters, isAnalyzed: true },
+        true,
+      ).map((gist) => gist.id),
+    ).toEqual(['b']);
+    expect(
+      resolveGistAiSearchResults(
+        aiResults,
+        currentItems,
+        { ...baseFilters, isAnalyzed: false },
+        true,
+      ).map((gist) => gist.id),
+    ).toEqual(['a']);
   });
 });

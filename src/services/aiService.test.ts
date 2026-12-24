@@ -30,14 +30,25 @@ it('redacts plugin AI request details from debug logs', () => {
   const isDebugMode = vi.spyOn(logger, 'isDebugMode').mockReturnValue(true);
   try {
     const service = new AIService(makeConfig() as never, 'en', true);
-    const logRequest = service as unknown as { logAIRequestDebug: (
-      startTime: number,
-      context: { apiType: string; model: string; configId: string },
-      result: { responseLength: number },
-      details: Record<string, unknown>,
-    ) => void };
-    logRequest.logAIRequestDebug(Date.now(), { apiType: 'openai', model: 'example', configId: 'test' },
-      { responseLength: 5 }, { url: 'https://secret.example/key', requestBody: 'private prompt', responseBody: 'private answer', status: 200 });
+    const logRequest = service as unknown as {
+      logAIRequestDebug: (
+        startTime: number,
+        context: { apiType: string; model: string; configId: string },
+        result: { responseLength: number },
+        details: Record<string, unknown>,
+      ) => void;
+    };
+    logRequest.logAIRequestDebug(
+      Date.now(),
+      { apiType: 'openai', model: 'example', configId: 'test' },
+      { responseLength: 5 },
+      {
+        url: 'https://secret.example/key',
+        requestBody: 'private prompt',
+        responseBody: 'private answer',
+        status: 200,
+      },
+    );
     expect(debug).toHaveBeenCalledOnce();
     const metadata = debug.mock.calls[0][2];
     expect(metadata).toEqual(expect.objectContaining({ status: 200, responseLength: 5 }));
@@ -49,7 +60,9 @@ it('redacts plugin AI request details from debug logs', () => {
   }
 });
 
-function makeRepo(partial: Partial<Repository> & Pick<Repository, 'id' | 'name' | 'full_name'>): Repository {
+function makeRepo(
+  partial: Partial<Repository> & Pick<Repository, 'id' | 'name' | 'full_name'>,
+): Repository {
   return {
     description: null,
     html_url: `https://github.com/${partial.full_name}`,
@@ -111,7 +124,12 @@ describe('AIService.searchRepositoriesWithSelection — 词法兜底', () => {
       name: 'react-legacy',
       full_name: 'acme/react-legacy',
       stargazers_count: 10,
-      license: { spdx_id: 'MIT', key: 'MIT', name: 'MIT License', url: 'https://api.github.com/licenses/mit' } as never,
+      license: {
+        spdx_id: 'MIT',
+        key: 'MIT',
+        name: 'MIT License',
+        url: 'https://api.github.com/licenses/mit',
+      } as never,
     });
 
     const service = new AIService(makeConfig() as never, 'en');
@@ -153,7 +171,10 @@ describe('AIService.searchRepositoriesWithSelection — 词法兜底', () => {
     const repo = makeRepo({ id: 20, name: 'markdown', full_name: 'acme/markdown' });
 
     const service = new AIService(makeConfig() as never, 'zh');
-    const scored = service['scoreRepositoriesByKeywords']([repo], 'markdown editor', ['Markdown', 'acme']);
+    const scored = service['scoreRepositoriesByKeywords']([repo], 'markdown editor', [
+      'Markdown',
+      'acme',
+    ]);
 
     // 'Markdown' 等于查询词 'markdown'，剔除后不再对 name/fullName 重复计分；
     // 'acme'（fullName 命中）仍正常计分：name 0.4 + fullName 0.35 + 扩展词 0.2 = 0.95
@@ -178,36 +199,57 @@ describe('AIService.searchRepositoriesWithSelection — 词法兜底', () => {
 });
 
 describe('AIService.searchRepositoriesWithSelection — LLM 精选', () => {
-  const fetchJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchJson = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const chatResponse = (content: string) => fetchJson({ choices: [{ message: { content } }] });
   const mockFetch = () => {
     const fetchMock = window.fetch as ReturnType<typeof vi.fn>;
     fetchMock.mockReset();
     return fetchMock;
   };
-  const captureBody = async (init?: RequestInit) => JSON.parse(String(init?.body)) as Record<string, unknown>;
+  const captureBody = async (init?: RequestInit) =>
+    JSON.parse(String(init?.body)) as Record<string, unknown>;
 
   it('扩展查询后把候选摘要交给 LLM 精选，并按模型排序返回（携带意图说明）', async () => {
     const fetchMock = mockFetch();
     const requests: Array<Record<string, unknown>> = [];
     fetchMock.mockImplementationOnce(async (_url, init) => {
       requests.push(await captureBody(init));
-      return chatResponse('{"intent":"找 markdown 编辑器","keywords":["markdown","editor"],"synonyms":[]}');
+      return chatResponse(
+        '{"intent":"找 markdown 编辑器","keywords":["markdown","editor"],"synonyms":[]}',
+      );
     });
     fetchMock.mockImplementationOnce(async (_url, init) => {
       requests.push(await captureBody(init));
       return chatResponse('[880000002, 880000001]');
     });
 
-    const repoA = makeRepo({ id: 880000001, name: 'quick-md', full_name: 'acme/quick-md', description: 'a markdown editor', stargazers_count: 900 });
-    const repoB = makeRepo({ id: 880000002, name: 'random-tool', full_name: 'acme/random-tool', description: 'unrelated', stargazers_count: 5000 });
+    const repoA = makeRepo({
+      id: 880000001,
+      name: 'quick-md',
+      full_name: 'acme/quick-md',
+      description: 'a markdown editor',
+      stargazers_count: 900,
+    });
+    const repoB = makeRepo({
+      id: 880000002,
+      name: 'random-tool',
+      full_name: 'acme/random-tool',
+      description: 'unrelated',
+      stargazers_count: 5000,
+    });
 
     const service = new AIService(makeConfig() as never, 'zh');
-    const results = await service.searchRepositoriesWithSelection([repoA, repoB], 'markdown 编辑器');
+    const results = await service.searchRepositoriesWithSelection(
+      [repoA, repoB],
+      'markdown 编辑器',
+    );
 
     expect(results.map((r) => r.id)).toEqual([880000002, 880000001]);
     // 扩展请求要求模型复述意图；精选请求携带意图说明与候选摘要
-    expect(String((requests[0].messages as Array<{ content: string }>)[1].content)).toContain('"intent"');
+    expect(String((requests[0].messages as Array<{ content: string }>)[1].content)).toContain(
+      '"intent"',
+    );
     const selectionPrompt = String((requests[1].messages as Array<{ content: string }>)[1].content);
     expect(selectionPrompt).toContain('用户意图说明：找 markdown 编辑器');
     expect(selectionPrompt).toContain('共 2 个');
@@ -218,7 +260,9 @@ describe('AIService.searchRepositoriesWithSelection — LLM 精选', () => {
 
   it('模型把候选行号当作 ID 返回时按行号解析，重排结果不被静默丢弃', async () => {
     const fetchMock = mockFetch();
-    fetchMock.mockImplementationOnce(async () => chatResponse('{"intent":"","keywords":[],"synonyms":[]}'));
+    fetchMock.mockImplementationOnce(async () =>
+      chatResponse('{"intent":"","keywords":[],"synonyms":[]}'),
+    );
     fetchMock.mockImplementationOnce(async () => chatResponse('[2, 1]'));
 
     const repoA = makeRepo({ id: 730000001, name: 'alpha', full_name: 'acme/alpha' });
@@ -232,7 +276,9 @@ describe('AIService.searchRepositoriesWithSelection — LLM 精选', () => {
 
   it('模型明确返回空数组时呈现空结果，而不是回退到词法噪声', async () => {
     const fetchMock = mockFetch();
-    fetchMock.mockImplementationOnce(async () => chatResponse('{"intent":"","keywords":["foo"],"synonyms":[]}'));
+    fetchMock.mockImplementationOnce(async () =>
+      chatResponse('{"intent":"","keywords":["foo"],"synonyms":[]}'),
+    );
     fetchMock.mockImplementationOnce(async () => chatResponse('[]'));
 
     const repoA = makeRepo({ id: 740000001, name: 'foo-tool', full_name: 'acme/foo-tool' });
@@ -255,9 +301,21 @@ describe('AIService.searchRepositoriesWithSelection — LLM 精选', () => {
       return chatResponse('[900001]');
     });
 
-    const target = makeRepo({ id: 900001, name: 'target-thing', full_name: 'acme/target-thing', description: 'the thing you want', stargazers_count: 10 });
+    const target = makeRepo({
+      id: 900001,
+      name: 'target-thing',
+      full_name: 'acme/target-thing',
+      description: 'the thing you want',
+      stargazers_count: 10,
+    });
     const pads = Array.from({ length: 159 }, (_, i) =>
-      makeRepo({ id: 900002 + i, name: `junk-${i}`, full_name: `acme/junk-${i}`, stargazers_count: i }));
+      makeRepo({
+        id: 900002 + i,
+        name: `junk-${i}`,
+        full_name: `acme/junk-${i}`,
+        stargazers_count: i,
+      }),
+    );
 
     const service = new AIService(makeConfig() as never, 'zh');
     const results = await service.searchRepositoriesWithSelection([target, ...pads], 'thing');
@@ -323,14 +381,18 @@ describe('AIService.searchRepositoriesWithSelection — LLM 精选', () => {
 
   it('模型判定无相关仓库时保留空结果，并通过 onFallback 说明原因', async () => {
     const fetchMock = mockFetch();
-    fetchMock.mockImplementationOnce(async () => chatResponse('{"intent":"","keywords":[],"synonyms":[]}'));
+    fetchMock.mockImplementationOnce(async () =>
+      chatResponse('{"intent":"","keywords":[],"synonyms":[]}'),
+    );
     fetchMock.mockImplementationOnce(async () => chatResponse('[]'));
     const onFallback = vi.fn();
 
     const repo = makeRepo({ id: 780000001, name: 'foo-tool', full_name: 'acme/foo-tool' });
 
     const service = new AIService(makeConfig() as never, 'zh');
-    const results = await service.searchRepositoriesWithSelection([repo], '完全无关的查询', { onFallback });
+    const results = await service.searchRepositoriesWithSelection([repo], '完全无关的查询', {
+      onFallback,
+    });
 
     expect(onFallback).toHaveBeenCalledWith('ai_empty');
     expect(results).toEqual([]);
@@ -338,7 +400,9 @@ describe('AIService.searchRepositoriesWithSelection — LLM 精选', () => {
 
   it('模型返回的 ID 全部无法落位时按响应无效处理，回退词法而非空态', async () => {
     const fetchMock = mockFetch();
-    fetchMock.mockImplementationOnce(async () => chatResponse('{"intent":"","keywords":["foo"],"synonyms":[]}'));
+    fetchMock.mockImplementationOnce(async () =>
+      chatResponse('{"intent":"","keywords":["foo"],"synonyms":[]}'),
+    );
     fetchMock.mockImplementationOnce(async () => chatResponse('[999999999, 888888888]'));
     const onFallback = vi.fn();
 
@@ -377,19 +441,27 @@ describe('AIRequestError / 限流辅助函数', () => {
   });
 });
 
-
 describe('AIService.generateWithTools — native function calling', () => {
   // generateWithTools / supportsChatToolCalls 均要求显式勾选 supportsToolCalls。
   const toolCallConfig = { ...makeConfig(), supportsToolCalls: true as const };
   const tools = [
-    { name: 'read_documentation', description: 'Read docs', parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
+    {
+      name: 'read_documentation',
+      description: 'Read docs',
+      parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+    },
   ];
   const messages: AIToolLoopMessage[] = [
     { role: 'user', content: 'Question: What is this repo?' },
-    { role: 'assistant', content: null, toolCalls: [{ id: 'call_1', name: 'read_documentation', arguments: '{"path":"README.md"}' }] },
+    {
+      role: 'assistant',
+      content: null,
+      toolCalls: [{ id: 'call_1', name: 'read_documentation', arguments: '{"path":"README.md"}' }],
+    },
     { role: 'tool', toolCallId: 'call_1', content: 'SOURCE: /README.md - 1-5' },
   ];
-  const fetchJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchJson = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
   beforeEach(() => {
     (window.fetch as ReturnType<typeof vi.fn>).mockReset();
@@ -397,46 +469,80 @@ describe('AIService.generateWithTools — native function calling', () => {
 
   it('sends the tools payload with tool results and parses returned tool calls', async () => {
     const service = new AIService(toolCallConfig);
-    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(fetchJson({
-      choices: [{
-        message: {
-          content: '',
-          tool_calls: [{ id: 'call_2', type: 'function', function: { name: 'ready_to_answer', arguments: '{"missing":[]}' } }],
-        },
-      }],
-    }));
+    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      fetchJson({
+        choices: [
+          {
+            message: {
+              content: '',
+              tool_calls: [
+                {
+                  id: 'call_2',
+                  type: 'function',
+                  function: { name: 'ready_to_answer', arguments: '{"missing":[]}' },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
 
-    const result = await service.generateWithTools({ system: 'agent rules', messages, tools, temperature: 0, maxTokens: 1_200 });
+    const result = await service.generateWithTools({
+      system: 'agent rules',
+      messages,
+      tools,
+      temperature: 0,
+      maxTokens: 1_200,
+    });
 
-    const [, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    const [, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
     const requestBody = JSON.parse(String(init.body)) as Record<string, unknown>;
     expect(Array.isArray(requestBody.tools)).toBe(true);
     expect(requestBody.tool_choice).toBe('auto');
     const sentMessages = requestBody.messages as Array<Record<string, unknown>>;
     expect(sentMessages[0]).toEqual({ role: 'system', content: 'agent rules' });
-    expect(sentMessages[2]).toMatchObject({ role: 'assistant', tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'read_documentation' } }] });
+    expect(sentMessages[2]).toMatchObject({
+      role: 'assistant',
+      tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'read_documentation' } }],
+    });
     // content 为空时必须整体省略：显式 null / 空字符串在部分网关上会被拒绝。
     expect(sentMessages[2]).not.toHaveProperty('content');
-    expect(sentMessages[3]).toEqual({ role: 'tool', tool_call_id: 'call_1', content: 'SOURCE: /README.md - 1-5' });
+    expect(sentMessages[3]).toEqual({
+      role: 'tool',
+      tool_call_id: 'call_1',
+      content: 'SOURCE: /README.md - 1-5',
+    });
     expect(result.content).toBe('');
-    expect(result.toolCalls).toEqual([{ id: 'call_2', name: 'ready_to_answer', arguments: '{"missing":[]}' }]);
+    expect(result.toolCalls).toEqual([
+      { id: 'call_2', name: 'ready_to_answer', arguments: '{"missing":[]}' },
+    ]);
   });
 
   it('converts endpoint rejection of tools into AIToolCallUnsupportedError', async () => {
     const service = new AIService(toolCallConfig);
-    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(fetchJson({ error: { message: 'tools is not supported by this model' } }, 400));
+    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      fetchJson({ error: { message: 'tools is not supported by this model' } }, 400),
+    );
 
-    await expect(service.generateWithTools({ system: 'rules', messages, tools }))
-      .rejects.toSatisfy(isAIToolCallUnsupportedError);
+    await expect(service.generateWithTools({ system: 'rules', messages, tools })).rejects.toSatisfy(
+      isAIToolCallUnsupportedError,
+    );
   });
 
   it('throws AIToolCallUnsupportedError for protocol families without tool support', async () => {
     const service = new AIService({ ...makeConfig(), apiType: 'claude' });
-    await expect(service.generateWithTools({ system: 'rules', messages, tools }))
-      .rejects.toSatisfy(isAIToolCallUnsupportedError);
+    await expect(service.generateWithTools({ system: 'rules', messages, tools })).rejects.toSatisfy(
+      isAIToolCallUnsupportedError,
+    );
     expect(window.fetch).not.toHaveBeenCalled();
     // 能力判定 = 协议族支持 且 显式勾选；两者缺一不可。
-    expect(supportsChatToolCalls({ apiType: 'openai-compatible', supportsToolCalls: true })).toBe(true);
+    expect(supportsChatToolCalls({ apiType: 'openai-compatible', supportsToolCalls: true })).toBe(
+      true,
+    );
     expect(supportsChatToolCalls({ apiType: 'openai-compatible' })).toBe(false);
     expect(supportsChatToolCalls({ apiType: 'gemini', supportsToolCalls: true })).toBe(false);
     expect(isToolCallCapableApiType('openai-compatible')).toBe(true);
@@ -446,7 +552,10 @@ describe('AIService.generateWithTools — native function calling', () => {
 
 describe('AIService.analyzeRepository language following', () => {
   const extractMessages = (body: unknown): Array<{ role: string; content: string }> => {
-    const parsed = body as { messages?: Array<{ role: string; content: string }>; input?: Array<{ role: string; content: string }> };
+    const parsed = body as {
+      messages?: Array<{ role: string; content: string }>;
+      input?: Array<{ role: string; content: string }>;
+    };
     return parsed.messages ?? parsed.input ?? [];
   };
 
@@ -458,16 +567,33 @@ describe('AIService.analyzeRepository language following', () => {
 
   beforeEach(() => {
     (window.fetch as ReturnType<typeof vi.fn>).mockReset();
-    (window.fetch as ReturnType<typeof vi.fn>).mockImplementation(async () => new Response(
-      JSON.stringify({ choices: [{ message: { content: '{"summary":"A sample analysis of the repository.","tags":["tool"],"platforms":["web"]}' } }] }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    ));
+    (window.fetch as ReturnType<typeof vi.fn>).mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content:
+                    '{"summary":"A sample analysis of the repository.","tags":["tool"],"platforms":["web"]}',
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
   });
 
   it('keeps the English user prompt verbatim for en', async () => {
     const service = new AIService(makeConfig() as never, 'en');
-    await service.analyzeRepository(makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }), '# readme');
-    const joined = lastMessages().map((message) => message.content).join('\n');
+    await service.analyzeRepository(
+      makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }),
+      '# readme',
+    );
+    const joined = lastMessages()
+      .map((message) => message.content)
+      .join('\n');
     expect(joined).toContain('A concise English overview');
     expect(joined).toContain('"summary": "English overview"');
     expect(joined).not.toContain('Write ALL user-facing output');
@@ -475,8 +601,13 @@ describe('AIService.analyzeRepository language following', () => {
 
   it('does not force English output when the UI language is Japanese', async () => {
     const service = new AIService(makeConfig() as never, 'ja');
-    await service.analyzeRepository(makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }), '# readme');
-    const joined = lastMessages().map((message) => message.content).join('\n');
+    await service.analyzeRepository(
+      makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }),
+      '# readme',
+    );
+    const joined = lastMessages()
+      .map((message) => message.content)
+      .join('\n');
     expect(joined).not.toContain('A concise English overview');
     expect(joined).not.toContain('"summary": "English overview"');
     expect(joined).toContain('Write ALL user-facing output in Japanese (日本語)');
@@ -484,21 +615,25 @@ describe('AIService.analyzeRepository language following', () => {
 });
 
 describe('AIService.expandSearchQuery — 查询扩展公开方法', () => {
-  const fetchJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchJson = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const chatResponse = (content: string) => fetchJson({ choices: [{ message: { content } }] });
   const mockFetch = () => {
     const fetchMock = window.fetch as ReturnType<typeof vi.fn>;
     fetchMock.mockReset();
     return fetchMock;
   };
-  const captureBody = async (init?: RequestInit) => JSON.parse(String(init?.body)) as Record<string, unknown>;
+  const captureBody = async (init?: RequestInit) =>
+    JSON.parse(String(init?.body)) as Record<string, unknown>;
 
   it('解析模型返回的意图与关键词（keywords/categories/synonyms 合并去重）', async () => {
     const fetchMock = mockFetch();
     const requests: Array<Record<string, unknown>> = [];
     fetchMock.mockImplementationOnce(async (_url, init) => {
       requests.push(await captureBody(init));
-      return chatResponse('{"intent":"找 markdown 编辑器","keywords":["markdown","editor"],"categories":["cli"],"synonyms":["md","markdown"]}');
+      return chatResponse(
+        '{"intent":"找 markdown 编辑器","keywords":["markdown","editor"],"categories":["cli"],"synonyms":["md","markdown"]}',
+      );
     });
 
     const service = new AIService(makeConfig() as never, 'zh');
@@ -517,30 +652,46 @@ describe('AIService.expandSearchQuery — 查询扩展公开方法', () => {
 
     const service = new AIService(makeConfig() as never, 'zh');
     // requestText 对空 content 统一抛错，扩展阶段（重构前后）同样不会拿到空结果
-    await expect(service.expandSearchQuery('anything')).rejects.toThrow('No content received from AI service');
+    await expect(service.expandSearchQuery('anything')).rejects.toThrow(
+      'No content received from AI service',
+    );
   });
 });
 
 describe('AIService.selectRelevantRepositories — evidence 证据行', () => {
-  const fetchJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchJson = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const chatResponse = (content: string) => fetchJson({ choices: [{ message: { content } }] });
   const mockFetch = () => {
     const fetchMock = window.fetch as ReturnType<typeof vi.fn>;
     fetchMock.mockReset();
     return fetchMock;
   };
-  const captureBody = async (init?: RequestInit) => JSON.parse(String(init?.body)) as Record<string, unknown>;
+  const captureBody = async (init?: RequestInit) =>
+    JSON.parse(String(init?.body)) as Record<string, unknown>;
 
   it('不传 evidence 时精选提示词与 searchRepositoriesWithSelection 逐字节一致；传 evidence（全网发现）切换宽松排序提示词并追加证据行', async () => {
-    const repoA = makeRepo({ id: 910000001, name: 'md-tool', full_name: 'acme/md-tool', description: 'a markdown tool' });
-    const repoB = makeRepo({ id: 910000002, name: 'other', full_name: 'acme/other', description: 'unrelated' });
+    const repoA = makeRepo({
+      id: 910000001,
+      name: 'md-tool',
+      full_name: 'acme/md-tool',
+      description: 'a markdown tool',
+    });
+    const repoB = makeRepo({
+      id: 910000002,
+      name: 'other',
+      full_name: 'acme/other',
+      description: 'unrelated',
+    });
     const query = 'markdown 编辑器';
     const intent = '找 markdown 编辑器';
 
     // 基线：完整三段式搜索的第二次请求（精选）提示词
     const fetchMock = mockFetch();
     let baselinePrompt = '';
-    fetchMock.mockImplementationOnce(async () => chatResponse(`{"intent":"${intent}","keywords":[],"synonyms":[]}`));
+    fetchMock.mockImplementationOnce(async () =>
+      chatResponse(`{"intent":"${intent}","keywords":[],"synonyms":[]}`),
+    );
     fetchMock.mockImplementationOnce(async (_url, init) => {
       const body = await captureBody(init);
       baselinePrompt = String((body.messages as Array<{ content: string }>)[1].content);
@@ -575,7 +726,9 @@ describe('AIService.selectRelevantRepositories — evidence 证据行', () => {
     ]);
     await service.selectRelevantRepositories([repoA, repoB], query, intent, undefined, evidence);
     // 证据行出现在 md-tool 摘要块的末尾（meta 行之后、块间距之前）
-    expect(evidencePrompt).toContain('   matches=5; paths=README.md,package.json; langs=TypeScript');
+    expect(evidencePrompt).toContain(
+      '   matches=5; paths=README.md,package.json; langs=TypeScript',
+    );
     const evidenceLine = '   matches=5; paths=README.md,package.json; langs=TypeScript';
     const mdBlockEnd = evidencePrompt.indexOf(evidenceLine);
     const metaLine = evidencePrompt.indexOf('acme/md-tool');
@@ -591,7 +744,12 @@ describe('AIService.selectRelevantRepositories — evidence 证据行', () => {
   });
 
   it('en 语言下 evidence 路径同样切换为宽松排序提示词', async () => {
-    const repoA = makeRepo({ id: 910000001, name: 'md-tool', full_name: 'acme/md-tool', description: 'a markdown tool' });
+    const repoA = makeRepo({
+      id: 910000001,
+      name: 'md-tool',
+      full_name: 'acme/md-tool',
+      description: 'a markdown tool',
+    });
     const fetchMock = mockFetch();
     let enSystem = '';
     let enPrompt = '';
@@ -616,14 +774,16 @@ describe('AIService.selectRelevantRepositories — evidence 证据行', () => {
 });
 
 describe('AIService.expandSearchQuery — 多语言关键词约束（multilingual）', () => {
-  const fetchJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchJson = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const chatResponse = (content: string) => fetchJson({ choices: [{ message: { content } }] });
   const mockFetch = () => {
     const fetchMock = window.fetch as ReturnType<typeof vi.fn>;
     fetchMock.mockReset();
     return fetchMock;
   };
-  const captureBody = async (init?: RequestInit) => JSON.parse(String(init?.body)) as { messages: Array<{ content: string }> };
+  const captureBody = async (init?: RequestInit) =>
+    JSON.parse(String(init?.body)) as { messages: Array<{ content: string }> };
 
   it('multilingual: true 时用户提示词追加双语约束；默认调用不追加（仓库页提示词逐字节不变）', async () => {
     const fetchMock = mockFetch();
@@ -649,18 +809,20 @@ describe('AIService.expandSearchQuery — 多语言关键词约束（multilingua
 });
 
 describe('AIService.generateRepoSearchQueries — GitHub 语法槽', () => {
-  const fetchJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchJson = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const chatResponse = (content: string) => fetchJson({ choices: [{ message: { content } }] });
   const mockFetch = () => {
     const fetchMock = window.fetch as ReturnType<typeof vi.fn>;
     fetchMock.mockReset();
     return fetchMock;
   };
-  const captureBody = async (init?: RequestInit) => JSON.parse(String(init?.body)) as {
-    messages: Array<{ content: string }>;
-    temperature: number;
-    max_tokens: number;
-  };
+  const captureBody = async (init?: RequestInit) =>
+    JSON.parse(String(init?.body)) as {
+      messages: Array<{ content: string }>;
+      temperature: number;
+      max_tokens: number;
+    };
 
   it('从垃圾文本中提取 JSON 对象，过滤非法条目且不提前截断', async () => {
     const fetchMock = mockFetch();
@@ -687,8 +849,10 @@ describe('AIService.generateRepoSearchQueries — GitHub 语法槽', () => {
       return chatResponse(content);
     });
 
-    const result = await new AIService(makeConfig() as never, 'zh')
-      .generateRepoSearchQueries('终端文件管理器', '找终端文件管理器');
+    const result = await new AIService(makeConfig() as never, 'zh').generateRepoSearchQueries(
+      '终端文件管理器',
+      '找终端文件管理器',
+    );
 
     expect(result).toEqual([
       { terms: ['terminal', 'file manager'], scope: 'metadata' },
@@ -714,8 +878,9 @@ describe('AIService.generateRepoSearchQueries — GitHub 语法槽', () => {
     ].join('\n');
     fetchMock.mockResolvedValueOnce(chatResponse(content));
 
-    await expect(new AIService(makeConfig() as never, 'zh').generateRepoSearchQueries('终端文件管理器', 'i'))
-      .resolves.toEqual([{ terms: ['terminal manager'], scope: 'metadata' }]);
+    await expect(
+      new AIService(makeConfig() as never, 'zh').generateRepoSearchQueries('终端文件管理器', 'i'),
+    ).resolves.toEqual([{ terms: ['terminal manager'], scope: 'metadata' }]);
   });
 
   it('未闭合的散落 { 不会吞掉后面的完整查询对象', async () => {
@@ -723,8 +888,9 @@ describe('AIService.generateRepoSearchQueries — GitHub 语法槽', () => {
     const content = `{ stray\n${JSON.stringify({ queries: [{ terms: ['terminal manager'], scope: 'metadata' }] })}`;
     fetchMock.mockResolvedValueOnce(chatResponse(content));
 
-    await expect(new AIService(makeConfig() as never, 'zh').generateRepoSearchQueries('q', 'i'))
-      .resolves.toEqual([{ terms: ['terminal manager'], scope: 'metadata' }]);
+    await expect(
+      new AIService(makeConfig() as never, 'zh').generateRepoSearchQueries('q', 'i'),
+    ).resolves.toEqual([{ terms: ['terminal manager'], scope: 'metadata' }]);
   });
 
   it.each([
@@ -775,10 +941,11 @@ describe('AIService.generateRepoSearchQueries — GitHub 语法槽', () => {
 });
 
 describe('AIService vector query analysis and graded reranking', () => {
-  const fetchJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  const fetchJson = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
   const chatResponse = (content: string) => fetchJson({ choices: [{ message: { content } }] });
 
   beforeEach(() => {
@@ -786,7 +953,8 @@ describe('AIService vector query analysis and graded reranking', () => {
   });
 
   it('parses strict JSON query analysis and truncates overlong fields', async () => {
-    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(chatResponse(`\`\`\`json
+    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      chatResponse(`\`\`\`json
 {
   "intent": "${'i'.repeat(250)}",
   "keywords": [" Skill ", "skill", "README", "", "readme"],
@@ -800,8 +968,11 @@ describe('AIService vector query analysis and graded reranking', () => {
   "highPrecisionTerms": ["README", "skill"],
   "lowConfidenceFacets": []
 }
-\`\`\``));
-    const result = await new AIService(makeConfig() as never, 'zh').analyzeVectorSearchQuery('优化 readme');
+\`\`\``),
+    );
+    const result = await new AIService(makeConfig() as never, 'zh').analyzeVectorSearchQuery(
+      '优化 readme',
+    );
 
     expect(result?.intent).toHaveLength(200);
     expect(result?.idealDescription).toHaveLength(600);
@@ -815,52 +986,75 @@ describe('AIService vector query analysis and graded reranking', () => {
     const service = new AIService(makeConfig() as never, 'zh');
     await expect(service.analyzeVectorSearchQuery('x')).resolves.toBeNull();
 
-    fetch.mockResolvedValueOnce(chatResponse(JSON.stringify({
-      intent: 'intent',
-      keywords: ['x'],
-      idealDescription: 'ideal',
-      facets: { artifact: 'skill', action: [], domain: [], platform: [] },
-      highPrecisionTerms: [],
-      lowConfidenceFacets: [],
-    })));
+    fetch.mockResolvedValueOnce(
+      chatResponse(
+        JSON.stringify({
+          intent: 'intent',
+          keywords: ['x'],
+          idealDescription: 'ideal',
+          facets: { artifact: 'skill', action: [], domain: [], platform: [] },
+          highPrecisionTerms: [],
+          lowConfidenceFacets: [],
+        }),
+      ),
+    );
     await expect(service.analyzeVectorSearchQuery('x')).resolves.toBeNull();
 
-    fetch.mockResolvedValueOnce(chatResponse(JSON.stringify({
-      intent: 'intent',
-      keywords: [],
-      idealDescription: '   ',
-      facets: { artifact: [], action: [], domain: [], platform: [] },
-      highPrecisionTerms: [],
-      lowConfidenceFacets: [],
-    })));
+    fetch.mockResolvedValueOnce(
+      chatResponse(
+        JSON.stringify({
+          intent: 'intent',
+          keywords: [],
+          idealDescription: '   ',
+          facets: { artifact: [], action: [], domain: [], platform: [] },
+          highPrecisionTerms: [],
+          lowConfidenceFacets: [],
+        }),
+      ),
+    );
     await expect(service.analyzeVectorSearchQuery('x')).resolves.toMatchObject({
       intent: 'intent',
       idealDescription: '',
     });
 
-    fetch.mockResolvedValueOnce(chatResponse(JSON.stringify({
-      intent: 'intent',
-      keywords: [],
-      idealDescription: '   ',
-      facets: { artifact: [], action: [], domain: [], platform: [] },
-      highPrecisionTerms: [],
-      lowConfidenceFacets: [],
-    })));
-    await expect(service.analyzeSimilarRepositorySource(
-      makeRepo({ id: 1, name: 'source', full_name: 'owner/source' }),
-      '',
-    )).resolves.toBeNull();
+    fetch.mockResolvedValueOnce(
+      chatResponse(
+        JSON.stringify({
+          intent: 'intent',
+          keywords: [],
+          idealDescription: '   ',
+          facets: { artifact: [], action: [], domain: [], platform: [] },
+          highPrecisionTerms: [],
+          lowConfidenceFacets: [],
+        }),
+      ),
+    );
+    await expect(
+      service.analyzeSimilarRepositorySource(
+        makeRepo({ id: 1, name: 'source', full_name: 'owner/source' }),
+        '',
+      ),
+    ).resolves.toBeNull();
   });
 
   it('builds a bounded source profile prompt without popularity or repository identity', async () => {
-    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(chatResponse(JSON.stringify({
-      intent: 'optimize GitHub README files',
-      keywords: ['github', 'readme', 'skill'],
-      idealDescription: 'A peer agent skill for README quality.',
-      facets: { artifact: ['skill'], action: ['optimize'], domain: ['readme'], platform: ['codex'] },
-      highPrecisionTerms: ['readme', 'skill'],
-      lowConfidenceFacets: [],
-    })));
+    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      chatResponse(
+        JSON.stringify({
+          intent: 'optimize GitHub README files',
+          keywords: ['github', 'readme', 'skill'],
+          idealDescription: 'A peer agent skill for README quality.',
+          facets: {
+            artifact: ['skill'],
+            action: ['optimize'],
+            domain: ['readme'],
+            platform: ['codex'],
+          },
+          highPrecisionTerms: ['readme', 'skill'],
+          lowConfidenceFacets: [],
+        }),
+      ),
+    );
     const repo = makeRepo({
       id: 101,
       name: 'readme-brand',
@@ -869,11 +1063,17 @@ describe('AIService vector query analysis and graded reranking', () => {
       ai_tags: ['skill'],
       stargazers_count: 99999,
     });
-    const result = await new AIService(makeConfig() as never, 'zh')
-      .analyzeSimilarRepositorySource(repo, '# README mention', undefined);
-    const [, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    const result = await new AIService(makeConfig() as never, 'zh').analyzeSimilarRepositorySource(
+      repo,
+      '# README mention',
+      undefined,
+    );
+    const [, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
     const messages = JSON.parse(String(init.body)).messages as Array<{ content: string }>;
-    const prompt = messages.map(message => message.content).join('\n');
+    const prompt = messages.map((message) => message.content).join('\n');
 
     expect(result?.idealDescription).toContain('peer agent skill');
     expect(prompt).not.toContain('acme/readme-brand');
@@ -887,10 +1087,22 @@ describe('AIService vector query analysis and graded reranking', () => {
     ];
     const service = new AIService(makeConfig() as never, 'zh');
 
-    expect(service.parseGradedRerankResult('{"grades":[{"id":202,"grade":2},{"id":1,"grade":1}]}', repos))
-      .toEqual({ status: 'complete', grades: new Map([[202, 2], [101, 1]]) });
-    expect(service.parseGradedRerankResult('{"grades":[]}', repos))
-      .toEqual({ status: 'empty', grades: new Map() });
+    expect(
+      service.parseGradedRerankResult(
+        '{"grades":[{"id":202,"grade":2},{"id":1,"grade":1}]}',
+        repos,
+      ),
+    ).toEqual({
+      status: 'complete',
+      grades: new Map([
+        [202, 2],
+        [101, 1],
+      ]),
+    });
+    expect(service.parseGradedRerankResult('{"grades":[]}', repos)).toEqual({
+      status: 'empty',
+      grades: new Map(),
+    });
   });
 
   it.each([
@@ -903,7 +1115,10 @@ describe('AIService vector query analysis and graded reranking', () => {
       makeRepo({ id: 101, name: 'a', full_name: 'acme/a' }),
       makeRepo({ id: 202, name: 'b', full_name: 'acme/b' }),
     ];
-    const result = new AIService(makeConfig() as never, 'zh').parseGradedRerankResult(content, repos);
+    const result = new AIService(makeConfig() as never, 'zh').parseGradedRerankResult(
+      content,
+      repos,
+    );
     expect(result.status).toBe('invalid');
   });
 
@@ -920,9 +1135,12 @@ describe('AIService vector query analysis and graded reranking', () => {
       'query',
       null,
     );
-    const [, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    const [, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
     const messages = JSON.parse(String(init.body)).messages as Array<{ content: string }>;
-    const prompt = messages.map(message => message.content).join('\n');
+    const prompt = messages.map((message) => message.content).join('\n');
 
     expect(result?.status).toBe('complete');
     expect(prompt).toContain('Return one grade for every candidate, exactly once.');
@@ -967,9 +1185,12 @@ describe('AIService vector query analysis and graded reranking', () => {
       },
       undefined,
     );
-    const [, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    const [, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
     const messages = JSON.parse(String(init.body)).messages as Array<{ content: string }>;
-    const prompt = messages.map(message => message.content).join('\n');
+    const prompt = messages.map((message) => message.content).join('\n');
 
     expect(result?.status).toBe('complete');
     expect(prompt).toContain('Source intent: maintain README documentation');
@@ -979,20 +1200,31 @@ describe('AIService vector query analysis and graded reranking', () => {
   });
 
   it('parses JSON that follows an inline <think> chain', async () => {
-    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(chatResponse(
-      '<think>Let me reason about { this query } carefully... but never output JSON</think>{"grades":[{"id":101,"grade":2}]}',
-    ));
+    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      chatResponse(
+        '<think>Let me reason about { this query } carefully... but never output JSON</think>{"grades":[{"id":101,"grade":2}]}',
+      ),
+    );
     const repos = [
       makeRepo({ id: 101, name: 'a', full_name: 'acme/a' }),
       makeRepo({ id: 202, name: 'b', full_name: 'acme/b' }),
     ];
-    const result = await new AIService(makeConfig() as never, 'zh').rerankRepositoriesGraded(repos, 'query', null);
+    const result = await new AIService(makeConfig() as never, 'zh').rerankRepositoriesGraded(
+      repos,
+      'query',
+      null,
+    );
     expect(result?.status).toBe('invalid');
     expect(result?.grades.get(101)).toBe(2);
   });
 
   it('keeps the private lexical delegate identical to the public static implementation', () => {
-    const repo = makeRepo({ id: 4, name: 'skill-pack', full_name: 'acme/skill-pack', custom_tags: ['技能'] });
+    const repo = makeRepo({
+      id: 4,
+      name: 'skill-pack',
+      full_name: 'acme/skill-pack',
+      custom_tags: ['技能'],
+    });
     const service = new AIService(makeConfig() as never, 'zh');
     const publicResult = AIService.rankLexicalCandidates([repo], '技能', ['skill']);
     const privateResult = service['scoreRepositoriesByKeywords']([repo], '技能', ['skill']);
@@ -1048,7 +1280,7 @@ describe('AIService vector query analysis and graded reranking', () => {
 
       expect(valuesSpy).not.toHaveBeenCalled();
       // Unrelated repo with high stars must be excluded (score === 0 before popularity)
-      expect(ranked.map(item => item.repo.id)).toEqual([1, 2]);
+      expect(ranked.map((item) => item.repo.id)).toEqual([1, 2]);
       // Exact score: queryWord 'readme' (name 0.4 + fullName 0.35 + description 0.3 + customDescription 0.32)
       // + aiTerm 'skill' (aiTags 0.13) + aiTerm 'mit' (license 0.12)
       // + exact name match (0.5 + 0.3)
@@ -1065,7 +1297,8 @@ describe('AIService vector query analysis and graded reranking', () => {
 });
 
 describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () => {
-  const fetchJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchJson = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const mockFetch = () => {
     const fetchMock = window.fetch as ReturnType<typeof vi.fn>;
     fetchMock.mockReset();
@@ -1073,11 +1306,16 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
   };
 
   it('HTTP 200 携带 429/throttling 错误体时转为限流 AIRequestError', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: { message: 'max connections reached', type: 'throttling_error', code: '429' },
-    }));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({
+        error: { message: 'max connections reached', type: 'throttling_error', code: '429' },
+      }),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.expandSearchQuery('anything').then(() => null, e => e);
+    const error: unknown = await service.expandSearchQuery('anything').then(
+      () => null,
+      (e) => e,
+    );
     expect(error).toBeInstanceOf(AIRequestError);
     const aiError = error as AIRequestError;
     expect(aiError.status).toBe(429);
@@ -1087,44 +1325,67 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
   });
 
   it('HTTP 200 错误体 message 含 rate-limit 字样时也转为限流 AIRequestError', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: { message: 'rate-limit exceeded' },
-    }));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({
+        error: { message: 'rate-limit exceeded' },
+      }),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.expandSearchQuery('anything').then(() => null, e => e);
+    const error: unknown = await service.expandSearchQuery('anything').then(
+      () => null,
+      (e) => e,
+    );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(429);
     expect(isRateLimitedError(error)).toBe(true);
   });
 
   it('HTTP 200 字符串错误内容为明确限流短语时转为 429', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: 'rate-limit exceeded',
-    }));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({
+        error: 'rate-limit exceeded',
+      }),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.expandSearchQuery('anything').then(() => null, e => e);
+    const error: unknown = await service.expandSearchQuery('anything').then(
+      () => null,
+      (e) => e,
+    );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(429);
     expect(isRateLimitedError(error)).toBe(true);
   });
 
   it('HTTP 200 错误体 message 仅包含 rate_limit 字样但不表示限流时仍为 502', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: { type: 'invalid_request_error', message: 'invalid parameter: rate_limit must be positive' },
-    }));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({
+        error: {
+          type: 'invalid_request_error',
+          message: 'invalid parameter: rate_limit must be positive',
+        },
+      }),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.expandSearchQuery('anything').then(() => null, e => e);
+    const error: unknown = await service.expandSearchQuery('anything').then(
+      () => null,
+      (e) => e,
+    );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(502);
     expect(isRateLimitedError(error)).toBe(false);
   });
 
   it('HTTP 200 非限流网关错误即使消息含 rate limit 也不触发限流判定', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: { type: 'upstream_error', message: 'upstream rate limit hit for key' },
-    }));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({
+        error: { type: 'upstream_error', message: 'upstream rate limit hit for key' },
+      }),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.expandSearchQuery('anything').then(() => null, e => e);
+    const error: unknown = await service.expandSearchQuery('anything').then(
+      () => null,
+      (e) => e,
+    );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(502);
     expect((error as AIRequestError).isRateLimit).toBe(false);
@@ -1134,7 +1395,10 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
   it('真实 HTTP 503 错误详情含限流短语时仍判定为限流', async () => {
     mockFetch().mockResolvedValueOnce(fetchJson({ error: 'rate limit exceeded' }, 503));
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.expandSearchQuery('anything').then(() => null, e => e);
+    const error: unknown = await service.expandSearchQuery('anything').then(
+      () => null,
+      (e) => e,
+    );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(503);
     expect((error as AIRequestError).fromGatewayBody).toBe(false);
@@ -1142,11 +1406,16 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
   });
 
   it('HTTP 200 携带非限流网关错误体时转为 502 AIRequestError', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: { message: 'upstream unavailable', code: 'bad_gateway' },
-    }));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({
+        error: { message: 'upstream unavailable', code: 'bad_gateway' },
+      }),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.expandSearchQuery('anything').then(() => null, e => e);
+    const error: unknown = await service.expandSearchQuery('anything').then(
+      () => null,
+      (e) => e,
+    );
     expect(error).toBeInstanceOf(AIRequestError);
     const aiError = error as AIRequestError;
     expect(aiError.status).toBe(502);
@@ -1158,12 +1427,25 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
     vi.useFakeTimers();
     try {
       const service = new AIService(makeConfig() as never);
-      mockFetch().mockImplementation((_url, init) => new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
-      }));
+      mockFetch().mockImplementation(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('The operation was aborted.', 'AbortError')),
+            );
+          }),
+      );
       let settled = false;
       let result: unknown;
-      const pending = service.testConnection().then((value) => { result = value; settled = true; }, () => { settled = true; });
+      const pending = service.testConnection().then(
+        (value) => {
+          result = value;
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
       await vi.advanceTimersByTimeAsync(29999);
       expect(settled).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
@@ -1176,12 +1458,18 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
   });
 
   it('analyzeRepository 遇到 AbortError 不记“AI analysis failed”日志但仍抛出', async () => {
-    mockFetch().mockRejectedValue(new DOMException('signal is aborted without reason', 'AbortError'));
+    mockFetch().mockRejectedValue(
+      new DOMException('signal is aborted without reason', 'AbortError'),
+    );
     const errorFromLogger = vi.spyOn(logger, 'errorFromError').mockImplementation(() => {});
     try {
       const service = new AIService(makeConfig() as never, 'zh');
-      await expect(service.analyzeRepository(makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }), '# readme'))
-        .rejects.toSatisfy(isAbortError);
+      await expect(
+        service.analyzeRepository(
+          makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }),
+          '# readme',
+        ),
+      ).rejects.toSatisfy(isAbortError);
       expect(errorFromLogger).not.toHaveBeenCalled();
     } finally {
       errorFromLogger.mockRestore();
@@ -1193,18 +1481,29 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
     const errorFromLogger = vi.spyOn(logger, 'errorFromError').mockImplementation(() => {});
     try {
       const service = new AIService(makeConfig() as never, 'zh');
-      await expect(service.analyzeRepository(makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }), '# readme'))
-        .rejects.toThrow('network down');
-      expect(errorFromLogger).toHaveBeenCalledWith('ai', 'AI analysis failed', expect.any(Error), expect.anything());
+      await expect(
+        service.analyzeRepository(
+          makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }),
+          '# readme',
+        ),
+      ).rejects.toThrow('network down');
+      expect(errorFromLogger).toHaveBeenCalledWith(
+        'ai',
+        'AI analysis failed',
+        expect.any(Error),
+        expect.anything(),
+      );
     } finally {
       errorFromLogger.mockRestore();
     }
   });
 
   it('testConnection 对 HTTP 200 网关错误体按映射状态码分类', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: { message: 'max connections reached', code: '429' },
-    }));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({
+        error: { message: 'max connections reached', code: '429' },
+      }),
+    );
     const service = new AIService(makeConfig() as never);
     const result = await service.testConnection();
     expect(result).toMatchObject({ success: false, statusCode: 429, errorType: 'unknown' });
@@ -1212,9 +1511,11 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
   });
 
   it('testConnection 映射状态码优先于消息中的 network 关键词', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: { message: 'network capacity exceeded', code: '429' },
-    }));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({
+        error: { message: 'network capacity exceeded', code: '429' },
+      }),
+    );
     const service = new AIService(makeConfig() as never);
     const result = await service.testConnection();
     expect(result).toMatchObject({ success: false, statusCode: 429, errorType: 'unknown' });
@@ -1229,9 +1530,11 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
   });
 
   it('testConnection 已映射状态码的 AIRequestError 不因消息含 abort 关键词被归类为超时', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: { message: 'connection aborted by gateway', code: '429' },
-    }));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({
+        error: { message: 'connection aborted by gateway', code: '429' },
+      }),
+    );
     const service = new AIService(makeConfig() as never);
     const result = await service.testConnection();
     expect(result).toMatchObject({ success: false, statusCode: 429, errorType: 'unknown' });
@@ -1245,8 +1548,15 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
       const controller = new AbortController();
       controller.abort();
       const service = new AIService(makeConfig() as never, 'zh');
-      await expect(service.analyzeRepository(makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }), '# readme', undefined, undefined, controller.signal))
-        .rejects.toThrow('network down');
+      await expect(
+        service.analyzeRepository(
+          makeRepo({ id: 1, name: 'sample', full_name: 'acme/sample' }),
+          '# readme',
+          undefined,
+          undefined,
+          controller.signal,
+        ),
+      ).rejects.toThrow('network down');
       expect(errorFromLogger).not.toHaveBeenCalled();
     } finally {
       errorFromLogger.mockRestore();
@@ -1258,43 +1568,72 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
       ok: true,
       status: 200,
       headers: { get: () => null },
-      text: async () => JSON.stringify({ error: { message: 'max connections reached', type: 'throttling_error', code: '429' } }),
+      text: async () =>
+        JSON.stringify({
+          error: { message: 'max connections reached', type: 'throttling_error', code: '429' },
+        }),
     });
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} }).then(() => null, e => e);
+    const error: unknown = await service
+      .generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} })
+      .then(
+        () => null,
+        (e) => e,
+      );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(429);
     expect(isRateLimitedError(error)).toBe(true);
   });
 
   it('requestTextStream application/json 的 HTTP 200 网关错误体转为 502 AIRequestError', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({ error: { message: 'bad gateway', type: 'bad_gateway' } }, 200));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson({ error: { message: 'bad gateway', type: 'bad_gateway' } }, 200),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} }).then(() => null, e => e);
+    const error: unknown = await service
+      .generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} })
+      .then(
+        () => null,
+        (e) => e,
+      );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(502);
   });
 
   it('requestTextStream SSE 帧携带网关错误体时转为 429 AIRequestError', async () => {
-    mockFetch().mockResolvedValueOnce(new Response(
-      'data: {"error":{"message":"max connections reached","type":"throttling_error","code":"429"}}\n\n',
-      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
-    ));
+    mockFetch().mockResolvedValueOnce(
+      new Response(
+        'data: {"error":{"message":"max connections reached","type":"throttling_error","code":"429"}}\n\n',
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+      ),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} }).then(() => null, e => e);
+    const error: unknown = await service
+      .generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} })
+      .then(
+        () => null,
+        (e) => e,
+      );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(429);
   });
 
   it('requestTextStream 增量后接 SSE 错误帧时整体抛出 429 AIRequestError', async () => {
     const chunks: string[] = [];
-    mockFetch().mockResolvedValueOnce(new Response(
-      'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n'
-      + 'data: {"error":{"message":"max connections reached","type":"throttling_error","code":"429"}}\n\n',
-      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
-    ));
+    mockFetch().mockResolvedValueOnce(
+      new Response(
+        'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n' +
+          'data: {"error":{"message":"max connections reached","type":"throttling_error","code":"429"}}\n\n',
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+      ),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: (delta) => chunks.push(delta) }).then(() => null, e => e);
+    const error: unknown = await service
+      .generateChatTextStream({ system: 's', user: 'u', onChunk: (delta) => chunks.push(delta) })
+      .then(
+        () => null,
+        (e) => e,
+      );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(429);
     expect(chunks).toEqual(['partial']);
@@ -1304,16 +1643,27 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
     const encoder = new TextEncoder();
     const hangingBody = new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(encoder.encode('data: {"error":{"message":"max connections reached","type":"throttling_error","code":"429"}}\n\n'));
+        controller.enqueue(
+          encoder.encode(
+            'data: {"error":{"message":"max connections reached","type":"throttling_error","code":"429"}}\n\n',
+          ),
+        );
         // 故意不关闭流：模拟网关发送错误帧后保持连接。
       },
     });
-    mockFetch().mockResolvedValueOnce(new Response(hangingBody, {
-      status: 200,
-      headers: { 'Content-Type': 'text/event-stream' },
-    }));
+    mockFetch().mockResolvedValueOnce(
+      new Response(hangingBody, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      }),
+    );
     const service = new AIService(makeConfig() as never, 'zh');
-    const error: unknown = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} }).then(() => null, e => e);
+    const error: unknown = await service
+      .generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} })
+      .then(
+        () => null,
+        (e) => e,
+      );
     expect(error).toBeInstanceOf(AIRequestError);
     expect((error as AIRequestError).status).toBe(429);
   }, 2000);
@@ -1327,7 +1677,11 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
       text: async () => plainText,
     });
     const service = new AIService(makeConfig() as never, 'zh');
-    const result = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} });
+    const result = await service.generateChatTextStream({
+      system: 's',
+      user: 'u',
+      onChunk: () => {},
+    });
     expect(result).toBe(plainText);
   });
 
@@ -1340,14 +1694,23 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
       text: async () => plainText,
     });
     const service = new AIService(makeConfig() as never, 'zh');
-    const result = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} });
+    const result = await service.generateChatTextStream({
+      system: 's',
+      user: 'u',
+      onChunk: () => {},
+    });
     expect(result).toBe(plainText);
   });
 
   it('testConnection localizes HTTP status meanings and messages for non-zh/non-en locales', async () => {
-    mockFetch().mockResolvedValueOnce(fetchJson({
-      error: { message: 'invalid api key' },
-    }, 401));
+    mockFetch().mockResolvedValueOnce(
+      fetchJson(
+        {
+          error: { message: 'invalid api key' },
+        },
+        401,
+      ),
+    );
     const jaService = new AIService(makeConfig() as never, 'ja');
     const jaResult = await jaService.testConnection();
     expect(jaResult).toMatchObject({ success: false, statusCode: 401, errorType: 'auth' });
@@ -1355,7 +1718,10 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
     expect(jaResult.message).toContain('HTTP 401');
     expect(jaResult.message).toContain('推奨対応');
 
-    const esService = new AIService({ ...makeConfig(), baseUrl: 'ftp://example.com' } as never, 'es');
+    const esService = new AIService(
+      { ...makeConfig(), baseUrl: 'ftp://example.com' } as never,
+      'es',
+    );
     const esResult = await esService.testConnection();
     expect(esResult).toMatchObject({ success: false, errorType: 'unknown' });
     expect(esResult.message).toContain('Protocolo inválido');
@@ -1363,11 +1729,12 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
 });
 
 describe('AIService — shared non-streaming HTTP transport', () => {
-  const fetchJson = (body: unknown, init?: ResponseInit) => new Response(JSON.stringify(body), {
-    status: 200,
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-  });
+  const fetchJson = (body: unknown, init?: ResponseInit) =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    });
 
   const mockFetch = () => {
     const fetchMock = window.fetch as ReturnType<typeof vi.fn>;
@@ -1382,19 +1749,28 @@ describe('AIService — shared non-streaming HTTP transport', () => {
       const longContent = 'x'.repeat(4200);
       const controller = new AbortController();
       const fetchMock = mockFetch();
-      fetchMock.mockResolvedValueOnce(fetchJson(
-        { choices: [{ message: { content: longContent }, finish_reason: 'stop' }] },
-        { status: 200, headers: { 'x-request-id': 'req-openai-1' } },
-      ));
+      fetchMock.mockResolvedValueOnce(
+        fetchJson(
+          { choices: [{ message: { content: longContent }, finish_reason: 'stop' }] },
+          { status: 200, headers: { 'x-request-id': 'req-openai-1' } },
+        ),
+      );
 
-      const service = new AIService({
-        ...makeConfig(),
-        apiType: 'openai',
-        baseUrl: 'https://api.openai.example/v1',
-        apiKey: 'placeholder-openai-credential',
-      } as never, 'en');
+      const service = new AIService(
+        {
+          ...makeConfig(),
+          apiType: 'openai',
+          baseUrl: 'https://api.openai.example/v1',
+          apiKey: 'placeholder-openai-credential',
+        } as never,
+        'en',
+      );
 
-      const result = await service.generateChatText({ system: 'sys', user: 'hello', signal: controller.signal });
+      const result = await service.generateChatText({
+        system: 'sys',
+        user: 'hello',
+        signal: controller.signal,
+      });
       expect(result).toBe(longContent);
 
       const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -1404,8 +1780,8 @@ describe('AIService — shared non-streaming HTTP transport', () => {
       expect(init.signal).toBe(controller.signal);
       expect(init.headers).toEqual({
         'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': 'Bearer placeholder-openai-credential',
+        Accept: 'application/json',
+        Authorization: 'Bearer placeholder-openai-credential',
       });
 
       expect(debug).toHaveBeenCalledOnce();
@@ -1413,11 +1789,13 @@ describe('AIService — shared non-streaming HTTP transport', () => {
       expect(metadata.url).toBe('https://api.openai.example/v1/chat/completions');
       expect(metadata.requestHeaders).toEqual({
         'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': 'Bearer ***',
+        Accept: 'application/json',
+        Authorization: 'Bearer ***',
       });
       expect(metadata.status).toBe(200);
-      expect((metadata.responseHeaders as Record<string, string>)['x-request-id']).toBe('req-openai-1');
+      expect((metadata.responseHeaders as Record<string, string>)['x-request-id']).toBe(
+        'req-openai-1',
+      );
       expect(typeof metadata.responseBody).toBe('string');
       expect((metadata.responseBody as string).endsWith('...[truncated]')).toBe(true);
       expect((metadata.responseBody as string).length).toBe(4000 + '...[truncated]'.length);
@@ -1433,18 +1811,23 @@ describe('AIService — shared non-streaming HTTP transport', () => {
     const isDebugMode = vi.spyOn(logger, 'isDebugMode').mockReturnValue(true);
     try {
       const fetchMock = mockFetch();
-      fetchMock.mockResolvedValueOnce(fetchJson({
-        content: [{ type: 'text', text: 'hello from claude' }],
-        stop_reason: 'end_turn',
-      }));
+      fetchMock.mockResolvedValueOnce(
+        fetchJson({
+          content: [{ type: 'text', text: 'hello from claude' }],
+          stop_reason: 'end_turn',
+        }),
+      );
 
-      const service = new AIService({
-        ...makeConfig(),
-        apiType: 'claude',
-        baseUrl: 'https://api.anthropic.example',
-        apiKey: 'placeholder-claude-credential',
-        model: 'claude-test',
-      } as never, 'en');
+      const service = new AIService(
+        {
+          ...makeConfig(),
+          apiType: 'claude',
+          baseUrl: 'https://api.anthropic.example',
+          apiKey: 'placeholder-claude-credential',
+          model: 'claude-test',
+        } as never,
+        'en',
+      );
 
       const result = await service.generateChatText({ system: 'sys', user: 'hi' });
       expect(result).toBe('hello from claude');
@@ -1454,7 +1837,7 @@ describe('AIService — shared non-streaming HTTP transport', () => {
       expect(init.redirect).toBe('error');
       expect(init.headers).toEqual({
         'Content-Type': 'application/json',
-        'Accept': 'application/json',
+        Accept: 'application/json',
         'x-api-key': 'placeholder-claude-credential',
         'anthropic-version': '2023-06-01',
       });
@@ -1462,7 +1845,7 @@ describe('AIService — shared non-streaming HTTP transport', () => {
       const metadata = debug.mock.calls[0][2] as Record<string, unknown>;
       expect(metadata.requestHeaders).toEqual({
         'Content-Type': 'application/json',
-        'Accept': 'application/json',
+        Accept: 'application/json',
         'x-api-key': '***',
         'anthropic-version': '2023-06-01',
       });
@@ -1478,21 +1861,30 @@ describe('AIService — shared non-streaming HTTP transport', () => {
     const isDebugMode = vi.spyOn(logger, 'isDebugMode').mockReturnValue(true);
     try {
       const fetchMock = mockFetch();
-      fetchMock.mockResolvedValueOnce(fetchJson({
-        candidates: [{ content: { parts: [{ text: 'hello from gemini' }] }, finishReason: 'STOP' }],
-      }));
-      fetchMock.mockResolvedValueOnce(fetchJson(
-        { error: { message: 'rate limited' } },
-        { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '7' } },
-      ));
+      fetchMock.mockResolvedValueOnce(
+        fetchJson({
+          candidates: [
+            { content: { parts: [{ text: 'hello from gemini' }] }, finishReason: 'STOP' },
+          ],
+        }),
+      );
+      fetchMock.mockResolvedValueOnce(
+        fetchJson(
+          { error: { message: 'rate limited' } },
+          { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '7' } },
+        ),
+      );
 
-      const service = new AIService({
-        ...makeConfig(),
-        apiType: 'gemini',
-        baseUrl: 'https://generativelanguage.example',
-        apiKey: 'placeholder-gemini-credential',
-        model: 'gemini-test',
-      } as never, 'en');
+      const service = new AIService(
+        {
+          ...makeConfig(),
+          apiType: 'gemini',
+          baseUrl: 'https://generativelanguage.example',
+          apiKey: 'placeholder-gemini-credential',
+          model: 'gemini-test',
+        } as never,
+        'en',
+      );
 
       const text = await service.generateChatText({ system: 'sys', user: 'hi' });
       expect(text).toBe('hello from gemini');
@@ -1502,16 +1894,23 @@ describe('AIService — shared non-streaming HTTP transport', () => {
       expect(successInit.redirect).toBe('error');
 
       const successMetadata = debug.mock.calls[0][2] as Record<string, unknown>;
-      expect(successMetadata.url).toBe('https://generativelanguage.example/v1beta/models/gemini-test:generateContent?key=***');
+      expect(successMetadata.url).toBe(
+        'https://generativelanguage.example/v1beta/models/gemini-test:generateContent?key=***',
+      );
       expect(JSON.stringify(successMetadata)).not.toContain('placeholder-gemini-credential');
 
-      const err: unknown = await service.generateChatText({ system: 'sys', user: 'hi' }).then(() => null, (e) => e);
+      const err: unknown = await service.generateChatText({ system: 'sys', user: 'hi' }).then(
+        () => null,
+        (e) => e,
+      );
       expect(err).toBeInstanceOf(AIRequestError);
       expect((err as AIRequestError).status).toBe(429);
       expect((err as AIRequestError).retryAfterMs).toBe(7000);
 
       const errorMetadata = debug.mock.calls[1][2] as Record<string, unknown>;
-      expect(errorMetadata.url).toBe('https://generativelanguage.example/v1beta/models/gemini-test:generateContent?key=***');
+      expect(errorMetadata.url).toBe(
+        'https://generativelanguage.example/v1beta/models/gemini-test:generateContent?key=***',
+      );
       expect(errorMetadata.status).toBe(429);
       expect(JSON.stringify(errorMetadata)).not.toContain('placeholder-gemini-credential');
     } finally {
@@ -1538,7 +1937,11 @@ describe('AIService — shared non-streaming HTTP transport', () => {
       };
       const service = new AIService(config as never, 'en');
 
-      const result = await service.generateChatText({ system: 'sys', user: 'hi', signal: controller.signal });
+      const result = await service.generateChatText({
+        system: 'sys',
+        user: 'hi',
+        signal: controller.signal,
+      });
       expect(result).toBe('proxied answer');
       expect(fetchMock).not.toHaveBeenCalled();
       expect(proxySpy).toHaveBeenCalledWith(
@@ -1566,31 +1969,49 @@ describe('AIService — shared non-streaming HTTP transport', () => {
     const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {});
     const isDebugMode = vi.spyOn(logger, 'isDebugMode').mockReturnValue(true);
     const toolConfig = { ...makeConfig(), supportsToolCalls: true as const };
-    const tools = [{ name: 'lookup', description: 'Lookup', parameters: { type: 'object', properties: {} } }];
+    const tools = [
+      { name: 'lookup', description: 'Lookup', parameters: { type: 'object', properties: {} } },
+    ];
     const messages: AIToolLoopMessage[] = [{ role: 'user', content: 'hi' }];
     const longToolError = `function calling unsupported: ${'z'.repeat(250)}`;
 
     try {
       // Direct path: 422 mentioning function -> logs debug metadata first, then throws AIToolCallUnsupportedError (200-char slice)
       const fetchMock = mockFetch();
-      fetchMock.mockResolvedValueOnce(new Response(longToolError, {
-        status: 422,
-        statusText: 'Unprocessable Entity',
-        headers: { 'Content-Type': 'text/plain' },
-      }));
+      fetchMock.mockResolvedValueOnce(
+        new Response(longToolError, {
+          status: 422,
+          statusText: 'Unprocessable Entity',
+          headers: { 'Content-Type': 'text/plain' },
+        }),
+      );
       const directService = new AIService(toolConfig as never, 'en');
-      const directErr: unknown = await directService.generateWithTools({ system: 'rules', messages, tools }).then(() => null, (e) => e);
+      const directErr: unknown = await directService
+        .generateWithTools({ system: 'rules', messages, tools })
+        .then(
+          () => null,
+          (e) => e,
+        );
       expect(isAIToolCallUnsupportedError(directErr)).toBe(true);
-      expect((directErr as Error).message).toBe(`Endpoint rejected tool calling: ${longToolError.slice(0, 200)}`);
+      expect((directErr as Error).message).toBe(
+        `Endpoint rejected tool calling: ${longToolError.slice(0, 200)}`,
+      );
       expect(debug).toHaveBeenCalledOnce();
       expect((debug.mock.calls[0][2] as Record<string, unknown>).status).toBe(422);
 
       // Direct path: non-tool 429 error -> preserves AIRequestError with Retry-After
-      fetchMock.mockResolvedValueOnce(fetchJson(
-        { error: { message: 'too many requests' } },
-        { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '12' } },
-      ));
-      const rateLimitErr: unknown = await directService.generateWithTools({ system: 'rules', messages, tools }).then(() => null, (e) => e);
+      fetchMock.mockResolvedValueOnce(
+        fetchJson(
+          { error: { message: 'too many requests' } },
+          { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '12' } },
+        ),
+      );
+      const rateLimitErr: unknown = await directService
+        .generateWithTools({ system: 'rules', messages, tools })
+        .then(
+          () => null,
+          (e) => e,
+        );
       expect(rateLimitErr).toBeInstanceOf(AIRequestError);
       expect(isAIToolCallUnsupportedError(rateLimitErr)).toBe(false);
       expect((rateLimitErr as AIRequestError).status).toBe(429);
@@ -1599,16 +2020,29 @@ describe('AIService — shared non-streaming HTTP transport', () => {
       // Proxy path: 404 with statusCode mentioning tools -> AIToolCallUnsupportedError with 200-char slice
       const isAvailable = vi.spyOn(backend, 'isAvailable', 'get').mockReturnValue(true);
       const longProxyError = `tools parameter not found: ${'q'.repeat(250)}`;
-      const proxySpy = vi.spyOn(backend, 'proxyAIRequestWithFallback')
+      const proxySpy = vi
+        .spyOn(backend, 'proxyAIRequestWithFallback')
         .mockRejectedValueOnce(Object.assign(new Error(longProxyError), { statusCode: 404 }))
         .mockRejectedValueOnce(Object.assign(new Error('upstream unavailable'), { status: 503 }));
       try {
-        const proxyToolErr: unknown = await directService.generateWithTools({ system: 'rules', messages, tools }).then(() => null, (e) => e);
+        const proxyToolErr: unknown = await directService
+          .generateWithTools({ system: 'rules', messages, tools })
+          .then(
+            () => null,
+            (e) => e,
+          );
         expect(isAIToolCallUnsupportedError(proxyToolErr)).toBe(true);
-        expect((proxyToolErr as Error).message).toBe(`Endpoint rejected tool calling: ${longProxyError.slice(0, 200)}`);
+        expect((proxyToolErr as Error).message).toBe(
+          `Endpoint rejected tool calling: ${longProxyError.slice(0, 200)}`,
+        );
 
         // Proxy path: non-tool 503 error -> rethrows original error unchanged
-        const proxyOtherErr: unknown = await directService.generateWithTools({ system: 'rules', messages, tools }).then(() => null, (e) => e);
+        const proxyOtherErr: unknown = await directService
+          .generateWithTools({ system: 'rules', messages, tools })
+          .then(
+            () => null,
+            (e) => e,
+          );
         expect(isAIToolCallUnsupportedError(proxyOtherErr)).toBe(false);
         expect((proxyOtherErr as Error).message).toBe('upstream unavailable');
       } finally {

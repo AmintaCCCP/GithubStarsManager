@@ -1,6 +1,21 @@
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import React, { useState, useCallback, useEffect, useId, useRef } from 'react';
-import { ChevronDown, CircleAlert, TriangleAlert, ArrowLeft, ArrowRight, Database, Eye, EyeOff, Key, Link, LoaderCircle, Moon, ShieldCheck, Sun } from 'lucide-react';
+import {
+  ChevronDown,
+  CircleAlert,
+  TriangleAlert,
+  ArrowLeft,
+  ArrowRight,
+  Database,
+  Eye,
+  EyeOff,
+  Key,
+  Link,
+  LoaderCircle,
+  Moon,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
 import { Github } from './ui/brand-icons';
 import { useAppStore } from '../store/useAppStore';
 import { resolveTheme } from '../store/selectors';
@@ -33,7 +48,7 @@ const HEATMAP_CELL = 10;
 function mulberry32(seed: number) {
   return () => {
     seed |= 0;
-    seed = (seed + 0x6D2B79F5) | 0;
+    seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -80,7 +95,14 @@ function LoginCardPattern() {
 }
 
 export const LoginScreen: React.FC = () => {
-  const { authenticateWithGitHub, configuredBackendUrl, restoreBackendSession, setupBackendGitHubToken, syncBackendData, syncTokenToBackend } = useLoginActions();
+  const {
+    authenticateWithGitHub,
+    configuredBackendUrl,
+    restoreBackendSession,
+    setupBackendGitHubToken,
+    syncBackendData,
+    syncTokenToBackend,
+  } = useLoginActions();
   const [loginMode, setLoginMode] = useState<'github' | 'backend'>('github');
   const [backendStep, setBackendStep] = useState<'credentials' | 'githubToken'>('credentials');
   const [tokenSetupReason, setTokenSetupReason] = useState<'missing' | 'invalid'>('missing');
@@ -112,44 +134,64 @@ export const LoginScreen: React.FC = () => {
     };
   }, []);
   const {
-    setUser, setGitHubToken, setBackendApiSecret, backendApiSecret,
-    repositories, gists, starredGists, releases, forks,
-    customCategories, categoryOrder, hiddenDefaultCategoryIds,
-    defaultCategoryOverrides, categoryListIdMap,
-    lastSync, accountWorkspaces, language, setLanguage, themeMode, systemTheme, setThemeMode,
-    syncMode, setSyncMode,
-  } = useAppStore(useShallow((state) => ({
-    setUser: state.setUser,
-    setGitHubToken: state.setGitHubToken,
-    setBackendApiSecret: state.setBackendApiSecret,
-    backendApiSecret: state.backendApiSecret,
-    repositories: state.repositories,
-    gists: state.gists,
-    starredGists: state.starredGists,
-    releases: state.releases,
-    forks: state.forks,
-    customCategories: state.customCategories,
-    categoryOrder: state.categoryOrder,
-    hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
-    defaultCategoryOverrides: state.defaultCategoryOverrides,
-    categoryListIdMap: state.categoryListIdMap,
-    lastSync: state.lastSync,
-    accountWorkspaces: state.accountWorkspaces,
-    language: state.language,
-    setLanguage: state.setLanguage,
-    themeMode: state.themeMode,
-    systemTheme: state.systemTheme,
-    setThemeMode: state.setThemeMode,
-    syncMode: state.syncMode,
-    setSyncMode: state.setSyncMode,
-  })));
+    setUser,
+    setGitHubToken,
+    setBackendApiSecret,
+    backendApiSecret,
+    repositories,
+    gists,
+    starredGists,
+    releases,
+    forks,
+    customCategories,
+    categoryOrder,
+    hiddenDefaultCategoryIds,
+    defaultCategoryOverrides,
+    categoryListIdMap,
+    lastSync,
+    accountWorkspaces,
+    language,
+    setLanguage,
+    themeMode,
+    systemTheme,
+    setThemeMode,
+    syncMode,
+    setSyncMode,
+  } = useAppStore(
+    useShallow((state) => ({
+      setUser: state.setUser,
+      setGitHubToken: state.setGitHubToken,
+      setBackendApiSecret: state.setBackendApiSecret,
+      backendApiSecret: state.backendApiSecret,
+      repositories: state.repositories,
+      gists: state.gists,
+      starredGists: state.starredGists,
+      releases: state.releases,
+      forks: state.forks,
+      customCategories: state.customCategories,
+      categoryOrder: state.categoryOrder,
+      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+      defaultCategoryOverrides: state.defaultCategoryOverrides,
+      categoryListIdMap: state.categoryListIdMap,
+      lastSync: state.lastSync,
+      accountWorkspaces: state.accountWorkspaces,
+      language: state.language,
+      setLanguage: state.setLanguage,
+      themeMode: state.themeMode,
+      systemTheme: state.systemTheme,
+      setThemeMode: state.setThemeMode,
+      syncMode: state.syncMode,
+      setSyncMode: state.setSyncMode,
+    })),
+  );
   const activeSyncMode = syncMode ?? 'stars';
   const theme = resolveTheme(themeMode, systemTheme);
   const t = useT('login');
   const parkedWorkspaces = Object.values(accountWorkspaces ?? {});
-  const cachedRepoCount = repositories.length > 0
-    ? repositories.length
-    : parkedWorkspaces.reduce((total, workspace) => total + workspace.repositories.length, 0);
+  const cachedRepoCount =
+    repositories.length > 0
+      ? repositories.length
+      : parkedWorkspaces.reduce((total, workspace) => total + workspace.repositories.length, 0);
   const parkedLastSyncs = parkedWorkspaces
     .map((workspace) => workspace.lastSync)
     .filter((value): value is string => typeof value === 'string')
@@ -203,7 +245,7 @@ export const LoginScreen: React.FC = () => {
       setError(
         toUserFacingError(error, language, {
           fallback: t('loginScreen.failed-to-authenticate-please-check-your-token'),
-        })
+        }),
       );
     } finally {
       if (isMountedRef.current) {
@@ -232,7 +274,7 @@ export const LoginScreen: React.FC = () => {
       setError(
         toUserFacingError(error, language, {
           fallback: t('loginScreen.failed-to-authenticate-please-check-your-token'),
-        })
+        }),
       );
     } finally {
       if (isMountedRef.current) {
@@ -340,7 +382,7 @@ export const LoginScreen: React.FC = () => {
       setError(
         toUserFacingError(error, language, {
           fallback: t('loginScreen.sign-in-failed-please-try-again'),
-        })
+        }),
       );
     } finally {
       setIsLoading(false);
@@ -367,7 +409,7 @@ export const LoginScreen: React.FC = () => {
       setError(
         toUserFacingError(error, language, {
           fallback: t('loginScreen.setup-failed-please-try-again'),
-        })
+        }),
       );
     } finally {
       setIsLoading(false);
@@ -442,308 +484,379 @@ export const LoginScreen: React.FC = () => {
       <div className="relative m-auto w-full max-w-[450px] pt-10 sm:pt-0">
         <div className="mb-4 text-center">
           <div className="mx-auto mb-2.5 flex size-11 items-center justify-center overflow-hidden rounded-lg bg-paper shadow-elev-0">
-            <img src="./icon.png" alt="GitHub Stars Manager" className="h-full w-full object-cover" />
+            <img
+              src="./icon.png"
+              alt="GitHub Stars Manager" // i18n-allow-literal
+              className="h-full w-full object-cover"
+            />
           </div>
-          <h1 className="mb-0.5 text-title font-semibold text-foreground">GitHub Stars Manager</h1> {/* i18n-allow-literal */}
-          <p className="text-label text-secondary">{t('loginScreen.ai-powered-repository-management')}</p>
+          <h1 className="mb-0.5 text-title font-semibold text-foreground">GitHub Stars Manager</h1>{' '}
+          {/* i18n-allow-literal */}
+          <p className="text-label text-secondary">
+            {t('loginScreen.ai-powered-repository-management')}
+          </p>
         </div>
 
         <Card className="relative overflow-hidden rounded-xl border-0 bg-paper p-0 shadow-elev-2">
           <div className="relative flex flex-col justify-center overflow-hidden px-6 py-7 sm:px-7">
             <LoginCardPattern />
             <div className="relative">
-                <div className="mb-5 text-center">
-                  <div className="mx-auto mb-3 flex size-9 items-center justify-center rounded-md bg-fill-hover text-foreground">
-                    {loginMode === 'github' ? <Github className="size-4" /> : <Database className="size-4" />}
-                  </div>
-                  <h2 className="mb-1 text-label-lg font-semibold text-foreground">
-                    {loginMode === 'github'
-                      ? t('loginScreen.connect-with-github')
-                      : backendStep === 'credentials'
-                        ? t('loginScreen.connect-to-your-backend')
-                        : t('loginScreen.set-up-github-access-token')}
-                  </h2>
-                  <p className="text-label text-secondary">
-                    {loginMode === 'github'
-                      ? t('loginScreen.enter-your-github-personal-access-token-to-get-s')
-                      : backendStep === 'credentials'
-                        ? t('loginScreen.enter-the-backend-url-and-api-key-to-restore-you')
-                        : tokenSetupReason === 'invalid'
-                          ? t('loginScreen.the-github-token-stored-on-the-backend-is-not-wo')
-                          : t('loginScreen.no-token-is-configured-on-this-backend-complete')}
-                  </p>
-                </div>
-
-                {cachedRepoCount > 0 && (
-                  <div className="mb-4 rounded-md bg-success-tint px-3 py-2.5 text-foreground">
-                    <div className="flex items-center gap-2">
-                      <span className="size-1.5 shrink-0 rounded-full bg-status-green" />
-                      <span className="text-label-sm font-medium text-status-green">
-                        {t('loginScreen.cachedrepocount-repositories-cached', { cachedRepoCount: cachedRepoCount })}
-                      </span>
-                    </div>
-                    {cachedLastSyncDate && (
-                      <p className="mt-1 pl-3.5 text-caption text-tertiary tabular-nums">
-                        {t('loginScreen.last-sync')} {formatDate(cachedLastSyncDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                <div className="space-y-3.5">
-                  {loginMode === 'backend' && backendStep === 'credentials' && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="backend-url" className="text-label font-medium text-foreground">
-                        {t('loginScreen.backend-url')}
-                      </Label>
-                      <div className="relative">
-                        <Link className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-tertiary" />
-                        <Input
-                          id="backend-url"
-                          type="url"
-                          autoComplete="url"
-                          placeholder="https://example.com"
-                          value={backendUrl}
-                          onChange={(e) => {
-                            setBackendUrl(e.target.value);
-                            setError('');
-                          }}
-                          onKeyDown={handleKeyPress}
-                          disabled={isBusy}
-                          className="pl-8"
-                        />
-                      </div>
-                    </div>
+              <div className="mb-5 text-center">
+                <div className="mx-auto mb-3 flex size-9 items-center justify-center rounded-md bg-fill-hover text-foreground">
+                  {loginMode === 'github' ? (
+                    <Github className="size-4" />
+                  ) : (
+                    <Database className="size-4" />
                   )}
+                </div>
+                <h2 className="mb-1 text-label-lg font-semibold text-foreground">
+                  {loginMode === 'github'
+                    ? t('loginScreen.connect-with-github')
+                    : backendStep === 'credentials'
+                      ? t('loginScreen.connect-to-your-backend')
+                      : t('loginScreen.set-up-github-access-token')}
+                </h2>
+                <p className="text-label text-secondary">
+                  {loginMode === 'github'
+                    ? t('loginScreen.enter-your-github-personal-access-token-to-get-s')
+                    : backendStep === 'credentials'
+                      ? t('loginScreen.enter-the-backend-url-and-api-key-to-restore-you')
+                      : tokenSetupReason === 'invalid'
+                        ? t('loginScreen.the-github-token-stored-on-the-backend-is-not-wo')
+                        : t('loginScreen.no-token-is-configured-on-this-backend-complete')}
+                </p>
+              </div>
 
+              {cachedRepoCount > 0 && (
+                <div className="mb-4 rounded-md bg-success-tint px-3 py-2.5 text-foreground">
+                  <div className="flex items-center gap-2">
+                    <span className="size-1.5 shrink-0 rounded-full bg-status-green" />
+                    <span className="text-label-sm font-medium text-status-green">
+                      {t('loginScreen.cachedrepocount-repositories-cached', {
+                        cachedRepoCount: cachedRepoCount,
+                      })}
+                    </span>
+                  </div>
+                  {cachedLastSyncDate && (
+                    <p className="mt-1 pl-3.5 text-caption text-tertiary tabular-nums">
+                      {t('loginScreen.last-sync')}{' '}
+                      {formatDate(cachedLastSyncDate, language, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-3.5">
+                {loginMode === 'backend' && backendStep === 'credentials' && (
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label
-                        htmlFor={loginMode === 'github' ? 'github-token' : backendStep === 'credentials' ? 'backend-api-key' : 'backend-github-token'}
-                        className="text-label font-medium text-foreground"
-                      >
-                        {loginMode === 'github' || backendStep === 'githubToken'
-                          ? t('loginScreen.github-personal-access-token')
-                          : t('loginScreen.api-key')}
-                      </Label>
-                      {showsTokenPermissions && (
-                        <a
-                          href={CLASSIC_TOKEN_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="shrink-0 text-caption font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-xs"
-                        >
-                          {t('loginScreen.create-token-on-github')}
-                        </a>
-                      )}
-                    </div>
+                    <Label htmlFor="backend-url" className="text-label font-medium text-foreground">
+                      {t('loginScreen.backend-url')}
+                    </Label>
                     <div className="relative">
-                      <Key className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-tertiary" />
+                      <Link className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-tertiary" />
                       <Input
-                        id={loginMode === 'github' ? 'github-token' : backendStep === 'credentials' ? 'backend-api-key' : 'backend-github-token'}
-                        type={showCredential ? 'text' : 'password'}
-                        autoComplete="current-password"
-                        placeholder={loginMode === 'github' || backendStep === 'githubToken' ? 'ghp_xxxxxxxxxxxxxxxxxxxx' : t('loginScreen.enter-backend-api-secret')}
-                        value={loginMode === 'github' ? token : backendStep === 'credentials' ? backendApiKey : backendGithubToken}
+                        id="backend-url"
+                        type="url"
+                        autoComplete="url"
+                        placeholder="https://example.com"
+                        value={backendUrl}
                         onChange={(e) => {
-                          if (loginMode === 'github') {
-                            setToken(e.target.value);
-                            setPendingAuth(null);
-                          } else if (backendStep === 'githubToken') {
-                            setBackendGithubToken(e.target.value);
-                          } else {
-                            setBackendApiKey(e.target.value);
-                          }
+                          setBackendUrl(e.target.value);
                           setError('');
                         }}
                         onKeyDown={handleKeyPress}
                         disabled={isBusy}
-                        className="pl-8 pr-9"
+                        className="pl-8"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowCredential((prev) => !prev)}
-                        disabled={isBusy}
-                        aria-pressed={showCredential}
-                        aria-label={showCredential ? t('loginScreen.hide-credential') : t('loginScreen.show-credential')}
-                        className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-tertiary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
-                      >
-                        {showCredential ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {loginMode === 'github' && (
-                    <div className="space-y-1.5">
-                      <span className="block text-label font-medium text-foreground">
-                        {t('loginScreen.initial-sync-scope')}
-                      </span>
-                      <div
-                        role="radiogroup"
-                        aria-label={t('loginScreen.initial-sync-scope')}
-                        className="grid grid-cols-2 gap-1 rounded-lg border border-subtle bg-sunken p-1"
-                      >
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={activeSyncMode === 'stars'}
-                          onClick={() => setSyncMode?.('stars')}
-                          disabled={isBusy}
-                          className={cn(
-                            'rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
-                            activeSyncMode === 'stars'
-                              ? 'bg-floating text-foreground shadow-elev-1'
-                              : 'text-secondary hover:text-foreground',
-                          )}
-                        >
-                          {t('loginScreen.initial-sync-scope-stars-only')}
-                        </button>
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={activeSyncMode === 'stars-and-lists'}
-                          onClick={() => setSyncMode?.('stars-and-lists')}
-                          disabled={isBusy}
-                          className={cn(
-                            'rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
-                            activeSyncMode === 'stars-and-lists'
-                              ? 'bg-floating text-foreground shadow-elev-1'
-                              : 'text-secondary hover:text-foreground',
-                          )}
-                        >
-                          {t('loginScreen.initial-sync-scope-stars-and-lists')}
-                        </button>
-                      </div>
-                      <p className="text-caption text-tertiary">
-                        {t('loginScreen.initial-sync-scope-hint')}
-                      </p>
-                    </div>
-                  )}
-
-                  {pendingAuth && loginMode === 'github' && (
-                    <div
-                      role="alert"
-                      className="rounded-lg border border-warning/25 bg-warning-tint px-3 py-2.5 text-foreground"
-                    >
-                      <div className="flex items-start gap-2">
-                        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-label-sm leading-snug text-foreground">
-                            {t('loginScreen.signed-in-but-failed-to-save-github-token-to-bac')}
-                          </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => void handleRetrySync()}
-                              disabled={isBusy}
-                              className="border border-warning/35 bg-warning-tint text-warning hover:bg-warning/20"
-                            >
-                              {isRetryingSync && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />}
-                              <span>{t('loginScreen.retry-sync')}</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={handleContinueLocally}
-                              disabled={isBusy}
-                              className="border border-subtle bg-raised/80 text-secondary hover:bg-fill-hover hover:text-foreground"
-                            >
-                              {t('loginScreen.continue-locally')}
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {error && (
-                    <div role="alert" className="flex items-center gap-2 rounded-md bg-destructive-tint px-3 py-2.5 text-destructive">
-                      <CircleAlert className="size-4 shrink-0" />
-                      <p className="text-label-sm">{error}</p>
-                    </div>
-                  )}
-
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="lg"
-                    onClick={loginMode === 'github' ? handleConnect : backendStep === 'credentials' ? handleBackendConnect : handleBackendTokenSetup}
-                    disabled={isBusy || !(loginMode === 'github' ? token : backendStep === 'credentials' ? backendApiKey : backendGithubToken).trim() || (loginMode === 'backend' && backendStep === 'credentials' && !backendUrl.trim())}
-                    className="w-full"
-                  >
-                    {isLoading ? (
-                      <>
-                        <LoaderCircle className="animate-spin" />
-                        <span>{t('loginScreen.connecting')}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>
-                          {loginMode === 'github'
-                            ? t('loginScreen.connect-to-github')
-                            : backendStep === 'credentials'
-                              ? t('loginScreen.connect-and-restore-data')
-                              : t('loginScreen.save-and-continue')}
-                        </span>
-                        <ArrowRight className="size-4" />
-                      </>
-                    )}
-                  </Button>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="mt-3 w-full text-secondary hover:text-foreground"
-                  onClick={() => switchLoginMode(loginMode === 'github' ? 'backend' : 'github')}
-                  disabled={isBusy}
-                >
-                  {loginMode === 'github' ? (
-                    <>
-                      <span>{t('loginScreen.already-have-backend-data')}</span>
-                      <ArrowRight className="size-4" />
-                    </>
-                  ) : (
-                    <>
-                      <ArrowLeft className="size-4" />
-                      <span>{t('loginScreen.sign-in-with-github-token')}</span>
-                    </>
-                  )}
-                </Button>
-                {showsTokenPermissions && (
-                  <div className="mt-5 border-t border-subtle pt-4">
-                    <button
-                      type="button"
-                      aria-expanded={showPermissionsDisclosure}
-                      aria-controls={permissionsDisclosureId}
-                      onClick={() => setShowPermissionsDisclosure((prev) => !prev)}
-                      className="flex w-full items-center justify-between gap-2 rounded-sm text-left text-label-sm text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                    >
-                      <span>{t('loginScreen.token-permissions-disclosure-label')}</span>
-                      <ChevronDown
-                        className={cn('size-4 shrink-0 text-tertiary transition-transform duration-200', showPermissionsDisclosure && 'rotate-180')}
-                        aria-hidden
-                      />
-                    </button>
-
-                    {showPermissionsDisclosure && (
-                      <div
-                        id={permissionsDisclosureId}
-                        className="mt-3 rounded-lg border border-subtle bg-raised/60 p-3.5"
-                      >
-                        <GitHubTokenPermissions heading={false} />
-                      </div>
-                    )}
-
-                    <div className="mt-2.5 flex items-center gap-1.5 text-caption text-tertiary">
-                      <ShieldCheck className="size-3.5 shrink-0 text-status-green" aria-hidden />
-                      <span>{t('loginScreen.local-storage-short')}</span>
                     </div>
                   </div>
                 )}
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label
+                      htmlFor={
+                        loginMode === 'github'
+                          ? 'github-token'
+                          : backendStep === 'credentials'
+                            ? 'backend-api-key'
+                            : 'backend-github-token'
+                      }
+                      className="text-label font-medium text-foreground"
+                    >
+                      {loginMode === 'github' || backendStep === 'githubToken'
+                        ? t('loginScreen.github-personal-access-token')
+                        : t('loginScreen.api-key')}
+                    </Label>
+                    {showsTokenPermissions && (
+                      <a
+                        href={CLASSIC_TOKEN_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="shrink-0 text-caption font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-xs"
+                      >
+                        {t('loginScreen.create-token-on-github')}
+                      </a>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Key className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-tertiary" />
+                    <Input
+                      id={
+                        loginMode === 'github'
+                          ? 'github-token'
+                          : backendStep === 'credentials'
+                            ? 'backend-api-key'
+                            : 'backend-github-token'
+                      }
+                      type={showCredential ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      placeholder={
+                        loginMode === 'github' || backendStep === 'githubToken'
+                          ? 'ghp_xxxxxxxxxxxxxxxxxxxx'
+                          : t('loginScreen.enter-backend-api-secret')
+                      }
+                      value={
+                        loginMode === 'github'
+                          ? token
+                          : backendStep === 'credentials'
+                            ? backendApiKey
+                            : backendGithubToken
+                      }
+                      onChange={(e) => {
+                        if (loginMode === 'github') {
+                          setToken(e.target.value);
+                          setPendingAuth(null);
+                        } else if (backendStep === 'githubToken') {
+                          setBackendGithubToken(e.target.value);
+                        } else {
+                          setBackendApiKey(e.target.value);
+                        }
+                        setError('');
+                      }}
+                      onKeyDown={handleKeyPress}
+                      disabled={isBusy}
+                      className="pl-8 pr-9"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCredential((prev) => !prev)}
+                      disabled={isBusy}
+                      aria-pressed={showCredential}
+                      aria-label={
+                        showCredential
+                          ? t('loginScreen.hide-credential')
+                          : t('loginScreen.show-credential')
+                      }
+                      className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-tertiary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      {showCredential ? (
+                        <EyeOff className="size-4" aria-hidden />
+                      ) : (
+                        <Eye className="size-4" aria-hidden />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {loginMode === 'github' && (
+                  <div className="space-y-1.5">
+                    <span className="block text-label font-medium text-foreground">
+                      {t('loginScreen.initial-sync-scope')}
+                    </span>
+                    <div
+                      role="radiogroup"
+                      aria-label={t('loginScreen.initial-sync-scope')}
+                      className="grid grid-cols-2 gap-1 rounded-lg border border-subtle bg-sunken p-1"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={activeSyncMode === 'stars'}
+                        onClick={() => setSyncMode?.('stars')}
+                        disabled={isBusy}
+                        className={cn(
+                          'rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
+                          activeSyncMode === 'stars'
+                            ? 'bg-floating text-foreground shadow-elev-1'
+                            : 'text-secondary hover:text-foreground',
+                        )}
+                      >
+                        {t('loginScreen.initial-sync-scope-stars-only')}
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={activeSyncMode === 'stars-and-lists'}
+                        onClick={() => setSyncMode?.('stars-and-lists')}
+                        disabled={isBusy}
+                        className={cn(
+                          'rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
+                          activeSyncMode === 'stars-and-lists'
+                            ? 'bg-floating text-foreground shadow-elev-1'
+                            : 'text-secondary hover:text-foreground',
+                        )}
+                      >
+                        {t('loginScreen.initial-sync-scope-stars-and-lists')}
+                      </button>
+                    </div>
+                    <p className="text-caption text-tertiary">
+                      {t('loginScreen.initial-sync-scope-hint')}
+                    </p>
+                  </div>
+                )}
+
+                {pendingAuth && loginMode === 'github' && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-warning/25 bg-warning-tint px-3 py-2.5 text-foreground"
+                  >
+                    <div className="flex items-start gap-2">
+                      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-label-sm leading-snug text-foreground">
+                          {t('loginScreen.signed-in-but-failed-to-save-github-token-to-bac')}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void handleRetrySync()}
+                            disabled={isBusy}
+                            className="border border-warning/35 bg-warning-tint text-warning hover:bg-warning/20"
+                          >
+                            {isRetryingSync && (
+                              <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+                            )}
+                            <span>{t('loginScreen.retry-sync')}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={handleContinueLocally}
+                            disabled={isBusy}
+                            className="border border-subtle bg-raised/80 text-secondary hover:bg-fill-hover hover:text-foreground"
+                          >
+                            {t('loginScreen.continue-locally')}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="flex items-center gap-2 rounded-md bg-destructive-tint px-3 py-2.5 text-destructive"
+                  >
+                    <CircleAlert className="size-4 shrink-0" />
+                    <p className="text-label-sm">{error}</p>
+                  </div>
+                )}
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  onClick={
+                    loginMode === 'github'
+                      ? handleConnect
+                      : backendStep === 'credentials'
+                        ? handleBackendConnect
+                        : handleBackendTokenSetup
+                  }
+                  disabled={
+                    isBusy ||
+                    !(
+                      loginMode === 'github'
+                        ? token
+                        : backendStep === 'credentials'
+                          ? backendApiKey
+                          : backendGithubToken
+                    ).trim() ||
+                    (loginMode === 'backend' && backendStep === 'credentials' && !backendUrl.trim())
+                  }
+                  className="w-full"
+                >
+                  {isLoading ? (
+                    <>
+                      <LoaderCircle className="animate-spin" />
+                      <span>{t('loginScreen.connecting')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        {loginMode === 'github'
+                          ? t('loginScreen.connect-to-github')
+                          : backendStep === 'credentials'
+                            ? t('loginScreen.connect-and-restore-data')
+                            : t('loginScreen.save-and-continue')}
+                      </span>
+                      <ArrowRight className="size-4" />
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                className="mt-3 w-full text-secondary hover:text-foreground"
+                onClick={() => switchLoginMode(loginMode === 'github' ? 'backend' : 'github')}
+                disabled={isBusy}
+              >
+                {loginMode === 'github' ? (
+                  <>
+                    <span>{t('loginScreen.already-have-backend-data')}</span>
+                    <ArrowRight className="size-4" />
+                  </>
+                ) : (
+                  <>
+                    <ArrowLeft className="size-4" />
+                    <span>{t('loginScreen.sign-in-with-github-token')}</span>
+                  </>
+                )}
+              </Button>
+              {showsTokenPermissions && (
+                <div className="mt-5 border-t border-subtle pt-4">
+                  <button
+                    type="button"
+                    aria-expanded={showPermissionsDisclosure}
+                    aria-controls={permissionsDisclosureId}
+                    onClick={() => setShowPermissionsDisclosure((prev) => !prev)}
+                    className="flex w-full items-center justify-between gap-2 rounded-sm text-left text-label-sm text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <span>{t('loginScreen.token-permissions-disclosure-label')}</span>
+                    <ChevronDown
+                      className={cn(
+                        'size-4 shrink-0 text-tertiary transition-transform duration-200',
+                        showPermissionsDisclosure && 'rotate-180',
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+
+                  {showPermissionsDisclosure && (
+                    <div
+                      id={permissionsDisclosureId}
+                      className="mt-3 rounded-lg border border-subtle bg-raised/60 p-3.5"
+                    >
+                      <GitHubTokenPermissions heading={false} />
+                    </div>
+                  )}
+
+                  <div className="mt-2.5 flex items-center gap-1.5 text-caption text-tertiary">
+                    <ShieldCheck className="size-3.5 shrink-0 text-status-green" aria-hidden />
+                    <span>{t('loginScreen.local-storage-short')}</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </Card>

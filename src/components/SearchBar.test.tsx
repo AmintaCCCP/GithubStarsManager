@@ -12,7 +12,13 @@ const render = (ui: React.ReactElement) =>
   });
 import { useAppStore } from '../store/useAppStore';
 import { isRepoCustomized } from '../utils/repoUtils';
-import { defaultReleaseSourceSettings, type EmbeddingConfig, type ReleaseSourceSettings, type Repository, type SearchFilters } from '../types';
+import {
+  defaultReleaseSourceSettings,
+  type EmbeddingConfig,
+  type ReleaseSourceSettings,
+  type Repository,
+  type SearchFilters,
+} from '../types';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
   STARRED_RELEASE_SOURCE_ID,
@@ -28,7 +34,8 @@ vi.mock('../services/vectorSearchPipeline', () => ({
 }));
 
 vi.mock('../features/repositories/hooks/useSearchActions', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../features/repositories/hooks/useSearchActions')>();
+  const actual =
+    await importOriginal<typeof import('../features/repositories/hooks/useSearchActions')>();
   return {
     ...actual,
     useSearchActions: (...args: Parameters<typeof actual.useSearchActions>) => {
@@ -138,7 +145,14 @@ const baseStoreState = () => ({
   customCategories: [],
   hiddenDefaultCategoryIds: [],
   defaultCategoryOverrides: {},
-  vectorSearchConfig: { enabled: false, workerUrl: '', authToken: '', embeddingConfigId: '', indexMode: 'readme' as const, readmeMaxChars: 6000 },
+  vectorSearchConfig: {
+    enabled: false,
+    workerUrl: '',
+    authToken: '',
+    embeddingConfigId: '',
+    indexMode: 'readme' as const,
+    readmeMaxChars: 6000,
+  },
   vectorSearchStatus: { connected: false, vectorCount: 0, dimensions: 0 },
   embeddingConfigs: [] as EmbeddingConfig[],
 });
@@ -168,7 +182,8 @@ describe('SearchBar', () => {
       },
       setSearchFilters,
     });
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     render(<SearchBar />);
 
@@ -195,7 +210,8 @@ describe('SearchBar', () => {
     storeState.setSearchFilters = setSearchFilters;
 
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     const { rerender } = render(<SearchBar />);
 
@@ -225,7 +241,8 @@ describe('SearchBar', () => {
       ],
       setSearchResults,
     });
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     try {
       render(<SearchBar />);
@@ -268,7 +285,8 @@ describe('SearchBar', () => {
       repositories,
       setSearchResults,
     });
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     try {
       render(<SearchBar />);
@@ -297,7 +315,8 @@ describe('SearchBar', () => {
     const repositories = [createRepository({ id: 1, name: 'react', full_name: 'facebook/react' })];
     localStorage.setItem('github-stars-search-history', JSON.stringify(['react']));
     currentState = createStoreState({ repositories, setSearchFilters, setSearchResults });
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     try {
       render(<SearchBar />);
@@ -326,7 +345,8 @@ describe('SearchBar', () => {
       storeState.searchFilters = { ...storeState.searchFilters, ...filters };
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     try {
       const { rerender } = render(<SearchBar />);
@@ -371,7 +391,8 @@ describe('SearchBar', () => {
     storeState.setSearchResults = setSearchResults;
     storeState.setSearchFilters = setSearchFilters;
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     const { rerender } = render(<SearchBar />);
     fireEvent.click(screen.getByRole('button', { name: /过滤器/ }));
@@ -388,7 +409,8 @@ describe('SearchBar', () => {
 
   it('dispatches the global history open event from the 问答历史 button', () => {
     currentState = createStoreState({});
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
     const dispatchSpy = vi.fn();
     window.addEventListener('gsm:open-global-chat-history', dispatchSpy);
 
@@ -426,26 +448,32 @@ describe('SearchBar', () => {
         indexMode: 'readme',
         readmeMaxChars: 6000,
       },
-      embeddingConfigs: [{
-        id: 'emb',
-        name: 'emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://embedding.example',
-        apiKey: 'key',
-        model: 'model',
-        dimensions: 2,
-        isActive: true,
-      } as never],
+      embeddingConfigs: [
+        {
+          id: 'emb',
+          name: 'emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://embedding.example',
+          apiKey: 'key',
+          model: 'model',
+          dimensions: 2,
+          isActive: true,
+        } as never,
+      ],
     });
     const setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
       storeState.searchFilters = { ...storeState.searchFilters, ...filters };
     });
     storeState.setSearchFilters = setSearchFilters;
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
     runVectorSearchPipeline.mockResolvedValue({
       repositories: [lowStarFirst, highStarSecond],
-      scoreMap: new Map([['1', 1], ['2', 0.5]]),
+      scoreMap: new Map([
+        ['1', 1],
+        ['2', 0.5],
+      ]),
       diagnostics: {},
     });
 
@@ -486,7 +514,9 @@ describe('SearchBar', () => {
     const initialSettings: ReleaseSourceSettings = {
       enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
       watchCustomReleaseRepos: [],
-      customReleaseRepos: [createCustomReleaseRepository('owner/sun-custom', CUSTOM_RELEASE_SOURCE_ID)!],
+      customReleaseRepos: [
+        createCustomReleaseRepository('owner/sun-custom', CUSTOM_RELEASE_SOURCE_ID)!,
+      ],
     };
     const setSearchResults = vi.fn();
     const storeState = createStoreState({
@@ -501,7 +531,8 @@ describe('SearchBar', () => {
       setSearchResults,
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     try {
       const { rerender } = render(<SearchBar />);
@@ -536,8 +567,18 @@ describe('SearchBar', () => {
   });
 
   it('calls setSearchResults at most once when repositories update with an empty query', () => {
-    const repoA = createRepository({ id: 1, name: 'alpha', full_name: 'owner/alpha', pushed_at: '2025-01-01T00:00:00Z' });
-    const repoB = createRepository({ id: 2, name: 'beta', full_name: 'owner/beta', pushed_at: '2025-02-01T00:00:00Z' });
+    const repoA = createRepository({
+      id: 1,
+      name: 'alpha',
+      full_name: 'owner/alpha',
+      pushed_at: '2025-01-01T00:00:00Z',
+    });
+    const repoB = createRepository({
+      id: 2,
+      name: 'beta',
+      full_name: 'owner/beta',
+      pushed_at: '2025-02-01T00:00:00Z',
+    });
     const setSearchResults = vi.fn();
     const storeState = createStoreState({
       repositories: [repoA],
@@ -549,7 +590,8 @@ describe('SearchBar', () => {
       setSearchResults,
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     const { rerender } = render(<SearchBar />);
     expect(setSearchResults).toHaveBeenCalledTimes(1);
@@ -570,23 +612,35 @@ describe('SearchBar', () => {
     expect(setSearchResults.mock.calls[0][0]).toBe(storeState.repositories);
 
     setSearchResults.mockClear();
-    storeState.repositories = [repoA, repoB, createRepository({ id: 3, name: 'gamma', full_name: 'owner/gamma' })];
+    storeState.repositories = [
+      repoA,
+      repoB,
+      createRepository({ id: 3, name: 'gamma', full_name: 'owner/gamma' }),
+    ];
     rerender(<SearchBar />);
     expect(setSearchResults).not.toHaveBeenCalled();
   });
 
   it('keeps real-time results intact and does not re-run a prior committed query while AI search is in flight', async () => {
     vi.useFakeTimers();
-    const rainRepo = createRepository({ id: 1, name: 'nested-rain', full_name: 'owner/nested-rain' });
+    const rainRepo = createRepository({
+      id: 1,
+      name: 'nested-rain',
+      full_name: 'owner/nested-rain',
+    });
     const otherRepo = createRepository({ id: 2, name: 'other-lib', full_name: 'owner/other-lib' });
     const setSearchResults = vi.fn();
 
-    let resolvePipeline!: (value: { repositories: Repository[]; scoreMap: Map<string, number>; diagnostics: Record<string, never> }) => void;
+    let resolvePipeline!: (value: {
+      repositories: Repository[];
+      scoreMap: Map<string, number>;
+      diagnostics: Record<string, never>;
+    }) => void;
     runVectorSearchPipeline.mockImplementation(
       () =>
         new Promise((resolve) => {
           resolvePipeline = resolve;
-        })
+        }),
     );
 
     const storeState = createStoreState({
@@ -604,22 +658,25 @@ describe('SearchBar', () => {
         indexMode: 'readme',
         readmeMaxChars: 6000,
       },
-      embeddingConfigs: [{
-        id: 'emb',
-        name: 'emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://embedding.example',
-        apiKey: 'key',
-        model: 'model',
-        dimensions: 2,
-        isActive: true,
-      } as never],
+      embeddingConfigs: [
+        {
+          id: 'emb',
+          name: 'emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://embedding.example',
+          apiKey: 'key',
+          model: 'model',
+          dimensions: 2,
+          isActive: true,
+        } as never,
+      ],
     });
     storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
       storeState.searchFilters = { ...storeState.searchFilters, ...filters };
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     try {
       render(<SearchBar />);
@@ -655,8 +712,16 @@ describe('SearchBar', () => {
 
   it('does not let a dangling skipNextTextSearchRef drop a subsequent real-time search', async () => {
     vi.useFakeTimers();
-    const rainRepo = createRepository({ id: 1, name: 'nested-rain', full_name: 'owner/nested-rain' });
-    const relevanceRepo = createRepository({ id: 2, name: 'relevance-core', full_name: 'owner/relevance-core' });
+    const rainRepo = createRepository({
+      id: 1,
+      name: 'nested-rain',
+      full_name: 'owner/nested-rain',
+    });
+    const relevanceRepo = createRepository({
+      id: 2,
+      name: 'relevance-core',
+      full_name: 'owner/relevance-core',
+    });
     const setSearchResults = vi.fn();
 
     const storeState = createStoreState({
@@ -674,22 +739,25 @@ describe('SearchBar', () => {
         indexMode: 'readme',
         readmeMaxChars: 6000,
       },
-      embeddingConfigs: [{
-        id: 'emb',
-        name: 'emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://embedding.example',
-        apiKey: 'key',
-        model: 'model',
-        dimensions: 2,
-        isActive: true,
-      } as never],
+      embeddingConfigs: [
+        {
+          id: 'emb',
+          name: 'emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://embedding.example',
+          apiKey: 'key',
+          model: 'model',
+          dimensions: 2,
+          isActive: true,
+        } as never,
+      ],
     });
     storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
       storeState.searchFilters = { ...storeState.searchFilters, ...filters };
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
     runVectorSearchPipeline.mockResolvedValue({
       repositories: [relevanceRepo],
       scoreMap: new Map([['2', 0.95]]),
@@ -745,7 +813,8 @@ describe('SearchBar', () => {
       setSearchResults,
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     const { rerender } = render(<SearchBar />);
     expect(setSearchResults).toHaveBeenCalledWith([olderHighStar]);
@@ -763,7 +832,11 @@ describe('SearchBar', () => {
       expect(dateParseSpy).not.toHaveBeenCalled();
 
       setSearchResults.mockClear();
-      storeState.repositories = [newerLowStar, olderHighStar, createRepository({ id: 3, name: 'gamma', full_name: 'owner/gamma' })];
+      storeState.repositories = [
+        newerLowStar,
+        olderHighStar,
+        createRepository({ id: 3, name: 'gamma', full_name: 'owner/gamma' }),
+      ];
       rerender(<SearchBar />);
       expect(setSearchResults).not.toHaveBeenCalled();
     } finally {
@@ -773,15 +846,26 @@ describe('SearchBar', () => {
 
   it('cancels a pending real-time debounce timer when repositories update before 300ms', () => {
     vi.useFakeTimers();
-    const rainA = createRepository({ id: 1, name: 'rain-a', full_name: 'owner/rain-a', stargazers_count: 10 });
-    const rainB = createRepository({ id: 2, name: 'rain-b', full_name: 'owner/rain-b', stargazers_count: 20 });
+    const rainA = createRepository({
+      id: 1,
+      name: 'rain-a',
+      full_name: 'owner/rain-a',
+      stargazers_count: 10,
+    });
+    const rainB = createRepository({
+      id: 2,
+      name: 'rain-b',
+      full_name: 'owner/rain-b',
+      stargazers_count: 20,
+    });
     const setSearchResults = vi.fn();
     const storeState = createStoreState({
       repositories: [rainA],
       setSearchResults,
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     try {
       const { rerender } = render(<SearchBar />);
@@ -836,7 +920,8 @@ describe('SearchBar', () => {
       releaseSubscriptions: new Set([1]),
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     const { rerender, container } = render(<SearchBar />);
     expect(mockedIsRepoCustomized).not.toHaveBeenCalled();
@@ -857,7 +942,7 @@ describe('SearchBar', () => {
 
     const getStatusChipCount = (label: string) => {
       const chip = Array.from(panel?.querySelectorAll('button') ?? []).find((btn) =>
-        btn.textContent?.includes(label)
+        btn.textContent?.includes(label),
       );
       expect(chip, `Missing status chip for "${label}"`).toBeTruthy();
       return chip?.textContent;
@@ -908,7 +993,12 @@ describe('SearchBar', () => {
 
   it('shows inline fallback warning banner with Retry, AI Settings, and Dismiss controls and hides AI semantic mode strip', async () => {
     const setCurrentView = vi.fn();
-    const repo = createRepository({ id: 1, name: 'ollama', full_name: 'ollama/ollama', description: 'local llm runner' });
+    const repo = createRepository({
+      id: 1,
+      name: 'ollama',
+      full_name: 'ollama/ollama',
+      description: 'local llm runner',
+    });
     const storeState = createStoreState({
       repositories: [repo],
       vectorSearchConfig: {
@@ -919,23 +1009,26 @@ describe('SearchBar', () => {
         indexMode: 'readme',
         readmeMaxChars: 6000,
       },
-      embeddingConfigs: [{
-        id: 'emb-1',
-        name: 'Test Emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://emb.example/v1',
-        apiKey: 'key',
-        model: 'text-embedding',
-        dimensions: 1536,
-        isActive: true,
-      }],
+      embeddingConfigs: [
+        {
+          id: 'emb-1',
+          name: 'Test Emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://emb.example/v1',
+          apiKey: 'key',
+          model: 'text-embedding',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
     });
     (storeState as Record<string, unknown>).setCurrentView = setCurrentView;
     storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
       storeState.searchFilters = { ...storeState.searchFilters, ...filters };
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     runVectorSearchPipeline
       .mockResolvedValueOnce({
@@ -1021,22 +1114,25 @@ describe('SearchBar', () => {
         indexMode: 'readme',
         readmeMaxChars: 6000,
       },
-      embeddingConfigs: [{
-        id: 'emb-1',
-        name: 'Test Emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://emb.example/v1',
-        apiKey: 'key',
-        model: 'text-embedding',
-        dimensions: 1536,
-        isActive: true,
-      }],
+      embeddingConfigs: [
+        {
+          id: 'emb-1',
+          name: 'Test Emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://emb.example/v1',
+          apiKey: 'key',
+          model: 'text-embedding',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
     });
     storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
       storeState.searchFilters = { ...storeState.searchFilters, ...filters };
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     runVectorSearchPipeline.mockResolvedValue({
       repositories: [],
@@ -1097,7 +1193,8 @@ describe('SearchBar', () => {
         }),
       });
       currentState = storeState;
-      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
       render(<SearchBar />);
       const input = screen.getByRole('textbox');
@@ -1132,7 +1229,8 @@ describe('SearchBar', () => {
       setRepositoryViewMode,
     };
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     try {
       render(
@@ -1151,7 +1249,7 @@ describe('SearchBar', () => {
             progress: { current: 0, total: 0 },
             onAnalyze,
           }}
-        />
+        />,
       );
 
       expect(screen.getByTestId('mobile-repositories-toolbar')).toBeInTheDocument();
@@ -1188,7 +1286,8 @@ describe('SearchBar', () => {
 
     const storeState = createStoreState();
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     try {
       const { rerender } = render(
@@ -1204,7 +1303,7 @@ describe('SearchBar', () => {
             progress: { current: 0, total: 0 },
             onAnalyze: vi.fn(),
           }}
-        />
+        />,
       );
 
       const moreButton = screen.getByRole('button', { name: '更多操作' });
@@ -1226,12 +1325,21 @@ describe('SearchBar', () => {
           showAISummary
           onShowAISummaryChange={onShowAISummaryChange}
           mobileAnalysisActions={undefined}
-        />
+        />,
       );
 
-      expect(screen.getByRole('menuitemradio', { name: 'AI分析内容' })).toHaveAttribute('aria-disabled', 'true');
-      expect(screen.getByRole('menuitemradio', { name: 'AI分析内容' })).toHaveAttribute('aria-checked', 'false');
-      expect(screen.getByRole('menuitemradio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByRole('menuitemradio', { name: 'AI分析内容' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      expect(screen.getByRole('menuitemradio', { name: 'AI分析内容' })).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
+      expect(screen.getByRole('menuitemradio', { name: '原始描述' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
 
       // Once analyzed repositories exist, AI Analysis becomes enabled and checked
       rerender(
@@ -1247,13 +1355,16 @@ describe('SearchBar', () => {
             progress: { current: 0, total: 0 },
             onAnalyze: vi.fn(),
           }}
-        />
+        />,
       );
 
       const enabledAiItem = screen.getByRole('menuitemradio', { name: 'AI分析内容' });
       expect(enabledAiItem).not.toHaveAttribute('aria-disabled', 'true');
       expect(enabledAiItem).toHaveAttribute('aria-checked', 'true');
-      expect(screen.getByRole('menuitemradio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByRole('menuitemradio', { name: '原始描述' })).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
 
       fireEvent.click(screen.getByRole('menuitemradio', { name: '原始描述' }));
       expect(onShowAISummaryChange).toHaveBeenCalledWith(false);
@@ -1269,7 +1380,8 @@ describe('SearchBar', () => {
 
     const storeState = createStoreState();
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     try {
       render(
@@ -1285,7 +1397,7 @@ describe('SearchBar', () => {
             progress: { current: 0, total: 0 },
             onAnalyze: vi.fn(),
           }}
-        />
+        />,
       );
 
       const moreButton = screen.getByRole('button', { name: '更多操作' });
@@ -1316,22 +1428,25 @@ describe('SearchBar', () => {
         indexMode: 'readme',
         readmeMaxChars: 6000,
       },
-      embeddingConfigs: [{
-        id: 'emb-1',
-        name: 'Test Emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://emb.example/v1',
-        apiKey: 'key',
-        model: 'text-embedding',
-        dimensions: 1536,
-        isActive: true,
-      }],
+      embeddingConfigs: [
+        {
+          id: 'emb-1',
+          name: 'Test Emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://emb.example/v1',
+          apiKey: 'key',
+          model: 'text-embedding',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
     });
     storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
       storeState.searchFilters = { ...storeState.searchFilters, ...filters };
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     runVectorSearchPipeline.mockResolvedValueOnce({
       repositories: [],
@@ -1364,7 +1479,9 @@ describe('SearchBar', () => {
       rerender(<SearchBar />);
 
       expect(runVectorSearchPipeline).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('status')).toHaveTextContent('智能搜索无法连接 AI 服务，已改用关键词匹配结果。');
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '智能搜索无法连接 AI 服务，已改用关键词匹配结果。',
+      );
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     }
@@ -1372,9 +1489,20 @@ describe('SearchBar', () => {
 
   it('sorts languages and tags by frequency descending with counts, expands with inline filter, and keeps selected overflow visible', () => {
     const languageNames = [
-      'Lang01', 'Lang02', 'Lang03', 'Lang04', 'Lang05', 'Lang06',
-      'Lang07', 'Lang08', 'Lang09', 'Lang10', 'Lang11', 'Lang12',
-      'Lang13', 'Zig',
+      'Lang01',
+      'Lang02',
+      'Lang03',
+      'Lang04',
+      'Lang05',
+      'Lang06',
+      'Lang07',
+      'Lang08',
+      'Lang09',
+      'Lang10',
+      'Lang11',
+      'Lang12',
+      'Lang13',
+      'Zig',
     ];
     const tagNames = Array.from({ length: 17 }, (_, i) => `tag-${String(i + 1).padStart(2, '0')}`);
 
@@ -1384,14 +1512,16 @@ describe('SearchBar', () => {
     languageNames.forEach((lang, index) => {
       const count = index < 12 ? 14 - index : 1;
       for (let i = 0; i < count; i++) {
-        repositories.push(createRepository({
-          id: nextId++,
-          name: `repo-${nextId}`,
-          full_name: `owner/repo-${nextId}`,
-          language: lang,
-          topics: index === 0 ? tagNames.slice(0, 15) : [tagNames[index % tagNames.length]],
-          custom_tags: index === 13 ? ['tag-16', 'tag-17'] : [],
-        }));
+        repositories.push(
+          createRepository({
+            id: nextId++,
+            name: `repo-${nextId}`,
+            full_name: `owner/repo-${nextId}`,
+            language: lang,
+            topics: index === 0 ? tagNames.slice(0, 15) : [tagNames[index % tagNames.length]],
+            custom_tags: index === 13 ? ['tag-16', 'tag-17'] : [],
+          }),
+        );
       }
     });
 
@@ -1407,14 +1537,18 @@ describe('SearchBar', () => {
     });
     storeState.setSearchFilters = setSearchFilters;
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     render(<SearchBar />);
     fireEvent.click(screen.getByRole('button', { name: /过滤器/ }));
 
     // Top language has highest count (14) and selected overflow language ('Zig') stays visible while collapsed
     expect(screen.getByRole('button', { name: /Lang01.*\(14\)/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Zig.*\(1\)/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Zig.*\(1\)/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     // Unselected 13th language is hidden until expanded
     expect(screen.queryByRole('button', { name: /Lang13/ })).not.toBeInTheDocument();
 
@@ -1447,7 +1581,8 @@ describe('SearchBar', () => {
       repositories: [],
       searchFilters: { ...defaultSearchFilters },
     });
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     render(<SearchBar />);
     fireEvent.click(screen.getByRole('button', { name: /过滤器/ }));
@@ -1463,7 +1598,8 @@ describe('SearchBar', () => {
       },
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     const { rerender } = render(<SearchBar />);
     const input = screen.getByRole('textbox');
@@ -1492,22 +1628,25 @@ describe('SearchBar', () => {
         indexMode: 'readme',
         readmeMaxChars: 6000,
       },
-      embeddingConfigs: [{
-        id: 'emb-1',
-        name: 'Test Emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://emb.example/v1',
-        apiKey: 'key',
-        model: 'text-embedding',
-        dimensions: 1536,
-        isActive: true,
-      }],
+      embeddingConfigs: [
+        {
+          id: 'emb-1',
+          name: 'Test Emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://emb.example/v1',
+          apiKey: 'key',
+          model: 'text-embedding',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
     });
     storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
       storeState.searchFilters = { ...storeState.searchFilters, ...filters };
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     runVectorSearchPipeline.mockResolvedValue({
       repositories: [],
@@ -1567,9 +1706,8 @@ describe('SearchBar', () => {
       const originalWidth = window.innerWidth;
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewportWidth });
       currentState = createStoreState({ isSyncingStars: false });
-      mockUseAppStore.mockImplementation(
-        ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
-      );
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
       try {
         render(viewportWidth >= 1024 ? <RepositoriesHeaderActions /> : <SearchBar />);
@@ -1644,9 +1782,8 @@ describe('SearchBar', () => {
       const originalWidth = window.innerWidth;
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewportWidth });
       currentState = createStoreState({ isSyncingStars: true });
-      mockUseAppStore.mockImplementation(
-        ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
-      );
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
       try {
         render(viewportWidth >= 1024 ? <RepositoriesHeaderActions /> : <SearchBar />);
@@ -1667,9 +1804,8 @@ describe('SearchBar', () => {
   it('does not clear or focus SearchBar when Escape or search shortcuts fire while a modal dialog is open', () => {
     const storeState = createStoreState();
     currentState = storeState;
-    mockUseAppStore.mockImplementation(
-      ((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore,
-    );
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     render(
       <div>
@@ -1726,20 +1862,21 @@ describe('SearchBar', () => {
         indexMode: 'readme',
         readmeMaxChars: 6000,
       },
-      embeddingConfigs: [{
-        id: 'emb',
-        name: 'emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://embedding.example',
-        apiKey: 'key',
-        model: 'model',
-        dimensions: 2,
-        isActive: true,
-      } as never],
+      embeddingConfigs: [
+        {
+          id: 'emb',
+          name: 'emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://embedding.example',
+          apiKey: 'key',
+          model: 'model',
+          dimensions: 2,
+          isActive: true,
+        } as never,
+      ],
     });
-    mockUseAppStore.mockImplementation(
-      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
-    );
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     try {
       render(<SearchBar />);
@@ -1785,9 +1922,8 @@ describe('SearchBar', () => {
       setSearchResults,
       setSearchFilters,
     });
-    mockUseAppStore.mockImplementation(
-      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
-    );
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     render(<SearchBar />);
     const clearButton = screen.getByRole('button', { name: '清除搜索' });
@@ -1798,8 +1934,18 @@ describe('SearchBar', () => {
   });
 
   it('restores searchResults immediately when clearing input by typing while an AI search is in flight', async () => {
-    const repoA = createRepository({ id: 1, name: 'alpha', full_name: 'org/alpha', language: 'TypeScript' });
-    const repoB = createRepository({ id: 2, name: 'beta', full_name: 'org/beta', language: 'Rust' });
+    const repoA = createRepository({
+      id: 1,
+      name: 'alpha',
+      full_name: 'org/alpha',
+      language: 'TypeScript',
+    });
+    const repoB = createRepository({
+      id: 2,
+      name: 'beta',
+      full_name: 'org/beta',
+      language: 'Rust',
+    });
     let resolveVector!: (value: unknown) => void;
     runVectorSearchPipeline.mockImplementation(
       () =>
@@ -1826,23 +1972,24 @@ describe('SearchBar', () => {
         indexMode: 'readme',
         readmeMaxChars: 6000,
       },
-      embeddingConfigs: [{
-        id: 'emb-1',
-        name: 'Test Emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://emb.example/v1',
-        apiKey: 'key',
-        model: 'text-embedding',
-        dimensions: 1536,
-        isActive: true,
-      }],
+      embeddingConfigs: [
+        {
+          id: 'emb-1',
+          name: 'Test Emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://emb.example/v1',
+          apiKey: 'key',
+          model: 'text-embedding',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
       setSearchResults,
       setSearchFilters,
     });
     currentState = storeState;
-    mockUseAppStore.mockImplementation(
-      ((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore,
-    );
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     render(<SearchBar />);
     const input = screen.getByRole('textbox');
@@ -1876,8 +2023,18 @@ describe('SearchBar', () => {
   });
 
   it('restores filtered results matching remaining active filters when clearing input via typing', () => {
-    const repoTs = createRepository({ id: 1, name: 'alpha', full_name: 'org/alpha', language: 'TypeScript' });
-    const repoRust = createRepository({ id: 2, name: 'beta', full_name: 'org/beta', language: 'Rust' });
+    const repoTs = createRepository({
+      id: 1,
+      name: 'alpha',
+      full_name: 'org/alpha',
+      language: 'TypeScript',
+    });
+    const repoRust = createRepository({
+      id: 2,
+      name: 'beta',
+      full_name: 'org/beta',
+      language: 'Rust',
+    });
     const setSearchResults = vi.fn();
     const setSearchFilters = vi.fn();
     currentState = createStoreState({
@@ -1886,9 +2043,8 @@ describe('SearchBar', () => {
       setSearchResults,
       setSearchFilters,
     });
-    mockUseAppStore.mockImplementation(
-      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
-    );
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     render(<SearchBar />);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
@@ -1899,9 +2055,8 @@ describe('SearchBar', () => {
 
   it('renders both Sync and AI Analysis as primary buttons in RepositoriesHeaderActions', () => {
     currentState = createStoreState({ isSyncingStars: false });
-    mockUseAppStore.mockImplementation(
-      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
-    );
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     render(
       <RepositoriesHeaderActions
@@ -1928,9 +2083,8 @@ describe('SearchBar', () => {
     const originalWidth = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
     currentState = createStoreState();
-    mockUseAppStore.mockImplementation(
-      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
-    );
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     try {
       const { container } = render(
@@ -1960,7 +2114,9 @@ describe('SearchBar', () => {
       expect(aiSearchButton).not.toHaveClass('bg-accent-solid');
       expect(aiSearchButton).toBeDisabled();
 
-      fireEvent.change(screen.getByRole('textbox', { name: '搜索仓库' }), { target: { value: 'react' } });
+      fireEvent.change(screen.getByRole('textbox', { name: '搜索仓库' }), {
+        target: { value: 'react' },
+      });
       expect(aiSearchButton).not.toBeDisabled();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });

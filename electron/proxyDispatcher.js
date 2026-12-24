@@ -16,12 +16,7 @@ const DEFAULT_PROXY_CONFIG = Object.freeze({
   port: 7890,
 });
 
-const ENV_PROXY_KEYS = Object.freeze([
-  'HTTPS_PROXY',
-  'https_proxy',
-  'ALL_PROXY',
-  'all_proxy',
-]);
+const ENV_PROXY_KEYS = Object.freeze(['HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy']);
 
 /**
  * Assemble a proxy URL from a saved proxy config object.
@@ -115,9 +110,8 @@ function createProxyDispatcher({
       try {
         if (fs.existsSync(configPath)) {
           const parsed = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-          cachedConfig = parsed && typeof parsed === 'object'
-            ? { ...parsed }
-            : { ...DEFAULT_PROXY_CONFIG };
+          cachedConfig =
+            parsed && typeof parsed === 'object' ? { ...parsed } : { ...DEFAULT_PROXY_CONFIG };
         } else {
           cachedConfig = { ...DEFAULT_PROXY_CONFIG };
         }
@@ -138,9 +132,8 @@ function createProxyDispatcher({
 
   function saveProxyConfig(config) {
     fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
-    cachedConfig = config && typeof config === 'object'
-      ? { ...config }
-      : { ...DEFAULT_PROXY_CONFIG };
+    cachedConfig =
+      config && typeof config === 'object' ? { ...config } : { ...DEFAULT_PROXY_CONFIG };
     configLoaded = true;
 
     const nextTarget = resolveProxyTarget(cachedConfig, env);

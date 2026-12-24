@@ -73,40 +73,50 @@ interface SimilarityCase {
   expectedTopIds: string[];
 }
 
-const cases = (readFixture(
-  fixturePath(import.meta.url, '__fixtures__/similar-repository-cases.json'),
-) as { cases: SimilarityCase[] }).cases;
+const cases = (
+  readFixture(fixturePath(import.meta.url, '__fixtures__/similar-repository-cases.json')) as {
+    cases: SimilarityCase[];
+  }
+).cases;
 
-const parser = new AIService({
-  id: 'parser',
-  name: 'parser',
-  apiType: 'openai',
-  baseUrl: 'http://localhost:0',
-  apiKey: '',
-  model: 'gpt-test',
-  isActive: true,
-} as never, 'en');
+const parser = new AIService(
+  {
+    id: 'parser',
+    name: 'parser',
+    apiType: 'openai',
+    baseUrl: 'http://localhost:0',
+    apiKey: '',
+    model: 'gpt-test',
+    isActive: true,
+  } as never,
+  'en',
+);
 
 describe('similarRepositoryPipeline', () => {
   it.each(cases)('$name', async (item) => {
     const source = makeRepo(item.source);
     const repositories = item.candidates.map(makeRepo);
-    const embed = vi.fn()
+    const embed = vi
+      .fn()
       .mockResolvedValueOnce([[0.1]])
       .mockResolvedValueOnce([[0.2]]);
-    const query = vi.fn()
-      .mockResolvedValueOnce(item.exactMatches.map(match => ({ ...match, metadata: {} })))
-      .mockResolvedValueOnce(item.profileMatches.map(match => ({ ...match, metadata: {} })));
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce(item.exactMatches.map((match) => ({ ...match, metadata: {} })))
+      .mockResolvedValueOnce(item.profileMatches.map((match) => ({ ...match, metadata: {} })));
     const aiService = {
       analyzeSimilarRepositorySource: vi.fn().mockResolvedValue(item.analysis),
-      rerankSimilarRepositoriesGraded: vi.fn().mockImplementation(async (
-        _source: Repository,
-        candidates: Repository[],
-      ) => parser.parseGradedRerankResult(item.llmResponse, candidates)),
+      rerankSimilarRepositoriesGraded: vi
+        .fn()
+        .mockImplementation(async (_source: Repository, candidates: Repository[]) =>
+          parser.parseGradedRerankResult(item.llmResponse, candidates),
+        ),
     } as unknown as AIService;
-    const readmeFetcher = vi.fn().mockResolvedValue(
-      '# README marker\nA source README used to mirror the indexed representation.',
-    );
+    const readmeFetcher = vi
+      .fn()
+      .mockResolvedValue(
+        '# README marker\nA source README used to mirror the indexed representation.',
+      );
 
     const result = await runSimilarRepositoryPipeline({
       source,
@@ -132,7 +142,7 @@ describe('similarRepositoryPipeline', () => {
       'query',
       expect.any(AbortSignal),
     );
-    expect(result.repositories.map(repo => String(repo.id))).toEqual(item.expectedTopIds);
+    expect(result.repositories.map((repo) => String(repo.id))).toEqual(item.expectedTopIds);
     expect(result.repositories[0]?.id).toBe(Number(item.expectedTopIds[0]));
     expect(result.diagnostics.fusedCount).toBeGreaterThan(0);
   });
@@ -167,9 +177,9 @@ describe('similarRepositoryPipeline', () => {
       signal: new AbortController().signal,
     });
 
-    expect(result.repositories.map(repo => repo.id)).toEqual([3, 2]);
-    expect(result.repositories.filter(repo => repo.id === 3)).toHaveLength(1);
-    expect(result.repositories.some(repo => repo.id === brandVariant.id)).toBe(false);
+    expect(result.repositories.map((repo) => repo.id)).toEqual([3, 2]);
+    expect(result.repositories.filter((repo) => repo.id === 3)).toHaveLength(1);
+    expect(result.repositories.some((repo) => repo.id === brandVariant.id)).toBe(false);
   });
 
   it('uses README context for cross-encoder when the local profile has no domain evidence', async () => {
@@ -221,7 +231,7 @@ describe('similarRepositoryPipeline', () => {
     );
     expect(result.diagnostics.ceQueryFallback).toBe(true);
     expect(result.diagnostics.profileDenseCount).toBe(0);
-    expect(result.repositories.map(repo => repo.id)).toEqual([3, 2]);
+    expect(result.repositories.map((repo) => repo.id)).toEqual([3, 2]);
   });
 
   it('does not trust a generic AI profile without structured domain evidence', async () => {
@@ -316,9 +326,8 @@ describe('similarRepositoryPipeline', () => {
 
     const a = makeRepo({ id: 1, full_name: 'a/peer', stargazers_count: 1 });
     const b = makeRepo({ id: 2, full_name: 'z/peer', stargazers_count: 999999 });
-    const fillers = Array.from(
-      { length: 48 },
-      (_, index) => makeRepo({ id: 100 + index, full_name: `filler/${index}` }),
+    const fillers = Array.from({ length: 48 }, (_, index) =>
+      makeRepo({ id: 100 + index, full_name: `filler/${index}` }),
     );
     const rawOrder = [...fillers];
     rawOrder.splice(3, 0, a);
@@ -343,17 +352,17 @@ describe('similarRepositoryPipeline', () => {
       structured: [],
     };
     const defaultOrder = fuseCandidates(fusedInput)
-      .filter(item => item.repo === a || item.repo === b)
-      .map(item => item.repo.full_name);
+      .filter((item) => item.repo === a || item.repo === b)
+      .map((item) => item.repo.full_name);
     const similarityOrder = fuseCandidates({ ...fusedInput, tieBreak: 'similarity' })
-      .filter(item => item.repo === a || item.repo === b)
-      .map(item => item.repo.full_name);
+      .filter((item) => item.repo === a || item.repo === b)
+      .map((item) => item.repo.full_name);
     expect(defaultOrder).toEqual(['z/peer', 'a/peer']);
     expect(similarityOrder).toEqual(['a/peer', 'z/peer']);
   });
 
   it('returns an explicit empty state for all-zero and empty grades in similarity mode', () => {
-    const repos = [1, 2, 3].map(id => makeRepo({ id, full_name: `peer/${id}` }));
+    const repos = [1, 2, 3].map((id) => makeRepo({ id, full_name: `peer/${id}` }));
     const fused: FusedCandidate[] = repos.map((repo, index) => ({
       repo,
       fusedScore: 10 - index,
@@ -366,26 +375,30 @@ describe('similarRepositoryPipeline', () => {
     }));
 
     for (const graded of [
-      { status: 'complete' as const, grades: new Map(repos.map(repo => [repo.id, 0 as const])) },
+      { status: 'complete' as const, grades: new Map(repos.map((repo) => [repo.id, 0 as const])) },
       { status: 'empty' as const, grades: new Map<number, 0 | 1 | 2>() },
     ]) {
-      expect(chooseFinalOrder({
-        ceOrdered: fused,
-        fused,
-        graded,
-        topK: 30,
-        analysis: null,
-        crossEncoderUsed: true,
-        noPositiveGradesPolicy: 'empty',
-      })).toEqual([]);
-      expect(chooseFinalOrder({
-        ceOrdered: fused,
-        fused,
-        graded,
-        topK: 30,
-        analysis: null,
-        crossEncoderUsed: true,
-      }).length).toBeGreaterThan(0);
+      expect(
+        chooseFinalOrder({
+          ceOrdered: fused,
+          fused,
+          graded,
+          topK: 30,
+          analysis: null,
+          crossEncoderUsed: true,
+          noPositiveGradesPolicy: 'empty',
+        }),
+      ).toEqual([]);
+      expect(
+        chooseFinalOrder({
+          ceOrdered: fused,
+          fused,
+          graded,
+          topK: 30,
+          analysis: null,
+          crossEncoderUsed: true,
+        }).length,
+      ).toBeGreaterThan(0);
     }
   });
 
@@ -406,7 +419,8 @@ describe('similarRepositoryPipeline', () => {
         topics: ['readme', 'skill'],
         ai_tags: ['skill'],
       });
-      const embed = vi.fn()
+      const embed = vi
+        .fn()
         .mockRejectedValueOnce(new Error('exact embedding 500'))
         .mockRejectedValueOnce(new Error('profile embedding 500'));
       const result = await runSimilarRepositoryPipeline({
@@ -424,7 +438,7 @@ describe('similarRepositoryPipeline', () => {
         signal: new AbortController().signal,
       });
 
-      expect(result.repositories.map(repo => repo.id)).toEqual([2]);
+      expect(result.repositories.map((repo) => repo.id)).toEqual([2]);
       expect(result.diagnostics.profileSource).toBe('local');
       expect(warn).toHaveBeenCalled();
     } finally {
@@ -435,34 +449,42 @@ describe('similarRepositoryPipeline', () => {
   it('throws only when every dense channel fails and local recall is empty', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     try {
-      await expect(runSimilarRepositoryPipeline({
-        source: makeRepo({ id: 1, full_name: 'acme/source' }),
-        repositories: [makeRepo({ id: 2, full_name: 'peer/unrelated', description: 'Chess engine' })],
-        vectorConfig,
-        embeddingConfig,
-        aiService: null,
-        embeddingClient: { embed: vi.fn().mockRejectedValue(new Error('embedding down')) } as unknown as EmbeddingClient,
-        vectorService: { query: vi.fn() } as unknown as VectorSearchService,
-        crossEncoder: null,
-        signal: new AbortController().signal,
-      })).rejects.toThrow('embedding down');
+      await expect(
+        runSimilarRepositoryPipeline({
+          source: makeRepo({ id: 1, full_name: 'acme/source' }),
+          repositories: [
+            makeRepo({ id: 2, full_name: 'peer/unrelated', description: 'Chess engine' }),
+          ],
+          vectorConfig,
+          embeddingConfig,
+          aiService: null,
+          embeddingClient: {
+            embed: vi.fn().mockRejectedValue(new Error('embedding down')),
+          } as unknown as EmbeddingClient,
+          vectorService: { query: vi.fn() } as unknown as VectorSearchService,
+          crossEncoder: null,
+          signal: new AbortController().signal,
+        }),
+      ).rejects.toThrow('embedding down');
     } finally {
       warn.mockRestore();
     }
   });
 
   it('propagates README abort instead of disguising it as metadata fallback', async () => {
-    await expect(runSimilarRepositoryPipeline({
-      source: makeRepo(cases[0].source),
-      repositories: cases[0].candidates.map(makeRepo),
-      vectorConfig,
-      embeddingConfig,
-      aiService: null,
-      embeddingClient: { embed: vi.fn() } as unknown as EmbeddingClient,
-      vectorService: { query: vi.fn() } as unknown as VectorSearchService,
-      crossEncoder: null,
-      readmeFetcher: vi.fn().mockRejectedValue(new DOMException('Aborted', 'AbortError')),
-      signal: new AbortController().signal,
-    })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(
+      runSimilarRepositoryPipeline({
+        source: makeRepo(cases[0].source),
+        repositories: cases[0].candidates.map(makeRepo),
+        vectorConfig,
+        embeddingConfig,
+        aiService: null,
+        embeddingClient: { embed: vi.fn() } as unknown as EmbeddingClient,
+        vectorService: { query: vi.fn() } as unknown as VectorSearchService,
+        crossEncoder: null,
+        readmeFetcher: vi.fn().mockRejectedValue(new DOMException('Aborted', 'AbortError')),
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

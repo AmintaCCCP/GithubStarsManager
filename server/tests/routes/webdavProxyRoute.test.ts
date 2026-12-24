@@ -76,7 +76,9 @@ describe('WebDAV proxy route', () => {
     expect(options.headers.authorization).toBeUndefined();
     expect(options.headers.AuthorIzation).toBeUndefined();
     expect(options.headers['Content-Type']).toBe('application/json');
-    expect(options.headers.Authorization).toBe(`Basic ${Buffer.from('alice:secret').toString('base64')}`);
+    expect(options.headers.Authorization).toBe(
+      `Basic ${Buffer.from('alice:secret').toString('base64')}`,
+    );
   });
 
   it('passes the client-supplied custom User-Agent through to the target server', async () => {
@@ -98,7 +100,8 @@ describe('WebDAV proxy route', () => {
 
   it('passes PROPFIND XML through untouched so the client can parse it', async () => {
     const app = createTestApp();
-    const xml = '<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>/backup/a.json</D:href></D:response></D:multistatus>';
+    const xml =
+      '<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>/backup/a.json</D:href></D:response></D:multistatus>';
     proxyRequestMock.mockResolvedValue({
       status: 207,
       data: xml,
@@ -165,13 +168,25 @@ describe('WebDAV proxy route', () => {
 
     await request(app)
       .post('/api/proxy/webdav')
-      .send({ configId: 'webdav-1', method: 'PUT', path: '/big.json', body: '{}', timeoutMs: 240000 })
+      .send({
+        configId: 'webdav-1',
+        method: 'PUT',
+        path: '/big.json',
+        body: '{}',
+        timeoutMs: 240000,
+      })
       .expect(201);
     expect(proxyRequestMock.mock.calls[0][0].timeout).toBe(240000);
 
     await request(app)
       .post('/api/proxy/webdav')
-      .send({ configId: 'webdav-1', method: 'PUT', path: '/big.json', body: '{}', timeoutMs: 99999999 })
+      .send({
+        configId: 'webdav-1',
+        method: 'PUT',
+        path: '/big.json',
+        body: '{}',
+        timeoutMs: 99999999,
+      })
       .expect(201);
     expect(proxyRequestMock.mock.calls[1][0].timeout).toBe(300000);
   });

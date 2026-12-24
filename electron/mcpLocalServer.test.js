@@ -43,19 +43,17 @@ function repo(overrides = {}) {
 
 test('Electron discovery preserves batch order and duplicates', () => {
   const value = repo();
-  const result = buildBatchLookupResult(
-    ['acme/alpha', 'missing/repo', 'acme/alpha'],
-    (input) => (input === 'acme/alpha' ? value : null)
+  const result = buildBatchLookupResult(['acme/alpha', 'missing/repo', 'acme/alpha'], (input) =>
+    input === 'acme/alpha' ? value : null,
   );
 
   assert.equal(result.requested, 3);
   assert.equal(result.foundCount, 2);
   assert.deepEqual(result.notFound, ['missing/repo']);
-  assert.deepEqual(result.items.map((item) => item.input), [
-    'acme/alpha',
-    'missing/repo',
-    'acme/alpha',
-  ]);
+  assert.deepEqual(
+    result.items.map((item) => item.input),
+    ['acme/alpha', 'missing/repo', 'acme/alpha'],
+  );
   assert.deepEqual(result.items[0], result.items[2]);
 });
 
@@ -77,7 +75,7 @@ test('Electron discovery mirrors structured similarity text and vector filtering
       'Summary: A summary\n' +
       'Topics: one, two, three\n' +
       'Language: TypeScript\n' +
-      'License: MIT'
+      'License: MIT',
   );
 
   const other = repo({ id: 2, full_name: 'acme/other', language: 'Python' });
@@ -87,9 +85,12 @@ test('Electron discovery mirrors structured similarity text and vector filtering
       { id: '2', score: 0.8, repository: other },
     ],
     { languages: ['TypeScript'] },
-    1
+    1,
   );
-  assert.deepEqual(filtered.matches.map((match) => match.repository.full_name), ['acme/alpha']);
+  assert.deepEqual(
+    filtered.matches.map((match) => match.repository.full_name),
+    ['acme/alpha'],
+  );
   assert.equal(filtered.candidateCount, 2);
   assert.equal(filtered.filteredCount, 1);
   assert.equal(hasActiveVectorFilters({ isSubscribed: false }), true);
@@ -184,41 +185,44 @@ test('Electron applyRepoFilters preserves ordering across all sort modes and doe
 
   assert.deepEqual(
     applyRepoFilters(fixtures, { sortBy: 'stars', sortOrder: 'desc' }).map((item) => item.id),
-    [2, 3, 4, 1]
+    [2, 3, 4, 1],
   );
   assert.deepEqual(
     applyRepoFilters(fixtures, { sortBy: 'stars', sortOrder: 'asc' }).map((item) => item.id),
-    [1, 4, 2, 3]
+    [1, 4, 2, 3],
   );
   assert.deepEqual(
     applyRepoFilters(fixtures, { sortBy: 'updated', sortOrder: 'desc' }).map((item) => item.id),
-    [2, 3, 4, 1]
+    [2, 3, 4, 1],
   );
   assert.deepEqual(
     applyRepoFilters(fixtures, { sortBy: 'updated', sortOrder: 'asc' }).map((item) => item.id),
-    [4, 1, 2, 3]
+    [4, 1, 2, 3],
   );
   assert.deepEqual(
     applyRepoFilters(fixtures, { sortBy: 'name', sortOrder: 'asc' }).map((item) => item.id),
-    [2, 3, 4, 1]
+    [2, 3, 4, 1],
   );
   assert.deepEqual(
     applyRepoFilters(fixtures, { sortBy: 'name', sortOrder: 'desc' }).map((item) => item.id),
-    [1, 4, 2, 3]
+    [1, 4, 2, 3],
   );
   assert.deepEqual(
     applyRepoFilters(fixtures, { sortBy: 'starred', sortOrder: 'desc' }).map((item) => item.id),
-    [3, 4, 1, 2]
+    [3, 4, 1, 2],
   );
   assert.deepEqual(
     applyRepoFilters(fixtures, { sortBy: 'created', sortOrder: 'desc' }).map((item) => item.id),
-    [2, 4, 1, 3]
+    [2, 4, 1, 3],
   );
   assert.deepEqual(
     applyRepoFilters(fixtures, { sortBy: 'unknown', sortOrder: 'desc' }).map((item) => item.id),
-    [2, 3, 4, 1]
+    [2, 3, 4, 1],
   );
-  assert.deepEqual(fixtures.map((item) => item.id), originalOrder);
+  assert.deepEqual(
+    fixtures.map((item) => item.id),
+    originalOrder,
+  );
 });
 
 test('Electron applyRepoFilters evaluates sort keys once per filtered repository', () => {
@@ -249,7 +253,7 @@ test('Electron applyRepoFilters evaluates sort keys once per filtered repository
       assert.equal(
         getTimeCalls,
         count,
-        `expected ${count} Date#getTime calls for sortBy=${sortBy}, got ${getTimeCalls}`
+        `expected ${count} Date#getTime calls for sortBy=${sortBy}, got ${getTimeCalls}`,
       );
     } finally {
       Date.prototype.getTime = originalGetTime;
@@ -285,7 +289,12 @@ test('Electron getLatestCachedRelease scans in one pass, breaks ties by id, and 
   const releases = [
     { id: 5, repo_id: 1, tag_name: 'v1.0.0', published_at: '2025-01-01T00:00:00.000Z' },
     { id: 12, repo_id: 1, tag_name: 'v2.0.0-a', published_at: '2026-03-01T00:00:00.000Z' },
-    { id: 18, repository: { id: 1 }, tag_name: 'v2.0.0-b', published_at: '2026-03-01T00:00:00.000Z' },
+    {
+      id: 18,
+      repository: { id: 1 },
+      tag_name: 'v2.0.0-b',
+      published_at: '2026-03-01T00:00:00.000Z',
+    },
     { id: 99, repo_id: 2, tag_name: 'v9.0.0', published_at: '2027-01-01T00:00:00.000Z' },
     { id: 30, repo_id: 1, tag_name: 'v-invalid', published_at: 'not-a-date' },
     { id: 40, repo_id: 1, tag_name: 'v-null', published_at: null },
@@ -305,7 +314,10 @@ test('Electron getLatestCachedRelease scans in one pass, breaks ties by id, and 
     assert.equal(latest.tag_name, 'v2.0.0-b');
     // 4 matching releases have truthy published_at; repo_id=2 and published_at=null must not parse
     assert.equal(parseCalls, 4);
-    assert.deepEqual(releases.map((item) => item.id), snapshotIds);
+    assert.deepEqual(
+      releases.map((item) => item.id),
+      snapshotIds,
+    );
   } finally {
     Date.parse = originalParse;
   }
@@ -335,7 +347,7 @@ test('Electron lists the same ten-tool conditional surface', () => {
       'gsm_stats',
       'gsm_find_similar_repos',
       'gsm_vector_search',
-    ]
+    ],
   );
   assert.deepEqual(Object.keys(byName.get('gsm_search_repos').inputSchema.properties), [
     'query',
@@ -384,7 +396,7 @@ test('Electron lists the same ten-tool conditional surface', () => {
       'gsm_list_categories',
       'gsm_list_repos_by_category',
       'gsm_stats',
-    ]
+    ],
   );
 });
 
@@ -436,16 +448,19 @@ test('Electron status accurately describes both vector tools when vector search 
         method: 'tools/call',
         params: { name: 'gsm_status', arguments: {} },
       },
-      'local-token'
+      'local-token',
     );
     const text = result.body.result.content[0].text;
     const payload = JSON.parse(text);
     assert.equal(payload.version, applicationVersion);
     assert.equal(
       payload.toolsNote,
-      'gsm_find_similar_repos and gsm_vector_search are not listed until vector search is configured and enabled'
+      'gsm_find_similar_repos and gsm_vector_search are not listed until vector search is configured and enabled',
     );
-    assert.deepEqual(payload.availableTools, getMcpToolDefinitions(false).map((tool) => tool.name));
+    assert.deepEqual(
+      payload.availableTools,
+      getMcpToolDefinitions(false).map((tool) => tool.name),
+    );
     assert.deepEqual(payload.conditionalTools, ['gsm_find_similar_repos', 'gsm_vector_search']);
   } finally {
     await local.stop();
@@ -481,7 +496,7 @@ test('Electron status reports exact registered and conditional tools when vector
         method: 'tools/call',
         params: { name: 'gsm_status', arguments: {} },
       },
-      'local-token'
+      'local-token',
     );
     const initialize = await postJson(
       started.url,
@@ -491,12 +506,15 @@ test('Electron status reports exact registered and conditional tools when vector
         method: 'initialize',
         params: { protocolVersion: '2025-06-18' },
       },
-      'local-token'
+      'local-token',
     );
     const payload = JSON.parse(result.body.result.content[0].text);
     assert.equal(payload.version, applicationVersion);
     assert.equal(initialize.body.result.serverInfo.version, applicationVersion);
-    assert.deepEqual(payload.availableTools, getMcpToolDefinitions(true).map((tool) => tool.name));
+    assert.deepEqual(
+      payload.availableTools,
+      getMcpToolDefinitions(true).map((tool) => tool.name),
+    );
     assert.deepEqual(payload.conditionalTools, ['gsm_find_similar_repos', 'gsm_vector_search']);
     assert.deepEqual(getMcpToolAvailability(true), {
       availableTools: getMcpToolDefinitions(true).map((tool) => tool.name),
@@ -519,13 +537,15 @@ test('Electron MCP executes batch, evidence, and candidate-set vector calls', as
     request.on('end', () => {
       workerBodies.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
       response.writeHead(200, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({
-        matches: [
-          { id: '1', score: 1 },
-          { id: '2', score: 0.8 },
-          { id: '3', score: 0.8 },
-        ],
-      }));
+      response.end(
+        JSON.stringify({
+          matches: [
+            { id: '1', score: 1 },
+            { id: '2', score: 0.8 },
+            { id: '3', score: 0.8 },
+          ],
+        }),
+      );
     });
   });
   const mcpPortProbe = await listen((_request, response) => response.end());
@@ -574,25 +594,40 @@ test('Electron MCP executes batch, evidence, and candidate-set vector calls', as
 
     const batch = await postJson(
       started.url,
-      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'gsm_get_repos', arguments: {
-        idsOrFullNames: ['acme/rust', 'missing/repo', 'acme/rust'],
-      } } },
-      'local-token'
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_get_repos',
+          arguments: {
+            idsOrFullNames: ['acme/rust', 'missing/repo', 'acme/rust'],
+          },
+        },
+      },
+      'local-token',
     );
     const batchData = JSON.parse(batch.body.result.content[0].text);
-    assert.deepEqual(batchData.items.map((item) => item.input), [
-      'acme/rust',
-      'missing/repo',
-      'acme/rust',
-    ]);
+    assert.deepEqual(
+      batchData.items.map((item) => item.input),
+      ['acme/rust', 'missing/repo', 'acme/rust'],
+    );
     assert.equal(batchData.items[1].status, 'not_found');
 
     const evidence = await postJson(
       started.url,
-      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'gsm_get_repo_evidence', arguments: {
-        idOrFullName: 'acme/source',
-      } } },
-      'local-token'
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_get_repo_evidence',
+          arguments: {
+            idOrFullName: 'acme/source',
+          },
+        },
+      },
+      'local-token',
     );
     const evidenceData = JSON.parse(evidence.body.result.content[0].text);
     assert.equal(evidenceData.evidence.latest_release.id, 99);
@@ -600,26 +635,51 @@ test('Electron MCP executes batch, evidence, and candidate-set vector calls', as
 
     const vector = await postJson(
       started.url,
-      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'gsm_vector_search', arguments: {
-        query: 'retrieval', topK: 1, languages: ['Rust'],
-      } } },
-      'local-token'
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_vector_search',
+          arguments: {
+            query: 'retrieval',
+            topK: 1,
+            languages: ['Rust'],
+          },
+        },
+      },
+      'local-token',
     );
     const vectorData = JSON.parse(vector.body.result.content[0].text);
-    assert.deepEqual(vectorData.matches.map((match) => match.full_name), ['acme/rust']);
+    assert.deepEqual(
+      vectorData.matches.map((match) => match.full_name),
+      ['acme/rust'],
+    );
     assert.equal(vectorData.filtering.exactCorpusFilteredTopK, false);
     assert.equal(workerBodies[0].topK, 50);
 
     const similar = await postJson(
       started.url,
-      { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'gsm_find_similar_repos', arguments: {
-        idOrFullName: 'acme/source', topK: 2,
-      } } },
-      'local-token'
+      {
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_find_similar_repos',
+          arguments: {
+            idOrFullName: 'acme/source',
+            topK: 2,
+          },
+        },
+      },
+      'local-token',
     );
     const similarData = JSON.parse(similar.body.result.content[0].text);
     assert.equal(similarData.sourceExcluded, true);
-    assert.equal(similarData.matches.some((match) => match.id === 1), false);
+    assert.equal(
+      similarData.matches.some((match) => match.id === 1),
+      false,
+    );
     assert.equal(workerBodies[1].topK, 10);
   } finally {
     await local.stop();
@@ -665,8 +725,13 @@ test('Electron vector tools report worker_query_failed for a non-JSON worker res
     const started = await local.start();
     const vector = await postJson(
       started.url,
-      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'gsm_vector_search', arguments: { query: 'retrieval' } } },
-      'local-token'
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'gsm_vector_search', arguments: { query: 'retrieval' } },
+      },
+      'local-token',
     );
     const vectorData = JSON.parse(vector.body.result.content[0].text);
     assert.equal(vectorData.available, false);
@@ -674,8 +739,13 @@ test('Electron vector tools report worker_query_failed for a non-JSON worker res
 
     const similar = await postJson(
       started.url,
-      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'gsm_find_similar_repos', arguments: { idOrFullName: 'acme/alpha' } } },
-      'local-token'
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'gsm_find_similar_repos', arguments: { idOrFullName: 'acme/alpha' } },
+      },
+      'local-token',
     );
     const similarData = JSON.parse(similar.body.result.content[0].text);
     assert.equal(similarData.available, false);
@@ -727,16 +797,26 @@ test('Electron vector tools reject malformed worker payloads instead of returnin
     const started = await local.start();
     const vector = await postJson(
       started.url,
-      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'gsm_vector_search', arguments: { query: 'retrieval' } } },
-      'local-token'
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'gsm_vector_search', arguments: { query: 'retrieval' } },
+      },
+      'local-token',
     );
     const vectorData = JSON.parse(vector.body.result.content[0].text);
     assert.deepEqual(vectorData, { available: false, reason: 'worker_query_failed' });
 
     const similar = await postJson(
       started.url,
-      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'gsm_find_similar_repos', arguments: { idOrFullName: 'acme/source' } } },
-      'local-token'
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'gsm_find_similar_repos', arguments: { idOrFullName: 'acme/source' } },
+      },
+      'local-token',
     );
     const similarData = JSON.parse(similar.body.result.content[0].text);
     assert.deepEqual(similarData, { available: false, reason: 'worker_query_failed' });
@@ -756,10 +836,7 @@ test('Electron MCP sends Gemini key via x-goog-api-key header and redacts secret
     callCount += 1;
     capturedRequests.push({ url: request.url || '', headers: request.headers });
     response.writeHead(400, { 'Content-Type': 'application/json' });
-    const message =
-      callCount === 1
-        ? 'Invalid argument'
-        : `Invalid argument echoing ${canaryKey}`;
+    const message = callCount === 1 ? 'Invalid argument' : `Invalid argument echoing ${canaryKey}`;
     response.end(JSON.stringify({ error: { code: 400, message } }));
   });
   const mcpPortProbe = await listen((_request, response) => response.end());
@@ -798,7 +875,7 @@ test('Electron MCP sends Gemini key via x-goog-api-key header and redacts secret
         method: 'tools/call',
         params: { name: 'gsm_vector_search', arguments: { query: 'test query' } },
       },
-      'local-token'
+      'local-token',
     );
     const vectorRaw = JSON.stringify(vector.body);
     const vectorData = JSON.parse(vector.body.result.content[0].text);
@@ -815,7 +892,7 @@ test('Electron MCP sends Gemini key via x-goog-api-key header and redacts secret
         method: 'tools/call',
         params: { name: 'gsm_find_similar_repos', arguments: { idOrFullName: 'acme/source' } },
       },
-      'local-token'
+      'local-token',
     );
     const similarRaw = JSON.stringify(similar.body);
     const similarData = JSON.parse(similar.body.result.content[0].text);
@@ -847,7 +924,7 @@ test('Electron MCP redacts custom baseUrl query params and upstream secrets in e
     response.end(
       JSON.stringify({
         error: `Rejected Bearer ${bearerSecret} for https://upstream.example/embed?key=${upstreamSecret}`,
-      })
+      }),
     );
   });
   const mcpPortProbe = await listen((_request, response) => response.end());
@@ -885,7 +962,7 @@ test('Electron MCP redacts custom baseUrl query params and upstream secrets in e
         method: 'tools/call',
         params: { name: 'gsm_vector_search', arguments: { query: 'test query' } },
       },
-      'local-token'
+      'local-token',
     );
     const vectorRaw = JSON.stringify(vector.body);
     const vectorData = JSON.parse(vector.body.result.content[0].text);

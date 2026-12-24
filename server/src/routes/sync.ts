@@ -4,7 +4,11 @@ import { upsertReleases } from '../db/releaseUpsert.js';
 import { encrypt, decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { toDisplayPref, DESCRIPTION_DISPLAY_VALUES, TAGS_DISPLAY_VALUES } from './repositories.js';
-import { buildRevisionsEtag, getSyncRevisions, matchesIfNoneMatch } from '../services/syncRevisions.js';
+import {
+  buildRevisionsEtag,
+  getSyncRevisions,
+  matchesIfNoneMatch,
+} from '../services/syncRevisions.js';
 
 const router = Router();
 
@@ -28,7 +32,9 @@ router.get('/api/sync/revisions', (req, res) => {
     res.json(revisions);
   } catch (err) {
     console.error('GET /api/sync/revisions error:', err);
-    res.status(500).json({ error: 'Failed to fetch sync revisions', code: 'FETCH_SYNC_REVISIONS_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to fetch sync revisions', code: 'FETCH_SYNC_REVISIONS_FAILED' });
   }
 });
 
@@ -60,10 +66,16 @@ router.post('/api/sync/export', (_req, res) => {
   try {
     const db = getDb();
 
-    const repositories = db.prepare('SELECT * FROM repositories').all() as Record<string, unknown>[];
+    const repositories = db.prepare('SELECT * FROM repositories').all() as Record<
+      string,
+      unknown
+    >[];
     const releases = db.prepare('SELECT * FROM releases').all() as Record<string, unknown>[];
     const categories = db.prepare('SELECT * FROM categories').all() as Record<string, unknown>[];
-    const assetFilters = db.prepare('SELECT * FROM asset_filters').all() as Record<string, unknown>[];
+    const assetFilters = db.prepare('SELECT * FROM asset_filters').all() as Record<
+      string,
+      unknown
+    >[];
 
     // AI configs — mask api_key
     const aiConfigRows = db.prepare('SELECT * FROM ai_configs').all() as Record<string, unknown>[];
@@ -71,7 +83,9 @@ router.post('/api/sync/export', (_req, res) => {
       const masked = { ...row };
       if (masked.api_key_encrypted && typeof masked.api_key_encrypted === 'string') {
         try {
-          masked.api_key_masked = maskApiKey(decrypt(masked.api_key_encrypted, config.encryptionKey));
+          masked.api_key_masked = maskApiKey(
+            decrypt(masked.api_key_encrypted, config.encryptionKey),
+          );
         } catch {
           masked.api_key_masked = '****';
         }
@@ -81,12 +95,17 @@ router.post('/api/sync/export', (_req, res) => {
     });
 
     // WebDAV configs — mask password
-    const webdavRows = db.prepare('SELECT * FROM webdav_configs').all() as Record<string, unknown>[];
+    const webdavRows = db.prepare('SELECT * FROM webdav_configs').all() as Record<
+      string,
+      unknown
+    >[];
     const webdavConfigs = webdavRows.map((row) => {
       const masked = { ...row };
       if (masked.password_encrypted && typeof masked.password_encrypted === 'string') {
         try {
-          masked.password_masked = maskApiKey(decrypt(masked.password_encrypted, config.encryptionKey));
+          masked.password_masked = maskApiKey(
+            decrypt(masked.password_encrypted, config.encryptionKey),
+          );
         } catch {
           masked.password_masked = '****';
         }
@@ -146,7 +165,8 @@ router.post('/api/sync/import', (req, res) => {
     const importRels = data.releases as Record<string, unknown>[] | undefined;
     if (Array.isArray(importRels)) {
       for (const r of importRels) {
-        const repository = r.repository as { id?: unknown; full_name?: unknown; name?: unknown } | undefined;
+        const repository = r.repository as
+          { id?: unknown; full_name?: unknown; name?: unknown } | undefined;
         const id = r.id;
         const repoId = r.repo_id ?? repository?.id;
         const repoFullName = r.repo_full_name ?? repository?.full_name;
@@ -218,32 +238,50 @@ router.post('/api/sync/import', (req, res) => {
           // vector_indexed_license 与 license 同一套 SPDX-or-null 规则，避免指纹与当前
           // license 语义分裂（例如 "NOASSERTION" 原样入库后增量谓词永远判定为变更）。
           const rawVectorLicense = (r as Record<string, unknown>).vector_indexed_license;
-          const vectorIndexedLicense = typeof rawVectorLicense === 'string'
-            ? canonicalizeLicenseString(rawVectorLicense)
-            : null;
+          const vectorIndexedLicense =
+            typeof rawVectorLicense === 'string'
+              ? canonicalizeLicenseString(rawVectorLicense)
+              : null;
           repoStmt.run(
-            r.id, r.name, r.full_name, r.description ?? null,
-            r.html_url, r.stargazers_count ?? 0, r.language ?? null,
-            r.created_at ?? null, r.updated_at ?? null, r.pushed_at ?? null,
+            r.id,
+            r.name,
+            r.full_name,
+            r.description ?? null,
+            r.html_url,
+            r.stargazers_count ?? 0,
+            r.language ?? null,
+            r.created_at ?? null,
+            r.updated_at ?? null,
+            r.pushed_at ?? null,
             r.starred_at ?? null,
-            r.owner_login ?? '', r.owner_avatar_url ?? null,
+            r.owner_login ?? '',
+            r.owner_avatar_url ?? null,
             typeof r.topics === 'string' ? r.topics : JSON.stringify(r.topics ?? []),
             r.ai_summary ?? null,
             typeof r.ai_tags === 'string' ? r.ai_tags : JSON.stringify(r.ai_tags ?? []),
-            typeof r.ai_platforms === 'string' ? r.ai_platforms : JSON.stringify(r.ai_platforms ?? []),
-            r.analyzed_at ?? null, r.analysis_failed ? 1 : 0,
+            typeof r.ai_platforms === 'string'
+              ? r.ai_platforms
+              : JSON.stringify(r.ai_platforms ?? []),
+            r.analyzed_at ?? null,
+            r.analysis_failed ? 1 : 0,
             r.custom_description ?? null,
             // NULL 表示「未自定义」，只有显式数组才写 '[]'（明确清空），避免恢复后隐藏标签。
-            typeof r.custom_tags === 'string' ? r.custom_tags : (r.custom_tags == null ? null : JSON.stringify(r.custom_tags)),
-            r.custom_category ?? null, (r.category_locked === true || r.category_locked === 1) ? 1 : 0, r.last_edited ?? null,
+            typeof r.custom_tags === 'string'
+              ? r.custom_tags
+              : r.custom_tags == null
+                ? null
+                : JSON.stringify(r.custom_tags),
+            r.custom_category ?? null,
+            r.category_locked === true || r.category_locked === 1 ? 1 : 0,
+            r.last_edited ?? null,
             r.subscribed_to_releases ? 1 : 0,
             r.vector_indexed_at ?? null,
             licenseValue,
             // INSERT OR REPLACE 会整行替换，故备份无此列时落 null（影响：增量谓词会
             // 触发一次重索引回填指纹），合预期。
-            vectorIndexedLicense
-            , toDisplayPref(r.description_display, DESCRIPTION_DISPLAY_VALUES)
-            , toDisplayPref(r.tags_display, TAGS_DISPLAY_VALUES)
+            vectorIndexedLicense,
+            toDisplayPref(r.description_display, DESCRIPTION_DISPLAY_VALUES),
+            toDisplayPref(r.tags_display, TAGS_DISPLAY_VALUES),
           );
         }
         counts.repositories = repos.length;
@@ -270,9 +308,14 @@ router.post('/api/sync/import', (req, res) => {
         `);
         for (const c of cats) {
           catStmt.run(
-            c.id, c.name ?? '', c.description ?? null, c.icon ?? '📁',
+            c.id,
+            c.name ?? '',
+            c.description ?? null,
+            c.icon ?? '📁',
             typeof c.keywords === 'string' ? c.keywords : JSON.stringify(c.keywords ?? []),
-            c.color ?? null, c.sort_order ?? 0, c.is_custom ? 1 : 0
+            c.color ?? null,
+            c.sort_order ?? 0,
+            c.is_custom ? 1 : 0,
           );
         }
         counts.categories = cats.length;
@@ -287,9 +330,12 @@ router.post('/api/sync/import', (req, res) => {
         `);
         for (const f of filters) {
           filterStmt.run(
-            f.id, f.name ?? '', f.description ?? null,
+            f.id,
+            f.name ?? '',
+            f.description ?? null,
             typeof f.keywords === 'string' ? f.keywords : JSON.stringify(f.keywords ?? []),
-            f.platform ?? null, f.sort_order ?? 0
+            f.platform ?? null,
+            f.sort_order ?? 0,
           );
         }
         counts.asset_filters = filters.length;
@@ -299,18 +345,29 @@ router.post('/api/sync/import', (req, res) => {
       const aiConfigs = data.ai_configs as Record<string, unknown>[] | undefined;
       if (Array.isArray(aiConfigs) && aiConfigs.length > 0) {
         for (const c of aiConfigs) {
-          const existing = db.prepare('SELECT api_key_encrypted FROM ai_configs WHERE id = ?').get(c.id) as Record<string, unknown> | undefined;
+          const existing = db
+            .prepare('SELECT api_key_encrypted FROM ai_configs WHERE id = ?')
+            .get(c.id) as Record<string, unknown> | undefined;
           const existingKey = (existing?.api_key_encrypted as string) ?? null;
           // Skip masked keys, keep existing encrypted value
-          db.prepare(`
+          db.prepare(
+            `
             INSERT OR REPLACE INTO ai_configs (id, name, api_type, base_url, api_key_encrypted, model, is_active, custom_prompt, use_custom_prompt, concurrency, reasoning_effort, mimo_plan)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).run(
-            c.id, c.name ?? '', c.api_type ?? c.apiType ?? 'openai', c.base_url ?? c.baseUrl ?? null,
-            existingKey, c.model ?? '',
-            (c.is_active ?? c.isActive) ? 1 : 0, c.custom_prompt ?? c.customPrompt ?? null,
-            (c.use_custom_prompt ?? c.useCustomPrompt) ? 1 : 0, c.concurrency ?? 1, c.reasoning_effort ?? c.reasoningEffort ?? null,
-            c.mimo_plan ?? c.mimoPlan ?? null
+          `,
+          ).run(
+            c.id,
+            c.name ?? '',
+            c.api_type ?? c.apiType ?? 'openai',
+            c.base_url ?? c.baseUrl ?? null,
+            existingKey,
+            c.model ?? '',
+            (c.is_active ?? c.isActive) ? 1 : 0,
+            c.custom_prompt ?? c.customPrompt ?? null,
+            (c.use_custom_prompt ?? c.useCustomPrompt) ? 1 : 0,
+            c.concurrency ?? 1,
+            c.reasoning_effort ?? c.reasoningEffort ?? null,
+            c.mimo_plan ?? c.mimoPlan ?? null,
           );
         }
         counts.ai_configs = aiConfigs.length;
@@ -320,20 +377,30 @@ router.post('/api/sync/import', (req, res) => {
       const webdavConfigs = data.webdav_configs as Record<string, unknown>[] | undefined;
       if (Array.isArray(webdavConfigs) && webdavConfigs.length > 0) {
         for (const c of webdavConfigs) {
-          const existing = db.prepare('SELECT password_encrypted FROM webdav_configs WHERE id = ?').get(c.id) as Record<string, unknown> | undefined;
+          const existing = db
+            .prepare('SELECT password_encrypted FROM webdav_configs WHERE id = ?')
+            .get(c.id) as Record<string, unknown> | undefined;
           const existingPwd = (existing?.password_encrypted as string) ?? null;
-          db.prepare(`
+          db.prepare(
+            `
             INSERT OR REPLACE INTO webdav_configs (id, name, url, username, password_encrypted, path, is_active, custom_user_agent)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-          `).run(
-            c.id, c.name ?? '', c.url ?? '', c.username ?? '',
+          `,
+          ).run(
+            c.id,
+            c.name ?? '',
+            c.url ?? '',
+            c.username ?? '',
             existingPwd,
-            c.path ?? '/', (c.is_active ?? c.isActive) ? 1 : 0,
+            c.path ?? '/',
+            (c.is_active ?? c.isActive) ? 1 : 0,
             sanitizeUserAgent(
-              typeof c.custom_user_agent === 'string' ? c.custom_user_agent
-              : typeof c.customUserAgent === 'string' ? c.customUserAgent
-              : undefined
-            )
+              typeof c.custom_user_agent === 'string'
+                ? c.custom_user_agent
+                : typeof c.customUserAgent === 'string'
+                  ? c.customUserAgent
+                  : undefined,
+            ),
           );
         }
         counts.webdav_configs = webdavConfigs.length;
@@ -342,7 +409,9 @@ router.post('/api/sync/import', (req, res) => {
       // Settings — skip masked github_token
       const settings = data.settings as Record<string, unknown> | undefined;
       if (settings && typeof settings === 'object') {
-        const settingsStmt = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+        const settingsStmt = db.prepare(
+          'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+        );
         let settingsCount = 0;
         for (const [key, value] of Object.entries(settings)) {
           if (key === 'github_token' && typeof value === 'string' && value.startsWith('***')) {

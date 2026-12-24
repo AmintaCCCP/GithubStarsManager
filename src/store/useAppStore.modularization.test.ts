@@ -29,20 +29,21 @@ beforeAll(async () => {
 type PersistenceOptions = {
   version: number;
   partialize: (state: ReturnType<AppStore['getState']>) => PersistedSnapshot;
-  migrate: (snapshot: PersistedSnapshot, version: number) => PersistedSnapshot | Promise<PersistedSnapshot>;
+  migrate: (
+    snapshot: PersistedSnapshot,
+    version: number,
+  ) => PersistedSnapshot | Promise<PersistedSnapshot>;
   merge: (
     snapshot: PersistedSnapshot,
     currentState: ReturnType<AppStore['getState']>,
   ) => ReturnType<AppStore['getState']>;
 };
 
-const persistenceOptions = (): PersistenceOptions => (
-  actualStore.useAppStore.persist.getOptions() as unknown as PersistenceOptions
-);
+const persistenceOptions = (): PersistenceOptions =>
+  actualStore.useAppStore.persist.getOptions() as unknown as PersistenceOptions;
 
-const partialize = (overrides: Partial<ReturnType<AppStore['getState']>> = {}): PersistedSnapshot => (
-  persistenceOptions().partialize({ ...actualStore.useAppStore.getState(), ...overrides })
-);
+const partialize = (overrides: Partial<ReturnType<AppStore['getState']>> = {}): PersistedSnapshot =>
+  persistenceOptions().partialize({ ...actualStore.useAppStore.getState(), ...overrides });
 
 const currentPersistedKeys = [
   'user',
@@ -132,23 +133,25 @@ const currentPersistedKeys = [
 const historicalSnapshots = (): PersistedSnapshot[] => [
   buildPersistedSnapshot(),
   buildPersistedSnapshot({
-    repositories: [{
-      id: 7,
-      name: 'historical',
-      full_name: 'owner/historical',
-      description: 'legacy description',
-      html_url: 'https://github.com/owner/historical',
-      stargazers_count: 1,
-      forks_count: 0,
-      forks: 0,
-      language: 'TypeScript',
-      created_at: '2026-01-01T00:00:00.000Z',
-      updated_at: '2026-01-01T00:00:00.000Z',
-      pushed_at: '2026-01-01T00:00:00.000Z',
-      owner: { login: 'owner', avatar_url: '' },
-      topics: [],
-      custom_description: '__EMPTY__',
-    }],
+    repositories: [
+      {
+        id: 7,
+        name: 'historical',
+        full_name: 'owner/historical',
+        description: 'legacy description',
+        html_url: 'https://github.com/owner/historical',
+        stargazers_count: 1,
+        forks_count: 0,
+        forks: 0,
+        language: 'TypeScript',
+        created_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-01T00:00:00.000Z',
+        pushed_at: '2026-01-01T00:00:00.000Z',
+        owner: { login: 'owner', avatar_url: '' },
+        topics: [],
+        custom_description: '__EMPTY__',
+      },
+    ],
     subscriptionChannels: [{ id: 'daily-dev', name: 'Daily developers', enabled: true }],
   }),
   buildPersistedSnapshot({
@@ -175,8 +178,19 @@ describe('PR-07 Store modularization compatibility', () => {
     const options = persistenceOptions();
     const persisted = partialize({
       analyzingGistIds: new Set(['gist-1']),
-      proxyConfig: { enabled: true, type: 'http', host: 'proxy.example.com', port: 7890, password: 'proxy-password' },
-      rpcDownloadConfig: { enabled: true, host: 'rpc.example.com', port: 6800, secret: 'rpc-secret' },
+      proxyConfig: {
+        enabled: true,
+        type: 'http',
+        host: 'proxy.example.com',
+        port: 7890,
+        password: 'proxy-password',
+      },
+      rpcDownloadConfig: {
+        enabled: true,
+        host: 'rpc.example.com',
+        port: 6800,
+        secret: 'rpc-secret',
+      },
     });
 
     expect(options.version).toBe(18);
@@ -270,7 +284,9 @@ describe('PR-07 Store modularization compatibility', () => {
 
   it('normalizes theme tokens at the hydration boundary without a persistence version bump', () => {
     const merged = persistenceOptions().merge(
-      buildPersistedSnapshot({ themeTokens: { accentColor: 'javascript:bad', fontScale: 9 } as never }),
+      buildPersistedSnapshot({
+        themeTokens: { accentColor: 'javascript:bad', fontScale: 9 } as never,
+      }),
       actualStore.useAppStore.getInitialState(),
     );
 
@@ -292,9 +308,13 @@ describe('PR-07 Store modularization compatibility', () => {
 
   it('retains a valid external discovery channel through migration and hydration', async () => {
     const feed = {
-      id: 'external:example', name: 'Example feed', nameEn: 'Example feed',
-      icon: 'search', description: 'https://example.com/feed.json',
-      sourceUrl: 'https://example.com/feed.json', enabled: true,
+      id: 'external:example',
+      name: 'Example feed',
+      nameEn: 'Example feed',
+      icon: 'search',
+      description: 'https://example.com/feed.json',
+      sourceUrl: 'https://example.com/feed.json',
+      enabled: true,
     } as const;
     const snapshot = buildPersistedSnapshot({
       discoveryChannels: [...actualStore.useAppStore.getInitialState().discoveryChannels, feed],
@@ -311,30 +331,52 @@ describe('PR-07 Store modularization compatibility', () => {
     const originalChannels = store.getState().discoveryChannels;
     const originalSelected = store.getState().selectedDiscoveryChannel;
     try {
-      const id = store.getState().addExternalDiscoveryChannel('My feed', 'https://example.com/feed.json');
+      const id = store
+        .getState()
+        .addExternalDiscoveryChannel('My feed', 'https://example.com/feed.json');
       expect(id).toMatch(/^external:/);
       expect(store.getState().selectedDiscoveryChannel).toBe(id);
-      expect(store.getState().addExternalDiscoveryChannel('Duplicate', 'https://example.com/feed.json')).toBeNull();
-      const rssId = store.getState().addExternalDiscoveryChannel('RSS feed', 'https://example.com/feed.xml', 'rss');
-      expect(store.getState().discoveryChannels.find(channel => channel.id === rssId)?.sourceKind).toBe('rss');
+      expect(
+        store.getState().addExternalDiscoveryChannel('Duplicate', 'https://example.com/feed.json'),
+      ).toBeNull();
+      const rssId = store
+        .getState()
+        .addExternalDiscoveryChannel('RSS feed', 'https://example.com/feed.xml', 'rss');
+      expect(
+        store.getState().discoveryChannels.find((channel) => channel.id === rssId)?.sourceKind,
+      ).toBe('rss');
       store.getState().removeExternalDiscoveryChannel(id!);
-      expect(store.getState().discoveryChannels.some(channel => channel.id === id)).toBe(false);
+      expect(store.getState().discoveryChannels.some((channel) => channel.id === id)).toBe(false);
       expect(store.getState().selectedDiscoveryChannel).not.toBe(id);
       store.setState({
-        discoveryChannels: store.getState().discoveryChannels.map(channel => ({ ...channel, enabled: false }))
+        discoveryChannels: store
+          .getState()
+          .discoveryChannels.map((channel) => ({ ...channel, enabled: false }))
           .concat({
-            id: 'external:only', name: 'Only feed', nameEn: 'Only feed', icon: 'search',
-            description: 'https://example.com/feed.json', sourceUrl: 'https://example.com/feed.json', enabled: true,
+            id: 'external:only',
+            name: 'Only feed',
+            nameEn: 'Only feed',
+            icon: 'search',
+            description: 'https://example.com/feed.json',
+            sourceUrl: 'https://example.com/feed.json',
+            enabled: true,
           }),
         selectedDiscoveryChannel: 'external:only',
       });
       store.getState().removeExternalDiscoveryChannel('external:only');
       expect(store.getState().selectedDiscoveryChannel).toBe('trending');
-      expect(store.getState().discoveryChannels.find(channel => channel.id === 'trending')?.enabled).toBe(true);
+      expect(
+        store.getState().discoveryChannels.find((channel) => channel.id === 'trending')?.enabled,
+      ).toBe(true);
       store.getState().removeExternalDiscoveryChannel('trending');
-      expect(store.getState().discoveryChannels.some(channel => channel.id === 'trending')).toBe(true);
+      expect(store.getState().discoveryChannels.some((channel) => channel.id === 'trending')).toBe(
+        true,
+      );
     } finally {
-      store.setState({ discoveryChannels: originalChannels, selectedDiscoveryChannel: originalSelected });
+      store.setState({
+        discoveryChannels: originalChannels,
+        selectedDiscoveryChannel: originalSelected,
+      });
     }
   });
 
@@ -345,29 +387,38 @@ describe('PR-07 Store modularization compatibility', () => {
     try {
       // 纯浏览器模式（测试环境无桌面壳、无后端）下 x-tweet/telegram 被隐藏但仍是 enabled
       store.setState({
-        discoveryChannels: store.getState().discoveryChannels.map(channel => ({
+        discoveryChannels: store.getState().discoveryChannels.map((channel) => ({
           ...channel,
           enabled: channel.id === 'x-tweet' || channel.id === 'telegram',
         })),
         selectedDiscoveryChannel: 'trending',
       });
-      const id = store.getState().addExternalDiscoveryChannel('Last feed', 'https://example.com/last.json');
+      const id = store
+        .getState()
+        .addExternalDiscoveryChannel('Last feed', 'https://example.com/last.json');
       store.getState().removeExternalDiscoveryChannel(id!);
       // 隐藏频道的启用不能替代可见频道：删除最后一个可见启用频道后必须恢复趋势
-      expect(store.getState().discoveryChannels.find(channel => channel.id === 'trending')?.enabled).toBe(true);
+      expect(
+        store.getState().discoveryChannels.find((channel) => channel.id === 'trending')?.enabled,
+      ).toBe(true);
       expect(store.getState().selectedDiscoveryChannel).toBe('trending');
 
       // 隐藏频道仍启用时，关闭最后一个可见启用频道应被阻止
       store.setState({
-        discoveryChannels: store.getState().discoveryChannels.map(channel => ({
+        discoveryChannels: store.getState().discoveryChannels.map((channel) => ({
           ...channel,
           enabled: channel.id === 'trending' || channel.id === 'x-tweet',
         })),
       });
       store.getState().toggleDiscoveryChannel('trending');
-      expect(store.getState().discoveryChannels.find(channel => channel.id === 'trending')?.enabled).toBe(true);
+      expect(
+        store.getState().discoveryChannels.find((channel) => channel.id === 'trending')?.enabled,
+      ).toBe(true);
     } finally {
-      store.setState({ discoveryChannels: originalChannels, selectedDiscoveryChannel: originalSelected });
+      store.setState({
+        discoveryChannels: originalChannels,
+        selectedDiscoveryChannel: originalSelected,
+      });
     }
   });
 
@@ -379,7 +430,7 @@ describe('PR-07 Store modularization compatibility', () => {
       // Web+后端用户水合时探测尚未完成：x-tweet 选择必须保留，
       // 由 DiscoveryView 在抓取支持结论落定后再决定是否纠偏
       store.setState({
-        discoveryChannels: originalChannels.map(channel => ({ ...channel, enabled: true })),
+        discoveryChannels: originalChannels.map((channel) => ({ ...channel, enabled: true })),
         selectedDiscoveryChannel: 'trending',
       });
       const hydrated = actualStore.normalizePersistedState(
@@ -388,7 +439,10 @@ describe('PR-07 Store modularization compatibility', () => {
       );
       expect(hydrated.selectedDiscoveryChannel).toBe('x-tweet');
     } finally {
-      store.setState({ discoveryChannels: originalChannels, selectedDiscoveryChannel: originalSelected });
+      store.setState({
+        discoveryChannels: originalChannels,
+        selectedDiscoveryChannel: originalSelected,
+      });
     }
   });
 
@@ -400,17 +454,28 @@ describe('PR-07 Store modularization compatibility', () => {
       // Web 探测未完成（测试环境无桌面壳、无探测）：只启用 x-tweet 的用户偏好
       // 不得被强制启用的「趋势」覆盖
       store.setState({
-        discoveryChannels: originalChannels.map(channel => ({ ...channel, enabled: channel.id === 'x-tweet' })),
+        discoveryChannels: originalChannels.map((channel) => ({
+          ...channel,
+          enabled: channel.id === 'x-tweet',
+        })),
         selectedDiscoveryChannel: 'x-tweet',
       });
-      const hydrated = actualStore.normalizePersistedState({
-        discoveryChannels: store.getState().discoveryChannels,
-        selectedDiscoveryChannel: 'x-tweet',
-      } as never, store.getState());
-      expect(hydrated.discoveryChannels?.find(channel => channel.id === 'trending')?.enabled).toBe(false);
+      const hydrated = actualStore.normalizePersistedState(
+        {
+          discoveryChannels: store.getState().discoveryChannels,
+          selectedDiscoveryChannel: 'x-tweet',
+        } as never,
+        store.getState(),
+      );
+      expect(
+        hydrated.discoveryChannels?.find((channel) => channel.id === 'trending')?.enabled,
+      ).toBe(false);
       expect(hydrated.selectedDiscoveryChannel).toBe('x-tweet');
     } finally {
-      store.setState({ discoveryChannels: originalChannels, selectedDiscoveryChannel: originalSelected });
+      store.setState({
+        discoveryChannels: originalChannels,
+        selectedDiscoveryChannel: originalSelected,
+      });
     }
   });
 
@@ -421,14 +486,24 @@ describe('PR-07 Store modularization compatibility', () => {
     try {
       // 桌面端结论恒定已落定：全部停用时仍恢复「趋势」
       (window as unknown as { electronAPI?: unknown }).electronAPI = {};
-      const hydrated = actualStore.normalizePersistedState({
-        discoveryChannels: store.getState().discoveryChannels.map(channel => ({ ...channel, enabled: false })),
-        selectedDiscoveryChannel: 'x-tweet',
-      } as never, store.getState());
-      expect(hydrated.discoveryChannels?.find(channel => channel.id === 'trending')?.enabled).toBe(true);
+      const hydrated = actualStore.normalizePersistedState(
+        {
+          discoveryChannels: store
+            .getState()
+            .discoveryChannels.map((channel) => ({ ...channel, enabled: false })),
+          selectedDiscoveryChannel: 'x-tweet',
+        } as never,
+        store.getState(),
+      );
+      expect(
+        hydrated.discoveryChannels?.find((channel) => channel.id === 'trending')?.enabled,
+      ).toBe(true);
     } finally {
       delete (window as unknown as { electronAPI?: unknown }).electronAPI;
-      store.setState({ discoveryChannels: originalChannels, selectedDiscoveryChannel: originalSelected });
+      store.setState({
+        discoveryChannels: originalChannels,
+        selectedDiscoveryChannel: originalSelected,
+      });
     }
   });
 
@@ -436,39 +511,66 @@ describe('PR-07 Store modularization compatibility', () => {
     const snapshot = buildPersistedSnapshot({
       ...buildTransientDiscoverySnapshot(),
       analyzingGistIds: ['gist-1'],
-      repositories: [{
-        id: 11,
-        name: 'release-repository',
-        full_name: 'owner/release-repository',
-        description: '',
-        html_url: 'https://github.com/owner/release-repository',
-        stargazers_count: 1,
-        forks_count: 0,
-        forks: 0,
-        language: 'TypeScript',
-        created_at: '2026-01-01T00:00:00.000Z',
-        updated_at: '2026-01-01T00:00:00.000Z',
-        pushed_at: '2026-01-01T00:00:00.000Z',
-        owner: { login: 'owner', avatar_url: '' },
-        topics: [],
-      }],
-      releases: [{
-        id: 101,
-        tag_name: 'v1.0.0',
-        name: 'v1.0.0',
-        body: null,
-        published_at: '2026-02-01T00:00:00.000Z',
-        html_url: 'https://github.com/owner/release-repository/releases/tag/v1.0.0',
-        assets: [],
-        repository: { id: 11, full_name: 'owner/release-repository', name: 'release-repository' },
-      }],
+      repositories: [
+        {
+          id: 11,
+          name: 'release-repository',
+          full_name: 'owner/release-repository',
+          description: '',
+          html_url: 'https://github.com/owner/release-repository',
+          stargazers_count: 1,
+          forks_count: 0,
+          forks: 0,
+          language: 'TypeScript',
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+          pushed_at: '2026-01-01T00:00:00.000Z',
+          owner: { login: 'owner', avatar_url: '' },
+          topics: [],
+        },
+      ],
+      releases: [
+        {
+          id: 101,
+          tag_name: 'v1.0.0',
+          name: 'v1.0.0',
+          body: null,
+          published_at: '2026-02-01T00:00:00.000Z',
+          html_url: 'https://github.com/owner/release-repository/releases/tag/v1.0.0',
+          assets: [],
+          repository: { id: 11, full_name: 'owner/release-repository', name: 'release-repository' },
+        },
+      ],
     });
 
-    const normalized = actualStore.normalizePersistedState(snapshot, actualStore.useAppStore.getInitialState());
+    const normalized = actualStore.normalizePersistedState(
+      snapshot,
+      actualStore.useAppStore.getInitialState(),
+    );
 
     expect(normalized.analyzingGistIds).toEqual(new Set());
-    expect(normalized.discoveryRepos).toEqual({ trending: [], 'hot-release': [], 'most-popular': [], topic: [], 'x-tweet': [], telegram: [], weekly: [], search: [], 'code-search': [] });
-    expect(normalized.discoveryIsLoading).toEqual({ trending: false, 'hot-release': false, 'most-popular': false, topic: false, 'x-tweet': false, telegram: false, weekly: false, search: false, 'code-search': false });
+    expect(normalized.discoveryRepos).toEqual({
+      trending: [],
+      'hot-release': [],
+      'most-popular': [],
+      topic: [],
+      'x-tweet': [],
+      telegram: [],
+      weekly: [],
+      search: [],
+      'code-search': [],
+    });
+    expect(normalized.discoveryIsLoading).toEqual({
+      trending: false,
+      'hot-release': false,
+      'most-popular': false,
+      topic: false,
+      'x-tweet': false,
+      telegram: false,
+      weekly: false,
+      search: false,
+      'code-search': false,
+    });
     expect(normalized.repositories?.[0]).toMatchObject({
       has_fetched_releases: true,
       last_release_fetch_time: '2026-02-01T00:00:00.000Z',
@@ -482,7 +584,9 @@ describe('PR-07 Store modularization compatibility', () => {
     expect(actualStore.defaultCategories).toBeInstanceOf(Array);
     expect(actualStore.normalizePersistedState).toBeTypeOf('function');
     expect(actualStore.LEGACY_EMBEDDING_FORMAT_VERSION).toBe(1);
-    expect(actualStore.isKnownEmbeddingFormatVersion(actualStore.LEGACY_EMBEDDING_FORMAT_VERSION)).toBe(true);
+    expect(
+      actualStore.isKnownEmbeddingFormatVersion(actualStore.LEGACY_EMBEDDING_FORMAT_VERSION),
+    ).toBe(true);
 
     for (const hook of [
       useRepositoryCardActions,

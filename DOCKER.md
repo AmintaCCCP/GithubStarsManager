@@ -10,11 +10,11 @@ Deploy **GithubStarsManager** with Docker in minutes. You can run the default **
 
 ## Choose a Deployment Mode
 
-| Deployment Mode | Image(s) & Compose File | Exposed Port | Best For | Compatibility |
-|---|---|---|---|---|
-| **Split Compose** *(Default)* | `github-stars-manager-frontend` + `github-stars-manager-server` (`docker-compose.yml`) | `8080:80` (Nginx → `backend:3000`) | Independent frontend/backend upgrades, custom Nginx/proxy setups, existing deployments | Existing default — unchanged |
-| **Full-Stack Single Container** *(Optional)* | `github-stars-manager-fullstack` (`docker-compose.fullstack.yml`) | `8080:3000` (Single Node/Express process) | Personal servers, Mac/homelab, NAS — one container, one image tag, one volume | Additive — same URLs & `backend-data` volume |
-| **Standalone Backend** | `github-stars-manager-backend` *(legacy alias: `-server`)* | `3000:3000` | Self-hosted sync/MCP backend for the Desktop app or a custom frontend | Canonical `-backend` recommended for new setups |
+| Deployment Mode                              | Image(s) & Compose File                                                                | Exposed Port                              | Best For                                                                               | Compatibility                                   |
+| -------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| **Split Compose** _(Default)_                | `github-stars-manager-frontend` + `github-stars-manager-server` (`docker-compose.yml`) | `8080:80` (Nginx → `backend:3000`)        | Independent frontend/backend upgrades, custom Nginx/proxy setups, existing deployments | Existing default — unchanged                    |
+| **Full-Stack Single Container** _(Optional)_ | `github-stars-manager-fullstack` (`docker-compose.fullstack.yml`)                      | `8080:3000` (Single Node/Express process) | Personal servers, Mac/homelab, NAS — one container, one image tag, one volume          | Additive — same URLs & `backend-data` volume    |
+| **Standalone Backend**                       | `github-stars-manager-backend` _(legacy alias: `-server`)_                             | `3000:3000`                               | Self-hosted sync/MCP backend for the Desktop app or a custom frontend                  | Canonical `-backend` recommended for new setups |
 
 ```mermaid
 flowchart LR
@@ -68,21 +68,21 @@ Use a GitHub [Personal Access Token](https://github.com/settings/tokens) with th
 
 ## Published Images & Tags
 
-| Role | GHCR Image | Notes |
-|---|---|---|
-| Frontend | `ghcr.io/amintacccp/github-stars-manager-frontend` | Static SPA served by Nginx; proxies `/api/`, `/mcp`, `/mcp/`, `/sse`, `/messages` |
-| Backend *(canonical)* | `ghcr.io/amintacccp/github-stars-manager-backend` | Recommended for new standalone backend deployments |
-| Backend *(legacy alias)* | `ghcr.io/amintacccp/github-stars-manager-server` | Receives identical tags for backward compatibility with `docker-compose.yml` |
-| Full-Stack *(optional)* | `ghcr.io/amintacccp/github-stars-manager-fullstack` | Single Node/Express container (`STATIC_DIR=/app/public`) serving UI + API + MCP |
+| Role                     | GHCR Image                                          | Notes                                                                             |
+| ------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Frontend                 | `ghcr.io/amintacccp/github-stars-manager-frontend`  | Static SPA served by Nginx; proxies `/api/`, `/mcp`, `/mcp/`, `/sse`, `/messages` |
+| Backend _(canonical)_    | `ghcr.io/amintacccp/github-stars-manager-backend`   | Recommended for new standalone backend deployments                                |
+| Backend _(legacy alias)_ | `ghcr.io/amintacccp/github-stars-manager-server`    | Receives identical tags for backward compatibility with `docker-compose.yml`      |
+| Full-Stack _(optional)_  | `ghcr.io/amintacccp/github-stars-manager-fullstack` | Single Node/Express container (`STATIC_DIR=/app/public`) serving UI + API + MCP   |
 
 All role images share the same tagging scheme (derived from root `package.json`, currently `0.9.4`):
 
-| Tag | Meaning |
-|---|---|
-| `latest` | Latest build from the `main` branch |
-| `v0.9.4` | Exact release tag matching `v<version>` in root `package.json` |
+| Tag                 | Meaning                                                        |
+| ------------------- | -------------------------------------------------------------- |
+| `latest`            | Latest build from the `main` branch                            |
+| `v0.9.4`            | Exact release tag matching `v<version>` in root `package.json` |
 | `0.9.4`, `0.9`, `0` | Convenience semver tags derived from the same `v0.9.4` release |
-| `sha-<short-sha>` | Specific commit build (e.g., `sha-abc1234`) |
+| `sha-<short-sha>`   | Specific commit build (e.g., `sha-abc1234`)                    |
 
 > [!NOTE]
 > Root `package.json` is the single version source for desktop releases and Docker release builds. The release workflow enforces that Git tags match `v<version>` so desktop clients and Docker image tags stay in sync.
@@ -120,9 +120,11 @@ Open **`http://localhost:8080`** in your browser.
 
 > [!IMPORTANT]
 > If you start Split Compose **without** setting `API_SECRET`, the backend no longer runs unauthenticated. On first start it generates a random secret and writes it to `/app/data/.api-secret` (never printed to logs). Retrieve it once with:
+>
 > ```bash
 > docker compose exec backend cat /app/data/.api-secret
 > ```
+>
 > Then paste it into the Web UI / Desktop **API Secret** field. See [Security Hardening & `API_SECRET` Guide](#security-hardening--api_secret-guide) for details.
 
 ---
@@ -310,29 +312,29 @@ If your existing deployment ran without `API_SECRET` before upgrading, choose on
 
 ### Backend & Full-Stack Runtime
 
-| Variable | Split Backend | Full-Stack | Default | Description |
-|---|---|---|---|---|
-| `API_SECRET` | Optional *(auto-generated)* | **Required** in Compose | Auto-generated in `data/.api-secret` | Bearer token protecting `/api/*` (except `/api/health`). If unset in standalone/split mode, generated once and persisted to `/app/data/.api-secret`. Required by `docker-compose.fullstack.yml`. |
-| `ALLOW_INSECURE_NO_AUTH` | Optional | Not recommended | unset | Set to `1` or `true` (case-insensitive) to disable `/api` auth when `API_SECRET` is unset (local dev only). Logs a loud warning. |
-| `ENCRYPTION_KEY` | Optional | Optional | Auto-generated in `data/.encryption-key` | AES-256 key encrypting stored secrets (GitHub token, AI keys, WebDAV passwords, MCP token). Accepts 64-char hex as-is, or any other string (normalized to 32 bytes via SHA-256). Env var overrides the file key. |
-| `PORT` | Optional | Optional | `3000` | Internal Node/Express listening port (`docker-compose.fullstack.yml` maps host `8080:3000`). |
-| `DB_PATH` | Optional | Optional | `data/data.db` (`/app/data/data.db`) | Default-profile SQLite database path. Multi-account profile DBs are stored in `<dirname(DB_PATH)>/profiles/<profileId>.db`. |
-| `TRUST_PROXY` | Set to `1` in Compose | Optional (`false`) | `false` | Express `trust proxy` setting (`true`, `false`, hop count like `1`, or proxy IP/subnet). Set to `1` when behind Nginx/Caddy/Traefik so rate limiting sees real client IPs. |
-| `CSP_UPGRADE_INSECURE_REQUESTS` | Optional | Default `true` in Compose | `true` | Controls Helmet's `upgrade-insecure-requests` CSP directive. Set to `false`, `0`, or `no` for direct plain-HTTP LAN access without a TLS reverse proxy. |
-| `CSP_CONNECT_SRC` | Optional | Optional | Built-in allowlist | Comma-separated extra origins appended to CSP `connect-src` for browser-direct mode (e.g., custom AI proxies or Cloudflare Worker URLs). Built-in origins include `'self'`, GitHub API/raw/gist, GitHubTrendingRSS, OpenAI, and Gemini. |
-| `STATIC_DIR` | Unset | `/app/public` *(built-in)* | unset | Directory of compiled SPA assets served by Express. Set automatically in `Dockerfile.fullstack`; leave unset for API-only backend. |
-| `NODE_ENV` | Optional | `production` *(built-in)* | `development` | When `production`, hides error stack traces in API responses. |
+| Variable                        | Split Backend               | Full-Stack                 | Default                                  | Description                                                                                                                                                                                                                             |
+| ------------------------------- | --------------------------- | -------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_SECRET`                    | Optional _(auto-generated)_ | **Required** in Compose    | Auto-generated in `data/.api-secret`     | Bearer token protecting `/api/*` (except `/api/health`). If unset in standalone/split mode, generated once and persisted to `/app/data/.api-secret`. Required by `docker-compose.fullstack.yml`.                                        |
+| `ALLOW_INSECURE_NO_AUTH`        | Optional                    | Not recommended            | unset                                    | Set to `1` or `true` (case-insensitive) to disable `/api` auth when `API_SECRET` is unset (local dev only). Logs a loud warning.                                                                                                        |
+| `ENCRYPTION_KEY`                | Optional                    | Optional                   | Auto-generated in `data/.encryption-key` | AES-256 key encrypting stored secrets (GitHub token, AI keys, WebDAV passwords, MCP token). Accepts 64-char hex as-is, or any other string (normalized to 32 bytes via SHA-256). Env var overrides the file key.                        |
+| `PORT`                          | Optional                    | Optional                   | `3000`                                   | Internal Node/Express listening port (`docker-compose.fullstack.yml` maps host `8080:3000`).                                                                                                                                            |
+| `DB_PATH`                       | Optional                    | Optional                   | `data/data.db` (`/app/data/data.db`)     | Default-profile SQLite database path. Multi-account profile DBs are stored in `<dirname(DB_PATH)>/profiles/<profileId>.db`.                                                                                                             |
+| `TRUST_PROXY`                   | Set to `1` in Compose       | Optional (`false`)         | `false`                                  | Express `trust proxy` setting (`true`, `false`, hop count like `1`, or proxy IP/subnet). Set to `1` when behind Nginx/Caddy/Traefik so rate limiting sees real client IPs.                                                              |
+| `CSP_UPGRADE_INSECURE_REQUESTS` | Optional                    | Default `true` in Compose  | `true`                                   | Controls Helmet's `upgrade-insecure-requests` CSP directive. Set to `false`, `0`, or `no` for direct plain-HTTP LAN access without a TLS reverse proxy.                                                                                 |
+| `CSP_CONNECT_SRC`               | Optional                    | Optional                   | Built-in allowlist                       | Comma-separated extra origins appended to CSP `connect-src` for browser-direct mode (e.g., custom AI proxies or Cloudflare Worker URLs). Built-in origins include `'self'`, GitHub API/raw/gist, GitHubTrendingRSS, OpenAI, and Gemini. |
+| `STATIC_DIR`                    | Unset                       | `/app/public` _(built-in)_ | unset                                    | Directory of compiled SPA assets served by Express. Set automatically in `Dockerfile.fullstack`; leave unset for API-only backend.                                                                                                      |
+| `NODE_ENV`                      | Optional                    | `production` _(built-in)_  | `development`                            | When `production`, hides error stack traces in API responses.                                                                                                                                                                           |
 
 ### Frontend Nginx & Compose Tag Variables
 
-| Variable | Applies To | Default | Description |
-|---|---|---|---|
-| `BACKEND_HOST` | Split Frontend (`Dockerfile`) | `backend:3000` | Upstream `host:port` that Nginx proxies `/api/`, `/mcp`, `/mcp/`, `/sse`, and `/messages` to. |
-| `RESOLVER` | Split Frontend (`Dockerfile`) | `127.0.0.11` | DNS resolver used by Nginx for runtime upstream resolution (Docker embedded DNS; override in Kubernetes/ECS). |
-| `VITE_BACKEND_AUTO_DETECT` | Docker build arg (`Dockerfile`, `Dockerfile.fullstack`) | `true` | Frontend Vite build argument enabling automatic same-origin backend detection in Docker builds. Override with `--build-arg VITE_BACKEND_AUTO_DETECT=false` to disable auto-detection. |
-| `BACKEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | Backend image tag (e.g., `0.9.4`). |
-| `FRONTEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | Frontend image tag (e.g., `0.9.4`). |
-| `IMAGE_TAG` | `docker-compose.fullstack.yml` | `latest` | Full-stack image tag (e.g., `0.9.4`). |
+| Variable                   | Applies To                                              | Default        | Description                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BACKEND_HOST`             | Split Frontend (`Dockerfile`)                           | `backend:3000` | Upstream `host:port` that Nginx proxies `/api/`, `/mcp`, `/mcp/`, `/sse`, and `/messages` to.                                                                                         |
+| `RESOLVER`                 | Split Frontend (`Dockerfile`)                           | `127.0.0.11`   | DNS resolver used by Nginx for runtime upstream resolution (Docker embedded DNS; override in Kubernetes/ECS).                                                                         |
+| `VITE_BACKEND_AUTO_DETECT` | Docker build arg (`Dockerfile`, `Dockerfile.fullstack`) | `true`         | Frontend Vite build argument enabling automatic same-origin backend detection in Docker builds. Override with `--build-arg VITE_BACKEND_AUTO_DETECT=false` to disable auto-detection. |
+| `BACKEND_IMAGE_TAG`        | `docker-compose.yml`                                    | `latest`       | Backend image tag (e.g., `0.9.4`).                                                                                                                                                    |
+| `FRONTEND_IMAGE_TAG`       | `docker-compose.yml`                                    | `latest`       | Frontend image tag (e.g., `0.9.4`).                                                                                                                                                   |
+| `IMAGE_TAG`                | `docker-compose.fullstack.yml`                          | `latest`       | Full-stack image tag (e.g., `0.9.4`).                                                                                                                                                 |
 
 ---
 
@@ -354,18 +356,18 @@ GithubStarsManager supports switching between multiple GitHub accounts with full
 
 Both Split Compose (proxied via Nginx) and Full-Stack Compose (served directly by Express) expose the exact same MCP URLs on port `8080` — no extra backend port needs to be published:
 
-| Transport | Docker URL (Split & Full-Stack) | Desktop (Electron) URL | Notes |
-|---|---|---|---|
-| **Streamable HTTP** *(recommended)* | `http://localhost:8080/mcp` | `http://127.0.0.1:3927/mcp` | Stateless POST-only (`GET`/`DELETE` return `405`). Preferred for Claude Code & modern clients. |
-| **Legacy SSE** | `http://localhost:8080/mcp/sse` | `http://127.0.0.1:3927/sse` | `GET` opens `text/event-stream`; `POST` messages to `/mcp/sse/messages?sessionId=…`. |
-| **Legacy SSE (alias)** | `http://localhost:8080/sse` | `http://127.0.0.1:3927/sse` | Backward-compatible alias; `POST` messages to `/messages?sessionId=…`. |
+| Transport                           | Docker URL (Split & Full-Stack) | Desktop (Electron) URL      | Notes                                                                                          |
+| ----------------------------------- | ------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Streamable HTTP** _(recommended)_ | `http://localhost:8080/mcp`     | `http://127.0.0.1:3927/mcp` | Stateless POST-only (`GET`/`DELETE` return `405`). Preferred for Claude Code & modern clients. |
+| **Legacy SSE**                      | `http://localhost:8080/mcp/sse` | `http://127.0.0.1:3927/sse` | `GET` opens `text/event-stream`; `POST` messages to `/mcp/sse/messages?sessionId=…`.           |
+| **Legacy SSE (alias)**              | `http://localhost:8080/sse`     | `http://127.0.0.1:3927/sse` | Backward-compatible alias; `POST` messages to `/messages?sessionId=…`.                         |
 
 #### Multi-Account MCP Profile Routing
 
 Each account profile has its own SQLite database, its own **Enable MCP Server** toggle, and its own encrypted `mcp_token`. To target a secondary account from an MCP client, pass either:
 
 - **Query parameter:** `http://localhost:8080/mcp?profile=p_<id>` (also supported on `/mcp/sse?profile=p_<id>` and `/sse?profile=p_<id>`)
-- **HTTP header:** `X-GSM-Profile: p_<id>` *(takes precedence over `?profile=` if both are sent)*
+- **HTTP header:** `X-GSM-Profile: p_<id>` _(takes precedence over `?profile=` if both are sent)_
 
 ```mermaid
 flowchart LR
@@ -424,6 +426,7 @@ For a secondary account profile (either `?profile=<id>` in the URL or `X-GSM-Pro
 ```
 
 > [!NOTE]
+>
 > - **Separate credentials:** MCP uses its own `mcp_token` (`Authorization: Bearer …` or `X-MCP-Token: …`), independent from `API_SECRET`. Resetting the MCP token will not break app↔backend sync.
 > - **Stable token:** Encrypted in that profile's SQLite DB (`mcp_token`), minted once on first enable, and only changes if you click **Reset Token**.
 > - **Fail-closed profile lookup:** Requesting a non-existent profile DB returns `404` (`MCP_DISABLED`) without creating phantom `.db` files; invalid profile IDs return `400`.
@@ -437,12 +440,12 @@ For a secondary account profile (either `?profile=<id>` in the URL or `X-GSM-Pro
 
 Always mount a persistent volume at `/app/data`. Inside this volume, the backend stores:
 
-| Path inside `/app/data` | Purpose |
-|---|---|
-| `data.db` *(+ `-wal`, `-shm`)* | Default account SQLite database (stars, summaries, tags, settings, encrypted credentials, MCP token) |
-| `profiles/p_<id>.db` *(+ `-wal`, `-shm`)* | Isolated SQLite databases for additional multi-account profiles |
-| `.encryption-key` | Auto-generated AES-256 key (`0600`) used when `ENCRYPTION_KEY` env var is unset |
-| `.api-secret` | Auto-generated API secret (`0600`) used when `API_SECRET` env var is unset |
+| Path inside `/app/data`                   | Purpose                                                                                              |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `data.db` _(+ `-wal`, `-shm`)_            | Default account SQLite database (stars, summaries, tags, settings, encrypted credentials, MCP token) |
+| `profiles/p_<id>.db` _(+ `-wal`, `-shm`)_ | Isolated SQLite databases for additional multi-account profiles                                      |
+| `.encryption-key`                         | Auto-generated AES-256 key (`0600`) used when `ENCRYPTION_KEY` env var is unset                      |
+| `.api-secret`                             | Auto-generated API secret (`0600`) used when `API_SECRET` env var is unset                           |
 
 > [!WARNING]
 > **Back up `/app/data/.encryption-key` (or your `ENCRYPTION_KEY` env var)!** Both your SQLite databases and `.encryption-key` live on the same volume. If you lose the key—or pass a different `ENCRYPTION_KEY` env var when recreating/migrating—all encrypted credentials (GitHub token, AI keys, WebDAV passwords, MCP tokens) become unreadable. Note that an explicit `ENCRYPTION_KEY` environment variable always overrides the `.encryption-key` file.
@@ -516,7 +519,7 @@ docker compose up -d
 
 - **CORS & Proxy Headers:** In Split mode, Nginx proxies `/api/`, `/mcp`, `/mcp/`, `/sse`, and `/messages` to `BACKEND_HOST` and adds CORS headers for static routes. In Full-Stack mode, Express serves the SPA and API from the same origin and sets Helmet CSP (`CSP_CONNECT_SRC` can extend browser-direct origins for custom AI/Worker endpoints).
 - **Dynamic Gzip Compression:** Both Nginx (`nginx.conf.template`, compression level `6`, minimum `1024` bytes) in Split mode and Express (`server/src/index.ts`) enable dynamic Gzip compression for standard API and static responses. Compression is automatically bypassed for `/mcp`, `/mcp/`, `/sse`, `/messages`, `text/event-stream` SSE responses, and requests carrying the `x-no-compression` header.
-- **Stopping Containers** *(never add `-v` unless you intend to permanently erase `/app/data`)*:
+- **Stopping Containers** _(never add `-v` unless you intend to permanently erase `/app/data`)_:
   ```bash
   # Split Compose
   docker compose down
@@ -534,12 +537,12 @@ docker compose up -d
 
 ## Troubleshooting
 
-| Symptom | Likely Cause | Fix |
-|---|---|---|
-| **`401` / `AUTH_NOT_CONFIGURED`** after upgrading | Auth hardening auto-generated `/app/data/.api-secret` because `API_SECRET` was unset | Run `docker compose exec backend cat /app/data/.api-secret` and enter it in client **API Secret**, or set `API_SECRET` explicitly in `.env` and restart. |
-| **Blank page** over `http://<LAN-IP>:8080` in Full-Stack mode | Helmet's `upgrade-insecure-requests` rewrites `http://` assets to `https://` | Set `CSP_UPGRADE_INSECURE_REQUESTS=false` in `.env` (or `-e`) when accessing directly over plain HTTP without a TLS reverse proxy. |
-| **Browser-direct AI or Vector Worker requests blocked by CSP** | Custom endpoint origin not in default `connect-src` allowlist | Set `CSP_CONNECT_SRC=https://your-ai-proxy.example.com,https://your-worker.workers.dev` on the backend/full-stack container. |
-| **Full-Stack Compose refuses to start** (`Set API_SECRET in .env...`) | `docker-compose.fullstack.yml` enforces non-empty `API_SECRET` | Add `API_SECRET=<long-random-secret>` to `.env` in the same directory before running `docker compose -f docker-compose.fullstack.yml up -d`. |
-| **Stored tokens/keys unreadable after recreate or migration** | `ENCRYPTION_KEY` changed or `/app/data/.encryption-key` was lost | Restore `/app/data/.encryption-key` from backup, or pass the exact previous `ENCRYPTION_KEY` value. |
-| **MCP returns `404` (`MCP_DISABLED`) for a secondary account** | MCP is disabled for that profile, or `?profile=<id>` doesn't match an existing profile DB | Switch to that account in the app → **Settings → Extensions → MCP Server**, enable MCP, and copy the generated URL (`?profile=p_…`) and profile-specific token. |
-| **`denied` when pulling GHCR images** | Package visibility or stale registry credentials | Run `docker login ghcr.io -u YOUR_GITHUB_USERNAME` with a PAT containing `read:packages`. |
+| Symptom                                                               | Likely Cause                                                                              | Fix                                                                                                                                                             |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`401` / `AUTH_NOT_CONFIGURED`** after upgrading                     | Auth hardening auto-generated `/app/data/.api-secret` because `API_SECRET` was unset      | Run `docker compose exec backend cat /app/data/.api-secret` and enter it in client **API Secret**, or set `API_SECRET` explicitly in `.env` and restart.        |
+| **Blank page** over `http://<LAN-IP>:8080` in Full-Stack mode         | Helmet's `upgrade-insecure-requests` rewrites `http://` assets to `https://`              | Set `CSP_UPGRADE_INSECURE_REQUESTS=false` in `.env` (or `-e`) when accessing directly over plain HTTP without a TLS reverse proxy.                              |
+| **Browser-direct AI or Vector Worker requests blocked by CSP**        | Custom endpoint origin not in default `connect-src` allowlist                             | Set `CSP_CONNECT_SRC=https://your-ai-proxy.example.com,https://your-worker.workers.dev` on the backend/full-stack container.                                    |
+| **Full-Stack Compose refuses to start** (`Set API_SECRET in .env...`) | `docker-compose.fullstack.yml` enforces non-empty `API_SECRET`                            | Add `API_SECRET=<long-random-secret>` to `.env` in the same directory before running `docker compose -f docker-compose.fullstack.yml up -d`.                    |
+| **Stored tokens/keys unreadable after recreate or migration**         | `ENCRYPTION_KEY` changed or `/app/data/.encryption-key` was lost                          | Restore `/app/data/.encryption-key` from backup, or pass the exact previous `ENCRYPTION_KEY` value.                                                             |
+| **MCP returns `404` (`MCP_DISABLED`) for a secondary account**        | MCP is disabled for that profile, or `?profile=<id>` doesn't match an existing profile DB | Switch to that account in the app → **Settings → Extensions → MCP Server**, enable MCP, and copy the generated URL (`?profile=p_…`) and profile-specific token. |
+| **`denied` when pulling GHCR images**                                 | Package visibility or stale registry credentials                                          | Run `docker login ghcr.io -u YOUR_GITHUB_USERNAME` with a PAT containing `read:packages`.                                                                       |

@@ -19,8 +19,14 @@ describe('describeProxyShape', () => {
   });
 
   it('reports kind, host and port without credentials', () => {
-    assert.equal(describeProxyShape({ enabled: true, type: 'http', host: 'proxy.corp', port: 8080 }), 'http proxy.corp:8080');
-    assert.equal(describeProxyShape({ enabled: true, type: 'socks5', host: 'p', port: 1080 }), 'socks5 p:1080');
+    assert.equal(
+      describeProxyShape({ enabled: true, type: 'http', host: 'proxy.corp', port: 8080 }),
+      'http proxy.corp:8080',
+    );
+    assert.equal(
+      describeProxyShape({ enabled: true, type: 'socks5', host: 'p', port: 1080 }),
+      'socks5 p:1080',
+    );
   });
 
   it('marks auth presence without leaking the values', () => {
@@ -64,7 +70,11 @@ describe('buildSystemInfo', () => {
     const info = buildSystemInfo({
       ...base,
       proxyConfig: { enabled: true, type: 'socks5', host: 'p', port: 1080 },
-      plugins: [{ id: 'a.b', version: '1.0.0', enabled: true }, { id: 'c.d', version: '2.0.0', enabled: false }, null],
+      plugins: [
+        { id: 'a.b', version: '1.0.0', enabled: true },
+        { id: 'c.d', version: '2.0.0', enabled: false },
+        null,
+      ],
       repoCount: 3,
       routeMode: 'auto',
     });

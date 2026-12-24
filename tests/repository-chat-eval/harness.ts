@@ -32,7 +32,12 @@ export interface EvalCase {
   maxLlmCalls?: number;
   maxRounds?: number;
   /** Follow-up turns sent after the first answer in the same session. */
-  followUps?: Array<{ question: string; mustInclude?: string[]; mustIncludeInCode?: string[]; mustNotMatch?: string[] }>;
+  followUps?: Array<{
+    question: string;
+    mustInclude?: string[];
+    mustIncludeInCode?: string[];
+    mustNotMatch?: string[];
+  }>;
 }
 
 export interface EvalResult {
@@ -67,7 +72,11 @@ export const createEvalRepository = (fullName: string): Repository => {
   };
 };
 
-const userMessage = (sessionId: string, content: string, createdAt: string): RepositoryChatMessage => ({
+const userMessage = (
+  sessionId: string,
+  content: string,
+  createdAt: string,
+): RepositoryChatMessage => ({
   id: `user-${createdAt}`,
   sessionId,
   role: 'user',
@@ -77,7 +86,12 @@ const userMessage = (sessionId: string, content: string, createdAt: string): Rep
   createdAt,
 });
 
-const assistantMessage = (sessionId: string, content: string, createdAt: string, evidenceIds: string[]): RepositoryChatMessage => ({
+const assistantMessage = (
+  sessionId: string,
+  content: string,
+  createdAt: string,
+  evidenceIds: string[],
+): RepositoryChatMessage => ({
   id: `assistant-${createdAt}`,
   sessionId,
   role: 'assistant',
@@ -104,7 +118,7 @@ export const runEvalTurn = async (
   languageOverride?: 'zh' | 'en',
 ) => {
   const repository = createEvalRepository(evalCase.repo);
-  const sha = options.sha ?? await resolveRepositoryChatHeadSha(repository, options.githubToken);
+  const sha = options.sha ?? (await resolveRepositoryChatHeadSha(repository, options.githubToken));
   const createdAt = new Date().toISOString();
   const messages = [
     ...(options.messages ?? []),
@@ -142,7 +156,15 @@ export const runEvalTurn = async (
     evidences: result.evidences.length > 0 ? result.evidences : evidences,
     sha,
     toolEvents,
-    messages: [...messages, assistantMessage(session.id, result.content, new Date().toISOString(), result.evidences.map((evidence) => evidence.id))],
+    messages: [
+      ...messages,
+      assistantMessage(
+        session.id,
+        result.content,
+        new Date().toISOString(),
+        result.evidences.map((evidence) => evidence.id),
+      ),
+    ],
   };
 };
 
@@ -152,11 +174,14 @@ const CITATION = /`(\/[^`\n]+? - \d+(?:\s*-\s*\d+)?)`/g;
 // 不被 CITATION 认成有效引用，也不会被第一条规则标记为错误。
 // 第三条规则单独抓三段行号（`1-24-3`）：若把 `-\d` 放进第二条的可选范围之后，
 // 正则会在 `1-68` 上回溯成“行号 1 + 尾随 -6”，把合法的连字符路径误判为错误。
-const MALFORMED_CITATION = /`\/[^`\n]*\s+-\s*\d+\s*-\s*[^\d\s`][^`\n]*`|`\/[^`\n]+? - \d+(?:\s*-\s*\d+)?(?:-\D|\s+[^\d\s`-]|[^\d\s`-])[^`\n]*`|`\/[^`\n]+? - \d+-\d+-\d+[^`\n]*`|`\/[^`\n]+? - \d+(?:\s*-\s*\d+){2,}[^`\n]*`/g;
+const MALFORMED_CITATION =
+  /`\/[^`\n]*\s+-\s*\d+\s*-\s*[^\d\s`][^`\n]*`|`\/[^`\n]+? - \d+(?:\s*-\s*\d+)?(?:-\D|\s+[^\d\s`-]|[^\d\s`-])[^`\n]*`|`\/[^`\n]+? - \d+-\d+-\d+[^`\n]*`|`\/[^`\n]+? - \d+(?:\s*-\s*\d+){2,}[^`\n]*`/g;
 
-export const citationTokens = (content: string): string[] => Array.from(content.matchAll(CITATION), (match) => match[1]);
+export const citationTokens = (content: string): string[] =>
+  Array.from(content.matchAll(CITATION), (match) => match[1]);
 
-export const malformedCitations = (content: string): string[] => Array.from(content.matchAll(MALFORMED_CITATION), (match) => match[0]);
+export const malformedCitations = (content: string): string[] =>
+  Array.from(content.matchAll(MALFORMED_CITATION), (match) => match[0]);
 
 export const turnMetrics = (events: ChatToolEventInput[]): RepositoryChatTurnMetrics | null => {
   const detail = events.filter((event) => event.toolName === 'turn_metrics').at(-1)?.detail;
@@ -171,9 +196,12 @@ export const turnMetrics = (events: ChatToolEventInput[]): RepositoryChatTurnMet
 export const evaluateAnswer = (evalCase: EvalCase, answer: string): string[] => {
   const failures: string[] = [];
   for (const keyword of evalCase.mustInclude ?? []) {
-    if (!answer.toLowerCase().includes(keyword.toLowerCase())) failures.push(`missing "${keyword}"`);
+    if (!answer.toLowerCase().includes(keyword.toLowerCase()))
+      failures.push(`missing "${keyword}"`);
   }
-  const code = Array.from(answer.matchAll(/```[^\n]*\n([\s\S]*?)```/g), (match) => match[1]).join('\n');
+  const code = Array.from(answer.matchAll(/```[^\n]*\n([\s\S]*?)```/g), (match) => match[1]).join(
+    '\n',
+  );
   for (const keyword of evalCase.mustIncludeInCode ?? []) {
     if (!code.includes(keyword)) failures.push(`"${keyword}" is not a runnable step`);
   }
@@ -199,7 +227,9 @@ export const evaluateAnswer = (evalCase: EvalCase, answer: string): string[] => 
     failures.push('contains an unverified section');
   }
   if (evalCase.expectedSources?.length) {
-    const citedPaths = new Set(citationTokens(answer).map((token) => token.split(' - ')[0].replace(/^\//, '')));
+    const citedPaths = new Set(
+      citationTokens(answer).map((token) => token.split(' - ')[0].replace(/^\//, '')),
+    );
     const missing = evalCase.expectedSources.filter((source) => !citedPaths.has(source));
     if (missing.length > 0) failures.push(`uncited sources: ${missing.join(', ')}`);
   }
@@ -209,9 +239,13 @@ export const evaluateAnswer = (evalCase: EvalCase, answer: string): string[] => 
   }
   const standaloneCitationLines = answer
     .split('\n')
-    .filter((line) => line.trim() !== '' && line.trim().replace(new RegExp(CITATION.source, 'g'), '').trim() === '')
-    .length;
-  if (standaloneCitationLines > 0) failures.push(`${standaloneCitationLines} standalone citation line(s)`);
+    .filter(
+      (line) =>
+        line.trim() !== '' &&
+        line.trim().replace(new RegExp(CITATION.source, 'g'), '').trim() === '',
+    ).length;
+  if (standaloneCitationLines > 0)
+    failures.push(`${standaloneCitationLines} standalone citation line(s)`);
   return failures;
 };
 
@@ -236,19 +270,29 @@ export const runEvalCase = async (
   }
   let messages = first.messages;
   for (const followUp of evalCase.followUps ?? []) {
-    const next = await runEvalTurn(evalCase, followUp.question, { ...options, sha: first.sha, messages });
+    const next = await runEvalTurn(evalCase, followUp.question, {
+      ...options,
+      sha: first.sha,
+      messages,
+    });
     answers.push(next.content);
     messages = next.messages;
     for (const keyword of followUp.mustInclude ?? []) {
-      if (!next.content.toLowerCase().includes(keyword.toLowerCase())) failures.push(`follow-up missing "${keyword}"`);
+      if (!next.content.toLowerCase().includes(keyword.toLowerCase()))
+        failures.push(`follow-up missing "${keyword}"`);
     }
-    failures.push(...evaluateAnswer({
-      ...evalCase,
-      mustInclude: [],
-      mustIncludeInCode: followUp.mustIncludeInCode,
-      mustNotMatch: followUp.mustNotMatch,
-      followUps: [],
-    }, next.content));
+    failures.push(
+      ...evaluateAnswer(
+        {
+          ...evalCase,
+          mustInclude: [],
+          mustIncludeInCode: followUp.mustIncludeInCode,
+          mustNotMatch: followUp.mustNotMatch,
+          followUps: [],
+        },
+        next.content,
+      ),
+    );
   }
   return {
     caseId: evalCase.id,
@@ -276,7 +320,9 @@ export const toMarkdownReport = (results: EvalResult[], meta: Record<string, str
     const metrics = result.metrics;
     // 回答里通常有 ```bash 等围栏，外层围栏必须比其中最长的反引号序列更长，
     // 否则会提前闭合，把后续标题吞进代码块。
-    const fence = '`'.repeat(Math.max(3, ...(result.content.match(/`+/g) ?? []).map((run) => run.length + 1)));
+    const fence = '`'.repeat(
+      Math.max(3, ...(result.content.match(/`+/g) ?? []).map((run) => run.length + 1)),
+    );
     lines.push(
       `## ${result.failures.length === 0 ? 'PASS' : 'FAIL'} ${result.caseId} (${result.repo})`,
       '',
@@ -284,7 +330,9 @@ export const toMarkdownReport = (results: EvalResult[], meta: Record<string, str
       `- llmCalls: ${metrics?.llmCalls ?? 'n/a'} · toolCalls: ${metrics?.toolCalls ?? 'n/a'} · rounds: ${metrics?.rounds ?? 'n/a'} · fastPath: ${metrics?.fastPath ?? 'n/a'} · endReason: ${metrics?.endReason ?? 'n/a'}`,
       `- totalMs: ${metrics?.totalMs ?? 'n/a'}${metrics?.ttftMs !== undefined ? ` · ttftMs: ${metrics.ttftMs}` : ''}`,
       `- answer chars: ${result.content.length} · citations: ${citationTokens(result.content).length}`,
-      ...(result.failures.length > 0 ? ['', 'Failures:', ...result.failures.map((failure) => `- ${failure}`)] : []),
+      ...(result.failures.length > 0
+        ? ['', 'Failures:', ...result.failures.map((failure) => `- ${failure}`)]
+        : []),
       '',
       `${fence}markdown`,
       result.content.slice(0, 4_000),

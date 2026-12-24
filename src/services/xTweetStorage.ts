@@ -79,17 +79,23 @@ const normalizeMeta = (meta: XTweetSyncMeta | null | undefined): XTweetSyncMeta 
   lastSyncedAt: meta?.lastSyncedAt ?? null,
   followsSignature: typeof meta?.followsSignature === 'string' ? meta.followsSignature : '',
   authFingerprint: typeof meta?.authFingerprint === 'string' ? meta.authFingerprint : '',
-  pages: meta?.pages && typeof meta.pages === 'object'
-    ? Object.fromEntries(
-        Object.entries(meta.pages)
-          .filter(([, v]) => v && typeof v === 'object')
-          .map(([k, v]) => [k, {
-            cursor: typeof (v as XTweetPageState).cursor === 'string'
-              ? (v as XTweetPageState).cursor : null,
-            exhausted: Boolean((v as XTweetPageState).exhausted),
-          }]),
-      )
-    : {},
+  pages:
+    meta?.pages && typeof meta.pages === 'object'
+      ? Object.fromEntries(
+          Object.entries(meta.pages)
+            .filter(([, v]) => v && typeof v === 'object')
+            .map(([k, v]) => [
+              k,
+              {
+                cursor:
+                  typeof (v as XTweetPageState).cursor === 'string'
+                    ? (v as XTweetPageState).cursor
+                    : null,
+                exhausted: Boolean((v as XTweetPageState).exhausted),
+              },
+            ]),
+        )
+      : {},
   userIds: normalizeStringRecord(meta?.userIds),
   queryIds: normalizeStringRecord(meta?.queryIds),
 });

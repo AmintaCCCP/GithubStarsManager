@@ -32,7 +32,8 @@ class Logger {
   log(level: LogLevel, module: string, message: string, data?: unknown): void {
     if (LEVEL_ORDER[level] < LEVEL_ORDER[this.minLevel]) return;
 
-    const sanitizedMessage = typeof message === 'string' ? sanitizeForLog(message) as string : String(message);
+    const sanitizedMessage =
+      typeof message === 'string' ? (sanitizeForLog(message) as string) : String(message);
     const sanitizedData = data !== undefined ? sanitizeForLog(data) : undefined;
 
     const entry: LogEntry = {
@@ -70,11 +71,12 @@ class Logger {
   }
 
   errorFromError(module: string, message: string, err: unknown, extra?: unknown): void {
-    const sanitizedExtra = extra !== undefined && typeof extra === 'object' && extra !== null && !Array.isArray(extra)
-      ? sanitizeForLog(extra) as Record<string, unknown>
-      : extra !== undefined
-        ? { extra: sanitizeForLog(extra) }
-        : {};
+    const sanitizedExtra =
+      extra !== undefined && typeof extra === 'object' && extra !== null && !Array.isArray(extra)
+        ? (sanitizeForLog(extra) as Record<string, unknown>)
+        : extra !== undefined
+          ? { extra: sanitizeForLog(extra) }
+          : {};
     this.log('error', module, message, { ...sanitizeError(err), ...sanitizedExtra });
   }
 
@@ -101,10 +103,10 @@ class Logger {
     let entries = this.buffer;
     if (filter?.level) {
       const minOrder = LEVEL_ORDER[filter.level];
-      entries = entries.filter(e => LEVEL_ORDER[e.level] >= minOrder);
+      entries = entries.filter((e) => LEVEL_ORDER[e.level] >= minOrder);
     }
     if (filter?.since) {
-      entries = entries.filter(e => e.timestamp >= filter.since!);
+      entries = entries.filter((e) => e.timestamp >= filter.since!);
     }
     if (filter?.limit && filter.limit > 0) {
       entries = entries.slice(-filter.limit);

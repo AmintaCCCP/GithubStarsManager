@@ -8,7 +8,11 @@ vi.mock('../../../store/useAppStore', () => ({
 }));
 
 describe('batch Star paste history', () => {
-  beforeEach(() => { localStorage.clear(); account.id = 1; vi.restoreAllMocks(); });
+  beforeEach(() => {
+    localStorage.clear();
+    account.id = 1;
+    vi.restoreAllMocks();
+  });
 
   /**
    * Depending on the runtime, `localStorage` is either a plain shim object
@@ -20,7 +24,7 @@ describe('batch Star paste history', () => {
       vi.spyOn(window.localStorage, 'setItem').mockImplementation(impl),
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(impl),
     ];
-    return { called: () => spies.some(spy => spy.mock.calls.length > 0) };
+    return { called: () => spies.some((spy) => spy.mock.calls.length > 0) };
   };
 
   it('keeps exact text once, moves regenerated text first, and persists ten entries', () => {
@@ -35,7 +39,7 @@ describe('batch Star paste history', () => {
     clock.mockReturnValue(20);
     act(() => result.current.record('text 5'));
     expect(result.current.history[0]).toEqual({ text: 'text 5', generatedAt: 20 });
-    expect(result.current.history.filter(entry => entry.text === 'text 5')).toHaveLength(1);
+    expect(result.current.history.filter((entry) => entry.text === 'text 5')).toHaveLength(1);
     unmount();
     expect(renderHook(useBatchStarHistory).result.current.history).toHaveLength(10);
   });
@@ -66,9 +70,13 @@ describe('batch Star paste history', () => {
     account.id = 1;
     rerender();
     expect(result.current.history[0].text).toBe('account one');
-    const writes = spyOnWrites(() => { throw new Error('quota'); });
+    const writes = spyOnWrites(() => {
+      throw new Error('quota');
+    });
     let recorded = true;
-    act(() => { recorded = result.current.record('unsaved'); });
+    act(() => {
+      recorded = result.current.record('unsaved');
+    });
     expect(writes.called()).toBe(true);
     expect(recorded).toBe(false);
     expect(result.current.historyError).toBe(true);
@@ -80,11 +88,21 @@ describe('batch Star paste history', () => {
     const { result } = renderHook(useBatchStarHistory);
     act(() => result.current.record('from this window'));
     const key = 'github-stars-manager-batch-star-history-v1:1';
-    const stored = JSON.parse(localStorage.getItem(key) ?? '[]') as { text: string; generatedAt: number }[];
-    localStorage.setItem(key, JSON.stringify([{ text: 'from other window', generatedAt: 2 }, ...stored]));
+    const stored = JSON.parse(localStorage.getItem(key) ?? '[]') as {
+      text: string;
+      generatedAt: number;
+    }[];
+    localStorage.setItem(
+      key,
+      JSON.stringify([{ text: 'from other window', generatedAt: 2 }, ...stored]),
+    );
     clock.mockReturnValue(3);
     act(() => result.current.record('later entry'));
-    expect(result.current.history.map(entry => entry.text)).toEqual(['later entry', 'from other window', 'from this window']);
+    expect(result.current.history.map((entry) => entry.text)).toEqual([
+      'later entry',
+      'from other window',
+      'from this window',
+    ]);
   });
 
   it('keeps a failed write bound to the account that started it', () => {
@@ -96,7 +114,9 @@ describe('batch Star paste history', () => {
       throw new Error(`quota:${String(key)}`);
     });
     let recorded = true;
-    act(() => { recorded = result.current.record('should stay with account one'); });
+    act(() => {
+      recorded = result.current.record('should stay with account one');
+    });
     expect(writes.called()).toBe(true);
     expect(recorded).toBe(false);
     expect(result.current.history).toEqual([]);

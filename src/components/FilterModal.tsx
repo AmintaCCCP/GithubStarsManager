@@ -2,7 +2,18 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Plus, Check, Search, CircleHelp, TriangleAlert, CirclePlus, CircleMinus, FolderGit2, Package } from 'lucide-react';
+import {
+  X,
+  Plus,
+  Check,
+  Search,
+  CircleHelp,
+  TriangleAlert,
+  CirclePlus,
+  CircleMinus,
+  FolderGit2,
+  Package,
+} from 'lucide-react';
 import { Modal } from './Modal';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
@@ -43,7 +54,7 @@ const KeywordChips: React.FC<{
               'inline-flex h-6 items-center gap-1 rounded-xs bg-fill-hover px-2',
               conflicting
                 ? 'shadow-[inset_0_0_0_1px_hsl(var(--warning))]'
-                : 'shadow-[inset_0_0_0_1px_var(--border-subtle)]'
+                : 'shadow-[inset_0_0_0_1px_var(--border-subtle)]',
             )}
           >
             <Badge
@@ -163,7 +174,10 @@ const RepoPickerPanel: React.FC<{
     </div>
 
     <div className="relative mt-2.5">
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" aria-hidden="true" />
+      <Search
+        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary"
+        aria-hidden="true"
+      />
       <Input
         type="text"
         value={search}
@@ -175,15 +189,15 @@ const RepoPickerPanel: React.FC<{
       />
     </div>
 
-    <div className="mt-2 max-h-60 divide-y divide-separator overflow-y-auto rounded-md bg-paper shadow-elev-0" role="listbox" aria-multiselectable="true">
+    <div
+      className="mt-2 max-h-60 divide-y divide-separator overflow-y-auto rounded-md bg-paper shadow-elev-0"
+      role="listbox"
+      aria-multiselectable="true"
+    >
       {!hasReleaseRepos ? (
-        <p className="px-3 py-6 text-center text-label text-secondary">
-          {noReleaseReposText}
-        </p>
+        <p className="px-3 py-6 text-center text-label text-secondary">{noReleaseReposText}</p>
       ) : options.length === 0 ? (
-        <p className="px-3 py-6 text-center text-label text-secondary">
-          {emptyText}
-        </p>
+        <p className="px-3 py-6 text-center text-label text-secondary">{emptyText}</p>
       ) : (
         options.map((fullName) => {
           const checked = isSelected(fullName);
@@ -202,7 +216,7 @@ const RepoPickerPanel: React.FC<{
                   'flex size-4 shrink-0 items-center justify-center rounded-xs border transition-colors',
                   checked
                     ? 'border-primary bg-accent-solid text-on-accent'
-                    : 'border-control bg-transparent'
+                    : 'border-control bg-transparent',
                 )}
               >
                 {checked && <Check className="size-3" strokeWidth={2.5} />}
@@ -223,21 +237,18 @@ const RepoPickerPanel: React.FC<{
   </div>
 );
 
-export const FilterModal: React.FC<FilterModalProps> = ({
-  isOpen,
-  onClose,
-  filter,
-  onSave
-}) => {
+export const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, filter, onSave }) => {
   const t = useT('app');
   const tModal = (key: string, params?: Record<string, unknown>) =>
     t(`assetFilterManager.filterModal.${key}`, params);
 
-  const { repositories, releaseSubscriptions, releaseSourceSettings } = useAppStore(useShallow((state) => ({
-    repositories: state.repositories,
-    releaseSubscriptions: state.releaseSubscriptions,
-    releaseSourceSettings: state.releaseSourceSettings,
-  })));
+  const { repositories, releaseSubscriptions, releaseSourceSettings } = useAppStore(
+    useShallow((state) => ({
+      repositories: state.repositories,
+      releaseSubscriptions: state.releaseSubscriptions,
+      releaseSourceSettings: state.releaseSourceSettings,
+    })),
+  );
 
   const [name, setName] = useState('');
   const [keywords, setKeywords] = useState<string[]>([]);
@@ -273,39 +284,40 @@ export const FilterModal: React.FC<FilterModalProps> = ({
   }, [filter, isOpen]);
 
   // 所有已关注 Release 的仓库（星标订阅 + 追更 + 自定义来源），按 full_name 去重排序
-  const releaseRepos = useMemo(() =>
-    resolveReleaseSources({ repositories, releaseSubscriptions, releaseSourceSettings })
-      .repositories
-      .map(repo => repo.full_name)
-      .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
-  [repositories, releaseSubscriptions, releaseSourceSettings]);
+  const releaseRepos = useMemo(
+    () =>
+      resolveReleaseSources({ repositories, releaseSubscriptions, releaseSourceSettings })
+        .repositories.map((repo) => repo.full_name)
+        .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
+    [repositories, releaseSubscriptions, releaseSourceSettings],
+  );
 
   const filteredRepoOptions = useMemo(() => {
     const query = repoSearch.trim().toLowerCase();
     if (!query) return releaseRepos;
-    return releaseRepos.filter(fullName => fullName.toLowerCase().includes(query));
+    return releaseRepos.filter((fullName) => fullName.toLowerCase().includes(query));
   }, [releaseRepos, repoSearch]);
 
   const isRepoIncluded = (fullName: string) =>
-    includeRepos.some(name => normalizeRepoKey(name) === normalizeRepoKey(fullName));
+    includeRepos.some((name) => normalizeRepoKey(name) === normalizeRepoKey(fullName));
 
   const toggleRepoIncluded = (fullName: string) => {
-    setIncludeRepos(prev => (
+    setIncludeRepos((prev) =>
       isRepoIncluded(fullName)
-        ? prev.filter(name => normalizeRepoKey(name) !== normalizeRepoKey(fullName))
-        : [...prev, fullName]
-    ));
+        ? prev.filter((name) => normalizeRepoKey(name) !== normalizeRepoKey(fullName))
+        : [...prev, fullName],
+    );
   };
 
   const isRepoExcluded = (fullName: string) =>
-    alwaysExcludeRepos.some(name => normalizeRepoKey(name) === normalizeRepoKey(fullName));
+    alwaysExcludeRepos.some((name) => normalizeRepoKey(name) === normalizeRepoKey(fullName));
 
   const toggleRepoExcluded = (fullName: string) => {
-    setAlwaysExcludeRepos(prev => (
+    setAlwaysExcludeRepos((prev) =>
       isRepoExcluded(fullName)
-        ? prev.filter(name => normalizeRepoKey(name) !== normalizeRepoKey(fullName))
-        : [...prev, fullName]
-    ));
+        ? prev.filter((name) => normalizeRepoKey(name) !== normalizeRepoKey(fullName))
+        : [...prev, fullName],
+    );
   };
 
   // 同一仓库同时出现在两组是合法草稿态：展示冲突提示（排除优先），不静默清理
@@ -315,7 +327,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
   const addKeyword = () => {
     const trimmed = newKeyword.trim();
     // 关键词匹配大小写不敏感，添加去重同样不区分大小写
-    if (trimmed && !keywords.some(k => k.toLowerCase() === trimmed.toLowerCase())) {
+    if (trimmed && !keywords.some((k) => k.toLowerCase() === trimmed.toLowerCase())) {
       setKeywords([...keywords, trimmed]);
       setNewKeyword('');
     }
@@ -323,16 +335,13 @@ export const FilterModal: React.FC<FilterModalProps> = ({
 
   const addExcludeKeyword = () => {
     const trimmed = newExcludeKeyword.trim();
-    if (trimmed && !excludeKeywords.some(k => k.toLowerCase() === trimmed.toLowerCase())) {
+    if (trimmed && !excludeKeywords.some((k) => k.toLowerCase() === trimmed.toLowerCase())) {
       setExcludeKeywords([...excludeKeywords, trimmed]);
       setNewExcludeKeyword('');
     }
   };
 
-  const handleKeyPress = (
-    e: React.KeyboardEvent,
-    addFn: () => void
-  ) => {
+  const handleKeyPress = (e: React.KeyboardEvent, addFn: () => void) => {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
       addFn();
@@ -341,9 +350,12 @@ export const FilterModal: React.FC<FilterModalProps> = ({
 
   // 名称必填且至少配置一项规则（资产关键词、排除关键词、包含仓库或排除仓库），
   // 避免一个空过滤器被启用后意外匹配所有内容；保存守卫与按钮状态共用该派生值
-  const canSave = name.trim().length > 0 &&
-    (keywords.length > 0 || excludeKeywords.length > 0 ||
-      includeRepos.length > 0 || alwaysExcludeRepos.length > 0);
+  const canSave =
+    name.trim().length > 0 &&
+    (keywords.length > 0 ||
+      excludeKeywords.length > 0 ||
+      includeRepos.length > 0 ||
+      alwaysExcludeRepos.length > 0);
 
   const handleSave = () => {
     if (!canSave) {
@@ -355,10 +367,10 @@ export const FilterModal: React.FC<FilterModalProps> = ({
     const savedFilter: AssetFilter = {
       id: filter?.id || `custom-${Date.now()}`,
       name: name.trim(),
-      keywords: keywords.filter(k => k.trim()),
-      excludeKeywords: excludeKeywords.filter(k => k.trim()),
-      includeRepos: includeRepos.filter(r => r.trim()),
-      alwaysExcludeRepos: alwaysExcludeRepos.filter(r => r.trim())
+      keywords: keywords.filter((k) => k.trim()),
+      excludeKeywords: excludeKeywords.filter((k) => k.trim()),
+      includeRepos: includeRepos.filter((r) => r.trim()),
+      alwaysExcludeRepos: alwaysExcludeRepos.filter((r) => r.trim()),
     };
 
     onSave(savedFilter);
@@ -390,13 +402,17 @@ export const FilterModal: React.FC<FilterModalProps> = ({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            {isInclude
-              ? <CirclePlus className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
-              : <CircleMinus className="size-4 shrink-0 text-destructive" aria-hidden="true" />}
+            {isInclude ? (
+              <CirclePlus className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+            ) : (
+              <CircleMinus className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+            )}
             <span className="block text-label font-medium text-foreground">
               {isInclude ? tModal('include-repos-label') : tModal('exclude-repos-label')}
             </span>
-            <FieldHint text={isInclude ? tModal('include-repos-note') : tModal('exclude-repos-note')} />
+            <FieldHint
+              text={isInclude ? tModal('include-repos-note') : tModal('exclude-repos-note')}
+            />
           </div>
           {(() => {
             const pickerButton = (
@@ -416,7 +432,13 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                       : 'bg-destructive-tint text-destructive hover:bg-destructive-tint',
                 )}
               >
-                <span>{pickerOpen ? tModal('repo-picker-done') : (isInclude ? tModal('add-include-repos') : tModal('add-exclude-repos'))}</span>
+                <span>
+                  {pickerOpen
+                    ? tModal('repo-picker-done')
+                    : isInclude
+                      ? tModal('add-include-repos')
+                      : tModal('add-exclude-repos')}
+                </span>
               </Button>
             );
 
@@ -441,10 +463,16 @@ export const FilterModal: React.FC<FilterModalProps> = ({
           <div className="mt-2.5">
             <KeywordChips
               items={items}
-              removeLabel={(repo) => isInclude
-                ? tModal('remove-include-repo-aria', { repo })
-                : tModal('remove-exclude-repo-aria', { repo })}
-              onRemove={(index) => (isInclude ? setIncludeRepos : setAlwaysExcludeRepos)(items.filter((_, i) => i !== index))}
+              removeLabel={(repo) =>
+                isInclude
+                  ? tModal('remove-include-repo-aria', { repo })
+                  : tModal('remove-exclude-repo-aria', { repo })
+              }
+              onRemove={(index) =>
+                (isInclude ? setIncludeRepos : setAlwaysExcludeRepos)(
+                  items.filter((_, i) => i !== index),
+                )
+              }
               isConflicting={isRepoConflicting}
               conflictTitle={tModal('repo-conflict-hint')}
             />
@@ -516,12 +544,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
       hasUnsavedChanges={hasUnsavedChanges}
       footer={({ requestClose }) => (
         <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={requestClose}
-          >
+          <Button type="button" variant="outline" size="md" onClick={requestClose}>
             {tModal('cancel')}
           </Button>
           <Button
@@ -539,7 +562,10 @@ export const FilterModal: React.FC<FilterModalProps> = ({
       <div className="space-y-4">
         {/* Filter Name */}
         <div>
-          <label htmlFor="filter-name" className="mb-1.5 block text-label font-medium text-foreground">
+          <label
+            htmlFor="filter-name"
+            className="mb-1.5 block text-label font-medium text-foreground"
+          >
             {tModal('name-label')}
           </label>
           <Input
@@ -556,11 +582,15 @@ export const FilterModal: React.FC<FilterModalProps> = ({
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="assets" className="gap-1.5 tabular-nums">
               <Package className="size-3.5" aria-hidden="true" />
-              <span>{tModal('tab-assets')} · {assetRuleCount}</span>
+              <span>
+                {tModal('tab-assets')} · {assetRuleCount}
+              </span>
             </TabsTrigger>
             <TabsTrigger value="repos" className="gap-1.5 tabular-nums">
               <FolderGit2 className="size-3.5" aria-hidden="true" />
-              <span>{tModal('tab-repos')} · {repoRuleCount}</span>
+              <span>
+                {tModal('tab-repos')} · {repoRuleCount}
+              </span>
             </TabsTrigger>
           </TabsList>
 
@@ -576,7 +606,10 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             {/* Include keywords（白名单） */}
             <div>
               <div className="mb-1.5 flex items-center gap-1.5">
-                <label htmlFor="filter-keywords" className="block text-label font-medium text-foreground">
+                <label
+                  htmlFor="filter-keywords"
+                  className="block text-label font-medium text-foreground"
+                >
                   {tModal('include-keywords-label')}
                 </label>
                 <FieldHint text={tModal('tip-body')} />
@@ -611,16 +644,17 @@ export const FilterModal: React.FC<FilterModalProps> = ({
               />
 
               {keywords.length === 0 && (
-                <p className="text-label-sm text-tertiary">
-                  {tModal('include-keywords-hint')}
-                </p>
+                <p className="text-label-sm text-tertiary">{tModal('include-keywords-hint')}</p>
               )}
             </div>
 
             {/* Exclude keywords（黑名单） */}
             <div>
               <div className="mb-1.5 flex items-center gap-1.5">
-                <label htmlFor="filter-exclude-keywords" className="block text-label font-medium text-foreground">
+                <label
+                  htmlFor="filter-exclude-keywords"
+                  className="block text-label font-medium text-foreground"
+                >
                   {tModal('exclude-keywords-label')}
                 </label>
                 <FieldHint text={tModal('exclude-keywords-hint')} />
@@ -651,7 +685,9 @@ export const FilterModal: React.FC<FilterModalProps> = ({
               <KeywordChips
                 items={excludeKeywords}
                 removeLabel={(item) => tModal('remove-keyword-aria', { keyword: item })}
-                onRemove={(index) => setExcludeKeywords(excludeKeywords.filter((_, i) => i !== index))}
+                onRemove={(index) =>
+                  setExcludeKeywords(excludeKeywords.filter((_, i) => i !== index))
+                }
               />
             </div>
           </TabsContent>

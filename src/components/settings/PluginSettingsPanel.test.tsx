@@ -89,7 +89,9 @@ describe('PluginSettingsPanel', () => {
     expect(skeleton).toHaveAttribute('role', 'status');
     expect(skeleton).toHaveAttribute('aria-live', 'polite');
     expect(skeleton).toHaveTextContent('Scanning plugins…');
-    expect(container.querySelector('[data-slot="plugin-list-skeleton"] svg.animate-spin')).toBeNull();
+    expect(
+      container.querySelector('[data-slot="plugin-list-skeleton"] svg.animate-spin'),
+    ).toBeNull();
 
     resolveRefresh();
     await waitFor(() => {

@@ -1,0 +1,25 @@
+# Build & generated outputs
+dist/
+dist-ssr/
+coverage/
+release/
+server/dist/
+node_modules/
+*.tsbuildinfo
+
+# Lockfiles
+package-lock.json
+server/package-lock.json
+cloudflare-worker/package-lock.json
+.github/ui-preview/package-lock.json
+
+# Windows CRLF scripts (see .gitattributes)
+*.bat
+*.cmd
+
+# Release metadata & blame ignore list
+versions/version-info.xml
+.git-blame-ignore-revs
+
+# Raw scraped HTML test fixtures (verbatim HTTP captures)
+src/**/__fixtures__/*.html

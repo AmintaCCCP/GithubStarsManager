@@ -5,14 +5,16 @@ import type { DiscoveryChannel, DiscoveryChannelId } from '../types';
 
 describe('DiscoverySidebar code search count', () => {
   it('does not show the unsupported code-search volume as zero', () => {
-    const channels: DiscoveryChannel[] = [{
-      id: 'code-search',
-      name: '代码搜索',
-      nameEn: 'Code Search',
-      icon: 'search',
-      description: 'Search code',
-      enabled: true,
-    }];
+    const channels: DiscoveryChannel[] = [
+      {
+        id: 'code-search',
+        name: '代码搜索',
+        nameEn: 'Code Search',
+        icon: 'search',
+        description: 'Search code',
+        enabled: true,
+      },
+    ];
     const emptyCounts = {
       trending: 0,
       'hot-release': 0,
@@ -47,8 +49,22 @@ describe('DiscoverySidebar code search count', () => {
 
   it('shows per-channel count badge for loaded channels without rendering a duplicate sidebar footer count', () => {
     const channels: DiscoveryChannel[] = [
-      { id: 'trending', name: '趋势', nameEn: 'Trending', icon: 'trending', description: '', enabled: true },
-      { id: 'hot-release', name: '热门发布', nameEn: 'Hot Release', icon: 'rocket', description: '', enabled: true },
+      {
+        id: 'trending',
+        name: '趋势',
+        nameEn: 'Trending',
+        icon: 'trending',
+        description: '',
+        enabled: true,
+      },
+      {
+        id: 'hot-release',
+        name: '热门发布',
+        nameEn: 'Hot Release',
+        icon: 'rocket',
+        description: '',
+        enabled: true,
+      },
     ];
     const counts = {
       trending: 25,
@@ -64,15 +80,21 @@ describe('DiscoverySidebar code search count', () => {
         onRefreshAll={vi.fn()}
         totalCount={counts}
         isLoading={{} as Record<DiscoveryChannelId, boolean>}
-        lastRefresh={{ trending: new Date().toISOString() } as Record<DiscoveryChannelId, string | null>}
+        lastRefresh={
+          { trending: new Date().toISOString() } as Record<DiscoveryChannelId, string | null>
+        }
         isAnalyzing={false}
         language="en"
         showFooter={false}
       />,
     );
 
-    expect(within(screen.getByRole('button', { name: /Trending/ })).getByText('25')).toBeInTheDocument();
-    expect(within(screen.getByRole('button', { name: /Hot Release/ })).getByText('18')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('button', { name: /Trending/ })).getByText('25'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('button', { name: /Hot Release/ })).getByText('18'),
+    ).toBeInTheDocument();
     expect(container.querySelector('.context-sidebar-foot')).toBeNull();
     expect(screen.queryByText(/25 items/i)).not.toBeInTheDocument();
   });

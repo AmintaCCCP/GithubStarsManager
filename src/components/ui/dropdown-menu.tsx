@@ -22,20 +22,19 @@ const DropdownMenu = ({
     }
   }, [isViewActive, isControlled, uncontrolledOpen]);
 
-  const handleOpenChange = React.useCallback((nextOpen: boolean) => {
-    if (!isViewActive && nextOpen) return;
-    if (!isControlled) {
-      setUncontrolledOpen(nextOpen);
-    }
-    onOpenChange?.(nextOpen);
-  }, [isViewActive, isControlled, onOpenChange]);
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (!isViewActive && nextOpen) return;
+      if (!isControlled) {
+        setUncontrolledOpen(nextOpen);
+      }
+      onOpenChange?.(nextOpen);
+    },
+    [isViewActive, isControlled, onOpenChange],
+  );
 
   return (
-    <DropdownMenuPrimitive.Root
-      open={effectiveOpen}
-      onOpenChange={handleOpenChange}
-      {...props}
-    />
+    <DropdownMenuPrimitive.Root open={effectiveOpen} onOpenChange={handleOpenChange} {...props} />
   );
 };
 DropdownMenu.displayName = DropdownMenuPrimitive.Root.displayName;
@@ -79,7 +78,10 @@ const DropdownMenuSubContent = ({
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.SubContent
         ref={ref}
-        className={cn('popover-styled motion-popover z-dropdown min-w-[8rem] overflow-hidden rounded-lg bg-floating p-1 text-foreground shadow-elev-2', className)}
+        className={cn(
+          'popover-styled motion-popover z-dropdown min-w-[8rem] overflow-hidden rounded-lg bg-floating p-1 text-foreground shadow-elev-2',
+          className,
+        )}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>
@@ -100,7 +102,9 @@ const DropdownMenuContent = ({
     isViewActiveRef.current = isViewActive;
   }, [isViewActive]);
 
-  const handleCloseAutoFocus: React.ComponentProps<typeof DropdownMenuPrimitive.Content>['onCloseAutoFocus'] = (event) => {
+  const handleCloseAutoFocus: React.ComponentProps<
+    typeof DropdownMenuPrimitive.Content
+  >['onCloseAutoFocus'] = (event) => {
     if (!isViewActiveRef.current) {
       event.preventDefault();
       return;
@@ -113,7 +117,10 @@ const DropdownMenuContent = ({
       <DropdownMenuPrimitive.Content
         ref={ref}
         sideOffset={sideOffset}
-        className={cn('popover-styled motion-popover z-dropdown min-w-[8rem] overflow-hidden rounded-lg bg-floating p-1 text-foreground shadow-elev-2', className)}
+        className={cn(
+          'popover-styled motion-popover z-dropdown min-w-[8rem] overflow-hidden rounded-lg bg-floating p-1 text-foreground shadow-elev-2',
+          className,
+        )}
         onCloseAutoFocus={handleCloseAutoFocus}
         {...props}
       />
@@ -198,7 +205,11 @@ const DropdownMenuLabel = ({
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Label> & { inset?: boolean }) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn('px-2 pt-1.5 pb-1 text-label-sm font-medium text-tertiary', inset && 'pl-8', className)}
+    className={cn(
+      'px-2 pt-1.5 pb-1 text-label-sm font-medium text-tertiary',
+      inset && 'pl-8',
+      className,
+    )}
     {...props}
   />
 );
@@ -209,7 +220,11 @@ const DropdownMenuSeparator = ({
   ref,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>) => (
-  <DropdownMenuPrimitive.Separator ref={ref} className={cn('-mx-1 my-1 h-px bg-separator', className)} {...props} />
+  <DropdownMenuPrimitive.Separator
+    ref={ref}
+    className={cn('-mx-1 my-1 h-px bg-separator', className)}
+    {...props}
+  />
 );
 DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName;
 

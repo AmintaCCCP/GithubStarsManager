@@ -26,14 +26,17 @@ export interface AICacheManagementResult {
  * clearing across stores and IndexedDB storages for settings UI components.
  */
 export const useAICacheManagement = (): AICacheManagementResult => {
-  const { rawAICacheSettings, setAICacheSettings } = useAppStore(useShallow((state) => ({
-    rawAICacheSettings: state.aiCacheSettings,
-    setAICacheSettings: state.setAICacheSettings,
-  })));
+  const { rawAICacheSettings, setAICacheSettings } = useAppStore(
+    useShallow((state) => ({
+      rawAICacheSettings: state.aiCacheSettings,
+      setAICacheSettings: state.setAICacheSettings,
+    })),
+  );
 
   const aiCacheSettings: AICacheSettings = {
     releaseSummary: rawAICacheSettings?.releaseSummary ?? DEFAULT_AI_CACHE_SETTINGS.releaseSummary,
-    discoveryAnalysis: rawAICacheSettings?.discoveryAnalysis ?? DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis,
+    discoveryAnalysis:
+      rawAICacheSettings?.discoveryAnalysis ?? DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis,
   };
 
   const [releaseSummaryCount, setReleaseSummaryCount] = useState(0);
@@ -88,29 +91,43 @@ export const useAICacheManagement = (): AICacheManagementResult => {
     };
   }, [refreshReleaseSummaryCount, refreshDiscoveryAnalysisCount]);
 
-  const setReleaseSummaryPolicy = useCallback(async (patch: Partial<AICachePolicy>) => {
-    setAICacheSettings({ releaseSummary: patch });
-    if (typeof patch.retentionDays === 'number' && Number.isFinite(patch.retentionDays) && patch.retentionDays > 0) {
-      try {
-        await releaseSummaryCacheStorage.purgeExpired(patch.retentionDays);
-        await refreshReleaseSummaryCount();
-      } catch {
-        // Non-fatal: periodic maintenance will sweep later
+  const setReleaseSummaryPolicy = useCallback(
+    async (patch: Partial<AICachePolicy>) => {
+      setAICacheSettings({ releaseSummary: patch });
+      if (
+        typeof patch.retentionDays === 'number' &&
+        Number.isFinite(patch.retentionDays) &&
+        patch.retentionDays > 0
+      ) {
+        try {
+          await releaseSummaryCacheStorage.purgeExpired(patch.retentionDays);
+          await refreshReleaseSummaryCount();
+        } catch {
+          // Non-fatal: periodic maintenance will sweep later
+        }
       }
-    }
-  }, [setAICacheSettings, refreshReleaseSummaryCount]);
+    },
+    [setAICacheSettings, refreshReleaseSummaryCount],
+  );
 
-  const setDiscoveryAnalysisPolicy = useCallback(async (patch: Partial<AICachePolicy>) => {
-    setAICacheSettings({ discoveryAnalysis: patch });
-    if (typeof patch.retentionDays === 'number' && Number.isFinite(patch.retentionDays) && patch.retentionDays > 0) {
-      try {
-        await discoveryAnalysisStorage.purgeExpired(patch.retentionDays);
-        await refreshDiscoveryAnalysisCount();
-      } catch {
-        // Non-fatal: periodic maintenance will sweep later
+  const setDiscoveryAnalysisPolicy = useCallback(
+    async (patch: Partial<AICachePolicy>) => {
+      setAICacheSettings({ discoveryAnalysis: patch });
+      if (
+        typeof patch.retentionDays === 'number' &&
+        Number.isFinite(patch.retentionDays) &&
+        patch.retentionDays > 0
+      ) {
+        try {
+          await discoveryAnalysisStorage.purgeExpired(patch.retentionDays);
+          await refreshDiscoveryAnalysisCount();
+        } catch {
+          // Non-fatal: periodic maintenance will sweep later
+        }
       }
-    }
-  }, [setAICacheSettings, refreshDiscoveryAnalysisCount]);
+    },
+    [setAICacheSettings, refreshDiscoveryAnalysisCount],
+  );
 
   const clearReleaseSummaryCache = useCallback(async () => {
     if (mountedRef.current) {

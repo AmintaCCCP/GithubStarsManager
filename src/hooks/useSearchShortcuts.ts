@@ -97,21 +97,38 @@ export const useSearchShortcuts = ({
       if (dialogOpen) return;
 
       // Ctrl/Cmd + K: 聚焦搜索框
-      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && normalizedKey === 'k') {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        normalizedKey === 'k'
+      ) {
         event.preventDefault();
         onFocusSearch();
         return;
       }
 
       // Ctrl/Cmd + Shift + F: 切换过滤器
-      if (onToggleFilters && (event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && normalizedKey === 'f') {
+      if (
+        onToggleFilters &&
+        (event.ctrlKey || event.metaKey) &&
+        event.shiftKey &&
+        !event.altKey &&
+        normalizedKey === 'f'
+      ) {
         event.preventDefault();
         onToggleFilters();
         return;
       }
 
       // / 键: 快速聚焦搜索框（仅在非输入状态下）
-      if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !isEditableTarget(event.target)) {
+      if (
+        event.key === '/' &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !isEditableTarget(event.target)
+      ) {
         event.preventDefault();
         onFocusSearch();
         return;
@@ -136,6 +153,6 @@ export const useSearchShortcuts = ({
 
   return {
     pauseListening,
-    resumeListening
+    resumeListening,
   };
 };

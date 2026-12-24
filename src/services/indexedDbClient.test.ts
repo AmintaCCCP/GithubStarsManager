@@ -192,7 +192,9 @@ describe('indexedDbClient', () => {
       onerror: null as ((ev: Event) => void) | null,
     };
 
-    vi.spyOn(window.indexedDB, 'open').mockImplementation(() => fakeRequest as unknown as IDBOpenDBRequest);
+    vi.spyOn(window.indexedDB, 'open').mockImplementation(
+      () => fakeRequest as unknown as IDBOpenDBRequest,
+    );
 
     const client = createIndexedDbClient({
       dbName: 'test-late-open',

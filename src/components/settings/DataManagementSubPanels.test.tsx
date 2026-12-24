@@ -36,9 +36,7 @@ vi.mock('../../features/settings/hooks/useDataManagementActions', () => ({
     isExporting: false,
     isImporting: false,
     importPreview: { data: null, isOpen: false, fileName: '' },
-    exportItems: [
-      { key: 'repositories', label: 'Repositories' },
-    ],
+    exportItems: [{ key: 'repositories', label: 'Repositories' }],
     selectedExportTypes: ['repositories'],
     cleanupSuggestions: [
       {
@@ -90,7 +88,10 @@ describe('DataManagementPanel modular sub-panels', () => {
 
   it('does not scroll when activeSubSection is omitted', () => {
     const scrollIntoViewMock = vi.fn();
-    const originalDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    const originalDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       writable: true,
@@ -114,7 +115,10 @@ describe('DataManagementPanel modular sub-panels', () => {
   it('scrolls the targeted storage section into view and clears activeSubSection when provided', () => {
     const scrollIntoViewMock = vi.fn();
     const onSubSectionChange = vi.fn();
-    const originalDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    const originalDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       writable: true,

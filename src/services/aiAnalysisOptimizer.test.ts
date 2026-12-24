@@ -47,7 +47,8 @@ describe('AIAnalysisOptimizer 与共享限流器集成', () => {
       },
     });
 
-    const analyze = vi.fn()
+    const analyze = vi
+      .fn()
       .mockRejectedValueOnce(new AIRequestError('rate limited', 429, 200000))
       .mockResolvedValueOnce({ summary: 'ok', tags: [], platforms: [] });
     const fakeAi = { analyzeRepository: analyze } as unknown as AIService;
@@ -92,7 +93,8 @@ describe('AIAnalysisOptimizer 与共享限流器集成', () => {
       rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0, cooldownThreshold: 2 },
     });
 
-    const analyze = vi.fn()
+    const analyze = vi
+      .fn()
       .mockRejectedValueOnce(new Error('some server error'))
       .mockResolvedValueOnce({ summary: 'ok', tags: [], platforms: [] });
     const fakeAi = { analyzeRepository: analyze } as unknown as AIService;
@@ -126,7 +128,7 @@ describe('AIAnalysisOptimizer 与共享限流器集成', () => {
     const second = optimizer.analyzeWithRetry(makeTask(5), fakeAi, []);
 
     // 给两个任务时间进入阻塞状态，然后中止整个批次
-    await new Promise(r => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 100));
     const start = Date.now();
     optimizer.abort();
 
@@ -152,7 +154,7 @@ describe('AIAnalysisOptimizer 与共享限流器集成', () => {
 
     // README 拉取在收到 batch 信号中止前一直挂起：验证信号确实被传到了请求 API
     let resolveReadmeStarted = () => {};
-    const readmeStarted = new Promise<void>(resolve => {
+    const readmeStarted = new Promise<void>((resolve) => {
       resolveReadmeStarted = resolve;
     });
     const readmeAborted = vi.fn();
@@ -176,7 +178,11 @@ describe('AIAnalysisOptimizer 与共享限流器集成', () => {
     } as unknown as GitHubApiService;
 
     const pending = optimizer.analyzeRepositoriesPipelined(
-      [makeRepo(6), makeRepo(7)], githubApi, fakeAi, []);
+      [makeRepo(6), makeRepo(7)],
+      githubApi,
+      fakeAi,
+      [],
+    );
 
     // 等 README 请求真正启动后再中止整个批次，避免固定延时与请求启动竞速
     await readmeStarted;
@@ -208,10 +214,10 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
       githubApi?: GitHubApiService;
       onProgress?: (completed: number, total: number, currentConcurrency: number) => void;
       onResult?: (result: AnalysisResult) => void;
-    }
+    },
   ) => {
     if (mode === 'batch') {
-      const cache = options?.readmeCache ?? new Map(repos.map(r => [r.id, `# readme ${r.id}`]));
+      const cache = options?.readmeCache ?? new Map(repos.map((r) => [r.id, `# readme ${r.id}`]));
       return optimizer.analyzeRepositories(
         repos,
         cache,
@@ -219,13 +225,15 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
         ['Dev Tools'],
         'hints',
         options?.onProgress,
-        options?.onResult
+        options?.onResult,
       );
     }
 
-    const githubApi = options?.githubApi ?? ({
-      getRepositoryReadme: vi.fn(async (_owner: string, name: string) => `# readme ${name}`),
-    } as unknown as GitHubApiService);
+    const githubApi =
+      options?.githubApi ??
+      ({
+        getRepositoryReadme: vi.fn(async (_owner: string, name: string) => `# readme ${name}`),
+      } as unknown as GitHubApiService);
 
     return optimizer.analyzeRepositoriesPipelined(
       repos,
@@ -234,7 +242,7 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
       ['Dev Tools'],
       'hints',
       options?.onProgress,
-      options?.onResult
+      options?.onResult,
     );
   };
 
@@ -250,7 +258,7 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
 
       const startedRepoIds: number[] = [];
       let releaseFirst = () => {};
-      const firstStarted = new Promise<void>(resolve => {
+      const firstStarted = new Promise<void>((resolve) => {
         let called = false;
         releaseFirst = () => {
           if (!called) {
@@ -260,7 +268,7 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
         };
       });
       let finishFirst = () => {};
-      const firstTaskDone = new Promise<void>(resolve => {
+      const firstTaskDone = new Promise<void>((resolve) => {
         finishFirst = resolve;
       });
 
@@ -291,7 +299,7 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
 
       expect(startedRepoIds).toEqual([1, 2, 3]);
       expect(results).toHaveLength(3);
-      expect(results.every(r => r.success)).toBe(true);
+      expect(results.every((r) => r.success)).toBe(true);
     });
 
     it('stops promptly on abort() during active worker execution without starting remaining items', async () => {
@@ -303,27 +311,35 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
       });
 
       let markStarted = () => {};
-      const started = new Promise<void>(resolve => {
+      const started = new Promise<void>((resolve) => {
         markStarted = resolve;
       });
       const aiAborted = vi.fn();
       const startedRepoIds: number[] = [];
 
-      const analyzeRepository = vi.fn((repo: Repository, _readme: string, _cats: string[], _hints?: string, signal?: AbortSignal) => {
-        startedRepoIds.push(repo.id);
-        markStarted();
-        return new Promise((_resolve, reject) => {
-          const onAbort = () => {
-            aiAborted();
-            reject(new Error('Aborted'));
-          };
-          if (signal?.aborted) {
-            onAbort();
-          } else {
-            signal?.addEventListener('abort', onAbort, { once: true });
-          }
-        });
-      });
+      const analyzeRepository = vi.fn(
+        (
+          repo: Repository,
+          _readme: string,
+          _cats: string[],
+          _hints?: string,
+          signal?: AbortSignal,
+        ) => {
+          startedRepoIds.push(repo.id);
+          markStarted();
+          return new Promise((_resolve, reject) => {
+            const onAbort = () => {
+              aiAborted();
+              reject(new Error('Aborted'));
+            };
+            if (signal?.aborted) {
+              onAbort();
+            } else {
+              signal?.addEventListener('abort', onAbort, { once: true });
+            }
+          });
+        },
+      );
       const fakeAi = { analyzeRepository } as unknown as AIService;
 
       const repos = [makeRepo(10), makeRepo(11), makeRepo(12)];
@@ -420,7 +436,7 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
           // First 5 requests are very fast (10ms < 5000 * 0.7) to trigger scale-up;
           // later requests stay in flight across the 1000ms monitor tick so a 2nd worker can overlap.
           const delayMs = repo.id <= 5 ? 10 : 1500;
-          await new Promise(resolve => setTimeout(resolve, delayMs));
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
           return { summary: `fast-${repo.id}`, tags: [], platforms: [] };
         } finally {
           inFlight--;
@@ -454,7 +470,7 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
       const reportedActiveWorkers: number[] = [];
       const analyzeRepository = vi.fn(async (repo: Repository) => {
         // 300ms > targetResponseTime * 1.5 (150ms) triggers scale-down after 5 samples
-        await new Promise(resolve => setTimeout(resolve, 300));
+        await new Promise((resolve) => setTimeout(resolve, 300));
         return { summary: `slow-${repo.id}`, tags: [], platforms: [] };
       });
       const fakeAi = { analyzeRepository } as unknown as AIService;
@@ -522,7 +538,7 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
     const githubApi = {
       getRepositoryReadme: vi.fn((_owner: string, name: string) => {
         readmeCallCounts.set(name, (readmeCallCounts.get(name) ?? 0) + 1);
-        return new Promise<string>(resolve => {
+        return new Promise<string>((resolve) => {
           readmeResolvers.set(name, resolve);
         });
       }),
@@ -530,8 +546,10 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
 
     const analyzeResolvers = new Map<number, () => void>();
     const analyzeRepository = vi.fn((repo: Repository) => {
-      return new Promise<{ summary: string; tags: string[]; platforms: string[] }>(resolve => {
-        analyzeResolvers.set(repo.id, () => resolve({ summary: `ok-${repo.id}`, tags: [], platforms: [] }));
+      return new Promise<{ summary: string; tags: string[]; platforms: string[] }>((resolve) => {
+        analyzeResolvers.set(repo.id, () =>
+          resolve({ summary: `ok-${repo.id}`, tags: [], platforms: [] }),
+        );
       });
     });
     const fakeAi = { analyzeRepository } as unknown as AIService;
@@ -596,9 +614,13 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
           progressed = true;
         }
         if (!progressed) {
-          await new Promise(r => setTimeout(r, 10));
+          await new Promise((r) => setTimeout(r, 10));
         }
-        if (analyzeRepository.mock.calls.length === 7 && analyzeResolvers.size === 0 && readmeResolvers.size === 0) {
+        if (
+          analyzeRepository.mock.calls.length === 7 &&
+          analyzeResolvers.size === 0 &&
+          readmeResolvers.size === 0
+        ) {
           break;
         }
       }

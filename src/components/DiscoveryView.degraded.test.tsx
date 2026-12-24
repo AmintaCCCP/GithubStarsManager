@@ -82,7 +82,14 @@ const makeUnhydratedTrendingRepo = (owner: string, name: string, rank: number): 
 });
 
 const defaultChannels: DiscoveryChannel[] = [
-  { id: 'trending', name: '趋势', nameEn: 'Trending', icon: 'trending', description: '', enabled: true },
+  {
+    id: 'trending',
+    name: '趋势',
+    nameEn: 'Trending',
+    icon: 'trending',
+    description: '',
+    enabled: true,
+  },
 ];
 
 describe('DiscoveryView degraded Trending state', () => {
@@ -100,7 +107,10 @@ describe('DiscoveryView degraded Trending state', () => {
           makeUnhydratedTrendingRepo('mksglu', 'context-mode', 3),
         ],
       } as Record<DiscoveryChannelId, DiscoveryRepo[]>,
-      discoveryLastRefresh: { trending: new Date().toISOString() } as Record<DiscoveryChannelId, string | null>,
+      discoveryLastRefresh: { trending: new Date().toISOString() } as Record<
+        DiscoveryChannelId,
+        string | null
+      >,
       discoveryIsLoading: { trending: false } as Record<DiscoveryChannelId, boolean>,
       discoveryIsLoadingMore: { trending: false } as Record<DiscoveryChannelId, boolean>,
       discoveryLoadMoreError: { trending: null } as Record<DiscoveryChannelId, string | null>,
@@ -163,8 +173,8 @@ describe('DiscoveryView degraded Trending state', () => {
       </TooltipProvider>,
     );
 
-    const duplicateKeyCalls = consoleErrorSpy.mock.calls.filter(args =>
-      args.some(arg => typeof arg === 'string' && arg.toLowerCase().includes('same key')),
+    const duplicateKeyCalls = consoleErrorSpy.mock.calls.filter((args) =>
+      args.some((arg) => typeof arg === 'string' && arg.toLowerCase().includes('same key')),
     );
     expect(duplicateKeyCalls).toHaveLength(0);
 
@@ -196,8 +206,8 @@ describe('DiscoveryView degraded Trending state', () => {
       </TooltipProvider>,
     );
 
-    const duplicateKeyCalls = consoleErrorSpy.mock.calls.filter(args =>
-      args.some(arg => typeof arg === 'string' && arg.toLowerCase().includes('same key')),
+    const duplicateKeyCalls = consoleErrorSpy.mock.calls.filter((args) =>
+      args.some((arg) => typeof arg === 'string' && arg.toLowerCase().includes('same key')),
     );
     expect(duplicateKeyCalls).toHaveLength(0);
     expect(screen.getAllByText('openai/plugins')).toHaveLength(2);

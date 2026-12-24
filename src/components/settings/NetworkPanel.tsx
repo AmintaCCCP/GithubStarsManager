@@ -5,7 +5,16 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Switch } from '../ui/switch';
 import { NumberInput } from '../ui/NumberInput';
 import React, { useEffect, useState } from 'react';
-import { Wifi, Download, Eye, EyeOff, LoaderCircle, CircleCheck, CircleX, Plug } from 'lucide-react';
+import {
+  Wifi,
+  Download,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+  CircleCheck,
+  CircleX,
+  Plug,
+} from 'lucide-react';
 import type { ProxyType } from '../../types';
 import { useNetworkActions } from '../../features/settings/hooks/useNetworkActions';
 import { cn } from '../../lib/utils';
@@ -25,12 +34,32 @@ interface NetworkPanelProps {
 
 export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
   const {
-    canUseProxy, form, rpcForm, testing, saving, isProxyToggling, testResult,
-    rpcTesting, rpcSaving, isRpcToggling, rpcTestResult, hasStoredSecret,
-    isFormValid, isRpcFormValid, hasProxyChanges: hasChanges, hasRpcChanges: rpcHasChanges,
-    setForm, setRpcForm, clearStoredSecret, resetDrafts,
-    saveProxy: handleSave, testProxy: handleTest, toggleProxy: handleProxyToggle,
-    saveRpc: handleRpcSave, testRpc: handleRpcTest, toggleRpc: handleRpcToggle,
+    canUseProxy,
+    form,
+    rpcForm,
+    testing,
+    saving,
+    isProxyToggling,
+    testResult,
+    rpcTesting,
+    rpcSaving,
+    isRpcToggling,
+    rpcTestResult,
+    hasStoredSecret,
+    isFormValid,
+    isRpcFormValid,
+    hasProxyChanges: hasChanges,
+    hasRpcChanges: rpcHasChanges,
+    setForm,
+    setRpcForm,
+    clearStoredSecret,
+    resetDrafts,
+    saveProxy: handleSave,
+    testProxy: handleTest,
+    toggleProxy: handleProxyToggle,
+    saveRpc: handleRpcSave,
+    testRpc: handleRpcTest,
+    toggleRpc: handleRpcToggle,
   } = useNetworkActions();
   const [showPassword, setShowPassword] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
@@ -63,13 +92,12 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
       {canUseProxy && (
         <SettingsSection title={t('networkPanel.network-proxy')}>
           <SettingsCard>
-            <SettingsRow
-              icon={<Wifi />}
-              title={t('networkPanel.network-proxy')}
-            >
+            <SettingsRow icon={<Wifi />} title={t('networkPanel.network-proxy')}>
               <Switch
                 checked={form.enabled}
-                onCheckedChange={(checked) => { void handleProxyToggle(checked); }}
+                onCheckedChange={(checked) => {
+                  void handleProxyToggle(checked);
+                }}
                 disabled={isProxyToggling}
                 aria-label={t('networkPanel.enable-network-proxy')}
               />
@@ -80,7 +108,10 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                 <SettingsDivider />
                 <div className="space-y-4 px-3.5 py-3.5">
                   <div>
-                    <label id="proxy-type-label" className="mb-2 block text-label font-medium text-foreground">
+                    <label
+                      id="proxy-type-label"
+                      className="mb-2 block text-label font-medium text-foreground"
+                    >
                       {t('networkPanel.proxy-type')}
                     </label>
                     <RadioGroup
@@ -102,8 +133,14 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                                 : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover',
                             )}
                           >
-                            <RadioGroupItem value={type} id={`proxy-type-${type}`} aria-label={type.toUpperCase()} />
-                            <span className="text-label font-medium uppercase text-foreground">{type}</span>
+                            <RadioGroupItem
+                              value={type}
+                              id={`proxy-type-${type}`}
+                              aria-label={type.toUpperCase()}
+                            />
+                            <span className="text-label font-medium uppercase text-foreground">
+                              {type}
+                            </span>
                           </label>
                         );
                       })}
@@ -112,7 +149,10 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
 
                   <div className="grid grid-cols-3 gap-3">
                     <div className="col-span-2">
-                      <label htmlFor="proxy-host" className="mb-1.5 block text-label font-medium text-foreground">
+                      <label
+                        htmlFor="proxy-host"
+                        className="mb-1.5 block text-label font-medium text-foreground"
+                      >
                         {t('networkPanel.host')}
                       </label>
                       <Input
@@ -124,7 +164,10 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                       />
                     </div>
                     <div>
-                      <label htmlFor="proxy-port" className="mb-1.5 block text-label font-medium text-foreground">
+                      <label
+                        htmlFor="proxy-port"
+                        className="mb-1.5 block text-label font-medium text-foreground"
+                      >
                         {t('networkPanel.port')}
                       </label>
                       <NumberInput
@@ -148,25 +191,35 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                       onClick={() => setShowAuth(!showAuth)}
                       className="-ml-2 text-secondary hover:text-foreground"
                     >
-                      {showAuth ? t('networkPanel.hide-authentication') : t('networkPanel.authentication-optional')}
+                      {showAuth
+                        ? t('networkPanel.hide-authentication')
+                        : t('networkPanel.authentication-optional')}
                     </Button>
 
                     {showAuth && (
                       <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label htmlFor="proxy-username" className="mb-1.5 block text-label font-medium text-foreground">
+                          <label
+                            htmlFor="proxy-username"
+                            className="mb-1.5 block text-label font-medium text-foreground"
+                          >
                             {t('networkPanel.username')}
                           </label>
                           <Input
                             id="proxy-username"
                             type="text"
                             value={form.username || ''}
-                            onChange={(e) => setForm({ ...form, username: e.target.value || undefined })}
+                            onChange={(e) =>
+                              setForm({ ...form, username: e.target.value || undefined })
+                            }
                             placeholder={t('networkPanel.optional')}
                           />
                         </div>
                         <div>
-                          <label htmlFor="proxy-password" className="mb-1.5 block text-label font-medium text-foreground">
+                          <label
+                            htmlFor="proxy-password"
+                            className="mb-1.5 block text-label font-medium text-foreground"
+                          >
                             {t('networkPanel.password')}
                           </label>
                           <div className="relative">
@@ -174,7 +227,9 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                               id="proxy-password"
                               type={showPassword ? 'text' : 'password'}
                               value={form.password || ''}
-                              onChange={(e) => setForm({ ...form, password: e.target.value || undefined })}
+                              onChange={(e) =>
+                                setForm({ ...form, password: e.target.value || undefined })
+                              }
                               placeholder={t('networkPanel.optional')}
                               className="pr-9"
                             />
@@ -182,11 +237,19 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                               type="button"
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={showPassword ? t('networkPanel.hide-password') : t('networkPanel.show-password')}
+                              aria-label={
+                                showPassword
+                                  ? t('networkPanel.hide-password')
+                                  : t('networkPanel.show-password')
+                              }
                               onClick={() => setShowPassword(!showPassword)}
                               className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
                             >
-                              {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                              {showPassword ? (
+                                <EyeOff className="size-3.5" />
+                              ) : (
+                                <Eye className="size-3.5" />
+                              )}
                             </Button>
                           </div>
                         </div>
@@ -252,10 +315,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
 
       <SettingsSection title={t('networkPanel.remote-download')}>
         <SettingsCard>
-          <SettingsRow
-            icon={<Download />}
-            title={t('networkPanel.remote-download')}
-          >
+          <SettingsRow icon={<Download />} title={t('networkPanel.remote-download')}>
             <Switch
               checked={rpcForm.enabled}
               onCheckedChange={(enabled) => void handleRpcToggle(enabled)}
@@ -270,7 +330,10 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
               <div className="space-y-4 px-3.5 py-3.5">
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-2">
-                    <label htmlFor="rpc-host" className="mb-1.5 block text-label font-medium text-foreground">
+                    <label
+                      htmlFor="rpc-host"
+                      className="mb-1.5 block text-label font-medium text-foreground"
+                    >
                       {t('networkPanel.host')}
                     </label>
                     <Input
@@ -282,7 +345,10 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                     />
                   </div>
                   <div>
-                    <label htmlFor="rpc-port" className="mb-1.5 block text-label font-medium text-foreground">
+                    <label
+                      htmlFor="rpc-port"
+                      className="mb-1.5 block text-label font-medium text-foreground"
+                    >
                       {t('networkPanel.port')}
                     </label>
                     <NumberInput
@@ -299,7 +365,10 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                 </div>
 
                 <div>
-                  <label htmlFor="rpc-secret" className="mb-1.5 block text-label font-medium text-foreground">
+                  <label
+                    htmlFor="rpc-secret"
+                    className="mb-1.5 block text-label font-medium text-foreground"
+                  >
                     {t('networkPanel.secret')}
                   </label>
                   <div className="relative">
@@ -311,16 +380,20 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                         setRpcForm({ ...rpcForm, secret: e.target.value || undefined });
                         if (e.target.value) clearStoredSecret();
                       }}
-                      placeholder={hasStoredSecret
-                        ? t('networkPanel.secret-saved-leave-blank-to-keep')
-                        : t('networkPanel.optional-aria2-rpc-secret')}
+                      placeholder={
+                        hasStoredSecret
+                          ? t('networkPanel.secret-saved-leave-blank-to-keep')
+                          : t('networkPanel.optional-aria2-rpc-secret')
+                      }
                       className="pr-9"
                     />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={showSecret ? t('networkPanel.hide-secret') : t('networkPanel.show-secret')}
+                      aria-label={
+                        showSecret ? t('networkPanel.hide-secret') : t('networkPanel.show-secret')
+                      }
                       onClick={() => setShowSecret(!showSecret)}
                       className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
                     >

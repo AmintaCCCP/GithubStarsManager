@@ -20,7 +20,9 @@ import {
 } from './vectorSearchPipeline';
 import { fixturePath, readFixture } from '../test/fixtureIo';
 
-const makeRepo = (partial: Partial<Repository> & Pick<Repository, 'id' | 'full_name'>): Repository => ({
+const makeRepo = (
+  partial: Partial<Repository> & Pick<Repository, 'id' | 'full_name'>,
+): Repository => ({
   name: partial.full_name.split('/')[1] || partial.full_name,
   description: '',
   html_url: `https://github.com/${partial.full_name}`,
@@ -73,7 +75,7 @@ describe('vectorSearchPipeline', () => {
       let stageSignal: AbortSignal | undefined;
       const onTimeout = vi.fn();
       const result = withBudget(
-        signal => {
+        (signal) => {
           stageSignal = signal;
           return new Promise<string>(() => undefined);
         },
@@ -95,12 +97,9 @@ describe('vectorSearchPipeline', () => {
   it('withBudget rejects immediately when the outer signal is cancelled', async () => {
     const controller = new AbortController();
     controller.abort();
-    await expect(withBudget(
-      () => Promise.resolve('late'),
-      1000,
-      controller.signal,
-      'timeout',
-    )).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(
+      withBudget(() => Promise.resolve('late'), 1000, controller.signal, 'timeout'),
+    ).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('runs analysis, raw/ideal dense, local recall and returns synthetic scores', async () => {
@@ -126,10 +125,12 @@ describe('vectorSearchPipeline', () => {
         stargazers_count: 10,
       }),
     ];
-    const embed = vi.fn()
+    const embed = vi
+      .fn()
       .mockResolvedValueOnce([[0.1]])
       .mockResolvedValueOnce([[0.2]]);
-    const query = vi.fn()
+    const query = vi
+      .fn()
       .mockResolvedValueOnce([{ id: '1', score: 0.9, metadata: {} }])
       .mockResolvedValueOnce([{ id: '1', score: 0.8, metadata: {} }]);
     const aiService = {
@@ -165,9 +166,24 @@ describe('vectorSearchPipeline', () => {
       signal: new AbortController().signal,
     });
 
-    expect(embed).toHaveBeenNthCalledWith(1, ['github readme skill'], 'query', expect.any(AbortSignal));
-    expect(embed).toHaveBeenNthCalledWith(2, [analysis.idealDescription], 'query', expect.any(AbortSignal));
-    expect(query).toHaveBeenNthCalledWith(1, [0.1], { topK: 50, threshold: 0.35 }, expect.any(AbortSignal));
+    expect(embed).toHaveBeenNthCalledWith(
+      1,
+      ['github readme skill'],
+      'query',
+      expect.any(AbortSignal),
+    );
+    expect(embed).toHaveBeenNthCalledWith(
+      2,
+      [analysis.idealDescription],
+      'query',
+      expect.any(AbortSignal),
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      [0.1],
+      { topK: 50, threshold: 0.35 },
+      expect.any(AbortSignal),
+    );
     expect(result?.repositories[0].id).toBe(1);
     expect(result?.scoreMap.get('1')).toBe(1);
     expect(result?.diagnostics.analysisUsed).toBe(true);
@@ -194,7 +210,9 @@ describe('vectorSearchPipeline', () => {
           analyzeVectorSearchQuery: vi.fn().mockResolvedValue(analysis),
           rerankRepositoriesGraded: vi.fn(),
         } as unknown as AIService,
-        embeddingClient: { embed: vi.fn().mockRejectedValue(new Error('embed down')) } as unknown as EmbeddingClient,
+        embeddingClient: {
+          embed: vi.fn().mockRejectedValue(new Error('embed down')),
+        } as unknown as EmbeddingClient,
         vectorService: { query: vi.fn() } as unknown as VectorSearchService,
         crossEncoder: null,
         signal: new AbortController().signal,
@@ -210,7 +228,7 @@ describe('vectorSearchPipeline', () => {
         expect.stringContaining('Ideal embedding'),
         expect.objectContaining({ error: expect.any(Error) }),
       );
-      expect(result?.repositories.map(repo => repo.id)).toEqual([1]);
+      expect(result?.repositories.map((repo) => repo.id)).toEqual([1]);
       expect(result?.diagnostics.rawDenseCount).toBe(0);
     } finally {
       warn.mockRestore();
@@ -246,7 +264,7 @@ describe('vectorSearchPipeline', () => {
 
     expect(analyze).not.toHaveBeenCalled();
     expect(rerank).not.toHaveBeenCalled();
-    expect(result?.repositories.map(repo => repo.id)).toEqual([1]);
+    expect(result?.repositories.map((repo) => repo.id)).toEqual([1]);
   });
 
   it('keeps query analysis but skips ideal dense when enableHyDE is false', async () => {
@@ -287,16 +305,22 @@ describe('vectorSearchPipeline', () => {
     const b = makeRepo({ id: 2, full_name: 'acme/b', stargazers_count: 200 });
     const c = makeRepo({ id: 3, full_name: 'acme/c', stargazers_count: 20 });
     const input = {
-      rawMatches: [{ repo: a, score: 0.9, rank: 1 }, { repo: b, score: 0.8, rank: 2 }],
+      rawMatches: [
+        { repo: a, score: 0.9, rank: 1 },
+        { repo: b, score: 0.8, rank: 2 },
+      ],
       idealMatches: [{ repo: a, score: 0.7, rank: 1 }],
-      lexical: [{ repo: b, score: 3 }, { repo: a, score: 2 }],
+      lexical: [
+        { repo: b, score: 3 },
+        { repo: a, score: 2 },
+      ],
       structured: [{ repo: c, score: 2, rank: 1 }],
     };
     const first = fuseCandidates(input);
     const second = fuseCandidates(input);
 
     expect(first).toEqual(second);
-    expect(first.map(item => item.repo.id)).toEqual([1, 2, 3]);
+    expect(first.map((item) => item.repo.id)).toEqual([1, 2, 3]);
     expect(first[0].denseScore).toBeCloseTo((1 / 61 + 0.9 / 61) / 1.9);
     expect(first[0].fusedScore).toBeGreaterThan(first[1].fusedScore);
   });
@@ -338,152 +362,206 @@ describe('vectorSearchPipeline', () => {
       topics: ['github'],
     });
     const high = scoreStructuredSignals(repo, analysis, 'readme skill');
-    const low = scoreStructuredSignals(repo, { ...analysis, lowConfidenceFacets: ['artifact', 'domain'] }, 'readme skill');
-    const candidates = rankStructuredCandidates([
+    const low = scoreStructuredSignals(
       repo,
-      makeRepo({ id: 2, full_name: 'acme/unrelated', description: 'A chat client' }),
-    ], analysis, 'readme skill');
+      { ...analysis, lowConfidenceFacets: ['artifact', 'domain'] },
+      'readme skill',
+    );
+    const candidates = rankStructuredCandidates(
+      [repo, makeRepo({ id: 2, full_name: 'acme/unrelated', description: 'A chat client' })],
+      analysis,
+      'readme skill',
+    );
 
     expect(high).toBeGreaterThan(0);
     expect(low).toBeGreaterThan(0);
     expect(low).toBeLessThan(high);
-    expect(candidates.map(item => item.repo.id)).toEqual([1]);
+    expect(candidates.map((item) => item.repo.id)).toEqual([1]);
   });
 
   it('applies the relative cutoff and always keeps at least five candidates', () => {
     const fused = [100, 90, 80, 70, 60, 20].map((score, index) =>
-      fusedItem(makeRepo({ id: index + 1, full_name: `acme/${index}` }), score));
+      fusedItem(makeRepo({ id: index + 1, full_name: `acme/${index}` }), score),
+    );
 
-    expect(applyRelativeCutoff(fused, 30).map(item => item.repo.id)).toEqual([1, 2, 3, 4, 5]);
-    expect(applyRelativeCutoff(fused, 2).map(item => item.repo.id)).toEqual([1, 2]);
+    expect(applyRelativeCutoff(fused, 30).map((item) => item.repo.id)).toEqual([1, 2, 3, 4, 5]);
+    expect(applyRelativeCutoff(fused, 2).map((item) => item.repo.id)).toEqual([1, 2]);
   });
 
   it('follows the CE/LLM decision matrix without padding low-relevance candidates', () => {
-    const repos = [1, 2, 3].map(id => makeRepo({ id, full_name: `acme/${id}` }));
+    const repos = [1, 2, 3].map((id) => makeRepo({ id, full_name: `acme/${id}` }));
     const ceOrdered = repos.map((repo, index) => fusedItem(repo, 10 - index, 1, 1));
     const fused = [...ceOrdered].reverse();
     const complete = {
       status: 'complete' as const,
-      grades: new Map<number, 0 | 1 | 2>([[1, 0], [2, 1], [3, 2]]),
+      grades: new Map<number, 0 | 1 | 2>([
+        [1, 0],
+        [2, 1],
+        [3, 2],
+      ]),
     };
 
-    expect(chooseFinalOrder({
-      ceOrdered,
-      fused,
-      graded: complete,
-      topK: 1,
-      analysis,
-      crossEncoderUsed: true,
-    }).map(item => item.repo.id)).toEqual([3]);
-    expect(chooseFinalOrder({
-      ceOrdered,
-      fused,
-      graded: { status: 'empty', grades: new Map() },
-      topK: 30,
-      analysis,
-      crossEncoderUsed: true,
-    }).map(item => item.repo.id)).toEqual([1, 2, 3]);
-    expect(chooseFinalOrder({
-      ceOrdered,
-      fused: fused.map(item => ({ ...item, lexicalScore: 0, structuredScore: 0 })),
-      graded: { status: 'empty', grades: new Map() },
-      topK: 30,
-      analysis: null,
-      crossEncoderUsed: false,
-    })).toEqual([]);
+    expect(
+      chooseFinalOrder({
+        ceOrdered,
+        fused,
+        graded: complete,
+        topK: 1,
+        analysis,
+        crossEncoderUsed: true,
+      }).map((item) => item.repo.id),
+    ).toEqual([3]);
+    expect(
+      chooseFinalOrder({
+        ceOrdered,
+        fused,
+        graded: { status: 'empty', grades: new Map() },
+        topK: 30,
+        analysis,
+        crossEncoderUsed: true,
+      }).map((item) => item.repo.id),
+    ).toEqual([1, 2, 3]);
+    expect(
+      chooseFinalOrder({
+        ceOrdered,
+        fused: fused.map((item) => ({ ...item, lexicalScore: 0, structuredScore: 0 })),
+        graded: { status: 'empty', grades: new Map() },
+        topK: 30,
+        analysis: null,
+        crossEncoderUsed: false,
+      }),
+    ).toEqual([]);
   });
 
   it('builds strictly decreasing synthetic scores for only the final results', () => {
-    const repos = [makeRepo({ id: 4, full_name: 'acme/4' }), makeRepo({ id: 9, full_name: 'acme/9' })];
+    const repos = [
+      makeRepo({ id: 4, full_name: 'acme/4' }),
+      makeRepo({ id: 9, full_name: 'acme/9' }),
+    ];
     const scores = toSyntheticScoreMap(repos);
-    expect([...scores.entries()]).toEqual([['4', 1], ['9', 0.5]]);
+    expect([...scores.entries()]).toEqual([
+      ['4', 1],
+      ['9', 0.5],
+    ]);
   });
 
   it('orders by cross-encoder ranks and appends unranked candidates in fusion order', () => {
-    const repos = [1, 2, 3].map(id => makeRepo({ id, full_name: `acme/${id}` }));
+    const repos = [1, 2, 3].map((id) => makeRepo({ id, full_name: `acme/${id}` }));
     const fused = repos.map((repo, index) => fusedItem(repo, 10 - index));
 
-    expect(orderByCrossEncoder(fused, [
-      { id: '3', score: 0.9, rank: 1 },
-      { id: '1', score: 0.1, rank: 2 },
-    ]).map(item => item.repo.id)).toEqual([3, 1, 2]);
+    expect(
+      orderByCrossEncoder(fused, [
+        { id: '3', score: 0.9, rank: 1 },
+        { id: '1', score: 0.1, rank: 2 },
+      ]).map((item) => item.repo.id),
+    ).toEqual([3, 1, 2]);
   });
 
   interface AcceptanceCase {
     name: string;
     query: string;
     analysis: VectorQueryAnalysis;
-    denseMatches: Array<{ id: string; score: number; full_name: string; description: string; tags: string[] }>;
+    denseMatches: Array<{
+      id: string;
+      score: number;
+      full_name: string;
+      description: string;
+      tags: string[];
+    }>;
     llmResponse: string;
     expectedTopIds: string[];
   }
-  const acceptanceCases = (readFixture(fixturePath(import.meta.url, '__fixtures__/vector-search-cases.json')) as { cases: AcceptanceCase[] }).cases;
+  const acceptanceCases = (
+    readFixture(fixturePath(import.meta.url, '__fixtures__/vector-search-cases.json')) as {
+      cases: AcceptanceCase[];
+    }
+  ).cases;
 
-  it.each(acceptanceCases)('runs acceptance case $name end to end through the pipeline', async (item) => {
-    const repos = item.denseMatches.map(match => makeRepo({
-      id: Number(match.id),
-      full_name: match.full_name,
-      description: match.description,
-      topics: match.tags,
-      ai_tags: match.tags,
-      stargazers_count: 10,
-    }));
-    const aiService = {
-      analyzeVectorSearchQuery: vi.fn().mockResolvedValue(item.analysis),
-      rerankRepositoriesGraded: vi.fn().mockImplementation(async (candidates: Repository[]): Promise<GradedRerankResult | null> => {
-        const parser = new AIService({
-          id: 'parser',
-          name: 'parser',
-          apiType: 'openai',
-          baseUrl: 'http://localhost:0',
-          apiKey: '',
-          model: 'gpt-test',
+  it.each(acceptanceCases)(
+    'runs acceptance case $name end to end through the pipeline',
+    async (item) => {
+      const repos = item.denseMatches.map((match) =>
+        makeRepo({
+          id: Number(match.id),
+          full_name: match.full_name,
+          description: match.description,
+          topics: match.tags,
+          ai_tags: match.tags,
+          stargazers_count: 10,
+        }),
+      );
+      const aiService = {
+        analyzeVectorSearchQuery: vi.fn().mockResolvedValue(item.analysis),
+        rerankRepositoriesGraded: vi
+          .fn()
+          .mockImplementation(
+            async (candidates: Repository[]): Promise<GradedRerankResult | null> => {
+              const parser = new AIService(
+                {
+                  id: 'parser',
+                  name: 'parser',
+                  apiType: 'openai',
+                  baseUrl: 'http://localhost:0',
+                  apiKey: '',
+                  model: 'gpt-test',
+                  isActive: true,
+                } as never,
+                'en',
+              );
+              return parser.parseGradedRerankResult(item.llmResponse, candidates);
+            },
+          ),
+      } as unknown as AIService;
+
+      const result = await runVectorSearchPipeline({
+        query: item.query,
+        repositories: repos,
+        vectorConfig: {
+          enabled: true,
+          workerUrl: 'https://worker',
+          authToken: 'token',
+          embeddingConfigId: 'emb',
+          indexMode: 'description',
+          readmeMaxChars: 6000,
+        },
+        embeddingConfig: {
+          id: 'emb',
+          name: 'emb',
+          apiType: 'openai-compatible',
+          baseUrl: 'https://emb',
+          apiKey: 'key',
+          model: 'model',
+          dimensions: 2,
           isActive: true,
-        } as never, 'en');
-        return parser.parseGradedRerankResult(item.llmResponse, candidates);
-      }),
-    } as unknown as AIService;
+        },
+        aiService,
+        embeddingClient: {
+          embed: vi.fn().mockResolvedValue([[0.1]]),
+        } as unknown as EmbeddingClient,
+        vectorService: {
+          query: vi.fn().mockResolvedValue(
+            item.denseMatches.map((match) => ({
+              id: match.id,
+              score: match.score,
+              metadata: {},
+            })),
+          ),
+        } as unknown as VectorSearchService,
+        crossEncoder: null,
+        signal: new AbortController().signal,
+      });
 
-    const result = await runVectorSearchPipeline({
-      query: item.query,
-      repositories: repos,
-      vectorConfig: {
-        enabled: true,
-        workerUrl: 'https://worker',
-        authToken: 'token',
-        embeddingConfigId: 'emb',
-        indexMode: 'description',
-        readmeMaxChars: 6000,
-      },
-      embeddingConfig: {
-        id: 'emb',
-        name: 'emb',
-        apiType: 'openai-compatible',
-        baseUrl: 'https://emb',
-        apiKey: 'key',
-        model: 'model',
-        dimensions: 2,
-        isActive: true,
-      },
-      aiService,
-      embeddingClient: { embed: vi.fn().mockResolvedValue([[0.1]]) } as unknown as EmbeddingClient,
-      vectorService: {
-        query: vi.fn().mockResolvedValue(item.denseMatches.map(match => ({ id: match.id, score: match.score, metadata: {} }))),
-      } as unknown as VectorSearchService,
-      crossEncoder: null,
-      signal: new AbortController().signal,
-    });
-
-    const rerankMock = aiService.rerankRepositoriesGraded as ReturnType<typeof vi.fn>;
-    if (item.denseMatches.length >= 3) expect(rerankMock).toHaveBeenCalledTimes(1);
-    else expect(rerankMock).not.toHaveBeenCalled();
-    expect(result?.repositories.map(repo => String(repo.id))).toEqual(item.expectedTopIds);
-    expect(result?.degradation).toMatchObject({
-      degraded: false,
-      fallbackToKeyword: false,
-      reason: null,
-    });
-  });
+      const rerankMock = aiService.rerankRepositoriesGraded as ReturnType<typeof vi.fn>;
+      if (item.denseMatches.length >= 3) expect(rerankMock).toHaveBeenCalledTimes(1);
+      else expect(rerankMock).not.toHaveBeenCalled();
+      expect(result?.repositories.map((repo) => String(repo.id))).toEqual(item.expectedTopIds);
+      expect(result?.degradation).toMatchObject({
+        degraded: false,
+        fallbackToKeyword: false,
+        reason: null,
+      });
+    },
+  );
 
   it('returns structured degradation metadata when raw embedding fails and fused recall is empty', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
@@ -503,7 +581,9 @@ describe('vectorSearchPipeline', () => {
         },
         embeddingConfig: {} as never,
         aiService: null,
-        embeddingClient: { embed: vi.fn().mockRejectedValue(new Error('embed 503')) } as unknown as EmbeddingClient,
+        embeddingClient: {
+          embed: vi.fn().mockRejectedValue(new Error('embed 503')),
+        } as unknown as EmbeddingClient,
         vectorService: { query: vi.fn() } as unknown as VectorSearchService,
         crossEncoder: null,
         signal: new AbortController().signal,
@@ -544,13 +624,17 @@ describe('vectorSearchPipeline', () => {
         },
         embeddingConfig: {} as never,
         aiService: null,
-        embeddingClient: { embed: vi.fn().mockResolvedValue([[0.1, 0.2]]) } as unknown as EmbeddingClient,
-        vectorService: { query: vi.fn().mockRejectedValue(new Error('worker unreachable')) } as unknown as VectorSearchService,
+        embeddingClient: {
+          embed: vi.fn().mockResolvedValue([[0.1, 0.2]]),
+        } as unknown as EmbeddingClient,
+        vectorService: {
+          query: vi.fn().mockRejectedValue(new Error('worker unreachable')),
+        } as unknown as VectorSearchService,
         crossEncoder: null,
         signal: new AbortController().signal,
       });
 
-      expect(result?.repositories.map(repo => repo.id)).toEqual([1]);
+      expect(result?.repositories.map((repo) => repo.id)).toEqual([1]);
       expect(result?.degradation).toEqual({
         degraded: true,
         fallbackToKeyword: false,
@@ -582,7 +666,9 @@ describe('vectorSearchPipeline', () => {
       },
       embeddingConfig: {} as never,
       aiService: null,
-      embeddingClient: { embed: vi.fn().mockResolvedValue([[0.1, 0.2]]) } as unknown as EmbeddingClient,
+      embeddingClient: {
+        embed: vi.fn().mockResolvedValue([[0.1, 0.2]]),
+      } as unknown as EmbeddingClient,
       vectorService: { query: vi.fn().mockResolvedValue([]) } as unknown as VectorSearchService,
       crossEncoder: null,
       signal: new AbortController().signal,
@@ -635,8 +721,11 @@ describe('vectorSearchPipeline', () => {
 
       // Exact score parity with per-repo scoreStructuredSignals
       const expected = repos
-        .map(repo => ({ repo, score: scoreStructuredSignals(repo, analysis, 'github readme skill') }))
-        .filter(item => item.score > 0)
+        .map((repo) => ({
+          repo,
+          score: scoreStructuredSignals(repo, analysis, 'github readme skill'),
+        }))
+        .filter((item) => item.score > 0)
         .sort((a, b) => b.score - a.score || a.repo.id - b.repo.id)
         .map((item, index) => ({ ...item, rank: index + 1 }));
       expect(ranked).toEqual(expected);
@@ -676,8 +765,8 @@ describe('vectorSearchPipeline', () => {
     const withAnalysis = rankStructuredCandidates(repos, lowConfAnalysis, 'readme');
     expect(withAnalysis).toEqual(
       repos
-        .map(repo => ({ repo, score: scoreStructuredSignals(repo, lowConfAnalysis, 'readme') }))
-        .filter(item => item.score > 0)
+        .map((repo) => ({ repo, score: scoreStructuredSignals(repo, lowConfAnalysis, 'readme') }))
+        .filter((item) => item.score > 0)
         .sort((a, b) => b.score - a.score || a.repo.id - b.repo.id)
         .map((item, index) => ({ ...item, rank: index + 1 })),
     );
@@ -685,8 +774,8 @@ describe('vectorSearchPipeline', () => {
     const withNullAnalysis = rankStructuredCandidates(repos, null, 'readme skills');
     expect(withNullAnalysis).toEqual(
       repos
-        .map(repo => ({ repo, score: scoreStructuredSignals(repo, null, 'readme skills') }))
-        .filter(item => item.score > 0)
+        .map((repo) => ({ repo, score: scoreStructuredSignals(repo, null, 'readme skills') }))
+        .filter((item) => item.score > 0)
         .sort((a, b) => b.score - a.score || a.repo.id - b.repo.id)
         .map((item, index) => ({ ...item, rank: index + 1 })),
     );

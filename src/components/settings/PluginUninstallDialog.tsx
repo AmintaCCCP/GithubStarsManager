@@ -16,7 +16,12 @@ interface PluginUninstallDialogProps {
  * 插件卸载确认弹窗：本地插件与插件市场共用。
  * 三个出口——取消、保留数据卸载、连同数据卸载。
  */
-export const PluginUninstallDialog: React.FC<PluginUninstallDialogProps> = ({ target, t, onClose, onUninstall }) => (
+export const PluginUninstallDialog: React.FC<PluginUninstallDialogProps> = ({
+  target,
+  t,
+  onClose,
+  onUninstall,
+}) => (
   <ConfirmDialog
     isOpen={target !== null}
     type="danger"

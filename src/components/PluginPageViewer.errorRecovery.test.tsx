@@ -2,14 +2,15 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getPage, requestPageCapability, getSearchEndpoint, searchWeb, confirm, getState } = vi.hoisted(() => ({
-  getPage: vi.fn(),
-  requestPageCapability: vi.fn(),
-  getSearchEndpoint: vi.fn(),
-  searchWeb: vi.fn(),
-  confirm: vi.fn(),
-  getState: vi.fn(),
-}));
+const { getPage, requestPageCapability, getSearchEndpoint, searchWeb, confirm, getState } =
+  vi.hoisted(() => ({
+    getPage: vi.fn(),
+    requestPageCapability: vi.fn(),
+    getSearchEndpoint: vi.fn(),
+    searchWeb: vi.fn(),
+    confirm: vi.fn(),
+    getState: vi.fn(),
+  }));
 
 vi.mock('../plugins/pluginClient', () => ({
   pluginClient: { getPage, requestPageCapability, getSearchEndpoint, searchWeb },

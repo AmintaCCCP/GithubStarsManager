@@ -22,7 +22,9 @@ vi.mock('../../../services/releaseSummaryCacheStorage', () => ({
 }));
 
 beforeAll(async () => {
-  const { indexedDBStorage } = await vi.importActual<typeof import('../../../services/indexedDbStorage')>('../../../services/indexedDbStorage');
+  const { indexedDBStorage } = await vi.importActual<
+    typeof import('../../../services/indexedDbStorage')
+  >('../../../services/indexedDbStorage');
   window.localStorage?.removeItem?.('github-stars-manager');
   await indexedDBStorage.removeItem('github-stars-manager');
 });
@@ -95,7 +97,11 @@ describe('useDataManagementActions release watermark resets (Issue #712)', () =>
       releases: [makeRelease(101, repo)],
       releaseSubscriptions: new Set([repo.id]),
       releaseSourceSettings: {
-        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+        enabledSourceIds: [
+          STARRED_RELEASE_SOURCE_ID,
+          WATCH_CUSTOM_RELEASE_SOURCE_ID,
+          CUSTOM_RELEASE_SOURCE_ID,
+        ],
         watchCustomReleaseRepos: [watchRepo],
         customReleaseRepos: [customRepo],
       },
@@ -116,9 +122,13 @@ describe('useDataManagementActions release watermark resets (Issue #712)', () =>
     expect(state.repositories[0].has_fetched_releases).toBe(false);
     expect(state.repositories[0].last_release_fetch_time).toBeUndefined();
     expect(state.releaseSourceSettings.watchCustomReleaseRepos[0].has_fetched_releases).toBe(false);
-    expect(state.releaseSourceSettings.watchCustomReleaseRepos[0].last_release_fetch_time).toBeUndefined();
+    expect(
+      state.releaseSourceSettings.watchCustomReleaseRepos[0].last_release_fetch_time,
+    ).toBeUndefined();
     expect(state.releaseSourceSettings.customReleaseRepos[0].has_fetched_releases).toBe(false);
-    expect(state.releaseSourceSettings.customReleaseRepos[0].last_release_fetch_time).toBeUndefined();
+    expect(
+      state.releaseSourceSettings.customReleaseRepos[0].last_release_fetch_time,
+    ).toBeUndefined();
   });
 
   it('deleteReleaseSubscriptions clears subscriptions and resets subscribed_to_releases and fetch watermarks', async () => {

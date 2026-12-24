@@ -21,7 +21,9 @@ export const useDebugActions = (): DebugActions => {
           },
           body: JSON.stringify({ enabled: false }),
         });
-      } catch { /* Backend unreachable — same silent behavior as the component */ }
+      } catch {
+        /* Backend unreachable — same silent behavior as the component */
+      }
     }
   }, []);
   return { disableBackendDebug };

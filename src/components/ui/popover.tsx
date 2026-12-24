@@ -21,21 +21,18 @@ const Popover = ({
     }
   }, [isViewActive, isControlled, uncontrolledOpen]);
 
-  const handleOpenChange = React.useCallback((nextOpen: boolean) => {
-    if (!isViewActive && nextOpen) return;
-    if (!isControlled) {
-      setUncontrolledOpen(nextOpen);
-    }
-    onOpenChange?.(nextOpen);
-  }, [isViewActive, isControlled, onOpenChange]);
-
-  return (
-    <PopoverPrimitive.Root
-      open={effectiveOpen}
-      onOpenChange={handleOpenChange}
-      {...props}
-    />
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (!isViewActive && nextOpen) return;
+      if (!isControlled) {
+        setUncontrolledOpen(nextOpen);
+      }
+      onOpenChange?.(nextOpen);
+    },
+    [isViewActive, isControlled, onOpenChange],
   );
+
+  return <PopoverPrimitive.Root open={effectiveOpen} onOpenChange={handleOpenChange} {...props} />;
 };
 Popover.displayName = PopoverPrimitive.Root.displayName;
 
@@ -57,7 +54,9 @@ const PopoverContent = ({
     isViewActiveRef.current = isViewActive;
   }, [isViewActive]);
 
-  const handleCloseAutoFocus: React.ComponentProps<typeof PopoverPrimitive.Content>['onCloseAutoFocus'] = (event) => {
+  const handleCloseAutoFocus: React.ComponentProps<
+    typeof PopoverPrimitive.Content
+  >['onCloseAutoFocus'] = (event) => {
     if (!isViewActiveRef.current) {
       event.preventDefault();
       return;

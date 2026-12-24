@@ -1,4 +1,23 @@
-const { app, BrowserWindow, Menu, Tray, clipboard, nativeImage, nativeTheme, shell, globalShortcut, ipcMain, dialog, net, protocol, safeStorage, session, screen, powerMonitor, Notification } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  Tray,
+  clipboard,
+  nativeImage,
+  nativeTheme,
+  shell,
+  globalShortcut,
+  ipcMain,
+  dialog,
+  net,
+  protocol,
+  safeStorage,
+  session,
+  screen,
+  powerMonitor,
+  Notification,
+} = require('electron');
 // Windows can leave a minimized or occluded window's compositor parked (#533).
 // A page reload keeps the same window, so it does not resume painting. This
 // must be set before ready.
@@ -42,7 +61,9 @@ function isTrustedAppUrl(rawUrl, options = {}) {
   }
 
   if (devMode) {
-    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === devOrigin;
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === devOrigin
+    );
   }
 
   if (parsed.protocol !== 'file:' || parsed.hostname !== '') return false;
@@ -98,7 +119,13 @@ const { readLocaleBundle } = require('./localeBundles');
 // X 各 handler 内注释）。
 const { fetch: undiciFetch, ProxyAgent } = require('undici');
 const { buildProxyUrl, redactProxyUrl, createProxyDispatcher } = require('./proxyDispatcher');
-const { summarizeFetchError, fetchAcrossStacks, timeoutSignalFromBudget, followRedirectsManually, toFailureResult } = require('./mainFetch');
+const {
+  summarizeFetchError,
+  fetchAcrossStacks,
+  timeoutSignalFromBudget,
+  followRedirectsManually,
+  toFailureResult,
+} = require('./mainFetch');
 // 诊断抓包装饰器：纯旁路记录（参数/响应/异常原样透传，见 netTap.js）。
 // Chromium 栈（net.fetch）由 session.webRequest 观察者零调用点覆盖
 // （官方文档：net.fetch 默认触发 webRequest handlers），不做双重包装。
@@ -141,15 +168,8 @@ const {
   getLinuxAutostartPath,
   buildLinuxDesktopEntry,
 } = require('./desktopPrefs');
-const {
-  getTrayMenuLabels,
-  normalizeLanguage,
-} = require('./trayMenuI18n');
-const {
-  saveEncryptedXAuth,
-  loadEncryptedXAuth,
-  clearEncryptedXAuth,
-} = require('./xAuthStorage');
+const { getTrayMenuLabels, normalizeLanguage } = require('./trayMenuI18n');
+const { saveEncryptedXAuth, loadEncryptedXAuth, clearEncryptedXAuth } = require('./xAuthStorage');
 const {
   scheduleMinimizeToTray,
   hideWindowToTray,
@@ -184,7 +204,9 @@ process.on('uncaughtException', (error) => {
       message: 'uncaughtException',
       data: redact.sanitizeError(error),
     });
-  } catch { /* swallow — diagnostics must not crash the crash handler */ }
+  } catch {
+    /* swallow — diagnostics must not crash the crash handler */
+  }
 });
 process.on('unhandledRejection', (reason) => {
   try {
@@ -194,7 +216,9 @@ process.on('unhandledRejection', (reason) => {
       message: 'unhandledRejection',
       data: redact.sanitizeError(reason),
     });
-  } catch { /* swallow */ }
+  } catch {
+    /* swallow */
+  }
 });
 app.on('render-process-gone', (_event, details) => {
   try {
@@ -202,9 +226,15 @@ app.on('render-process-gone', (_event, details) => {
       level: 'error',
       module: 'electron.app',
       message: `Render process gone: ${details?.reason ?? 'unknown'}`,
-      data: { reason: details?.reason, exitCode: details?.exitCode, details: redact.sanitizeForLog(details) },
+      data: {
+        reason: details?.reason,
+        exitCode: details?.exitCode,
+        details: redact.sanitizeForLog(details),
+      },
     });
-  } catch { /* swallow */ }
+  } catch {
+    /* swallow */
+  }
 });
 app.on('child-process-gone', (_event, details) => {
   try {
@@ -214,7 +244,9 @@ app.on('child-process-gone', (_event, details) => {
       message: `Child process gone: ${details?.type ?? 'unknown'} ${details?.reason ?? ''}`,
       data: { type: details?.type, reason: details?.reason, exitCode: details?.exitCode },
     });
-  } catch { /* swallow */ }
+  } catch {
+    /* swallow */
+  }
 });
 
 // `--hidden` is appended to our own Linux autostart entry so login starts in tray.
@@ -244,7 +276,9 @@ const deepLinkCoordinator = createDeepLinkCoordinator({
   onLog: (entry) => {
     try {
       diagLog.record(entry);
-    } catch { /* diagnostics must not break deep-link handling */ }
+    } catch {
+      /* diagnostics must not break deep-link handling */
+    }
   },
 });
 
@@ -252,7 +286,9 @@ const deepLinkCoordinator = createDeepLinkCoordinator({
 // instead of spawning a duplicate tray icon.
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
-protocol.registerSchemesAsPrivileged([{ scheme: PAGE_SCHEME, privileges: { standard: true, secure: true } }]);
+protocol.registerSchemesAsPrivileged([
+  { scheme: PAGE_SCHEME, privileges: { standard: true, secure: true } },
+]);
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -270,7 +306,7 @@ function createWindow() {
       allowRunningInsecureContent: false,
       // 生产环境也放开 DevTools（菜单 toggleDevTools role 可作为入口）
       devTools: true,
-      preload: path.join(__dirname, 'preload.js')
+      preload: path.join(__dirname, 'preload.js'),
     },
     icon: path.join(__dirname, '../build/icon.png'),
     titleBarStyle: 'default', // 使用默认标题栏，避免重叠问题
@@ -282,7 +318,7 @@ function createWindow() {
     frame: true, // 保持窗口框架
     backgroundColor: '#ffffff', // 设置背景色，避免白屏闪烁
     titleBarOverlay: false, // 禁用标题栏覆盖
-    trafficLightPosition: { x: 20, y: 20 } // macOS 交通灯按钮位置
+    trafficLightPosition: { x: 20, y: 20 }, // macOS 交通灯按钮位置
   });
 
   // 添加错误处理和加载事件（fallback 只尝试一次，避免 did-fail-load 死循环）
@@ -357,7 +393,9 @@ function createWindow() {
         message: String(details.message ?? '').slice(0, 2000),
         ...(Object.keys(data).length > 0 ? { data } : {}),
       });
-    } catch { /* never break the window */ }
+    } catch {
+      /* never break the window */
+    }
   });
 
   if (isDev) {
@@ -370,7 +408,7 @@ function createWindow() {
       path.join(process.resourcesPath, 'app.asar/dist/index.html'),
       path.join(process.resourcesPath, 'app/dist/index.html'),
       path.join(process.resourcesPath, 'dist/index.html'),
-      path.join(__dirname, '../build/index.html')
+      path.join(__dirname, '../build/index.html'),
     ];
 
     let indexPath = null;
@@ -389,10 +427,12 @@ function createWindow() {
     if (indexPath) {
       activeAppIndexUrl = pathToFileURL(path.resolve(indexPath)).href;
       console.log('Loading application from:', indexPath);
-      mainWindow.loadFile(indexPath).catch(error => {
+      mainWindow.loadFile(indexPath).catch((error) => {
         console.error('Failed to load file:', error);
         // 加载失败时显示错误页面
-        mainWindow.loadURL('data:text/html,<h1>Application Load Error</h1><p>Could not load the main application. Please restart the app.</p>');
+        mainWindow.loadURL(
+          'data:text/html,<h1>Application Load Error</h1><p>Could not load the main application. Please restart the app.</p>',
+        );
       });
     } else {
       console.error('Could not find index.html in any expected location');
@@ -400,7 +440,8 @@ function createWindow() {
       console.log('Current directory:', __dirname);
       console.log('Process resources path:', process.resourcesPath);
       // 显示详细的错误信息
-      const errorHtml = '<h1>Application Not Found</h1><p>Could not locate the application files.</p><p>Please reinstall the application.</p>';
+      const errorHtml =
+        '<h1>Application Not Found</h1><p>Could not locate the application files.</p><p>Please reinstall the application.</p>';
       mainWindow.loadURL('data:text/html,' + encodeURIComponent(errorHtml));
     }
   }
@@ -410,89 +451,86 @@ function createWindow() {
   });
 
   // 提供稳定的菜单与编辑快捷键（生产环境）
-  const menuTemplate = process.platform === 'darwin' ? [
-    {
-      label: app.name,
-      submenu: [
-        { role: 'about' },
-        { type: 'separator' },
-        { role: 'services' },
-        { type: 'separator' },
-        { role: 'hide' },
-        { role: 'hideOthers' },
-        { role: 'unhide' },
-        { type: 'separator' },
-        { role: 'quit' }
-      ]
-    },
-    {
-      label: 'Edit',
-      submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
-        { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' }
-      ]
-    },
-    {
-      label: 'View',
-      submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
-        { type: 'separator' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { role: 'togglefullscreen' }
-      ]
-    },
-    {
-      label: 'Window',
-      submenu: [
-        { role: 'minimize' },
-        { role: 'close' }
-      ]
-    }
-  ] : [
-    {
-      label: 'Edit',
-      submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
-        { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' }
-      ]
-    },
-    {
-      label: 'View',
-      submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
-        { type: 'separator' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { role: 'togglefullscreen' }
-      ]
-    },
-    {
-      label: 'Window',
-      submenu: [
-        { role: 'minimize' },
-        { role: 'close' }
-      ]
-    }
-  ];
+  const menuTemplate =
+    process.platform === 'darwin'
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { role: 'about' },
+              { type: 'separator' },
+              { role: 'services' },
+              { type: 'separator' },
+              { role: 'hide' },
+              { role: 'hideOthers' },
+              { role: 'unhide' },
+              { type: 'separator' },
+              { role: 'quit' },
+            ],
+          },
+          {
+            label: 'Edit',
+            submenu: [
+              { role: 'undo' },
+              { role: 'redo' },
+              { type: 'separator' },
+              { role: 'cut' },
+              { role: 'copy' },
+              { role: 'paste' },
+              { role: 'selectAll' },
+            ],
+          },
+          {
+            label: 'View',
+            submenu: [
+              { role: 'reload' },
+              { role: 'forceReload' },
+              { type: 'separator' },
+              { role: 'toggleDevTools' },
+              { type: 'separator' },
+              { role: 'resetZoom' },
+              { role: 'zoomIn' },
+              { role: 'zoomOut' },
+              { role: 'togglefullscreen' },
+            ],
+          },
+          {
+            label: 'Window',
+            submenu: [{ role: 'minimize' }, { role: 'close' }],
+          },
+        ]
+      : [
+          {
+            label: 'Edit',
+            submenu: [
+              { role: 'undo' },
+              { role: 'redo' },
+              { type: 'separator' },
+              { role: 'cut' },
+              { role: 'copy' },
+              { role: 'paste' },
+              { role: 'selectAll' },
+            ],
+          },
+          {
+            label: 'View',
+            submenu: [
+              { role: 'reload' },
+              { role: 'forceReload' },
+              { type: 'separator' },
+              { role: 'toggleDevTools' },
+              { type: 'separator' },
+              { role: 'resetZoom' },
+              { role: 'zoomIn' },
+              { role: 'zoomOut' },
+              { role: 'togglefullscreen' },
+            ],
+          },
+          {
+            label: 'Window',
+            submenu: [{ role: 'minimize' }, { role: 'close' }],
+          },
+        ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -523,8 +561,11 @@ function createWindow() {
     if (current?.startsWith(`${PAGE_SCHEME}://`)) {
       const previousPage = new URL(current);
       const nextPage = new URL(event.url);
-      if (previousPage.hostname !== nextPage.hostname ||
-        previousPage.pathname.split('/')[1] !== nextPage.pathname.split('/')[1]) event.preventDefault();
+      if (
+        previousPage.hostname !== nextPage.hostname ||
+        previousPage.pathname.split('/')[1] !== nextPage.pathname.split('/')[1]
+      )
+        event.preventDefault();
     }
   });
 
@@ -576,7 +617,7 @@ async function applyProxy(config) {
   if (proxyUrl) {
     await mainWindow.webContents.session.setProxy({
       proxyRules: proxyUrl,
-      proxyBypassRules: '<local>;localhost;127.0.0.1'
+      proxyBypassRules: '<local>;localhost;127.0.0.1',
     });
     // Never log credentials embedded in proxy URLs
     console.log('[Proxy] Applied:', redactProxyUrl(proxyUrl));
@@ -598,38 +639,43 @@ handleTrustedIpc('x-fetch-timeline', async (_event, handle) => {
   try {
     const timelineUrl = `https://x.com/${handle}`;
     const timelineHeaders = {
-      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
-      'Accept': 'text/html,application/xhtml+xml',
+      'User-Agent':
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+      Accept: 'text/html,application/xhtml+xml',
       'Accept-Language': 'en-US,en;q=0.9',
     };
-    const { response } = await fetchAcrossStacks([
-      // 首选 Node 栈：无应用代理时用内置 fetch——x.com 边缘 WAF 按 TLS 指纹
-      // 放行内置 undici（#356 起长期可用）却 403 npm undici@8（HTML 挑战页，
-      // 实测）；配置应用代理时内置 fetch 无法接收 undici@8 的 ProxyAgent
-      // （handler 协议不兼容），只能用同版本 undici fetch
-      {
-        name: 'undici',
-        run: async ({ remainingMs }) => {
-          const dispatcher = getFetchDispatcher();
-          const fetchImpl = dispatcher ? undiciFetchTapped : builtinFetchTapped;
-          return fetchImpl(timelineUrl, {
-            headers: timelineHeaders,
-            signal: timeoutSignalFromBudget(remainingMs, 20_000),
-            ...(dispatcher ? { dispatcher } : {}),
-          });
+    const { response } = await fetchAcrossStacks(
+      [
+        // 首选 Node 栈：无应用代理时用内置 fetch——x.com 边缘 WAF 按 TLS 指纹
+        // 放行内置 undici（#356 起长期可用）却 403 npm undici@8（HTML 挑战页，
+        // 实测）；配置应用代理时内置 fetch 无法接收 undici@8 的 ProxyAgent
+        // （handler 协议不兼容），只能用同版本 undici fetch
+        {
+          name: 'undici',
+          run: async ({ remainingMs }) => {
+            const dispatcher = getFetchDispatcher();
+            const fetchImpl = dispatcher ? undiciFetchTapped : builtinFetchTapped;
+            return fetchImpl(timelineUrl, {
+              headers: timelineHeaders,
+              signal: timeoutSignalFromBudget(remainingMs, 20_000),
+              ...(dispatcher ? { dispatcher } : {}),
+            });
+          },
+          // 边缘按指纹 403/429 时该栈视为未命中，让位给 Chromium 栈
+          onResponseRetryable: (response) => response.status === 403 || response.status === 429,
         },
-        // 边缘按指纹 403/429 时该栈视为未命中，让位给 Chromium 栈
-        onResponseRetryable: (response) => response.status === 403 || response.status === 429,
-      },
-      // 回退 Chromium 栈：跟随 session 代理（含“系统代理”），并使用系统证书库
-      {
-        name: 'chromium',
-        run: ({ remainingMs }) => net.fetch(timelineUrl, {
-          headers: timelineHeaders,
-          signal: timeoutSignalFromBudget(remainingMs, 20_000),
-        }),
-      },
-    ], { totalTimeoutMs: 20_000 });
+        // 回退 Chromium 栈：跟随 session 代理（含“系统代理”），并使用系统证书库
+        {
+          name: 'chromium',
+          run: ({ remainingMs }) =>
+            net.fetch(timelineUrl, {
+              headers: timelineHeaders,
+              signal: timeoutSignalFromBudget(remainingMs, 20_000),
+            }),
+        },
+      ],
+      { totalTimeoutMs: 20_000 },
+    );
     if (!response.ok) {
       return { success: false, error: `x.com responded ${response.status}` };
     }
@@ -646,40 +692,49 @@ handleTrustedIpc('telegram-fetch-channel', async (_event, channel, before) => {
   if (typeof channel !== 'string' || !/^[A-Za-z0-9_]{3,64}$/.test(channel)) {
     return { success: false, error: 'invalid channel' };
   }
-  if (before !== undefined && before !== null && before !== '' &&
-      (typeof before !== 'string' || !/^\d{1,20}$/.test(before))) {
+  if (
+    before !== undefined &&
+    before !== null &&
+    before !== '' &&
+    (typeof before !== 'string' || !/^\d{1,20}$/.test(before))
+  ) {
     return { success: false, error: 'invalid before cursor' };
   }
   try {
     const suffix = before ? `?before=${before}` : '';
     const telegramUrl = `https://t.me/s/${channel}${suffix}`;
     const telegramHeaders = {
-      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
-      'Accept': 'text/html,application/xhtml+xml',
+      'User-Agent':
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+      Accept: 'text/html,application/xhtml+xml',
       'Accept-Language': 'en-US,en;q=0.9',
     };
-    const { response } = await fetchAcrossStacks([
-      // 首选 Chromium 栈：跟随 session 代理（含应用内代理与“系统代理”模式）
-      {
-        name: 'chromium',
-        run: ({ remainingMs }) => net.fetch(telegramUrl, {
-          headers: telegramHeaders,
-          signal: timeoutSignalFromBudget(remainingMs, 20_000),
-        }),
-      },
-      // 回退 undici：跟随应用内代理/环境变量代理（Chromium 栈整体不可用时兜底）
-      {
-        name: 'undici',
-        run: async ({ remainingMs }) => {
-          const dispatcher = getFetchDispatcher();
-          return undiciFetchTapped(telegramUrl, {
-            headers: telegramHeaders,
-            signal: timeoutSignalFromBudget(remainingMs, 20_000),
-            ...(dispatcher ? { dispatcher } : {}),
-          });
+    const { response } = await fetchAcrossStacks(
+      [
+        // 首选 Chromium 栈：跟随 session 代理（含应用内代理与“系统代理”模式）
+        {
+          name: 'chromium',
+          run: ({ remainingMs }) =>
+            net.fetch(telegramUrl, {
+              headers: telegramHeaders,
+              signal: timeoutSignalFromBudget(remainingMs, 20_000),
+            }),
         },
-      },
-    ], { totalTimeoutMs: 20_000 });
+        // 回退 undici：跟随应用内代理/环境变量代理（Chromium 栈整体不可用时兜底）
+        {
+          name: 'undici',
+          run: async ({ remainingMs }) => {
+            const dispatcher = getFetchDispatcher();
+            return undiciFetchTapped(telegramUrl, {
+              headers: telegramHeaders,
+              signal: timeoutSignalFromBudget(remainingMs, 20_000),
+              ...(dispatcher ? { dispatcher } : {}),
+            });
+          },
+        },
+      ],
+      { totalTimeoutMs: 20_000 },
+    );
     if (!response.ok) {
       return { success: false, error: `t.me responded ${response.status}` };
     }
@@ -699,8 +754,19 @@ handleTrustedIpc('telegram-fetch-channel', async (_event, channel, before) => {
 // 系统钥匙串、自签名证书已被系统信任等）的大量场景可由此成功。
 // 主机不设白名单：WebDAV 普遍部署在用户自有的云盘或局域网 NAS 上。
 const WEBDAV_ALLOWED_METHODS = new Set([
-  'GET', 'HEAD', 'PUT', 'POST', 'DELETE', 'OPTIONS',
-  'PROPFIND', 'PROPPATCH', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK',
+  'GET',
+  'HEAD',
+  'PUT',
+  'POST',
+  'DELETE',
+  'OPTIONS',
+  'PROPFIND',
+  'PROPPATCH',
+  'MKCOL',
+  'COPY',
+  'MOVE',
+  'LOCK',
+  'UNLOCK',
 ]);
 handleTrustedIpc('webdav-request', async (_event, params) => {
   const { url, method, headers, body, timeoutMs } = params ?? {};
@@ -753,18 +819,18 @@ handleTrustedIpc('webdav-request', async (_event, params) => {
     // 携带 Basic 凭据的 DAV 请求必须手动跟随跳转，跨源时剥离凭据头
     {
       name: 'chromium',
-      run: ({ remainingMs }) => followRedirectsManually(net.fetch, parsed.toString(), {
-        method: upperMethod,
-        headers: safeHeaders,
-        ...(hasBody ? { body } : {}),
-        signal: timeoutSignalFromBudget(remainingMs, timeout),
-      }),
+      run: ({ remainingMs }) =>
+        followRedirectsManually(net.fetch, parsed.toString(), {
+          method: upperMethod,
+          headers: safeHeaders,
+          ...(hasBody ? { body } : {}),
+          signal: timeoutSignalFromBudget(remainingMs, timeout),
+        }),
     },
   ];
   // LOCK/POST 非幂等：网络层失败时跨栈重放可能产生重复锁/重复提交，只用单栈
-  const eligibleStacks = upperMethod === 'LOCK' || upperMethod === 'POST'
-    ? stacks.slice(0, 1)
-    : stacks;
+  const eligibleStacks =
+    upperMethod === 'LOCK' || upperMethod === 'POST' ? stacks.slice(0, 1) : stacks;
   try {
     const { response } = await fetchAcrossStacks(eligibleStacks, { totalTimeoutMs: timeout });
     const text = await response.text();
@@ -793,15 +859,19 @@ handleTrustedIpc('webdav-request', async (_event, params) => {
 // token 的激活端点在 api.x.com，不做指纹拦截，undici（跟随应用代理）优先。
 // guest 拿不到登录态首页，queryId 提取入口 x.com/home 改用公开落地页。
 const X_HOME_URL = 'https://x.com/home';
-const X_MAIN_JS_PATTERN = /^https:\/\/abs\.twimg\.com\/responsive-web\/client-web\/main\.[a-zA-Z0-9_-]+\.js$/;
-const X_GRAPHQL_API_PATTERN = /^https:\/\/x\.com\/i\/api\/graphql\/[A-Za-z0-9_-]+\/(UserTweets|UserByScreenName)(\?.*)?$/;
+const X_MAIN_JS_PATTERN =
+  /^https:\/\/abs\.twimg\.com\/responsive-web\/client-web\/main\.[a-zA-Z0-9_-]+\.js$/;
+const X_GRAPHQL_API_PATTERN =
+  /^https:\/\/x\.com\/i\/api\/graphql\/[A-Za-z0-9_-]+\/(UserTweets|UserByScreenName)(\?.*)?$/;
 const isAllowedXProxyUrl = (url) =>
   url === X_HOME_URL || X_MAIN_JS_PATTERN.test(url) || X_GRAPHQL_API_PATTERN.test(url);
 const X_COOKIE_VALUE_PATTERN = /^[\w%+/=.~-]+$/;
-const X_BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+const X_BROWSER_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 // x.com 公共 Web 客户端 Bearer（public-by-design）：随 x.com 前端 JS 分发给
 // 所有访客、浏览器请求 x.com 一律携带的公开常量，非用户凭据、无特权访问，
 // GitGuardian 的通用高熵检测对它属误报。
+// prettier-ignore
 const X_BEARER_TOKEN = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
 const X_GUEST_ACTIVATE_URL = 'https://api.x.com/1.1/guest/activate.json';
 /** guest token 进程内缓存：激活端点有频控，跨请求复用；403/401 时强制刷新 */
@@ -810,31 +880,35 @@ let xGuestToken = null;
 async function fetchXGuestToken() {
   const activateHeaders = {
     'User-Agent': X_BROWSER_UA,
-    'Authorization': `Bearer ${X_BEARER_TOKEN}`,
+    Authorization: `Bearer ${X_BEARER_TOKEN}`,
   };
-  const { response } = await fetchAcrossStacks([
-    {
-      name: 'undici',
-      run: async ({ remainingMs }) => {
-        const dispatcher = getFetchDispatcher();
-        const fetchImpl = dispatcher ? undiciFetchTapped : builtinFetchTapped;
-        return fetchImpl(X_GUEST_ACTIVATE_URL, {
-          method: 'POST',
-          headers: activateHeaders,
-          signal: timeoutSignalFromBudget(remainingMs, 15_000),
-          ...(dispatcher ? { dispatcher } : {}),
-        });
+  const { response } = await fetchAcrossStacks(
+    [
+      {
+        name: 'undici',
+        run: async ({ remainingMs }) => {
+          const dispatcher = getFetchDispatcher();
+          const fetchImpl = dispatcher ? undiciFetchTapped : builtinFetchTapped;
+          return fetchImpl(X_GUEST_ACTIVATE_URL, {
+            method: 'POST',
+            headers: activateHeaders,
+            signal: timeoutSignalFromBudget(remainingMs, 15_000),
+            ...(dispatcher ? { dispatcher } : {}),
+          });
+        },
       },
-    },
-    {
-      name: 'chromium',
-      run: ({ remainingMs }) => net.fetch(X_GUEST_ACTIVATE_URL, {
-        method: 'POST',
-        headers: activateHeaders,
-        signal: timeoutSignalFromBudget(remainingMs, 15_000),
-      }),
-    },
-  ], { totalTimeoutMs: 15_000 });
+      {
+        name: 'chromium',
+        run: ({ remainingMs }) =>
+          net.fetch(X_GUEST_ACTIVATE_URL, {
+            method: 'POST',
+            headers: activateHeaders,
+            signal: timeoutSignalFromBudget(remainingMs, 15_000),
+          }),
+      },
+    ],
+    { totalTimeoutMs: 15_000 },
+  );
   if (!response.ok) {
     throw new Error(`x.com guest token activate failed (${response.status})`);
   }
@@ -855,9 +929,26 @@ handleTrustedIpc('x-fetch-graphql', async (_event, url, auth) => {
   if (typeof url !== 'string' || !isAllowedXProxyUrl(url)) {
     return { success: false, error: 'invalid url' };
   }
-  const authToken = typeof auth?.authToken === 'string' ? auth.authToken.trim().replace(/^["']|["']$/g, '').trim() : '';
-  const ct0 = typeof auth?.ct0 === 'string' ? auth.ct0.trim().replace(/^["']|["']$/g, '').trim() : '';
-  const hasCookieAuth = !!(authToken && ct0 && X_COOKIE_VALUE_PATTERN.test(authToken) && X_COOKIE_VALUE_PATTERN.test(ct0));
+  const authToken =
+    typeof auth?.authToken === 'string'
+      ? auth.authToken
+          .trim()
+          .replace(/^["']|["']$/g, '')
+          .trim()
+      : '';
+  const ct0 =
+    typeof auth?.ct0 === 'string'
+      ? auth.ct0
+          .trim()
+          .replace(/^["']|["']$/g, '')
+          .trim()
+      : '';
+  const hasCookieAuth = !!(
+    authToken &&
+    ct0 &&
+    X_COOKIE_VALUE_PATTERN.test(authToken) &&
+    X_COOKIE_VALUE_PATTERN.test(ct0)
+  );
   // 显式携带 Cookie 但格式非法：调用方指定了鉴权路径，直接拒绝而非静默降级 guest
   if (auth && !hasCookieAuth) {
     return { success: false, error: 'invalid auth cookies' };
@@ -870,17 +961,19 @@ handleTrustedIpc('x-fetch-graphql', async (_event, url, auth) => {
       const headers = isApiCall
         ? {
             'User-Agent': X_BROWSER_UA,
-            'Accept': '*/*',
-            'Authorization': `Bearer ${X_BEARER_TOKEN}`,
+            Accept: '*/*',
+            Authorization: `Bearer ${X_BEARER_TOKEN}`,
             'X-CSRF-Token': ct0,
             'X-Twitter-Auth-Type': 'OAuth2Session',
             'X-Twitter-Active-User': 'yes',
-            'Cookie': `auth_token=${authToken}; ct0=${ct0}`,
+            Cookie: `auth_token=${authToken}; ct0=${ct0}`,
           }
         : {
             'User-Agent': X_BROWSER_UA,
-            'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
-            ...(url.startsWith('https://x.com/') ? { 'Cookie': `auth_token=${authToken}; ct0=${ct0}` } : {}),
+            Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
+            ...(url.startsWith('https://x.com/')
+              ? { Cookie: `auth_token=${authToken}; ct0=${ct0}` }
+              : {}),
           };
       // redirect: 'error' — 拒绝跨域（及一切）重定向，避免 Cookie 被转到允许域名之外
       const dispatcher = getFetchDispatcher();
@@ -912,14 +1005,14 @@ handleTrustedIpc('x-fetch-graphql', async (_event, url, auth) => {
       const headers = isApiCall
         ? {
             'User-Agent': X_BROWSER_UA,
-            'Accept': '*/*',
-            'Authorization': `Bearer ${X_BEARER_TOKEN}`,
+            Accept: '*/*',
+            Authorization: `Bearer ${X_BEARER_TOKEN}`,
             'x-guest-token': await getXGuestToken(attempt > 0),
             'X-Twitter-Active-User': 'yes',
           }
         : {
             'User-Agent': X_BROWSER_UA,
-            'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
+            Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
           };
       const response = await net.fetch(targetUrl, {
         headers,
@@ -946,17 +1039,37 @@ handleTrustedIpc('x-fetch-graphql', async (_event, url, auth) => {
 handleTrustedIpc('x-auth:save', async (_event, auth, profileId) => {
   if (auth === null || auth === undefined) {
     console.log('[x-auth:save] clearing (null payload)');
-    return saveEncryptedXAuth({ fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage }, null, profileId);
+    return saveEncryptedXAuth(
+      { fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage },
+      null,
+      profileId,
+    );
   }
   if (typeof auth !== 'object' || Array.isArray(auth)) {
     console.warn('[x-auth:save] rejected: invalid auth payload type');
     return { success: false, error: 'invalid auth payload' };
   }
-  const authToken = typeof auth.authToken === 'string' ? auth.authToken.trim().replace(/^["']|["']$/g, '').trim() : '';
-  const ct0 = typeof auth.ct0 === 'string' ? auth.ct0.trim().replace(/^["']|["']$/g, '').trim() : '';
+  const authToken =
+    typeof auth.authToken === 'string'
+      ? auth.authToken
+          .trim()
+          .replace(/^["']|["']$/g, '')
+          .trim()
+      : '';
+  const ct0 =
+    typeof auth.ct0 === 'string'
+      ? auth.ct0
+          .trim()
+          .replace(/^["']|["']$/g, '')
+          .trim()
+      : '';
   if (!authToken && !ct0) {
     console.log('[x-auth:save] clearing (empty tokens)');
-    return saveEncryptedXAuth({ fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage }, null, profileId);
+    return saveEncryptedXAuth(
+      { fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage },
+      null,
+      profileId,
+    );
   }
   if (
     !authToken ||
@@ -966,22 +1079,35 @@ handleTrustedIpc('x-auth:save', async (_event, auth, profileId) => {
     !X_COOKIE_VALUE_PATTERN.test(authToken) ||
     !X_COOKIE_VALUE_PATTERN.test(ct0)
   ) {
-    console.warn('[x-auth:save] rejected: invalid auth cookies', { authTokenLen: authToken.length, ct0Len: ct0.length });
+    console.warn('[x-auth:save] rejected: invalid auth cookies', {
+      authTokenLen: authToken.length,
+      ct0Len: ct0.length,
+    });
     return { success: false, error: 'invalid auth cookies' };
   }
-  const result = saveEncryptedXAuth({ fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage }, { authToken, ct0 }, profileId);
+  const result = saveEncryptedXAuth(
+    { fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage },
+    { authToken, ct0 },
+    profileId,
+  );
   console.log('[x-auth:save] result:', result.success ? 'OK' : `FAIL: ${result.error}`);
   return result;
 });
 
 handleTrustedIpc('x-auth:get', async (_event, profileId) => {
-  const result = loadEncryptedXAuth({ fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage }, profileId);
+  const result = loadEncryptedXAuth(
+    { fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage },
+    profileId,
+  );
   console.log('[x-auth:get] result:', result ? 'found credentials' : 'no credentials on disk');
   return result;
 });
 
 handleTrustedIpc('x-auth:clear', async (_event, profileId) => {
-  const result = clearEncryptedXAuth({ fs, pathModule: path, userDataPath: app.getPath('userData') }, profileId);
+  const result = clearEncryptedXAuth(
+    { fs, pathModule: path, userDataPath: app.getPath('userData') },
+    profileId,
+  );
   console.log('[x-auth:clear] result:', result.success ? 'OK' : `FAIL: ${result.error}`);
   return result;
 });
@@ -994,14 +1120,18 @@ handleTrustedIpc('set-proxy', async (event, config) => {
 
 handleTrustedIpc('test-proxy', async (event, config) => {
   const net = require('node:net');
-  const connectToProxy = () => new Promise((resolve, reject) => {
-    const socket = new net.Socket();
-    socket.setTimeout(5000);
-    socket.on('connect', () => resolve(socket));
-    socket.on('timeout', () => { socket.destroy(); reject(new Error('Connection timeout')); });
-    socket.on('error', (err) => reject(err));
-    socket.connect(config.port, config.host);
-  });
+  const connectToProxy = () =>
+    new Promise((resolve, reject) => {
+      const socket = new net.Socket();
+      socket.setTimeout(5000);
+      socket.on('connect', () => resolve(socket));
+      socket.on('timeout', () => {
+        socket.destroy();
+        reject(new Error('Connection timeout'));
+      });
+      socket.on('error', (err) => reject(err));
+      socket.connect(config.port, config.host);
+    });
   try {
     if (config.type === 'socks5') {
       const socket = await connectToProxy();
@@ -1018,57 +1148,88 @@ handleTrustedIpc('test-proxy', async (event, config) => {
           if (step === 0) {
             if (buffered.length < 2) return;
             const data = buffered;
-            if (data[0] !== 0x05) { socket.destroy(); resolve({ success: false, error: 'Invalid SOCKS5 version' }); return; }
-            if (data[1] === 0xFF) { socket.destroy(); resolve({ success: false, error: 'No acceptable auth method' }); return; }
+            if (data[0] !== 0x05) {
+              socket.destroy();
+              resolve({ success: false, error: 'Invalid SOCKS5 version' });
+              return;
+            }
+            if (data[1] === 0xff) {
+              socket.destroy();
+              resolve({ success: false, error: 'No acceptable auth method' });
+              return;
+            }
             if (data[1] === 0x02 && config.username && config.password) {
               step = 1;
               buffered = Buffer.alloc(0);
               const userBuf = Buffer.from(config.username, 'utf8');
               const passBuf = Buffer.from(config.password, 'utf8');
               const authReq = Buffer.alloc(3 + userBuf.length + passBuf.length);
-              authReq[0] = 0x01; authReq[1] = userBuf.length;
+              authReq[0] = 0x01;
+              authReq[1] = userBuf.length;
               userBuf.copy(authReq, 2);
               authReq[2 + userBuf.length] = passBuf.length;
               passBuf.copy(authReq, 3 + userBuf.length);
               socket.write(authReq);
-            } else { socket.destroy(); resolve({ success: true }); }
+            } else {
+              socket.destroy();
+              resolve({ success: true });
+            }
           } else if (step === 1) {
             if (buffered.length < 2) return;
             const data = buffered;
             socket.destroy();
-            resolve(data[0] === 0x01 && data[1] === 0x00
-              ? { success: true }
-              : { success: false, error: 'SOCKS5 authentication failed' });
+            resolve(
+              data[0] === 0x01 && data[1] === 0x00
+                ? { success: true }
+                : { success: false, error: 'SOCKS5 authentication failed' },
+            );
           }
         });
-        socket.on('timeout', () => { socket.destroy(); resolve({ success: false, error: 'SOCKS5 handshake timeout' }); });
+        socket.on('timeout', () => {
+          socket.destroy();
+          resolve({ success: false, error: 'SOCKS5 handshake timeout' });
+        });
         socket.on('error', (err) => resolve({ success: false, error: err.message }));
       });
     } else {
       const socket = await connectToProxy();
       return await new Promise((resolve) => {
         socket.setTimeout(5000);
-        const authHeader = config.username && config.password
-          ? 'Proxy-Authorization: Basic ' + Buffer.from(config.username + ':' + config.password).toString('base64') + '\r\n'
-          : '';
-        socket.write('CONNECT httpbin.org:443 HTTP/1.1\r\nHost: httpbin.org:443\r\n' + authHeader + '\r\n');
+        const authHeader =
+          config.username && config.password
+            ? 'Proxy-Authorization: Basic ' +
+              Buffer.from(config.username + ':' + config.password).toString('base64') +
+              '\r\n'
+            : '';
+        socket.write(
+          'CONNECT httpbin.org:443 HTTP/1.1\r\nHost: httpbin.org:443\r\n' + authHeader + '\r\n',
+        );
         let responseData = '';
         socket.on('data', (data) => {
           responseData += data.toString();
           if (responseData.includes('\r\n\r\n')) {
             socket.destroy();
             if (responseData.includes('200')) resolve({ success: true });
-            else if (responseData.includes('407')) resolve({ success: false, error: 'Proxy authentication required' });
-            else resolve({ success: false, error: 'Proxy rejected: ' + (responseData.split('\r\n')[0] || 'Unknown') });
+            else if (responseData.includes('407'))
+              resolve({ success: false, error: 'Proxy authentication required' });
+            else
+              resolve({
+                success: false,
+                error: 'Proxy rejected: ' + (responseData.split('\r\n')[0] || 'Unknown'),
+              });
           }
         });
-        socket.on('timeout', () => { socket.destroy(); resolve({ success: false, error: 'HTTP proxy handshake timeout' }); });
+        socket.on('timeout', () => {
+          socket.destroy();
+          resolve({ success: false, error: 'HTTP proxy handshake timeout' });
+        });
         socket.on('error', (err) => resolve({ success: false, error: err.message }));
       });
     }
-  } catch (e) { return { success: false, error: e.message }; }
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
 });
-
 
 // ── Desktop prefs: auto-launch + tray behavior (#345) ──
 // Defaults: autoLaunch OFF, closeToTray/minimizeToTray ON (see desktopPrefs.js).
@@ -1122,10 +1283,7 @@ async function applyAutoLaunch(enabled) {
       const autostartPath = getLinuxAutostartPath({ homeDir: os.homedir(), pathModule: path });
       if (enabled) {
         fs.mkdirSync(path.dirname(autostartPath), { recursive: true });
-        fs.writeFileSync(
-          autostartPath,
-          buildLinuxDesktopEntry({ execPath: process.execPath }),
-        );
+        fs.writeFileSync(autostartPath, buildLinuxDesktopEntry({ execPath: process.execPath }));
       } else if (fs.existsSync(autostartPath)) {
         fs.unlinkSync(autostartPath);
       }
@@ -1149,7 +1307,13 @@ function resolveTrayIcon() {
   if (process.platform === 'darwin') {
     candidates.push(path.join(__dirname, 'assets', 'trayTemplate.png'));
   } else {
-    candidates.push(path.join(__dirname, 'assets', nativeTheme.shouldUseDarkColors ? 'tray-white.png' : 'tray-black.png'));
+    candidates.push(
+      path.join(
+        __dirname,
+        'assets',
+        nativeTheme.shouldUseDarkColors ? 'tray-white.png' : 'tray-black.png',
+      ),
+    );
   }
   candidates.push(
     path.join(__dirname, 'assets', 'tray-32.png'),
@@ -1201,7 +1365,9 @@ function scheduleWindowPaintProbe(reason) {
       record: (entry) => {
         try {
           diagLog.record(entry);
-        } catch { /* diagnostics must not break recovery */ }
+        } catch {
+          /* diagnostics must not break recovery */
+        }
       },
     });
   }, 200);
@@ -1364,12 +1530,13 @@ handleTrustedIpc('deep-link:consumePending', () => deepLinkCoordinator.consumePe
 handleTrustedIpc('deep-link:notifyResult', (_event, payload) => {
   try {
     const windowVisibleAndFocused = Boolean(
-      mainWindow &&
-      !mainWindow.isDestroyed() &&
-      mainWindow.isVisible() &&
-      mainWindow.isFocused(),
+      mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused(),
     );
-    if (windowVisibleAndFocused || typeof Notification?.isSupported !== 'function' || !Notification.isSupported()) {
+    if (
+      windowVisibleAndFocused ||
+      typeof Notification?.isSupported !== 'function' ||
+      !Notification.isSupported()
+    ) {
       return { success: true };
     }
     const rawTitle = typeof payload?.title === 'string' ? payload.title : '';
@@ -1377,10 +1544,17 @@ handleTrustedIpc('deep-link:notifyResult', (_event, payload) => {
     if (!rawTitle.trim() && !rawBody.trim()) {
       return { success: true };
     }
-    // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters from notification text
-    const title = rawTitle.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 120) || 'GitHub Stars Manager';
-    // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters from notification text
-    const body = rawBody.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 300);
+    const title =
+      rawTitle
+        // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters from notification text
+        .replace(/[\x00-\x1f\x7f]/g, ' ')
+        .trim()
+        .slice(0, 120) || 'GitHub Stars Manager';
+    const body = rawBody
+      // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters from notification text
+      .replace(/[\x00-\x1f\x7f]/g, ' ')
+      .trim()
+      .slice(0, 300);
     const notification = new Notification({ title, body });
     notification.on('click', () => {
       restoreMainWindow();
@@ -1395,11 +1569,12 @@ handleTrustedIpc('deep-link:notifyResult', (_event, payload) => {
         message: 'Failed to display deep-link notification',
         data: { error: error instanceof Error ? error.message : String(error) },
       });
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return { success: true };
   }
 });
-
 
 // ── MCP local server (read-only tools for agents) ──
 let mcpConfig = {
@@ -1469,7 +1644,9 @@ const pluginHostOperations = {
   // bridge 与 capabilityRouter 已各复核过一次，这里再做最后一道防御性校验。
   async openExternal({ url }) {
     if (!isOpenExternalUrlAllowed(url)) {
-      throw Object.assign(new Error('Open-external URL is invalid'), { code: 'PLUGIN_PAGE_REQUEST_INVALID' });
+      throw Object.assign(new Error('Open-external URL is invalid'), {
+        code: 'PLUGIN_PAGE_REQUEST_INVALID',
+      });
     }
     await shell.openExternal(url);
     return null;
@@ -1477,7 +1654,9 @@ const pluginHostOperations = {
   clipboardWriteImage({ buffer }) {
     const image = nativeImage.createFromBuffer(buffer);
     if (image.isEmpty()) {
-      throw Object.assign(new Error('Clipboard image payload is invalid'), { code: 'PLUGIN_CLIPBOARD_IMAGE_INVALID' });
+      throw Object.assign(new Error('Clipboard image payload is invalid'), {
+        code: 'PLUGIN_CLIPBOARD_IMAGE_INVALID',
+      });
     }
     clipboard.writeImage(image);
     return null;
@@ -1485,7 +1664,8 @@ const pluginHostOperations = {
   async saveFile({ fileName, buffer }) {
     // 插件只提供建议名：去掉路径分隔与控制字符，扩展名缺失时补 .png。
     // 最终落盘位置仍由用户在原生对话框中确认，与 Release Asset 下载一致。
-    const suggested = path.basename(typeof fileName === 'string' ? fileName : '')
+    const suggested = path
+      .basename(typeof fileName === 'string' ? fileName : '')
       // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters from filenames
       .replace(/[\x00-\x1f<>:"/\\|?*]/g, '_');
     const safeName = suggested && suggested !== '.' ? suggested : 'plugin-export';
@@ -1532,17 +1712,18 @@ handleTrustedIpc('plugins:installFromDirectory', async () => {
     title: 'Select plugin directory',
     properties: ['openDirectory'],
   });
-  if (selection.canceled || selection.filePaths.length !== 1) return { success: false, canceled: true };
+  if (selection.canceled || selection.filePaths.length !== 1)
+    return { success: false, canceled: true };
   return getPluginManager().installFromDirectory(selection.filePaths[0]);
 });
 handleTrustedIpc('plugins:enable', async (_event, pluginId, grantedPermissions) =>
-  getPluginManager().enable(pluginId, grantedPermissions)
+  getPluginManager().enable(pluginId, grantedPermissions),
 );
 handleTrustedIpc('plugins:disable', async (_event, pluginId) =>
-  getPluginManager().disable(pluginId)
+  getPluginManager().disable(pluginId),
 );
 handleTrustedIpc('plugins:uninstall', async (_event, pluginId, removePluginData) =>
-  getPluginManager().uninstall(pluginId, removePluginData)
+  getPluginManager().uninstall(pluginId, removePluginData),
 );
 handleTrustedIpc('plugins:runAction', async (_event, request) => {
   const operation = await getPluginManager().runAction(request);
@@ -1565,19 +1746,19 @@ handleTrustedIpc('plugins:runAction', async (_event, request) => {
   return operation;
 });
 handleTrustedIpc('plugins:runProcessor', async (_event, request) =>
-  getPluginManager().runProcessor(request)
+  getPluginManager().runProcessor(request),
 );
 handleTrustedIpc('plugins:pushSnapshot', async (_event, snapshot) =>
-  getPluginManager().updateSnapshot(snapshot)
+  getPluginManager().updateSnapshot(snapshot),
 );
 handleTrustedIpc('plugins:runReleaseProcessor', async (_event, request) =>
-  getPluginManager().runReleaseProcessor(request)
+  getPluginManager().runReleaseProcessor(request),
 );
 handleTrustedIpc('plugins:downloadReleaseAsset', async (_event, request) => {
   const resolved = getPluginManager().getDownloadAsset(
     request?.pluginId,
     request?.releaseId,
-    request?.assetId
+    request?.assetId,
   );
   if (!resolved.success) return resolved;
   return downloadReleaseAsset({
@@ -1589,39 +1770,49 @@ handleTrustedIpc('plugins:downloadReleaseAsset', async (_event, request) => {
 });
 // 社区插件注册表（开发守则 §17）：主进程取回并逐条校验，渲染进程只拿到校验过的结构。
 // 这里不下载任何插件包，也不做任何安装动作。
-handleTrustedIpc('plugins:loadRegistry', async () => loadPluginRegistry({
-  fetchImpl: (url, options) => net.fetch(url, options),
-}));
+handleTrustedIpc('plugins:loadRegistry', async () =>
+  loadPluginRegistry({
+    fetchImpl: (url, options) => net.fetch(url, options),
+  }),
+);
 // 插件市场（自助插件源）：源的增删改查与遍历、从源安装/更新插件。
 // 安装动作下载的是整个插件目录，复用 pluginManager 的校验与落位，不在渲染进程沾手文件。
 handleTrustedIpc('plugins:marketplace:getState', async () => getPluginMarketplace().getState());
 handleTrustedIpc('plugins:marketplace:addSource', async (_event, input) =>
-  getPluginMarketplace().addSource(input)
+  getPluginMarketplace().addSource(input),
 );
 handleTrustedIpc('plugins:marketplace:updateSource', async (_event, input) =>
-  getPluginMarketplace().updateSource(input)
+  getPluginMarketplace().updateSource(input),
 );
 handleTrustedIpc('plugins:marketplace:removeSource', async (_event, input) =>
-  getPluginMarketplace().removeSource(input)
+  getPluginMarketplace().removeSource(input),
 );
 handleTrustedIpc('plugins:marketplace:refresh', async (_event, options) =>
-  getPluginMarketplace().refresh(options)
+  getPluginMarketplace().refresh(options),
 );
 handleTrustedIpc('plugins:marketplace:install', async (_event, request) =>
-  getPluginMarketplace().install(request)
+  getPluginMarketplace().install(request),
 );
 handleTrustedIpc('plugins:runExporter', async (_event, request) =>
-  getPluginManager().runExporter(request)
+  getPluginManager().runExporter(request),
 );
 function isMainPluginFrame(event) {
   return isTrustedIpcSender(event);
 }
 ipcMain.handle('plugins:getPage', async (event, pluginId, pageId) => {
-  if (!isMainPluginFrame(event)) return { success: false, error: { code: 'PLUGIN_IPC_DENIED', message: 'Plugin IPC requires the main frame' } };
+  if (!isMainPluginFrame(event))
+    return {
+      success: false,
+      error: { code: 'PLUGIN_IPC_DENIED', message: 'Plugin IPC requires the main frame' },
+    };
   return getPluginManager().getPage(pluginId, pageId);
 });
 ipcMain.handle('plugins:requestPageCapability', async (event, request) => {
-  if (!isMainPluginFrame(event)) return { success: false, error: { code: 'PLUGIN_IPC_DENIED', message: 'Plugin IPC requires the main frame' } };
+  if (!isMainPluginFrame(event))
+    return {
+      success: false,
+      error: { code: 'PLUGIN_IPC_DENIED', message: 'Plugin IPC requires the main frame' },
+    };
   return getPluginManager().requestPageCapability(request);
 });
 ipcMain.handle('plugins:getSearchEndpoint', async (event) => {
@@ -1629,11 +1820,19 @@ ipcMain.handle('plugins:getSearchEndpoint', async (event) => {
   return getPluginManager().getSearchEndpoint();
 });
 ipcMain.handle('plugins:configureWebSearch', async (event, endpoint) => {
-  if (!isMainPluginFrame(event)) return { success: false, error: { code: 'PLUGIN_IPC_DENIED', message: 'Plugin IPC requires the main frame' } };
+  if (!isMainPluginFrame(event))
+    return {
+      success: false,
+      error: { code: 'PLUGIN_IPC_DENIED', message: 'Plugin IPC requires the main frame' },
+    };
   return getPluginManager().configureWebSearch(endpoint);
 });
 ipcMain.handle('plugins:searchWeb', async (event, request) => {
-  if (!isMainPluginFrame(event)) return { success: false, error: { code: 'PLUGIN_IPC_DENIED', message: 'Plugin IPC requires the main frame' } };
+  if (!isMainPluginFrame(event))
+    return {
+      success: false,
+      error: { code: 'PLUGIN_IPC_DENIED', message: 'Plugin IPC requires the main frame' },
+    };
   return getPluginManager().searchWeb(request);
 });
 
@@ -1664,7 +1863,9 @@ ipcMain.on('diagnostics:flush', (event, payload) => {
   try {
     const entries = applyDiagnosticsPayload(payload);
     if (entries !== null) diagLog.ingestRenderer(entries);
-  } catch { /* shutdown must never throw */ }
+  } catch {
+    /* shutdown must never throw */
+  }
 });
 
 handleTrustedIpc('diagnostics:read', async (_event, options) => {
@@ -1679,11 +1880,18 @@ handleTrustedIpc('diagnostics:read', async (_event, options) => {
     ]);
     return { success: true, main, plugins };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : String(error), main: [], plugins: [] };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error),
+      main: [],
+      plugins: [],
+    };
   }
 });
 
-handleTrustedIpc('diagnostics:exportBundle', async (_event, payload) => exportDiagnosticsBundle(payload));
+handleTrustedIpc('diagnostics:exportBundle', async (_event, payload) =>
+  exportDiagnosticsBundle(payload),
+);
 
 /** Read the tail of every plugin's own JSONL log (<userData>/plugin-logs). */
 async function readPluginLogTails({ limit = 1000 } = {}) {
@@ -1697,10 +1905,14 @@ async function readPluginLogTails({ limit = 1000 } = {}) {
     for (const name of names) {
       const pluginId = name.slice(0, -4);
       const rawLines = [];
-      await readLinesReverse(path.join(logsRoot, name), (line) => {
-        rawLines.push(line);
-        return rawLines.length < 200;
-      }, { fsImpl: fs });
+      await readLinesReverse(
+        path.join(logsRoot, name),
+        (line) => {
+          rawLines.push(line);
+          return rawLines.length < 200;
+        },
+        { fsImpl: fs },
+      );
       rawLines.reverse();
       for (const line of rawLines) {
         try {
@@ -1708,16 +1920,25 @@ async function readPluginLogTails({ limit = 1000 } = {}) {
           result.push({
             id: `${name}-${result.length}`,
             timestamp: typeof parsed.at === 'string' ? parsed.at : new Date(0).toISOString(),
-            level: parsed.level === 'warning' ? 'warn' : (['debug', 'info', 'warn', 'error'].includes(parsed.level) ? parsed.level : 'info'),
+            level:
+              parsed.level === 'warning'
+                ? 'warn'
+                : ['debug', 'info', 'warn', 'error'].includes(parsed.level)
+                  ? parsed.level
+                  : 'info',
             module: pluginId,
             message: typeof parsed.message === 'string' ? parsed.message : '',
             ...(parsed.metadata === undefined ? {} : { data: parsed.metadata }),
             source: 'plugins',
           });
-        } catch { /* torn line after rotation — skip */ }
+        } catch {
+          /* torn line after rotation — skip */
+        }
       }
     }
-  } catch { /* no plugin logs yet */ }
+  } catch {
+    /* no plugin logs yet */
+  }
   return result.slice(-limit);
 }
 
@@ -1804,47 +2025,66 @@ function redactExportedEntries(entries) {
 
 async function exportDiagnosticsBundle(payload = {}) {
   try {
-    if (!mainWindow || mainWindow.isDestroyed()) return { success: false, error: 'main window unavailable' };
-    const windowHours = payload.windowHours === null || payload.windowHours === undefined
-      ? null
-      : Math.min(Math.max(Math.trunc(Number(payload.windowHours) || 24), 1), 168);
-    const since = windowHours ? new Date(Date.now() - windowHours * 3_600_000).toISOString() : undefined;
-    const capEntries = (value, max) => (Array.isArray(value) ? value.filter((e) => (
-      e
-      && typeof e === 'object'
-      && (!since || (typeof e.timestamp === 'string' && e.timestamp >= since))
-    )) : []).slice(-max);
+    if (!mainWindow || mainWindow.isDestroyed())
+      return { success: false, error: 'main window unavailable' };
+    const windowHours =
+      payload.windowHours === null || payload.windowHours === undefined
+        ? null
+        : Math.min(Math.max(Math.trunc(Number(payload.windowHours) || 24), 1), 168);
+    const since = windowHours
+      ? new Date(Date.now() - windowHours * 3_600_000).toISOString()
+      : undefined;
+    const capEntries = (value, max) =>
+      (Array.isArray(value)
+        ? value.filter(
+            (e) =>
+              e &&
+              typeof e === 'object' &&
+              (!since || (typeof e.timestamp === 'string' && e.timestamp >= since)),
+          )
+        : []
+      ).slice(-max);
     const [mainLogs, pluginLogs] = await Promise.all([
       diagLog.readTail({ since, limit: 2000 }),
       readPluginLogTails({ limit: 1500 }),
     ]);
-    const bundle = fitBundleSize({
-      format: 'github-stars-manager-logs-v2',
-      exportDate: new Date().toISOString(),
-      appVersion: app.getVersion(),
-      sessionId: diagLog.sessionId,
-      environment: buildSystemInfo({
-        os,
-        versions: process.versions,
+    const bundle = fitBundleSize(
+      {
+        format: 'github-stars-manager-logs-v2',
+        exportDate: new Date().toISOString(),
         appVersion: app.getVersion(),
         sessionId: diagLog.sessionId,
-        proxyConfig: loadProxyConfig(),
-        plugins: await listPluginsForSnapshot(),
-        renderer: payload.environment && typeof payload.environment === 'object' ? payload.environment : {},
-      }),
-      sanitizationNote: typeof payload.sanitizationNote === 'string'
-        ? payload.sanitizationNote
-        : 'Tokens, API keys, passwords and emails are masked before writing.',
-      frontendLogs: redactExportedEntries(capEntries(payload.frontendLogs, 2000)),
-      backendLogs: redactExportedEntries(capEntries(payload.backendLogs, 2000)),
-      sources: {
-        main: mainLogs,
-        network: redactExportedEntries(capEntries(payload.networkEntries, 1000)),
-        plugins: capEntries(pluginLogs, 1500),
+        environment: buildSystemInfo({
+          os,
+          versions: process.versions,
+          appVersion: app.getVersion(),
+          sessionId: diagLog.sessionId,
+          proxyConfig: loadProxyConfig(),
+          plugins: await listPluginsForSnapshot(),
+          renderer:
+            payload.environment && typeof payload.environment === 'object'
+              ? payload.environment
+              : {},
+        }),
+        sanitizationNote:
+          typeof payload.sanitizationNote === 'string'
+            ? payload.sanitizationNote
+            : 'Tokens, API keys, passwords and emails are masked before writing.',
+        frontendLogs: redactExportedEntries(capEntries(payload.frontendLogs, 2000)),
+        backendLogs: redactExportedEntries(capEntries(payload.backendLogs, 2000)),
+        sources: {
+          main: mainLogs,
+          network: redactExportedEntries(capEntries(payload.networkEntries, 1000)),
+          plugins: capEntries(pluginLogs, 1500),
+        },
       },
-    }, 5 * 1024 * 1024);
+      5 * 1024 * 1024,
+    );
     if (!bundle) {
-      return { success: false, error: 'diagnostics bundle exceeds size budget even after truncation' };
+      return {
+        success: false,
+        error: 'diagnostics bundle exceeds size budget even after truncation',
+      };
     }
     const result = await dialog.showSaveDialog(mainWindow, {
       defaultPath: `github-stars-manager-diagnostics-${new Date().toISOString().slice(0, 10)}.json`,
@@ -1883,7 +2123,9 @@ async function listPluginsForSnapshot() {
 const DIAGNOSTICS_WEBREQUEST_FILTER = { urls: ['http://*/*', 'https://*/*'] };
 
 function isLoopbackHost(hostname) {
-  const host = String(hostname).toLowerCase().replace(/^\[|\]$/g, '');
+  const host = String(hostname)
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   return host === '127.0.0.1' || host === 'localhost' || host === '::1';
 }
 
@@ -1971,11 +2213,17 @@ function attachDiagnosticsWebRequestObserver(targetSession) {
           resourceType: pending.resourceType,
           fromCache: !!details.fromCache,
           ...(diagDebug && details.responseHeaders
-            ? { responseHeaders: redact.sanitizeForLog({ headers: flattenHeaderRecord(details.responseHeaders) }).headers }
+            ? {
+                responseHeaders: redact.sanitizeForLog({
+                  headers: flattenHeaderRecord(details.responseHeaders),
+                }).headers,
+              }
             : {}),
         },
       });
-    } catch { /* observer must never break the request path */ }
+    } catch {
+      /* observer must never break the request path */
+    }
   });
   targetSession.webRequest.onErrorOccurred(DIAGNOSTICS_WEBREQUEST_FILTER, (details) => {
     const pending = inflight.get(details.id);
@@ -2000,10 +2248,11 @@ function attachDiagnosticsWebRequestObserver(targetSession) {
           resourceType: details.resourceType,
         },
       });
-    } catch { /* observer must never break the request path */ }
+    } catch {
+      /* observer must never break the request path */
+    }
   });
 }
-
 
 if (!gotSingleInstanceLock) {
   app.quit();
@@ -2049,9 +2298,14 @@ app.whenReady().then(() => {
   screen.on('display-added', () => scheduleWindowPaintProbe('display-added'));
   screen.on('display-removed', () => scheduleWindowPaintProbe('display-removed'));
   screen.on('display-metrics-changed', () => scheduleWindowPaintProbe('display-metrics-changed'));
-  void getPluginManager().initialize().catch((error) => {
-    console.error('Failed to initialize plugins:', error instanceof Error ? error.message : 'Unknown error');
-  });
+  void getPluginManager()
+    .initialize()
+    .catch((error) => {
+      console.error(
+        'Failed to initialize plugins:',
+        error instanceof Error ? error.message : 'Unknown error',
+      );
+    });
   // Self-heal the OS login item on every start (e.g. path changed after update).
   if (desktopPrefs.autoLaunch) {
     void applyAutoLaunch(true).then((result) => {
@@ -2065,7 +2319,8 @@ app.whenReady().then(() => {
     deepLinkCoordinator.handleRawUrl(initialDeepLink);
   }
   // `--hidden` (Linux autostart) starts resident in tray without flashing.
-  if (startHidden && !wakeWindowOnInitialLoad && mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
+  if (startHidden && !wakeWindowOnInitialLoad && mainWindow && !mainWindow.isDestroyed())
+    mainWindow.hide();
   const savedProxy = loadProxyConfig();
   if (savedProxy.enabled && savedProxy.host && savedProxy.port) {
     applyProxy(savedProxy);
@@ -2135,13 +2390,17 @@ app.on('will-quit', (event) => {
   void mcpServer.stop();
   try {
     proxyDispatcher.close();
-  } catch { /* quit must never be blocked by proxy cleanup */ }
+  } catch {
+    /* quit must never be blocked by proxy cleanup */
+  }
   // Synchronous final drain: flushes pending aggregation windows and any
   // queued async writes via appendFileSync so the quit path never loses tail
   // logs or hangs on async I/O.
   try {
     diagLog.flushSync();
-  } catch { /* quit must never be blocked by diagnostics */ }
+  } catch {
+    /* quit must never be blocked by diagnostics */
+  }
 });
 
 app.on('activate', () => {

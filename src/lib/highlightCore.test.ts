@@ -38,7 +38,10 @@ describe('highlightCore', () => {
 
     expect(highlightCodeSync('{"a": 1}', 'json')).toBeNull();
 
-    const result = await highlightCode('{\n  "repositories": [\n    "https://github.com/owner/repo"\n  ]\n}', 'json');
+    const result = await highlightCode(
+      '{\n  "repositories": [\n    "https://github.com/owner/repo"\n  ]\n}',
+      'json',
+    );
     expect(result.language).toBe('json');
     expect(result.html).toContain('hljs-attr');
     expect(result.html).toContain('hljs-string');
@@ -66,7 +69,10 @@ describe('highlightCore', () => {
     const resolved = await ensureHighlightLanguage('totally-unknown-lang-xyz');
     expect(resolved).toBeNull();
 
-    const fallback = await highlightCode('<script>alert("xss")</script>', 'totally-unknown-lang-xyz');
+    const fallback = await highlightCode(
+      '<script>alert("xss")</script>',
+      'totally-unknown-lang-xyz',
+    );
     expect(fallback.language).toBe('plaintext');
     expect(fallback.html).toBe('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
 

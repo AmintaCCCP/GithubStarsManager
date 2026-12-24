@@ -30,10 +30,39 @@ const README_TIMEOUT_MS = 5000;
 const FACET_NAMES = ['artifact', 'action', 'domain', 'platform'] as const;
 const GENERIC_PROFILE_INTENT = 'software repository';
 const GENERIC_PROFILE_TERMS = new Set([
-  'app', 'application', 'backend', 'browser', 'client', 'cross-platform', 'cross platform',
-  'desktop', 'frontend', 'github', 'linux', 'macos', 'mobile', 'repo', 'repository', 'server',
-  'software', 'tool', 'tools', 'utility', 'web', 'windows', 'android', 'ios',
-  '前端', '后端', '客户端', '应用', '桌面', '服务器', '浏览器', '移动端', '网页',
+  'app',
+  'application',
+  'backend',
+  'browser',
+  'client',
+  'cross-platform',
+  'cross platform',
+  'desktop',
+  'frontend',
+  'github',
+  'linux',
+  'macos',
+  'mobile',
+  'repo',
+  'repository',
+  'server',
+  'software',
+  'tool',
+  'tools',
+  'utility',
+  'web',
+  'windows',
+  'android',
+  'ios',
+  '前端',
+  '后端',
+  '客户端',
+  '应用',
+  '桌面',
+  '服务器',
+  '浏览器',
+  '移动端',
+  '网页',
 ]);
 
 interface DenseOutcome {
@@ -51,11 +80,7 @@ export interface RunSimilarRepositoryPipelineOptions {
   embeddingClient: EmbeddingClient;
   vectorService: VectorSearchService;
   crossEncoder: CrossEncoderReranker | null;
-  readmeFetcher?: (
-    owner: string,
-    repo: string,
-    signal?: AbortSignal,
-  ) => Promise<string>;
+  readmeFetcher?: (owner: string, repo: string, signal?: AbortSignal) => Promise<string>;
   signal: AbortSignal;
 }
 
@@ -84,7 +109,7 @@ function uniqueStrings(values: string[], limit: number, lowercase = false): stri
   const result: string[] = [];
   for (const rawValue of values) {
     const value = rawValue.trim();
-    const key = (lowercase ? value.toLowerCase() : value);
+    const key = lowercase ? value.toLowerCase() : value;
     if (!key || seen.has(key)) continue;
     seen.add(key);
     result.push(key);
@@ -109,7 +134,7 @@ function textContainsTerm(text: string, term: string): boolean {
   const normalizedText = text.toLowerCase();
   const normalizedTerm = term.trim().toLowerCase();
   if (!normalizedTerm) return false;
-  if ([...normalizedTerm].some(char => char.charCodeAt(0) > 0x7F)) {
+  if ([...normalizedTerm].some((char) => char.charCodeAt(0) > 0x7f)) {
     return normalizedText.includes(normalizedTerm);
   }
   const escaped = normalizedTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -118,11 +143,14 @@ function textContainsTerm(text: string, term: string): boolean {
 
 function blockedIdentityTerms(source: Repository): string[] {
   const domainText = sourceDomainText(source);
-  return uniqueStrings([
-    source.full_name,
-    ...(textContainsTerm(domainText, source.owner.login) ? [] : [source.owner.login]),
-    ...(textContainsTerm(domainText, source.name) ? [] : [source.name]),
-  ], 3);
+  return uniqueStrings(
+    [
+      source.full_name,
+      ...(textContainsTerm(domainText, source.owner.login) ? [] : [source.owner.login]),
+      ...(textContainsTerm(domainText, source.name) ? [] : [source.name]),
+    ],
+    3,
+  );
 }
 
 function onlyLanguageOrLicense(value: string, source: Repository): boolean {
@@ -132,8 +160,8 @@ function onlyLanguageOrLicense(value: string, source: Repository): boolean {
   const language = (source.language || '').trim().toLowerCase();
   const license = (source.license || '').trim().toLowerCase();
   return (
-    (Boolean(language) && normalized === language && !textContainsTerm(domainText, normalized))
-    || (Boolean(license) && normalized === license && !textContainsTerm(domainText, normalized))
+    (Boolean(language) && normalized === language && !textContainsTerm(domainText, normalized)) ||
+    (Boolean(license) && normalized === license && !textContainsTerm(domainText, normalized))
   );
 }
 
@@ -143,17 +171,18 @@ export function normalizeSimilarityAnalysis(
   options: { allowEmptyIdeal?: boolean } = {},
 ): VectorQueryAnalysis | null {
   const blocked = blockedIdentityTerms(source);
-  const isBlocked = (value: string) => blocked.some(term => textContainsTerm(value, term));
+  const isBlocked = (value: string) => blocked.some((term) => textContainsTerm(value, term));
   const intent = analysis.intent.trim();
   const idealDescription = analysis.idealDescription.trim();
   if (!intent || (!idealDescription && !options.allowEmptyIdeal)) return null;
   if (isBlocked(intent) || (idealDescription && isBlocked(idealDescription))) return null;
 
-  const normalizeValues = (values: string[], limit: number): string[] => uniqueStrings(
-    values.filter(value => !isBlocked(value) && !onlyLanguageOrLicense(value, source)),
-    limit,
-    true,
-  );
+  const normalizeValues = (values: string[], limit: number): string[] =>
+    uniqueStrings(
+      values.filter((value) => !isBlocked(value) && !onlyLanguageOrLicense(value, source)),
+      limit,
+      true,
+    );
   const keywords = normalizeValues(analysis.keywords, 12);
   const highPrecisionTerms = normalizeValues(analysis.highPrecisionTerms, 8);
   const facets = {
@@ -163,8 +192,8 @@ export function normalizeSimilarityAnalysis(
     platform: normalizeValues(analysis.facets.platform, 6),
   };
   const lowConfidenceFacets = uniqueStrings(
-    analysis.lowConfidenceFacets.filter(
-      value => FACET_NAMES.includes(value.trim().toLowerCase() as typeof FACET_NAMES[number]),
+    analysis.lowConfidenceFacets.filter((value) =>
+      FACET_NAMES.includes(value.trim().toLowerCase() as (typeof FACET_NAMES)[number]),
     ),
     4,
     true,
@@ -182,17 +211,15 @@ export function normalizeSimilarityAnalysis(
 
 export function buildLocalSimilarityProfile(source: Repository): VectorQueryAnalysis {
   const artifact = deriveRepoKind(source);
-  const tags = uniqueStrings([
-    ...(source.topics || []),
-    ...(source.ai_tags || []),
-    ...(source.custom_tags || []),
-  ], 12);
+  const tags = uniqueStrings(
+    [...(source.topics || []), ...(source.ai_tags || []), ...(source.custom_tags || [])],
+    12,
+  );
   const platforms = uniqueStrings(source.ai_platforms || [], 6);
-  const description = [
-    source.custom_description,
-    source.ai_summary,
-    source.description,
-  ].find(value => value?.trim())?.trim() || '';
+  const description =
+    [source.custom_description, source.ai_summary, source.description]
+      .find((value) => value?.trim())
+      ?.trim() || '';
   const raw: VectorQueryAnalysis = {
     intent: description || (artifact ? `${artifact} repository` : 'software repository'),
     keywords: uniqueStrings([...tags, ...platforms, artifact].filter(Boolean), 12, true),
@@ -222,30 +249,36 @@ export function buildLocalSimilarityProfile(source: Repository): VectorQueryAnal
     highPrecisionTerms: artifact ? [artifact] : [],
     lowConfidenceFacets: [],
   };
-  return normalizeSimilarityAnalysis(generic, source, { allowEmptyIdeal: true }) || {
-    intent: GENERIC_PROFILE_INTENT,
-    keywords: [],
-    idealDescription: '',
-    facets: { artifact: [], action: [], domain: [], platform: [] },
-    highPrecisionTerms: [],
-    lowConfidenceFacets: [],
-  };
+  return (
+    normalizeSimilarityAnalysis(generic, source, { allowEmptyIdeal: true }) || {
+      intent: GENERIC_PROFILE_INTENT,
+      keywords: [],
+      idealDescription: '',
+      facets: { artifact: [], action: [], domain: [], platform: [] },
+      highPrecisionTerms: [],
+      lowConfidenceFacets: [],
+    }
+  );
 }
 
 function hasUsableProfile(analysis: VectorQueryAnalysis): boolean {
   const platformTerms = new Set(
-    analysis.facets.platform.map(value => value.trim().toLowerCase()),
+    analysis.facets.platform.map((value) => value.trim().toLowerCase()),
   );
   const isSpecific = (value: string): boolean => {
     const normalized = value.trim().toLowerCase();
-    return Boolean(normalized)
-      && !platformTerms.has(normalized)
-      && !GENERIC_PROFILE_TERMS.has(normalized);
+    return (
+      Boolean(normalized) &&
+      !platformTerms.has(normalized) &&
+      !GENERIC_PROFILE_TERMS.has(normalized)
+    );
   };
-  return analysis.facets.artifact.length > 0
-    || analysis.facets.domain.some(isSpecific)
-    || analysis.keywords.some(isSpecific)
-    || analysis.highPrecisionTerms.some(isSpecific);
+  return (
+    analysis.facets.artifact.length > 0 ||
+    analysis.facets.domain.some(isSpecific) ||
+    analysis.keywords.some(isSpecific) ||
+    analysis.highPrecisionTerms.some(isSpecific)
+  );
 }
 
 export function buildSimilarityRerankQuery(
@@ -263,12 +296,17 @@ export function buildSimilarityRerankQuery(
     analysis.idealDescription,
     analysis.keywords.join(' '),
     ...Object.values(analysis.facets).flat(),
-  ].filter(Boolean).join('\n').slice(0, 1200);
+  ]
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 1200);
 }
 
 function buildSimilarityLexicalQuery(analysis: VectorQueryAnalysis): string {
   if (analysis.keywords.length > 0) return analysis.keywords.join(' ');
-  return [...analysis.facets.artifact, ...analysis.facets.domain, ...analysis.facets.platform].join(' ');
+  return [...analysis.facets.artifact, ...analysis.facets.domain, ...analysis.facets.platform].join(
+    ' ',
+  );
 }
 
 function compactRepoName(value: string): string {
@@ -279,25 +317,24 @@ function isSameOwnerBrandVariant(source: Repository, candidate: Repository): boo
   if (source.owner.login.toLowerCase() !== candidate.owner.login.toLowerCase()) return false;
   const sourceName = compactRepoName(source.name);
   const candidateName = compactRepoName(candidate.name);
-  return sourceName.length >= 5
-    && candidateName.length > sourceName.length
-    && candidateName.startsWith(sourceName);
+  return (
+    sourceName.length >= 5 &&
+    candidateName.length > sourceName.length &&
+    candidateName.startsWith(sourceName)
+  );
 }
 
-function buildEligibleRepositories(
-  repositories: Repository[],
-  source: Repository,
-): Repository[] {
+function buildEligibleRepositories(repositories: Repository[], source: Repository): Repository[] {
   const sourceFullName = source.full_name.trim().toLowerCase();
   const seen = new Set<string>();
-  return repositories.filter(repo => {
+  return repositories.filter((repo) => {
     const id = String(repo.id);
     if (
-      id === String(source.id)
-      || repo.full_name.trim().toLowerCase() === sourceFullName
-      || repo.fork === true
-      || isSameOwnerBrandVariant(source, repo)
-      || seen.has(id)
+      id === String(source.id) ||
+      repo.full_name.trim().toLowerCase() === sourceFullName ||
+      repo.fork === true ||
+      isSameOwnerBrandVariant(source, repo) ||
+      seen.has(id)
     ) {
       return false;
     }
@@ -331,17 +368,20 @@ export async function runSimilarRepositoryPipeline(
       let timedOut = false;
       try {
         const fetched = await withBudget(
-          stageSignal => options.readmeFetcher!(owner, repo, stageSignal),
+          (stageSignal) => options.readmeFetcher!(owner, repo, stageSignal),
           README_TIMEOUT_MS,
           signal,
           '',
-          () => { timedOut = true; },
+          () => {
+            timedOut = true;
+          },
         );
         readme = fetched.trim();
         readmeUsed = Boolean(readme);
         if (timedOut) logger.warn('vector-search', 'Source README fetch timed out; using metadata');
       } catch (error) {
-        if (isAbortError(error) || signal.aborted) throw createAbortError('Similar repository search aborted');
+        if (isAbortError(error) || signal.aborted)
+          throw createAbortError('Similar repository search aborted');
         logger.warn('vector-search', 'Source README fetch failed; using metadata', { error });
       } finally {
         timingsMs.readme = Date.now() - started;
@@ -350,11 +390,7 @@ export async function runSimilarRepositoryPipeline(
   }
   if (signal.aborted) throw createAbortError('Similar repository search aborted');
 
-  const exactText = buildEmbeddingText(
-    source,
-    readme,
-    vectorConfig.readmeMaxChars ?? 6000,
-  );
+  const exactText = buildEmbeddingText(source, readme, vectorConfig.readmeMaxChars ?? 6000);
   const recallDense = async (text: string, prefix: 'exact' | 'profile'): Promise<DenseOutcome> => {
     if (!text.trim()) {
       return { matches: [], success: false, error: `${prefix} query text is empty` };
@@ -363,11 +399,13 @@ export async function runSimilarRepositoryPipeline(
     const embeddingStarted = Date.now();
     try {
       const vectors = await withBudget(
-        stageSignal => options.embeddingClient.embed([text], 'query', stageSignal),
+        (stageSignal) => options.embeddingClient.embed([text], 'query', stageSignal),
         EMBEDDING_TIMEOUT_MS,
         signal,
         [],
-        () => { embeddingTimedOut = true; },
+        () => {
+          embeddingTimedOut = true;
+        },
       );
       timingsMs[`${prefix}Embedding`] = Date.now() - embeddingStarted;
       if (embeddingTimedOut) {
@@ -380,15 +418,14 @@ export async function runSimilarRepositoryPipeline(
       let workerTimedOut = false;
       const workerStarted = Date.now();
       const matches = await withBudget(
-        stageSignal => options.vectorService.query(
-          vectors[0],
-          { topK: RECALL_TOP_K, threshold },
-          stageSignal,
-        ),
+        (stageSignal) =>
+          options.vectorService.query(vectors[0], { topK: RECALL_TOP_K, threshold }, stageSignal),
         WORKER_TIMEOUT_MS,
         signal,
         [],
-        () => { workerTimedOut = true; },
+        () => {
+          workerTimedOut = true;
+        },
       );
       timingsMs[`${prefix}Dense`] = Date.now() - workerStarted;
       if (workerTimedOut) {
@@ -396,7 +433,8 @@ export async function runSimilarRepositoryPipeline(
       }
       return { matches, success: true };
     } catch (error) {
-      if (isAbortError(error) || signal.aborted) throw createAbortError('Similar repository search aborted');
+      if (isAbortError(error) || signal.aborted)
+        throw createAbortError('Similar repository search aborted');
       logger.warn('vector-search', `${prefix} dense recall failed, continuing`, { error });
       return { matches: [], success: false, error: safeErrorMessage(error) };
     }
@@ -405,68 +443,64 @@ export async function runSimilarRepositoryPipeline(
   const exactPromise = recallDense(exactText, 'exact');
   void exactPromise.catch(() => undefined);
   const analysisEnabled = Boolean(
-    options.aiService
-    && (vectorConfig.enableHyDE !== false || vectorConfig.enableReranking !== false),
+    options.aiService &&
+    (vectorConfig.enableHyDE !== false || vectorConfig.enableReranking !== false),
   );
   const analysisStarted = Date.now();
   const analysisPromise = analysisEnabled
     ? withBudget(
-        stageSignal => options.aiService!.analyzeSimilarRepositorySource(
-          source,
-          readme.slice(0, 3000),
-          stageSignal,
-        ),
+        (stageSignal) =>
+          options.aiService!.analyzeSimilarRepositorySource(
+            source,
+            readme.slice(0, 3000),
+            stageSignal,
+          ),
         ANALYSIS_TIMEOUT_MS,
         signal,
         null,
-        () => logger.warn('vector-search', 'Similar source analysis timed out; using local profile'),
-      ).catch(error => {
-        if (isAbortError(error) || signal.aborted) throw createAbortError('Similar repository search aborted');
-        logger.warn('vector-search', 'Similar source analysis failed; using local profile', { error });
+        () =>
+          logger.warn('vector-search', 'Similar source analysis timed out; using local profile'),
+      ).catch((error) => {
+        if (isAbortError(error) || signal.aborted)
+          throw createAbortError('Similar repository search aborted');
+        logger.warn('vector-search', 'Similar source analysis failed; using local profile', {
+          error,
+        });
         return null;
       })
     : Promise.resolve(null);
 
   const rawAnalysis = await analysisPromise;
   timingsMs.analysis = Date.now() - analysisStarted;
-  const aiProfile = rawAnalysis
-    ? normalizeSimilarityAnalysis(rawAnalysis, source)
-    : null;
+  const aiProfile = rawAnalysis ? normalizeSimilarityAnalysis(rawAnalysis, source) : null;
   const profile = aiProfile || localProfile;
   const profileSource = aiProfile ? 'ai' : 'local';
 
-  const profilePromise = hasUsableProfile(profile)
-    && profile.idealDescription
-    && vectorConfig.enableHyDE !== false
-    ? recallDense(profile.idealDescription, 'profile')
-    : Promise.resolve<DenseOutcome>({ matches: [], success: false });
+  const profilePromise =
+    hasUsableProfile(profile) && profile.idealDescription && vectorConfig.enableHyDE !== false
+      ? recallDense(profile.idealDescription, 'profile')
+      : Promise.resolve<DenseOutcome>({ matches: [], success: false });
   const [exactOutcome, profileOutcome] = await Promise.all([exactPromise, profilePromise]);
   if (signal.aborted) throw createAbortError('Similar repository search aborted');
 
   const eligibleRepositories = buildEligibleRepositories(repositories, source);
-  const repoById = new Map(eligibleRepositories.map(repo => [String(repo.id), repo]));
-  const rawMatches = hydrateMatches(
-    exactOutcome.matches,
-    repoById,
-    { excludeSource: source, excludeForks: true },
-  );
-  const profileMatches = hydrateMatches(
-    profileOutcome.matches,
-    repoById,
-    { excludeSource: source, excludeForks: true },
-  );
+  const repoById = new Map(eligibleRepositories.map((repo) => [String(repo.id), repo]));
+  const rawMatches = hydrateMatches(exactOutcome.matches, repoById, {
+    excludeSource: source,
+    excludeForks: true,
+  });
+  const profileMatches = hydrateMatches(profileOutcome.matches, repoById, {
+    excludeSource: source,
+    excludeForks: true,
+  });
   const similarityQueryText = buildSimilarityLexicalQuery(profile);
   const lexical = AIService.rankLexicalCandidates(
     eligibleRepositories,
     similarityQueryText,
     profile.keywords,
     { includePopularity: false },
-  ).filter(item => item.score > 0);
-  const structured = rankStructuredCandidates(
-    eligibleRepositories,
-    profile,
-    similarityQueryText,
-  );
+  ).filter((item) => item.score > 0);
+  const structured = rankStructuredCandidates(eligibleRepositories, profile, similarityQueryText);
   const fused = fuseCandidates({
     rawMatches,
     idealMatches: profileMatches,
@@ -476,11 +510,11 @@ export async function runSimilarRepositoryPipeline(
   }).slice(0, RECALL_TOP_K);
 
   if (
-    fused.length === 0
-    && !exactOutcome.success
-    && !profileOutcome.success
-    && lexical.length === 0
-    && structured.length === 0
+    fused.length === 0 &&
+    !exactOutcome.success &&
+    !profileOutcome.success &&
+    lexical.length === 0 &&
+    structured.length === 0
   ) {
     throw new Error(
       exactOutcome.error || profileOutcome.error || 'Similar repository retrieval failed',
@@ -489,11 +523,7 @@ export async function runSimilarRepositoryPipeline(
 
   const profileUsable = hasUsableProfile(profile);
   const ceQueryFallback = !profileUsable;
-  const ceQuery = buildSimilarityRerankQuery(
-    source,
-    profileUsable ? profile : null,
-    readme,
-  );
+  const ceQuery = buildSimilarityRerankQuery(source, profileUsable ? profile : null, readme);
   const finished = await finishRankedCandidates({
     fused,
     vectorConfig,
@@ -501,24 +531,22 @@ export async function runSimilarRepositoryPipeline(
     analysis: profileUsable ? profile : null,
     ceQuery,
     crossEncoder: options.crossEncoder,
-    rerankCandidates: profileUsable
-      && options.aiService
-      && vectorConfig.enableReranking !== false
-      ? (candidates, _query, rerankAnalysis, stageSignal) => (
-          options.aiService!.rerankSimilarRepositoriesGraded(
-            source,
-            candidates,
-            rerankAnalysis,
-            stageSignal,
-          )
-        )
-      : null,
+    rerankCandidates:
+      profileUsable && options.aiService && vectorConfig.enableReranking !== false
+        ? (candidates, _query, rerankAnalysis, stageSignal) =>
+            options.aiService!.rerankSimilarRepositoriesGraded(
+              source,
+              candidates,
+              rerankAnalysis,
+              stageSignal,
+            )
+        : null,
     noPositiveGradesPolicy: 'empty',
   });
   Object.assign(timingsMs, finished.diagnostics.timingsMs);
 
   return {
-    repositories: finished.candidates.map(item => item.repo),
+    repositories: finished.candidates.map((item) => item.repo),
     diagnostics: {
       readmeUsed,
       analysisUsed: Boolean(aiProfile),

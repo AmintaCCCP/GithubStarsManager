@@ -3,7 +3,8 @@
  * 数据无需迁移），其余为 i18n 扩展语言。语言代码同时作为 i18next 的语言键
  * 与 `src/locales/{code}/` 目录名。
  */
-export type AppLanguage = 'zh' | 'en' | 'ja' | 'es' | 'pt-BR' | 'ru' | 'zh-TW' | 'fr' | 'de' | 'ko' | 'ar';
+export type AppLanguage =
+  'zh' | 'en' | 'ja' | 'es' | 'pt-BR' | 'ru' | 'zh-TW' | 'fr' | 'de' | 'ko' | 'ar';
 
 export interface LanguageDefinition {
   code: AppLanguage;
@@ -22,9 +23,19 @@ export const APP_LANGUAGES: LanguageDefinition[] = [
   { code: 'en', nativeName: 'English', englishName: 'English', intlLocale: 'en' },
   { code: 'ja', nativeName: '日本語', englishName: 'Japanese', intlLocale: 'ja' },
   { code: 'es', nativeName: 'Español', englishName: 'Spanish', intlLocale: 'es' },
-  { code: 'pt-BR', nativeName: 'Português (Brasil)', englishName: 'Brazilian Portuguese', intlLocale: 'pt-BR' },
+  {
+    code: 'pt-BR',
+    nativeName: 'Português (Brasil)',
+    englishName: 'Brazilian Portuguese',
+    intlLocale: 'pt-BR',
+  },
   { code: 'ru', nativeName: 'Русский', englishName: 'Russian', intlLocale: 'ru' },
-  { code: 'zh-TW', nativeName: '繁體中文', englishName: 'Traditional Chinese', intlLocale: 'zh-TW' },
+  {
+    code: 'zh-TW',
+    nativeName: '繁體中文',
+    englishName: 'Traditional Chinese',
+    intlLocale: 'zh-TW',
+  },
   { code: 'fr', nativeName: 'Français', englishName: 'French', intlLocale: 'fr' },
   { code: 'de', nativeName: 'Deutsch', englishName: 'German', intlLocale: 'de' },
   { code: 'ko', nativeName: '한국어', englishName: 'Korean', intlLocale: 'ko' },

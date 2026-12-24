@@ -21,16 +21,20 @@ test('creates nested parent directories and writes formatted JSON with a trailin
   assert.deepEqual(JSON.parse(raw), payload);
 });
 
-test('writes the file with 0o600 permissions on POSIX platforms', { skip: process.platform === 'win32' }, (t) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-atomic-json-'));
-  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  const targetPath = path.join(directory, 'secret-state.json');
+test(
+  'writes the file with 0o600 permissions on POSIX platforms',
+  { skip: process.platform === 'win32' },
+  (t) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-atomic-json-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const targetPath = path.join(directory, 'secret-state.json');
 
-  writeJsonFileAtomic(targetPath, { ok: true });
+    writeJsonFileAtomic(targetPath, { ok: true });
 
-  const stat = fs.statSync(targetPath);
-  assert.equal(stat.mode & 0o777, 0o600);
-});
+    const stat = fs.statSync(targetPath);
+    assert.equal(stat.mode & 0o777, 0o600);
+  },
+);
 
 test('atomically overwrites an existing file without leaving temporary files behind', (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-atomic-json-'));

@@ -5,7 +5,10 @@ import type { DiscoveryRepo } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDiscoveryActions } from './useDiscoveryActions';
 
-vi.mock('../../../store/useAppStore', async () => await vi.importActual('../../../store/useAppStore'));
+vi.mock(
+  '../../../store/useAppStore',
+  async () => await vi.importActual('../../../store/useAppStore'),
+);
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -91,14 +94,16 @@ describe('useDiscoveryActions — foreground task guard', () => {
         trending: [sampleDiscoveryRepo],
       },
       activeAIConfig: 'cfg-1',
-      aiConfigs: [{
-        id: 'cfg-1',
-        name: 'cfg',
-        baseUrl: 'https://api.example.test',
-        apiKey: 'key',
-        model: 'model-x',
-        isActive: true,
-      }],
+      aiConfigs: [
+        {
+          id: 'cfg-1',
+          name: 'cfg',
+          baseUrl: 'https://api.example.test',
+          apiKey: 'key',
+          model: 'model-x',
+          isActive: true,
+        },
+      ],
     });
   });
 
@@ -126,11 +131,16 @@ describe('useDiscoveryActions — foreground task guard', () => {
     });
 
     let finishAnalysis!: () => void;
-    mocks.analyzeRepositories.mockImplementation(() => new Promise((resolve) => {
-      finishAnalysis = () => resolve([]);
-    }));
+    mocks.analyzeRepositories.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishAnalysis = () => resolve([]);
+        }),
+    );
 
-    const { result } = renderHook(() => useDiscoveryActions({ current: null } as RefObject<HTMLDivElement | null>));
+    const { result } = renderHook(() =>
+      useDiscoveryActions({ current: null } as RefObject<HTMLDivElement | null>),
+    );
 
     let runPromise!: Promise<void>;
     act(() => {
@@ -159,12 +169,17 @@ describe('useDiscoveryActions — foreground task guard', () => {
 
   it('pauses, resumes, and requires confirmation before stopping a running Discovery AI job', async () => {
     let finishAnalysis!: () => void;
-    mocks.analyzeRepositories.mockImplementation(() => new Promise((resolve) => {
-      finishAnalysis = () => resolve([]);
-    }));
+    mocks.analyzeRepositories.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishAnalysis = () => resolve([]);
+        }),
+    );
     mocks.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
-    const { result } = renderHook(() => useDiscoveryActions({ current: null } as RefObject<HTMLDivElement | null>));
+    const { result } = renderHook(() =>
+      useDiscoveryActions({ current: null } as RefObject<HTMLDivElement | null>),
+    );
 
     let runPromise!: Promise<void>;
     act(() => {

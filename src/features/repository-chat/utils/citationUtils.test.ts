@@ -25,19 +25,44 @@ const evidence = (overrides: Partial<ToolEvidence>): ToolEvidence => ({
 
 describe('parseCitationToken', () => {
   it('parses dash and colon citation formats with and without line ranges', () => {
-    expect(parseCitationToken('/docs/deployment.md - 183-201')).toEqual({ path: 'docs/deployment.md', lineStart: 183, lineEnd: 201 });
-    expect(parseCitationToken('README.md - 3')).toEqual({ path: 'README.md', lineStart: 3, lineEnd: 3 });
-    expect(parseCitationToken('docs/guide.md:12')).toEqual({ path: 'docs/guide.md', lineStart: 12, lineEnd: 12 });
+    expect(parseCitationToken('/docs/deployment.md - 183-201')).toEqual({
+      path: 'docs/deployment.md',
+      lineStart: 183,
+      lineEnd: 201,
+    });
+    expect(parseCitationToken('README.md - 3')).toEqual({
+      path: 'README.md',
+      lineStart: 3,
+      lineEnd: 3,
+    });
+    expect(parseCitationToken('docs/guide.md:12')).toEqual({
+      path: 'docs/guide.md',
+      lineStart: 12,
+      lineEnd: 12,
+    });
   });
 
   it('tolerates slash-prefix, dash, and multi-range variants models actually emit', () => {
-    expect(parseCitationToken('/ /docs/adr/0001-frontend-layering.md - 49-76'))
-      .toEqual({ path: 'docs/adr/0001-frontend-layering.md', lineStart: 49, lineEnd: 76 });
-    expect(parseCitationToken('//docs/adr/0001-frontend-layering.md - 49-76'))
-      .toEqual({ path: 'docs/adr/0001-frontend-layering.md', lineStart: 49, lineEnd: 76 });
-    expect(parseCitationToken('/src/components/RepositoryList.tsx — 1-69、397-481'))
-      .toEqual({ path: 'src/components/RepositoryList.tsx', lineStart: 1, lineEnd: 69 });
-    expect(parseCitationToken('/src/a.ts – 5')).toEqual({ path: 'src/a.ts', lineStart: 5, lineEnd: 5 });
+    expect(parseCitationToken('/ /docs/adr/0001-frontend-layering.md - 49-76')).toEqual({
+      path: 'docs/adr/0001-frontend-layering.md',
+      lineStart: 49,
+      lineEnd: 76,
+    });
+    expect(parseCitationToken('//docs/adr/0001-frontend-layering.md - 49-76')).toEqual({
+      path: 'docs/adr/0001-frontend-layering.md',
+      lineStart: 49,
+      lineEnd: 76,
+    });
+    expect(parseCitationToken('/src/components/RepositoryList.tsx — 1-69、397-481')).toEqual({
+      path: 'src/components/RepositoryList.tsx',
+      lineStart: 1,
+      lineEnd: 69,
+    });
+    expect(parseCitationToken('/src/a.ts – 5')).toEqual({
+      path: 'src/a.ts',
+      lineStart: 5,
+      lineEnd: 5,
+    });
   });
 
   it('rejects commands, prose, and tokens without path separators', () => {
@@ -58,11 +83,17 @@ describe('parseCitationToken', () => {
     expect(parseCitationToken('example.com - 8080')).toBeNull();
     expect(parseCitationToken('example.com/api:8080')).toBeNull();
     expect(parseCitationToken('example.com/api - 8080')).toBeNull();
-    expect(parseCitationToken('README.md:12')).toEqual({ path: 'README.md', lineStart: 12, lineEnd: 12 });
-    expect(stripCitationsForCopy('See `http://localhost:3000` for the local server.'))
-      .toBe('See `http://localhost:3000` for the local server.');
-    expect(stripCitationsForCopy('Visit `example.com:8080` for details.'))
-      .toBe('Visit `example.com:8080` for details.');
+    expect(parseCitationToken('README.md:12')).toEqual({
+      path: 'README.md',
+      lineStart: 12,
+      lineEnd: 12,
+    });
+    expect(stripCitationsForCopy('See `http://localhost:3000` for the local server.')).toBe(
+      'See `http://localhost:3000` for the local server.',
+    );
+    expect(stripCitationsForCopy('Visit `example.com:8080` for details.')).toBe(
+      'Visit `example.com:8080` for details.',
+    );
   });
 });
 
@@ -80,7 +111,9 @@ describe('resolveCitation', () => {
   });
 
   it('keeps the citation token line range for the badge target', () => {
-    const resolved = resolveCitation('/src/a.ts - 50-52', [evidence({ id: 'w', path: 'src/a.ts', lineStart: 40, lineEnd: 80 })]);
+    const resolved = resolveCitation('/src/a.ts - 50-52', [
+      evidence({ id: 'w', path: 'src/a.ts', lineStart: 40, lineEnd: 80 }),
+    ]);
     expect(resolved).toEqual({
       evidence: expect.objectContaining({ id: 'w' }),
       path: 'src/a.ts',
@@ -97,10 +130,17 @@ describe('resolveCitation', () => {
 
 describe('stripCitationsForCopy', () => {
   it('removes inline citation spans while keeping prose readable', () => {
-    expect(stripCitationsForCopy('Install with `pnpm install` /README.md - 9-11'.replace(' /README.md - 9-11', ' `/README.md - 9-11`')))
-      .toBe('Install with `pnpm install`');
-    expect(stripCitationsForCopy('First run `pnpm dev`.\n\nSee `/README.md - 3-5` for details.'))
-      .toBe('First run `pnpm dev`.\n\nSee for details.');
+    expect(
+      stripCitationsForCopy(
+        'Install with `pnpm install` /README.md - 9-11'.replace(
+          ' /README.md - 9-11',
+          ' `/README.md - 9-11`',
+        ),
+      ),
+    ).toBe('Install with `pnpm install`');
+    expect(
+      stripCitationsForCopy('First run `pnpm dev`.\n\nSee `/README.md - 3-5` for details.'),
+    ).toBe('First run `pnpm dev`.\n\nSee for details.');
   });
 
   it('keeps fenced code blocks and normal inline code untouched', () => {
@@ -123,17 +163,21 @@ describe('stripCitationsForCopy', () => {
 
 describe('citationAnchorUrl', () => {
   it('appends the line anchor when missing', () => {
-    expect(citationAnchorUrl(evidence({ url: 'https://github.com/o/r/blob/sha/file.md' })))
-      .toBe('https://github.com/o/r/blob/sha/file.md#L3-L5');
+    expect(citationAnchorUrl(evidence({ url: 'https://github.com/o/r/blob/sha/file.md' }))).toBe(
+      'https://github.com/o/r/blob/sha/file.md#L3-L5',
+    );
   });
 
   it('replaces any existing anchor, preferring explicit citation lines', () => {
-    expect(citationAnchorUrl(evidence({ url: 'https://github.com/o/r/blob/sha/file.md#L9' })))
-      .toBe('https://github.com/o/r/blob/sha/file.md#L3-L5');
-    expect(citationAnchorUrl(evidence({ url: 'https://github.com/o/r/blob/sha/file.md#L9' }), 50, 52))
-      .toBe('https://github.com/o/r/blob/sha/file.md#L50-L52');
-    expect(citationAnchorUrl(evidence({ url: 'https://github.com/o/r/blob/sha/file.md' }), 50))
-      .toBe('https://github.com/o/r/blob/sha/file.md#L50');
+    expect(citationAnchorUrl(evidence({ url: 'https://github.com/o/r/blob/sha/file.md#L9' }))).toBe(
+      'https://github.com/o/r/blob/sha/file.md#L3-L5',
+    );
+    expect(
+      citationAnchorUrl(evidence({ url: 'https://github.com/o/r/blob/sha/file.md#L9' }), 50, 52),
+    ).toBe('https://github.com/o/r/blob/sha/file.md#L50-L52');
+    expect(
+      citationAnchorUrl(evidence({ url: 'https://github.com/o/r/blob/sha/file.md' }), 50),
+    ).toBe('https://github.com/o/r/blob/sha/file.md#L50');
   });
 
   it('uses the evidence URL as-is for release/issue evidence without a pinned SHA', () => {
@@ -144,8 +188,12 @@ describe('citationAnchorUrl', () => {
       lineEnd: 12,
       url: 'https://github.com/owner/repo/releases/tag/v1.0.0',
     });
-    expect(citationAnchorUrl(releaseEvidence)).toBe('https://github.com/owner/repo/releases/tag/v1.0.0');
-    expect(citationAnchorUrl(releaseEvidence, 1, 3)).toBe('https://github.com/owner/repo/releases/tag/v1.0.0');
+    expect(citationAnchorUrl(releaseEvidence)).toBe(
+      'https://github.com/owner/repo/releases/tag/v1.0.0',
+    );
+    expect(citationAnchorUrl(releaseEvidence, 1, 3)).toBe(
+      'https://github.com/owner/repo/releases/tag/v1.0.0',
+    );
   });
 });
 
@@ -175,11 +223,7 @@ describe('numbered citation sources', () => {
   });
 
   it('ignores citation examples in four-space indented code blocks', () => {
-    const content = [
-      'Real `/README.md - 3-5`.',
-      '',
-      '    Example: `/README.md - 3-5`',
-    ].join('\n');
+    const content = ['Real `/README.md - 3-5`.', '', '    Example: `/README.md - 3-5`'].join('\n');
 
     expect(collectCitationSources(content, [evidence({})])).toHaveLength(1);
     expect(formatAnswerForCopy(content, [evidence({})], 'Sources')).toContain(
@@ -188,10 +232,7 @@ describe('numbered citation sources', () => {
   });
 
   it('still scans four-space list continuations as paragraph text', () => {
-    const content = [
-      '- Installation',
-      '    Continue with `/README.md - 3-5`.',
-    ].join('\n');
+    const content = ['- Installation', '    Continue with `/README.md - 3-5`.'].join('\n');
 
     expect(collectCitationSources(content, [evidence({})])).toHaveLength(1);
     expect(formatAnswerForCopy(content, [evidence({})], 'Sources')).toContain(

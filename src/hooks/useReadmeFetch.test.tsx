@@ -43,7 +43,8 @@ const createStoreState = () => ({
 let storeState = createStoreState();
 const mockUseAppStore = vi.mocked(mocks.useAppStore);
 mockUseAppStore.mockImplementation((selector?: (state: typeof storeState) => unknown) =>
-  selector ? selector(storeState) : storeState);
+  selector ? selector(storeState) : storeState,
+);
 (mockUseAppStore as unknown as { getState: () => typeof storeState }).getState = () => storeState;
 
 const defaultVariant: ReadmeVariant = { ...DEFAULT_README_VARIANT };
@@ -67,9 +68,15 @@ describe('useReadmeFetch.fetchReadmeContent', () => {
     mocks.backend.getRepositoryReadme.mockResolvedValue('# Backend readme');
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
     await act(async () => {
-      await expect(result.current.fetchReadmeContent(defaultVariant)).resolves.toBe('# Backend readme');
+      await expect(result.current.fetchReadmeContent(defaultVariant)).resolves.toBe(
+        '# Backend readme',
+      );
     });
-    expect(mocks.backend.getRepositoryReadme).toHaveBeenCalledWith('owner', 'repo', expect.any(AbortSignal));
+    expect(mocks.backend.getRepositoryReadme).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      expect.any(AbortSignal),
+    );
     expect(mocks.getRepositoryReadme).not.toHaveBeenCalled();
   });
 
@@ -78,10 +85,16 @@ describe('useReadmeFetch.fetchReadmeContent', () => {
     mocks.getRepositoryReadme.mockResolvedValue('# Direct readme');
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
     await act(async () => {
-      await expect(result.current.fetchReadmeContent(defaultVariant)).resolves.toBe('# Direct readme');
+      await expect(result.current.fetchReadmeContent(defaultVariant)).resolves.toBe(
+        '# Direct readme',
+      );
     });
     expect(mocks.backend.getRepositoryReadme).not.toHaveBeenCalled();
-    expect(mocks.getRepositoryReadme).toHaveBeenCalledWith('owner', 'repo', expect.any(AbortSignal));
+    expect(mocks.getRepositoryReadme).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      expect.any(AbortSignal),
+    );
   });
 
   it('falls back to GitHub after a backend failure and warns', async () => {
@@ -89,9 +102,14 @@ describe('useReadmeFetch.fetchReadmeContent', () => {
     mocks.getRepositoryReadme.mockResolvedValue('# Fallback readme');
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
     await act(async () => {
-      await expect(result.current.fetchReadmeContent(defaultVariant)).resolves.toBe('# Fallback readme');
+      await expect(result.current.fetchReadmeContent(defaultVariant)).resolves.toBe(
+        '# Fallback readme',
+      );
     });
-    expect(warnSpy).toHaveBeenCalledWith('Falling back to direct GitHub README fetch after backend failure:', expect.any(Error));
+    expect(warnSpy).toHaveBeenCalledWith(
+      'Falling back to direct GitHub README fetch after backend failure:',
+      expect.any(Error),
+    );
     expect(mocks.getRepositoryReadme).toHaveBeenCalledTimes(1);
   });
 
@@ -100,7 +118,9 @@ describe('useReadmeFetch.fetchReadmeContent', () => {
     storeState.githubToken = null;
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
     await act(async () => {
-      await expect(result.current.fetchReadmeContent(defaultVariant)).rejects.toThrow('未登录且后端不可用，无法加载 README');
+      await expect(result.current.fetchReadmeContent(defaultVariant)).rejects.toThrow(
+        '未登录且后端不可用，无法加载 README',
+      );
     });
     expect(mocks.getRepositoryReadme).not.toHaveBeenCalled();
   });
@@ -110,14 +130,21 @@ describe('useReadmeFetch.fetchReadmeContent', () => {
     storeState.githubToken = null;
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
     await act(async () => {
-      await expect(result.current.fetchReadmeContent(defaultVariant)).rejects.toThrow('backend down');
+      await expect(result.current.fetchReadmeContent(defaultVariant)).rejects.toThrow(
+        'backend down',
+      );
     });
     expect(warnSpy).not.toHaveBeenCalled();
     expect(mocks.getRepositoryReadme).not.toHaveBeenCalled();
   });
 
   it('uses the path variant against the backend and GitHub respectively', async () => {
-    const pathVariant: ReadmeVariant = { ...DEFAULT_README_VARIANT, key: 'readme-zh', path: 'README.zh.md', isDefault: false };
+    const pathVariant: ReadmeVariant = {
+      ...DEFAULT_README_VARIANT,
+      key: 'readme-zh',
+      path: 'README.zh.md',
+      isDefault: false,
+    };
     mocks.backend.getRepositoryReadmeByPath.mockResolvedValueOnce('# backend path');
     mocks.getRepositoryReadmeByPath.mockResolvedValueOnce('# github path');
 
@@ -125,20 +152,33 @@ describe('useReadmeFetch.fetchReadmeContent', () => {
     await act(async () => {
       await expect(result.current.fetchReadmeContent(pathVariant)).resolves.toBe('# backend path');
     });
-    expect(mocks.backend.getRepositoryReadmeByPath).toHaveBeenCalledWith('owner', 'repo', 'README.zh.md', expect.any(AbortSignal));
+    expect(mocks.backend.getRepositoryReadmeByPath).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      'README.zh.md',
+      expect.any(AbortSignal),
+    );
 
     mocks.backend.getRepositoryReadmeByPath.mockRejectedValueOnce(new Error('boom'));
     await act(async () => {
       await expect(result.current.fetchReadmeContent(pathVariant)).resolves.toBe('# github path');
     });
-    expect(mocks.getRepositoryReadmeByPath).toHaveBeenCalledWith('owner', 'repo', 'README.zh.md', expect.any(AbortSignal));
+    expect(mocks.getRepositoryReadmeByPath).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      'README.zh.md',
+      expect.any(AbortSignal),
+    );
   });
 
   it('rejects with an AbortError-named error when cancelled after the backend resolves', async () => {
     let resolveBackend!: (value: string) => void;
-    mocks.backend.getRepositoryReadme.mockImplementation(() => new Promise<string>((resolve) => {
-      resolveBackend = resolve;
-    }));
+    mocks.backend.getRepositoryReadme.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveBackend = resolve;
+        }),
+    );
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
 
     let pending!: Promise<string>;
@@ -157,9 +197,12 @@ describe('useReadmeFetch.fetchReadmeContent', () => {
   it('rejects with AbortError when cancelled after a direct-GitHub response resolves', async () => {
     mocks.backend.isAvailable = false;
     let resolveDirect!: (value: string) => void;
-    mocks.getRepositoryReadme.mockImplementation(() => new Promise<string>((resolve) => {
-      resolveDirect = resolve;
-    }));
+    mocks.getRepositoryReadme.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveDirect = resolve;
+        }),
+    );
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
 
     let pending!: Promise<string>;
@@ -177,10 +220,12 @@ describe('useReadmeFetch.fetchReadmeContent', () => {
 
   it('aborts the previous content request when a new one starts', async () => {
     const signals: AbortSignal[] = [];
-    mocks.backend.getRepositoryReadme.mockImplementation((_owner: string, _name: string, signal: AbortSignal) => {
-      signals.push(signal);
-      return new Promise<string>(() => undefined);
-    });
+    mocks.backend.getRepositoryReadme.mockImplementation(
+      (_owner: string, _name: string, signal: AbortSignal) => {
+        signals.push(signal);
+        return new Promise<string>(() => undefined);
+      },
+    );
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
 
     act(() => {
@@ -218,7 +263,12 @@ describe('useReadmeFetch.fetchReadmeCandidates', () => {
     await act(async () => {
       await expect(result.current.fetchReadmeCandidates('main')).resolves.toBe(candidates);
     });
-    expect(mocks.backend.listRepositoryReadmeCandidates).toHaveBeenCalledWith('owner', 'repo', 'main', expect.any(AbortSignal));
+    expect(mocks.backend.listRepositoryReadmeCandidates).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      'main',
+      expect.any(AbortSignal),
+    );
   });
 
   it('falls back to GitHub after a backend failure and warns with the variant-detection message', async () => {
@@ -228,7 +278,10 @@ describe('useReadmeFetch.fetchReadmeCandidates', () => {
     await act(async () => {
       await expect(result.current.fetchReadmeCandidates('main')).resolves.toEqual([]);
     });
-    expect(warnSpy).toHaveBeenCalledWith('Falling back to direct GitHub README variant detection after backend failure:', expect.any(Error));
+    expect(warnSpy).toHaveBeenCalledWith(
+      'Falling back to direct GitHub README variant detection after backend failure:',
+      expect.any(Error),
+    );
   });
 
   it('returns an empty list instead of throwing when tokenless on the GitHub path', async () => {
@@ -255,10 +308,12 @@ describe('useReadmeFetch.fetchReadmeCandidates', () => {
   it('rejects with AbortError when a direct-GitHub candidates request is superseded after resolving', async () => {
     mocks.backend.isAvailable = false;
     const resolvers: Array<(value: unknown[]) => void> = [];
-    mocks.listRepositoryReadmeCandidates.mockImplementation(() =>
-      new Promise<unknown[]>((resolve) => {
-        resolvers.push(resolve);
-      }));
+    mocks.listRepositoryReadmeCandidates.mockImplementation(
+      () =>
+        new Promise<unknown[]>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
 
     let first!: Promise<unknown[]>;
@@ -277,10 +332,12 @@ describe('useReadmeFetch.fetchReadmeCandidates', () => {
 
   it('cancel aborts the in-flight candidates request', async () => {
     const signals: AbortSignal[] = [];
-    mocks.backend.listRepositoryReadmeCandidates.mockImplementation((_o: string, _n: string, _b: string | undefined, signal: AbortSignal) => {
-      signals.push(signal);
-      return new Promise(() => undefined);
-    });
+    mocks.backend.listRepositoryReadmeCandidates.mockImplementation(
+      (_o: string, _n: string, _b: string | undefined, signal: AbortSignal) => {
+        signals.push(signal);
+        return new Promise(() => undefined);
+      },
+    );
     const { result } = renderHook(() => useReadmeFetch({ owner: 'owner', name: 'repo' }));
 
     act(() => {

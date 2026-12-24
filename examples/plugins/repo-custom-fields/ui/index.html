@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="zh">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Repo Custom Fields</title>
-    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./style.css" />
     <script src="./model.js" defer></script>
     <script src="./index.js" defer></script>
   </head>
@@ -18,7 +18,13 @@
         </div>
         <div class="toolbar">
           <button id="btn-retry" type="button" class="icon-btn" hidden></button>
-          <button id="btn-edit" type="button" class="icon-btn" hidden aria-haspopup="dialog"></button>
+          <button
+            id="btn-edit"
+            type="button"
+            class="icon-btn"
+            hidden
+            aria-haspopup="dialog"
+          ></button>
           <button id="btn-save" type="button" class="icon-btn primary" hidden></button>
           <button id="btn-cancel" type="button" class="icon-btn" hidden></button>
         </div>
@@ -45,7 +51,7 @@
       <section id="picker" hidden>
         <p class="muted" id="picker-hint"></p>
         <div class="search-row">
-          <input id="picker-query" type="search" maxlength="200">
+          <input id="picker-query" type="search" maxlength="200" />
           <button id="picker-search" type="button" class="btn"></button>
         </div>
         <ul id="picker-results"></ul>

@@ -11,7 +11,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => {
   const state: Record<string, unknown> = {};
   const listeners = new Set<() => void>();
-  const setState = (partial: Record<string, unknown> | ((s: Record<string, unknown>) => Record<string, unknown>)) => {
+  const setState = (
+    partial: Record<string, unknown> | ((s: Record<string, unknown>) => Record<string, unknown>),
+  ) => {
     Object.assign(state, typeof partial === 'function' ? partial(state) : partial);
     listeners.forEach((listener) => listener());
   };
@@ -29,7 +31,9 @@ vi.mock('../../store/useAppStore', async () => {
   };
   const useAppStore = (selector?: (s: Record<string, unknown>) => unknown) =>
     useSyncExternalStore(subscribe, () => (selector ? selector(state) : state));
-  return { useAppStore: Object.assign(useAppStore, { getState: () => state, setState: mocks.setState }) };
+  return {
+    useAppStore: Object.assign(useAppStore, { getState: () => state, setState: mocks.setState }),
+  };
 });
 
 import { makeT } from '../../i18n/useT';
@@ -41,7 +45,11 @@ import { DEFAULT_THEME_TOKENS, hslTripletToHex } from '../../utils/themeTokens';
 
 const t = makeT('zh', 'app');
 
-async function selectRadixOption(user: ReturnType<typeof userEvent.setup>, comboboxName: string, optionName: string) {
+async function selectRadixOption(
+  user: ReturnType<typeof userEvent.setup>,
+  comboboxName: string,
+  optionName: string,
+) {
   const trigger = screen.getByRole('combobox', { name: comboboxName });
   await user.click(trigger);
   const option = await screen.findByRole('option', { name: optionName });
@@ -60,15 +68,24 @@ beforeEach(() => {
     setThemePresetDark: vi.fn((preset: string) => mocks.setState({ themePresetDark: preset })),
     // Theme token（开发守则 §14）：局部更新，内部与当前值合并
     themeTokens: { ...DEFAULT_THEME_TOKENS },
-    updateThemeTokens: vi.fn((patch: Record<string, unknown>) => mocks.setState({
-      themeTokens: { ...(mocks.state.themeTokens as Record<string, unknown>), ...patch },
-    })),
+    updateThemeTokens: vi.fn((patch: Record<string, unknown>) =>
+      mocks.setState({
+        themeTokens: { ...(mocks.state.themeTokens as Record<string, unknown>), ...patch },
+      }),
+    ),
     repositoryCardFields: { ...DEFAULT_REPOSITORY_CARD_FIELDS },
-    setRepositoryCardField: vi.fn((id: string, visible: boolean) => mocks.setState({
-      repositoryCardFields: { ...(mocks.state.repositoryCardFields as Record<string, boolean>), [id]: visible },
-    })),
+    setRepositoryCardField: vi.fn((id: string, visible: boolean) =>
+      mocks.setState({
+        repositoryCardFields: {
+          ...(mocks.state.repositoryCardFields as Record<string, boolean>),
+          [id]: visible,
+        },
+      }),
+    ),
     repositoryCardActions: DEFAULT_REPOSITORY_CARD_ACTIONS.map((item) => ({ ...item })),
-    setRepositoryCardActions: vi.fn((actions: unknown) => mocks.setState({ repositoryCardActions: actions })),
+    setRepositoryCardActions: vi.fn((actions: unknown) =>
+      mocks.setState({ repositoryCardActions: actions }),
+    ),
   });
 });
 
@@ -96,15 +113,19 @@ describe('ThemeSettingsCard', () => {
     render(<ThemeSettingsCard t={t} />);
 
     await user.click(screen.getByRole('button', { name: '问答此仓库上移' }));
-    expect(mocks.state.setRepositoryCardActions).toHaveBeenCalledWith(expect.arrayContaining([
-      expect.objectContaining({ id: 'ask', visible: true }),
-    ]));
-    expect((mocks.state.repositoryCardActions as typeof DEFAULT_REPOSITORY_CARD_ACTIONS).map((item) => item.id).slice(0, 2)).toEqual(['ask', 'analyze']);
+    expect(mocks.state.setRepositoryCardActions).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ id: 'ask', visible: true })]),
+    );
+    expect(
+      (mocks.state.repositoryCardActions as typeof DEFAULT_REPOSITORY_CARD_ACTIONS)
+        .map((item) => item.id)
+        .slice(0, 2),
+    ).toEqual(['ask', 'analyze']);
 
     await user.click(screen.getByRole('switch', { name: '在卡片上显示问答此仓库' }));
-    expect(mocks.state.setRepositoryCardActions).toHaveBeenCalledWith(expect.arrayContaining([
-      expect.objectContaining({ id: 'ask', visible: false }),
-    ]));
+    expect(mocks.state.setRepositoryCardActions).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ id: 'ask', visible: false })]),
+    );
   });
 
   it('restores the default quick-action order and visibility', async () => {
@@ -116,7 +137,9 @@ describe('ThemeSettingsCard', () => {
     render(<ThemeSettingsCard t={t} />);
 
     await user.click(screen.getByRole('button', { name: '恢复默认按钮排列' }));
-    expect(mocks.state.setRepositoryCardActions).toHaveBeenCalledWith(DEFAULT_REPOSITORY_CARD_ACTIONS);
+    expect(mocks.state.setRepositoryCardActions).toHaveBeenCalledWith(
+      DEFAULT_REPOSITORY_CARD_ACTIONS,
+    );
   });
 
   it('renders every registered preset as a radio option', () => {
@@ -177,14 +200,20 @@ describe('ThemeSettingsCard', () => {
     render(<ThemeSettingsCard t={t} />);
     const editGroup = screen.getByRole('radiogroup', { name: '配色适用模式' });
     const lightButton = within(editGroup).getByText('浅色');
-    expect(within(editGroup).getByText('深色').closest('button')).toHaveAttribute('aria-checked', 'true');
+    expect(within(editGroup).getByText('深色').closest('button')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     lightButton.focus();
     await user.keyboard('{ArrowRight}');
 
     expect(lightButton.closest('button')).toHaveAttribute('aria-checked', 'true');
 
     await user.keyboard('{ArrowRight}');
-    expect(within(editGroup).getByText('深色').closest('button')).toHaveAttribute('aria-checked', 'true');
+    expect(within(editGroup).getByText('深色').closest('button')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     expect(lightButton.closest('button')).toHaveAttribute('aria-checked', 'false');
   });
 
@@ -199,7 +228,13 @@ describe('ThemeSettingsCard', () => {
     expect(mocks.state.themeTokens).toMatchObject({ accentColor: '#16a34a', radius: 'default' });
 
     const radiusTrigger = screen.getByRole('combobox', { name: '圆角' });
-    expect(radiusTrigger).toHaveClass('h-control', 'w-52', 'justify-between', 'text-left', '[&>span]:text-left');
+    expect(radiusTrigger).toHaveClass(
+      'h-control',
+      'w-52',
+      'justify-between',
+      'text-left',
+      '[&>span]:text-left',
+    );
 
     await selectRadixOption(user, '字体', '等宽字体');
     expect(mocks.state.themeTokens).toMatchObject({ fontFamily: 'mono' });
@@ -232,7 +267,9 @@ describe('ThemeSettingsCard', () => {
     const fontScaleTrigger = screen.getByRole('combobox', { name: '字号' });
     expect(fontScaleTrigger).toHaveTextContent(`${Math.round(fontScale * 100)}%`);
     await user.click(fontScaleTrigger);
-    expect(await screen.findByRole('option', { name: `${Math.round(fontScale * 100)}%` })).toHaveAttribute('aria-selected', 'true');
+    expect(
+      await screen.findByRole('option', { name: `${Math.round(fontScale * 100)}%` }),
+    ).toHaveAttribute('aria-selected', 'true');
   });
 
   it('uses the unified ColorPicker row for accent color without inline swatches and shows the active preset color', async () => {
@@ -247,12 +284,24 @@ describe('ThemeSettingsCard', () => {
     const accentPickerTrigger = screen.getByRole('button', { name: '强调色' });
     expect(accentPickerTrigger).toHaveClass('w-52');
     expect(accentPickerTrigger).toHaveTextContent('跟随主题预设');
-    expect(accentPickerTrigger.parentElement).toHaveClass('flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-3');
+    expect(accentPickerTrigger.parentElement).toHaveClass(
+      'flex',
+      'flex-wrap',
+      'items-center',
+      'justify-between',
+      'gap-3',
+    );
 
     await user.click(accentPickerTrigger);
-    expect(await screen.findByRole('button', { name: '蓝色 (#2563eb)' })).toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.findByRole('button', { name: '蓝色 (#2563eb)' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     expect(screen.getByRole('textbox', { name: '十六进制色值' })).toHaveValue(expectedAccentHex!);
-    expect(screen.getByRole('slider', { name: '饱和度与亮度' })).toHaveAttribute('aria-roledescription', '二维取色板');
+    expect(screen.getByRole('slider', { name: '饱和度与亮度' })).toHaveAttribute(
+      'aria-roledescription',
+      '二维取色板',
+    );
     expect(screen.getByRole('slider', { name: '色相' })).toBeInTheDocument();
   });
 
@@ -268,11 +317,36 @@ describe('ThemeSettingsCard', () => {
       fallbackTriplet: string;
       nextHex: string;
     }> = [
-      { label: '强调色', tokenKey: 'accentColor', fallbackTriplet: darkColors.primary, nextHex: '#123456' },
-      { label: '背景色', tokenKey: 'backgroundColor', fallbackTriplet: darkColors.background, nextHex: '#101820' },
-      { label: '表面色', tokenKey: 'surfaceColor', fallbackTriplet: darkColors.card, nextHex: '#202830' },
-      { label: '文字色', tokenKey: 'textColor', fallbackTriplet: darkColors.foreground, nextHex: '#f1f5f9' },
-      { label: '边框色', tokenKey: 'borderColor', fallbackTriplet: darkColors.border, nextHex: '#475569' },
+      {
+        label: '强调色',
+        tokenKey: 'accentColor',
+        fallbackTriplet: darkColors.primary,
+        nextHex: '#123456',
+      },
+      {
+        label: '背景色',
+        tokenKey: 'backgroundColor',
+        fallbackTriplet: darkColors.background,
+        nextHex: '#101820',
+      },
+      {
+        label: '表面色',
+        tokenKey: 'surfaceColor',
+        fallbackTriplet: darkColors.card,
+        nextHex: '#202830',
+      },
+      {
+        label: '文字色',
+        tokenKey: 'textColor',
+        fallbackTriplet: darkColors.foreground,
+        nextHex: '#f1f5f9',
+      },
+      {
+        label: '边框色',
+        tokenKey: 'borderColor',
+        fallbackTriplet: darkColors.border,
+        nextHex: '#475569',
+      },
     ];
 
     for (const item of cases) {

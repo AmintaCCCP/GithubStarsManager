@@ -20,7 +20,11 @@ const approvedEntry = (overrides = {}) => ({
   permissions: ['repositories:read', 'storage'],
   networkTargets: [],
   dataUsage: '只读取本地已收藏仓库的元数据用于计算健康分，不外发。',
-  review: { status: 'approved', date: '2026-09-21', commit: '0123456789abcdef0123456789abcdef01234567' },
+  review: {
+    status: 'approved',
+    date: '2026-09-21',
+    commit: '0123456789abcdef0123456789abcdef01234567',
+  },
   ...overrides,
 });
 
@@ -42,7 +46,10 @@ test('rejects entries that could not be installed safely', () => {
     [{ permissions: ['repositories:read', 'filesystem:write'] }, 'REGISTRY_PERMISSIONS_INVALID'],
     [{ networkTargets: ['https://evil.example'] }, 'REGISTRY_NETWORK_TARGETS_INVALID'],
     [{ dataUsage: 'short' }, 'REGISTRY_DATA_USAGE_INVALID'],
-    [{ review: { status: 'pending', date: '2026-09-21', commit: 'x'.repeat(40) } }, 'REGISTRY_REVIEW_INVALID'],
+    [
+      { review: { status: 'pending', date: '2026-09-21', commit: 'x'.repeat(40) } },
+      'REGISTRY_REVIEW_INVALID',
+    ],
   ];
   for (const [overrides, code] of cases) {
     const result = validateRegistryEntry(approvedEntry(overrides));
@@ -54,16 +61,33 @@ test('rejects entries that could not be installed safely', () => {
 });
 
 test('validates removal entries and their action', () => {
-  assert.equal(validateRemovedEntry({
-    id: 'com.example.bad', versions: ['1.0.0'], reason: '未声明就向第三方发送仓库列表', date: '2026-09-21', action: 'revoke',
-  }).ok, true);
-  assert.equal(validateRemovedEntry({
-    id: 'com.example.bad', versions: [], reason: '未声明就向第三方发送仓库列表', date: '2026-09-21', action: 'delete',
-  }).code, 'REGISTRY_ACTION_INVALID');
+  assert.equal(
+    validateRemovedEntry({
+      id: 'com.example.bad',
+      versions: ['1.0.0'],
+      reason: '未声明就向第三方发送仓库列表',
+      date: '2026-09-21',
+      action: 'revoke',
+    }).ok,
+    true,
+  );
+  assert.equal(
+    validateRemovedEntry({
+      id: 'com.example.bad',
+      versions: [],
+      reason: '未声明就向第三方发送仓库列表',
+      date: '2026-09-21',
+      action: 'delete',
+    }).code,
+    'REGISTRY_ACTION_INVALID',
+  );
 });
 
 test('drops only the bad entries when validating a list', () => {
-  const result = validateList([approvedEntry(), { id: 'broken' }, approvedEntry({ id: 'com.example.other' })], validateRegistryEntry);
+  const result = validateList(
+    [approvedEntry(), { id: 'broken' }, approvedEntry({ id: 'com.example.other' })],
+    validateRegistryEntry,
+  );
   assert.equal(result.accepted.length, 2);
   assert.equal(result.rejected.length, 1);
   assert.equal(result.rejected[0].index, 1);
@@ -88,16 +112,34 @@ test('loads, validates and groups the registry, newest version first', async () 
   const fetchImpl = async (url) => ({
     ok: true,
     status: 200,
-    text: async () => JSON.stringify(url.endsWith('community-plugins.json')
-      ? [approvedEntry({ version: '1.0.0' }), approvedEntry({ version: '1.2.0' }), { id: 'broken' }]
-      : [{ id: 'com.example.bad', versions: ['1.0.0'], reason: '向第三方发送了仓库列表', date: '2026-09-21', action: 'revoke' }]),
+    text: async () =>
+      JSON.stringify(
+        url.endsWith('community-plugins.json')
+          ? [
+              approvedEntry({ version: '1.0.0' }),
+              approvedEntry({ version: '1.2.0' }),
+              { id: 'broken' },
+            ]
+          : [
+              {
+                id: 'com.example.bad',
+                versions: ['1.0.0'],
+                reason: '向第三方发送了仓库列表',
+                date: '2026-09-21',
+                action: 'revoke',
+              },
+            ],
+      ),
   });
 
   const result = await loadPluginRegistry({ fetchImpl });
 
   assert.equal(result.success, true);
   assert.equal(result.registry.plugins.length, 1);
-  assert.deepEqual(result.registry.plugins[0].versions.map((entry) => entry.version), ['1.2.0', '1.0.0']);
+  assert.deepEqual(
+    result.registry.plugins[0].versions.map((entry) => entry.version),
+    ['1.2.0', '1.0.0'],
+  );
   assert.equal(result.registry.removed[0].action, 'revoke');
   assert.equal(result.registry.rejected.length, 1);
 });
@@ -106,23 +148,44 @@ test('preserves multiple removal records for the same plugin', async () => {
   const fetchImpl = async (url) => ({
     ok: true,
     status: 200,
-    text: async () => JSON.stringify(url.endsWith('community-plugins.json') ? [] : [
-      { id: 'com.example.bad', versions: ['1.0.0'], reason: 'Version 1.0.0 has a security issue', date: '2026-09-20', action: 'block' },
-      { id: 'com.example.bad', versions: ['2.0.0'], reason: 'Version 2.0.0 leaked repository data', date: '2026-09-21', action: 'revoke' },
-    ]),
+    text: async () =>
+      JSON.stringify(
+        url.endsWith('community-plugins.json')
+          ? []
+          : [
+              {
+                id: 'com.example.bad',
+                versions: ['1.0.0'],
+                reason: 'Version 1.0.0 has a security issue',
+                date: '2026-09-20',
+                action: 'block',
+              },
+              {
+                id: 'com.example.bad',
+                versions: ['2.0.0'],
+                reason: 'Version 2.0.0 leaked repository data',
+                date: '2026-09-21',
+                action: 'revoke',
+              },
+            ],
+      ),
   });
 
   const result = await loadPluginRegistry({ fetchImpl });
 
   assert.equal(result.success, true);
   assert.equal(result.registry.removed.length, 2);
-  assert.deepEqual(result.registry.removed.map((entry) => entry.versions[0]), ['1.0.0', '2.0.0']);
+  assert.deepEqual(
+    result.registry.removed.map((entry) => entry.versions[0]),
+    ['1.0.0', '2.0.0'],
+  );
 });
 
 test('still returns the half that loaded when one file fails', async () => {
-  const fetchImpl = async (url) => (url.endsWith('community-plugins.json')
-    ? { ok: true, status: 200, text: async () => JSON.stringify([approvedEntry()]) }
-    : { ok: false, status: 404, text: async () => '' });
+  const fetchImpl = async (url) =>
+    url.endsWith('community-plugins.json')
+      ? { ok: true, status: 200, text: async () => JSON.stringify([approvedEntry()]) }
+      : { ok: false, status: 404, text: async () => '' };
 
   const result = await loadPluginRegistry({ fetchImpl });
 
@@ -134,7 +197,9 @@ test('still returns the half that loaded when one file fails', async () => {
 });
 
 test('fails cleanly when nothing can be read', async () => {
-  const failing = async () => { throw new Error('offline'); };
+  const failing = async () => {
+    throw new Error('offline');
+  };
   const result = await loadPluginRegistry({ fetchImpl: failing });
   assert.equal(result.success, false);
   assert.equal(result.error.code, 'REGISTRY_UNREACHABLE');
@@ -148,7 +213,11 @@ test('fails cleanly when nothing can be read', async () => {
 });
 
 test('refuses an oversized registry body', async () => {
-  const huge = async () => ({ ok: true, status: 200, text: async () => 'x'.repeat(4 * 1024 * 1024 + 1) });
+  const huge = async () => ({
+    ok: true,
+    status: 200,
+    text: async () => 'x'.repeat(4 * 1024 * 1024 + 1),
+  });
   const result = await loadPluginRegistry({ fetchImpl: huge });
   assert.equal(result.success, false);
   assert.equal(result.error.code, 'REGISTRY_TOO_LARGE');
@@ -173,13 +242,20 @@ test('stops reading a streamed response once the byte limit is exceeded', async 
         getReader: () => ({
           read: async () => {
             readCount += 1;
-            return { done: false, value: Buffer.alloc(readCount === 1 ? 3 * 1024 * 1024 : 2 * 1024 * 1024) };
+            return {
+              done: false,
+              value: Buffer.alloc(readCount === 1 ? 3 * 1024 * 1024 : 2 * 1024 * 1024),
+            };
           },
-          cancel: async () => { cancelCount += 1; },
+          cancel: async () => {
+            cancelCount += 1;
+          },
           releaseLock: () => undefined,
         }),
       },
-      text: async () => { throw new Error('full-buffer fallback should not run'); },
+      text: async () => {
+        throw new Error('full-buffer fallback should not run');
+      },
     };
   };
 

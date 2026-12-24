@@ -92,7 +92,14 @@ describe('electron/localeBundles readLocaleBundle', () => {
   it('falls back to resourcesPath app.asar/dist/locales/ when local dist/ is absent', () => {
     const baseDir = '/app/electron';
     const resourcesPath = '/opt/app/resources';
-    const expectedAsarPath = path.join(resourcesPath, 'app.asar', 'dist', 'locales', 'zh-TW', 'deferred.json');
+    const expectedAsarPath = path.join(
+      resourcesPath,
+      'app.asar',
+      'dist',
+      'locales',
+      'zh-TW',
+      'deferred.json',
+    );
     const candidates = getCandidateLocaleBundlePaths({
       language: 'zh-TW',
       tier: 'deferred',
@@ -156,7 +163,9 @@ describe('electron/localeBundles readLocaleBundle', () => {
       fs: {
         existsSync: () => true,
         readFileSync: () => {
-          throw new Error("EACCES: permission denied, open '/secret/install/dir/dist/locales/ja/deferred.json'");
+          throw new Error(
+            "EACCES: permission denied, open '/secret/install/dir/dist/locales/ja/deferred.json'",
+          );
         },
       },
       pathModule: path,

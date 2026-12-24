@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { defaultDiscoveryChannels, normalizeAICacheSettings, normalizeRepositoryChatSettings } from './schema';
+import {
+  defaultDiscoveryChannels,
+  normalizeAICacheSettings,
+  normalizeRepositoryChatSettings,
+} from './schema';
 
 describe('normalizeRepositoryChatSettings', () => {
   it('migrates legacy tool limits into the evidence-driven agent budget', () => {
@@ -73,10 +77,22 @@ describe('normalizeAICacheSettings', () => {
       discoveryAnalysis: { enabled: true, retentionDays: 30 },
     });
 
-    expect(normalizeAICacheSettings({ releaseSummary: { retentionDays: 100 } }).releaseSummary.retentionDays).toBe(90);
-    expect(normalizeAICacheSettings({ releaseSummary: { retentionDays: 999 } }).releaseSummary.retentionDays).toBe(365);
-    expect(normalizeAICacheSettings({ releaseSummary: { retentionDays: -5 } }).releaseSummary.retentionDays).toBe(0);
-    expect(normalizeAICacheSettings({ releaseSummary: { retentionDays: 0 } }).releaseSummary.retentionDays).toBe(0);
+    expect(
+      normalizeAICacheSettings({ releaseSummary: { retentionDays: 100 } }).releaseSummary
+        .retentionDays,
+    ).toBe(90);
+    expect(
+      normalizeAICacheSettings({ releaseSummary: { retentionDays: 999 } }).releaseSummary
+        .retentionDays,
+    ).toBe(365);
+    expect(
+      normalizeAICacheSettings({ releaseSummary: { retentionDays: -5 } }).releaseSummary
+        .retentionDays,
+    ).toBe(0);
+    expect(
+      normalizeAICacheSettings({ releaseSummary: { retentionDays: 0 } }).releaseSummary
+        .retentionDays,
+    ).toBe(0);
   });
 });
 

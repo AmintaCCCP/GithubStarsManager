@@ -1,7 +1,3 @@
-
-
-
-
 import { TranslateFn } from '../../i18n/useT';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
@@ -39,13 +35,25 @@ interface McpSettingsPanelProps {
 }
 
 export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
-  const { mcpConfig, setMcpConfig } = useAppStore(useShallow((state) => ({
-    mcpConfig: state.mcpConfig,
-    setMcpConfig: state.setMcpConfig,
-    language: state.language,
-  })));
+  const { mcpConfig, setMcpConfig } = useAppStore(
+    useShallow((state) => ({
+      mcpConfig: state.mcpConfig,
+      setMcpConfig: state.setMcpConfig,
+      language: state.language,
+    })),
+  );
   const { toast } = useDialog();
-  const { loading, saving, error, backendMode, vectorAvailable, endpoints, refresh: refreshFromBackend, toggle: handleToggle, resetToken: handleResetToken } = useMcpActions();
+  const {
+    loading,
+    saving,
+    error,
+    backendMode,
+    vectorAvailable,
+    endpoints,
+    refresh: refreshFromBackend,
+    toggle: handleToggle,
+    resetToken: handleResetToken,
+  } = useMcpActions();
   const [showToken, setShowToken] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [portInput, setPortInput] = useState(String(mcpConfig.port || MCP_DEFAULT_PORT));
@@ -99,9 +107,11 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     return JSON.stringify(config, null, 2);
   }, [mcpSseUrl, mcpConfig.token]);
 
-  const maskToken = useCallback((json: string) => (
-    showToken || !mcpConfig.token ? json : json.replace(mcpConfig.token, '••••••••')
-  ), [mcpConfig.token, showToken]);
+  const maskToken = useCallback(
+    (json: string) =>
+      showToken || !mcpConfig.token ? json : json.replace(mcpConfig.token, '••••••••'),
+    [mcpConfig.token, showToken],
+  );
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -135,11 +145,13 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
           <SettingsRow
             icon={<Cable />}
             title={t('mcpSettingsPanel.enable-mcp-server')}
-            description={backendMode
-              ? t('mcpSettingsPanel.backend-mode-mounted-at-mcp')
-              : isElectronApp
-                ? t('mcpSettingsPanel.desktop-local-mode-127-0-0-1')
-                : t('mcpSettingsPanel.requires-backend-connection')}
+            description={
+              backendMode
+                ? t('mcpSettingsPanel.backend-mode-mounted-at-mcp')
+                : isElectronApp
+                  ? t('mcpSettingsPanel.desktop-local-mode-127-0-0-1')
+                  : t('mcpSettingsPanel.requires-backend-connection')
+            }
           >
             <Switch
               checked={mcpConfig.enabled}
@@ -150,11 +162,15 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
           </SettingsRow>
           <SettingsDivider />
           <SettingsRow
-            icon={loading
-              ? <LoaderCircle className="animate-spin text-tertiary" />
-              : mcpConfig.enabled
-                ? <CircleCheckBig className="text-status-green" />
-                : <CircleAlert className="text-tertiary" />}
+            icon={
+              loading ? (
+                <LoaderCircle className="animate-spin text-tertiary" />
+              ) : mcpConfig.enabled ? (
+                <CircleCheckBig className="text-status-green" />
+              ) : (
+                <CircleAlert className="text-tertiary" />
+              )
+            }
             title={t('mcpSettingsPanel.status-with-value', { status: statusLabel })}
           >
             {backendMode && (
@@ -228,7 +244,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
       <SettingsSection
         title={t('mcpSettingsPanel.access-token')}
         description={t('mcpSettingsPanel.token-is-stored-permanently-and-stays-the-same-a')}
-        actions={(
+        actions={
           <Button
             type="button"
             variant="outline"
@@ -239,7 +255,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
           >
             {t('mcpSettingsPanel.reset-token')}
           </Button>
-        )}
+        }
       >
         <SettingsCard className="px-3.5 py-3">
           <div className="flex items-center gap-2">
@@ -258,7 +274,11 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
               onClick={() => setShowToken((v) => !v)}
               aria-label={showToken ? t('mcpSettingsPanel.hide') : t('mcpSettingsPanel.show')}
             >
-              {showToken ? <EyeOff className="size-4 text-secondary" /> : <Eye className="size-4 text-secondary" />}
+              {showToken ? (
+                <EyeOff className="size-4 text-secondary" />
+              ) : (
+                <Eye className="size-4 text-secondary" />
+              )}
             </Button>
             <Button
               type="button"
@@ -329,7 +349,11 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                   onClick={() => void copyText('json', agentConfigJson)}
                 >
                   <Copy className="size-3.5" />
-                  <span>{copiedKey === 'json' ? t('mcpSettingsPanel.copied') : t('mcpSettingsPanel.copy-json')}</span>
+                  <span>
+                    {copiedKey === 'json'
+                      ? t('mcpSettingsPanel.copied')
+                      : t('mcpSettingsPanel.copy-json')}
+                  </span>
                 </Button>
               </div>
               <pre className="overflow-x-auto rounded-md bg-sunken p-3 font-mono text-mono-ui text-secondary shadow-elev-0">
@@ -352,7 +376,11 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                   onClick={() => void copyText('sse-json', agentSseConfigJson)}
                 >
                   <Copy className="size-3.5" />
-                  <span>{copiedKey === 'sse-json' ? t('mcpSettingsPanel.copied') : t('mcpSettingsPanel.copy-sse-json')}</span>
+                  <span>
+                    {copiedKey === 'sse-json'
+                      ? t('mcpSettingsPanel.copied')
+                      : t('mcpSettingsPanel.copy-sse-json')}
+                  </span>
                 </Button>
               </div>
               <pre className="overflow-x-auto rounded-md bg-sunken p-3 font-mono text-mono-ui text-secondary shadow-elev-0">

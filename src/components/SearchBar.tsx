@@ -1,13 +1,33 @@
-
-
-
-
 import { getIntlLocale } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Input } from './ui/input';
 import React, { Suspense, useState, useEffect, useRef, useMemo } from 'react';
-import { Search, X, SlidersHorizontal, CircleCheckBig, Bell, BellOff, Bot, PenLine, Lock, LockOpen, CircleAlert, TriangleAlert, ChevronDown, RefreshCw, Clock, ArrowDown, ArrowUp, History, Archive, Link2, Ellipsis, LayoutGrid, List } from 'lucide-react';
+import {
+  Search,
+  X,
+  SlidersHorizontal,
+  CircleCheckBig,
+  Bell,
+  BellOff,
+  Bot,
+  PenLine,
+  Lock,
+  LockOpen,
+  CircleAlert,
+  TriangleAlert,
+  ChevronDown,
+  RefreshCw,
+  Clock,
+  ArrowDown,
+  ArrowUp,
+  History,
+  Archive,
+  Link2,
+  Ellipsis,
+  LayoutGrid,
+  List,
+} from 'lucide-react';
 import type { MobileRepositoryAnalysisActions } from './RepositoryList';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { getPlatformDisplayName, getPlatformIcon } from './platformMeta';
@@ -16,12 +36,24 @@ import { scopedKey } from '../services/profileStorage';
 import { useShallow } from 'zustand/react/shallow';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
-import { useSearchActions, cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
+import {
+  useSearchActions,
+  cancelActiveAiSearch,
+} from '../features/repositories/hooks/useSearchActions';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { useDialog } from '../hooks/useDialog';
 import { isRepoCustomized } from '../utils/repoUtils';
-import { applyRepoFilters, buildLanguageFacets, buildTagFacets, countActiveFilters, createResetSearchFilters, hasActiveSearchFilters, performBasicTextSearch as basicTextSearch, SEARCH_FILTERS_RESET_EVENT } from '../utils/repoSearch';
+import {
+  applyRepoFilters,
+  buildLanguageFacets,
+  buildTagFacets,
+  countActiveFilters,
+  createResetSearchFilters,
+  hasActiveSearchFilters,
+  performBasicTextSearch as basicTextSearch,
+  SEARCH_FILTERS_RESET_EVENT,
+} from '../utils/repoSearch';
 import { SearchFacetGroup } from './SearchFacetGroup';
 import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
@@ -42,7 +74,7 @@ import {
 } from './ui/dropdown-menu';
 
 const LazyBatchStarImportDialog = React.lazy(() =>
-  import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog }))
+  import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog })),
 );
 
 type SortBy = 'stars' | 'updated' | 'name' | 'starred' | 'created';
@@ -51,15 +83,15 @@ type SortBy = 'stars' | 'updated' | 'name' | 'starred' | 'created';
 const sortOptions: SortBy[] = ['stars', 'updated', 'name', 'starred', 'created'];
 
 const EMPTY_STATUS_STATS = Object.freeze({
-  analyzed: 0,      // 已AI分析（成功）
-  notAnalyzed: 0,   // 未AI分析
-  failed: 0,        // 分析失败
-  subscribed: 0,    // 已订阅Release
+  analyzed: 0, // 已AI分析（成功）
+  notAnalyzed: 0, // 未AI分析
+  failed: 0, // 分析失败
+  subscribed: 0, // 已订阅Release
   notSubscribed: 0, // 未订阅Release
-  edited: 0,        // 已编辑
-  notEdited: 0,     // 未编辑
-  locked: 0,        // 分类已锁定
-  notLocked: 0,     // 分类未锁定
+  edited: 0, // 已编辑
+  notEdited: 0, // 未编辑
+  locked: 0, // 分类已锁定
+  notLocked: 0, // 分类未锁定
 });
 
 interface SortByDropdownProps {
@@ -74,18 +106,28 @@ const SortByDropdown: React.FC<SortByDropdownProps> = ({ value, onChange, trigge
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="md" className={`h-control rounded-md gap-1.5 border border-default bg-sunken px-2.5 hover:border-alpha-strong ${triggerClassName ?? ''}`}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="md"
+          className={`h-control rounded-md gap-1.5 border border-default bg-sunken px-2.5 hover:border-alpha-strong ${triggerClassName ?? ''}`}
+        >
           <span className="truncate">{t(`searchBar.sort-${value}`)}</span>
           <ChevronDown className="size-3.5 shrink-0 text-tertiary" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-48">
-        <DropdownMenuRadioGroup value={value} onValueChange={(nextValue) => onChange(nextValue as SortBy)}>
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(nextValue) => onChange(nextValue as SortBy)}
+        >
           {sortOptions.map((option) => (
             <DropdownMenuRadioItem
               key={option}
               value={option}
-              className={value === option ? 'bg-fill-selected text-foreground font-medium' : undefined}
+              className={
+                value === option ? 'bg-fill-selected text-foreground font-medium' : undefined
+              }
             >
               {t(`searchBar.sort-${option}`)}
             </DropdownMenuRadioItem>
@@ -115,7 +157,9 @@ const SyncSplitButton: React.FC<SyncSplitButtonProps> = ({
 
   return (
     <DropdownMenu>
-      <div className={`inline-flex ${heightClassName} items-stretch overflow-hidden rounded-md bg-accent-solid text-on-accent shadow-elev-0`}>
+      <div
+        className={`inline-flex ${heightClassName} items-stretch overflow-hidden rounded-md bg-accent-solid text-on-accent shadow-elev-0`}
+      >
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="inline-flex shrink-0">
@@ -182,11 +226,13 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
 }) => {
   const t = useT('app');
   const [batchStarOpen, setBatchStarOpen] = useState(false);
-  const { language, lastSync, isSyncingStars } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    lastSync: state.lastSync,
-    isSyncingStars: state.isSyncingStars,
-  })));
+  const { language, lastSync, isSyncingStars } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      lastSync: state.lastSync,
+      isSyncingStars: state.isSyncingStars,
+    })),
+  );
   const { confirm } = useDialog();
   const { syncStars } = useSearchActions();
   const fallbackAIConfigStatus = useAIConfigStatus();
@@ -200,7 +246,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     const confirmed = await confirm(
       t('searchBar.sync-starred-repos-lists'),
       t('searchBar.sync-lists-confirm-body'),
-      { type: 'warning' }
+      { type: 'warning' },
     );
     if (!confirmed) return;
     await syncStars('stars-and-lists');
@@ -250,8 +296,8 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
         </TooltipContent>
       </Tooltip>
 
-      {analysisActions && (
-        aiConfigStatus.isConfigured ? (
+      {analysisActions &&
+        (aiConfigStatus.isConfigured ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -279,19 +325,25 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
                 disabled={analysisActions.isLoading || analysisActions.totalCount === 0}
                 onSelect={() => analysisActions.onAnalyze(false)}
               >
-                {t('repositories:repositoryList.analyze-all-v1', { v1: analysisActions.totalCount })}
+                {t('repositories:repositoryList.analyze-all-v1', {
+                  v1: analysisActions.totalCount,
+                })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={analysisActions.isLoading || analysisActions.unanalyzedCount === 0}
                 onSelect={() => analysisActions.onAnalyze(true)}
               >
-                {t('repositories:repositoryList.analyze-unanalyzed-unanalyzedcount', { unanalyzedCount: analysisActions.unanalyzedCount })}
+                {t('repositories:repositoryList.analyze-unanalyzed-unanalyzedcount', {
+                  unanalyzedCount: analysisActions.unanalyzedCount,
+                })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={analysisActions.isLoading || analysisActions.failedCount === 0}
                 onSelect={() => analysisActions.onAnalyze(false, true)}
               >
-                {t('repositories:repositoryList.re-analyze-failed-failedcount', { failedCount: analysisActions.failedCount })}
+                {t('repositories:repositoryList.re-analyze-failed-failedcount', {
+                  failedCount: analysisActions.failedCount,
+                })}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -309,15 +361,20 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
               <AISetupIndicatorDot />
             </Button>
           </AISetupPopover>
-        )
-      )}
+        ))}
 
       <div className="flex items-center gap-1">
         <SyncSplitButton
           isSyncingStars={isSyncingStars}
-          onSync={() => { void syncStars(); }}
-          onSyncStarsOnly={() => { void syncStars('stars-only'); }}
-          onSyncStarsAndLists={() => { void handleStarAndListSync(); }}
+          onSync={() => {
+            void syncStars();
+          }}
+          onSyncStarsOnly={() => {
+            void syncStars('stars-only');
+          }}
+          onSyncStarsAndLists={() => {
+            void handleStarAndListSync();
+          }}
           heightClassName="h-control"
         />
         <Tooltip>
@@ -398,25 +455,27 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     isSyncingStars,
     repositoryViewMode,
     setRepositoryViewMode,
-  } = useAppStore(useShallow((state) => ({
-    searchFilters: state.searchFilters,
-    repositories: state.repositories,
-    releaseSubscriptions: state.releaseSubscriptions,
-    releaseSourceSettings: state.releaseSourceSettings,
-    activeAIConfig: state.activeAIConfig,
-    language: state.language,
-    currentView: state.currentView,
-    setCurrentView: state.setCurrentView,
-    setSettingsReturnView: state.setSettingsReturnView,
-    setSearchFilters: state.setSearchFilters,
-    setSearchResults: state.setSearchResults,
-    customCategories: state.customCategories,
-    hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
-    defaultCategoryOverrides: state.defaultCategoryOverrides,
-    isSyncingStars: state.isSyncingStars,
-    repositoryViewMode: state.repositoryViewMode ?? 'grid',
-    setRepositoryViewMode: state.setRepositoryViewMode,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      searchFilters: state.searchFilters,
+      repositories: state.repositories,
+      releaseSubscriptions: state.releaseSubscriptions,
+      releaseSourceSettings: state.releaseSourceSettings,
+      activeAIConfig: state.activeAIConfig,
+      language: state.language,
+      currentView: state.currentView,
+      setCurrentView: state.setCurrentView,
+      setSettingsReturnView: state.setSettingsReturnView,
+      setSearchFilters: state.setSearchFilters,
+      setSearchResults: state.setSearchResults,
+      customCategories: state.customCategories,
+      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+      defaultCategoryOverrides: state.defaultCategoryOverrides,
+      isSyncingStars: state.isSyncingStars,
+      repositoryViewMode: state.repositoryViewMode ?? 'grid',
+      setRepositoryViewMode: state.setRepositoryViewMode,
+    })),
+  );
 
   const { confirm } = useDialog();
   // 搜索动作（向量/关键词/AI 搜索、星标同步）由 hook 承担；
@@ -431,7 +490,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     aiSearch,
     syncStars,
   } = useSearchActions();
-  
+
   const [showFilters, setShowFilters] = useState(false);
   const [searchQuery, setSearchQuery] = useState(searchFilters.query);
   const previousStoredQueryRef = useRef(searchFilters.query);
@@ -486,12 +545,18 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const openGlobalChatHistory = () => {
     window.dispatchEvent(new CustomEvent('gsm:open-global-chat-history'));
   };
-  
-  const allCategories = useMemo(() => 
-    getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides),
-    [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides]
+
+  const allCategories = useMemo(
+    () =>
+      getAllCategories(
+        customCategories,
+        language,
+        hiddenDefaultCategoryIds,
+        defaultCategoryOverrides,
+      ),
+    [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
   );
-  
+
   const statusStats = useMemo(() => {
     if (!showFilters || repositories.length === 0) {
       return EMPTY_STATUS_STATS;
@@ -502,8 +567,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       releaseSourceSettings,
     });
     const stats = { ...EMPTY_STATUS_STATS };
-    
-    repositories.forEach(repo => {
+
+    repositories.forEach((repo) => {
       // AI分析状态统计
       if (repo.analyzed_at && repo.analysis_failed) {
         stats.failed++;
@@ -512,14 +577,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       } else {
         stats.notAnalyzed++;
       }
-      
+
       // 订阅状态统计
       if (isRepositoryTrackedInIndex(repo, releaseSourceIndex)) {
         stats.subscribed++;
       } else {
         stats.notSubscribed++;
       }
-      
+
       // 自定义状态统计
       if (isRepoCustomized(repo, allCategories)) {
         stats.edited++;
@@ -535,7 +600,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         stats.notLocked++;
       }
     });
-    
+
     return stats;
   }, [showFilters, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
@@ -543,32 +608,36 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchDropdownRef = useRef<HTMLDivElement>(null);
-  const filterChipBaseClass = 'h-control-sm rounded-sm px-2 text-label-sm font-medium gap-1.5 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant';
-  const filterChipActiveClass = 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong hover:text-accent-text';
-  const filterChipInactiveClass = 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground';
+  const filterChipBaseClass =
+    'h-control-sm rounded-sm px-2 text-label-sm font-medium gap-1.5 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant';
+  const filterChipActiveClass =
+    'bg-accent-tint text-accent-text hover:bg-accent-tint-strong hover:text-accent-text';
+  const filterChipInactiveClass =
+    'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground';
   const filterTagBaseClass = filterChipBaseClass;
 
   const availableLanguages = useMemo(() => buildLanguageFacets(repositories), [repositories]);
   const availableTags = useMemo(() => buildTagFacets(repositories), [repositories]);
   const availablePlatforms = useMemo(
-    () => [...new Set(repositories.flatMap(r => r.ai_platforms || []))] as string[],
-    [repositories]
+    () => [...new Set(repositories.flatMap((r) => r.ai_platforms || []))] as string[],
+    [repositories],
   );
   // 开源许可：归一化为 SPDX id 或 NO_LICENSE_SENTINEL，排序并把「无」项放最后
   const availableLicenses = useMemo(
-    () => [...new Set(repositories.map(r => normalizeLicense(r.license)))].sort((a, b) => {
-      if (a === NO_LICENSE_SENTINEL) return 1;
-      if (b === NO_LICENSE_SENTINEL) return -1;
-      return a.localeCompare(b);
-    }),
-    [repositories]
+    () =>
+      [...new Set(repositories.map((r) => normalizeLicense(r.license)))].sort((a, b) => {
+        if (a === NO_LICENSE_SENTINEL) return 1;
+        if (b === NO_LICENSE_SENTINEL) return -1;
+        return a.localeCompare(b);
+      }),
+    [repositories],
   );
 
   // Generate search suggestions from top frequency-sorted facets
   const searchSuggestions = useMemo(() => {
     const suggestions = [
-      ...availableLanguages.slice(0, 5).map(item => item.value),
-      ...availableTags.slice(0, 10).map(item => item.value),
+      ...availableLanguages.slice(0, 5).map((item) => item.value),
+      ...availableTags.slice(0, 10).map((item) => item.value),
       ...availablePlatforms.slice(0, 5),
     ].filter(Boolean);
     return [...new Set(suggestions)];
@@ -599,7 +668,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   };
 
   const resetOrPerformBasicFilter = () => {
-    const latestState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+    const latestState =
+      typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
     const currentSearchFilters = latestState?.searchFilters ?? searchFilters;
     if (hasActiveSearchFilters(currentSearchFilters)) {
       hasRealTimeResultsRef.current = false;
@@ -655,12 +725,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       return;
     }
 
-    if (vectorScoreMapRef.current && vectorScoreMapRef.current.query === searchFilters.query && vsEnabled) {
+    if (
+      vectorScoreMapRef.current &&
+      vectorScoreMapRef.current.query === searchFilters.query &&
+      vsEnabled
+    ) {
       // Vector results exist for this exact query and vector search is enabled — re-apply filters and re-sort by score
       const { scores } = vectorScoreMapRef.current;
-      const reFiltered = applyFilters(repositories.filter(r => scores.has(String(r.id))));
+      const reFiltered = applyFilters(repositories.filter((r) => scores.has(String(r.id))));
       const reSorted = reFiltered.sort(
-        (a, b) => (scores.get(String(b.id)) ?? 0) - (scores.get(String(a.id)) ?? 0)
+        (a, b) => (scores.get(String(b.id)) ?? 0) - (scores.get(String(a.id)) ?? 0),
       );
       hasRealTimeResultsRef.current = false;
       hasFilteredResultsRef.current = true;
@@ -678,7 +752,29 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     // Search helpers are intentionally kept as local closures; the explicit deps below
     // cover the state they read without causing a search loop on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchFilters.languages, searchFilters.tags, searchFilters.platforms, searchFilters.licenses, searchFilters.isAnalyzed, searchFilters.isSubscribed, searchFilters.isEdited, searchFilters.isCategoryLocked, searchFilters.analysisFailed, searchFilters.minStars, searchFilters.maxStars, searchFilters.sortBy, searchFilters.sortOrder, searchFilters.query, searchFilters.healthArchived, searchFilters.healthRecentActivity, searchFilters.healthHasLicense, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
+  }, [
+    searchFilters.languages,
+    searchFilters.tags,
+    searchFilters.platforms,
+    searchFilters.licenses,
+    searchFilters.isAnalyzed,
+    searchFilters.isSubscribed,
+    searchFilters.isEdited,
+    searchFilters.isCategoryLocked,
+    searchFilters.analysisFailed,
+    searchFilters.minStars,
+    searchFilters.maxStars,
+    searchFilters.sortBy,
+    searchFilters.sortOrder,
+    searchFilters.query,
+    searchFilters.healthArchived,
+    searchFilters.healthRecentActivity,
+    searchFilters.healthHasLicense,
+    repositories,
+    releaseSubscriptions,
+    releaseSourceSettings,
+    allCategories,
+  ]);
 
   const updateRealTimeSearchState = (value: string) => {
     setIsRealTimeSearch(Boolean(value.trim()));
@@ -754,10 +850,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     basicTextSearch(repos, query);
 
   const applyFilters = (repos: typeof repositories) => {
-    const latestState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+    const latestState =
+      typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
     const currentSearchFilters = latestState?.searchFilters ?? searchFilters;
     const currentReleaseSubscriptions = latestState?.releaseSubscriptions ?? releaseSubscriptions;
-    const currentReleaseSourceSettings = latestState?.releaseSourceSettings ?? releaseSourceSettings;
+    const currentReleaseSourceSettings =
+      latestState?.releaseSourceSettings ?? releaseSourceSettings;
 
     const filtered = applyRepoFilters(repos, currentSearchFilters, {
       releaseSubscriptions: currentReleaseSubscriptions,
@@ -774,7 +872,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           releaseSubscriptions: currentReleaseSubscriptions,
           releaseSourceSettings: currentReleaseSourceSettings,
           allCategories,
-        }
+        },
       );
       if (withoutLock.length > 0) {
         console.log('分类锁定筛选导致结果为空，自动清除该筛选条件');
@@ -868,11 +966,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     const originView = currentView && currentView !== 'settings' ? currentView : 'repositories';
     setSettingsReturnView?.(originView);
     setCurrentView?.('settings');
-    window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: targetTab } }));
+    window.dispatchEvent(
+      new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: targetTab } }),
+    );
   };
 
   const restoreResultsAfterQueryClear = () => {
-    const latestState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+    const latestState =
+      typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
     const nextFilters = { ...(latestState?.searchFilters ?? searchFilters), query: '' };
     if (hasActiveSearchFilters(nextFilters)) {
       hasRealTimeResultsRef.current = false;
@@ -935,11 +1036,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       setShowSuggestions(false);
     } else if (value && value.length >= 2) {
       // Show suggestions when user types 2+ characters
-      const filteredSuggestions = searchSuggestions.filter(suggestion =>
-        suggestion.toLowerCase().includes(value.toLowerCase()) && 
-        suggestion.toLowerCase() !== value.toLowerCase()
-      ).slice(0, 5);
-      
+      const filteredSuggestions = searchSuggestions
+        .filter(
+          (suggestion) =>
+            suggestion.toLowerCase().includes(value.toLowerCase()) &&
+            suggestion.toLowerCase() !== value.toLowerCase(),
+        )
+        .slice(0, 5);
+
       if (filteredSuggestions.length > 0) {
         setShowSuggestions(true);
         setShowSearchHistory(false);
@@ -988,8 +1092,6 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     setShowSearchHistory(false);
   };
 
-
-
   const handleKeyDown = (e: React.KeyboardEvent) => {
     const dropdownOpen = showSearchHistory || showSuggestions;
 
@@ -1004,7 +1106,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     }
 
     // Arrow keys move focus into and across the option buttons (roving focus).
-    if (dropdownOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.nativeEvent.isComposing) {
+    if (
+      dropdownOpen &&
+      (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+      !e.nativeEvent.isComposing
+    ) {
       e.preventDefault();
       focusSearchOption(e.key === 'ArrowDown' ? 0 : -1);
     }
@@ -1021,7 +1127,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   // 焦点漫游：ArrowDown/ArrowUp 在搜索历史/建议项之间移动。index 为负时从
   // 末尾开始计数，-1 即最后一项，使输入框内按 ArrowUp 直达最后一项。
   const focusSearchOption = (index: number) => {
-    const options = searchDropdownRef.current?.querySelectorAll<HTMLButtonElement>('button[data-search-option]');
+    const options = searchDropdownRef.current?.querySelectorAll<HTMLButtonElement>(
+      'button[data-search-option]',
+    );
     if (!options || options.length === 0) return;
     const resolved = index < 0 ? options.length + index : index;
     options[Math.min(resolved, options.length - 1)]?.focus();
@@ -1031,7 +1139,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       e.stopPropagation();
-      const options = searchDropdownRef.current?.querySelectorAll<HTMLButtonElement>('button[data-search-option]');
+      const options = searchDropdownRef.current?.querySelectorAll<HTMLButtonElement>(
+        'button[data-search-option]',
+      );
       if (!options || options.length === 0) return;
       const delta = e.key === 'ArrowDown' ? 1 : -1;
       const next = (index + delta + options.length) % options.length;
@@ -1049,21 +1159,21 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   const handleLanguageToggle = (language: string) => {
     const newLanguages = searchFilters.languages.includes(language)
-      ? searchFilters.languages.filter(l => l !== language)
+      ? searchFilters.languages.filter((l) => l !== language)
       : [...searchFilters.languages, language];
     setSearchFilters({ languages: newLanguages });
   };
 
   const handleTagToggle = (tag: string) => {
     const newTags = searchFilters.tags.includes(tag)
-      ? searchFilters.tags.filter(t => t !== tag)
+      ? searchFilters.tags.filter((t) => t !== tag)
       : [...searchFilters.tags, tag];
     setSearchFilters({ tags: newTags });
   };
 
   const handlePlatformToggle = (platform: string) => {
     const newPlatforms = searchFilters.platforms.includes(platform)
-      ? searchFilters.platforms.filter(p => p !== platform)
+      ? searchFilters.platforms.filter((p) => p !== platform)
       : [...searchFilters.platforms, platform];
     setSearchFilters({ platforms: newPlatforms });
   };
@@ -1071,7 +1181,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const handleLicenseToggle = (license: string) => {
     const current = searchFilters.licenses ?? [];
     const newLicenses = current.includes(license)
-      ? current.filter(l => l !== license)
+      ? current.filter((l) => l !== license)
       : [...current, license];
     setSearchFilters({ licenses: newLicenses });
   };
@@ -1094,9 +1204,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   const activeFiltersCount = countActiveFilters(searchFilters);
 
-  const showAnalyzedChip = (statusStats.analyzed > 0 || searchFilters.isAnalyzed === true) && searchFilters.analysisFailed !== true;
+  const showAnalyzedChip =
+    (statusStats.analyzed > 0 || searchFilters.isAnalyzed === true) &&
+    searchFilters.analysisFailed !== true;
   const showNotAnalyzedChip = statusStats.notAnalyzed > 0;
-  const showFailedChip = (statusStats.failed > 0 || searchFilters.analysisFailed === true) && searchFilters.isAnalyzed !== true;
+  const showFailedChip =
+    (statusStats.failed > 0 || searchFilters.analysisFailed === true) &&
+    searchFilters.isAnalyzed !== true;
   const showSubscribedChip = statusStats.subscribed > 0 || searchFilters.isSubscribed === true;
   const showNotSubscribedChip = statusStats.notSubscribed > 0;
   const showEditedChip = statusStats.edited > 0 || searchFilters.isEdited === true;
@@ -1119,11 +1233,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   // 同步星标仓库及 list：先确认（警告会覆盖未锁定仓库的分类并加锁），再执行。
   // 'auto'/'stars-only' 入口原无确认，勿加（B8）。
   const handleStarAndListSync = async () => {
-
     const confirmed = await confirm(
       t('searchBar.sync-starred-repos-lists'),
       t('searchBar.sync-lists-confirm-body'),
-      { type: 'warning' }
+      { type: 'warning' },
     );
     if (!confirmed) return;
     await syncStars('stars-and-lists');
@@ -1143,14 +1256,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       searchInputRef.current?.focus();
     },
     onToggleFilters: () => {
-      setShowFilters(prev => !prev);
+      setShowFilters((prev) => !prev);
     },
   });
 
   const showSearchOutcomeBanner = Boolean(
-    searchOutcome
-    && (searchOutcome.status === 'fallback' || searchOutcome.status === 'error')
-    && searchOutcome.reason,
+    searchOutcome &&
+    (searchOutcome.status === 'fallback' || searchOutcome.status === 'error') &&
+    searchOutcome.reason,
   );
   const isSearchOutcomeError = searchOutcome?.status === 'error';
   const showSearchStatusIndicator = Boolean(
@@ -1209,9 +1322,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       </div>
       <div className="pt-1">
         {searchSuggestions
-          .filter(suggestion =>
-            suggestion.toLowerCase().includes(searchQuery.toLowerCase()) &&
-            suggestion.toLowerCase() !== searchQuery.toLowerCase()
+          .filter(
+            (suggestion) =>
+              suggestion.toLowerCase().includes(searchQuery.toLowerCase()) &&
+              suggestion.toLowerCase() !== searchQuery.toLowerCase(),
           )
           .slice(0, 5)
           .map((suggestion, index) => (
@@ -1243,9 +1357,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           variant="outline"
           size="md"
           aria-expanded={isMobileDrawerOpen}
-          aria-label={activeCategoryLabel && hasActiveCategoryFilter
-            ? `${t('categorySidebar.categories')}: ${activeCategoryLabel}`
-            : t('searchBar.filters')}
+          aria-label={
+            activeCategoryLabel && hasActiveCategoryFilter
+              ? `${t('categorySidebar.categories')}: ${activeCategoryLabel}`
+              : t('searchBar.filters')
+          }
           onClick={() => {
             if (onOpenMobileDrawer) {
               onOpenMobileDrawer();
@@ -1273,13 +1389,22 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         </Button>
 
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" aria-hidden="true" />
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary"
+            aria-hidden="true"
+          />
           <Input
             ref={searchInputRef}
             type="text"
             aria-label={t('searchBar.search-repositories')}
             aria-expanded={showSearchHistory || showSuggestions}
-            aria-controls={showSearchHistory ? 'search-history-dropdown' : showSuggestions ? 'search-suggestions-dropdown' : undefined}
+            aria-controls={
+              showSearchHistory
+                ? 'search-history-dropdown'
+                : showSuggestions
+                  ? 'search-suggestions-dropdown'
+                  : undefined
+            }
             placeholder={t('searchBar.search-repositories')}
             value={searchQuery}
             onChange={handleInputChange}
@@ -1322,19 +1447,31 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             <TooltipTrigger asChild>
               <Button
                 type="button"
-                onClick={() => setSearchFilters({
-                  sortOrder: searchFilters.sortOrder === 'desc' ? 'asc' : 'desc'
-                })}
+                onClick={() =>
+                  setSearchFilters({
+                    sortOrder: searchFilters.sortOrder === 'desc' ? 'asc' : 'desc',
+                  })
+                }
                 variant="ghost"
                 size="icon"
-                aria-label={searchFilters.sortOrder === 'desc' ? t('searchBar.sort-descending') : t('searchBar.sort-ascending')}
+                aria-label={
+                  searchFilters.sortOrder === 'desc'
+                    ? t('searchBar.sort-descending')
+                    : t('searchBar.sort-ascending')
+                }
                 className="size-9 min-h-9 min-w-9 shrink-0 rounded-md border border-default bg-sunken text-secondary hover:border-alpha-strong hover:text-foreground"
               >
-                {searchFilters.sortOrder === 'desc' ? <ArrowDown className="size-3.5" aria-hidden="true" /> : <ArrowUp className="size-3.5" aria-hidden="true" />}
+                {searchFilters.sortOrder === 'desc' ? (
+                  <ArrowDown className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <ArrowUp className="size-3.5" aria-hidden="true" />
+                )}
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">
-              {searchFilters.sortOrder === 'desc' ? t('searchBar.sort-descending') : t('searchBar.sort-ascending')}
+              {searchFilters.sortOrder === 'desc'
+                ? t('searchBar.sort-descending')
+                : t('searchBar.sort-ascending')}
             </TooltipContent>
           </Tooltip>
         </div>
@@ -1342,9 +1479,15 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         <div className="flex shrink-0 items-center gap-1.5">
           <SyncSplitButton
             isSyncingStars={isSyncingStars}
-            onSync={() => { void syncStars(); }}
-            onSyncStarsOnly={() => { void syncStars('stars-only'); }}
-            onSyncStarsAndLists={() => { void handleStarAndListSync(); }}
+            onSync={() => {
+              void syncStars();
+            }}
+            onSyncStarsOnly={() => {
+              void syncStars('stars-only');
+            }}
+            onSyncStarsAndLists={() => {
+              void handleStarAndListSync();
+            }}
             heightClassName="h-9 min-h-9"
           />
 
@@ -1365,12 +1508,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   </DropdownMenuTrigger>
                 </span>
               </TooltipTrigger>
-              <TooltipContent side="bottom">{repositoryT('repositoryCard.more-actions')}</TooltipContent>
+              <TooltipContent side="bottom">
+                {repositoryT('repositoryCard.more-actions')}
+              </TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" className="max-h-[70dvh] w-60 overflow-y-auto">
               <DropdownMenuItem
                 disabled={isSearching || !searchQuery.trim()}
-                onSelect={() => { void handleAISearch(); }}
+                onSelect={() => {
+                  void handleAISearch();
+                }}
               >
                 <Bot className="size-4" aria-hidden="true" />
                 <span>{isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}</span>
@@ -1411,62 +1558,80 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       : repositoryT('repositoryList.ai-analysis')}
                   </DropdownMenuLabel>
                   <DropdownMenuItem
-                    disabled={mobileAnalysisActions.isLoading || mobileAnalysisActions.totalCount === 0}
+                    disabled={
+                      mobileAnalysisActions.isLoading || mobileAnalysisActions.totalCount === 0
+                    }
                     onSelect={() => mobileAnalysisActions.onAnalyze(false)}
                   >
                     <Bot className="size-4" aria-hidden="true" />
-                    <span>{repositoryT('repositoryList.analyze-all-v1', { v1: mobileAnalysisActions.totalCount })}</span>
+                    <span>
+                      {repositoryT('repositoryList.analyze-all-v1', {
+                        v1: mobileAnalysisActions.totalCount,
+                      })}
+                    </span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    disabled={mobileAnalysisActions.isLoading || mobileAnalysisActions.unanalyzedCount === 0}
+                    disabled={
+                      mobileAnalysisActions.isLoading || mobileAnalysisActions.unanalyzedCount === 0
+                    }
                     onSelect={() => mobileAnalysisActions.onAnalyze(true)}
                   >
                     <Bot className="size-4" aria-hidden="true" />
-                    <span>{repositoryT('repositoryList.analyze-unanalyzed-unanalyzedcount', { unanalyzedCount: mobileAnalysisActions.unanalyzedCount })}</span>
+                    <span>
+                      {repositoryT('repositoryList.analyze-unanalyzed-unanalyzedcount', {
+                        unanalyzedCount: mobileAnalysisActions.unanalyzedCount,
+                      })}
+                    </span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    disabled={mobileAnalysisActions.isLoading || mobileAnalysisActions.failedCount === 0}
+                    disabled={
+                      mobileAnalysisActions.isLoading || mobileAnalysisActions.failedCount === 0
+                    }
                     onSelect={() => mobileAnalysisActions.onAnalyze(false, true)}
                   >
                     <Bot className="size-4" aria-hidden="true" />
-                    <span>{repositoryT('repositoryList.re-analyze-failed-failedcount', { failedCount: mobileAnalysisActions.failedCount })}</span>
+                    <span>
+                      {repositoryT('repositoryList.re-analyze-failed-failedcount', {
+                        failedCount: mobileAnalysisActions.failedCount,
+                      })}
+                    </span>
                   </DropdownMenuItem>
                 </>
               )}
 
-              {onShowAISummaryChange && (() => {
-                const hasAnalyzedRepos = mobileAnalysisActions?.hasAnalyzedRepos ?? false;
-                const effectiveShowAISummary = hasAnalyzedRepos && showAISummary;
-                return (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>{repositoryT('repositoryList.display')}</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={effectiveShowAISummary ? 'ai' : 'original'}
-                    onValueChange={(value) => {
-                      const nextShowAISummary = value === 'ai';
-                      // 无 AI 内容时的 Original 只是派生的有效值，不是用户改选；不要借此清掉用户偏好。
-                      if (nextShowAISummary === effectiveShowAISummary) return;
-                      if (nextShowAISummary && !hasAnalyzedRepos) return;
-                      onShowAISummaryChange(nextShowAISummary);
-                    }}
-                  >
-                    <DropdownMenuRadioItem
-                      value="ai"
-                      disabled={!hasAnalyzedRepos}
-                    >
-                      {repositoryT('repositoryList.ai-analysis-2')}
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="original">
-                      {repositoryT('repositoryList.original')}
-                    </DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </>
-                );
-              })()}
+              {onShowAISummaryChange &&
+                (() => {
+                  const hasAnalyzedRepos = mobileAnalysisActions?.hasAnalyzedRepos ?? false;
+                  const effectiveShowAISummary = hasAnalyzedRepos && showAISummary;
+                  return (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel>{repositoryT('repositoryList.display')}</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={effectiveShowAISummary ? 'ai' : 'original'}
+                        onValueChange={(value) => {
+                          const nextShowAISummary = value === 'ai';
+                          // 无 AI 内容时的 Original 只是派生的有效值，不是用户改选；不要借此清掉用户偏好。
+                          if (nextShowAISummary === effectiveShowAISummary) return;
+                          if (nextShowAISummary && !hasAnalyzedRepos) return;
+                          onShowAISummaryChange(nextShowAISummary);
+                        }}
+                      >
+                        <DropdownMenuRadioItem value="ai" disabled={!hasAnalyzedRepos}>
+                          {repositoryT('repositoryList.ai-analysis-2')}
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="original">
+                          {repositoryT('repositoryList.original')}
+                        </DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </>
+                  );
+                })()}
 
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>{repositoryT('repositoryList.repository-layout')}</DropdownMenuLabel>
+              <DropdownMenuLabel>
+                {repositoryT('repositoryList.repository-layout')}
+              </DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 value={repositoryViewMode}
                 onValueChange={(value) => {
@@ -1492,252 +1657,291 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           </DropdownMenu>
         </div>
       </div>
-
     </div>
   );
 
   const hasAnalyzedRepos = useMemo(
-    () => mobileAnalysisActions?.hasAnalyzedRepos ?? repositories.some((repo) => repo.analyzed_at && !repo.analysis_failed),
+    () =>
+      mobileAnalysisActions?.hasAnalyzedRepos ??
+      repositories.some((repo) => repo.analyzed_at && !repo.analysis_failed),
     [mobileAnalysisActions?.hasAnalyzedRepos, repositories],
   );
   const effectiveShowAISummary = hasAnalyzedRepos && showAISummary;
 
   return (
     <div className={isMobile ? 'flex flex-col gap-1.5' : 'ui-toolbar app-command-panel mb-3!'}>
-      {isMobile ? mobileToolbar : (
-      <div className="app-command-row relative z-40 flex flex-wrap items-center gap-2" data-testid="desktop-command-bar">
-        {/* Search Input + AI Search */}
-        <div className="flex min-w-[260px] flex-1 items-center gap-1.5">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" aria-hidden="true" />
-            <Input
-              ref={searchInputRef}
-              type="text"
-              aria-label={t('searchBar.search-repositories')}
-              aria-expanded={showSearchHistory || showSuggestions}
-              aria-controls={showSearchHistory ? 'search-history-dropdown' : showSuggestions ? 'search-suggestions-dropdown' : undefined}
-              placeholder={repositoryT('searchBar.search-placeholder')}
-              value={searchQuery}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              onFocus={handleInputFocus}
-              onBlur={handleInputBlur}
-              onCompositionStart={handleCompositionStart}
-              onCompositionEnd={handleCompositionEnd}
-              className="h-control-lg w-full rounded-md pl-8 pr-8 text-label"
-            />
-            {searchQuery && (
+      {isMobile ? (
+        mobileToolbar
+      ) : (
+        <div
+          className="app-command-row relative z-40 flex flex-wrap items-center gap-2"
+          data-testid="desktop-command-bar"
+        >
+          {/* Search Input + AI Search */}
+          <div className="flex min-w-[260px] flex-1 items-center gap-1.5">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary"
+                aria-hidden="true"
+              />
+              <Input
+                ref={searchInputRef}
+                type="text"
+                aria-label={t('searchBar.search-repositories')}
+                aria-expanded={showSearchHistory || showSuggestions}
+                aria-controls={
+                  showSearchHistory
+                    ? 'search-history-dropdown'
+                    : showSuggestions
+                      ? 'search-suggestions-dropdown'
+                      : undefined
+                }
+                placeholder={repositoryT('searchBar.search-placeholder')}
+                value={searchQuery}
+                onChange={handleInputChange}
+                onKeyDown={handleKeyDown}
+                onFocus={handleInputFocus}
+                onBlur={handleInputBlur}
+                onCompositionStart={handleCompositionStart}
+                onCompositionEnd={handleCompositionEnd}
+                className="h-control-lg w-full rounded-md pl-8 pr-8 text-label"
+              />
+              {searchQuery && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={handleClearSearch}
+                      aria-label={t('searchBar.clear-search')}
+                      className="motion-press absolute right-1 top-1/2 -translate-y-1/2 inline-grid size-6 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t('searchBar.clear-search')}</TooltipContent>
+                </Tooltip>
+              )}
+
+              {/* Search History Dropdown */}
+              {searchHistoryDropdown}
+
+              {/* Search Suggestions Dropdown */}
+              {searchSuggestionsDropdown}
+            </div>
+            <div className="relative flex shrink-0 items-center gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={handleClearSearch}
-                    aria-label={t('searchBar.clear-search')}
-                    className="motion-press absolute right-1 top-1/2 -translate-y-1/2 inline-grid size-6 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                  </button>
+                  <span className="inline-flex shrink-0">
+                    <Button
+                      type="button"
+                      onClick={handleAISearch}
+                      variant="secondary"
+                      size="md"
+                      aria-label={
+                        isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')
+                      }
+                      disabled={isSearching || !searchQuery.trim()}
+                      className={`h-control shrink-0 rounded-md px-2.5 gap-1.5 ${
+                        isAiSearchActive || isSearching
+                          ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
+                          : ''
+                      }`}
+                    >
+                      <Bot className="size-3.5" aria-hidden="true" />
+                      <span>
+                        {isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}
+                      </span>
+                    </Button>
+                  </span>
                 </TooltipTrigger>
-                <TooltipContent side="bottom">{t('searchBar.clear-search')}</TooltipContent>
+                <TooltipContent side="bottom" className="max-w-xs whitespace-normal">
+                  {repositoryT('searchBar.ai-search-tooltip')}
+                </TooltipContent>
               </Tooltip>
-            )}
-
-            {/* Search History Dropdown */}
-            {searchHistoryDropdown}
-
-            {/* Search Suggestions Dropdown */}
-            {searchSuggestionsDropdown}
-          </div>
-          <div className="relative flex shrink-0 items-center gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex shrink-0">
+              {isSearching && searchPhase && (
+                <span className="max-w-[12rem] truncate text-label-sm text-tertiary animate-pulse whitespace-nowrap">
+                  {searchPhase}
+                </span>
+              )}
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <Button
                     type="button"
-                    onClick={handleAISearch}
-                    variant="secondary"
-                    size="md"
-                    aria-label={isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}
-                    disabled={isSearching || !searchQuery.trim()}
-                    className={`h-control shrink-0 rounded-md px-2.5 gap-1.5 ${
-                      isAiSearchActive || isSearching
-                        ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
-                        : ''
-                    }`}
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('searchBar.about-ai-search')}
+                    className="size-control shrink-0 rounded-md text-tertiary hover:text-foreground"
                   >
-                    <Bot className="size-3.5" aria-hidden="true" />
-                    <span>{isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}</span>
+                    <CircleAlert className="size-4" aria-hidden="true" />
                   </Button>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="bottom"
+                  align="end"
+                  className="w-80 max-w-xs whitespace-normal wrap-break-word text-left"
+                >
+                  <p className="mb-1 font-medium text-foreground">
+                    {t('searchBar.about-ai-search-2')}
+                  </p>
+                  <p className="leading-relaxed text-secondary">
+                    {activeAIConfig
+                      ? repositoryT('searchBar.ai-search-tooltip')
+                      : t('searchBar.fallback-mode-basic-text-search-with-default-sor')}
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          </div>
+
+          {/* Filters + Sort + Display + Layout Controls */}
+          <div className="app-command-controls relative z-30 flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              aria-expanded={showFilters}
+              aria-controls="advanced-filters-panel"
+              onClick={() => setShowFilters(!showFilters)}
+              className={`h-control rounded-md px-2.5 gap-1.5 ${
+                showFilters || activeFiltersCount > 0
+                  ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
+                  : 'text-secondary hover:text-foreground'
+              }`}
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              <span>{t('searchBar.filters')}</span>
+              {activeFiltersCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-xs bg-accent-solid px-1 text-caption text-on-accent tabular-nums">
+                  {activeFiltersCount}
                 </span>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="max-w-xs whitespace-normal">
-                {repositoryT('searchBar.ai-search-tooltip')}
-              </TooltipContent>
-            </Tooltip>
-            {isSearching && searchPhase && (
-              <span className="max-w-[12rem] truncate text-label-sm text-tertiary animate-pulse whitespace-nowrap">
-                {searchPhase}
-              </span>
+              )}
+            </Button>
+
+            {activeFiltersCount > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="md"
+                onClick={clearFilters}
+                className="h-control rounded-md px-2 gap-1 text-tertiary hover:text-foreground"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+                <span>{t('searchBar.clear-all')}</span>
+              </Button>
             )}
+
+            <SortByDropdown
+              value={searchFilters.sortBy}
+              onChange={(value) => setSearchFilters({ sortBy: value })}
+            />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   type="button"
+                  onClick={() =>
+                    setSearchFilters({
+                      sortOrder: searchFilters.sortOrder === 'desc' ? 'asc' : 'desc',
+                    })
+                  }
                   variant="ghost"
                   size="icon"
-                  aria-label={t('searchBar.about-ai-search')}
-                  className="size-control shrink-0 rounded-md text-tertiary hover:text-foreground"
+                  aria-label={
+                    searchFilters.sortOrder === 'desc'
+                      ? t('searchBar.sort-descending')
+                      : t('searchBar.sort-ascending')
+                  }
+                  className="size-control rounded-md border border-default bg-sunken text-secondary hover:border-alpha-strong hover:text-foreground"
                 >
-                  <CircleAlert className="size-4" aria-hidden="true" />
+                  {searchFilters.sortOrder === 'desc' ? (
+                    <ArrowDown className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <ArrowUp className="size-3.5" aria-hidden="true" />
+                  )}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" align="end" className="w-80 max-w-xs whitespace-normal wrap-break-word text-left">
-                <p className="mb-1 font-medium text-foreground">{t('searchBar.about-ai-search-2')}</p>
-                <p className="leading-relaxed text-secondary">
-                  {activeAIConfig
-                    ? repositoryT('searchBar.ai-search-tooltip')
-                    : t('searchBar.fallback-mode-basic-text-search-with-default-sor')}
-                </p>
+              <TooltipContent side="bottom">
+                {searchFilters.sortOrder === 'desc'
+                  ? t('searchBar.sort-descending')
+                  : t('searchBar.sort-ascending')}
               </TooltipContent>
             </Tooltip>
-          </div>
-        </div>
 
-        {/* Filters + Sort + Display + Layout Controls */}
-        <div className="app-command-controls relative z-30 flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            aria-expanded={showFilters}
-            aria-controls="advanced-filters-panel"
-            onClick={() => setShowFilters(!showFilters)}
-            className={`h-control rounded-md px-2.5 gap-1.5 ${
-              showFilters || activeFiltersCount > 0
-                ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
-                : 'text-secondary hover:text-foreground'
-            }`}
-          >
-            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            <span>{t('searchBar.filters')}</span>
-            {activeFiltersCount > 0 && (
-              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-xs bg-accent-solid px-1 text-caption text-on-accent tabular-nums">
-                {activeFiltersCount}
-              </span>
-            )}
-          </Button>
-
-          {activeFiltersCount > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="md"
-              onClick={clearFilters}
-              className="h-control rounded-md px-2 gap-1 text-tertiary hover:text-foreground"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-              <span>{t('searchBar.clear-all')}</span>
-            </Button>
-          )}
-
-          <SortByDropdown
-            value={searchFilters.sortBy}
-            onChange={(value) => setSearchFilters({ sortBy: value })}
-          />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                onClick={() => setSearchFilters({
-                  sortOrder: searchFilters.sortOrder === 'desc' ? 'asc' : 'desc'
-                })}
-                variant="ghost"
-                size="icon"
-                aria-label={searchFilters.sortOrder === 'desc' ? t('searchBar.sort-descending') : t('searchBar.sort-ascending')}
-                className="size-control rounded-md border border-default bg-sunken text-secondary hover:border-alpha-strong hover:text-foreground"
+            {onShowAISummaryChange && (
+              <div
+                className="app-segmented-control shrink-0"
+                role="group"
+                aria-label={repositoryT('repositoryList.display')}
               >
-                {searchFilters.sortOrder === 'desc' ? <ArrowDown className="size-3.5" aria-hidden="true" /> : <ArrowUp className="size-3.5" aria-hidden="true" />}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {searchFilters.sortOrder === 'desc' ? t('searchBar.sort-descending') : t('searchBar.sort-ascending')}
-            </TooltipContent>
-          </Tooltip>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!hasAnalyzedRepos}
+                  onClick={() => {
+                    if (hasAnalyzedRepos && !effectiveShowAISummary) {
+                      onShowAISummaryChange(true);
+                    }
+                  }}
+                  aria-pressed={effectiveShowAISummary}
+                  title={
+                    hasAnalyzedRepos
+                      ? repositoryT('repositoryList.show-ai-generated-analysis-summary')
+                      : repositoryT('repositoryList.no-ai-analysis-content-available')
+                  }
+                  className="app-segmented-control-item !w-auto !px-2.5 whitespace-nowrap text-label-sm"
+                >
+                  {repositoryT('searchBar.ai-display-short')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (effectiveShowAISummary) {
+                      onShowAISummaryChange(false);
+                    }
+                  }}
+                  aria-pressed={!effectiveShowAISummary}
+                  title={repositoryT('repositoryList.show-repository-original-description')}
+                  className="app-segmented-control-item !w-auto !px-2.5 whitespace-nowrap text-label-sm"
+                >
+                  {repositoryT('searchBar.original-display-short')}
+                </Button>
+              </div>
+            )}
 
-          {onShowAISummaryChange && (
             <div
               className="app-segmented-control shrink-0"
               role="group"
-              aria-label={repositoryT('repositoryList.display')}
+              aria-label={repositoryT('repositoryList.repository-layout')}
             >
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                disabled={!hasAnalyzedRepos}
-                onClick={() => {
-                  if (hasAnalyzedRepos && !effectiveShowAISummary) {
-                    onShowAISummaryChange(true);
-                  }
-                }}
-                aria-pressed={effectiveShowAISummary}
-                title={hasAnalyzedRepos
-                  ? repositoryT('repositoryList.show-ai-generated-analysis-summary')
-                  : repositoryT('repositoryList.no-ai-analysis-content-available')}
-                className="app-segmented-control-item !w-auto !px-2.5 whitespace-nowrap text-label-sm"
+                size="icon"
+                onClick={() => setRepositoryViewMode?.('grid')}
+                aria-pressed={repositoryViewMode === 'grid'}
+                aria-label={repositoryT('repositoryList.grid-view')}
+                className="app-segmented-control-item"
+                title={repositoryT('repositoryList.grid-view')}
               >
-                {repositoryT('searchBar.ai-display-short')}
+                <LayoutGrid className="size-3.5" aria-hidden="true" />
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                onClick={() => {
-                  if (effectiveShowAISummary) {
-                    onShowAISummaryChange(false);
-                  }
-                }}
-                aria-pressed={!effectiveShowAISummary}
-                title={repositoryT('repositoryList.show-repository-original-description')}
-                className="app-segmented-control-item !w-auto !px-2.5 whitespace-nowrap text-label-sm"
+                size="icon"
+                onClick={() => setRepositoryViewMode?.('list')}
+                aria-pressed={repositoryViewMode === 'list'}
+                aria-label={repositoryT('repositoryList.list-view')}
+                className="app-segmented-control-item"
+                title={repositoryT('repositoryList.list-view')}
               >
-                {repositoryT('searchBar.original-display-short')}
+                <List className="size-3.5" aria-hidden="true" />
               </Button>
             </div>
-          )}
-
-          <div
-            className="app-segmented-control shrink-0"
-            role="group"
-            aria-label={repositoryT('repositoryList.repository-layout')}
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setRepositoryViewMode?.('grid')}
-              aria-pressed={repositoryViewMode === 'grid'}
-              aria-label={repositoryT('repositoryList.grid-view')}
-              className="app-segmented-control-item"
-              title={repositoryT('repositoryList.grid-view')}
-            >
-              <LayoutGrid className="size-3.5" aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setRepositoryViewMode?.('list')}
-              aria-pressed={repositoryViewMode === 'list'}
-              aria-label={repositoryT('repositoryList.list-view')}
-              className="app-segmented-control-item"
-              title={repositoryT('repositoryList.list-view')}
-            >
-              <List className="size-3.5" aria-hidden="true" />
-            </Button>
           </div>
         </div>
-      </div>
       )}
 
       {/* Search Fallback / Error Banner */}
@@ -1820,9 +2024,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             )}
           </div>
           {!isAiSearchActive && (
-            <div className="text-tertiary">
-              {repositoryT('searchBar.ai-search-hint')}
-            </div>
+            <div className="text-tertiary">{repositoryT('searchBar.ai-search-hint')}</div>
           )}
         </div>
       )}
@@ -1863,9 +2065,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        onClick={() => setSearchFilters({
-                          isAnalyzed: searchFilters.isAnalyzed === true ? undefined : true
-                        })}
+                        onClick={() =>
+                          setSearchFilters({
+                            isAnalyzed: searchFilters.isAnalyzed === true ? undefined : true,
+                          })
+                        }
                         aria-pressed={searchFilters.isAnalyzed === true}
                         variant="ghost"
                         className={`${filterChipBaseClass} ${
@@ -1876,7 +2080,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       >
                         <CircleCheckBig className="size-3.5" />
                         <span>{t('searchBar.ai-analyzed')}</span>
-                        <span className="text-caption opacity-70 tabular-nums">({statusStats.analyzed})</span>
+                        <span className="text-caption opacity-70 tabular-nums">
+                          ({statusStats.analyzed})
+                        </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="max-w-xs whitespace-normal">
@@ -1889,9 +2095,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        onClick={() => setSearchFilters({
-                          isAnalyzed: searchFilters.isAnalyzed === false ? undefined : false
-                        })}
+                        onClick={() =>
+                          setSearchFilters({
+                            isAnalyzed: searchFilters.isAnalyzed === false ? undefined : false,
+                          })
+                        }
                         aria-pressed={searchFilters.isAnalyzed === false}
                         variant="ghost"
                         className={`${filterChipBaseClass} ${
@@ -1902,7 +2110,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       >
                         <X className="size-3.5" />
                         <span>{t('searchBar.not-analyzed')}</span>
-                        <span className="text-caption opacity-70 tabular-nums">({statusStats.notAnalyzed})</span>
+                        <span className="text-caption opacity-70 tabular-nums">
+                          ({statusStats.notAnalyzed})
+                        </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="max-w-xs whitespace-normal">
@@ -1915,9 +2125,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        onClick={() => setSearchFilters({
-                          analysisFailed: searchFilters.analysisFailed === true ? undefined : true
-                        })}
+                        onClick={() =>
+                          setSearchFilters({
+                            analysisFailed:
+                              searchFilters.analysisFailed === true ? undefined : true,
+                          })
+                        }
                         aria-pressed={searchFilters.analysisFailed === true}
                         variant="ghost"
                         className={`${filterChipBaseClass} ${
@@ -1928,7 +2141,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       >
                         <CircleAlert className="size-3.5" />
                         <span>{t('searchBar.analysis-failed')}</span>
-                        <span className="text-caption opacity-70 tabular-nums">({statusStats.failed})</span>
+                        <span className="text-caption opacity-70 tabular-nums">
+                          ({statusStats.failed})
+                        </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="max-w-xs whitespace-normal">
@@ -1941,9 +2156,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        onClick={() => setSearchFilters({
-                          isSubscribed: searchFilters.isSubscribed === true ? undefined : true
-                        })}
+                        onClick={() =>
+                          setSearchFilters({
+                            isSubscribed: searchFilters.isSubscribed === true ? undefined : true,
+                          })
+                        }
                         aria-pressed={searchFilters.isSubscribed === true}
                         variant="ghost"
                         className={`${filterChipBaseClass} ${
@@ -1954,7 +2171,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       >
                         <Bell className="size-3.5" />
                         <span>{t('searchBar.subscribed-to-releases')}</span>
-                        <span className="text-caption opacity-70 tabular-nums">({statusStats.subscribed})</span>
+                        <span className="text-caption opacity-70 tabular-nums">
+                          ({statusStats.subscribed})
+                        </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="max-w-xs whitespace-normal">
@@ -1967,9 +2186,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        onClick={() => setSearchFilters({
-                          isSubscribed: searchFilters.isSubscribed === false ? undefined : false
-                        })}
+                        onClick={() =>
+                          setSearchFilters({
+                            isSubscribed: searchFilters.isSubscribed === false ? undefined : false,
+                          })
+                        }
                         aria-pressed={searchFilters.isSubscribed === false}
                         variant="ghost"
                         className={`${filterChipBaseClass} ${
@@ -1980,7 +2201,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       >
                         <BellOff className="size-3.5" />
                         <span>{t('searchBar.not-subscribed-to-releases')}</span>
-                        <span className="text-caption opacity-70 tabular-nums">({statusStats.notSubscribed})</span>
+                        <span className="text-caption opacity-70 tabular-nums">
+                          ({statusStats.notSubscribed})
+                        </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="max-w-xs whitespace-normal">
@@ -1993,9 +2216,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        onClick={() => setSearchFilters({
-                          isEdited: searchFilters.isEdited === true ? undefined : true
-                        })}
+                        onClick={() =>
+                          setSearchFilters({
+                            isEdited: searchFilters.isEdited === true ? undefined : true,
+                          })
+                        }
                         aria-pressed={searchFilters.isEdited === true}
                         variant="ghost"
                         className={`${filterChipBaseClass} ${
@@ -2006,7 +2231,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       >
                         <PenLine className="size-3.5" />
                         <span>{t('searchBar.customized')}</span>
-                        <span className="text-caption opacity-70 tabular-nums">({statusStats.edited})</span>
+                        <span className="text-caption opacity-70 tabular-nums">
+                          ({statusStats.edited})
+                        </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="max-w-xs whitespace-normal">
@@ -2019,9 +2246,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        onClick={() => setSearchFilters({
-                          isCategoryLocked: searchFilters.isCategoryLocked === true ? undefined : true
-                        })}
+                        onClick={() =>
+                          setSearchFilters({
+                            isCategoryLocked:
+                              searchFilters.isCategoryLocked === true ? undefined : true,
+                          })
+                        }
                         aria-pressed={searchFilters.isCategoryLocked === true}
                         variant="ghost"
                         className={`${filterChipBaseClass} ${
@@ -2032,7 +2262,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       >
                         <Lock className="size-3.5" />
                         <span>{t('searchBar.category-locked')}</span>
-                        <span className="text-caption opacity-70 tabular-nums">({statusStats.locked})</span>
+                        <span className="text-caption opacity-70 tabular-nums">
+                          ({statusStats.locked})
+                        </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="max-w-xs whitespace-normal">
@@ -2045,9 +2277,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        onClick={() => setSearchFilters({
-                          isCategoryLocked: searchFilters.isCategoryLocked === false ? undefined : false
-                        })}
+                        onClick={() =>
+                          setSearchFilters({
+                            isCategoryLocked:
+                              searchFilters.isCategoryLocked === false ? undefined : false,
+                          })
+                        }
                         aria-pressed={searchFilters.isCategoryLocked === false}
                         variant="ghost"
                         className={`${filterChipBaseClass} ${
@@ -2058,7 +2293,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       >
                         <LockOpen className="size-3.5" />
                         <span>{t('searchBar.category-unlocked')}</span>
-                        <span className="text-caption opacity-70 tabular-nums">({statusStats.notLocked})</span>
+                        <span className="text-caption opacity-70 tabular-nums">
+                          ({statusStats.notLocked})
+                        </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="max-w-xs whitespace-normal">
@@ -2095,7 +2332,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 {t('searchBar.supported-platforms')}
               </h4>
               <div className="flex flex-wrap gap-1.5">
-                {availablePlatforms.map(platform => (
+                {availablePlatforms.map((platform) => (
                   <Button
                     key={platform}
                     onClick={() => handlePlatformToggle(platform)}
@@ -2107,7 +2344,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                         : filterChipInactiveClass
                     }`}
                   >
-                    {React.createElement(getPlatformIcon(platform), { className: "size-3.5" })}
+                    {React.createElement(getPlatformIcon(platform), { className: 'size-3.5' })}
                     <span>{getPlatformDisplayName(platform)}</span>
                   </Button>
                 ))}
@@ -2122,7 +2359,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 {t('searchBar.license')}
               </h4>
               <div className="flex flex-wrap gap-1.5">
-                {availableLicenses.map(license => (
+                {availableLicenses.map((license) => (
                   <Button
                     key={license}
                     onClick={() => handleLicenseToggle(license)}
@@ -2134,9 +2371,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                         : filterChipInactiveClass
                     }`}
                   >
-                    {license === NO_LICENSE_SENTINEL
-                      ? t('searchBar.no-license')
-                      : license}
+                    {license === NO_LICENSE_SENTINEL ? t('searchBar.no-license') : license}
                   </Button>
                 ))}
               </div>
@@ -2198,12 +2433,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 />
               </div>
             </div>
-            {searchFilters.minStars !== undefined && searchFilters.maxStars !== undefined && searchFilters.minStars > searchFilters.maxStars && (
-              <p className="mt-1.5 flex items-center gap-1 text-caption text-destructive-text">
-                <CircleAlert className="size-3" />
-                {t('searchBar.min-cannot-be-greater-than-max')}
-              </p>
-            )}
+            {searchFilters.minStars !== undefined &&
+              searchFilters.maxStars !== undefined &&
+              searchFilters.minStars > searchFilters.maxStars && (
+                <p className="mt-1.5 flex items-center gap-1 text-caption text-destructive-text">
+                  <CircleAlert className="size-3" />
+                  {t('searchBar.min-cannot-be-greater-than-max')}
+                </p>
+              )}
             <div className="mt-2 flex flex-wrap gap-1.5">
               {[
                 { label: '1K', value: 1000 },
@@ -2236,13 +2473,17 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    onClick={() => setSearchFilters({
-                      healthArchived: searchFilters.healthArchived === true ? undefined : true,
-                    })}
+                    onClick={() =>
+                      setSearchFilters({
+                        healthArchived: searchFilters.healthArchived === true ? undefined : true,
+                      })
+                    }
                     aria-pressed={searchFilters.healthArchived === true}
                     variant="ghost"
                     className={`${filterChipBaseClass} ${
-                      searchFilters.healthArchived === true ? filterChipActiveClass : filterChipInactiveClass
+                      searchFilters.healthArchived === true
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
                     }`}
                   >
                     <Archive className="size-3.5" />
@@ -2256,13 +2497,18 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    onClick={() => setSearchFilters({
-                      healthRecentActivity: searchFilters.healthRecentActivity === true ? undefined : true,
-                    })}
+                    onClick={() =>
+                      setSearchFilters({
+                        healthRecentActivity:
+                          searchFilters.healthRecentActivity === true ? undefined : true,
+                      })
+                    }
                     aria-pressed={searchFilters.healthRecentActivity === true}
                     variant="ghost"
                     className={`${filterChipBaseClass} ${
-                      searchFilters.healthRecentActivity === true ? filterChipActiveClass : filterChipInactiveClass
+                      searchFilters.healthRecentActivity === true
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
                     }`}
                   >
                     <Clock className="size-3.5" />
@@ -2276,13 +2522,18 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    onClick={() => setSearchFilters({
-                      healthHasLicense: searchFilters.healthHasLicense === false ? undefined : false,
-                    })}
+                    onClick={() =>
+                      setSearchFilters({
+                        healthHasLicense:
+                          searchFilters.healthHasLicense === false ? undefined : false,
+                      })
+                    }
                     aria-pressed={searchFilters.healthHasLicense === false}
                     variant="ghost"
                     className={`${filterChipBaseClass} ${
-                      searchFilters.healthHasLicense === false ? filterChipActiveClass : filterChipInactiveClass
+                      searchFilters.healthHasLicense === false
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
                     }`}
                   >
                     <CircleAlert className="size-3.5" />
@@ -2297,8 +2548,6 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           </div>
         </div>
       )}
-
-
-      </div>
+    </div>
   );
 };

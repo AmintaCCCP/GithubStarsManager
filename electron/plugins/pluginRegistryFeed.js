@@ -1,6 +1,10 @@
 'use strict';
 
-const { validateList, validateRegistryEntry, validateRemovedEntry } = require('./pluginRegistrySchema');
+const {
+  validateList,
+  validateRegistryEntry,
+  validateRemovedEntry,
+} = require('./pluginRegistrySchema');
 
 /**
  * 社区插件注册表的读取（开发守则 §17 / §18）。
@@ -10,7 +14,8 @@ const { validateList, validateRegistryEntry, validateRemovedEntry } = require('.
  */
 
 /** 注册表默认位置：主仓库的 registry/ 目录（见 docs/proposals/community-plugin-registry.md）。 */
-const DEFAULT_REGISTRY_BASE_URL = 'https://raw.githubusercontent.com/AmintaCCCP/GithubStarsManager/main/registry';
+const DEFAULT_REGISTRY_BASE_URL =
+  'https://raw.githubusercontent.com/AmintaCCCP/GithubStarsManager/main/registry';
 
 const MAX_REGISTRY_BYTES = 4 * 1024 * 1024;
 const REGISTRY_REQUEST_TIMEOUT_MS = 15_000;
@@ -19,7 +24,10 @@ const parseJson = (text, label) => {
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch {
-    return { ok: false, error: { code: 'REGISTRY_JSON_INVALID', message: `${label} is not valid JSON` } };
+    return {
+      ok: false,
+      error: { code: 'REGISTRY_JSON_INVALID', message: `${label} is not valid JSON` },
+    };
   }
 };
 
@@ -60,11 +68,12 @@ const readResponseText = async (response, controller) => {
 
   const text = await response.text();
   if (typeof text !== 'string') {
-    return { ok: false, error: { code: 'REGISTRY_READ_FAILED', message: 'Registry body was empty' } };
+    return {
+      ok: false,
+      error: { code: 'REGISTRY_READ_FAILED', message: 'Registry body was empty' },
+    };
   }
-  return Buffer.byteLength(text, 'utf8') > MAX_REGISTRY_BYTES
-    ? tooLarge()
-    : { ok: true, text };
+  return Buffer.byteLength(text, 'utf8') > MAX_REGISTRY_BYTES ? tooLarge() : { ok: true, text };
 };
 
 const fetchJson = async (fetchImpl, url, requestTimeoutMs) => {
@@ -81,16 +90,31 @@ const fetchJson = async (fetchImpl, url, requestTimeoutMs) => {
       signal: controller.signal,
     });
     if (!response || !response.ok) {
-      return { ok: false, error: { code: 'REGISTRY_HTTP_ERROR', message: `Registry returned HTTP ${response ? response.status : 'unknown'}` } };
+      return {
+        ok: false,
+        error: {
+          code: 'REGISTRY_HTTP_ERROR',
+          message: `Registry returned HTTP ${response ? response.status : 'unknown'}`,
+        },
+      };
     }
     let body;
     try {
       body = await readResponseText(response, controller);
     } catch (error) {
       if (timedOut) {
-        return { ok: false, error: { code: 'REGISTRY_TIMEOUT', message: 'Registry request timed out' } };
+        return {
+          ok: false,
+          error: { code: 'REGISTRY_TIMEOUT', message: 'Registry request timed out' },
+        };
       }
-      return { ok: false, error: { code: 'REGISTRY_READ_FAILED', message: error instanceof Error ? error.message : 'Registry body could not be read' } };
+      return {
+        ok: false,
+        error: {
+          code: 'REGISTRY_READ_FAILED',
+          message: error instanceof Error ? error.message : 'Registry body could not be read',
+        },
+      };
     }
     if (!body.ok) return body;
     const parsed = parseJson(body.text, 'Registry');
@@ -98,9 +122,18 @@ const fetchJson = async (fetchImpl, url, requestTimeoutMs) => {
     return { ok: true, value: parsed.value };
   } catch (error) {
     if (timedOut) {
-      return { ok: false, error: { code: 'REGISTRY_TIMEOUT', message: 'Registry request timed out' } };
+      return {
+        ok: false,
+        error: { code: 'REGISTRY_TIMEOUT', message: 'Registry request timed out' },
+      };
     }
-    return { ok: false, error: { code: 'REGISTRY_UNREACHABLE', message: error instanceof Error ? error.message : 'Registry request failed' } };
+    return {
+      ok: false,
+      error: {
+        code: 'REGISTRY_UNREACHABLE',
+        message: error instanceof Error ? error.message : 'Registry request failed',
+      },
+    };
   } finally {
     clearTimeout(timeout);
   }
@@ -118,7 +151,13 @@ async function loadPluginRegistry({
   requestTimeoutMs = REGISTRY_REQUEST_TIMEOUT_MS,
 } = {}) {
   if (typeof fetchImpl !== 'function') {
-    return { success: false, error: { code: 'REGISTRY_FETCH_UNAVAILABLE', message: 'No fetch implementation was provided' } };
+    return {
+      success: false,
+      error: {
+        code: 'REGISTRY_FETCH_UNAVAILABLE',
+        message: 'No fetch implementation was provided',
+      },
+    };
   }
 
   const [pluginsResult, removedResult] = await Promise.all([
@@ -132,10 +171,16 @@ async function loadPluginRegistry({
 
   const plugins = pluginsResult.ok
     ? validateList(pluginsResult.value, validateRegistryEntry)
-    : { accepted: [], rejected: [{ code: pluginsResult.error.code, message: pluginsResult.error.message }] };
+    : {
+        accepted: [],
+        rejected: [{ code: pluginsResult.error.code, message: pluginsResult.error.message }],
+      };
   const removed = removedResult.ok
     ? validateList(removedResult.value, validateRemovedEntry)
-    : { accepted: [], rejected: [{ code: removedResult.error.code, message: removedResult.error.message }] };
+    : {
+        accepted: [],
+        rejected: [{ code: removedResult.error.code, message: removedResult.error.message }],
+      };
 
   // 按插件 id 分组：同一 id 的多个版本按语义化版本降序，客户端取"自己支持的最高版本"
   const byId = new Map();
@@ -157,7 +202,9 @@ async function loadPluginRegistry({
       rejected: [...plugins.rejected, ...removed.rejected],
       error: !pluginsResult.ok
         ? pluginsResult.error
-        : (!removedResult.ok ? removedResult.error : null),
+        : !removedResult.ok
+          ? removedResult.error
+          : null,
     },
   };
 }
@@ -166,13 +213,15 @@ const compareNumericIdentifiers = (left, right) => {
   const a = left.replace(/^0+(?=\d)/, '');
   const b = right.replace(/^0+(?=\d)/, '');
   if (a.length !== b.length) return a.length > b.length ? 1 : -1;
-  return a === b ? 0 : (a > b ? 1 : -1);
+  return a === b ? 0 : a > b ? 1 : -1;
 };
 
 /** 比较注册表校验过的语义化版本。 */
 function compareVersions(left, right) {
   const parse = (value) => {
-    const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(value));
+    const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
+      String(value),
+    );
     return match ? { numbers: [match[1], match[2], match[3]], prerelease: match[4] ?? null } : null;
   };
   const a = parse(left);

@@ -44,9 +44,9 @@ export interface BatchStarRow {
 
 /** Resolves pasted repository links, then applies only the user's selected stars. */
 export function useBatchStarImport() {
-  const githubToken = useAppStore(state => state.githubToken);
-  const language = useAppStore(state => state.language);
-  const addRepositories = useAppStore(state => state.addRepositories);
+  const githubToken = useAppStore((state) => state.githubToken);
+  const language = useAppStore((state) => state.language);
+  const addRepositories = useAppStore((state) => state.addRepositories);
   const [rows, setRows] = useState<BatchStarRow[]>([]);
   const [duplicateCount, setDuplicateCount] = useState(0);
   const [inputError, setInputError] = useState('');
@@ -74,122 +74,133 @@ export function useBatchStarImport() {
 
   /** Parses pasted text into candidate repositories and resolves their live
    *  details and star status without touching the GitHub account. */
-  const preview = useCallback(async (text: string, options?: { supersede?: boolean }) => {
-    if (isNonPreviewBusy()) return;
-    if (resolvingRef.current && !options?.supersede) return;
-    const runId = ++previewRunIdRef.current;
-    setInputError('');
-    setSyncError('');
-    setRows([]);
-    resetTranslations();
-    if (!githubToken) {
-      resolvingRef.current = false;
-      setIsResolving(false);
-      setInputError('sign-in');
-      return;
-    }
-
-    const extracted = extractRepositoryCandidates(text);
-    if (extracted.inputErrors.length > 0) {
-      resolvingRef.current = false;
-      setIsResolving(false);
-      setInputError(extracted.inputErrors[0].code);
-      return;
-    }
-    const candidates = extracted.candidates.filter(candidate => candidate.status !== 'duplicate');
-    setDuplicateCount(extracted.stats.duplicates);
-    if (candidates.length === 0) {
-      resolvingRef.current = false;
-      setIsResolving(false);
-      setInputError('no-repositories');
-      return;
-    }
-    if (candidates.length > MAX_CANDIDATES) {
-      resolvingRef.current = false;
-      setIsResolving(false);
-      setInputError('too-many-repositories');
-      return;
-    }
-
-    resolvingRef.current = true;
-    setIsResolving(true);
-    try {
-      const api = createGitHubApiService(githubToken);
-      const resolved: BatchStarRow[] = [];
-      const canonicalNames = new Set<string>();
-      let canonicalDuplicates = 0;
-      for (let start = 0; start < candidates.length; start += RESOLVE_BATCH_SIZE) {
-        if (previewRunIdRef.current !== runId) return;
-        const batch = candidates.slice(start, start + RESOLVE_BATCH_SIZE);
-        const batchRows = await Promise.all(batch.map(async (candidate): Promise<BatchStarRow> => {
-          if (candidate.status === 'invalid') {
-            return { candidate, status: 'unavailable', selected: false };
-          }
-          const [owner, repo] = candidate.repositoryFullName.split('/');
-          try {
-            const detail = await api.getRepositoryDetails(owner, repo);
-            const alreadyStarred = await api.isRepositoryStarred(detail.owner.login, detail.name);
-            const renamed = detail.full_name.toLowerCase() !== candidate.repositoryFullName.toLowerCase();
-            return {
-              candidate,
-              detail,
-              status: alreadyStarred ? 'already-starred' : 'ready',
-              selected: !alreadyStarred && candidate.confidence === 'high' && !renamed,
-            };
-          } catch (error) {
-            return {
-              candidate,
-              status: 'unavailable',
-              selected: false,
-              error: formatBatchStarError(error, language),
-            };
-          }
-        }));
-        if (previewRunIdRef.current !== runId) return;
-        for (const row of batchRows) {
-          const canonicalName = row.detail?.full_name.toLowerCase();
-          if (canonicalName && canonicalNames.has(canonicalName)) {
-            canonicalDuplicates += 1;
-            continue;
-          }
-          if (canonicalName) canonicalNames.add(canonicalName);
-          resolved.push(row);
-        }
-        setDuplicateCount(extracted.stats.duplicates + canonicalDuplicates);
-        setRows([...resolved]);
-      }
-    } finally {
-      if (previewRunIdRef.current === runId) {
+  const preview = useCallback(
+    async (text: string, options?: { supersede?: boolean }) => {
+      if (isNonPreviewBusy()) return;
+      if (resolvingRef.current && !options?.supersede) return;
+      const runId = ++previewRunIdRef.current;
+      setInputError('');
+      setSyncError('');
+      setRows([]);
+      resetTranslations();
+      if (!githubToken) {
         resolvingRef.current = false;
         setIsResolving(false);
+        setInputError('sign-in');
+        return;
       }
-    }
-  }, [githubToken, language, resetTranslations]);
+
+      const extracted = extractRepositoryCandidates(text);
+      if (extracted.inputErrors.length > 0) {
+        resolvingRef.current = false;
+        setIsResolving(false);
+        setInputError(extracted.inputErrors[0].code);
+        return;
+      }
+      const candidates = extracted.candidates.filter(
+        (candidate) => candidate.status !== 'duplicate',
+      );
+      setDuplicateCount(extracted.stats.duplicates);
+      if (candidates.length === 0) {
+        resolvingRef.current = false;
+        setIsResolving(false);
+        setInputError('no-repositories');
+        return;
+      }
+      if (candidates.length > MAX_CANDIDATES) {
+        resolvingRef.current = false;
+        setIsResolving(false);
+        setInputError('too-many-repositories');
+        return;
+      }
+
+      resolvingRef.current = true;
+      setIsResolving(true);
+      try {
+        const api = createGitHubApiService(githubToken);
+        const resolved: BatchStarRow[] = [];
+        const canonicalNames = new Set<string>();
+        let canonicalDuplicates = 0;
+        for (let start = 0; start < candidates.length; start += RESOLVE_BATCH_SIZE) {
+          if (previewRunIdRef.current !== runId) return;
+          const batch = candidates.slice(start, start + RESOLVE_BATCH_SIZE);
+          const batchRows = await Promise.all(
+            batch.map(async (candidate): Promise<BatchStarRow> => {
+              if (candidate.status === 'invalid') {
+                return { candidate, status: 'unavailable', selected: false };
+              }
+              const [owner, repo] = candidate.repositoryFullName.split('/');
+              try {
+                const detail = await api.getRepositoryDetails(owner, repo);
+                const alreadyStarred = await api.isRepositoryStarred(
+                  detail.owner.login,
+                  detail.name,
+                );
+                const renamed =
+                  detail.full_name.toLowerCase() !== candidate.repositoryFullName.toLowerCase();
+                return {
+                  candidate,
+                  detail,
+                  status: alreadyStarred ? 'already-starred' : 'ready',
+                  selected: !alreadyStarred && candidate.confidence === 'high' && !renamed,
+                };
+              } catch (error) {
+                return {
+                  candidate,
+                  status: 'unavailable',
+                  selected: false,
+                  error: formatBatchStarError(error, language),
+                };
+              }
+            }),
+          );
+          if (previewRunIdRef.current !== runId) return;
+          for (const row of batchRows) {
+            const canonicalName = row.detail?.full_name.toLowerCase();
+            if (canonicalName && canonicalNames.has(canonicalName)) {
+              canonicalDuplicates += 1;
+              continue;
+            }
+            if (canonicalName) canonicalNames.add(canonicalName);
+            resolved.push(row);
+          }
+          setDuplicateCount(extracted.stats.duplicates + canonicalDuplicates);
+          setRows([...resolved]);
+        }
+      } finally {
+        if (previewRunIdRef.current === runId) {
+          resolvingRef.current = false;
+          setIsResolving(false);
+        }
+      }
+    },
+    [githubToken, language, resetTranslations],
+  );
 
   /** Flips the selection of a starable row; other statuses cannot be toggled. */
   const toggleRow = useCallback((index: number) => {
     if (isAnyBusy()) return;
-    setRows(current => current.map((row, rowIndex) =>
-      rowIndex === index && row.status === 'ready'
-        ? { ...row, selected: !row.selected }
-        : row
-    ));
+    setRows((current) =>
+      current.map((row, rowIndex) =>
+        rowIndex === index && row.status === 'ready' ? { ...row, selected: !row.selected } : row,
+      ),
+    );
   }, []);
 
   /** Selects every starable row, leaving starred and unavailable rows untouched. */
   const selectAll = useCallback(() => {
     if (isAnyBusy()) return;
-    setRows(current => current.map(row =>
-      row.status === 'ready' ? { ...row, selected: true } : row
-    ));
+    setRows((current) =>
+      current.map((row) => (row.status === 'ready' ? { ...row, selected: true } : row)),
+    );
   }, []);
 
   /** Inverts the selection of every starable row. */
   const invertSelection = useCallback(() => {
     if (isAnyBusy()) return;
-    setRows(current => current.map(row =>
-      row.status === 'ready' ? { ...row, selected: !row.selected } : row
-    ));
+    setRows((current) =>
+      current.map((row) => (row.status === 'ready' ? { ...row, selected: !row.selected } : row)),
+    );
   }, []);
 
   /** Drops the preview results together with every transient error and
@@ -216,7 +227,7 @@ export function useBatchStarImport() {
     }
 
     const targets: Array<{ fullName: string; description: string }> = [];
-    rows.forEach(row => {
+    rows.forEach((row) => {
       const detail = row.detail;
       if (!detail?.description) return;
       if (isLikelySameLanguage(detail.description, language)) return;
@@ -229,13 +240,13 @@ export function useBatchStarImport() {
       setTranslationError('');
       try {
         const results = await translateBatch(
-          targets.map(target => target.description),
+          targets.map((target) => target.description),
           language,
           undefined,
           undefined,
           'plain',
         );
-        setTranslations(current => {
+        setTranslations((current) => {
           const next = { ...current };
           results.forEach((result, index) => {
             const target = targets[index];
@@ -261,7 +272,8 @@ export function useBatchStarImport() {
    *  then syncs the store to the backend when at least one star succeeded. */
   const starSelected = useCallback(async () => {
     if (isAnyBusy() || !githubToken) return;
-    const selected = rows.map((row, index) => ({ row, index }))
+    const selected = rows
+      .map((row, index) => ({ row, index }))
       .filter(({ row }) => row.status === 'ready' && row.selected && row.detail);
     if (selected.length === 0) return;
 
@@ -276,14 +288,19 @@ export function useBatchStarImport() {
       if (pendingRowPatches.size === 0) return;
       const snapshot = new Map(pendingRowPatches);
       pendingRowPatches.clear();
-      setRows(current => current.map((item, itemIndex) => {
-        const patch = snapshot.get(itemIndex);
-        return patch ? { ...item, ...patch } : item;
-      }));
+      setRows((current) =>
+        current.map((item, itemIndex) => {
+          const patch = snapshot.get(itemIndex);
+          return patch ? { ...item, ...patch } : item;
+        }),
+      );
     };
 
     try {
-      const archivedError = makeT(language, 'repositories')('useRepositoryCardActions.archived-repository-star-restricted');
+      const archivedError = makeT(
+        language,
+        'repositories',
+      )('useRepositoryCardActions.archived-repository-star-restricted');
       const starTargets: Array<{ row: BatchStarRow; index: number }> = [];
       for (const entry of selected) {
         if (isArchivedRepository(entry.row.detail!) === true) {
@@ -308,7 +325,10 @@ export function useBatchStarImport() {
             const detail = row.detail!;
             try {
               await api.starRepository(detail.owner.login, detail.name, controller.signal);
-              succeededReposByOrder[targetIdx] = { ...detail, starred_at: new Date().toISOString() } as Repository;
+              succeededReposByOrder[targetIdx] = {
+                ...detail,
+                starred_at: new Date().toISOString(),
+              } as Repository;
               pendingRowPatches.set(index, { status: 'starred', selected: false });
             } catch (error) {
               if (isAbortError(error)) {
@@ -335,7 +355,9 @@ export function useBatchStarImport() {
       }
       flushRowPatches();
 
-      const succeededRepos = succeededReposByOrder.filter((repo): repo is Repository => repo !== undefined);
+      const succeededRepos = succeededReposByOrder.filter(
+        (repo): repo is Repository => repo !== undefined,
+      );
       if (succeededRepos.length > 0) {
         addRepositories(succeededRepos);
         try {
@@ -351,8 +373,22 @@ export function useBatchStarImport() {
   }, [addRepositories, githubToken, language, rows]);
 
   return {
-    rows, duplicateCount, inputError, isResolving, isStarring, syncError,
-    translations, isTranslating, translationError, translationsVisible,
-    preview, toggleRow, selectAll, invertSelection, clearPreview, starSelected, toggleTranslations,
+    rows,
+    duplicateCount,
+    inputError,
+    isResolving,
+    isStarring,
+    syncError,
+    translations,
+    isTranslating,
+    translationError,
+    translationsVisible,
+    preview,
+    toggleRow,
+    selectAll,
+    invertSelection,
+    clearPreview,
+    starSelected,
+    toggleTranslations,
   };
 }

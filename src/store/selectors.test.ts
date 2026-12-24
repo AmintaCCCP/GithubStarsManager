@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Repository } from '../types';
 import type { AppStoreState } from './types';
-import {
-  selectReleaseTimelineState,
-  selectSubscribedReleaseRepositories,
-} from './selectors';
+import { selectReleaseTimelineState, selectSubscribedReleaseRepositories } from './selectors';
 
 const makeRepo = (id: number, overrides: Partial<Repository> = {}): Repository => ({
   id,
@@ -103,14 +100,20 @@ describe('selectReleaseTimelineState & selectSubscribedReleaseRepositories', () 
     expect(afterDescriptionChange[0].description).toBe('Updated desc');
 
     const afterTopicsChange = selectSubscribedReleaseRepositories({
-      repositories: [{ ...repo1, description: 'Updated desc', topics: ['cli', 'desktop', 'rust'] }, repo2],
+      repositories: [
+        { ...repo1, description: 'Updated desc', topics: ['cli', 'desktop', 'rust'] },
+        repo2,
+      ],
       releaseSubscriptions: subscriptions,
     });
     expect(afterTopicsChange).not.toBe(afterDescriptionChange);
     expect(afterTopicsChange[0].topics).toEqual(['cli', 'desktop', 'rust']);
 
     const afterSubscriptionChange = selectSubscribedReleaseRepositories({
-      repositories: [{ ...repo1, description: 'Updated desc', topics: ['cli', 'desktop', 'rust'] }, repo2],
+      repositories: [
+        { ...repo1, description: 'Updated desc', topics: ['cli', 'desktop', 'rust'] },
+        repo2,
+      ],
       releaseSubscriptions: new Set([1, 2]),
     });
     expect(afterSubscriptionChange).not.toBe(afterTopicsChange);

@@ -39,11 +39,7 @@ describe('AgentActivity', () => {
 
   it('shows a muted stopped icon and summary when the turn was aborted', () => {
     const { container } = render(
-      <AgentActivity
-        isRunning={false}
-        aborted
-        events={[event({ status: 'running' })]}
-      />,
+      <AgentActivity isRunning={false} aborted events={[event({ status: 'running' })]} />,
     );
 
     const summary = screen.getByText(/Stopped|已停止/).closest('summary');

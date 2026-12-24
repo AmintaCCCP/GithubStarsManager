@@ -119,19 +119,19 @@ export class AIAnalysisOptimizer {
     const recentAvg = recentTimes.reduce((a, b) => a + b, 0) / recentTimes.length;
 
     const oldConcurrency = this.currentConcurrency;
-    
+
     if (recentAvg > this.config.targetResponseTime * 1.5) {
       this.currentConcurrency = Math.max(
         this.config.minConcurrency,
-        Math.floor(this.currentConcurrency * 0.8)
+        Math.floor(this.currentConcurrency * 0.8),
       );
-    } else if (recentAvg < this.config.targetResponseTime * 0.7 && this.currentConcurrency < this.config.maxConcurrency) {
-      this.currentConcurrency = Math.min(
-        this.config.maxConcurrency,
-        this.currentConcurrency + 1
-      );
+    } else if (
+      recentAvg < this.config.targetResponseTime * 0.7 &&
+      this.currentConcurrency < this.config.maxConcurrency
+    ) {
+      this.currentConcurrency = Math.min(this.config.maxConcurrency, this.currentConcurrency + 1);
     }
-    
+
     // 如果并发数减少，通知 worker 退出
     if (this.currentConcurrency < oldConcurrency) {
       this.shouldExitWorkers = true;
@@ -140,7 +140,7 @@ export class AIAnalysisOptimizer {
 
   /** 可中止的延迟：abort() 后立即放行，调用方依靠 aborted 标记结束批次。 */
   private abortableDelay(ms: number): Promise<void> {
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
       const signal = this.batchAbortController.signal;
       if (signal.aborted) {
         resolve();
@@ -170,7 +170,11 @@ export class AIAnalysisOptimizer {
     return this.config.retryDelayBaseMs * Math.pow(2, retryCount) + jitter;
   }
 
-  private async fetchReadme(repo: Repository, githubApi: GitHubApiService, signal?: AbortSignal): Promise<string> {
+  private async fetchReadme(
+    repo: Repository,
+    githubApi: GitHubApiService,
+    signal?: AbortSignal,
+  ): Promise<string> {
     if (this.aborted || signal?.aborted) return '';
     await this.waitWhilePaused();
     if (this.aborted || signal?.aborted) return '';
@@ -192,7 +196,7 @@ export class AIAnalysisOptimizer {
   async prefetchReadmes(
     repos: Repository[],
     githubApi: GitHubApiService,
-    onProgress?: (completed: number, total: number) => void
+    onProgress?: (completed: number, total: number) => void,
   ): Promise<Map<number, string>> {
     const readmeCache = new Map<number, string>();
     const concurrency = Math.min(10, repos.length);
@@ -215,7 +219,7 @@ export class AIAnalysisOptimizer {
       if (this.aborted) break;
 
       const batch = repos.slice(i, i + concurrency);
-      await Promise.all(batch.map(repo => fetchReadme(repo)));
+      await Promise.all(batch.map((repo) => fetchReadme(repo)));
 
       if (onProgress) {
         onProgress(Math.min(i + concurrency, repos.length), repos.length);
@@ -237,7 +241,7 @@ export class AIAnalysisOptimizer {
     task: AnalysisTask,
     aiService: AIService,
     categoryNames: string[],
-    categoryHints?: string
+    categoryHints?: string,
   ): Promise<AnalysisResult> {
     const startTime = Date.now();
     let lastError: Error | undefined;
@@ -270,7 +274,13 @@ export class AIAnalysisOptimizer {
           // 起算点放在 acquire 之后：限流排队时间不应计入 provider 响应时长，
           // 否则 429 冷却会把「并发调节」误判为 provider 变慢而持续降并发
           const analysisStart = Date.now();
-          const analysis = await aiService.analyzeRepository(task.repo, task.readmeContent, categoryNames, categoryHints, this.batchAbortController.signal);
+          const analysis = await aiService.analyzeRepository(
+            task.repo,
+            task.readmeContent,
+            categoryNames,
+            categoryHints,
+            this.batchAbortController.signal,
+          );
           const analysisDuration = Date.now() - analysisStart;
           this.sharedLimiter.notifySuccess();
           this.recordResponseTime(analysisDuration);
@@ -328,7 +338,7 @@ export class AIAnalysisOptimizer {
     categoryHints?: string,
     onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
     onResult?: (result: AnalysisResult) => void,
-    onItemStart?: (repo: Repository) => void
+    onItemStart?: (repo: Repository) => void,
   ): Promise<AnalysisResult[]> {
     const results: AnalysisResult[] = [];
     const pendingRepos = [...repos];
@@ -355,7 +365,12 @@ export class AIAnalysisOptimizer {
           try {
             const readmeContent = await resolveReadme(repo, pendingRepos);
             const task: AnalysisTask = { repo, readmeContent, retries: 0 };
-            const result = await this.analyzeWithRetry(task, aiService, categoryNames, categoryHints);
+            const result = await this.analyzeWithRetry(
+              task,
+              aiService,
+              categoryNames,
+              categoryHints,
+            );
 
             completedCount.value++;
             results.push(result);
@@ -409,7 +424,7 @@ export class AIAnalysisOptimizer {
     categoryHints?: string,
     onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
     onResult?: (result: AnalysisResult) => void,
-    onItemStart?: (repo: Repository) => void
+    onItemStart?: (repo: Repository) => void,
   ): Promise<AnalysisResult[]> {
     return this.runAnalysisPool(
       repos,
@@ -419,7 +434,7 @@ export class AIAnalysisOptimizer {
       categoryHints,
       onProgress,
       onResult,
-      onItemStart
+      onItemStart,
     );
   }
 
@@ -431,7 +446,7 @@ export class AIAnalysisOptimizer {
     categoryHints?: string,
     onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
     onResult?: (result: AnalysisResult) => void,
-    onItemStart?: (repo: Repository) => void
+    onItemStart?: (repo: Repository) => void,
   ): Promise<AnalysisResult[]> {
     const readmeCache = new Map<number, string>();
     const readmeFetching = new Map<number, Promise<string>>();
@@ -444,15 +459,17 @@ export class AIAnalysisOptimizer {
         return readmeFetching.get(repo.id)!;
       }
 
-      const promise = this.fetchReadme(repo, githubApi, this.batchAbortController.signal).then(content => {
-        readmeCache.set(repo.id, content);
-        readmeFetching.delete(repo.id);
-        return content;
-      }).catch(() => {
-        readmeCache.set(repo.id, '');
-        readmeFetching.delete(repo.id);
-        return '';
-      });
+      const promise = this.fetchReadme(repo, githubApi, this.batchAbortController.signal)
+        .then((content) => {
+          readmeCache.set(repo.id, content);
+          readmeFetching.delete(repo.id);
+          return content;
+        })
+        .catch(() => {
+          readmeCache.set(repo.id, '');
+          readmeFetching.delete(repo.id);
+          return '';
+        });
 
       readmeFetching.set(repo.id, promise);
       return promise;
@@ -475,7 +492,7 @@ export class AIAnalysisOptimizer {
       categoryHints,
       onProgress,
       onResult,
-      onItemStart
+      onItemStart,
     );
   }
 
@@ -484,9 +501,10 @@ export class AIAnalysisOptimizer {
     currentConcurrency: number;
     totalRequests: number;
   } {
-    const avgTime = this.responseTimes.length > 0
-      ? this.responseTimes.reduce((a, b) => a + b, 0) / this.responseTimes.length
-      : 0;
+    const avgTime =
+      this.responseTimes.length > 0
+        ? this.responseTimes.reduce((a, b) => a + b, 0) / this.responseTimes.length
+        : 0;
 
     return {
       averageResponseTime: Math.round(avgTime),

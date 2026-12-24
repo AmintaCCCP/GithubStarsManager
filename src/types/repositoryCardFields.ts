@@ -6,12 +6,7 @@
  */
 
 export type RepositoryCardFieldId =
-  | 'description'
-  | 'tags'
-  | 'language'
-  | 'stars'
-  | 'license'
-  | 'lastUpdated';
+  'description' | 'tags' | 'language' | 'stars' | 'license' | 'lastUpdated';
 
 export const REPOSITORY_CARD_FIELD_IDS: readonly RepositoryCardFieldId[] = [
   'description',

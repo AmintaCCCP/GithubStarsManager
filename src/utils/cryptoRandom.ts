@@ -32,5 +32,7 @@ export const createSecureId = (prefix?: string): string => {
     return prefix ? `${prefix}-${uuid}` : uuid;
   }
   const suffix = secureRandomString(8);
-  return prefix ? `${prefix}-${Date.now().toString(36)}-${suffix}` : `${Date.now().toString(36)}-${suffix}`;
+  return prefix
+    ? `${prefix}-${Date.now().toString(36)}-${suffix}`
+    : `${Date.now().toString(36)}-${suffix}`;
 };

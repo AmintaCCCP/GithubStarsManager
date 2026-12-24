@@ -23,7 +23,8 @@ const { sanitizeText } = require('./pluginLogger');
  */
 
 /** 初始化种子源：本仓库自带的示例插件目录。 */
-const DEFAULT_PLUGIN_SOURCE_URL = 'https://github.com/AmintaCCCP/GithubStarsManager/tree/main/examples/plugins';
+const DEFAULT_PLUGIN_SOURCE_URL =
+  'https://github.com/AmintaCCCP/GithubStarsManager/tree/main/examples/plugins';
 
 const MAX_LISTING_BYTES = 4 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -44,7 +45,12 @@ const WINDOWS_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$/i;
 
 function isInside(parent, candidate) {
   const relative = path.relative(parent, candidate);
-  return relative !== '' && !relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative);
+  return (
+    relative !== '' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    relative !== '..' &&
+    !path.isAbsolute(relative)
+  );
 }
 
 function decodeSegment(segment) {
@@ -118,7 +124,8 @@ function parseSourceUrl(input) {
     repo,
     ref,
     dirPath: pathSegments.join('/'),
-    defaultName: pathSegments.length > 0 ? `${owner}/${repo}/${pathSegments.join('/')}` : `${owner}/${repo}`,
+    defaultName:
+      pathSegments.length > 0 ? `${owner}/${repo}/${pathSegments.join('/')}` : `${owner}/${repo}`,
   };
 }
 
@@ -160,7 +167,10 @@ async function readBodyCap(response, controller, maxBytes) {
   const contentLength = Number(response.headers?.get?.('content-length'));
   if (Number.isFinite(contentLength) && contentLength > maxBytes) {
     controller.abort();
-    return { ok: false, error: { code: 'TOO_LARGE', message: 'Response exceeds the accepted size' } };
+    return {
+      ok: false,
+      error: { code: 'TOO_LARGE', message: 'Response exceeds the accepted size' },
+    };
   }
   if (response.body?.getReader) {
     const reader = response.body.getReader();
@@ -175,7 +185,10 @@ async function readBodyCap(response, controller, maxBytes) {
         if (totalBytes > maxBytes) {
           controller.abort();
           await reader.cancel().catch(() => undefined);
-          return { ok: false, error: { code: 'TOO_LARGE', message: 'Response exceeds the accepted size' } };
+          return {
+            ok: false,
+            error: { code: 'TOO_LARGE', message: 'Response exceeds the accepted size' },
+          };
         }
         chunks.push(chunk);
       }
@@ -197,7 +210,10 @@ async function readBodyCap(response, controller, maxBytes) {
  */
 async function fetchCapped(fetchImpl, url, { headers = {}, maxBytes, requestTimeoutMs }) {
   if (typeof fetchImpl !== 'function') {
-    return { ok: false, error: { code: 'UNREACHABLE', message: 'No fetch implementation was provided' } };
+    return {
+      ok: false,
+      error: { code: 'UNREACHABLE', message: 'No fetch implementation was provided' },
+    };
   }
   const controller = new AbortController();
   let timedOut = false;
@@ -206,14 +222,19 @@ async function fetchCapped(fetchImpl, url, { headers = {}, maxBytes, requestTime
     controller.abort();
   }, requestTimeoutMs);
   try {
-    const response = await fetchImpl(url, { redirect: 'follow', headers, signal: controller.signal });
+    const response = await fetchImpl(url, {
+      redirect: 'follow',
+      headers,
+      signal: controller.signal,
+    });
     if (!response) {
       return { ok: false, error: { code: 'UNREACHABLE', message: 'Request returned no response' } };
     }
     if (!response.ok) {
-      const rateLimited = response.status === 403
-        || response.status === 429
-        || response.headers?.get?.('x-ratelimit-remaining') === '0';
+      const rateLimited =
+        response.status === 403 ||
+        response.status === 429 ||
+        response.headers?.get?.('x-ratelimit-remaining') === '0';
       return {
         ok: false,
         error: {
@@ -234,7 +255,10 @@ async function fetchCapped(fetchImpl, url, { headers = {}, maxBytes, requestTime
     }
     return {
       ok: false,
-      error: { code: 'UNREACHABLE', message: error instanceof Error ? error.message : 'Request failed' },
+      error: {
+        code: 'UNREACHABLE',
+        message: error instanceof Error ? error.message : 'Request failed',
+      },
     };
   } finally {
     clearTimeout(timeout);
@@ -285,11 +309,13 @@ function createPluginMarketplace({
   const firstRun = loaded === null;
   let sources = loaded !== null ? loaded.sources : [];
   if (firstRun && seedDefaultSource) {
-    sources = [{
-      id: `src-${randomUUID()}`,
-      url: DEFAULT_PLUGIN_SOURCE_URL,
-      addedAt: new Date().toISOString(),
-    }];
+    sources = [
+      {
+        id: `src-${randomUUID()}`,
+        url: DEFAULT_PLUGIN_SOURCE_URL,
+        addedAt: new Date().toISOString(),
+      },
+    ];
     stateStore.save({ version: 1, sources });
   }
 
@@ -350,12 +376,19 @@ function createPluginMarketplace({
     let branch = null;
     try {
       const parsed_ = JSON.parse(result.bytes.toString('utf8'));
-      if (typeof parsed_.default_branch === 'string' && parsed_.default_branch !== '') branch = parsed_.default_branch;
+      if (typeof parsed_.default_branch === 'string' && parsed_.default_branch !== '')
+        branch = parsed_.default_branch;
     } catch {
       branch = null;
     }
     if (!branch || !segmentIsSafe(branch)) {
-      return { ok: false, error: { code: 'SOURCE_REPO_INFO_JSON_INVALID', message: 'Repository metadata is not valid JSON or lacks a default branch' } };
+      return {
+        ok: false,
+        error: {
+          code: 'SOURCE_REPO_INFO_JSON_INVALID',
+          message: 'Repository metadata is not valid JSON or lacks a default branch',
+        },
+      };
     }
     defaultBranches.set(repoKey, branch);
     return { ok: true, ref: branch };
@@ -373,8 +406,8 @@ function createPluginMarketplace({
     if (!ref.ok) return ref;
     const result = await fetchCapped(
       fetchImpl,
-      `https://${API_HOST}/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`
-      + `/commits/${encodeURIComponent(ref.ref)}`,
+      `https://${API_HOST}/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}` +
+        `/commits/${encodeURIComponent(ref.ref)}`,
       { headers: githubApiHeaders(), maxBytes: MAX_LISTING_BYTES, requestTimeoutMs },
     );
     if (!result.ok) {
@@ -388,7 +421,13 @@ function createPluginMarketplace({
       sha = null;
     }
     if (!sha) {
-      return { ok: false, error: { code: 'SOURCE_COMMIT_JSON_INVALID', message: 'Repository commit metadata is not valid JSON or lacks a commit SHA' } };
+      return {
+        ok: false,
+        error: {
+          code: 'SOURCE_COMMIT_JSON_INVALID',
+          message: 'Repository commit metadata is not valid JSON or lacks a commit SHA',
+        },
+      };
     }
     return { ok: true, sha };
   }
@@ -397,15 +436,24 @@ function createPluginMarketplace({
   async function listSourcePlugins(source) {
     const parsed = parseSourceUrl(source.url);
     if (!parsed) {
-      return { status: 'error', plugins: [], warnings: [], error: { code: 'SOURCE_URL_INVALID', message: 'The source URL is not a GitHub repository directory' } };
+      return {
+        status: 'error',
+        plugins: [],
+        warnings: [],
+        error: {
+          code: 'SOURCE_URL_INVALID',
+          message: 'The source URL is not a GitHub repository directory',
+        },
+      };
     }
     const commit = await resolveSourceCommit(parsed);
     if (!commit.ok) {
       return { status: 'error', plugins: [], warnings: [], error: commit.error };
     }
 
-    const contentsUrl = `https://${API_HOST}/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`
-      + `/contents/${encodePath(parsed.dirPath)}?ref=${encodeURIComponent(commit.sha)}`;
+    const contentsUrl =
+      `https://${API_HOST}/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}` +
+      `/contents/${encodePath(parsed.dirPath)}?ref=${encodeURIComponent(commit.sha)}`;
     const listing = await fetchCapped(fetchImpl, contentsUrl, {
       headers: githubApiHeaders(),
       maxBytes: MAX_LISTING_BYTES,
@@ -414,7 +462,15 @@ function createPluginMarketplace({
     if (!listing.ok) {
       const error = prefixedError('SOURCE_LIST', listing.error);
       if (listing.error.status === 404) {
-        return { status: 'error', plugins: [], warnings: [], error: { code: 'SOURCE_PATH_NOT_FOUND', message: 'The source directory does not exist in this repository' } };
+        return {
+          status: 'error',
+          plugins: [],
+          warnings: [],
+          error: {
+            code: 'SOURCE_PATH_NOT_FOUND',
+            message: 'The source directory does not exist in this repository',
+          },
+        };
       }
       return { status: 'error', plugins: [], warnings: [], error };
     }
@@ -422,28 +478,59 @@ function createPluginMarketplace({
     try {
       entries = JSON.parse(listing.bytes.toString('utf8'));
     } catch {
-      return { status: 'error', plugins: [], warnings: [], error: { code: 'SOURCE_LIST_JSON_INVALID', message: 'The directory listing is not valid JSON' } };
+      return {
+        status: 'error',
+        plugins: [],
+        warnings: [],
+        error: {
+          code: 'SOURCE_LIST_JSON_INVALID',
+          message: 'The directory listing is not valid JSON',
+        },
+      };
     }
     if (!Array.isArray(entries)) {
-      return { status: 'error', plugins: [], warnings: [], error: { code: 'SOURCE_LIST_JSON_INVALID', message: 'The directory listing is not a JSON array' } };
+      return {
+        status: 'error',
+        plugins: [],
+        warnings: [],
+        error: {
+          code: 'SOURCE_LIST_JSON_INVALID',
+          message: 'The directory listing is not a JSON array',
+        },
+      };
     }
 
     const directories = entries
-      .filter((entry) => entry && entry.type === 'dir' && typeof entry.name === 'string'
-        && !entry.name.startsWith('.') && segmentIsSafe(entry.name))
+      .filter(
+        (entry) =>
+          entry &&
+          entry.type === 'dir' &&
+          typeof entry.name === 'string' &&
+          !entry.name.startsWith('.') &&
+          segmentIsSafe(entry.name),
+      )
       .map((entry) => entry.name);
     const warnings = [];
     if (directories.length > MAX_SOURCE_DIRECTORIES) {
-      warnings.push(`The source lists more than ${MAX_SOURCE_DIRECTORIES} directories; only the first ${MAX_SOURCE_DIRECTORIES} were checked.`);
+      warnings.push(
+        `The source lists more than ${MAX_SOURCE_DIRECTORIES} directories; only the first ${MAX_SOURCE_DIRECTORIES} were checked.`,
+      );
       directories.length = MAX_SOURCE_DIRECTORIES;
     }
     if (directories.length === 0) {
-      return { status: 'ok', plugins: [], warnings, error: null, fetchedAt: new Date().toISOString() };
+      return {
+        status: 'ok',
+        plugins: [],
+        warnings,
+        error: null,
+        fetchedAt: new Date().toISOString(),
+      };
     }
 
     const probed = await mapLimit(directories, PROBE_CONCURRENCY, async (directory) => {
-      const manifestUrl = `https://${RAW_HOST}/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`
-        + `/${encodeURIComponent(commit.sha)}/${encodePath(parsed.dirPath, directory, 'manifest.json')}`;
+      const manifestUrl =
+        `https://${RAW_HOST}/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}` +
+        `/${encodeURIComponent(commit.sha)}/${encodePath(parsed.dirPath, directory, 'manifest.json')}`;
       const response = await fetchCapped(fetchImpl, manifestUrl, {
         headers: { Accept: 'application/json' },
         maxBytes: MAX_MANIFEST_BYTES,
@@ -452,7 +539,10 @@ function createPluginMarketplace({
       // 没有 manifest.json 的子目录不是插件：静默跳过，其余失败记为告警。
       if (!response.ok) {
         if (response.error.status === 404) return { skipped: true };
-        return { skipped: false, warning: `${directory}: ${prefixedError('SOURCE_MANIFEST', response.error).message}` };
+        return {
+          skipped: false,
+          warning: `${directory}: ${prefixedError('SOURCE_MANIFEST', response.error).message}`,
+        };
       }
       let manifest;
       try {
@@ -462,7 +552,10 @@ function createPluginMarketplace({
       }
       const validation = validateManifest(manifest);
       if (!validation.success) {
-        return { skipped: false, warning: `${directory}: ${validation.message} (${validation.code})` };
+        return {
+          skipped: false,
+          warning: `${directory}: ${validation.message} (${validation.code})`,
+        };
       }
       return { skipped: false, plugin: { directoryName: directory, manifest: validation.data } };
     });
@@ -477,7 +570,9 @@ function createPluginMarketplace({
       }
       const plugin = probe.plugin;
       if (seenIds.has(plugin.manifest.id)) {
-        warnings.push(`${plugin.directoryName}: a plugin with id '${plugin.manifest.id}' is already listed by this source.`);
+        warnings.push(
+          `${plugin.directoryName}: a plugin with id '${plugin.manifest.id}' is already listed by this source.`,
+        );
         continue;
       }
       seenIds.add(plugin.manifest.id);
@@ -515,7 +610,12 @@ function createPluginMarketplace({
           status: 'error',
           plugins: [],
           warnings: [],
-          error: { code: 'SOURCE_LIST_UNREACHABLE', message: sanitizeText(error instanceof Error ? error.message : 'Source could not be fetched') },
+          error: {
+            code: 'SOURCE_LIST_UNREACHABLE',
+            message: sanitizeText(
+              error instanceof Error ? error.message : 'Source could not be fetched',
+            ),
+          },
           fetchedAt: new Date().toISOString(),
         });
       }
@@ -530,9 +630,15 @@ function createPluginMarketplace({
     try {
       const entries = await fs.promises.readdir(stagingRoot);
       for (const entry of entries) {
-        try { await fs.promises.rm(path.join(stagingRoot, entry), { recursive: true, force: true }); } catch { /* keep going */ }
+        try {
+          await fs.promises.rm(path.join(stagingRoot, entry), { recursive: true, force: true });
+        } catch {
+          /* keep going */
+        }
       }
-    } catch { /* staging cleanup is best-effort */ }
+    } catch {
+      /* staging cleanup is best-effort */
+    }
   }
 
   return {
@@ -541,10 +647,20 @@ function createPluginMarketplace({
       const url = typeof input?.url === 'string' ? input.url.trim() : '';
       const parsed = parseSourceUrl(url);
       if (!parsed) {
-        return { success: false, error: { code: 'SOURCE_URL_INVALID', message: 'Enter a GitHub repository directory URL, e.g. https://github.com/owner/repo/tree/main/plugins' } };
+        return {
+          success: false,
+          error: {
+            code: 'SOURCE_URL_INVALID',
+            message:
+              'Enter a GitHub repository directory URL, e.g. https://github.com/owner/repo/tree/main/plugins',
+          },
+        };
       }
       if (sources.length >= 50) {
-        return { success: false, error: { code: 'SOURCE_LIMIT_REACHED', message: 'The plugin source list is full' } };
+        return {
+          success: false,
+          error: { code: 'SOURCE_LIMIT_REACHED', message: 'The plugin source list is full' },
+        };
       }
       const canonical = canonicalKey(parsed);
       const duplicate = sources.find((source) => {
@@ -552,10 +668,24 @@ function createPluginMarketplace({
         return existing && canonicalKey(existing) === canonical;
       });
       if (duplicate) {
-        return { success: false, error: { code: 'SOURCE_ALREADY_EXISTS', message: 'This plugin source has already been added' } };
+        return {
+          success: false,
+          error: {
+            code: 'SOURCE_ALREADY_EXISTS',
+            message: 'This plugin source has already been added',
+          },
+        };
       }
-      const name = typeof input?.name === 'string' && input.name.trim() !== '' ? input.name.trim().slice(0, 200) : parsed.defaultName;
-      const source = { id: `src-${randomUUID()}`, url, ...(name ? { name } : {}), addedAt: new Date().toISOString() };
+      const name =
+        typeof input?.name === 'string' && input.name.trim() !== ''
+          ? input.name.trim().slice(0, 200)
+          : parsed.defaultName;
+      const source = {
+        id: `src-${randomUUID()}`,
+        url,
+        ...(name ? { name } : {}),
+        addedAt: new Date().toISOString(),
+      };
       sources.push(source);
       persist();
       await refreshOne(source);
@@ -565,15 +695,26 @@ function createPluginMarketplace({
       const id = typeof input?.id === 'string' ? input.id : '';
       const source = findSource(id);
       if (!source) {
-        return { success: false, error: { code: 'SOURCE_NOT_FOUND', message: 'The plugin source was not found' } };
+        return {
+          success: false,
+          error: { code: 'SOURCE_NOT_FOUND', message: 'The plugin source was not found' },
+        };
       }
-      const nameInput = typeof input?.name === 'string' ? input.name.trim().slice(0, 200) : undefined;
+      const nameInput =
+        typeof input?.name === 'string' ? input.name.trim().slice(0, 200) : undefined;
       const urlInput = typeof input?.url === 'string' ? input.url.trim() : undefined;
       let refetch = false;
       if (urlInput !== undefined && urlInput !== source.url) {
         const parsed = parseSourceUrl(urlInput);
         if (!parsed) {
-          return { success: false, error: { code: 'SOURCE_URL_INVALID', message: 'Enter a GitHub repository directory URL, e.g. https://github.com/owner/repo/tree/main/plugins' } };
+          return {
+            success: false,
+            error: {
+              code: 'SOURCE_URL_INVALID',
+              message:
+                'Enter a GitHub repository directory URL, e.g. https://github.com/owner/repo/tree/main/plugins',
+            },
+          };
         }
         const canonical = canonicalKey(parsed);
         const duplicate = sources.find((other) => {
@@ -582,7 +723,13 @@ function createPluginMarketplace({
           return existing && canonicalKey(existing) === canonical;
         });
         if (duplicate) {
-          return { success: false, error: { code: 'SOURCE_ALREADY_EXISTS', message: 'This plugin source has already been added' } };
+          return {
+            success: false,
+            error: {
+              code: 'SOURCE_ALREADY_EXISTS',
+              message: 'This plugin source has already been added',
+            },
+          };
         }
         source.url = urlInput;
         refetch = true;
@@ -599,7 +746,10 @@ function createPluginMarketplace({
       const id = typeof input?.id === 'string' ? input.id : '';
       const index = sources.findIndex((source) => source.id === id);
       if (index === -1) {
-        return { success: false, error: { code: 'SOURCE_NOT_FOUND', message: 'The plugin source was not found' } };
+        return {
+          success: false,
+          error: { code: 'SOURCE_NOT_FOUND', message: 'The plugin source was not found' },
+        };
       }
       sources.splice(index, 1);
       catalog.delete(id);
@@ -622,12 +772,18 @@ function createPluginMarketplace({
       const sourceId = typeof request?.sourceId === 'string' ? request.sourceId : '';
       const directoryName = typeof request?.directoryName === 'string' ? request.directoryName : '';
       const replace = request?.replace === true;
-      const expectedPluginId = typeof request?.expectedPluginId === 'string' ? request.expectedPluginId.trim() : '';
-      const expectedVersion = typeof request?.expectedVersion === 'string' ? request.expectedVersion.trim() : '';
+      const expectedPluginId =
+        typeof request?.expectedPluginId === 'string' ? request.expectedPluginId.trim() : '';
+      const expectedVersion =
+        typeof request?.expectedVersion === 'string' ? request.expectedVersion.trim() : '';
       // 安装与更新会卸载/重装插件，串行化避免并发安装互相踩踏。
-      const run = () => installInner(sourceId, directoryName, replace, expectedPluginId, expectedVersion);
+      const run = () =>
+        installInner(sourceId, directoryName, replace, expectedPluginId, expectedVersion);
       const result = installChain.then(run, run);
-      installChain = result.then(() => undefined, () => undefined);
+      installChain = result.then(
+        () => undefined,
+        () => undefined,
+      );
       return result;
     },
     /** 测试辅助：把内存状态重置为指定源列表。 */
@@ -639,16 +795,23 @@ function createPluginMarketplace({
   function validateRelativeEntry(stagingDirectory, relative) {
     if (relative === '' || relative.startsWith('/') || relative.includes('\\')) return false;
     const segments = relative.split('/');
-    if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) return false;
-    if (segments.some((segment) => !segmentIsSafe(segment) || WINDOWS_RESERVED_RE.test(segment) || /[. ]$/.test(segment))) {
+    if (segments.some((segment) => segment === '' || segment === '.' || segment === '..'))
+      return false;
+    if (
+      segments.some(
+        (segment) =>
+          !segmentIsSafe(segment) || WINDOWS_RESERVED_RE.test(segment) || /[. ]$/.test(segment),
+      )
+    ) {
       return false;
     }
     return isInside(path.resolve(stagingDirectory), path.resolve(stagingDirectory, relative));
   }
 
   async function downloadPackageFiles(parsed, sha, directoryName, dirPath, stagingDirectory) {
-    const treeUrl = `https://${API_HOST}/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`
-      + `/git/trees/${encodeURIComponent(sha)}?recursive=1`;
+    const treeUrl =
+      `https://${API_HOST}/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}` +
+      `/git/trees/${encodeURIComponent(sha)}?recursive=1`;
     const tree = await fetchCapped(fetchImpl, treeUrl, {
       headers: githubApiHeaders(),
       maxBytes: MAX_LISTING_BYTES,
@@ -656,16 +819,38 @@ function createPluginMarketplace({
     });
     if (!tree.ok) {
       const error = prefixedError('SOURCE_TREE', tree.error);
-      return { ok: false, error: tree.error.status === 404 ? { code: 'SOURCE_PATH_NOT_FOUND', message: 'The source directory does not exist in this repository' } : error };
+      return {
+        ok: false,
+        error:
+          tree.error.status === 404
+            ? {
+                code: 'SOURCE_PATH_NOT_FOUND',
+                message: 'The source directory does not exist in this repository',
+              }
+            : error,
+      };
     }
     let treePayload;
     try {
       treePayload = JSON.parse(tree.bytes.toString('utf8'));
     } catch {
-      return { ok: false, error: { code: 'SOURCE_TREE_JSON_INVALID', message: 'The repository file tree is not valid JSON' } };
+      return {
+        ok: false,
+        error: {
+          code: 'SOURCE_TREE_JSON_INVALID',
+          message: 'The repository file tree is not valid JSON',
+        },
+      };
     }
     if (treePayload && treePayload.truncated === true) {
-      return { ok: false, error: { code: 'SOURCE_TREE_TRUNCATED', message: 'The repository is too large to enumerate; plugin installation from this source is unavailable' } };
+      return {
+        ok: false,
+        error: {
+          code: 'SOURCE_TREE_TRUNCATED',
+          message:
+            'The repository is too large to enumerate; plugin installation from this source is unavailable',
+        },
+      };
     }
     const blobs = Array.isArray(treePayload?.tree) ? treePayload.tree : [];
     const prefix = dirPath ? `${dirPath}/${directoryName}/` : `${directoryName}/`;
@@ -673,17 +858,38 @@ function createPluginMarketplace({
     for (const entry of blobs) {
       if (typeof entry?.path !== 'string' || !entry.path.startsWith(prefix)) continue;
       if (entry.type === 'commit') {
-        return { ok: false, error: { code: 'MARKETPLACE_SUBMODULE_UNSUPPORTED', message: 'The plugin directory contains a git submodule, which cannot be installed' } };
+        return {
+          ok: false,
+          error: {
+            code: 'MARKETPLACE_SUBMODULE_UNSUPPORTED',
+            message: 'The plugin directory contains a git submodule, which cannot be installed',
+          },
+        };
       }
       if (entry.type !== 'blob') continue;
       files.push(entry);
     }
     if (files.length === 0) {
-      return { ok: false, error: { code: 'MARKETPLACE_PLUGIN_NOT_FOUND', message: 'No plugin files were found under this source directory' } };
+      return {
+        ok: false,
+        error: {
+          code: 'MARKETPLACE_PLUGIN_NOT_FOUND',
+          message: 'No plugin files were found under this source directory',
+        },
+      };
     }
-    if (files.length > MAX_PLUGIN_PACKAGE_FILES
-      || files.reduce((total, entry) => total + (Number(entry.size) || 0), 0) > MAX_PLUGIN_PACKAGE_BYTES) {
-      return { ok: false, error: { code: 'MARKETPLACE_PACKAGE_TOO_LARGE', message: 'The plugin package exceeds the installation limits' } };
+    if (
+      files.length > MAX_PLUGIN_PACKAGE_FILES ||
+      files.reduce((total, entry) => total + (Number(entry.size) || 0), 0) >
+        MAX_PLUGIN_PACKAGE_BYTES
+    ) {
+      return {
+        ok: false,
+        error: {
+          code: 'MARKETPLACE_PACKAGE_TOO_LARGE',
+          message: 'The plugin package exceeds the installation limits',
+        },
+      };
     }
 
     for (const entry of files) {
@@ -710,9 +916,13 @@ function createPluginMarketplace({
           const target = path.join(stagingDirectory, relative);
           const response = await fetchCapped(
             fetchImpl,
-            `https://${RAW_HOST}/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`
-            + `/${encodeURIComponent(sha)}/${encodePath(entry.path)}`,
-            { headers: { Accept: 'application/octet-stream' }, maxBytes: MAX_PLUGIN_PACKAGE_BYTES, requestTimeoutMs },
+            `https://${RAW_HOST}/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}` +
+              `/${encodeURIComponent(sha)}/${encodePath(entry.path)}`,
+            {
+              headers: { Accept: 'application/octet-stream' },
+              maxBytes: MAX_PLUGIN_PACKAGE_BYTES,
+              requestTimeoutMs,
+            },
           );
           if (aborted) return undefined;
           if (!response.ok) {
@@ -724,7 +934,9 @@ function createPluginMarketplace({
           const bytes = response.bytes;
           totalBytes += bytes.byteLength;
           if (totalBytes > MAX_PLUGIN_PACKAGE_BYTES) {
-            throw Object.assign(new Error('The plugin package exceeds the installation limits'), { code: 'MARKETPLACE_PACKAGE_TOO_LARGE' });
+            throw Object.assign(new Error('The plugin package exceeds the installation limits'), {
+              code: 'MARKETPLACE_PACKAGE_TOO_LARGE',
+            });
           }
           await fs.promises.mkdir(path.dirname(target), { recursive: true });
           if (aborted) return undefined;
@@ -746,11 +958,20 @@ function createPluginMarketplace({
     try {
       manifest = JSON.parse(await fs.promises.readFile(manifestPath, 'utf8'));
     } catch {
-      return { ok: false, error: { code: 'MARKETPLACE_MANIFEST_INVALID', message: 'The downloaded plugin manifest is missing or unreadable' } };
+      return {
+        ok: false,
+        error: {
+          code: 'MARKETPLACE_MANIFEST_INVALID',
+          message: 'The downloaded plugin manifest is missing or unreadable',
+        },
+      };
     }
     const validation = validateManifest(manifest);
     if (!validation.success) {
-      return { ok: false, error: { code: 'MARKETPLACE_MANIFEST_INVALID', message: validation.message } };
+      return {
+        ok: false,
+        error: { code: 'MARKETPLACE_MANIFEST_INVALID', message: validation.message },
+      };
     }
     return { ok: true, pluginId: validation.data.id, manifestVersion: validation.data.version };
   }
@@ -760,15 +981,19 @@ function createPluginMarketplace({
    * 日期新的优先（与渲染层 pluginRegistryStatus 的判定保持一致）。
    */
   function findRemovalRecord(removed, pluginId, version) {
-    const matches = (removed || []).filter((record) =>
-      record && record.id === pluginId
-      && Array.isArray(record.versions)
-      && (record.versions.length === 0 || record.versions.includes(version)));
+    const matches = (removed || []).filter(
+      (record) =>
+        record &&
+        record.id === pluginId &&
+        Array.isArray(record.versions) &&
+        (record.versions.length === 0 || record.versions.includes(version)),
+    );
     if (matches.length === 0) return null;
-    matches.sort((left, right) => (
-      (left.action === 'revoke' ? 0 : 1) - (right.action === 'revoke' ? 0 : 1)
-      || String(right.date || '').localeCompare(String(left.date || ''))
-    ));
+    matches.sort(
+      (left, right) =>
+        (left.action === 'revoke' ? 0 : 1) - (right.action === 'revoke' ? 0 : 1) ||
+        String(right.date || '').localeCompare(String(left.date || '')),
+    );
     return matches[0];
   }
 
@@ -782,7 +1007,8 @@ function createPluginMarketplace({
     const record = findRemovalRecord(registry.registry.removed, id, version);
     if (!record) return null;
     return {
-      code: record.action === 'revoke' ? 'MARKETPLACE_VERSION_REVOKED' : 'MARKETPLACE_VERSION_BLOCKED',
+      code:
+        record.action === 'revoke' ? 'MARKETPLACE_VERSION_REVOKED' : 'MARKETPLACE_VERSION_BLOCKED',
       message: `Version ${version} of '${id}' is ${record.action} by the official registry`,
     };
   }
@@ -791,18 +1017,45 @@ function createPluginMarketplace({
     // 请求必须带上用户在界面看到的插件身份——否则无法把下载内容与点击的条目
     // 对应起来，install 可能装上、甚至覆盖替换掉别的插件。
     if (!expectedPluginId || !expectedVersion) {
-      return { success: false, error: { code: 'MARKETPLACE_IDENTITY_REQUIRED', message: 'The install request must carry the plugin identity shown to the user' } };
+      return {
+        success: false,
+        error: {
+          code: 'MARKETPLACE_IDENTITY_REQUIRED',
+          message: 'The install request must carry the plugin identity shown to the user',
+        },
+      };
     }
-    if (!directoryName || directoryName.includes('/') || directoryName.includes('\\') || directoryName === '.' || directoryName === '..') {
-      return { success: false, error: { code: 'MARKETPLACE_PLUGIN_NOT_FOUND', message: 'No plugin files were found under this source directory' } };
+    if (
+      !directoryName ||
+      directoryName.includes('/') ||
+      directoryName.includes('\\') ||
+      directoryName === '.' ||
+      directoryName === '..'
+    ) {
+      return {
+        success: false,
+        error: {
+          code: 'MARKETPLACE_PLUGIN_NOT_FOUND',
+          message: 'No plugin files were found under this source directory',
+        },
+      };
     }
     const source = findSource(sourceId);
     if (!source) {
-      return { success: false, error: { code: 'SOURCE_NOT_FOUND', message: 'The plugin source was not found' } };
+      return {
+        success: false,
+        error: { code: 'SOURCE_NOT_FOUND', message: 'The plugin source was not found' },
+      };
     }
     const parsed = parseSourceUrl(source.url);
     if (!parsed) {
-      return { success: false, error: { code: 'SOURCE_URL_INVALID', message: 'The source URL is not a GitHub repository directory' } };
+      return {
+        success: false,
+        error: {
+          code: 'SOURCE_URL_INVALID',
+          message: 'The source URL is not a GitHub repository directory',
+        },
+      };
     }
     const commit = await resolveSourceCommit(parsed);
     if (!commit.ok) {
@@ -813,18 +1066,39 @@ function createPluginMarketplace({
     await fs.promises.mkdir(stagingRoot, { recursive: true });
     const stagingDirectory = path.join(stagingRoot, randomUUID());
     try {
-      const downloaded = await downloadPackageFiles(parsed, commit.sha, directoryName, parsed.dirPath, stagingDirectory);
+      const downloaded = await downloadPackageFiles(
+        parsed,
+        commit.sha,
+        directoryName,
+        parsed.dirPath,
+        stagingDirectory,
+      );
       if (!downloaded.ok) return { success: false, error: downloaded.error };
       // 下载耗时期间源可能已被删除：落盘前再确认一次，避免"幽灵源"的插件进入本地列表。
       if (!findSource(sourceId)) {
-        return { success: false, error: { code: 'SOURCE_NOT_FOUND', message: 'The plugin source was not found' } };
+        return {
+          success: false,
+          error: { code: 'SOURCE_NOT_FOUND', message: 'The plugin source was not found' },
+        };
       }
       // 下载到的 manifest 必须与界面上的身份一致，防止"点 A 装 B"或"点 v2 装 v3"。
-      if (expectedPluginId !== downloaded.pluginId || expectedVersion !== downloaded.manifestVersion) {
-        return { success: false, error: { code: 'MARKETPLACE_PLUGIN_CHANGED', message: 'The plugin changed on the source while installing; refresh and try again' } };
+      if (
+        expectedPluginId !== downloaded.pluginId ||
+        expectedVersion !== downloaded.manifestVersion
+      ) {
+        return {
+          success: false,
+          error: {
+            code: 'MARKETPLACE_PLUGIN_CHANGED',
+            message: 'The plugin changed on the source while installing; refresh and try again',
+          },
+        };
       }
       // 官方撤销/拉黑记录在主进程终审（渲染层的检查只是提示）。
-      const removal = await checkOfficialRemoval({ id: downloaded.pluginId, version: downloaded.manifestVersion });
+      const removal = await checkOfficialRemoval({
+        id: downloaded.pluginId,
+        version: downloaded.manifestVersion,
+      });
       if (removal) {
         return { success: false, error: removal };
       }
@@ -840,11 +1114,17 @@ function createPluginMarketplace({
         success: false,
         error: {
           code: typeof error?.code === 'string' ? error.code : 'MARKETPLACE_INSTALL_FAILED',
-          message: sanitizeText(error instanceof Error ? error.message : 'Plugin installation failed'),
+          message: sanitizeText(
+            error instanceof Error ? error.message : 'Plugin installation failed',
+          ),
         },
       };
     } finally {
-      try { await fs.promises.rm(stagingDirectory, { recursive: true, force: true }); } catch { /* best effort */ }
+      try {
+        await fs.promises.rm(stagingDirectory, { recursive: true, force: true });
+      } catch {
+        /* best effort */
+      }
     }
   }
 }

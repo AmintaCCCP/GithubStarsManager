@@ -48,7 +48,8 @@ describe('outbound fetch gate (UND_ERR_INVALID_ARG regression)', () => {
     assert.deepEqual(
       offending,
       [],
-      '发现裸调用全局 fetch 的出站请求（会与 undici@8 的 ProxyAgent 撞 handler 协议）：\n' + offending.join('\n'),
+      '发现裸调用全局 fetch 的出站请求（会与 undici@8 的 ProxyAgent 撞 handler 协议）：\n' +
+        offending.join('\n'),
     );
   });
 

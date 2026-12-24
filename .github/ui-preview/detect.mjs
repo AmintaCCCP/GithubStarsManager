@@ -68,8 +68,19 @@ export const SETTINGS_TABS = [
   { scene: 'settings-data', tab: 'data', section: 'syncData', subTab: 'data' },
   { scene: 'settings-logs', tab: 'logs', section: 'diagnostics' },
   { scene: 'settings-network', tab: 'network', section: 'network', electronOnly: true },
-  { scene: 'settings-plugins', tab: 'plugins', section: 'extensions', subTab: 'plugins', electronOnly: true },
-  { scene: 'settings-vector-search', tab: 'vectorSearch', section: 'aiSearch', subTab: 'vectorSearch' },
+  {
+    scene: 'settings-plugins',
+    tab: 'plugins',
+    section: 'extensions',
+    subTab: 'plugins',
+    electronOnly: true,
+  },
+  {
+    scene: 'settings-vector-search',
+    tab: 'vectorSearch',
+    section: 'aiSearch',
+    subTab: 'vectorSearch',
+  },
   { scene: 'settings-mcp', tab: 'mcp', section: 'extensions', subTab: 'mcp', electronOnly: true },
 ];
 
@@ -347,7 +358,8 @@ const LOCALE_KEY_SCENES = {
     vectorSearchSettings: 'settings-vector-search settings-vector-search-deploy-guide',
     // The marketplace/sources/icon-picker dialogs render only in their
     // variants; their strings share this top-level key with the panel.
-    pluginSettingsPanel: 'settings-plugins settings-plugins-marketplace settings-plugins-sources settings-plugins-icon-picker',
+    pluginSettingsPanel:
+      'settings-plugins settings-plugins-marketplace settings-plugins-sources settings-plugins-icon-picker',
     // Viewer/modal strings surface over the repositories view too (repo-card plugin actions).
     pluginPageViewer: 'repositories settings-plugins',
     // Update dialog strings: the check button and dialog live in 通用, the
@@ -619,7 +631,9 @@ function classifyBasePath(path) {
     /^src\/components\/InstallableAssetRecommendation\./.test(path) ||
     /^src\/components\/SiWindows\./.test(path) ||
     /^src\/hooks\/useReleaseArtifactActions\./.test(path) ||
-    /^src\/utils\/(releaseAssets|assetFilters|assetCompatibility|installableAssets|releaseDownloadLinks|releaseSources)\.[jt]s$/.test(path)
+    /^src\/utils\/(releaseAssets|assetFilters|assetCompatibility|installableAssets|releaseDownloadLinks|releaseSources)\.[jt]s$/.test(
+      path,
+    )
   ) {
     return 'releases';
   }
@@ -645,7 +659,9 @@ function classifyBasePath(path) {
     /^src\/components\/XTweetSettingsModal\./.test(path) ||
     /^src\/components\/WeeklyIssueModal\./.test(path) ||
     path === 'src/store/slices/discoverySlice.ts' ||
-    /^src\/utils\/(discoveryFeeds|discoveryRss|trendingSnapshots|telegramFollows|xTweetFollows)\.[jt]s$/.test(path)
+    /^src\/utils\/(discoveryFeeds|discoveryRss|trendingSnapshots|telegramFollows|xTweetFollows)\.[jt]s$/.test(
+      path,
+    )
   ) {
     return 'discovery';
   }
@@ -661,9 +677,7 @@ function classifyBasePath(path) {
     }
     if (/^(ui\/|manifest\.json$)/.test(rest)) {
       // manifest.json also feeds the plugin list in Settings › Plugins.
-      return rest === 'manifest.json'
-        ? ['settings-plugins', `plugin:${slug}`]
-        : `plugin:${slug}`;
+      return rest === 'manifest.json' ? ['settings-plugins', `plugin:${slug}`] : `plugin:${slug}`;
     }
     return null; // worker.js, README.md, other non-UI plugin files
   }
@@ -690,7 +704,8 @@ function classifyBasePath(path) {
   }
   if (
     path === 'src/components/SettingsPanel.tsx' ||
-    (path.startsWith('src/features/settings/') && !path.startsWith('src/features/settings/hooks/')) ||
+    (path.startsWith('src/features/settings/') &&
+      !path.startsWith('src/features/settings/hooks/')) ||
     /^src\/components\/settings\//.test(path)
   ) {
     return 'settings';
@@ -716,7 +731,9 @@ function classifyBasePath(path) {
     /^src\/components\/GlobalChatHistorySheet\./.test(path) ||
     path === 'src/store/slices/repositorySlice.ts' ||
     path === 'src/store/slices/categorySlice.ts' ||
-    /^src\/utils\/(repoSearch|categoryUtils|repositoryCardFields|repositoryCardActions|repositoryHealth|repositoryIdentity|repositoryMerge)\.[jt]s$/.test(path)
+    /^src\/utils\/(repoSearch|categoryUtils|repositoryCardFields|repositoryCardActions|repositoryHealth|repositoryIdentity|repositoryMerge)\.[jt]s$/.test(
+      path,
+    )
   ) {
     return 'repositories';
   }
@@ -743,7 +760,9 @@ function classifyBasePath(path) {
   // the components changed in the same PR; a diff touching only these falls
   // back to global.
   if (
-    /^src\/components\/(Update|Modal\.|ErrorBoundary\.|DebugModeIndicator\.|ListsPushIndicator\.|BackToTop\.|ScrollToBottom\.|FloatingTooltip\.|SortAlgorithmTooltip\.|MarkdownRenderer\.|BilingualMarkdownRenderer\.|MermaidBlock\.|PluginPageHost\.|lazyKatexCss|modalDismiss\.|platformMeta\.)/.test(path) ||
+    /^src\/components\/(Update|Modal\.|ErrorBoundary\.|DebugModeIndicator\.|ListsPushIndicator\.|BackToTop\.|ScrollToBottom\.|FloatingTooltip\.|SortAlgorithmTooltip\.|MarkdownRenderer\.|BilingualMarkdownRenderer\.|MermaidBlock\.|PluginPageHost\.|lazyKatexCss|modalDismiss\.|platformMeta\.)/.test(
+      path,
+    ) ||
     /^src\/utils\/(markdownUtils|markdownSplitter|citationPostprocess)\.[jt]s$/.test(path) ||
     path.startsWith('src/features/settings/hooks/') ||
     path.startsWith('src/features/lifecycle/')
@@ -753,7 +772,10 @@ function classifyBasePath(path) {
 
   // 12. Login page: rendered instead of the app shell when logged out, so
   // global chrome changes do not reach it.
-  if (/^src\/components\/LoginScreen\./.test(path) || /^src\/locales\/[^/]+\/login\.json$/.test(path)) {
+  if (
+    /^src\/components\/LoginScreen\./.test(path) ||
+    /^src\/locales\/[^/]+\/login\.json$/.test(path)
+  ) {
     return 'login';
   }
 
@@ -855,7 +877,10 @@ const BRIDGE_LINE_SHAPES = [
   /^\s*import\s+.*electronProxy[^;]*;\s*$/,
   /^\s*(?:void\s+)?desktopBridge\.[A-Za-z_$][\w$]*\((?:[^()={}\\]|\\.)*\)\s*;\s*$/,
 ];
-const isBridgeOrStructuralLine = (line) => BRACE_ONLY_LINE.test(line) || COMMENT_ONLY_LINE.test(line) || BRIDGE_LINE_SHAPES.some((shape) => shape.test(line));
+const isBridgeOrStructuralLine = (line) =>
+  BRACE_ONLY_LINE.test(line) ||
+  COMMENT_ONLY_LINE.test(line) ||
+  BRIDGE_LINE_SHAPES.some((shape) => shape.test(line));
 
 /** Comment-only lines carry no behavior: line comments (block comments that
  *  span lines degrade conservatively in the projection below). */
@@ -884,7 +909,22 @@ const tokenBefore = (raw, mask, index) => {
 };
 
 /** Keywords after which a `/` starts a regex literal instead of division. */
-const REGEX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'case', 'do', 'else', 'yield', 'await', 'throw']);
+const REGEX_KEYWORDS = new Set([
+  'return',
+  'typeof',
+  'instanceof',
+  'in',
+  'of',
+  'new',
+  'delete',
+  'void',
+  'case',
+  'do',
+  'else',
+  'yield',
+  'await',
+  'throw',
+]);
 
 /**
  * Single forward pass over the file producing everything the wiring-diff
@@ -1115,8 +1155,10 @@ export function isDesktopBridgeOnlyDiff(baseRaw, headRaw) {
   const headDeltas = headScan.deltas;
   const baseLines = baseRaw.split('\n');
   const headLines = headRaw.split('\n');
-  return JSON.stringify(projectRange(baseLines, baseDeltas, 0, baseLines.length))
-    === JSON.stringify(projectRange(headLines, headDeltas, 0, headLines.length));
+  return (
+    JSON.stringify(projectRange(baseLines, baseDeltas, 0, baseLines.length)) ===
+    JSON.stringify(projectRange(headLines, headDeltas, 0, headLines.length))
+  );
 }
 
 /** i18n module wiring (non-locale, non-test): the i18next runtime and its
@@ -1163,7 +1205,10 @@ export function parseFileList(raw) {
       // Fall through to plain text splitting if JSON parse fails
     }
   }
-  return trimmed.split('\n').map((s) => s.trim()).filter(Boolean);
+  return trimmed
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -1199,17 +1244,21 @@ export function mapPathsToScenes(paths, localeKeysByPath = {}, inertPaths = new 
       continue;
     }
     let classification;
-    if (LOCALE_FILE_PATTERN.test(path.replace(/\\/g, '/')) && Object.prototype.hasOwnProperty.call(localeKeysByPath, path)) {
+    if (
+      LOCALE_FILE_PATTERN.test(path.replace(/\\/g, '/')) &&
+      Object.prototype.hasOwnProperty.call(localeKeysByPath, path)
+    ) {
       classification = classifyLocaleFile(path, localeKeysByPath[path]);
     } else {
       classification = classifyPath(path);
     }
     if (!classification) continue;
     const list = Array.isArray(classification) ? classification : [classification];
-    const fromManifest = Array.isArray(classification)
-      && classification.length === 2
-      && classification[0] === 'settings-plugins'
-      && classification[1]?.startsWith('plugin:');
+    const fromManifest =
+      Array.isArray(classification) &&
+      classification.length === 2 &&
+      classification[0] === 'settings-plugins' &&
+      classification[1]?.startsWith('plugin:');
     for (const token of list) {
       if (token === 'global') hasGlobal = true;
       else if (token === 'deferred') hasDeferred = true;
@@ -1229,7 +1278,11 @@ export function mapPathsToScenes(paths, localeKeysByPath = {}, inertPaths = new 
       pluginSpecs.add(token);
       return;
     }
-    if (EXTRA_SCENE_NAMES.has(token) || SETTINGS_SCENE_NAMES.has(token) || VIEW_SCENES.includes(token)) {
+    if (
+      EXTRA_SCENE_NAMES.has(token) ||
+      SETTINGS_SCENE_NAMES.has(token) ||
+      VIEW_SCENES.includes(token)
+    ) {
       selectedScenes.add(token);
       return;
     }
@@ -1303,7 +1356,8 @@ function requireEnv(name) {
  * @returns {string[]} Array of unique changed file paths.
  */
 export function collectChangedPaths({ repo, pr, action, beforeSha, headSha, executor = gh }) {
-  const isSha = (s) => typeof s === 'string' && /^[0-9a-f]{40}$/i.test(s.trim()) && !/^0+$/.test(s.trim());
+  const isSha = (s) =>
+    typeof s === 'string' && /^[0-9a-f]{40}$/i.test(s.trim()) && !/^0+$/.test(s.trim());
 
   if (action === 'synchronize' && isSha(beforeSha) && isSha(headSha)) {
     try {
@@ -1353,7 +1407,9 @@ function fetchContentAt({ repo, path, ref, executor = gh }) {
       'Accept: application/vnd.github.raw+json',
     ]);
   } catch (err) {
-    console.warn(`detect: could not read ${path} at ${ref.slice(0, 7)} (${err.message.split('\n')[0]})`);
+    console.warn(
+      `detect: could not read ${path} at ${ref.slice(0, 7)} (${err.message.split('\n')[0]})`,
+    );
     return null;
   }
 }
@@ -1400,7 +1456,9 @@ export function diffTopLevelKeys(baseRaw, headRaw) {
  * @returns {Promise<Record<string, string[]>>} Map from locale file path to changed keys.
  */
 export async function diffLocaleKeys({ repo, paths, baseRef, headRef, executor = gh }) {
-  const localeFiles = [...new Set(paths)].filter((p) => LOCALE_FILE_PATTERN.test(p.replace(/\\/g, '/')));
+  const localeFiles = [...new Set(paths)].filter((p) =>
+    LOCALE_FILE_PATTERN.test(p.replace(/\\/g, '/')),
+  );
   const result = {};
   for (const file of localeFiles) {
     const [baseRaw, headRaw] = await Promise.all([
@@ -1465,11 +1523,17 @@ export async function main() {
   let localeKeysByPath = {};
   const inertPaths = new Set();
   if (!filenames.includes('*')) {
-    const baseRef = action === 'synchronize' && /^[0-9a-f]{40}$/i.test(beforeSha) && !/^0+$/.test(beforeSha)
-      ? beforeSha.trim()
-      : pull.base?.sha;
+    const baseRef =
+      action === 'synchronize' && /^[0-9a-f]{40}$/i.test(beforeSha) && !/^0+$/.test(beforeSha)
+        ? beforeSha.trim()
+        : pull.base?.sha;
     if (baseRef) {
-      localeKeysByPath = await diffLocaleKeys({ repo, paths: filenames, baseRef, headRef: effectiveHeadSha });
+      localeKeysByPath = await diffLocaleKeys({
+        repo,
+        paths: filenames,
+        baseRef,
+        headRef: effectiveHeadSha,
+      });
       for (const wiringPath of filenames.filter(isI18nWiringPath)) {
         const [baseRaw, headRaw] = await Promise.all([
           fetchContentAt({ repo, path: wiringPath, ref: baseRef }),
@@ -1492,7 +1556,9 @@ export async function main() {
   }
 
   if (scenes.length === 0) {
-    console.log(`detect: PR #${pr} (${filenames.length} changed path(s)) has no UI adjustments and no force label`);
+    console.log(
+      `detect: PR #${pr} (${filenames.length} changed path(s)) has no UI adjustments and no force label`,
+    );
     writeOutput(output, { ui: 'false', sha: effectiveHeadSha, number: pr, scenes: '' });
     process.exit(0);
   }

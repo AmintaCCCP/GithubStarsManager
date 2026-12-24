@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import { useUserFacingError } from '../utils/userFacingError';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -46,11 +42,14 @@ import { isElectron } from '../services/electronProxy';
 import { AddAccountModal } from './AddAccountModal';
 import { HeaderMenuId, AppState } from '../types';
 
-const MENU_META: Record<HeaderMenuId, {
-  icon: React.ComponentType<{ className?: string }>;
-  labelZh: string;
-  labelEn: string;
-}> = {
+const MENU_META: Record<
+  HeaderMenuId,
+  {
+    icon: React.ComponentType<{ className?: string }>;
+    labelZh: string;
+    labelEn: string;
+  }
+> = {
   repositories: { icon: FolderGit2, labelZh: '仓库', labelEn: 'Repositories' },
   gists: { icon: FileCode2, labelZh: 'Gist', labelEn: 'Gist' },
   releases: { icon: Calendar, labelZh: '发布', labelEn: 'Releases' },
@@ -65,10 +64,13 @@ const NEXT_THEME_MODE: Record<AppState['themeMode'], AppState['themeMode']> = {
   dark: 'system',
 };
 
-const THEME_MODE_META: Record<AppState['themeMode'], {
-  icon: React.ComponentType<{ className?: string }>;
-  labelKey: 'themeSettingsCard.system' | 'themeSettingsCard.light' | 'themeSettingsCard.dark';
-}> = {
+const THEME_MODE_META: Record<
+  AppState['themeMode'],
+  {
+    icon: React.ComponentType<{ className?: string }>;
+    labelKey: 'themeSettingsCard.system' | 'themeSettingsCard.light' | 'themeSettingsCard.dark';
+  }
+> = {
   system: { icon: MonitorCog, labelKey: 'themeSettingsCard.system' },
   light: { icon: Sun, labelKey: 'themeSettingsCard.light' },
   dark: { icon: Moon, labelKey: 'themeSettingsCard.dark' },
@@ -86,18 +88,19 @@ export const Header: React.FC = () => {
     setCurrentView,
     setSettingsReturnView,
     logout,
-
-  } = useAppStore(useShallow((state) => ({
-    user: state.user,
-    themeMode: state.themeMode,
-    currentView: state.currentView,
-    headerMenuConfig: state.headerMenuConfig,
-    setThemeMode: state.setThemeMode,
-    setCurrentView: state.setCurrentView,
-    setSettingsReturnView: state.setSettingsReturnView,
-    logout: state.logout,
-    language: state.language,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      user: state.user,
+      themeMode: state.themeMode,
+      currentView: state.currentView,
+      headerMenuConfig: state.headerMenuConfig,
+      setThemeMode: state.setThemeMode,
+      setCurrentView: state.setCurrentView,
+      setSettingsReturnView: state.setSettingsReturnView,
+      logout: state.logout,
+      language: state.language,
+    })),
+  );
 
   const { confirm, toast } = useDialog();
   const resolveError = useUserFacingError();
@@ -113,11 +116,11 @@ export const Header: React.FC = () => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
-  const [isLgViewport, setIsLgViewport] = useState(() => (
+  const [isLgViewport, setIsLgViewport] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia(LG_MEDIA_QUERY).matches
-      : false
-  ));
+      : false,
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -137,11 +140,9 @@ export const Header: React.FC = () => {
     return undefined;
   }, []);
 
-  const visibleMenus = useMemo(() =>
-    [...headerMenuConfig]
-      .filter(item => item.visible)
-      .sort((a, b) => a.order - b.order),
-    [headerMenuConfig]
+  const visibleMenus = useMemo(
+    () => [...headerMenuConfig].filter((item) => item.visible).sort((a, b) => a.order - b.order),
+    [headerMenuConfig],
   );
 
   const t = useT('app');
@@ -158,8 +159,9 @@ export const Header: React.FC = () => {
   const needsStoplightClearance = useMemo(() => {
     if (typeof window === 'undefined' || !isElectron()) return false;
     const isMac = /mac/i.test(navigator.platform || navigator.userAgent);
-    const hasInsetTitlebar = document.documentElement.dataset.titlebar === 'hidden-inset'
-      || document.documentElement.dataset.titlebar === 'hiddenInset';
+    const hasInsetTitlebar =
+      document.documentElement.dataset.titlebar === 'hidden-inset' ||
+      document.documentElement.dataset.titlebar === 'hiddenInset';
     return isMac && hasInsetTitlebar;
   }, []);
 
@@ -227,7 +229,7 @@ export const Header: React.FC = () => {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52 md:hidden">
-                {visibleMenus.map(menuItem => {
+                {visibleMenus.map((menuItem) => {
                   const meta = MENU_META[menuItem.id];
                   const Icon = meta.icon;
                   const isActive = currentView === menuItem.id;
@@ -277,7 +279,7 @@ export const Header: React.FC = () => {
             aria-label={t('header.menu')}
             className="titlebar-no-drag hd-btns hidden items-center gap-1 md:inline-flex"
           >
-            {visibleMenus.map(menuItem => {
+            {visibleMenus.map((menuItem) => {
               const meta = MENU_META[menuItem.id];
               const Icon = meta.icon;
               const label = t(`header.menu-${menuItem.id}`);
@@ -300,7 +302,9 @@ export const Header: React.FC = () => {
                       : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                   }`}
                 >
-                  <Icon className={`size-3.5 shrink-0 ${isActive ? 'text-foreground' : 'text-tertiary'}`} />
+                  <Icon
+                    className={`size-3.5 shrink-0 ${isActive ? 'text-foreground' : 'text-tertiary'}`}
+                  />
                   <span className="hidden lg:inline">{label}</span>
                 </button>
               );
@@ -358,85 +362,92 @@ export const Header: React.FC = () => {
                     <ChevronDown className="size-3.5 shrink-0 text-tertiary" />
                   </button>
                 </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-60">
-                    <DropdownMenuItem onSelect={() => setAddAccountOpen(true)}>
-                      <UserPlus className="mr-2 size-4" />
-                      {t('accountSwitcher.add-account')}
-                    </DropdownMenuItem>
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger disabled={isSwitching}>
-                        <ArrowLeftRight className="mr-2 size-4" />
-                        {t('accountSwitcher.switch-account')}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="w-60">
-                        {menuProfiles.map((profile) => {
-                          const isCurrent = profile.id === activeProfileId;
-                          const displayName = profile.login || profile.name || profile.id;
-                          return (
-                            <DropdownMenuItem
-                              key={profile.id}
-                              disabled={isSwitching || removingProfileIds.includes(profile.id)}
-                              onSelect={() => {
-                                if (!isCurrent) {
-                                  void switchAccount(profile.id).catch((err) => {
-                                    console.error('Failed to switch account:', err);
-                                    toast(resolveError(err, { fallback: t('accountSwitcher.switch-account-failed') }), 'error');
-                                  });
-                                }
-                              }}
-                              className="flex items-center justify-between gap-2"
-                            >
-                              <div className="flex min-w-0 items-center gap-2">
-                                <Avatar
-                                  src={profile.avatarUrl}
-                                  alt={displayName}
-                                  fallbackName={displayName}
-                                  className="size-5 rounded-sm shadow-elev-0"
-                                />
-                                <span className="truncate text-label">
-                                  {displayName}
-                                </span>
-                              </div>
-                              {isCurrent && (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-accent-tint px-1.5 py-0.5 text-caption font-medium text-accent-text">
-                                  <Check className="size-3" />
-                                  {t('accountSwitcher.active-badge')}
-                                </span>
-                              )}
-                            </DropdownMenuItem>
-                          );
-                        })}
-                        {menuProfiles.some((p) => p.id !== activeProfileId) && (
-                          <>
-                            <DropdownMenuSeparator />
-                            {menuProfiles
-                              .filter((p) => p.id !== activeProfileId)
-                              .map((profile) => {
-                                const displayName = profile.login || profile.name || profile.id;
-                                return (
-                                  <DropdownMenuItem
-                                    key={`remove-${profile.id}`}
-                                    disabled={isSwitching || removingProfileIds.includes(profile.id)}
-                                    onSelect={() => {
-                                      void requestRemoveProfile(profile.id, displayName);
-                                    }}
-                                  >
-                                    <Trash2 className="mr-2 size-4" />
-                                    <span className="truncate">
-                                      {t('accountSwitcher.remove-account')}: {displayName}
-                                    </span>
-                                  </DropdownMenuItem>
-                                );
-                              })}
-                          </>
-                        )}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => { void requestLogout(); }}>
-                      <LogOut className="mr-2 size-4" />
-                      {t('header.logout')}
-                    </DropdownMenuItem>
+                <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuItem onSelect={() => setAddAccountOpen(true)}>
+                    <UserPlus className="mr-2 size-4" />
+                    {t('accountSwitcher.add-account')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger disabled={isSwitching}>
+                      <ArrowLeftRight className="mr-2 size-4" />
+                      {t('accountSwitcher.switch-account')}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-60">
+                      {menuProfiles.map((profile) => {
+                        const isCurrent = profile.id === activeProfileId;
+                        const displayName = profile.login || profile.name || profile.id;
+                        return (
+                          <DropdownMenuItem
+                            key={profile.id}
+                            disabled={isSwitching || removingProfileIds.includes(profile.id)}
+                            onSelect={() => {
+                              if (!isCurrent) {
+                                void switchAccount(profile.id).catch((err) => {
+                                  console.error('Failed to switch account:', err);
+                                  toast(
+                                    resolveError(err, {
+                                      fallback: t('accountSwitcher.switch-account-failed'),
+                                    }),
+                                    'error',
+                                  );
+                                });
+                              }
+                            }}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <Avatar
+                                src={profile.avatarUrl}
+                                alt={displayName}
+                                fallbackName={displayName}
+                                className="size-5 rounded-sm shadow-elev-0"
+                              />
+                              <span className="truncate text-label">{displayName}</span>
+                            </div>
+                            {isCurrent && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-accent-tint px-1.5 py-0.5 text-caption font-medium text-accent-text">
+                                <Check className="size-3" />
+                                {t('accountSwitcher.active-badge')}
+                              </span>
+                            )}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                      {menuProfiles.some((p) => p.id !== activeProfileId) && (
+                        <>
+                          <DropdownMenuSeparator />
+                          {menuProfiles
+                            .filter((p) => p.id !== activeProfileId)
+                            .map((profile) => {
+                              const displayName = profile.login || profile.name || profile.id;
+                              return (
+                                <DropdownMenuItem
+                                  key={`remove-${profile.id}`}
+                                  disabled={isSwitching || removingProfileIds.includes(profile.id)}
+                                  onSelect={() => {
+                                    void requestRemoveProfile(profile.id, displayName);
+                                  }}
+                                >
+                                  <Trash2 className="mr-2 size-4" />
+                                  <span className="truncate">
+                                    {t('accountSwitcher.remove-account')}: {displayName}
+                                  </span>
+                                </DropdownMenuItem>
+                              );
+                            })}
+                        </>
+                      )}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      void requestLogout();
+                    }}
+                  >
+                    <LogOut className="mr-2 size-4" />
+                    {t('header.logout')}
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

@@ -29,16 +29,27 @@ function invalid(directoryName, code, message) {
 
 function isInside(parent, candidate) {
   const relative = path.relative(parent, candidate);
-  return relative !== '' && !relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative);
+  return (
+    relative !== '' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    relative !== '..' &&
+    !path.isAbsolute(relative)
+  );
 }
 
 function validateEntry(pluginDirectory, relativeEntry) {
   if (typeof relativeEntry !== 'string' || path.isAbsolute(relativeEntry)) {
-    return { code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY', message: 'Plugin entry must be a relative path' };
+    return {
+      code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
+      message: 'Plugin entry must be a relative path',
+    };
   }
   const candidate = path.resolve(pluginDirectory, relativeEntry);
   if (!isInside(pluginDirectory, candidate)) {
-    return { code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY', message: 'Plugin entry resolves outside its plugin directory' };
+    return {
+      code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
+      message: 'Plugin entry resolves outside its plugin directory',
+    };
   }
 
   let stat;
@@ -46,22 +57,37 @@ function validateEntry(pluginDirectory, relativeEntry) {
     stat = fs.statSync(candidate);
   } catch (error) {
     if (error && error.code === 'ENOENT') {
-      return { code: 'PLUGIN_ENTRY_NOT_FOUND', message: `Plugin entry '${relativeEntry}' does not exist` };
+      return {
+        code: 'PLUGIN_ENTRY_NOT_FOUND',
+        message: `Plugin entry '${relativeEntry}' does not exist`,
+      };
     }
-    return { code: 'PLUGIN_ENTRY_UNREADABLE', message: `Plugin entry '${relativeEntry}' cannot be inspected` };
+    return {
+      code: 'PLUGIN_ENTRY_UNREADABLE',
+      message: `Plugin entry '${relativeEntry}' cannot be inspected`,
+    };
   }
   if (!stat.isFile()) {
-    return { code: 'PLUGIN_ENTRY_NOT_FILE', message: `Plugin entry '${relativeEntry}' is not a file` };
+    return {
+      code: 'PLUGIN_ENTRY_NOT_FILE',
+      message: `Plugin entry '${relativeEntry}' is not a file`,
+    };
   }
 
   try {
     const realPluginDirectory = fs.realpathSync(pluginDirectory);
     const realCandidate = fs.realpathSync(candidate);
     if (!isInside(realPluginDirectory, realCandidate)) {
-      return { code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY', message: 'Plugin entry symlink resolves outside its plugin directory' };
+      return {
+        code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
+        message: 'Plugin entry symlink resolves outside its plugin directory',
+      };
     }
   } catch {
-    return { code: 'PLUGIN_ENTRY_UNREADABLE', message: `Plugin entry '${relativeEntry}' cannot be resolved` };
+    return {
+      code: 'PLUGIN_ENTRY_UNREADABLE',
+      message: `Plugin entry '${relativeEntry}' cannot be resolved`,
+    };
   }
   return null;
 }
@@ -89,19 +115,31 @@ function inspectPluginSource(sourceDirectory) {
   try {
     const manifestPath = path.join(resolvedSource, 'manifest.json');
     if (fs.statSync(manifestPath).size > MAX_MANIFEST_BYTES) {
-      throw Object.assign(new Error('Plugin manifest exceeds the size limit'), { code: 'MANIFEST_TOO_LARGE' });
+      throw Object.assign(new Error('Plugin manifest exceeds the size limit'), {
+        code: 'MANIFEST_TOO_LARGE',
+      });
     }
     manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   } catch (error) {
-    const code = error?.code === 'MANIFEST_TOO_LARGE'
-      ? error.code
-      : error instanceof SyntaxError ? 'MANIFEST_JSON_INVALID' : 'MANIFEST_UNREADABLE';
-    throw Object.assign(new Error(code === 'MANIFEST_TOO_LARGE' ? error.message : 'Plugin manifest cannot be read'), { code });
+    const code =
+      error?.code === 'MANIFEST_TOO_LARGE'
+        ? error.code
+        : error instanceof SyntaxError
+          ? 'MANIFEST_JSON_INVALID'
+          : 'MANIFEST_UNREADABLE';
+    throw Object.assign(
+      new Error(code === 'MANIFEST_TOO_LARGE' ? error.message : 'Plugin manifest cannot be read'),
+      { code },
+    );
   }
   const validation = validateManifest(manifest);
-  if (!validation.success) throw Object.assign(new Error(validation.message), { code: validation.code });
+  if (!validation.success)
+    throw Object.assign(new Error(validation.message), { code: validation.code });
   manifest = validation.data;
-  const entries = [manifest.main, ...(manifest.contributes.pages || []).map((page) => page.entry)].filter(Boolean);
+  const entries = [
+    manifest.main,
+    ...(manifest.contributes.pages || []).map((page) => page.entry),
+  ].filter(Boolean);
   for (const relativeEntry of entries) {
     const error = validateEntry(resolvedSource, relativeEntry);
     if (error) throw Object.assign(new Error(error.message), { code: error.code });
@@ -129,7 +167,9 @@ async function copyPluginPackage(sourceDirectory, targetDirectory) {
       const sourcePath = path.join(source, entry.name);
       const targetPath = path.join(target, entry.name);
       if (entry.isSymbolicLink()) {
-        throw Object.assign(new Error('Plugin packages cannot contain symbolic links'), { code: 'PLUGIN_PACKAGE_SYMLINK' });
+        throw Object.assign(new Error('Plugin packages cannot contain symbolic links'), {
+          code: 'PLUGIN_PACKAGE_SYMLINK',
+        });
       }
       if (entry.isDirectory()) {
         await copyDirectory(sourcePath, targetPath);
@@ -138,12 +178,16 @@ async function copyPluginPackage(sourceDirectory, targetDirectory) {
       if (!entry.isFile()) continue;
       const stat = await fs.promises.lstat(sourcePath);
       if (stat.isSymbolicLink()) {
-        throw Object.assign(new Error('Plugin packages cannot contain symbolic links'), { code: 'PLUGIN_PACKAGE_SYMLINK' });
+        throw Object.assign(new Error('Plugin packages cannot contain symbolic links'), {
+          code: 'PLUGIN_PACKAGE_SYMLINK',
+        });
       }
       fileCount += 1;
       totalBytes += stat.size;
       if (fileCount > MAX_PLUGIN_PACKAGE_FILES || totalBytes > MAX_PLUGIN_PACKAGE_BYTES) {
-        throw Object.assign(new Error('Plugin package exceeds the installation limits'), { code: 'PLUGIN_PACKAGE_TOO_LARGE' });
+        throw Object.assign(new Error('Plugin package exceeds the installation limits'), {
+          code: 'PLUGIN_PACKAGE_TOO_LARGE',
+        });
       }
       await fs.promises.copyFile(sourcePath, targetPath, fs.constants.COPYFILE_EXCL);
     }
@@ -171,10 +215,14 @@ function createPluginManager({
   }
   const resolvedRoot = path.resolve(pluginsRoot);
   const stateStore = createPluginStateStore(
-    statePath || path.join(path.dirname(resolvedRoot), 'plugins-state.json')
+    statePath || path.join(path.dirname(resolvedRoot), 'plugins-state.json'),
   );
-  const resolvedDataRoot = path.resolve(dataRoot || path.join(path.dirname(resolvedRoot), 'plugin-data'));
-  const resolvedLogsRoot = path.resolve(logsRoot || path.join(path.dirname(resolvedRoot), 'plugin-logs'));
+  const resolvedDataRoot = path.resolve(
+    dataRoot || path.join(path.dirname(resolvedRoot), 'plugin-data'),
+  );
+  const resolvedLogsRoot = path.resolve(
+    logsRoot || path.join(path.dirname(resolvedRoot), 'plugin-logs'),
+  );
   let state = stateStore.load();
   const runtimes = new Map();
   const storages = new Map();
@@ -282,24 +330,33 @@ function createPluginManager({
   async function installFromDirectoryUnlocked(inspected) {
     const targetDirectory = path.join(resolvedRoot, inspected.manifest.id);
     if (await pathExists(targetDirectory)) {
-      return { success: false, error: { code: 'PLUGIN_ALREADY_INSTALLED', message: 'Plugin is already installed' } };
+      return {
+        success: false,
+        error: { code: 'PLUGIN_ALREADY_INSTALLED', message: 'Plugin is already installed' },
+      };
     }
     await fs.promises.mkdir(resolvedRoot, { recursive: true });
     const temporaryDirectory = path.join(
       resolvedRoot,
-      `.installing-${inspected.manifest.id}-${process.pid}-${randomUUID()}`
+      `.installing-${inspected.manifest.id}-${process.pid}-${randomUUID()}`,
     );
     try {
       await copyPluginPackage(inspected.resolvedSource, temporaryDirectory);
       const copied = inspectPluginSource(temporaryDirectory);
       if (copied.manifest.id !== inspected.manifest.id) {
-        throw Object.assign(new Error('Plugin manifest changed during installation'), { code: 'PLUGIN_INSTALL_CHANGED' });
+        throw Object.assign(new Error('Plugin manifest changed during installation'), {
+          code: 'PLUGIN_INSTALL_CHANGED',
+        });
       }
       await fs.promises.rename(temporaryDirectory, targetDirectory);
       invalidateScanCache();
       return { success: true, pluginId: inspected.manifest.id };
     } catch (error) {
-      try { await fs.promises.rm(temporaryDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+      try {
+        await fs.promises.rm(temporaryDirectory, { recursive: true, force: true });
+      } catch {
+        /* best-effort cleanup */
+      }
       return { success: false, error: safeError(error, 'PLUGIN_INSTALL_FAILED') };
     }
   }
@@ -307,7 +364,10 @@ function createPluginManager({
   async function disableUnlocked(pluginId) {
     const plugin = findPlugin(pluginId);
     if (!plugin) {
-      return { success: false, error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' } };
+      return {
+        success: false,
+        error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' },
+      };
     }
     const pendingActivation = activations.get(pluginId);
     if (pendingActivation) {
@@ -357,26 +417,45 @@ function createPluginManager({
         fileLogger.log(level, message, metadata);
         try {
           logMirror({
-            level: level === 'warning' ? 'warn' : (['debug', 'info', 'warn', 'error'].includes(level) ? level : 'info'),
+            level:
+              level === 'warning'
+                ? 'warn'
+                : ['debug', 'info', 'warn', 'error'].includes(level)
+                  ? level
+                  : 'info',
             module: `plugins.${pluginId}`,
             message,
             data: metadata,
           });
-        } catch { /* mirror is best-effort */ }
+        } catch {
+          /* mirror is best-effort */
+        }
       },
     };
   }
 
   async function authorizePageRequest(request) {
     let validated;
-    try { validated = validatePageCapabilityRequest(request); }
-    catch (error) { return { success: false, error: safeError(error) }; }
+    try {
+      validated = validatePageCapabilityRequest(request);
+    } catch (error) {
+      return { success: false, error: safeError(error) };
+    }
     const plugin = findPlugin(validated.pluginId);
     if (!plugin?.manifest.contributes.pages?.some((page) => page.id === validated.pageId)) {
-      return { success: false, error: { code: 'PLUGIN_PAGE_NOT_FOUND', message: 'Plugin page was not found' } };
+      return {
+        success: false,
+        error: { code: 'PLUGIN_PAGE_NOT_FOUND', message: 'Plugin page was not found' },
+      };
     }
-    if (!stateFor(validated.pluginId).enabled || (plugin.manifest.main && !runtimes.has(validated.pluginId))) {
-      return { success: false, error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' } };
+    if (
+      !stateFor(validated.pluginId).enabled ||
+      (plugin.manifest.main && !runtimes.has(validated.pluginId))
+    ) {
+      return {
+        success: false,
+        error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' },
+      };
     }
     try {
       const router = createCapabilityRouter({
@@ -462,11 +541,23 @@ function createPluginManager({
       try {
         pluginDirectoryRealPath = fs.realpathSync(pluginDirectory);
       } catch {
-        invalidPlugins.push(invalid(directoryName, 'PLUGIN_DIRECTORY_UNREADABLE', 'Plugin directory cannot be resolved'));
+        invalidPlugins.push(
+          invalid(
+            directoryName,
+            'PLUGIN_DIRECTORY_UNREADABLE',
+            'Plugin directory cannot be resolved',
+          ),
+        );
         continue;
       }
       if (!isInside(rootRealPath, pluginDirectoryRealPath)) {
-        invalidPlugins.push(invalid(directoryName, 'PLUGIN_DIRECTORY_OUTSIDE_ROOT', 'Plugin directory symlink resolves outside the plugin root'));
+        invalidPlugins.push(
+          invalid(
+            directoryName,
+            'PLUGIN_DIRECTORY_OUTSIDE_ROOT',
+            'Plugin directory symlink resolves outside the plugin root',
+          ),
+        );
         continue;
       }
 
@@ -474,12 +565,15 @@ function createPluginManager({
       let manifestText;
       try {
         if (fs.statSync(manifestPath).size > MAX_MANIFEST_BYTES) {
-          invalidPlugins.push(invalid(directoryName, 'MANIFEST_TOO_LARGE', 'Plugin manifest exceeds the size limit'));
+          invalidPlugins.push(
+            invalid(directoryName, 'MANIFEST_TOO_LARGE', 'Plugin manifest exceeds the size limit'),
+          );
           continue;
         }
         manifestText = fs.readFileSync(manifestPath, 'utf8');
       } catch (error) {
-        const code = error && error.code === 'ENOENT' ? 'MANIFEST_NOT_FOUND' : 'MANIFEST_UNREADABLE';
+        const code =
+          error && error.code === 'ENOENT' ? 'MANIFEST_NOT_FOUND' : 'MANIFEST_UNREADABLE';
         invalidPlugins.push(invalid(directoryName, code, 'Plugin manifest cannot be read'));
         continue;
       }
@@ -488,7 +582,9 @@ function createPluginManager({
       try {
         manifest = JSON.parse(manifestText);
       } catch {
-        invalidPlugins.push(invalid(directoryName, 'MANIFEST_JSON_INVALID', 'Plugin manifest is not valid JSON'));
+        invalidPlugins.push(
+          invalid(directoryName, 'MANIFEST_JSON_INVALID', 'Plugin manifest is not valid JSON'),
+        );
         continue;
       }
 
@@ -500,18 +596,22 @@ function createPluginManager({
       manifest = validation.data;
 
       if (ids.has(manifest.id)) {
-        invalidPlugins.push(invalid(
-          directoryName,
-          'PLUGIN_ID_DUPLICATE',
-          `Plugin id '${manifest.id}' is already provided by '${ids.get(manifest.id)}'`
-        ));
+        invalidPlugins.push(
+          invalid(
+            directoryName,
+            'PLUGIN_ID_DUPLICATE',
+            `Plugin id '${manifest.id}' is already provided by '${ids.get(manifest.id)}'`,
+          ),
+        );
         continue;
       }
 
       const entryPaths = [];
       if (manifest.main) entryPaths.push(manifest.main);
       for (const page of manifest.contributes.pages || []) entryPaths.push(page.entry);
-      const entryError = entryPaths.map((entryPath) => validateEntry(pluginDirectory, entryPath)).find(Boolean);
+      const entryError = entryPaths
+        .map((entryPath) => validateEntry(pluginDirectory, entryPath))
+        .find(Boolean);
       if (entryError) {
         invalidPlugins.push(invalid(directoryName, entryError.code, entryError.message));
         continue;
@@ -573,7 +673,9 @@ function createPluginManager({
             status: pluginState.lastError
               ? 'error'
               : pluginState.enabled
-                ? (plugin.manifest.main && !runtimes.has(plugin.manifest.id) ? 'error' : 'active')
+                ? plugin.manifest.main && !runtimes.has(plugin.manifest.id)
+                  ? 'error'
+                  : 'active'
                 : 'disabled',
             grantedPermissions: [...pluginState.grantedPermissions],
             ...(pluginState.lastError ? { lastError: { ...pluginState.lastError } } : {}),
@@ -583,7 +685,13 @@ function createPluginManager({
     },
     async installFromDirectory(sourceDirectory) {
       if (typeof sourceDirectory !== 'string' || sourceDirectory.trim() === '') {
-        return { success: false, error: { code: 'PLUGIN_INSTALL_SOURCE_INVALID', message: 'Plugin source directory is invalid' } };
+        return {
+          success: false,
+          error: {
+            code: 'PLUGIN_INSTALL_SOURCE_INVALID',
+            message: 'Plugin source directory is invalid',
+          },
+        };
       }
       let inspected;
       try {
@@ -604,7 +712,13 @@ function createPluginManager({
      */
     async replaceFromDirectory(sourceDirectory) {
       if (typeof sourceDirectory !== 'string' || sourceDirectory.trim() === '') {
-        return { success: false, error: { code: 'PLUGIN_INSTALL_SOURCE_INVALID', message: 'Plugin source directory is invalid' } };
+        return {
+          success: false,
+          error: {
+            code: 'PLUGIN_INSTALL_SOURCE_INVALID',
+            message: 'Plugin source directory is invalid',
+          },
+        };
       }
       let inspected;
       try {
@@ -614,13 +728,18 @@ function createPluginManager({
       }
       const pluginId = inspected.manifest.id;
       return runLifecycle(pluginId, async () => {
-        const existing = (scanCache || scan()).plugins.find((plugin) => plugin.manifest.id === pluginId);
+        const existing = (scanCache || scan()).plugins.find(
+          (plugin) => plugin.manifest.id === pluginId,
+        );
         if (!existing) return await installFromDirectoryUnlocked(inspected);
 
         const previousState = stateFor(pluginId);
         const wasEnabled = previousState.enabled === true;
         const previousDirectory = path.join(resolvedRoot, existing.directoryName);
-        const backupDirectory = path.join(resolvedRoot, `.replacing-${pluginId}-${process.pid}-${randomUUID()}`);
+        const backupDirectory = path.join(
+          resolvedRoot,
+          `.replacing-${pluginId}-${process.pid}-${randomUUID()}`,
+        );
         try {
           // 已在 runLifecycle 队列内：直接停掉 Worker，不能再走 disable（会重入同一队列死锁）。
           const runtime = runtimes.get(pluginId);
@@ -639,7 +758,14 @@ function createPluginManager({
 
           if (!installed.success) {
             // 回滚：清掉可能存在的半成品目录，把旧版本原样挪回来并恢复状态。
-            try { await fs.promises.rm(path.join(resolvedRoot, pluginId), { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+            try {
+              await fs.promises.rm(path.join(resolvedRoot, pluginId), {
+                recursive: true,
+                force: true,
+              });
+            } catch {
+              /* best-effort cleanup */
+            }
             await fs.promises.rename(backupDirectory, previousDirectory);
             invalidateScanCache();
             state.plugins[pluginId] = { ...previousState };
@@ -656,13 +782,23 @@ function createPluginManager({
             }
             return installed;
           }
-          try { await fs.promises.rm(backupDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+          try {
+            await fs.promises.rm(backupDirectory, { recursive: true, force: true });
+          } catch {
+            /* best-effort cleanup */
+          }
           invalidateScanCache();
-          const permissionsUnchanged = samePermissions(inspected.manifest.permissions, previousState.grantedPermissions);
+          const permissionsUnchanged = samePermissions(
+            inspected.manifest.permissions,
+            previousState.grantedPermissions,
+          );
           if (wasEnabled && permissionsUnchanged) {
             try {
               await activatePlugin(findPlugin(pluginId));
-              state.plugins[pluginId] = { enabled: true, grantedPermissions: [...previousState.grantedPermissions] };
+              state.plugins[pluginId] = {
+                enabled: true,
+                grantedPermissions: [...previousState.grantedPermissions],
+              };
               saveState();
               return { success: true, pluginId, permissionsChanged: false, keptEnabled: true };
             } catch (error) {
@@ -692,7 +828,7 @@ function createPluginManager({
           // 内部分支不会执行：这里兜底把备份目录挪回原位；原先启用中的插件还要把
           // 运行时拉回来，否则状态位启用但实际没有 Worker。
           try {
-            if (await pathExists(backupDirectory) && !(await pathExists(previousDirectory))) {
+            if ((await pathExists(backupDirectory)) && !(await pathExists(previousDirectory))) {
               await fs.promises.rename(backupDirectory, previousDirectory);
               invalidateScanCache();
               state.plugins[pluginId] = { ...previousState };
@@ -705,7 +841,9 @@ function createPluginManager({
                 }
               }
             }
-          } catch { /* 恢复失败时仍报告原始异常 */ }
+          } catch {
+            /* 恢复失败时仍报告原始异常 */
+          }
           return { success: false, error: safeError(error, 'PLUGIN_REPLACE_FAILED') };
         }
       });
@@ -714,7 +852,10 @@ function createPluginManager({
       return runLifecycle(pluginId, async () => {
         const plugin = findPlugin(pluginId);
         if (!plugin) {
-          return { success: false, error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' } };
+          return {
+            success: false,
+            error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' },
+          };
         }
         if (!samePermissions(plugin.manifest.permissions, grantedPermissions)) {
           return {
@@ -725,7 +866,8 @@ function createPluginManager({
             },
           };
         }
-        if (stateFor(pluginId).enabled && (!plugin.manifest.main || runtimes.has(pluginId))) return { success: true };
+        if (stateFor(pluginId).enabled && (!plugin.manifest.main || runtimes.has(pluginId)))
+          return { success: true };
         try {
           await activatePlugin(plugin);
           state.plugins[pluginId] = {
@@ -747,24 +889,43 @@ function createPluginManager({
       const plugin = findPlugin(pluginId);
       const page = plugin?.manifest.contributes.pages?.find((item) => item.id === pageId);
       if (!plugin || !page) {
-        return { success: false, error: { code: 'PLUGIN_PAGE_NOT_FOUND', message: 'Plugin page was not found' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_PAGE_NOT_FOUND', message: 'Plugin page was not found' },
+        };
       }
       if (!stateFor(pluginId).enabled || (plugin.manifest.main && !runtimes.has(pluginId))) {
-        return { success: false, error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' },
+        };
       }
       return { success: true, url: pageUrl(pluginId, pageId) };
     },
     async readPageResource(urlValue) {
       let url;
-      try { url = new URL(urlValue); } catch { return null; }
+      try {
+        url = new URL(urlValue);
+      } catch {
+        return null;
+      }
       if (url.protocol !== `${PAGE_SCHEME}:` || url.search || url.hash) return null;
       const pluginId = url.hostname;
       const plugin = findPlugin(pluginId);
-      if (!plugin || !stateFor(pluginId).enabled || (plugin.manifest.main && !runtimes.has(pluginId))) return null;
+      if (
+        !plugin ||
+        !stateFor(pluginId).enabled ||
+        (plugin.manifest.main && !runtimes.has(pluginId))
+      )
+        return null;
       const segments = url.pathname.split('/').filter(Boolean);
       if (segments.length < 2) return null;
       let pageId;
-      try { pageId = decodeURIComponent(segments[0]); } catch { return null; }
+      try {
+        pageId = decodeURIComponent(segments[0]);
+      } catch {
+        return null;
+      }
       const page = plugin.manifest.contributes.pages?.find((item) => item.id === pageId);
       if (!page) return null;
       const pluginDirectory = path.join(resolvedRoot, plugin.directoryName);
@@ -785,8 +946,11 @@ function createPluginManager({
     },
     configureWebSearch(endpoint) {
       if (endpoint !== null) {
-        try { searchUrl(endpoint); }
-        catch (error) { return { success: false, error: safeError(error) }; }
+        try {
+          searchUrl(endpoint);
+        } catch (error) {
+          return { success: false, error: safeError(error) };
+        }
       }
       state.searchEndpoint = endpoint;
       saveState();
@@ -796,7 +960,13 @@ function createPluginManager({
       const authorization = await authorizePageRequest({ ...request, method: 'web.search' });
       if (!authorization.success) return authorization;
       if (!state.searchEndpoint) {
-        return { success: false, error: { code: 'PLUGIN_SEARCH_NOT_CONFIGURED', message: 'Web search service is not configured' } };
+        return {
+          success: false,
+          error: {
+            code: 'PLUGIN_SEARCH_NOT_CONFIGURED',
+            message: 'Web search service is not configured',
+          },
+        };
       }
       try {
         return { success: true, value: await webSearch(state.searchEndpoint, request.args) };
@@ -808,13 +978,19 @@ function createPluginManager({
       if (removePluginData !== undefined && typeof removePluginData !== 'boolean') {
         return {
           success: false,
-          error: { code: 'PLUGIN_UNINSTALL_OPTIONS_INVALID', message: 'Plugin uninstall options are invalid' },
+          error: {
+            code: 'PLUGIN_UNINSTALL_OPTIONS_INVALID',
+            message: 'Plugin uninstall options are invalid',
+          },
         };
       }
       return runLifecycle(pluginId, async () => {
         const plugin = findPlugin(pluginId);
         if (!plugin) {
-          return { success: false, error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' } };
+          return {
+            success: false,
+            error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' },
+          };
         }
         const disabled = await disableUnlocked(pluginId);
         if (!disabled.success) return disabled;
@@ -826,7 +1002,10 @@ function createPluginManager({
           if (!isInside(rootRealPath, pluginRealPath)) {
             return {
               success: false,
-              error: { code: 'PLUGIN_DIRECTORY_OUTSIDE_ROOT', message: 'Plugin directory is outside the plugin root' },
+              error: {
+                code: 'PLUGIN_DIRECTORY_OUTSIDE_ROOT',
+                message: 'Plugin directory is outside the plugin root',
+              },
             };
           }
           await fs.promises.rm(pluginDirectory, { recursive: true, force: false });
@@ -862,25 +1041,41 @@ function createPluginManager({
       }
       const plugin = findPlugin(validated.pluginId);
       if (!plugin) {
-        return { success: false, error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' },
+        };
       }
-      const action = (plugin.manifest.contributes.repositoryActions || [])
-        .find((contribution) => contribution.id === validated.actionId);
+      const action = (plugin.manifest.contributes.repositoryActions || []).find(
+        (contribution) => contribution.id === validated.actionId,
+      );
       if (!action) {
-        return { success: false, error: { code: 'PLUGIN_ACTION_NOT_FOUND', message: 'Plugin action was not found' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_ACTION_NOT_FOUND', message: 'Plugin action was not found' },
+        };
       }
       if (!stateFor(validated.pluginId).enabled || !runtimes.has(validated.pluginId)) {
-        return { success: false, error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' },
+        };
       }
       try {
         const result = await runtimes.get(validated.pluginId).runAction({
           actionId: validated.actionId,
           repositories: validated.repositories,
         });
-        if (result.type === 'open-external' && !plugin.manifest.permissions.includes('external:open')) {
+        if (
+          result.type === 'open-external' &&
+          !plugin.manifest.permissions.includes('external:open')
+        ) {
           return {
             success: false,
-            error: { code: 'PLUGIN_PERMISSION_DENIED', message: "Permission 'external:open' is required" },
+            error: {
+              code: 'PLUGIN_PERMISSION_DENIED',
+              message: "Permission 'external:open' is required",
+            },
           };
         }
         if (
@@ -890,7 +1085,10 @@ function createPluginManager({
         ) {
           return {
             success: false,
-            error: { code: 'PLUGIN_PERMISSION_DENIED', message: "Permission 'clipboard:write' is required" },
+            error: {
+              code: 'PLUGIN_PERMISSION_DENIED',
+              message: "Permission 'clipboard:write' is required",
+            },
           };
         }
         return { success: true, result };
@@ -908,13 +1106,19 @@ function createPluginManager({
       }
       const plugin = findPlugin(validated.pluginId);
       const contribution = plugin?.manifest.contributes.repositoryProcessors?.find(
-        (processor) => processor.id === validated.processorId
+        (processor) => processor.id === validated.processorId,
       );
       if (!plugin || !contribution) {
-        return { success: false, error: { code: 'PLUGIN_PROCESSOR_NOT_FOUND', message: 'Plugin processor was not found' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_PROCESSOR_NOT_FOUND', message: 'Plugin processor was not found' },
+        };
       }
       if (!stateFor(validated.pluginId).enabled || !runtimes.has(validated.pluginId)) {
-        return { success: false, error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' },
+        };
       }
       try {
         return {
@@ -938,13 +1142,22 @@ function createPluginManager({
       }
       const plugin = findPlugin(validated.pluginId);
       const contribution = plugin?.manifest.contributes.releaseProcessors?.find(
-        (processor) => processor.id === validated.processorId
+        (processor) => processor.id === validated.processorId,
       );
       if (!plugin || !contribution) {
-        return { success: false, error: { code: 'PLUGIN_RELEASE_PROCESSOR_NOT_FOUND', message: 'Plugin release processor was not found' } };
+        return {
+          success: false,
+          error: {
+            code: 'PLUGIN_RELEASE_PROCESSOR_NOT_FOUND',
+            message: 'Plugin release processor was not found',
+          },
+        };
       }
       if (!stateFor(validated.pluginId).enabled || !runtimes.has(validated.pluginId)) {
-        return { success: false, error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' },
+        };
       }
       // Update the Host snapshot before the plugin can query it, but keep a rejected snapshot from
       // being recorded as a plugin runtime failure.
@@ -970,12 +1183,25 @@ function createPluginManager({
     },
     getDownloadAsset(pluginId, releaseId, assetId) {
       const plugin = findPlugin(pluginId);
-      if (!plugin) return { success: false, error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' } };
+      if (!plugin)
+        return {
+          success: false,
+          error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' },
+        };
       if (!stateFor(pluginId).enabled || !runtimes.has(pluginId)) {
-        return { success: false, error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' },
+        };
       }
       if (!plugin.manifest.permissions.includes('downloads:create')) {
-        return { success: false, error: { code: 'PLUGIN_PERMISSION_DENIED', message: "Permission 'downloads:create' is required" } };
+        return {
+          success: false,
+          error: {
+            code: 'PLUGIN_PERMISSION_DENIED',
+            message: "Permission 'downloads:create' is required",
+          },
+        };
       }
       let resolved;
       try {
@@ -984,7 +1210,13 @@ function createPluginManager({
         return { success: false, error: safeError(error) };
       }
       if (!resolved) {
-        return { success: false, error: { code: 'PLUGIN_ASSET_NOT_FOUND', message: 'Release asset was not found in the Host snapshot' } };
+        return {
+          success: false,
+          error: {
+            code: 'PLUGIN_ASSET_NOT_FOUND',
+            message: 'Release asset was not found in the Host snapshot',
+          },
+        };
       }
       return { success: true, value: resolved };
     },
@@ -997,13 +1229,19 @@ function createPluginManager({
       }
       const plugin = findPlugin(validated.pluginId);
       const contribution = plugin?.manifest.contributes.exporters?.find(
-        (exporter) => exporter.id === validated.exporterId
+        (exporter) => exporter.id === validated.exporterId,
       );
       if (!plugin || !contribution) {
-        return { success: false, error: { code: 'PLUGIN_EXPORTER_NOT_FOUND', message: 'Plugin exporter was not found' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_EXPORTER_NOT_FOUND', message: 'Plugin exporter was not found' },
+        };
       }
       if (!stateFor(validated.pluginId).enabled || !runtimes.has(validated.pluginId)) {
-        return { success: false, error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' } };
+        return {
+          success: false,
+          error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' },
+        };
       }
       try {
         const result = await runtimes.get(validated.pluginId).runExporter({
@@ -1011,7 +1249,9 @@ function createPluginManager({
           repositories: validated.repositories,
         });
         const defaultName = `${validated.pluginId}-${validated.exporterId}${contribution.fileExtension}`;
-        const fileName = result.fileName?.toLowerCase().endsWith(contribution.fileExtension.toLowerCase())
+        const fileName = result.fileName
+          ?.toLowerCase()
+          .endsWith(contribution.fileExtension.toLowerCase())
           ? result.fileName
           : `${result.fileName || defaultName}${result.fileName ? contribution.fileExtension : ''}`;
         return {

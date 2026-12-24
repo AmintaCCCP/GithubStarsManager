@@ -22,17 +22,9 @@ test('all Dockerfiles declare syntax=docker/dockerfile:1, use pinned Node 26 mul
       `${relPath} must start with # syntax=docker/dockerfile:1`,
     );
 
-    assert.doesNotMatch(
-      content,
-      /node:22/,
-      `${relPath} must not reference legacy node:22 images`,
-    );
+    assert.doesNotMatch(content, /node:22/, `${relPath} must not reference legacy node:22 images`);
 
-    assert.doesNotMatch(
-      content,
-      /node:24/,
-      `${relPath} must not reference legacy node:24 images`,
-    );
+    assert.doesNotMatch(content, /node:24/, `${relPath} must not reference legacy node:24 images`);
 
     const fromLines = lines.filter((line) => /^FROM\s+/i.test(line));
     assert.ok(fromLines.length > 0, `${relPath} must contain FROM stages`);
@@ -137,9 +129,21 @@ test('docker-publish-fullstack.yml includes all required frontend config paths o
 
 test('all Docker publish workflows have push path filters, least-privilege validate jobs, and SHA-pinned provenance attestations', () => {
   const workflows = [
-    { file: '.github/workflows/docker-publish.yml', publishJob: 'build-and-push', expectedAttestations: 2 },
-    { file: '.github/workflows/docker-publish-frontend.yml', publishJob: 'build-and-push', expectedAttestations: 1 },
-    { file: '.github/workflows/docker-publish-fullstack.yml', publishJob: 'publish', expectedAttestations: 1 },
+    {
+      file: '.github/workflows/docker-publish.yml',
+      publishJob: 'build-and-push',
+      expectedAttestations: 2,
+    },
+    {
+      file: '.github/workflows/docker-publish-frontend.yml',
+      publishJob: 'build-and-push',
+      expectedAttestations: 1,
+    },
+    {
+      file: '.github/workflows/docker-publish-fullstack.yml',
+      publishJob: 'publish',
+      expectedAttestations: 1,
+    },
   ];
 
   for (const { file, publishJob, expectedAttestations } of workflows) {
@@ -156,7 +160,11 @@ test('all Docker publish workflows have push path filters, least-privilege valid
       new RegExp(`^  validate:\\r?\\n([\\s\\S]*?)^  ${publishJob}:`, 'm'),
     );
     assert.ok(validateBlock, `${file} must have validate job before ${publishJob}`);
-    assert.match(validateBlock[1], /^ {4}permissions:\r?\n {6}contents: read\r?$/m, `${file} validate job must declare contents: read`);
+    assert.match(
+      validateBlock[1],
+      /^ {4}permissions:\r?\n {6}contents: read\r?$/m,
+      `${file} validate job must declare contents: read`,
+    );
     assert.doesNotMatch(
       validateBlock[1],
       /id-token:|attestations:|packages:\s*write/,
@@ -165,8 +173,16 @@ test('all Docker publish workflows have push path filters, least-privilege valid
 
     // Publish job grants id-token: write and attestations: write and runs SHA-pinned attest-build-provenance
     const publishBlock = content.slice(content.indexOf(`  ${publishJob}:`));
-    assert.match(publishBlock, /^ {6}id-token: write$/m, `${file} ${publishJob} job must grant id-token: write`);
-    assert.match(publishBlock, /^ {6}attestations: write$/m, `${file} ${publishJob} job must grant attestations: write`);
+    assert.match(
+      publishBlock,
+      /^ {6}id-token: write$/m,
+      `${file} ${publishJob} job must grant id-token: write`,
+    );
+    assert.match(
+      publishBlock,
+      /^ {6}attestations: write$/m,
+      `${file} ${publishJob} job must grant attestations: write`,
+    );
 
     const attestSteps = [
       ...publishBlock.matchAll(

@@ -95,7 +95,7 @@ function makeRelease(id: number): Release {
 function makePlugin(
   id: string,
   permissions: string[],
-  overrides: Partial<InstalledPlugin> = {}
+  overrides: Partial<InstalledPlugin> = {},
 ): InstalledPlugin {
   return {
     directoryName: id,
@@ -128,7 +128,10 @@ describe('pluginSnapshotBridge', () => {
     mocks.enable.mockResolvedValue({ success: true });
     mocks.disable.mockResolvedValue({ success: true });
     mocks.uninstall.mockResolvedValue({ success: true });
-    mocks.pushSnapshot.mockResolvedValue({ success: true, counts: { repositories: 0, releases: 0 } });
+    mocks.pushSnapshot.mockResolvedValue({
+      success: true,
+      counts: { repositories: 0, releases: 0 },
+    });
     Object.defineProperty(window, 'electronAPI', {
       configurable: true,
       writable: true,
@@ -240,7 +243,12 @@ describe('pluginSnapshotBridge', () => {
     // Schedule a debounced store update, then disable before the 300ms timer fires.
     mocks.setState({ repositories: [repo, makeRepo(2)] });
     mocks.list.mockResolvedValueOnce({
-      plugins: [makePlugin('com.example.repos', ['privateRepositories:read'], { enabled: false, status: 'disabled' })],
+      plugins: [
+        makePlugin('com.example.repos', ['privateRepositories:read'], {
+          enabled: false,
+          status: 'disabled',
+        }),
+      ],
       invalidPlugins: [],
     });
     await pluginRegistry.disable('com.example.repos');

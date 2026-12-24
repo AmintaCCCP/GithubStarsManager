@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { Bot, Plug, Rocket, Sparkles } from 'lucide-react';
-import {
-  PLUGIN_ICON_CHOICES,
-  getPluginIcon,
-  normalizePluginIconKey,
-} from './pluginIcons';
+import { PLUGIN_ICON_CHOICES, getPluginIcon, normalizePluginIconKey } from './pluginIcons';
 import { PluginIcon } from './PluginIcon';
 import { useAppStore } from '../store/useAppStore';
 
@@ -47,7 +43,9 @@ describe('pluginIcons', () => {
       return selector ? selector(state) : state;
     }) as unknown as typeof useAppStore);
 
-    const { container } = render(<PluginIcon pluginId={pluginId} icon="bot" data-testid="plugin-icon" />);
+    const { container } = render(
+      <PluginIcon pluginId={pluginId} icon="bot" data-testid="plugin-icon" />,
+    );
     expect(container.querySelector('.lucide-rocket')).toBeInTheDocument();
   });
 

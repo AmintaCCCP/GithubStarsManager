@@ -91,7 +91,9 @@ describe('CategoryEditModal unsaved-changes guard', () => {
       </DialogProvider>,
     );
 
-    fireEvent.change(screen.getByLabelText(/Category Name/i), { target: { value: 'Renamed Tools' } });
+    fireEvent.change(screen.getByLabelText(/Category Name/i), {
+      target: { value: 'Renamed Tools' },
+    });
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);

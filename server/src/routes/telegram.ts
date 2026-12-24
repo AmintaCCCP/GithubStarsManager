@@ -11,7 +11,8 @@ import { logger } from '../services/logger.js';
 const TG_CHANNEL_PATTERN = /^[A-Za-z0-9_]{3,64}$/;
 const BEFORE_PATTERN = /^\d{1,20}$/;
 const FETCH_TIMEOUT_MS = 20_000;
-const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+const BROWSER_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
 const router: Router = Router();
 
@@ -27,13 +28,11 @@ router.get('/api/telegram/channel/:channel', async (req, res) => {
     return;
   }
   try {
-    const url = before
-      ? `https://t.me/s/${channel}?before=${before}`
-      : `https://t.me/s/${channel}`;
+    const url = before ? `https://t.me/s/${channel}?before=${before}` : `https://t.me/s/${channel}`;
     const response = await fetch(url, {
       headers: {
         'User-Agent': BROWSER_UA,
-        'Accept': 'text/html,application/xhtml+xml',
+        Accept: 'text/html,application/xhtml+xml',
         'Accept-Language': 'en-US,en;q=0.9',
       },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),

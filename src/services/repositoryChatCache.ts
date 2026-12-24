@@ -22,14 +22,17 @@ type CacheStoreName = typeof TREE_STORE | typeof BLOB_STORE;
 type CacheMetadata = SizedCacheRecord & { dataKey: string; store: CacheStoreName };
 
 const treeKey = (repoFullName: string, sha: string): string => `${repoFullName}@${sha}:tree`;
-const blobKey = (repoFullName: string, sha: string, path: string): string => `${repoFullName}@${sha}:${path}`;
+const blobKey = (repoFullName: string, sha: string, path: string): string =>
+  `${repoFullName}@${sha}:${path}`;
 const encodedSize = (value: string): number => new TextEncoder().encode(value).byteLength;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
-const canUseIndexedDb = (): boolean => typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined';
+const canUseIndexedDb = (): boolean =>
+  typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined';
 
-const recordSize = (record: Omit<CacheRecord<unknown>, 'size'> & { size?: number }): number => encodedSize(JSON.stringify({ ...record, size: 0 }));
+const recordSize = (record: Omit<CacheRecord<unknown>, 'size'> & { size?: number }): number =>
+  encodedSize(JSON.stringify({ ...record, size: 0 }));
 
 const openDb = (): Promise<IDBDatabase> => {
   if (dbPromise) return dbPromise;
@@ -82,10 +85,12 @@ const openDb = (): Promise<IDBDatabase> => {
   return dbPromise;
 };
 
-const requestValue = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error ?? new Error('Repository chat cache request failed'));
-});
+const requestValue = <T>(request: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () =>
+      reject(request.error ?? new Error('Repository chat cache request failed'));
+  });
 
 const runStores = async <T>(
   storeNames: Array<CacheStoreName | typeof META_STORE>,
@@ -97,8 +102,10 @@ const runStores = async <T>(
   const value = await operation(storeNames.map((storeName) => transaction.objectStore(storeName)));
   await new Promise<void>((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error('Repository chat cache transaction failed'));
-    transaction.onabort = () => reject(transaction.error ?? new Error('Repository chat cache transaction aborted'));
+    transaction.onerror = () =>
+      reject(transaction.error ?? new Error('Repository chat cache transaction failed'));
+    transaction.onabort = () =>
+      reject(transaction.error ?? new Error('Repository chat cache transaction aborted'));
   });
   return value;
 };
@@ -122,17 +129,28 @@ export const selectCacheEvictions = (records: SizedCacheRecord[], maxBytes: numb
   return evicted;
 };
 
-export const enforceCacheLimit = async (maxBytes = REPOSITORY_CHAT_CACHE_MAX_BYTES): Promise<void> => {
-  const records = await runStore(META_STORE, 'readonly', async (store) => await requestValue(store.getAll()) as CacheMetadata[]);
+export const enforceCacheLimit = async (
+  maxBytes = REPOSITORY_CHAT_CACHE_MAX_BYTES,
+): Promise<void> => {
+  const records = await runStore(
+    META_STORE,
+    'readonly',
+    async (store) => (await requestValue(store.getAll())) as CacheMetadata[],
+  );
   const evictedKeys = new Set(selectCacheEvictions(records, maxBytes));
   const evicted = records.filter((record) => evictedKeys.has(record.key));
   if (evicted.length > 0) {
     await runStores([TREE_STORE, BLOB_STORE, META_STORE], 'readwrite', async (stores) => {
       const [trees, blobs, metadata] = stores;
-      await Promise.all(evicted.flatMap((record) => {
-        const store = record.store === TREE_STORE ? trees : blobs;
-        return [requestValue(store.delete(record.dataKey)), requestValue(metadata.delete(record.key))];
-      }));
+      await Promise.all(
+        evicted.flatMap((record) => {
+          const store = record.store === TREE_STORE ? trees : blobs;
+          return [
+            requestValue(store.delete(record.dataKey)),
+            requestValue(metadata.delete(record.key)),
+          ];
+        }),
+      );
     });
   }
 };
@@ -144,13 +162,15 @@ const putRecord = async (
   const size = recordSize(record);
   await runStores([storeName, META_STORE], 'readwrite', async ([store, metadata]) => {
     await requestValue(store.put({ ...record, size }));
-    await requestValue(metadata.put({
-      key: `${storeName}:${record.key}`,
-      dataKey: record.key,
-      store: storeName,
-      size,
-      accessedAt: record.accessedAt,
-    }));
+    await requestValue(
+      metadata.put({
+        key: `${storeName}:${record.key}`,
+        dataKey: record.key,
+        store: storeName,
+        size,
+        accessedAt: record.accessedAt,
+      }),
+    );
   });
   await enforceCacheLimit();
 };
@@ -159,22 +179,28 @@ const getRecord = async <T>(
   storeName: CacheStoreName,
   key: string,
 ): Promise<CacheRecord<T> | null> => {
-  const record = await runStores([storeName, META_STORE], 'readwrite', async ([store, metadata]) => {
-    const found = await requestValue(store.get(key)) as CacheRecord<T> | undefined;
-    if (!found) return null;
-    const accessedAt = Date.now();
-    const size = recordSize(found);
-    const accessed = { ...found, accessedAt, size };
-    await requestValue(store.put(accessed));
-    await requestValue(metadata.put({
-      key: `${storeName}:${key}`,
-      dataKey: key,
-      store: storeName,
-      size,
-      accessedAt,
-    }));
-    return accessed;
-  });
+  const record = await runStores(
+    [storeName, META_STORE],
+    'readwrite',
+    async ([store, metadata]) => {
+      const found = (await requestValue(store.get(key))) as CacheRecord<T> | undefined;
+      if (!found) return null;
+      const accessedAt = Date.now();
+      const size = recordSize(found);
+      const accessed = { ...found, accessedAt, size };
+      await requestValue(store.put(accessed));
+      await requestValue(
+        metadata.put({
+          key: `${storeName}:${key}`,
+          dataKey: key,
+          store: storeName,
+          size,
+          accessedAt,
+        }),
+      );
+      return accessed;
+    },
+  );
   return record;
 };
 
@@ -190,7 +216,12 @@ const withCache = async <T>(operation: () => Promise<T>, fallback: T): Promise<T
 
 export const repositoryChatCache = {
   async getTree(repoFullName: string, sha: string): Promise<RepositoryTreeRead | null> {
-    return await withCache(async () => (await getRecord<RepositoryTreeRead>(TREE_STORE, treeKey(repoFullName, sha)))?.value ?? null, null);
+    return await withCache(
+      async () =>
+        (await getRecord<RepositoryTreeRead>(TREE_STORE, treeKey(repoFullName, sha)))?.value ??
+        null,
+      null,
+    );
   },
 
   async putTree(repoFullName: string, sha: string, value: RepositoryTreeRead): Promise<void> {
@@ -205,8 +236,17 @@ export const repositoryChatCache = {
     }, undefined);
   },
 
-  async getFile(repoFullName: string, sha: string, path: string): Promise<RepositoryFileRead | null> {
-    return await withCache(async () => (await getRecord<RepositoryFileRead>(BLOB_STORE, blobKey(repoFullName, sha, path)))?.value ?? null, null);
+  async getFile(
+    repoFullName: string,
+    sha: string,
+    path: string,
+  ): Promise<RepositoryFileRead | null> {
+    return await withCache(
+      async () =>
+        (await getRecord<RepositoryFileRead>(BLOB_STORE, blobKey(repoFullName, sha, path)))
+          ?.value ?? null,
+      null,
+    );
   },
 
   async putFile(repoFullName: string, sha: string, value: RepositoryFileRead): Promise<void> {

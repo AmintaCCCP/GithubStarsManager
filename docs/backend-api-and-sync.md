@@ -11,21 +11,21 @@
 
 `server/src/index.ts` 中的 `createApp()` 严格按照以下顺序装配中间件与路由，修改顺序可能直接影响安全头、流式传输、限流或 Profile 数据库路由：
 
-| 顺序 | 中间件 / 路由 | 核心行为与配置 |
-|---|---|---|
-| 1 | **`helmet(...)`** | 配置 CSP：`img-src` 允许 `'self' data: https:`；`connect-src` 包含 `'self'`、GitHub/OpenAI/Gemini/TrendingRSS 等默认直连源及 `CSP_CONNECT_SRC`（逗号分隔扩展）；`script-src` 在全栈模式（存在 `STATIC_DIR`）下使用 `parse5` 解析 `index.html` 内联 `<script>` 并自动计算 SHA-256 哈希（兼容 `@vitejs/plugin-legacy` 且避免 `'unsafe-inline'`）；`CSP_UPGRADE_INSECURE_REQUESTS` 设为 `0`/`false`/`no` 时禁用 `upgrade-insecure-requests` 以支持局域网纯 HTTP 部署。 |
-| 2 | **`cors(...)`** | 显式暴露响应头：`ETag`、`X-Log-Count`、`Mcp-Session-Id`、`mcp-session-id`、`Retry-After`、`retry-after-ms`、`X-RateLimit-Remaining`、`X-RateLimit-Reset`、`x-ratelimit-remaining`、`RateLimit-Limit`、`RateLimit-Remaining`、`RateLimit-Reset`、`RateLimit-Policy`。允许请求头：`Content-Type`、`Authorization`、`If-None-Match`、`X-GSM-Profile`、`X-MCP-Token`、`Mcp-Session-Id`、`mcp-session-id`、`Last-Event-ID`。 |
-| 3 | **`morgan('combined')`** | 访问日志写入 `morganLoggerStream`。 |
-| 4 | **`compression(...)`** | 阈值 `1024` 字节、压缩级别 `6`，通过 `shouldCompressResponse` 跳过三类请求：<br>1. 携带 `x-no-compression` 请求头；<br>2. 路径匹配 `/mcp`、`/sse`、`/messages` 及其子路径；<br>3. 响应 `Content-Type` 包含 `text/event-stream`（避免缓冲 SSE 流）。 |
-| 5 | **`trust proxy`** | 默认 `false`；通过环境变量 `TRUST_PROXY` 配置（支持 `true`/`false`/非负整数跳数/代理子网字符串；`docker-compose.yml` 分离模式下默认设为 `1`）。 |
-| 6 | **全局限流 `express-rate-limit`** | 在 body 解析前生效：`15` 分钟窗口内单 IP 上限 `5000` 次请求，启用 `standardHeaders: true`，`NODE_ENV === 'test'` 时跳过。 |
-| 7 | **`express.json({ limit: '50mb' })`** | 支持全量同步导出/导入与大批量仓库同步请求体。 |
-| 8 | **`/api` 认证 `authMiddleware`** | 除 `GET /api/health` 外，强制校验 `Authorization: Bearer <API_SECRET>`（使用 `crypto.timingSafeEqual` 常量时间比对）。 |
-| 9 | **`/api` Profile 上下文 `profileContextMiddleware`** | 解析并校验 `X-GSM-Profile` 请求头，通过 `AsyncLocalStorage` 将当前请求绑定到对应的隔离 SQLite 连接。 |
-| 10 | **业务路由挂载** | 按序挂载 `healthRouter`、`profilesRouter`、`repositoriesRouter`、`releasesRouter`、`categoriesRouter`、`configsRouter`、`syncRouter`、`authRestoreRouter`、`proxyRouter`、`xtweetRouter`、`telegramRouter`、`logsRouter`、`mcpAdminRouter`。 |
-| 11 | **MCP 协议路由 `mountMcpRoutes(app)`** | 挂载 `/mcp`（Streamable HTTP）、`/mcp/sse`、`/mcp/sse/messages` 及旧版别名 `/sse`、`/messages`。不受 `/api` 认证中间件管辖，使用独立的 `mcpProfileContextMiddleware` 与 `mcpAuthMiddleware`（读取 SQLite 实时 MCP 开关与 Token）。 |
-| 12 | **静态前端 `mountStaticFrontend(app)`** | 仅当环境变量 `STATIC_DIR` 存在时托管前端静态产物与 SPA 回退路由（全栈单容器模式）。 |
-| 13 | **全局错误处理 `errorHandler`** | 统一捕获未处理异常并返回结构化错误 JSON。 |
+| 顺序 | 中间件 / 路由                                        | 核心行为与配置                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | **`helmet(...)`**                                    | 配置 CSP：`img-src` 允许 `'self' data: https:`；`connect-src` 包含 `'self'`、GitHub/OpenAI/Gemini/TrendingRSS 等默认直连源及 `CSP_CONNECT_SRC`（逗号分隔扩展）；`script-src` 在全栈模式（存在 `STATIC_DIR`）下使用 `parse5` 解析 `index.html` 内联 `<script>` 并自动计算 SHA-256 哈希（兼容 `@vitejs/plugin-legacy` 且避免 `'unsafe-inline'`）；`CSP_UPGRADE_INSECURE_REQUESTS` 设为 `0`/`false`/`no` 时禁用 `upgrade-insecure-requests` 以支持局域网纯 HTTP 部署。 |
+| 2    | **`cors(...)`**                                      | 显式暴露响应头：`ETag`、`X-Log-Count`、`Mcp-Session-Id`、`mcp-session-id`、`Retry-After`、`retry-after-ms`、`X-RateLimit-Remaining`、`X-RateLimit-Reset`、`x-ratelimit-remaining`、`RateLimit-Limit`、`RateLimit-Remaining`、`RateLimit-Reset`、`RateLimit-Policy`。允许请求头：`Content-Type`、`Authorization`、`If-None-Match`、`X-GSM-Profile`、`X-MCP-Token`、`Mcp-Session-Id`、`mcp-session-id`、`Last-Event-ID`。                                             |
+| 3    | **`morgan('combined')`**                             | 访问日志写入 `morganLoggerStream`。                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 4    | **`compression(...)`**                               | 阈值 `1024` 字节、压缩级别 `6`，通过 `shouldCompressResponse` 跳过三类请求：<br>1. 携带 `x-no-compression` 请求头；<br>2. 路径匹配 `/mcp`、`/sse`、`/messages` 及其子路径；<br>3. 响应 `Content-Type` 包含 `text/event-stream`（避免缓冲 SSE 流）。                                                                                                                                                                                                                 |
+| 5    | **`trust proxy`**                                    | 默认 `false`；通过环境变量 `TRUST_PROXY` 配置（支持 `true`/`false`/非负整数跳数/代理子网字符串；`docker-compose.yml` 分离模式下默认设为 `1`）。                                                                                                                                                                                                                                                                                                                     |
+| 6    | **全局限流 `express-rate-limit`**                    | 在 body 解析前生效：`15` 分钟窗口内单 IP 上限 `5000` 次请求，启用 `standardHeaders: true`，`NODE_ENV === 'test'` 时跳过。                                                                                                                                                                                                                                                                                                                                           |
+| 7    | **`express.json({ limit: '50mb' })`**                | 支持全量同步导出/导入与大批量仓库同步请求体。                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 8    | **`/api` 认证 `authMiddleware`**                     | 除 `GET /api/health` 外，强制校验 `Authorization: Bearer <API_SECRET>`（使用 `crypto.timingSafeEqual` 常量时间比对）。                                                                                                                                                                                                                                                                                                                                              |
+| 9    | **`/api` Profile 上下文 `profileContextMiddleware`** | 解析并校验 `X-GSM-Profile` 请求头，通过 `AsyncLocalStorage` 将当前请求绑定到对应的隔离 SQLite 连接。                                                                                                                                                                                                                                                                                                                                                                |
+| 10   | **业务路由挂载**                                     | 按序挂载 `healthRouter`、`profilesRouter`、`repositoriesRouter`、`releasesRouter`、`categoriesRouter`、`configsRouter`、`syncRouter`、`authRestoreRouter`、`proxyRouter`、`xtweetRouter`、`telegramRouter`、`logsRouter`、`mcpAdminRouter`。                                                                                                                                                                                                                        |
+| 11   | **MCP 协议路由 `mountMcpRoutes(app)`**               | 挂载 `/mcp`（Streamable HTTP）、`/mcp/sse`、`/mcp/sse/messages` 及旧版别名 `/sse`、`/messages`。不受 `/api` 认证中间件管辖，使用独立的 `mcpProfileContextMiddleware` 与 `mcpAuthMiddleware`（读取 SQLite 实时 MCP 开关与 Token）。                                                                                                                                                                                                                                  |
+| 12   | **静态前端 `mountStaticFrontend(app)`**              | 仅当环境变量 `STATIC_DIR` 存在时托管前端静态产物与 SPA 回退路由（全栈单容器模式）。                                                                                                                                                                                                                                                                                                                                                                                 |
+| 13   | **全局错误处理 `errorHandler`**                      | 统一捕获未处理异常并返回结构化错误 JSON。                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ### 认证与加密密钥解析（`server/src/config.ts`）
 
@@ -62,17 +62,18 @@
 
 为避免客户端在无变更时重复拉取整表数据，SQLite 维护 `sync_revisions (slice TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0)` 表，并通过 `AFTER INSERT/UPDATE/DELETE` 触发器（`trg_sync_rev_<table>_<op>`）自动递增 7 个数据分片的修订号：
 
-| 分片名 (`slice`) | 对应 SQLite 数据表 |
-|---|---|
-| `repos` | `repositories` |
-| `releases` | `releases` |
-| `ai` | `ai_configs` |
-| `webdav` | `webdav_configs` |
-| `embedding` | `embedding_configs` |
-| `vectorSearch` | `vector_search_configs` |
-| `settings` | `settings` |
+| 分片名 (`slice`) | 对应 SQLite 数据表      |
+| ---------------- | ----------------------- |
+| `repos`          | `repositories`          |
+| `releases`       | `releases`              |
+| `ai`             | `ai_configs`            |
+| `webdav`         | `webdav_configs`        |
+| `embedding`      | `embedding_configs`     |
+| `vectorSearch`   | `vector_search_configs` |
+| `settings`       | `settings`              |
 
 协议约定（`server/src/routes/sync.ts`、`server/src/services/syncRevisions.ts`）：
+
 - **聚合修订检测**：`GET /api/sync/revisions` 返回 7 个分片的修订号 JSON 对象，并设置弱 ETag：
   `ETag: W/"revisions:<repos>-<releases>-<ai>-<webdav>-<embedding>-<vectorSearch>-<settings>"`
 - **单分片条件请求**：各读接口（如 `GET /api/repositories`、`GET /api/releases`、`GET /api/configs/*`、`GET /api/settings`）调用 `checkSliceNotModified`，生成 `W/"<slice>:<revision>"` 或带查询变体哈希的 `W/"<slice>:<revision>:<sha256-base64url-16>"`（例如区分 `?decrypt=true` 与脱敏视图）。
@@ -98,27 +99,27 @@
 
 为减少多条变更时的串行往返并保证原子性，后端提供以下事务级批量端点：
 
-| 方法与路径 | 请求体结构 | 事务语义与返回结果 |
-|---|---|---|
-| `POST /api/repositories/batch-delete` | `{ "ids": number[] }`（去重，每项必须为正安全整数） | 单事务级联删除 `releases`（按 `repo_id`）与 `repositories`，返回 `{ deleted, releasesDeleted }`。 |
-| `POST /api/releases/batch-read` | `{ "updates": Array<{ id: number, is_read: boolean }> }` | 单事务条件更新 `is_read`（跳过状态未变行），返回 `{ updated, missingIds }`。 |
-| `POST /api/releases/mark-all-read` | 无 | 一键将所有 Release 标记为已读，返回 `{ updated }`。 |
-| `PUT /api/configs/ai/bulk` | `{ "configs": Array<AIConfig> }` | 单事务全量替换 `ai_configs`；若 `apiKey` 为空或以 `***` 开头则复用已有密文，显式空串 `""` 清空密钥；任一配置因缺密钥被跳过时**整笔回滚**并返回 `422`。 |
-| `PUT /api/configs/embedding/bulk` | `{ "configs": Array<EmbeddingConfig> }` | 复用统一批量工厂（`requiresSecret: false`，允许 Ollama 等无密钥本地模型），返回 `{ synced, skipped, errors }`。 |
-| `PUT /api/configs/webdav/bulk` | `{ "configs": Array<WebDAVConfig> }` | 注册于 `PUT /api/configs/webdav/:id` 之前；复用既有加密密码，若全部配置均被跳过（`inserted === 0 && configs.length > 0`）则回滚并返回 `422`（`SYNC_WEBDAV_CONFIGS_ALL_SKIPPED`）。 |
+| 方法与路径                            | 请求体结构                                               | 事务语义与返回结果                                                                                                                                                                 |
+| ------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/repositories/batch-delete` | `{ "ids": number[] }`（去重，每项必须为正安全整数）      | 单事务级联删除 `releases`（按 `repo_id`）与 `repositories`，返回 `{ deleted, releasesDeleted }`。                                                                                  |
+| `POST /api/releases/batch-read`       | `{ "updates": Array<{ id: number, is_read: boolean }> }` | 单事务条件更新 `is_read`（跳过状态未变行），返回 `{ updated, missingIds }`。                                                                                                       |
+| `POST /api/releases/mark-all-read`    | 无                                                       | 一键将所有 Release 标记为已读，返回 `{ updated }`。                                                                                                                                |
+| `PUT /api/configs/ai/bulk`            | `{ "configs": Array<AIConfig> }`                         | 单事务全量替换 `ai_configs`；若 `apiKey` 为空或以 `***` 开头则复用已有密文，显式空串 `""` 清空密钥；任一配置因缺密钥被跳过时**整笔回滚**并返回 `422`。                             |
+| `PUT /api/configs/embedding/bulk`     | `{ "configs": Array<EmbeddingConfig> }`                  | 复用统一批量工厂（`requiresSecret: false`，允许 Ollama 等无密钥本地模型），返回 `{ synced, skipped, errors }`。                                                                    |
+| `PUT /api/configs/webdav/bulk`        | `{ "configs": Array<WebDAVConfig> }`                     | 注册于 `PUT /api/configs/webdav/:id` 之前；复用既有加密密码，若全部配置均被跳过（`inserted === 0 && configs.length > 0`）则回滚并返回 `422`（`SYNC_WEBDAV_CONFIGS_ALL_SKIPPED`）。 |
 
 ### 4.2 核心路由总览
 
-| 路由模块 | 端点列表 |
-|---|---|
-| **健康与 Profile** (`health.ts`, `profiles.ts`) | `GET /api/health`、`GET /api/profiles`、`DELETE /api/profiles/:id` |
-| **仓库** (`repositories.ts`) | `GET /api/repositories`、`PUT /api/repositories`、`PATCH /api/repositories/:id`、`POST /api/repositories/batch-delete`、`DELETE /api/repositories/:id` |
-| **Release** (`releases.ts`) | `GET /api/releases`、`PUT /api/releases`、`PATCH /api/releases/:id`、`POST /api/releases/batch-read`、`POST /api/releases/mark-all-read`、`DELETE /api/releases/:id` |
-| **分类与资源过滤** (`categories.ts`) | `GET/POST /api/categories`、`PUT/DELETE /api/categories/:id`；`GET/POST /api/asset-filters`、`PUT/DELETE /api/asset-filters/:id` |
-| **配置与设置** (`configs.ts`) | `GET/POST /api/configs/ai`、`PUT /api/configs/ai/bulk`、`PUT/DELETE /api/configs/ai/:id`；`GET/POST /api/configs/webdav`、`PUT /api/configs/webdav/bulk`、`PUT/DELETE /api/configs/webdav/:id`；`GET/POST /api/configs/embedding`、`PUT /api/configs/embedding/bulk`、`PUT/DELETE /api/configs/embedding/:id`；`GET/PUT /api/configs/vector-search`；`GET/PUT /api/settings` |
-| **同步与认证恢复** (`sync.ts`, `authRestore.ts`) | `GET /api/sync/revisions`、`POST /api/sync/export`、`POST /api/sync/import`、`POST /api/sync/auth` |
+| 路由模块                                                | 端点列表                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **健康与 Profile** (`health.ts`, `profiles.ts`)         | `GET /api/health`、`GET /api/profiles`、`DELETE /api/profiles/:id`                                                                                                                                                                                                                                                                                                                    |
+| **仓库** (`repositories.ts`)                            | `GET /api/repositories`、`PUT /api/repositories`、`PATCH /api/repositories/:id`、`POST /api/repositories/batch-delete`、`DELETE /api/repositories/:id`                                                                                                                                                                                                                                |
+| **Release** (`releases.ts`)                             | `GET /api/releases`、`PUT /api/releases`、`PATCH /api/releases/:id`、`POST /api/releases/batch-read`、`POST /api/releases/mark-all-read`、`DELETE /api/releases/:id`                                                                                                                                                                                                                  |
+| **分类与资源过滤** (`categories.ts`)                    | `GET/POST /api/categories`、`PUT/DELETE /api/categories/:id`；`GET/POST /api/asset-filters`、`PUT/DELETE /api/asset-filters/:id`                                                                                                                                                                                                                                                      |
+| **配置与设置** (`configs.ts`)                           | `GET/POST /api/configs/ai`、`PUT /api/configs/ai/bulk`、`PUT/DELETE /api/configs/ai/:id`；`GET/POST /api/configs/webdav`、`PUT /api/configs/webdav/bulk`、`PUT/DELETE /api/configs/webdav/:id`；`GET/POST /api/configs/embedding`、`PUT /api/configs/embedding/bulk`、`PUT/DELETE /api/configs/embedding/:id`；`GET/PUT /api/configs/vector-search`；`GET/PUT /api/settings`          |
+| **同步与认证恢复** (`sync.ts`, `authRestore.ts`)        | `GET /api/sync/revisions`、`POST /api/sync/export`、`POST /api/sync/import`、`POST /api/sync/auth`                                                                                                                                                                                                                                                                                    |
 | **代理与下载** (`proxy.ts`, `xtweet.ts`, `telegram.ts`) | `POST /api/proxy/github/*`、`POST /api/proxy/github-raw`、`POST /api/proxy/ai`、`POST /api/proxy/webdav`、`GET/PUT /api/settings/proxy`、`POST /api/settings/proxy/test`、`GET/PUT /api/settings/rpc-download`、`POST /api/settings/rpc-download/test`、`POST /api/download/rpc`、`GET /api/xtweet/profile/:handle`、`POST /api/xtweet/graphql`、`GET /api/telegram/channel/:channel` |
-| **日志与 MCP** (`logs.ts`, `mcp.ts`, `mcp/http.ts`) | `GET/DELETE /api/logs`、`GET/POST /api/logs/debug`、`GET /api/mcp/status`、`PUT /api/mcp/config`；非 `/api` 路径：`POST/GET/DELETE /mcp`、`GET /mcp/sse`、`POST /mcp/sse/messages`、`GET /sse`、`POST /messages` |
+| **日志与 MCP** (`logs.ts`, `mcp.ts`, `mcp/http.ts`)     | `GET/DELETE /api/logs`、`GET/POST /api/logs/debug`、`GET /api/mcp/status`、`PUT /api/mcp/config`；非 `/api` 路径：`POST/GET/DELETE /mcp`、`GET /mcp/sse`、`POST /mcp/sse/messages`、`GET /sse`、`POST /messages`                                                                                                                                                                      |
 
 ---
 
@@ -132,12 +133,12 @@
 
 ### 已发布迁移清单（v1–v5）
 
-| 版本 | 变更内容 | 实现位置 |
-|---|---|---|
-| **v1** | 调用 `initializeSchema(db)` 创建全部基础业务表（`repositories`、`releases`、`categories`、`ai_configs`、`webdav_configs`、`asset_filters`、`settings`、`embedding_configs`、`vector_search_configs`）、补齐历史演进列、初始化 `sync_revisions` 与二级索引。 | `server/src/db/schema.ts` |
-| **v2** | 为 `webdav_configs` 表补充 `custom_user_agent TEXT` 列（通过 `addColumnIfMissing`）。 | `server/src/db/migrations.ts` |
-| **v3** | 为 `repositories` 表补充 `description_display TEXT` 与 `tags_display TEXT` 列。 | `server/src/db/migrations.ts` |
-| **v4** | 调用 `ensureSyncRevisionsSchema(db)` 创建 `sync_revisions` 表、播种 7 个分片初始行，并为对应 7 张表建立 `AFTER INSERT/UPDATE/DELETE` 修订递增触发器。 | `server/src/db/schema.ts` |
+| 版本   | 变更内容                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 实现位置                             |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| **v1** | 调用 `initializeSchema(db)` 创建全部基础业务表（`repositories`、`releases`、`categories`、`ai_configs`、`webdav_configs`、`asset_filters`、`settings`、`embedding_configs`、`vector_search_configs`）、补齐历史演进列、初始化 `sync_revisions` 与二级索引。                                                                                                                                                                                                                                                        | `server/src/db/schema.ts`            |
+| **v2** | 为 `webdav_configs` 表补充 `custom_user_agent TEXT` 列（通过 `addColumnIfMissing`）。                                                                                                                                                                                                                                                                                                                                                                                                                              | `server/src/db/migrations.ts`        |
+| **v3** | 为 `repositories` 表补充 `description_display TEXT` 与 `tags_display TEXT` 列。                                                                                                                                                                                                                                                                                                                                                                                                                                    | `server/src/db/migrations.ts`        |
+| **v4** | 调用 `ensureSyncRevisionsSchema(db)` 创建 `sync_revisions` 表、播种 7 个分片初始行，并为对应 7 张表建立 `AFTER INSERT/UPDATE/DELETE` 修订递增触发器。                                                                                                                                                                                                                                                                                                                                                              | `server/src/db/schema.ts`            |
 | **v5** | 调用 `ensureSecondaryIndexes(db)` 建立 5 个高频查询二级索引并执行 `ANALYZE` 更新统计信息：<br>• `idx_repositories_stargazers_count` ON `repositories(stargazers_count DESC)`<br>• `idx_repositories_full_name_nocase` ON `repositories(full_name COLLATE NOCASE)`<br>• `idx_releases_published_at` ON `releases(published_at DESC)`<br>• `idx_releases_repo_id_published_at` ON `releases(repo_id, published_at DESC, id DESC)`<br>• `idx_releases_is_read_published_at` ON `releases(is_read, published_at DESC)` | `server/src/db/schema.ts`（PR #677） |
 
 ### 新增迁移版本的开发约束

@@ -96,7 +96,9 @@ async function runScenario(options: {
           user: {
             lists: {
               pageInfo: { hasNextPage: false, endCursor: null },
-              nodes: [{ id: 'L_devtools', name: 'Development Tools', description: null, isPrivate: true }],
+              nodes: [
+                { id: 'L_devtools', name: 'Development Tools', description: null, isPrivate: true },
+              ],
             },
           },
         };
@@ -124,7 +126,10 @@ async function runScenario(options: {
             const alias = varName.slice(0, -'Owner'.length);
             const owner = String(variables[varName]);
             const name = String(variables[`${alias}Name`]);
-            responseData[alias] = { id: `NODE_${owner}_${name}`, nameWithOwner: `${owner}/${name}` };
+            responseData[alias] = {
+              id: `NODE_${owner}_${name}`,
+              nameWithOwner: `${owner}/${name}`,
+            };
           }
         }
         data = responseData;
@@ -149,7 +154,14 @@ async function runScenario(options: {
   });
 
   const state: Record<string, unknown> = {
-    listsPush: { isRunning: false, total: 0, done: 0, currentLabel: null, message: null, error: null },
+    listsPush: {
+      isRunning: false,
+      total: 0,
+      done: 0,
+      currentLabel: null,
+      message: null,
+      error: null,
+    },
     githubToken: 'token',
     user: { login: 'octocat' },
     repositories,
@@ -160,9 +172,10 @@ async function runScenario(options: {
     categoryListIdMap: { devtools: 'L_devtools' },
   };
   const set = (partial: unknown) => {
-    const next = typeof partial === 'function'
-      ? (partial as (s: Record<string, unknown>) => Record<string, unknown>)(state)
-      : partial;
+    const next =
+      typeof partial === 'function'
+        ? (partial as (s: Record<string, unknown>) => Record<string, unknown>)(state)
+        : partial;
     Object.assign(state, next);
   };
   const get = () => state;
@@ -193,50 +206,46 @@ describe('pushCategoriesToLists deterministic benchmark', () => {
     vi.mocked(window.fetch).mockReset();
   });
 
-  it(
-    'measures no-op (2500/0), small edit (2500/1), and full push (1000/1000)',
-    async () => {
-      const noOp = await runScenario({
-        scenario: 'no-op (2500 repos, 0 changes)',
-        repoCount: 2500,
-        remoteListItemsCount: 2500,
-        latencyMs: LATENCY_MS,
-      });
+  it('measures no-op (2500/0), small edit (2500/1), and full push (1000/1000)', async () => {
+    const noOp = await runScenario({
+      scenario: 'no-op (2500 repos, 0 changes)',
+      repoCount: 2500,
+      remoteListItemsCount: 2500,
+      latencyMs: LATENCY_MS,
+    });
 
-      const smallEdit = await runScenario({
-        scenario: 'small edit (2500 repos, 1 change)',
-        repoCount: 2500,
-        remoteListItemsCount: 2499,
-        latencyMs: LATENCY_MS,
-      });
+    const smallEdit = await runScenario({
+      scenario: 'small edit (2500 repos, 1 change)',
+      repoCount: 2500,
+      remoteListItemsCount: 2499,
+      latencyMs: LATENCY_MS,
+    });
 
-      const fullPush = await runScenario({
-        scenario: 'full push (1000 repos, 1000 changes)',
-        repoCount: 1000,
-        remoteListItemsCount: 0,
-        latencyMs: LATENCY_MS,
-      });
+    const fullPush = await runScenario({
+      scenario: 'full push (1000 repos, 1000 changes)',
+      repoCount: 1000,
+      remoteListItemsCount: 0,
+      latencyMs: LATENCY_MS,
+    });
 
-      console.log(
-        `[PUSH_BENCH latency=${LATENCY_MS}ms]\n` +
-          JSON.stringify([noOp, smallEdit, fullPush], null, 2)
-      );
+    console.log(
+      `[PUSH_BENCH latency=${LATENCY_MS}ms]\n` +
+        JSON.stringify([noOp, smallEdit, fullPush], null, 2),
+    );
 
-      if (!IS_BASELINE_RUN) {
-        expect(noOp.resolveHttpCalls).toBe(0);
-        expect(noOp.mutationHttpCalls).toBe(0);
+    if (!IS_BASELINE_RUN) {
+      expect(noOp.resolveHttpCalls).toBe(0);
+      expect(noOp.mutationHttpCalls).toBe(0);
 
-        expect(smallEdit.resolveHttpCalls).toBe(1);
-        expect(smallEdit.mutationHttpCalls).toBe(1);
+      expect(smallEdit.resolveHttpCalls).toBe(1);
+      expect(smallEdit.mutationHttpCalls).toBe(1);
 
-        expect(fullPush.resolveHttpCalls).toBe(20);
-        expect(fullPush.mutationHttpCalls).toBe(1000);
-        expect(fullPush.peakResolveConcurrency).toBeGreaterThan(1);
-        expect(fullPush.peakResolveConcurrency).toBeLessThanOrEqual(3);
-        expect(fullPush.peakMutationConcurrency).toBeGreaterThan(1);
-        expect(fullPush.peakMutationConcurrency).toBeLessThanOrEqual(3);
-      }
-    },
-    120_000
-  );
+      expect(fullPush.resolveHttpCalls).toBe(20);
+      expect(fullPush.mutationHttpCalls).toBe(1000);
+      expect(fullPush.peakResolveConcurrency).toBeGreaterThan(1);
+      expect(fullPush.peakResolveConcurrency).toBeLessThanOrEqual(3);
+      expect(fullPush.peakMutationConcurrency).toBeGreaterThan(1);
+      expect(fullPush.peakMutationConcurrency).toBeLessThanOrEqual(3);
+    }
+  }, 120_000);
 });

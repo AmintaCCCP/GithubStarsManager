@@ -28,9 +28,8 @@ const mockUseAppStore = vi.mocked(useAppStore);
 describe('useWebDAVActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector(storeState) : storeState
-    )) as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as typeof useAppStore);
   });
 
   it('returns localized URL field error without emitting an error toast', () => {
@@ -39,7 +38,10 @@ describe('useWebDAVActions', () => {
 
     let res!: ReturnType<typeof result.current.save>;
     act(() => {
-      res = result.current.save({ name: 'Test', url: 'ftp://invalid', username: 'user', password: 'pass', path: '/' }, null);
+      res = result.current.save(
+        { name: 'Test', url: 'ftp://invalid', username: 'user', password: 'pass', path: '/' },
+        null,
+      );
     });
 
     expect(res).toEqual({
@@ -61,7 +63,10 @@ describe('useWebDAVActions', () => {
 
     let res!: ReturnType<typeof result.current.save>;
     act(() => {
-      res = result.current.save({ name: 'Test', url: '', username: '', password: '', path: 'invalid' }, null);
+      res = result.current.save(
+        { name: 'Test', url: '', username: '', password: '', path: 'invalid' },
+        null,
+      );
     });
 
     expect(res.ok).toBe(false);

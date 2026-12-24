@@ -22,9 +22,11 @@ const isTableSeparatorRow = (line: string): boolean => {
 const isSetextUnderline = (lines: string[], index: number): boolean => {
   if (index < 1 || !/^ {0,3}(?:=+|-+)\s*$/.test(lines[index] ?? '')) return false;
   const previous = lines[index - 1] ?? '';
-  return Boolean(previous.trim())
-    && !/^ {0,3}#{1,6}\s+/.test(previous)
-    && !/^\s*(?:[-*+]|\d+[.)])\s+/.test(previous);
+  return (
+    Boolean(previous.trim()) &&
+    !/^ {0,3}#{1,6}\s+/.test(previous) &&
+    !/^\s*(?:[-*+]|\d+[.)])\s+/.test(previous)
+  );
 };
 
 const isThematicBreak = (line: string): boolean => /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line);
@@ -50,27 +52,31 @@ const citationKey = (token: string): string | null => {
   return `${path}:${start}-${end ?? start}`;
 };
 
-const inlineCodes = (line: string): InlineCode[] => Array.from(line.matchAll(INLINE_CODE_RE)).flatMap((match) => {
-  const token = match[1]?.trim();
-  const key = token ? citationKey(token) : null;
-  if (!token || !key || match.index === undefined) return [];
-  return [{ start: match.index, end: match.index + match[0].length, token: match[0], key }];
-});
+const inlineCodes = (line: string): InlineCode[] =>
+  Array.from(line.matchAll(INLINE_CODE_RE)).flatMap((match) => {
+    const token = match[1]?.trim();
+    const key = token ? citationKey(token) : null;
+    if (!token || !key || match.index === undefined) return [];
+    return [{ start: match.index, end: match.index + match[0].length, token: match[0], key }];
+  });
 
 const mapOutsideFences = (markdown: string, transform: (line: string) => string): string => {
   let fence: FenceMarker | null = null;
-  return markdown.split('\n').map((line) => {
-    if (fence) {
-      if (isClosingFence(line, fence)) fence = null;
-      return line;
-    }
-    const opened = fenceMarker(line);
-    if (opened) {
-      fence = opened;
-      return line;
-    }
-    return transform(line);
-  }).join('\n');
+  return markdown
+    .split('\n')
+    .map((line) => {
+      if (fence) {
+        if (isClosingFence(line, fence)) fence = null;
+        return line;
+      }
+      const opened = fenceMarker(line);
+      if (opened) {
+        fence = opened;
+        return line;
+      }
+      return transform(line);
+    })
+    .join('\n');
 };
 
 const appendMissingTokens = (line: string, tokens: string[]): string => {
@@ -167,27 +173,43 @@ export const liftStandaloneCitationLines = (markdown: string): string => {
 };
 
 /** 连续多个引用去重，最多保留 3 个不同来源。 */
-export const collapseCitationRuns = (markdown: string): string => mapOutsideFences(markdown, (line) => {
-  const matches = inlineCodes(line);
-  const replacements: Array<{ start: number; end: number; text: string }> = [];
-  for (let index = 0; index < matches.length;) {
-    let end = index + 1;
-    while (end < matches.length && /^[\s,，、]*$/.test(line.slice(matches[end - 1]!.end, matches[end]!.start))) end += 1;
-    if (end - index > 1) {
-      const seen = new Set<string>();
-      const tokens = matches.slice(index, end).flatMap((match) => {
-        if (seen.has(match.key)) return [];
-        seen.add(match.key);
-        return [match.token];
-      }).slice(0, 3);
-      replacements.push({ start: matches[index]!.start, end: matches[end - 1]!.end, text: tokens.join(' ') });
+export const collapseCitationRuns = (markdown: string): string =>
+  mapOutsideFences(markdown, (line) => {
+    const matches = inlineCodes(line);
+    const replacements: Array<{ start: number; end: number; text: string }> = [];
+    for (let index = 0; index < matches.length;) {
+      let end = index + 1;
+      while (
+        end < matches.length &&
+        /^[\s,，、]*$/.test(line.slice(matches[end - 1]!.end, matches[end]!.start))
+      )
+        end += 1;
+      if (end - index > 1) {
+        const seen = new Set<string>();
+        const tokens = matches
+          .slice(index, end)
+          .flatMap((match) => {
+            if (seen.has(match.key)) return [];
+            seen.add(match.key);
+            return [match.token];
+          })
+          .slice(0, 3);
+        replacements.push({
+          start: matches[index]!.start,
+          end: matches[end - 1]!.end,
+          text: tokens.join(' '),
+        });
+      }
+      index = end;
     }
-    index = end;
-  }
-  return replacements.reverse().reduce((result, replacement) => (
-    `${result.slice(0, replacement.start)}${replacement.text}${result.slice(replacement.end)}`
-  ), line);
-});
+    return replacements
+      .reverse()
+      .reduce(
+        (result, replacement) =>
+          `${result.slice(0, replacement.start)}${replacement.text}${result.slice(replacement.end)}`,
+        line,
+      );
+  });
 
 /** 相邻重复引用去重；段落级重复由 postprocessCitationLayout 再处理。 */
 export const dedupeAdjacentCitations = (markdown: string): string => collapseCitationRuns(markdown);
@@ -217,13 +239,17 @@ const dedupeParagraph = (paragraph: string): string => {
     lineRemovals.push(match);
     removals.set(lineIndex, lineRemovals);
   });
-  const withoutDuplicates = lines.map((line, lineIndex) => {
-    let result = line;
-    for (const match of (removals.get(lineIndex) ?? []).sort((left, right) => right.start - left.start)) {
-      result = removeInlineCode(result, match);
-    }
-    return result;
-  }).join('\n');
+  const withoutDuplicates = lines
+    .map((line, lineIndex) => {
+      let result = line;
+      for (const match of (removals.get(lineIndex) ?? []).sort(
+        (left, right) => right.start - left.start,
+      )) {
+        result = removeInlineCode(result, match);
+      }
+      return result;
+    })
+    .join('\n');
   return withoutDuplicates;
 };
 
@@ -269,14 +295,17 @@ export const postprocessCitationLayout = (markdown: string): string => {
   const collapsed = dedupeAdjacentCitations(lifted);
   // 模型偶尔把区间写成 `1-以24`；只修掉引用令牌里区间前缀的杂字符，保留其中
   // 的数字。要求 " - " 分隔符，普通行内代码里的 `/api/v1-1-rc2` 不会被误改。
-  const repairedRanges = mapOutsideFences(collapsed, (line) => line.replace(
-    /(\/[^`\n]+? - \d+)-[^\d`\s]+(\d+)`/g,
-    '$1-$2`',
-  ));
+  const repairedRanges = mapOutsideFences(collapsed, (line) =>
+    line.replace(/(\/[^`\n]+? - \d+)-[^\d`\s]+(\d+)`/g, '$1-$2`'),
+  );
   // 被校验器移除的无效来源会留下空括号（`... on TTYs ()`），清掉这段残留。
   // 行内代码里的空括号是调用语法（`initialize()`），链接目标里的空括号是地址
   // 的一部分（`[API](https://example.com/run())`），都必须原样保留。
-  const withoutEmptyParens = mapOutsideFences(repairedRanges, (line) => line.replace(/(`[^`\n]+`)|(\]\([^)\n]*\))|[ \t]*\(\s*\)/g, (_match, code: string | undefined, link: string | undefined) => code ?? link ?? ''));
-  return dedupeParagraphCitations(withoutEmptyParens)
-    .replace(/^\n+|\n+$/g, '');
+  const withoutEmptyParens = mapOutsideFences(repairedRanges, (line) =>
+    line.replace(
+      /(`[^`\n]+`)|(\]\([^)\n]*\))|[ \t]*\(\s*\)/g,
+      (_match, code: string | undefined, link: string | undefined) => code ?? link ?? '',
+    ),
+  );
+  return dedupeParagraphCitations(withoutEmptyParens).replace(/^\n+|\n+$/g, '');
 };

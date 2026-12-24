@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatWebHashRoute,
-  parseWebHashRoute,
-  resolveSettingsTabTarget,
-} from './webHashRoute';
+import { formatWebHashRoute, parseWebHashRoute, resolveSettingsTabTarget } from './webHashRoute';
 
 describe('webHashRoute utilities', () => {
   it('parses primary navigation views and aliases', () => {
@@ -51,11 +47,15 @@ describe('webHashRoute utilities', () => {
   it('formats canonical hash routes and omits default query params', () => {
     expect(formatWebHashRoute({ view: 'repositories' })).toBe('#/repos');
     expect(formatWebHashRoute({ view: 'repositories', category: 'all' })).toBe('#/repos');
-    expect(formatWebHashRoute({ view: 'repositories', category: 'frontend' })).toBe('#/repos?category=frontend');
+    expect(formatWebHashRoute({ view: 'repositories', category: 'frontend' })).toBe(
+      '#/repos?category=frontend',
+    );
     expect(formatWebHashRoute({ view: 'subscription' })).toBe('#/discovery');
     expect(formatWebHashRoute({ view: 'settings', settingsTab: 'general' })).toBe('#/settings');
     expect(formatWebHashRoute({ view: 'settings', settingsTab: 'ai' })).toBe('#/settings?tab=ai');
-    expect(formatWebHashRoute({ view: 'settings', settingsTab: 'syncData' })).toBe('#/settings?tab=syncData');
+    expect(formatWebHashRoute({ view: 'settings', settingsTab: 'syncData' })).toBe(
+      '#/settings?tab=syncData',
+    );
   });
 
   it('resolves legacy and consolidated settings tab IDs to parent section and sub-section', () => {
@@ -63,15 +63,27 @@ describe('webHashRoute utilities', () => {
       view: 'settings',
       settingsTab: 'syncData',
     });
-    expect(resolveSettingsTabTarget('starSync')).toEqual({ section: 'syncData', subTab: 'starSync' });
-    expect(resolveSettingsTabTarget('syncData')).toEqual({ section: 'syncData', subTab: 'starSync' });
+    expect(resolveSettingsTabTarget('starSync')).toEqual({
+      section: 'syncData',
+      subTab: 'starSync',
+    });
+    expect(resolveSettingsTabTarget('syncData')).toEqual({
+      section: 'syncData',
+      subTab: 'starSync',
+    });
     expect(resolveSettingsTabTarget('backup')).toEqual({ section: 'syncData', subTab: 'backup' });
     expect(resolveSettingsTabTarget('data')).toEqual({ section: 'syncData', subTab: 'data' });
     expect(resolveSettingsTabTarget('webdav')).toEqual({ section: 'webdav', subTab: 'webdav' });
     expect(resolveSettingsTabTarget('backend')).toEqual({ section: 'webdav', subTab: 'backend' });
     expect(resolveSettingsTabTarget('ai')).toEqual({ section: 'aiSearch', subTab: 'ai' });
-    expect(resolveSettingsTabTarget('vectorSearch')).toEqual({ section: 'aiSearch', subTab: 'vectorSearch' });
-    expect(resolveSettingsTabTarget('category')).toEqual({ section: 'workspace', subTab: 'category' });
+    expect(resolveSettingsTabTarget('vectorSearch')).toEqual({
+      section: 'aiSearch',
+      subTab: 'vectorSearch',
+    });
+    expect(resolveSettingsTabTarget('category')).toEqual({
+      section: 'workspace',
+      subTab: 'category',
+    });
     expect(resolveSettingsTabTarget('menu')).toEqual({ section: 'workspace', subTab: 'menu' });
     expect(parseWebHashRoute('#/settings?tab=network')).toEqual({
       view: 'settings',
@@ -85,7 +97,10 @@ describe('webHashRoute utilities', () => {
     expect(resolveSettingsTabTarget('logs')).toEqual({ section: 'diagnostics' });
     expect(resolveSettingsTabTarget('network')).toEqual({ section: 'network' });
     expect(resolveSettingsTabTarget('mcp')).toEqual({ section: 'extensions', subTab: 'mcp' });
-    expect(resolveSettingsTabTarget('plugins')).toEqual({ section: 'extensions', subTab: 'plugins' });
+    expect(resolveSettingsTabTarget('plugins')).toEqual({
+      section: 'extensions',
+      subTab: 'plugins',
+    });
     expect(resolveSettingsTabTarget('general')).toEqual({ section: 'general' });
   });
 });

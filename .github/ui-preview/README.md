@@ -96,7 +96,13 @@ const VIEW_SCENES = [
   { name: 'gists', currentView: 'gists', themeMode: 'light' },
   { name: 'releases', currentView: 'releases', themeMode: 'light' },
   { name: 'forks', currentView: 'forks', themeMode: 'light' },
-  { name: 'discovery', currentView: 'subscription', themeMode: 'light', selectedDiscoveryChannel: 'trending', settleMs: 4000 },
+  {
+    name: 'discovery',
+    currentView: 'subscription',
+    themeMode: 'light',
+    selectedDiscoveryChannel: 'trending',
+    settleMs: 4000,
+  },
 ];
 // Settings scenes are generated from SETTINGS_TABS in detect.mjs: one scene
 // per tab (settings-general, settings-appearance, …, settings-mcp). The
@@ -120,31 +126,31 @@ is skipped with a warning while the base screenshot still publishes.
 Covered states (the click target is resolved from the built bundle's zh locale
 where possible, so renamed strings keep working):
 
-| Variant spec | State |
-|---|---|
-| `settings-general-token-guide` | Token-guide dialog (General tab) |
-| `login-token-finegrained` | Token permissions' fine-grained tab (login) |
-| `settings-plugins-marketplace` | Plugin marketplace dialog |
-| `settings-plugins-sources` | Plugin sources dialog (chained on the open marketplace) |
-| `settings-plugins-icon-picker` | Plugin icon picker (first installed plugin) |
-| `settings-star-sync-push-modal` | Push-categories modal |
-| `settings-ai-config-form` | AI provider add/edit form |
-| `settings-webdav-config-form` | WebDAV add/edit form |
-| `settings-vector-search-deploy-guide` | Deploy guide expanded + manual tab |
-| `repositories-edit-modal` | Edit-repository modal (first card) |
-| `repositories-release-sheet` | Release sheet (first card) |
-| `repositories-release-sheet-notes` | Release sheet's notes tab |
-| `repositories-chat-sheet` | Repository chat sheet (first card) |
-| `repositories-chat-history-sheet` | Global chat history sheet |
-| `repositories-readme-modal` | Readme modal (first card body click) |
-| `repositories-category-edit-modal` | Add-category modal (sidebar) |
-| `repositories-batch-star-import` | Batch star import dialog |
-| `repositories-add-account-modal` | Add-account modal (account switcher menu) |
-| `gists-gist-detail` | Gist detail modal (first gist card) |
-| `gists-new-gist` | New-gist editor |
-| `releases-filter-modal` | Asset filter modal (new filter) |
-| `releases-source-settings` | Release source settings modal |
-| `discovery-external-feeds-modal` | External discovery feeds modal (manage channels menu) |
+| Variant spec                          | State                                                   |
+| ------------------------------------- | ------------------------------------------------------- |
+| `settings-general-token-guide`        | Token-guide dialog (General tab)                        |
+| `login-token-finegrained`             | Token permissions' fine-grained tab (login)             |
+| `settings-plugins-marketplace`        | Plugin marketplace dialog                               |
+| `settings-plugins-sources`            | Plugin sources dialog (chained on the open marketplace) |
+| `settings-plugins-icon-picker`        | Plugin icon picker (first installed plugin)             |
+| `settings-star-sync-push-modal`       | Push-categories modal                                   |
+| `settings-ai-config-form`             | AI provider add/edit form                               |
+| `settings-webdav-config-form`         | WebDAV add/edit form                                    |
+| `settings-vector-search-deploy-guide` | Deploy guide expanded + manual tab                      |
+| `repositories-edit-modal`             | Edit-repository modal (first card)                      |
+| `repositories-release-sheet`          | Release sheet (first card)                              |
+| `repositories-release-sheet-notes`    | Release sheet's notes tab                               |
+| `repositories-chat-sheet`             | Repository chat sheet (first card)                      |
+| `repositories-chat-history-sheet`     | Global chat history sheet                               |
+| `repositories-readme-modal`           | Readme modal (first card body click)                    |
+| `repositories-category-edit-modal`    | Add-category modal (sidebar)                            |
+| `repositories-batch-star-import`      | Batch star import dialog                                |
+| `repositories-add-account-modal`      | Add-account modal (account switcher menu)               |
+| `gists-gist-detail`                   | Gist detail modal (first gist card)                     |
+| `gists-new-gist`                      | New-gist editor                                         |
+| `releases-filter-modal`               | Asset filter modal (new filter)                         |
+| `releases-source-settings`            | Release source settings modal                           |
+| `discovery-external-feeds-modal`      | External discovery feeds modal (manage channels menu)   |
 
 Deliberately NOT covered, and why: destructive confirmations (plugin
 uninstall, data deletion, WebDAV/category deletes, unstar, plugin enable —

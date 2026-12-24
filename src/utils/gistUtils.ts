@@ -45,7 +45,7 @@ export const getGistTitle = (gist: Gist): string => {
 export const getGistFileCount = (gist: Gist): number => Object.keys(gist.files || {}).length;
 
 export const getGistPrimaryLanguage = (gist: Gist): string | null => {
-  const file = Object.values(gist.files || {}).find(item => item.language);
+  const file = Object.values(gist.files || {}).find((item) => item.language);
   return file?.language || null;
 };
 
@@ -65,12 +65,12 @@ export const getGistCategoryItems = (
   category: GistCategoryId,
   gists: Gist[],
   starredGists: Gist[],
-  currentUserLogin?: string
+  currentUserLogin?: string,
 ): Gist[] => {
-  const starredIds = new Set(starredGists.map(gist => gist.id));
+  const starredIds = new Set(starredGists.map((gist) => gist.id));
   const byId = new Map<string, Gist>();
 
-  [...gists, ...starredGists].forEach(gist => {
+  [...gists, ...starredGists].forEach((gist) => {
     const existing = byId.get(gist.id);
     byId.set(gist.id, {
       ...(existing || gist),
@@ -85,8 +85,8 @@ export const getGistCategoryItems = (
   });
 
   const all = Array.from(byId.values());
-  if (category === 'starred') return all.filter(gist => starredIds.has(gist.id) || gist.starred);
-  if (category === 'mine') return all.filter(gist => gist.owner?.login === currentUserLogin);
+  if (category === 'starred') return all.filter((gist) => starredIds.has(gist.id) || gist.starred);
+  if (category === 'mine') return all.filter((gist) => gist.owner?.login === currentUserLogin);
   return all;
 };
 
@@ -95,7 +95,7 @@ export const applyGistAnalysisFilter = (
   isAnalyzed: GistSearchFilters['isAnalyzed'],
 ): Gist[] => {
   if (isAnalyzed === undefined) return gists;
-  return gists.filter(gist => {
+  return gists.filter((gist) => {
     const analyzed = !!gist.analyzed_at && !gist.analysis_failed;
     return isAnalyzed ? analyzed : !analyzed;
   });
@@ -106,21 +106,18 @@ export const filterAndSortGists = (gists: Gist[], filters: GistSearchFilters): G
   let filtered = gists;
 
   if (queryWords.length > 0) {
-    filtered = filtered.filter(gist => {
+    filtered = filtered.filter((gist) => {
       // 逐字段匹配并提前中断，避免把所有文件内容拼接成超大字符串导致的性能问题。
-      const fields = [
-        gist.description || '',
-        gist.owner?.login || '',
-        gist.ai_summary || '',
-      ];
+      const fields = [gist.description || '', gist.owner?.login || '', gist.ai_summary || ''];
       const files = Object.values(gist.files || {});
-      return queryWords.every(word => {
-        if (fields.some(field => field.toLowerCase().includes(word))) return true;
-        return files.some(file =>
-          file.filename.toLowerCase().includes(word) ||
-          (file.language || '').toLowerCase().includes(word) ||
-          (file.type || '').toLowerCase().includes(word) ||
-          (file.content || '').toLowerCase().includes(word)
+      return queryWords.every((word) => {
+        if (fields.some((field) => field.toLowerCase().includes(word))) return true;
+        return files.some(
+          (file) =>
+            file.filename.toLowerCase().includes(word) ||
+            (file.language || '').toLowerCase().includes(word) ||
+            (file.type || '').toLowerCase().includes(word) ||
+            (file.content || '').toLowerCase().includes(word),
         );
       });
     });

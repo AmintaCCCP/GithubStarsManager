@@ -60,7 +60,8 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.useAppStore.mockImplementation((selector: (s: unknown) => unknown) =>
-      selector({ language: 'zh', githubToken: 'token' }));
+      selector({ language: 'zh', githubToken: 'token' }),
+    );
     Object.assign(mocks.actions, {
       isAnalyzing: false,
       isStarring: false,
@@ -83,7 +84,9 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
       </DialogProvider>,
     );
 
-    const starButton = screen.getByRole('button', { name: '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作' });
+    const starButton = screen.getByRole('button', {
+      name: '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作',
+    });
     expect(starButton).toBeDisabled();
     expect(starButton).not.toHaveAttribute('title');
 
@@ -156,7 +159,9 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
     await user.click(screen.getByRole('button', { name: '添加Star' }));
     const triageHeading = await screen.findByText('整理新收藏');
     expect(triageHeading).toBeInTheDocument();
-    const popoverContainer = triageHeading.closest('[data-radix-popper-content-wrapper]') as HTMLElement;
+    const popoverContainer = triageHeading.closest(
+      '[data-radix-popper-content-wrapper]',
+    ) as HTMLElement;
     expect(popoverContainer).toHaveTextContent('llm');
     expect(popoverContainer).toHaveTextContent('sdk');
 
@@ -227,9 +232,12 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
   it('closes the triage popover on keep-alive view deactivation and does not open it after view becomes inactive during pending star()', async () => {
     const user = userEvent.setup();
     let resolveStar: ((value: boolean) => void) | undefined;
-    mocks.actions.star.mockImplementationOnce(() => new Promise<boolean>((resolve) => {
-      resolveStar = resolve;
-    }));
+    mocks.actions.star.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveStar = resolve;
+        }),
+    );
 
     const repo = makeRepo({ archived: false, topics: ['llm'] });
     const { rerender } = render(
@@ -372,8 +380,12 @@ describe('SubscriptionRepoCard render isolation', () => {
       });
       expect(countCardRenders(cardARepo.id)).toBeGreaterThanOrEqual(1);
       expect(countCardRenders(cardBRepo.id)).toBe(0);
-      expect(screen.getAllByRole('button', { name: /subscriptionRepoCard\.unstar|取消Star/ })).toHaveLength(1);
-      expect(screen.getAllByRole('button', { name: /subscriptionRepoCard\.add-star|添加Star/ })).toHaveLength(1);
+      expect(
+        screen.getAllByRole('button', { name: /subscriptionRepoCard\.unstar|取消Star/ }),
+      ).toHaveLength(1);
+      expect(
+        screen.getAllByRole('button', { name: /subscriptionRepoCard\.add-star|添加Star/ }),
+      ).toHaveLength(1);
     } finally {
       actionsSpy.mockRestore();
       act(() => {

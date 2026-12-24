@@ -23,26 +23,26 @@ vi.mock('../../plugins/pluginRegistry', () => ({
   },
 }));
 
-const t = (key: string, params?: Record<string, unknown>) => (
-  params ? `${key}:${JSON.stringify(params)}` : key
-);
+const t = (key: string, params?: Record<string, unknown>) =>
+  params ? `${key}:${JSON.stringify(params)}` : key;
 
-const makePlugin = (overrides: Partial<InstalledPlugin> = {}): InstalledPlugin => ({
-  directoryName: 'com.example.demo',
-  enabled: false,
-  status: 'disabled',
-  grantedPermissions: ['storage'],
-  manifest: {
-    manifestVersion: 1,
-    id: 'com.example.demo',
-    name: 'Demo Plugin',
-    version: '1.0.0',
-    apiVersion: '1',
-    permissions: ['storage', 'network'],
-    contributes: {},
-  },
-  ...overrides,
-} as InstalledPlugin);
+const makePlugin = (overrides: Partial<InstalledPlugin> = {}): InstalledPlugin =>
+  ({
+    directoryName: 'com.example.demo',
+    enabled: false,
+    status: 'disabled',
+    grantedPermissions: ['storage'],
+    manifest: {
+      manifestVersion: 1,
+      id: 'com.example.demo',
+      name: 'Demo Plugin',
+      version: '1.0.0',
+      apiVersion: '1',
+      permissions: ['storage', 'network'],
+      contributes: {},
+    },
+    ...overrides,
+  }) as InstalledPlugin;
 
 describe('usePluginLifecycleActions', () => {
   beforeEach(() => {
@@ -55,7 +55,11 @@ describe('usePluginLifecycleActions', () => {
 
   it('enables a plugin after confirmation approval and resets busyPluginId', async () => {
     let resolveEnable!: (value: { success: true }) => void;
-    mocks.enable.mockReturnValue(new Promise((resolve) => { resolveEnable = resolve; }));
+    mocks.enable.mockReturnValue(
+      new Promise((resolve) => {
+        resolveEnable = resolve;
+      }),
+    );
 
     const plugin = makePlugin();
     const { result } = renderHook(() => usePluginLifecycleActions(t));
@@ -100,25 +104,37 @@ describe('usePluginLifecycleActions', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { result } = renderHook(() => usePluginLifecycleActions(t));
 
-    mocks.enable.mockResolvedValueOnce({ success: false, error: { code: 'ERR', message: 'enable failed' } });
+    mocks.enable.mockResolvedValueOnce({
+      success: false,
+      error: { code: 'ERR', message: 'enable failed' },
+    });
     await act(async () => {
       await result.current.enable(makePlugin());
     });
-    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.failed-to-enable-plugin', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'pluginSettingsPanel.failed-to-enable-plugin',
+      'error',
+    );
     expect(result.current.busyPluginId).toBeNull();
 
     mocks.enable.mockRejectedValueOnce(new Error('network boom'));
     await act(async () => {
       await result.current.enable(makePlugin());
     });
-    expect(mocks.toast).toHaveBeenLastCalledWith('pluginSettingsPanel.failed-to-enable-plugin', 'error');
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      'pluginSettingsPanel.failed-to-enable-plugin',
+      'error',
+    );
     expect(result.current.busyPluginId).toBeNull();
 
     mocks.enable.mockRejectedValueOnce('unknown');
     await act(async () => {
       await result.current.enable(makePlugin());
     });
-    expect(mocks.toast).toHaveBeenLastCalledWith('pluginSettingsPanel.failed-to-enable-plugin', 'error');
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      'pluginSettingsPanel.failed-to-enable-plugin',
+      'error',
+    );
     expect(result.current.busyPluginId).toBeNull();
     errorSpy.mockRestore();
   });
@@ -134,18 +150,27 @@ describe('usePluginLifecycleActions', () => {
     expect(mocks.toast).not.toHaveBeenCalled();
     expect(result.current.busyPluginId).toBeNull();
 
-    mocks.disable.mockResolvedValueOnce({ success: false, error: { code: 'ERR', message: 'disable failed' } });
+    mocks.disable.mockResolvedValueOnce({
+      success: false,
+      error: { code: 'ERR', message: 'disable failed' },
+    });
     await act(async () => {
       await result.current.disable('com.example.demo');
     });
-    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.failed-to-disable-plugin', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'pluginSettingsPanel.failed-to-disable-plugin',
+      'error',
+    );
     expect(result.current.busyPluginId).toBeNull();
 
     mocks.disable.mockRejectedValueOnce(new Error('disable crash'));
     await act(async () => {
       await result.current.disable('com.example.demo');
     });
-    expect(mocks.toast).toHaveBeenLastCalledWith('pluginSettingsPanel.failed-to-disable-plugin', 'error');
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      'pluginSettingsPanel.failed-to-disable-plugin',
+      'error',
+    );
     expect(result.current.busyPluginId).toBeNull();
     errorSpy.mockRestore();
   });
@@ -163,7 +188,11 @@ describe('usePluginLifecycleActions', () => {
 
   it('clears uninstallTarget before awaiting uninstall and handles keep-data, delete-data, and partial removal warning', async () => {
     let resolveUninstall!: (value: { success: true; dataRemoved?: boolean }) => void;
-    mocks.uninstall.mockReturnValueOnce(new Promise((resolve) => { resolveUninstall = resolve; }));
+    mocks.uninstall.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveUninstall = resolve;
+      }),
+    );
 
     const plugin = makePlugin();
     const { result } = renderHook(() => usePluginLifecycleActions(t));
@@ -185,7 +214,10 @@ describe('usePluginLifecycleActions', () => {
       await uninstallPromise;
     });
     expect(mocks.uninstall).toHaveBeenCalledWith('com.example.demo', false);
-    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.plugin-uninstalled-its-data-was-kept', 'success');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'pluginSettingsPanel.plugin-uninstalled-its-data-was-kept',
+      'success',
+    );
     expect(result.current.busyPluginId).toBeNull();
 
     // Remove data succeeded
@@ -197,7 +229,10 @@ describe('usePluginLifecycleActions', () => {
       await result.current.confirmUninstall(true);
     });
     expect(mocks.uninstall).toHaveBeenCalledWith('com.example.demo', true);
-    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.plugin-uninstalled-and-its-data-was-deleted', 'success');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'pluginSettingsPanel.plugin-uninstalled-and-its-data-was-deleted',
+      'success',
+    );
 
     // Partial data removal warning
     mocks.uninstall.mockResolvedValueOnce({ success: true, dataRemoved: false });
@@ -207,7 +242,10 @@ describe('usePluginLifecycleActions', () => {
     await act(async () => {
       await result.current.confirmUninstall(true);
     });
-    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.plugin-uninstalled-but-some-data-could-not-be-de', 'warning');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'pluginSettingsPanel.plugin-uninstalled-but-some-data-could-not-be-de',
+      'warning',
+    );
   });
 
   it('toasts user-facing error without leaking raw messages and resets busyPluginId when uninstall returns failure or throws', async () => {
@@ -215,14 +253,20 @@ describe('usePluginLifecycleActions', () => {
     const plugin = makePlugin();
     const { result } = renderHook(() => usePluginLifecycleActions(t));
 
-    mocks.uninstall.mockResolvedValueOnce({ success: false, error: { code: 'ERR', message: 'cannot remove' } });
+    mocks.uninstall.mockResolvedValueOnce({
+      success: false,
+      error: { code: 'ERR', message: 'cannot remove' },
+    });
     act(() => {
       result.current.setUninstallTarget(plugin);
     });
     await act(async () => {
       await result.current.confirmUninstall(false);
     });
-    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.plugin-uninstall-failed', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'pluginSettingsPanel.plugin-uninstall-failed',
+      'error',
+    );
     expect(result.current.busyPluginId).toBeNull();
 
     mocks.uninstall.mockRejectedValueOnce(new Error('fs error'));
@@ -232,7 +276,10 @@ describe('usePluginLifecycleActions', () => {
     await act(async () => {
       await result.current.confirmUninstall(true);
     });
-    expect(mocks.toast).toHaveBeenLastCalledWith('pluginSettingsPanel.plugin-uninstall-failed', 'error');
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      'pluginSettingsPanel.plugin-uninstall-failed',
+      'error',
+    );
     expect(result.current.busyPluginId).toBeNull();
     errorSpy.mockRestore();
   });

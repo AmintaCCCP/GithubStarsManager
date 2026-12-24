@@ -28,33 +28,34 @@ const streamFrom = (chunks: string[]): ReadableStream<Uint8Array> => {
 describe('consumeSseStream', () => {
   it('dispatches complete events and buffers lines split across chunks', async () => {
     const payloads: string[] = [];
-    await consumeSseStream(streamFrom([
-      'data: {"a":1}\n\ndata: {"b"',
-      ':2}\n\n',
-      'data: [DON',
-      'E]\n\n',
-    ]), (payload) => payloads.push(payload));
+    await consumeSseStream(
+      streamFrom(['data: {"a":1}\n\ndata: {"b"', ':2}\n\n', 'data: [DON', 'E]\n\n']),
+      (payload) => payloads.push(payload),
+    );
     expect(payloads).toEqual(['{"a":1}', '{"b":2}', '[DONE]']);
   });
 
   it('parses explicit event-stream bodies separated only by bare CR', async () => {
     const payloads: string[] = [];
-    await consumeSseStream(streamFrom([
-      'data: {"a":1}\r\rdata: {"b":2}\r\rdata: [DONE]\r',
-    ]), (payload) => payloads.push(payload));
+    await consumeSseStream(
+      streamFrom(['data: {"a":1}\r\rdata: {"b":2}\r\rdata: [DONE]\r']),
+      (payload) => payloads.push(payload),
+    );
     expect(payloads).toEqual(['{"a":1}', '{"b":2}', '[DONE]']);
   });
 
   it('handles CRLF separators and ignores event/comment lines', async () => {
     const payloads: string[] = [];
-    await consumeSseStream(streamFrom([
-      'event: delta\r\ndata: first\r\n\r\n: keep-alive\n\ndata: second\n\n',
-    ]), (payload) => payloads.push(payload));
+    await consumeSseStream(
+      streamFrom(['event: delta\r\ndata: first\r\n\r\n: keep-alive\n\ndata: second\n\n']),
+      (payload) => payloads.push(payload),
+    );
     expect(payloads).toEqual(['first', 'second']);
   });
 });
 
-describe('stream delta extractors', () => {  it('extracts OpenAI chat-completions deltas and stops at [DONE]', () => {
+describe('stream delta extractors', () => {
+  it('extracts OpenAI chat-completions deltas and stops at [DONE]', () => {
     expect(extractOpenAiChatDelta('{"choices":[{"delta":{"content":"Hello"}}]}')).toBe('Hello');
     expect(extractOpenAiChatDelta('{"choices":[{"delta":{}}]}')).toBe('');
     expect(extractOpenAiChatDelta('[DONE]')).toBe('');
@@ -62,20 +63,36 @@ describe('stream delta extractors', () => {  it('extracts OpenAI chat-completion
   });
 
   it('extracts OpenAI Responses output_text deltas only', () => {
-    expect(extractOpenAiResponsesDelta('{"type":"response.output_text.delta","delta":"Hi"}')).toBe('Hi');
+    expect(extractOpenAiResponsesDelta('{"type":"response.output_text.delta","delta":"Hi"}')).toBe(
+      'Hi',
+    );
     expect(extractOpenAiResponsesDelta('{"type":"response.completed","delta":"ignored"}')).toBe('');
     expect(extractOpenAiResponsesDelta('not json')).toBe('');
   });
 
   it('extracts Claude text_delta blocks only', () => {
-    expect(extractClaudeDelta('{"type":"content_block_delta","delta":{"type":"text_delta","text":"Bonjour"}}')).toBe('Bonjour');
-    expect(extractClaudeDelta('{"type":"content_block_start","delta":{"type":"text_delta","text":"x"}}')).toBe('');
-    expect(extractClaudeDelta('{"type":"content_block_delta","delta":{"type":"thinking_delta","text":"secret"}}')).toBe('');
+    expect(
+      extractClaudeDelta(
+        '{"type":"content_block_delta","delta":{"type":"text_delta","text":"Bonjour"}}',
+      ),
+    ).toBe('Bonjour');
+    expect(
+      extractClaudeDelta('{"type":"content_block_start","delta":{"type":"text_delta","text":"x"}}'),
+    ).toBe('');
+    expect(
+      extractClaudeDelta(
+        '{"type":"content_block_delta","delta":{"type":"thinking_delta","text":"secret"}}',
+      ),
+    ).toBe('');
     expect(extractClaudeDelta('not json')).toBe('');
   });
 
   it('extracts Gemini text parts while skipping thought parts', () => {
-    expect(extractGeminiDelta('{"candidates":[{"content":{"parts":[{"text":"Ciao"},{"thought":true,"text":"hidden"}]}}]}')).toBe('Ciao');
+    expect(
+      extractGeminiDelta(
+        '{"candidates":[{"content":{"parts":[{"text":"Ciao"},{"thought":true,"text":"hidden"}]}}]}',
+      ),
+    ).toBe('Ciao');
     expect(extractGeminiDelta('{"candidates":[]}')).toBe('');
     expect(extractGeminiDelta('not json')).toBe('');
   });
@@ -92,7 +109,6 @@ const baseConfig = (baseUrl: string): AIConfig => ({
 });
 
 describe('insecure endpoint guard', () => {
-
   it('refuses to send credentials over plain http to non-local endpoints', async () => {
     const service = new AIService(baseConfig('http://api.example.com/v1'), 'en');
     await expect(service.generateChatText({ system: 's', user: 'u' })).rejects.toThrow(/HTTPS/);
@@ -117,7 +133,9 @@ describe('insecure endpoint guard', () => {
 
     for (const endpoint of lanEndpoints) {
       const service = new AIService(baseConfig(endpoint), 'zh');
-      await expect(service.generateChatText({ system: 's', user: 'u' })).rejects.not.toThrow(/HTTPS/);
+      await expect(service.generateChatText({ system: 's', user: 'u' })).rejects.not.toThrow(
+        /HTTPS/,
+      );
     }
   });
 });
@@ -154,7 +172,11 @@ describe('redirect and sniff safety', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const full = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} });
+      const full = await service.generateChatTextStream({
+        system: 's',
+        user: 'u',
+        onChunk: () => {},
+      });
       // 未识别出有效 SSE 帧：整段原文走纯文本回退（含 data: 字样的说明文字）。
       expect(full).toBe('SSE 协议示例：\ndata: {"not":"a real frame"}');
     } finally {
@@ -171,12 +193,17 @@ describe('missing Content-Type sniffing', () => {
       ok: true,
       status: 200,
       headers: { get: () => null },
-      text: async () => 'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\ndata: {"choices":[{"delta":{"content":" there"}}]}\n\ndata: [DONE]\n\n',
+      text: async () =>
+        'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\ndata: {"choices":[{"delta":{"content":" there"}}]}\n\ndata: [DONE]\n\n',
     });
     vi.stubGlobal('fetch', fetchMock);
     try {
       const chunks: string[] = [];
-      const full = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: (delta) => chunks.push(delta) });
+      const full = await service.generateChatTextStream({
+        system: 's',
+        user: 'u',
+        onChunk: (delta) => chunks.push(delta),
+      });
       expect(full).toBe('Hi there');
       expect(chunks).toEqual(['Hi', ' there']);
     } finally {
@@ -190,12 +217,17 @@ describe('missing Content-Type sniffing', () => {
       ok: true,
       status: 200,
       headers: { get: () => null },
-      text: async () => 'data: {"choices":[{"delta":{"content":"A"}}]}\r\rdata: {"choices":[{"delta":{"content":"B"}}]}\r\rdata: [DONE]\r',
+      text: async () =>
+        'data: {"choices":[{"delta":{"content":"A"}}]}\r\rdata: {"choices":[{"delta":{"content":"B"}}]}\r\rdata: [DONE]\r',
     });
     vi.stubGlobal('fetch', fetchMock);
     try {
       const chunks: string[] = [];
-      const full = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: (delta) => chunks.push(delta) });
+      const full = await service.generateChatTextStream({
+        system: 's',
+        user: 'u',
+        onChunk: (delta) => chunks.push(delta),
+      });
       expect(full).toBe('AB');
       expect(chunks).toEqual(['A', 'B']);
     } finally {
@@ -214,7 +246,11 @@ describe('missing Content-Type sniffing', () => {
     vi.stubGlobal('fetch', fetchMock);
     try {
       const chunks: string[] = [];
-      const full = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: (delta) => chunks.push(delta) });
+      const full = await service.generateChatTextStream({
+        system: 's',
+        user: 'u',
+        onChunk: (delta) => chunks.push(delta),
+      });
       expect(full).toBe('plain answer');
       expect(chunks).toEqual(['plain answer']);
     } finally {
@@ -236,7 +272,8 @@ describe('requestTextStream gating', () => {
     };
     const service = new AIService(config, 'en');
 
-    await expect(service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} }))
-      .rejects.toBeInstanceOf(AIStreamUnsupportedError);
+    await expect(
+      service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} }),
+    ).rejects.toBeInstanceOf(AIStreamUnsupportedError);
   });
 });

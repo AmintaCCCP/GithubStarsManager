@@ -276,7 +276,10 @@ function probeWindowPaint({
         level: 'error',
         module: 'electron.window',
         message: 'Window wake failed',
-        data: { reason: state.reason, error: error instanceof Error ? error.message : String(error) },
+        data: {
+          reason: state.reason,
+          error: error instanceof Error ? error.message : String(error),
+        },
       });
     }
   };

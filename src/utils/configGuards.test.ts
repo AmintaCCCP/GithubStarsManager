@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToastOptions } from '../components/ui/Toast';
 import type { AIConfig, WebDAVConfig } from '../types';
-import { getAIConfigStatus, requireActiveAIConfig, requireActiveWebDAVConfig } from './configGuards';
+import {
+  getAIConfigStatus,
+  requireActiveAIConfig,
+  requireActiveWebDAVConfig,
+} from './configGuards';
 
 const mocks = vi.hoisted(() => ({
   navigateToSettingsTab: vi.fn(),

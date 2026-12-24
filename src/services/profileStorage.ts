@@ -15,7 +15,9 @@ export interface ProfileConflictEventDetail {
 export const notifyProfileConflict = (detail: ProfileConflictEventDetail): void => {
   if (typeof window === 'undefined') return;
   try {
-    window.dispatchEvent(new CustomEvent<ProfileConflictEventDetail>(PROFILE_CONFLICT_EVENT, { detail }));
+    window.dispatchEvent(
+      new CustomEvent<ProfileConflictEventDetail>(PROFILE_CONFLICT_EVENT, { detail }),
+    );
   } catch {
     // ignore
   }
@@ -172,9 +174,7 @@ const supportsRegistryLock = (): boolean =>
  * overwrite an entry another tab wrote after our optimistic read. Falls back to
  * the synchronous write where locks are unavailable (older engines, tests).
  */
-const mutateRegistry = (
-  mutate: (existing: ProfileEntry[]) => ProfileEntry[],
-): ProfileEntry[] => {
+const mutateRegistry = (mutate: (existing: ProfileEntry[]) => ProfileEntry[]): ProfileEntry[] => {
   const current = readProfiles();
   const optimistic = mutate(current);
   if (optimistic === current) return optimistic;
@@ -186,11 +186,13 @@ const mutateRegistry = (
 
   registryWriteChain = registryWriteChain
     .catch(() => undefined)
-    .then(() => navigator.locks.request(REGISTRY_LOCK_NAME, () => {
-      const fresh = readProfiles();
-      const next = mutate(fresh);
-      if (next !== fresh) writeProfilesRaw(next);
-    }))
+    .then(() =>
+      navigator.locks.request(REGISTRY_LOCK_NAME, () => {
+        const fresh = readProfiles();
+        const next = mutate(fresh);
+        if (next !== fresh) writeProfilesRaw(next);
+      }),
+    )
     .catch(() => undefined);
   return optimistic;
 };
@@ -311,7 +313,9 @@ export const normalizeWebdavTarget = (url: string, path: string): string => {
     return normalizedPath === '/' ? origin : `${origin}${normalizedPath}`;
   } catch {
     const fallbackBase = trimmedUrl.toLowerCase().replace(/\/+$/, '');
-    const fallbackPath = trimmedPath ? `/${trimmedPath}`.replace(/\/+/g, '/').replace(/\/+$/, '') : '';
+    const fallbackPath = trimmedPath
+      ? `/${trimmedPath}`.replace(/\/+/g, '/').replace(/\/+$/, '')
+      : '';
     return `${fallbackBase}${fallbackPath}`;
   }
 };
@@ -421,7 +425,10 @@ export const findConflictingVectorProfile = (
   const profiles = readProfiles();
   for (const profile of profiles) {
     if (profile.id === currentProfileId) continue;
-    if (profile.vectorWorkerUrl && normalizeVectorWorkerUrl(profile.vectorWorkerUrl) === normalized) {
+    if (
+      profile.vectorWorkerUrl &&
+      normalizeVectorWorkerUrl(profile.vectorWorkerUrl) === normalized
+    ) {
       return { id: profile.id, login: profile.login };
     }
   }
@@ -439,9 +446,7 @@ const COPYABLE_NESTED_FIELDS: Record<string, readonly string[]> = {
  * user, repositories, gists, releases, forks, categories, workspaces, etc.)
  * and nested credentials (proxyConfig.username/password, rpcDownloadConfig.secret).
  */
-export const pickCopyableSettings = (
-  source: Record<string, unknown>,
-): Record<string, unknown> => {
+export const pickCopyableSettings = (source: Record<string, unknown>): Record<string, unknown> => {
   const result: Record<string, unknown> = {};
   for (const key of COPYABLE_SETTINGS_KEYS) {
     if (COPYABLE_SETTINGS_SET.has(key) && source[key] !== undefined) {

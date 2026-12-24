@@ -1,9 +1,20 @@
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForkTimeline } from './ForkTimeline';
 import { ForkBatchSyncModal } from './ForkBatchSyncModal';
-import { FORK_SYNC_STATE_BATCH_SIZE, useForkTimelineActions } from '../features/forks/hooks/useForkTimelineActions';
+import {
+  FORK_SYNC_STATE_BATCH_SIZE,
+  useForkTimelineActions,
+} from '../features/forks/hooks/useForkTimelineActions';
 import { useAppStore } from '../store/useAppStore';
 import { GitHubApiService } from '../services/githubApi';
 import type { ForkRepo, ForkSyncCheckResult } from '../types';
@@ -112,12 +123,16 @@ describe('ForkTimeline owner filtering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeState = createStoreState();
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
     Object.assign(mockUseAppStore, {
       getState: vi.fn(() => storeState),
       setState: vi.fn((updater: unknown) => {
         if (typeof updater === 'function') {
-          Object.assign(storeState, (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState));
+          Object.assign(
+            storeState,
+            (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState),
+          );
         } else if (updater && typeof updater === 'object') {
           Object.assign(storeState, updater);
         }
@@ -129,25 +144,29 @@ describe('ForkTimeline owner filtering', () => {
     storeState.setUser = vi.fn((user: typeof storeState.user) => {
       storeState.user = user;
     });
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([
-        {
-          id: 10,
-          login: 'team-org',
-          avatar_url: 'https://github.com/team-org.png',
-          description: null,
-          html_url: 'https://github.com/team-org',
-        },
-      ]),
-      getUserForks: vi.fn().mockResolvedValue([personalFork, orgFork]),
-      getOrganizationForks: vi.fn().mockResolvedValue([orgFork]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
-      getRepositoryWorkflows: vi.fn().mockResolvedValue([]),
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork: vi.fn().mockResolvedValue({ hasUpdates: false, sourceUpdatedAt: null, mergeType: 'none' }),
-      triggerWorkflowRun: vi.fn().mockResolvedValue(undefined),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([
+          {
+            id: 10,
+            login: 'team-org',
+            avatar_url: 'https://github.com/team-org.png',
+            description: null,
+            html_url: 'https://github.com/team-org',
+          },
+        ]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork, orgFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([orgFork]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+        getRepositoryWorkflows: vi.fn().mockResolvedValue([]),
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork: vi
+          .fn()
+          .mockResolvedValue({ hasUpdates: false, sourceUpdatedAt: null, mergeType: 'none' }),
+        triggerWorkflowRun: vi.fn().mockResolvedValue(undefined),
+      } as unknown as GitHubApiService;
+    });
   });
 
   it('shows only personal-account forks by default', async () => {
@@ -203,13 +222,15 @@ describe('ForkTimeline owner filtering', () => {
       avatar_url: 'https://github.com/twdlight.png',
       email: null,
     });
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([renamedFork]),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser,
-      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([renamedFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser,
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+      } as unknown as GitHubApiService;
+    });
 
     const { rerender } = render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -223,7 +244,9 @@ describe('ForkTimeline owner filtering', () => {
     });
     await waitFor(() => {
       expect(getCurrentUser).toHaveBeenCalledOnce();
-      expect(storeState.setUser).toHaveBeenCalledWith(expect.objectContaining({ login: 'twdlight' }));
+      expect(storeState.setUser).toHaveBeenCalledWith(
+        expect.objectContaining({ login: 'twdlight' }),
+      );
     });
     rerender(<ForkTimeline />);
     expect(await screen.findByText('zsh-autocomplete')).toBeInTheDocument();
@@ -233,13 +256,15 @@ describe('ForkTimeline owner filtering', () => {
     const casedFork = createFork(1, 'Tamina', 'personal-fork');
     storeState.forks = [];
     const getCurrentUser = vi.fn();
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([casedFork, orgFork]),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser,
-      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([casedFork, orgFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser,
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -253,14 +278,19 @@ describe('ForkTimeline owner filtering', () => {
   });
 
   it('warns when organization owners cannot be loaded', async () => {
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockRejectedValue(new Error('missing scope')),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockRejectedValue(new Error('missing scope')),
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
 
     await waitFor(() => {
-      expect(toastMock).toHaveBeenCalledWith('组织列表加载失败，请检查 GitHub token 权限。', 'error');
+      expect(toastMock).toHaveBeenCalledWith(
+        '组织列表加载失败，请检查 GitHub token 权限。',
+        'error',
+      );
     });
   });
 
@@ -301,16 +331,20 @@ describe('ForkTimeline owner filtering', () => {
   it('preserves check_failed status instead of collapsing into unchecked when the sync-status request fails', async () => {
     storeState.forks = [personalFork];
     let rejectCheck: (error: Error) => void = () => undefined;
-    const checkForkSyncNeeded = vi.fn().mockReturnValue(new Promise((_, reject) => {
-      rejectCheck = reject;
-    }));
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([personalFork]),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-    } as unknown as GitHubApiService; });
+    const checkForkSyncNeeded = vi.fn().mockReturnValue(
+      new Promise((_, reject) => {
+        rejectCheck = reject;
+      }),
+    );
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -337,7 +371,9 @@ describe('ForkTimeline owner filtering', () => {
     const sidebar = screen.getByRole('complementary', { name: '复刻' });
     expect(within(sidebar).queryByText('上游仓库')).not.toBeInTheDocument();
     expect(within(sidebar).queryByText('upstream/fork-6')).not.toBeInTheDocument();
-    expect(within(sidebar).queryByRole('button', { name: '显示全部 8 个' })).not.toBeInTheDocument();
+    expect(
+      within(sidebar).queryByRole('button', { name: '显示全部 8 个' }),
+    ).not.toBeInTheDocument();
   });
 
   it('uses the filtered empty state and clears sync filters', async () => {
@@ -367,17 +403,20 @@ describe('ForkTimeline owner filtering', () => {
   });
 });
 
-
 describe('ForkTimeline async session and sync contracts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeState = createStoreState();
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
     Object.assign(mockUseAppStore, {
       getState: vi.fn(() => storeState),
       setState: vi.fn((updater: unknown) => {
         if (typeof updater === 'function') {
-          Object.assign(storeState, (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState));
+          Object.assign(
+            storeState,
+            (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState),
+          );
         } else if (updater && typeof updater === 'object') {
           Object.assign(storeState, updater);
         }
@@ -386,31 +425,39 @@ describe('ForkTimeline async session and sync contracts', () => {
     storeState.setForkIsRefreshing = vi.fn((refreshing: boolean) => {
       storeState.forkIsRefreshing = refreshing;
     });
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([personalFork]),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
-      getRepositoryWorkflows: vi.fn().mockResolvedValue([]),
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork: vi.fn().mockResolvedValue({ hasUpdates: true, sourceUpdatedAt: '2026-02-01T00:00:00.000Z', mergeType: 'fast-forward' }),
-      triggerWorkflowRun: vi.fn().mockResolvedValue(undefined),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+        getRepositoryWorkflows: vi.fn().mockResolvedValue([]),
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork: vi.fn().mockResolvedValue({
+          hasUpdates: true,
+          sourceUpdatedAt: '2026-02-01T00:00:00.000Z',
+          mergeType: 'fast-forward',
+        }),
+        triggerWorkflowRun: vi.fn().mockResolvedValue(undefined),
+      } as unknown as GitHubApiService;
+    });
   });
 
   it('does not write an old refresh response after logout and same-credential login', async () => {
     storeState.forks = [];
     let resolveForks: (forks: ForkRepo[]) => void = () => undefined;
-    const pendingForks = new Promise<ForkRepo[]>(resolve => {
+    const pendingForks = new Promise<ForkRepo[]>((resolve) => {
       resolveForks = resolve;
     });
     const getUserForks = vi.fn().mockReturnValue(pendingForks);
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks,
-      getOrganizationForks: vi.fn(),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks,
+        getOrganizationForks: vi.fn(),
+      } as unknown as GitHubApiService;
+    });
 
     const { rerender } = render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -432,13 +479,15 @@ describe('ForkTimeline async session and sync contracts', () => {
 
   it('closes the upstream-sync modal and reports a localized error when branches cannot load', async () => {
     const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind'));
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([personalFork]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getBranches: vi.fn().mockRejectedValue(new Error('network unavailable')),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getBranches: vi.fn().mockRejectedValue(new Error('network unavailable')),
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(await screen.findByRole('button', { name: '刷新' }));
@@ -452,14 +501,20 @@ describe('ForkTimeline async session and sync contracts', () => {
 
   it('persists synced upstream time and read state to avoid re-reporting the same update', async () => {
     const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind'));
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([personalFork]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork: vi.fn().mockResolvedValue({ hasUpdates: true, sourceUpdatedAt: '2026-02-01T00:00:00.000Z', mergeType: 'fast-forward' }),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork: vi.fn().mockResolvedValue({
+          hasUpdates: true,
+          sourceUpdatedAt: '2026-02-01T00:00:00.000Z',
+          mergeType: 'fast-forward',
+        }),
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(await screen.findByRole('button', { name: '刷新' }));
@@ -468,7 +523,7 @@ describe('ForkTimeline async session and sync contracts', () => {
     fireEvent.click(screen.getByRole('button', { name: '确认同步' }));
 
     await waitFor(() => {
-      expect(storeState.forks.find(fork => fork.id === personalFork.id)).toMatchObject({
+      expect(storeState.forks.find((fork) => fork.id === personalFork.id)).toMatchObject({
         upstream_updated_at: '2026-02-01T00:00:00.000Z',
         has_unread: false,
       });
@@ -477,29 +532,34 @@ describe('ForkTimeline async session and sync contracts', () => {
   });
 });
 
-
 describe('ForkTimeline branch request ordering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeState = createStoreState();
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
     Object.assign(mockUseAppStore, {
       getState: vi.fn(() => storeState),
       setState: vi.fn((updater: unknown) => {
         if (typeof updater === 'function') {
-          Object.assign(storeState, (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState));
+          Object.assign(
+            storeState,
+            (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState),
+          );
         } else if (updater && typeof updater === 'object') {
           Object.assign(storeState, updater);
         }
       }),
     });
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([personalFork]),
-      getOrganizationForks: vi.fn().mockResolvedValue([orgFork]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([orgFork]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+      } as unknown as GitHubApiService;
+    });
   });
 
   it('ignores an earlier branch-load failure after a later fork request owns the modal', async () => {
@@ -509,18 +569,21 @@ describe('ForkTimeline branch request ordering', () => {
       rejectFirstRequest = reject;
     });
     const secondRequest = new Promise<string[]>(() => undefined);
-    const getBranches = vi.fn()
+    const getBranches = vi
+      .fn()
       .mockReturnValueOnce(firstRequest)
       .mockReturnValueOnce(secondRequest);
     const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind'));
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([personalFork]),
-      getOrganizationForks: vi.fn().mockResolvedValue([orgFork]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getBranches,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([orgFork]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getBranches,
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(await screen.findByRole('button', { name: '刷新' }));
@@ -559,12 +622,16 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
   beforeEach(() => {
     vi.clearAllMocks();
     storeState = createStoreState();
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
     Object.assign(mockUseAppStore, {
       getState: vi.fn(() => storeState),
       setState: vi.fn((updater: unknown) => {
         if (typeof updater === 'function') {
-          Object.assign(storeState, (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState));
+          Object.assign(
+            storeState,
+            (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState),
+          );
         } else if (updater && typeof updater === 'object') {
           Object.assign(storeState, updater);
         }
@@ -592,17 +659,19 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
       return makeSyncResult('check_failed', { compareUrl: undefined, errorReason: 'HTTP 403' });
     });
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(forks),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getRepositoryWorkflows: vi.fn().mockResolvedValue([]),
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork: vi.fn(),
-      triggerWorkflowRun: vi.fn(),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(forks),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getRepositoryWorkflows: vi.fn().mockResolvedValue([]),
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork: vi.fn(),
+        triggerWorkflowRun: vi.fn(),
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -643,15 +712,21 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
       }),
     );
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([riskyFork]),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork: vi.fn().mockResolvedValue({ hasUpdates: true, sourceUpdatedAt: '2026-02-01T00:00:00Z', mergeType: 'merge' }),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([riskyFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork: vi.fn().mockResolvedValue({
+          hasUpdates: true,
+          sourceUpdatedAt: '2026-02-01T00:00:00Z',
+          mergeType: 'merge',
+        }),
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -660,8 +735,12 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
     fireEvent.click(await screen.findByRole('button', { name: '更新分支' }));
     const dialog = await screen.findByRole('dialog');
 
-    expect(within(dialog).getByText('此复刻已与上游分叉，直接合并上游可能会产生冲突。')).toBeInTheDocument();
-    expect(within(dialog).getByText('上游差异共涉及 12 个文件（其中删除 10 个）。')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('此复刻已与上游分叉，直接合并上游可能会产生冲突。'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('上游差异共涉及 12 个文件（其中删除 10 个）。'),
+    ).toBeInTheDocument();
     expect(within(dialog).getByText(/高删除风险/)).toBeInTheDocument();
     expect(within(dialog).getByText(/工作流/)).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '在 GitHub 对比变更' })).toHaveAttribute(
@@ -696,28 +775,39 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
       return makeSyncResult('diverged', { behindBy: 2, aheadBy: 1 });
     });
 
-    let resolveFirstSync: (val: { hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType: string }) => void = () => undefined;
+    let resolveFirstSync: (val: {
+      hasUpdates: boolean;
+      sourceUpdatedAt: string | null;
+      mergeType: string;
+    }) => void = () => undefined;
     const syncFork = vi.fn().mockImplementation(
-      (_owner: string, repo: string, _branch: string, signal?: AbortSignal) => new Promise((resolve, reject) => {
-        if (repo === 'clean-a') {
-          resolveFirstSync = resolve;
-          return;
-        }
-        signal?.addEventListener('abort', () => {
-          reject(new DOMException('Aborted', 'AbortError'));
-        }, { once: true });
-      }),
+      (_owner: string, repo: string, _branch: string, signal?: AbortSignal) =>
+        new Promise((resolve, reject) => {
+          if (repo === 'clean-a') {
+            resolveFirstSync = resolve;
+            return;
+          }
+          signal?.addEventListener(
+            'abort',
+            () => {
+              reject(new DOMException('Aborted', 'AbortError'));
+            },
+            { once: true },
+          );
+        }),
     );
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(forks),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(forks),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork,
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -734,7 +824,9 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
     // Clean forks are pre-selected; risky fork is unchecked by default
     expect(within(dialog).getByRole('checkbox', { name: 'tamina/clean-a' })).toBeChecked();
     expect(within(dialog).getByRole('checkbox', { name: 'tamina/clean-b' })).toBeChecked();
-    expect(within(dialog).getByRole('checkbox', { name: 'tamina/risky-deletion' })).not.toBeChecked();
+    expect(
+      within(dialog).getByRole('checkbox', { name: 'tamina/risky-deletion' }),
+    ).not.toBeChecked();
 
     // Start batch sync of the 2 selected clean forks
     fireEvent.click(within(dialog).getByRole('button', { name: '同步已选 (2)' }));
@@ -746,7 +838,11 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
     // Cancel remaining while first fork is still syncing
     fireEvent.click(within(dialog).getByRole('button', { name: '取消剩余任务' }));
 
-    resolveFirstSync({ hasUpdates: true, sourceUpdatedAt: '2026-02-02T00:00:00Z', mergeType: 'fast-forward' });
+    resolveFirstSync({
+      hasUpdates: true,
+      sourceUpdatedAt: '2026-02-02T00:00:00Z',
+      mergeType: 'fast-forward',
+    });
 
     await waitFor(() => {
       expect(within(dialog).getByText('已更新 1')).toBeInTheDocument();
@@ -838,26 +934,37 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
     const forks = [safeFork, divergedFork];
     storeState.forks = forks;
 
-    const checkForkSyncNeeded = vi.fn().mockImplementation(async (_owner: string, repo: string) => (
-      repo === 'safe-behind'
-        ? makeSyncResult('behind', { behindBy: 2, aheadBy: 0 })
-        : makeSyncResult('diverged', { behindBy: 2, aheadBy: 1 })
-    ));
+    const checkForkSyncNeeded = vi
+      .fn()
+      .mockImplementation(async (_owner: string, repo: string) =>
+        repo === 'safe-behind'
+          ? makeSyncResult('behind', { behindBy: 2, aheadBy: 0 })
+          : makeSyncResult('diverged', { behindBy: 2, aheadBy: 1 }),
+      );
 
-    let resolveSync!: (val: { hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType: string }) => void;
+    let resolveSync!: (val: {
+      hasUpdates: boolean;
+      sourceUpdatedAt: string | null;
+      mergeType: string;
+    }) => void;
     const syncFork = vi.fn().mockImplementation(
-      () => new Promise((resolve) => { resolveSync = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          resolveSync = resolve;
+        }),
     );
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(forks),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(forks),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork,
+      } as unknown as GitHubApiService;
+    });
 
     const { result } = renderHook(() => useForkTimelineActions());
     await act(async () => {
@@ -875,7 +982,11 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
     await waitFor(() => expect(syncFork).toHaveBeenCalledTimes(1));
     expect(syncFork).toHaveBeenCalledWith('tamina', 'safe-behind', 'main', expect.any(AbortSignal));
 
-    resolveSync({ hasUpdates: true, sourceUpdatedAt: '2026-02-02T00:00:00Z', mergeType: 'fast-forward' });
+    resolveSync({
+      hasUpdates: true,
+      sourceUpdatedAt: '2026-02-02T00:00:00Z',
+      mergeType: 'fast-forward',
+    });
     await act(async () => {
       await Promise.all([firstRun, secondRun]);
     });
@@ -895,12 +1006,16 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeState = createStoreState();
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
     Object.assign(mockUseAppStore, {
       getState: vi.fn(() => storeState),
       setState: vi.fn((updater: unknown) => {
         if (typeof updater === 'function') {
-          Object.assign(storeState, (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState));
+          Object.assign(
+            storeState,
+            (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState),
+          );
         } else if (updater && typeof updater === 'object') {
           Object.assign(storeState, updater);
         }
@@ -928,7 +1043,7 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     const checkForkSyncNeeded = vi.fn(async (_owner: string, repo: string) => {
       inFlight += 1;
       peakInFlight = Math.max(peakInFlight, inFlight);
-      await new Promise<void>(resolve => {
+      await new Promise<void>((resolve) => {
         pendingResolvers.push(resolve);
       });
       inFlight -= 1;
@@ -938,13 +1053,15 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
       });
     });
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(forks),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(forks),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -960,7 +1077,7 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
       if (next) {
         next();
       }
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
 
     await waitFor(() => {
@@ -990,13 +1107,15 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
       }),
     );
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([refreshedWithoutParent]),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([refreshedWithoutParent]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -1028,13 +1147,15 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
       }),
     );
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(forks),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(forks),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+      } as unknown as GitHubApiService;
+    });
 
     render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -1047,7 +1168,9 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     const maxExpectedCalls = Math.ceil(forkCount / 10) + 1;
     expect(setStateMock.mock.calls.length).toBeLessThanOrEqual(maxExpectedCalls);
     expect(storeState.forks).toHaveLength(forkCount);
-    expect(storeState.forks.every(fork => fork.parent?.full_name === `upstream/${fork.name}`)).toBe(true);
+    expect(
+      storeState.forks.every((fork) => fork.parent?.full_name === `upstream/${fork.name}`),
+    ).toBe(true);
   });
 
   it('aborts pending checks and writes no stale results when auth session changes mid-refresh', async () => {
@@ -1059,24 +1182,34 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     const observedSignals: AbortSignal[] = [];
     const resolvers: Array<() => void> = [];
 
-    const checkForkSyncNeeded = vi.fn(async (_owner: string, repo: string, _branch: string, _parent?: string, signal?: AbortSignal) => {
-      if (signal) observedSignals.push(signal);
-      await new Promise<void>(resolve => {
-        resolvers.push(resolve);
-      });
-      return makeSyncResult('behind', {
-        parentFullName: `upstream/${repo}`,
-        parentHtmlUrl: `https://github.com/upstream/${repo}`,
-      });
-    });
+    const checkForkSyncNeeded = vi.fn(
+      async (
+        _owner: string,
+        repo: string,
+        _branch: string,
+        _parent?: string,
+        signal?: AbortSignal,
+      ) => {
+        if (signal) observedSignals.push(signal);
+        await new Promise<void>((resolve) => {
+          resolvers.push(resolve);
+        });
+        return makeSyncResult('behind', {
+          parentFullName: `upstream/${repo}`,
+          parentHtmlUrl: `https://github.com/upstream/${repo}`,
+        });
+      },
+    );
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(forks),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(forks),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+      } as unknown as GitHubApiService;
+    });
 
     const { rerender } = render(<ForkTimeline />);
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
@@ -1084,7 +1217,7 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     await waitFor(() => {
       expect(observedSignals.length).toBe(5);
     });
-    expect(observedSignals.every(signal => !signal.aborted)).toBe(true);
+    expect(observedSignals.every((signal) => !signal.aborted)).toBe(true);
 
     // Sign out mid-refresh
     const setStateMock = useAppStore.setState as ReturnType<typeof vi.fn>;
@@ -1093,13 +1226,13 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     storeState.user = { ...storeState.user, id: 0, login: 'signed-out' };
     rerender(<ForkTimeline />);
 
-    expect(observedSignals.every(signal => signal.aborted)).toBe(true);
+    expect(observedSignals.every((signal) => signal.aborted)).toBe(true);
 
     // Resolve all previously pending promises — stale results must be ignored
     while (resolvers.length > 0) {
       resolvers.shift()?.();
     }
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(checkForkSyncNeeded).toHaveBeenCalledTimes(5);
     expect(setStateMock.mock.calls.length).toBe(callsBeforeLogout);
@@ -1116,30 +1249,40 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     const firstSignals: AbortSignal[] = [];
     const firstResolvers: Array<() => void> = [];
 
-    const checkForkSyncNeeded = vi.fn(async (owner: string, repo: string, _branch: string, _parent?: string, signal?: AbortSignal) => {
-      if (owner === 'tamina') {
-        if (signal) firstSignals.push(signal);
-        await new Promise<void>(resolve => {
-          firstResolvers.push(resolve);
-        });
-        return makeSyncResult('behind', {
+    const checkForkSyncNeeded = vi.fn(
+      async (
+        owner: string,
+        repo: string,
+        _branch: string,
+        _parent?: string,
+        signal?: AbortSignal,
+      ) => {
+        if (owner === 'tamina') {
+          if (signal) firstSignals.push(signal);
+          await new Promise<void>((resolve) => {
+            firstResolvers.push(resolve);
+          });
+          return makeSyncResult('behind', {
+            parentFullName: `upstream/${repo}`,
+            parentHtmlUrl: `https://github.com/upstream/${repo}`,
+          });
+        }
+        return makeSyncResult('identical', {
           parentFullName: `upstream/${repo}`,
           parentHtmlUrl: `https://github.com/upstream/${repo}`,
         });
-      }
-      return makeSyncResult('identical', {
-        parentFullName: `upstream/${repo}`,
-        parentHtmlUrl: `https://github.com/upstream/${repo}`,
-      });
-    });
+      },
+    );
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(personalForks),
-      getOrganizationForks: vi.fn().mockResolvedValue(orgForks),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(personalForks),
+        getOrganizationForks: vi.fn().mockResolvedValue(orgForks),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+      } as unknown as GitHubApiService;
+    });
 
     const { result } = renderHook(() => useForkTimelineActions());
 
@@ -1148,12 +1291,12 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     await waitFor(() => {
       expect(firstSignals.length).toBe(5);
     });
-    expect(firstSignals.every(signal => !signal.aborted)).toBe(true);
+    expect(firstSignals.every((signal) => !signal.aborted)).toBe(true);
 
     // Start a second refresh while the first refresh's sync checks are still in flight
     const secondRefresh = result.current.loadForksForOwner('team-org');
 
-    expect(firstSignals.every(signal => signal.aborted)).toBe(true);
+    expect(firstSignals.every((signal) => signal.aborted)).toBe(true);
 
     // Resolve the aborted first refresh's in-flight promises
     while (firstResolvers.length > 0) {
@@ -1164,14 +1307,14 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
 
     // Personal forks from the superseded refresh must not have received stale parent patches
     const patchedPersonalForks = storeState.forks.filter(
-      fork => fork.owner.login === 'tamina' && fork.parent !== undefined,
+      (fork) => fork.owner.login === 'tamina' && fork.parent !== undefined,
     );
     expect(patchedPersonalForks).toHaveLength(0);
     // The 3 remaining queued personal forks must never have started
-    const personalChecks = checkForkSyncNeeded.mock.calls.filter(call => call[0] === 'tamina');
+    const personalChecks = checkForkSyncNeeded.mock.calls.filter((call) => call[0] === 'tamina');
     expect(personalChecks).toHaveLength(5);
     // The second refresh completed and patched the org fork
-    const orgForkInStore = storeState.forks.find(fork => fork.id === 101);
+    const orgForkInStore = storeState.forks.find((fork) => fork.id === 101);
     expect(orgForkInStore?.parent?.full_name).toBe('upstream/o-fork-1');
   });
 });
@@ -1180,12 +1323,16 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeState = createStoreState();
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
     Object.assign(mockUseAppStore, {
       getState: vi.fn(() => storeState),
       setState: vi.fn((updater: unknown) => {
         if (typeof updater === 'function') {
-          storeState = { ...storeState, ...(updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState) };
+          storeState = {
+            ...storeState,
+            ...(updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState),
+          };
         } else if (updater && typeof updater === 'object') {
           storeState = { ...storeState, ...(updater as Partial<typeof storeState>) };
         }
@@ -1194,13 +1341,15 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
   });
 
   it('renders TimelineCardSkeletonList while forkIsRefreshing is true and paginatedForks is empty', async () => {
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue([]),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded: vi.fn(),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded: vi.fn(),
+      } as unknown as GitHubApiService;
+    });
 
     storeState = createStoreState({ forks: [], forkIsRefreshing: true });
     const { container, rerender } = render(<ForkTimeline />);
@@ -1221,13 +1370,20 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
 
   it('renders TimelineCardSkeletonList while organizations are loading and keeps cached forks visible during refresh', async () => {
     let resolveOrgs!: (orgs: unknown[]) => void;
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn(() => new Promise(resolve => { resolveOrgs = resolve; })),
-      getUserForks: vi.fn().mockResolvedValue([]),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded: vi.fn(),
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn(
+          () =>
+            new Promise((resolve) => {
+              resolveOrgs = resolve;
+            }),
+        ),
+        getUserForks: vi.fn().mockResolvedValue([]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded: vi.fn(),
+      } as unknown as GitHubApiService;
+    });
 
     storeState = createStoreState({ forks: [], forkIsRefreshing: false });
     const { container, rerender } = render(<ForkTimeline />);
@@ -1255,10 +1411,14 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
   it('runs runSafeBatchSync with bounded concurrency (<= 3), >= 2.5x speedup, per-item error isolation, and batched store flushes', async () => {
     const LATENCY_MS = 20;
     const ITEM_COUNT = 30;
-    const forks = Array.from({ length: ITEM_COUNT }, (_, i) => createFork(100 + i, 'tamina', `batch-fork-${i + 1}`));
+    const forks = Array.from({ length: ITEM_COUNT }, (_, i) =>
+      createFork(100 + i, 'tamina', `batch-fork-${i + 1}`),
+    );
     storeState = createStoreState({ forks });
 
-    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind', { behindBy: 2, aheadBy: 0 }));
+    const checkForkSyncNeeded = vi
+      .fn()
+      .mockResolvedValue(makeSyncResult('behind', { behindBy: 2, aheadBy: 0 }));
 
     let inFlight = 0;
     let peakInFlight = 0;
@@ -1269,21 +1429,27 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
         await new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
         if (repo === 'batch-fork-4') throw new Error('MERGE_CONFLICT');
         if (repo === 'batch-fork-11') throw new Error('GitHub API error: 500');
-        return { hasUpdates: true, sourceUpdatedAt: '2026-02-10T00:00:00Z', mergeType: 'fast-forward' };
+        return {
+          hasUpdates: true,
+          sourceUpdatedAt: '2026-02-10T00:00:00Z',
+          mergeType: 'fast-forward',
+        };
       } finally {
         inFlight -= 1;
       }
     });
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(forks),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(forks),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork,
+      } as unknown as GitHubApiService;
+    });
 
     const { result } = renderHook(() => useForkTimelineActions());
     await act(async () => {
@@ -1295,7 +1461,7 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
 
     const start = performance.now();
     await act(async () => {
-      await result.current.runSafeBatchSync(forks.map(f => f.id));
+      await result.current.runSafeBatchSync(forks.map((f) => f.id));
     });
     const elapsedMs = performance.now() - start;
     const serialBaselineMs = ITEM_COUNT * LATENCY_MS;
@@ -1305,47 +1471,74 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
     expect(elapsedMs).toBeLessThan(serialBaselineMs / 2.5);
 
     // 30 items with FORK_SYNC_STATE_BATCH_SIZE=10 -> 3 batched flushes (instead of 28 per-item writes)
-    expect(setStateSpy.mock.calls.length).toBeLessThanOrEqual(Math.ceil(ITEM_COUNT / FORK_SYNC_STATE_BATCH_SIZE));
+    expect(setStateSpy.mock.calls.length).toBeLessThanOrEqual(
+      Math.ceil(ITEM_COUNT / FORK_SYNC_STATE_BATCH_SIZE),
+    );
     expect(setStateSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
 
     // Per-item error classification preserved
-    const byName = new Map(result.current.batchSyncState.items.map(item => [item.fullName, item]));
-    expect(byName.get('tamina/batch-fork-4')).toMatchObject({ status: 'conflict', error: 'MERGE_CONFLICT' });
-    expect(byName.get('tamina/batch-fork-11')).toMatchObject({ status: 'failed', error: 'GitHub API error: 500' });
-    expect(result.current.batchSyncState.items.filter(item => item.status === 'updated')).toHaveLength(ITEM_COUNT - 2);
+    const byName = new Map(
+      result.current.batchSyncState.items.map((item) => [item.fullName, item]),
+    );
+    expect(byName.get('tamina/batch-fork-4')).toMatchObject({
+      status: 'conflict',
+      error: 'MERGE_CONFLICT',
+    });
+    expect(byName.get('tamina/batch-fork-11')).toMatchObject({
+      status: 'failed',
+      error: 'GitHub API error: 500',
+    });
+    expect(
+      result.current.batchSyncState.items.filter((item) => item.status === 'updated'),
+    ).toHaveLength(ITEM_COUNT - 2);
     expect(storeState.readForks.size).toBe(ITEM_COUNT - 2);
   });
 
   it('aborts in-flight runSafeBatchSync requests via AbortSignal on cancel and stops dispatching queued forks', async () => {
-    const forks = Array.from({ length: 5 }, (_, i) => createFork(200 + i, 'tamina', `cancel-fork-${i + 1}`));
+    const forks = Array.from({ length: 5 }, (_, i) =>
+      createFork(200 + i, 'tamina', `cancel-fork-${i + 1}`),
+    );
     storeState = createStoreState({ forks });
 
-    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind', { behindBy: 1, aheadBy: 0 }));
+    const checkForkSyncNeeded = vi
+      .fn()
+      .mockResolvedValue(makeSyncResult('behind', { behindBy: 1, aheadBy: 0 }));
     const signals: Array<AbortSignal | undefined> = [];
-    let resolveFirst!: (val: { hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType: string }) => void;
+    let resolveFirst!: (val: {
+      hasUpdates: boolean;
+      sourceUpdatedAt: string | null;
+      mergeType: string;
+    }) => void;
 
     const syncFork = vi.fn().mockImplementation(
-      (_owner: string, repo: string, _branch: string, signal?: AbortSignal) => new Promise((resolve, reject) => {
-        signals.push(signal);
-        if (repo === 'cancel-fork-1') {
-          resolveFirst = resolve;
-          return;
-        }
-        signal?.addEventListener('abort', () => {
-          reject(new DOMException('Aborted', 'AbortError'));
-        }, { once: true });
-      }),
+      (_owner: string, repo: string, _branch: string, signal?: AbortSignal) =>
+        new Promise((resolve, reject) => {
+          signals.push(signal);
+          if (repo === 'cancel-fork-1') {
+            resolveFirst = resolve;
+            return;
+          }
+          signal?.addEventListener(
+            'abort',
+            () => {
+              reject(new DOMException('Aborted', 'AbortError'));
+            },
+            { once: true },
+          );
+        }),
     );
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(forks),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(forks),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork,
+      } as unknown as GitHubApiService;
+    });
 
     const { result } = renderHook(() => useForkTimelineActions());
     await act(async () => {
@@ -1354,7 +1547,7 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
 
     let runPromise!: Promise<void>;
     act(() => {
-      runPromise = result.current.runSafeBatchSync(forks.map(f => f.id));
+      runPromise = result.current.runSafeBatchSync(forks.map((f) => f.id));
     });
 
     // Only 3 forks dispatched initially (concurrency cap)
@@ -1363,9 +1556,13 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
     act(() => {
       result.current.cancelSafeBatchSync();
     });
-    expect(signals.every(signal => signal?.aborted)).toBe(true);
+    expect(signals.every((signal) => signal?.aborted)).toBe(true);
 
-    resolveFirst({ hasUpdates: true, sourceUpdatedAt: '2026-02-10T00:00:00Z', mergeType: 'fast-forward' });
+    resolveFirst({
+      hasUpdates: true,
+      sourceUpdatedAt: '2026-02-10T00:00:00Z',
+      mergeType: 'fast-forward',
+    });
     await act(async () => {
       await runPromise;
     });
@@ -1373,50 +1570,70 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
     // Queued forks #4 and #5 were never dispatched
     expect(syncFork).toHaveBeenCalledTimes(3);
     expect(result.current.batchSyncState.isCancelled).toBe(true);
-    expect(result.current.batchSyncState.items.filter(item => item.status === 'updated')).toHaveLength(1);
-    expect(result.current.batchSyncState.items.filter(item => item.status === 'cancelled')).toHaveLength(4);
+    expect(
+      result.current.batchSyncState.items.filter((item) => item.status === 'updated'),
+    ).toHaveLength(1);
+    expect(
+      result.current.batchSyncState.items.filter((item) => item.status === 'cancelled'),
+    ).toHaveLength(4);
     expect(storeState.readForks.has(200)).toBe(true);
     expect(storeState.readForks.size).toBe(1);
   });
 
   it('cancels runSafeBatchSync when an external AbortError fires (e.g. rate-limit wait cancelled) and stops dispatching queued forks', async () => {
-    const forks = Array.from({ length: 6 }, (_, i) => createFork(300 + i, 'tamina', `rl-cancel-fork-${i + 1}`));
+    const forks = Array.from({ length: 6 }, (_, i) =>
+      createFork(300 + i, 'tamina', `rl-cancel-fork-${i + 1}`),
+    );
     storeState = createStoreState({ forks });
 
-    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind', { behindBy: 1, aheadBy: 0 }));
+    const checkForkSyncNeeded = vi
+      .fn()
+      .mockResolvedValue(makeSyncResult('behind', { behindBy: 1, aheadBy: 0 }));
     const signals: Array<AbortSignal | undefined> = [];
 
-    const syncFork = vi.fn().mockImplementation(
-      async (_owner: string, repo: string, _branch: string, signal?: AbortSignal) => {
-        signals.push(signal);
-        if (repo === 'rl-cancel-fork-1') {
-          return { hasUpdates: true, sourceUpdatedAt: '2026-02-10T00:00:00Z', mergeType: 'fast-forward' };
-        }
-        if (repo === 'rl-cancel-fork-2') {
-          const abortErr = new Error('Aborted');
-          abortErr.name = 'AbortError';
-          throw abortErr;
-        }
-        await new Promise<void>((_resolve, reject) => {
-          signal?.addEventListener('abort', () => {
+    const syncFork = vi
+      .fn()
+      .mockImplementation(
+        async (_owner: string, repo: string, _branch: string, signal?: AbortSignal) => {
+          signals.push(signal);
+          if (repo === 'rl-cancel-fork-1') {
+            return {
+              hasUpdates: true,
+              sourceUpdatedAt: '2026-02-10T00:00:00Z',
+              mergeType: 'fast-forward',
+            };
+          }
+          if (repo === 'rl-cancel-fork-2') {
             const abortErr = new Error('Aborted');
             abortErr.name = 'AbortError';
-            reject(abortErr);
-          }, { once: true });
-        });
-        return { hasUpdates: false, sourceUpdatedAt: null, mergeType: 'none' };
-      },
-    );
+            throw abortErr;
+          }
+          await new Promise<void>((_resolve, reject) => {
+            signal?.addEventListener(
+              'abort',
+              () => {
+                const abortErr = new Error('Aborted');
+                abortErr.name = 'AbortError';
+                reject(abortErr);
+              },
+              { once: true },
+            );
+          });
+          return { hasUpdates: false, sourceUpdatedAt: null, mergeType: 'none' };
+        },
+      );
 
-    MockGitHubApiService.mockImplementation(function () { return {
-      getUserOrganizations: vi.fn().mockResolvedValue([]),
-      getUserForks: vi.fn().mockResolvedValue(forks),
-      getOrganizationForks: vi.fn().mockResolvedValue([]),
-      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded,
-      getBranches: vi.fn().mockResolvedValue(['main']),
-      syncFork,
-    } as unknown as GitHubApiService; });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue(forks),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded,
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork,
+      } as unknown as GitHubApiService;
+    });
 
     const { result } = renderHook(() => useForkTimelineActions());
     await act(async () => {
@@ -1424,14 +1641,18 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
     });
 
     await act(async () => {
-      await result.current.runSafeBatchSync(forks.map(f => f.id));
+      await result.current.runSafeBatchSync(forks.map((f) => f.id));
     });
 
     expect(syncFork).toHaveBeenCalledTimes(3);
-    expect(signals.every(signal => signal?.aborted)).toBe(true);
+    expect(signals.every((signal) => signal?.aborted)).toBe(true);
     expect(result.current.batchSyncState.isCancelled).toBe(true);
-    expect(result.current.batchSyncState.items.filter(item => item.status === 'updated')).toHaveLength(1);
-    expect(result.current.batchSyncState.items.filter(item => item.status === 'cancelled')).toHaveLength(5);
+    expect(
+      result.current.batchSyncState.items.filter((item) => item.status === 'updated'),
+    ).toHaveLength(1);
+    expect(
+      result.current.batchSyncState.items.filter((item) => item.status === 'cancelled'),
+    ).toHaveLength(5);
     expect(storeState.readForks.has(300)).toBe(true);
     expect(storeState.readForks.size).toBe(1);
   });

@@ -3,7 +3,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RepositoryCardActionsSettings } from './RepositoryCardActionsSettings';
 import { useAppStore } from '../../store/useAppStore';
-import { DEFAULT_REPOSITORY_CARD_ACTIONS, type RepositoryCardActionPreference } from '../../types/repositoryCardActions';
+import {
+  DEFAULT_REPOSITORY_CARD_ACTIONS,
+  type RepositoryCardActionPreference,
+} from '../../types/repositoryCardActions';
 import { usePluginActions } from '../../plugins/hooks/usePluginActions';
 
 vi.mock('../../plugins/hooks/usePluginActions', () => ({
@@ -38,8 +41,7 @@ describe('RepositoryCardActionsSettings', () => {
     };
 
     mockUseAppStore.mockImplementation(((selector?: (s: MockSettingsState) => unknown) =>
-      (selector ? selector(state) : state)) as unknown as typeof useAppStore,
-    );
+      selector ? selector(state) : state) as unknown as typeof useAppStore);
 
     mockUsePluginActions.mockReturnValue({
       actions: [
@@ -104,7 +106,9 @@ describe('RepositoryCardActionsSettings', () => {
 
     expect(setRepositoryCardActions).toHaveBeenCalled();
     const lastCall = setRepositoryCardActions.mock.calls[0][0] as RepositoryCardActionPreference[];
-    const pluginIndex = lastCall.findIndex((a) => a.id === 'plugin:com.example.insights:view-insights');
+    const pluginIndex = lastCall.findIndex(
+      (a) => a.id === 'plugin:com.example.insights:view-insights',
+    );
     // Originally at index 7 (after 7 built-ins), should now be at index 6
     expect(pluginIndex).toBe(6);
   });
@@ -141,7 +145,8 @@ describe('RepositoryCardActionsSettings', () => {
     fireEvent.dragEnd(pluginRow, { dataTransfer });
 
     expect(setRepositoryCardActions).toHaveBeenCalled();
-    const savedActions = setRepositoryCardActions.mock.calls[0][0] as RepositoryCardActionPreference[];
+    const savedActions = setRepositoryCardActions.mock
+      .calls[0][0] as RepositoryCardActionPreference[];
     expect(savedActions[0].id).toBe('plugin:com.example.insights:view-insights');
     expect(savedActions.map((action) => action.id)).toEqual([
       'plugin:com.example.insights:view-insights',
@@ -152,8 +157,12 @@ describe('RepositoryCardActionsSettings', () => {
   it('ignores drag starts that are not armed via the drag handle', () => {
     renderComponent();
 
-    const pluginRow = screen.getByRole('button', { name: '拖拽仓库洞察排序' }).closest('div[draggable]') as HTMLElement;
-    const firstRow = screen.getByRole('button', { name: '拖拽AI 分析排序' }).closest('div[draggable]') as HTMLElement;
+    const pluginRow = screen
+      .getByRole('button', { name: '拖拽仓库洞察排序' })
+      .closest('div[draggable]') as HTMLElement;
+    const firstRow = screen
+      .getByRole('button', { name: '拖拽AI 分析排序' })
+      .closest('div[draggable]') as HTMLElement;
     const dataTransfer = {
       setData: vi.fn(),
       effectAllowed: '',
@@ -172,7 +181,9 @@ describe('RepositoryCardActionsSettings', () => {
 
     const pluginHandle = screen.getByRole('button', { name: '拖拽仓库洞察排序' });
     const pluginRow = pluginHandle.closest('div[draggable]') as HTMLElement;
-    const firstRow = screen.getByRole('button', { name: '拖拽AI 分析排序' }).closest('div[draggable]') as HTMLElement;
+    const firstRow = screen
+      .getByRole('button', { name: '拖拽AI 分析排序' })
+      .closest('div[draggable]') as HTMLElement;
     const dataTransfer = {
       setData: vi.fn(),
       effectAllowed: '',
@@ -196,7 +207,9 @@ describe('RepositoryCardActionsSettings', () => {
 
     const pluginHandle = screen.getByRole('button', { name: '拖拽仓库洞察排序' });
     const pluginRow = pluginHandle.closest('div[draggable]') as HTMLElement;
-    const firstRow = screen.getByRole('button', { name: '拖拽AI 分析排序' }).closest('div[draggable]') as HTMLElement;
+    const firstRow = screen
+      .getByRole('button', { name: '拖拽AI 分析排序' })
+      .closest('div[draggable]') as HTMLElement;
     const dataTransfer = {
       setData: vi.fn(),
       effectAllowed: '',
@@ -243,7 +256,8 @@ describe('RepositoryCardActionsSettings', () => {
     await user.click(switches[1]);
 
     expect(setRepositoryCardActions).toHaveBeenCalled();
-    const savedActions = setRepositoryCardActions.mock.calls[0][0] as RepositoryCardActionPreference[];
+    const savedActions = setRepositoryCardActions.mock
+      .calls[0][0] as RepositoryCardActionPreference[];
     expect(savedActions.map((action) => action.id)).toEqual([
       DEFAULT_REPOSITORY_CARD_ACTIONS[0].id,
       'plugin:com.inactive.plugin:inactive-action',

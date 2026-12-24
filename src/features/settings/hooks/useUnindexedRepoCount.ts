@@ -1,9 +1,6 @@
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import {
-  EMBEDDING_FORMAT_VERSION,
-  needsReindex,
-} from '../../../services/vectorSearchService';
+import { EMBEDDING_FORMAT_VERSION, needsReindex } from '../../../services/vectorSearchService';
 import {
   LEGACY_EMBEDDING_FORMAT_VERSION,
   isKnownEmbeddingFormatVersion,

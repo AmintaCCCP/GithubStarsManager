@@ -33,13 +33,20 @@ describe('desktopPrefs defaults (#345)', () => {
       language: 'zh',
     });
     assert.deepEqual(
-      normalizeDesktopPrefs({ autoLaunch: 'yes', closeToTray: 0, minimizeToTray: false, language: 'en-US' }),
+      normalizeDesktopPrefs({
+        autoLaunch: 'yes',
+        closeToTray: 0,
+        minimizeToTray: false,
+        language: 'en-US',
+      }),
       { autoLaunch: false, closeToTray: true, minimizeToTray: false, language: 'en' },
     );
-    assert.deepEqual(
-      normalizeDesktopPrefs({ language: 'ja' }),
-      { autoLaunch: false, closeToTray: true, minimizeToTray: true, language: 'ja' },
-    );
+    assert.deepEqual(normalizeDesktopPrefs({ language: 'ja' }), {
+      autoLaunch: false,
+      closeToTray: true,
+      minimizeToTray: true,
+      language: 'ja',
+    });
   });
 
   it('getPrefsPath nests under userData', () => {
@@ -53,10 +60,9 @@ describe('desktopPrefs defaults (#345)', () => {
 describe('desktopPrefs persistence', () => {
   it('loadDesktopPrefs returns defaults when file is missing, respecting fallbackLanguage', () => {
     const fs = { existsSync: () => false };
-    assert.deepEqual(
-      loadDesktopPrefs({ fs, pathModule: path, userDataPath: '/nope' }),
-      { ...DEFAULT_DESKTOP_PREFS },
-    );
+    assert.deepEqual(loadDesktopPrefs({ fs, pathModule: path, userDataPath: '/nope' }), {
+      ...DEFAULT_DESKTOP_PREFS,
+    });
     assert.deepEqual(
       loadDesktopPrefs({ fs, pathModule: path, userDataPath: '/nope', fallbackLanguage: 'de' }),
       { ...DEFAULT_DESKTOP_PREFS, language: 'de' },
@@ -65,10 +71,9 @@ describe('desktopPrefs persistence', () => {
 
   it('loadDesktopPrefs returns defaults on corrupt JSON, respecting fallbackLanguage', () => {
     const fs = { existsSync: () => true, readFileSync: () => '{broken' };
-    assert.deepEqual(
-      loadDesktopPrefs({ fs, pathModule: path, userDataPath: '/nope' }),
-      { ...DEFAULT_DESKTOP_PREFS },
-    );
+    assert.deepEqual(loadDesktopPrefs({ fs, pathModule: path, userDataPath: '/nope' }), {
+      ...DEFAULT_DESKTOP_PREFS,
+    });
     assert.deepEqual(
       loadDesktopPrefs({ fs, pathModule: path, userDataPath: '/nope', fallbackLanguage: 'fr' }),
       { ...DEFAULT_DESKTOP_PREFS, language: 'fr' },
@@ -97,7 +102,12 @@ describe('desktopPrefs persistence', () => {
       { fs, pathModule: path, userDataPath: '/tmp/ud' },
       { autoLaunch: true, closeToTray: 'bad', language: 'fr' },
     );
-    assert.deepEqual(saved, { autoLaunch: true, closeToTray: true, minimizeToTray: true, language: 'fr' });
+    assert.deepEqual(saved, {
+      autoLaunch: true,
+      closeToTray: true,
+      minimizeToTray: true,
+      language: 'fr',
+    });
     assert.equal(written.p, path.join('/tmp/ud', 'desktop-prefs.json'));
     assert.deepEqual(JSON.parse(written.content), saved);
   });
@@ -110,7 +120,10 @@ describe('linux autostart entry', () => {
   });
 
   it('buildLinuxDesktopEntry quotes spaced exec paths and starts hidden', () => {
-    const entry = buildLinuxDesktopEntry({ execPath: '/opt/My App/app', iconPath: '/opt/icon.png' });
+    const entry = buildLinuxDesktopEntry({
+      execPath: '/opt/My App/app',
+      iconPath: '/opt/icon.png',
+    });
     assert.match(entry, /^\[Desktop Entry\]/m);
     assert.match(entry, /^Type=Application$/m);
     assert.match(entry, /^Exec="\/opt\/My App\/app" --hidden$/m);

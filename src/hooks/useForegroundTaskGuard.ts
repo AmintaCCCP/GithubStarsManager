@@ -46,9 +46,10 @@ const detachAndReleaseSentinel = () => {
 
 const acquireWakeLock = async () => {
   if (activeGuardCount <= 0 || requesting || (sentinel && !sentinel.released)) return;
-  const wakeLock = typeof navigator !== 'undefined'
-    ? (navigator as unknown as NavigatorWithWakeLock).wakeLock
-    : undefined;
+  const wakeLock =
+    typeof navigator !== 'undefined'
+      ? (navigator as unknown as NavigatorWithWakeLock).wakeLock
+      : undefined;
   if (!wakeLock || typeof wakeLock.request !== 'function') return;
 
   requesting = true;

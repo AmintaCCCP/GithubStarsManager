@@ -19,14 +19,18 @@ const matchedIndexes = (
   repoKey: string,
   allLinkNames: string[] = [],
   realAssetNames: string[] = allLinkNames,
-): number[] => [...evaluateAssetFilter(filter, repoKey, allLinkNames, realAssetNames).matchedLinkIndexes];
+): number[] => [
+  ...evaluateAssetFilter(filter, repoKey, allLinkNames, realAssetNames).matchedLinkIndexes,
+];
 
 describe('normalizeAssetFilters', () => {
   it('drops built-in filter ids so imported data cannot create editable duplicates', () => {
-    expect(normalizeAssetFilters([
-      { id: 'builtin-current-system', name: 'This device', keywords: [] },
-      { id: 'custom', name: 'Custom', keywords: ['dmg'] },
-    ])).toEqual([{ id: 'custom', name: 'Custom', keywords: ['dmg'] }]);
+    expect(
+      normalizeAssetFilters([
+        { id: 'builtin-current-system', name: 'This device', keywords: [] },
+        { id: 'custom', name: 'Custom', keywords: ['dmg'] },
+      ]),
+    ).toEqual([{ id: 'custom', name: 'Custom', keywords: ['dmg'] }]);
   });
 
   it('strips the obsolete excludeRepos field from persisted filters', () => {
@@ -49,16 +53,18 @@ describe('normalizeAssetFilters', () => {
   });
 
   it('preserves alwaysExcludeRepos and keeps legacy excludeRepos unactivated', () => {
-    expect(normalizeAssetFilters([
-      {
-        id: 'f1',
-        name: 'Portable',
-        keywords: ['portable'],
-        includeRepos: ['owner/beta'],
-        alwaysExcludeRepos: ['owner/noise'],
-        excludeRepos: ['owner/legacy'],
-      },
-    ])).toEqual([
+    expect(
+      normalizeAssetFilters([
+        {
+          id: 'f1',
+          name: 'Portable',
+          keywords: ['portable'],
+          includeRepos: ['owner/beta'],
+          alwaysExcludeRepos: ['owner/noise'],
+          excludeRepos: ['owner/legacy'],
+        },
+      ]),
+    ).toEqual([
       {
         id: 'f1',
         name: 'Portable',
@@ -70,18 +76,20 @@ describe('normalizeAssetFilters', () => {
   });
 
   it('preserves preset metadata and coerces non-string elements out of string arrays', () => {
-    expect(normalizeAssetFilters([
-      {
-        id: 'preset-windows',
-        name: 'Windows',
-        keywords: ['exe', 42, null],
-        excludeKeywords: ['setup'],
-        includeRepos: ['owner/beta', 7],
-        alwaysExcludeRepos: ['owner/noise', false],
-        isPreset: true,
-        icon: 'Monitor',
-      },
-    ])).toEqual([
+    expect(
+      normalizeAssetFilters([
+        {
+          id: 'preset-windows',
+          name: 'Windows',
+          keywords: ['exe', 42, null],
+          excludeKeywords: ['setup'],
+          includeRepos: ['owner/beta', 7],
+          alwaysExcludeRepos: ['owner/noise', false],
+          isPreset: true,
+          icon: 'Monitor',
+        },
+      ]),
+    ).toEqual([
       {
         id: 'preset-windows',
         name: 'Windows',
@@ -97,16 +105,18 @@ describe('normalizeAssetFilters', () => {
 
   it('trims entries and drops empty or whitespace-only items (incl. empty-string keywords)', () => {
     // keywords: [""] 若保留，includes("") 恒为 true，会变相匹配所有 Release
-    expect(normalizeAssetFilters([
-      {
-        id: 'f1',
-        name: 'X',
-        keywords: ['  mac  ', '', '   '],
-        excludeKeywords: ['setup', ''],
-        includeRepos: [' owner/beta ', '  '],
-        alwaysExcludeRepos: [' owner/noise ', ''],
-      },
-    ])).toEqual([
+    expect(
+      normalizeAssetFilters([
+        {
+          id: 'f1',
+          name: 'X',
+          keywords: ['  mac  ', '', '   '],
+          excludeKeywords: ['setup', ''],
+          includeRepos: [' owner/beta ', '  '],
+          alwaysExcludeRepos: [' owner/noise ', ''],
+        },
+      ]),
+    ).toEqual([
       {
         id: 'f1',
         name: 'X',
@@ -119,16 +129,18 @@ describe('normalizeAssetFilters', () => {
   });
 
   it('dedupes repositories case-insensitively and keywords case-insensitively, keeping the first entry', () => {
-    expect(normalizeAssetFilters([
-      {
-        id: 'f1',
-        name: 'X',
-        keywords: ['Mac', 'mac', 'MAC'],
-        excludeKeywords: ['Setup', 'setup'],
-        includeRepos: ['Owner/Beta', 'owner/beta'],
-        alwaysExcludeRepos: ['Owner/Noise', 'owner/noise'],
-      },
-    ])).toEqual([
+    expect(
+      normalizeAssetFilters([
+        {
+          id: 'f1',
+          name: 'X',
+          keywords: ['Mac', 'mac', 'MAC'],
+          excludeKeywords: ['Setup', 'setup'],
+          includeRepos: ['Owner/Beta', 'owner/beta'],
+          alwaysExcludeRepos: ['Owner/Noise', 'owner/noise'],
+        },
+      ]),
+    ).toEqual([
       {
         id: 'f1',
         name: 'X',
@@ -142,15 +154,17 @@ describe('normalizeAssetFilters', () => {
 
   it('does not cross-dedupe includeRepos against alwaysExcludeRepos', () => {
     // 两组之间的重复是合法状态（用于展示“排除优先”冲突提示）
-    expect(normalizeAssetFilters([
-      {
-        id: 'f1',
-        name: 'X',
-        keywords: ['k'],
-        includeRepos: ['owner/both'],
-        alwaysExcludeRepos: ['owner/both'],
-      },
-    ])).toEqual([
+    expect(
+      normalizeAssetFilters([
+        {
+          id: 'f1',
+          name: 'X',
+          keywords: ['k'],
+          includeRepos: ['owner/both'],
+          alwaysExcludeRepos: ['owner/both'],
+        },
+      ]),
+    ).toEqual([
       {
         id: 'f1',
         name: 'X',
@@ -162,16 +176,18 @@ describe('normalizeAssetFilters', () => {
   });
 
   it('preserves empty arrays written by the editor instead of dropping the keys', () => {
-    expect(normalizeAssetFilters([
-      {
-        id: 'f1',
-        name: 'X',
-        keywords: [],
-        excludeKeywords: [],
-        includeRepos: [],
-        alwaysExcludeRepos: [],
-      },
-    ])).toEqual([
+    expect(
+      normalizeAssetFilters([
+        {
+          id: 'f1',
+          name: 'X',
+          keywords: [],
+          excludeKeywords: [],
+          includeRepos: [],
+          alwaysExcludeRepos: [],
+        },
+      ]),
+    ).toEqual([
       {
         id: 'f1',
         name: 'X',
@@ -184,14 +200,16 @@ describe('normalizeAssetFilters', () => {
   });
 
   it('drops filters missing required fields so keyword matching cannot throw', () => {
-    expect(normalizeAssetFilters([
-      { id: 'f1' },                              // 缺 name / keywords
-      { id: '', name: 'X', keywords: ['k'] },    // 空 id
-      { id: 'f2', keywords: ['k'] },             // 缺 name
-      { id: 'f3', name: 'X' },                   // 缺 keywords
-      { id: 'f4', name: 'X', keywords: 'oops' }, // keywords 不是数组
-      { id: 'ok', name: 'OK', keywords: ['k'] }, // 合法条目保留
-    ])).toEqual([{ id: 'ok', name: 'OK', keywords: ['k'] }]);
+    expect(
+      normalizeAssetFilters([
+        { id: 'f1' }, // 缺 name / keywords
+        { id: '', name: 'X', keywords: ['k'] }, // 空 id
+        { id: 'f2', keywords: ['k'] }, // 缺 name
+        { id: 'f3', name: 'X' }, // 缺 keywords
+        { id: 'f4', name: 'X', keywords: 'oops' }, // keywords 不是数组
+        { id: 'ok', name: 'OK', keywords: ['k'] }, // 合法条目保留
+      ]),
+    ).toEqual([{ id: 'ok', name: 'OK', keywords: ['k'] }]);
   });
 
   it('drops non-object entries and returns empty for non-arrays', () => {
@@ -247,7 +265,9 @@ describe('evaluateAssetFilter（Release 级命中）', () => {
     // 正文提取的下载链接名也参与匹配（包含关键词非空的现状路径）
     expect(match(filter, 'owner/a', ['app.bin', 'download-setup.exe'], ['app.bin'])).toBe(false);
     const setupFilter = { keywords: ['setup'] };
-    expect(match(setupFilter, 'owner/a', ['app.bin', 'download-setup.exe'], ['app.bin'])).toBe(true);
+    expect(match(setupFilter, 'owner/a', ['app.bin', 'download-setup.exe'], ['app.bin'])).toBe(
+      true,
+    );
   });
 
   it('matches only real uploaded assets when include keywords are empty', () => {
@@ -300,7 +320,9 @@ describe('normalizeMatchedLinkName', () => {
   it('strips the archive suffix GitHub appends to source-code pseudo assets', () => {
     // 每个 Release 都存在这两条伪资产：原样参与匹配会让 zip / tar.gz 命中所有 Release
     expect(normalizeMatchedLinkName('source code (v1.2.0.zip)', true)).toBe('source code (v1.2.0)');
-    expect(normalizeMatchedLinkName('source code (v1.2.0.tar.gz)', true)).toBe('source code (v1.2.0)');
+    expect(normalizeMatchedLinkName('source code (v1.2.0.tar.gz)', true)).toBe(
+      'source code (v1.2.0)',
+    );
   });
 
   it('leaves real uploaded assets and body-extracted links untouched', () => {
@@ -311,10 +333,7 @@ describe('normalizeMatchedLinkName', () => {
 
   it('keeps the source keyword able to hit source archives (preset-source)', () => {
     const sourceFilter = { keywords: ['source'] };
-    const allLinkNames = [
-      'binary.bin',
-      normalizeMatchedLinkName('source code (v1.zip)', true),
-    ];
+    const allLinkNames = ['binary.bin', normalizeMatchedLinkName('source code (v1.zip)', true)];
     expect(releaseMatches(sourceFilter, 'owner/a', allLinkNames, ['binary.bin'])).toBe(true);
   });
 
@@ -328,7 +347,9 @@ describe('normalizeMatchedLinkName', () => {
       normalizeMatchedLinkName('source code (mineru-4.0.0-released.tar.gz)', true),
     ];
     expect(
-      releaseMatches(zipFilter, 'opendatalab/mineru', pseudoOnlyLinks, ['mineru-4.0.0-py3-none-any.whl']),
+      releaseMatches(zipFilter, 'opendatalab/mineru', pseudoOnlyLinks, [
+        'mineru-4.0.0-py3-none-any.whl',
+      ]),
     ).toBe(false);
 
     // 真实上传的 zip 资产仍然命中
@@ -354,29 +375,36 @@ describe('evaluateAssetFilter（资产级裁剪）', () => {
       'koreader_1-1_amd64.deb',
     ];
     // macos 命中第 1 项、arm64 命中第 1、2 项 → 只保留 1、2
-    expect(matchedIndexes({ keywords: ['macos', 'arm64'] }, 'koreader/koreader', armNames))
-      .toEqual([0, 1]);
+    expect(matchedIndexes({ keywords: ['macos', 'arm64'] }, 'koreader/koreader', armNames)).toEqual(
+      [0, 1],
+    );
   });
 
   it('drops links hitting an exclude keyword, and treats empty include keywords as no restriction', () => {
-    expect(matchedIndexes({ keywords: [], excludeKeywords: ['setup'] }, 'owner/a', linkNames))
-      .toEqual([0, 2]);
-    expect(matchedIndexes({ keywords: ['app'], excludeKeywords: ['setup'] }, 'owner/a', linkNames))
-      .toEqual([0, 2]);
+    expect(
+      matchedIndexes({ keywords: [], excludeKeywords: ['setup'] }, 'owner/a', linkNames),
+    ).toEqual([0, 2]);
+    expect(
+      matchedIndexes({ keywords: ['app'], excludeKeywords: ['setup'] }, 'owner/a', linkNames),
+    ).toEqual([0, 2]);
   });
 
   it('returns every index for always-included repos and none for always-excluded repos', () => {
-    expect(matchedIndexes({ keywords: ['mac'], includeRepos: ['owner/a'] }, 'owner/a', linkNames))
-      .toEqual([0, 1, 2]);
-    expect(matchedIndexes({ keywords: ['mac'], alwaysExcludeRepos: ['owner/a'] }, 'owner/a', linkNames))
-      .toEqual([]);
+    expect(
+      matchedIndexes({ keywords: ['mac'], includeRepos: ['owner/a'] }, 'owner/a', linkNames),
+    ).toEqual([0, 1, 2]);
+    expect(
+      matchedIndexes({ keywords: ['mac'], alwaysExcludeRepos: ['owner/a'] }, 'owner/a', linkNames),
+    ).toEqual([]);
   });
 
   it('does not restrict assets for pure repo-rule filters and contributes nothing outside a whitelist', () => {
-    expect(matchedIndexes({ keywords: [], alwaysExcludeRepos: ['owner/other'] }, 'owner/a', linkNames))
-      .toEqual([0, 1, 2]);
-    expect(matchedIndexes({ keywords: [], includeRepos: ['owner/b'] }, 'owner/a', linkNames))
-      .toEqual([]);
+    expect(
+      matchedIndexes({ keywords: [], alwaysExcludeRepos: ['owner/other'] }, 'owner/a', linkNames),
+    ).toEqual([0, 1, 2]);
+    expect(
+      matchedIndexes({ keywords: [], includeRepos: ['owner/b'] }, 'owner/a', linkNames),
+    ).toEqual([]);
   });
 
   it('contributes nothing for a rule-less filter (audit: it must not unlock every asset list)', () => {
@@ -388,14 +416,19 @@ describe('evaluateAssetFilter（资产级裁剪）', () => {
   });
 
   it('contributes nothing when the filter misses the release (visible release ⇒ visible asset)', () => {
-    const evaluation = evaluateAssetFilter({ keywords: ['mac'] }, 'owner/a', ['linux.appimage'], ['linux.appimage']);
+    const evaluation = evaluateAssetFilter(
+      { keywords: ['mac'] },
+      'owner/a',
+      ['linux.appimage'],
+      ['linux.appimage'],
+    );
     expect(evaluation.matchesRelease).toBe(false);
     expect(evaluation.matchedLinkIndexes.size).toBe(0);
   });
 
   it('never counts the auto-generated source archive for zip-like keywords', () => {
     const archiveNames = [
-      ...linkNames.map(name => normalizeMatchedLinkName(name, false)),
+      ...linkNames.map((name) => normalizeMatchedLinkName(name, false)),
       normalizeMatchedLinkName('source code (v1.zip)', true),
     ];
     expect(archiveNames[3]).toBe('source code (v1)');

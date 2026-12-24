@@ -1,10 +1,15 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import React, { useState, useMemo } from 'react';
-import { Plus, PencilLine, Trash2, Funnel, X, Package, Lock, MonitorSmartphone } from 'lucide-react';
+import {
+  Plus,
+  PencilLine,
+  Trash2,
+  Funnel,
+  X,
+  Package,
+  Lock,
+  MonitorSmartphone,
+} from 'lucide-react';
 import { SiAndroid, SiApple, SiLinux } from '@icons-pack/react-simple-icons';
 import { SiWindows } from './SiWindows';
 import { useAppStore } from '../store/useAppStore';
@@ -56,13 +61,15 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
   onClearFilters,
   currentSystemFilter,
 }) => {
-  const { assetFilters, addAssetFilter, updateAssetFilter, deleteAssetFilter } = useAppStore(useShallow((state) => ({
-    assetFilters: state.assetFilters,
-    addAssetFilter: state.addAssetFilter,
-    updateAssetFilter: state.updateAssetFilter,
-    deleteAssetFilter: state.deleteAssetFilter,
-    language: state.language,
-  })));
+  const { assetFilters, addAssetFilter, updateAssetFilter, deleteAssetFilter } = useAppStore(
+    useShallow((state) => ({
+      assetFilters: state.assetFilters,
+      addAssetFilter: state.addAssetFilter,
+      updateAssetFilter: state.updateAssetFilter,
+      deleteAssetFilter: state.deleteAssetFilter,
+      language: state.language,
+    })),
+  );
 
   const { confirm } = useDialog();
 
@@ -70,17 +77,21 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
   const [editingFilter, setEditingFilter] = useState<AssetFilter | undefined>();
 
   // 归一化 assetFilters：匹配预设标识的项设为 isPreset=true
-  const normalizedFilters = useMemo(() => assetFilters.map(f => {
-    const isPresetId = PRESET_ICON_MAP[f.id] !== undefined;
-    if (isPresetId && !f.isPreset) {
-      return { ...f, isPreset: true };
-    }
-    return f;
-  }), [assetFilters]);
+  const normalizedFilters = useMemo(
+    () =>
+      assetFilters.map((f) => {
+        const isPresetId = PRESET_ICON_MAP[f.id] !== undefined;
+        if (isPresetId && !f.isPreset) {
+          return { ...f, isPreset: true };
+        }
+        return f;
+      }),
+    [assetFilters],
+  );
 
   // 分离预设筛选器和自定义筛选器
-  const presetFilters = normalizedFilters.filter(f => f.isPreset);
-  const customFilters = normalizedFilters.filter(f => !f.isPreset);
+  const presetFilters = normalizedFilters.filter((f) => f.isPreset);
+  const customFilters = normalizedFilters.filter((f) => !f.isPreset);
 
   const handleCreateFilter = () => {
     setEditingFilter(undefined);
@@ -96,7 +107,7 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
     const confirmed = await confirm(
       t('assetFilterManager.delete-filter'),
       t('assetFilterManager.are-you-sure-you-want-to-delete-this-filter'),
-      { type: 'danger', confirmText: t('assetFilterManager.delete') }
+      { type: 'danger', confirmText: t('assetFilterManager.delete') },
     );
 
     if (!confirmed) return;
@@ -119,8 +130,8 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
   const CurrentSystemIcon = currentSystemFilter?.platform
     ? getPlatformIcon(currentSystemFilter.platform)
     : MonitorSmartphone;
-  const currentSystemSelected = !!currentSystemFilter
-    && selectedFilters.includes(currentSystemFilter.id);
+  const currentSystemSelected =
+    !!currentSystemFilter && selectedFilters.includes(currentSystemFilter.id);
   const currentSystemUnsupported = currentSystemFilter?.status === 'unsupported';
 
   return (
@@ -166,9 +177,11 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
               onClick={() => onFilterToggle(currentSystemFilter.id)}
               disabled={currentSystemUnsupported}
               className="app-side-item app-side-multiline-label w-full min-w-0 justify-between rounded-sm px-2 pr-8"
-              title={currentSystemUnsupported
-                ? t('assetFilterManager.builtin-ignored')
-                : t('assetFilterManager.builtin-tooltip', { device: currentSystemFilter.label })}
+              title={
+                currentSystemUnsupported
+                  ? t('assetFilterManager.builtin-ignored')
+                  : t('assetFilterManager.builtin-tooltip', { device: currentSystemFilter.label })
+              }
               type="button"
               aria-pressed={currentSystemSelected}
             >
@@ -177,12 +190,19 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
                 <CurrentSystemIcon aria-hidden="true" />
                 <span className="flex min-w-0 flex-col items-start">
                   <span className="flex w-full min-w-0 items-center gap-1.5">
-                    <span className="truncate">{t('assetFilterManager.builtin-current-system')}</span>
-                    <Badge variant="secondary" className="h-4 shrink-0 whitespace-nowrap rounded-xs border-0 px-1.5 text-caption font-medium leading-none">
+                    <span className="truncate">
+                      {t('assetFilterManager.builtin-current-system')}
+                    </span>
+                    <Badge
+                      variant="secondary"
+                      className="h-4 shrink-0 whitespace-nowrap rounded-xs border-0 px-1.5 text-caption font-medium leading-none"
+                    >
                       {t('assetFilterManager.builtin-badge')}
                     </Badge>
                   </span>
-                  <span className={`w-full truncate text-label-sm ${currentSystemUnsupported ? 'text-destructive' : 'text-tertiary'}`}>
+                  <span
+                    className={`w-full truncate text-label-sm ${currentSystemUnsupported ? 'text-destructive' : 'text-tertiary'}`}
+                  >
                     {currentSystemUnsupported
                       ? currentSystemSelected
                         ? t('assetFilterManager.builtin-ignored')
@@ -204,7 +224,10 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
           const Icon = filter.icon ? ICON_MAP[filter.icon] : Funnel;
           const isSelected = selectedFilters.includes(filter.id);
           return (
-            <div key={filter.id} className="app-side-filter-row group/filter-row relative flex w-full items-center">
+            <div
+              key={filter.id}
+              className="app-side-filter-row group/filter-row relative flex w-full items-center"
+            >
               <Button
                 variant="ghost"
                 onClick={() => onFilterToggle(filter.id)}
@@ -249,9 +272,7 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
         })}
 
         {presetFilters.length === 0 && customFilters.length === 0 && (
-          <p className="app-side-empty">
-            {t('assetFilterManager.no-filters-click-new-to-create')}
-          </p>
+          <p className="app-side-empty">{t('assetFilterManager.no-filters-click-new-to-create')}</p>
         )}
       </div>
 

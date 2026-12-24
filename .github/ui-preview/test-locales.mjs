@@ -85,11 +85,23 @@ await test('resolves keys across core.json and deferred.json with caching', asyn
     },
     async ({ baseUrl, requests }) => {
       const resolver = createLocaleResolver(baseUrl);
-      assert.equal(await resolver.resolveLocaleText('app:generalPanel.token-permission-guide'), '令牌权限指南');
-      assert.equal(await resolver.resolveLocaleText('repositories:repositoryCard.edit-repository-info'), '编辑仓库信息');
+      assert.equal(
+        await resolver.resolveLocaleText('app:generalPanel.token-permission-guide'),
+        '令牌权限指南',
+      );
+      assert.equal(
+        await resolver.resolveLocaleText('repositories:repositoryCard.edit-repository-info'),
+        '编辑仓库信息',
+      );
       assert.equal(await resolver.resolveLocaleText('gists:gistView.new'), '新建 Gist');
-      assert.equal(await resolver.resolveLocaleText('releases:repositoryReleaseSheet.notes'), '发布说明');
-      assert.equal(await resolver.resolveLocaleText('discovery:externalFeeds.manage'), '管理外部源');
+      assert.equal(
+        await resolver.resolveLocaleText('releases:repositoryReleaseSheet.notes'),
+        '发布说明',
+      );
+      assert.equal(
+        await resolver.resolveLocaleText('discovery:externalFeeds.manage'),
+        '管理外部源',
+      );
       assert.equal(await resolver.resolveLocaleText('app:searchBar.chat-history'), '对话历史');
 
       // Tiered bundles are fetched once each; no per-namespace fallback requests.
@@ -98,9 +110,21 @@ await test('resolves keys across core.json and deferred.json with caching', asyn
         '/locales/zh/deferred.json',
       ]);
 
-      const preflight = await resolver.assertLocaleBundlesReachable(['app', 'repositories', 'gists', 'releases', 'discovery']);
+      const preflight = await resolver.assertLocaleBundlesReachable([
+        'app',
+        'repositories',
+        'gists',
+        'releases',
+        'discovery',
+      ]);
       assert.deepEqual(preflight.loadedTiers, ['core', 'deferred']);
-      assert.deepEqual(preflight.namespaces, ['app', 'repositories', 'gists', 'releases', 'discovery']);
+      assert.deepEqual(preflight.namespaces, [
+        'app',
+        'repositories',
+        'gists',
+        'releases',
+        'discovery',
+      ]);
     },
   );
 });
@@ -117,10 +141,19 @@ await test('falls back to /locales/zh/<ns>.json when tiered bundles return 404',
     },
     async ({ baseUrl, requests }) => {
       const resolver = createLocaleResolver(baseUrl);
-      assert.equal(await resolver.resolveLocaleText('app:pluginSettingsPanel.browse-plugins'), '浏览插件');
-      assert.equal(await resolver.resolveLocaleText('repositories:repositoryCard.ask-this-repository'), '向此仓库提问');
+      assert.equal(
+        await resolver.resolveLocaleText('app:pluginSettingsPanel.browse-plugins'),
+        '浏览插件',
+      );
+      assert.equal(
+        await resolver.resolveLocaleText('repositories:repositoryCard.ask-this-repository'),
+        '向此仓库提问',
+      );
       // Repeated lookup should use the per-namespace fallback cache.
-      assert.equal(await resolver.resolveLocaleText('app:pluginSettingsPanel.browse-plugins'), '浏览插件');
+      assert.equal(
+        await resolver.resolveLocaleText('app:pluginSettingsPanel.browse-plugins'),
+        '浏览插件',
+      );
 
       assert.equal(requests.filter((p) => p === '/locales/zh/core.json').length, 1);
       assert.equal(requests.filter((p) => p === '/locales/zh/deferred.json').length, 1);

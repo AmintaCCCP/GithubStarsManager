@@ -80,8 +80,15 @@ function updateVersionInfo() {
     stagedLockfilePath = stageSyncedPackageLock(LOCKFILE_PATH, version);
     stagedServerPackagePath = stageSyncedServerPackage(version);
     stagedServerLockfilePath = stageSyncedPackageLock(SERVER_LOCKFILE_PATH, version);
-    stagedXmlPath = stageVersionXml(xmlContext, version, releaseArgs.changelog, releaseArgs.customDownloadUrl);
-    packageSnapshots = createFileSnapshots(PACKAGE_SYNC_TARGETS.map(({ path: targetPath }) => targetPath));
+    stagedXmlPath = stageVersionXml(
+      xmlContext,
+      version,
+      releaseArgs.changelog,
+      releaseArgs.customDownloadUrl,
+    );
+    packageSnapshots = createFileSnapshots(
+      PACKAGE_SYNC_TARGETS.map(({ path: targetPath }) => targetPath),
+    );
     packageTransaction = createPackageSyncTransaction(version);
 
     try {
@@ -137,7 +144,9 @@ function syncLockfileFromRootVersion() {
     releaseLock = acquireReleaseLockAfterRecovery();
     const version = readRootPackageVersion();
     validateVersion(version);
-    packageSnapshots = createFileSnapshots(PACKAGE_SYNC_TARGETS.map(({ path: targetPath }) => targetPath));
+    packageSnapshots = createFileSnapshots(
+      PACKAGE_SYNC_TARGETS.map(({ path: targetPath }) => targetPath),
+    );
     packageTransaction = createPackageSyncTransaction(version);
     try {
       commitPackageSyncTargets(version, packageTransaction);
@@ -315,7 +324,9 @@ function readPackageSyncJournal() {
   try {
     transaction = JSON.parse(fs.readFileSync(PACKAGE_SYNC_JOURNAL_PATH, 'utf8'));
   } catch (error) {
-    throw new Error(packageSyncJournalError(`package sync 事务日志读取失败：${error.message}`), { cause: error });
+    throw new Error(packageSyncJournalError(`package sync 事务日志读取失败：${error.message}`), {
+      cause: error,
+    });
   }
 
   validatePackageSyncJournal(transaction);
@@ -340,7 +351,10 @@ function validatePackageSyncJournal(transaction) {
   if (!['prepared', 'committed', 'recovered'].includes(transaction.state)) {
     throw new Error(packageSyncJournalError('package sync 事务日志的 state 字段不正确'));
   }
-  if (!Array.isArray(transaction.targets) || transaction.targets.length !== PACKAGE_SYNC_TARGETS.length) {
+  if (
+    !Array.isArray(transaction.targets) ||
+    transaction.targets.length !== PACKAGE_SYNC_TARGETS.length
+  ) {
     throw new Error(packageSyncJournalError('package sync 事务日志的 targets 列表不正确'));
   }
 
@@ -348,10 +362,16 @@ function validatePackageSyncJournal(transaction) {
     const actual = transaction.targets[index];
     const expectedBackupPath = path.join(
       PACKAGE_SYNC_BACKUP_DIR,
-      `${index}-${path.basename(expected.path)}.bak`
+      `${index}-${path.basename(expected.path)}.bak`,
     );
-    if (!actual || actual.targetPath !== expected.path || actual.backupPath !== expectedBackupPath) {
-      throw new Error(packageSyncJournalError(`package sync 事务日志的 target ${index} 与预期不一致`));
+    if (
+      !actual ||
+      actual.targetPath !== expected.path ||
+      actual.backupPath !== expectedBackupPath
+    ) {
+      throw new Error(
+        packageSyncJournalError(`package sync 事务日志的 target ${index} 与预期不一致`),
+      );
     }
   });
 }
@@ -361,7 +381,7 @@ function restorePackageSyncBackups(transaction) {
     if (!fs.existsSync(target.backupPath)) {
       throw new Error(
         `package sync 备份文件缺失：${path.basename(target.backupPath)}，无法恢复中断的事务。` +
-        '可删除 .package-sync.transaction.json 与 .package-sync-backups/，用 git 还原目标文件后重试'
+          '可删除 .package-sync.transaction.json 与 .package-sync-backups/，用 git 还原目标文件后重试',
       );
     }
     writeDurableFile(target.targetPath, fs.readFileSync(target.backupPath));
@@ -396,7 +416,10 @@ function cleanupUncommittedPackageSyncArtifacts(targets) {
   for (const target of targets) {
     unlinkIfExists(target.backupPath);
   }
-  if (fs.existsSync(PACKAGE_SYNC_BACKUP_DIR) && fs.readdirSync(PACKAGE_SYNC_BACKUP_DIR).length === 0) {
+  if (
+    fs.existsSync(PACKAGE_SYNC_BACKUP_DIR) &&
+    fs.readdirSync(PACKAGE_SYNC_BACKUP_DIR).length === 0
+  ) {
     fs.rmdirSync(PACKAGE_SYNC_BACKUP_DIR);
   }
   unlinkIfExists(PACKAGE_SYNC_JOURNAL_PATH);
@@ -434,7 +457,7 @@ function writeDurableJson(filePath, value) {
 function writeDurableFile(filePath, content) {
   const stagedPath = path.join(
     path.dirname(filePath),
-    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.durable.tmp`
+    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.durable.tmp`,
   );
   let fileDescriptor;
   try {
@@ -488,12 +511,15 @@ function acquireReleaseLock() {
     fs.writeFileSync(
       RELEASE_LOCK_PATH,
       `${JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() })}\n`,
-      { encoding: 'utf8', flag: 'wx', mode: 0o600 }
+      { encoding: 'utf8', flag: 'wx', mode: 0o600 },
     );
     return RELEASE_LOCK_PATH;
   } catch (error) {
     if (error.code === 'EEXIST') {
-      throw new Error(`检测到另一个版本同步任务正在运行（${path.basename(RELEASE_LOCK_PATH)}）。确认其结束后再重试`, { cause: error });
+      throw new Error(
+        `检测到另一个版本同步任务正在运行（${path.basename(RELEASE_LOCK_PATH)}）。确认其结束后再重试`,
+        { cause: error },
+      );
     }
     throw error;
   }
@@ -600,9 +626,10 @@ function stageSyncedServerPackage(version) {
 
 function stageVersionXml(xmlContext, version, changelog, customDownloadUrl) {
   const currentDate = new Date().toISOString().split('T')[0];
-  const downloadUrl = customDownloadUrl === null
-    ? `https://github.com/AmintaCCCP/GithubStarsManager/releases/download/v${version}/github-stars-manager-${version}.dmg`
-    : customDownloadUrl;
+  const downloadUrl =
+    customDownloadUrl === null
+      ? `https://github.com/AmintaCCCP/GithubStarsManager/releases/download/v${version}/github-stars-manager-${version}.dmg`
+      : customDownloadUrl;
   const versionEntry = `  <version>
     <number>${version}</number>
     <releaseDate>${currentDate}</releaseDate>
@@ -619,7 +646,7 @@ ${changelog.map((item) => `      <item>${escapeXml(item)}</item>`).join('\n')}
 function stageFile(targetPath, content) {
   const stagedPath = path.join(
     path.dirname(targetPath),
-    `.${path.basename(targetPath)}.${process.pid}.${Date.now()}.tmp`
+    `.${path.basename(targetPath)}.${process.pid}.${Date.now()}.tmp`,
   );
   fs.writeFileSync(stagedPath, content, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
   return stagedPath;
@@ -642,7 +669,7 @@ function createFileSnapshot(filePath) {
   return {
     path: filePath,
     exists: fs.existsSync(filePath),
-    content: fs.existsSync(filePath) ? fs.readFileSync(filePath) : null
+    content: fs.existsSync(filePath) ? fs.readFileSync(filePath) : null,
   };
 }
 
@@ -664,7 +691,10 @@ function restoreFileSnapshot(snapshot) {
       fs.unlinkSync(snapshot.path);
     }
   } catch (error) {
-    throw new Error(`版本同步失败，且 ${path.basename(snapshot.path)} 回滚未完成：${error.message}`, { cause: error });
+    throw new Error(
+      `版本同步失败，且 ${path.basename(snapshot.path)} 回滚未完成：${error.message}`,
+      { cause: error },
+    );
   }
 }
 
@@ -751,8 +781,12 @@ function showHelp() {
   console.log('  npm run update-version -- "修复已知问题" "提升用户体验"');
   console.log('  npm run update-version -- "优化性能" --url=https://example.com/download\n');
   console.log('注意:');
-  console.log('  • 根与 server 的 package-lock.json，以及 server/package.json 的版本由根 package.json 自动同步。');
-  console.log('  • electron/package.json 不维护独立应用版本；Electron Builder 使用根 package.json。');
+  console.log(
+    '  • 根与 server 的 package-lock.json，以及 server/package.json 的版本由根 package.json 自动同步。',
+  );
+  console.log(
+    '  • electron/package.json 不维护独立应用版本；Electron Builder 使用根 package.json。',
+  );
   console.log('  • 版本同步期间会持有仓库独占锁，防止并发发布互相覆盖。');
   console.log('  • --url= 会被视为无效参数，避免静默回退到默认下载链接。');
 }

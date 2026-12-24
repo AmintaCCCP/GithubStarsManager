@@ -1,4 +1,3 @@
-
 import { formatDate, parseValidDate } from '../../../i18n/format';
 import { useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -64,31 +63,33 @@ export const useRepositoryCardActions = ({
   const isArchived = isArchivedRepository(repository) === true;
   const isStarredSourceEnabled = useAppStore(
     useCallback(
-      (state) => getCachedActiveReleaseSourceIndex({
-        releaseSubscriptions: state.releaseSubscriptions,
-        releaseSourceSettings: state.releaseSourceSettings,
-      }).starredEnabled,
+      (state) =>
+        getCachedActiveReleaseSourceIndex({
+          releaseSubscriptions: state.releaseSubscriptions,
+          releaseSourceSettings: state.releaseSourceSettings,
+        }).starredEnabled,
       [],
     ),
   );
   // 返回稳定字符串签名，避免 useAppStore 重跑选择器时破坏返回值引用稳定性
   const activeReleaseSourcesKey = useAppStore(
     useCallback(
-      (state) => getActiveReleaseSourcesFromIndex(
-        { id: repoId, full_name: repoFullName },
-        getCachedActiveReleaseSourceIndex({
-          releaseSubscriptions: state.releaseSubscriptions,
-          releaseSourceSettings: state.releaseSourceSettings,
-        }),
-      ).join(','),
+      (state) =>
+        getActiveReleaseSourcesFromIndex(
+          { id: repoId, full_name: repoFullName },
+          getCachedActiveReleaseSourceIndex({
+            releaseSubscriptions: state.releaseSubscriptions,
+            releaseSourceSettings: state.releaseSourceSettings,
+          }),
+        ).join(','),
       [repoId, repoFullName],
     ),
   );
-  const activeReleaseSources = useMemo<ReleaseSourceId[]>(() => (
-    activeReleaseSourcesKey
-      ? activeReleaseSourcesKey.split(',').filter(isReleaseSourceId)
-      : []
-  ), [activeReleaseSourcesKey]);
+  const activeReleaseSources = useMemo<ReleaseSourceId[]>(
+    () =>
+      activeReleaseSourcesKey ? activeReleaseSourcesKey.split(',').filter(isReleaseSourceId) : [],
+    [activeReleaseSourcesKey],
+  );
   const isStarredSubscribed = activeReleaseSources.includes(STARRED_RELEASE_SOURCE_ID);
   const externalReleaseSources = useMemo<ReleaseSourceId[]>(
     () => activeReleaseSources.filter((sourceId) => sourceId !== STARRED_RELEASE_SOURCE_ID),
@@ -141,37 +142,38 @@ export const useRepositoryCardActions = ({
   const [isFindingSimilar, setIsFindingSimilar] = useState(false);
   const [isUnstarring, setIsUnstarring] = useState(false);
 
-  useEffect(() => () => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    similarityAbortRef.current?.abort();
-    similarityAbortRef.current = null;
-    setAnalyzingRepository(repoId, false);
-  }, [repoId, setAnalyzingRepository]);
+  useEffect(
+    () => () => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      similarityAbortRef.current?.abort();
+      similarityAbortRef.current = null;
+      setAnalyzingRepository(repoId, false);
+    },
+    [repoId, setAnalyzingRepository],
+  );
 
   const vectorSearchAvailable = useMemo(() => {
     const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
-    const configComplete = !!activeConfig
-      && !!activeConfig.baseUrl
-      && !!activeConfig.model
-      && (activeConfig.apiType === 'ollama' || !!activeConfig.apiKey);
+    const configComplete =
+      !!activeConfig &&
+      !!activeConfig.baseUrl &&
+      !!activeConfig.model &&
+      (activeConfig.apiType === 'ollama' || !!activeConfig.apiKey);
 
     return (
-      vectorSearchConfig.enabled
-      && !!vectorSearchStatus?.connected
-      && (vectorSearchStatus?.vectorCount ?? 0) > 0
-      && configComplete
-      && !!vectorSearchConfig.workerUrl
-      && !!vectorSearchConfig.authToken
+      vectorSearchConfig.enabled &&
+      !!vectorSearchStatus?.connected &&
+      (vectorSearchStatus?.vectorCount ?? 0) > 0 &&
+      configComplete &&
+      !!vectorSearchConfig.workerUrl &&
+      !!vectorSearchConfig.authToken
     );
   }, [embeddingConfigs, activeEmbeddingConfig, vectorSearchConfig, vectorSearchStatus]);
 
   const analyze = useCallback(async () => {
     if (!githubToken) {
-      toast(
-        t('useRepositoryCardActions.github-token-not-found-please-login-again'),
-        'error',
-      );
+      toast(t('useRepositoryCardActions.github-token-not-found-please-login-again'), 'error');
       return;
     }
 
@@ -190,13 +192,16 @@ export const useRepositoryCardActions = ({
       const formattedAnalyzedAt = analyzedDate
         ? formatDate(analyzedDate, language, { dateStyle: 'medium', timeStyle: 'short' })
         : repository.analyzed_at;
-      const confirmMessage = t('useRepositoryCardActions.this-repository-was-analyzed-on-v1-do-you-want-t', { v1: formattedAnalyzedAt });
+      const confirmMessage = t(
+        'useRepositoryCardActions.this-repository-was-analyzed-on-v1-do-you-want-t',
+        { v1: formattedAnalyzedAt },
+      );
 
-      if (!await confirm(
-        t('useRepositoryCardActions.re-analyze-confirmation'),
-        confirmMessage,
-        { type: 'warning' },
-      )) {
+      if (
+        !(await confirm(t('useRepositoryCardActions.re-analyze-confirmation'), confirmMessage, {
+          type: 'warning',
+        }))
+      ) {
         return;
       }
     }
@@ -261,17 +266,18 @@ export const useRepositoryCardActions = ({
 
       toast(
         repository.analyzed_at
-          ? (t('useRepositoryCardActions.ai-re-analysis-completed'))
-          : (t('useRepositoryCardActions.ai-analysis-completed')),
+          ? t('useRepositoryCardActions.ai-re-analysis-completed')
+          : t('useRepositoryCardActions.ai-analysis-completed'),
         'success',
       );
     } catch (error) {
       if (!controller.signal.aborted) {
         console.error('AI analysis failed:', error);
 
-        const errorMessage = error instanceof Error && error.message
-          ? error.message
-          : (t('useRepositoryCardActions.ai-analysis-failed-please-check-ai-configuration'));
+        const errorMessage =
+          error instanceof Error && error.message
+            ? error.message
+            : t('useRepositoryCardActions.ai-analysis-failed-please-check-ai-configuration');
         const failedResult = createFailedAnalysisResult(errorMessage);
         const failedRepo = applyAnalysisFailure(repository, {
           analyzedAt: failedResult.analyzed_at,
@@ -312,15 +318,14 @@ export const useRepositoryCardActions = ({
     repository,
     setAnalyzingRepository,
     toast,
-    updateRepository, t]);
+    updateRepository,
+    t,
+  ]);
 
   const findSimilar = useCallback(async () => {
     if (isFindingSimilar) return;
     if (!vectorSearchAvailable) {
-      toast(
-        t('useRepositoryCardActions.vector-search-is-not-ready-please-enable-vector'),
-        'error',
-      );
+      toast(t('useRepositoryCardActions.vector-search-is-not-ready-please-enable-vector'), 'error');
       return;
     }
 
@@ -348,17 +353,19 @@ export const useRepositoryCardActions = ({
       // source representation for card-level similarity without changing SearchBar.
       const githubApi = githubToken ? createGitHubApiService(githubToken) : null;
       const readmeFetcher = githubApi
-        ? (owner: string, repo: string, signal?: AbortSignal) => githubApi.getRepositoryReadme(owner, repo, signal)
+        ? (owner: string, repo: string, signal?: AbortSignal) =>
+            githubApi.getRepositoryReadme(owner, repo, signal)
         : undefined;
       const aiConfig = aiConfigs.find((config) => config.id === activeAIConfig);
-      const aiService = aiConfig
-        && aiConfig.apiKeyStatus !== 'decrypt_failed'
-        && aiConfig.apiKeyStatus !== 'empty'
-        && aiConfig.baseUrl
-        && aiConfig.apiKey
-        && aiConfig.model
-        ? new AIService(aiConfig, language)
-        : null;
+      const aiService =
+        aiConfig &&
+        aiConfig.apiKeyStatus !== 'decrypt_failed' &&
+        aiConfig.apiKeyStatus !== 'empty' &&
+        aiConfig.baseUrl &&
+        aiConfig.apiKey &&
+        aiConfig.model
+          ? new AIService(aiConfig, language)
+          : null;
       const result = await runSimilarRepositoryPipeline({
         source: repository,
         repositories: useAppStore.getState().repositories,
@@ -371,10 +378,7 @@ export const useRepositoryCardActions = ({
         readmeFetcher,
         signal: controller.signal,
       });
-      if (
-        controller.signal.aborted
-        || similarityAbortRef.current !== controller
-      ) {
+      if (controller.signal.aborted || similarityAbortRef.current !== controller) {
         throw new DOMException('Similar search superseded', 'AbortError');
       }
 
@@ -386,9 +390,10 @@ export const useRepositoryCardActions = ({
     } catch (error) {
       if (isAbortError(error) || controller.signal.aborted) return;
       console.error('Find similar repositories failed:', error);
-      const errorMessage = error instanceof Error && error.message
-        ? error.message
-        : (t('useRepositoryCardActions.failed-to-find-similar-repositories-please-check'));
+      const errorMessage =
+        error instanceof Error && error.message
+          ? error.message
+          : t('useRepositoryCardActions.failed-to-find-similar-repositories-please-check');
       toast(errorMessage, 'error');
     } finally {
       if (similarityAbortRef.current === controller) {
@@ -408,7 +413,9 @@ export const useRepositoryCardActions = ({
     repository,
     toast,
     vectorSearchAvailable,
-    vectorSearchConfig, t]);
+    vectorSearchConfig,
+    t,
+  ]);
 
   const toggleReleaseSubscription = useCallback(() => {
     if (!isStarredSourceEnabled) {
@@ -437,31 +444,26 @@ export const useRepositoryCardActions = ({
 
   const unstar = useCallback(async () => {
     if (!githubToken) {
-      toast(
-        t('useRepositoryCardActions.github-token-not-found-please-login-again-2'),
-        'error',
-      );
+      toast(t('useRepositoryCardActions.github-token-not-found-please-login-again-2'), 'error');
       return;
     }
 
     if (isArchived) {
-      toast(
-        t('useRepositoryCardActions.archived-repository-star-restricted'),
-        'warning',
-      );
+      toast(t('useRepositoryCardActions.archived-repository-star-restricted'), 'warning');
       return;
     }
 
-    const confirmMessage = t('useRepositoryCardActions.are-you-sure-you-want-to-unstar-v1-this-will-rem', { v1: repository.full_name });
+    const confirmMessage = t(
+      'useRepositoryCardActions.are-you-sure-you-want-to-unstar-v1-this-will-rem',
+      { v1: repository.full_name },
+    );
 
-    if (!await confirm(
-      t('useRepositoryCardActions.unstar-confirmation'),
-      confirmMessage,
-      {
+    if (
+      !(await confirm(t('useRepositoryCardActions.unstar-confirmation'), confirmMessage, {
         type: 'danger',
         confirmText: t('useRepositoryCardActions.unstar'),
-      },
-    )) {
+      }))
+    ) {
       return;
     }
 
@@ -489,38 +491,41 @@ export const useRepositoryCardActions = ({
 
   const aiConfigStatus = useAIConfigStatus();
 
-  return useMemo(() => ({
-    analyze,
-    findSimilar,
-    unstar,
-    toggleReleaseSubscription,
-    isSubscribed,
-    isStarredSubscribed,
-    isStarredSourceEnabled,
-    activeReleaseSources,
-    externalReleaseSources,
-    isAnalyzing: isLocallyAnalyzing || isStoreAnalyzing,
-    isFindingSimilar,
-    isUnstarring,
-    isArchived,
-    vectorSearchAvailable,
-    aiConfigStatus,
-  }), [
-    activeReleaseSources,
-    aiConfigStatus,
-    analyze,
-    externalReleaseSources,
-    findSimilar,
-    isArchived,
-    isFindingSimilar,
-    isLocallyAnalyzing,
-    isStarredSourceEnabled,
-    isStarredSubscribed,
-    isStoreAnalyzing,
-    isSubscribed,
-    isUnstarring,
-    toggleReleaseSubscription,
-    unstar,
-    vectorSearchAvailable,
-  ]);
+  return useMemo(
+    () => ({
+      analyze,
+      findSimilar,
+      unstar,
+      toggleReleaseSubscription,
+      isSubscribed,
+      isStarredSubscribed,
+      isStarredSourceEnabled,
+      activeReleaseSources,
+      externalReleaseSources,
+      isAnalyzing: isLocallyAnalyzing || isStoreAnalyzing,
+      isFindingSimilar,
+      isUnstarring,
+      isArchived,
+      vectorSearchAvailable,
+      aiConfigStatus,
+    }),
+    [
+      activeReleaseSources,
+      aiConfigStatus,
+      analyze,
+      externalReleaseSources,
+      findSimilar,
+      isArchived,
+      isFindingSimilar,
+      isLocallyAnalyzing,
+      isStarredSourceEnabled,
+      isStarredSubscribed,
+      isStoreAnalyzing,
+      isSubscribed,
+      isUnstarring,
+      toggleReleaseSubscription,
+      unstar,
+      vectorSearchAvailable,
+    ],
+  );
 };

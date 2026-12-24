@@ -26,7 +26,9 @@
   --code-tag: #0550ae;
   --code-attr: #953800;
   --code-str: #116329;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -53,11 +55,18 @@
   --code-str: #a5d6ff;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
-[hidden] { display: none !important; }
+[hidden] {
+  display: none !important;
+}
 
-html, body { height: 100%; }
+html,
+body {
+  height: 100%;
+}
 
 body {
   margin: 0;
@@ -73,7 +82,9 @@ body {
   outline-offset: 2px;
 }
 
-.muted { color: hsl(var(--muted-foreground)); }
+.muted {
+  color: hsl(var(--muted-foreground));
+}
 
 .mono {
   font-family: var(--font-mono);
@@ -100,7 +111,9 @@ main {
   scrollbar-color: hsl(var(--border)) transparent;
 }
 
-.config::-webkit-scrollbar { width: 8px; }
+.config::-webkit-scrollbar {
+  width: 8px;
+}
 .config::-webkit-scrollbar-thumb {
   background: hsl(var(--border));
   border-radius: 4px;
@@ -159,10 +172,14 @@ main {
   color: hsl(var(--card-foreground));
   font: inherit;
   cursor: pointer;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
-.opt-card:hover { border-color: hsl(var(--primary) / 0.4); }
+.opt-card:hover {
+  border-color: hsl(var(--primary) / 0.4);
+}
 
 .opt-card[aria-checked='true'] {
   border-color: hsl(var(--primary));
@@ -183,9 +200,14 @@ main {
   color: hsl(var(--primary-foreground));
 }
 
-.opt-card[aria-checked='true'] .check { display: flex; }
+.opt-card[aria-checked='true'] .check {
+  display: flex;
+}
 
-.opt-card .check svg { width: 10px; height: 10px; }
+.opt-card .check svg {
+  width: 10px;
+  height: 10px;
+}
 
 .opt-text {
   display: flex;
@@ -240,7 +262,10 @@ main {
   border-radius: 2px;
 }
 
-.swatch-line-soft { width: 46%; opacity: 0.55; }
+.swatch-line-soft {
+  width: 46%;
+  opacity: 0.55;
+}
 
 .swatch-accent {
   display: block;
@@ -265,7 +290,9 @@ main {
   background: hsl(var(--card));
 }
 
-.swatch-frame.is-dashed { border-style: dashed; }
+.swatch-frame.is-dashed {
+  border-style: dashed;
+}
 
 /* 自定义画幅卡横跨整行：虚线轮廓 + 名称 + 当前长宽读数。 */
 .opt-card.is-wide {
@@ -291,7 +318,9 @@ main {
 }
 
 /* 语言卡：无色板，语言自称即内容；长名（Português (Brasil)）换行而非截断。 */
-.lang-grid .opt-card { padding: 11px 6px; }
+.lang-grid .opt-card {
+  padding: 11px 6px;
+}
 
 .lang-grid .opt-label {
   padding: 0 4px;
@@ -389,7 +418,10 @@ main {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 .btn:hover:not(:disabled) {
@@ -398,7 +430,9 @@ main {
 }
 
 .btn:active:not(:disabled),
-.btn-primary:active:not(:disabled) { transform: scale(0.97); }
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
 
 .btn:disabled {
   opacity: 0.45;
@@ -414,7 +448,9 @@ main {
   font-weight: 500;
 }
 
-.btn-primary:hover:not(:disabled) { background: hsl(var(--primary) / 0.9); }
+.btn-primary:hover:not(:disabled) {
+  background: hsl(var(--primary) / 0.9);
+}
 
 .btn-primary:disabled {
   opacity: 0.5;
@@ -428,7 +464,7 @@ main {
 }
 
 .btn-primary.is-busy::before {
-  content: "";
+  content: '';
   flex: none;
   width: 12px;
   height: 12px;
@@ -439,7 +475,9 @@ main {
 }
 
 @keyframes card-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 #status {
@@ -457,7 +495,9 @@ main {
 }
 
 @keyframes status-pulse {
-  50% { opacity: 0.45; }
+  50% {
+    opacity: 0.45;
+  }
 }
 
 /* 无仓库上下文时的选择器（设置 → 插件 → 打开页面）。 */
@@ -514,7 +554,9 @@ main {
   border-radius: var(--radius-sm);
   background: hsl(var(--card));
   cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 #picker li strong {
@@ -529,7 +571,9 @@ main {
   background: hsl(var(--accent) / 0.4);
 }
 
-#picker li .muted { font-size: 12px; }
+#picker li .muted {
+  font-size: 12px;
+}
 
 /* ── 右列：预览区 ─────────────────────────────────────────────── */
 
@@ -603,10 +647,14 @@ main {
   background: transparent;
   color: hsl(var(--muted-foreground));
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
-.preview-tab:hover:not([aria-selected='true']) { color: hsl(var(--foreground)); }
+.preview-tab:hover:not([aria-selected='true']) {
+  color: hsl(var(--foreground));
+}
 
 .preview-tab[aria-selected='true'] {
   background: hsl(var(--card));
@@ -673,16 +721,27 @@ main {
   background: hsl(var(--selection) / 0.45);
 }
 
-#code-editor::-webkit-scrollbar { width: 8px; height: 8px; }
+#code-editor::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
 #code-editor::-webkit-scrollbar-thumb {
   background: hsl(var(--border));
   border-radius: 4px;
 }
 
-.tok-tag { color: var(--code-tag); }
-.tok-attr { color: var(--code-attr); }
-.tok-str { color: var(--code-str); }
-.tok-punc { color: hsl(var(--muted-foreground)); }
+.tok-tag {
+  color: var(--code-tag);
+}
+.tok-attr {
+  color: var(--code-attr);
+}
+.tok-str {
+  color: var(--code-str);
+}
+.tok-punc {
+  color: hsl(var(--muted-foreground));
+}
 .tok-comment {
   color: hsl(var(--muted-foreground));
   font-style: italic;
@@ -703,7 +762,9 @@ main {
   color: hsl(var(--muted-foreground));
   line-height: 1.2;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
 .zoom-btn:hover {
@@ -731,21 +792,30 @@ main {
   scrollbar-color: hsl(var(--border)) transparent;
 }
 
-#preview-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+#preview-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
 #preview-scroll::-webkit-scrollbar-thumb {
   background: hsl(var(--border));
   border-radius: 4px;
 }
 
-#preview-scroll.is-pannable { cursor: grab; }
-#preview-scroll.is-pannable.is-dragging { cursor: grabbing; }
+#preview-scroll.is-pannable {
+  cursor: grab;
+}
+#preview-scroll.is-pannable.is-dragging {
+  cursor: grabbing;
+}
 
 /* margin:auto 让画布在容器内居中，同时在放大溢出时保留滚动条起始位置，
    不会像 justify-content:center 那样把左上角裁掉。 */
 #preview-host {
   margin: auto;
   flex: 0 0 auto;
-  box-shadow: 0 0 0 1px hsl(var(--border)), 0 8px 24px hsl(var(--foreground) / 0.08);
+  box-shadow:
+    0 0 0 1px hsl(var(--border)),
+    0 8px 24px hsl(var(--foreground) / 0.08);
 }
 
 .actions {

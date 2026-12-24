@@ -10,11 +10,11 @@
 
 ## 部署方式对比
 
-| 部署方式 | 使用的镜像与 Compose 文件 | 对外端口 | 适用场景 | 兼容性 |
-|---|---|---|---|---|
-| **前后端分离 Compose** *(默认)* | `github-stars-manager-frontend` + `github-stars-manager-server`（`docker-compose.yml`） | `8080:80`（Nginx → `backend:3000`） | 需要独立升级前后端、自定义 Nginx/反代配置或沿用现有部署 | **保持不变** |
-| **全栈单容器** *(可选)* | `github-stars-manager-fullstack`（`docker-compose.fullstack.yml`） | `8080:3000`（单 Node/Express 进程） | 个人服务器、Mac、NAS 或 homelab——一个容器、一个标签、一个数据卷 | 新增方式，复用同一 URL 与 `backend-data` 卷 |
-| **独立后端** | `github-stars-manager-backend` *（兼容别名：`-server`）* | `3000:3000` | 仅需自托管同步/MCP 后端以配合桌面端或自定义前端 | 新部署推荐使用规范 `-backend` 镜像 |
+| 部署方式                        | 使用的镜像与 Compose 文件                                                               | 对外端口                            | 适用场景                                                        | 兼容性                                      |
+| ------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------- | ------------------------------------------- |
+| **前后端分离 Compose** _(默认)_ | `github-stars-manager-frontend` + `github-stars-manager-server`（`docker-compose.yml`） | `8080:80`（Nginx → `backend:3000`） | 需要独立升级前后端、自定义 Nginx/反代配置或沿用现有部署         | **保持不变**                                |
+| **全栈单容器** _(可选)_         | `github-stars-manager-fullstack`（`docker-compose.fullstack.yml`）                      | `8080:3000`（单 Node/Express 进程） | 个人服务器、Mac、NAS 或 homelab——一个容器、一个标签、一个数据卷 | 新增方式，复用同一 URL 与 `backend-data` 卷 |
+| **独立后端**                    | `github-stars-manager-backend` _（兼容别名：`-server`）_                                | `3000:3000`                         | 仅需自托管同步/MCP 后端以配合桌面端或自定义前端                 | 新部署推荐使用规范 `-backend` 镜像          |
 
 ```mermaid
 flowchart LR
@@ -68,21 +68,21 @@ docker login ghcr.io -u YOUR_GITHUB_USERNAME
 
 ## 已发布镜像与标签
 
-| 角色 | GHCR 镜像地址 | 说明 |
-|---|---|---|
-| 前端 | `ghcr.io/amintacccp/github-stars-manager-frontend` | Nginx 托管静态 SPA，并反向代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages` |
-| 后端 *(规范名)* | `ghcr.io/amintacccp/github-stars-manager-backend` | 推荐用于新的独立后端部署 |
-| 后端 *(兼容别名)* | `ghcr.io/amintacccp/github-stars-manager-server` | 同步发布完全一致的标签，确保现有 `docker-compose.yml` 零改动 |
-| 全栈 *(可选)* | `ghcr.io/amintacccp/github-stars-manager-fullstack` | 单 Node/Express 容器（内置 `STATIC_DIR=/app/public`），同源提供 UI + API + MCP |
+| 角色              | GHCR 镜像地址                                       | 说明                                                                           |
+| ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 前端              | `ghcr.io/amintacccp/github-stars-manager-frontend`  | Nginx 托管静态 SPA，并反向代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages`   |
+| 后端 _(规范名)_   | `ghcr.io/amintacccp/github-stars-manager-backend`   | 推荐用于新的独立后端部署                                                       |
+| 后端 _(兼容别名)_ | `ghcr.io/amintacccp/github-stars-manager-server`    | 同步发布完全一致的标签，确保现有 `docker-compose.yml` 零改动                   |
+| 全栈 _(可选)_     | `ghcr.io/amintacccp/github-stars-manager-fullstack` | 单 Node/Express 容器（内置 `STATIC_DIR=/app/public`），同源提供 UI + API + MCP |
 
 所有角色镜像采用统一的标签体系（以根目录 `package.json` 版本号为准，当前为 `0.9.4`）：
 
-| 标签 | 含义 |
-|---|---|
-| `latest` | `main` 分支的最新构建 |
-| `v0.9.4` | 与根目录 `package.json` 一致的正式发布标签 |
+| 标签                | 含义                                         |
+| ------------------- | -------------------------------------------- |
+| `latest`            | `main` 分支的最新构建                        |
+| `v0.9.4`            | 与根目录 `package.json` 一致的正式发布标签   |
 | `0.9.4`、`0.9`、`0` | 由同一 `v0.9.4` 正式版本派生的便捷语义化标签 |
-| `sha-<短提交哈希>` | 指定提交的构建（如 `sha-abc1234`） |
+| `sha-<短提交哈希>`  | 指定提交的构建（如 `sha-abc1234`）           |
 
 > [!NOTE]
 > 根目录 `package.json` 是桌面客户端与 Docker 正式镜像的唯一版本来源。发布工作流会校验 Git 标签必须严格等于 `v<version>`，确保客户端版本与 Docker 镜像标签始终一致。
@@ -120,9 +120,11 @@ curl http://localhost:8080/api/health
 
 > [!IMPORTANT]
 > 如果未设置 `API_SECRET` 直接启动分离部署，后端已**不再默认无认证开放**。首次启动时会自动生成安全随机密钥并持久化到 `/app/data/.api-secret`（密钥值绝不会输出到日志）。运行以下命令取回一次：
+>
 > ```bash
 > docker compose exec backend cat /app/data/.api-secret
 > ```
+>
 > 然后将该密钥填入 Web 界面或桌面端的 **API Secret** 配置项。详见 [安全加固与 `API_SECRET` 指南](#安全加固与-api_secret-指南)。
 
 ---
@@ -310,29 +312,29 @@ docker exec github-stars-backend cat /app/data/.api-secret
 
 ### 后端与全栈运行时变量
 
-| 变量 | 分离后端 | 全栈单容器 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `API_SECRET` | 可选 *(未设则自动生成)* | Compose **必填** | 自动保存至 `data/.api-secret` | 保护 `/api/*`（`/api/health` 除外）的 Bearer Token。分离/独立后端未设置时首次启动自动生成并持久化到 `/app/data/.api-secret`；`docker-compose.fullstack.yml` 强制要求设置。 |
-| `ALLOW_INSECURE_NO_AUTH` | 可选 | 不建议 | 未设置 | 设为 `1` 或 `true`（不区分大小写）可在未设置 `API_SECRET` 时关闭 `/api` 认证（仅限本地开发），并输出醒目警告。 |
-| `ENCRYPTION_KEY` | 可选 | 可选 | 自动保存至 `data/.encryption-key` | 用于加密存储凭据（GitHub Token、AI 密钥、WebDAV 密码、MCP Token）的 AES-256 密钥。64 位十六进制直接使用，其他格式经 SHA-256 归一化为 32 字节。环境变量优先于密钥文件。 |
-| `PORT` | 可选 | 可选 | `3000` | Node/Express 容器内监听端口（全栈 Compose 默认映射宿主机 `8080:3000`）。 |
-| `DB_PATH` | 可选 | 可选 | `data/data.db`（`/app/data/data.db`） | 默认账号 SQLite 数据库路径。多账号子数据库位于 `<DB_PATH 所在目录>/profiles/<profileId>.db`。 |
-| `TRUST_PROXY` | Compose 默认 `1` | 可选（`false`） | `false` | Express `trust proxy` 配置（`true`、`false`、代理跳数如 `1` 或反代 IP/网段）。部署在 Nginx/Caddy/Traefik 后建议设为 `1`，确保限流识别真实客户端 IP。 |
-| `CSP_UPGRADE_INSECURE_REQUESTS` | 可选 | Compose 默认 `true` | `true` | 控制 Helmet 的 `upgrade-insecure-requests` CSP 指令。无 TLS 反代且从局域网纯 HTTP 访问时设为 `false`、`0` 或 `no`。 |
-| `CSP_CONNECT_SRC` | 可选 | 可选 | 内置白名单 | 以逗号分隔的额外允许来源，追加到 CSP `connect-src`（用于浏览器直连模式访问自定义 AI 代理或 Cloudflare Worker）。默认允许 `'self'`、GitHub API/raw/gist、GitHubTrendingRSS、OpenAI 与 Gemini。 |
-| `STATIC_DIR` | 未设置 | `/app/public` *(内置)* | 未设置 | Express 托管编译后前端静态文件的目录。`Dockerfile.fullstack` 已自动配置；纯后端部署请保持未设置。 |
-| `NODE_ENV` | 可选 | `production` *(内置)* | `development` | 设为 `production` 时，错误响应中不暴露堆栈跟踪。 |
+| 变量                            | 分离后端                | 全栈单容器             | 默认值                                | 说明                                                                                                                                                                                          |
+| ------------------------------- | ----------------------- | ---------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_SECRET`                    | 可选 _(未设则自动生成)_ | Compose **必填**       | 自动保存至 `data/.api-secret`         | 保护 `/api/*`（`/api/health` 除外）的 Bearer Token。分离/独立后端未设置时首次启动自动生成并持久化到 `/app/data/.api-secret`；`docker-compose.fullstack.yml` 强制要求设置。                    |
+| `ALLOW_INSECURE_NO_AUTH`        | 可选                    | 不建议                 | 未设置                                | 设为 `1` 或 `true`（不区分大小写）可在未设置 `API_SECRET` 时关闭 `/api` 认证（仅限本地开发），并输出醒目警告。                                                                                |
+| `ENCRYPTION_KEY`                | 可选                    | 可选                   | 自动保存至 `data/.encryption-key`     | 用于加密存储凭据（GitHub Token、AI 密钥、WebDAV 密码、MCP Token）的 AES-256 密钥。64 位十六进制直接使用，其他格式经 SHA-256 归一化为 32 字节。环境变量优先于密钥文件。                        |
+| `PORT`                          | 可选                    | 可选                   | `3000`                                | Node/Express 容器内监听端口（全栈 Compose 默认映射宿主机 `8080:3000`）。                                                                                                                      |
+| `DB_PATH`                       | 可选                    | 可选                   | `data/data.db`（`/app/data/data.db`） | 默认账号 SQLite 数据库路径。多账号子数据库位于 `<DB_PATH 所在目录>/profiles/<profileId>.db`。                                                                                                 |
+| `TRUST_PROXY`                   | Compose 默认 `1`        | 可选（`false`）        | `false`                               | Express `trust proxy` 配置（`true`、`false`、代理跳数如 `1` 或反代 IP/网段）。部署在 Nginx/Caddy/Traefik 后建议设为 `1`，确保限流识别真实客户端 IP。                                          |
+| `CSP_UPGRADE_INSECURE_REQUESTS` | 可选                    | Compose 默认 `true`    | `true`                                | 控制 Helmet 的 `upgrade-insecure-requests` CSP 指令。无 TLS 反代且从局域网纯 HTTP 访问时设为 `false`、`0` 或 `no`。                                                                           |
+| `CSP_CONNECT_SRC`               | 可选                    | 可选                   | 内置白名单                            | 以逗号分隔的额外允许来源，追加到 CSP `connect-src`（用于浏览器直连模式访问自定义 AI 代理或 Cloudflare Worker）。默认允许 `'self'`、GitHub API/raw/gist、GitHubTrendingRSS、OpenAI 与 Gemini。 |
+| `STATIC_DIR`                    | 未设置                  | `/app/public` _(内置)_ | 未设置                                | Express 托管编译后前端静态文件的目录。`Dockerfile.fullstack` 已自动配置；纯后端部署请保持未设置。                                                                                             |
+| `NODE_ENV`                      | 可选                    | `production` _(内置)_  | `development`                         | 设为 `production` 时，错误响应中不暴露堆栈跟踪。                                                                                                                                              |
 
 ### 前端 Nginx 与 Compose 镜像标签变量
 
-| 变量 | 适用范围 | 默认值 | 说明 |
-|---|---|---|---|
-| `BACKEND_HOST` | 分离前端（`Dockerfile`） | `backend:3000` | Nginx 转发 `/api/`、`/mcp`、`/mcp/`、`/sse` 与 `/messages` 的上游 `主机:端口`。 |
-| `RESOLVER` | 分离前端（`Dockerfile`） | `127.0.0.11` | Nginx 运行时 DNS 解析器（默认 Docker 内置 DNS；在 Kubernetes/ECS 等环境按需覆盖）。 |
-| `VITE_BACKEND_AUTO_DETECT` | Docker 构建参数（`Dockerfile`、`Dockerfile.fullstack`） | `true` | 前端 Vite 构建参数，默认在 Docker 镜像构建时启用同源后端自动探测；如需关闭，可在构建时传入 `--build-arg VITE_BACKEND_AUTO_DETECT=false`。 |
-| `BACKEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | 分离部署后端镜像标签（如 `0.9.4`）。 |
-| `FRONTEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | 分离部署前端镜像标签（如 `0.9.4`）。 |
-| `IMAGE_TAG` | `docker-compose.fullstack.yml` | `latest` | 全栈单容器镜像标签（如 `0.9.4`）。 |
+| 变量                       | 适用范围                                                | 默认值         | 说明                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `BACKEND_HOST`             | 分离前端（`Dockerfile`）                                | `backend:3000` | Nginx 转发 `/api/`、`/mcp`、`/mcp/`、`/sse` 与 `/messages` 的上游 `主机:端口`。                                                           |
+| `RESOLVER`                 | 分离前端（`Dockerfile`）                                | `127.0.0.11`   | Nginx 运行时 DNS 解析器（默认 Docker 内置 DNS；在 Kubernetes/ECS 等环境按需覆盖）。                                                       |
+| `VITE_BACKEND_AUTO_DETECT` | Docker 构建参数（`Dockerfile`、`Dockerfile.fullstack`） | `true`         | 前端 Vite 构建参数，默认在 Docker 镜像构建时启用同源后端自动探测；如需关闭，可在构建时传入 `--build-arg VITE_BACKEND_AUTO_DETECT=false`。 |
+| `BACKEND_IMAGE_TAG`        | `docker-compose.yml`                                    | `latest`       | 分离部署后端镜像标签（如 `0.9.4`）。                                                                                                      |
+| `FRONTEND_IMAGE_TAG`       | `docker-compose.yml`                                    | `latest`       | 分离部署前端镜像标签（如 `0.9.4`）。                                                                                                      |
+| `IMAGE_TAG`                | `docker-compose.fullstack.yml`                          | `latest`       | 全栈单容器镜像标签（如 `0.9.4`）。                                                                                                        |
 
 ---
 
@@ -354,18 +356,18 @@ GithubStarsManager 支持在多个 GitHub 账号间切换，并在服务端提�
 
 无论是前后端分离 Compose（经 Nginx 代理）还是全栈单容器（由 Express 直接提供），都在 `8080` 端口暴露完全相同的 MCP 地址，无需额外暴露后端端口：
 
-| 传输协议 | Docker 地址（分离 / 全栈通用） | 桌面端（Electron）地址 | 说明 |
-|---|---|---|---|
-| **Streamable HTTP** *(推荐)* | `http://localhost:8080/mcp` | `http://127.0.0.1:3927/mcp` | 无状态仅支持 POST（`GET`/`DELETE` 返回 `405`），推荐 Claude Code、Cursor 等现代客户端。 |
-| **Legacy SSE** | `http://localhost:8080/mcp/sse` | `http://127.0.0.1:3927/sse` | `GET` 建立 `text/event-stream`，随后向 `/mcp/sse/messages?sessionId=…` 发送 POST 消息。 |
-| **Legacy SSE（兼容别名）** | `http://localhost:8080/sse` | `http://127.0.0.1:3927/sse` | 兼容旧客户端；消息地址为 `/messages?sessionId=…`。 |
+| 传输协议                     | Docker 地址（分离 / 全栈通用）  | 桌面端（Electron）地址      | 说明                                                                                    |
+| ---------------------------- | ------------------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
+| **Streamable HTTP** _(推荐)_ | `http://localhost:8080/mcp`     | `http://127.0.0.1:3927/mcp` | 无状态仅支持 POST（`GET`/`DELETE` 返回 `405`），推荐 Claude Code、Cursor 等现代客户端。 |
+| **Legacy SSE**               | `http://localhost:8080/mcp/sse` | `http://127.0.0.1:3927/sse` | `GET` 建立 `text/event-stream`，随后向 `/mcp/sse/messages?sessionId=…` 发送 POST 消息。 |
+| **Legacy SSE（兼容别名）**   | `http://localhost:8080/sse`     | `http://127.0.0.1:3927/sse` | 兼容旧客户端；消息地址为 `/messages?sessionId=…`。                                      |
 
 #### 多账号 MCP 路由
 
 每个账号 Profile 拥有独立的 SQLite 数据库、独立的 **MCP 开关**与独立的加密 `mcp_token`。要在 MCP 客户端中指定某个附加账号，可通过以下任一方式路由：
 
 - **URL 查询参数：** `http://localhost:8080/mcp?profile=p_<id>`（同样支持 `/mcp/sse?profile=p_<id>` 与 `/sse?profile=p_<id>`）
-- **HTTP 请求头：** `X-GSM-Profile: p_<id>` *（两者同时传入时以请求头为准）*
+- **HTTP 请求头：** `X-GSM-Profile: p_<id>` _（两者同时传入时以请求头为准）_
 
 ```mermaid
 flowchart LR
@@ -424,6 +426,7 @@ flowchart LR
 ```
 
 > [!NOTE]
+>
 > - **独立凭据：** MCP 使用独立的 `mcp_token`（支持 `Authorization: Bearer …` 或 `X-MCP-Token: …`），与 `API_SECRET` 相互独立；重置 MCP Token 不会影响应用与后端同步。
 > - **稳定持久化：** MCP Token 加密存储在对应账号的 SQLite 数据库中（`mcp_token`），首次开启时生成，仅在点击**重置 Token** 时变更。
 > - **安全校验：** 请求不存在的账号数据库会直接返回 `404`（`MCP_DISABLED`），不会创建空 `.db` 文件；非法 Profile ID 返回 `400`。
@@ -437,12 +440,12 @@ flowchart LR
 
 请始终为 `/app/data` 挂载持久化数据卷，其中包含以下核心文件：
 
-| `/app/data` 路径 | 用途 |
-|---|---|
-| `data.db` *（含 `-wal`、`-shm`）* | 默认账号 SQLite 数据库（仓库、AI 摘要、标签、设置、加密凭据与 MCP Token） |
-| `profiles/p_<id>.db` *（含 `-wal`、`-shm`）* | 多账号模式下各附加账号的独立 SQLite 数据库 |
-| `.encryption-key` | 未设置 `ENCRYPTION_KEY` 环境变量时自动生成的 AES-256 密钥（`0600`） |
-| `.api-secret` | 未设置 `API_SECRET` 环境变量时自动生成的 API 密钥（`0600`） |
+| `/app/data` 路径                             | 用途                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------- |
+| `data.db` _（含 `-wal`、`-shm`）_            | 默认账号 SQLite 数据库（仓库、AI 摘要、标签、设置、加密凭据与 MCP Token） |
+| `profiles/p_<id>.db` _（含 `-wal`、`-shm`）_ | 多账号模式下各附加账号的独立 SQLite 数据库                                |
+| `.encryption-key`                            | 未设置 `ENCRYPTION_KEY` 环境变量时自动生成的 AES-256 密钥（`0600`）       |
+| `.api-secret`                                | 未设置 `API_SECRET` 环境变量时自动生成的 API 密钥（`0600`）               |
 
 > [!WARNING]
 > **请务必备份 `/app/data/.encryption-key`（或妥善保管你的 `ENCRYPTION_KEY` 环境变量）！** 数据库与 `.encryption-key` 位于同一数据卷内；如果丢失密钥，或在重建/迁移容器时传入了不同的 `ENCRYPTION_KEY`，所有已加密凭据（GitHub Token、AI API Key、WebDAV 密码、MCP Token）都将无法解密。注意：环境变量 `ENCRYPTION_KEY` 始终优先于 `.encryption-key` 文件。
@@ -516,7 +519,7 @@ docker compose up -d
 
 - **CORS 与反代头：** 分离部署中，Nginx 负责代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages` 到 `BACKEND_HOST` 并为静态路由附加 CORS 头；全栈部署中，Express 同源提供页面与 API，并由 Helmet 管理 CSP（可通过 `CSP_CONNECT_SRC` 为浏览器直连模式追加自定义 AI/Worker 域名）。
 - **动态 Gzip 压缩：** 分离部署下的 Nginx（`nginx.conf.template`，压缩级别 `6`、最小 `1024` 字节）与 Express 服务端（`server/src/index.ts`）均启用动态 Gzip 压缩以优化常规 API 与静态资源传输，并自动对 `/mcp`、`/mcp/`、`/sse`、`/messages` 路径、`text/event-stream` SSE 流式响应以及携带 `x-no-compression` 请求头的请求绕过压缩。
-- **停止与清理** *（除非已做好备份并明确要销毁数据，否则切勿使用 `docker compose down -v` 或 `docker volume rm`）*：
+- **停止与清理** _（除非已做好备份并明确要销毁数据，否则切勿使用 `docker compose down -v` 或 `docker volume rm`）_：
   ```bash
   # 停止前后端分离部署
   docker compose down
@@ -534,12 +537,12 @@ docker compose up -d
 
 ## 常见问题排查
 
-| 现象 | 常见原因 | 解决方案 |
-|---|---|---|
-| 升级后提示 **`401` / `AUTH_NOT_CONFIGURED`** | 安全加固在未设置 `API_SECRET` 时自动生成了 `/app/data/.api-secret` | 执行 `docker compose exec backend cat /app/data/.api-secret` 取回密钥并填入客户端 **API Secret**；或在 `.env` 中显式设置 `API_SECRET` 后重启。 |
-| 全栈模式经 `http://<局域网IP>:8080` 访问**白屏** | Helmet 默认 `upgrade-insecure-requests` 将 `http://` 资源改写为 `https://` | 无 TLS 反向代理时，在 `.env`（或 `-e`）中设置 `CSP_UPGRADE_INSECURE_REQUESTS=false` 并重启。 |
-| **浏览器直连模式请求自定义 AI 或 Worker 被 CSP 拦截** | 自定义域名不在默认 `connect-src` 白名单中 | 在后端/全栈容器设置 `CSP_CONNECT_SRC=https://your-ai-proxy.example.com,https://your-worker.workers.dev`。 |
-| **全栈 Compose 启动报错**（`Set API_SECRET in .env...`） | `docker-compose.fullstack.yml` 强制要求设置非空 `API_SECRET` | 在同目录 `.env` 中添加 `API_SECRET=<高强度随机密钥>` 后重新执行启动命令。 |
-| **重建或迁移后已保存的 Token / 密钥无法读取** | `ENCRYPTION_KEY` 发生变化或 `/app/data/.encryption-key` 丢失 | 从备份恢复 `/app/data/.encryption-key`，或传入迁移前完全一致的 `ENCRYPTION_KEY`。 |
-| **附加账号的 MCP 请求返回 `404`（`MCP_DISABLED`）** | 该账号尚未启用 MCP，或 `?profile=<id>` 与实际 Profile ID 不匹配 | 在应用中切换到该账号 → **设置 → 扩展 → MCP 服务**开启 MCP，并复制该账号专属的 URL（`?profile=p_…`）与 Token。 |
-| **拉取 GHCR 镜像提示 `denied`** | 包权限为私有或本地登录凭据失效 | 使用带 `read:packages` 权限的 GitHub PAT 执行 `docker login ghcr.io -u YOUR_GITHUB_USERNAME`。 |
+| 现象                                                     | 常见原因                                                                   | 解决方案                                                                                                                                       |
+| -------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 升级后提示 **`401` / `AUTH_NOT_CONFIGURED`**             | 安全加固在未设置 `API_SECRET` 时自动生成了 `/app/data/.api-secret`         | 执行 `docker compose exec backend cat /app/data/.api-secret` 取回密钥并填入客户端 **API Secret**；或在 `.env` 中显式设置 `API_SECRET` 后重启。 |
+| 全栈模式经 `http://<局域网IP>:8080` 访问**白屏**         | Helmet 默认 `upgrade-insecure-requests` 将 `http://` 资源改写为 `https://` | 无 TLS 反向代理时，在 `.env`（或 `-e`）中设置 `CSP_UPGRADE_INSECURE_REQUESTS=false` 并重启。                                                   |
+| **浏览器直连模式请求自定义 AI 或 Worker 被 CSP 拦截**    | 自定义域名不在默认 `connect-src` 白名单中                                  | 在后端/全栈容器设置 `CSP_CONNECT_SRC=https://your-ai-proxy.example.com,https://your-worker.workers.dev`。                                      |
+| **全栈 Compose 启动报错**（`Set API_SECRET in .env...`） | `docker-compose.fullstack.yml` 强制要求设置非空 `API_SECRET`               | 在同目录 `.env` 中添加 `API_SECRET=<高强度随机密钥>` 后重新执行启动命令。                                                                      |
+| **重建或迁移后已保存的 Token / 密钥无法读取**            | `ENCRYPTION_KEY` 发生变化或 `/app/data/.encryption-key` 丢失               | 从备份恢复 `/app/data/.encryption-key`，或传入迁移前完全一致的 `ENCRYPTION_KEY`。                                                              |
+| **附加账号的 MCP 请求返回 `404`（`MCP_DISABLED`）**      | 该账号尚未启用 MCP，或 `?profile=<id>` 与实际 Profile ID 不匹配            | 在应用中切换到该账号 → **设置 → 扩展 → MCP 服务**开启 MCP，并复制该账号专属的 URL（`?profile=p_…`）与 Token。                                  |
+| **拉取 GHCR 镜像提示 `denied`**                          | 包权限为私有或本地登录凭据失效                                             | 使用带 `read:packages` 权限的 GitHub PAT 执行 `docker login ghcr.io -u YOUR_GITHUB_USERNAME`。                                                 |

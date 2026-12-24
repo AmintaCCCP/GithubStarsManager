@@ -39,7 +39,9 @@ const PAGE2_HTML = readFileSync(
 const storage = vi.hoisted(() => {
   const messagesStore = new Map<string, unknown>();
   const reposStore = new Map<string, unknown>();
-  const metaRef = { current: { lastSyncedAt: null as string | null, followsSignature: '', pages: {} } };
+  const metaRef = {
+    current: { lastSyncedAt: null as string | null, followsSignature: '', pages: {} },
+  };
   return {
     messagesStore,
     reposStore,
@@ -57,16 +59,25 @@ vi.mock('./telegramStorage', () => ({
     saveMessages: async (messages: TelegramStoredMessage[]) => {
       for (const message of messages) storage.messagesStore.set(message.messageId, message);
     },
-    getAllMessages: async () => new Map(storage.messagesStore) as Map<string, TelegramStoredMessage>,
+    getAllMessages: async () =>
+      new Map(storage.messagesStore) as Map<string, TelegramStoredMessage>,
     saveRepos: async (repos: TelegramStoredRepo[]) => {
       for (const repo of repos) storage.reposStore.set(repo.fullName.toLowerCase(), repo);
     },
     getAllRepos: async () => new Map(storage.reposStore) as Map<string, TelegramStoredRepo>,
-    getSyncMeta: async () => ({ ...storage.metaRef.current, pages: { ...storage.metaRef.current.pages } }) as TelegramSyncMeta,
+    getSyncMeta: async () =>
+      ({
+        ...storage.metaRef.current,
+        pages: { ...storage.metaRef.current.pages },
+      }) as TelegramSyncMeta,
     saveSyncMeta: async (meta: TelegramSyncMeta) => {
       storage.metaRef.current = { ...meta, pages: { ...meta.pages } };
     },
-    saveSyncBatch: async (payload: { messages: TelegramStoredMessage[]; repos: TelegramStoredRepo[]; meta: TelegramSyncMeta }) => {
+    saveSyncBatch: async (payload: {
+      messages: TelegramStoredMessage[];
+      repos: TelegramStoredRepo[];
+      meta: TelegramSyncMeta;
+    }) => {
       for (const message of payload.messages) storage.messagesStore.set(message.messageId, message);
       for (const repo of payload.repos) storage.reposStore.set(repo.fullName.toLowerCase(), repo);
       storage.metaRef.current = { ...payload.meta, pages: { ...payload.meta.pages } };
@@ -75,47 +86,54 @@ vi.mock('./telegramStorage', () => ({
   },
 }));
 
-const makeDetail = (fullName: string): GitHubRepoDetailRead => ({
-  id: fullName.length,
-  name: fullName.split('/')[1],
-  full_name: fullName,
-  description: `desc of ${fullName}`,
-  html_url: `https://github.com/${fullName}`,
-  stargazers_count: 100,
-  forks_count: 10,
-  forks: 10,
-  language: 'TypeScript',
-  created_at: '2024-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z',
-  pushed_at: '2026-01-01T00:00:00Z',
-  owner: { login: fullName.split('/')[0], avatar_url: `https://github.com/${fullName.split('/')[0]}.png` },
-  topics: [],
-} as unknown as GitHubRepoDetailRead);
+const makeDetail = (fullName: string): GitHubRepoDetailRead =>
+  ({
+    id: fullName.length,
+    name: fullName.split('/')[1],
+    full_name: fullName,
+    description: `desc of ${fullName}`,
+    html_url: `https://github.com/${fullName}`,
+    stargazers_count: 100,
+    forks_count: 10,
+    forks: 10,
+    language: 'TypeScript',
+    created_at: '2024-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    pushed_at: '2026-01-01T00:00:00Z',
+    owner: {
+      login: fullName.split('/')[0],
+      avatar_url: `https://github.com/${fullName.split('/')[0]}.png`,
+    },
+    topics: [],
+  }) as unknown as GitHubRepoDetailRead;
 
 const makeApi = (
   details: Map<string, GitHubRepoDetailRead | null>,
   graphqlError: Error | null = null,
-): GitHubApiService => ({
-  graphqlFetchRepositories: vi.fn(async (fullNames: string[]) => {
-    if (graphqlError) throw graphqlError;
-    const result = new Map<string, GitHubRepoDetailRead | null>();
-    // 与真实 GraphQL 语义一致：不存在的仓库不产生键（而非显式 null），
-    // 这样 REST 回退分支（restTargets）才可能被覆盖
-    for (const fullName of fullNames) {
-      const key = fullName.toLowerCase();
-      if (details.has(key)) result.set(key, details.get(key) ?? null);
-    }
-    return result;
-  }),
-  getRepositoryDetails: vi.fn(async (owner: string, name: string) => {
-    const detail = details.get(`${owner}/${name}`.toLowerCase());
-    if (!detail) throw new Error(`404: ${owner}/${name}`);
-    return detail;
-  }),
-} as unknown as GitHubApiService);
+): GitHubApiService =>
+  ({
+    graphqlFetchRepositories: vi.fn(async (fullNames: string[]) => {
+      if (graphqlError) throw graphqlError;
+      const result = new Map<string, GitHubRepoDetailRead | null>();
+      // 与真实 GraphQL 语义一致：不存在的仓库不产生键（而非显式 null），
+      // 这样 REST 回退分支（restTargets）才可能被覆盖
+      for (const fullName of fullNames) {
+        const key = fullName.toLowerCase();
+        if (details.has(key)) result.set(key, details.get(key) ?? null);
+      }
+      return result;
+    }),
+    getRepositoryDetails: vi.fn(async (owner: string, name: string) => {
+      const detail = details.get(`${owner}/${name}`.toLowerCase());
+      if (!detail) throw new Error(`404: ${owner}/${name}`);
+      return detail;
+    }),
+  }) as unknown as GitHubApiService;
 
 /** 传输替身：按 `<channel>|<before|''>` 返回预设 HTML（或抛错），记录每次调用 */
-const stubTransport = (pages: Record<string, string | Error>): { transport: TelegramChannelTransport; calls: string[] } => {
+const stubTransport = (
+  pages: Record<string, string | Error>,
+): { transport: TelegramChannelTransport; calls: string[] } => {
   const calls: string[] = [];
   const transport: TelegramChannelTransport = async (channel, before) => {
     calls.push(`${channel}|${before ?? ''}`);
@@ -126,9 +144,7 @@ const stubTransport = (pages: Record<string, string | Error>): { transport: Tele
   return { transport, calls };
 };
 
-const follows: TelegramFollow[] = [
-  { channel: 'geekhub23', addedAt: '2026-09-13T00:00:00.000Z' },
-];
+const follows: TelegramFollow[] = [{ channel: 'geekhub23', addedAt: '2026-09-13T00:00:00.000Z' }];
 
 beforeEach(() => {
   storage.reset();
@@ -226,8 +242,16 @@ describe('ingestFeedMessages', () => {
       createdAt,
       repoFullNames: [repo.toLowerCase()],
     });
-    ingestFeedMessages([mk(1, '2026-09-01T00:00:00.000Z', 'foo/one'), mk(2, '2026-09-02T00:00:00.000Z', 'foo/one')], messages, repos);
-    ingestFeedMessages([mk(1, '2026-09-01T00:00:00.000Z', 'foo/one'), mk(3, '2026-08-30T00:00:00.000Z', 'foo/one')], messages, repos);
+    ingestFeedMessages(
+      [mk(1, '2026-09-01T00:00:00.000Z', 'foo/one'), mk(2, '2026-09-02T00:00:00.000Z', 'foo/one')],
+      messages,
+      repos,
+    );
+    ingestFeedMessages(
+      [mk(1, '2026-09-01T00:00:00.000Z', 'foo/one'), mk(3, '2026-08-30T00:00:00.000Z', 'foo/one')],
+      messages,
+      repos,
+    );
     expect(messages.size).toBe(3);
     expect(repos.get('foo/one')!.sourceMessageId).toBe('chan/2');
     expect(repos.get('foo/one')!.messageCreatedAt).toBe('2026-09-02T00:00:00.000Z');
@@ -270,10 +294,46 @@ describe('reposNeedingDetail', () => {
   it('新触达必补全；新鲜快照跳过；过期快照与到期不可用仓库重试', () => {
     const now = Date.now();
     const repos = new Map<string, TelegramStoredRepo>([
-      ['a/b', { fullName: 'a/b', detail: null, lastFetchedAt: '', sourceMessageId: 'c/1', messageCreatedAt: '' }],
-      ['c/d', { fullName: 'c/d', detail: makeDetail('c/d'), lastFetchedAt: new Date(now - 1000).toISOString(), sourceMessageId: 'c/1', messageCreatedAt: '' }],
-      ['e/f', { fullName: 'e/f', detail: makeDetail('e/f'), lastFetchedAt: new Date(now - 31 * 24 * 3600 * 1000).toISOString(), sourceMessageId: 'c/1', messageCreatedAt: '' }],
-      ['g/h', { fullName: 'g/h', detail: null, lastFetchedAt: new Date(now - 8 * 24 * 3600 * 1000).toISOString(), sourceMessageId: 'c/1', messageCreatedAt: '' }],
+      [
+        'a/b',
+        {
+          fullName: 'a/b',
+          detail: null,
+          lastFetchedAt: '',
+          sourceMessageId: 'c/1',
+          messageCreatedAt: '',
+        },
+      ],
+      [
+        'c/d',
+        {
+          fullName: 'c/d',
+          detail: makeDetail('c/d'),
+          lastFetchedAt: new Date(now - 1000).toISOString(),
+          sourceMessageId: 'c/1',
+          messageCreatedAt: '',
+        },
+      ],
+      [
+        'e/f',
+        {
+          fullName: 'e/f',
+          detail: makeDetail('e/f'),
+          lastFetchedAt: new Date(now - 31 * 24 * 3600 * 1000).toISOString(),
+          sourceMessageId: 'c/1',
+          messageCreatedAt: '',
+        },
+      ],
+      [
+        'g/h',
+        {
+          fullName: 'g/h',
+          detail: null,
+          lastFetchedAt: new Date(now - 8 * 24 * 3600 * 1000).toISOString(),
+          sourceMessageId: 'c/1',
+          messageCreatedAt: '',
+        },
+      ],
     ]);
     const targets = reposNeedingDetail(repos, new Set(['a/b', 'c/d', 'e/f', 'g/h']), now);
     expect(targets.map((repo) => repo.fullName)).toEqual(['a/b', 'e/f', 'g/h']);
@@ -283,14 +343,74 @@ describe('reposNeedingDetail', () => {
 describe('buildTelegramDiscoveryRepos', () => {
   it('只展示当前关注 + 已补全详情的仓库，按消息时间倒序并赋 rank', () => {
     const messages = new Map<string, TelegramStoredMessage>([
-      ['a/1', { messageId: 'a/1', channel: 'chan1', displayName: 'C1', content: 'x', htmlUrl: '', createdAt: '2026-09-01T00:00:00.000Z', repoFullNames: ['o/one'] }],
-      ['b/2', { messageId: 'b/2', channel: 'chan2', displayName: 'C2', content: 'x', htmlUrl: '', createdAt: '2026-09-02T00:00:00.000Z', repoFullNames: ['o/two'] }],
-      ['c/3', { messageId: 'c/3', channel: 'chan3', displayName: 'C3', content: 'x', htmlUrl: '', createdAt: '2026-09-03T00:00:00.000Z', repoFullNames: ['o/three'] }],
+      [
+        'a/1',
+        {
+          messageId: 'a/1',
+          channel: 'chan1',
+          displayName: 'C1',
+          content: 'x',
+          htmlUrl: '',
+          createdAt: '2026-09-01T00:00:00.000Z',
+          repoFullNames: ['o/one'],
+        },
+      ],
+      [
+        'b/2',
+        {
+          messageId: 'b/2',
+          channel: 'chan2',
+          displayName: 'C2',
+          content: 'x',
+          htmlUrl: '',
+          createdAt: '2026-09-02T00:00:00.000Z',
+          repoFullNames: ['o/two'],
+        },
+      ],
+      [
+        'c/3',
+        {
+          messageId: 'c/3',
+          channel: 'chan3',
+          displayName: 'C3',
+          content: 'x',
+          htmlUrl: '',
+          createdAt: '2026-09-03T00:00:00.000Z',
+          repoFullNames: ['o/three'],
+        },
+      ],
     ]);
     const repos = new Map<string, TelegramStoredRepo>([
-      ['o/one', { fullName: 'o/one', detail: makeDetail('o/one'), lastFetchedAt: 'x', sourceMessageId: 'a/1', messageCreatedAt: '2026-09-01T00:00:00.000Z' }],
-      ['o/two', { fullName: 'o/two', detail: null, lastFetchedAt: 'x', sourceMessageId: 'b/2', messageCreatedAt: '2026-09-02T00:00:00.000Z' }],
-      ['o/three', { fullName: 'o/three', detail: makeDetail('o/three'), lastFetchedAt: 'x', sourceMessageId: 'c/3', messageCreatedAt: '2026-09-03T00:00:00.000Z' }],
+      [
+        'o/one',
+        {
+          fullName: 'o/one',
+          detail: makeDetail('o/one'),
+          lastFetchedAt: 'x',
+          sourceMessageId: 'a/1',
+          messageCreatedAt: '2026-09-01T00:00:00.000Z',
+        },
+      ],
+      [
+        'o/two',
+        {
+          fullName: 'o/two',
+          detail: null,
+          lastFetchedAt: 'x',
+          sourceMessageId: 'b/2',
+          messageCreatedAt: '2026-09-02T00:00:00.000Z',
+        },
+      ],
+      [
+        'o/three',
+        {
+          fullName: 'o/three',
+          detail: makeDetail('o/three'),
+          lastFetchedAt: 'x',
+          sourceMessageId: 'c/3',
+          messageCreatedAt: '2026-09-03T00:00:00.000Z',
+        },
+      ],
     ]);
     const list = buildTelegramDiscoveryRepos(messages, repos, ['chan1', 'Chan3']);
     expect(list.map((repo) => repo.full_name)).toEqual(['o/three', 'o/one']);
@@ -304,7 +424,9 @@ describe('buildTelegramDiscoveryRepos', () => {
 describe('syncTelegramChannel', () => {
   it('首页逐频道真实抓取：解析消息、初始化游标、补全仓库详情、返回前缀切片', async () => {
     const { transport, calls } = stubTransport({ 'geekhub23|': PAGE1_HTML });
-    const details = new Map<string, GitHubRepoDetailRead | null>([['microsoft/powertoys', makeDetail('microsoft/PowerToys')]]);
+    const details = new Map<string, GitHubRepoDetailRead | null>([
+      ['microsoft/powertoys', makeDetail('microsoft/PowerToys')],
+    ]);
     const result = await syncTelegramChannel(makeApi(details), 1, follows, undefined, transport);
 
     expect(calls).toEqual(['geekhub23|']);
@@ -356,7 +478,10 @@ describe('syncTelegramChannel', () => {
     const api = makeApi(new Map([['microsoft/powertoys', makeDetail('microsoft/PowerToys')]]));
     await syncTelegramChannel(api, 1, follows, undefined, transport);
     await syncTelegramChannel(api, 2, follows, undefined, transport);
-    expect((await telegramStorage.getSyncMeta()).pages['geekhub23']).toEqual({ cursor: '569', exhausted: false });
+    expect((await telegramStorage.getSyncMeta()).pages['geekhub23']).toEqual({
+      cursor: '569',
+      exhausted: false,
+    });
 
     // 让 60 秒水位失效，强制 page 1 重新触网
     const meta = await telegramStorage.getSyncMeta();
@@ -364,7 +489,10 @@ describe('syncTelegramChannel', () => {
     await telegramStorage.saveSyncMeta(meta);
 
     await syncTelegramChannel(api, 1, follows, undefined, transport);
-    expect((await telegramStorage.getSyncMeta()).pages['geekhub23']).toEqual({ cursor: '569', exhausted: false });
+    expect((await telegramStorage.getSyncMeta()).pages['geekhub23']).toEqual({
+      cursor: '569',
+      exhausted: false,
+    });
   });
 
   it('加载更多不受 60 秒水位拦截：刚同步过仍按游标翻页', async () => {
@@ -387,7 +515,10 @@ describe('syncTelegramChannel', () => {
     const api = makeApi(new Map([['microsoft/powertoys', makeDetail('microsoft/PowerToys')]]));
     await syncTelegramChannel(api, 1, follows, undefined, transport);
     const page2 = await syncTelegramChannel(api, 2, follows, undefined, transport);
-    expect((await telegramStorage.getSyncMeta()).pages['geekhub23']).toEqual({ cursor: null, exhausted: true });
+    expect((await telegramStorage.getSyncMeta()).pages['geekhub23']).toEqual({
+      cursor: null,
+      exhausted: true,
+    });
 
     const callsBefore = calls.length;
     const page3 = await syncTelegramChannel(api, 3, follows, undefined, transport);
@@ -404,9 +535,13 @@ describe('syncTelegramChannel', () => {
     });
     const api = makeApi(new Map([['microsoft/powertoys', makeDetail('microsoft/PowerToys')]]));
     await syncTelegramChannel(api, 1, follows, undefined, transport);
-    await expect(syncTelegramChannel(api, 2, follows, undefined, transport))
-      .rejects.toThrow('分页游标未前进');
-    expect((await telegramStorage.getSyncMeta()).pages['geekhub23']).toEqual({ cursor: '589', exhausted: false });
+    await expect(syncTelegramChannel(api, 2, follows, undefined, transport)).rejects.toThrow(
+      '分页游标未前进',
+    );
+    expect((await telegramStorage.getSyncMeta()).pages['geekhub23']).toEqual({
+      cursor: '589',
+      exhausted: false,
+    });
   });
 
   it('60 秒内重复刷新走缓存，不再调用传输层', async () => {
@@ -431,17 +566,30 @@ describe('syncTelegramChannel', () => {
     expect(calls).toEqual(['broken|', 'geekhub23|']);
     expect(result.repos.length).toBeGreaterThan(0);
 
-    await expect(syncTelegramChannel(api, 1, [{ channel: 'broken', addedAt: 'x' }], undefined, stubTransport({ 'broken|': new Error('upstream 502') }).transport))
-      .rejects.toThrow('upstream 502');
+    await expect(
+      syncTelegramChannel(
+        api,
+        1,
+        [{ channel: 'broken', addedAt: 'x' }],
+        undefined,
+        stubTransport({ 'broken|': new Error('upstream 502') }).transport,
+      ),
+    ).rejects.toThrow('upstream 502');
   });
 
   it('无效频道名的关注被过滤，不发请求', async () => {
     const { transport, calls } = stubTransport({ 'geekhub23|': PAGE1_HTML });
     const api = makeApi(new Map());
-    await syncTelegramChannel(api, 1, [
-      { channel: 'bad name!', addedAt: 'x' },
-      { channel: 'geekhub23', addedAt: 'x' },
-    ], undefined, transport);
+    await syncTelegramChannel(
+      api,
+      1,
+      [
+        { channel: 'bad name!', addedAt: 'x' },
+        { channel: 'geekhub23', addedAt: 'x' },
+      ],
+      undefined,
+      transport,
+    );
     expect(calls).toEqual(['geekhub23|']);
   });
 
@@ -449,14 +597,23 @@ describe('syncTelegramChannel', () => {
     const { transport } = stubTransport({ 'geekhub23|': PAGE1_HTML });
     const api = makeApi(new Map([['microsoft/powertoys', makeDetail('microsoft/PowerToys')]]));
     await syncTelegramChannel(api, 1, follows, undefined, transport);
-    const result = await syncTelegramChannel(api, 1, [{ channel: 'other', addedAt: 'x' }], undefined, transport);
+    const result = await syncTelegramChannel(
+      api,
+      1,
+      [{ channel: 'other', addedAt: 'x' }],
+      undefined,
+      transport,
+    );
     expect(result.repos).toEqual([]);
     expect((await telegramStorage.getAllMessages()).size).toBe(20);
   });
 
   it('GraphQL 整批失败时逐仓回退 REST 补全', async () => {
     const { transport } = stubTransport({ 'geekhub23|': PAGE1_HTML });
-    const api = makeApi(new Map([['microsoft/powertoys', makeDetail('microsoft/PowerToys')]]), new Error('graphql down'));
+    const api = makeApi(
+      new Map([['microsoft/powertoys', makeDetail('microsoft/PowerToys')]]),
+      new Error('graphql down'),
+    );
     const result = await syncTelegramChannel(api, 1, follows, undefined, transport);
     const repo = result.repos.find((item) => item.full_name === 'microsoft/PowerToys');
     expect(repo).toBeDefined();
@@ -496,7 +653,9 @@ describe('probeTelegramSource', () => {
   });
 
   it('公开预览无消息（频道不存在/私有/无公开消息）返回可读错误', async () => {
-    const { transport } = stubTransport({ 'ghost|': '<html><body>Telegram: Contact @ghost</body></html>' });
+    const { transport } = stubTransport({
+      'ghost|': '<html><body>Telegram: Contact @ghost</body></html>',
+    });
     const result = await probeTelegramSource('ghost', transport);
     expect(result.ok).toBe(false);
     expect(result.error).toContain('未解析到公开消息');
@@ -504,6 +663,12 @@ describe('probeTelegramSource', () => {
 
   it('无效频道名与抓取失败均返回可展示错误', async () => {
     expect((await probeTelegramSource('bad name!', async () => PAGE1_HTML)).ok).toBe(false);
-    expect((await probeTelegramSource('geekhub23', async () => { throw new Error('network down'); })).error).toBe('network down');
+    expect(
+      (
+        await probeTelegramSource('geekhub23', async () => {
+          throw new Error('network down');
+        })
+      ).error,
+    ).toBe('network down');
   });
 });

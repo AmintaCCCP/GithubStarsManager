@@ -37,7 +37,8 @@ export const normalizeTelegramChannelInput = (input: string): string | null => {
 };
 
 /** 排序键：按频道名去重时保留最早添加的记录（按实际时间比较，兼容 +08:00 等偏移） */
-const byAddedAtAsc = (a: TelegramFollow, b: TelegramFollow) => Date.parse(a.addedAt) - Date.parse(b.addedAt);
+const byAddedAtAsc = (a: TelegramFollow, b: TelegramFollow) =>
+  Date.parse(a.addedAt) - Date.parse(b.addedAt);
 
 /** 修复持久化/外部输入的关注列表：去重（大小写不敏感）、剔除非法项。 */
 export const normalizeTelegramFollows = (value: unknown): TelegramFollow[] => {
@@ -45,14 +46,16 @@ export const normalizeTelegramFollows = (value: unknown): TelegramFollow[] => {
 
   const byKey = new Map<string, TelegramFollow>();
   for (const item of value) {
-    const channel = typeof (item as { channel?: unknown })?.channel === 'string'
-      ? normalizeTelegramChannelInput((item as { channel: string }).channel)
-      : null;
+    const channel =
+      typeof (item as { channel?: unknown })?.channel === 'string'
+        ? normalizeTelegramChannelInput((item as { channel: string }).channel)
+        : null;
     if (!channel) continue;
-    const addedAt = typeof (item as { addedAt?: unknown })?.addedAt === 'string'
-      && Number.isFinite(Date.parse((item as { addedAt: string }).addedAt))
-      ? (item as { addedAt: string }).addedAt
-      : '1970-01-01T00:00:00.000Z';
+    const addedAt =
+      typeof (item as { addedAt?: unknown })?.addedAt === 'string' &&
+      Number.isFinite(Date.parse((item as { addedAt: string }).addedAt))
+        ? (item as { addedAt: string }).addedAt
+        : '1970-01-01T00:00:00.000Z';
     const key = channel.toLowerCase();
     const existing = byKey.get(key);
     if (!existing || byAddedAtAsc({ channel, addedAt }, existing) < 0) {

@@ -25,14 +25,14 @@ export interface FilteredVectorCandidates<T extends McpRepository = McpRepositor
 export function hasActiveVectorFilters(filters: McpSearchFilters): boolean {
   return Boolean(
     filters.languages?.length ||
-      filters.tags?.length ||
-      filters.platforms?.length ||
-      filters.licenses?.length ||
-      (filters.category && filters.category !== 'all') ||
-      filters.minStars !== undefined ||
-      filters.maxStars !== undefined ||
-      filters.isAnalyzed !== undefined ||
-      filters.isSubscribed !== undefined
+    filters.tags?.length ||
+    filters.platforms?.length ||
+    filters.licenses?.length ||
+    (filters.category && filters.category !== 'all') ||
+    filters.minStars !== undefined ||
+    filters.maxStars !== undefined ||
+    filters.isAnalyzed !== undefined ||
+    filters.isSubscribed !== undefined,
   );
 }
 
@@ -67,13 +67,17 @@ export function buildRepositoryEmbeddingText(repo: McpRepository): string {
 
 export function buildBatchLookupResult<T extends McpRepository>(
   inputs: string[],
-  resolve: (input: string) => T | null
+  resolve: (input: string) => T | null,
 ): {
   requested: number;
   foundCount: number;
   notFoundCount: number;
   notFound: string[];
-  items: Array<{ input: string; status: 'found' | 'not_found'; repository: Record<string, unknown> | null }>;
+  items: Array<{
+    input: string;
+    status: 'found' | 'not_found';
+    repository: Record<string, unknown> | null;
+  }>;
 } {
   const items = inputs.map((input) => {
     const repository = resolve(input);
@@ -94,11 +98,12 @@ export function buildBatchLookupResult<T extends McpRepository>(
 export function filterVectorCandidates<T extends McpRepository>(
   candidates: readonly VectorCandidate<T>[],
   filters: McpSearchFilters,
-  topK: number
+  topK: number,
 ): FilteredVectorCandidates<T> {
   const ordered = [...candidates].sort(
     (left, right) =>
-      right.score - left.score || left.repository.full_name.localeCompare(right.repository.full_name)
+      right.score - left.score ||
+      left.repository.full_name.localeCompare(right.repository.full_name),
   );
   const filtered = ordered.filter((candidate) => matchesRepoFilters(candidate.repository, filters));
   return {

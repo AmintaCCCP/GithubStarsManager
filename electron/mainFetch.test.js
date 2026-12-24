@@ -33,10 +33,7 @@ describe('summarizeFetchError: 还原 undici "fetch failed" 的 cause 链', () =
 
     const summary = summarizeFetchError(err);
 
-    assert.equal(
-      summary.message,
-      'fetch failed <- ENOTFOUND: getaddrinfo ENOTFOUND dav.lan',
-    );
+    assert.equal(summary.message, 'fetch failed <- ENOTFOUND: getaddrinfo ENOTFOUND dav.lan');
   });
 
   it('AggregateError（Happy Eyeballs）展开子错误', () => {
@@ -48,7 +45,9 @@ describe('summarizeFetchError: 还原 undici "fetch failed" 的 cause 链', () =
 
     const summary = summarizeFetchError(agg);
 
-    const codes = extractCauseChain(agg).filter((c) => c.code).map((c) => c.code);
+    const codes = extractCauseChain(agg)
+      .filter((c) => c.code)
+      .map((c) => c.code);
     assert.deepEqual(codes, ['ETIMEDOUT', 'ENETUNREACH']);
     assert.equal(summary.timedOut, true);
   });
@@ -60,7 +59,9 @@ describe('summarizeFetchError: 还原 undici "fetch failed" 的 cause 链', () =
     sub.code = 'ESUB';
     const agg = new AggregateError([sub], 'agg', { cause: own });
 
-    const codes = extractCauseChain(agg).filter((c) => c.code).map((c) => c.code);
+    const codes = extractCauseChain(agg)
+      .filter((c) => c.code)
+      .map((c) => c.code);
 
     assert.ok(codes.includes('ESUB'));
     assert.ok(codes.includes('EOWN'));
@@ -79,7 +80,10 @@ describe('summarizeFetchError: 还原 undici "fetch failed" 的 cause 链', () =
   });
 
   it('TimeoutError / AbortError 归一为超时', () => {
-    assert.equal(summarizeFetchError(new DOMException('signal timed out', 'TimeoutError')).timedOut, true);
+    assert.equal(
+      summarizeFetchError(new DOMException('signal timed out', 'TimeoutError')).timedOut,
+      true,
+    );
     assert.equal(summarizeFetchError(new DOMException('aborted', 'AbortError')).timedOut, true);
   });
 
@@ -99,11 +103,17 @@ describe('fetchAcrossStacks: 多网络栈回退', () => {
     const { response, stack } = await fetchAcrossStacks([
       {
         name: 'undici',
-        run: async () => { calls.push('undici'); throw new TypeError('fetch failed'); },
+        run: async () => {
+          calls.push('undici');
+          throw new TypeError('fetch failed');
+        },
       },
       {
         name: 'chromium',
-        run: async () => { calls.push('chromium'); return fakeResponse(200); },
+        run: async () => {
+          calls.push('chromium');
+          return fakeResponse(200);
+        },
       },
     ]);
 
@@ -116,7 +126,13 @@ describe('fetchAcrossStacks: 多网络栈回退', () => {
     let fallbackCalled = false;
     const { response } = await fetchAcrossStacks([
       { name: 'undici', run: async () => fakeResponse(401) },
-      { name: 'chromium', run: async () => { fallbackCalled = true; return fakeResponse(200); } },
+      {
+        name: 'chromium',
+        run: async () => {
+          fallbackCalled = true;
+          return fakeResponse(200);
+        },
+      },
     ]);
 
     assert.equal(response.status, 401);
@@ -128,11 +144,24 @@ describe('fetchAcrossStacks: 多网络栈回退', () => {
     cause.code = 'ENOTFOUND';
 
     const attempt = fetchAcrossStacks([
-      { name: 'undici', run: async () => { throw new TypeError('fetch failed', { cause }); } },
-      { name: 'chromium', run: async () => { throw new Error('net::ERR_NAME_NOT_RESOLVED'); } },
+      {
+        name: 'undici',
+        run: async () => {
+          throw new TypeError('fetch failed', { cause });
+        },
+      },
+      {
+        name: 'chromium',
+        run: async () => {
+          throw new Error('net::ERR_NAME_NOT_RESOLVED');
+        },
+      },
     ]);
     await assert.rejects(attempt, (err) => {
-      assert.match(err.message, /undici: fetch failed <- ENOTFOUND: getaddrinfo ENOTFOUND dav\.lan/);
+      assert.match(
+        err.message,
+        /undici: fetch failed <- ENOTFOUND: getaddrinfo ENOTFOUND dav\.lan/,
+      );
       assert.match(err.message, /chromium: net::ERR_NAME_NOT_RESOLVED/);
       assert.equal(err.timedOut, false);
       assert.equal(err.causeCode, undefined); // 最后一个栈（chromium）没有 code
@@ -143,39 +172,89 @@ describe('fetchAcrossStacks: 多网络栈回退', () => {
   });
 
   it('timedOut 仅当所有栈都超时', async () => {
-    await assert.rejects(fetchAcrossStacks([
-      { name: 'a', run: async () => { throw new DOMException('t', 'TimeoutError'); } },
-      { name: 'b', run: async () => { throw new DOMException('t', 'TimeoutError'); } },
-    ]), (err) => err.timedOut === true);
+    await assert.rejects(
+      fetchAcrossStacks([
+        {
+          name: 'a',
+          run: async () => {
+            throw new DOMException('t', 'TimeoutError');
+          },
+        },
+        {
+          name: 'b',
+          run: async () => {
+            throw new DOMException('t', 'TimeoutError');
+          },
+        },
+      ]),
+      (err) => err.timedOut === true,
+    );
 
-    await assert.rejects(fetchAcrossStacks([
-      { name: 'a', run: async () => { throw new DOMException('t', 'TimeoutError'); } },
-      { name: 'b', run: async () => { throw new Error('boom'); } },
-    ]), (err) => err.timedOut === false);
+    await assert.rejects(
+      fetchAcrossStacks([
+        {
+          name: 'a',
+          run: async () => {
+            throw new DOMException('t', 'TimeoutError');
+          },
+        },
+        {
+          name: 'b',
+          run: async () => {
+            throw new Error('boom');
+          },
+        },
+      ]),
+      (err) => err.timedOut === false,
+    );
   });
 
   it('超时预算耗尽后不再尝试下一个栈', async () => {
     let fallbackCalled = false;
-    await assert.rejects(fetchAcrossStacks([
-      {
-        name: 'undici',
-        run: async ({ remainingMs }) => {
-          assert.ok(remainingMs <= 300 && remainingMs > 250);
-          await new Promise((r) => setTimeout(r, 350)); // 烧光预算再失败
-          throw new TypeError('fetch failed');
-        },
-      },
-      { name: 'chromium', run: async () => { fallbackCalled = true; return fakeResponse(200); } },
-    ], { totalTimeoutMs: 300, minStackBudgetMs: 250 }), /undici: fetch failed/);
+    await assert.rejects(
+      fetchAcrossStacks(
+        [
+          {
+            name: 'undici',
+            run: async ({ remainingMs }) => {
+              assert.ok(remainingMs <= 300 && remainingMs > 250);
+              await new Promise((r) => setTimeout(r, 350)); // 烧光预算再失败
+              throw new TypeError('fetch failed');
+            },
+          },
+          {
+            name: 'chromium',
+            run: async () => {
+              fallbackCalled = true;
+              return fakeResponse(200);
+            },
+          },
+        ],
+        { totalTimeoutMs: 300, minStackBudgetMs: 250 },
+      ),
+      /undici: fetch failed/,
+    );
 
     assert.equal(fallbackCalled, false);
   });
 
   it('总预算不足最小单栈预算时一个栈都不执行', async () => {
     const calls = [];
-    await assert.rejects(fetchAcrossStacks([
-      { name: 'undici', run: async () => { calls.push('undici'); return fakeResponse(200); } },
-    ], { totalTimeoutMs: 500 }), /all network stacks failed/);
+    await assert.rejects(
+      fetchAcrossStacks(
+        [
+          {
+            name: 'undici',
+            run: async () => {
+              calls.push('undici');
+              return fakeResponse(200);
+            },
+          },
+        ],
+        { totalTimeoutMs: 500 },
+      ),
+      /all network stacks failed/,
+    );
 
     assert.deepEqual(calls, []);
   });
@@ -189,12 +268,18 @@ describe('fetchAcrossStacks: onResponseRetryable 响应级让位', () => {
     const { response, stack } = await fetchAcrossStacks([
       {
         name: 'undici',
-        run: async () => { calls.push('undici'); return fakeResponse(403); },
+        run: async () => {
+          calls.push('undici');
+          return fakeResponse(403);
+        },
         onResponseRetryable: (r) => r.status === 403 || r.status === 429,
       },
       {
         name: 'chromium',
-        run: async () => { calls.push('chromium'); return fakeResponse(200); },
+        run: async () => {
+          calls.push('chromium');
+          return fakeResponse(200);
+        },
       },
     ]);
 
@@ -213,7 +298,10 @@ describe('fetchAcrossStacks: onResponseRetryable 响应级让位', () => {
       },
       {
         name: 'chromium',
-        run: async () => { fallbackCalled = true; return fakeResponse(200); },
+        run: async () => {
+          fallbackCalled = true;
+          return fakeResponse(200);
+        },
       },
     ]);
 
@@ -243,7 +331,11 @@ describe('fetchAcrossStacks: onResponseRetryable 响应级让位', () => {
     const cancels = [];
     const fakeWithBody = (status) => {
       const response = fakeResponse(status);
-      response.body = { cancel: async () => { cancels.push(status); } };
+      response.body = {
+        cancel: async () => {
+          cancels.push(status);
+        },
+      };
       return response;
     };
     const { response } = await fetchAcrossStacks([
@@ -280,7 +372,7 @@ describe('timeoutSignalFromBudget', () => {
 describe('followRedirectsManually: 凭据不随跨域跳转泄露', () => {
   const respond = (status, location) => ({
     status,
-    headers: { get: (k) => (k.toLowerCase() === 'location' ? location ?? null : null) },
+    headers: { get: (k) => (k.toLowerCase() === 'location' ? (location ?? null) : null) },
   });
   const recorder = (script) => {
     const calls = [];
@@ -294,7 +386,9 @@ describe('followRedirectsManually: 凭据不随跨域跳转泄露', () => {
   it('2xx 直接返回，不触发跳转逻辑', async () => {
     const { calls, fetchImpl } = recorder(() => respond(200));
     const res = await followRedirectsManually(fetchImpl, 'https://dav.example.com/b/f.json', {
-      method: 'PUT', headers: { Authorization: 'Basic abc' }, body: 'x',
+      method: 'PUT',
+      headers: { Authorization: 'Basic abc' },
+      body: 'x',
     });
     assert.equal(res.status, 200);
     assert.equal(calls.length, 1);
@@ -302,9 +396,12 @@ describe('followRedirectsManually: 凭据不随跨域跳转泄露', () => {
 
   it('同源 307 保留方法与 Authorization', async () => {
     const { calls, fetchImpl } = recorder((i) =>
-      i === 0 ? respond(307, 'https://dav.example.com/backup/') : respond(201));
+      i === 0 ? respond(307, 'https://dav.example.com/backup/') : respond(201),
+    );
     const res = await followRedirectsManually(fetchImpl, 'https://dav.example.com/backup', {
-      method: 'PUT', headers: { Authorization: 'Basic abc' }, body: 'x',
+      method: 'PUT',
+      headers: { Authorization: 'Basic abc' },
+      body: 'x',
     });
     assert.equal(res.status, 201);
     assert.equal(calls.length, 2);
@@ -314,9 +411,11 @@ describe('followRedirectsManually: 凭据不随跨域跳转泄露', () => {
 
   it('跨域 302 剥离 Authorization 与 Cookie', async () => {
     const { calls, fetchImpl } = recorder((i) =>
-      i === 0 ? respond(302, 'https://evil.example/harvest') : respond(200));
+      i === 0 ? respond(302, 'https://evil.example/harvest') : respond(200),
+    );
     await followRedirectsManually(fetchImpl, 'https://dav.example.com/f.json', {
-      method: 'GET', headers: { Authorization: 'Basic abc', Cookie: 's=1', 'X-Other': 'keep' },
+      method: 'GET',
+      headers: { Authorization: 'Basic abc', Cookie: 's=1', 'X-Other': 'keep' },
     });
     assert.equal(calls.length, 2);
     assert.equal(calls[1].options.headers.Authorization, undefined);
@@ -335,24 +434,36 @@ describe('followRedirectsManually: 凭据不随跨域跳转泄露', () => {
   it('超过跳转上限抛错', async () => {
     const { fetchImpl } = recorder(() => respond(302, 'https://dav.example.com/loop'));
     await assert.rejects(
-      followRedirectsManually(fetchImpl, 'https://dav.example.com/f.json', { method: 'GET' }, { maxRedirects: 3 }),
+      followRedirectsManually(
+        fetchImpl,
+        'https://dav.example.com/f.json',
+        { method: 'GET' },
+        { maxRedirects: 3 },
+      ),
       /too many redirects/,
     );
   });
 
   it('302 无 Location 时把 3xx 响应原样返回', async () => {
     const { calls, fetchImpl } = recorder(() => respond(302, null));
-    const res = await followRedirectsManually(fetchImpl, 'https://dav.example.com/f.json', { method: 'GET' });
+    const res = await followRedirectsManually(fetchImpl, 'https://dav.example.com/f.json', {
+      method: 'GET',
+    });
     assert.equal(res.status, 302);
     assert.equal(calls.length, 1);
   });
 
   it('303 把 PUT 降级为 GET，并剥离 body 与 Content-* 请求头', async () => {
     const { calls, fetchImpl } = recorder((i) =>
-      i === 0 ? respond(303, 'https://dav.example.com/done') : respond(200));
+      i === 0 ? respond(303, 'https://dav.example.com/done') : respond(200),
+    );
     await followRedirectsManually(fetchImpl, 'https://dav.example.com/f.json', {
       method: 'PUT',
-      headers: { Authorization: 'Basic abc', 'Content-Type': 'application/json', 'Content-Length': '3' },
+      headers: {
+        Authorization: 'Basic abc',
+        'Content-Type': 'application/json',
+        'Content-Length': '3',
+      },
       body: '{"a":1}',
     });
     assert.equal(calls[1].options.method, 'GET');
@@ -370,7 +481,12 @@ describe('toFailureResult: IPC 失败返回体归一', () => {
     let combined;
     try {
       await fetchAcrossStacks([
-        { name: 'undici', run: async () => { throw new TypeError('fetch failed', { cause }); } },
+        {
+          name: 'undici',
+          run: async () => {
+            throw new TypeError('fetch failed', { cause });
+          },
+        },
       ]);
     } catch (err) {
       combined = err;
@@ -397,7 +513,12 @@ describe('toFailureResult: IPC 失败返回体归一', () => {
     let combined;
     try {
       await fetchAcrossStacks([
-        { name: 'a', run: async () => { throw new DOMException('t', 'TimeoutError'); } },
+        {
+          name: 'a',
+          run: async () => {
+            throw new DOMException('t', 'TimeoutError');
+          },
+        },
       ]);
     } catch (err) {
       combined = err;

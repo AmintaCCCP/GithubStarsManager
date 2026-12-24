@@ -270,21 +270,16 @@ describe('GistEditorModal', () => {
 
   it('keeps the modal open, preserves unsaved edits, and displays an inline alert with Retry on failed update', async () => {
     const onClose = vi.fn();
-    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>()
+    const onSubmit = vi
+      .fn<() => Promise<GistSubmitResult>>()
       .mockResolvedValueOnce({
         ok: false,
-        error: '更新 Gist 失败：403 Forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
+        error:
+          '更新 Gist 失败：403 Forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
       })
       .mockResolvedValueOnce({ ok: true });
 
-    render(
-      <GistEditorModal
-        gist={existingGist}
-        isOpen
-        onClose={onClose}
-        onSubmit={onSubmit}
-      />,
-    );
+    render(<GistEditorModal gist={existingGist} isOpen onClose={onClose} onSubmit={onSubmit} />);
 
     const descriptionInput = screen.getByLabelText('描述') as HTMLInputElement;
     const filenameInput = screen.getByLabelText('文件名 1') as HTMLInputElement;
@@ -292,7 +287,9 @@ describe('GistEditorModal', () => {
 
     fireEvent.change(descriptionInput, { target: { value: 'Updated compose snippet' } });
     fireEvent.change(filenameInput, { target: { value: 'compose.yml' } });
-    fireEvent.change(contentInput, { target: { value: 'services:\n  postgres:\n    image: postgres:16' } });
+    fireEvent.change(contentInput, {
+      target: { value: 'services:\n  postgres:\n    image: postgres:16' },
+    });
 
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
@@ -319,14 +316,7 @@ describe('GistEditorModal', () => {
       error: 'GitHub token 未找到，请重新登录。',
     });
 
-    render(
-      <GistEditorModal
-        gist={null}
-        isOpen
-        onClose={onClose}
-        onSubmit={onSubmit}
-      />,
-    );
+    render(<GistEditorModal gist={null} isOpen onClose={onClose} onSubmit={onSubmit} />);
 
     const descriptionInput = screen.getByLabelText('描述') as HTMLInputElement;
     const publicCheckbox = screen.getByRole('checkbox', { name: '公开 Gist' });
@@ -350,20 +340,17 @@ describe('GistEditorModal', () => {
   it('clears the inline alert when a retry starts', async () => {
     const onClose = vi.fn();
     let resolveRetry: (result: GistSubmitResult) => void = () => undefined;
-    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>()
+    const onSubmit = vi
+      .fn<() => Promise<GistSubmitResult>>()
       .mockResolvedValueOnce({ ok: false, error: '网络超时' })
-      .mockImplementationOnce(() => new Promise<GistSubmitResult>(resolve => {
-        resolveRetry = resolve;
-      }));
+      .mockImplementationOnce(
+        () =>
+          new Promise<GistSubmitResult>((resolve) => {
+            resolveRetry = resolve;
+          }),
+      );
 
-    render(
-      <GistEditorModal
-        gist={existingGist}
-        isOpen
-        onClose={onClose}
-        onSubmit={onSubmit}
-      />,
-    );
+    render(<GistEditorModal gist={existingGist} isOpen onClose={onClose} onSubmit={onSubmit} />);
 
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('网络超时');
@@ -377,17 +364,11 @@ describe('GistEditorModal', () => {
 
   it('clears a stale submit error when Retry is blocked by client-side validation', async () => {
     const onClose = vi.fn();
-    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>()
+    const onSubmit = vi
+      .fn<() => Promise<GistSubmitResult>>()
       .mockResolvedValueOnce({ ok: false, error: '网络超时' });
 
-    render(
-      <GistEditorModal
-        gist={existingGist}
-        isOpen
-        onClose={onClose}
-        onSubmit={onSubmit}
-      />,
-    );
+    render(<GistEditorModal gist={existingGist} isOpen onClose={onClose} onSubmit={onSubmit} />);
 
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('网络超时');
@@ -407,19 +388,14 @@ describe('GistEditorModal', () => {
   it('disables Save while a submission is pending and ignores duplicate clicks', async () => {
     const onClose = vi.fn();
     let resolveSubmit: (result: GistSubmitResult) => void = () => undefined;
-    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>()
-      .mockImplementation(() => new Promise<GistSubmitResult>(resolve => {
-        resolveSubmit = resolve;
-      }));
-
-    render(
-      <GistEditorModal
-        gist={null}
-        isOpen
-        onClose={onClose}
-        onSubmit={onSubmit}
-      />,
+    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>().mockImplementation(
+      () =>
+        new Promise<GistSubmitResult>((resolve) => {
+          resolveSubmit = resolve;
+        }),
     );
+
+    render(<GistEditorModal gist={null} isOpen onClose={onClose} onSubmit={onSubmit} />);
 
     fireEvent.change(screen.getByLabelText('文件内容 1'), { target: { value: 'content' } });
     const saveButton = screen.getByRole('button', { name: '保存' });
@@ -440,14 +416,7 @@ describe('GistEditorModal', () => {
     const onClose = vi.fn();
     const onSubmit = vi.fn<() => Promise<GistSubmitResult>>().mockResolvedValue({ ok: true });
 
-    render(
-      <GistEditorModal
-        gist={null}
-        isOpen
-        onClose={onClose}
-        onSubmit={onSubmit}
-      />,
-    );
+    render(<GistEditorModal gist={null} isOpen onClose={onClose} onSubmit={onSubmit} />);
 
     const filenameInput = screen.getByLabelText('文件名 1') as HTMLInputElement;
     const contentInput = screen.getByLabelText('文件内容 1') as HTMLTextAreaElement;
@@ -482,14 +451,7 @@ describe('GistEditorModal', () => {
     const onClose = vi.fn();
     const onSubmit = vi.fn<() => Promise<GistSubmitResult>>().mockResolvedValue({ ok: true });
 
-    render(
-      <GistEditorModal
-        gist={null}
-        isOpen
-        onClose={onClose}
-        onSubmit={onSubmit}
-      />,
-    );
+    render(<GistEditorModal gist={null} isOpen onClose={onClose} onSubmit={onSubmit} />);
 
     fireEvent.click(screen.getByRole('button', { name: '添加文件' }));
 
@@ -601,7 +563,9 @@ describe('GistEditorModal', () => {
 
     const loadGistDetail = vi.fn().mockResolvedValue(multiFileGist);
     const fetchGistFileRaw = vi.fn().mockRejectedValue(new Error('Raw fetch failed'));
-    const onSubmit = vi.fn<(payload: unknown) => Promise<GistSubmitResult>>().mockResolvedValue({ ok: true });
+    const onSubmit = vi
+      .fn<(payload: unknown) => Promise<GistSubmitResult>>()
+      .mockResolvedValue({ ok: true });
 
     render(
       <GistEditorModal

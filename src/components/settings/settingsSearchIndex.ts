@@ -1,8 +1,5 @@
 import type { TranslateFn } from '../../i18n/useT';
-import type {
-  ConsolidatedSettingsSectionId,
-  SettingsSubTabId,
-} from '../../utils/webHashRoute';
+import type { ConsolidatedSettingsSectionId, SettingsSubTabId } from '../../utils/webHashRoute';
 import type { DataManagementSubSection } from './data-management/types';
 
 export interface SettingsSearchEntry {
@@ -67,7 +64,19 @@ export function buildSettingsSearchIndex({
       section: 'appearance',
       title: appearanceLabel,
       sectionLabel: appearanceLabel,
-      keywords: ['theme', 'dark', 'light', 'font', 'language', 'locale', 'card', '外观', '主题', '字体', '语言'],
+      keywords: [
+        'theme',
+        'dark',
+        'light',
+        'font',
+        'language',
+        'locale',
+        'card',
+        '外观',
+        '主题',
+        '字体',
+        '语言',
+      ],
     },
     // Sync & Backup
     {
@@ -86,7 +95,19 @@ export function buildSettingsSearchIndex({
       title: t('settingsPanel.backup-export'),
       sectionLabel: syncBackupLabel,
       subTabLabel: t('settingsPanel.backup-export'),
-      keywords: ['backup', 'restore', 'snapshot', 'export', 'import', 'json', 'data', '备份', '恢复', '导出', '导入'],
+      keywords: [
+        'backup',
+        'restore',
+        'snapshot',
+        'export',
+        'import',
+        'json',
+        'data',
+        '备份',
+        '恢复',
+        '导出',
+        '导入',
+      ],
     },
     {
       id: 'data-cache-cleanup',
@@ -126,7 +147,18 @@ export function buildSettingsSearchIndex({
       title: t('settingsPanel.ai-config'),
       sectionLabel: aiSearchLabel,
       subTabLabel: t('settingsPanel.ai-config'),
-      keywords: ['ai', 'llm', 'openai', 'model', 'api', 'key', 'prompt', 'analysis', '配置', '模型'],
+      keywords: [
+        'ai',
+        'llm',
+        'openai',
+        'model',
+        'api',
+        'key',
+        'prompt',
+        'analysis',
+        '配置',
+        '模型',
+      ],
     },
     {
       id: 'vector-search',
@@ -232,12 +264,7 @@ export function filterSettingsSearchEntries(
   const tokens = query.split(/\s+/).filter(Boolean);
 
   return entries.filter((entry) => {
-    const haystack = [
-      entry.title,
-      entry.sectionLabel,
-      entry.subTabLabel ?? '',
-      ...entry.keywords,
-    ]
+    const haystack = [entry.title, entry.sectionLabel, entry.subTabLabel ?? '', ...entry.keywords]
       .join(' ')
       .toLowerCase();
     return tokens.every((token) => haystack.includes(token));

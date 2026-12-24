@@ -7,7 +7,10 @@ const test = require('node:test');
 // Installed plugins run as CommonJS from the desktop user-data directory, which is outside this
 // repository's "type": "module" scope. Load the example the same way so the test exercises the
 // shipped file instead of only its source text.
-const exampleDirectory = path.resolve(__dirname, '../../examples/plugins/smart-release-recommender');
+const exampleDirectory = path.resolve(
+  __dirname,
+  '../../examples/plugins/smart-release-recommender',
+);
 const loadDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-example-plugin-'));
 test.after(() => fs.rmSync(loadDirectory, { recursive: true, force: true }));
 const loadPath = path.join(loadDirectory, 'worker.cjs');
@@ -74,7 +77,11 @@ test('recommends only assets that declare the Host platform and architecture', a
   for (const [name, environment, expected] of cases) {
     const label = `${name} on ${environment.os}/${environment.arch}`;
     if (!expected) {
-      await assert.rejects(recommend(name, environment), { code: 'NO_COMPATIBLE_RELEASE_ASSET' }, label);
+      await assert.rejects(
+        recommend(name, environment),
+        { code: 'NO_COMPATIBLE_RELEASE_ASSET' },
+        label,
+      );
       continue;
     }
     const recommendation = await recommend(name, environment);

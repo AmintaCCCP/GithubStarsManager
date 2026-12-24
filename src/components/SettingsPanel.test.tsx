@@ -96,7 +96,8 @@ vi.mock('./ui/dialog', () => ({
 const storeState = {
   language: 'zh' as const,
   setCurrentView: vi.fn(),
-  settingsReturnView: null as 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription' | null,
+  settingsReturnView: null as
+    'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription' | null,
 };
 
 const mockUseAppStore = vi.mocked(useAppStore);
@@ -104,10 +105,7 @@ const mockIsElectron = vi.mocked(isElectron);
 
 const getSidebar = () => document.querySelector<HTMLElement>('[data-context-sidebar="settings"]');
 
-const expectSidebarTabs = (
-  present: string[],
-  absent: string[] = [],
-) => {
+const expectSidebarTabs = (present: string[], absent: string[] = []) => {
   const sidebar = getSidebar();
   expect(sidebar).not.toBeNull();
   for (const label of present) {
@@ -133,9 +131,8 @@ beforeEach(() => {
   mockIsElectron.mockReturnValue(false);
   sessionStorage.clear();
   window.history.replaceState(null, '', '/');
-  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-    selector ? selector(storeState) : storeState
-  )) as typeof useAppStore);
+  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+    selector ? selector(storeState) : storeState) as typeof useAppStore);
 });
 
 afterEach(() => {
@@ -338,7 +335,9 @@ describe('SettingsPanel search and mobile section picker', () => {
   it('supports Ctrl+K, /, and scoped Escape search shortcuts on desktop', () => {
     render(<SettingsPanel isOpen />);
 
-    const searchInputs = screen.getAllByRole('searchbox', { name: '搜索设置' }) as HTMLInputElement[];
+    const searchInputs = screen.getAllByRole('searchbox', {
+      name: '搜索设置',
+    }) as HTMLInputElement[];
     const desktopSearch = searchInputs[0];
 
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
@@ -425,7 +424,9 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     expect(await screen.findByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
     expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
     const sidebar = getSidebar() as HTMLElement;
-    expect(within(sidebar).getByRole('tab', { name: '诊断' }).getAttribute('aria-selected')).toBe('true');
+    expect(within(sidebar).getByRole('tab', { name: '诊断' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
 
     act(() => {
       window.dispatchEvent(
@@ -645,7 +646,9 @@ describe('SettingsPanel lazy-loading & error boundary regression', () => {
       'PluginSettingsPanel',
     ];
     for (const panel of lazyPanels) {
-      expect(source).not.toMatch(new RegExp(`^import\\s+[^;]*from\\s+['"]\\./settings/${panel}['"]`, 'm'));
+      expect(source).not.toMatch(
+        new RegExp(`^import\\s+[^;]*from\\s+['"]\\./settings/${panel}['"]`, 'm'),
+      );
       expect(source).toMatch(new RegExp(`import\\(['"]\\./settings/${panel}['"]\\)`));
     }
     expect(source).not.toMatch(/SettingsTabLoadingFallback/);

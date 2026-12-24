@@ -1,6 +1,11 @@
 'use strict';
 
-const { MAX_RELEASE_ASSETS, protocolError, sanitizeRelease, sanitizeRepository } = require('./pluginProtocol');
+const {
+  MAX_RELEASE_ASSETS,
+  protocolError,
+  sanitizeRelease,
+  sanitizeRepository,
+} = require('./pluginProtocol');
 
 const MAX_SNAPSHOT_REPOSITORIES = 10000;
 const MAX_SNAPSHOT_RELEASES = 20000;
@@ -20,18 +25,19 @@ function utf8Bytes(value) {
 }
 
 function measureRepositoryBytes(repository) {
-  let bytes = REPOSITORY_FIXED_BYTES
-    + utf8Bytes(repository.name)
-    + utf8Bytes(repository.full_name)
-    + utf8Bytes(repository.description)
-    + utf8Bytes(repository.html_url)
-    + utf8Bytes(repository.language)
-    + utf8Bytes(repository.created_at)
-    + utf8Bytes(repository.updated_at)
-    + utf8Bytes(repository.pushed_at)
-    + utf8Bytes(repository.owner.login)
-    + utf8Bytes(repository.license)
-    + utf8Bytes(repository.default_branch);
+  let bytes =
+    REPOSITORY_FIXED_BYTES +
+    utf8Bytes(repository.name) +
+    utf8Bytes(repository.full_name) +
+    utf8Bytes(repository.description) +
+    utf8Bytes(repository.html_url) +
+    utf8Bytes(repository.language) +
+    utf8Bytes(repository.created_at) +
+    utf8Bytes(repository.updated_at) +
+    utf8Bytes(repository.pushed_at) +
+    utf8Bytes(repository.owner.login) +
+    utf8Bytes(repository.license) +
+    utf8Bytes(repository.default_branch);
   for (let i = 0; i < repository.topics.length; i += 1) {
     bytes += 3 + utf8Bytes(repository.topics[i]);
   }
@@ -40,25 +46,27 @@ function measureRepositoryBytes(repository) {
 
 function measureReleaseBytes(normalized) {
   const pub = normalized.public;
-  let bytes = RELEASE_FIXED_BYTES
-    + utf8Bytes(pub.tag_name)
-    + utf8Bytes(pub.name)
-    + utf8Bytes(pub.body)
-    + utf8Bytes(pub.published_at)
-    + utf8Bytes(pub.html_url)
-    + utf8Bytes(pub.repository.full_name)
-    + utf8Bytes(pub.repository.name);
+  let bytes =
+    RELEASE_FIXED_BYTES +
+    utf8Bytes(pub.tag_name) +
+    utf8Bytes(pub.name) +
+    utf8Bytes(pub.body) +
+    utf8Bytes(pub.published_at) +
+    utf8Bytes(pub.html_url) +
+    utf8Bytes(pub.repository.full_name) +
+    utf8Bytes(pub.repository.name);
   const { assets } = pub;
   const { assetUrls } = normalized;
   for (let i = 0; i < assets.length; i += 1) {
     const asset = assets[i];
     // Validated URLs are always canonical ASCII, so `.length` equals UTF-8 bytes.
-    bytes += ASSET_FIXED_BYTES
-      + utf8Bytes(asset.name)
-      + utf8Bytes(asset.content_type)
-      + utf8Bytes(asset.created_at)
-      + utf8Bytes(asset.updated_at)
-      + assetUrls[i].length;
+    bytes +=
+      ASSET_FIXED_BYTES +
+      utf8Bytes(asset.name) +
+      utf8Bytes(asset.content_type) +
+      utf8Bytes(asset.created_at) +
+      utf8Bytes(asset.updated_at) +
+      assetUrls[i].length;
   }
   return bytes;
 }
@@ -73,8 +81,16 @@ function validateAssetDownloadUrl(value) {
   } catch {
     throw protocolError('PLUGIN_SNAPSHOT_INVALID', 'Release asset download URL is invalid');
   }
-  if (url.protocol !== 'https:' || url.username || url.password || url.hostname.toLowerCase() !== 'github.com') {
-    throw protocolError('PLUGIN_SNAPSHOT_INVALID', 'Release asset download URL must be an HTTPS github.com URL');
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.hostname.toLowerCase() !== 'github.com'
+  ) {
+    throw protocolError(
+      'PLUGIN_SNAPSHOT_INVALID',
+      'Release asset download URL must be an HTTPS github.com URL',
+    );
   }
   return url.toString();
 }
@@ -97,7 +113,10 @@ function createPluginCatalog() {
       if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
         throw protocolError('PLUGIN_SNAPSHOT_INVALID', 'Plugin data snapshot must be an object');
       }
-      if (!Array.isArray(snapshot.repositories) || snapshot.repositories.length > MAX_SNAPSHOT_REPOSITORIES) {
+      if (
+        !Array.isArray(snapshot.repositories) ||
+        snapshot.repositories.length > MAX_SNAPSHOT_REPOSITORIES
+      ) {
         throw protocolError('PLUGIN_SNAPSHOT_INVALID', 'Plugin repository snapshot is invalid');
       }
       if (!Array.isArray(snapshot.releases) || snapshot.releases.length > MAX_SNAPSHOT_RELEASES) {
@@ -117,7 +136,10 @@ function createPluginCatalog() {
         const prevBytes = repoSizes.get(sanitized.id) || 0;
         totalBytes += bytes - prevBytes;
         if (totalBytes > MAX_SNAPSHOT_BYTES) {
-          throw protocolError('PLUGIN_SNAPSHOT_INVALID', 'Plugin data snapshot exceeds the size limit');
+          throw protocolError(
+            'PLUGIN_SNAPSHOT_INVALID',
+            'Plugin data snapshot exceeds the size limit',
+          );
         }
         repoSizes.set(sanitized.id, bytes);
         nextRepositories.set(sanitized.id, sanitized);
@@ -129,16 +151,23 @@ function createPluginCatalog() {
         // snapshots truncate instead of rejecting, so one huge release cannot make
         // the Host drop the whole snapshot on every store change. Direct plugin
         // requests (upsert / release processors) keep the strict limit.
-        const boundedRelease = release !== null && typeof release === 'object' && !Array.isArray(release)
-          && Array.isArray(release.assets) && release.assets.length > MAX_RELEASE_ASSETS
-          ? { ...release, assets: release.assets.slice(0, MAX_RELEASE_ASSETS) }
-          : release;
+        const boundedRelease =
+          release !== null &&
+          typeof release === 'object' &&
+          !Array.isArray(release) &&
+          Array.isArray(release.assets) &&
+          release.assets.length > MAX_RELEASE_ASSETS
+            ? { ...release, assets: release.assets.slice(0, MAX_RELEASE_ASSETS) }
+            : release;
         const normalized = normalizeRelease(boundedRelease);
         const bytes = measureReleaseBytes(normalized);
         const prevBytes = releaseSizes.get(normalized.public.id) || 0;
         totalBytes += bytes - prevBytes;
         if (totalBytes > MAX_SNAPSHOT_BYTES) {
-          throw protocolError('PLUGIN_SNAPSHOT_INVALID', 'Plugin data snapshot exceeds the size limit');
+          throw protocolError(
+            'PLUGIN_SNAPSHOT_INVALID',
+            'Plugin data snapshot exceeds the size limit',
+          );
         }
         releaseSizes.set(normalized.public.id, bytes);
         nextReleases.set(normalized.public.id, normalized);
@@ -148,9 +177,7 @@ function createPluginCatalog() {
       return { repositories: repositories.size, releases: releases.size };
     },
     upsert(repository, release) {
-      const sanitizedRepository = repository === undefined
-        ? null
-        : sanitizeRepository(repository);
+      const sanitizedRepository = repository === undefined ? null : sanitizeRepository(repository);
       const normalizedRelease = normalizeRelease(release);
       if (sanitizedRepository) {
         repositories.set(sanitizedRepository.id, sanitizedRepository);
@@ -159,14 +186,24 @@ function createPluginCatalog() {
     },
     searchRepositories(query, limit = 20) {
       if (typeof query !== 'string' || query.trim().length === 0 || query.length > 200) {
-        throw protocolError('PLUGIN_CAPABILITY_REQUEST_INVALID', 'GitHub repository query is invalid');
+        throw protocolError(
+          'PLUGIN_CAPABILITY_REQUEST_INVALID',
+          'GitHub repository query is invalid',
+        );
       }
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
-        throw protocolError('PLUGIN_CAPABILITY_REQUEST_INVALID', 'GitHub repository result limit must be between 1 and 100');
+        throw protocolError(
+          'PLUGIN_CAPABILITY_REQUEST_INVALID',
+          'GitHub repository result limit must be between 1 and 100',
+        );
       }
       const needle = query.trim().toLowerCase();
       return [...repositories.values()]
-        .filter((repository) => `${repository.full_name} ${repository.description || ''} ${repository.topics.join(' ')}`.toLowerCase().includes(needle))
+        .filter((repository) =>
+          `${repository.full_name} ${repository.description || ''} ${repository.topics.join(' ')}`
+            .toLowerCase()
+            .includes(needle),
+        )
         .slice(0, limit);
     },
     getRepository(repositoryId) {

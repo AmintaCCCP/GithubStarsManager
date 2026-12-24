@@ -23,20 +23,36 @@ interface StarSyncPanelProps {
 }
 
 export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
-  const { syncMode, setSyncMode, listsPush, customCategories, hiddenDefaultCategoryIds, defaultCategoryOverrides, language } = useAppStore(useShallow((state) => ({
-    syncMode: state.syncMode,
-    setSyncMode: state.setSyncMode,
-    listsPush: state.listsPush,
-    customCategories: state.customCategories,
-    hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
-    defaultCategoryOverrides: state.defaultCategoryOverrides,
-    language: state.language,
-  })));
+  const {
+    syncMode,
+    setSyncMode,
+    listsPush,
+    customCategories,
+    hiddenDefaultCategoryIds,
+    defaultCategoryOverrides,
+    language,
+  } = useAppStore(
+    useShallow((state) => ({
+      syncMode: state.syncMode,
+      setSyncMode: state.setSyncMode,
+      listsPush: state.listsPush,
+      customCategories: state.customCategories,
+      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+      defaultCategoryOverrides: state.defaultCategoryOverrides,
+      language: state.language,
+    })),
+  );
   const { pushCategoriesToLists: handlePushCategoriesToLists } = useStarSyncActions();
   const [isPushModalOpen, setIsPushModalOpen] = useState(false);
-  const categories = getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides).filter((c) => c.id !== 'all');
+  const categories = getAllCategories(
+    customCategories,
+    language,
+    hiddenDefaultCategoryIds,
+    defaultCategoryOverrides,
+  ).filter((c) => c.id !== 'all');
 
-  const progressPercent = listsPush.total > 0 ? Math.min(100, Math.round((listsPush.done / listsPush.total) * 100)) : 0;
+  const progressPercent =
+    listsPush.total > 0 ? Math.min(100, Math.round((listsPush.done / listsPush.total) * 100)) : 0;
 
   return (
     <SettingsPageStack>
@@ -114,9 +130,17 @@ export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
               onClick={() => void handlePushCategoriesToLists()}
               disabled={listsPush.isRunning}
             >
-              {listsPush.isRunning
-                ? <><LoaderCircle className="size-4 animate-spin" /><span>{t('starSyncPanel.pushing')}</span></>
-                : <><ListChecks className="size-4" /><span>{t('starSyncPanel.push-categories-to-lists')}</span></>}
+              {listsPush.isRunning ? (
+                <>
+                  <LoaderCircle className="size-4 animate-spin" />
+                  <span>{t('starSyncPanel.pushing')}</span>
+                </>
+              ) : (
+                <>
+                  <ListChecks className="size-4" />
+                  <span>{t('starSyncPanel.push-categories-to-lists')}</span>
+                </>
+              )}
             </Button>
             <Button
               type="button"
@@ -158,9 +182,7 @@ export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
           </SettingsNotice>
         )}
         {!listsPush.isRunning && listsPush.message && !listsPush.error && (
-          <SettingsNotice tone="success">
-            {listsPush.message}
-          </SettingsNotice>
+          <SettingsNotice tone="success">{listsPush.message}</SettingsNotice>
         )}
 
         <PushCategoriesModal

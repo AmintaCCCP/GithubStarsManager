@@ -21,13 +21,17 @@ export const useAuthSessionGeneration = (sessionIdentity: string) => {
     }
   }, [sessionIdentity]);
 
-  const captureSession = useCallback((): AuthSessionGeneration => ({
-    generation: generationRef.current,
-  }), []);
+  const captureSession = useCallback(
+    (): AuthSessionGeneration => ({
+      generation: generationRef.current,
+    }),
+    [],
+  );
 
-  const isCurrentSession = useCallback((session: AuthSessionGeneration): boolean => (
-    session.generation === generationRef.current
-  ), []);
+  const isCurrentSession = useCallback(
+    (session: AuthSessionGeneration): boolean => session.generation === generationRef.current,
+    [],
+  );
 
   return { captureSession, isCurrentSession };
 };

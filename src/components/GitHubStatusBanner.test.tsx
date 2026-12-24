@@ -10,10 +10,17 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: Object.assign(
-    vi.fn((selector?: (state: { language: 'en'; setCurrentView: typeof mocks.setCurrentView }) => unknown) => {
-      const state = { language: 'en' as const, setCurrentView: mocks.setCurrentView };
-      return selector ? selector(state) : state;
-    }),
+    vi.fn(
+      (
+        selector?: (state: {
+          language: 'en';
+          setCurrentView: typeof mocks.setCurrentView;
+        }) => unknown,
+      ) => {
+        const state = { language: 'en' as const, setCurrentView: mocks.setCurrentView };
+        return selector ? selector(state) : state;
+      },
+    ),
     {
       getState: () => ({
         language: 'en' as const,

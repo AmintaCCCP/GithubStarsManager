@@ -1,5 +1,5 @@
 import { getIntlLocale } from '../i18n/format';
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import React from 'react';
 import { ExternalLink, Calendar } from 'lucide-react';
 import { Modal } from './Modal';
@@ -21,17 +21,18 @@ interface WeeklyIssueModalProps {
  * 正文加载（缓存优先 + 实时兜底）收敛在 useWeeklyIssueBody hook。
  */
 export const WeeklyIssueModal: React.FC<WeeklyIssueModalProps> = ({ isOpen, onClose, issue }) => {
-  const language = useAppStore(state => state.language);
+  const language = useAppStore((state) => state.language);
   const { issueData, loading, error, retry } = useWeeklyIssueBody(issue.number, isOpen);
 
   const t = useT('discovery');
 
-  const collectedLabel = issue.labels.find(label => label.toLowerCase() === 'weekly');
-  const issueNumberLabel = issue.labels.find(label => /^issue-\d+$/i.test(label));
+  const collectedLabel = issue.labels.find((label) => label.toLowerCase() === 'weekly');
+  const issueNumberLabel = issue.labels.find((label) => /^issue-\d+$/i.test(label));
   const issueNumber = issueNumberLabel ? Number(issueNumberLabel.replace(/^\D+/i, '')) : null;
-  const submittedDate = issue.createdAt && Number.isFinite(Date.parse(issue.createdAt))
-    ? new Date(issue.createdAt).toLocaleDateString(getIntlLocale(language))
-    : '';
+  const submittedDate =
+    issue.createdAt && Number.isFinite(Date.parse(issue.createdAt))
+      ? new Date(issue.createdAt).toLocaleDateString(getIntlLocale(language))
+      : '';
 
   return (
     <Modal
@@ -77,11 +78,7 @@ export const WeeklyIssueModal: React.FC<WeeklyIssueModalProps> = ({ isOpen, onCl
       ) : error ? (
         <InlineErrorState variant="panel" message={error} onRetry={retry} retrying={loading} />
       ) : (
-        <MarkdownRenderer
-          content={issueData?.body ?? ''}
-          enableHtml
-          baseUrl={issue.html_url}
-        />
+        <MarkdownRenderer content={issueData?.body ?? ''} enableHtml baseUrl={issue.html_url} />
       )}
     </Modal>
   );

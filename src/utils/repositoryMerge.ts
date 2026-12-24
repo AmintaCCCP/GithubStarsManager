@@ -52,11 +52,11 @@ export const CLIENT_ONLY_REPOSITORY_FIELDS: ReadonlySet<keyof Repository> = new 
 
 export function mergeRepositoriesPreservingLocalMetadata(
   incomingRepositories: Repository[],
-  localRepositories: Repository[]
+  localRepositories: Repository[],
 ): Repository[] {
-  const localRepositoryMap = new Map(localRepositories.map(repo => [repo.id, repo]));
+  const localRepositoryMap = new Map(localRepositories.map((repo) => [repo.id, repo]));
 
-  return incomingRepositories.map(incomingRepository => {
+  return incomingRepositories.map((incomingRepository) => {
     const localRepository = localRepositoryMap.get(incomingRepository.id);
     if (!localRepository) {
       return incomingRepository;

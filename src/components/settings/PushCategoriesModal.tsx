@@ -76,11 +76,7 @@ export const PushCategoriesModal: React.FC<PushCategoriesModalProps> = ({
         </div>
 
         <SettingsCard>
-          <div
-            role="group"
-            aria-labelledby={groupLabelId}
-            className="max-h-64 overflow-y-auto"
-          >
+          <div role="group" aria-labelledby={groupLabelId} className="max-h-64 overflow-y-auto">
             {categories.map((category, index) => (
               <React.Fragment key={category.id}>
                 {index > 0 && <SettingsDivider />}

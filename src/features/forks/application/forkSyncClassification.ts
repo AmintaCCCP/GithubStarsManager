@@ -32,12 +32,7 @@ export interface ForkSyncMetadata {
 }
 
 export type ForkSidebarBucket =
-  | 'update'
-  | 'diverged'
-  | 'current'
-  | 'detached'
-  | 'failed'
-  | 'unchecked';
+  'update' | 'diverged' | 'current' | 'detached' | 'failed' | 'unchecked';
 
 export interface SafeBatchSyncCandidate {
   fork: ForkRepo;
@@ -142,12 +137,12 @@ export function classifyCompareResponse(
   compareData: CompareApiPayload,
   metadata: ForkSyncMetadata = {},
 ): ForkSyncCheckResult {
-  const behindBy = typeof compareData.behind_by === 'number' && compareData.behind_by > 0
-    ? compareData.behind_by
-    : 0;
-  const aheadBy = typeof compareData.ahead_by === 'number' && compareData.ahead_by > 0
-    ? compareData.ahead_by
-    : 0;
+  const behindBy =
+    typeof compareData.behind_by === 'number' && compareData.behind_by > 0
+      ? compareData.behind_by
+      : 0;
+  const aheadBy =
+    typeof compareData.ahead_by === 'number' && compareData.ahead_by > 0 ? compareData.ahead_by : 0;
   const status = resolveCompareStatus(compareData.status, behindBy, aheadBy);
   const riskSignals = computeForkRiskSignals(compareData.files, metadata);
 
@@ -194,9 +189,7 @@ export function createFailedForkResult(
   };
 }
 
-export function createSyncedForkResult(
-  previous?: ForkSyncCheckResult,
-): ForkSyncCheckResult {
+export function createSyncedForkResult(previous?: ForkSyncCheckResult): ForkSyncCheckResult {
   return {
     status: 'identical',
     behindBy: 0,
@@ -226,9 +219,9 @@ export function enrichForkSyncResult(
   const forkArchived = Boolean(fork.archived || result.riskSignals.forkArchived);
   const parentArchived = Boolean(
     fork.parent?.archived ||
-      fork.source?.archived ||
-      result.parentArchived ||
-      result.riskSignals.parentArchived,
+    fork.source?.archived ||
+    result.parentArchived ||
+    result.riskSignals.parentArchived,
   );
 
   if (
@@ -252,9 +245,7 @@ export function enrichForkSyncResult(
   };
 }
 
-export function getForkSidebarBucket(
-  result: ForkSyncCheckResult | undefined,
-): ForkSidebarBucket {
+export function getForkSidebarBucket(result: ForkSyncCheckResult | undefined): ForkSidebarBucket {
   if (!result || result.status === 'unchecked') return 'unchecked';
   switch (result.status) {
     case 'behind':
@@ -279,7 +270,12 @@ export function isSafeBatchSyncCandidate(
   if (result.status !== 'behind') return false;
   if (result.behindBy <= 0 || result.aheadBy !== 0) return false;
   if (fork.archived || result.riskSignals.forkArchived) return false;
-  if (fork.parent?.archived || fork.source?.archived || result.parentArchived || result.riskSignals.parentArchived) {
+  if (
+    fork.parent?.archived ||
+    fork.source?.archived ||
+    result.parentArchived ||
+    result.riskSignals.parentArchived
+  ) {
     return false;
   }
   const hasIntactParent = Boolean(

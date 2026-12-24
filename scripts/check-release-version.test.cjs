@@ -92,7 +92,10 @@ test('fails with exit 1 on root package.json or server/package.json mismatch', (
 
     const serverDrift = runScript(['--root', root, 'v0.9.4']);
     assert.equal(serverDrift.code, 1);
-    assert.match(serverDrift.stderr, /server\/package\.json: field "version" is "0\.9\.3", expected "0\.9\.4"/);
+    assert.match(
+      serverDrift.stderr,
+      /server\/package\.json: field "version" is "0\.9\.3", expected "0\.9\.4"/,
+    );
 
     writeJson(path.join(root, 'package.json'), {
       name: 'github-stars-manager',
@@ -101,8 +104,14 @@ test('fails with exit 1 on root package.json or server/package.json mismatch', (
 
     const bothDrift = runScript(['v0.9.4', '--root', root]);
     assert.equal(bothDrift.code, 1);
-    assert.match(bothDrift.stderr, /package\.json: field "version" is "0\.9\.2", expected "0\.9\.4"/);
-    assert.match(bothDrift.stderr, /server\/package\.json: field "version" is "0\.9\.3", expected "0\.9\.4"/);
+    assert.match(
+      bothDrift.stderr,
+      /package\.json: field "version" is "0\.9\.2", expected "0\.9\.4"/,
+    );
+    assert.match(
+      bothDrift.stderr,
+      /server\/package\.json: field "version" is "0\.9\.3", expected "0\.9\.4"/,
+    );
   }));
 
 test('fails with exit 1 on package-lock.json and server/package-lock.json drift', () =>
@@ -126,8 +135,14 @@ test('fails with exit 1 on package-lock.json and server/package-lock.json drift'
 
     const result = runScript(['v0.9.4', '--root', root]);
     assert.equal(result.code, 1);
-    assert.match(result.stderr, /package-lock\.json: field "version" is "0\.9\.3", expected "0\.9\.4"/);
-    assert.match(result.stderr, /server\/package-lock\.json: field packages\[""\]\.version is "0\.9\.1", expected "0\.9\.4"/);
+    assert.match(
+      result.stderr,
+      /package-lock\.json: field "version" is "0\.9\.3", expected "0\.9\.4"/,
+    );
+    assert.match(
+      result.stderr,
+      /server\/package-lock\.json: field packages\[""\]\.version is "0\.9\.1", expected "0\.9\.4"/,
+    );
   }));
 
 test('fails with exit 1 when lockfile packages or root package entry is missing', () =>

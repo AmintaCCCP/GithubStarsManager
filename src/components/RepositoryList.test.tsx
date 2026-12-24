@@ -23,7 +23,9 @@ vi.mock('./BatchStarImportDialog', () => ({
   BatchStarImportDialog: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
     isOpen ? (
       <div data-testid="batch-star-import-dialog">
-        <button type="button" onClick={onClose}>Close batch star</button>
+        <button type="button" onClick={onClose}>
+          Close batch star
+        </button>
       </div>
     ) : null,
 }));
@@ -71,13 +73,17 @@ vi.mock('./RepositoryCard', () => ({
 
 vi.mock('./SimilarViewBanner', () => ({
   SimilarViewBanner: ({ onReset }: { onReset: () => void }) => (
-    <button type="button" onClick={onReset}>重置相似仓库</button>
+    <button type="button" onClick={onReset}>
+      重置相似仓库
+    </button>
   ),
 }));
 vi.mock('./BulkActionToolbar', () => ({
   BulkActionToolbar: ({ onClose }: { onClose?: () => void }) => (
     <div data-testid="bulk-action-toolbar">
-      <button type="button" onClick={onClose}>Close bulk toolbar</button>
+      <button type="button" onClick={onClose}>
+        Close bulk toolbar
+      </button>
     </div>
   ),
 }));
@@ -179,7 +185,8 @@ beforeEach(() => {
     healthRecentActivity: undefined,
     healthHasLicense: undefined,
   });
-  mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+  mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+    selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
   Object.assign(mockUseAppStore, {
     getState: () => storeState,
   });
@@ -187,10 +194,27 @@ beforeEach(() => {
 
 describe('RepositoryList view mode controls', () => {
   it('sorts the raw default repository list by stars before rendering cards', () => {
-    const lowerStarRepository = { ...repository, id: 2, name: 'lower-star', full_name: 'owner/lower-star', stargazers_count: 1 };
-    const higherStarRepository = { ...repository, id: 3, name: 'higher-star', full_name: 'owner/higher-star', stargazers_count: 999 };
+    const lowerStarRepository = {
+      ...repository,
+      id: 2,
+      name: 'lower-star',
+      full_name: 'owner/lower-star',
+      stargazers_count: 1,
+    };
+    const higherStarRepository = {
+      ...repository,
+      id: 3,
+      name: 'higher-star',
+      full_name: 'owner/higher-star',
+      stargazers_count: 999,
+    };
 
-    render(<RepositoryList repositories={[lowerStarRepository, higherStarRepository, repository]} selectedCategory="all" />);
+    render(
+      <RepositoryList
+        repositories={[lowerStarRepository, higherStarRepository, repository]}
+        selectedCategory="all"
+      />,
+    );
 
     expect(screen.getAllByTestId(/repository-card-/).map((card) => card.textContent)).toEqual([
       'higher-star',
@@ -200,15 +224,27 @@ describe('RepositoryList view mode controls', () => {
   });
 
   it('skips re-sorting when isPreSorted is true while still sorting when isPreSorted is false', () => {
-    const lowerStarRepository = { ...repository, id: 2, name: 'lower-star', full_name: 'owner/lower-star', stargazers_count: 1 };
-    const higherStarRepository = { ...repository, id: 3, name: 'higher-star', full_name: 'owner/higher-star', stargazers_count: 999 };
+    const lowerStarRepository = {
+      ...repository,
+      id: 2,
+      name: 'lower-star',
+      full_name: 'owner/lower-star',
+      stargazers_count: 1,
+    };
+    const higherStarRepository = {
+      ...repository,
+      id: 3,
+      name: 'higher-star',
+      full_name: 'owner/higher-star',
+      stargazers_count: 999,
+    };
 
     const { rerender } = render(
       <RepositoryList
         repositories={[lowerStarRepository, higherStarRepository, repository]}
         selectedCategory="all"
         isPreSorted
-      />
+      />,
     );
 
     expect(screen.getAllByTestId(/repository-card-/).map((card) => card.textContent)).toEqual([
@@ -222,7 +258,7 @@ describe('RepositoryList view mode controls', () => {
         repositories={[lowerStarRepository, higherStarRepository, repository]}
         selectedCategory="all"
         isPreSorted={false}
-      />
+      />,
     );
 
     expect(screen.getAllByTestId(/repository-card-/).map((card) => card.textContent)).toEqual([
@@ -233,11 +269,28 @@ describe('RepositoryList view mode controls', () => {
   });
 
   it('preserves the incoming order while a relevance query is active', () => {
-    const lowerStarRepository = { ...repository, id: 2, name: 'first-by-relevance', full_name: 'owner/first-by-relevance', stargazers_count: 1 };
-    const higherStarRepository = { ...repository, id: 3, name: 'second-by-relevance', full_name: 'owner/second-by-relevance', stargazers_count: 999 };
+    const lowerStarRepository = {
+      ...repository,
+      id: 2,
+      name: 'first-by-relevance',
+      full_name: 'owner/first-by-relevance',
+      stargazers_count: 1,
+    };
+    const higherStarRepository = {
+      ...repository,
+      id: 3,
+      name: 'second-by-relevance',
+      full_name: 'owner/second-by-relevance',
+      stargazers_count: 999,
+    };
     searchFilters.query = 'relevance';
 
-    render(<RepositoryList repositories={[lowerStarRepository, higherStarRepository, repository]} selectedCategory="all" />);
+    render(
+      <RepositoryList
+        repositories={[lowerStarRepository, higherStarRepository, repository]}
+        selectedCategory="all"
+      />,
+    );
 
     expect(screen.getAllByTestId(/repository-card-/).map((card) => card.textContent)).toEqual([
       'first-by-relevance',
@@ -247,8 +300,20 @@ describe('RepositoryList view mode controls', () => {
   });
 
   it('preserves the card vector-result order in similar view instead of applying the normal star sort', () => {
-    const lowScoreLowStarRepository = { ...repository, id: 2, name: 'first-by-vector-score', full_name: 'owner/first-by-vector-score', stargazers_count: 1 };
-    const highScoreHighStarRepository = { ...repository, id: 3, name: 'second-by-vector-score', full_name: 'owner/second-by-vector-score', stargazers_count: 999 };
+    const lowScoreLowStarRepository = {
+      ...repository,
+      id: 2,
+      name: 'first-by-vector-score',
+      full_name: 'owner/first-by-vector-score',
+      stargazers_count: 1,
+    };
+    const highScoreHighStarRepository = {
+      ...repository,
+      id: 3,
+      name: 'second-by-vector-score',
+      full_name: 'owner/second-by-vector-score',
+      stargazers_count: 999,
+    };
     storeState.similarView = {
       active: true,
       anchorRepoFullName: repository.full_name,
@@ -258,7 +323,12 @@ describe('RepositoryList view mode controls', () => {
       originalSearchFilters: searchFilters,
     };
 
-    render(<RepositoryList repositories={[lowScoreLowStarRepository, highScoreHighStarRepository, repository]} selectedCategory="all" />);
+    render(
+      <RepositoryList
+        repositories={[lowScoreLowStarRepository, highScoreHighStarRepository, repository]}
+        selectedCategory="all"
+      />,
+    );
 
     expect(screen.getAllByTestId(/repository-card-/).map((card) => card.textContent)).toEqual([
       'first-by-vector-score',
@@ -285,7 +355,9 @@ describe('RepositoryList view mode controls', () => {
   });
 
   it('keeps the established grid as default and renders cards in list mode when repositoryViewMode changes', () => {
-    const { rerender } = render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+    const { rerender } = render(
+      <RepositoryList repositories={[repository]} selectedCategory="all" />,
+    );
 
     expect(screen.getByTestId('repository-card-1')).toHaveAttribute('data-view-mode', 'grid');
 
@@ -311,39 +383,69 @@ describe('RepositoryList AI summary display toggle', () => {
   };
 
   it('renders cards with AI summary content enabled by default when analyzed repositories exist', () => {
-    render(<RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" />);
+    render(
+      <RepositoryList
+        repositories={[analyzedRepository, plainRepository]}
+        selectedCategory="all"
+      />,
+    );
 
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
   });
 
   it('respects controlled showAISummary prop when switching between original and AI content', () => {
     const { rerender } = render(
-      <RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" showAISummary />,
+      <RepositoryList
+        repositories={[analyzedRepository, plainRepository]}
+        selectedCategory="all"
+        showAISummary
+      />,
     );
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
 
     rerender(
-      <RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" showAISummary={false} />,
+      <RepositoryList
+        repositories={[analyzedRepository, plainRepository]}
+        selectedCategory="all"
+        showAISummary={false}
+      />,
     );
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'false');
 
     rerender(
-      <RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" showAISummary />,
+      <RepositoryList
+        repositories={[analyzedRepository, plainRepository]}
+        selectedCategory="all"
+        showAISummary
+      />,
     );
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
   });
 
   it('falls back to original descriptions when no repositories are analyzed and transitions automatically once analyzed repos arrive', () => {
-    const { rerender } = render(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
+    const { rerender } = render(
+      <RepositoryList repositories={[plainRepository]} selectedCategory="all" />,
+    );
     expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
 
-    rerender(<RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" />);
+    rerender(
+      <RepositoryList
+        repositories={[analyzedRepository, plainRepository]}
+        selectedCategory="all"
+      />,
+    );
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
   });
 
   it('automatically falls back to original descriptions when switching to a category without analyzed repositories and restores AI Analysis when returning', () => {
     vi.mocked(getAllCategories).mockReturnValue([
-      { id: 'cat-x', name: '未分析分类', isCustom: true, keywords: [], icon: '' } satisfies Category,
+      {
+        id: 'cat-x',
+        name: '未分析分类',
+        isCustom: true,
+        keywords: [],
+        icon: '',
+      } satisfies Category,
     ]);
     const lockedPlainRepository: Repository = {
       ...plainRepository,
@@ -351,7 +453,9 @@ describe('RepositoryList AI summary display toggle', () => {
       custom_category: '未分析分类',
     };
 
-    const { rerender } = render(<RepositoryList repositories={[analyzedRepository]} selectedCategory="all" />);
+    const { rerender } = render(
+      <RepositoryList repositories={[analyzedRepository]} selectedCategory="all" />,
+    );
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
 
     rerender(<RepositoryList repositories={[lockedPlainRepository]} selectedCategory="cat-x" />);
@@ -364,7 +468,9 @@ describe('RepositoryList AI summary display toggle', () => {
   it('shows the foreground execution hint while batch AI analysis progress is active', () => {
     mockAnalysisJob.isRunning = false;
     mockAnalysisJob.progress = { current: 0, total: 0 };
-    const { rerender } = render(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
+    const { rerender } = render(
+      <RepositoryList repositories={[plainRepository]} selectedCategory="all" />,
+    );
     expect(screen.queryByText(/前台运行中/)).not.toBeInTheDocument();
 
     mockAnalysisJob.isRunning = true;
@@ -387,7 +493,10 @@ describe('RepositoryList actionable empty state', () => {
     fireEvent.click(starsAndListsOption);
     expect(storeState.setSyncMode).toHaveBeenCalledWith('stars-and-lists');
     rerender(<RepositoryList repositories={[]} selectedCategory="all" />);
-    expect(screen.getByRole('radio', { name: /同步星标仓库与 GitHub Lists/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /同步星标仓库与 GitHub Lists/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
 
     const syncButton = screen.getByRole('button', { name: '同步星标仓库' });
     expect(syncButton).toBeEnabled();
@@ -457,43 +566,48 @@ describe('RepositoryList empty-state full reset', () => {
     ['healthRecentActivity', { healthRecentActivity: true }, '清除搜索和筛选'],
     ['healthHasLicense', { healthHasLicense: false }, '清除搜索和筛选'],
     ['query', { query: 'nonexistent-keyword' }, '清除搜索'],
-  ] as const)('shows the reset button when only %s is active and clears all filters and query on click', (_label, activeOverride, expectedButtonLabel) => {
-    Object.assign(searchFilters, activeOverride);
-    const dispatchSpy = vi.spyOn(window, 'dispatchEvent');
+  ] as const)(
+    'shows the reset button when only %s is active and clears all filters and query on click',
+    (_label, activeOverride, expectedButtonLabel) => {
+      Object.assign(searchFilters, activeOverride);
+      const dispatchSpy = vi.spyOn(window, 'dispatchEvent');
 
-    try {
-      render(<RepositoryList repositories={[]} selectedCategory="all" />);
+      try {
+        render(<RepositoryList repositories={[]} selectedCategory="all" />);
 
-      const resetButton = screen.getByRole('button', { name: expectedButtonLabel });
-      expect(resetButton).toBeInTheDocument();
+        const resetButton = screen.getByRole('button', { name: expectedButtonLabel });
+        expect(resetButton).toBeInTheDocument();
 
-      fireEvent.click(resetButton);
+        fireEvent.click(resetButton);
 
-      expect(cancelActiveAiSearchMock).toHaveBeenCalled();
-      expect(storeState.setSearchFilters).toHaveBeenCalledWith({
-        query: '',
-        tags: [],
-        languages: [],
-        platforms: [],
-        licenses: [],
-        sortBy: 'stars',
-        sortOrder: 'desc',
-        minStars: undefined,
-        maxStars: undefined,
-        isAnalyzed: undefined,
-        isSubscribed: undefined,
-        isEdited: undefined,
-        isCategoryLocked: undefined,
-        analysisFailed: undefined,
-        healthArchived: undefined,
-        healthRecentActivity: undefined,
-        healthHasLicense: undefined,
-      });
-      expect(dispatchSpy).toHaveBeenCalledWith(expect.objectContaining({ type: 'gsm:reset-search-filters' }));
-    } finally {
-      dispatchSpy.mockRestore();
-    }
-  });
+        expect(cancelActiveAiSearchMock).toHaveBeenCalled();
+        expect(storeState.setSearchFilters).toHaveBeenCalledWith({
+          query: '',
+          tags: [],
+          languages: [],
+          platforms: [],
+          licenses: [],
+          sortBy: 'stars',
+          sortOrder: 'desc',
+          minStars: undefined,
+          maxStars: undefined,
+          isAnalyzed: undefined,
+          isSubscribed: undefined,
+          isEdited: undefined,
+          isCategoryLocked: undefined,
+          analysisFailed: undefined,
+          healthArchived: undefined,
+          healthRecentActivity: undefined,
+          healthHasLicense: undefined,
+        });
+        expect(dispatchSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'gsm:reset-search-filters' }),
+        );
+      } finally {
+        dispatchSpy.mockRestore();
+      }
+    },
+  );
 
   it('never shows first-run sync empty state when storeRepositories is non-empty and search returns 0 matches (Bug Fix A)', () => {
     storeState.repositories = [repository];
@@ -515,7 +629,9 @@ describe('RepositoryList empty-state full reset', () => {
 
 describe('RepositoryList bulk toolbar bottom padding', () => {
   it('adds bottom clearance padding when selection mode activates and removes it when BulkActionToolbar closes', async () => {
-    const { container } = render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+    const { container } = render(
+      <RepositoryList repositories={[repository]} selectedCategory="all" />,
+    );
 
     const outerWrapper = container.firstElementChild as HTMLElement;
     expect(outerWrapper).not.toHaveClass('pb-24');
@@ -539,7 +655,9 @@ describe('RepositoryList bulk toolbar bottom padding', () => {
   });
 
   it('immediately deselects all on Escape key or single-click on blank area', async () => {
-    const { container } = render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+    const { container } = render(
+      <RepositoryList repositories={[repository]} selectedCategory="all" />,
+    );
 
     fireEvent.click(screen.getByTestId('repository-card-1'));
     expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();

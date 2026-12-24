@@ -85,7 +85,8 @@ const BANNED_BARE_LOCALE_METHODS = new Set([
   'toLocaleDateString',
   'toLocaleTimeString',
 ]);
-const COUNT_PLURAL_NOUN_RE = /\{\{count\}\}\s+(?:[A-Za-z-]+\s+){0,2}([A-Za-z]+(?:\(s\)|s))(?![A-Za-z])/g;
+const COUNT_PLURAL_NOUN_RE =
+  /\{\{count\}\}\s+(?:[A-Za-z-]+\s+){0,2}([A-Za-z]+(?:\(s\)|s))(?![A-Za-z])/g;
 const NON_PLURAL_S_WORDS = new Set([
   'is',
   'was',
@@ -237,7 +238,10 @@ function localKey(qualified) {
 
 function keyMatches(candidateLocal, rawKey) {
   if (candidateLocal === rawKey) return true;
-  return candidateLocal.startsWith(`${rawKey}_`) && PLURAL_SUFFIX_RE.test(candidateLocal.slice(rawKey.length));
+  return (
+    candidateLocal.startsWith(`${rawKey}_`) &&
+    PLURAL_SUFFIX_RE.test(candidateLocal.slice(rawKey.length))
+  );
 }
 
 function keyExists(zhKeys, rawKey, preferredNs) {
@@ -253,7 +257,8 @@ function keyExists(zhKeys, rawKey, preferredNs) {
   if (preferredNs) {
     if (zhKeys.has(`${preferredNs}:${rawKey}`)) return true;
     for (const candidate of zhKeys) {
-      if (candidate.startsWith(`${preferredNs}:`) && keyMatches(localKey(candidate), rawKey)) return true;
+      if (candidate.startsWith(`${preferredNs}:`) && keyMatches(localKey(candidate), rawKey))
+        return true;
     }
     return false;
   }
@@ -282,7 +287,8 @@ function checkKeyReferences(root, languages) {
       }
     }
 
-    const makeTCallRe = /\bmakeT\s*\(\s*(?:[^,)]+,\s*)?['"]([a-zA-Z0-9_-]+)['"]\s*\)\s*\(\s*(['"])([^'"]+)\2/g;
+    const makeTCallRe =
+      /\bmakeT\s*\(\s*(?:[^,)]+,\s*)?['"]([a-zA-Z0-9_-]+)['"]\s*\)\s*\(\s*(['"])([^'"]+)\2/g;
     while ((match = makeTCallRe.exec(scanned)) !== null) {
       const rawKey = match[3];
       if (!rawKey || rawKey.includes('${')) continue;
@@ -307,10 +313,14 @@ function checkLocaleParity(languages) {
     const missing = [...zh.keys].filter((key) => !current.keys.has(key)).sort();
     const extra = [...current.keys].filter((key) => !zh.keys.has(key)).sort();
     if (missing.length) {
-      violations.push(`${language}: missing ${missing.length} key(s), e.g. ${missing.slice(0, 5).join(', ')}`);
+      violations.push(
+        `${language}: missing ${missing.length} key(s), e.g. ${missing.slice(0, 5).join(', ')}`,
+      );
     }
     if (extra.length) {
-      violations.push(`${language}: extra ${extra.length} key(s), e.g. ${extra.slice(0, 5).join(', ')}`);
+      violations.push(
+        `${language}: extra ${extra.length} key(s), e.g. ${extra.slice(0, 5).join(', ')}`,
+      );
     }
   }
   return violations;
@@ -352,7 +362,14 @@ function hasUnpluralizedCountNoun(value) {
 }
 
 function checkNewEnglishPlurals(root, base, head) {
-  const output = git(root, ['diff', '--name-only', '-z', `${base}...${head}`, '--', 'src/locales/en']);
+  const output = git(root, [
+    'diff',
+    '--name-only',
+    '-z',
+    `${base}...${head}`,
+    '--',
+    'src/locales/en',
+  ]);
   const files = output.split('\0').filter(Boolean);
   const violations = [];
   for (const filePath of files) {
@@ -444,7 +461,8 @@ function looksHardcodedCopy(text) {
   if (T_PAIR_RE.test(trimmed)) return 'new tPair/useTPair/makeTPair call';
   if (ALLOW_LITERAL_RE.test(trimmed)) return false;
   if (trimmed.startsWith('//') || trimmed.startsWith('*')) return false;
-  if (trimmed.includes('t(') || trimmed.includes('useT(') || trimmed.includes('makeT(')) return false;
+  if (trimmed.includes('t(') || trimmed.includes('useT(') || trimmed.includes('makeT('))
+    return false;
 
   JSX_TEXT_RE.lastIndex = 0;
   let match;
@@ -471,11 +489,25 @@ function offsetToLine(sourceFile, pos) {
 
 function nodeTouchesAddedLines(sourceFile, node, addedLines) {
   const start = offsetToLine(sourceFile, node.getStart(sourceFile));
+  if (addedLines == null) return start;
   const end = offsetToLine(sourceFile, node.end);
   for (let line = start; line <= end; line += 1) {
     if (addedLines.has(line)) return start;
   }
   return null;
+}
+
+const STANDALONE_ALLOW_LITERAL_JSX_RE = /^\{\/\*\s*i18n-allow-literal\s*\*\/\}$/;
+
+function hasAllowLiteralComment(sourceFile, node, line, sourceLines) {
+  if (ALLOW_LITERAL_RE.test(sourceLines[line - 1] || '')) return true;
+  if (ts.isJsxText(node) && node.parent && ts.isJsxElement(node.parent)) {
+    const parentEndLine = offsetToLine(sourceFile, node.parent.getEnd());
+    if (ALLOW_LITERAL_RE.test(sourceLines[parentEndLine - 1] || '')) return true;
+    const nextLine = (sourceLines[parentEndLine] || '').trim();
+    if (STANDALONE_ALLOW_LITERAL_JSX_RE.test(nextLine)) return true;
+  }
+  return false;
 }
 
 function callName(node) {
@@ -504,7 +536,13 @@ function isBinaryZhCheck(node) {
 
 function collectHardcodedNodes(source, filePath, addedLines) {
   const scriptKind = filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, scriptKind);
+  const sourceFile = ts.createSourceFile(
+    filePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKind,
+  );
   const sourceLines = source.split('\n');
   const isI18nAdapter = filePath.startsWith(I18N_ADAPTER_PREFIX);
   const violations = [];
@@ -577,7 +615,7 @@ function collectHardcodedNodes(source, filePath, addedLines) {
       const value = node.getText(sourceFile).replace(/\s+/g, ' ').trim();
       if (value && (CJK_RE.test(value) || ENGLISH_SENTENCE_RE.test(value))) {
         const line = nodeTouchesAddedLines(sourceFile, node, addedLines);
-        if (line != null && !ALLOW_LITERAL_RE.test(sourceLines[line - 1] || '')) {
+        if (line != null && !hasAllowLiteralComment(sourceFile, node, line, sourceLines)) {
           violations.push(`${filePath}:${line}: hardcoded JSX text ${JSON.stringify(value)}`);
         }
       }
@@ -603,6 +641,23 @@ function collectHardcodedNodes(source, filePath, addedLines) {
   return violations;
 }
 
+function violationSignature(violation) {
+  return violation.replace(/^[^:]+:\d+:\s*/, '');
+}
+
+function countBySignature(violations) {
+  const counts = new Map();
+  for (const violation of violations) {
+    const sig = violationSignature(violation);
+    counts.set(sig, (counts.get(sig) || 0) + 1);
+  }
+  return counts;
+}
+
+function isReformatSafeLegacyRule(signature) {
+  return signature.startsWith("binary language === 'zh'") || signature.startsWith('bare .toLocale');
+}
+
 function checkAddedLines(root, base, head) {
   const diff = git(root, ['diff', '-U0', `${base}...${head}`, '--', 'src']);
   const added = parseAddedSourceLines(diff);
@@ -617,7 +672,47 @@ function checkAddedLines(root, base, head) {
   for (const [filePath, addedLines] of addedByFile) {
     const source = showFile(root, head, filePath);
     if (source == null) continue;
-    violations.push(...collectHardcodedNodes(source, filePath, addedLines));
+    const addedViolations = collectHardcodedNodes(source, filePath, addedLines);
+    if (addedViolations.length === 0) continue;
+
+    const baseSource = showFile(root, base, filePath);
+    if (baseSource == null) {
+      violations.push(...addedViolations);
+      continue;
+    }
+
+    // Pure formatting diffs (e.g. Prettier) can shift or wrap pre-existing legacy
+    // language === 'zh' / bare .toLocale*String() lines onto diff-added lines without
+    // introducing any new occurrences.
+    const hasLegacyRule = addedViolations.some((v) =>
+      isReformatSafeLegacyRule(violationSignature(v)),
+    );
+    if (!hasLegacyRule) {
+      violations.push(...addedViolations);
+      continue;
+    }
+
+    const baseCounts = countBySignature(collectHardcodedNodes(baseSource, filePath, null));
+    const headCounts = countBySignature(collectHardcodedNodes(source, filePath, null));
+    const remainingBudget = new Map();
+    for (const [sig, headCount] of headCounts) {
+      if (!isReformatSafeLegacyRule(sig)) continue;
+      const excess = headCount - (baseCounts.get(sig) || 0);
+      if (excess > 0) remainingBudget.set(sig, excess);
+    }
+
+    for (const violation of addedViolations) {
+      const sig = violationSignature(violation);
+      if (!isReformatSafeLegacyRule(sig)) {
+        violations.push(violation);
+        continue;
+      }
+      const budget = remainingBudget.get(sig) || 0;
+      if (budget > 0) {
+        violations.push(violation);
+        remainingBudget.set(sig, budget - 1);
+      }
+    }
   }
   return violations;
 }

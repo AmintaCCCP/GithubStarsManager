@@ -39,7 +39,12 @@ function hasText(value: string | null | undefined): value is string {
  * cannot actually connect is not treated as usable.
  */
 function isUsableWebDAVConfig(config: WebDAVConfig): boolean {
-  if (!hasText(config.url) || !hasText(config.username) || !hasText(config.password) || !hasText(config.path)) {
+  if (
+    !hasText(config.url) ||
+    !hasText(config.username) ||
+    !hasText(config.password) ||
+    !hasText(config.path)
+  ) {
     return false;
   }
   return /^https?:\/\//i.test(config.url.trim()) && config.path.trim().startsWith('/');
@@ -76,7 +81,10 @@ export function getAIConfigStatus(
   // apiKey (e.g. just re-entered in Settings) takes precedence, matching the
   // autoSync repair path; otherwise a stale decrypt_failed/empty status would
   // keep blocking a configuration that is now usable.
-  if (!apiKey && (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty')) {
+  if (
+    !apiKey &&
+    (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty')
+  ) {
     return { isConfigured: false, reason: 'key_invalid', activeConfig: null };
   }
 
@@ -137,7 +145,8 @@ export function requireActiveWebDAVConfig({
   toast,
   language,
 }: RequireActiveWebDAVConfigParams): WebDAVConfig | null {
-  const resolved = activeConfig ?? webdavConfigs?.find((config) => config.id === activeWebDAVConfig);
+  const resolved =
+    activeConfig ?? webdavConfigs?.find((config) => config.id === activeWebDAVConfig);
   if (resolved && isUsableWebDAVConfig(resolved)) {
     return resolved;
   }

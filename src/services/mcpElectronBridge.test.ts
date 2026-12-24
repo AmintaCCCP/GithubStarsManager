@@ -192,7 +192,7 @@ describe('mcpElectronBridge', () => {
     mocks.resetState(
       makeInitialState({
         mcpConfig: { enabled: true, host: '127.0.0.1', port: 3927, token: 'secret' },
-      })
+      }),
     );
     startMcpElectronBridge();
     await flushBridge();
@@ -221,7 +221,7 @@ describe('mcpElectronBridge', () => {
     mocks.resetState(
       makeInitialState({
         mcpConfig: { enabled: true, host: '127.0.0.1', port: 3927, token: 'tok-1' },
-      })
+      }),
     );
     startMcpElectronBridge();
     await flushBridge();
@@ -281,7 +281,7 @@ describe('mcpElectronBridge', () => {
     mocks.resetState(
       makeInitialState({
         mcpConfig: { enabled: true, host: '127.0.0.1', port: 3927, token: '' },
-      })
+      }),
     );
     startMcpElectronBridge();
     await flushBridge();
@@ -317,7 +317,7 @@ describe('mcpElectronBridge', () => {
     mocks.resetState(
       makeInitialState({
         mcpConfig: { enabled: true, host: '127.0.0.1', port: 3927, token: 'tok' },
-      })
+      }),
     );
     startMcpElectronBridge();
     await vi.advanceTimersByTimeAsync(350);

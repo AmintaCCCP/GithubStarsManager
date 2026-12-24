@@ -57,7 +57,9 @@ export const ProfileStatusBanners: React.FC = () => {
     !isAuthenticated && (!isDefaultProfile(activeProfileId) || profiles.length >= 2);
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
   const activeProfileLabel = activeProfile?.login || activeProfile?.name || activeProfileId;
-  const otherProfiles = profiles.filter((p) => p.id !== activeProfileId && p.id !== DEFAULT_PROFILE_ID);
+  const otherProfiles = profiles.filter(
+    (p) => p.id !== activeProfileId && p.id !== DEFAULT_PROFILE_ID,
+  );
 
   return (
     <>
@@ -153,7 +155,9 @@ export const ProfileStatusBanners: React.FC = () => {
                   await reloadPage();
                 } catch (err) {
                   console.error('Reload account page failed:', err);
-                  setReloadError(resolveError(err, { fallback: t('accountSwitcher.reload-failed') }));
+                  setReloadError(
+                    resolveError(err, { fallback: t('accountSwitcher.reload-failed') }),
+                  );
                 }
               }}
             >

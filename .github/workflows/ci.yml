@@ -78,6 +78,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Format check
+        run: npm run format:check
+
       - name: Frontend layering boundaries
         run: node scripts/check-boundaries.cjs
 

@@ -23,8 +23,6 @@ export function navigateToSettingsTab(tab: SettingsTabId): void {
   store?.setCurrentView?.('settings');
 
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab } }),
-    );
+    window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab } }));
   }
 }

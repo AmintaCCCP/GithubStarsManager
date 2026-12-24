@@ -1,21 +1,40 @@
 import { formatDate, getDateFnsLocale } from '../i18n/format';
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React, { memo, useCallback, useContext, useMemo, useState, useEffect } from 'react';
-import { ExternalLink, GitBranch, Calendar, Download, ChevronDown, ChevronUp, BookOpen, ArrowUpRight, FolderOpen, Folder, BellOff, FileArchive, Code2, LoaderCircle, CircleCheck, Sparkles, RefreshCw } from 'lucide-react';
+import {
+  ExternalLink,
+  GitBranch,
+  Calendar,
+  Download,
+  ChevronDown,
+  ChevronUp,
+  BookOpen,
+  ArrowUpRight,
+  FolderOpen,
+  Folder,
+  BellOff,
+  FileArchive,
+  Code2,
+  LoaderCircle,
+  CircleCheck,
+  Sparkles,
+  RefreshCw,
+} from 'lucide-react';
 import { Release } from '../types';
 import { formatDistanceToNow } from 'date-fns';
 import MarkdownRenderer from './MarkdownRenderer';
 import AssetLeadingIcon from './AssetLeadingIcon';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import { ReleaseArtifactActionsContext, computeRpcDownloadKey, useReleaseArtifactActions } from '../hooks/useReleaseArtifactActions';
+import {
+  ReleaseArtifactActionsContext,
+  computeRpcDownloadKey,
+  useReleaseArtifactActions,
+} from '../hooks/useReleaseArtifactActions';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
-import {
-  effectiveReleaseTime,
-  shouldShowAssetsUpdatedIndicator,
-} from '../utils/releaseAssets';
+import { effectiveReleaseTime, shouldShowAssetsUpdatedIndicator } from '../utils/releaseAssets';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { ReleasePluginRecommendations } from './ReleasePluginRecommendations';
@@ -33,7 +52,13 @@ interface DownloadLink {
 }
 
 /** 资产相对时间：updated_at 非法时不渲染，避免 date-fns 对 Invalid Date 抛错；中文界面用 zhCN。 */
-const AssetUpdatedTime = ({ updatedAt, language }: { updatedAt?: string; language: AppLanguage }) => {
+const AssetUpdatedTime = ({
+  updatedAt,
+  language,
+}: {
+  updatedAt?: string;
+  language: AppLanguage;
+}) => {
   if (!updatedAt) return null;
   const time = new Date(updatedAt).getTime();
   if (Number.isNaN(time)) return null;
@@ -92,9 +117,11 @@ const AssetCompatibilityBadge: React.FC<{
       <Badge
         variant="secondary"
         className="h-5 shrink-0 border-0 bg-warning-tint px-1.5 text-caption font-medium text-warning"
-        title={platform === 'macos'
-          ? t('releaseCard.asset-emulated-tip-macos')
-          : t('releaseCard.asset-emulated-tip-windows')}
+        title={
+          platform === 'macos'
+            ? t('releaseCard.asset-emulated-tip-macos')
+            : t('releaseCard.asset-emulated-tip-windows')
+        }
       >
         {t('releaseCard.asset-emulated')}
       </Badge>
@@ -116,135 +143,158 @@ const AssetCompatibilityBadge: React.FC<{
 // 可展开也无副作用
 const LONG_TAG_MIN_LENGTH = 24;
 
-const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
-  release,
-  downloadLinks,
-  allDownloadLinks,
-  assetBadges,
-  currentPlatform,
-  isUnread,
-  isAssetsExpanded,
-  isReleaseNotesExpanded,
-  isFullContent,
-  truncatedBody,
-  onToggleAssets,
-  onToggleReleaseNotes,
-  onToggleFullContent,
-  onUnsubscribe,
-  onMarkAsRead,
-  onMarkAssetAsRead,
-  language,
-  formatFileSize,
-}) => {
-  const t = useT('releases');
+const ReleaseCard: React.FC<ReleaseCardProps> = memo(
+  ({
+    release,
+    downloadLinks,
+    allDownloadLinks,
+    assetBadges,
+    currentPlatform,
+    isUnread,
+    isAssetsExpanded,
+    isReleaseNotesExpanded,
+    isFullContent,
+    truncatedBody,
+    onToggleAssets,
+    onToggleReleaseNotes,
+    onToggleFullContent,
+    onUnsubscribe,
+    onMarkAsRead,
+    onMarkAssetAsRead,
+    language,
+    formatFileSize,
+  }) => {
+    const t = useT('releases');
 
-  const effectiveTime = effectiveReleaseTime(release);
-  const showAssetsUpdatedIndicator = shouldShowAssetsUpdatedIndicator(release);
+    const effectiveTime = effectiveReleaseTime(release);
+    const showAssetsUpdatedIndicator = shouldShowAssetsUpdatedIndicator(release);
 
-  // RPC 发送与 AI 总结动作由共享 hook 承担（useRepositoryReleaseSheet 同源委托）
-  const { rpcDownloadConfig } = useAppStore(useShallow((state) => ({
-    rpcDownloadConfig: state.rpcDownloadConfig,
-  })));
-  // 仓库分组折叠会卸载本卡片。ReleaseTimeline 在分组级用 context 提供资产动作
-  // （状态随分组存活），避免折叠时丢失在途摘要/已发送状态；单独渲染本卡片时回退到自有 hook。
-  const sharedArtifactActions = useContext(ReleaseArtifactActionsContext);
-  const ownArtifactActions = useReleaseArtifactActions();
-  const { summaries, rpcDownloadStates, sendRpcDownload, generateSummary, aiConfigStatus: hookAIConfigStatus } =
-    sharedArtifactActions ?? ownArtifactActions;
-  const fallbackAIConfigStatus = useAIConfigStatus();
-  const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
-  // AI 总结状态内聚在 hook（展开态留在卡片内，不持久化）。
-  const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
-  const summary = useMemo(() => summaries[release.id] ?? { status: 'idle' as const }, [summaries, release.id]);
-
-  // 超长 tag 的展开态（留在卡片内，不持久化）：title 提示在触摸设备上不可达、
-  // 键盘也无法聚焦，故以按钮切换展开/收起来查看完整 tag
-  const [isTagExpanded, setIsTagExpanded] = useState(false);
-
-  // 资产清单裁剪：已启用过滤器命中的资产默认展示，未命中的资产由用户按需展开。
-  // 「展开全部」状态用**当前命中资产集合的签名**记录，而不是布尔值：过滤器被切换、
-  // 或关键词被编辑导致命中集合变化时自动回到「只显示命中的资产」，避免旧的展开态
-  // 让人再次误以为过滤器没生效（审计发现）。展开态留在卡片内、不持久化，与资产/日志/
-  // 总结展开态一致。
-  const everyDownloadLink = allDownloadLinks ?? downloadLinks;
-  const hiddenDownloadCount = Math.max(everyDownloadLink.length - downloadLinks.length, 0);
-  const matchedLinksSignature = downloadLinks.map(link => link.name).join('\u0000');
-  const [expandedAllSignature, setExpandedAllSignature] = useState<string | null>(null);
-  const isShowingAllAssets = hiddenDownloadCount > 0 && expandedAllSignature === matchedLinksSignature;
-  const visibleDownloadLinks = isShowingAllAssets ? everyDownloadLink : downloadLinks;
-
-  const handleToggleAllAssets = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    setExpandedAllSignature(current =>
-      current === matchedLinksSignature ? null : matchedLinksSignature
+    // RPC 发送与 AI 总结动作由共享 hook 承担（useRepositoryReleaseSheet 同源委托）
+    const { rpcDownloadConfig } = useAppStore(
+      useShallow((state) => ({
+        rpcDownloadConfig: state.rpcDownloadConfig,
+      })),
     );
-  }, [matchedLinksSignature]);
+    // 仓库分组折叠会卸载本卡片。ReleaseTimeline 在分组级用 context 提供资产动作
+    // （状态随分组存活），避免折叠时丢失在途摘要/已发送状态；单独渲染本卡片时回退到自有 hook。
+    const sharedArtifactActions = useContext(ReleaseArtifactActionsContext);
+    const ownArtifactActions = useReleaseArtifactActions();
+    const {
+      summaries,
+      rpcDownloadStates,
+      sendRpcDownload,
+      generateSummary,
+      aiConfigStatus: hookAIConfigStatus,
+    } = sharedArtifactActions ?? ownArtifactActions;
+    const fallbackAIConfigStatus = useAIConfigStatus();
+    const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
+    // AI 总结状态内聚在 hook（展开态留在卡片内，不持久化）。
+    const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
+    const summary = useMemo(
+      () => summaries[release.id] ?? { status: 'idle' as const },
+      [summaries, release.id],
+    );
 
-  // 展开/收起超长 tag；stopPropagation 避免触发卡片的「标记已读」点击
-  const handleToggleTag = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsTagExpanded(current => !current);
-  }, []);
+    // 超长 tag 的展开态（留在卡片内，不持久化）：title 提示在触摸设备上不可达、
+    // 键盘也无法聚焦，故以按钮切换展开/收起来查看完整 tag
+    const [isTagExpanded, setIsTagExpanded] = useState(false);
 
-  // 完成或失败后自动展开；当缓存清空或语言切换使状态回到 idle 时自动收起面板
-  useEffect(() => {
-    if (summary.status === 'done' || summary.status === 'error') {
-      setIsSummaryExpanded(true);
-    } else if (summary.status === 'idle') {
-      setIsSummaryExpanded(false);
-    }
-  }, [summary.status]);
-  const isSummaryLoading = summary.status === 'loading';
+    // 资产清单裁剪：已启用过滤器命中的资产默认展示，未命中的资产由用户按需展开。
+    // 「展开全部」状态用**当前命中资产集合的签名**记录，而不是布尔值：过滤器被切换、
+    // 或关键词被编辑导致命中集合变化时自动回到「只显示命中的资产」，避免旧的展开态
+    // 让人再次误以为过滤器没生效（审计发现）。展开态留在卡片内、不持久化，与资产/日志/
+    // 总结展开态一致。
+    const everyDownloadLink = allDownloadLinks ?? downloadLinks;
+    const hiddenDownloadCount = Math.max(everyDownloadLink.length - downloadLinks.length, 0);
+    const matchedLinksSignature = downloadLinks.map((link) => link.name).join('\u0000');
+    const [expandedAllSignature, setExpandedAllSignature] = useState<string | null>(null);
+    const isShowingAllAssets =
+      hiddenDownloadCount > 0 && expandedAllSignature === matchedLinksSignature;
+    const visibleDownloadLinks = isShowingAllAssets ? everyDownloadLink : downloadLinks;
 
-  // 判断是否有任何内容展开
-  const isAnyExpanded = isAssetsExpanded || isReleaseNotesExpanded || isSummaryExpanded;
+    const handleToggleAllAssets = useCallback(
+      (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setExpandedAllSignature((current) =>
+          current === matchedLinksSignature ? null : matchedLinksSignature,
+        );
+      },
+      [matchedLinksSignature],
+    );
 
-  const handleRpcDownload = useCallback(async (link: DownloadLink) => {
-    await sendRpcDownload(link);
-  }, [sendRpcDownload]);
+    // 展开/收起超长 tag；stopPropagation 避免触发卡片的「标记已读」点击
+    const handleToggleTag = useCallback((e: React.MouseEvent) => {
+      e.stopPropagation();
+      setIsTagExpanded((current) => !current);
+    }, []);
 
-  const handleToggleSummary = useCallback(async (e: React.MouseEvent) => {
-    e.stopPropagation();
+    // 完成或失败后自动展开；当缓存清空或语言切换使状态回到 idle 时自动收起面板
+    useEffect(() => {
+      if (summary.status === 'done' || summary.status === 'error') {
+        setIsSummaryExpanded(true);
+      } else if (summary.status === 'idle') {
+        setIsSummaryExpanded(false);
+      }
+    }, [summary.status]);
+    const isSummaryLoading = summary.status === 'loading';
 
-    // 已展开时：一律收起（出错态也先收起，再次点击已收起的错误态才会重试）
-    if (isSummaryExpanded) {
-      setIsSummaryExpanded(false);
-      return;
-    }
+    // 判断是否有任何内容展开
+    const isAnyExpanded = isAssetsExpanded || isReleaseNotesExpanded || isSummaryExpanded;
 
-    // 已有结论且未展开 → 直接展开（不重复分析）
-    if (summary.status === 'done' && summary.content) {
-      setIsSummaryExpanded(true);
-      return;
-    }
+    const handleRpcDownload = useCallback(
+      async (link: DownloadLink) => {
+        await sendRpcDownload(link);
+      },
+      [sendRpcDownload],
+    );
 
-    // 未分析或上次失败 → 触发 AI 分析（按钮转圈，完成后自动展开）
-    await generateSummary(release);
-  }, [isSummaryExpanded, summary, generateSummary, release]);
+    const handleToggleSummary = useCallback(
+      async (e: React.MouseEvent) => {
+        e.stopPropagation();
 
-  return (
-    <div
-      onClick={() => onMarkAsRead(release.id)}
-      className={`release-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant cursor-pointer ${
-        isAnyExpanded ? 'is-expanded bg-raised! hover:bg-raised!' : ''
-      }`}
-    >
-      {/* 头部区域 - 仅显示元信息，不可点击展开 */}
+        // 已展开时：一律收起（出错态也先收起，再次点击已收起的错误态才会重试）
+        if (isSummaryExpanded) {
+          setIsSummaryExpanded(false);
+          return;
+        }
+
+        // 已有结论且未展开 → 直接展开（不重复分析）
+        if (summary.status === 'done' && summary.content) {
+          setIsSummaryExpanded(true);
+          return;
+        }
+
+        // 未分析或上次失败 → 触发 AI 分析（按钮转圈，完成后自动展开）
+        await generateSummary(release);
+      },
+      [isSummaryExpanded, summary, generateSummary, release],
+    );
+
+    return (
       <div
-        className={`px-3.5 py-3 sm:px-4 ${
-          isAnyExpanded ? 'transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant' : ''
+        onClick={() => onMarkAsRead(release.id)}
+        className={`release-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant cursor-pointer ${
+          isAnyExpanded ? 'is-expanded bg-raised! hover:bg-raised!' : ''
         }`}
       >
-        <div className="flex items-stretch justify-between gap-3">
-          <div className="flex items-center min-w-0 flex-1">
-            <span className="app-unread-marker-slot" aria-hidden="true">
-              {isUnread && <span className="app-unread-marker" />}
-            </span>
-            <div className="linear-platform-icon flex items-center justify-center size-7 shrink-0">
-              <GitBranch className="size-3.5 text-secondary" />
-            </div>
-            <div className="min-w-0 flex-1 ml-2.5">
-              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+        {/* 头部区域 - 仅显示元信息，不可点击展开 */}
+        <div
+          className={`px-3.5 py-3 sm:px-4 ${
+            isAnyExpanded
+              ? 'transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant'
+              : ''
+          }`}
+        >
+          <div className="flex items-stretch justify-between gap-3">
+            <div className="flex items-center min-w-0 flex-1">
+              <span className="app-unread-marker-slot" aria-hidden="true">
+                {isUnread && <span className="app-unread-marker" />}
+              </span>
+              <div className="linear-platform-icon flex items-center justify-center size-7 shrink-0">
+                <GitBranch className="size-3.5 text-secondary" />
+              </div>
+              <div className="min-w-0 flex-1 ml-2.5">
+                <div className="flex items-center gap-2 min-w-0 flex-wrap">
                   <h4 className="font-semibold text-foreground text-label-lg truncate">
                     {release.repository.name}
                   </h4>
@@ -278,403 +328,468 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
                       {release.name}
                     </span>
                   )}
+                </div>
+                <p className="text-label-sm text-tertiary font-mono truncate mt-0.5">
+                  {release.repository.full_name}
+                </p>
               </div>
-              <p className="text-label-sm text-tertiary font-mono truncate mt-0.5">
-                {release.repository.full_name}
-              </p>
             </div>
-          </div>
 
-          {/* 元信息列不设固定上限：出现“资产已更新”徽标时整行向左扩展（min-w 保证
+            {/* 元信息列不设固定上限：出现“资产已更新”徽标时整行向左扩展（min-w 保证
               无徽标时仍维持 140px 栏宽对齐），否则 140px 内放不下徽标会把时间和
               徽标文字都挤到换行；按钮区仍固定 344px 靠右，位置不受影响。 */}
-          <div className="flex items-center gap-6 shrink-0 self-center md:justify-end">
-            <div className="hidden md:flex md:min-w-[140px] shrink-0 flex-col justify-center gap-1 text-label-sm text-tertiary tabular-nums">
-              <div className="flex items-center gap-1.5 whitespace-nowrap">
-                <Calendar className="size-3.5 shrink-0" />
-                <span>
-                  {formatDistanceToNow(new Date(effectiveTime), {
-                    addSuffix: true,
-                    locale: getDateFnsLocale(language),
-                  })}
-                </span>
-                {showAssetsUpdatedIndicator && (
-                  <span className="rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text">
-                    {t('releaseCard.assets-updated')}
+            <div className="flex items-center gap-6 shrink-0 self-center md:justify-end">
+              <div className="hidden md:flex md:min-w-[140px] shrink-0 flex-col justify-center gap-1 text-label-sm text-tertiary tabular-nums">
+                <div className="flex items-center gap-1.5 whitespace-nowrap">
+                  <Calendar className="size-3.5 shrink-0" />
+                  <span>
+                    {formatDistanceToNow(new Date(effectiveTime), {
+                      addSuffix: true,
+                      locale: getDateFnsLocale(language),
+                    })}
                   </span>
-                )}
-              </div>
-              {downloadLinks.length > 0 && (
-                <div className="flex items-center gap-1.5">
-                  <Download className="size-3.5 shrink-0" />
-                  <span>{visibleDownloadLinks.length}</span>
-                </div>
-              )}
-            </div>
-            {/* 固定宽度需容纳英文五控件（Assets/Notes/Summary+2图标，约340px），否则换行按钮会溢出头部 */}
-            <div className="app-row-actions flex items-center justify-end shrink-0 md:w-[344px] md:min-w-[344px]">
-            {downloadLinks.length > 0 && (
-              <Button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleAssets(release.id);
-                }}
-                variant={isAssetsExpanded ? 'secondary' : 'ghost'}
-                className="app-row-action app-row-action--label whitespace-nowrap"
-                title={isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')}
-                aria-label={isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')}
-                aria-expanded={isAssetsExpanded}
-              >
-                {isAssetsExpanded ? <FolderOpen className="size-3.5" /> : <Folder className="size-3.5" />}
-                <span className="text-label-sm font-medium">{isAssetsExpanded ? t('releaseCard.hide') : t('releaseCard.assets')}</span>
-                {isAssetsExpanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
-              </Button>
-            )}
-
-            {release.body && (
-              <Button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleReleaseNotes(release.id);
-                }}
-                variant={isReleaseNotesExpanded ? 'secondary' : 'ghost'}
-                className="app-row-action app-row-action--label whitespace-nowrap"
-                title={isReleaseNotesExpanded ? t('releaseCard.hide-changelog') : t('releaseCard.show-changelog')}
-                aria-label={isReleaseNotesExpanded ? t('releaseCard.hide-changelog') : t('releaseCard.show-changelog')}
-                aria-expanded={isReleaseNotesExpanded}
-              >
-                <BookOpen className="size-3.5" />
-                <span className="text-label-sm font-medium">{isReleaseNotesExpanded ? t('releaseCard.hide') : t('releaseCard.notes')}</span>
-                {isReleaseNotesExpanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
-              </Button>
-            )}
-
-            {release.body?.trim() && (
-              !aiConfigStatus.isConfigured && summary.status !== 'done' ? (
-                <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
-                  <Button
-                    type="button"
-                    onClick={(e) => e.stopPropagation()}
-                    variant="ghost"
-                    className="app-row-action app-row-action--label whitespace-nowrap"
-                    title={t('releaseCard.ai-summary-of-this-update')}
-                    aria-label={t('releaseCard.ai-summary-of-this-update')}
-                  >
-                    <Sparkles className="size-3.5" />
-                    <span className="text-label-sm font-medium">{t('releaseCard.summary')}</span>
-                    <AISetupIndicatorDot />
-                  </Button>
-                </AISetupPopover>
-              ) : (
-                <Button
-                  onClick={handleToggleSummary}
-                  disabled={summary.status === 'loading'}
-                  variant={isSummaryExpanded ? 'secondary' : 'ghost'}
-                  className="app-row-action app-row-action--label whitespace-nowrap disabled:opacity-70"
-                  title={isSummaryExpanded ? t('releaseCard.hide-ai-summary') : (summary.status === 'error' ? t('releaseCard.retry-ai-summary') : t('releaseCard.ai-summary-of-this-update'))}
-                  aria-label={isSummaryExpanded ? t('releaseCard.hide-ai-summary') : (summary.status === 'error' ? t('releaseCard.retry-ai-summary') : t('releaseCard.ai-summary-of-this-update'))}
-                  aria-expanded={isSummaryExpanded}
-                >
-                  {summary.status === 'loading' ? (
-                    <LoaderCircle className="size-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="size-3.5" />
+                  {showAssetsUpdatedIndicator && (
+                    <span className="rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text">
+                      {t('releaseCard.assets-updated')}
+                    </span>
                   )}
-                  <span className="text-label-sm font-medium">{t('releaseCard.summary')}</span>
-                  {summary.status !== 'loading' && (isSummaryExpanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />)}
-                </Button>
-              )
-            )}
-
-            <Button
-              variant="ghost"
-              onClick={(e) => {
-                e.stopPropagation();
-                onUnsubscribe(release.repository.id);
-              }}
-              className="app-row-action"
-              title={t('releaseCard.unsubscribe-from-releases')}
-              aria-label={t('releaseCard.unsubscribe-from-releases')}
-            >
-              <BellOff className="size-3.5" />
-            </Button>
-            <a
-              href={release.html_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="app-row-action"
-              title={t('releaseCard.view-on-github')}
-              aria-label={t('releaseCard.view-on-github')}
-              onClick={(e) => {
-                e.stopPropagation();
-                onMarkAsRead(release.id);
-              }}
-            >
-              <ExternalLink className="size-3.5" />
-            </a>
-          </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 可展开内容区域 */}
-      <div
-        className="grid transition-[grid-template-rows] duration-300 ease-in-out"
-        style={{ gridTemplateRows: (isAssetsExpanded || isReleaseNotesExpanded || isSummaryExpanded) ? '1fr' : '0fr' }}
-      >
-        <div className="overflow-hidden min-h-0">
-          <div className="px-3.5 sm:px-4 pb-3.5 pt-3 border-t border-default bg-sunken">
-          {isAssetsExpanded && visibleDownloadLinks.length > 0 && (
-            <div className="py-1.5">
-              <ReleasePluginRecommendations release={release} language={language} />
-              <div className="flex items-center justify-between gap-2 mb-2.5">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <FileArchive className="size-3.5 text-tertiary shrink-0" />
-                  <span className="text-label-sm font-medium text-secondary">
-                    {t('releaseCard.download-files')}
-                  </span>
-                  <span className="text-label-sm text-tertiary tabular-nums">
-                    ({visibleDownloadLinks.length})
-                  </span>
                 </div>
-                {hiddenDownloadCount > 0 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleToggleAllAssets}
-                    aria-pressed={isShowingAllAssets}
-                    className="shrink-0 text-accent-text hover:bg-accent-tint"
-                  >
-                    {isShowingAllAssets
-                      ? t('releaseCard.show-matching-assets-only', { count: downloadLinks.length })
-                      : t('releaseCard.show-all-assets', { count: everyDownloadLink.length })}
-                  </Button>
-                )}
-              </div>
-
-              <div className="max-h-72 overflow-y-auto rounded-md border border-default bg-paper divide-y divide-separator">
-                {visibleDownloadLinks.map((link, index) => {
-                  const isRpcEnabled = rpcDownloadConfig.enabled;
-                  // 与 sendRpcDownload 使用相同的版本化 key
-                  const rpcKey = computeRpcDownloadKey(link);
-                  const isDownloading = rpcDownloadStates[rpcKey] === 'sending';
-                  const isDownloaded = rpcDownloadStates[rpcKey] === 'sent';
-                  const isAssetUpdated = link.assetId !== undefined
-                    && release.updated_asset_ids?.includes(link.assetId) === true;
-
-                  const leadingIcon = isRpcEnabled && isDownloading ? (
-                    <LoaderCircle className="size-3.5 text-tertiary animate-spin shrink-0" />
-                  ) : isRpcEnabled && isDownloaded ? (
-                    <CircleCheck className="size-3.5 text-success shrink-0" />
-                  ) : link.isSourceCode ? (
-                    <Code2 className="size-3.5 text-tertiary shrink-0" />
-                  ) : (
-                    <AssetLeadingIcon name={link.name} contentType={link.contentType} />
-                  );
-
-                  const rowBody = (
-                    <>
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        {leadingIcon}
-                        <span className={`text-label truncate ${link.isSourceCode ? 'text-secondary font-medium' : 'text-foreground'}`}>
-                          {link.name}
-                        </span>
-                        {assetBadges?.get(link.url) && (
-                          <AssetCompatibilityBadge
-                            kind={assetBadges.get(link.url)!}
-                            platform={currentPlatform}
-                          />
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2.5 text-label-sm text-tertiary tabular-nums shrink-0">
-                        {isAssetUpdated && (
-                          <span className="rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text whitespace-nowrap">
-                            {t('releaseCard.asset-updated')}
-                          </span>
-                        )}
-                        <AssetUpdatedTime updatedAt={link.updatedAt} language={language} />
-                        {link.size > 0 && (
-                          <span>{formatFileSize(link.size)}</span>
-                        )}
-                        {link.downloadCount > 0 && (
-                          <span>{t('releaseCard.download-count', { count: link.downloadCount })}</span>
-                        )}
-                      </div>
-                    </>
-                  );
-
-                  if (isRpcEnabled) {
-                    return (
-                      <Button
-                        key={index}
-                        variant="ghost"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (link.assetId !== undefined) onMarkAssetAsRead(link.assetId);
-                          handleRpcDownload(link);
-                        }}
-                        disabled={isDownloading}
-                        className={`h-auto! min-h-[42px] flex items-center justify-between gap-3 rounded-none px-3 py-2.5 w-full text-left font-normal hover:bg-fill-hover disabled:opacity-60 ${
-                          link.isSourceCode ? 'bg-sunken/60' : ''
-                        }`}
-                      >
-                        {rowBody}
-                      </Button>
-                    );
-                  }
-
-                  return (
-                    <a
-                      key={index}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`min-h-[42px] flex items-center justify-between gap-3 px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant ${
-                        link.isSourceCode ? 'bg-sunken/60' : ''
-                      }`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (link.assetId !== undefined) onMarkAssetAsRead(link.assetId);
-                      }}
-                    >
-                      {rowBody}
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {isReleaseNotesExpanded && release.body && (
-            <div className="py-1.5">
-              <div className="flex items-center gap-1.5 mb-2.5">
-                <BookOpen className="size-3.5 text-tertiary" />
-                <span className="text-label-sm font-medium text-secondary">
-                  {t('releaseCard.release-notes')}
-                </span>
-              </div>
-
-              <div className="rounded-md border border-default bg-paper px-4 pt-4 pb-3.5">
-                <MarkdownRenderer
-                  content={isFullContent ? (release.body || '') : truncatedBody}
-                  shouldRender={true}
-                  fontSize="small"
-                  baseUrl={`https://github.com/${release.repository.full_name}`}
-                />
-
-                {(release.body || '').length > truncatedBody.length && (
-                  <div className="mt-3 flex items-center justify-center gap-2 border-t border-subtle pt-3">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleFullContent(release.id, e);
-                      }}
-                    >
-                      <BookOpen className="size-3.5" />
-                      <span>{isFullContent ? t('releaseCard.collapse') : t('releaseCard.view-full')}</span>
-                    </Button>
-                    <a
-                      href={release.html_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-control-sm items-center gap-1 rounded-sm bg-fill-hover px-2.5 text-label-sm font-medium text-foreground transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-pressed hover:duration-instant whitespace-nowrap"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onMarkAsRead(release.id);
-                      }}
-                    >
-                      <ArrowUpRight className="size-3.5" />
-                      <span>{t('releaseCard.github')}</span>
-                    </a>
+                {downloadLinks.length > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <Download className="size-3.5 shrink-0" />
+                    <span>{visibleDownloadLinks.length}</span>
                   </div>
                 )}
               </div>
-            </div>
-          )}
-          {isSummaryExpanded && release.body?.trim() && (
-            <div className="py-1.5">
-              <div className="flex items-center justify-between gap-2 mb-2.5">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Sparkles className="size-3.5 text-accent-text shrink-0" />
-                  <span className="text-label-sm font-medium text-secondary">
-                    {t('releaseCard.ai-summary')}
-                  </span>
-                  {summary.status === 'done' && summary.fromCache && (
-                    <Badge
-                      variant="secondary"
-                      className="h-5 border-0 px-1.5 text-caption font-normal text-tertiary"
-                      title={summary.cachedAt ? t('releaseCard.summary-cached-at', {
-                        time: formatDistanceToNow(new Date(summary.cachedAt), {
-                          addSuffix: true,
-                          locale: getDateFnsLocale(language),
-                        }),
-                      }) : undefined}
-                    >
-                      {t('releaseCard.summary-cached')}
-                    </Badge>
-                  )}
-                </div>
-                {(summary.status === 'done' || summary.status === 'error') && (
-                  aiConfigStatus.isConfigured ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void generateSummary(release, { force: true });
-                      }}
-                      disabled={isSummaryLoading}
-                      className="h-6 px-2 text-label-sm text-secondary hover:text-foreground shrink-0"
-                    >
-                      <RefreshCw className="size-3.5" />
-                      <span>{t('releaseCard.regenerate-ai-summary')}</span>
-                    </Button>
-                  ) : (
+              {/* 固定宽度需容纳英文五控件（Assets/Notes/Summary+2图标，约340px），否则换行按钮会溢出头部 */}
+              <div className="app-row-actions flex items-center justify-end shrink-0 md:w-[344px] md:min-w-[344px]">
+                {downloadLinks.length > 0 && (
+                  <Button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleAssets(release.id);
+                    }}
+                    variant={isAssetsExpanded ? 'secondary' : 'ghost'}
+                    className="app-row-action app-row-action--label whitespace-nowrap"
+                    title={
+                      isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')
+                    }
+                    aria-label={
+                      isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')
+                    }
+                    aria-expanded={isAssetsExpanded}
+                  >
+                    {isAssetsExpanded ? (
+                      <FolderOpen className="size-3.5" />
+                    ) : (
+                      <Folder className="size-3.5" />
+                    )}
+                    <span className="text-label-sm font-medium">
+                      {isAssetsExpanded ? t('releaseCard.hide') : t('releaseCard.assets')}
+                    </span>
+                    {isAssetsExpanded ? (
+                      <ChevronUp className="size-3" />
+                    ) : (
+                      <ChevronDown className="size-3" />
+                    )}
+                  </Button>
+                )}
+
+                {release.body && (
+                  <Button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleReleaseNotes(release.id);
+                    }}
+                    variant={isReleaseNotesExpanded ? 'secondary' : 'ghost'}
+                    className="app-row-action app-row-action--label whitespace-nowrap"
+                    title={
+                      isReleaseNotesExpanded
+                        ? t('releaseCard.hide-changelog')
+                        : t('releaseCard.show-changelog')
+                    }
+                    aria-label={
+                      isReleaseNotesExpanded
+                        ? t('releaseCard.hide-changelog')
+                        : t('releaseCard.show-changelog')
+                    }
+                    aria-expanded={isReleaseNotesExpanded}
+                  >
+                    <BookOpen className="size-3.5" />
+                    <span className="text-label-sm font-medium">
+                      {isReleaseNotesExpanded ? t('releaseCard.hide') : t('releaseCard.notes')}
+                    </span>
+                    {isReleaseNotesExpanded ? (
+                      <ChevronUp className="size-3" />
+                    ) : (
+                      <ChevronDown className="size-3" />
+                    )}
+                  </Button>
+                )}
+
+                {release.body?.trim() &&
+                  (!aiConfigStatus.isConfigured && summary.status !== 'done' ? (
                     <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
+                      <Button
+                        type="button"
+                        onClick={(e) => e.stopPropagation()}
+                        variant="ghost"
+                        className="app-row-action app-row-action--label whitespace-nowrap"
+                        title={t('releaseCard.ai-summary-of-this-update')}
+                        aria-label={t('releaseCard.ai-summary-of-this-update')}
+                      >
+                        <Sparkles className="size-3.5" />
+                        <span className="text-label-sm font-medium">
+                          {t('releaseCard.summary')}
+                        </span>
+                        <AISetupIndicatorDot />
+                      </Button>
+                    </AISetupPopover>
+                  ) : (
+                    <Button
+                      onClick={handleToggleSummary}
+                      disabled={summary.status === 'loading'}
+                      variant={isSummaryExpanded ? 'secondary' : 'ghost'}
+                      className="app-row-action app-row-action--label whitespace-nowrap disabled:opacity-70"
+                      title={
+                        isSummaryExpanded
+                          ? t('releaseCard.hide-ai-summary')
+                          : summary.status === 'error'
+                            ? t('releaseCard.retry-ai-summary')
+                            : t('releaseCard.ai-summary-of-this-update')
+                      }
+                      aria-label={
+                        isSummaryExpanded
+                          ? t('releaseCard.hide-ai-summary')
+                          : summary.status === 'error'
+                            ? t('releaseCard.retry-ai-summary')
+                            : t('releaseCard.ai-summary-of-this-update')
+                      }
+                      aria-expanded={isSummaryExpanded}
+                    >
+                      {summary.status === 'loading' ? (
+                        <LoaderCircle className="size-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="size-3.5" />
+                      )}
+                      <span className="text-label-sm font-medium">{t('releaseCard.summary')}</span>
+                      {summary.status !== 'loading' &&
+                        (isSummaryExpanded ? (
+                          <ChevronUp className="size-3" />
+                        ) : (
+                          <ChevronDown className="size-3" />
+                        ))}
+                    </Button>
+                  ))}
+
+                <Button
+                  variant="ghost"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onUnsubscribe(release.repository.id);
+                  }}
+                  className="app-row-action"
+                  title={t('releaseCard.unsubscribe-from-releases')}
+                  aria-label={t('releaseCard.unsubscribe-from-releases')}
+                >
+                  <BellOff className="size-3.5" />
+                </Button>
+                <a
+                  href={release.html_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="app-row-action"
+                  title={t('releaseCard.view-on-github')}
+                  aria-label={t('releaseCard.view-on-github')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onMarkAsRead(release.id);
+                  }}
+                >
+                  <ExternalLink className="size-3.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 可展开内容区域 */}
+        <div
+          className="grid transition-[grid-template-rows] duration-300 ease-in-out"
+          style={{
+            gridTemplateRows:
+              isAssetsExpanded || isReleaseNotesExpanded || isSummaryExpanded ? '1fr' : '0fr',
+          }}
+        >
+          <div className="overflow-hidden min-h-0">
+            <div className="px-3.5 sm:px-4 pb-3.5 pt-3 border-t border-default bg-sunken">
+              {isAssetsExpanded && visibleDownloadLinks.length > 0 && (
+                <div className="py-1.5">
+                  <ReleasePluginRecommendations release={release} language={language} />
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <FileArchive className="size-3.5 text-tertiary shrink-0" />
+                      <span className="text-label-sm font-medium text-secondary">
+                        {t('releaseCard.download-files')}
+                      </span>
+                      <span className="text-label-sm text-tertiary tabular-nums">
+                        ({visibleDownloadLinks.length})
+                      </span>
+                    </div>
+                    {hiddenDownloadCount > 0 && (
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={(e) => e.stopPropagation()}
-                        className="h-6 gap-1.5 px-2 text-label-sm text-secondary hover:text-foreground shrink-0"
+                        onClick={handleToggleAllAssets}
+                        aria-pressed={isShowingAllAssets}
+                        className="shrink-0 text-accent-text hover:bg-accent-tint"
                       >
-                        <RefreshCw className="size-3.5" />
-                        <span>{t('releaseCard.regenerate-ai-summary')}</span>
-                        <AISetupIndicatorDot />
+                        {isShowingAllAssets
+                          ? t('releaseCard.show-matching-assets-only', {
+                              count: downloadLinks.length,
+                            })
+                          : t('releaseCard.show-all-assets', { count: everyDownloadLink.length })}
                       </Button>
-                    </AISetupPopover>
-                  )
-                )}
-              </div>
+                    )}
+                  </div>
 
-              <div className="relative rounded-md border border-default bg-paper px-4 py-3">
-                {summary.status === 'loading' && (
-                  <div className="flex items-center justify-center gap-2 py-4 text-label-sm text-tertiary">
-                    <LoaderCircle className="size-4 animate-spin" />
-                    <span>{t('releaseCard.analyzing-update')}</span>
+                  <div className="max-h-72 overflow-y-auto rounded-md border border-default bg-paper divide-y divide-separator">
+                    {visibleDownloadLinks.map((link, index) => {
+                      const isRpcEnabled = rpcDownloadConfig.enabled;
+                      // 与 sendRpcDownload 使用相同的版本化 key
+                      const rpcKey = computeRpcDownloadKey(link);
+                      const isDownloading = rpcDownloadStates[rpcKey] === 'sending';
+                      const isDownloaded = rpcDownloadStates[rpcKey] === 'sent';
+                      const isAssetUpdated =
+                        link.assetId !== undefined &&
+                        release.updated_asset_ids?.includes(link.assetId) === true;
+
+                      const leadingIcon =
+                        isRpcEnabled && isDownloading ? (
+                          <LoaderCircle className="size-3.5 text-tertiary animate-spin shrink-0" />
+                        ) : isRpcEnabled && isDownloaded ? (
+                          <CircleCheck className="size-3.5 text-success shrink-0" />
+                        ) : link.isSourceCode ? (
+                          <Code2 className="size-3.5 text-tertiary shrink-0" />
+                        ) : (
+                          <AssetLeadingIcon name={link.name} contentType={link.contentType} />
+                        );
+
+                      const rowBody = (
+                        <>
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            {leadingIcon}
+                            <span
+                              className={`text-label truncate ${link.isSourceCode ? 'text-secondary font-medium' : 'text-foreground'}`}
+                            >
+                              {link.name}
+                            </span>
+                            {assetBadges?.get(link.url) && (
+                              <AssetCompatibilityBadge
+                                kind={assetBadges.get(link.url)!}
+                                platform={currentPlatform}
+                              />
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2.5 text-label-sm text-tertiary tabular-nums shrink-0">
+                            {isAssetUpdated && (
+                              <span className="rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text whitespace-nowrap">
+                                {t('releaseCard.asset-updated')}
+                              </span>
+                            )}
+                            <AssetUpdatedTime updatedAt={link.updatedAt} language={language} />
+                            {link.size > 0 && <span>{formatFileSize(link.size)}</span>}
+                            {link.downloadCount > 0 && (
+                              <span>
+                                {t('releaseCard.download-count', { count: link.downloadCount })}
+                              </span>
+                            )}
+                          </div>
+                        </>
+                      );
+
+                      if (isRpcEnabled) {
+                        return (
+                          <Button
+                            key={index}
+                            variant="ghost"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (link.assetId !== undefined) onMarkAssetAsRead(link.assetId);
+                              handleRpcDownload(link);
+                            }}
+                            disabled={isDownloading}
+                            className={`h-auto! min-h-[42px] flex items-center justify-between gap-3 rounded-none px-3 py-2.5 w-full text-left font-normal hover:bg-fill-hover disabled:opacity-60 ${
+                              link.isSourceCode ? 'bg-sunken/60' : ''
+                            }`}
+                          >
+                            {rowBody}
+                          </Button>
+                        );
+                      }
+
+                      return (
+                        <a
+                          key={index}
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`min-h-[42px] flex items-center justify-between gap-3 px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant ${
+                            link.isSourceCode ? 'bg-sunken/60' : ''
+                          }`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (link.assetId !== undefined) onMarkAssetAsRead(link.assetId);
+                          }}
+                        >
+                          {rowBody}
+                        </a>
+                      );
+                    })}
                   </div>
-                )}
-                {summary.status === 'done' && summary.content && (
-                  <MarkdownRenderer content={summary.content} shouldRender={true} breaks={true} />
-                )}
-                {summary.status === 'error' && (
-                  <div className="py-2 text-label-sm text-destructive">
-                    {t('releaseCard.failed-to-generate-summary-please-try-again')}
+                </div>
+              )}
+
+              {isReleaseNotesExpanded && release.body && (
+                <div className="py-1.5">
+                  <div className="flex items-center gap-1.5 mb-2.5">
+                    <BookOpen className="size-3.5 text-tertiary" />
+                    <span className="text-label-sm font-medium text-secondary">
+                      {t('releaseCard.release-notes')}
+                    </span>
                   </div>
-                )}
-              </div>
+
+                  <div className="rounded-md border border-default bg-paper px-4 pt-4 pb-3.5">
+                    <MarkdownRenderer
+                      content={isFullContent ? release.body || '' : truncatedBody}
+                      shouldRender={true}
+                      fontSize="small"
+                      baseUrl={`https://github.com/${release.repository.full_name}`}
+                    />
+
+                    {(release.body || '').length > truncatedBody.length && (
+                      <div className="mt-3 flex items-center justify-center gap-2 border-t border-subtle pt-3">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFullContent(release.id, e);
+                          }}
+                        >
+                          <BookOpen className="size-3.5" />
+                          <span>
+                            {isFullContent ? t('releaseCard.collapse') : t('releaseCard.view-full')}
+                          </span>
+                        </Button>
+                        <a
+                          href={release.html_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-control-sm items-center gap-1 rounded-sm bg-fill-hover px-2.5 text-label-sm font-medium text-foreground transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-pressed hover:duration-instant whitespace-nowrap"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onMarkAsRead(release.id);
+                          }}
+                        >
+                          <ArrowUpRight className="size-3.5" />
+                          <span>{t('releaseCard.github')}</span>
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {isSummaryExpanded && release.body?.trim() && (
+                <div className="py-1.5">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Sparkles className="size-3.5 text-accent-text shrink-0" />
+                      <span className="text-label-sm font-medium text-secondary">
+                        {t('releaseCard.ai-summary')}
+                      </span>
+                      {summary.status === 'done' && summary.fromCache && (
+                        <Badge
+                          variant="secondary"
+                          className="h-5 border-0 px-1.5 text-caption font-normal text-tertiary"
+                          title={
+                            summary.cachedAt
+                              ? t('releaseCard.summary-cached-at', {
+                                  time: formatDistanceToNow(new Date(summary.cachedAt), {
+                                    addSuffix: true,
+                                    locale: getDateFnsLocale(language),
+                                  }),
+                                })
+                              : undefined
+                          }
+                        >
+                          {t('releaseCard.summary-cached')}
+                        </Badge>
+                      )}
+                    </div>
+                    {(summary.status === 'done' || summary.status === 'error') &&
+                      (aiConfigStatus.isConfigured ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void generateSummary(release, { force: true });
+                          }}
+                          disabled={isSummaryLoading}
+                          className="h-6 px-2 text-label-sm text-secondary hover:text-foreground shrink-0"
+                        >
+                          <RefreshCw className="size-3.5" />
+                          <span>{t('releaseCard.regenerate-ai-summary')}</span>
+                        </Button>
+                      ) : (
+                        <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => e.stopPropagation()}
+                            className="h-6 gap-1.5 px-2 text-label-sm text-secondary hover:text-foreground shrink-0"
+                          >
+                            <RefreshCw className="size-3.5" />
+                            <span>{t('releaseCard.regenerate-ai-summary')}</span>
+                            <AISetupIndicatorDot />
+                          </Button>
+                        </AISetupPopover>
+                      ))}
+                  </div>
+
+                  <div className="relative rounded-md border border-default bg-paper px-4 py-3">
+                    {summary.status === 'loading' && (
+                      <div className="flex items-center justify-center gap-2 py-4 text-label-sm text-tertiary">
+                        <LoaderCircle className="size-4 animate-spin" />
+                        <span>{t('releaseCard.analyzing-update')}</span>
+                      </div>
+                    )}
+                    {summary.status === 'done' && summary.content && (
+                      <MarkdownRenderer
+                        content={summary.content}
+                        shouldRender={true}
+                        breaks={true}
+                      />
+                    )}
+                    {summary.status === 'error' && (
+                      <div className="py-2 text-label-sm text-destructive">
+                        {t('releaseCard.failed-to-generate-summary-please-try-again')}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
           </div>
         </div>
       </div>
-    </div>
-  );
-});
+    );
+  },
+);
 
 ReleaseCard.displayName = 'ReleaseCard';
 

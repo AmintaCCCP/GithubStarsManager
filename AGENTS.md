@@ -1,0 +1,110 @@
+# AGENTS.md
+
+Repository guidelines and local CI quality gates for contributors and coding agents working on **GitHub Stars Manager**.
+
+## Pre-Commit Hook Behavior
+
+This repository uses **Husky** (`.husky/pre-commit`) and **lint-staged** (configured in root `package.json`).
+
+- Running `npm install` automatically installs the Git hooks via the `"prepare": "husky"` script (safe no-op when `.git` is absent, such as in Docker builds).
+- On every `git commit`, `.husky/pre-commit` runs `npx lint-staged`:
+  - Staged `*.{ts,tsx}` files run `prettier --write` followed by `eslint --no-warn-ignored --max-warnings=0`.
+  - Staged `*.{js,jsx,mjs,cjs,json,css,md,yml,yaml}` files run `prettier --write`.
+- Commits with ESLint errors, ESLint warnings, or architectural boundary violations are rejected before reaching remote CI.
+
+## Local CI Quality Gates
+
+Run these checks locally before pushing a branch. They mirror `.github/workflows/ci.yml`.
+
+### Root Quality Gates (`quality` job)
+
+```bash
+# Formatting (strict — CI fails on any unformatted tracked file)
+npm run format:check
+# Auto-format all supported files:
+npm run format
+
+# Frontend layering boundaries (docs/adr/0001-frontend-layering.md)
+npm run check:boundaries
+
+# Contributor release-file guard (blocks version / versions/version-info.xml edits on PRs)
+npm run check:pr-release-files -- --base origin/main
+
+# Community plugin registry validation
+npm run check:plugin-registry
+
+# i18n completeness and hardcoded-copy gate (pass --base on PR branches)
+npm run check:i18n -- --base origin/main
+
+# ESLint (zero warnings allowed, includes custom boundary & i18n rules)
+npm run lint
+
+# TypeScript typecheck
+npm run typecheck
+```
+
+### Tests (`tests` job)
+
+```bash
+# Full test suite (Vitest + Node test suites)
+npm run test:run
+
+# Fast CI-gate script unit tests only
+npm run test:ci-gates
+
+# All Node.js test suites (Electron, scripts, UI preview)
+npm run test:node
+
+# Sharded Vitest run (matches CI 3-shard matrix)
+npx vitest run --shard=1/3
+npx vitest run --shard=2/3
+npx vitest run --shard=3/3
+```
+
+### Production Build (`build` job)
+
+```bash
+npm run build
+```
+
+### Dependency Audit (`audit` job)
+
+```bash
+npm audit --omit=dev --audit-level=high
+(cd server && npm audit --audit-level=high)
+(cd cloudflare-worker && npm audit --audit-level=high)
+(cd .github/ui-preview && npm audit --audit-level=high)
+```
+
+### Backend Server Checks (`server` job)
+
+```bash
+cd server
+npm ci --no-audit --no-fund
+npx tsc -p tsconfig.typecheck.json --noEmit
+npm test
+npm run build
+```
+
+### Cloudflare Worker Checks (`worker` job)
+
+```bash
+cd cloudflare-worker
+npm ci --no-audit --no-fund
+npx tsc --noEmit
+```
+
+### Workflow Linting (`quality` job)
+
+When editing `.github/workflows/*.yml`, validate with `actionlint` (with `shellcheck` on `PATH`):
+
+```bash
+actionlint -ignore 'unexpected key "queue" for "concurrency" section'
+```
+
+## Key Guardrails
+
+- **Do not weaken rules**: Never remove or disable ESLint rules in `eslint.config.js` or bypass boundary checks with inline `eslint-disable`.
+- **Do not bump versions in PRs**: Leave `version` fields in `package.json`, `server/package.json`, lockfiles, and `versions/version-info.xml` unchanged.
+- **Line endings**: `.bat` and `.cmd` files use CRLF per `.gitattributes` and are excluded from Prettier.
+- **Git blame**: Bulk formatting commits are listed in `.git-blame-ignore-revs`.

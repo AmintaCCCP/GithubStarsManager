@@ -51,11 +51,23 @@ test('resolvePoolForJob maps labels, macos-latest alias, and job name fallback',
   assert.equal(resolvePoolForJob({ labels: ['xcode-27'] }), 'xcode-27');
   assert.equal(resolvePoolForJob({ labels: ['macos-latest'] }), 'macos-26');
   assert.equal(resolvePoolForJob({ labels: [], name: 'build (macos-latest)' }), 'macos-26');
-  assert.equal(resolvePoolForJob({ labels: [], name: 'Build macOS (macos-15-intel)' }), 'macos-15-intel');
-  assert.equal(resolvePoolForJob({ labels: [], name: 'Build macOS (macos-26-intel)' }), 'macos-26-intel');
+  assert.equal(
+    resolvePoolForJob({ labels: [], name: 'Build macOS (macos-15-intel)' }),
+    'macos-15-intel',
+  );
+  assert.equal(
+    resolvePoolForJob({ labels: [], name: 'Build macOS (macos-26-intel)' }),
+    'macos-26-intel',
+  );
   assert.equal(resolvePoolForJob({ labels: [], name: 'Build macOS (xcode-27)' }), 'xcode-27');
-  assert.equal(resolvePoolForJob({ labels: [], name: 'Build macOS fallback (xcode-27)' }), 'xcode-27');
-  assert.equal(resolvePoolForJob({ labels: [], name: 'Build macOS fallback (macos-26-intel)' }), 'macos-26-intel');
+  assert.equal(
+    resolvePoolForJob({ labels: [], name: 'Build macOS fallback (xcode-27)' }),
+    'xcode-27',
+  );
+  assert.equal(
+    resolvePoolForJob({ labels: [], name: 'Build macOS fallback (macos-26-intel)' }),
+    'macos-26-intel',
+  );
   assert.equal(resolvePoolForJob({ labels: ['ubuntu-24.04'] }), null);
   assert.equal(resolvePoolForJob({ labels: ['windows-latest'] }), null);
 });
@@ -260,10 +272,12 @@ test('rankMacosPools halves historical capacity penalty after a newer healthy su
     steps: [{ name: 'Build', conclusion: 'success' }],
   };
 
-  const withoutRecovery = rankMacosPools([olderCancel], { nowMs: NOW })
-    .find((r) => r.pool === 'macos-15');
-  const withRecovery = rankMacosPools([olderCancel, newerSuccess], { nowMs: NOW })
-    .find((r) => r.pool === 'macos-15');
+  const withoutRecovery = rankMacosPools([olderCancel], { nowMs: NOW }).find(
+    (r) => r.pool === 'macos-15',
+  );
+  const withRecovery = rankMacosPools([olderCancel, newerSuccess], { nowMs: NOW }).find(
+    (r) => r.pool === 'macos-15',
+  );
 
   assert.ok(
     withRecovery.metrics.capacityPenalty < withoutRecovery.metrics.capacityPenalty,

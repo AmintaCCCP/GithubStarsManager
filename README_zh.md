@@ -223,17 +223,17 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 
 设置中心侧边栏顶部内置**实时搜索框**，可将全部配置清晰组织为 **3 大分组、9 个一级分区、10 个子标签**：
 
-| 分组 | 一级分区 | 子标签 | 核心能力 |
-|------|----------|--------|----------|
-| **应用** | **通用** | — | 11 种界面语言（含阿拉伯语 RTL）、更换 GitHub Token、开机自启/托盘与自动检查更新策略 |
-| **应用** | **外观设置** | — | 浅色/深色/跟随系统三态模式、16 套主题（浅/深色独立配色）、微调参数、卡片字段开关与快捷操作栏拖拽排序 |
-| **应用** | **星标同步** | — | GitHub Lists 双向与选择性推送同步范围配置 |
-| **AI 与数据** | **AI 与搜索** | `AI配置` · `向量搜索` | 多模型并发/推理强度/工具调用/问答深度/README 翻译引擎；Cloudflare Vectorize 实时维度探测、前置检查清单、统一保存栏、增量索引与二次重排 |
-| **AI 与数据** | **同步与数据** | `WebDAV` · `备份恢复` · `后端同步` · `数据管理` | WebDAV 配置（含自定义 `User-Agent`）；UTC ISO 命名备份与快照选择弹窗恢复；自建后端连接、`API_SECRET` 与按设备请求路由（`auto`/`backend`/`browser`）；JSON 导入导出与重置 |
-| **AI 与数据** | **工作区** | `分类管理` · `菜单管理` | 自定义分类、颜色与 AI 锁定规则；顶部导航栏显隐与顺序定制 |
-| **连接与诊断** | **网络设置** | — | HTTP/SOCKS5 代理（真实协议握手测试）与 aria2 JSON-RPC 远程下载 |
-| **连接与诊断** | **诊断** | — | 前后端统一诊断日志查看、Debug 捕获、敏感信息自动脱敏与诊断包导出 |
-| **连接与诊断** | **扩展** | `MCP服务` · `插件管理` | 本地/远程 MCP 服务与持久化 `gsm_mcp_...` Token；桌面端插件市场、SearXNG 网页搜索与细粒度权限管理 |
+| 分组           | 一级分区       | 子标签                                          | 核心能力                                                                                                                                                                 |
+| -------------- | -------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **应用**       | **通用**       | —                                               | 11 种界面语言（含阿拉伯语 RTL）、更换 GitHub Token、开机自启/托盘与自动检查更新策略                                                                                      |
+| **应用**       | **外观设置**   | —                                               | 浅色/深色/跟随系统三态模式、16 套主题（浅/深色独立配色）、微调参数、卡片字段开关与快捷操作栏拖拽排序                                                                     |
+| **应用**       | **星标同步**   | —                                               | GitHub Lists 双向与选择性推送同步范围配置                                                                                                                                |
+| **AI 与数据**  | **AI 与搜索**  | `AI配置` · `向量搜索`                           | 多模型并发/推理强度/工具调用/问答深度/README 翻译引擎；Cloudflare Vectorize 实时维度探测、前置检查清单、统一保存栏、增量索引与二次重排                                   |
+| **AI 与数据**  | **同步与数据** | `WebDAV` · `备份恢复` · `后端同步` · `数据管理` | WebDAV 配置（含自定义 `User-Agent`）；UTC ISO 命名备份与快照选择弹窗恢复；自建后端连接、`API_SECRET` 与按设备请求路由（`auto`/`backend`/`browser`）；JSON 导入导出与重置 |
+| **AI 与数据**  | **工作区**     | `分类管理` · `菜单管理`                         | 自定义分类、颜色与 AI 锁定规则；顶部导航栏显隐与顺序定制                                                                                                                 |
+| **连接与诊断** | **网络设置**   | —                                               | HTTP/SOCKS5 代理（真实协议握手测试）与 aria2 JSON-RPC 远程下载                                                                                                           |
+| **连接与诊断** | **诊断**       | —                                               | 前后端统一诊断日志查看、Debug 捕获、敏感信息自动脱敏与诊断包导出                                                                                                         |
+| **连接与诊断** | **扩展**       | `MCP服务` · `插件管理`                          | 本地/远程 MCP 服务与持久化 `gsm_mcp_...` Token；桌面端插件市场、SearXNG 网页搜索与细粒度权限管理                                                                         |
 
 </details>
 
@@ -338,6 +338,7 @@ docker compose -f docker-compose.fullstack.yml up -d
 ```
 
 > [!NOTE]
+>
 > - 镜像规范名称以角色结尾：`-frontend`、`-backend` 与 `-fullstack`；既有用户使用的 `-server` 后端镜像继续作为兼容别名发布。正式 `vX.Y.Z` 标签与根目录 `package.json` 版本一致，`latest` 与 `sha-*` 用于开发与提交追溯。
 > - 如镜像为私有，请先执行 `docker login ghcr.io`（使用带 `read:packages` 权限的 [PAT](https://github.com/settings/tokens)）。
 > - 完整的部署细节、数据备份、从分离部署迁移到全栈及回滚指南，请参阅 **[DOCKER_zh.md](DOCKER_zh.md)**（英文版：[DOCKER.md](DOCKER.md)）。
@@ -399,14 +400,14 @@ npm run dev
 
 #### 后端环境变量
 
-| 变量 | 必填 | 说明 |
-|------|------|------|
-| `API_SECRET` | 否 | API 认证令牌。未设置时首次启动自动生成随机密钥并写入 `data/.api-secret`，此后所有 `/api` 请求均需携带该 Bearer 令牌。 |
-| `ALLOW_INSECURE_NO_AUTH` | 否 | 设为 `1` 或 `true` 可在 `API_SECRET` 未设置时恢复旧版免认证开发模式（服务端会输出醒目警告）。**切勿在公网可达的部署上开启。** |
-| `ENCRYPTION_KEY` | 否 | 用于加密存储敏感凭证的 AES-256 密钥。未设置时自动生成并保存到 `data/.encryption-key`。 |
-| `PORT` | 否 | 服务监听端口（默认：`3000`）。 |
-| `CSP_CONNECT_SRC` | 否 | 追加到 `connect-src` CSP 指令的额外来源（逗号分隔），用于浏览器直连自定义 AI 服务商或向量搜索 Worker（如 `https://ai.example.com,https://worker.example.org`）。 |
-| `CSP_UPGRADE_INSECURE_REQUESTS` | 否 | 默认开启，会下发 `upgrade-insecure-requests`。当全栈镜像通过**纯 HTTP**（如 `http://<内网 IP>:3000`）访问时**必须设为 `false`**，否则浏览器会把页面资源改写为 `https://` 导致白屏。仅对不接入 TLS 的 HTTP 部署关闭。 |
+| 变量                            | 必填 | 说明                                                                                                                                                                                                                 |
+| ------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_SECRET`                    | 否   | API 认证令牌。未设置时首次启动自动生成随机密钥并写入 `data/.api-secret`，此后所有 `/api` 请求均需携带该 Bearer 令牌。                                                                                                |
+| `ALLOW_INSECURE_NO_AUTH`        | 否   | 设为 `1` 或 `true` 可在 `API_SECRET` 未设置时恢复旧版免认证开发模式（服务端会输出醒目警告）。**切勿在公网可达的部署上开启。**                                                                                        |
+| `ENCRYPTION_KEY`                | 否   | 用于加密存储敏感凭证的 AES-256 密钥。未设置时自动生成并保存到 `data/.encryption-key`。                                                                                                                               |
+| `PORT`                          | 否   | 服务监听端口（默认：`3000`）。                                                                                                                                                                                       |
+| `CSP_CONNECT_SRC`               | 否   | 追加到 `connect-src` CSP 指令的额外来源（逗号分隔），用于浏览器直连自定义 AI 服务商或向量搜索 Worker（如 `https://ai.example.com,https://worker.example.org`）。                                                     |
+| `CSP_UPGRADE_INSECURE_REQUESTS` | 否   | 默认开启，会下发 `upgrade-insecure-requests`。当全栈镜像通过**纯 HTTP**（如 `http://<内网 IP>:3000`）访问时**必须设为 `false`**，否则浏览器会把页面资源改写为 `https://` 导致白屏。仅对不接入 TLS 的 HTTP 部署关闭。 |
 
 #### 前端连接后端步骤
 
@@ -469,14 +470,14 @@ npm run deploy:interactive   # 任意平台通过 npm 启动
 <details>
 <summary>📊 支持的 Embedding 服务商与模型维度参考</summary>
 
-| 服务商 | 推荐模型 | 维度 |
-|--------|----------|------|
-| OpenAI | `text-embedding-3-small` / `large` | 1536 / 3072 |
-| Gemini | `text-embedding-004` | 768 |
-| Cohere | `embed-multilingual-v3.0` | 1024 |
-| Ollama（本地） | `nomic-embed-text` / `bge-m3` | 768 / 1024 |
-| 硅基流动 | `BAAI/bge-m3` / `BAAI/bge-large-zh-v1.5` | 1024 |
-| OpenAI 兼容端点 | 自定义 | 自动检测 / 自定义 |
+| 服务商          | 推荐模型                                 | 维度              |
+| --------------- | ---------------------------------------- | ----------------- |
+| OpenAI          | `text-embedding-3-small` / `large`       | 1536 / 3072       |
+| Gemini          | `text-embedding-004`                     | 768               |
+| Cohere          | `embed-multilingual-v3.0`                | 1024              |
+| Ollama（本地）  | `nomic-embed-text` / `bge-m3`            | 768 / 1024        |
+| 硅基流动        | `BAAI/bge-m3` / `BAAI/bge-large-zh-v1.5` | 1024              |
+| OpenAI 兼容端点 | 自定义                                   | 自动检测 / 自定义 |
 
 </details>
 
@@ -524,20 +525,21 @@ flowchart LR
 <details>
 <summary>🧰 全部 10 个只读 MCP 工具与检索边界说明（点击展开）</summary>
 
-| 工具 | 说明 |
-|------|------|
-| `gsm_status` | 服务状态：仓库数、向量可用性、版本、`availableTools`（当前实际注册工具）与 `conditionalTools`（受向量开关控制的工具） |
-| `gsm_search_repos` | 关键词搜索星标，支持按语言 / 标签 / 平台 / 许可证 / 分类 / 星标数筛选与分页 |
-| `gsm_get_repo` | 按数字 ID 或 `owner/repo` 获取单个仓库完整信息（含 AI 加工字段） |
-| `gsm_get_repos` | 按输入顺序批量获取最多 50 个仓库，保留重复输入并明确报告部分 `not_found` |
-| `gsm_get_repo_evidence` | 返回确定性的本地仓库与 Release 缓存证据及 `evidenceFreshness`；未保存字段保持为 `null` |
-| `gsm_list_categories` | 列出所有自定义分类 |
-| `gsm_list_repos_by_category` | 分页列出指定分类下的仓库 |
-| `gsm_stats` | 聚合统计（编程语言分布、AI 分析进度、热门标签） |
-| `gsm_find_similar_repos` | 基于向量索引查找相似星标（排除源仓库；仅在向量搜索可用时注册） |
-| `gsm_vector_search` | 自然语言语义检索（仅在配置并启用向量搜索时注册） |
+| 工具                         | 说明                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `gsm_status`                 | 服务状态：仓库数、向量可用性、版本、`availableTools`（当前实际注册工具）与 `conditionalTools`（受向量开关控制的工具） |
+| `gsm_search_repos`           | 关键词搜索星标，支持按语言 / 标签 / 平台 / 许可证 / 分类 / 星标数筛选与分页                                           |
+| `gsm_get_repo`               | 按数字 ID 或 `owner/repo` 获取单个仓库完整信息（含 AI 加工字段）                                                      |
+| `gsm_get_repos`              | 按输入顺序批量获取最多 50 个仓库，保留重复输入并明确报告部分 `not_found`                                              |
+| `gsm_get_repo_evidence`      | 返回确定性的本地仓库与 Release 缓存证据及 `evidenceFreshness`；未保存字段保持为 `null`                                |
+| `gsm_list_categories`        | 列出所有自定义分类                                                                                                    |
+| `gsm_list_repos_by_category` | 分页列出指定分类下的仓库                                                                                              |
+| `gsm_stats`                  | 聚合统计（编程语言分布、AI 分析进度、热门标签）                                                                       |
+| `gsm_find_similar_repos`     | 基于向量索引查找相似星标（排除源仓库；仅在向量搜索可用时注册）                                                        |
+| `gsm_vector_search`          | 自然语言语义检索（仅在配置并启用向量搜索时注册）                                                                      |
 
 **语义与证据说明：**
+
 - `gsm_vector_search` 支持可选的 `languages`、`tags`、`platforms`、`licenses`、`category`、`minStars`、`maxStars`、`isAnalyzed` 与 `isSubscribed` 筛选。传入筛选条件时，Worker 最多返回 50 个语义候选，由应用在本地确定性过滤后再截取 `topK`（并非覆盖全向量语料库的精确 filtered topK）；未传筛选时保持既有行为。
 - `gsm_get_repo_evidence` 仅读取本地数据库与 Release 缓存，不发起无界 GitHub API 请求、不推测缺失字段、也不返回采纳结论；其 `evidenceFreshness` 基于已存仓库 `updated_at`、分析时间与缓存 Release `published_at`，本地未记录的同步时间字段固定返回 `null`。
 

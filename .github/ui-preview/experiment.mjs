@@ -22,7 +22,8 @@ const UIP = SCRIPT_DIR;
 
 const detect = await import(`file://${UIP}/detect.mjs`);
 
-const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const git = (...args) =>
+  execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 /** Walk a directory recursively, returning file paths relative to ROOT. */
 function walk(rel, out = []) {
@@ -39,8 +40,22 @@ function walk(rel, out = []) {
 /** Build the experiment target list. */
 function enumerateTargets() {
   const targets = [];
-  const isTest = (p) => /\.(test|spec)\.[jt]sx?$/.test(p) || p.includes('__tests__') || p.startsWith('src/test/') || / \d+\.(tsx?|json|css)$/.test(p);
-  const dirs = ['src/components', 'src/features', 'src/plugins', 'src/hooks', 'src/i18n', 'src/lib', 'src/constants', 'src/utils', 'src/styles'];
+  const isTest = (p) =>
+    /\.(test|spec)\.[jt]sx?$/.test(p) ||
+    p.includes('__tests__') ||
+    p.startsWith('src/test/') ||
+    / \d+\.(tsx?|json|css)$/.test(p);
+  const dirs = [
+    'src/components',
+    'src/features',
+    'src/plugins',
+    'src/hooks',
+    'src/i18n',
+    'src/lib',
+    'src/constants',
+    'src/utils',
+    'src/styles',
+  ];
   for (const dir of dirs) {
     for (const file of walk(dir)) {
       if (isTest(file)) continue;
@@ -48,8 +63,14 @@ function enumerateTargets() {
       targets.push(file);
     }
   }
-  targets.push('src/App.tsx', 'src/main.tsx', 'src/index.css', 'index.html',
-    'postcss.config.js', 'vite.config.ts');
+  targets.push(
+    'src/App.tsx',
+    'src/main.tsx',
+    'src/index.css',
+    'index.html',
+    'postcss.config.js',
+    'vite.config.ts',
+  );
   for (const file of walk('public')) targets.push(file);
   targets.push('src/types/themeTokens.ts');
   // Top-level locale files (file-level fallback probe) + every key (key-level probe)
@@ -79,12 +100,26 @@ function enumerateLocaleKeys() {
   return result;
 }
 
-const isTestPath = (p) => /\.(test|spec)\.[jt]sx?$/.test(p) || p.includes('__tests__') || p.startsWith('src/test/') || / \d+\.(tsx?|json|css)$/.test(p);
+const isTestPath = (p) =>
+  /\.(test|spec)\.[jt]sx?$/.test(p) ||
+  p.includes('__tests__') ||
+  p.startsWith('src/test/') ||
+  / \d+\.(tsx?|json|css)$/.test(p);
 
 /** Extensions the probe knows how to modify safely; anything else
  *  (PNG/ICO/fonts under public/) is skipped — round-tripping binary bytes
  *  through a UTF-8 string would corrupt them beyond repair. */
-const TEXT_PROBE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.css', '.html', '.json', '.svg']);
+const TEXT_PROBE_EXTENSIONS = new Set([
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.css',
+  '.html',
+  '.json',
+  '.svg',
+]);
 
 /** Apply a minimal synthetic change to a file; returns a revert function, or
  *  null when the file is binary and must not be probed. The original bytes
@@ -157,7 +192,9 @@ const fmt = (scenes) => {
     const i = SCENE_ORDER.indexOf(s);
     return i === -1 ? SCENE_ORDER.length : i;
   };
-  const statics = kept.filter((s) => !s.startsWith('plugin:')).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const statics = kept
+    .filter((s) => !s.startsWith('plugin:'))
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const specs = kept.filter((s) => s.startsWith('plugin:')).sort();
   return [...statics, ...specs];
 };
@@ -179,7 +216,10 @@ for (const target of enumerateTargets()) {
       // locale FILE-level probe: brand-new unknown key → exercises the fallback
       const overrides = new Map([[file, readFileSync(path.join(ROOT, file), 'utf8')]]);
       const keys = await detect.diffLocaleKeys({
-        repo: 'x/y', paths: [file], baseRef: 'BASE', headRef: 'HEAD',
+        repo: 'x/y',
+        paths: [file],
+        baseRef: 'BASE',
+        headRef: 'HEAD',
         executor: localExecutor(overrides),
       });
       scenes = detect.mapPathsToScenes([file], keys);
@@ -200,7 +240,10 @@ for (const { ns, file, key, consumers } of enumerateLocaleKeys()) {
   try {
     overrides.set(file, readFileSync(path.join(ROOT, file), 'utf8'));
     const keys = await detect.diffLocaleKeys({
-      repo: 'x/y', paths: [file], baseRef: 'BASE', headRef: 'HEAD',
+      repo: 'x/y',
+      paths: [file],
+      baseRef: 'BASE',
+      headRef: 'HEAD',
       executor: localExecutor(overrides),
     });
     const actual = fmt(detect.mapPathsToScenes([file], keys));
@@ -211,10 +254,11 @@ for (const { ns, file, key, consumers } of enumerateLocaleKeys()) {
       const c = detect.classifyPath(consumer);
       if (!c) continue;
       for (const token of Array.isArray(c) ? c : [c]) {
-        if (token === 'global') { for (const s of detect.ALL_SCENES) expectedTokens.add(s); }
-        else if (token === 'deferred') expectedTokens.add('deferred');
+        if (token === 'global') {
+          for (const s of detect.ALL_SCENES) expectedTokens.add(s);
+        } else if (token === 'deferred') expectedTokens.add('deferred');
         else if (token.startsWith('plugin:')) expectedTokens.add(token);
-        else for (const s of (detect.VIEW_TO_SCENES[token] ?? [token])) expectedTokens.add(s);
+        else for (const s of detect.VIEW_TO_SCENES[token] ?? [token]) expectedTokens.add(s);
       }
     }
     let expected;
@@ -226,7 +270,13 @@ for (const { ns, file, key, consumers } of enumerateLocaleKeys()) {
       const visible = [...expectedTokens].filter((t) => t !== 'deferred');
       expected = visible.length > 0 ? fmt(visible) : ['deferred-only'];
     }
-    report.push({ target: `${ns}:${key}`, kind: 'locale-key', consumers: consumers.length, scenes: actual, expected });
+    report.push({
+      target: `${ns}:${key}`,
+      kind: 'locale-key',
+      consumers: consumers.length,
+      scenes: actual,
+      expected,
+    });
   } finally {
     revert();
   }
@@ -235,8 +285,9 @@ for (const { ns, file, key, consumers } of enumerateLocaleKeys()) {
 // Compare and print
 for (const entry of report) {
   if (entry.kind !== 'locale-key') continue;
-  const isMismatch = entry.expected[0] !== '<dead-key>'
-    && JSON.stringify(entry.scenes) !== JSON.stringify(entry.expected);
+  const isMismatch =
+    entry.expected[0] !== '<dead-key>' &&
+    JSON.stringify(entry.scenes) !== JSON.stringify(entry.expected);
   if (isMismatch) mismatches.push(entry);
 }
 
@@ -244,9 +295,16 @@ console.log(`=== FILE PROBES (${report.filter((r) => r.kind === 'file').length})
 for (const r of report.filter((r) => r.kind === 'file')) {
   console.log(`${r.target} -> [${r.scenes.join(', ')}]`);
 }
-console.log(`\n=== LOCALE KEY PROBES (${report.filter((r) => r.kind === 'locale-key').length}) ===`);
+console.log(
+  `\n=== LOCALE KEY PROBES (${report.filter((r) => r.kind === 'locale-key').length}) ===`,
+);
 for (const r of report.filter((r) => r.kind === 'locale-key')) {
-  const flag = r.expected[0] === '<dead-key>' ? 'DEAD' : (JSON.stringify(r.scenes) === JSON.stringify(r.expected) ? 'ok ' : 'MISMATCH');
+  const flag =
+    r.expected[0] === '<dead-key>'
+      ? 'DEAD'
+      : JSON.stringify(r.scenes) === JSON.stringify(r.expected)
+        ? 'ok '
+        : 'MISMATCH';
   console.log(`${flag} ${r.target} (${r.consumers} consumers)`);
   if (flag !== 'ok ') {
     console.log(`     actual:   [${r.scenes.join(', ')}]`);

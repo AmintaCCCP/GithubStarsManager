@@ -7,11 +7,7 @@
   "author": "GitHub Stars Manager",
   "apiVersion": "1",
   "main": "worker.js",
-  "permissions": [
-    "repositories:read",
-    "storage",
-    "clipboard:write"
-  ],
+  "permissions": ["repositories:read", "storage", "clipboard:write"],
   "contributes": {
     "repositoryActions": [
       {

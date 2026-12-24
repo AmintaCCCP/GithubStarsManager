@@ -35,10 +35,18 @@ describe('cached repository reads', () => {
       getRepositoryFile: vi.fn(),
     } as unknown as GitHubApiService;
 
-    await expect(readRepositoryTreeWithCache(github, 'owner/repo', 'owner', 'repo', 'sha-a')).resolves.toEqual(tree);
-    await expect(readRepositoryTreeWithCache(github, 'owner/repo', 'owner', 'repo', 'sha-a')).resolves.toEqual(tree);
-    await expect(readRepositoryFileWithCache(github, 'owner/repo', 'owner', 'repo', 'README.md', 'sha-a')).resolves.toEqual(file);
-    await expect(readRepositoryFileWithCache(github, 'owner/repo', 'owner', 'repo', 'README.md', 'sha-a')).resolves.toEqual(file);
+    await expect(
+      readRepositoryTreeWithCache(github, 'owner/repo', 'owner', 'repo', 'sha-a'),
+    ).resolves.toEqual(tree);
+    await expect(
+      readRepositoryTreeWithCache(github, 'owner/repo', 'owner', 'repo', 'sha-a'),
+    ).resolves.toEqual(tree);
+    await expect(
+      readRepositoryFileWithCache(github, 'owner/repo', 'owner', 'repo', 'README.md', 'sha-a'),
+    ).resolves.toEqual(file);
+    await expect(
+      readRepositoryFileWithCache(github, 'owner/repo', 'owner', 'repo', 'README.md', 'sha-a'),
+    ).resolves.toEqual(file);
 
     expect(github.getRepositoryTree).toHaveBeenCalledTimes(1);
     expect(github.getRepositoryMarkdownEvidenceFile).toHaveBeenCalledTimes(1);

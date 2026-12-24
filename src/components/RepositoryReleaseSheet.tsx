@@ -1,19 +1,30 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import { getDateFnsLocale } from '../i18n/format';
 import type { AppLanguage } from '../i18n/languages';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, CircleCheck, ChevronLeft, ChevronRight, Code2, Download, ExternalLink, LoaderCircle, PackageOpen, RefreshCw, Sparkles } from 'lucide-react';
+import {
+  Calendar,
+  CircleCheck,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  Download,
+  ExternalLink,
+  LoaderCircle,
+  PackageOpen,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import type { Release, Repository } from '../types';
 import MarkdownRenderer from './MarkdownRenderer';
 import AssetLeadingIcon from './AssetLeadingIcon';
 import { useAppStore } from '../store/useAppStore';
 import { useRepositoryReleaseSheet } from '../features/repositories/hooks/useRepositoryReleaseSheet';
-import { computeRpcDownloadKey, type ReleaseArtifactSummaryState } from '../hooks/useReleaseArtifactActions';
+import {
+  computeRpcDownloadKey,
+  type ReleaseArtifactSummaryState,
+} from '../hooks/useReleaseArtifactActions';
 import { buildReleaseDownloadLinks, type ReleaseDownloadLink } from '../utils/releaseDownloadLinks';
 import { formatFileSize } from '../utils/formatBytes';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
@@ -58,7 +69,10 @@ const Pagination: React.FC<{
       >
         <ChevronLeft className="size-3.5" aria-hidden="true" />
       </Button>
-      <span className="min-w-12 text-center text-label-sm text-tertiary tabular-nums" aria-live="polite">
+      <span
+        className="min-w-12 text-center text-label-sm text-tertiary tabular-nums"
+        aria-live="polite"
+      >
         {page} / {totalPages}
       </span>
       <Button
@@ -88,14 +102,21 @@ const ReleaseAssetsTable: React.FC<{
   const links = useMemo(() => buildReleaseDownloadLinks(release), [release]);
   const totalPages = Math.max(1, Math.ceil(links.length / ASSETS_PER_PAGE));
   const currentPage = Math.min(assetPage, totalPages);
-  const displayedLinks = links.slice((currentPage - 1) * ASSETS_PER_PAGE, currentPage * ASSETS_PER_PAGE);
+  const displayedLinks = links.slice(
+    (currentPage - 1) * ASSETS_PER_PAGE,
+    currentPage * ASSETS_PER_PAGE,
+  );
 
   useEffect(() => {
     if (assetPage !== currentPage) onAssetPageChange(currentPage);
   }, [assetPage, currentPage, onAssetPageChange]);
 
   if (links.length === 0) {
-    return <p className="py-5 text-center text-xs text-muted-foreground">{t('repositoryReleaseSheet.this-release-has-no-downloadable-assets')}</p>;
+    return (
+      <p className="py-5 text-center text-xs text-muted-foreground">
+        {t('repositoryReleaseSheet.this-release-has-no-downloadable-assets')}
+      </p>
+    );
   }
 
   return (
@@ -117,11 +138,19 @@ const ReleaseAssetsTable: React.FC<{
               <TableRow key={link.id} className={link.isSourceCode ? 'bg-sunken/60' : undefined}>
                 <TableCell className="max-w-0">
                   <div className="flex min-w-0 items-center gap-2">
-                    {link.isSourceCode ? <Code2 className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" /> : <AssetLeadingIcon name={link.name} contentType={link.contentType} />}
-                    <span className="truncate text-label-sm text-foreground" title={link.name}>{link.name}</span>
+                    {link.isSourceCode ? (
+                      <Code2 className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+                    ) : (
+                      <AssetLeadingIcon name={link.name} contentType={link.contentType} />
+                    )}
+                    <span className="truncate text-label-sm text-foreground" title={link.name}>
+                      {link.name}
+                    </span>
                   </div>
                 </TableCell>
-                <TableCell className="text-right text-label-sm text-tertiary tabular-nums">{formatFileSize(link.size)}</TableCell>
+                <TableCell className="text-right text-label-sm text-tertiary tabular-nums">
+                  {formatFileSize(link.size)}
+                </TableCell>
                 <TableCell className="text-right">
                   <Button
                     type="button"
@@ -131,8 +160,16 @@ const ReleaseAssetsTable: React.FC<{
                     disabled={isSending || isSent}
                     onClick={() => onDownload(link)}
                   >
-                    {isSending ? <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" /> : isSent ? <CircleCheck className="mr-1 size-3.5 text-status-green" aria-hidden="true" /> : <Download className="mr-1 size-3.5" aria-hidden="true" />}
-                    {isSent ? t('repositoryReleaseSheet.sent') : t('repositoryReleaseSheet.download')}
+                    {isSending ? (
+                      <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
+                    ) : isSent ? (
+                      <CircleCheck className="mr-1 size-3.5 text-status-green" aria-hidden="true" />
+                    ) : (
+                      <Download className="mr-1 size-3.5" aria-hidden="true" />
+                    )}
+                    {isSent
+                      ? t('repositoryReleaseSheet.sent')
+                      : t('repositoryReleaseSheet.download')}
                   </Button>
                 </TableCell>
               </TableRow>
@@ -161,7 +198,18 @@ const ReleaseContent: React.FC<{
   onRegenerateSummary: () => void;
   language: AppLanguage;
   repository: Repository;
-}> = ({ release, assetPage, onAssetPageChange, downloadStates, onDownload, summary, onGenerateSummary, onRegenerateSummary, language, repository }) => {
+}> = ({
+  release,
+  assetPage,
+  onAssetPageChange,
+  downloadStates,
+  onDownload,
+  summary,
+  onGenerateSummary,
+  onRegenerateSummary,
+  language,
+  repository,
+}) => {
   const t = useT('releases');
   const [activeTab, setActiveTab] = useState('assets');
   const hasBody = Boolean(release.body?.trim());
@@ -179,7 +227,11 @@ const ReleaseContent: React.FC<{
         <TabsTrigger value="summary">{t('repositoryReleaseSheet.summary')}</TabsTrigger>
       </TabsList>
       <TabsContent value="assets" className="mt-3">
-        <ReleasePluginRecommendations release={release} repository={repository} language={language} />
+        <ReleasePluginRecommendations
+          release={release}
+          repository={repository}
+          language={language}
+        />
         <InstallableAssetRecommendation
           release={release}
           downloadStates={downloadStates}
@@ -197,15 +249,24 @@ const ReleaseContent: React.FC<{
       <TabsContent value="notes" className="mt-3">
         {hasBody ? (
           <div className="rounded-md bg-sunken px-3 py-3 shadow-elev-0">
-            <MarkdownRenderer content={release.body || ''} shouldRender fontSize="small" baseUrl={repository.html_url} />
+            <MarkdownRenderer
+              content={release.body || ''}
+              shouldRender
+              fontSize="small"
+              baseUrl={repository.html_url}
+            />
           </div>
         ) : (
-          <p className="py-5 text-center text-label-sm text-tertiary">{t('repositoryReleaseSheet.this-release-has-no-release-notes')}</p>
+          <p className="py-5 text-center text-label-sm text-tertiary">
+            {t('repositoryReleaseSheet.this-release-has-no-release-notes')}
+          </p>
         )}
       </TabsContent>
       <TabsContent value="summary" className="mt-3">
         {!hasBody ? (
-          <p className="py-5 text-center text-label-sm text-tertiary">{t('repositoryReleaseSheet.this-release-has-no-notes-to-summarize')}</p>
+          <p className="py-5 text-center text-label-sm text-tertiary">
+            {t('repositoryReleaseSheet.this-release-has-no-notes-to-summarize')}
+          </p>
         ) : summary?.status === 'loading' ? (
           <div className="flex items-center justify-center gap-2 py-6 text-label-sm text-secondary">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
@@ -219,12 +280,16 @@ const ReleaseContent: React.FC<{
                   <Badge
                     variant="secondary"
                     className="h-5 border-0 px-1.5 text-caption font-normal text-tertiary"
-                    title={summary.cachedAt ? t('repositoryReleaseSheet.summary-cached-at', {
-                      time: formatDistanceToNow(new Date(summary.cachedAt), {
-                        addSuffix: true,
-                        locale: getDateFnsLocale(language),
-                      }),
-                    }) : undefined}
+                    title={
+                      summary.cachedAt
+                        ? t('repositoryReleaseSheet.summary-cached-at', {
+                            time: formatDistanceToNow(new Date(summary.cachedAt), {
+                              addSuffix: true,
+                              locale: getDateFnsLocale(language),
+                            }),
+                          })
+                        : undefined
+                    }
                   >
                     {t('repositoryReleaseSheet.summary-cached')}
                   </Badge>
@@ -242,7 +307,13 @@ const ReleaseContent: React.FC<{
               </Button>
             </div>
             <div className="rounded-md bg-sunken px-3 py-3 shadow-elev-0">
-              <MarkdownRenderer content={summary.content} shouldRender breaks fontSize="small" baseUrl={repository.html_url} />
+              <MarkdownRenderer
+                content={summary.content}
+                shouldRender
+                breaks
+                fontSize="small"
+                baseUrl={repository.html_url}
+              />
             </div>
           </div>
         ) : (
@@ -254,7 +325,9 @@ const ReleaseContent: React.FC<{
             </p>
             <Button type="button" variant="outline" size="sm" onClick={onGenerateSummary}>
               <Sparkles className="mr-1.5 size-3.5" aria-hidden="true" />
-              {summary?.status === 'error' ? t('repositoryReleaseSheet.retry-summary') : t('repositoryReleaseSheet.generate-summary')}
+              {summary?.status === 'error'
+                ? t('repositoryReleaseSheet.retry-summary')
+                : t('repositoryReleaseSheet.generate-summary')}
             </Button>
           </div>
         )}
@@ -288,7 +361,10 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
 
   const totalReleasePages = Math.max(1, Math.ceil(releases.length / RELEASES_PER_PAGE));
   const currentReleasePage = Math.min(releasePage, totalReleasePages);
-  const visibleReleases = releases.slice((currentReleasePage - 1) * RELEASES_PER_PAGE, currentReleasePage * RELEASES_PER_PAGE);
+  const visibleReleases = releases.slice(
+    (currentReleasePage - 1) * RELEASES_PER_PAGE,
+    currentReleasePage * RELEASES_PER_PAGE,
+  );
 
   const resetPagination = () => {
     setReleasePage(1);
@@ -304,8 +380,8 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
   useEffect(() => {
     if (isOpen) refresh();
     return () => cancelPendingRequests();
-  // The request should be started only when the Sheet opens or its repository changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // The request should be started only when the Sheet opens or its repository changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, repository.id, repository.full_name]);
 
   useEffect(() => {
@@ -330,14 +406,32 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
       >
         <SheetHeader>
           <SheetTitle>{t('repositoryReleaseSheet.repository-releases')}</SheetTitle>
-          <SheetDescription className="truncate" title={repository.full_name}>{repository.full_name}</SheetDescription>
+          <SheetDescription className="truncate" title={repository.full_name}>
+            {repository.full_name}
+          </SheetDescription>
         </SheetHeader>
         <div className="flex shrink-0 items-center gap-1.5 border-b border-subtle pb-3">
-          <Button type="button" variant="outline" size="md" onClick={refresh} disabled={isLoading} className="h-control rounded-md">
-            <RefreshCw className={`mr-1.5 size-3.5 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            onClick={refresh}
+            disabled={isLoading}
+            className="h-control rounded-md"
+          >
+            <RefreshCw
+              className={`mr-1.5 size-3.5 ${isLoading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
             {t('repositoryReleaseSheet.refresh')}
           </Button>
-          <Button asChild type="button" variant="ghost" size="md" className="h-control rounded-md text-secondary hover:text-foreground">
+          <Button
+            asChild
+            type="button"
+            variant="ghost"
+            size="md"
+            className="h-control rounded-md text-secondary hover:text-foreground"
+          >
             <a href={`${repository.html_url}/releases`} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="mr-1.5 size-3.5" aria-hidden="true" />
               GitHub
@@ -361,36 +455,56 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
           ) : error ? (
             <div className="flex h-40 flex-col items-center justify-center gap-3 text-center">
               <p className="max-w-sm text-label text-destructive">{error}</p>
-              <Button type="button" variant="outline" size="md" onClick={refresh}>{t('repositoryReleaseSheet.retry')}</Button>
+              <Button type="button" variant="outline" size="md" onClick={refresh}>
+                {t('repositoryReleaseSheet.retry')}
+              </Button>
             </div>
           ) : releases.length === 0 ? (
             <div className="flex h-40 flex-col items-center justify-center gap-2 text-center text-secondary">
               <PackageOpen className="size-8 stroke-[1.5] text-tertiary" aria-hidden="true" />
-              <p className="text-label">{t('repositoryReleaseSheet.this-repository-has-no-releases')}</p>
+              <p className="text-label">
+                {t('repositoryReleaseSheet.this-repository-has-no-releases')}
+              </p>
             </div>
           ) : (
             <>
               <p className="mb-2 text-label-sm text-tertiary tabular-nums">
                 {t('repositoryReleaseSheet.v1-live-releases-loaded', { v1: releases.length })}
               </p>
-              <Accordion type="multiple" value={expandedReleaseIds} onValueChange={setExpandedReleaseIds} className="mx-0 overflow-hidden rounded-lg border border-default bg-raised px-3">
+              <Accordion
+                type="multiple"
+                value={expandedReleaseIds}
+                onValueChange={setExpandedReleaseIds}
+                className="mx-0 overflow-hidden rounded-lg border border-default bg-raised px-3"
+              >
                 {visibleReleases.map((release) => (
                   <AccordionItem key={release.id} value={String(release.id)}>
                     <AccordionTrigger className="min-w-0">
                       <span className="flex min-w-0 flex-1 items-center gap-2">
-                        <span className="truncate text-label font-semibold text-foreground">{release.tag_name}</span>
-                        {release.name && release.name !== release.tag_name && <span className="truncate text-label-sm font-normal text-secondary">{release.name}</span>}
+                        <span className="truncate text-label font-semibold text-foreground">
+                          {release.tag_name}
+                        </span>
+                        {release.name && release.name !== release.tag_name && (
+                          <span className="truncate text-label-sm font-normal text-secondary">
+                            {release.name}
+                          </span>
+                        )}
                       </span>
                       <span className="mr-1 flex shrink-0 items-center gap-1 text-label-sm font-normal text-tertiary tabular-nums">
                         <Calendar className="size-3.5" aria-hidden="true" />
-                        {formatDistanceToNow(new Date(release.published_at), { addSuffix: true, locale: getDateFnsLocale(language) })}
+                        {formatDistanceToNow(new Date(release.published_at), {
+                          addSuffix: true,
+                          locale: getDateFnsLocale(language),
+                        })}
                       </span>
                     </AccordionTrigger>
                     <AccordionContent>
                       <ReleaseContent
                         release={release}
                         assetPage={assetPages[release.id] ?? 1}
-                        onAssetPageChange={(page) => setAssetPages((previous) => ({ ...previous, [release.id]: page }))}
+                        onAssetPageChange={(page) =>
+                          setAssetPages((previous) => ({ ...previous, [release.id]: page }))
+                        }
                         downloadStates={downloadStates}
                         onDownload={(link) => void downloadAsset(link)}
                         summary={summaries[release.id]}

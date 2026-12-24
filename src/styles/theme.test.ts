@@ -44,7 +44,9 @@ describe('Tailwind v4 theme token compilation', () => {
     expect(compiled).toMatch(/\.text-destructive-text\s*\{[^}]*color:\s*var\(--destructive-text\)/);
 
     // bg-border-strong -> hsl(var(--border-strong)) and sidebar resizer group-hover / group-focus-visible accent highlights
-    expect(compiled).toMatch(/bg-border-strong[^{]*\{[^}]*background-color:\s*hsl\(var\(--border-strong\)\)/);
+    expect(compiled).toMatch(
+      /bg-border-strong[^{]*\{[^}]*background-color:\s*hsl\(var\(--border-strong\)\)/,
+    );
     expect(compiled).toMatch(/group-hover\\:bg-accent-solid\\\/70/);
     expect(compiled).toMatch(/group-focus-visible\\:bg-accent-solid\\\/70/);
 
@@ -54,8 +56,12 @@ describe('Tailwind v4 theme token compilation', () => {
     // animate-accordion-down & animate-accordion-up + matching @keyframes
     expect(compiled).toMatch(/animate-accordion-down[^{]*\{[^}]*animation:\s*accordionDown\b/);
     expect(compiled).toMatch(/animate-accordion-up[^{]*\{[^}]*animation:\s*accordionUp\b/);
-    expect(compiled).toMatch(/@keyframes\s+accordionDown\s*\{[\s\S]*?var\(--radix-accordion-content-height\)/);
-    expect(compiled).toMatch(/@keyframes\s+accordionUp\s*\{[\s\S]*?var\(--radix-accordion-content-height\)/);
+    expect(compiled).toMatch(
+      /@keyframes\s+accordionDown\s*\{[\s\S]*?var\(--radix-accordion-content-height\)/,
+    );
+    expect(compiled).toMatch(
+      /@keyframes\s+accordionUp\s*\{[\s\S]*?var\(--radix-accordion-content-height\)/,
+    );
   });
 
   it('does not reference unmapped bg-border-alpha-strong or bg-surface classes in source files', () => {

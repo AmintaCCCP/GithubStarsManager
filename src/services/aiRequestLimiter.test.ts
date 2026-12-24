@@ -18,8 +18,10 @@ describe('AIRateLimiter', () => {
       const limiter = new AIRateLimiter({ maxConcurrency: 1 });
       const release = await limiter.acquire();
       let acquired = false;
-      const pending = limiter.acquire().then(() => { acquired = true; });
-      await new Promise(r => setTimeout(r, 50));
+      const pending = limiter.acquire().then(() => {
+        acquired = true;
+      });
+      await new Promise((r) => setTimeout(r, 50));
       expect(acquired).toBe(false);
       release();
       await pending;
@@ -32,7 +34,8 @@ describe('AIRateLimiter', () => {
       const limiter = new AIRateLimiter({ requestsPerMinute: 2, rpmWindowMs: 300 });
       const r1 = await limiter.acquire();
       const r2 = await limiter.acquire();
-      r1(); r2();
+      r1();
+      r2();
 
       const startedAt = Date.now();
       await limiter.acquire();
@@ -73,7 +76,7 @@ describe('AIRateLimiter', () => {
       });
 
       // 前两个请求已占满 RPM 窗口，其余请求必须等待出窗，而非并发穿透
-      await new Promise(r => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 200));
       expect(acquired).toBe(2);
 
       await Promise.all(pending);
@@ -113,7 +116,11 @@ describe('AIRateLimiter', () => {
     });
 
     it('冷却期间 acquire 阻塞，冷却过后放行', async () => {
-      const limiter = new AIRateLimiter({ backoffBaseMs: 100, backoffCapMs: 1000, cooldownThreshold: 1 });
+      const limiter = new AIRateLimiter({
+        backoffBaseMs: 100,
+        backoffCapMs: 1000,
+        cooldownThreshold: 1,
+      });
       limiter.notifyRateLimit();
       const before = Date.now();
       const release = await limiter.acquire();
@@ -139,7 +146,12 @@ describe('AIRateLimiter', () => {
   describe('RPM 与冷却叠加', () => {
     it('取二者中更长的等待', async () => {
       // RPM 窗口 500ms、冷却 400ms -> 最终等待 >= 400ms
-      const limiter = new AIRateLimiter({ requestsPerMinute: 1, rpmWindowMs: 500, backoffBaseMs: 400, cooldownThreshold: 1 });
+      const limiter = new AIRateLimiter({
+        requestsPerMinute: 1,
+        rpmWindowMs: 500,
+        backoffBaseMs: 400,
+        cooldownThreshold: 1,
+      });
       limiter.notifyRateLimit();
       const start = Date.now();
       const release = await limiter.acquire();
@@ -150,7 +162,11 @@ describe('AIRateLimiter', () => {
   });
 
   it('getStatus 暴露配置值', () => {
-    const limiter = new AIRateLimiter({ maxConcurrency: 5, requestsPerMinute: 60, cooldownThreshold: 4 });
+    const limiter = new AIRateLimiter({
+      maxConcurrency: 5,
+      requestsPerMinute: 60,
+      cooldownThreshold: 4,
+    });
     const s = limiter.getStatus();
     expect(s.maxConcurrency).toBe(5);
     expect(s.requestsPerMinute).toBe(60);

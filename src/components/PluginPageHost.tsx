@@ -1,4 +1,3 @@
-
 import React, { Suspense, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/useT';
 import { pluginPageSession } from '../plugins/pluginPageSession';
@@ -6,7 +5,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 
 const LazyPluginPageModal = React.lazy(() =>
-  import('./PluginPageModal').then((module) => ({ default: module.PluginPageModal }))
+  import('./PluginPageModal').then((module) => ({ default: module.PluginPageModal })),
 );
 
 /**

@@ -1,4 +1,4 @@
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
@@ -14,10 +14,18 @@ import { Repository } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import { matchesCategory } from '../utils/categoryUtils';
 import { isArchivedRepository } from '../utils/repositoryHealth';
-import { createResetSearchFilters, hasActiveQueryOrFilters, SEARCH_FILTERS_RESET_EVENT, sortRepositories } from '../utils/repoSearch';
+import {
+  createResetSearchFilters,
+  hasActiveQueryOrFilters,
+  SEARCH_FILTERS_RESET_EVENT,
+  sortRepositories,
+} from '../utils/repoSearch';
 import { useRepositoryAnalysisJob } from '../features/repositories/hooks/useRepositoryAnalysisJob';
 import { useBulkRepositoryActions } from '../features/repositories/hooks/useBulkRepositoryActions';
-import { useSearchActions, cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
+import {
+  useSearchActions,
+  cancelActiveAiSearch,
+} from '../features/repositories/hooks/useSearchActions';
 import { useDialog } from '../hooks/useDialog';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
@@ -27,27 +35,27 @@ import { Button } from './ui/button';
 import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 
 const LazyRepositoryChatSheet = React.lazy(() =>
-  import('./RepositoryChatSheet').then((module) => ({ default: module.default }))
+  import('./RepositoryChatSheet').then((module) => ({ default: module.default })),
 );
 
 const LazyGlobalChatHistorySheet = React.lazy(() =>
-  import('./GlobalChatHistorySheet').then((module) => ({ default: module.GlobalChatHistorySheet }))
+  import('./GlobalChatHistorySheet').then((module) => ({ default: module.GlobalChatHistorySheet })),
 );
 
 const LazyBulkActionToolbar = React.lazy(() =>
-  import('./BulkActionToolbar').then((module) => ({ default: module.BulkActionToolbar }))
+  import('./BulkActionToolbar').then((module) => ({ default: module.BulkActionToolbar })),
 );
 
 const LazyBulkCategorizeModal = React.lazy(() =>
-  import('./BulkCategorizeModal').then((module) => ({ default: module.BulkCategorizeModal }))
+  import('./BulkCategorizeModal').then((module) => ({ default: module.BulkCategorizeModal })),
 );
 
 const LazyBulkRestoreModal = React.lazy(() =>
-  import('./BulkRestoreModal').then((module) => ({ default: module.BulkRestoreModal }))
+  import('./BulkRestoreModal').then((module) => ({ default: module.BulkRestoreModal })),
 );
 
 const LazyBatchStarImportDialog = React.lazy(() =>
-  import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog }))
+  import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog })),
 );
 
 export interface MobileRepositoryAnalysisActions {
@@ -79,9 +87,12 @@ const computeGridColumns = (
   }
   const minTrackPx = GRID_MIN_CARD_WIDTH_REM * rootFontSize;
   const gapPx = GRID_CARD_GAP_REM * rootFontSize;
-  const effectiveWidth = containerWidth > 0
-    ? containerWidth
-    : (viewportWidth > 0 ? Math.max(viewportWidth - 280, minTrackPx) : 960);
+  const effectiveWidth =
+    containerWidth > 0
+      ? containerWidth
+      : viewportWidth > 0
+        ? Math.max(viewportWidth - 280, minTrackPx)
+        : 960;
   return Math.max(1, Math.floor((effectiveWidth + gapPx) / (minTrackPx + gapPx)));
 };
 
@@ -119,23 +130,25 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     isSyncingStars,
     syncMode,
     setSyncMode,
-  } = useAppStore(useShallow((state) => ({
-    storeRepositories: state.repositories,
-    language: state.language,
-    customCategories: state.customCategories,
-    hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
-    defaultCategoryOverrides: state.defaultCategoryOverrides,
-    categoryMatchMode: state.categoryMatchMode,
-    searchFilters: state.searchFilters,
-    setSearchFilters: state.setSearchFilters,
-    setSearchResults: state.setSearchResults,
-    similarView: state.similarView,
-    resetSimilarView: state.resetSimilarView,
-    repositoryViewMode: state.repositoryViewMode,
-    isSyncingStars: state.isSyncingStars,
-    syncMode: state.syncMode,
-    setSyncMode: state.setSyncMode,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      storeRepositories: state.repositories,
+      language: state.language,
+      customCategories: state.customCategories,
+      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+      defaultCategoryOverrides: state.defaultCategoryOverrides,
+      categoryMatchMode: state.categoryMatchMode,
+      searchFilters: state.searchFilters,
+      setSearchFilters: state.setSearchFilters,
+      setSearchResults: state.setSearchResults,
+      similarView: state.similarView,
+      resetSimilarView: state.resetSimilarView,
+      repositoryViewMode: state.repositoryViewMode,
+      isSyncingStars: state.isSyncingStars,
+      syncMode: state.syncMode,
+      setSyncMode: state.setSyncMode,
+    })),
+  );
   const fallbackAIConfigStatus = useAIConfigStatus();
   const { syncStars } = useSearchActions();
   const [batchStarOpen, setBatchStarOpen] = useState(false);
@@ -151,9 +164,8 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   const hasActiveFiltersOrQuery = useMemo(
     () => hasActiveQueryOrFilters(searchFilters),
-    [searchFilters]
+    [searchFilters],
   );
-
 
   const { toast } = useDialog();
   const isMobile = useIsMobile();
@@ -164,7 +176,6 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const previousCategoryRef = useRef(selectedCategory);
   const savedScrollYRef = useRef<number | null>(null);
   const restoreScrollFrameRef = useRef<number | null>(null);
-  
 
   // 批量选择状态
   const [selectedRepoIds, setSelectedRepoIds] = useState<Set<number>>(new Set());
@@ -180,8 +191,14 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const [globalChatSessionId, setGlobalChatSessionId] = useState<string | null>(null);
 
   const allCategories = useMemo(
-    () => getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides),
-    [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides]
+    () =>
+      getAllCategories(
+        customCategories,
+        language,
+        hiddenDefaultCategoryIds,
+        defaultCategoryOverrides,
+      ),
+    [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
   );
   const analysisJob = useRepositoryAnalysisJob({ allCategories });
   const bulkActions = useBulkRepositoryActions({ allCategories });
@@ -189,14 +206,17 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const { isPaused, progress: analysisProgress } = analysisJob;
 
   const filteredRepositories = useMemo(() => {
-    const categoryRepositories = selectedCategory === 'all'
-      ? repositories
-      : (() => {
-        const selectedCategoryObj = allCategories.find(cat => cat.id === selectedCategory);
-        return selectedCategoryObj
-          ? repositories.filter(repo => matchesCategory(repo, selectedCategoryObj, categoryMatchMode))
-          : [];
-      })();
+    const categoryRepositories =
+      selectedCategory === 'all'
+        ? repositories
+        : (() => {
+            const selectedCategoryObj = allCategories.find((cat) => cat.id === selectedCategory);
+            return selectedCategoryObj
+              ? repositories.filter((repo) =>
+                  matchesCategory(repo, selectedCategoryObj, categoryMatchMode),
+                )
+              : [];
+          })();
     // Similar results arrive pre-ranked by the vector worker's cosine score.
     // Do not let the normal list preference (stars/updated/name) overwrite that
     // relevance ordering after the card action has entered similar-view mode.
@@ -204,12 +224,22 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     if (searchFilters.query) return categoryRepositories;
     if (isPreSorted) return categoryRepositories;
     return sortRepositories(categoryRepositories, searchFilters.sortBy, searchFilters.sortOrder);
-  }, [repositories, selectedCategory, allCategories, categoryMatchMode, searchFilters.query, searchFilters.sortBy, searchFilters.sortOrder, similarView?.active, isPreSorted]);
+  }, [
+    repositories,
+    selectedCategory,
+    allCategories,
+    categoryMatchMode,
+    searchFilters.query,
+    searchFilters.sortBy,
+    searchFilters.sortOrder,
+    similarView?.active,
+    isPreSorted,
+  ]);
 
   // 根据当前筛选的仓库中是否有AI分析内容来派生有效显示模式（不覆写用户偏好）
-  const hasAnalyzedRepos = useMemo(() => 
-    filteredRepositories.some(repo => repo.analyzed_at && !repo.analysis_failed),
-    [filteredRepositories]
+  const hasAnalyzedRepos = useMemo(
+    () => filteredRepositories.some((repo) => repo.analyzed_at && !repo.analysis_failed),
+    [filteredRepositories],
   );
   const effectiveShowAISummary = hasAnalyzedRepos && showAISummary;
 
@@ -218,13 +248,15 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const [containerWidth, setContainerWidth] = useState(0);
   const [scrollMargin, setScrollMargin] = useState(0);
 
-  const columns = repositoryViewMode === 'list'
-    ? 1
-    : computeGridColumns(containerWidth, viewportWidth, rootFontSize);
+  const columns =
+    repositoryViewMode === 'list'
+      ? 1
+      : computeGridColumns(containerWidth, viewportWidth, rootFontSize);
   const gridGapPx = Math.round(GRID_CARD_GAP_REM * rootFontSize);
-  const rowCount = repositoryViewMode === 'list'
-    ? filteredRepositories.length
-    : Math.ceil(filteredRepositories.length / columns);
+  const rowCount =
+    repositoryViewMode === 'list'
+      ? filteredRepositories.length
+      : Math.ceil(filteredRepositories.length / columns);
 
   const estimateRowSize = useCallback(
     () => (repositoryViewMode === 'list' ? ESTIMATED_LIST_ROW_HEIGHT : ESTIMATED_GRID_ROW_HEIGHT),
@@ -258,13 +290,14 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const virtualRows = virtualizer.getVirtualItems();
 
   // 派生选中的仓库数组，统一用于计数与传递
-  const selectedRepositories = useMemo(() =>
-    filteredRepositories.filter(repo => selectedRepoIds.has(repo.id)),
-    [filteredRepositories, selectedRepoIds]
+  const selectedRepositories = useMemo(
+    () => filteredRepositories.filter((repo) => selectedRepoIds.has(repo.id)),
+    [filteredRepositories, selectedRepoIds],
   );
   const allSelectedArchived = useMemo(
-    () => selectedRepositories.length > 0
-      && selectedRepositories.every((repo) => isArchivedRepository(repo) === true),
+    () =>
+      selectedRepositories.length > 0 &&
+      selectedRepositories.every((repo) => isArchivedRepository(repo) === true),
     [selectedRepositories],
   );
 
@@ -310,7 +343,15 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     if (!node) return;
     const nextMargin = Math.max(0, Math.round(node.getBoundingClientRect().top + window.scrollY));
     setScrollMargin((prev) => (prev === nextMargin ? prev : nextMargin));
-  }, [viewportWidth, repositoryViewMode, similarView?.active, isLoading, isMobile, filteredRepositories.length, isViewActive]);
+  }, [
+    viewportWidth,
+    repositoryViewMode,
+    similarView?.active,
+    isLoading,
+    isMobile,
+    filteredRepositories.length,
+    isViewActive,
+  ]);
 
   useEffect(() => {
     if (!isViewActive) return;
@@ -353,20 +394,29 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       });
     };
 
-    window.addEventListener('gsm:repository-sync-visual-state', handleSyncVisualState as EventListener);
+    window.addEventListener(
+      'gsm:repository-sync-visual-state',
+      handleSyncVisualState as EventListener,
+    );
     return () => {
       if (restoreScrollFrameRef.current !== null) {
         cancelAnimationFrame(restoreScrollFrameRef.current);
         restoreScrollFrameRef.current = null;
       }
       savedScrollYRef.current = null;
-      window.removeEventListener('gsm:repository-sync-visual-state', handleSyncVisualState as EventListener);
+      window.removeEventListener(
+        'gsm:repository-sync-visual-state',
+        handleSyncVisualState as EventListener,
+      );
     };
   }, [isViewActive]);
 
   const t = useT('repositories');
 
-  const handleAIAnalyze = (analyzeUnanalyzedOnly: boolean = false, analyzeFailedOnly: boolean = false) => {
+  const handleAIAnalyze = (
+    analyzeUnanalyzedOnly: boolean = false,
+    analyzeFailedOnly: boolean = false,
+  ) => {
     const scope = analyzeFailedOnly ? 'failed' : analyzeUnanalyzedOnly ? 'unanalyzed' : 'all';
     const targetRepositories = analyzeFailedOnly
       ? filteredRepositories.filter((repository) => repository.analysis_failed)
@@ -384,9 +434,12 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const handleAIAnalyzeRef = useRef(handleAIAnalyze);
   handleAIAnalyzeRef.current = handleAIAnalyze;
 
-  const triggerMobileAIAnalyze = useCallback((onlyUnanalyzed: boolean, onlyFailed: boolean = false) => {
-    void handleAIAnalyzeRef.current(onlyUnanalyzed, onlyFailed);
-  }, []);
+  const triggerMobileAIAnalyze = useCallback(
+    (onlyUnanalyzed: boolean, onlyFailed: boolean = false) => {
+      void handleAIAnalyzeRef.current(onlyUnanalyzed, onlyFailed);
+    },
+    [],
+  );
 
   const aiConfigStatus = analysisJob.aiConfigStatus ?? fallbackAIConfigStatus;
 
@@ -427,7 +480,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   // 批量操作处理函数
   // 使用 useCallback 优化事件处理函数
   const handleSelectRepo = useCallback((id: number) => {
-    setSelectedRepoIds(prev => {
+    setSelectedRepoIds((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(id)) {
         newSet.delete(id);
@@ -438,7 +491,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     });
     // 使用 requestAnimationFrame 延迟显示工具栏，避免布局抖动
     requestAnimationFrame(() => {
-      setSelectedRepoIds(current => {
+      setSelectedRepoIds((current) => {
         setShowBulkToolbar(current.size > 0);
         return current;
       });
@@ -446,7 +499,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   }, []);
 
   const handleSelectAll = useCallback(() => {
-    const allIds = new Set(filteredRepositories.map(repo => repo.id));
+    const allIds = new Set(filteredRepositories.map((repo) => repo.id));
     setSelectedRepoIds(allIds);
     setShowBulkToolbar(true);
   }, [filteredRepositories]);
@@ -464,36 +517,49 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     }, 250);
   }, []);
 
-  useEffect(() => () => {
-    if (selectionExitTimerRef.current !== null) clearTimeout(selectionExitTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (selectionExitTimerRef.current !== null) clearTimeout(selectionExitTimerRef.current);
+    },
+    [],
+  );
 
   const isBlankAreaTarget = (e: React.MouseEvent): boolean =>
     e.target === e.currentTarget ||
     (e.target instanceof HTMLElement && e.target.hasAttribute('data-virtual-blank-area'));
 
   // Single-click blank area exits multi-select mode immediately.
-  const handleClick = useCallback((e: React.MouseEvent) => {
-    if (showBulkToolbar && isBlankAreaTarget(e)) {
-      handleDeselectAll();
-    }
-  }, [showBulkToolbar, handleDeselectAll]);
+  const handleClick = useCallback(
+    (e: React.MouseEvent) => {
+      if (showBulkToolbar && isBlankAreaTarget(e)) {
+        handleDeselectAll();
+      }
+    },
+    [showBulkToolbar, handleDeselectAll],
+  );
 
   // Escape exits multi-select mode when no modal, popover, or text input is handling it.
   useEffect(() => {
     if (!showBulkToolbar || !isViewActive) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (showCategorizeModal || showRestoreModal || activeChatRepository || globalHistoryOpen || batchStarOpen) {
+      if (
+        showCategorizeModal ||
+        showRestoreModal ||
+        activeChatRepository ||
+        globalHistoryOpen ||
+        batchStarOpen
+      ) {
         return;
       }
       const target = event.target;
-      if (target instanceof HTMLElement && (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable ||
-        target.closest('[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]')
-      )) {
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]'))
+      ) {
         return;
       }
       event.preventDefault();
@@ -524,7 +590,8 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     if (!isViewActive) return;
     const handleOpenGlobalHistory = () => setGlobalHistoryOpen(true);
     window.addEventListener('gsm:open-global-chat-history', handleOpenGlobalHistory);
-    return () => window.removeEventListener('gsm:open-global-chat-history', handleOpenGlobalHistory);
+    return () =>
+      window.removeEventListener('gsm:open-global-chat-history', handleOpenGlobalHistory);
   }, [isViewActive]);
 
   const handleSelectGlobalSession = useCallback((repository: Repository, sessionId: string) => {
@@ -593,44 +660,50 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   };
 
   const handleBulkCategorize = async (categoryName: string) => {
-    const selectedRepositories = filteredRepositories.filter((repository) => selectedRepoIds.has(repository.id));
+    const selectedRepositories = filteredRepositories.filter((repository) =>
+      selectedRepoIds.has(repository.id),
+    );
     if (await bulkActions.categorize(selectedRepositories, categoryName)) {
       handleDeselectAll();
     }
   };
 
   const handleBulkRestore = async (config: RestoreConfig) => {
-    const selectedRepositories = repositories.filter((repository) => selectedRepoIds.has(repository.id));
+    const selectedRepositories = repositories.filter((repository) =>
+      selectedRepoIds.has(repository.id),
+    );
     if (await bulkActions.restore(selectedRepositories, config)) {
       handleDeselectAll();
     }
   };
 
-  const chatPortal = activeChatRepository && createPortal(
-    <ErrorBoundary>
-      <React.Suspense
-        fallback={
-          <LazyOverlayFallback
-            variant="sheet"
-            contentVariant="list"
-            title={t('repositoryList.opening-repository-chat')}
+  const chatPortal =
+    activeChatRepository &&
+    createPortal(
+      <ErrorBoundary>
+        <React.Suspense
+          fallback={
+            <LazyOverlayFallback
+              variant="sheet"
+              contentVariant="list"
+              title={t('repositoryList.opening-repository-chat')}
+              onClose={handleCloseChat}
+              onCloseAutoFocus={() => activeChatTriggerRef.current?.focus()}
+            />
+          }
+        >
+          <LazyRepositoryChatSheet
+            isOpen
+            repository={activeChatRepository}
+            initialSessionId={globalChatSessionId}
+            onBack={globalChatSessionId ? handleBackToGlobalHistory : undefined}
             onClose={handleCloseChat}
             onCloseAutoFocus={() => activeChatTriggerRef.current?.focus()}
           />
-        }
-      >
-        <LazyRepositoryChatSheet
-          isOpen
-          repository={activeChatRepository}
-          initialSessionId={globalChatSessionId}
-          onBack={globalChatSessionId ? handleBackToGlobalHistory : undefined}
-          onClose={handleCloseChat}
-          onCloseAutoFocus={() => activeChatTriggerRef.current?.focus()}
-        />
-      </React.Suspense>
-    </ErrorBoundary>,
-    document.body,
-  );
+        </React.Suspense>
+      </ErrorBoundary>,
+      document.body,
+    );
 
   const globalHistorySheet = globalHistoryOpen ? (
     <ErrorBoundary>
@@ -670,7 +743,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   ) : null;
 
   if (filteredRepositories.length === 0) {
-    const selectedCategoryObj = allCategories.find(cat => cat.id === selectedCategory);
+    const selectedCategoryObj = allCategories.find((cat) => cat.id === selectedCategory);
     const categoryName = selectedCategoryObj?.name || selectedCategory;
     const isZeroRepoUnfilteredEmptyState =
       storeRepositories.length === 0 &&
@@ -769,7 +842,10 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                       : 'border-subtle bg-sunken/60 hover:bg-fill-hover',
                   )}
                 >
-                  <ListChecks className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden="true" />
+                  <ListChecks
+                    className="mt-0.5 size-4 shrink-0 text-accent-text"
+                    aria-hidden="true"
+                  />
                   <span className="min-w-0">
                     <span className="block text-label-sm font-medium text-foreground">
                       {t('repositoryList.sync-scope-stars-and-lists-full')}
@@ -788,11 +864,16 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                 size="lg"
                 disabled={isSyncingStars}
                 onClick={() => {
-                  void syncStars(activeSyncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars-only');
+                  void syncStars(
+                    activeSyncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars-only',
+                  );
                 }}
                 className="gap-2 px-4"
               >
-                <RefreshCw className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <RefreshCw
+                  className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
                 <span>
                   {isSyncingStars
                     ? t('repositoryList.syncing-starred-repositories')
@@ -815,41 +896,41 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
           <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg bg-paper px-6 py-14 text-center text-balance shadow-elev-0">
             <SearchX className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
             <p className="mt-1 text-label-lg font-medium text-foreground">
-            {similarView?.active ? (
-              t('useRepositoryCardActions.no-similar-repositories-found')
-            ) : searchFilters?.query ? (
-              t('repositoryList.no-repositories-found-for-v1', { v1: searchFilters.query })
-            ) : selectedCategory === 'all'
-              ? (t('repositoryList.no-repositories-found'))
-              : (t('repositoryList.no-repositories-found-in-categoryname', { categoryName: categoryName })
-                )
-            }
+              {similarView?.active
+                ? t('useRepositoryCardActions.no-similar-repositories-found')
+                : searchFilters?.query
+                  ? t('repositoryList.no-repositories-found-for-v1', { v1: searchFilters.query })
+                  : selectedCategory === 'all'
+                    ? t('repositoryList.no-repositories-found')
+                    : t('repositoryList.no-repositories-found-in-categoryname', {
+                        categoryName: categoryName,
+                      })}
             </p>
-          {!similarView?.active && (
-            <p className="max-w-sm text-label text-secondary">
-              {searchFilters?.query || hasActiveFiltersOrQuery || (storeRepositories.length > 0 && selectedCategory === 'all') ? (
-                t('repositoryList.no-matching-repositories-hint')
-              ) : selectedCategory === 'all'
-                ? (t('repositoryList.click-sync-to-load-your-starred-repositories'))
-                : (t('repositoryList.switch-to-another-category-or-sync-to-load-more')
-                  )
-              }
-            </p>
-          )}
-          {showSearchClearAction && (
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={clearAllFilters}
-              className="mt-3"
-            >
-              <X className="size-3.5" />
-              {hasActiveFiltersOrQuery && !searchFilters?.query
-                ? t('repositoryList.clear-search-and-filters')
-                : t('repositoryList.clear-search')}
-            </Button>
-          )}
+            {!similarView?.active && (
+              <p className="max-w-sm text-label text-secondary">
+                {searchFilters?.query ||
+                hasActiveFiltersOrQuery ||
+                (storeRepositories.length > 0 && selectedCategory === 'all')
+                  ? t('repositoryList.no-matching-repositories-hint')
+                  : selectedCategory === 'all'
+                    ? t('repositoryList.click-sync-to-load-your-starred-repositories')
+                    : t('repositoryList.switch-to-another-category-or-sync-to-load-more')}
+              </p>
+            )}
+            {showSearchClearAction && (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={clearAllFilters}
+                className="mt-3"
+              >
+                <X className="size-3.5" />
+                {hasActiveFiltersOrQuery && !searchFilters?.query
+                  ? t('repositoryList.clear-search-and-filters')
+                  : t('repositoryList.clear-search')}
+              </Button>
+            )}
           </div>
         )}
         {batchStarDialog}
@@ -860,8 +941,9 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   }
 
   return (
-    <div className={`${isMobile ? 'space-y-3' : 'mt-3 space-y-3'}${showBulkToolbar ? ' pb-24 sm:pb-20' : ''}${disableCardAnimations ? ' repository-list-syncing' : ''}`}>
-
+    <div
+      className={`${isMobile ? 'space-y-3' : 'mt-3 space-y-3'}${showBulkToolbar ? ' pb-24 sm:pb-20' : ''}${disableCardAnimations ? ' repository-list-syncing' : ''}`}
+    >
       {/* Similar repositories view banner */}
       {similarView?.active && (
         <div className="mb-3">
@@ -894,7 +976,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                 variant="outline"
                 size="icon-sm"
                 onClick={handlePauseResume}
-                className={isMobile ? 'size-9 rounded-sm text-secondary hover:text-foreground' : 'size-control-sm rounded-sm text-secondary hover:text-foreground'}
+                className={
+                  isMobile
+                    ? 'size-9 rounded-sm text-secondary hover:text-foreground'
+                    : 'size-control-sm rounded-sm text-secondary hover:text-foreground'
+                }
                 aria-label={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
                 title={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
               >
@@ -904,7 +990,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                 variant="danger"
                 size="sm"
                 onClick={handleStop}
-                className={isMobile ? 'h-9 rounded-sm px-2.5 text-label-sm' : 'h-control-sm rounded-sm px-2 text-label-sm'}
+                className={
+                  isMobile
+                    ? 'h-9 rounded-sm px-2.5 text-label-sm'
+                    : 'h-control-sm rounded-sm px-2 text-label-sm'
+                }
               >
                 {t('repositoryList.stop')}
               </Button>
@@ -919,9 +1009,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       {/* Repository Grid / List (window-virtualized) */}
       <div
         ref={listContainerRef}
-        className={repositoryViewMode === 'list'
-          ? 'app-repository-list min-h-[200px]'
-          : 'app-repository-grid app-repository-grid--virtual min-h-[200px]'}
+        className={
+          repositoryViewMode === 'list'
+            ? 'app-repository-list min-h-[200px]'
+            : 'app-repository-grid app-repository-grid--virtual min-h-[200px]'
+        }
         onClick={handleClick}
       >
         <div

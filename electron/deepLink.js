@@ -9,13 +9,7 @@ const MAX_BATCH_STAR_CONTENT_LENGTH = 10 * 1024 * 1024;
 // Percent-encoding UTF-8 CJK text can expand each character up to 9 ASCII chars.
 const MAX_RAW_URL_LENGTH = MAX_BATCH_STAR_CONTENT_LENGTH * 9 + 4096;
 
-const ADD_REPO_ACTIONS = new Set([
-  'add-repo',
-  'add',
-  'add-repository',
-  'repo',
-  'star',
-]);
+const ADD_REPO_ACTIONS = new Set(['add-repo', 'add', 'add-repository', 'repo', 'star']);
 
 const BATCH_STAR_ACTIONS = new Set([
   'batch-star',
@@ -26,10 +20,7 @@ const BATCH_STAR_ACTIONS = new Set([
   'import',
 ]);
 
-const ACCEPTED_ACTIONS = new Set([
-  ...ADD_REPO_ACTIONS,
-  ...BATCH_STAR_ACTIONS,
-]);
+const ACCEPTED_ACTIONS = new Set([...ADD_REPO_ACTIONS, ...BATCH_STAR_ACTIONS]);
 
 const REPO_PARAM_KEYS = ['repo', 'url', 'repository'];
 const CONTENT_PARAM_KEYS = ['content', 'text', 'body', 'markdown', 'article'];
@@ -171,9 +162,7 @@ function parseRepoValue(rawValue) {
     repoSegment = segments[1];
   }
 
-  const cleanRepo = repoSegment.endsWith('.git')
-    ? repoSegment.slice(0, -4)
-    : repoSegment;
+  const cleanRepo = repoSegment.endsWith('.git') ? repoSegment.slice(0, -4) : repoSegment;
 
   if (!GITHUB_OWNER_RE.test(owner)) {
     return null;
@@ -232,9 +221,7 @@ function decodeBase64Content(rawContent, isBase64Url) {
     return fail('invalid-content');
   }
 
-  let normalized = isBase64Url
-    ? trimmed.replace(/-/g, '+').replace(/_/g, '/')
-    : trimmed;
+  let normalized = isBase64Url ? trimmed.replace(/-/g, '+').replace(/_/g, '/') : trimmed;
   const remainder = normalized.length % 4;
   if (remainder !== 0) {
     normalized += '='.repeat(4 - remainder);
@@ -437,11 +424,11 @@ function registerProtocolClient({ app, processObj = process, pathModule = path }
   }
   try {
     if (processObj?.defaultApp && Array.isArray(processObj.argv) && processObj.argv.length >= 2) {
-      return Boolean(app.setAsDefaultProtocolClient(
-        DEEP_LINK_SCHEME,
-        processObj.execPath,
-        [pathModule.resolve(processObj.argv[1])],
-      ));
+      return Boolean(
+        app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME, processObj.execPath, [
+          pathModule.resolve(processObj.argv[1]),
+        ]),
+      );
     }
     return Boolean(app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME));
   } catch {

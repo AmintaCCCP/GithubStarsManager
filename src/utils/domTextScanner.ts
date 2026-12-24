@@ -8,7 +8,8 @@ export interface DomBlockSegment {
   hasInlineCode: boolean;
 }
 
-const BLOCK_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, th, td, dt, dd, figcaption, summary';
+const BLOCK_SELECTOR =
+  'p, h1, h2, h3, h4, h5, h6, li, blockquote, th, td, dt, dd, figcaption, summary';
 
 function getBlockType(tagName: string): DomBlockSegment['blockType'] {
   if (/^H[1-6]$/.test(tagName)) return 'heading';
@@ -57,7 +58,15 @@ function extractTextPreservingInlineCode(element: HTMLElement): ExtractedText {
     const el = node as HTMLElement;
     const tag = el.tagName.toLowerCase();
 
-    if (tag === 'pre' || tag === 'img' || tag === 'svg' || tag === 'input' || tag === 'video' || tag === 'iframe' || tag === 'picture') {
+    if (
+      tag === 'pre' ||
+      tag === 'img' ||
+      tag === 'svg' ||
+      tag === 'input' ||
+      tag === 'video' ||
+      tag === 'iframe' ||
+      tag === 'picture'
+    ) {
       return;
     }
 
@@ -103,7 +112,7 @@ function isInsideSkippedElement(element: HTMLElement, root: HTMLElement): boolea
 
 function filterOutermostBlocks(elements: HTMLElement[], container: HTMLElement): HTMLElement[] {
   const elementSet = new Set(elements);
-  return elements.filter(el => {
+  return elements.filter((el) => {
     let parent = el.parentElement;
     while (parent && parent !== container) {
       if (elementSet.has(parent)) return false;
@@ -146,7 +155,11 @@ export function scanDomForTranslation(container: HTMLElement): DomBlockSegment[]
  * opt-out `[data-translate="false"]` and KaTeX/Mermaid subtrees. Returns the
  * created spans for later unwrapping.
  */
-export function wrapTextNodesWithAttr(element: HTMLElement, attr: string, value: string): HTMLElement[] {
+export function wrapTextNodesWithAttr(
+  element: HTMLElement,
+  attr: string,
+  value: string,
+): HTMLElement[] {
   const spans: HTMLElement[] = [];
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const replacements: { textNode: Text; parent: HTMLElement }[] = [];

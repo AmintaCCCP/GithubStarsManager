@@ -1,5 +1,5 @@
 import { getIntlLocale } from '../i18n/format';
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { History, Search, Trash2 } from 'lucide-react';
 import type { Repository } from '../types';
@@ -29,7 +29,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 type DateGroupKey = 'today' | 'yesterday' | 'last-7-days' | 'last-30-days' | 'earlier';
 
-const DATE_GROUP_KEYS: DateGroupKey[] = ['today', 'yesterday', 'last-7-days', 'last-30-days', 'earlier'];
+const DATE_GROUP_KEYS: DateGroupKey[] = [
+  'today',
+  'yesterday',
+  'last-7-days',
+  'last-30-days',
+  'earlier',
+];
 
 const dateGroupKey = (value: string, now: number): DateGroupKey => {
   const time = new Date(value).getTime();
@@ -64,10 +70,13 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
   const user = useAppStore((state) => state.user);
   const accountId = accountIdKey(user);
   const accountLogin = user?.login ?? null;
-  const scope = useMemo(() => ({
-    accountId,
-    accountLogin,
-  }), [accountId, accountLogin]);
+  const scope = useMemo(
+    () => ({
+      accountId,
+      accountLogin,
+    }),
+    [accountId, accountLogin],
+  );
   const t = useT('chat');
   const { toastUndo } = useDialog();
   const [sessions, setSessions] = useState<RepositoryChatSession[]>([]);
@@ -98,7 +107,8 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
   }, [allRepositories]);
 
   const buildFallbackRepository = useCallback((session: RepositoryChatSession): Repository => {
-    const [ownerLogin = 'github', repoName = session.repoFullName] = session.repoFullName.split('/');
+    const [ownerLogin = 'github', repoName = session.repoFullName] =
+      session.repoFullName.split('/');
     return {
       id: session.repoId,
       name: repoName,
@@ -115,7 +125,8 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
       pushed_at: session.updatedAt,
       owner: {
         login: session.repoSnapshot?.ownerLogin ?? ownerLogin,
-        avatar_url: session.repoSnapshot?.ownerAvatarUrl ?? `https://github.com/${ownerLogin}.png?size=64`,
+        avatar_url:
+          session.repoSnapshot?.ownerAvatarUrl ?? `https://github.com/${ownerLogin}.png?size=64`,
       },
     };
   }, []);
@@ -151,7 +162,11 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     const generation = requestIdRef.current;
     setIsLoadingMore(true);
     try {
-      const nextSessions = await repositoryChatStorage.listRecentSessions(scope, PAGE_SIZE + 1, loadedCountRef.current);
+      const nextSessions = await repositoryChatStorage.listRecentSessions(
+        scope,
+        PAGE_SIZE + 1,
+        loadedCountRef.current,
+      );
       if (generation !== requestIdRef.current) return;
       setHasMore(nextSessions.length > PAGE_SIZE);
       setSessions((previous) => [...previous, ...nextSessions.slice(0, PAGE_SIZE)]);
@@ -172,10 +187,13 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     setDateNow(Date.now());
     let timer: ReturnType<typeof setTimeout> | undefined;
     const scheduleMidnightRefresh = () => {
-      timer = setTimeout(() => {
-        setDateNow(Date.now());
-        scheduleMidnightRefresh();
-      }, Math.max(1000, msUntilNextLocalMidnight()));
+      timer = setTimeout(
+        () => {
+          setDateNow(Date.now());
+          scheduleMidnightRefresh();
+        },
+        Math.max(1000, msUntilNextLocalMidnight()),
+      );
     };
     scheduleMidnightRefresh();
     return () => {
@@ -193,59 +211,72 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
   useEffect(() => {
     const node = sentinelRef.current;
     if (!node || !hasMore) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
-    }, { rootMargin: '80px' });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+      },
+      { rootMargin: '80px' },
+    );
     observer.observe(node);
     return () => observer.disconnect();
   }, [hasMore, loadMore]);
 
-  const handleDelete = useCallback(async (session: RepositoryChatSession) => {
-    await softDeleteChatSessionWithGrace(session.id, scope);
-    if (mountedRef.current) {
-      setSessions((previous) => previous.filter((item) => item.id !== session.id));
-    }
-    toastUndo(
-      t('repositoryChatSheet.conversation-deleted'),
-      async () => {
-        try {
-          const restored = await restoreSoftDeletedChatSession(session.id, scope);
-          if (restored && mountedRef.current) {
-            setSessions((previous) => [restored, ...previous.filter((item) => item.id !== restored.id)]
-              .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
+  const handleDelete = useCallback(
+    async (session: RepositoryChatSession) => {
+      await softDeleteChatSessionWithGrace(session.id, scope);
+      if (mountedRef.current) {
+        setSessions((previous) => previous.filter((item) => item.id !== session.id));
+      }
+      toastUndo(
+        t('repositoryChatSheet.conversation-deleted'),
+        async () => {
+          try {
+            const restored = await restoreSoftDeletedChatSession(session.id, scope);
+            if (restored && mountedRef.current) {
+              setSessions((previous) =>
+                [restored, ...previous.filter((item) => item.id !== restored.id)].sort(
+                  (left, right) => right.updatedAt.localeCompare(left.updatedAt),
+                ),
+              );
+            }
+          } catch (error) {
+            console.warn('[repository-chat] failed to restore deleted session', error);
           }
-        } catch (error) {
-          console.warn('[repository-chat] failed to restore deleted session', error);
-        }
-      },
-      {
-        undoLabel: t('repositoryChatSheet.undo'),
-        onDismiss: () => {
-          void permanentlyDeleteSoftDeletedChatSession(session.id, scope);
         },
-      },
-    );
-  }, [scope, t, toastUndo]);
+        {
+          undoLabel: t('repositoryChatSheet.undo'),
+          onDismiss: () => {
+            void permanentlyDeleteSoftDeletedChatSession(session.id, scope);
+          },
+        },
+      );
+    },
+    [scope, t, toastUndo],
+  );
 
   const visibleSessions = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     if (!normalizedQuery) return sessions;
-    return sessions.filter((session) =>
-      session.title.toLocaleLowerCase().includes(normalizedQuery) ||
-      session.repoFullName.toLocaleLowerCase().includes(normalizedQuery),
+    return sessions.filter(
+      (session) =>
+        session.title.toLocaleLowerCase().includes(normalizedQuery) ||
+        session.repoFullName.toLocaleLowerCase().includes(normalizedQuery),
     );
   }, [query, sessions]);
 
-  const formatTime = useCallback((value: string) => {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleString(getIntlLocale(language), {
-      month: 'numeric',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  }, [language]);
+  const formatTime = useCallback(
+    (value: string) => {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleString(getIntlLocale(language), {
+        month: 'numeric',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    },
+    [language],
+  );
 
   const groupedSessions = useMemo(() => {
     const groups = new Map<DateGroupKey, RepositoryChatSession[]>();
@@ -255,12 +286,16 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
       if (group) group.push(session);
       else groups.set(key, [session]);
     });
-    return DATE_GROUP_KEYS
-      .filter((key) => groups.has(key))
-      .map((key) => ({ key, sessions: groups.get(key) as RepositoryChatSession[] }));
+    return DATE_GROUP_KEYS.filter((key) => groups.has(key)).map((key) => ({
+      key,
+      sessions: groups.get(key) as RepositoryChatSession[],
+    }));
   }, [visibleSessions, dateNow]);
 
-  const dateGroupLabel = useCallback((key: DateGroupKey) => t(`globalChatHistorySheet.group-${key}`), [t]);
+  const dateGroupLabel = useCallback(
+    (key: DateGroupKey) => t(`globalChatHistorySheet.group-${key}`),
+    [t],
+  );
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -277,7 +312,11 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
           <SheetTitle className="flex items-center gap-2 text-label-lg font-semibold">
             <History className="size-4 shrink-0 text-tertiary" aria-hidden="true" />
             {t('globalChatHistorySheet.chat-history')}
-            {!isLoading && !loadError && <span className="text-label font-normal text-tertiary tabular-nums">({sessions.length})</span>}
+            {!isLoading && !loadError && (
+              <span className="text-label font-normal text-tertiary tabular-nums">
+                ({sessions.length})
+              </span>
+            )}
           </SheetTitle>
           <SheetDescription>
             {t('globalChatHistorySheet.conversations-across-repositories-select-one-to')}
@@ -285,7 +324,10 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
         </SheetHeader>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" aria-hidden="true" />
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary"
+            aria-hidden="true"
+          />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -295,9 +337,16 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
           />
         </div>
 
-        <section aria-label={t('globalChatHistorySheet.chat-history-list')} className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <section
+          aria-label={t('globalChatHistorySheet.chat-history-list')}
+          className="min-h-0 flex-1 overflow-y-auto pr-1"
+        >
           {isLoading ? (
-            <div className="space-y-1.5 py-2" role="status" aria-label={t('globalChatHistorySheet.loading-history')}>
+            <div
+              className="space-y-1.5 py-2"
+              role="status"
+              aria-label={t('globalChatHistorySheet.loading-history')}
+            >
               {Array.from({ length: 6 }).map((_, index) => (
                 <div key={index} className="flex items-center gap-2.5 px-2 py-2">
                   <div className="size-7 shrink-0 animate-pulse rounded-sm bg-fill-hover" />
@@ -309,88 +358,126 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
               ))}
             </div>
           ) : loadError && visibleSessions.length === 0 ? (
-            <div className="flex min-h-28 flex-col items-center justify-center gap-3 rounded-lg bg-destructive-tint px-4 text-center text-label" role="alert">
+            <div
+              className="flex min-h-28 flex-col items-center justify-center gap-3 rounded-lg bg-destructive-tint px-4 text-center text-label"
+              role="alert"
+            >
               <p className="text-destructive">{loadError}</p>
               <Button type="button" variant="outline" size="sm" onClick={() => void refresh()}>
                 {t('globalChatHistorySheet.retry')}
               </Button>
             </div>
           ) : visibleSessions.length === 0 && sessions.length > 0 && hasMore ? (
-            <div ref={sentinelRef} className="py-3 text-center text-label-sm text-tertiary" role="status">
+            <div
+              ref={sentinelRef}
+              className="py-3 text-center text-label-sm text-tertiary"
+              role="status"
+            >
               {isLoadingMore ? t('globalChatHistorySheet.loading-history') : ''}
             </div>
           ) : visibleSessions.length === 0 ? (
             <div className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-lg bg-sunken px-4 text-center text-label-sm text-tertiary">
               <History className="size-6 stroke-[1.5]" aria-hidden="true" />
-              <p>{sessions.length === 0
-                ? t('globalChatHistorySheet.no-saved-conversations-yet')
-                : t('globalChatHistorySheet.no-matching-conversations-found')}</p>
+              <p>
+                {sessions.length === 0
+                  ? t('globalChatHistorySheet.no-saved-conversations-yet')
+                  : t('globalChatHistorySheet.no-matching-conversations-found')}
+              </p>
             </div>
           ) : (
             <>
               {loadError && (
-                <div className="mb-2 flex items-center justify-between gap-2 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive" role="alert">
+                <div
+                  className="mb-2 flex items-center justify-between gap-2 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive"
+                  role="alert"
+                >
                   <span>{loadError}</span>
-                  <Button type="button" variant="outline" size="sm" className="h-control-sm" onClick={() => void refresh()}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-control-sm"
+                    onClick={() => void refresh()}
+                  >
                     {t('globalChatHistorySheet.retry')}
                   </Button>
                 </div>
               )}
               <ul className="space-y-4">
-              {groupedSessions.map((group) => (
-                <li key={group.key} className="list-none">
-                  <p className="mb-2 px-2 pt-1 text-label-sm font-medium text-tertiary">{dateGroupLabel(group.key)}</p>
-                  <ul className="space-y-1.5">
-                    {group.sessions.map((session) => {
-                      const repository = repositoryById.get(session.repoId);
-                      const isUnstarred = !repository;
-                      const targetRepository = repository ?? buildFallbackRepository(session);
-                      const avatarUrl = session.repoSnapshot?.ownerAvatarUrl
-                        ?? repository?.owner.avatar_url
-                        ?? `https://github.com/${session.repoFullName.split('/')[0]}.png?size=64`;
-                      return (
-                        <li key={session.id} className="flex items-center gap-1.5 rounded-md transition-colors hover:bg-fill-hover">
-                          <button
-                            type="button"
-                            className="motion-press flex h-auto min-h-[56px] min-w-0 flex-1 items-center justify-start gap-2.5 rounded-md px-2.5 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                            onClick={() => onSelectSession(targetRepository, session.id)}
-                            title={t('globalChatHistorySheet.open-conversation-in-v1', { v1: session.repoFullName })}
+                {groupedSessions.map((group) => (
+                  <li key={group.key} className="list-none">
+                    <p className="mb-2 px-2 pt-1 text-label-sm font-medium text-tertiary">
+                      {dateGroupLabel(group.key)}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {group.sessions.map((session) => {
+                        const repository = repositoryById.get(session.repoId);
+                        const isUnstarred = !repository;
+                        const targetRepository = repository ?? buildFallbackRepository(session);
+                        const avatarUrl =
+                          session.repoSnapshot?.ownerAvatarUrl ??
+                          repository?.owner.avatar_url ??
+                          `https://github.com/${session.repoFullName.split('/')[0]}.png?size=64`;
+                        return (
+                          <li
+                            key={session.id}
+                            className="flex items-center gap-1.5 rounded-md transition-colors hover:bg-fill-hover"
                           >
-                            <Avatar
-                              src={avatarUrl}
-                              alt=""
-                              fallbackName={session.repoFullName.split('/')[0] || session.repoFullName}
-                              className="size-7 rounded-sm shadow-elev-0"
-                            />
-                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                              <span className="block truncate text-label font-medium text-foreground">{session.title}</span>
-                              <span className="block truncate text-label-sm text-tertiary tabular-nums">{session.repoFullName} · {formatTime(session.updatedAt)}</span>
-                            </span>
-                          </button>
-                          {isUnstarred && (
-                            <span className="inline-flex h-5 shrink-0 items-center rounded-xs bg-fill-hover px-1.5 text-caption text-tertiary">
-                              {t('globalChatHistorySheet.unstarred-repository')}
-                            </span>
-                          )}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            className="mr-1 size-control-sm shrink-0 rounded-sm text-tertiary hover:bg-destructive-tint hover:text-destructive"
-                            onClick={() => void handleDelete(session)}
-                            aria-label={t('globalChatHistorySheet.delete-conversation-v1', { v1: session.title })}
-                          >
-                            <Trash2 className="size-3.5" aria-hidden="true" />
-                          </Button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </li>
-              ))}
+                            <button
+                              type="button"
+                              className="motion-press flex h-auto min-h-[56px] min-w-0 flex-1 items-center justify-start gap-2.5 rounded-md px-2.5 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                              onClick={() => onSelectSession(targetRepository, session.id)}
+                              title={t('globalChatHistorySheet.open-conversation-in-v1', {
+                                v1: session.repoFullName,
+                              })}
+                            >
+                              <Avatar
+                                src={avatarUrl}
+                                alt=""
+                                fallbackName={
+                                  session.repoFullName.split('/')[0] || session.repoFullName
+                                }
+                                className="size-7 rounded-sm shadow-elev-0"
+                              />
+                              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <span className="block truncate text-label font-medium text-foreground">
+                                  {session.title}
+                                </span>
+                                <span className="block truncate text-label-sm text-tertiary tabular-nums">
+                                  {session.repoFullName} · {formatTime(session.updatedAt)}
+                                </span>
+                              </span>
+                            </button>
+                            {isUnstarred && (
+                              <span className="inline-flex h-5 shrink-0 items-center rounded-xs bg-fill-hover px-1.5 text-caption text-tertiary">
+                                {t('globalChatHistorySheet.unstarred-repository')}
+                              </span>
+                            )}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="mr-1 size-control-sm shrink-0 rounded-sm text-tertiary hover:bg-destructive-tint hover:text-destructive"
+                              onClick={() => void handleDelete(session)}
+                              aria-label={t('globalChatHistorySheet.delete-conversation-v1', {
+                                v1: session.title,
+                              })}
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </li>
+                ))}
               </ul>
               {hasMore && (
-                <div ref={sentinelRef} className="py-3 text-center text-label-sm text-tertiary" role="status">
+                <div
+                  ref={sentinelRef}
+                  className="py-3 text-center text-label-sm text-tertiary"
+                  role="status"
+                >
                   {isLoadingMore ? t('globalChatHistorySheet.loading-history') : ''}
                 </div>
               )}

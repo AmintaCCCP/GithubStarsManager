@@ -12,7 +12,18 @@ import { fileURLToPath } from 'node:url';
 import { sanitizeError, sanitizeForLog } from '../../src/services/logSanitizer.js';
 
 const VECTORS = JSON.parse(
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tests', 'fixtures', 'sanitization-vectors.json'), 'utf8'),
+  readFileSync(
+    join(
+      dirname(fileURLToPath(import.meta.url)),
+      '..',
+      '..',
+      '..',
+      'tests',
+      'fixtures',
+      'sanitization-vectors.json',
+    ),
+    'utf8',
+  ),
 ) as {
   strings: { name: string; input: string; expected: string }[];
   objects: { name: string; input: unknown; expected: unknown }[];

@@ -22,7 +22,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 let mockStoreState = {
-  currentView: 'releases' as 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription',
+  currentView: 'releases' as
+    'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription',
   language: 'en' as const,
   customCategories: [] as unknown[],
   setCurrentView: mocks.setCurrentView,
@@ -32,9 +33,9 @@ let mockStoreState = {
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: Object.assign(
-    vi.fn((selector?: (state: typeof mockStoreState) => unknown) => (
-      selector ? selector(mockStoreState) : mockStoreState
-    )),
+    vi.fn((selector?: (state: typeof mockStoreState) => unknown) =>
+      selector ? selector(mockStoreState) : mockStoreState,
+    ),
     {
       getState: () => mockStoreState,
     },
@@ -156,14 +157,16 @@ describe('BackgroundAIAnalysisIndicator', () => {
         syncOnComplete: false,
         allCategories: [],
         githubToken: 'token-1',
-        aiConfigs: [{
-          id: 'cfg-1',
-          name: 'OpenAI',
-          baseUrl: 'https://api.example.com/v1',
-          apiKey: 'secret',
-          model: 'gpt-4o-mini',
-          isActive: true,
-        }],
+        aiConfigs: [
+          {
+            id: 'cfg-1',
+            name: 'OpenAI',
+            baseUrl: 'https://api.example.com/v1',
+            apiKey: 'secret',
+            model: 'gpt-4o-mini',
+            isActive: true,
+          },
+        ],
         activeAIConfig: 'cfg-1',
         language: 'en',
         updateRepository: vi.fn(),
@@ -176,7 +179,9 @@ describe('BackgroundAIAnalysisIndicator', () => {
     });
 
     await waitFor(() => {
-      expect(document.querySelector('[data-overlay-item="ai-analysis-repositories"]')).not.toBeNull();
+      expect(
+        document.querySelector('[data-overlay-item="ai-analysis-repositories"]'),
+      ).not.toBeNull();
     });
 
     act(() => {
@@ -198,7 +203,9 @@ describe('BackgroundAIAnalysisIndicator', () => {
     const resumeButton = screen.getByRole('button', { name: /Resume|继续/ });
     expect(resumeButton).toBeInTheDocument();
 
-    const card = document.querySelector('[data-overlay-item="ai-analysis-repositories"]') as HTMLElement;
+    const card = document.querySelector(
+      '[data-overlay-item="ai-analysis-repositories"]',
+    ) as HTMLElement;
     expect(card.className).toContain('w-96');
     expect(card.className).toContain('max-w-full');
     expect(card.className).not.toContain('w-80');
@@ -258,9 +265,12 @@ describe('BackgroundAIAnalysisIndicator', () => {
   it('hides a paused discovery job on its origin view', async () => {
     let finishAnalysis: (() => void) | undefined;
     mocks.prefetchReadmes.mockResolvedValue(new Map());
-    mocks.analyzeRepositories.mockImplementation(() => new Promise<void>((resolve) => {
-      finishAnalysis = resolve;
-    }));
+    mocks.analyzeRepositories.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishAnalysis = resolve;
+        }),
+    );
 
     mockStoreState.currentView = 'releases';
     const { rerender } = render(
@@ -273,25 +283,29 @@ describe('BackgroundAIAnalysisIndicator', () => {
     act(() => {
       jobPromise = aiAnalysisJobController.runDiscoveryJob({
         githubToken: 'token-1',
-        aiConfigs: [{
-          id: 'cfg-1',
-          name: 'OpenAI',
-          baseUrl: 'https://api.example.com/v1',
-          apiKey: 'secret',
-          model: 'gpt-4o-mini',
-          isActive: true,
-        }],
+        aiConfigs: [
+          {
+            id: 'cfg-1',
+            name: 'OpenAI',
+            baseUrl: 'https://api.example.com/v1',
+            apiKey: 'secret',
+            model: 'gpt-4o-mini',
+            isActive: true,
+          },
+        ],
         activeAIConfig: 'cfg-1',
         language: 'en',
         selectedDiscoveryChannel: 'trending',
         discoveryPlatform: 'All',
         discoveryRepos: {
-          trending: [{
-            ...sampleRepo(1, 'facebook/react'),
-            rank: 1,
-            channel: 'trending',
-            platform: 'All',
-          }],
+          trending: [
+            {
+              ...sampleRepo(1, 'facebook/react'),
+              rank: 1,
+              channel: 'trending',
+              platform: 'All',
+            },
+          ],
         },
         updateDiscoveryRepo: vi.fn(),
         setAnalysisProgress: vi.fn(),
@@ -300,7 +314,9 @@ describe('BackgroundAIAnalysisIndicator', () => {
       });
     });
 
-    await waitFor(() => expect(document.querySelector('[data-overlay-item="ai-analysis-discovery"]')).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('[data-overlay-item="ai-analysis-discovery"]')).not.toBeNull(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(mocks.pause).toHaveBeenCalledTimes(1);
 
@@ -322,9 +338,10 @@ describe('BackgroundAIAnalysisIndicator', () => {
     let releaseGist!: () => void;
     mocks.confirm.mockResolvedValue(true);
     mocks.analyzeGist.mockImplementation(
-      () => new Promise<string>((resolve) => {
-        releaseGist = () => resolve('Summary');
-      }),
+      () =>
+        new Promise<string>((resolve) => {
+          releaseGist = () => resolve('Summary');
+        }),
     );
     mocks.getGistForAnalysis.mockResolvedValue({
       id: 'gist-1',
@@ -335,7 +352,9 @@ describe('BackgroundAIAnalysisIndicator', () => {
       updated_at: '2026-01-01T00:00:00Z',
       comments: 0,
       owner: { login: 'u', avatar_url: '' },
-      files: { 'a.ts': { filename: 'a.ts', type: 'text/plain', language: 'TS', size: 10, content: 'x' } },
+      files: {
+        'a.ts': { filename: 'a.ts', type: 'text/plain', language: 'TS', size: 10, content: 'x' },
+      },
     });
 
     mockStoreState.currentView = 'repositories';
@@ -349,27 +368,39 @@ describe('BackgroundAIAnalysisIndicator', () => {
     act(() => {
       gistsJobPromise = aiAnalysisJobController.runGistsJob({
         githubToken: 'token-1',
-        aiConfigs: [{
-          id: 'cfg-1',
-          name: 'OpenAI',
-          baseUrl: 'https://api.example.com/v1',
-          apiKey: 'secret',
-          model: 'gpt-4o-mini',
-          isActive: true,
-        }],
+        aiConfigs: [
+          {
+            id: 'cfg-1',
+            name: 'OpenAI',
+            baseUrl: 'https://api.example.com/v1',
+            apiKey: 'secret',
+            model: 'gpt-4o-mini',
+            isActive: true,
+          },
+        ],
         activeAIConfig: 'cfg-1',
         language: 'en',
-        gists: [{
-          id: 'gist-1',
-          description: 'My Gist',
-          public: true,
-          html_url: 'https://gist.github.com/u/gist-1',
-          created_at: '2026-01-01T00:00:00Z',
-          updated_at: '2026-01-01T00:00:00Z',
-          comments: 0,
-          owner: { login: 'u', avatar_url: '' },
-          files: { 'a.ts': { filename: 'a.ts', type: 'text/plain', language: 'TS', size: 10, content: 'x' } },
-        }],
+        gists: [
+          {
+            id: 'gist-1',
+            description: 'My Gist',
+            public: true,
+            html_url: 'https://gist.github.com/u/gist-1',
+            created_at: '2026-01-01T00:00:00Z',
+            updated_at: '2026-01-01T00:00:00Z',
+            comments: 0,
+            owner: { login: 'u', avatar_url: '' },
+            files: {
+              'a.ts': {
+                filename: 'a.ts',
+                type: 'text/plain',
+                language: 'TS',
+                size: 10,
+                content: 'x',
+              },
+            },
+          },
+        ],
         updateGist: vi.fn(),
         setAnalyzingGist: vi.fn(),
         toast: mocks.toast,
@@ -378,7 +409,9 @@ describe('BackgroundAIAnalysisIndicator', () => {
       });
     });
 
-    await waitFor(() => expect(document.querySelector('[data-overlay-item="ai-analysis-gists"]')).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('[data-overlay-item="ai-analysis-gists"]')).not.toBeNull(),
+    );
     expect(screen.getByRole('button', { name: /Return to/ })).toBeTruthy();
 
     mockStoreState.currentView = 'gists';

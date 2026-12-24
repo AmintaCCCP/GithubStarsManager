@@ -36,7 +36,9 @@ const createMockResponse = (init: RequestInit, options: MockFetchOptions) => {
     if (options.hangBody) {
       // 模拟真实 fetch 行为：读取 body 期间 signal 中止会以 AbortError 拒绝
       return new Promise((_, reject) => {
-        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {
+          once: true,
+        });
       });
     }
     return Promise.resolve(options.msBody ?? options.rawBody ?? []);
@@ -44,7 +46,9 @@ const createMockResponse = (init: RequestInit, options: MockFetchOptions) => {
   return { ok, status: options.status ?? 200, json } as unknown as Response;
 };
 
-const installFetch = (options: MockFetchOptions | ((url: string, init: RequestInit) => MockFetchOptions)) => {
+const installFetch = (
+  options: MockFetchOptions | ((url: string, init: RequestInit) => MockFetchOptions),
+) => {
   const fetchMock = vi.fn(async (_url: string | URL, init: RequestInit = {}) => {
     const resolved = typeof options === 'function' ? options(String(_url), init) : options;
     return createMockResponse(init, resolved);
@@ -123,8 +127,12 @@ describe('translateService', () => {
     });
     // 每次请求返回与该请求条数相同的译文
     fetchMock.mockImplementation(async (_url: string | URL, init: RequestInit = {}) => {
-      const count = String(init.body).split('&').filter((p) => p.startsWith('q=')).length;
-      return createMockResponse(init, { rawBody: Array.from({ length: count }, () => ['translated', 'en']) });
+      const count = String(init.body)
+        .split('&')
+        .filter((p) => p.startsWith('q=')).length;
+      return createMockResponse(init, {
+        rawBody: Array.from({ length: count }, () => ['translated', 'en']),
+      });
     });
 
     const results = await translateBatch(texts, 'zh', 'en');
@@ -204,7 +212,7 @@ describe('translateService', () => {
     controller.abort();
 
     await expect(
-      translateText({ text: 'Hello', to: 'zh', from: 'en', signal: controller.signal })
+      translateText({ text: 'Hello', to: 'zh', from: 'en', signal: controller.signal }),
     ).rejects.toMatchObject({ name: 'AbortError' });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);

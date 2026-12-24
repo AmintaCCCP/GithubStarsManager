@@ -81,7 +81,11 @@ function getFsPromises(fsImpl) {
  * immediately and closes the file handle. Falls back to `promises.readFile`
  * when an injected `fsImpl` does not provide `promises.open`.
  */
-async function readLinesReverse(filePath, onLine, { fsImpl = fs, chunkSize = DEFAULT_TAIL_CHUNK_BYTES } = {}) {
+async function readLinesReverse(
+  filePath,
+  onLine,
+  { fsImpl = fs, chunkSize = DEFAULT_TAIL_CHUNK_BYTES } = {},
+) {
   const fsp = getFsPromises(fsImpl);
   if (typeof fsp.open !== 'function') {
     let content;
@@ -111,9 +115,10 @@ async function readLinesReverse(filePath, onLine, { fsImpl = fs, chunkSize = DEF
     let position = st.size;
     if (!Number.isFinite(position) || position <= 0) return;
 
-    const effectiveChunk = Number.isFinite(chunkSize) && chunkSize > 0
-      ? Math.max(1, Math.trunc(chunkSize))
-      : DEFAULT_TAIL_CHUNK_BYTES;
+    const effectiveChunk =
+      Number.isFinite(chunkSize) && chunkSize > 0
+        ? Math.max(1, Math.trunc(chunkSize))
+        : DEFAULT_TAIL_CHUNK_BYTES;
     const readBuf = Buffer.allocUnsafe(effectiveChunk);
     let carry = Buffer.alloc(0);
 
@@ -123,7 +128,12 @@ async function readLinesReverse(filePath, onLine, { fsImpl = fs, chunkSize = DEF
 
       let totalRead = 0;
       while (totalRead < readLen) {
-        const { bytesRead } = await fh.read(readBuf, totalRead, readLen - totalRead, position + totalRead);
+        const { bytesRead } = await fh.read(
+          readBuf,
+          totalRead,
+          readLen - totalRead,
+          position + totalRead,
+        );
         if (bytesRead <= 0) break;
         totalRead += bytesRead;
       }
@@ -134,7 +144,7 @@ async function readLinesReverse(filePath, onLine, { fsImpl = fs, chunkSize = DEF
 
       let lineEnd = combined.length;
       while (lineEnd > 0) {
-        const nlIndex = combined.lastIndexOf(0x0A, lineEnd - 1);
+        const nlIndex = combined.lastIndexOf(0x0a, lineEnd - 1);
         if (nlIndex === -1) break;
         if (nlIndex + 1 < lineEnd) {
           const line = combined.toString('utf8', nlIndex + 1, lineEnd);
@@ -154,7 +164,9 @@ async function readLinesReverse(filePath, onLine, { fsImpl = fs, chunkSize = DEF
   } finally {
     try {
       await fh.close();
-    } catch { /* ignore close failure */ }
+    } catch {
+      /* ignore close failure */
+    }
   }
 }
 
@@ -210,11 +222,19 @@ function createDiagLogger({
         const match = FILENAME_RE.exec(name);
         if (!match) continue;
         if (match[1] < cutoffDay) {
-          try { await fsp.rm(path.join(logsDir, name), { force: true }); } catch { /* keep going */ }
+          try {
+            await fsp.rm(path.join(logsDir, name), { force: true });
+          } catch {
+            /* keep going */
+          }
           continue;
         }
         let size = 0;
-        try { size = (await fsp.stat(path.join(logsDir, name))).size; } catch { size = 0; }
+        try {
+          size = (await fsp.stat(path.join(logsDir, name))).size;
+        } catch {
+          size = 0;
+        }
         files.push({ name, day: match[1], size });
       }
       let total = files.reduce((sum, f) => sum + f.size, 0);
@@ -338,34 +358,47 @@ function createDiagLogger({
 
   /** Normalize + sanitize one raw entry into its journal shape. */
   function normalizeEntry(raw, defaultSource) {
-    const entrySource = raw && (raw.source === 'frontend' || raw.source === 'plugins') ? raw.source : defaultSource;
+    const entrySource =
+      raw && (raw.source === 'frontend' || raw.source === 'plugins') ? raw.source : defaultSource;
     const level = raw && LEVELS.has(raw.level) ? raw.level : 'info';
     const entry = {
       id: typeof raw?.id === 'string' && raw.id ? raw.id.slice(0, 64) : newId(),
-      timestamp: typeof raw?.timestamp === 'string' && raw.timestamp ? raw.timestamp : now().toISOString(),
+      timestamp:
+        typeof raw?.timestamp === 'string' && raw.timestamp ? raw.timestamp : now().toISOString(),
       level,
       source: entrySource,
-      module: truncateString(typeof raw?.module === 'string' && raw.module ? raw.module : 'electron.unknown', MODULE_MAX_LENGTH),
-      message: truncateString(typeof raw?.message === 'string' ? raw.message : String(raw?.message ?? ''), MESSAGE_MAX_LENGTH),
+      module: truncateString(
+        typeof raw?.module === 'string' && raw.module ? raw.module : 'electron.unknown',
+        MODULE_MAX_LENGTH,
+      ),
+      message: truncateString(
+        typeof raw?.message === 'string' ? raw.message : String(raw?.message ?? ''),
+        MESSAGE_MAX_LENGTH,
+      ),
       sessionId,
     };
     const message = sanitizer.sanitizeForLog(entry.message);
-    entry.message = typeof message === 'string' ? truncateString(message, MESSAGE_MAX_LENGTH) : entry.message;
+    entry.message =
+      typeof message === 'string' ? truncateString(message, MESSAGE_MAX_LENGTH) : entry.message;
     if (raw && raw.data !== undefined && raw.data !== null) {
       const data = sanitizeData(raw.data);
       if (data !== undefined) entry.data = data;
     }
     const repeatCount = Number(raw?.repeatCount);
-    if (Number.isFinite(repeatCount) && repeatCount > 1) entry.repeatCount = Math.min(Math.trunc(repeatCount), 10_000);
+    if (Number.isFinite(repeatCount) && repeatCount > 1)
+      entry.repeatCount = Math.min(Math.trunc(repeatCount), 10_000);
     return entry;
   }
 
   function createSaturationMarker(budget) {
-    return normalizeEntry({
-      level: 'warn',
-      module: 'electron.diagLogger',
-      message: `Daily diagnostics budget reached (${Math.round(budget / 1024 / 1024)}MB); further entries buffer in memory until tomorrow`,
-    }, source);
+    return normalizeEntry(
+      {
+        level: 'warn',
+        module: 'electron.diagLogger',
+        message: `Daily diagnostics budget reached (${Math.round(budget / 1024 / 1024)}MB); further entries buffer in memory until tomorrow`,
+      },
+      source,
+    );
   }
 
   async function flushPreparedBatchAsync(filePath, linesToWrite, diskEntries, overflowEntries) {
@@ -503,12 +536,14 @@ function createDiagLogger({
   function scheduleDrain() {
     if (drainScheduled) return;
     drainScheduled = true;
-    writeChain = writeChain.then(() => {
-      drainScheduled = false;
-      return drainQueueAsync();
-    }).catch(() => {
-      drainScheduled = false;
-    });
+    writeChain = writeChain
+      .then(() => {
+        drainScheduled = false;
+        return drainQueueAsync();
+      })
+      .catch(() => {
+        drainScheduled = false;
+      });
   }
 
   async function waitForWrites() {
@@ -618,20 +653,24 @@ function createDiagLogger({
     for (let i = 0; i < maxFiles && diskEntries.length < wanted; i++) {
       const day = isoDay(new Date(baseTime - i * 86_400_000));
       const filePath = filePathFor(day);
-      await readLinesReverse(filePath, (line) => {
-        try {
-          const entry = JSON.parse(line);
-          if (entry && typeof entry === 'object' && typeof entry.timestamp === 'string') {
-            if (entryMatchesFilters(entry, { since, level, sources })) {
-              diskEntries.push(entry);
-              if (diskEntries.length >= wanted) return false;
+      await readLinesReverse(
+        filePath,
+        (line) => {
+          try {
+            const entry = JSON.parse(line);
+            if (entry && typeof entry === 'object' && typeof entry.timestamp === 'string') {
+              if (entryMatchesFilters(entry, { since, level, sources })) {
+                diskEntries.push(entry);
+                if (diskEntries.length >= wanted) return false;
+              }
             }
+          } catch {
+            // A torn/partial trailing line is expected after crashes; skip it.
           }
-        } catch {
-          // A torn/partial trailing line is expected after crashes; skip it.
-        }
-        return true;
-      }, { fsImpl, chunkSize: tailChunkBytes });
+          return true;
+        },
+        { fsImpl, chunkSize: tailChunkBytes },
+      );
     }
     // Newest-first collection → reverse to chronological so equal
     // timestamps keep their original order under the stable sort below.
@@ -679,4 +718,10 @@ function createDiagLogger({
   return { record, ingestRenderer, readTail, flush, flushSync, stats, sessionId };
 }
 
-module.exports = { createDiagLogger, readLinesReverse, REPEAT_WINDOW_MS, MAX_INGEST_BATCH, DEFAULT_TAIL_CHUNK_BYTES };
+module.exports = {
+  createDiagLogger,
+  readLinesReverse,
+  REPEAT_WINDOW_MS,
+  MAX_INGEST_BATCH,
+  DEFAULT_TAIL_CHUNK_BYTES,
+};

@@ -34,31 +34,49 @@ describe('repositoryChatCache', () => {
 
     await expect(repositoryChatCache.getTree('owner/repo', 'sha-a')).resolves.toEqual(tree);
     await expect(repositoryChatCache.getTree('owner/repo', 'sha-b')).resolves.toBeNull();
-    await expect(repositoryChatCache.getFile('owner/repo', 'sha-a', 'README.md')).resolves.toMatchObject({ content: '# Read me' });
-    await expect(repositoryChatCache.getFile('owner/repo', 'sha-b', 'README.md')).resolves.toBeNull();
+    await expect(
+      repositoryChatCache.getFile('owner/repo', 'sha-a', 'README.md'),
+    ).resolves.toMatchObject({ content: '# Read me' });
+    await expect(
+      repositoryChatCache.getFile('owner/repo', 'sha-b', 'README.md'),
+    ).resolves.toBeNull();
   });
 
   it('evicts the least recently accessed records first', async () => {
     const { selectCacheEvictions } = await import('./repositoryChatCache');
-    const evicted = selectCacheEvictions([
-      { key: 'newest', size: 40, accessedAt: 3 },
-      { key: 'oldest', size: 40, accessedAt: 1 },
-      { key: 'middle', size: 40, accessedAt: 2 },
-    ], 100);
+    const evicted = selectCacheEvictions(
+      [
+        { key: 'newest', size: 40, accessedAt: 3 },
+        { key: 'oldest', size: 40, accessedAt: 1 },
+        { key: 'middle', size: 40, accessedAt: 2 },
+      ],
+      100,
+    );
 
     expect(evicted).toEqual(['oldest']);
   });
 
   it('persists metadata and keeps the combined cache stores under the eviction limit', async () => {
     const { repositoryChatCache, enforceCacheLimit } = await import('./repositoryChatCache');
-    await repositoryChatCache.putFile('owner/repo', 'sha-a', file('docs/large-old.md', 'a'.repeat(2_000)));
+    await repositoryChatCache.putFile(
+      'owner/repo',
+      'sha-a',
+      file('docs/large-old.md', 'a'.repeat(2_000)),
+    );
     await new Promise((resolve) => setTimeout(resolve, 2));
     await repositoryChatCache.putTree('owner/repo', 'sha-a', {
       ...tree,
-      entries: Array.from({ length: 40 }, (_, index) => ({ path: `src/file-${index}.ts`, type: 'blob' as const })),
+      entries: Array.from({ length: 40 }, (_, index) => ({
+        path: `src/file-${index}.ts`,
+        type: 'blob' as const,
+      })),
     });
     await new Promise((resolve) => setTimeout(resolve, 2));
-    await repositoryChatCache.putFile('owner/repo', 'sha-a', file('docs/large-new.md', 'b'.repeat(2_000)));
+    await repositoryChatCache.putFile(
+      'owner/repo',
+      'sha-a',
+      file('docs/large-new.md', 'b'.repeat(2_000)),
+    );
 
     await enforceCacheLimit(2_500);
 
@@ -75,7 +93,9 @@ describe('repositoryChatCache', () => {
     db.close();
 
     expect(records.reduce((total, record) => total + record.size, 0)).toBeLessThanOrEqual(2_500);
-    await expect(repositoryChatCache.getFile('owner/repo', 'sha-a', 'docs/large-new.md')).resolves.toMatchObject({ content: 'b'.repeat(2_000) });
+    await expect(
+      repositoryChatCache.getFile('owner/repo', 'sha-a', 'docs/large-new.md'),
+    ).resolves.toMatchObject({ content: 'b'.repeat(2_000) });
   });
 
   it('is a silent no-op when IndexedDB is unavailable', async () => {

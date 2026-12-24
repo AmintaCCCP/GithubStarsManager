@@ -58,12 +58,14 @@ const releaseRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function configureDb(options: {
-  repos?: Record<string, unknown>[];
-  releases?: Record<string, unknown>[];
-  vectorEnabled?: boolean;
-  embeddingConfig?: Record<string, unknown>;
-} = {}) {
+function configureDb(
+  options: {
+    repos?: Record<string, unknown>[];
+    releases?: Record<string, unknown>[];
+    vectorEnabled?: boolean;
+    embeddingConfig?: Record<string, unknown>;
+  } = {},
+) {
   const repos = options.repos ?? [repoRow()];
   const releases = options.releases ?? [];
   const vectorConfig = {
@@ -114,7 +116,7 @@ function configureDb(options: {
           }
           if (sql.includes('WHERE full_name = ?')) {
             return repos.find(
-              (repo) => String(repo.full_name).toLowerCase() === String(value).toLowerCase()
+              (repo) => String(repo.full_name).toLowerCase() === String(value).toLowerCase(),
             );
           }
           return undefined;
@@ -149,7 +151,7 @@ describe('MCP provider discovery', () => {
     expect(result.foundCount).toBe(2);
     expect(result.notFoundCount).toBe(1);
     expect(() => provider.getRepositories(Array.from({ length: 51 }, () => 'acme/alpha'))).toThrow(
-      'A maximum of 50 repositories may be requested'
+      'A maximum of 50 repositories may be requested',
     );
   });
 
@@ -162,11 +164,14 @@ describe('MCP provider discovery', () => {
   });
 
   it('uses the requested topK unchanged when vector filters are absent', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
-      .mockResolvedValueOnce(jsonResponse({
-        matches: [{ id: '1', score: 0.9 }],
-      }));
+      .mockResolvedValueOnce(
+        jsonResponse({
+          matches: [{ id: '1', score: 0.9 }],
+        }),
+      );
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await provider.vectorSearch('retrieval', { topK: 2, threshold: 0.4 });
@@ -184,14 +189,17 @@ describe('MCP provider discovery', () => {
         repoRow({ id: 2, name: 'python-one', full_name: 'acme/python-one', language: 'Python' }),
       ],
     });
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
-      .mockResolvedValueOnce(jsonResponse({
-        matches: [
-          { id: '1', score: 0.9 },
-          { id: '2', score: 0.8 },
-        ],
-      }));
+      .mockResolvedValueOnce(
+        jsonResponse({
+          matches: [
+            { id: '1', score: 0.9 },
+            { id: '2', score: 0.8 },
+          ],
+        }),
+      );
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await provider.vectorSearch('retrieval', {
@@ -224,19 +232,25 @@ describe('MCP provider discovery', () => {
         repoRow({ id: 3, name: 'alpha', full_name: 'acme/alpha-two' }),
       ],
     });
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
-      .mockResolvedValueOnce(jsonResponse({
-        matches: [
-          { id: '1', score: 1.0 },
-          { id: '2', score: 0.8 },
-          { id: '2', score: 0.8 },
-          { id: '3', score: 0.8 },
-        ],
-      }));
+      .mockResolvedValueOnce(
+        jsonResponse({
+          matches: [
+            { id: '1', score: 1.0 },
+            { id: '2', score: 0.8 },
+            { id: '2', score: 0.8 },
+            { id: '3', score: 0.8 },
+          ],
+        }),
+      );
     vi.stubGlobal('fetch', fetchMock);
 
-    const result = await provider.findSimilarRepositories('acme/source', { topK: 2, threshold: 0.2 });
+    const result = await provider.findSimilarRepositories('acme/source', {
+      topK: 2,
+      threshold: 0.2,
+    });
     expect(result).toMatchObject({ available: true, sourceExcluded: true });
     if (!('available' in result) || !result.available) {
       throw new Error('Expected available similar repositories result');
@@ -248,7 +262,8 @@ describe('MCP provider discovery', () => {
   });
 
   it('maps worker connection failures to worker_query_failed instead of throwing', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
       .mockRejectedValueOnce(new TypeError('fetch failed'));
     vi.stubGlobal('fetch', fetchMock);
@@ -259,14 +274,16 @@ describe('MCP provider discovery', () => {
   });
 
   it('maps a worker timeout abort to worker_query_failed instead of throwing', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
-      .mockImplementationOnce((_url: unknown, init?: { signal?: AbortSignal }) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () =>
-            reject(new DOMException('This operation was aborted', 'AbortError'))
-          );
-        })
+      .mockImplementationOnce(
+        (_url: unknown, init?: { signal?: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('This operation was aborted', 'AbortError')),
+            );
+          }),
       );
     vi.stubGlobal('fetch', fetchMock);
     vi.useFakeTimers();
@@ -282,7 +299,8 @@ describe('MCP provider discovery', () => {
   });
 
   it('maps a non-JSON worker response to worker_query_failed instead of throwing', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
       .mockResolvedValueOnce(new Response('<html>gateway error</html>', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
@@ -293,7 +311,8 @@ describe('MCP provider discovery', () => {
   });
 
   it('returns the declared unavailable result from findSimilarRepositories when the worker fails', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
       .mockRejectedValueOnce(new TypeError('fetch failed'));
     vi.stubGlobal('fetch', fetchMock);
@@ -304,7 +323,8 @@ describe('MCP provider discovery', () => {
   });
 
   it('rejects a JSON null worker payload instead of throwing or returning empty matches', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
       .mockResolvedValueOnce(new Response('null', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
@@ -314,7 +334,8 @@ describe('MCP provider discovery', () => {
   });
 
   it('rejects a non-array matches field instead of silently returning empty matches', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
       .mockResolvedValueOnce(jsonResponse({ matches: 'not-an-array' }));
     vi.stubGlobal('fetch', fetchMock);
@@ -378,7 +399,7 @@ function insertRepo(db: Database.Database, overrides: Record<string, unknown> = 
       @topics, @ai_summary, @ai_tags, @ai_platforms, @analyzed_at, @analysis_failed,
       @custom_description, @custom_tags, @custom_category, @category_locked,
       @subscribed_to_releases, @license
-    )`
+    )`,
   ).run(row);
 }
 
@@ -394,18 +415,18 @@ function insertRelease(db: Database.Database, overrides: Record<string, unknown>
       id, tag_name, name, published_at, html_url, repo_id, repo_full_name, repo_name, prerelease, draft
     ) VALUES (
       @id, @tag_name, @name, @published_at, @html_url, @repo_id, @repo_full_name, @repo_name, @prerelease, @draft
-    )`
+    )`,
   ).run(row);
 }
 
 function seedVectorConfig(db: Database.Database) {
   db.prepare(
     `INSERT INTO embedding_configs (id, name, api_type, base_url, api_key_encrypted, model, is_active)
-     VALUES ('embedding-1', 'local', 'ollama', 'http://127.0.0.1:11434', '', 'bge-m3', 1)`
+     VALUES ('embedding-1', 'local', 'ollama', 'http://127.0.0.1:11434', '', 'bge-m3', 1)`,
   ).run();
   db.prepare(
     `INSERT INTO vector_search_configs (id, enabled, worker_url, auth_token_encrypted, embedding_config_id)
-     VALUES ('default', 1, 'https://worker.example', 'worker-token', 'embedding-1')`
+     VALUES ('default', 1, 'https://worker.example', 'worker-token', 'embedding-1')`,
   ).run();
 }
 
@@ -447,15 +468,18 @@ describe('MCP provider SQLite query pushdown', () => {
       getDbMock.mockReturnValue(trackedDb);
 
       // 1) Non-empty matches: exactly 1 repositories hydration query, no full-table scan
-      const fetchNonEmpty = vi.fn()
+      const fetchNonEmpty = vi
+        .fn()
         .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
-        .mockResolvedValueOnce(jsonResponse({
-          matches: [
-            { id: '3', score: 0.92 },
-            { id: '7', score: 0.85 },
-            { id: '3', score: 0.80 },
-          ],
-        }));
+        .mockResolvedValueOnce(
+          jsonResponse({
+            matches: [
+              { id: '3', score: 0.92 },
+              { id: '7', score: 0.85 },
+              { id: '3', score: 0.8 },
+            ],
+          }),
+        );
       vi.stubGlobal('fetch', fetchNonEmpty);
       resetQueries();
 
@@ -467,7 +491,8 @@ describe('MCP provider SQLite query pushdown', () => {
       expect(repoQueries[0]).not.toMatch(/ORDER BY stargazers_count DESC LIMIT/i);
 
       // 2) Empty matches (unfiltered): 0 repositories queries
-      const fetchEmpty = vi.fn()
+      const fetchEmpty = vi
+        .fn()
         .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
         .mockResolvedValueOnce(jsonResponse({ matches: [] }));
       vi.stubGlobal('fetch', fetchEmpty);
@@ -478,7 +503,8 @@ describe('MCP provider SQLite query pushdown', () => {
       expect(queries.filter((sql) => sql.includes('FROM repositories'))).toHaveLength(0);
 
       // 3) Empty matches (filtered): 0 repositories queries, preserves filtering metadata
-      const fetchEmptyFiltered = vi.fn()
+      const fetchEmptyFiltered = vi
+        .fn()
         .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
         .mockResolvedValueOnce(jsonResponse({ matches: [] }));
       vi.stubGlobal('fetch', fetchEmptyFiltered);
@@ -541,21 +567,37 @@ describe('MCP provider SQLite query pushdown', () => {
       expect(result.notFound).toEqual(['missing/repo', '9999']);
       expect(result.items.map((item) => item.input)).toEqual(inputs);
       expect(result.items[0]).toMatchObject({ input: '1', status: 'found', repository: { id: 1 } });
-      expect(result.items[1]).toMatchObject({ input: 'acme/repo-2', status: 'found', repository: { id: 2 } });
-      expect(result.items[2]).toMatchObject({ input: 'ACME/REPO-2', status: 'found', repository: { id: 2 } });
+      expect(result.items[1]).toMatchObject({
+        input: 'acme/repo-2',
+        status: 'found',
+        repository: { id: 2 },
+      });
+      expect(result.items[2]).toMatchObject({
+        input: 'ACME/REPO-2',
+        status: 'found',
+        repository: { id: 2 },
+      });
       expect(result.items[3]).toMatchObject({ input: '1', status: 'found', repository: { id: 1 } });
-      expect(result.items[4]).toEqual({ input: 'missing/repo', status: 'not_found', repository: null });
+      expect(result.items[4]).toEqual({
+        input: 'missing/repo',
+        status: 'not_found',
+        repository: null,
+      });
       expect(result.items[5]).toEqual({ input: '9999', status: 'not_found', repository: null });
 
       // All numeric -> 1 query
       resetQueries();
-      const numericOnly = provider.getRepositories(Array.from({ length: 50 }, (_, idx) => String(idx + 1)));
+      const numericOnly = provider.getRepositories(
+        Array.from({ length: 50 }, (_, idx) => String(idx + 1)),
+      );
       expect(queries).toHaveLength(1);
       expect(numericOnly.foundCount).toBe(50);
 
       // All full_name -> 1 query
       resetQueries();
-      const namesOnly = provider.getRepositories(Array.from({ length: 50 }, (_, idx) => `acme/repo-${idx + 1}`));
+      const namesOnly = provider.getRepositories(
+        Array.from({ length: 50 }, (_, idx) => `acme/repo-${idx + 1}`),
+      );
       expect(queries).toHaveLength(1);
       expect(namesOnly.foundCount).toBe(50);
     } finally {
@@ -593,16 +635,18 @@ describe('MCP provider SQLite query pushdown', () => {
       const releaseQueries = queries.filter((sql) => sql.includes('FROM releases'));
       expect(releaseQueries).toHaveLength(1);
 
-      const evidence = (result as {
-        evidence: {
-          latest_release: unknown;
-          health: {
-            release_count: number;
-            latest_stable_version: string | null;
-            latest_prerelease_version: string | null;
+      const evidence = (
+        result as {
+          evidence: {
+            latest_release: unknown;
+            health: {
+              release_count: number;
+              latest_stable_version: string | null;
+              latest_prerelease_version: string | null;
+            };
           };
-        };
-      }).evidence;
+        }
+      ).evidence;
       expect(evidence.latest_release).toEqual({
         id: 102,
         tag_name: 'v2.0.0-beta.1',
@@ -903,7 +947,9 @@ describe('MCP provider SQLite query pushdown', () => {
             const pushed = provider.searchRepos(filters);
             expect(queries).toHaveLength(2);
             expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories/i);
-            expect(queries[1]).toMatch(/ORDER BY .*full_name COLLATE NOCASE ASC LIMIT \? OFFSET \?/i);
+            expect(queries[1]).toMatch(
+              /ORDER BY .*full_name COLLATE NOCASE ASC LIMIT \? OFFSET \?/i,
+            );
 
             const baselineRaw = searchRepositories(allRepos, filters);
             const baseline = {
@@ -1025,10 +1071,10 @@ describe('MCP provider SQLite query pushdown', () => {
 
       // 5) Fractional limit/offset are truncated before SQL binding and match the fallback path
       expect(provider.searchRepos({ limit: 2.9, offset: 1.9 })).toEqual(
-        provider.searchRepos({ limit: 2, offset: 1 })
+        provider.searchRepos({ limit: 2, offset: 1 }),
       );
       expect(provider.searchRepos({ tags: ['vector'], limit: 2.9, offset: 1.9 })).toEqual(
-        provider.searchRepos({ tags: ['vector'], limit: 2, offset: 1 })
+        provider.searchRepos({ tags: ['vector'], limit: 2, offset: 1 }),
       );
     } finally {
       db.close();
@@ -1143,7 +1189,12 @@ describe('MCP provider SQLite query pushdown', () => {
         { query: '中文描述' },
         { query: '中文标签' },
         // Combined query + license + health
-        { query: 'recent apache-2.0', licenses: ['Apache-2.0'], healthRecentActivity: true, healthHasLicense: true },
+        {
+          query: 'recent apache-2.0',
+          licenses: ['Apache-2.0'],
+          healthRecentActivity: true,
+          healthHasLicense: true,
+        },
       ];
 
       for (const filters of sqlFastPathCases) {
@@ -1290,13 +1341,31 @@ describe('MCP provider SQLite query pushdown', () => {
       }
 
       // Specific match assertions proving neither row is masked by accidental ASCII 'i'/'k'
-      expect(provider.searchRepos({ query: 'i\u0307stanbul', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([1]);
-      expect(provider.searchRepos({ query: 'i\u0307zmr', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([2]);
-      expect(provider.searchRepos({ query: '\u0307', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([1, 2]);
-      expect(provider.searchRepos({ query: 'kevn', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([3]);
-      expect(provider.searchRepos({ query: 'kelvn', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([4]);
-      expect(provider.searchRepos({ licenses: ['MIT'], limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([5, 3]);
-      expect(provider.searchRepos({ licenses: ['__NO_LICENSE__'], limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([4, 2]);
+      expect(
+        provider
+          .searchRepos({ query: 'i\u0307stanbul', limit: 10, offset: 0 })
+          .items.map((r) => r.id),
+      ).toEqual([1]);
+      expect(
+        provider.searchRepos({ query: 'i\u0307zmr', limit: 10, offset: 0 }).items.map((r) => r.id),
+      ).toEqual([2]);
+      expect(
+        provider.searchRepos({ query: '\u0307', limit: 10, offset: 0 }).items.map((r) => r.id),
+      ).toEqual([1, 2]);
+      expect(
+        provider.searchRepos({ query: 'kevn', limit: 10, offset: 0 }).items.map((r) => r.id),
+      ).toEqual([3]);
+      expect(
+        provider.searchRepos({ query: 'kelvn', limit: 10, offset: 0 }).items.map((r) => r.id),
+      ).toEqual([4]);
+      expect(
+        provider.searchRepos({ licenses: ['MIT'], limit: 10, offset: 0 }).items.map((r) => r.id),
+      ).toEqual([5, 3]);
+      expect(
+        provider
+          .searchRepos({ licenses: ['__NO_LICENSE__'], limit: 10, offset: 0 })
+          .items.map((r) => r.id),
+      ).toEqual([4, 2]);
 
       // Mixed non-ASCII token + ASCII token matching U+0130 / U+212A via fallback path
       const mixedFallbackCases = [
@@ -1326,7 +1395,7 @@ describe('MCP provider SQLite query pushdown', () => {
 });
 
 async function listenStub(
-  handler: http.RequestListener
+  handler: http.RequestListener,
 ): Promise<{ server: http.Server; port: number }> {
   const server = http.createServer(handler);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -1354,9 +1423,7 @@ describe('MCP provider Gemini key header and error redaction', () => {
       capturedRequests.push({ url: req.url || '', headers: req.headers });
       res.writeHead(400, { 'Content-Type': 'application/json' });
       const message =
-        callCount === 1
-          ? 'Invalid argument'
-          : `Invalid argument echoing ${canaryKey}`;
+        callCount === 1 ? 'Invalid argument' : `Invalid argument echoing ${canaryKey}`;
       res.end(JSON.stringify({ error: { code: 400, message } }));
     });
 
@@ -1411,7 +1478,7 @@ describe('MCP provider Gemini key header and error redaction', () => {
       res.end(
         JSON.stringify({
           error: `Rejected Bearer ${bearerSecret} for https://upstream.example/embed?key=${upstreamSecret}`,
-        })
+        }),
       );
     });
 

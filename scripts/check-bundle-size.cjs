@@ -26,9 +26,13 @@ const largestEntry = legacyEntries
   })
   .sort((left, right) => right.sizeKiB - left.sizeKiB)[0];
 
-console.log(`Bundle budget: ${largestEntry.fileName} = ${largestEntry.sizeKiB.toFixed(2)} KiB (limit ${MAX_BUNDLE_KIB} KiB)`);
+console.log(
+  `Bundle budget: ${largestEntry.fileName} = ${largestEntry.sizeKiB.toFixed(2)} KiB (limit ${MAX_BUNDLE_KIB} KiB)`,
+);
 
 if (largestEntry.sizeKiB > MAX_BUNDLE_KIB) {
-  console.error(`Bundle budget exceeded by ${(largestEntry.sizeKiB - MAX_BUNDLE_KIB).toFixed(2)} KiB.`);
+  console.error(
+    `Bundle budget exceeded by ${(largestEntry.sizeKiB - MAX_BUNDLE_KIB).toFixed(2)} KiB.`,
+  );
   process.exit(1);
 }

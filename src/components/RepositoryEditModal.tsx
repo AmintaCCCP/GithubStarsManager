@@ -1,4 +1,4 @@
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import { Textarea } from './ui/textarea';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
@@ -66,7 +66,13 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
   repository,
   showAISummary = true,
 }) => {
-  const { updateRepository, language, customCategories, hiddenDefaultCategoryIds, defaultCategoryOverrides } = useAppStore(
+  const {
+    updateRepository,
+    language,
+    customCategories,
+    hiddenDefaultCategoryIds,
+    defaultCategoryOverrides,
+  } = useAppStore(
     useShallow((state) => ({
       updateRepository: state.updateRepository,
       language: state.language,
@@ -111,7 +117,13 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
   const initializedRepositoryIdRef = useRef<number | null>(null);
 
   const allCategories = useMemo(
-    () => getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides),
+    () =>
+      getAllCategories(
+        customCategories,
+        language,
+        hiddenDefaultCategoryIds,
+        defaultCategoryOverrides,
+      ),
     [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
   );
 
@@ -159,7 +171,9 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
         effectiveDescription = repo.custom_description;
       } else if (repo.description_display === 'ai' && !repo.analysis_failed) {
         effectiveDescription =
-          repo.ai_summary && repo.ai_summary.trim() !== '' ? repo.ai_summary : (repo.description ?? '');
+          repo.ai_summary && repo.ai_summary.trim() !== ''
+            ? repo.ai_summary
+            : (repo.description ?? '');
       } else if (repo.description_display === 'original') {
         effectiveDescription = repo.description ?? '';
       } else {
@@ -200,7 +214,10 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     initializedRepositoryIdRef.current = repository.id;
 
     const currentCategory = getCurrentCategory(repository);
-    const { effectiveDescription, effectiveTags } = getEffectiveDisplayContent(repository, showAISummary);
+    const { effectiveDescription, effectiveTags } = getEffectiveDisplayContent(
+      repository,
+      showAISummary,
+    );
 
     const aiCat = getAICategory(repository, allCategories);
     const defaultCat = getDefaultCategory(repository, allCategories);
@@ -247,7 +264,14 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
 
     setFormData(initialData);
     initialDataRef.current = JSON.parse(JSON.stringify(initialData));
-  }, [repository, isOpen, showAISummary, allCategories, getEffectiveDisplayContent, getCurrentCategory]);
+  }, [
+    repository,
+    isOpen,
+    showAISummary,
+    allCategories,
+    getEffectiveDisplayContent,
+    getCurrentCategory,
+  ]);
 
   const handleSave = async () => {
     // Initialization maps the legacy "none" value to an empty category, and save validation rejects it.
@@ -325,7 +349,9 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
 
           if (JSON.stringify([...currentTags].sort()) === JSON.stringify([...aiTags].sort())) {
             updatedRepo.custom_tags = cardShowsAiTags ? undefined : currentTags;
-          } else if (JSON.stringify([...currentTags].sort()) === JSON.stringify([...topics].sort())) {
+          } else if (
+            JSON.stringify([...currentTags].sort()) === JSON.stringify([...topics].sort())
+          ) {
             updatedRepo.custom_tags = cardShowsAiTags ? currentTags : undefined;
           } else {
             updatedRepo.custom_tags = currentTags;
@@ -404,7 +430,10 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
 
   const resetDescriptionToAuto = () => {
     if (!repository) return;
-    setFormData((prev) => ({ ...prev, description: getAutoDescription(repository, showAISummary) }));
+    setFormData((prev) => ({
+      ...prev,
+      description: getAutoDescription(repository, showAISummary),
+    }));
     setModes((prev) => ({ ...prev, description: 'auto' }));
     setResetFlags((prev) => ({ ...prev, description: true }));
   };
@@ -430,7 +459,10 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
 
   const resetCategoryToAuto = () => {
     if (!repository) return;
-    const autoCat = getAICategory(repository, allCategories) || getDefaultCategory(repository, allCategories) || '';
+    const autoCat =
+      getAICategory(repository, allCategories) ||
+      getDefaultCategory(repository, allCategories) ||
+      '';
     setFormData((prev) => ({ ...prev, category: autoCat, categoryLocked: false }));
     setModes((prev) => ({ ...prev, category: 'auto' }));
   };
@@ -545,8 +577,12 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
             className="size-9 rounded-sm shadow-elev-0"
           />
           <div className="min-w-0 flex-1">
-            <h4 className="truncate text-label-lg font-medium text-foreground">{repository.name}</h4>
-            <p className="truncate font-mono text-label-sm text-tertiary">{repository.owner.login}</p>
+            <h4 className="truncate text-label-lg font-medium text-foreground">
+              {repository.name}
+            </h4>
+            <p className="truncate font-mono text-label-sm text-tertiary">
+              {repository.owner.login}
+            </p>
           </div>
           {repository.description && (
             <div className="hidden max-w-xs truncate text-label-sm text-secondary sm:block">

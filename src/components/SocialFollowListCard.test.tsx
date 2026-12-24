@@ -65,7 +65,7 @@ const renderCard = (overrides: Partial<SocialFollowListCardProps> = {}) => {
       placeholder={overrides.placeholder ?? '@handle'}
       probeState={probeState}
       labels={overrides.labels ?? defaultLabels}
-    />
+    />,
   );
 
   return { ...utils, onAdd, onRemove, probe: probeState.probe };
@@ -159,7 +159,7 @@ describe('SocialFollowListCard', () => {
         placeholder="@handle"
         probeState={{ probe: vi.fn(), isProbing: false, message: null, probeOk: null }}
         labels={defaultLabels}
-      />
+      />,
     );
     expect(screen.getByText('No followed accounts yet.')).toBeInTheDocument();
   });
@@ -206,7 +206,7 @@ describe('SocialFollowListCard', () => {
         placeholder="@handle"
         probeState={{ probe: vi.fn(), isProbing: true, message: 'Connected OK', probeOk: true }}
         labels={defaultLabels}
-      />
+      />,
     );
 
     expect(screen.getByRole('button', { name: 'Testing...' })).toBeDisabled();
@@ -224,7 +224,7 @@ describe('SocialFollowListCard', () => {
         placeholder="@handle"
         probeState={{ probe: vi.fn(), isProbing: false, message: 'Probe failed', probeOk: false }}
         labels={defaultLabels}
-      />
+      />,
     );
 
     const failStatus = screen.getByRole('status');

@@ -59,7 +59,8 @@ describe('BulkActionToolbar archived unstar guard', () => {
     vi.clearAllMocks();
     mocks.pluginActions = [];
     mocks.useAppStore.mockImplementation((selector: (s: unknown) => unknown) =>
-      selector({ language: 'zh' }));
+      selector({ language: 'zh' }),
+    );
   });
 
   it('disables the Unstar button with archived tooltip and aria-label when allSelectedArchived is true', async () => {
@@ -136,7 +137,8 @@ describe('BulkActionToolbar primary actions and More dropdown', () => {
       },
     ];
     mocks.useAppStore.mockImplementation((selector: (s: unknown) => unknown) =>
-      selector({ language: 'zh' }));
+      selector({ language: 'zh' }),
+    );
   });
 
   it('executes non-destructive primary actions (Categorize, AI Summary) on a single click', async () => {
@@ -206,7 +208,8 @@ describe('BulkActionToolbar inline unstar progress', () => {
     vi.clearAllMocks();
     mocks.pluginActions = [];
     mocks.useAppStore.mockImplementation((selector: (s: unknown) => unknown) =>
-      selector({ language: 'en' }));
+      selector({ language: 'en' }),
+    );
   });
 
   it('renders inline progress bar, current/total label, keep-tab-open hint, and Stop button while unstarring', async () => {
@@ -228,7 +231,9 @@ describe('BulkActionToolbar inline unstar progress', () => {
 
     expect(screen.getByText('Unstarring 1/3')).toBeInTheDocument();
     expect(screen.getByText('33%')).toBeInTheDocument();
-    expect(screen.getByText('Runs in foreground — keep this tab open and awake')).toBeInTheDocument();
+    expect(
+      screen.getByText('Runs in foreground — keep this tab open and awake'),
+    ).toBeInTheDocument();
 
     const progressBar = screen.getByRole('progressbar');
     expect(progressBar).toHaveAttribute('aria-valuenow', '1');
@@ -239,7 +244,9 @@ describe('BulkActionToolbar inline unstar progress', () => {
     expect(screen.getByRole('button', { name: 'Deselect All' })).toBeDisabled();
 
     // Action buttons are hidden while progress bar is active
-    expect(screen.queryByRole('button', { name: 'Unstar selected repositories' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Unstar selected repositories' }),
+    ).not.toBeInTheDocument();
 
     const stopButton = screen.getByRole('button', { name: 'Stop' });
     await user.click(stopButton);

@@ -57,9 +57,8 @@ vi.mock('../../features/settings/hooks/useAIConfigActions', () => ({
   }),
 }));
 
-const t = (key: string, params?: Record<string, unknown>) => (
-  params && 'count' in params ? `${key}:${params.count}` : key
-);
+const t = (key: string, params?: Record<string, unknown>) =>
+  params && 'count' in params ? `${key}:${params.count}` : key;
 
 describe('AIConfigPanel checkbox controls', () => {
   beforeEach(() => {
@@ -102,7 +101,9 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(useAppStore.getState().repositoryChatSettings.enabled).toBe(true);
     });
 
-    const translation = screen.getByRole('checkbox', { name: /aIConfigPanel.auto-translate-repo-descriptions/ });
+    const translation = screen.getByRole('checkbox', {
+      name: /aIConfigPanel.auto-translate-repo-descriptions/,
+    });
     expect(translation).toHaveAttribute('data-state', 'unchecked');
     await user.click(screen.getByText('aIConfigPanel.auto-translate-repo-descriptions'));
     await waitFor(() => {
@@ -128,21 +129,27 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(screen.getByText('aIConfigPanel.cached-items-count:3')).toBeInTheDocument();
     });
 
-    const releaseCheckbox = screen.getByRole('checkbox', { name: 'aIConfigPanel.release-summary-cache' });
+    const releaseCheckbox = screen.getByRole('checkbox', {
+      name: 'aIConfigPanel.release-summary-cache',
+    });
     expect(releaseCheckbox).toHaveAttribute('data-state', 'checked');
     await user.click(releaseCheckbox);
     await waitFor(() => {
       expect(useAppStore.getState().aiCacheSettings.releaseSummary.enabled).toBe(false);
     });
 
-    const discoveryCheckbox = screen.getByRole('checkbox', { name: 'aIConfigPanel.discovery-analysis-cache' });
+    const discoveryCheckbox = screen.getByRole('checkbox', {
+      name: 'aIConfigPanel.discovery-analysis-cache',
+    });
     expect(discoveryCheckbox).toHaveAttribute('data-state', 'checked');
     await user.click(discoveryCheckbox);
     await waitFor(() => {
       expect(useAppStore.getState().aiCacheSettings.discoveryAnalysis.enabled).toBe(false);
     });
 
-    const retentionTriggers = screen.getAllByRole('combobox', { name: 'aIConfigPanel.cache-retention' });
+    const retentionTriggers = screen.getAllByRole('combobox', {
+      name: 'aIConfigPanel.cache-retention',
+    });
     expect(retentionTriggers).toHaveLength(2);
     await user.click(retentionTriggers[0]);
     await user.click(screen.getByRole('option', { name: 'aIConfigPanel.cache-retention-7-days' }));
@@ -171,7 +178,10 @@ describe('AIConfigPanel checkbox controls', () => {
         expect.objectContaining({ type: 'danger', confirmText: 'aIConfigPanel.clear-cache' }),
       );
       expect(cacheStorageMocks.releaseClearAll).toHaveBeenCalledTimes(1);
-      expect(dialogMocks.toast).toHaveBeenCalledWith('aIConfigPanel.release-summary-cache-cleared', 'success');
+      expect(dialogMocks.toast).toHaveBeenCalledWith(
+        'aIConfigPanel.release-summary-cache-cleared',
+        'success',
+      );
     });
 
     await waitFor(() => {
@@ -193,9 +203,12 @@ describe('AIConfigPanel checkbox controls', () => {
 
   it('keeps clear cache buttons enabled when cached counts are zero and disables them only while clearing', async () => {
     let resolveClear!: () => void;
-    cacheStorageMocks.releaseClearAll.mockImplementationOnce(() => new Promise<void>((resolve) => {
-      resolveClear = resolve;
-    }));
+    cacheStorageMocks.releaseClearAll.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveClear = resolve;
+        }),
+    );
     dialogMocks.confirm.mockResolvedValue(true);
 
     const user = userEvent.setup();
@@ -228,7 +241,9 @@ describe('AIConfigPanel checkbox controls', () => {
     });
 
     render(<AIConfigPanel t={t} />);
-    const retentionTriggers = screen.getAllByRole('combobox', { name: 'aIConfigPanel.cache-retention' });
+    const retentionTriggers = screen.getAllByRole('combobox', {
+      name: 'aIConfigPanel.cache-retention',
+    });
     expect(retentionTriggers[0]).toHaveTextContent('aIConfigPanel.cache-retention-7-days');
     expect(retentionTriggers[1]).toHaveTextContent('aIConfigPanel.cache-retention-30-days');
   });
@@ -247,8 +262,14 @@ describe('AIConfigPanel checkbox controls', () => {
     const apiKeyInput = screen.getByLabelText(/aIConfigPanel.api-key/);
     const modelInput = screen.getByLabelText(/aIConfigPanel.model-name/);
 
-    expect(screen.getByText('aIConfigPanel.enter-configuration-name')).toHaveAttribute('role', 'alert');
-    expect(screen.getByText('aIConfigPanel.enter-api-key-required')).toHaveAttribute('role', 'alert');
+    expect(screen.getByText('aIConfigPanel.enter-configuration-name')).toHaveAttribute(
+      'role',
+      'alert',
+    );
+    expect(screen.getByText('aIConfigPanel.enter-api-key-required')).toHaveAttribute(
+      'role',
+      'alert',
+    );
     expect(screen.getByText('aIConfigPanel.enter-model-name')).toHaveAttribute('role', 'alert');
     expect(nameInput).toHaveAttribute('aria-invalid', 'true');
     expect(apiKeyInput).toHaveAttribute('aria-invalid', 'true');

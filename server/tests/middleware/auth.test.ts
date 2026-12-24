@@ -70,7 +70,9 @@ describe('authMiddleware with no API_SECRET (fail closed)', () => {
     await request(app).post('/api/sync/auth').expect(200);
 
     // Read the recorded calls before restoring (restore clears them).
-    const authWarnings = warnSpy.mock.calls.filter((call) => String(call[0]).includes('ALLOW_INSECURE_NO_AUTH'));
+    const authWarnings = warnSpy.mock.calls.filter((call) =>
+      String(call[0]).includes('ALLOW_INSECURE_NO_AUTH'),
+    );
     warnSpy.mockRestore();
     expect(authWarnings).toHaveLength(1);
   });
@@ -101,7 +103,9 @@ describe('authMiddleware with a server-generated secret', () => {
     configState.apiSecretSource = 'generated';
     configState.allowInsecureNoAuth = false;
 
-    const res = await request(createApp()).post('/api/sync/auth').set('Authorization', 'Bearer stale-token');
+    const res = await request(createApp())
+      .post('/api/sync/auth')
+      .set('Authorization', 'Bearer stale-token');
     expect(res.status).toBe(401);
     expect(res.body.code).toBe('UNAUTHORIZED');
     expect(res.body.code).not.toBe('AUTH_NOT_CONFIGURED');
@@ -112,7 +116,9 @@ describe('authMiddleware with a server-generated secret', () => {
     configState.apiSecretSource = 'generated';
     configState.allowInsecureNoAuth = false;
 
-    const res = await request(createApp()).post('/api/sync/auth').set('Authorization', 'Bearer generated-secret');
+    const res = await request(createApp())
+      .post('/api/sync/auth')
+      .set('Authorization', 'Bearer generated-secret');
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
   });
@@ -134,7 +140,9 @@ describe('authMiddleware with an operator-set API_SECRET (Bearer path unchanged)
     configState.apiSecretSource = 'env';
     configState.allowInsecureNoAuth = false;
 
-    const res = await request(createApp()).post('/api/sync/auth').set('Authorization', 'Bearer wrong-token');
+    const res = await request(createApp())
+      .post('/api/sync/auth')
+      .set('Authorization', 'Bearer wrong-token');
     expect(res.status).toBe(401);
     expect(res.body.code).toBe('UNAUTHORIZED');
   });
@@ -144,7 +152,9 @@ describe('authMiddleware with an operator-set API_SECRET (Bearer path unchanged)
     configState.apiSecretSource = 'env';
     configState.allowInsecureNoAuth = false;
 
-    const res = await request(createApp()).post('/api/sync/auth').set('Authorization', 'Basic dGVzdC1zZWNyZXQ=');
+    const res = await request(createApp())
+      .post('/api/sync/auth')
+      .set('Authorization', 'Basic dGVzdC1zZWNyZXQ=');
     expect(res.status).toBe(401);
     expect(res.body.code).toBe('UNAUTHORIZED');
   });
@@ -154,7 +164,9 @@ describe('authMiddleware with an operator-set API_SECRET (Bearer path unchanged)
     configState.apiSecretSource = 'env';
     configState.allowInsecureNoAuth = false;
 
-    const res = await request(createApp()).post('/api/sync/auth').set('Authorization', 'Bearer test-secret');
+    const res = await request(createApp())
+      .post('/api/sync/auth')
+      .set('Authorization', 'Bearer test-secret');
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
   });

@@ -14,10 +14,14 @@ export const buttonVariants = cva(
           'state-overlay bg-destructive text-destructive-foreground focus-visible:ring-destructive/40 disabled:opacity-100 disabled:bg-fill-selected disabled:text-tertiary disabled:shadow-elev-0',
         'danger-solid':
           'state-overlay bg-destructive-solid text-on-destructive focus-visible:ring-destructive/40 disabled:opacity-100 disabled:bg-fill-selected disabled:text-tertiary disabled:shadow-elev-0',
-        danger: 'text-destructive hover:bg-destructive-tint active:bg-destructive-tint focus-visible:ring-destructive/40',
-        outline: 'bg-raised text-foreground shadow-elev-1 hover:bg-fill-hover active:bg-fill-pressed',
-        secondary: 'bg-secondary text-secondary-foreground shadow-elev-0 hover:bg-fill-hover active:bg-fill-pressed',
-        ghost: 'text-foreground hover:bg-fill-hover active:bg-fill-pressed data-[state=open]:bg-fill-hover',
+        danger:
+          'text-destructive hover:bg-destructive-tint active:bg-destructive-tint focus-visible:ring-destructive/40',
+        outline:
+          'bg-raised text-foreground shadow-elev-1 hover:bg-fill-hover active:bg-fill-pressed',
+        secondary:
+          'bg-secondary text-secondary-foreground shadow-elev-0 hover:bg-fill-hover active:bg-fill-pressed',
+        ghost:
+          'text-foreground hover:bg-fill-hover active:bg-fill-pressed data-[state=open]:bg-fill-hover',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

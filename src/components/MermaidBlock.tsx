@@ -75,7 +75,12 @@ const MermaidBlock: React.FC<{ code: string }> = ({ code }) => {
   }
 
   if (!svg) {
-    return <div data-translate="false" className="my-3 h-16 animate-pulse rounded-md bg-muted dark:bg-muted/40" />;
+    return (
+      <div
+        data-translate="false"
+        className="my-3 h-16 animate-pulse rounded-md bg-muted dark:bg-muted/40"
+      />
+    );
   }
 
   return (

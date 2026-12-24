@@ -1,4 +1,3 @@
-
 import { useT } from '../../../i18n/useT';
 import { useUserFacingError } from '../../../utils/userFacingError';
 import { useCallback, useEffect, useState } from 'react';
@@ -12,7 +11,9 @@ const generateLocalToken = (): string => {
   const bytes = new Uint8Array(24);
   crypto.getRandomValues(bytes);
   let binary = '';
-  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
   return `gsm_mcp_${btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 };
 
@@ -33,17 +34,23 @@ export interface McpActions {
 export const useMcpActions = (): McpActions => {
   const t = useT('settings');
   const resolveError = useUserFacingError();
-  const { mcpConfig, setMcpConfig } = useAppStore(useShallow((state) => ({
-    mcpConfig: state.mcpConfig,
-    setMcpConfig: state.setMcpConfig,
-  })));
+  const { mcpConfig, setMcpConfig } = useAppStore(
+    useShallow((state) => ({
+      mcpConfig: state.mcpConfig,
+      setMcpConfig: state.setMcpConfig,
+    })),
+  );
   const { toast, confirm } = useDialog();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [backendMode, setBackendMode] = useState(false);
   const [vectorAvailable, setVectorAvailable] = useState<boolean | null>(null);
-  const [endpoints, setEndpoints] = useState({ streamableHttp: '/mcp', sse: '/sse', messages: '/messages' });
+  const [endpoints, setEndpoints] = useState({
+    streamableHttp: '/mcp',
+    sse: '/sse',
+    messages: '/messages',
+  });
 
   const refreshFromBackend = useCallback(async () => {
     if (!backend.isAvailable) {
@@ -66,7 +73,9 @@ export const useMcpActions = (): McpActions => {
     }
   }, [resolveError, setMcpConfig]);
 
-  useEffect(() => { void refreshFromBackend(); }, [refreshFromBackend]);
+  useEffect(() => {
+    void refreshFromBackend();
+  }, [refreshFromBackend]);
 
   useEffect(() => {
     if (!backendMode && isElectron() && mcpConfig.enabled && !mcpConfig.token) {
@@ -74,30 +83,43 @@ export const useMcpActions = (): McpActions => {
     }
   }, [backendMode, mcpConfig.enabled, mcpConfig.token, setMcpConfig]);
 
-  const toggle = useCallback(async (enabled: boolean) => {
-    setSaving(true);
-    setError(null);
-    try {
-      if (backendMode && backend.isAvailable) {
-        const result = await backend.updateMcpConfig({ enabled });
-        setMcpConfig({ enabled: result.enabled, token: result.token });
-        setEndpoints(result.endpoints);
-        toast(enabled ? t('useMcpActions.mcp-server-enabled') : t('useMcpActions.mcp-server-disabled'), 'success');
-      } else if (isElectron()) {
-        const token = enabled && !mcpConfig.token ? generateLocalToken() : mcpConfig.token;
-        setMcpConfig({ enabled, token });
-        toast(enabled ? t('useMcpActions.mcp-server-enabled-local') : t('useMcpActions.mcp-server-disabled'), 'success');
-      } else {
-        toast(t('useMcpActions.backend-or-desktop-client-required-for-mcp'), 'error');
+  const toggle = useCallback(
+    async (enabled: boolean) => {
+      setSaving(true);
+      setError(null);
+      try {
+        if (backendMode && backend.isAvailable) {
+          const result = await backend.updateMcpConfig({ enabled });
+          setMcpConfig({ enabled: result.enabled, token: result.token });
+          setEndpoints(result.endpoints);
+          toast(
+            enabled
+              ? t('useMcpActions.mcp-server-enabled')
+              : t('useMcpActions.mcp-server-disabled'),
+            'success',
+          );
+        } else if (isElectron()) {
+          const token = enabled && !mcpConfig.token ? generateLocalToken() : mcpConfig.token;
+          setMcpConfig({ enabled, token });
+          toast(
+            enabled
+              ? t('useMcpActions.mcp-server-enabled-local')
+              : t('useMcpActions.mcp-server-disabled'),
+            'success',
+          );
+        } else {
+          toast(t('useMcpActions.backend-or-desktop-client-required-for-mcp'), 'error');
+        }
+      } catch (reason) {
+        console.error('Failed to update MCP config:', reason);
+        setError(resolveError(reason));
+        toast(t('useMcpActions.operation-failed'), 'error');
+      } finally {
+        setSaving(false);
       }
-    } catch (reason) {
-      console.error('Failed to update MCP config:', reason);
-      setError(resolveError(reason));
-      toast(t('useMcpActions.operation-failed'), 'error');
-    } finally {
-      setSaving(false);
-    }
-  }, [backendMode, mcpConfig.token, resolveError, setMcpConfig, t, toast]);
+    },
+    [backendMode, mcpConfig.token, resolveError, setMcpConfig, t, toast],
+  );
 
   const resetToken = useCallback(async () => {
     if (!mcpConfig.enabled) {

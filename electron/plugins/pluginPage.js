@@ -39,7 +39,10 @@ const MIME_TYPES = {
 
 function isInsideOrEqual(parent, candidate) {
   const relative = path.relative(parent, candidate);
-  return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
+  return (
+    relative === '' ||
+    (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
+  );
 }
 
 function pageUrl(pluginId, pageId) {
@@ -48,28 +51,48 @@ function pageUrl(pluginId, pageId) {
 
 async function readPageResource(urlValue, pluginDirectory, manifest, options = {}) {
   let url;
-  try { url = new URL(urlValue); } catch { return null; }
-  if (url.protocol !== `${PAGE_SCHEME}:` || url.hostname !== manifest.id || url.search || url.hash) return null;
+  try {
+    url = new URL(urlValue);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== `${PAGE_SCHEME}:` || url.hostname !== manifest.id || url.search || url.hash)
+    return null;
   const segments = url.pathname.split('/').filter(Boolean);
   if (segments.length < 2) return null;
   let decoded;
-  try { decoded = segments.map((segment) => decodeURIComponent(segment)); } catch { return null; }
-  // eslint-disable-next-line no-control-regex -- intentionally reject ASCII control characters in path segments
-  if (decoded.some((segment) => !segment || segment === '.' || segment === '..' || /[\\/:\x00-\x1f]/.test(segment))) return null;
+  try {
+    decoded = segments.map((segment) => decodeURIComponent(segment));
+  } catch {
+    return null;
+  }
+  if (
+    decoded.some(
+      (segment) =>
+        // eslint-disable-next-line no-control-regex -- intentionally reject ASCII control characters in path segments
+        !segment || segment === '.' || segment === '..' || /[\\/:\x00-\x1f]/.test(segment),
+    )
+  )
+    return null;
   const [pageId, ...resourceParts] = decoded;
   const page = manifest.contributes.pages?.find((item) => item.id === pageId);
   if (!page) return null;
   const pageRoot = path.resolve(pluginDirectory, path.dirname(page.entry));
-  const resource = resourceParts.join('/') === 'index.html'
-    ? path.resolve(pluginDirectory, page.entry)
-    : path.resolve(pageRoot, ...resourceParts);
+  const resource =
+    resourceParts.join('/') === 'index.html'
+      ? path.resolve(pluginDirectory, page.entry)
+      : path.resolve(pageRoot, ...resourceParts);
   if (!isInsideOrEqual(pageRoot, resource)) return null;
-  if (resource === path.resolve(pluginDirectory, 'manifest.json') ||
-    (manifest.main && resource === path.resolve(pluginDirectory, manifest.main))) return null;
+  if (
+    resource === path.resolve(pluginDirectory, 'manifest.json') ||
+    (manifest.main && resource === path.resolve(pluginDirectory, manifest.main))
+  )
+    return null;
   try {
-    const resolvedPageRoot = typeof options?.realPageRoot === 'string' && options.realPageRoot.length > 0
-      ? options.realPageRoot
-      : await fs.promises.realpath(pageRoot);
+    const resolvedPageRoot =
+      typeof options?.realPageRoot === 'string' && options.realPageRoot.length > 0
+        ? options.realPageRoot
+        : await fs.promises.realpath(pageRoot);
     const resolvedResource = await fs.promises.realpath(resource);
     if (!isInsideOrEqual(resolvedPageRoot, resolvedResource)) return null;
     const stat = await fs.promises.stat(resolvedResource);

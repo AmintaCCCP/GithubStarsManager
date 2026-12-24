@@ -478,13 +478,14 @@ describe('probeWindowPaint', () => {
 
   it('does not overlap probes for the same window', async () => {
     const probe = makeProbeWindow();
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'focus',
-      record: (entry) => probe.records.push(entry),
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'focus',
+        record: (entry) => probe.records.push(entry),
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     run();
@@ -500,13 +501,14 @@ describe('probeWindowPaint', () => {
 
   it('records a reuse invalidate failure without starting another script', () => {
     const probe = makeProbeWindow();
-    const run = (reason) => probeWindowPaint({
-      win: probe.win,
-      reason,
-      record: (entry) => probe.records.push(entry),
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = (reason) =>
+      probeWindowPaint({
+        win: probe.win,
+        reason,
+        record: (entry) => probe.records.push(entry),
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run('show');
     probe.invalidateError = new Error('invalidate failed');
@@ -521,13 +523,14 @@ describe('probeWindowPaint', () => {
 
   it('uses the latest event reason for an active probe timeout', () => {
     const probe = makeProbeWindow();
-    const run = (reason) => probeWindowPaint({
-      win: probe.win,
-      reason,
-      record: (entry) => probe.records.push(entry),
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = (reason) =>
+      probeWindowPaint({
+        win: probe.win,
+        reason,
+        record: (entry) => probe.records.push(entry),
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run('show');
     run('display-metrics-changed');
@@ -560,14 +563,15 @@ describe('probeWindowPaint', () => {
   it('does not wake repeatedly during the cooldown window', () => {
     const probe = makeProbeWindow();
     let currentTime = 1_000;
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'focus',
-      record: (entry) => probe.records.push(entry),
-      now: () => currentTime,
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'focus',
+        record: (entry) => probe.records.push(entry),
+        now: () => currentTime,
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     probe.runTimers();
@@ -588,14 +592,15 @@ describe('probeWindowPaint', () => {
   it('treats a backward clock jump as an expired cooldown', () => {
     const probe = makeProbeWindow();
     let currentTime = 10_000;
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'focus',
-      record: (entry) => probe.records.push(entry),
-      now: () => currentTime,
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'focus',
+        record: (entry) => probe.records.push(entry),
+        now: () => currentTime,
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     probe.runTimers();
@@ -630,14 +635,15 @@ describe('probeWindowPaint', () => {
   it('wakes after the renderer stays busy past the retry limit', () => {
     const probe = makeProbeWindow();
     probe.cpuPercent = 75;
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'focus',
-      record: (entry) => probe.records.push(entry),
-      getRendererCpuPercent: () => probe.cpuPercent,
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'focus',
+        record: (entry) => probe.records.push(entry),
+        getRendererCpuPercent: () => probe.cpuPercent,
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     probe.runTimers();
@@ -661,14 +667,15 @@ describe('probeWindowPaint', () => {
   it('wakes when the renderer becomes idle before the retry limit', () => {
     const probe = makeProbeWindow();
     probe.cpuPercent = 75;
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'focus',
-      record: (entry) => probe.records.push(entry),
-      getRendererCpuPercent: () => probe.cpuPercent,
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'focus',
+        record: (entry) => probe.records.push(entry),
+        getRendererCpuPercent: () => probe.cpuPercent,
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     probe.runTimers();
@@ -701,13 +708,14 @@ describe('probeWindowPaint', () => {
 
   it('starts a fresh probe when an old script rejects after a new window event', async () => {
     const probe = makeProbeWindow();
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'focus',
-      record: (entry) => probe.records.push(entry),
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'focus',
+        record: (entry) => probe.records.push(entry),
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     run();
@@ -726,13 +734,14 @@ describe('probeWindowPaint', () => {
 
   it('starts a fresh probe when an old script resolves after a new window event', async () => {
     const probe = makeProbeWindow();
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'focus',
-      record: (entry) => probe.records.push(entry),
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'focus',
+        record: (entry) => probe.records.push(entry),
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     run();
@@ -750,13 +759,14 @@ describe('probeWindowPaint', () => {
 
   it('reuses one pending script and re-arms after focus returns', () => {
     const probe = makeProbeWindow();
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'display-metrics-changed',
-      record: (entry) => probe.records.push(entry),
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'display-metrics-changed',
+        record: (entry) => probe.records.push(entry),
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     probe.setState({ focused: false });
     run();
@@ -778,13 +788,14 @@ describe('probeWindowPaint', () => {
 
   it('restarts the pending timeout when a new window event arrives', () => {
     const probe = makeProbeWindow();
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'display-metrics-changed',
-      record: (entry) => probe.records.push(entry),
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'display-metrics-changed',
+        record: (entry) => probe.records.push(entry),
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     const staleTimer = probe.scheduledTimerCount;
@@ -807,14 +818,15 @@ describe('probeWindowPaint', () => {
   it('caps repeated timeout restarts at the original probe deadline', () => {
     const probe = makeProbeWindow();
     let currentTime = 0;
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'focus',
-      record: (entry) => probe.records.push(entry),
-      now: () => currentTime,
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'focus',
+        record: (entry) => probe.records.push(entry),
+        now: () => currentTime,
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     currentTime = 4_000;
@@ -829,13 +841,14 @@ describe('probeWindowPaint', () => {
 
   it('does not reload while the main frame is still loading', () => {
     const probe = makeProbeWindow({ loading: true });
-    const run = () => probeWindowPaint({
-      win: probe.win,
-      reason: 'show',
-      record: (entry) => probe.records.push(entry),
-      schedule: probe.schedule,
-      cancel: probe.cancel,
-    });
+    const run = () =>
+      probeWindowPaint({
+        win: probe.win,
+        reason: 'show',
+        record: (entry) => probe.records.push(entry),
+        schedule: probe.schedule,
+        cancel: probe.cancel,
+      });
 
     run();
     probe.runTimers();
@@ -995,7 +1008,11 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
       true,
     );
     assert.equal(
-      isTrustedAppUrl(`${posixIndex}?tab=stars#/settings`, { isDev: false, trustedFileUrl: posixIndex, platform: 'darwin' }),
+      isTrustedAppUrl(`${posixIndex}?tab=stars#/settings`, {
+        isDev: false,
+        trustedFileUrl: posixIndex,
+        platform: 'darwin',
+      }),
       true,
     );
     assert.equal(
@@ -1007,7 +1024,11 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
       true,
     );
     assert.equal(
-      isTrustedAppUrl('file:///etc/passwd', { isDev: false, trustedFileUrl: posixIndex, platform: 'darwin' }),
+      isTrustedAppUrl('file:///etc/passwd', {
+        isDev: false,
+        trustedFileUrl: posixIndex,
+        platform: 'darwin',
+      }),
       false,
     );
     assert.equal(
@@ -1019,34 +1040,48 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
       false,
     );
     assert.equal(
-      isTrustedAppUrl('file://evil.example/Applications/GitHub%20Stars/resources/app.asar/dist/index.html', {
+      isTrustedAppUrl(
+        'file://evil.example/Applications/GitHub%20Stars/resources/app.asar/dist/index.html',
+        {
+          isDev: false,
+          trustedFileUrl: posixIndex,
+          platform: 'darwin',
+        },
+      ),
+      false,
+    );
+    assert.equal(
+      isTrustedAppUrl('https://evil.example/', {
         isDev: false,
         trustedFileUrl: posixIndex,
         platform: 'darwin',
       }),
       false,
     );
-    assert.equal(
-      isTrustedAppUrl('https://evil.example/', { isDev: false, trustedFileUrl: posixIndex, platform: 'darwin' }),
-      false,
-    );
 
     // Production Windows (drive letter / case-insensitivity)
-    const winIndex = 'file:///C:/Program%20Files/GitHubStarsManager/resources/app.asar/dist/index.html';
+    const winIndex =
+      'file:///C:/Program%20Files/GitHubStarsManager/resources/app.asar/dist/index.html';
     assert.equal(
-      isTrustedAppUrl('file:///c:/program%20files/githubstarsmanager/resources/app.asar/dist/index.html#home', {
-        isDev: false,
-        trustedFileUrl: winIndex,
-        platform: 'win32',
-      }),
+      isTrustedAppUrl(
+        'file:///c:/program%20files/githubstarsmanager/resources/app.asar/dist/index.html#home',
+        {
+          isDev: false,
+          trustedFileUrl: winIndex,
+          platform: 'win32',
+        },
+      ),
       true,
     );
     assert.equal(
-      isTrustedAppUrl('file:///D:/Program%20Files/GitHubStarsManager/resources/app.asar/dist/index.html', {
-        isDev: false,
-        trustedFileUrl: winIndex,
-        platform: 'win32',
-      }),
+      isTrustedAppUrl(
+        'file:///D:/Program%20Files/GitHubStarsManager/resources/app.asar/dist/index.html',
+        {
+          isDev: false,
+          trustedFileUrl: winIndex,
+          platform: 'win32',
+        },
+      ),
       false,
     );
 
@@ -1094,7 +1129,10 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
 
     assert.equal(helpers.isTrustedIpcSender({ sender: webContents, senderFrame: mainFrame }), true);
     assert.equal(helpers.isTrustedIpcSender({ sender: webContents, senderFrame: subframe }), false);
-    assert.equal(helpers.isTrustedIpcSender({ sender: webContents, senderFrame: untrustedMainFrame }), false);
+    assert.equal(
+      helpers.isTrustedIpcSender({ sender: webContents, senderFrame: untrustedMainFrame }),
+      false,
+    );
     assert.equal(helpers.isTrustedIpcSender({ sender: {}, senderFrame: mainFrame }), false);
 
     helpers.handleTrustedIpc('test:channel', () => 'ok');
@@ -1108,18 +1146,20 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
 
   it('guards every ipcMain.handle and ipcMain.on in electron/main.js and validates plugins:runAction external URLs', () => {
     // Only handleTrustedIpc itself and the 5 explicit isMainPluginFrame handlers may call ipcMain.handle directly.
-    const directHandleCalls = [...mainSource.matchAll(/ipcMain\.handle\(\s*(['"`])([^'"`]+)\1/g)].map((m) => m[2]);
-    assert.deepEqual(
-      directHandleCalls.sort(),
-      [
-        'plugins:configureWebSearch',
-        'plugins:getPage',
-        'plugins:getSearchEndpoint',
-        'plugins:requestPageCapability',
-        'plugins:searchWeb',
-      ],
+    const directHandleCalls = [
+      ...mainSource.matchAll(/ipcMain\.handle\(\s*(['"`])([^'"`]+)\1/g),
+    ].map((m) => m[2]);
+    assert.deepEqual(directHandleCalls.sort(), [
+      'plugins:configureWebSearch',
+      'plugins:getPage',
+      'plugins:getSearchEndpoint',
+      'plugins:requestPageCapability',
+      'plugins:searchWeb',
+    ]);
+    assert.match(
+      mainSource,
+      /function isMainPluginFrame\(event\)\s*\{\s*return isTrustedIpcSender\(event\);\s*\}/,
     );
-    assert.match(mainSource, /function isMainPluginFrame\(event\)\s*\{\s*return isTrustedIpcSender\(event\);\s*\}/);
     assert.match(
       mainSource,
       /ipcMain\.on\('diagnostics:flush',\s*\(event,\s*payload\)\s*=>\s*\{\s*if\s*\(!isTrustedIpcSender\(event\)\)\s*return;/,
@@ -1144,7 +1184,12 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
                   exposedKey = key;
                 },
               },
-              ipcRenderer: { invoke: () => {}, send: () => {}, on: () => {}, removeListener: () => {} },
+              ipcRenderer: {
+                invoke: () => {},
+                send: () => {},
+                on: () => {},
+                removeListener: () => {},
+              },
             };
           }
           throw new Error(`Unexpected require in sandboxed preload: ${mod}`);
@@ -1174,7 +1219,11 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
       runPreload({
         isMainFrame: true,
         platform: 'win32',
-        location: { protocol: 'file:', hostname: '', pathname: '/C:/Program%20Files/App/dist/Index.html' },
+        location: {
+          protocol: 'file:',
+          hostname: '',
+          pathname: '/C:/Program%20Files/App/dist/Index.html',
+        },
       }),
       'electronAPI',
     );
@@ -1184,7 +1233,12 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
       runPreload({
         isMainFrame: true,
         nodeEnv: 'development',
-        location: { protocol: 'http:', origin: 'http://localhost:5173', hostname: 'localhost', pathname: '/' },
+        location: {
+          protocol: 'http:',
+          origin: 'http://localhost:5173',
+          hostname: 'localhost',
+          pathname: '/',
+        },
       }),
       'electronAPI',
     );
@@ -1200,7 +1254,12 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
     assert.equal(
       runPreload({
         isMainFrame: true,
-        location: { protocol: 'https:', origin: 'https://evil.example', hostname: 'evil.example', pathname: '/dist/index.html' },
+        location: {
+          protocol: 'https:',
+          origin: 'https://evil.example',
+          hostname: 'evil.example',
+          pathname: '/dist/index.html',
+        },
       }),
       null,
     );
@@ -1222,7 +1281,12 @@ describe('Electron main navigation, IPC origin, and external URL guards', () => 
       runPreload({
         isMainFrame: true,
         nodeEnv: 'development',
-        location: { protocol: 'http:', origin: 'http://evil.example:5173', hostname: 'evil.example', pathname: '/' },
+        location: {
+          protocol: 'http:',
+          origin: 'http://evil.example:5173',
+          hostname: 'evil.example',
+          pathname: '/',
+        },
       }),
       null,
     );

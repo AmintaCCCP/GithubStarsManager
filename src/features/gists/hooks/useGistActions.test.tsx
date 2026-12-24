@@ -1,7 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Gist } from '../../../types';
-import { applyGistAnalysisFailure, applyGistAnalysisSuccess, useGistActions } from './useGistActions';
+import {
+  applyGistAnalysisFailure,
+  applyGistAnalysisSuccess,
+  useGistActions,
+} from './useGistActions';
 
 const mocks = vi.hoisted(() => ({
   useAppStore: vi.fn(),
@@ -80,13 +84,15 @@ const createStoreState = () => ({
   },
   gistSearchResults: [],
   selectedGistCategory: 'all' as const,
-  aiConfigs: [{
-    id: 'ai-config',
-    name: 'Test AI',
-    baseUrl: 'https://example.com/v1',
-    apiKey: 'ai-key',
-    model: 'ai-model',
-  }],
+  aiConfigs: [
+    {
+      id: 'ai-config',
+      name: 'Test AI',
+      baseUrl: 'https://example.com/v1',
+      apiKey: 'ai-key',
+      model: 'ai-model',
+    },
+  ],
   activeAIConfig: 'ai-config',
   language: 'zh' as const,
   setGists: vi.fn(),
@@ -103,7 +109,8 @@ const createStoreState = () => ({
 let storeState = createStoreState();
 const mockUseAppStore = vi.mocked(mocks.useAppStore);
 mockUseAppStore.mockImplementation((selector?: (state: typeof storeState) => unknown) =>
-  selector ? selector(storeState) : storeState);
+  selector ? selector(storeState) : storeState,
+);
 (mockUseAppStore as unknown as { getState: () => typeof storeState }).getState = () => storeState;
 
 const gist: Gist = {
@@ -116,14 +123,26 @@ const gist: Gist = {
   comments: 0,
   owner: { login: 'me', avatar_url: 'https://example.com/me.png' },
   files: {
-    'a.ts': { filename: 'a.ts', type: 'text/plain', language: 'TypeScript', size: 10, content: 'const a = 1;' },
+    'a.ts': {
+      filename: 'a.ts',
+      type: 'text/plain',
+      language: 'TypeScript',
+      size: 10,
+      content: 'const a = 1;',
+    },
   },
 };
 
 const gistDetail: Gist = {
   ...gist,
   files: {
-    'a.ts': { filename: 'a.ts', type: 'text/plain', language: 'TypeScript', size: 20, content: 'const a = 1; // full' },
+    'a.ts': {
+      filename: 'a.ts',
+      type: 'text/plain',
+      language: 'TypeScript',
+      size: 20,
+      content: 'const a = 1; // full',
+    },
   },
 };
 
@@ -137,7 +156,9 @@ describe('useGistActions card actions', () => {
     it('validates token, config presence and completeness in order before analyzing', async () => {
       storeState.githubToken = null;
       const { result, rerender } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.analyzeOne(gist); });
+      await act(async () => {
+        await result.current.analyzeOne(gist);
+      });
       expect(mocks.toast).toHaveBeenCalledTimes(1);
       expect(mocks.toast).toHaveBeenCalledWith('GitHub token 未找到，请重新登录。', 'error');
 
@@ -150,13 +171,27 @@ describe('useGistActions card actions', () => {
       storeState.githubToken = 'github-token';
       storeState.aiConfigs = [];
       rerender();
-      await act(async () => { await result.current.analyzeOne(gist); });
-      expect(mocks.toast).toHaveBeenLastCalledWith('请先在设置中配置AI服务。', 'error', aiSettingsAction);
+      await act(async () => {
+        await result.current.analyzeOne(gist);
+      });
+      expect(mocks.toast).toHaveBeenLastCalledWith(
+        '请先在设置中配置AI服务。',
+        'error',
+        aiSettingsAction,
+      );
 
-      storeState.aiConfigs = [{ id: 'ai-config', name: 'Broken', baseUrl: '', apiKey: '', model: '' }];
+      storeState.aiConfigs = [
+        { id: 'ai-config', name: 'Broken', baseUrl: '', apiKey: '', model: '' },
+      ];
       rerender();
-      await act(async () => { await result.current.analyzeOne(gist); });
-      expect(mocks.toast).toHaveBeenLastCalledWith('AI服务配置不完整，请检查API端点、密钥和模型名称。', 'error', aiSettingsAction);
+      await act(async () => {
+        await result.current.analyzeOne(gist);
+      });
+      expect(mocks.toast).toHaveBeenLastCalledWith(
+        'AI服务配置不完整，请检查API端点、密钥和模型名称。',
+        'error',
+        aiSettingsAction,
+      );
       expect(mocks.getGistForAnalysis).not.toHaveBeenCalled();
     });
 
@@ -165,7 +200,9 @@ describe('useGistActions card actions', () => {
       const analyzedGist = { ...gist, analyzed_at: '2026-01-03T00:00:00.000Z' };
       mocks.confirm.mockResolvedValue(false);
       const { result } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.analyzeOne(analyzedGist); });
+      await act(async () => {
+        await result.current.analyzeOne(analyzedGist);
+      });
       expect(mocks.confirm).toHaveBeenCalledWith(
         '重新分析确认',
         '此 gist 已经分析过，是否覆盖现有摘要？',
@@ -180,7 +217,9 @@ describe('useGistActions card actions', () => {
       mocks.getGistContentPreview.mockReturnValue('preview');
       mocks.analyzeGist.mockResolvedValue('  summary text  ');
       const { result } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.analyzeOne(gist); });
+      await act(async () => {
+        await result.current.analyzeOne(gist);
+      });
 
       expect(mocks.confirm).not.toHaveBeenCalled();
       expect(storeState.setAnalyzingGist).toHaveBeenCalledWith('gist-1', true);
@@ -200,7 +239,9 @@ describe('useGistActions card actions', () => {
     it('patches failure fields and toasts on analysis error', async () => {
       mocks.getGistForAnalysis.mockRejectedValue(new Error('boom'));
       const { result } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.analyzeOne(gist); });
+      await act(async () => {
+        await result.current.analyzeOne(gist);
+      });
 
       expect(storeState.updateGist).toHaveBeenCalledTimes(1);
       const patch = storeState.updateGist.mock.calls[0][0] as Gist;
@@ -216,14 +257,18 @@ describe('useGistActions card actions', () => {
     it('aborts silently without token and when confirm is declined', async () => {
       storeState.githubToken = null;
       const { result, rerender } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.unstarGist(gist, vi.fn()); });
+      await act(async () => {
+        await result.current.unstarGist(gist, vi.fn());
+      });
       expect(mocks.confirm).not.toHaveBeenCalled();
       expect(mocks.unstarGist).not.toHaveBeenCalled();
 
       storeState.githubToken = 'github-token';
       rerender();
       mocks.confirm.mockResolvedValue(false);
-      await act(async () => { await result.current.unstarGist(gist, vi.fn()); });
+      await act(async () => {
+        await result.current.unstarGist(gist, vi.fn());
+      });
       expect(mocks.confirm).toHaveBeenCalledTimes(1);
       expect(mocks.unstarGist).not.toHaveBeenCalled();
     });
@@ -232,7 +277,9 @@ describe('useGistActions card actions', () => {
       mocks.confirm.mockResolvedValue(true);
       const onUnstarred = vi.fn();
       const { result } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.unstarGist(gist, onUnstarred); });
+      await act(async () => {
+        await result.current.unstarGist(gist, onUnstarred);
+      });
 
       expect(mocks.unstarGist).toHaveBeenCalledWith('gist-1');
       const onUnstarredOrder = onUnstarred.mock.invocationCallOrder[0];
@@ -247,7 +294,9 @@ describe('useGistActions card actions', () => {
       mocks.unstarGist.mockRejectedValue(new Error('network'));
       const onUnstarred = vi.fn();
       const { result } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.unstarGist(gist, onUnstarred); });
+      await act(async () => {
+        await result.current.unstarGist(gist, onUnstarred);
+      });
 
       expect(onUnstarred).not.toHaveBeenCalled();
       expect(storeState.updateGist).not.toHaveBeenCalled();
@@ -259,13 +308,17 @@ describe('useGistActions card actions', () => {
     it('skips silently without token or when the gist is not owned by the user', async () => {
       storeState.githubToken = null;
       const { result, rerender } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.deleteGist(gist, vi.fn()); });
+      await act(async () => {
+        await result.current.deleteGist(gist, vi.fn());
+      });
       expect(mocks.deleteGist).not.toHaveBeenCalled();
 
       storeState.githubToken = 'github-token';
       rerender();
       const foreignGist = { ...gist, owner: { login: 'someone-else', avatar_url: '' } };
-      await act(async () => { await result.current.deleteGist(foreignGist, vi.fn()); });
+      await act(async () => {
+        await result.current.deleteGist(foreignGist, vi.fn());
+      });
       expect(mocks.confirm).not.toHaveBeenCalled();
       expect(mocks.deleteGist).not.toHaveBeenCalled();
     });
@@ -273,7 +326,9 @@ describe('useGistActions card actions', () => {
     it('aborts when confirm is declined', async () => {
       mocks.confirm.mockResolvedValue(false);
       const { result } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.deleteGist(gist, vi.fn()); });
+      await act(async () => {
+        await result.current.deleteGist(gist, vi.fn());
+      });
       expect(mocks.confirm).toHaveBeenCalledWith(
         '删除 Gist',
         '确定要删除这个 gist 吗？此操作不可撤销。',
@@ -286,7 +341,9 @@ describe('useGistActions card actions', () => {
       mocks.confirm.mockResolvedValue(true);
       const onDeleted = vi.fn();
       const { result } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.deleteGist(gist, onDeleted); });
+      await act(async () => {
+        await result.current.deleteGist(gist, onDeleted);
+      });
 
       expect(mocks.deleteGist).toHaveBeenCalledWith('gist-1');
       const storeDeleteOrder = storeState.deleteGist.mock.invocationCallOrder[0];
@@ -299,7 +356,9 @@ describe('useGistActions card actions', () => {
       mocks.confirm.mockResolvedValue(true);
       mocks.deleteGist.mockRejectedValue(new Error('403 forbidden'));
       const { result } = renderHook(() => useGistActions());
-      await act(async () => { await result.current.deleteGist(gist, vi.fn()); });
+      await act(async () => {
+        await result.current.deleteGist(gist, vi.fn());
+      });
 
       expect(mocks.toast).toHaveBeenCalledWith(
         '删除 Gist 失败：403 forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
@@ -323,7 +382,9 @@ describe('useGistActions card actions', () => {
       const { result } = renderHook(() => useGistActions());
       const controller = new AbortController();
       await act(async () => {
-        await expect(result.current.fetchGistFileRaw('https://raw.example/x', controller.signal)).resolves.toBe('file body');
+        await expect(
+          result.current.fetchGistFileRaw('https://raw.example/x', controller.signal),
+        ).resolves.toBe('file body');
       });
       expect(mocks.getGistFileRaw).toHaveBeenCalledWith('https://raw.example/x', controller.signal);
     });
@@ -356,17 +417,23 @@ describe('useGistActions card actions', () => {
       let submitResult: Awaited<ReturnType<typeof result.current.submitGist>> | undefined;
       await act(async () => {
         submitResult = await result.current.submitGist(
-          { description: 'A gist', public: true, files: [{ filename: 'a.ts', content: 'const a = 1;' }] },
+          {
+            description: 'A gist',
+            public: true,
+            files: [{ filename: 'a.ts', content: 'const a = 1;' }],
+          },
           null,
         );
       });
 
       expect(submitResult).toEqual({ ok: true });
       expect(mocks.createGist).toHaveBeenCalledTimes(1);
-      expect(storeState.updateGist).toHaveBeenCalledWith(expect.objectContaining({
-        id: 'gist-1',
-        last_edited: expect.any(String),
-      }));
+      expect(storeState.updateGist).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'gist-1',
+          last_edited: expect.any(String),
+        }),
+      );
       expect(mocks.toast).toHaveBeenCalledWith('Gist 已创建', 'success');
     });
 
@@ -376,7 +443,10 @@ describe('useGistActions card actions', () => {
       let submitResult: Awaited<ReturnType<typeof result.current.submitGist>> | undefined;
       await act(async () => {
         submitResult = await result.current.submitGist(
-          { description: 'Updated', files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: 'const a = 2;' }] },
+          {
+            description: 'Updated',
+            files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: 'const a = 2;' }],
+          },
           gist,
         );
       });
@@ -384,14 +454,19 @@ describe('useGistActions card actions', () => {
       expect(submitResult).toEqual({ ok: true });
       expect(mocks.updateGist).toHaveBeenCalledWith(
         'gist-1',
-        { description: 'Updated', files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: 'const a = 2;' }] },
+        {
+          description: 'Updated',
+          files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: 'const a = 2;' }],
+        },
         gist,
       );
-      expect(storeState.updateGist).toHaveBeenCalledWith(expect.objectContaining({
-        id: 'gist-1',
-        description: 'Updated',
-        last_edited: expect.any(String),
-      }));
+      expect(storeState.updateGist).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'gist-1',
+          description: 'Updated',
+          last_edited: expect.any(String),
+        }),
+      );
       expect(mocks.toast).toHaveBeenCalledWith('Gist 已更新', 'success');
     });
 
@@ -420,14 +495,18 @@ describe('useGistActions card actions', () => {
       let submitResult: Awaited<ReturnType<typeof result.current.submitGist>> | undefined;
       await act(async () => {
         submitResult = await result.current.submitGist(
-          { description: 'Edited', files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: '2' }] },
+          {
+            description: 'Edited',
+            files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: '2' }],
+          },
           gist,
         );
       });
 
       expect(submitResult).toEqual({
         ok: false,
-        error: 'Gist 更新失败：403 Forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
+        error:
+          'Gist 更新失败：403 Forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
       });
       expect(storeState.updateGist).not.toHaveBeenCalled();
       expect(mocks.toast).not.toHaveBeenCalled();
@@ -455,9 +534,11 @@ describe('useGistActions AI search', () => {
     const pending: Gist = { ...gist, id: 'pending' };
     const ranked: Gist[] = [analyzed, pending];
     let resolveRanking: (gists: Gist[]) => void = () => undefined;
-    mocks.searchGistsWithReranking.mockReturnValue(new Promise<Gist[]>(resolve => {
-      resolveRanking = resolve;
-    }));
+    mocks.searchGistsWithReranking.mockReturnValue(
+      new Promise<Gist[]>((resolve) => {
+        resolveRanking = resolve;
+      }),
+    );
     const { result } = renderHook(() => useGistActions());
     const onReranked = vi.fn();
 
@@ -512,18 +593,22 @@ describe('useGistActions batch analysis progress and stop', () => {
     const gist2: Gist = { ...gist, id: 'gist-2' };
     const gist3: Gist = { ...gist, id: 'gist-3' };
     storeState.gistSearchResults = [gist1, gist2, gist3] as unknown as never[];
-    storeState.aiConfigs = [{
-      ...storeState.aiConfigs[0],
-      concurrency: 1,
-    } as typeof storeState.aiConfigs[0]];
+    storeState.aiConfigs = [
+      {
+        ...storeState.aiConfigs[0],
+        concurrency: 1,
+      } as (typeof storeState.aiConfigs)[0],
+    ];
 
     let resolveSecondSummary!: (summary: string) => void;
     let receivedSignal: AbortSignal | undefined;
 
-    mocks.getGistForAnalysis.mockImplementation(async (id: string, existing: Gist, signal?: AbortSignal) => {
-      receivedSignal = signal;
-      return { ...existing, id };
-    });
+    mocks.getGistForAnalysis.mockImplementation(
+      async (id: string, existing: Gist, signal?: AbortSignal) => {
+        receivedSignal = signal;
+        return { ...existing, id };
+      },
+    );
     mocks.analyzeGist
       .mockResolvedValueOnce('Summary for gist 1')
       .mockImplementationOnce((_detail: Gist, _preview: string, signal?: AbortSignal) => {
@@ -659,12 +744,18 @@ describe('useGistActions batch analysis progress and stop', () => {
     let resolveSecond!: (value: Gist[]) => void;
 
     mocks.getAllGists
-      .mockImplementationOnce(() => new Promise<Gist[]>((_resolve, reject) => {
-        rejectFirst = reject;
-      }))
-      .mockImplementationOnce(() => new Promise<Gist[]>((resolve) => {
-        resolveSecond = resolve;
-      }));
+      .mockImplementationOnce(
+        () =>
+          new Promise<Gist[]>((_resolve, reject) => {
+            rejectFirst = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<Gist[]>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
     mocks.getAllStarredGists.mockResolvedValue([]);
 
     const { result } = renderHook(() => useGistActions());

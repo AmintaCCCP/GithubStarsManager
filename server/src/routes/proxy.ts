@@ -14,7 +14,8 @@ import { logger } from '../services/logger.js';
 function getProxyConfig(): ProxyConfig | null {
   try {
     const db = getDb();
-    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('proxy_config') as { value: string } | undefined;
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('proxy_config') as
+      { value: string } | undefined;
     if (!row?.value) return null;
     const parsed = JSON.parse(row.value);
     if (parsed && parsed.enabled && parsed.host && parsed.port) {
@@ -58,13 +59,18 @@ const UPSTREAM_RATE_LIMIT_HEADERS = new Set([
   'x-should-retry',
 ]);
 
-function relayRateLimitHeaders(res: import('express').Response, headers: Record<string, string> | undefined): void {
+function relayRateLimitHeaders(
+  res: import('express').Response,
+  headers: Record<string, string> | undefined,
+): void {
   if (!headers) return;
   for (const [key, value] of Object.entries(headers)) {
     if (UPSTREAM_RATE_LIMIT_HEADERS.has(key.toLowerCase()) && typeof value === 'string' && value) {
       try {
         res.setHeader(key, value);
-      } catch { /* ignore invalid header name */ }
+      } catch {
+        /* ignore invalid header name */
+      }
     }
   }
 }
@@ -92,7 +98,10 @@ function buildApiUrl(baseUrl: string, pathWithVersion: string): string {
     }
 
     if (versionPrefix) {
-      if (basePath.endsWith(`/${versionPrefix}`) && pathWithVersion.startsWith(`${versionPrefix}/`)) {
+      if (
+        basePath.endsWith(`/${versionPrefix}`) &&
+        pathWithVersion.startsWith(`${versionPrefix}/`)
+      ) {
         const rest = pathWithVersion.slice(versionPrefix.length + 1);
         return new URL(rest, baseUrlWithSlash).toString();
       }
@@ -126,16 +135,21 @@ function completeOpenAiCompatibleUrl(baseUrl: string): string {
 
 function resolveGitHubToken(res: import('express').Response): string | null {
   const db = getDb();
-  const tokenRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('github_token') as { value: string } | undefined;
+  const tokenRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('github_token') as
+    { value: string } | undefined;
   if (!tokenRow?.value) {
-    res.status(400).json({ error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
+    res
+      .status(400)
+      .json({ error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
     return null;
   }
 
   try {
     return decrypt(tokenRow.value, config.encryptionKey);
   } catch {
-    res.status(500).json({ error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
     return null;
   }
 }
@@ -163,8 +177,8 @@ function createGitHubSearchHandler(githubPath: string, errorMessage: string): Re
       const targetUrl = `https://api.github.com/${githubPath}${queryString}`;
 
       const headers: Record<string, string> = {
-        'Authorization': `Bearer ${token}`,
-        'Accept': 'application/vnd.github.v3+json',
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github.v3+json',
         'X-GitHub-Api-Version': '2022-11-28',
         'User-Agent': 'GithubStarsManager-Backend',
       };
@@ -175,7 +189,9 @@ function createGitHubSearchHandler(githubPath: string, errorMessage: string): Re
       res.status(result.status).json(result.data);
     } catch (err) {
       logger.errorFromError('proxy.github.search', errorMessage, err);
-      res.status(500).json({ error: 'GitHub search proxy failed', code: 'GITHUB_SEARCH_PROXY_FAILED' });
+      res
+        .status(500)
+        .json({ error: 'GitHub search proxy failed', code: 'GITHUB_SEARCH_PROXY_FAILED' });
     }
   };
 }
@@ -206,7 +222,10 @@ router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
     if (token === null) return;
 
     const cleanPath = githubPath.replace(/^\/+/, '');
-    const safeSegments = cleanPath.split('/').map(seg => encodeURIComponent(seg)).join('/');
+    const safeSegments = cleanPath
+      .split('/')
+      .map((seg) => encodeURIComponent(seg))
+      .join('/');
 
     const searchParams = new URL(req.url, 'http://localhost').searchParams;
     const safeSearchParams = new URLSearchParams();
@@ -233,12 +252,16 @@ router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
     }
     validateUrl(targetUrl);
 
-    const body = req.body as { method?: string; headers?: Record<string, string>; body?: string | object };
+    const body = req.body as {
+      method?: string;
+      headers?: Record<string, string>;
+      body?: string | object;
+    };
     const method = body.method || 'GET';
-    
+
     const headers: Record<string, string> = {
-      'Authorization': `Bearer ${token}`,
-      'Accept': body.headers?.Accept || 'application/vnd.github.v3+json',
+      Authorization: `Bearer ${token}`,
+      Accept: body.headers?.Accept || 'application/vnd.github.v3+json',
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'GithubStarsManager-Backend',
     };
@@ -248,7 +271,13 @@ router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
     }
 
     const proxyConfig = getProxyConfig();
-    const result = await proxyRequest({ url: targetUrl, method, headers, body: body.body, proxyConfig });
+    const result = await proxyRequest({
+      url: targetUrl,
+      method,
+      headers,
+      body: body.body,
+      proxyConfig,
+    });
     relayRateLimitHeaders(res, result.headers);
     res.status(result.status).json(result.data);
   } catch (err) {
@@ -281,13 +310,17 @@ router.post('/api/proxy/github-raw', async (req, res) => {
     }
 
     if (parsed.protocol !== 'https:') {
-      res.status(400).json({ error: `Protocol ${parsed.protocol} not allowed`, code: 'PROTOCOL_NOT_ALLOWED' });
+      res
+        .status(400)
+        .json({ error: `Protocol ${parsed.protocol} not allowed`, code: 'PROTOCOL_NOT_ALLOWED' });
       return;
     }
 
     const allowedHosts = new Set(['gist.githubusercontent.com', 'raw.githubusercontent.com']);
     if (!allowedHosts.has(parsed.hostname.toLowerCase())) {
-      res.status(400).json({ error: `Host ${parsed.hostname} not allowed`, code: 'HOST_NOT_ALLOWED' });
+      res
+        .status(400)
+        .json({ error: `Host ${parsed.hostname} not allowed`, code: 'HOST_NOT_ALLOWED' });
       return;
     }
     validateUrl(body.url);
@@ -296,7 +329,12 @@ router.post('/api/proxy/github-raw', async (req, res) => {
     const safeForwardHeaders: Record<string, string> = {};
     for (const [key, value] of Object.entries(body.headers || {})) {
       const lowerKey = key.toLowerCase();
-      if (lowerKey === 'authorization' || lowerKey === 'proxy-authorization' || lowerKey === 'host' || lowerKey === 'content-length') {
+      if (
+        lowerKey === 'authorization' ||
+        lowerKey === 'proxy-authorization' ||
+        lowerKey === 'host' ||
+        lowerKey === 'content-length'
+      ) {
         continue;
       }
       safeForwardHeaders[key] = value;
@@ -304,18 +342,27 @@ router.post('/api/proxy/github-raw', async (req, res) => {
 
     const headers: Record<string, string> = {
       ...safeForwardHeaders,
-      'Authorization': `Bearer ${token}`,
+      Authorization: `Bearer ${token}`,
       'User-Agent': 'GithubStarsManager-Backend',
-      'Accept': 'application/vnd.github.v3+json',
+      Accept: 'application/vnd.github.v3+json',
     };
 
     const proxyConfig = getProxyConfig();
-    const result = await proxyRequest({ url: body.url, method, headers, proxyConfig, preserveRawResponse: true });
+    const result = await proxyRequest({
+      url: body.url,
+      method,
+      headers,
+      proxyConfig,
+      preserveRawResponse: true,
+    });
 
     // Raw content is text/plain, forward as-is (not JSON-wrapped)
     const contentType = String(result.headers['content-type'] || 'text/plain');
     relayRateLimitHeaders(res, result.headers);
-    res.status(result.status).type(contentType).send(typeof result.data === 'string' ? result.data : JSON.stringify(result.data));
+    res
+      .status(result.status)
+      .type(contentType)
+      .send(typeof result.data === 'string' ? result.data : JSON.stringify(result.data));
   } catch (err) {
     logger.errorFromError('proxy.github-raw', 'GitHub raw proxy error', err);
     res.status(500).json({ error: 'GitHub raw proxy failed', code: 'GITHUB_RAW_PROXY_FAILED' });
@@ -332,9 +379,19 @@ function normalizeReasoningEffort(value: unknown): string | null {
 router.post('/api/proxy/ai', async (req, res) => {
   try {
     const db = getDb();
-    const { configId, config: inlineConfig, body: requestBody } = req.body as {
+    const {
+      configId,
+      config: inlineConfig,
+      body: requestBody,
+    } = req.body as {
       configId?: string;
-      config?: { apiType?: string; baseUrl: string; apiKey: string; model: string; reasoningEffort?: string };
+      config?: {
+        apiType?: string;
+        baseUrl: string;
+        apiKey: string;
+        model: string;
+        reasoningEffort?: string;
+      };
       body: Record<string, unknown>;
     };
 
@@ -352,19 +409,27 @@ router.post('/api/proxy/ai', async (req, res) => {
       model = inlineConfig.model;
       reasoningEffort = normalizeReasoningEffort(inlineConfig.reasoningEffort);
       if (!baseUrl || !apiKey || !model) {
-        res.status(400).json({ error: 'baseUrl, apiKey, and model are required', code: 'INVALID_REQUEST' });
+        res
+          .status(400)
+          .json({ error: 'baseUrl, apiKey, and model are required', code: 'INVALID_REQUEST' });
         return;
       }
       // Warn if API key is transmitted over non-HTTPS connection
       try {
         const parsed = new URL(baseUrl);
         if (parsed.protocol !== 'https:' && !isPrivateOrLoopback(parsed.hostname)) {
-          logger.warn('proxy.ai', `AI API key transmitted over ${parsed.protocol} (not HTTPS). Consider using HTTPS for security.`);
+          logger.warn(
+            'proxy.ai',
+            `AI API key transmitted over ${parsed.protocol} (not HTTPS). Consider using HTTPS for security.`,
+          );
         }
-      } catch { /* invalid URL, will be caught by validateUrl later */ }
+      } catch {
+        /* invalid URL, will be caught by validateUrl later */
+      }
     } else if (configId) {
       // DB lookup path (for saved configs)
-      const aiConfig = db.prepare('SELECT * FROM ai_configs WHERE id = ?').get(configId) as Record<string, unknown> | undefined;
+      const aiConfig = db.prepare('SELECT * FROM ai_configs WHERE id = ?').get(configId) as
+        Record<string, unknown> | undefined;
       if (!aiConfig) {
         res.status(404).json({ error: 'AI config not found', code: 'AI_CONFIG_NOT_FOUND' });
         return;
@@ -377,9 +442,14 @@ router.post('/api/proxy/ai', async (req, res) => {
       try {
         const parsed = new URL(baseUrl);
         if (parsed.protocol !== 'https:' && !isPrivateOrLoopback(parsed.hostname)) {
-          logger.warn('proxy.ai', `AI API key transmitted over ${parsed.protocol} (not HTTPS). Consider using HTTPS for security.`);
+          logger.warn(
+            'proxy.ai',
+            `AI API key transmitted over ${parsed.protocol} (not HTTPS). Consider using HTTPS for security.`,
+          );
         }
-      } catch { /* invalid URL, will be caught by validateUrl later */ }
+      } catch {
+        /* invalid URL, will be caught by validateUrl later */
+      }
     } else {
       res.status(400).json({ error: 'configId or config required', code: 'CONFIG_ID_REQUIRED' });
       return;
@@ -388,14 +458,24 @@ router.post('/api/proxy/ai', async (req, res) => {
     let targetUrl: string;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'Accept': 'application/json',
+      Accept: 'application/json',
     };
 
-    if (apiType === 'openai' || apiType === 'openai-responses' || apiType === 'openai-compatible' || apiType === 'deepseek' || apiType === 'mimo') {
+    if (
+      apiType === 'openai' ||
+      apiType === 'openai-responses' ||
+      apiType === 'openai-compatible' ||
+      apiType === 'deepseek' ||
+      apiType === 'mimo'
+    ) {
       // openai-compatible 类型与前端使用同一套版本根地址补全规则
-      targetUrl = apiType === 'openai-compatible'
-        ? completeOpenAiCompatibleUrl(baseUrl)
-        : buildApiUrl(baseUrl, apiType === 'openai-responses' ? 'v1/responses' : 'v1/chat/completions');
+      targetUrl =
+        apiType === 'openai-compatible'
+          ? completeOpenAiCompatibleUrl(baseUrl)
+          : buildApiUrl(
+              baseUrl,
+              apiType === 'openai-responses' ? 'v1/responses' : 'v1/chat/completions',
+            );
       headers['Authorization'] = `Bearer ${apiKey}`;
     } else if (apiType === 'claude') {
       targetUrl = buildApiUrl(baseUrl, 'v1/messages');
@@ -404,7 +484,9 @@ router.post('/api/proxy/ai', async (req, res) => {
     } else {
       // gemini
       const rawModel = model.trim();
-      const modelName = rawModel.startsWith('models/') ? rawModel.slice('models/'.length) : rawModel;
+      const modelName = rawModel.startsWith('models/')
+        ? rawModel.slice('models/'.length)
+        : rawModel;
       const path = `v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
       targetUrl = buildApiUrl(baseUrl, path);
       const urlObj = new URL(targetUrl);
@@ -414,16 +496,19 @@ router.post('/api/proxy/ai', async (req, res) => {
 
     // DeepSeek Reasoner does not support the reasoning parameter
     const isDeepSeekReasoner = model.trim() === 'deepseek-reasoner';
-    const effectiveRequestBody = (
-      reasoningEffort
-      && !isDeepSeekReasoner
-      && typeof requestBody === 'object'
-      && requestBody !== null
-      && (apiType === 'openai' || apiType === 'openai-responses' || apiType === 'openai-compatible' || apiType === 'deepseek' || apiType === 'mimo')
-      && !('reasoning' in requestBody)
-    )
-      ? { ...requestBody, reasoning: { effort: reasoningEffort } }
-      : requestBody;
+    const effectiveRequestBody =
+      reasoningEffort &&
+      !isDeepSeekReasoner &&
+      typeof requestBody === 'object' &&
+      requestBody !== null &&
+      (apiType === 'openai' ||
+        apiType === 'openai-responses' ||
+        apiType === 'openai-compatible' ||
+        apiType === 'deepseek' ||
+        apiType === 'mimo') &&
+      !('reasoning' in requestBody)
+        ? { ...requestBody, reasoning: { effort: reasoningEffort } }
+        : requestBody;
 
     const timeout = apiType === 'openai-responses' || !!reasoningEffort ? 600000 : 60000;
 
@@ -454,8 +539,17 @@ router.post('/api/proxy/ai', async (req, res) => {
 router.post('/api/proxy/webdav', async (req, res) => {
   try {
     const db = getDb();
-    const { configId, method, path, body: requestBody, headers: extraHeaders,
-      inlineUrl, inlineUsername, inlinePassword, timeoutMs } = req.body as {
+    const {
+      configId,
+      method,
+      path,
+      body: requestBody,
+      headers: extraHeaders,
+      inlineUrl,
+      inlineUsername,
+      inlinePassword,
+      timeoutMs,
+    } = req.body as {
       configId?: string;
       method: string;
       path: string;
@@ -475,7 +569,8 @@ router.post('/api/proxy/webdav', async (req, res) => {
     }
 
     const webdavConfig = configId
-      ? (db.prepare('SELECT * FROM webdav_configs WHERE id = ?').get(configId) as Record<string, unknown> | undefined)
+      ? (db.prepare('SELECT * FROM webdav_configs WHERE id = ?').get(configId) as
+          Record<string, unknown> | undefined)
       : undefined;
 
     let password: string;
@@ -518,7 +613,7 @@ router.post('/api/proxy/webdav', async (req, res) => {
     }
     const headers: Record<string, string> = {
       ...safeHeaders,
-      'Authorization': `Basic ${credentials}`,
+      Authorization: `Basic ${credentials}`,
     };
 
     if (method === 'PROPFIND') {
@@ -528,9 +623,10 @@ router.post('/api/proxy/webdav', async (req, res) => {
     const proxyConfig = getProxyConfig();
     // 大文件上传的客户端超时可达 300s，服务端必须不早于客户端超时，
     // 否则代理会先于客户端 abort，上传被服务端单方面掐断。
-    const effectiveTimeout = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs)
-      ? Math.min(Math.max(Math.trunc(timeoutMs), 1000), 300000)
-      : 60000;
+    const effectiveTimeout =
+      typeof timeoutMs === 'number' && Number.isFinite(timeoutMs)
+        ? Math.min(Math.max(Math.trunc(timeoutMs), 1000), 300000)
+        : 60000;
     const result = await proxyRequest({
       url: targetUrl,
       method,
@@ -569,7 +665,8 @@ router.post('/api/proxy/webdav', async (req, res) => {
 router.get('/api/settings/proxy', (_req, res) => {
   try {
     const db = getDb();
-    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('proxy_config') as { value: string } | undefined;
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('proxy_config') as
+      { value: string } | undefined;
     if (!row?.value) {
       res.json({ enabled: false, type: 'http', host: '', port: 7890 });
       return;
@@ -603,19 +700,25 @@ router.put('/api/settings/proxy', (req, res) => {
       // No password_encrypted field = no password
     } else {
       // Password field omitted - preserve existing encrypted password
-      const existing = db.prepare('SELECT value FROM settings WHERE key = ?').get('proxy_config') as { value: string } | undefined;
+      const existing = db
+        .prepare('SELECT value FROM settings WHERE key = ?')
+        .get('proxy_config') as { value: string } | undefined;
       if (existing?.value) {
         try {
           const parsed = JSON.parse(existing.value);
           if (parsed.password_encrypted) {
             configToStore.password_encrypted = parsed.password_encrypted;
           }
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
     }
 
-    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
-      .run('proxy_config', JSON.stringify(configToStore));
+    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
+      'proxy_config',
+      JSON.stringify(configToStore),
+    );
 
     clearSocksProxyAgents();
 
@@ -643,7 +746,10 @@ router.post('/api/settings/proxy/test', async (req, res) => {
         const socket = new net.Socket();
         socket.setTimeout(5000);
         socket.on('connect', () => resolve(socket));
-        socket.on('timeout', () => { socket.destroy(); reject(new Error('Connection timeout')); });
+        socket.on('timeout', () => {
+          socket.destroy();
+          reject(new Error('Connection timeout'));
+        });
         socket.on('error', (err: Error) => reject(err));
         // codeql[js/request-forgery] 目标是用户在设置中自填的自有代理服务器，按业务必须支持内网/回环地址。
         socket.connect(port, host);
@@ -659,7 +765,7 @@ router.post('/api/settings/proxy/test', async (req, res) => {
           // Step 1: Send SOCKS5 greeting (version 5, 1 method, no-auth)
           const greeting = username
             ? Buffer.from([0x05, 0x02, 0x00, 0x02]) // no-auth + username/password
-            : Buffer.from([0x05, 0x01, 0x00]);        // no-auth only
+            : Buffer.from([0x05, 0x01, 0x00]); // no-auth only
 
           socket.setTimeout(5000);
           socket.write(greeting);
@@ -673,7 +779,7 @@ router.post('/api/settings/proxy/test', async (req, res) => {
                 resolve({ success: false, error: `Invalid SOCKS5 version: ${data[0]}` });
                 return;
               }
-              if (data[1] === 0xFF) {
+              if (data[1] === 0xff) {
                 socket.destroy();
                 resolve({ success: false, error: 'SOCKS5 server: no acceptable auth method' });
                 return;
@@ -706,11 +812,19 @@ router.post('/api/settings/proxy/test', async (req, res) => {
             }
           });
 
-          socket.on('timeout', () => { socket.destroy(); resolve({ success: false, error: 'SOCKS5 handshake timeout' }); });
-          socket.on('error', (err: Error) => { resolve({ success: false, error: err.message }); });
+          socket.on('timeout', () => {
+            socket.destroy();
+            resolve({ success: false, error: 'SOCKS5 handshake timeout' });
+          });
+          socket.on('error', (err: Error) => {
+            resolve({ success: false, error: err.message });
+          });
         });
       } catch (err) {
-        result = { success: false, error: err instanceof Error ? err.message : 'Connection failed' };
+        result = {
+          success: false,
+          error: err instanceof Error ? err.message : 'Connection failed',
+        };
       }
     } else {
       // HTTP proxy: send CONNECT request to verify it's a working proxy
@@ -718,9 +832,10 @@ router.post('/api/settings/proxy/test', async (req, res) => {
         const socket = await connectToProxy();
         result = await new Promise((resolve) => {
           socket.setTimeout(5000);
-          const authHeader = username && password
-            ? `Proxy-Authorization: Basic ${Buffer.from(`${username}:${password}`).toString('base64')}\r\n`
-            : '';
+          const authHeader =
+            username && password
+              ? `Proxy-Authorization: Basic ${Buffer.from(`${username}:${password}`).toString('base64')}\r\n`
+              : '';
           const connectReq = `CONNECT httpbin.org:443 HTTP/1.1\r\nHost: httpbin.org:443\r\n${authHeader}\r\n`;
           socket.write(connectReq);
 
@@ -741,11 +856,19 @@ router.post('/api/settings/proxy/test', async (req, res) => {
             }
           });
 
-          socket.on('timeout', () => { socket.destroy(); resolve({ success: false, error: 'HTTP proxy handshake timeout' }); });
-          socket.on('error', (err: Error) => { resolve({ success: false, error: err.message }); });
+          socket.on('timeout', () => {
+            socket.destroy();
+            resolve({ success: false, error: 'HTTP proxy handshake timeout' });
+          });
+          socket.on('error', (err: Error) => {
+            resolve({ success: false, error: err.message });
+          });
         });
       } catch (err) {
-        result = { success: false, error: err instanceof Error ? err.message : 'Connection failed' };
+        result = {
+          success: false,
+          error: err instanceof Error ? err.message : 'Connection failed',
+        };
       }
     }
 
@@ -799,17 +922,14 @@ function normalizeRpcPort(port: unknown): number | null {
   return null;
 }
 
-function isSameRpcTarget(
-  hostA: unknown,
-  portA: unknown,
-  hostB: unknown,
-  portB: unknown,
-): boolean {
+function isSameRpcTarget(hostA: unknown, portA: unknown, hostB: unknown, portB: unknown): boolean {
   const normHostA = normalizeRpcHost(hostA);
   const normHostB = normalizeRpcHost(hostB);
   const normPortA = normalizeRpcPort(portA);
   const normPortB = normalizeRpcPort(portB);
-  return normHostA !== null && normHostA === normHostB && normPortA !== null && normPortA === normPortB;
+  return (
+    normHostA !== null && normHostA === normHostB && normPortA !== null && normPortA === normPortB
+  );
 }
 
 // URL 标准要求 IPv6 主机使用方括号：把裸 IPv6（如 `::1`）规范化为 `[::1]`，
@@ -826,13 +946,18 @@ function invalidRpcTarget(res: import('express').Response): void {
 function getRpcDownloadConfig(): { host: string; port: number; secret: string } | null {
   try {
     const db = getDb();
-    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('rpc_download_config') as { value: string } | undefined;
+    const row = db
+      .prepare('SELECT value FROM settings WHERE key = ?')
+      .get('rpc_download_config') as { value: string } | undefined;
     if (!row?.value) return null;
     const parsed = JSON.parse(row.value);
     if (parsed && parsed.enabled && parsed.host && parsed.port) {
       // 存量配置可能写入于入库校验之前：读取时同样校验（fail-closed，非法即视为未配置）
       if (!isSafeRpcHost(parsed.host) || !isSafeRpcPort(parsed.port)) {
-        logger.warn('rpc.config', 'Stored rpc_download_config has invalid host/port; treating as unconfigured');
+        logger.warn(
+          'rpc.config',
+          'Stored rpc_download_config has invalid host/port; treating as unconfigured',
+        );
         return null;
       }
       let secret = '';
@@ -851,7 +976,9 @@ function getRpcDownloadConfig(): { host: string; port: number; secret: string } 
 router.get('/api/settings/rpc-download', (_req, res) => {
   try {
     const db = getDb();
-    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('rpc_download_config') as { value: string } | undefined;
+    const row = db
+      .prepare('SELECT value FROM settings WHERE key = ?')
+      .get('rpc_download_config') as { value: string } | undefined;
     if (!row?.value) {
       res.json({ enabled: false, host: '', port: 6800 });
       return;
@@ -893,22 +1020,25 @@ router.put('/api/settings/rpc-download', (req, res) => {
       // Explicitly empty secret - clear stored secret
     } else {
       // Secret field omitted - preserve existing encrypted secret only if target host/port is unchanged
-      const existing = db.prepare('SELECT value FROM settings WHERE key = ?').get('rpc_download_config') as { value: string } | undefined;
+      const existing = db
+        .prepare('SELECT value FROM settings WHERE key = ?')
+        .get('rpc_download_config') as { value: string } | undefined;
       if (existing?.value) {
         try {
           const parsed = JSON.parse(existing.value);
-          if (
-            parsed.secret_encrypted &&
-            isSameRpcTarget(host, port, parsed.host, parsed.port)
-          ) {
+          if (parsed.secret_encrypted && isSameRpcTarget(host, port, parsed.host, parsed.port)) {
             configToStore.secret_encrypted = parsed.secret_encrypted;
           }
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
     }
 
-    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
-      .run('rpc_download_config', JSON.stringify(configToStore));
+    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
+      'rpc_download_config',
+      JSON.stringify(configToStore),
+    );
 
     res.json({ success: true });
   } catch (err) {
@@ -918,7 +1048,10 @@ router.put('/api/settings/rpc-download', (req, res) => {
 });
 
 // Helper: fetch with timeout using AbortController (compatible with older Node)
-async function fetchWithTimeout(url: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit & { timeoutMs?: number } = {},
+): Promise<Response> {
   const { timeoutMs = 5000, ...fetchInit } = init;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -977,7 +1110,7 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
       return;
     }
 
-    const data = await response.json() as Record<string, unknown>;
+    const data = (await response.json()) as Record<string, unknown>;
     if (data.error) {
       const error = data.error as { message?: string };
       logger.warn('rpc.test', 'aria2 RPC error', error);
@@ -1023,14 +1156,14 @@ router.post('/api/download/rpc', async (req, res) => {
     try {
       validateUrl(url, { allowPrivate: true });
     } catch (e) {
-      res.status(400).json({ success: false, error: e instanceof Error ? e.message : 'Invalid URL' });
+      res
+        .status(400)
+        .json({ success: false, error: e instanceof Error ? e.message : 'Invalid URL' });
       return;
     }
 
     const rpcUrl = buildRpcUrl(rpcConfig.host, rpcConfig.port);
-    const params: unknown[] = rpcConfig.secret
-      ? [`token:${rpcConfig.secret}`, [url]]
-      : [[url]];
+    const params: unknown[] = rpcConfig.secret ? [`token:${rpcConfig.secret}`, [url]] : [[url]];
     if (filename) {
       params.push({ out: filename });
     }
@@ -1055,7 +1188,7 @@ router.post('/api/download/rpc', async (req, res) => {
       return;
     }
 
-    const data = await response.json() as Record<string, unknown>;
+    const data = (await response.json()) as Record<string, unknown>;
     if (data.error) {
       const error = data.error as { message?: string };
       logger.warn('rpc.download', 'aria2 RPC error', error);

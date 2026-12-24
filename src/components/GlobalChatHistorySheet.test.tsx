@@ -7,16 +7,22 @@ import type { Repository } from '../types';
 import type { RepositoryChatSession } from '../types/repositoryChat';
 
 vi.mock('../store/useAppStore', () => ({
-  useAppStore: (selector: (state: { language: 'zh'; repositories: Repository[]; user: { id: number; login: string } | null }) => unknown) =>
-    selector({ language: 'zh', repositories: storeRepositories, user: storeUser }),
+  useAppStore: (
+    selector: (state: {
+      language: 'zh';
+      repositories: Repository[];
+      user: { id: number; login: string } | null;
+    }) => unknown,
+  ) => selector({ language: 'zh', repositories: storeRepositories, user: storeUser }),
 }));
 
-const createRepository = (id: number, fullName: string): Repository => ({
-  id,
-  name: fullName.split('/')[1],
-  full_name: fullName,
-  owner: { login: fullName.split('/')[0], avatar_url: 'https://example.com/avatar.png' },
-} as unknown as Repository);
+const createRepository = (id: number, fullName: string): Repository =>
+  ({
+    id,
+    name: fullName.split('/')[1],
+    full_name: fullName,
+    owner: { login: fullName.split('/')[0], avatar_url: 'https://example.com/avatar.png' },
+  }) as unknown as Repository;
 
 const createSession = (
   id: string,
@@ -87,7 +93,9 @@ describe('GlobalChatHistorySheet', () => {
     await saveSession(createSession('s2', 2, 'owner/repo-two', '2026-08-26T00:00:00.000Z'));
     const onSelectSession = vi.fn();
 
-    renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={onSelectSession} />);
+    renderSheet(
+      <GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={onSelectSession} />,
+    );
     await screen.findByTitle('进入 owner/repo-one 的会话');
 
     fireEvent.change(screen.getByLabelText('搜索问答历史'), { target: { value: 'repo-two' } });
@@ -100,7 +108,9 @@ describe('GlobalChatHistorySheet', () => {
   it('删除会话后立即从列表移除并可通过撤销 Toast 恢复（即使抽屉已关闭）', async () => {
     await saveSession(createSession('doomed', 1, 'owner/repo-one', '2026-08-26T00:00:00.000Z'));
 
-    const { rerender } = renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
+    const { rerender } = renderSheet(
+      <GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />,
+    );
     await screen.findByTitle('进入 owner/repo-one 的会话');
 
     const item = screen.getByTitle('进入 owner/repo-one 的会话').closest('li') as HTMLElement;
@@ -118,7 +128,10 @@ describe('GlobalChatHistorySheet', () => {
     fireEvent.click(undoButton);
 
     await waitFor(async () => {
-      const restored = await repositoryChatStorage.listRecentSessions({ accountId: '1', accountLogin: 'current-user' }, 10);
+      const restored = await repositoryChatStorage.listRecentSessions(
+        { accountId: '1', accountLogin: 'current-user' },
+        10,
+      );
       expect(restored.some((s) => s.id === 'doomed')).toBe(true);
     });
   });
@@ -169,9 +182,13 @@ describe('GlobalChatHistorySheet', () => {
   });
 
   it('撤销恢复失败时被安全捕获，不产生未处理的 Promise 拒绝', async () => {
-    await saveSession(createSession('fail-restore', 1, 'owner/repo-one', '2026-08-26T00:00:00.000Z'));
+    await saveSession(
+      createSession('fail-restore', 1, 'owner/repo-one', '2026-08-26T00:00:00.000Z'),
+    );
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const restoreSpy = vi.spyOn(repositoryChatStorage, 'restoreSession').mockRejectedValueOnce(new Error('storage error'));
+    const restoreSpy = vi
+      .spyOn(repositoryChatStorage, 'restoreSession')
+      .mockRejectedValueOnce(new Error('storage error'));
 
     try {
       renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
@@ -196,7 +213,9 @@ describe('GlobalChatHistorySheet', () => {
   });
 
   it('读取失败时显示错误与重试，恢复后可重载', async () => {
-    const purgeDeletedSpy = vi.spyOn(repositoryChatStorage, 'purgeDeletedSessions').mockResolvedValue();
+    const purgeDeletedSpy = vi
+      .spyOn(repositoryChatStorage, 'purgeDeletedSessions')
+      .mockResolvedValue();
     const purgeEmptySpy = vi.spyOn(repositoryChatStorage, 'purgeEmptySessions').mockResolvedValue();
     const listSpy = vi.spyOn(repositoryChatStorage, 'listRecentSessions');
     listSpy.mockRejectedValueOnce(new Error('IndexedDB unavailable'));
@@ -204,7 +223,9 @@ describe('GlobalChatHistorySheet', () => {
     renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
     expect(await screen.findByText('历史加载失败，请重试。')).toBeTruthy();
 
-    listSpy.mockResolvedValue([createSession('recovered', 1, 'owner/repo-one', new Date().toISOString())]);
+    listSpy.mockResolvedValue([
+      createSession('recovered', 1, 'owner/repo-one', new Date().toISOString()),
+    ]);
     const retryButtons = await screen.findAllByRole('button', { name: '重试' });
     fireEvent.click(retryButtons[0]);
 
@@ -215,9 +236,12 @@ describe('GlobalChatHistorySheet', () => {
   });
 
   it('清理失败时仍继续加载历史列表', async () => {
-    const cleanupSpy = vi.spyOn(repositoryChatStorage, 'purgeDeletedSessions')
+    const cleanupSpy = vi
+      .spyOn(repositoryChatStorage, 'purgeDeletedSessions')
       .mockRejectedValueOnce(new Error('cleanup failed'));
-    await saveSession(createSession('survives-cleanup', 1, 'owner/repo-one', new Date().toISOString()));
+    await saveSession(
+      createSession('survives-cleanup', 1, 'owner/repo-one', new Date().toISOString()),
+    );
 
     renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
 
@@ -231,14 +255,20 @@ describe('GlobalChatHistorySheet', () => {
     await saveSession(createSession('s1', 1, 'owner/repo-one', '2026-08-26T00:00:00.000Z'));
     await saveSession(createSession('s2', 2, 'owner/repo-two', '2026-08-24T00:00:00.000Z'));
 
-    renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={onSelectSession} />);
+    renderSheet(
+      <GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={onSelectSession} />,
+    );
 
     fireEvent.click(await screen.findByTitle('进入 owner/repo-one 的会话'));
     fireEvent.click(screen.getByTitle('进入 owner/repo-two 的会话'));
 
     expect(onSelectSession).toHaveBeenCalledTimes(2);
     expect(onSelectSession).toHaveBeenNthCalledWith(1, repositories[0], 's1');
-    expect(onSelectSession).toHaveBeenNthCalledWith(2, expect.objectContaining({ id: 2, full_name: 'owner/repo-two' }), 's2');
+    expect(onSelectSession).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ id: 2, full_name: 'owner/repo-two' }),
+      's2',
+    );
   });
 
   it('仓库已取消 Star 时显示灰色标签，且可通过快照兜底打开会话', async () => {
@@ -255,7 +285,9 @@ describe('GlobalChatHistorySheet', () => {
     };
     await saveSession(session);
 
-    renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={onSelectSession} />);
+    renderSheet(
+      <GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={onSelectSession} />,
+    );
 
     expect(await screen.findByText('已取消 Star')).toBeInTheDocument();
     fireEvent.click(screen.getByTitle('进入 owner/repo-gone 的会话'));
@@ -274,8 +306,12 @@ describe('GlobalChatHistorySheet', () => {
 
   it('按当前登录账号过滤带标记的会话，无标记的旧会话始终可见', async () => {
     storeUser = { id: 1, login: 'current-user' };
-    await saveSession(createSession('mine', 1, 'owner/repo-one', '2026-08-26T00:00:00.000Z', 'current-user'));
-    await saveSession(createSession('theirs', 2, 'owner/repo-two', '2026-08-25T00:00:00.000Z', 'other-user', '2'));
+    await saveSession(
+      createSession('mine', 1, 'owner/repo-one', '2026-08-26T00:00:00.000Z', 'current-user'),
+    );
+    await saveSession(
+      createSession('theirs', 2, 'owner/repo-two', '2026-08-25T00:00:00.000Z', 'other-user', '2'),
+    );
     await saveSession({
       ...createSession('legacy', 3, 'owner/repo-three', '2026-08-24T00:00:00.000Z', 'current-user'),
       accountId: undefined,
@@ -306,10 +342,20 @@ describe('GlobalChatHistorySheet', () => {
       disconnect() {}
       unobserve() {}
     }
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: MockIntersectionObserver });
+    Object.defineProperty(window, 'IntersectionObserver', {
+      configurable: true,
+      value: MockIntersectionObserver,
+    });
 
     for (let i = 0; i < 55; i += 1) {
-      await saveSession(createSession(`s${i}`, 1, 'owner/repo-one', `2026-08-24T00:00:${String(i % 60).padStart(2, '0')}.${String(i).padStart(3, '0')}Z`));
+      await saveSession(
+        createSession(
+          `s${i}`,
+          1,
+          'owner/repo-one',
+          `2026-08-24T00:00:${String(i % 60).padStart(2, '0')}.${String(i).padStart(3, '0')}Z`,
+        ),
+      );
     }
     const deep = createSession('deep', 1, 'owner/repo-one', '2026-01-01T00:00:00.000Z');
     deep.title = 'deep-buried-target';
@@ -318,16 +364,25 @@ describe('GlobalChatHistorySheet', () => {
     renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
     await screen.findAllByTitle('进入 owner/repo-one 的会话');
 
-    fireEvent.change(screen.getByLabelText('搜索问答历史'), { target: { value: 'deep-buried-target' } });
+    fireEvent.change(screen.getByLabelText('搜索问答历史'), {
+      target: { value: 'deep-buried-target' },
+    });
     expect(screen.queryByTitle('进入 owner/repo-one 的会话')).toBeNull();
 
     // 深层会话不在前 50 条里：搜索为空但仍有更多分页，哨兵必须能继续加载。
     await waitFor(() => expect(observers.length).toBeGreaterThan(0));
     // 深层会话不在前 50 条里：搜索为空但仍有更多分页，哨兵必须能继续加载。
-    for (let round = 0; round < 3 && screen.queryByTitle('进入 owner/repo-one 的会话') === null; round += 1) {
+    for (
+      let round = 0;
+      round < 3 && screen.queryByTitle('进入 owner/repo-one 的会话') === null;
+      round += 1
+    ) {
       const observer = observers[observers.length - 1];
       await act(async () => {
-        observer.cb([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+        observer.cb(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
       });
       await screen.findByTitle('进入 owner/repo-one 的会话', {}, { timeout: 3000 });
     }
@@ -344,7 +399,8 @@ describe('GlobalChatHistorySheet', () => {
 
     expect(await screen.findByTitle('进入 owner/repo-two 的会话')).toBeInTheDocument();
     expect(screen.queryByTitle('进入 owner/repo-one 的会话')).toBeNull();
-    await expect(repositoryChatStorage.getSession('empty', { accountId: '1', accountLogin: 'current-user' }))
-      .resolves.toBeNull();
+    await expect(
+      repositoryChatStorage.getSession('empty', { accountId: '1', accountLogin: 'current-user' }),
+    ).resolves.toBeNull();
   });
 });

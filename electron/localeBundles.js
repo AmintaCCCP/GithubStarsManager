@@ -39,9 +39,7 @@ function isValidLocaleBundleRequest(language, tier) {
  */
 function getCandidateLocaleBundlePaths({ language, tier, baseDir, resourcesPath, pathModule }) {
   const fileName = `${tier}.json`;
-  const candidates = [
-    pathModule.join(baseDir, '../dist/locales', language, fileName),
-  ];
+  const candidates = [pathModule.join(baseDir, '../dist/locales', language, fileName)];
   if (typeof resourcesPath === 'string' && resourcesPath.length > 0) {
     candidates.push(
       pathModule.join(resourcesPath, 'app.asar', 'dist', 'locales', language, fileName),
@@ -49,9 +47,7 @@ function getCandidateLocaleBundlePaths({ language, tier, baseDir, resourcesPath,
       pathModule.join(resourcesPath, 'dist', 'locales', language, fileName),
     );
   }
-  candidates.push(
-    pathModule.join(baseDir, '../build/locales', language, fileName),
-  );
+  candidates.push(pathModule.join(baseDir, '../build/locales', language, fileName));
   return candidates;
 }
 

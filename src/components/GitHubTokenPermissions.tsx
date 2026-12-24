@@ -1,5 +1,17 @@
 import React, { useId, useRef, useState } from 'react';
-import { TriangleAlert, ArrowRight, ChevronDown, FileText, GitFork, Info, KeyRound, List, ShieldCheck, Star, Workflow } from 'lucide-react';
+import {
+  TriangleAlert,
+  ArrowRight,
+  ChevronDown,
+  FileText,
+  GitFork,
+  Info,
+  KeyRound,
+  List,
+  ShieldCheck,
+  Star,
+  Workflow,
+} from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { cn } from '../lib/utils';
 
@@ -17,32 +29,66 @@ const MODE_TABS: Array<{ mode: TokenMode; labelKey: string }> = [
 ];
 
 const FINE_GRAINED_ROWS = [
-  { icon: Star, featureKey: 'loginScreen.token-permissions-feature-star', valueKey: 'loginScreen.token-permissions-fine-star' },
-  { icon: FileText, featureKey: 'loginScreen.token-permissions-feature-gists', valueKey: 'loginScreen.token-permissions-fine-gists' },
-  { icon: GitFork, featureKey: 'loginScreen.token-permissions-feature-fork-sync', valueKey: 'loginScreen.token-permissions-fine-fork-sync' },
-  { icon: Workflow, featureKey: 'loginScreen.token-permissions-feature-workflows', valueKey: 'loginScreen.token-permissions-fine-workflows' },
+  {
+    icon: Star,
+    featureKey: 'loginScreen.token-permissions-feature-star',
+    valueKey: 'loginScreen.token-permissions-fine-star',
+  },
+  {
+    icon: FileText,
+    featureKey: 'loginScreen.token-permissions-feature-gists',
+    valueKey: 'loginScreen.token-permissions-fine-gists',
+  },
+  {
+    icon: GitFork,
+    featureKey: 'loginScreen.token-permissions-feature-fork-sync',
+    valueKey: 'loginScreen.token-permissions-fine-fork-sync',
+  },
+  {
+    icon: Workflow,
+    featureKey: 'loginScreen.token-permissions-feature-workflows',
+    valueKey: 'loginScreen.token-permissions-fine-workflows',
+  },
 ] as const;
 
 const CLASSIC_ROWS = [
-  { icon: Star, featureKey: 'loginScreen.token-permissions-feature-star', valueKey: 'loginScreen.token-permissions-classic-star' },
-  { icon: FileText, featureKey: 'loginScreen.token-permissions-feature-gists', valueKey: 'loginScreen.token-permissions-classic-gists' },
-  { icon: List, featureKey: 'loginScreen.token-permissions-feature-star-lists', valueKey: 'loginScreen.token-permissions-classic-star-lists' },
-  { icon: GitFork, featureKey: 'loginScreen.token-permissions-feature-fork-workflows', valueKey: 'loginScreen.token-permissions-classic-fork-workflows' },
+  {
+    icon: Star,
+    featureKey: 'loginScreen.token-permissions-feature-star',
+    valueKey: 'loginScreen.token-permissions-classic-star',
+  },
+  {
+    icon: FileText,
+    featureKey: 'loginScreen.token-permissions-feature-gists',
+    valueKey: 'loginScreen.token-permissions-classic-gists',
+  },
+  {
+    icon: List,
+    featureKey: 'loginScreen.token-permissions-feature-star-lists',
+    valueKey: 'loginScreen.token-permissions-classic-star-lists',
+  },
+  {
+    icon: GitFork,
+    featureKey: 'loginScreen.token-permissions-feature-fork-workflows',
+    valueKey: 'loginScreen.token-permissions-classic-fork-workflows',
+  },
 ] as const;
 
 /** Renders a locale string, showing `backtick` spans as highlighted permission
  *  tokens (bold, tinted, dashed underline — no code styling). */
 function renderWithHighlights(text: string): React.ReactNode[] {
-  return text.split(CODE_SPAN_RE).map((part, index) => index % 2 === 1
-    ? (
-        <span
-          key={index}
-          className="font-medium text-accent-text underline decoration-dashed decoration-accent-text/45 underline-offset-[3px]"
-        >
-          {part}
-        </span>
-      )
-    : <React.Fragment key={index}>{part}</React.Fragment>);
+  return text.split(CODE_SPAN_RE).map((part, index) =>
+    index % 2 === 1 ? (
+      <span
+        key={index}
+        className="font-medium text-accent-text underline decoration-dashed decoration-accent-text/45 underline-offset-[3px]"
+      >
+        {part}
+      </span>
+    ) : (
+      <React.Fragment key={index}>{part}</React.Fragment>
+    ),
+  );
 }
 
 /** Explains the permissions before a token is saved, without probing account-changing APIs. */
@@ -56,9 +102,8 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
   const tabId = (tabMode: TokenMode) => `${baseId}-tab-${tabMode}`;
   const panelId = (tabMode: TokenMode) => `${baseId}-panel-${tabMode}`;
   const fineGrainedDetailsId = `${baseId}-fine-grained-details`;
-  const rowsFor = (tabMode: TokenMode) => (
-    tabMode === 'fine-grained' ? FINE_GRAINED_ROWS : CLASSIC_ROWS
-  );
+  const rowsFor = (tabMode: TokenMode) =>
+    tabMode === 'fine-grained' ? FINE_GRAINED_ROWS : CLASSIC_ROWS;
 
   /** WAI-ARIA tabs: Left/Right moves selection and focus (roving tabindex). */
   const handleTabKeyDown = (event: React.KeyboardEvent, tabMode: TokenMode) => {
@@ -80,13 +125,18 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
         </h3>
       )}
 
-      <div role="tablist" className="mb-3 grid h-control grid-cols-2 gap-0.5 rounded-md bg-fill-hover p-0.5">
+      <div
+        role="tablist"
+        className="mb-3 grid h-control grid-cols-2 gap-0.5 rounded-md bg-fill-hover p-0.5"
+      >
         {MODE_TABS.map(({ mode: tabMode, labelKey }) => {
           const selected = mode === tabMode;
           return (
             <button
               key={tabMode}
-              ref={(el) => { tabRefs.current[tabMode] = el; }}
+              ref={(el) => {
+                tabRefs.current[tabMode] = el;
+              }}
               type="button"
               role="tab"
               id={tabId(tabMode)}
@@ -97,7 +147,9 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
               onKeyDown={(event) => handleTabKeyDown(event, tabMode)}
               className={cn(
                 'motion-press h-control-sm rounded-sm px-2 text-label-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-                selected ? 'bg-floating text-foreground shadow-elev-1' : 'text-secondary hover:text-foreground',
+                selected
+                  ? 'bg-floating text-foreground shadow-elev-1'
+                  : 'text-secondary hover:text-foreground',
               )}
             >
               {t(labelKey)}
@@ -145,7 +197,10 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
                     >
                       <span>{t('loginScreen.token-permissions-details')}</span>
                       <ChevronDown
-                        className={cn('size-3.5 transition-transform', showFineGrainedDetails && 'rotate-180')}
+                        className={cn(
+                          'size-3.5 transition-transform',
+                          showFineGrainedDetails && 'rotate-180',
+                        )}
                         aria-hidden
                       />
                     </button>
@@ -168,7 +223,9 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
             {rowsFor(tabMode).map(({ icon: Icon, featureKey, valueKey }) => (
               <li key={featureKey + valueKey} className="flex gap-2.5">
                 <Icon className="mt-0.5 size-3.5 shrink-0 text-tertiary" aria-hidden />
-                <span className="w-[7.5rem] shrink-0 font-medium text-foreground">{t(featureKey)}</span>
+                <span className="w-[7.5rem] shrink-0 font-medium text-foreground">
+                  {t(featureKey)}
+                </span>
                 <span>{renderWithHighlights(t(valueKey))}</span>
               </li>
             ))}

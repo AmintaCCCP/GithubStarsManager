@@ -51,16 +51,29 @@ const makeTrendingRepo = (overrides: Partial<DiscoveryRepo> = {}): DiscoveryRepo
 describe('SubscriptionRepoCard description placeholder', () => {
   beforeEach(() => {
     mockedUseAppStore.mockImplementation((selector: (s: unknown) => unknown) =>
-      selector({ language: 'zh', githubToken: 'token' }));
+      selector({ language: 'zh', githubToken: 'token' }),
+    );
   });
 
   it('shows the localized no-description placeholder when the repo has no description', () => {
-    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={makeTrendingRepo()} /></TooltipProvider></DialogProvider>);
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeTrendingRepo()} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
     expect(screen.getByText('暂无描述')).toBeInTheDocument();
   });
 
   it('renders the description instead of the placeholder when present', () => {
-    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={makeTrendingRepo({ description: 'a nice tool' })} /></TooltipProvider></DialogProvider>);
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeTrendingRepo({ description: 'a nice tool' })} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
     expect(screen.getByText('a nice tool')).toBeInTheDocument();
     expect(screen.queryByText('暂无描述')).not.toBeInTheDocument();
   });
@@ -72,7 +85,10 @@ describe('SubscriptionRepoCard description placeholder', () => {
           <SubscriptionRepoCard
             repo={makeTrendingRepo({
               id: 0,
-              owner: { login: 'BitterSecurity', avatar_url: 'https://github.com/BitterSecurity.png' },
+              owner: {
+                login: 'BitterSecurity',
+                avatar_url: 'https://github.com/BitterSecurity.png',
+              },
               full_name: 'BitterSecurity/Decepticon',
               description: null,
               language: null,

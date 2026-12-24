@@ -62,7 +62,10 @@ describe('useRepositoryChatSessions global history notification', () => {
       });
 
       expect(sessionId).toBeTruthy();
-      const saved = await repositoryChatStorage.getSession(sessionId, { accountId: '42', accountLogin: 'test-user' });
+      const saved = await repositoryChatStorage.getSession(sessionId, {
+        accountId: '42',
+        accountLogin: 'test-user',
+      });
       expect(saved?.accountId).toBe('42');
       expect(saved?.repoSnapshot).toEqual({
         ownerLogin: 'owner',
@@ -139,11 +142,13 @@ describe('useRepositoryChatSessions global history notification', () => {
       createdAt: at(-day + 1000),
     });
 
-    const { result } = renderHook(() => useRepositoryChatSessions({
-      repository,
-      language: 'zh',
-      resolveSourceRefSha: async () => 'abc123def456',
-    }));
+    const { result } = renderHook(() =>
+      useRepositoryChatSessions({
+        repository,
+        language: 'zh',
+        resolveSourceRefSha: async () => 'abc123def456',
+      }),
+    );
     await waitFor(() => expect(result.current.sessions).toHaveLength(2));
     await waitFor(() => expect(result.current.messages).toHaveLength(1));
 
@@ -157,9 +162,11 @@ describe('useRepositoryChatSessions global history notification', () => {
       createdAt: at(-2 * day + 2000),
     };
     let resolveMessages!: (messages: RepositoryChatMessage[]) => void;
-    vi.spyOn(repositoryChatStorage, 'listMessages').mockReturnValueOnce(new Promise((resolve) => {
-      resolveMessages = resolve;
-    }));
+    vi.spyOn(repositoryChatStorage, 'listMessages').mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveMessages = resolve;
+      }),
+    );
     let selecting!: Promise<boolean>;
     await act(async () => {
       selecting = result.current.selectSession('older');
@@ -200,11 +207,13 @@ describe('useRepositoryChatSessions global history notification', () => {
       evidenceIds: [],
       createdAt: at,
     };
-    const { result } = renderHook(() => useRepositoryChatSessions({
-      repository,
-      language: 'zh',
-      resolveSourceRefSha: async () => 'abc123def456',
-    }));
+    const { result } = renderHook(() =>
+      useRepositoryChatSessions({
+        repository,
+        language: 'zh',
+        resolveSourceRefSha: async () => 'abc123def456',
+      }),
+    );
     await waitFor(() => expect(result.current.sessions).toHaveLength(1));
     vi.spyOn(repositoryChatStorage, 'listMessages')
       .mockRejectedValueOnce(new Error('storage temporarily unavailable'))
@@ -221,12 +230,16 @@ describe('useRepositoryChatSessions global history notification', () => {
   });
 
   it('登录态消失时结束加载，不把上一账号的刷新状态锁死', async () => {
-    vi.spyOn(repositoryChatStorage, 'purgeExpiredSessions').mockReturnValueOnce(new Promise(() => undefined));
-    const { result, rerender } = renderHook(() => useRepositoryChatSessions({
-      repository,
-      language: 'zh',
-      resolveSourceRefSha: async () => 'abc123def456',
-    }));
+    vi.spyOn(repositoryChatStorage, 'purgeExpiredSessions').mockReturnValueOnce(
+      new Promise(() => undefined),
+    );
+    const { result, rerender } = renderHook(() =>
+      useRepositoryChatSessions({
+        repository,
+        language: 'zh',
+        resolveSourceRefSha: async () => 'abc123def456',
+      }),
+    );
     await waitFor(() => expect(result.current.isLoading).toBe(true));
 
     mocks.appState = { ...mocks.appState, user: null };

@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../../../i18n/useT';
 import { useCallback, useState } from 'react';
 import { probeTelegramSource } from '../../../services/telegramService';
@@ -20,9 +16,11 @@ export const useTelegramProbe = () => {
     setProbeResult(null);
     try {
       const result = await probeTelegramSource(channel);
-      setProbeResult(result.ok
-        ? `OK|${result.messageCount ?? 0}|${result.repoCount ?? 0}`
-        : `FAIL|${result.error ?? '未知错误'}`);
+      setProbeResult(
+        result.ok
+          ? `OK|${result.messageCount ?? 0}|${result.repoCount ?? 0}`
+          : `FAIL|${result.error ?? '未知错误'}`,
+      );
     } catch (error) {
       setProbeResult(`FAIL|${error instanceof Error ? error.message : String(error)}`);
     } finally {
@@ -30,17 +28,21 @@ export const useTelegramProbe = () => {
     }
   }, []);
 
-  const message = probeResult === null
-    ? null
-    : probeResult.startsWith('OK|')
-      ? (() => {
-          const [, messageCount, repoCount] = probeResult.split('|');
-          return t('useTelegramProbe.connected-parsed-messagecount-channel-messages-w', { messageCount: messageCount, repoCount: repoCount });
-        })()
-      : (() => {
-          const [, error] = probeResult.split('|');
-          return t('useTelegramProbe.failed-error', { error: error });
-        })();
+  const message =
+    probeResult === null
+      ? null
+      : probeResult.startsWith('OK|')
+        ? (() => {
+            const [, messageCount, repoCount] = probeResult.split('|');
+            return t('useTelegramProbe.connected-parsed-messagecount-channel-messages-w', {
+              messageCount: messageCount,
+              repoCount: repoCount,
+            });
+          })()
+        : (() => {
+            const [, error] = probeResult.split('|');
+            return t('useTelegramProbe.failed-error', { error: error });
+          })();
   const probeOk = probeResult?.startsWith('OK|') ?? null;
 
   return { probe, isProbing, message, probeOk };

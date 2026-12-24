@@ -24,8 +24,10 @@
     zh: {
       bridgeNotReady: '宿主桥尚未就绪',
       bridgeFailed: '宿主请求失败',
-      noRepository: '尚未选择仓库。请从仓库卡片的「插件操作」菜单打开本页面，或在下方搜索选择一个仓库。',
-      pickerHint: '此入口没有携带仓库上下文（例如从「设置 → 插件 → 打开页面」进入）。搜索并选择一个已加载的仓库：',
+      noRepository:
+        '尚未选择仓库。请从仓库卡片的「插件操作」菜单打开本页面，或在下方搜索选择一个仓库。',
+      pickerHint:
+        '此入口没有携带仓库上下文（例如从「设置 → 插件 → 打开页面」进入）。搜索并选择一个已加载的仓库：',
       search: '搜索',
       searching: '搜索中…',
       searchDone: '找到 {n} 个仓库，点击选择。',
@@ -44,8 +46,13 @@
       hours: '{n} 小时',
       days: '{n} 天',
       // 头部与 KPI
-      stars: '星标', forks: '复刻', issues: '开放 Issue', watchers: '关注者',
-      license: '许可证', created: '创建于', archived: '已归档',
+      stars: '星标',
+      forks: '复刻',
+      issues: '开放 Issue',
+      watchers: '关注者',
+      license: '许可证',
+      created: '创建于',
+      archived: '已归档',
       healthLabel: '仓库健康度',
       healthFromLocal: '由提交、发布与元数据估算',
       // 提交活动
@@ -87,9 +94,14 @@
       communityTitle: '社区健康',
       communityHint: 'GitHub 社区标准档案',
       communityScore: '社区标准完成度',
-      sigReadme: 'README', sigLicense: '许可证', sigContributing: '贡献指南',
-      sigConduct: '行为准则', sigIssue: 'Issue 模板', sigPr: 'PR 模板',
-      sigOn: '已提供', sigOff: '未提供',
+      sigReadme: 'README',
+      sigLicense: '许可证',
+      sigContributing: '贡献指南',
+      sigConduct: '行为准则',
+      sigIssue: 'Issue 模板',
+      sigPr: 'PR 模板',
+      sigOn: '已提供',
+      sigOff: '未提供',
       communityUnavailable: '无法获取社区档案。',
       // 安全公告
       advisoriesTitle: '安全公告',
@@ -98,41 +110,102 @@
       advisoriesTotal: '公告总数',
       factsTitle: '仓库体检',
       factsHint: '一眼看清这个仓库还在不在维护、热度如何',
-      factsGroupUpdates: '更新情况', factsGroupAttention: '关注热度', factsGroupTraits: '仓库特征',
-      heroActive: '维护活跃', heroUpdating: '近期仍在更新', heroSlowing: '更新放缓', heroDormant: '已一年以上没有推送',
-      heroArchived: '仓库已归档，不再维护', heroDisabled: '仓库已停用', heroUnknown: '维护状态未知',
-      heroLastCommit: '最近提交', heroLastRelease: '最新发布',
-      authorLabel: '作者', authorSince: '创建于', authorAge: '已持续',
-      contribLine: '主要贡献者', contribSample: '按提交数 · 前 12 名样本',
-      relToday: '今天', relYesterday: '昨天', relDays: '{n} 天前', relWeeks: '{n} 周前', relMonths: '{n} 个月前', relYears: '{n} 年前',
-      durDays: '{n} 天', durMonths: '{n} 个月', durYears: '{n} 年',
-      factPushedAt: '上次推送', factLatestCommitAt: '最近一次提交', factHasReleases: '有发布', factLatestReleaseAt: '最新发布时间',
-      factArchived: '已归档', factDisabled: '已停用', factFork: 'Fork', factTemplate: '模板仓库', factLicense: '许可证',
-      factSecurityPolicy: '安全策略', factCI: 'CI（GitHub Actions）', factReadme: 'README', factDocs: '文档',
-      factStars: '星标', factForks: '复刻', factOpenIssues: '开放 Issue', factClosedIssues: '已关闭 Issue', factContributors: '贡献者',
-      factCreatedAt: '创建于', factAge: '仓库年龄', factReleaseCount: '发布总数', factReleasesPerYear: '发布频率', factLatestStable: '最新稳定版',
-      valYes: '是', valNo: '否', valNone: '无', valUnknown: '未知',
-      valPerYear: '{n} / 年', valAge: '{n} 天（约 {y} 年）', valCountCapped: '{n}+',
-      sigArchived: '已归档', sigDisabled: '已停用', sigNoReleases: '没有发布', sigNoRecentActivity: '12 个月以上无推送',
+      factsGroupUpdates: '更新情况',
+      factsGroupAttention: '关注热度',
+      factsGroupTraits: '仓库特征',
+      heroActive: '维护活跃',
+      heroUpdating: '近期仍在更新',
+      heroSlowing: '更新放缓',
+      heroDormant: '已一年以上没有推送',
+      heroArchived: '仓库已归档，不再维护',
+      heroDisabled: '仓库已停用',
+      heroUnknown: '维护状态未知',
+      heroLastCommit: '最近提交',
+      heroLastRelease: '最新发布',
+      authorLabel: '作者',
+      authorSince: '创建于',
+      authorAge: '已持续',
+      contribLine: '主要贡献者',
+      contribSample: '按提交数 · 前 12 名样本',
+      relToday: '今天',
+      relYesterday: '昨天',
+      relDays: '{n} 天前',
+      relWeeks: '{n} 周前',
+      relMonths: '{n} 个月前',
+      relYears: '{n} 年前',
+      durDays: '{n} 天',
+      durMonths: '{n} 个月',
+      durYears: '{n} 年',
+      factPushedAt: '上次推送',
+      factLatestCommitAt: '最近一次提交',
+      factHasReleases: '有发布',
+      factLatestReleaseAt: '最新发布时间',
+      factArchived: '已归档',
+      factDisabled: '已停用',
+      factFork: 'Fork',
+      factTemplate: '模板仓库',
+      factLicense: '许可证',
+      factSecurityPolicy: '安全策略',
+      factCI: 'CI（GitHub Actions）',
+      factReadme: 'README',
+      factDocs: '文档',
+      factStars: '星标',
+      factForks: '复刻',
+      factOpenIssues: '开放 Issue',
+      factClosedIssues: '已关闭 Issue',
+      factContributors: '贡献者',
+      factCreatedAt: '创建于',
+      factAge: '仓库年龄',
+      factReleaseCount: '发布总数',
+      factReleasesPerYear: '发布频率',
+      factLatestStable: '最新稳定版',
+      valYes: '是',
+      valNo: '否',
+      valNone: '无',
+      valUnknown: '未知',
+      valPerYear: '{n} / 年',
+      valAge: '{n} 天（约 {y} 年）',
+      valCountCapped: '{n}+',
+      sigArchived: '已归档',
+      sigDisabled: '已停用',
+      sigNoReleases: '没有发布',
+      sigNoRecentActivity: '12 个月以上无推送',
       factsDisclaimer: '以上为客观事实，不含主观评分；「未知」表示该事实所需的数据不可用。',
-      radarTitle: '健康度雷达', radarHint: '关键维度 · 0–100',
-      axisMaintenance: '维护活跃', axisPopularity: '热度', axisQuality: '质量',
-      axisRelease: '发布节奏', axisCommunity: '社区规范', axisSecurity: '安全',
-      maintainersTitle: '维护者与贡献者', maintainersHint: '所有者资料、主要贡献者与巴士因子',
-      ownerPanelTitle: '所有者', contribPanelTitle: '贡献者概览',
+      radarTitle: '健康度雷达',
+      radarHint: '关键维度 · 0–100',
+      axisMaintenance: '维护活跃',
+      axisPopularity: '热度',
+      axisQuality: '质量',
+      axisRelease: '发布节奏',
+      axisCommunity: '社区规范',
+      axisSecurity: '安全',
+      maintainersTitle: '维护者与贡献者',
+      maintainersHint: '所有者资料、主要贡献者与巴士因子',
+      ownerPanelTitle: '所有者',
+      contribPanelTitle: '贡献者概览',
       contribFootnote: '共 12 名样本：按历史提交数排序，进度条为相对第一名提交量的占比。',
-      typeUser: '个人', typeOrg: '组织',
-      ownerFollowers: '粉丝', ownerRepos: '公开仓库', ownerJoined: '加入于',
-      ownerLocation: '所在地', ownerCompany: '公司', ownerBlog: '网站',
+      typeUser: '个人',
+      typeOrg: '组织',
+      ownerFollowers: '粉丝',
+      ownerRepos: '公开仓库',
+      ownerJoined: '加入于',
+      ownerLocation: '所在地',
+      ownerCompany: '公司',
+      ownerBlog: '网站',
       ownerUnavailable: '所有者资料不可用。',
       contribShare: '样本占比',
       bfTitle: '巴士因子',
-      bfRisk: '单点依赖', bfConcentrated: '较集中', bfModerate: '中等', bfHealthy: '较分散',
+      bfRisk: '单点依赖',
+      bfConcentrated: '较集中',
+      bfModerate: '中等',
+      bfHealthy: '较分散',
       bfDetail: '前 {k} 名贡献者承担了样本内 {share}% 的提交',
       bfNames: '关键人：{names}',
       bfSampleNote: '按前 12 名贡献者样本估算',
-      aiTitle: 'AI 近期动态', aiHint: '由你配置的 AI 结合合并 PR、Release 日志与提交统计生成',
-      aiGenerate: '生成动态分析', aiRegenerate: '重新生成',
+      aiTitle: 'AI 近期动态',
+      aiHint: '由你配置的 AI 结合合并 PR、Release 日志与提交统计生成',
+      aiGenerate: '生成动态分析',
+      aiRegenerate: '重新生成',
       aiNote: '点击后宿主会展示将要发送的内容并请你逐次确认',
       aiWaiting: '等待你在宿主弹窗中确认…',
       aiDone: '分析完成（由 AI 生成，仅供参考）。',
@@ -149,14 +222,17 @@
       weeklyNew: '周新增',
       cumulative: '累计',
       // 图表与脚注
-      footer: '数据来源：GitHub REST API（经宿主代理的只读请求，认证使用你的 GitHub Token，页面本身无法读取）· 结果缓存在本地插件存储，6–72 小时后标记过期并后台刷新。',
+      footer:
+        '数据来源：GitHub REST API（经宿主代理的只读请求，认证使用你的 GitHub Token，页面本身无法读取）· 结果缓存在本地插件存储，6–72 小时后标记过期并后台刷新。',
       week: '{m}-{d} 周',
     },
     en: {
       bridgeNotReady: 'Host bridge is not ready',
       bridgeFailed: 'Host request failed',
-      noRepository: 'No repository selected. Open this page from a repository card plugin menu, or search below.',
-      pickerHint: 'This entry carries no repository context (e.g. opened from Settings → Plugins). Pick a loaded repository:',
+      noRepository:
+        'No repository selected. Open this page from a repository card plugin menu, or search below.',
+      pickerHint:
+        'This entry carries no repository context (e.g. opened from Settings → Plugins). Pick a loaded repository:',
       search: 'Search',
       searching: 'Searching…',
       searchDone: '{n} repositories found; click to select.',
@@ -165,17 +241,24 @@
       loadFailed: 'Failed to load data: {message}',
       httpError: 'GitHub API returned {status}',
       rateLimited: 'Too many requests; please retry later.',
-      statsPending: 'GitHub is still computing statistics for this repository (usually ready within minutes). Showing cache if available.',
+      statsPending:
+        'GitHub is still computing statistics for this repository (usually ready within minutes). Showing cache if available.',
       statsWaiting: 'GitHub is computing statistics… waited {n}s, retrying automatically',
-      statsTooLarge: 'This repository exceeds the GitHub statistics limit (10,000 commits); this section is unavailable.',
+      statsTooLarge:
+        'This repository exceeds the GitHub statistics limit (10,000 commits); this section is unavailable.',
       fromCache: 'cached data',
       cached: 'cached · updated {age} ago',
       justNow: 'just now',
       minutes: '{n} min',
       hours: '{n} h',
       days: '{n} d',
-      stars: 'Stars', forks: 'Forks', issues: 'Open issues', watchers: 'Watchers',
-      license: 'License', created: 'Created', archived: 'Archived',
+      stars: 'Stars',
+      forks: 'Forks',
+      issues: 'Open issues',
+      watchers: 'Watchers',
+      license: 'License',
+      created: 'Created',
+      archived: 'Archived',
       healthLabel: 'Repo health',
       healthFromLocal: 'estimated from commits, releases and metadata',
       commitsTitle: 'Commit activity',
@@ -211,9 +294,14 @@
       communityTitle: 'Community health',
       communityHint: 'GitHub community standards profile',
       communityScore: 'Standards completion',
-      sigReadme: 'README', sigLicense: 'License', sigContributing: 'Contributing',
-      sigConduct: 'Code of conduct', sigIssue: 'Issue templates', sigPr: 'PR template',
-      sigOn: 'provided', sigOff: 'missing',
+      sigReadme: 'README',
+      sigLicense: 'License',
+      sigContributing: 'Contributing',
+      sigConduct: 'Code of conduct',
+      sigIssue: 'Issue templates',
+      sigPr: 'PR template',
+      sigOn: 'provided',
+      sigOff: 'missing',
       communityUnavailable: 'Community profile unavailable.',
       advisoriesTitle: 'Security advisories',
       advisoriesHint: 'Published GHSA advisories',
@@ -221,41 +309,104 @@
       advisoriesTotal: 'Total advisories',
       factsTitle: 'Repository checkup',
       factsHint: 'See at a glance whether this repo is still maintained and how active it is',
-      factsGroupUpdates: 'Updates', factsGroupAttention: 'Attention', factsGroupTraits: 'Traits',
-      heroActive: 'Actively maintained', heroUpdating: 'Recently updated', heroSlowing: 'Slowing down', heroDormant: 'No pushes in over a year',
-      heroArchived: 'Archived — no longer maintained', heroDisabled: 'Disabled', heroUnknown: 'Maintenance status unknown',
-      heroLastCommit: 'Last commit', heroLastRelease: 'Latest release',
-      authorLabel: 'Author', authorSince: 'Created', authorAge: 'age',
-      contribLine: 'Top contributors', contribSample: 'by commits · top-12 sample',
-      relToday: 'today', relYesterday: 'yesterday', relDays: '{n}d ago', relWeeks: '{n}w ago', relMonths: '{n}mo ago', relYears: '{n}y ago',
-      durDays: '{n}d', durMonths: '{n}mo', durYears: '{n}y',
-      factPushedAt: 'Last push', factLatestCommitAt: 'Latest commit', factHasReleases: 'Has releases', factLatestReleaseAt: 'Latest release',
-      factArchived: 'Archived', factDisabled: 'Disabled', factFork: 'Fork', factTemplate: 'Template', factLicense: 'License',
-      factSecurityPolicy: 'Security policy', factCI: 'CI (GitHub Actions)', factReadme: 'README', factDocs: 'Docs',
-      factStars: 'Stars', factForks: 'Forks', factOpenIssues: 'Open issues', factClosedIssues: 'Closed issues', factContributors: 'Contributors',
-      factCreatedAt: 'Created', factAge: 'Repository age', factReleaseCount: 'Releases', factReleasesPerYear: 'Release frequency', factLatestStable: 'Latest stable',
-      valYes: 'Yes', valNo: 'No', valNone: 'None', valUnknown: 'Unknown',
-      valPerYear: '{n} / yr', valAge: '{n} days (≈ {y} yr)', valCountCapped: '{n}+',
-      sigArchived: 'Archived', sigDisabled: 'Disabled', sigNoReleases: 'No releases', sigNoRecentActivity: 'No pushes in the last 12 months',
-      factsDisclaimer: 'Objective facts only — no overall score. “Unknown” means the underlying data is unavailable.',
-      radarTitle: 'Health radar', radarHint: 'Key dimensions · 0–100',
-      axisMaintenance: 'Maintenance', axisPopularity: 'Popularity', axisQuality: 'Quality',
-      axisRelease: 'Releases', axisCommunity: 'Community', axisSecurity: 'Security',
-      maintainersTitle: 'Maintainers & contributors', maintainersHint: 'Owner profile, top contributors and the bus factor',
-      ownerPanelTitle: 'Owner', contribPanelTitle: 'Contributors',
-      contribFootnote: '12-person sample, sorted by commits; bars show share relative to the top contributor.',
-      typeUser: 'User', typeOrg: 'Organization',
-      ownerFollowers: 'Followers', ownerRepos: 'Public repos', ownerJoined: 'Joined',
-      ownerLocation: 'Location', ownerCompany: 'Company', ownerBlog: 'Website',
+      factsGroupUpdates: 'Updates',
+      factsGroupAttention: 'Attention',
+      factsGroupTraits: 'Traits',
+      heroActive: 'Actively maintained',
+      heroUpdating: 'Recently updated',
+      heroSlowing: 'Slowing down',
+      heroDormant: 'No pushes in over a year',
+      heroArchived: 'Archived — no longer maintained',
+      heroDisabled: 'Disabled',
+      heroUnknown: 'Maintenance status unknown',
+      heroLastCommit: 'Last commit',
+      heroLastRelease: 'Latest release',
+      authorLabel: 'Author',
+      authorSince: 'Created',
+      authorAge: 'age',
+      contribLine: 'Top contributors',
+      contribSample: 'by commits · top-12 sample',
+      relToday: 'today',
+      relYesterday: 'yesterday',
+      relDays: '{n}d ago',
+      relWeeks: '{n}w ago',
+      relMonths: '{n}mo ago',
+      relYears: '{n}y ago',
+      durDays: '{n}d',
+      durMonths: '{n}mo',
+      durYears: '{n}y',
+      factPushedAt: 'Last push',
+      factLatestCommitAt: 'Latest commit',
+      factHasReleases: 'Has releases',
+      factLatestReleaseAt: 'Latest release',
+      factArchived: 'Archived',
+      factDisabled: 'Disabled',
+      factFork: 'Fork',
+      factTemplate: 'Template',
+      factLicense: 'License',
+      factSecurityPolicy: 'Security policy',
+      factCI: 'CI (GitHub Actions)',
+      factReadme: 'README',
+      factDocs: 'Docs',
+      factStars: 'Stars',
+      factForks: 'Forks',
+      factOpenIssues: 'Open issues',
+      factClosedIssues: 'Closed issues',
+      factContributors: 'Contributors',
+      factCreatedAt: 'Created',
+      factAge: 'Repository age',
+      factReleaseCount: 'Releases',
+      factReleasesPerYear: 'Release frequency',
+      factLatestStable: 'Latest stable',
+      valYes: 'Yes',
+      valNo: 'No',
+      valNone: 'None',
+      valUnknown: 'Unknown',
+      valPerYear: '{n} / yr',
+      valAge: '{n} days (≈ {y} yr)',
+      valCountCapped: '{n}+',
+      sigArchived: 'Archived',
+      sigDisabled: 'Disabled',
+      sigNoReleases: 'No releases',
+      sigNoRecentActivity: 'No pushes in the last 12 months',
+      factsDisclaimer:
+        'Objective facts only — no overall score. “Unknown” means the underlying data is unavailable.',
+      radarTitle: 'Health radar',
+      radarHint: 'Key dimensions · 0–100',
+      axisMaintenance: 'Maintenance',
+      axisPopularity: 'Popularity',
+      axisQuality: 'Quality',
+      axisRelease: 'Releases',
+      axisCommunity: 'Community',
+      axisSecurity: 'Security',
+      maintainersTitle: 'Maintainers & contributors',
+      maintainersHint: 'Owner profile, top contributors and the bus factor',
+      ownerPanelTitle: 'Owner',
+      contribPanelTitle: 'Contributors',
+      contribFootnote:
+        '12-person sample, sorted by commits; bars show share relative to the top contributor.',
+      typeUser: 'User',
+      typeOrg: 'Organization',
+      ownerFollowers: 'Followers',
+      ownerRepos: 'Public repos',
+      ownerJoined: 'Joined',
+      ownerLocation: 'Location',
+      ownerCompany: 'Company',
+      ownerBlog: 'Website',
       ownerUnavailable: 'Owner profile unavailable.',
       contribShare: 'Sample share',
       bfTitle: 'Bus factor',
-      bfRisk: 'single point of failure', bfConcentrated: 'concentrated', bfModerate: 'moderate', bfHealthy: 'well distributed',
+      bfRisk: 'single point of failure',
+      bfConcentrated: 'concentrated',
+      bfModerate: 'moderate',
+      bfHealthy: 'well distributed',
       bfDetail: 'Top {k} contributors account for {share}% of sample commits',
       bfNames: 'Key people: {names}',
       bfSampleNote: 'Estimated from the top-12 contributor sample',
-      aiTitle: 'AI activity briefing', aiHint: 'Generated by your configured AI from merged PRs, release notes and commit stats',
-      aiGenerate: 'Generate briefing', aiRegenerate: 'Regenerate',
+      aiTitle: 'AI activity briefing',
+      aiHint: 'Generated by your configured AI from merged PRs, release notes and commit stats',
+      aiGenerate: 'Generate briefing',
+      aiRegenerate: 'Regenerate',
       aiNote: 'The host will show the exact content and ask for confirmation each time',
       aiWaiting: 'Waiting for your confirmation in the host dialog…',
       aiDone: 'Done (AI generated, for reference only).',
@@ -270,12 +421,14 @@
       starsUnavailable: 'Star history is not available for this repository.',
       weeklyNew: 'New per week',
       cumulative: 'Cumulative',
-      footer: 'Source: GitHub REST API (read-only requests proxied by the host; authenticated with your GitHub token, which this page cannot read). Results are cached in plugin-local storage and refreshed in the background after 6–72h freshness windows.',
+      footer:
+        'Source: GitHub REST API (read-only requests proxied by the host; authenticated with your GitHub token, which this page cannot read). Results are cached in plugin-local storage and refreshed in the background after 6–72h freshness windows.',
       week: 'week of {m}-{d}',
     },
   };
   let str = STR.zh;
-  const fmt = (template, params) => template.replace(/\{(\w+)\}/g, (_, key) => String(params?.[key] ?? `{${key}}`));
+  const fmt = (template, params) =>
+    template.replace(/\{(\w+)\}/g, (_, key) => String(params?.[key] ?? `{${key}}`));
   const applyChromeStrings = () => {
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n');
@@ -294,16 +447,30 @@
     const requestId = String(++nextRequestId);
     return new Promise((resolve, reject) => {
       pending.set(requestId, { resolve, reject });
-      window.parent.postMessage({
-        type: 'plugin-page:request', pluginId: PLUGIN_ID, pageId: PAGE_ID,
-        requestId, token, method, args, origin: window.location.origin,
-      }, '*');
+      window.parent.postMessage(
+        {
+          type: 'plugin-page:request',
+          pluginId: PLUGIN_ID,
+          pageId: PAGE_ID,
+          requestId,
+          token,
+          method,
+          args,
+          origin: window.location.origin,
+        },
+        '*',
+      );
     });
   }
 
   window.addEventListener('message', (event) => {
-    if (event.source !== window.parent || !event.data ||
-      event.data.pluginId !== PLUGIN_ID || event.data.pageId !== PAGE_ID) return;
+    if (
+      event.source !== window.parent ||
+      !event.data ||
+      event.data.pluginId !== PLUGIN_ID ||
+      event.data.pageId !== PAGE_ID
+    )
+      return;
     if (event.data.type === 'plugin-page:init' && typeof event.data.token === 'string') {
       token = event.data.token;
       handleInit(event.data.context || {});
@@ -314,16 +481,24 @@
     if (!handler) return;
     pending.delete(event.data.requestId);
     if (event.data.success) handler.resolve(event.data.value);
-    else handler.reject(Object.assign(new Error(event.data.error?.message || str.bridgeFailed), { code: event.data.error?.code }));
+    else
+      handler.reject(
+        Object.assign(new Error(event.data.error?.message || str.bridgeFailed), {
+          code: event.data.error?.code,
+        }),
+      );
   });
 
   /* ── 工具 ─────────────────────────────────────────────────────────── */
 
-  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-  ));
+  const esc = (value) =>
+    String(value ?? '').replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
   /** 整数千分位格式化；非有限值显示为占位符。 */
-  const int = (value) => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value).toLocaleString() : '–');
+  const int = (value) =>
+    typeof value === 'number' && Number.isFinite(value) ? Math.round(value).toLocaleString() : '–';
   const $ = (id) => document.getElementById(id);
 
   /** 把缓存时间戳格式化为“N 分钟/小时/天前”的人类可读文案。 */
@@ -341,7 +516,7 @@
     if (days === 1) return str.relYesterday;
     if (days < 45) return fmt(str.relDays, { n: days });
     if (days < 365) return fmt(str.relMonths, { n: Math.round(days / 30) });
-    return fmt(str.relYears, { n: (Math.round((days / 365.25) * 10) / 10) });
+    return fmt(str.relYears, { n: Math.round((days / 365.25) * 10) / 10 });
   }
 
   /** 时长文案（不带“前”）：仓库年龄等。 */
@@ -354,16 +529,26 @@
   /** ISO 时间字符串 → YYYY-MM-DD；不可解析时显示占位符。 */
   function shortDate(iso) {
     const time = Date.parse(iso);
-    return Number.isFinite(time)
-      ? new Date(time).toISOString().slice(0, 10)
-      : '–';
+    return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : '–';
   }
 
   /* ── 仓库健康事实：镜像宿主 repositoryHealth 的推导口径 ─────────────── */
 
   const PRERELEASE_TOKENS = new Set([
-    'alpha', 'beta', 'rc', 'pre', 'prerelease', 'preview', 'dev', 'devel',
-    'next', 'canary', 'snapshot', 'nightly', 'insider', 'unstable',
+    'alpha',
+    'beta',
+    'rc',
+    'pre',
+    'prerelease',
+    'preview',
+    'dev',
+    'devel',
+    'next',
+    'canary',
+    'snapshot',
+    'nightly',
+    'insider',
+    'unstable',
   ]);
 
   /** 与宿主一致：先信 GitHub 的 prerelease 标记，再按 tag 词元兜底。 */
@@ -371,7 +556,10 @@
     if (release.prerelease === true) return true;
     const tag = (release.tag_name ?? '').toLowerCase();
     if (!tag) return false;
-    return tag.split(/[^a-z0-9]+/).filter(Boolean).some((token) => PRERELEASE_TOKENS.has(token.replace(/\d+$/, '')));
+    return tag
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean)
+      .some((token) => PRERELEASE_TOKENS.has(token.replace(/\d+$/, '')));
   }
 
   /** 把可能缺失/非数的计数收敛为非负整数（缺省 0）。 */
@@ -436,7 +624,11 @@
         ...config.options,
         plugins: {
           legend: { display: false },
-          tooltip: { backgroundColor: theme.tooltipBg, titleColor: theme.tx2, bodyColor: theme.tx2 },
+          tooltip: {
+            backgroundColor: theme.tooltipBg,
+            titleColor: theme.tx2,
+            bodyColor: theme.tx2,
+          },
           ...(config.options?.plugins ?? {}),
         },
       },
@@ -480,7 +672,9 @@
         return null;
       }
       return entry;
-    } catch { /* 缓存读取失败按无缓存处理 */ }
+    } catch {
+      /* 缓存读取失败按无缓存处理 */
+    }
     return null;
   }
 
@@ -493,8 +687,19 @@
     request('storage.set', { key: cacheKey(repoKey, metricId), value: entry }).catch(() => {});
   }
 
-  const CACHED_METRIC_IDS = ['repo', 'commitActivity', 'codeFrequency', 'contributors', 'languages',
-    'releases', 'pulls', 'ownerProfile', 'community', 'advisories', 'starHistory'];
+  const CACHED_METRIC_IDS = [
+    'repo',
+    'commitActivity',
+    'codeFrequency',
+    'contributors',
+    'languages',
+    'releases',
+    'pulls',
+    'ownerProfile',
+    'community',
+    'advisories',
+    'starHistory',
+  ];
 
   /** 清空该仓库的全部缓存条目（私有仓库标记或账号切换时用）。 */
   function purgeRepoCache(repoKey) {
@@ -512,14 +717,23 @@
       active += 1;
       const { task, settle } = waiting.shift();
       task().then(
-        (value) => { active -= 1; settle.resolve(value); next(); },
-        (error) => { active -= 1; settle.reject(error); next(); },
+        (value) => {
+          active -= 1;
+          settle.resolve(value);
+          next();
+        },
+        (error) => {
+          active -= 1;
+          settle.reject(error);
+          next();
+        },
       );
     };
-    return (task) => new Promise((resolve, reject) => {
-      waiting.push({ task, settle: { resolve, reject } });
-      next();
-    });
+    return (task) =>
+      new Promise((resolve, reject) => {
+        waiting.push({ task, settle: { resolve, reject } });
+        next();
+      });
   }
 
   /** 经 network.request 桥取一个端点；202/204 返回 { status, body: null }。
@@ -527,7 +741,9 @@
   async function fetchMetric(owner, repo, pathSuffix, query, absolute = false) {
     const value = await request('network.request', {
       host: 'api.github.com',
-      path: absolute ? pathSuffix : `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${pathSuffix}`,
+      path: absolute
+        ? pathSuffix
+        : `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${pathSuffix}`,
       query: query ?? {},
     });
     // 响应里的账号标签只用于校验：与 init 下发的身份不一致说明账号已切换，
@@ -551,8 +767,8 @@
     owner: null,
     repo: null,
     repoKey: null,
-    data: new Map(),      // metricId → payload
-    meta: new Map(),      // metricId → { stale: boolean }
+    data: new Map(), // metricId → payload
+    meta: new Map(), // metricId → { stale: boolean }
     runSeq: 0,
     queue: createQueue(6),
     // GitHub 身份标签（宿主随 init 与响应下发，页面拿不到 Token）；缓存按账号隔离。
@@ -569,7 +785,10 @@
     if (!r) return;
     const [owner, name] = String(r.full_name ?? '').split('/');
     $('repo-link').innerHTML = `<span class="owner">${esc(owner)}</span>/<wbr>${esc(name)}`;
-    const htmlUrl = typeof r.html_url === 'string' && r.html_url.startsWith('https://') ? r.html_url : `https://github.com/${owner}/${name}`;
+    const htmlUrl =
+      typeof r.html_url === 'string' && r.html_url.startsWith('https://')
+        ? r.html_url
+        : `https://github.com/${owner}/${name}`;
     $('repo-link').href = htmlUrl;
     $('repo-desc').textContent = r.custom_description || r.description || '';
     $('head').hidden = false;
@@ -591,9 +810,24 @@
       { v: int(issues), l: str.issues, d: '', c: 'neu' },
     ];
     if (watchers != null) items.push({ v: int(watchers), l: str.watchers, d: '', c: 'neu' });
-    items.push({ v: license && license !== 'NOASSERTION' ? license : '–', l: str.license, d: '', c: 'neu' });
-    items.push({ v: shortDate(live.created_at ?? r.created_at), l: str.created, d: archived ? str.archived : '', c: archived ? 'down' : 'neu' });
-    $('kpis').innerHTML = items.map((k) => `<div class="kpi"><div class="v">${esc(k.v)}</div><div class="l">${esc(k.l)}</div><div class="d ${k.c}">${esc(k.d)}</div></div>`).join('');
+    items.push({
+      v: license && license !== 'NOASSERTION' ? license : '–',
+      l: str.license,
+      d: '',
+      c: 'neu',
+    });
+    items.push({
+      v: shortDate(live.created_at ?? r.created_at),
+      l: str.created,
+      d: archived ? str.archived : '',
+      c: archived ? 'down' : 'neu',
+    });
+    $('kpis').innerHTML = items
+      .map(
+        (k) =>
+          `<div class="kpi"><div class="v">${esc(k.v)}</div><div class="l">${esc(k.l)}</div><div class="d ${k.c}">${esc(k.d)}</div></div>`,
+      )
+      .join('');
     $('kpis').hidden = false;
   }
 
@@ -618,7 +852,9 @@
     else if (pushedDays < 365) maintenance -= 5;
     else maintenance -= 20;
     const published = Array.isArray(releases)
-      ? releases.filter((x) => !x.draft && x.published_at).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+      ? releases
+          .filter((x) => !x.draft && x.published_at)
+          .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
       : [];
     if (published[0]) {
       const releaseDays = (now - Date.parse(published[0].published_at)) / 86400000;
@@ -635,7 +871,10 @@
     const stars = r.stargazers_count ?? 0;
     const forks = r.forks_count ?? 0;
     const watchers = r.subscribers_count ?? 0;
-    const popularity = Math.min(60, log(stars) * 15) + Math.min(25, log(forks) * 8) + Math.min(15, log(watchers) * 5);
+    const popularity =
+      Math.min(60, log(stars) * 15) +
+      Math.min(25, log(forks) * 8) +
+      Math.min(15, log(watchers) * 5);
 
     // 质量（30%）
     let quality = 35;
@@ -650,15 +889,21 @@
       popularity: Math.round(clamp(popularity)),
       quality: Math.round(clamp(quality)),
     };
-    const overall = Math.round(parts.maintenance * 0.4 + parts.popularity * 0.3 + parts.quality * 0.3);
-    const grade = overall >= 90 ? 'A' : overall >= 80 ? 'B' : overall >= 70 ? 'C' : overall >= 60 ? 'D' : 'E';
+    const overall = Math.round(
+      parts.maintenance * 0.4 + parts.popularity * 0.3 + parts.quality * 0.3,
+    );
+    const grade =
+      overall >= 90 ? 'A' : overall >= 80 ? 'B' : overall >= 70 ? 'C' : overall >= 60 ? 'D' : 'E';
     return { overall, grade, parts };
   }
 
   /** 渲染健康分圆环与等级，并联动健康度雷达。 */
   function renderHealth() {
     const { overall, grade } = computeHealthScore();
-    $('ring-value').setAttribute('stroke-dasharray', `${(overall / 100) * RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`);
+    $('ring-value').setAttribute(
+      'stroke-dasharray',
+      `${(overall / 100) * RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`,
+    );
     $('ring-value').setAttribute('class', `ring-value grade-${grade.toLowerCase()}`);
     $('health-score').textContent = String(overall);
     const gradeEl = $('health-grade');
@@ -711,24 +956,34 @@
     const prev4 = sum(weeks.slice(-8, -4));
     const delta = prev4 > 0 ? Math.round(((last4 - prev4) / prev4) * 100) : last4 > 0 ? 100 : 0;
     const activeWeeks = weeks.slice(-8).filter((w) => (w.total || 0) > 0).length;
-    showChips('card-commits', `
+    showChips(
+      'card-commits',
+      `
       <span class="chip">${esc(str.commitsLast4)}<b>${int(last4)}</b></span>
       <span class="chip">${esc(str.commitsDelta)}<b class="${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '+' : ''}${delta}%</b></span>
-      <span class="chip">${esc(str.commitsActiveWeeks)}<b>${fmt(str.commitsOf8, { n: activeWeeks })}</b></span>`);
+      <span class="chip">${esc(str.commitsActiveWeeks)}<b>${fmt(str.commitsOf8, { n: activeWeeks })}</b></span>`,
+    );
     showChart('card-commits', true);
     drawChart('card-commits-canvas', {
       type: 'bar',
       data: {
         labels: weeks.map((w) => weekLabel(w.week)),
-        datasets: [{
-          data: weeks.map((w) => w.total || 0),
-          backgroundColor: 'rgba(79, 143, 247, .55)',
-          borderRadius: 2,
-        }],
+        datasets: [
+          {
+            data: weeks.map((w) => w.total || 0),
+            backgroundColor: 'rgba(79, 143, 247, .55)',
+            borderRadius: 2,
+          },
+        ],
       },
-      options: { scales: { x: { ticks: { maxTicksLimit: 12, maxRotation: 0 } }, y: { beginAtZero: true } } },
+      options: {
+        scales: { x: { ticks: { maxTicksLimit: 12, maxRotation: 0 } }, y: { beginAtZero: true } },
+      },
     });
-    setState('card-commits', meta?.stale ? `${str.fromCache} · ${esc(ageText(meta.fetchedAt))}` : '');
+    setState(
+      'card-commits',
+      meta?.stale ? `${str.fromCache} · ${esc(ageText(meta.fetchedAt))}` : '',
+    );
     renderHealth();
     renderFacts();
     return true;
@@ -750,9 +1005,19 @@
       data: {
         labels: weeks.map((w) => weekLabel(w[0])),
         datasets: [
-          { label: str.churnAdditions, data: weeks.map((w) => w[1] || 0), backgroundColor: 'rgba(47, 191, 127, .6)', borderRadius: 2 },
+          {
+            label: str.churnAdditions,
+            data: weeks.map((w) => w[1] || 0),
+            backgroundColor: 'rgba(47, 191, 127, .6)',
+            borderRadius: 2,
+          },
           // GitHub 的 deletions 本身是负数，柱子直接画在零线下方。
-          { label: str.churnDeletions, data: weeks.map((w) => w[2] || 0), backgroundColor: 'rgba(255, 93, 115, .6)', borderRadius: 2 },
+          {
+            label: str.churnDeletions,
+            data: weeks.map((w) => w[2] || 0),
+            backgroundColor: 'rgba(255, 93, 115, .6)',
+            borderRadius: 2,
+          },
         ],
       },
       options: {
@@ -760,14 +1025,26 @@
           x: { ticks: { maxTicksLimit: 8, maxRotation: 0 } },
           y: { ticks: { callback: (v) => Math.abs(v) } },
         },
-        plugins: { legend: { display: true, position: 'top', align: 'end', labels: { boxWidth: 10 } } },
+        plugins: {
+          legend: { display: true, position: 'top', align: 'end', labels: { boxWidth: 10 } },
+        },
       },
     });
     setState('card-churn', '');
     return true;
   }
 
-  const LANGUAGE_PALETTE = ['#4f8ff7', '#9a6bff', '#2fbf7f', '#ffb454', '#ff5d73', '#5ec8ff', '#c084fc', '#86efac', '#8a93a8'];
+  const LANGUAGE_PALETTE = [
+    '#4f8ff7',
+    '#9a6bff',
+    '#2fbf7f',
+    '#ffb454',
+    '#ff5d73',
+    '#5ec8ff',
+    '#c084fc',
+    '#86efac',
+    '#8a93a8',
+  ];
 
   /** 渲染语言分布环形图（Top 8 + 其他），并标注语言种数。 */
   function renderLanguages(payload) {
@@ -784,18 +1061,30 @@
       type: 'doughnut',
       data: {
         labels: top.map(([name]) => name),
-        datasets: [{
-          data: top.map(([, bytes]) => bytes),
-          backgroundColor: LANGUAGE_PALETTE.slice(0, top.length),
-          borderColor: getComputedStyle(document.body).getPropertyValue('--panel').trim() || '#12161f',
-          borderWidth: 2,
-        }],
+        datasets: [
+          {
+            data: top.map(([, bytes]) => bytes),
+            backgroundColor: LANGUAGE_PALETTE.slice(0, top.length),
+            borderColor:
+              getComputedStyle(document.body).getPropertyValue('--panel').trim() || '#12161f',
+            borderWidth: 2,
+          },
+        ],
       },
       options: {
         cutout: '62%',
         plugins: {
-          legend: { display: true, position: 'right', labels: { boxWidth: 10, font: { size: 11 } } },
-          tooltip: { callbacks: { label: (c) => ` ${c.label}: ${total > 0 ? ((c.parsed / total) * 100).toFixed(1) : '0'}%` } },
+          legend: {
+            display: true,
+            position: 'right',
+            labels: { boxWidth: 10, font: { size: 11 } },
+          },
+          tooltip: {
+            callbacks: {
+              label: (c) =>
+                ` ${c.label}: ${total > 0 ? ((c.parsed / total) * 100).toFixed(1) : '0'}%`,
+            },
+          },
         },
       },
     });
@@ -839,11 +1128,15 @@
       .filter((pr) => pr.merged_at)
       .sort((a, b) => Date.parse(b.merged_at) - Date.parse(a.merged_at))
       .slice(0, 15)
-      .map((pr) => ({ number: pr.number, title: pr.title, user: pr.user?.login ?? null, merged_at: pr.merged_at }));
+      .map((pr) => ({
+        number: pr.number,
+        title: pr.title,
+        user: pr.user?.login ?? null,
+        merged_at: pr.merged_at,
+      }));
     state.data.set('pulls', merged);
     return true;
   }
-
 
   /** 渲染发布节奏：摘要 chips、月度发布柱状图与最近 5 条列表；保留最近 15 条截断日志供 AI 使用。 */
   function renderReleases(payload) {
@@ -851,11 +1144,17 @@
     const published = payload
       .filter((r) => !r.draft && r.published_at)
       .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
-    state.data.set('releases', published.map((r, index) => ({
-      tag_name: r.tag_name, name: r.name, published_at: r.published_at, prerelease: Boolean(r.prerelease),
-      // 最近 15 条保留截断后的更新日志，供 AI 动态分析使用（缓存单值 64 KiB 上限内）。
-      ...(index < 15 ? { body: String(r.body ?? '').slice(0, 1200) } : {}),
-    })));
+    state.data.set(
+      'releases',
+      published.map((r, index) => ({
+        tag_name: r.tag_name,
+        name: r.name,
+        published_at: r.published_at,
+        prerelease: Boolean(r.prerelease),
+        // 最近 15 条保留截断后的更新日志，供 AI 动态分析使用（缓存单值 64 KiB 上限内）。
+        ...(index < 15 ? { body: String(r.body ?? '').slice(0, 1200) } : {}),
+      })),
+    );
     if (published.length === 0) {
       showChart('card-releases', false);
       showChips('card-releases', '');
@@ -870,13 +1169,22 @@
     // per_page=100 封顶时，取到的样本不足以给出精确计数，展示 100+。
     const releasesCapped = published.length >= 100;
     const recent = published.slice(0, 12);
-    const avgDays = recent.length >= 2
-      ? Math.round((Date.parse(recent[0].published_at) - Date.parse(recent[recent.length - 1].published_at)) / 86400000 / (recent.length - 1))
-      : null;
-    showChips('card-releases', `
+    const avgDays =
+      recent.length >= 2
+        ? Math.round(
+            (Date.parse(recent[0].published_at) -
+              Date.parse(recent[recent.length - 1].published_at)) /
+              86400000 /
+              (recent.length - 1),
+          )
+        : null;
+    showChips(
+      'card-releases',
+      `
       <span class="chip">${esc(str.releasesYear)}<b>${releasesCapped ? fmt(str.valCountCapped, { n: int(inYear.length) }) : int(inYear.length)}</b></span>
       ${avgDays != null ? `<span class="chip">${esc(str.releasesInterval)}<b>${fmt(str.releasesDays, { n: avgDays })}</b></span>` : ''}
-      <span class="chip">${esc(str.releasesLatest)}<b>${esc(published[0].tag_name)}</b></span>`);
+      <span class="chip">${esc(str.releasesLatest)}<b>${esc(published[0].tag_name)}</b></span>`,
+    );
     // 月度发布数（近 12 个月）
     const months = [];
     const cursor = new Date();
@@ -895,17 +1203,33 @@
       type: 'bar',
       data: {
         labels: months.map((m) => m.slice(2)),
-        datasets: [{ data: months.map((m) => perMonth.get(m)), backgroundColor: 'rgba(47, 191, 127, .6)', borderRadius: 3 }],
+        datasets: [
+          {
+            data: months.map((m) => perMonth.get(m)),
+            backgroundColor: 'rgba(47, 191, 127, .6)',
+            borderRadius: 3,
+          },
+        ],
       },
-      options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { maxTicksLimit: 12, maxRotation: 0 } } } },
+      options: {
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 } },
+          x: { ticks: { maxTicksLimit: 12, maxRotation: 0 } },
+        },
+      },
     });
-    $('card-releases').querySelector('.rows').innerHTML = published.slice(0, 5).map((r) => `
+    $('card-releases').querySelector('.rows').innerHTML = published
+      .slice(0, 5)
+      .map(
+        (r) => `
       <li>
         <span class="tag-name">${esc(r.tag_name)}</span>
         ${r.prerelease ? `<span class="badge prerelease">${esc(str.prerelease)}</span>` : ''}
         <span class="muted">${esc(r.name || '')}</span>
         <span class="row-date">${esc(shortDate(r.published_at))}</span>
-      </li>`).join('');
+      </li>`,
+      )
+      .join('');
     setState('card-releases', '');
     renderHealth();
     renderFacts();
@@ -913,13 +1237,18 @@
   }
 
   const COMMUNITY_SIGNALS = [
-    ['readme', 'sigReadme'], ['license', 'sigLicense'], ['contributing', 'sigContributing'],
-    ['code_of_conduct', 'sigConduct'], ['issue_template', 'sigIssue'], ['pull_request_template', 'sigPr'],
+    ['readme', 'sigReadme'],
+    ['license', 'sigLicense'],
+    ['contributing', 'sigContributing'],
+    ['code_of_conduct', 'sigConduct'],
+    ['issue_template', 'sigIssue'],
+    ['pull_request_template', 'sigPr'],
   ];
 
   /** 渲染社区健康百分比与六项标准文件信号徽章。 */
   function renderCommunity(payload) {
-    if (!payload || typeof payload !== 'object' || typeof payload.health_percentage !== 'number') return false;
+    if (!payload || typeof payload !== 'object' || typeof payload.health_percentage !== 'number')
+      return false;
     state.data.set('community', payload);
     const files = payload.files ?? {};
     $('community-pct').textContent = `${payload.health_percentage}%`;
@@ -941,32 +1270,43 @@
     const publishedAdvisories = payload
       .filter((a) => typeof a.published_at === 'string')
       .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
-    state.data.set('advisories', publishedAdvisories.slice(0, 10).map((a) => ({
-      ghsa_id: a.ghsa_id ?? null,
-      cve_id: a.cve_id ?? null,
-      severity: a.severity ?? null,
-      summary: a.summary ?? null,
-      published_at: a.published_at,
-    })));
+    state.data.set(
+      'advisories',
+      publishedAdvisories.slice(0, 10).map((a) => ({
+        ghsa_id: a.ghsa_id ?? null,
+        cve_id: a.cve_id ?? null,
+        severity: a.severity ?? null,
+        summary: a.summary ?? null,
+        published_at: a.published_at,
+      })),
+    );
     const count = (severity) => publishedAdvisories.filter((a) => a.severity === severity).length;
     const chips = [];
-    if (count('critical')) chips.push(`<span class="chip">Critical<b class="down">${count('critical')}</b></span>`);
-    if (count('high')) chips.push(`<span class="chip">High<b class="down">${count('high')}</b></span>`);
-    chips.push(`<span class="chip">${esc(str.advisoriesTotal)}<b>${publishedAdvisories.length}</b></span>`);
+    if (count('critical'))
+      chips.push(`<span class="chip">Critical<b class="down">${count('critical')}</b></span>`);
+    if (count('high'))
+      chips.push(`<span class="chip">High<b class="down">${count('high')}</b></span>`);
+    chips.push(
+      `<span class="chip">${esc(str.advisoriesTotal)}<b>${publishedAdvisories.length}</b></span>`,
+    );
     showChips('card-advisories', chips.join(''));
-    $('advisory-rows').innerHTML = publishedAdvisories.slice(0, 8).map((a) => `
+    $('advisory-rows').innerHTML = publishedAdvisories
+      .slice(0, 8)
+      .map(
+        (a) => `
       <li>
         <span class="badge sev-${esc(a.severity || 'low')}">${esc((a.severity || 'low').toUpperCase())}</span>
         <span class="tag-name">${esc(a.ghsa_id || a.cve_id || '')}</span>
         <span class="muted">${esc(a.summary || '')}</span>
         <span class="row-date">${esc(shortDate(a.published_at))}</span>
-      </li>`).join('');
+      </li>`,
+      )
+      .join('');
     setState('card-advisories', publishedAdvisories.length === 0 ? str.advisoriesNone : '');
     renderRadar();
     renderFacts();
     return true;
   }
-
 
   /* ── 健康度雷达：总分之外的维度分解（未知维度自动省略） ── */
 
@@ -985,14 +1325,19 @@
     const releasesKnown = Array.isArray(releases);
     if (releasesKnown) {
       const now = Date.now();
-      const days = releases[0] ? (now - Date.parse(releases[0].published_at)) / MS_PER_DAY : Infinity;
+      const days = releases[0]
+        ? (now - Date.parse(releases[0].published_at)) / MS_PER_DAY
+        : Infinity;
       const recency = days < 90 ? 100 : days < 180 ? 80 : days < 365 ? 55 : days < 730 ? 30 : 10;
       const createdTs = Date.parse(r.created_at ?? '');
-      const ageDays = Number.isFinite(createdTs) ? Math.max(30, (now - createdTs) / MS_PER_DAY) : null;
+      const ageDays = Number.isFinite(createdTs)
+        ? Math.max(30, (now - createdTs) / MS_PER_DAY)
+        : null;
       const perYear = ageDays !== null ? releases.length / (ageDays / 365.25) : null;
-      const frequency = perYear !== null && Number.isFinite(perYear)
-        ? Math.min(100, (perYear / 24) * 100)
-        : recency;
+      const frequency =
+        perYear !== null && Number.isFinite(perYear)
+          ? Math.min(100, (perYear / 24) * 100)
+          : recency;
       axes.push({ label: str.axisRelease, value: Math.round(0.6 * recency + 0.4 * frequency) });
     }
     if (community && typeof community.health_percentage === 'number') {
@@ -1000,7 +1345,10 @@
     }
     if (Array.isArray(advisories)) {
       const count = (severity) => advisories.filter((a) => a.severity === severity).length;
-      axes.push({ label: str.axisSecurity, value: Math.max(0, 100 - 30 * count('critical') - 15 * count('high') - 5 * count('medium')) });
+      axes.push({
+        label: str.axisSecurity,
+        value: Math.max(0, 100 - 30 * count('critical') - 15 * count('high') - 5 * count('medium')),
+      });
     }
     return axes;
   }
@@ -1014,19 +1362,22 @@
       type: 'radar',
       data: {
         labels: axes.map((a) => a.label),
-        datasets: [{
-          data: axes.map((a) => a.value),
-          backgroundColor: 'rgba(79, 143, 247, .22)',
-          borderColor: '#4f8ff7',
-          borderWidth: 2,
-          pointBackgroundColor: '#4f8ff7',
-          pointRadius: 3,
-        }],
+        datasets: [
+          {
+            data: axes.map((a) => a.value),
+            backgroundColor: 'rgba(79, 143, 247, .22)',
+            borderColor: '#4f8ff7',
+            borderWidth: 2,
+            pointBackgroundColor: '#4f8ff7',
+            pointRadius: 3,
+          },
+        ],
       },
       options: {
         scales: {
           r: {
-            min: 0, max: 100,
+            min: 0,
+            max: 100,
             ticks: { display: false, stepSize: 25 },
             grid: { color: theme.grid },
             angleLines: { color: theme.grid },
@@ -1082,7 +1433,8 @@
       avatar.className = `avatar avatar-lg h${hash % 8}`;
       avatar.hidden = false;
       $('owner-login').textContent = owner;
-      const typeLabel = profile?.type === 'Organization' ? str.typeOrg : profile ? str.typeUser : '';
+      const typeLabel =
+        profile?.type === 'Organization' ? str.typeOrg : profile ? str.typeUser : '';
       const name = typeof profile?.name === 'string' && profile.name ? profile.name : '';
       $('owner-tagline').textContent = [typeLabel, name].filter(Boolean).join(' · ');
       $('owner-bio').textContent = typeof profile?.bio === 'string' ? profile.bio : '';
@@ -1090,29 +1442,46 @@
       if (profile?.blog) facts.push(['ownerBlog', esc(profile.blog)]);
       if (profile?.location) facts.push(['ownerLocation', esc(profile.location)]);
       if (profile?.company) facts.push(['ownerCompany', esc(profile.company)]);
-      if (Number.isFinite(profile?.followers)) facts.push(['ownerFollowers', int(profile.followers)]);
-      if (Number.isFinite(profile?.public_repos)) facts.push(['ownerRepos', int(profile.public_repos)]);
+      if (Number.isFinite(profile?.followers))
+        facts.push(['ownerFollowers', int(profile.followers)]);
+      if (Number.isFinite(profile?.public_repos))
+        facts.push(['ownerRepos', int(profile.public_repos)]);
       if (profile?.created_at) facts.push(['ownerJoined', esc(shortDate(profile.created_at))]);
-      $('owner-facts').innerHTML = facts.length > 0
-        ? facts.map(([key, value]) => `<div class="fact-row"><dt>${esc(str[key])}</dt><dd>${value}</dd></div>`).join('')
-        : `<div class="fact-row"><dd class="unknown">${esc(str.ownerUnavailable)}</dd></div>`;
+      $('owner-facts').innerHTML =
+        facts.length > 0
+          ? facts
+              .map(
+                ([key, value]) =>
+                  `<div class="fact-row"><dt>${esc(str[key])}</dt><dd>${value}</dd></div>`,
+              )
+              .join('')
+          : `<div class="fact-row"><dd class="unknown">${esc(str.ownerUnavailable)}</dd></div>`;
       // 巴士因子与所有者同栏：回答「谁在维护、维护集中度如何」。
       const contribs = state.data.get('contributors');
       const box = $('busfactor-box');
       const bus = computeBusFactor(contribs);
       if (bus) {
         const tier = bus.k === 1 ? 'risk' : bus.k <= 2 ? 'warn' : bus.k <= 3 ? 'moderate' : 'ok';
-        const tierKey = bus.k === 1 ? 'bfRisk' : bus.k <= 2 ? 'bfConcentrated' : bus.k <= 3 ? 'bfModerate' : 'bfHealthy';
+        const tierKey =
+          bus.k === 1
+            ? 'bfRisk'
+            : bus.k <= 2
+              ? 'bfConcentrated'
+              : bus.k <= 3
+                ? 'bfModerate'
+                : 'bfHealthy';
         box.className = `busfactor ${tier}`;
         const shown = bus.k > contribs.length ? `${contribs.length}+` : String(bus.k);
-        box.innerHTML = `<div class="bf-num"><b>${shown}</b><span>${esc(str.bfTitle)}</span></div>` +
+        box.innerHTML =
+          `<div class="bf-num"><b>${shown}</b><span>${esc(str.bfTitle)}</span></div>` +
           `<div class="bf-body"><span class="bf-title">${esc(str[tierKey])}</span>` +
           `<div class="bf-detail">${esc(fmt(str.bfDetail, { k: bus.k, share: bus.share }))}` +
           (bus.k <= 3 ? ` · ${esc(fmt(str.bfNames, { names: bus.names.join(', ') }))}` : '') +
           `<br>${esc(str.bfSampleNote)}</div></div>`;
       } else {
         box.className = 'busfactor';
-        box.innerHTML = `<div class="bf-num"><b>–</b><span>${esc(str.bfTitle)}</span></div>` +
+        box.innerHTML =
+          `<div class="bf-num"><b>–</b><span>${esc(str.bfTitle)}</span></div>` +
           `<div class="bf-body"><span class="bf-detail">${esc(str.ownerUnavailable)}</span></div>`;
       }
     }
@@ -1123,18 +1492,21 @@
     const list = $('contrib-list');
     const maxCommits = contribs?.[0]?.contributions || 1;
     const sampleTotal = (contribs ?? []).reduce((sum, c) => sum + (c.contributions || 0), 0) || 1;
-    list.innerHTML = (contribs ?? []).slice(0, 12).map((c) => {
-      let hash = 0;
-      for (const ch of c.login) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
-      const barShare = quantizeShare(Math.round(((c.contributions || 0) / maxCommits) * 100));
-      const sampleShare = Math.round(((c.contributions || 0) / sampleTotal) * 100);
-      return `<li>
+    list.innerHTML = (contribs ?? [])
+      .slice(0, 12)
+      .map((c) => {
+        let hash = 0;
+        for (const ch of c.login) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+        const barShare = quantizeShare(Math.round(((c.contributions || 0) / maxCommits) * 100));
+        const sampleShare = Math.round(((c.contributions || 0) / sampleTotal) * 100);
+        return `<li>
         <span class="avatar h${hash % 8}" aria-hidden="true">${esc(c.login.charAt(0).toUpperCase())}</span>
         <span class="contrib-login">${esc(c.login)}</span>
         <span class="contrib-bar"><span class="contrib-bar-fill b${barShare}"></span></span>
         <span class="contrib-stat"><b>${int(c.contributions)}</b> · ${sampleShare}%</span>
       </li>`;
-    }).join('');
+      })
+      .join('');
     $('contrib-note').textContent = contribs ? str.contribFootnote : '';
     if (!contribs) setLoading('card-maintainers', str.loading);
     else setState('card-maintainers', '');
@@ -1152,7 +1524,10 @@
       .replace(/(?<=^|[\s(])_([^_\n]+)_(?=$|[\s),.!?，。！？])/g, '<i>$1</i>')
       .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
       .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-      .replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer noopener">$1</a>');
+      .replace(
+        /\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g,
+        '<a href="$2" target="_blank" rel="noreferrer noopener">$1</a>',
+      );
   }
 
   /**
@@ -1161,14 +1536,19 @@
    * 先转义再解析，杜绝 XSS 注入。
    */
   function renderMarkdown(text) {
-    const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const lines = String(text ?? '')
+      .replace(/\r\n?/g, '\n')
+      .split('\n');
     const html = [];
     let list = null; // 'ul' | 'ol' | null
     let inCodeBlock = false;
     let codeLines = [];
 
     const closeList = () => {
-      if (list) { html.push(`</${list}>`); list = null; }
+      if (list) {
+        html.push(`</${list}>`);
+        list = null;
+      }
     };
 
     for (const raw of lines) {
@@ -1190,7 +1570,10 @@
       }
 
       const line = raw.trimEnd();
-      if (!line.trim()) { closeList(); continue; }
+      if (!line.trim()) {
+        closeList();
+        continue;
+      }
 
       // 标题（支持 # 到 ######），内联样式同步格式化
       const heading = line.match(/^(#{1,6})\s+(.*)$/);
@@ -1202,7 +1585,9 @@
 
       // 整行粗体分节标题（如 **1. 新增功能** 或 **1. 新增功能：** 或 1. **新增功能** 或 一、 **新增功能**）
       const pureBold = line.match(/^\s*\*\*(.+?)\*\*(?:[:：]?)\s*$/);
-      const numberedBold = line.match(/^\s*((?:\d+[.)]|[（(]?[一二三四五六七八九十]+[、.）)]?)\s*)\*\*(.+?)\*\*(?:[:：]?)\s*$/);
+      const numberedBold = line.match(
+        /^\s*((?:\d+[.)]|[（(]?[一二三四五六七八九十]+[、.）)]?)\s*)\*\*(.+?)\*\*(?:[:：]?)\s*$/,
+      );
       if (pureBold || numberedBold) {
         closeList();
         const titleText = pureBold
@@ -1223,7 +1608,9 @@
       const quote = line.match(/^>\s*(.*)$/);
       if (quote) {
         closeList();
-        html.push(`<blockquote class="md-quote">${renderInlineMarkdown(esc(quote[1].trim()))}</blockquote>`);
+        html.push(
+          `<blockquote class="md-quote">${renderInlineMarkdown(esc(quote[1].trim()))}</blockquote>`,
+        );
         continue;
       }
 
@@ -1251,7 +1638,6 @@
     return html.join('');
   }
 
-
   function buildAiPrompt() {
     const r = { ...state.repository, ...(state.data.get('repo') || {}) };
     const releases = (state.data.get('releases') ?? []).slice(0, 12);
@@ -1265,28 +1651,46 @@
     const prev4 = weeks.slice(0, 4).reduce((sum, w) => sum + (w.total || 0), 0);
     const lines = [];
     lines.push(`# Repository: ${r.full_name}`);
-    lines.push(`language=${r.language ?? 'unknown'} license=${r.license?.spdx_id ?? 'none'} stars=${r.stargazers_count ?? '?'}`);
+    lines.push(
+      `language=${r.language ?? 'unknown'} license=${r.license?.spdx_id ?? 'none'} stars=${r.stargazers_count ?? '?'}`,
+    );
     if (weeks.length >= 8) lines.push(`commits: last4weeks=${last4} prior4weeks=${prev4}`);
     if (releases.length > 0) {
-      lines.push(`latest release: ${releases[0].tag_name} (${releases[0].published_at?.slice(0, 10) ?? 'n/a'})`);
+      lines.push(
+        `latest release: ${releases[0].tag_name} (${releases[0].published_at?.slice(0, 10) ?? 'n/a'})`,
+      );
       const withBody = releases.filter((x) => x.body).length;
-      lines.push(`recent releases fetched: ${releases.length} (release notes included for ${withBody})`);
+      lines.push(
+        `recent releases fetched: ${releases.length} (release notes included for ${withBody})`,
+      );
     }
-    if (bus) lines.push(`bus factor: ${bus.k} (top contributors: ${contribs.slice(0, 3).map((c) => c.login).join(', ')})`);
+    if (bus)
+      lines.push(
+        `bus factor: ${bus.k} (top contributors: ${contribs
+          .slice(0, 3)
+          .map((c) => c.login)
+          .join(', ')})`,
+      );
     if (advisories.length > 0) {
       lines.push('published security advisories (most recent first):');
       for (const a of advisories) {
-        lines.push(`- [${a.severity}] ${a.ghsa_id} (${a.published_at?.slice(0, 10) ?? ''}): ${String(a.summary ?? '').slice(0, 140)}`);
+        lines.push(
+          `- [${a.severity}] ${a.ghsa_id} (${a.published_at?.slice(0, 10) ?? ''}): ${String(a.summary ?? '').slice(0, 140)}`,
+        );
       }
     }
     if (pulls.length > 0) {
       lines.push('recently merged PRs:');
-      for (const pr of pulls) lines.push(`- #${pr.number} ${String(pr.title ?? '').slice(0, 160)} — @${pr.user} — ${pr.merged_at?.slice(0, 10) ?? ''}`);
+      for (const pr of pulls)
+        lines.push(
+          `- #${pr.number} ${String(pr.title ?? '').slice(0, 160)} — @${pr.user} — ${pr.merged_at?.slice(0, 10) ?? ''}`,
+        );
     }
     if (releases.length > 0) {
       lines.push('recent release notes (truncated):');
       for (const release of releases) {
-        if (release.body) lines.push(`## ${release.tag_name} (${release.published_at?.slice(0, 10) ?? ''})
+        if (release.body)
+          lines.push(`## ${release.tag_name} (${release.published_at?.slice(0, 10) ?? ''})
 ${release.body}`);
       }
     }
@@ -1313,8 +1717,14 @@ ${release.body}`);
     } catch (error) {
       const code = error?.code;
       if (code === 'PLUGIN_AI_CANCELLED') setState('card-ai', str.aiCancelled);
-      else if (code === 'PLUGIN_AI_NOT_CONFIGURED') setState('card-ai', str.aiNotConfigured, 'error');
-      else setState('card-ai', fmt(str.aiFailed, { message: error?.message || str.bridgeFailed }), 'error');
+      else if (code === 'PLUGIN_AI_NOT_CONFIGURED')
+        setState('card-ai', str.aiNotConfigured, 'error');
+      else
+        setState(
+          'card-ai',
+          fmt(str.aiFailed, { message: error?.message || str.bridgeFailed }),
+          'error',
+        );
     } finally {
       button.disabled = false;
     }
@@ -1326,20 +1736,42 @@ ${release.body}`);
     const weekly = sorted.map((b) => b.total || 0);
     const cumulative = [];
     let running = 0;
-    for (const value of weekly) { running += value; cumulative.push(running); }
+    for (const value of weekly) {
+      running += value;
+      cumulative.push(running);
+    }
     const last4 = weekly.slice(-4).reduce((a, b) => a + b, 0);
     const last12 = weekly.slice(-12).reduce((a, b) => a + b, 0);
-    showChips('card-stars', `
+    showChips(
+      'card-stars',
+      `
       <span class="chip">${esc(str.starsLast4)}<b class="up">+${int(last4)}</b></span>
       <span class="chip">${esc(str.starsLast12)}<b class="up">+${int(last12)}</b></span>
-      <span class="chip">${fmt(str.starsRange, { n: sorted.length })}</span>`);
+      <span class="chip">${fmt(str.starsRange, { n: sorted.length })}</span>`,
+    );
     showChart('card-stars', true);
     drawChart('card-stars-canvas', {
       data: {
         labels: sorted.map((b) => weekLabel(b.week)),
         datasets: [
-          { type: 'bar', label: str.weeklyNew, data: weekly, backgroundColor: 'rgba(79, 143, 247, .5)', borderRadius: 2, yAxisID: 'y' },
-          { type: 'line', label: str.cumulative, data: cumulative, borderColor: '#ffb454', tension: .3, pointRadius: 0, borderWidth: 2, yAxisID: 'y1' },
+          {
+            type: 'bar',
+            label: str.weeklyNew,
+            data: weekly,
+            backgroundColor: 'rgba(79, 143, 247, .5)',
+            borderRadius: 2,
+            yAxisID: 'y',
+          },
+          {
+            type: 'line',
+            label: str.cumulative,
+            data: cumulative,
+            borderColor: '#ffb454',
+            tension: 0.3,
+            pointRadius: 0,
+            borderWidth: 2,
+            yAxisID: 'y1',
+          },
         ],
       },
       options: {
@@ -1348,7 +1780,14 @@ ${release.body}`);
           y: { beginAtZero: true },
           y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } },
         },
-        plugins: { legend: { display: true, position: 'top', align: 'end', labels: { boxWidth: 10, font: { size: 11 } } } },
+        plugins: {
+          legend: {
+            display: true,
+            position: 'top',
+            align: 'end',
+            labels: { boxWidth: 10, font: { size: 11 } },
+          },
+        },
       },
     });
     setState('card-stars', meta?.stale ? `${str.fromCache} · ${esc(ageText(meta.fetchedAt))}` : '');
@@ -1358,20 +1797,59 @@ ${release.body}`);
   /* ── 仓库健康事实卡片（口径对齐宿主 Release 侧栏面板） ─────────────── */
 
   const FACT_LABEL_KEYS = {
-    pushedAt: 'factPushedAt', latestCommitAt: 'factLatestCommitAt', hasReleases: 'factHasReleases',
-    latestReleaseAt: 'factLatestReleaseAt', archived: 'factArchived', disabled: 'factDisabled',
-    fork: 'factFork', template: 'factTemplate', license: 'factLicense', securityPolicy: 'factSecurityPolicy',
-    ci: 'factCI', readme: 'factReadme', docs: 'factDocs', stars: 'factStars', forks: 'factForks',
-    openIssues: 'factOpenIssues', closedIssues: 'factClosedIssues', contributors: 'factContributors',
-    createdAt: 'factCreatedAt', age: 'factAge', releaseCount: 'factReleaseCount',
-    releasesPerYear: 'factReleasesPerYear', latestStable: 'factLatestStable',
+    pushedAt: 'factPushedAt',
+    latestCommitAt: 'factLatestCommitAt',
+    hasReleases: 'factHasReleases',
+    latestReleaseAt: 'factLatestReleaseAt',
+    archived: 'factArchived',
+    disabled: 'factDisabled',
+    fork: 'factFork',
+    template: 'factTemplate',
+    license: 'factLicense',
+    securityPolicy: 'factSecurityPolicy',
+    ci: 'factCI',
+    readme: 'factReadme',
+    docs: 'factDocs',
+    stars: 'factStars',
+    forks: 'factForks',
+    openIssues: 'factOpenIssues',
+    closedIssues: 'factClosedIssues',
+    contributors: 'factContributors',
+    createdAt: 'factCreatedAt',
+    age: 'factAge',
+    releaseCount: 'factReleaseCount',
+    releasesPerYear: 'factReleasesPerYear',
+    latestStable: 'factLatestStable',
   };
 
   // 按阅读优先级分组：先「更新情况」（最相关），再「关注热度」，最后「仓库特征」。
   const FACT_GROUPS = [
-    { key: 'factsGroupUpdates', facts: ['latestCommitAt', 'pushedAt', 'latestReleaseAt', 'latestStable', 'releaseCount', 'releasesPerYear'] },
+    {
+      key: 'factsGroupUpdates',
+      facts: [
+        'latestCommitAt',
+        'pushedAt',
+        'latestReleaseAt',
+        'latestStable',
+        'releaseCount',
+        'releasesPerYear',
+      ],
+    },
     { key: 'factsGroupAttention', facts: ['stars', 'forks', 'openIssues', 'closedIssues'] },
-    { key: 'factsGroupTraits', facts: ['license', 'readme', 'securityPolicy', 'ci', 'docs', 'archived', 'disabled', 'fork', 'template'] },
+    {
+      key: 'factsGroupTraits',
+      facts: [
+        'license',
+        'readme',
+        'securityPolicy',
+        'ci',
+        'docs',
+        'archived',
+        'disabled',
+        'fork',
+        'template',
+      ],
+    },
   ];
 
   const MS_PER_DAY = 86_400_000;
@@ -1383,7 +1861,8 @@ ${release.body}`);
       const week = commits[i];
       if (!Array.isArray(week?.days) || !Number.isFinite(week.week)) continue;
       for (let day = week.days.length - 1; day >= 0; day -= 1) {
-        if ((week.days[day] || 0) > 0) return new Date((week.week + day * 86_400) * 1000).toISOString();
+        if ((week.days[day] || 0) > 0)
+          return new Date((week.week + day * 86_400) * 1000).toISOString();
       }
     }
     return null; // 数据已知：52 周窗口内没有提交
@@ -1399,47 +1878,87 @@ ${release.body}`);
     const now = Date.now();
     const createdTs = toTimestampValue(r.created_at);
     const pushedTs = toTimestampValue(r.pushed_at) ?? toTimestampValue(r.updated_at);
-    const ageDays = createdTs === null ? undefined : Math.max(0, Math.floor((now - createdTs) / MS_PER_DAY));
-    const daysSincePush = pushedTs === null ? undefined : Math.max(0, Math.floor((now - pushedTs) / MS_PER_DAY));
+    const ageDays =
+      createdTs === null ? undefined : Math.max(0, Math.floor((now - createdTs) / MS_PER_DAY));
+    const daysSincePush =
+      pushedTs === null ? undefined : Math.max(0, Math.floor((now - pushedTs) / MS_PER_DAY));
     const latestCommitTs = (() => {
       const iso = latestCommitFromWeeks(commits);
       if (!iso) return null;
       const ts = Date.parse(iso);
       return Number.isFinite(ts) ? ts : null;
     })();
-    const daysSinceCommit = latestCommitTs === null ? undefined : Math.max(0, Math.floor((now - latestCommitTs) / MS_PER_DAY));
+    const daysSinceCommit =
+      latestCommitTs === null
+        ? undefined
+        : Math.max(0, Math.floor((now - latestCommitTs) / MS_PER_DAY));
     const releasesKnown = Array.isArray(releases);
     const releaseCount = releasesKnown ? releases.length : undefined;
     // 三态：undefined = 未知，null = 已知且为空；与宿主 readFactValue 的语义一致。
     const facts = {
-      pushedAt: { kind: 'date', value: pushedTs === null ? undefined : new Date(pushedTs).toISOString() },
+      pushedAt: {
+        kind: 'date',
+        value: pushedTs === null ? undefined : new Date(pushedTs).toISOString(),
+      },
       latestCommitAt: { kind: 'date', value: latestCommitFromWeeks(commits) },
       hasReleases: { kind: 'boolean', value: !releasesKnown ? undefined : releaseCount > 0 },
-      latestReleaseAt: { kind: 'date', value: releasesKnown ? (releases[0]?.published_at ?? null) : undefined },
-      archived: { kind: 'boolean', value: typeof r.archived === 'boolean' ? r.archived : undefined },
-      disabled: { kind: 'boolean', value: typeof r.disabled === 'boolean' ? r.disabled : undefined },
+      latestReleaseAt: {
+        kind: 'date',
+        value: releasesKnown ? (releases[0]?.published_at ?? null) : undefined,
+      },
+      archived: {
+        kind: 'boolean',
+        value: typeof r.archived === 'boolean' ? r.archived : undefined,
+      },
+      disabled: {
+        kind: 'boolean',
+        value: typeof r.disabled === 'boolean' ? r.disabled : undefined,
+      },
       fork: { kind: 'boolean', value: typeof r.fork === 'boolean' ? r.fork : undefined },
-      template: { kind: 'boolean', value: typeof r.is_template === 'boolean' ? r.is_template : undefined },
-      license: { kind: 'text', value: r.license === undefined ? undefined : (r.license?.spdx_id || null) },
+      template: {
+        kind: 'boolean',
+        value: typeof r.is_template === 'boolean' ? r.is_template : undefined,
+      },
+      license: {
+        kind: 'text',
+        value: r.license === undefined ? undefined : r.license?.spdx_id || null,
+      },
       securityPolicy: { kind: 'boolean', value: undefined },
       ci: { kind: 'boolean', value: undefined },
       readme: { kind: 'boolean', value: community ? Boolean(community.files?.readme) : undefined },
       docs: { kind: 'boolean', value: undefined },
       stars: { kind: 'count', value: toCountValue(r.stargazers_count) },
       forks: { kind: 'count', value: toCountValue(r.forks_count) },
-      openIssues: { kind: 'count', value: typeof r.open_issues_count === 'number' ? toCountValue(r.open_issues_count) : undefined },
+      openIssues: {
+        kind: 'count',
+        value:
+          typeof r.open_issues_count === 'number' ? toCountValue(r.open_issues_count) : undefined,
+      },
       closedIssues: { kind: 'count', value: undefined },
       contributors: { kind: 'count', value: undefined },
-      createdAt: { kind: 'date', value: createdTs === null ? undefined : new Date(createdTs).toISOString() },
+      createdAt: {
+        kind: 'date',
+        value: createdTs === null ? undefined : new Date(createdTs).toISOString(),
+      },
       age: { kind: 'duration', value: ageDays },
-      releaseCount: { kind: 'count', capped: releasesKnown && releaseCount >= 100, value: releasesKnown ? releaseCount : undefined },
+      releaseCount: {
+        kind: 'count',
+        capped: releasesKnown && releaseCount >= 100,
+        value: releasesKnown ? releaseCount : undefined,
+      },
       releasesPerYear: {
         kind: 'perYear',
-        value: ageDays === undefined || !releasesKnown
-          ? undefined
-          : Math.round((releaseCount / (Math.max(ageDays, 30) / 365.25)) * 10) / 10,
+        value:
+          ageDays === undefined || !releasesKnown
+            ? undefined
+            : Math.round((releaseCount / (Math.max(ageDays, 30) / 365.25)) * 10) / 10,
       },
-      latestStable: { kind: 'text', value: !releasesKnown ? undefined : (releases.find((x) => !isPrereleaseRelease(x))?.tag_name ?? null) },
+      latestStable: {
+        kind: 'text',
+        value: !releasesKnown
+          ? undefined
+          : (releases.find((x) => !isPrereleaseRelease(x))?.tag_name ?? null),
+      },
     };
     // 保守观测，顺序固定（archived → disabled → no-releases → no-recent-activity）。
     const signals = [];
@@ -1458,11 +1977,18 @@ ${release.body}`);
       case 'boolean':
         return { text: fact.value ? str.valYes : str.valNo, unknown: !fact.value };
       case 'count':
-        return { text: fact.capped ? fmt(str.valCountCapped, { n: int(fact.value) }) : int(fact.value) };
+        return {
+          text: fact.capped ? fmt(str.valCountCapped, { n: int(fact.value) }) : int(fact.value),
+        };
       case 'perYear':
         return { text: fmt(str.valPerYear, { n: fact.value }) };
       case 'duration':
-        return { text: fmt(str.valAge, { n: int(fact.value), y: Math.round((fact.value / 365.25) * 10) / 10 }) };
+        return {
+          text: fmt(str.valAge, {
+            n: int(fact.value),
+            y: Math.round((fact.value / 365.25) * 10) / 10,
+          }),
+        };
       case 'date':
         return { text: shortDate(fact.value) };
       default:
@@ -1473,29 +1999,50 @@ ${release.body}`);
   /** 渲染仓库体检卡：一句话摘要、事实分组（未知沉底）与保守信号徽章。 */
   function renderFacts() {
     const { facts, signals, daysSinceCommit } = deriveHealthFacts();
-    $('facts-signals').innerHTML = signals.map((key) => `<span class="badge signal">${esc(str[key])}</span>`).join('');
+    $('facts-signals').innerHTML = signals
+      .map((key) => `<span class="badge signal">${esc(str[key])}</span>`)
+      .join('');
 
     // ── 一句话摘要：维护状态 + 最近提交 / 最新发布 / 仓库历史 ──
     const r = { ...state.repository, ...(state.data.get('repo') || {}) };
     const archived = facts.archived.value === true;
     const disabled = facts.disabled.value === true;
-    const daysSincePush = facts.pushedAt.value ? Math.floor((Date.now() - Date.parse(facts.pushedAt.value)) / MS_PER_DAY) : undefined;
+    const daysSincePush = facts.pushedAt.value
+      ? Math.floor((Date.now() - Date.parse(facts.pushedAt.value)) / MS_PER_DAY)
+      : undefined;
     let statusKey;
     let dot;
-    if (archived) { statusKey = 'heroArchived'; dot = 'off'; }
-    else if (disabled) { statusKey = 'heroDisabled'; dot = 'off'; }
-    else if (daysSincePush === undefined) { statusKey = 'heroUnknown'; dot = 'mute'; }
-    else if (daysSincePush < 30) { statusKey = 'heroActive'; dot = 'ok'; }
-    else if (daysSincePush < 180) { statusKey = 'heroUpdating'; dot = 'ok'; }
-    else if (daysSincePush < 365) { statusKey = 'heroSlowing'; dot = 'mid'; }
-    else { statusKey = 'heroDormant'; dot = 'off'; }
+    if (archived) {
+      statusKey = 'heroArchived';
+      dot = 'off';
+    } else if (disabled) {
+      statusKey = 'heroDisabled';
+      dot = 'off';
+    } else if (daysSincePush === undefined) {
+      statusKey = 'heroUnknown';
+      dot = 'mute';
+    } else if (daysSincePush < 30) {
+      statusKey = 'heroActive';
+      dot = 'ok';
+    } else if (daysSincePush < 180) {
+      statusKey = 'heroUpdating';
+      dot = 'ok';
+    } else if (daysSincePush < 365) {
+      statusKey = 'heroSlowing';
+      dot = 'mid';
+    } else {
+      statusKey = 'heroDormant';
+      dot = 'off';
+    }
     const heroParts = [];
-    if (daysSinceCommit !== undefined) heroParts.push(`${str.heroLastCommit} ${relativeDays(daysSinceCommit)}`);
+    if (daysSinceCommit !== undefined)
+      heroParts.push(`${str.heroLastCommit} ${relativeDays(daysSinceCommit)}`);
     const latestStable = state.data.get('releases')?.[0];
     if (latestStable) heroParts.push(`${str.heroLastRelease} ${latestStable.tag_name}`);
-    const heroDim = heroParts.length > 0
-      ? ` <span class="hero-dim">· ${heroParts.map((part) => esc(part)).join(' · ')}</span>`
-      : '';
+    const heroDim =
+      heroParts.length > 0
+        ? ` <span class="hero-dim">· ${heroParts.map((part) => esc(part)).join(' · ')}</span>`
+        : '';
     $('facts-hero').innerHTML = `<span class="dot ${dot}"></span>${esc(str[statusKey])}${heroDim}`;
 
     // ── 事实分组：已知在前（保持语义顺序），未知沉底弱化 ──
@@ -1505,9 +2052,13 @@ ${release.body}`);
         .sort((a, b) => Number(a.formatted.unknown) - Number(b.formatted.unknown));
       return `<div class="fact-group">
         <h4>${esc(str[key])}</h4>
-        <dl>${rows.map(({ id, formatted }) =>
-          `<div class="fact-row"><dt>${esc(str[FACT_LABEL_KEYS[id]])}</dt>` +
-          `<dd class="${formatted.unknown ? 'unknown' : ''}">${esc(formatted.text)}</dd></div>`).join('')}</dl>
+        <dl>${rows
+          .map(
+            ({ id, formatted }) =>
+              `<div class="fact-row"><dt>${esc(str[FACT_LABEL_KEYS[id]])}</dt>` +
+              `<dd class="${formatted.unknown ? 'unknown' : ''}">${esc(formatted.text)}</dd></div>`,
+          )
+          .join('')}</dl>
       </div>`;
     }).join('');
     $('card-facts').querySelector('.disclaimer').textContent = str.factsDisclaimer;
@@ -1525,18 +2076,23 @@ ${release.body}`);
     // PLUGIN_NETWORK_HTTP_ERROR 且消息带 “GitHub API returned 422” 前缀），
     // 避免其他路径的错误文案里偶然出现 “422” 字样被误判。两者均归入
     // “仓库过大/统计不可用”文案。
-    const isStatsTooLarge = /10000 commits/.test(error?.message || '')
-      || (error?.code === 'PLUGIN_NETWORK_HTTP_ERROR'
-        && /^GitHub API returned 422\b/.test(error.message || '')
-        && (/commit/i.test(error?.message || '')
-          || metricId === 'commitActivity' || metricId === 'codeFrequency'));
-    const message = error?.code === 'PLUGIN_PAGE_RATE_LIMITED'
-      ? str.rateLimited
-      : isStatsTooLarge
-        ? str.statsTooLarge
-        : unavailableMessage && error?.code === 'PLUGIN_NETWORK_HTTP_ERROR' && / 40[34]/.test(error.message || '')
-          ? unavailableMessage
-          : fmt(str.loadFailed, { message: error?.message || str.bridgeFailed });
+    const isStatsTooLarge =
+      /10000 commits/.test(error?.message || '') ||
+      (error?.code === 'PLUGIN_NETWORK_HTTP_ERROR' &&
+        /^GitHub API returned 422\b/.test(error.message || '') &&
+        (/commit/i.test(error?.message || '') ||
+          metricId === 'commitActivity' ||
+          metricId === 'codeFrequency'));
+    const message =
+      error?.code === 'PLUGIN_PAGE_RATE_LIMITED'
+        ? str.rateLimited
+        : isStatsTooLarge
+          ? str.statsTooLarge
+          : unavailableMessage &&
+              error?.code === 'PLUGIN_NETWORK_HTTP_ERROR' &&
+              / 40[34]/.test(error.message || '')
+            ? unavailableMessage
+            : fmt(str.loadFailed, { message: error?.message || str.bridgeFailed });
     setState(cardId, message, 'error');
   }
 
@@ -1573,20 +2129,38 @@ ${release.body}`);
     return start;
   }
 
-  async function loadMetric({ id, cardId, pathSuffix, query, optional, stats, ttl = 24 * HOUR, absolute = false, paint, attempt = 0, statsStartTime = 0 }) {
+  async function loadMetric({
+    id,
+    cardId,
+    pathSuffix,
+    query,
+    optional,
+    stats,
+    ttl = 24 * HOUR,
+    absolute = false,
+    paint,
+    attempt = 0,
+    statsStartTime = 0,
+  }) {
     const { owner, repo, repoKey, queue } = state;
     const runSeq = state.runSeq;
     const stale = () => runSeq !== state.runSeq; // 仓库已切换，本 Metric 的后续动作全部作废
     let cacheEntry = null;
     try {
       cacheEntry = await readCache(repoKey, id);
-    } catch { /* 缓存读取失败按无缓存处理 */ }
+    } catch {
+      /* 缓存读取失败按无缓存处理 */
+    }
     if (cacheEntry) {
       const isStale = Date.now() - cacheEntry.fetchedAt > cacheEntry.ttl;
       try {
-        const painted = paint(cacheEntry.payload, { stale: isStale, fetchedAt: cacheEntry.fetchedAt });
+        const painted = paint(cacheEntry.payload, {
+          stale: isStale,
+          fetchedAt: cacheEntry.fetchedAt,
+        });
         if (painted && cardId) $(cardId).hidden = false;
-      } catch { // 缓存载荷形状异常：降级为无缓存，不让异常逃逸成未处理 rejection
+      } catch {
+        // 缓存载荷形状异常：降级为无缓存，不让异常逃逸成未处理 rejection
         cacheEntry = null;
         if (cardId) setLoading(cardId, str.loading);
       }
@@ -1598,9 +2172,11 @@ ${release.body}`);
     // 无缓存时一律显示加载状态，给用户明确反馈
     if (cardId && !cacheEntry && !statsTimers.has(cardId)) setLoading(cardId, str.loading);
     try {
-      const result = await queue(() => (stale()
-        ? Promise.resolve({ status: 0, body: null })
-        : fetchMetric(owner, repo, pathSuffix, query, absolute)));
+      const result = await queue(() =>
+        stale()
+          ? Promise.resolve({ status: 0, body: null })
+          : fetchMetric(owner, repo, pathSuffix, query, absolute),
+      );
       if (stale()) {
         if (cardId) clearStatsTimer(cardId);
         return null;
@@ -1612,7 +2188,20 @@ ${release.body}`);
         if (cardId && attempt < STATS_MAX_RETRIES) {
           const statsStart = startStatsTicker(cardId, statsStartTime);
           setTimeout(() => {
-            if (!stale()) void loadMetric({ id, cardId, pathSuffix, query, optional, stats, ttl, absolute, paint, attempt: attempt + 1, statsStartTime: statsStart });
+            if (!stale())
+              void loadMetric({
+                id,
+                cardId,
+                pathSuffix,
+                query,
+                optional,
+                stats,
+                ttl,
+                absolute,
+                paint,
+                attempt: attempt + 1,
+                statsStartTime: statsStart,
+              });
             else if (cardId) clearStatsTimer(cardId);
           }, STATS_RETRY_INTERVAL_MS);
           return null;
@@ -1653,14 +2242,19 @@ ${release.body}`);
     let cacheEntry = null;
     try {
       cacheEntry = await readCache(repoKey, 'starHistory');
-    } catch { /* 无缓存 */ }
+    } catch {
+      /* 无缓存 */
+    }
     if (cacheEntry) {
       const isStale = Date.now() - cacheEntry.fetchedAt > cacheEntry.ttl;
       try {
-        if (renderStarHistory(cacheEntry.payload, { stale: isStale, fetchedAt: cacheEntry.fetchedAt })) {
+        if (
+          renderStarHistory(cacheEntry.payload, { stale: isStale, fetchedAt: cacheEntry.fetchedAt })
+        ) {
           $('card-stars').hidden = false;
         }
-      } catch { // 形状异常的缓存按无缓存处理
+      } catch {
+        // 形状异常的缓存按无缓存处理
         cacheEntry = null;
         setLoading(cardId, str.loading);
       }
@@ -1671,16 +2265,27 @@ ${release.body}`);
       const buckets = [];
       const seenWeeks = new Set();
       for (let page = 1; page <= 3; page += 1) {
-        const result = await queue(() => (stale()
-          ? Promise.resolve({ status: 0, body: null })
-          : fetchMetric(owner, repo, '/stargazers/history', { per_page: 30, page })));
+        const result = await queue(() =>
+          stale()
+            ? Promise.resolve({ status: 0, body: null })
+            : fetchMetric(owner, repo, '/stargazers/history', { per_page: 30, page }),
+        );
         if (stale()) return;
         if (result.status !== 200 || !Array.isArray(result.body) || result.body.length === 0) break;
         for (const raw of result.body) {
-          const bucket = Array.isArray(raw?.days) && raw.days.length === 7
-            ? { week: Number(raw.week), total: Number(raw.total ?? raw.days.reduce((a, b) => a + b, 0)) }
-            : null;
-          if (bucket && Number.isFinite(bucket.week) && Number.isFinite(bucket.total) && !seenWeeks.has(bucket.week)) {
+          const bucket =
+            Array.isArray(raw?.days) && raw.days.length === 7
+              ? {
+                  week: Number(raw.week),
+                  total: Number(raw.total ?? raw.days.reduce((a, b) => a + b, 0)),
+                }
+              : null;
+          if (
+            bucket &&
+            Number.isFinite(bucket.week) &&
+            Number.isFinite(bucket.total) &&
+            !seenWeeks.has(bucket.week)
+          ) {
             seenWeeks.add(bucket.week);
             buckets.push(bucket);
           }
@@ -1737,7 +2342,14 @@ ${release.body}`);
       card.querySelector('.hint').textContent = str[hintKey];
     }
     for (const cardId of statsTimers.keys()) clearStatsTimer(cardId);
-    for (const cardId of ['card-commits', 'card-radar', 'card-churn', 'card-languages', 'card-releases', 'card-stars']) {
+    for (const cardId of [
+      'card-commits',
+      'card-radar',
+      'card-churn',
+      'card-languages',
+      'card-releases',
+      'card-stars',
+    ]) {
       showChart(cardId, false);
       showChips(cardId, '');
       setLoading(cardId, str.loading);
@@ -1787,7 +2399,11 @@ ${release.body}`);
     const metrics = [
       {
         // repo 详情：只进 KPI 与健康分，不驱动卡片状态（cardId 为空）。
-        id: 'repo', cardId: null, pathSuffix: '', ttl: 6 * HOUR, optional: false,
+        id: 'repo',
+        cardId: null,
+        pathSuffix: '',
+        ttl: 6 * HOUR,
+        optional: false,
         paint: (payload) => {
           state.data.set('repo', payload);
           // /repos/{o}/{r} 携带 Token 时会返回私有仓库详情：私有数据绝不进缓存，
@@ -1802,42 +2418,84 @@ ${release.body}`);
         },
       },
       {
-        id: 'commitActivity', cardId: 'card-commits', pathSuffix: '/stats/commit_activity',
-        optional: false, stats: true, paint: renderCommits,
+        id: 'commitActivity',
+        cardId: 'card-commits',
+        pathSuffix: '/stats/commit_activity',
+        optional: false,
+        stats: true,
+        paint: renderCommits,
       },
       {
-        id: 'codeFrequency', cardId: 'card-churn', pathSuffix: '/stats/code_frequency', ttl: 24 * HOUR,
-        optional: true, stats: true, paint: renderChurn,
+        id: 'codeFrequency',
+        cardId: 'card-churn',
+        pathSuffix: '/stats/code_frequency',
+        ttl: 24 * HOUR,
+        optional: true,
+        stats: true,
+        paint: renderChurn,
       },
       {
         // 贡献者数据只进「维护者与贡献者」容器与 AI 提示词，无独立图表卡。
-        id: 'contributors', cardId: null, pathSuffix: '/contributors',
-        query: { per_page: 12 }, ttl: 24 * HOUR, optional: true, paint: renderContributors,
+        id: 'contributors',
+        cardId: null,
+        pathSuffix: '/contributors',
+        query: { per_page: 12 },
+        ttl: 24 * HOUR,
+        optional: true,
+        paint: renderContributors,
       },
       {
-        id: 'ownerProfile', cardId: null, absolute: true, pathSuffix: `/users/${state.owner}`, ttl: 72 * HOUR,
-        optional: true, paint: paintOwnerProfile,
+        id: 'ownerProfile',
+        cardId: null,
+        absolute: true,
+        pathSuffix: `/users/${state.owner}`,
+        ttl: 72 * HOUR,
+        optional: true,
+        paint: paintOwnerProfile,
       },
       {
         // 最近关闭的 PR：AI 动态分析用（合并 PR = merged_at 非空）。
-        id: 'pulls', cardId: null, pathSuffix: '/pulls',
-        query: { state: 'closed', per_page: 30 }, ttl: 6 * HOUR, optional: true, paint: paintPulls,
+        id: 'pulls',
+        cardId: null,
+        pathSuffix: '/pulls',
+        query: { state: 'closed', per_page: 30 },
+        ttl: 6 * HOUR,
+        optional: true,
+        paint: paintPulls,
       },
       {
-        id: 'languages', cardId: 'card-languages', pathSuffix: '/languages', ttl: 24 * HOUR,
-        optional: true, paint: renderLanguages,
+        id: 'languages',
+        cardId: 'card-languages',
+        pathSuffix: '/languages',
+        ttl: 24 * HOUR,
+        optional: true,
+        paint: renderLanguages,
       },
       {
-        id: 'releases', cardId: 'card-releases', pathSuffix: '/releases',
-        query: { per_page: 100 }, ttl: 6 * HOUR, optional: true, paint: renderReleases,
+        id: 'releases',
+        cardId: 'card-releases',
+        pathSuffix: '/releases',
+        query: { per_page: 100 },
+        ttl: 6 * HOUR,
+        optional: true,
+        paint: renderReleases,
       },
       {
-        id: 'community', cardId: 'card-community', pathSuffix: '/community/profile', ttl: 72 * HOUR,
-        optional: true, paint: renderCommunity,
+        id: 'community',
+        cardId: 'card-community',
+        pathSuffix: '/community/profile',
+        ttl: 72 * HOUR,
+        optional: true,
+        paint: renderCommunity,
       },
       {
-        id: 'advisories', cardId: 'card-advisories', pathSuffix: '/security-advisories',
-        query: { per_page: 10 }, ttl: 6 * HOUR, optional: true, paint: renderAdvisories,
+        id: 'advisories',
+        cardId: 'card-advisories',
+        pathSuffix: '/security-advisories',
+        query: { per_page: 10 },
+        ttl: 6 * HOUR,
+        optional: true,
+        paint: renderAdvisories,
       },
     ];
 
@@ -1845,7 +2503,9 @@ ${release.body}`);
     if (runSeq !== state.runSeq) return;
     // repo 详情失败时给出全局错误（头部/KPI 仍用快照元数据展示）。
     if (results[0]) {
-      $('status').textContent = fmt(str.loadFailed, { message: results[0]?.message || str.bridgeFailed });
+      $('status').textContent = fmt(str.loadFailed, {
+        message: results[0]?.message || str.bridgeFailed,
+      });
       $('status').classList.remove('loading');
       // repo 详情失败时，事实卡退化为纯快照元数据（多数事实仍可给出）。
       renderFacts();
@@ -1911,10 +2571,12 @@ ${release.body}`);
   /** 经桥搜索宿主已加载的仓库（设置页入口的仓库选择器用）。 */
   async function searchRepositories(query) {
     const value = await request('repositories.search', { query, limit: 10 });
-    return Array.isArray(value) ? value : value?.repositories ?? [];
+    return Array.isArray(value) ? value : (value?.repositories ?? []);
   }
 
-  $('ai-generate')?.addEventListener('click', () => { void generateAiBriefing(); });
+  $('ai-generate')?.addEventListener('click', () => {
+    void generateAiBriefing();
+  });
 
   $('picker-search')?.addEventListener('click', async () => {
     const query = $('picker-query').value.trim();
@@ -1937,7 +2599,8 @@ ${release.body}`);
         $('picker-results').appendChild(li);
       }
     } catch (error) {
-      $('picker-results').innerHTML = `<li class="muted">${esc(fmt(str.loadFailed, { message: error.message }))}</li>`;
+      $('picker-results').innerHTML =
+        `<li class="muted">${esc(fmt(str.loadFailed, { message: error.message }))}</li>`;
     }
   });
 })();

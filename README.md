@@ -111,6 +111,7 @@ Stop starring projects and losing them. Everything from AI organization and sema
     <td width="50%" valign="top">
 
 **AI Organization, Bilingual Reading & Batch Import**
+
 - Auto-sync all stars, then batch-generate summaries, tags, platforms, and categories with **inline toolbar batch progress & stop controls**, pause/resume, and **locked categories** AI never overwrites.
 - **Star from Links & Desktop URL Scheme:** paste prose, Markdown, URLs, or JSON to extract, preview (with README), and batch-star up to 50 repos (keeps 10-item per-account history); on Electron desktop, invoke `github-stars-manager://` directly from browsers, Raycast, or scripts (`add-repo` & `batch-star`).
 - **Bilingual README & Auto-Translated Descriptions:** near-fullscreen reader with TOC, GFM Alerts, KaTeX, Mermaid, multi-language README switching, and Original / Translated / Bilingual modes.
@@ -119,6 +120,7 @@ Stop starring projects and losing them. Everything from AI organization and sema
     <td width="50%" valign="top">
 
 **Semantic Vector Search & "Find Similar"**
+
 - Powered by [Cloudflare Vectorize](https://developers.cloudflare.com/vectorize/) with a **one-click CLI deploy wizard** (`npm run deploy:vector`) — no dashboard clicking required.
 - Incremental indexing, auto-detected vector dimensions, and **no-reindex reranking** (SiliconFlow `BAAI/bge-reranker-v2-m3` or LLM reranking).
 - Upgraded **3-stage no-vector AI fallback** (query expansion + local lexical recall + LLM selection) when Vectorize isn't enabled, plus **Find similar repositories** on every repo card.
@@ -129,13 +131,15 @@ Stop starring projects and losing them. Everything from AI organization and sema
     <td width="50%" valign="top">
 
 **Commit-Pinned Repository Q&A**
+
 - Rebuilt with a **README/docs fast-path**, automatic intent rewriting, explicit evidence gates, a **50 MB local snapshot cache**, and real streaming responses.
-- Choose task depth (*Default / Quick / Deep / Unlimited*), search Release notes & Issues, inspect clickable `file:line` citations with hover previews, and jump across chats in the **Global Q&A History drawer**.
+- Choose task depth (_Default / Quick / Deep / Unlimited_), search Release notes & Issues, inspect clickable `file:line` citations with hover previews, and jump across chats in the **Global Q&A History drawer**.
 
 </td>
     <td width="50%" valign="top">
 
 **Smart Release Tracking**
+
 - Aggregate releases from starred, watched (with GitHub Watch API scope guidance), or custom repositories (supporting **multi-line batch import**) in one inbox with **Latest Version Only** mode, unified **"Subscribed Releases"** 3-source filtering on the Repos page, and **persistent Release AI summary caching** (with cleanup & one-click regenerate).
 - Built-in **Current System** filter matches your OS and CPU architecture automatically; layer keyword blacklists and per-filter include/exclude repo rules, then download in-browser or via aria2 RPC.
 
@@ -145,6 +149,7 @@ Stop starring projects and losing them. Everything from AI organization and sema
     <td width="50%" valign="top">
 
 **8-Channel Discovery & Global Code Search**
+
 - Browse **8 built-in channels**: Trending (with daily ranking history, streaks & star growth), Hot Release, Most Popular, Topic, X Tweets, Telegram Channels, Ruanyifeng Weekly, and Repo Search (including AI Semantic Search mode).
 - Add up to **10 custom RSS/Atom/JSON feeds**, hide/show channels, and run **Global Code Search** across public GitHub code with path, extension, and language filters.
 
@@ -152,6 +157,7 @@ Stop starring projects and losing them. Everything from AI organization and sema
     <td width="50%" valign="top">
 
 **Redesigned Workspace, 16 Themes & Multi-Account**
+
 - Unified desktop Workspace Shell with **progressive single-canvas first-run onboarding**, **keep-alive visited views** with an app-level background AI analysis indicator, **3-state theme cycle** (Light / Dark / System) across **16 curated themes**, toggleable repo card fields, and **draggable card quick actions**.
 - **Power-user shortcuts & safe interactions:** global search shortcuts across every view (`Ctrl/Cmd+K` focus search, `/` quick focus, `Ctrl/Cmd+Shift+F` toggle filters, `Esc` clear/blur), **two-tier undo toasts & severity-graded confirmation modals**, and **unsaved-change leave guards** with pinned modal footers.
 - **Multi-Account Switching** via storage-boundary isolation: separate local IndexedDB/state, per-profile backend SQLite & MCP endpoints (`X-GSM-Profile` / `?profile=<id>`), and cross-profile WebDAV/Vectorize conflict protection.
@@ -212,17 +218,17 @@ Stop starring projects and losing them. Everything from AI organization and sema
 
 The Settings Center includes a **live search bar** at the top of the sidebar to jump directly to any setting across **3 groups, 9 top-level sections, and 10 sub-tabs**:
 
-| Group | Top-Level Section | Sub-Tabs | What you can configure |
-|-------|-------------------|----------|------------------------|
-| **Application** | **General** | — | 11 UI languages (incl. Arabic RTL), GitHub token update, auto-launch &amp; minimize-to-tray, auto-update toggle |
-| **Application** | **Appearance** | — | 3-state theme mode (Light / Dark / System), 16 themes with independent light/dark palettes, custom tokens, card fields &amp; draggable quick actions |
-| **Application** | **Star Sync** | — | GitHub Lists bidirectional &amp; selective push sync scope |
-| **AI &amp; data** | **AI &amp; Search** | `AI Config` · `Vector Search` | Multi-provider LLM configs (concurrency 1–10, reasoning effort, tool calling, prompts, Q&amp;A budgets, README translation); Cloudflare Vectorize live dimension probing, readiness checklist, incremental indexing &amp; reranking |
-| **AI &amp; data** | **Sync &amp; Data** | `WebDAV` · `Backup` · `Backend` · `Data Management` | WebDAV servers (incl. custom `User-Agent`); UTC ISO backup snapshots &amp; snapshot picker restore; self-hosted backend URL, `API_SECRET`, &amp; per-device routing (`auto`/`backend`/`browser`); JSON import/export &amp; reset |
-| **AI &amp; data** | **Workspace** | `Categories` · `Menu` | Custom categories, colors &amp; AI-lock rules; top navigation visibility &amp; ordering |
-| **Connection &amp; diagnostics** | **Network** | — | HTTP/SOCKS5 proxy with handshake testing &amp; aria2 JSON-RPC remote download |
-| **Connection &amp; diagnostics** | **Diagnostics** | — | Unified frontend/backend log viewer with debug capture, auto-redaction &amp; diagnostic bundle export |
-| **Connection &amp; diagnostics** | **Extensions** | `MCP Server` · `Plugin Management` | Local/remote MCP server &amp; persistent `gsm_mcp_...` token; Desktop Plugin Marketplace, SearXNG search &amp; granular permissions |
+| Group                            | Top-Level Section   | Sub-Tabs                                            | What you can configure                                                                                                                                                                                                              |
+| -------------------------------- | ------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Application**                  | **General**         | —                                                   | 11 UI languages (incl. Arabic RTL), GitHub token update, auto-launch &amp; minimize-to-tray, auto-update toggle                                                                                                                     |
+| **Application**                  | **Appearance**      | —                                                   | 3-state theme mode (Light / Dark / System), 16 themes with independent light/dark palettes, custom tokens, card fields &amp; draggable quick actions                                                                                |
+| **Application**                  | **Star Sync**       | —                                                   | GitHub Lists bidirectional &amp; selective push sync scope                                                                                                                                                                          |
+| **AI &amp; data**                | **AI &amp; Search** | `AI Config` · `Vector Search`                       | Multi-provider LLM configs (concurrency 1–10, reasoning effort, tool calling, prompts, Q&amp;A budgets, README translation); Cloudflare Vectorize live dimension probing, readiness checklist, incremental indexing &amp; reranking |
+| **AI &amp; data**                | **Sync &amp; Data** | `WebDAV` · `Backup` · `Backend` · `Data Management` | WebDAV servers (incl. custom `User-Agent`); UTC ISO backup snapshots &amp; snapshot picker restore; self-hosted backend URL, `API_SECRET`, &amp; per-device routing (`auto`/`backend`/`browser`); JSON import/export &amp; reset    |
+| **AI &amp; data**                | **Workspace**       | `Categories` · `Menu`                               | Custom categories, colors &amp; AI-lock rules; top navigation visibility &amp; ordering                                                                                                                                             |
+| **Connection &amp; diagnostics** | **Network**         | —                                                   | HTTP/SOCKS5 proxy with handshake testing &amp; aria2 JSON-RPC remote download                                                                                                                                                       |
+| **Connection &amp; diagnostics** | **Diagnostics**     | —                                                   | Unified frontend/backend log viewer with debug capture, auto-redaction &amp; diagnostic bundle export                                                                                                                               |
+| **Connection &amp; diagnostics** | **Extensions**      | `MCP Server` · `Plugin Management`                  | Local/remote MCP server &amp; persistent `gsm_mcp_...` token; Desktop Plugin Marketplace, SearXNG search &amp; granular permissions                                                                                                 |
 
 </details>
 
@@ -236,6 +242,7 @@ The Settings Center includes a **live search bar** at the top of the sidebar to 
 Extend the **Electron desktop client** with community and local plugins via the built-in **Plugin Marketplace** — browse and search by source, install or update in one click, add external GitHub registries, and inspect permission changes, revocations, or blocks before enabling.
 
 Official showcase plugins in [`examples/plugins/`](examples/plugins/):
+
 - **Repo Insights** (`repo-insights`) — Live per-repo health dashboard: health score, 52-week commit activity, code churn, contributors, bus factor, release cadence, language breakdown, security advisories, and 6-axis health radar.
 - **Repo Info Card** (`repo-info-card`) — AI-generated shareable editorial repo cards in 3 visual styles, custom aspect ratios, and 10+ languages with live HTML/code preview and `@2x` PNG export.
 - **Repo Custom Fields** (`repo-custom-fields`) — Compact popup to attach clickable URLs, install commands/code snippets, and Markdown notes directly to any repo.
@@ -321,6 +328,7 @@ See [DOCKER.md](DOCKER.md) and the [single-container full-stack guide](DOCKER.md
 ### Optional Backend Server
 
 The web app works purely in the browser (`localStorage`), or you can connect the optional **Express + SQLite** backend for:
+
 - **Cross-device sync** & **per-profile multi-account isolation**
 - **CORS-free API proxying** for AI providers and WebDAV
 - **Encrypted token storage** (API keys never exposed to the browser network tab)
@@ -340,6 +348,7 @@ FRONTEND_IMAGE_TAG=0.9.4  # pin frontend image version (default: latest)
 <summary>Backend-only <code>docker run</code> &amp; manual Node.js setup</summary>
 
 **Backend only (`docker run`):**
+
 ```bash
 # Basic — auto-generated API secret stored in /app/data/.api-secret, port 3000
 docker run -d --name github-stars-backend \
@@ -357,6 +366,7 @@ docker run -d --name github-stars-backend \
 ```
 
 **Manual setup:**
+
 ```bash
 cd server
 npm install
@@ -367,6 +377,7 @@ npm run dev
 
 > [!IMPORTANT]
 > **Upgrading an existing deployment (Security Hardening):** The backend no longer runs with authentication disabled when `API_SECRET` is unset.
+>
 > 1. On first start, the backend generates a secure random secret and writes it to `data/.api-secret` inside the data volume — **the secret value is never printed to logs**. Retrieve it once via:
 >    - Compose: `docker compose exec backend cat /app/data/.api-secret`
 >    - Standalone container: `docker exec <backend-container> cat /app/data/.api-secret`
@@ -376,6 +387,7 @@ npm run dev
 > 4. **Back up `data/.encryption-key`:** if you rely on the auto-generated key, it lives on the same volume as your encrypted database — losing the volume makes stored secrets (GitHub token, AI keys, WebDAV passwords) unrecoverable.
 
 **Connecting frontend to backend:**
+
 1. Open **Settings → AI & data → Sync & Data → Backend** (or choose **Already have backend data** on the login screen).
 2. Enter the backend URL and **API Secret** (from `data/.api-secret` or your explicit `API_SECRET`).
 3. Click **Test Connection** and use **Sync to Backend** / **Sync from Backend** (per-device request routing can be set to `auto`, `backend`, or `browser`).
@@ -383,14 +395,14 @@ npm run dev
 <details>
 <summary>Backend Environment Variables</summary>
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `API_SECRET` | No | Bearer token for `/api` authentication. If unset, a random secret is generated on first start and persisted to `data/.api-secret`; all `/api` requests require it as a Bearer token. |
-| `ALLOW_INSECURE_NO_AUTH` | No | Set to `1` or `true` to restore legacy zero-config dev mode when `API_SECRET` is unset (`/api` accepts unauthenticated requests and logs a loud warning). **Never enable on a publicly reachable deployment.** |
-| `ENCRYPTION_KEY` | No | AES-256 key for encrypting stored secrets. Auto-generated to `data/.encryption-key` if unset. |
-| `PORT` | No | Server port (default: `3000`). |
-| `CSP_CONNECT_SRC` | No | Comma-separated extra origins appended to the `connect-src` CSP directive for custom AI provider or vector-search worker endpoints called directly from the browser (e.g. `https://ai.example.com,https://worker.example.org`). |
-| `CSP_UPGRADE_INSECURE_REQUESTS` | No | Defaults to on (`upgrade-insecure-requests`). Set to `false` when serving the full-stack image over plain HTTP (e.g. `http://<lan-ip>:3000`); otherwise browsers rewrite the SPA's own assets to `https://` and the page stays blank. Only disable for HTTP deployments not placed behind TLS. |
+| Variable                        | Required | Description                                                                                                                                                                                                                                                                                    |
+| ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_SECRET`                    | No       | Bearer token for `/api` authentication. If unset, a random secret is generated on first start and persisted to `data/.api-secret`; all `/api` requests require it as a Bearer token.                                                                                                           |
+| `ALLOW_INSECURE_NO_AUTH`        | No       | Set to `1` or `true` to restore legacy zero-config dev mode when `API_SECRET` is unset (`/api` accepts unauthenticated requests and logs a loud warning). **Never enable on a publicly reachable deployment.**                                                                                 |
+| `ENCRYPTION_KEY`                | No       | AES-256 key for encrypting stored secrets. Auto-generated to `data/.encryption-key` if unset.                                                                                                                                                                                                  |
+| `PORT`                          | No       | Server port (default: `3000`).                                                                                                                                                                                                                                                                 |
+| `CSP_CONNECT_SRC`               | No       | Comma-separated extra origins appended to the `connect-src` CSP directive for custom AI provider or vector-search worker endpoints called directly from the browser (e.g. `https://ai.example.com,https://worker.example.org`).                                                                |
+| `CSP_UPGRADE_INSECURE_REQUESTS` | No       | Defaults to on (`upgrade-insecure-requests`). Set to `false` when serving the full-stack image over plain HTTP (e.g. `http://<lan-ip>:3000`); otherwise browsers rewrite the SPA's own assets to `https://` and the page stays blank. Only disable for HTTP deployments not placed behind TLS. |
 
 </details>
 
@@ -439,6 +451,7 @@ npm run deploy:interactive   # Cross-platform NPM script
 ```
 
 **Why use the wizard:**
+
 - **Zero dashboard clicking** — automates index probing, `AUTH_TOKEN` secret injection, and Worker deployment end-to-end.
 - **Preserves existing index & data** — keeps your existing Vectorize index and vectors intact across updates with no re-indexing required.
 - **Saved local config for one-click redeploy** — stores parameters locally in `.deploy-config.json` so future updates redeploy in one step.
@@ -454,14 +467,14 @@ See [cloudflare-worker/README.md](cloudflare-worker/README.md) for full wizard d
 - **Automatic fallback:** When Vector Search is disabled or unreachable, AI Search falls back to the 3-stage keyword + lexical + LLM pipeline.
 - **Find similar repositories:** Click **Find similar** on any repo card to open a ranked semantic neighborhood excluding the anchor repo.
 
-| Embedding Provider | Example Models | Dimensions |
-|--------------------|----------------|------------|
-| OpenAI | `text-embedding-3-small` / `large` | 1536 / 3072 |
-| Gemini | `text-embedding-004` | 768 |
-| Cohere | `embed-multilingual-v3.0` | 1024 |
-| Ollama (local) | `nomic-embed-text` / `bge-m3` | 768 / 1024 |
-| SiliconFlow | `BAAI/bge-large-zh-v1.5` / `BAAI/bge-m3` | 1024 |
-| OpenAI-compatible | Custom model | Custom / Auto-detect |
+| Embedding Provider | Example Models                           | Dimensions           |
+| ------------------ | ---------------------------------------- | -------------------- |
+| OpenAI             | `text-embedding-3-small` / `large`       | 1536 / 3072          |
+| Gemini             | `text-embedding-004`                     | 768                  |
+| Cohere             | `embed-multilingual-v3.0`                | 1024                 |
+| Ollama (local)     | `nomic-embed-text` / `bge-m3`            | 768 / 1024           |
+| SiliconFlow        | `BAAI/bge-large-zh-v1.5` / `BAAI/bge-m3` | 1024                 |
+| OpenAI-compatible  | Custom model                             | Custom / Auto-detect |
 
 > [!WARNING]
 > Changing the embedding model requires clicking **Rebuild Index** — different models produce incompatible vector dimensions.
@@ -507,20 +520,21 @@ flowchart LR
 <details>
 <summary>Exposed MCP Tools (10 Read-Only Tools &amp; Query Semantics)</summary>
 
-| Tool | Description |
-|------|-------------|
-| `gsm_status` | Server status: repo count, vector availability, version, `availableTools`, and `conditionalTools` |
-| `gsm_search_repos` | Keyword search with filters (`languages`, `tags`, `platforms`, `licenses`, `category`, stars) and pagination |
-| `gsm_get_repo` | Fetch one repo by numeric ID or `owner/repo` with AI-enriched fields |
-| `gsm_get_repos` | Batch-fetch up to 50 repos in input order; preserves duplicates and reports partial `not_found` entries |
-| `gsm_get_repo_evidence` | Deterministic local repo + cached release evidence with `evidenceFreshness`; missing values stay `null` |
-| `gsm_list_categories` | List custom categories |
-| `gsm_list_repos_by_category` | List repos in a category with pagination |
-| `gsm_stats` | Aggregate stats across languages, AI analysis status, and tags |
-| `gsm_find_similar_repos` | Find similar starred repos using the existing vector index (excludes source repo; listed only when Vector Search is enabled) |
-| `gsm_vector_search` | Semantic vector search (listed only when Vector Search is configured and enabled) |
+| Tool                         | Description                                                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `gsm_status`                 | Server status: repo count, vector availability, version, `availableTools`, and `conditionalTools`                            |
+| `gsm_search_repos`           | Keyword search with filters (`languages`, `tags`, `platforms`, `licenses`, `category`, stars) and pagination                 |
+| `gsm_get_repo`               | Fetch one repo by numeric ID or `owner/repo` with AI-enriched fields                                                         |
+| `gsm_get_repos`              | Batch-fetch up to 50 repos in input order; preserves duplicates and reports partial `not_found` entries                      |
+| `gsm_get_repo_evidence`      | Deterministic local repo + cached release evidence with `evidenceFreshness`; missing values stay `null`                      |
+| `gsm_list_categories`        | List custom categories                                                                                                       |
+| `gsm_list_repos_by_category` | List repos in a category with pagination                                                                                     |
+| `gsm_stats`                  | Aggregate stats across languages, AI analysis status, and tags                                                               |
+| `gsm_find_similar_repos`     | Find similar starred repos using the existing vector index (excludes source repo; listed only when Vector Search is enabled) |
+| `gsm_vector_search`          | Semantic vector search (listed only when Vector Search is configured and enabled)                                            |
 
 **Semantics notes:**
+
 - `gsm_vector_search` accepts optional `languages`, `tags`, `platforms`, `licenses`, `category`, `minStars`, `maxStars`, `isAnalyzed`, and `isSubscribed` filters. When filters are supplied, the Worker returns at most 50 semantic candidates and GithubStarsManager filters locally before truncating to `topK` (not an exact filtered `topK` over the entire corpus). Unfiltered behavior is unchanged.
 - `gsm_status` returns `availableTools` (registered for the current config) and `conditionalTools` (the vector-gated tools regardless of current availability).
 - `gsm_get_repo_evidence` reads only the local repository database and cached releases, never triggers unbounded GitHub fan-out, and does not infer missing fields or return adoption decisions. `evidenceFreshness` derives from stored repo `updated_at`, analysis timestamps, and cached release `published_at` (unsaved sync timestamps stay `null`).
@@ -617,6 +631,7 @@ flowchart TB
 **Who it's for:** Developers juggling hundreds or thousands of starred repos, teams tracking releases systematically, and anyone using AI coding agents who wants their curated GitHub library searchable via MCP.
 
 **Good to know:**
+
 1. Without the optional backend or desktop client, web deployments store data in browser `localStorage` — back up regularly via WebDAV or JSON export.
 2. Full transparency from the author: I can't write code — this app is built entirely with AI, originally for my own workflow. If you request a feature or hit a bug, I'll happily try to get it done, though success depends on the AI pulling it off. 😹
 

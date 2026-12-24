@@ -8,7 +8,9 @@ import {
 import { buildRepoEvidence } from '../../src/mcp/evidence.js';
 import type { McpRepository } from '../../src/mcp/repoSearch.js';
 
-function repo(partial: Partial<McpRepository> & Pick<McpRepository, 'id' | 'name' | 'full_name'>): McpRepository {
+function repo(
+  partial: Partial<McpRepository> & Pick<McpRepository, 'id' | 'name' | 'full_name'>,
+): McpRepository {
   return {
     description: 'A repository description',
     html_url: `https://github.com/${partial.full_name}`,
@@ -22,9 +24,8 @@ function repo(partial: Partial<McpRepository> & Pick<McpRepository, 'id' | 'name
 describe('MCP discovery pure contracts', () => {
   it('preserves input order and duplicate occurrences in bounded batch results', () => {
     const alpha = repo({ id: 1, name: 'alpha', full_name: 'acme/alpha' });
-    const result = buildBatchLookupResult(
-      ['acme/alpha', 'missing/repo', 'acme/alpha'],
-      (input) => (input === 'acme/alpha' ? alpha : null)
+    const result = buildBatchLookupResult(['acme/alpha', 'missing/repo', 'acme/alpha'], (input) =>
+      input === 'acme/alpha' ? alpha : null,
     );
 
     expect(result).toEqual({
@@ -63,7 +64,7 @@ describe('MCP discovery pure contracts', () => {
         'Summary: A summary\n' +
         'Topics: one, two, three\n' +
         'Language: Rust\n' +
-        'License: MIT'
+        'License: MIT',
     );
   });
 
@@ -78,7 +79,7 @@ describe('MCP discovery pure contracts', () => {
         { id: '3', score: 0.8, repository: third },
       ],
       { languages: ['Rust'] },
-      1
+      1,
     );
 
     expect(result.matches.map((match) => match.repository.full_name)).toEqual(['acme/first']);
@@ -121,7 +122,10 @@ describe('MCP discovery pure contracts', () => {
       subscribed_to_releases: true,
     });
     expect(result.evidence.latest_release).toEqual(release);
-    expect(result.evidence.sources).toEqual({ repository: 'repositories', latest_release: 'releases_cache' });
+    expect(result.evidence.sources).toEqual({
+      repository: 'repositories',
+      latest_release: 'releases_cache',
+    });
     expect(result.evidence.evidenceFreshness).toEqual({
       repositoryUpdatedAt: '2026-02-01T00:00:00.000Z',
       repositorySyncedAt: null,
@@ -138,7 +142,10 @@ describe('MCP discovery pure contracts', () => {
   });
 
   it('keeps unknown freshness values null instead of inferring them', () => {
-    const result = buildRepoEvidence(repo({ id: 5, name: 'unknown', full_name: 'acme/unknown' }), null);
+    const result = buildRepoEvidence(
+      repo({ id: 5, name: 'unknown', full_name: 'acme/unknown' }),
+      null,
+    );
     expect(result.evidence.evidenceFreshness).toMatchObject({
       repositoryUpdatedAt: null,
       repositorySyncedAt: null,

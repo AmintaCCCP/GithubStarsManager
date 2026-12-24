@@ -16,7 +16,12 @@ vi.mock('../../../services/githubApiFactory', () => ({
   createGitHubListsApiService: (token: string) => ({ __factory: true, token }),
 }));
 
-const storeState: { language: string; githubToken: string | null; pushCategoriesToLists: ReturnType<typeof vi.fn>; setListsPushError: ReturnType<typeof vi.fn> } = {
+const storeState: {
+  language: string;
+  githubToken: string | null;
+  pushCategoriesToLists: ReturnType<typeof vi.fn>;
+  setListsPushError: ReturnType<typeof vi.fn>;
+} = {
   language: 'zh',
   githubToken: 'token',
   pushCategoriesToLists: mocks.pushCategoriesToLists,
@@ -28,16 +33,17 @@ const mockUseAppStore = vi.mocked(useAppStore);
 describe('useStarSyncActions 命名空间绑定回归', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector(storeState) : storeState
-    )) as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as typeof useAppStore);
   });
 
   it('确认弹窗使用 settings 命名空间的译文而非原始 key', async () => {
     mocks.confirm.mockResolvedValue(true);
     const { result } = renderHook(() => useStarSyncActions());
 
-    await act(async () => { await result.current.pushCategoriesToLists(); });
+    await act(async () => {
+      await result.current.pushCategoriesToLists();
+    });
 
     const [title, body] = mocks.confirm.mock.calls[0];
     // 若回退为 app 命名空间，这两个 key 将原样渲染（历史 bug）
@@ -52,30 +58,40 @@ describe('useStarSyncActions 命名空间绑定回归', () => {
     mocks.confirm.mockResolvedValue(true);
     const { result } = renderHook(() => useStarSyncActions());
 
-    await act(async () => { await result.current.pushCategoriesToLists(['a', 'b']); });
+    await act(async () => {
+      await result.current.pushCategoriesToLists(['a', 'b']);
+    });
 
     const [, body] = mocks.confirm.mock.calls[0];
     expect(body).toContain('选中的 2 个分类');
     expect(body).not.toContain('useStarSyncActions.');
-    expect(mocks.pushCategoriesToLists).toHaveBeenCalledWith({ __factory: true, token: 'token' }, ['a', 'b']);
+    expect(mocks.pushCategoriesToLists).toHaveBeenCalledWith({ __factory: true, token: 'token' }, [
+      'a',
+      'b',
+    ]);
   });
 
   it('用户取消确认时不调用 store', async () => {
     mocks.confirm.mockResolvedValue(false);
     const { result } = renderHook(() => useStarSyncActions());
 
-    await act(async () => { await result.current.pushCategoriesToLists(['a']); });
+    await act(async () => {
+      await result.current.pushCategoriesToLists(['a']);
+    });
 
     expect(mocks.pushCategoriesToLists).not.toHaveBeenCalled();
   });
 
   it('未连接 GitHub 时通过 setListsPushError 提示 settings 命名空间文案', async () => {
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector({ ...storeState, githubToken: null }) : storeState
-    )) as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector
+        ? selector({ ...storeState, githubToken: null })
+        : storeState) as typeof useAppStore);
     const { result } = renderHook(() => useStarSyncActions());
 
-    await act(async () => { await result.current.pushCategoriesToLists(); });
+    await act(async () => {
+      await result.current.pushCategoriesToLists();
+    });
 
     expect(mocks.setListsPushError).toHaveBeenCalledWith('未登录 GitHub，请先连接');
     expect(mocks.confirm).not.toHaveBeenCalled();

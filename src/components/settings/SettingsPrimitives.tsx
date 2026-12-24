@@ -1,11 +1,6 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '../ui/accordion';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
 
 interface SettingsPageStackProps {
   children: React.ReactNode;
@@ -47,9 +42,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
               {title}
             </h3>
           )}
-          {description && (
-            <p className="mt-0.5 text-label-sm text-secondary">{description}</p>
-          )}
+          {description && <p className="mt-0.5 text-label-sm text-secondary">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
@@ -115,17 +108,19 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
         'flex min-h-14 px-3.5 py-2.5',
         stackOnMobile
           ? cn(
-            'flex-col items-stretch gap-3 sm:flex-row sm:justify-between sm:gap-4',
-            align === 'start' ? 'sm:items-start' : 'sm:items-center',
-          )
-          : cn(
-            'justify-between gap-4',
-            align === 'start' ? 'items-start' : 'items-center',
-          ),
+              'flex-col items-stretch gap-3 sm:flex-row sm:justify-between sm:gap-4',
+              align === 'start' ? 'sm:items-start' : 'sm:items-center',
+            )
+          : cn('justify-between gap-4', align === 'start' ? 'items-start' : 'items-center'),
         className,
       )}
     >
-      <div className={cn('flex min-w-0 flex-1 gap-3', align === 'start' ? 'items-start' : 'items-center')}>
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 gap-3',
+          align === 'start' ? 'items-start' : 'items-center',
+        )}
+      >
         {icon && (
           <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-tertiary [&_svg]:size-4">
             {icon}
@@ -259,7 +254,12 @@ export const SettingsDisclosure: React.FC<SettingsDisclosureProps> = ({
             </span>
           </span>
         </AccordionTrigger>
-        <AccordionContent className={cn('border-t border-subtle px-3.5 py-3 text-label-sm text-secondary', contentClassName)}>
+        <AccordionContent
+          className={cn(
+            'border-t border-subtle px-3.5 py-3 text-label-sm text-secondary',
+            contentClassName,
+          )}
+        >
           {children}
         </AccordionContent>
       </AccordionItem>

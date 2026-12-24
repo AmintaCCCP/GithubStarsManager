@@ -44,7 +44,7 @@ describe('GistCard body fallback deduplication', () => {
     vi.clearAllMocks();
     const state = { language: 'zh' as const };
     mockUseAppStore.mockImplementation(((selector?: (s: typeof state) => unknown) =>
-      (selector ? selector(state) : state)) as unknown as typeof useAppStore);
+      selector ? selector(state) : state) as unknown as typeof useAppStore);
   });
 
   it('renders description in title and trimmed ai_summary in body for analyzed gists', () => {
@@ -58,7 +58,9 @@ describe('GistCard body fallback deduplication', () => {
       <GistCard gist={gist} isMine onOpen={vi.fn()} onEdit={vi.fn()} onUnstarred={vi.fn()} />,
     );
 
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Playwright helper utilities');
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(
+      'Playwright helper utilities',
+    );
     const body = container.querySelector('.app-list-row-description');
     expect(body).toHaveTextContent('Reusable wait helpers for flaky selectors');
   });
@@ -74,7 +76,9 @@ describe('GistCard body fallback deduplication', () => {
       <GistCard gist={gist} isMine onOpen={vi.fn()} onEdit={vi.fn()} onUnstarred={vi.fn()} />,
     );
 
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Playwright wait cheatsheet');
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(
+      'Playwright wait cheatsheet',
+    );
     expect(screen.getAllByText('Playwright wait cheatsheet')).toHaveLength(1);
     const body = container.querySelector('.app-list-row-description');
     expect(body).toHaveTextContent('waits.md');

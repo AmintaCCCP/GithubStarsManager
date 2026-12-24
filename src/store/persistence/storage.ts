@@ -1,4 +1,3 @@
-
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
 import {
   getStorageEntriesStrict,
@@ -108,7 +107,8 @@ export function __setPersistTimingsForTest(timings: {
 }): void {
   if (timings.debounceMs !== undefined) persistDebounceMs = timings.debounceMs;
   if (timings.idleTimeoutMs !== undefined) idleCallbackTimeoutMs = timings.idleTimeoutMs;
-  if (timings.largeShardIdleMinIntervalMs !== undefined) largeShardIdleWriteMinIntervalMs = timings.largeShardIdleMinIntervalMs;
+  if (timings.largeShardIdleMinIntervalMs !== undefined)
+    largeShardIdleWriteMinIntervalMs = timings.largeShardIdleMinIntervalMs;
 }
 
 /** 仅供测试重置大分片告警基准，避免模块级状态跨用例/重复运行泄漏。 */
@@ -141,15 +141,24 @@ const cancelPendingPersistTasks = (): void => {
   }
 };
 
-const parseShardPayload = (raw: string | null): { state: Record<string, unknown>; version: number } | null => {
+const parseShardPayload = (
+  raw: string | null,
+): { state: Record<string, unknown>; version: number } | null => {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as ShardPayload | null;
-    if (!parsed || parsed.format !== PERSISTENCE_SHARD_FORMAT || !parsed.state
-      || typeof parsed.state !== 'object') {
+    if (
+      !parsed ||
+      parsed.format !== PERSISTENCE_SHARD_FORMAT ||
+      !parsed.state ||
+      typeof parsed.state !== 'object'
+    ) {
       return null;
     }
-    return { state: parsed.state, version: typeof parsed.version === 'number' ? parsed.version : 0 };
+    return {
+      state: parsed.state,
+      version: typeof parsed.version === 'number' ? parsed.version : 0,
+    };
   } catch {
     return null;
   }
@@ -166,11 +175,14 @@ const parseMeta = (raw: string | null): ShardMeta | null => {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as ShardMeta | null;
-    if (!parsed || parsed.format !== PERSISTENCE_SHARD_FORMAT
-      || typeof parsed.version !== 'number'
-      || !Array.isArray(parsed.shards)
-      || parsed.shards.length !== PERSISTENCE_SHARD_NAMES.length
-      || !PERSISTENCE_SHARD_NAMES.every((shard) => parsed.shards.includes(shard))) {
+    if (
+      !parsed ||
+      parsed.format !== PERSISTENCE_SHARD_FORMAT ||
+      typeof parsed.version !== 'number' ||
+      !Array.isArray(parsed.shards) ||
+      parsed.shards.length !== PERSISTENCE_SHARD_NAMES.length ||
+      !PERSISTENCE_SHARD_NAMES.every((shard) => parsed.shards.includes(shard))
+    ) {
       return null;
     }
     return parsed;
@@ -179,9 +191,7 @@ const parseMeta = (raw: string | null): ShardMeta | null => {
   }
 };
 
-const readLegacySnapshot = async (
-  name: string,
-): Promise<StorageValue<unknown> | null> => {
+const readLegacySnapshot = async (name: string): Promise<StorageValue<unknown> | null> => {
   const raw = await getStorageItemStrict(name, name);
   if (!raw) return null;
   try {
@@ -192,7 +202,9 @@ const readLegacySnapshot = async (
 };
 
 /** meta 缺失/损坏时的打捞：按已知分片名直接读取仍可解析的分片载荷。 */
-const salvageOrphanedShards = async (name: string): Promise<{
+const salvageOrphanedShards = async (
+  name: string,
+): Promise<{
   parts: Record<string, unknown> | null;
   version: number | null;
   readFailed: boolean;
@@ -239,9 +251,7 @@ const salvageOrphanedShards = async (name: string): Promise<{
  * 5. 任何「读取失败」（区别于「确定不存在」）都会置 hydratedIncomplete，
  *    之后拒绝写盘，防止用不完整的水合结果覆盖磁盘上的真实数据。
  */
-const readPersistedSnapshot = async (
-  name: string,
-): Promise<StorageValue<unknown> | null> => {
+const readPersistedSnapshot = async (name: string): Promise<StorageValue<unknown> | null> => {
   let readFailed = false;
 
   let meta: ShardMeta | null = null;
@@ -331,10 +341,14 @@ const readPersistedSnapshot = async (
       missing,
     });
   } else {
-    logger.warn('store.persist', 'Some persistence shards are missing; merging with legacy snapshot', {
-      missing,
-      shards: meta.shards,
-    });
+    logger.warn(
+      'store.persist',
+      'Some persistence shards are missing; merging with legacy snapshot',
+      {
+        missing,
+        shards: meta.shards,
+      },
+    );
   }
 
   const legacy = await readLegacySnapshot(name).catch(() => {
@@ -374,7 +388,11 @@ const writeShardedSnapshot = async (
   source: 'idle' | 'flush',
   shardFilter?: ReadonlyArray<PersistenceShardName>,
 ): Promise<void> => {
-  if (latestPersistValue === null || latestPersistName !== name || persistWriteVersion !== writeVersion) {
+  if (
+    latestPersistValue === null ||
+    latestPersistName !== name ||
+    persistWriteVersion !== writeVersion
+  ) {
     return;
   }
 
@@ -429,7 +447,8 @@ const writeShardedSnapshot = async (
   // 因此「全部落在可见 ASCII 区间」即可断定码元数等于 UTF-8 字节数。
   const NON_PRINTABLE_ASCII_PATTERN = /[^\x20-\x7E]/;
   const byteLengthOf = (serialized: string): number => {
-    if (serialized.length >= SHARD_SIZE_WARN_BYTES && !NON_PRINTABLE_ASCII_PATTERN.test(serialized)) return serialized.length;
+    if (serialized.length >= SHARD_SIZE_WARN_BYTES && !NON_PRINTABLE_ASCII_PATTERN.test(serialized))
+      return serialized.length;
     return new TextEncoder().encode(serialized).length;
   };
   try {
@@ -480,10 +499,15 @@ const writeShardedSnapshot = async (
   } catch (error) {
     // 提交失败（原子回滚）：旧快照原样保留，无数据丢失，等待下次变更重试。
     // 向上抛出，让切换账号/重载前的 flush 知道落盘失败，不能继续 reload。
-    logger.errorFromError('store.persist', 'Sharded persist write failed; previous snapshot kept', error, {
-      source,
-      shards: dirty,
-    });
+    logger.errorFromError(
+      'store.persist',
+      'Sharded persist write failed; previous snapshot kept',
+      error,
+      {
+        source,
+        shards: dirty,
+      },
+    );
     throw error;
   }
   const writeMs = Math.round(performance.now() - writeStartedAt);
@@ -511,7 +535,10 @@ const writeShardedSnapshot = async (
   lastWrittenShards = nextCache;
 
   // 全部分片至少成功提交一次后，旧版单键快照才可安全退役（保证可回退读取）。
-  if (legacySnapshotHydrated && PERSISTENCE_SHARD_NAMES.every((shard) => committedShards.has(shard))) {
+  if (
+    legacySnapshotHydrated &&
+    PERSISTENCE_SHARD_NAMES.every((shard) => committedShards.has(shard))
+  ) {
     legacySnapshotHydrated = false;
     logger.info('store.persist', 'Legacy single-key snapshot retired after sharded migration');
     await removeLegacySnapshot(name);
@@ -605,7 +632,13 @@ const dispatchIdleShardedWrite = (): void => {
     return remaining === 0;
   });
   if (eligible.length > 0) {
-    void enqueueShardedWrite(latestPersistName, latestPersistValue, persistWriteVersion, 'idle', eligible);
+    void enqueueShardedWrite(
+      latestPersistName,
+      latestPersistValue,
+      persistWriteVersion,
+      'idle',
+      eligible,
+    );
   }
   if (maxCoolingRemainingMs > 0) {
     armDeferredLargeShardWrite(maxCoolingRemainingMs);
@@ -676,9 +709,7 @@ const removePersistedSnapshot = (name: string): Promise<void> => {
   latestPersistValue = null;
   persistWriteVersion++;
   cancelPendingPersistTasks();
-  const removal = writeChain
-    .catch(() => undefined)
-    .then(() => indexedDBStorage.removeItem(name));
+  const removal = writeChain.catch(() => undefined).then(() => indexedDBStorage.removeItem(name));
   writeChain = removal
     .catch((error: unknown) => {
       logger.errorFromError('store.persist', 'Failed to remove persisted state snapshot', error);

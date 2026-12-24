@@ -1,10 +1,16 @@
-
 import { TranslateFn } from '../../i18n/useT';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Switch } from '../ui/switch';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -31,7 +37,10 @@ import { version as appVersion } from '../../../package.json';
 import { useAppStore } from '../../store/useAppStore';
 import { useDialog } from '../../hooks/useDialog';
 import { useKeepAliveViewActive } from '../../hooks/useKeepAliveViewActive';
-import { useDiagnosticBackendActions, DiagnosticScope } from '../../features/settings/hooks/useDiagnosticBackendActions';
+import {
+  useDiagnosticBackendActions,
+  DiagnosticScope,
+} from '../../features/settings/hooks/useDiagnosticBackendActions';
 import { cn } from '../../lib/utils';
 import {
   SettingsCard,
@@ -46,19 +55,21 @@ interface DiagnosticLogsPanelProps {
   t: TranslateFn;
 }
 
-const LEVEL_BADGE_VARIANTS: Record<LogLevel, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  debug: 'secondary',
-  info: 'default',
-  warn: 'outline',
-  error: 'destructive',
-};
+const LEVEL_BADGE_VARIANTS: Record<LogLevel, 'default' | 'secondary' | 'destructive' | 'outline'> =
+  {
+    debug: 'secondary',
+    info: 'default',
+    warn: 'outline',
+    error: 'destructive',
+  };
 
-const LEVEL_FILTER_VARIANTS: Record<LogLevel, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  debug: 'default',
-  info: 'secondary',
-  warn: 'secondary',
-  error: 'destructive',
-};
+const LEVEL_FILTER_VARIANTS: Record<LogLevel, 'default' | 'secondary' | 'destructive' | 'outline'> =
+  {
+    debug: 'default',
+    info: 'secondary',
+    warn: 'secondary',
+    error: 'destructive',
+  };
 
 const STATUS_COLORS: Record<string, string> = {
   '2': 'text-muted-foreground',
@@ -66,7 +77,8 @@ const STATUS_COLORS: Record<string, string> = {
   '5': 'text-destructive',
 };
 
-type ModalTab = 'general' | 'timing' | 'requestHeader' | 'requestBody' | 'responseHeader' | 'responseBody';
+type ModalTab =
+  'general' | 'timing' | 'requestHeader' | 'requestBody' | 'responseHeader' | 'responseBody';
 
 const MODAL_TABS: ModalTab[] = [
   'general',
@@ -79,32 +91,53 @@ const MODAL_TABS: ModalTab[] = [
 
 function getModalTabLabel(tab: ModalTab, t: TranslateFn): string {
   switch (tab) {
-    case 'general': return t('diagnosticLogsPanel.tab-general');
-    case 'timing': return t('diagnosticLogsPanel.tab-timing');
-    case 'requestHeader': return t('diagnosticLogsPanel.tab-request-header');
-    case 'requestBody': return t('diagnosticLogsPanel.tab-request-body');
-    case 'responseHeader': return t('diagnosticLogsPanel.tab-response-header');
-    case 'responseBody': return t('diagnosticLogsPanel.tab-response-body');
+    case 'general':
+      return t('diagnosticLogsPanel.tab-general');
+    case 'timing':
+      return t('diagnosticLogsPanel.tab-timing');
+    case 'requestHeader':
+      return t('diagnosticLogsPanel.tab-request-header');
+    case 'requestBody':
+      return t('diagnosticLogsPanel.tab-request-body');
+    case 'responseHeader':
+      return t('diagnosticLogsPanel.tab-response-header');
+    case 'responseBody':
+      return t('diagnosticLogsPanel.tab-response-body');
   }
 }
 
 function getEventTypeLabel(eventType: LogEventType, t: TranslateFn): string {
   switch (eventType) {
-    case 'sync': return t('diagnosticLogsPanel.event-sync');
-    case 'aiAnalysis': return t('diagnosticLogsPanel.event-ai-analysis');
-    case 'aiSearch': return t('diagnosticLogsPanel.event-ai-search');
-    case 'githubApi': return t('diagnosticLogsPanel.event-github-api');
-    case 'trending': return t('diagnosticLogsPanel.event-trending');
-    case 'release': return t('diagnosticLogsPanel.event-release');
-    case 'fork': return t('diagnosticLogsPanel.event-fork');
-    case 'workflow': return t('diagnosticLogsPanel.event-workflow');
-    case 'backendSync': return t('diagnosticLogsPanel.event-backend-sync');
-    case 'webdav': return t('diagnosticLogsPanel.event-webdav');
-    case 'update': return t('diagnosticLogsPanel.event-update');
-    case 'store': return t('diagnosticLogsPanel.event-store');
-    case 'app': return t('diagnosticLogsPanel.event-app');
-    case 'error': return t('diagnosticLogsPanel.event-error');
-    case 'other': return t('diagnosticLogsPanel.event-other');
+    case 'sync':
+      return t('diagnosticLogsPanel.event-sync');
+    case 'aiAnalysis':
+      return t('diagnosticLogsPanel.event-ai-analysis');
+    case 'aiSearch':
+      return t('diagnosticLogsPanel.event-ai-search');
+    case 'githubApi':
+      return t('diagnosticLogsPanel.event-github-api');
+    case 'trending':
+      return t('diagnosticLogsPanel.event-trending');
+    case 'release':
+      return t('diagnosticLogsPanel.event-release');
+    case 'fork':
+      return t('diagnosticLogsPanel.event-fork');
+    case 'workflow':
+      return t('diagnosticLogsPanel.event-workflow');
+    case 'backendSync':
+      return t('diagnosticLogsPanel.event-backend-sync');
+    case 'webdav':
+      return t('diagnosticLogsPanel.event-webdav');
+    case 'update':
+      return t('diagnosticLogsPanel.event-update');
+    case 'store':
+      return t('diagnosticLogsPanel.event-store');
+    case 'app':
+      return t('diagnosticLogsPanel.event-app');
+    case 'error':
+      return t('diagnosticLogsPanel.event-error');
+    case 'other':
+      return t('diagnosticLogsPanel.event-other');
   }
 }
 
@@ -119,20 +152,28 @@ function formatRelativeTime(iso: string): string {
 /** Short source badge label (main/plugins come from the desktop journal). */
 function sourceBadgeLabel(source: string, t: TranslateFn): string {
   switch (source) {
-    case 'frontend': return t('diagnosticLogsPanel.fe');
-    case 'backend': return t('diagnosticLogsPanel.be');
-    case 'main': return t('diagnosticLogsPanel.source-main');
-    default: return t('diagnosticLogsPanel.source-plugins');
+    case 'frontend':
+      return t('diagnosticLogsPanel.fe');
+    case 'backend':
+      return t('diagnosticLogsPanel.be');
+    case 'main':
+      return t('diagnosticLogsPanel.source-main');
+    default:
+      return t('diagnosticLogsPanel.source-plugins');
   }
 }
 
 /** Full source label used in the detail modal. */
 function sourceFullLabel(source: string, t: TranslateFn): string {
   switch (source) {
-    case 'frontend': return t('diagnosticLogsPanel.frontend');
-    case 'backend': return t('diagnosticLogsPanel.backend');
-    case 'main': return t('diagnosticLogsPanel.source-main');
-    default: return t('diagnosticLogsPanel.source-plugins');
+    case 'frontend':
+      return t('diagnosticLogsPanel.frontend');
+    case 'backend':
+      return t('diagnosticLogsPanel.backend');
+    case 'main':
+      return t('diagnosticLogsPanel.source-main');
+    default:
+      return t('diagnosticLogsPanel.source-plugins');
   }
 }
 
@@ -181,12 +222,16 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) =>
             </Row>
             {(entryData?.url != null || entryData?.endpoint != null || entryData?.path != null) && (
               <Row label={t('diagnosticLogsPanel.url')}>
-                <span className="font-mono text-xs break-all">{String(entryData.url ?? entryData.endpoint ?? entryData.path)}</span>
+                <span className="font-mono text-xs break-all">
+                  {String(entryData.url ?? entryData.endpoint ?? entryData.path)}
+                </span>
               </Row>
             )}
             {entryData?.status != null && (
               <Row label={t('diagnosticLogsPanel.status')}>
-                <span className={`font-bold ${getStatusColor(entryData.status)}`}>{String(entryData.status)}</span>
+                <span className={`font-bold ${getStatusColor(entryData.status)}`}>
+                  {String(entryData.status)}
+                </span>
               </Row>
             )}
           </div>
@@ -206,7 +251,9 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) =>
             )}
             {(entryData?.endpoint != null || entryData?.path != null) && (
               <Row label={t('diagnosticLogsPanel.path')}>
-                <span className="font-mono break-all">{String(entryData.endpoint ?? entryData.path)}</span>
+                <span className="font-mono break-all">
+                  {String(entryData.endpoint ?? entryData.path)}
+                </span>
               </Row>
             )}
             {entryData?.apiType != null && (
@@ -225,18 +272,40 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) =>
               </Row>
             )}
             {entryData?.durationMs == null && entryData?.method == null && (
-              <p className="text-muted-foreground dark:text-muted-foreground/70 italic">{t('diagnosticLogsPanel.no-timing-info-enable-debug-mode')}</p>
+              <p className="text-muted-foreground dark:text-muted-foreground/70 italic">
+                {t('diagnosticLogsPanel.no-timing-info-enable-debug-mode')}
+              </p>
             )}
           </div>
         );
       case 'requestHeader':
-        return <DataBlock data={entryData?.requestHeaders} emptyText={t('diagnosticLogsPanel.no-request-header-data')} />;
+        return (
+          <DataBlock
+            data={entryData?.requestHeaders}
+            emptyText={t('diagnosticLogsPanel.no-request-header-data')}
+          />
+        );
       case 'requestBody':
-        return <DataBlock data={entryData?.requestBody} emptyText={t('diagnosticLogsPanel.no-request-body-data')} />;
+        return (
+          <DataBlock
+            data={entryData?.requestBody}
+            emptyText={t('diagnosticLogsPanel.no-request-body-data')}
+          />
+        );
       case 'responseHeader':
-        return <DataBlock data={entryData?.responseHeaders} emptyText={t('diagnosticLogsPanel.no-response-header-data')} />;
+        return (
+          <DataBlock
+            data={entryData?.responseHeaders}
+            emptyText={t('diagnosticLogsPanel.no-response-header-data')}
+          />
+        );
       case 'responseBody':
-        return <DataBlock data={entryData?.responseBody ?? entryData?.data} emptyText={t('diagnosticLogsPanel.no-response-body-data-see-general-tab')} />;
+        return (
+          <DataBlock
+            data={entryData?.responseBody ?? entryData?.data}
+            emptyText={t('diagnosticLogsPanel.no-response-body-data-see-general-tab')}
+          />
+        );
       default:
         return null;
     }
@@ -251,8 +320,12 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) =>
       >
         <DialogHeader className="app-diagnostic-dialog-header items-center justify-between space-y-0 border-b border-subtle px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Badge variant={LEVEL_BADGE_VARIANTS[entry.level]} className="shrink-0">{entry.level}</Badge>
-            <DialogTitle className="truncate text-label font-medium tracking-normal">{entry.message}</DialogTitle>
+            <Badge variant={LEVEL_BADGE_VARIANTS[entry.level]} className="shrink-0">
+              {entry.level}
+            </Badge>
+            <DialogTitle className="truncate text-label font-medium tracking-normal">
+              {entry.message}
+            </DialogTitle>
           </div>
         </DialogHeader>
         <DialogClose asChild>
@@ -288,9 +361,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) =>
           })}
         </div>
 
-        <div className="min-h-0 overflow-y-auto p-5">
-          {renderTabContent()}
-        </div>
+        <div className="min-h-0 overflow-y-auto p-5">{renderTabContent()}</div>
       </DialogContent>
     </Dialog>
   );
@@ -318,8 +389,8 @@ const DataBlock: React.FC<{ data: unknown; emptyText: string }> = ({ data, empty
 // ─── Main Panel ────────────────────────────────────────────────
 export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) => {
   const isViewActive = useKeepAliveViewActive();
-  const [isDocumentVisible, setIsDocumentVisible] = useState(
-    () => (typeof document === 'undefined' ? true : document.visibilityState === 'visible'),
+  const [isDocumentVisible, setIsDocumentVisible] = useState(() =>
+    typeof document === 'undefined' ? true : document.visibilityState === 'visible',
   );
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -353,7 +424,9 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
 
   // Filter state
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedLevels, setSelectedLevels] = useState<Set<LogLevel>>(new Set(['info', 'warn', 'error']));
+  const [selectedLevels, setSelectedLevels] = useState<Set<LogLevel>>(
+    new Set(['info', 'warn', 'error']),
+  );
   const [selectedScope, setSelectedScope] = useState<DiagnosticScope>('all');
   // Desktop journal scopes (main/plugins) — populated via diagnostics:read.
   const isDesktopJournal = typeof window !== 'undefined' && !!window.electronAPI?.diagnostics;
@@ -362,10 +435,19 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
   const [exportWindow, setExportWindow] = useState<1 | 24 | null>(24);
   const [isExportingBundle, setIsExportingBundle] = useState(false);
   const [showNetworkLedger, setShowNetworkLedger] = useState(false);
-  const [networkEntries, setNetworkEntries] = useState<LogEntry[]>(() => (isPollingActive ? getNetworkEntries() : []));
+  const [networkEntries, setNetworkEntries] = useState<LogEntry[]>(() =>
+    isPollingActive ? getNetworkEntries() : [],
+  );
   const {
-    backendAvailable, backendUrl, backendDebug, backendEntries, backendLogCount,
-    clear: clearBackend, refresh: refreshBackend, toggleDebug: toggleBackendDebug, fetchLogs: fetchBackendLogs,
+    backendAvailable,
+    backendUrl,
+    backendDebug,
+    backendEntries,
+    backendLogCount,
+    clear: clearBackend,
+    refresh: refreshBackend,
+    toggleDebug: toggleBackendDebug,
+    fetchLogs: fetchBackendLogs,
   } = useDiagnosticBackendActions({ selectedScope, enabled: isPollingActive });
   const [selectedEventTypes, setSelectedEventTypes] = useState<Set<LogEventType>>(new Set());
   const [showEventTypeDropdown, setShowEventTypeDropdown] = useState(false);
@@ -377,13 +459,15 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     const handleLogAdded = (e: Event) => {
       const entry = (e as CustomEvent<LogEntry>).detail;
       if (entry) {
-        setEntries(prev => {
+        setEntries((prev) => {
           const next = [...prev, entry];
           return next.length > 2000 ? next.slice(-2000) : next;
         });
       }
     };
-    const handleLogsCleared = () => { setEntries([]); };
+    const handleLogsCleared = () => {
+      setEntries([]);
+    };
     window.addEventListener('gsm:diagnostic-log-added', handleLogAdded);
     window.addEventListener('gsm:diagnostic-logs-cleared', handleLogsCleared);
     return () => {
@@ -391,7 +475,6 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
       window.removeEventListener('gsm:diagnostic-logs-cleared', handleLogsCleared);
     };
   }, [isPollingActive]);
-
 
   // Desktop journal polling (main-process + plugin entries), 10s cadence.
   useEffect(() => {
@@ -403,11 +486,18 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
         if (!active || !result?.success) return;
         setMainEntries(result.main ?? []);
         setPluginEntries(result.plugins ?? []);
-      } catch { /* diagnostics read is best-effort */ }
+      } catch {
+        /* diagnostics read is best-effort */
+      }
     };
     void load();
-    const interval = setInterval(() => { void load(); }, 10_000);
-    return () => { active = false; clearInterval(interval); };
+    const interval = setInterval(() => {
+      void load();
+    }, 10_000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [isDesktopJournal, isPollingActive]);
 
   // Network ledger refresh while visible in debug mode.
@@ -419,7 +509,8 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
   }, [frontendDebug, showNetworkLedger, isPollingActive]);
 
   // Merge entries — sorted by timestamp DESCENDING (newest first)
-  const sortNewestFirst = (list: LogEntry[]) => [...list].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  const sortNewestFirst = (list: LogEntry[]) =>
+    [...list].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   const allEntries = useMemo(() => {
     if (selectedScope === 'frontend') return sortNewestFirst(entries);
     if (selectedScope === 'backend') return sortNewestFirst(backendEntries);
@@ -431,28 +522,39 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
   // Derived: available event types
   const availableEventTypes = useMemo(() => {
     const types = new Set<LogEventType>();
-    for (const entry of allEntries) types.add(inferEventType(entry.module, entry.message, entry.data));
+    for (const entry of allEntries)
+      types.add(inferEventType(entry.module, entry.message, entry.data));
     return Array.from(types).sort();
   }, [allEntries]);
 
   // Filter entries
   const filteredEntries = useMemo(() => {
-    return allEntries.filter(entry => {
+    return allEntries.filter((entry) => {
       if (!selectedLevels.has(entry.level)) return false;
-      if (selectedEventTypes.size > 0 && !selectedEventTypes.has(inferEventType(entry.module, entry.message, entry.data))) return false;
+      if (
+        selectedEventTypes.size > 0 &&
+        !selectedEventTypes.has(inferEventType(entry.module, entry.message, entry.data))
+      )
+        return false;
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
-        if (!entry.module.toLowerCase().includes(q) && !entry.message.toLowerCase().includes(q)) return false;
+        if (!entry.module.toLowerCase().includes(q) && !entry.message.toLowerCase().includes(q))
+          return false;
       }
       return true;
     });
   }, [allEntries, selectedLevels, selectedEventTypes, searchQuery]);
 
   // Visible entries (pagination)
-  const visibleEntries = useMemo(() => filteredEntries.slice(0, visibleCount), [filteredEntries, visibleCount]);
+  const visibleEntries = useMemo(
+    () => filteredEntries.slice(0, visibleCount),
+    [filteredEntries, visibleCount],
+  );
 
   // Reset visible count when filters change
-  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [searchQuery, selectedLevels, selectedEventTypes, selectedScope]);
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchQuery, selectedLevels, selectedEventTypes, selectedScope]);
 
   // Frontend counts
   const frontendCounts = useMemo(() => {
@@ -470,10 +572,9 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     logger.setLevel(next ? 'debug' : 'info');
     sessionStorage.setItem('gsm:frontend-debug', String(next));
     if (next) {
-      setSelectedLevels(prev => new Set([...prev, 'debug']));
+      setSelectedLevels((prev) => new Set([...prev, 'debug']));
     }
   }, [frontendDebug]);
-
 
   // Clear logs
   const { confirm } = useDialog();
@@ -484,7 +585,10 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
       { type: 'danger', confirmText: t('diagnosticLogsPanel.clear-logs-confirm') },
     );
     if (!confirmed) return;
-    if (selectedScope === 'frontend' || selectedScope === 'all') { logger.clear(); setEntries([]); }
+    if (selectedScope === 'frontend' || selectedScope === 'all') {
+      logger.clear();
+      setEntries([]);
+    }
     if ((selectedScope === 'backend' || selectedScope === 'all') && backendAvailable) {
       await clearBackend();
     }
@@ -493,7 +597,11 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
   // Refresh
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    try { await refreshBackend(); } finally { setIsRefreshing(false); }
+    try {
+      await refreshBackend();
+    } finally {
+      setIsRefreshing(false);
+    }
   }, [refreshBackend]);
 
   // Export
@@ -501,21 +609,29 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     setIsExporting(true);
     try {
       const levelOrder: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
-      const minLevel = selectedLevels.size > 0
-        ? (Object.entries(levelOrder).find(([l]) => selectedLevels.has(l as LogLevel))?.[1] ?? 3)
-        : 3;
-      const minLevelName = (Object.entries(levelOrder).find(([, v]) => v === minLevel)?.[0] as LogLevel) || 'info';
-      const frontendLogs = selectedScope !== 'backend'
-        ? logger.getEntries({ level: minLevelName }).filter(e => selectedLevels.has(e.level)) : [];
+      const minLevel =
+        selectedLevels.size > 0
+          ? (Object.entries(levelOrder).find(([l]) => selectedLevels.has(l as LogLevel))?.[1] ?? 3)
+          : 3;
+      const minLevelName =
+        (Object.entries(levelOrder).find(([, v]) => v === minLevel)?.[0] as LogLevel) || 'info';
+      const frontendLogs =
+        selectedScope !== 'backend'
+          ? logger.getEntries({ level: minLevelName }).filter((e) => selectedLevels.has(e.level))
+          : [];
       let backendLogs: LogEntry[] = [];
       if (selectedScope !== 'frontend' && backendAvailable) {
-        backendLogs = ((await fetchBackendLogs(minLevelName))?.logs ?? []).filter((entry) => selectedLevels.has(entry.level));
+        backendLogs = ((await fetchBackendLogs(minLevelName))?.logs ?? []).filter((entry) =>
+          selectedLevels.has(entry.level),
+        );
       }
       const state = useAppStore.getState();
       const isElectron = typeof window !== 'undefined' && window.electronAPI;
       const environment = {
         platform: isElectron ? 'electron' : 'web',
-        electronVersion: isElectron ? navigator.userAgent.match(/Electron\/([\d.]+)/)?.[1] ?? 'unknown' : null,
+        electronVersion: isElectron
+          ? (navigator.userAgent.match(/Electron\/([\d.]+)/)?.[1] ?? 'unknown')
+          : null,
         osPlatform: navigator.platform,
         screenResolution: `${screen.width}x${screen.height}`,
         backendAvailable,
@@ -529,17 +645,36 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
       const exportData = {
         format: 'github-stars-manager-logs-v1',
         exportDate: new Date().toISOString(),
-        appVersion, environment,
+        appVersion,
+        environment,
         sanitizationNote: t('diagnosticLogsPanel.all-tokens-api-keys-passwords-and-emails-have-be'),
-        frontendLogs, backendLogs,
+        frontendLogs,
+        backendLogs,
       };
       const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url;
+      const a = document.createElement('a');
+      a.href = url;
       a.download = `github-stars-manager-logs-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-    } catch { /* Export failed */ } finally { setIsExporting(false); }
-  }, [selectedScope, selectedLevels, backendAvailable, backendDebug, backendUrl, fetchBackendLogs, frontendDebug, t]);
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      /* Export failed */
+    } finally {
+      setIsExporting(false);
+    }
+  }, [
+    selectedScope,
+    selectedLevels,
+    backendAvailable,
+    backendDebug,
+    backendUrl,
+    fetchBackendLogs,
+    frontendDebug,
+    t,
+  ]);
 
   // Diagnostics bundle (desktop): the main process merges its journal tail,
   // plugin log tails, and an environment snapshot with what we send here.
@@ -549,15 +684,21 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     setIsExportingBundle(true);
     try {
       const levelOrder: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
-      const minLevel = selectedLevels.size > 0
-        ? (Object.entries(levelOrder).find(([l]) => selectedLevels.has(l as LogLevel))?.[1] ?? 3)
-        : 3;
-      const minLevelName = (Object.entries(levelOrder).find(([, v]) => v === minLevel)?.[0] as LogLevel) || 'info';
-      const frontendLogs = selectedScope !== 'backend'
-        ? logger.getEntries({ level: minLevelName }).filter(e => selectedLevels.has(e.level)) : [];
+      const minLevel =
+        selectedLevels.size > 0
+          ? (Object.entries(levelOrder).find(([l]) => selectedLevels.has(l as LogLevel))?.[1] ?? 3)
+          : 3;
+      const minLevelName =
+        (Object.entries(levelOrder).find(([, v]) => v === minLevel)?.[0] as LogLevel) || 'info';
+      const frontendLogs =
+        selectedScope !== 'backend'
+          ? logger.getEntries({ level: minLevelName }).filter((e) => selectedLevels.has(e.level))
+          : [];
       let backendLogs: LogEntry[] = [];
       if (selectedScope !== 'frontend' && backendAvailable) {
-        backendLogs = ((await fetchBackendLogs(minLevelName))?.logs ?? []).filter((entry) => selectedLevels.has(entry.level));
+        backendLogs = ((await fetchBackendLogs(minLevelName))?.logs ?? []).filter((entry) =>
+          selectedLevels.has(entry.level),
+        );
       }
       const networkEntries = getNetworkEntries().filter((entry) => selectedLevels.has(entry.level));
       const state = useAppStore.getState();
@@ -581,35 +722,66 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
         environment,
         sanitizationNote: t('diagnosticLogsPanel.all-tokens-api-keys-passwords-and-emails-have-be'),
       });
-    } catch { /* Bundle export failed */ } finally { setIsExportingBundle(false); }
-  }, [selectedScope, selectedLevels, backendAvailable, backendDebug, backendUrl, fetchBackendLogs, frontendDebug, exportWindow, t]);
+    } catch {
+      /* Bundle export failed */
+    } finally {
+      setIsExportingBundle(false);
+    }
+  }, [
+    selectedScope,
+    selectedLevels,
+    backendAvailable,
+    backendDebug,
+    backendUrl,
+    fetchBackendLogs,
+    frontendDebug,
+    exportWindow,
+    t,
+  ]);
 
   const toggleLevel = useCallback((level: LogLevel) => {
-    setSelectedLevels(prev => { const next = new Set(prev); if (next.has(level)) next.delete(level); else next.add(level); return next; });
+    setSelectedLevels((prev) => {
+      const next = new Set(prev);
+      if (next.has(level)) next.delete(level);
+      else next.add(level);
+      return next;
+    });
   }, []);
 
   const toggleEventType = useCallback((et: LogEventType) => {
-    setSelectedEventTypes(prev => { const next = new Set(prev); if (next.has(et)) next.delete(et); else next.add(et); return next; });
+    setSelectedEventTypes((prev) => {
+      const next = new Set(prev);
+      if (next.has(et)) next.delete(et);
+      else next.add(et);
+      return next;
+    });
   }, []);
 
   const totalCount = allEntries.length;
 
   return (
     <>
-      {detailEntry && <LogDetailModal entry={detailEntry} t={t} onClose={() => setDetailEntry(null)} />}
+      {detailEntry && (
+        <LogDetailModal entry={detailEntry} t={t} onClose={() => setDetailEntry(null)} />
+      )}
 
       <SettingsPageStack className="app-diagnostic-panel">
-        <SettingsSection title={t('diagnosticLogsPanel.debug-mode')} className="app-diagnostic-section">
+        <SettingsSection
+          title={t('diagnosticLogsPanel.debug-mode')}
+          className="app-diagnostic-section"
+        >
           <SettingsCard className="app-diagnostic-card">
             <SettingsRow
               className="app-diagnostic-row"
               title={t('diagnosticLogsPanel.frontend-debug')}
-              badge={(
+              badge={
                 <Badge variant={frontendDebug ? 'default' : 'secondary'}>
                   {frontendDebug ? t('diagnosticLogsPanel.on') : t('diagnosticLogsPanel.off')}
                 </Badge>
+              }
+              description={t(
+                'diagnosticLogsPanel.records-all-frontend-http-request-details-method',
               )}
-              description={t('diagnosticLogsPanel.records-all-frontend-http-request-details-method')}
             >
               <Switch
                 checked={frontendDebug}
@@ -621,11 +793,15 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
             <SettingsRow
               className="app-diagnostic-row"
               title={t('diagnosticLogsPanel.backend-debug')}
-              badge={(
+              badge={
                 <Badge variant={backendAvailable && backendDebug ? 'default' : 'secondary'}>
-                  {backendAvailable ? (backendDebug ? t('diagnosticLogsPanel.on') : t('diagnosticLogsPanel.off')) : t('diagnosticLogsPanel.not-connected')}
+                  {backendAvailable
+                    ? backendDebug
+                      ? t('diagnosticLogsPanel.on')
+                      : t('diagnosticLogsPanel.off')
+                    : t('diagnosticLogsPanel.not-connected')}
                 </Badge>
-              )}
+              }
               description={t('diagnosticLogsPanel.records-all-backend-http-request-details')}
             >
               <Switch
@@ -638,7 +814,9 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
             <SettingsDivider />
             <div className="flex items-center gap-2.5 bg-warning-tint px-3.5 py-2.5 text-label-sm text-foreground">
               <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden="true" />
-              <span>{t('diagnosticLogsPanel.debug-mode-produces-many-logs-enable-briefly-onl')}</span>
+              <span>
+                {t('diagnosticLogsPanel.debug-mode-produces-many-logs-enable-briefly-onl')}
+              </span>
             </div>
           </SettingsCard>
         </SettingsSection>
@@ -662,7 +840,9 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-label-sm font-medium text-tertiary">{t('diagnosticLogsPanel.level')}:</span>
+              <span className="mr-1 text-label-sm font-medium text-tertiary">
+                {t('diagnosticLogsPanel.level')}:
+              </span>
               {(['debug', 'info', 'warn', 'error'] as LogLevel[]).map((level) => (
                 <Button
                   key={level}
@@ -681,7 +861,9 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex h-control items-center gap-0.5 rounded-md bg-fill-hover p-0.5">
                 {(['all', 'frontend', 'main', 'plugins', 'backend'] as const).map((scope) => {
-                  const isDisabled = (scope === 'backend' && !backendAvailable) || ((scope === 'main' || scope === 'plugins') && !isDesktopJournal);
+                  const isDisabled =
+                    (scope === 'backend' && !backendAvailable) ||
+                    ((scope === 'main' || scope === 'plugins') && !isDesktopJournal);
                   const isActive = selectedScope === scope;
                   return (
                     <button
@@ -697,11 +879,15 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                           : 'text-secondary hover:text-foreground',
                       )}
                     >
-                      {scope === 'all' ? t('diagnosticLogsPanel.all')
-                        : scope === 'frontend' ? t('diagnosticLogsPanel.frontend')
-                        : scope === 'backend' ? t('diagnosticLogsPanel.backend')
-                        : scope === 'main' ? t('diagnosticLogsPanel.source-main')
-                        : t('diagnosticLogsPanel.source-plugins')}
+                      {scope === 'all'
+                        ? t('diagnosticLogsPanel.all')
+                        : scope === 'frontend'
+                          ? t('diagnosticLogsPanel.frontend')
+                          : scope === 'backend'
+                            ? t('diagnosticLogsPanel.backend')
+                            : scope === 'main'
+                              ? t('diagnosticLogsPanel.source-main')
+                              : t('diagnosticLogsPanel.source-plugins')}
                     </button>
                   );
                 })}
@@ -710,12 +896,21 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
               <DropdownMenu open={showEventTypeDropdown} onOpenChange={setShowEventTypeDropdown}>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" type="button" size="md">
-                    <span>{selectedEventTypes.size > 0 ? `${selectedEventTypes.size} ${t('diagnosticLogsPanel.types')}` : t('diagnosticLogsPanel.event-type')}</span>
+                    <span>
+                      {selectedEventTypes.size > 0
+                        ? `${selectedEventTypes.size} ${t('diagnosticLogsPanel.types')}`
+                        : t('diagnosticLogsPanel.event-type')}
+                    </span>
                     <ChevronDown className="size-3.5 text-tertiary" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-h-48 min-w-[180px] overflow-y-auto">
-                  <DropdownMenuLabel>{t('diagnosticLogsPanel.event-type-filters')}</DropdownMenuLabel>
+                <DropdownMenuContent
+                  align="start"
+                  className="max-h-48 min-w-[180px] overflow-y-auto"
+                >
+                  <DropdownMenuLabel>
+                    {t('diagnosticLogsPanel.event-type-filters')}
+                  </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {availableEventTypes.map((et) => (
                     <DropdownMenuCheckboxItem
@@ -740,14 +935,20 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                   aria-label={t('diagnosticLogsPanel.refresh')}
                   title={t('diagnosticLogsPanel.refresh')}
                 >
-                  <RefreshCw className={`size-4 text-secondary ${isRefreshing ? 'animate-spin' : ''}`} />
+                  <RefreshCw
+                    className={`size-4 text-secondary ${isRefreshing ? 'animate-spin' : ''}`}
+                  />
                 </Button>
                 <Button type="button" variant="outline" size="md" onClick={handleClear}>
                   <Trash2 className="size-3.5" />
                   <span>{t('diagnosticLogsPanel.clear')}</span>
                 </Button>
                 {isDesktopJournal && (
-                  <div className="inline-flex h-control items-center gap-0.5 rounded-md bg-fill-hover p-0.5" role="group" aria-label={t('diagnosticLogsPanel.export-bundle')}>
+                  <div
+                    className="inline-flex h-control items-center gap-0.5 rounded-md bg-fill-hover p-0.5"
+                    role="group"
+                    aria-label={t('diagnosticLogsPanel.export-bundle')}
+                  >
                     {([1, 24, null] as const).map((windowOption) => {
                       const isActive = exportWindow === windowOption;
                       return (
@@ -763,9 +964,11 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                               : 'text-secondary hover:text-foreground',
                           )}
                         >
-                          {windowOption === 1 ? t('diagnosticLogsPanel.export-window-hour')
-                            : windowOption === 24 ? t('diagnosticLogsPanel.export-window-day')
-                            : t('diagnosticLogsPanel.export-window-all')}
+                          {windowOption === 1
+                            ? t('diagnosticLogsPanel.export-window-hour')
+                            : windowOption === 24
+                              ? t('diagnosticLogsPanel.export-window-day')
+                              : t('diagnosticLogsPanel.export-window-all')}
                         </button>
                       );
                     })}
@@ -780,24 +983,67 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                     disabled={isExportingBundle}
                     title={t('diagnosticLogsPanel.export-bundle')}
                   >
-                    {isExportingBundle ? <LoaderCircle className="size-3.5 animate-spin" /> : <Package className="size-3.5" />}
-                    <span>{isExportingBundle ? t('diagnosticLogsPanel.exporting') : t('diagnosticLogsPanel.export-bundle')}</span>
+                    {isExportingBundle ? (
+                      <LoaderCircle className="size-3.5 animate-spin" />
+                    ) : (
+                      <Package className="size-3.5" />
+                    )}
+                    <span>
+                      {isExportingBundle
+                        ? t('diagnosticLogsPanel.exporting')
+                        : t('diagnosticLogsPanel.export-bundle')}
+                    </span>
                   </Button>
                 )}
-                <Button type="button" variant="primary" size="md" onClick={handleExport} disabled={isExporting}>
-                  {isExporting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-                  <span>{isExporting ? t('diagnosticLogsPanel.exporting') : t('diagnosticLogsPanel.export')}</span>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={handleExport}
+                  disabled={isExporting}
+                >
+                  {isExporting ? (
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                  ) : (
+                    <Download className="size-3.5" />
+                  )}
+                  <span>
+                    {isExporting
+                      ? t('diagnosticLogsPanel.exporting')
+                      : t('diagnosticLogsPanel.export')}
+                  </span>
                 </Button>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-label-sm text-secondary tabular-nums">
-              <span>{t('diagnosticLogsPanel.showing-v1-totalcount-entries', { v1: filteredEntries.length, totalCount })}</span>
-              {(frontendDebug || backendDebug) && <Badge variant="secondary">{t('diagnosticLogsPanel.debug-mode-on')}</Badge>}
-              {selectedScope !== 'backend' && <span>· {t('diagnosticLogsPanel.frontend-v1', { v1: frontendCounts.total })}</span>}
-              {selectedScope !== 'frontend' && backendAvailable && <span>· {t('diagnosticLogsPanel.backend-backendlogcount', { backendLogCount })}</span>}
-              {(selectedScope === 'main' || selectedScope === 'all') && isDesktopJournal && <span>· {t('diagnosticLogsPanel.source-main')} {mainEntries.length}</span>}
-              {(selectedScope === 'plugins' || selectedScope === 'all') && isDesktopJournal && <span>· {t('diagnosticLogsPanel.source-plugins')} {pluginEntries.length}</span>}
+              <span>
+                {t('diagnosticLogsPanel.showing-v1-totalcount-entries', {
+                  v1: filteredEntries.length,
+                  totalCount,
+                })}
+              </span>
+              {(frontendDebug || backendDebug) && (
+                <Badge variant="secondary">{t('diagnosticLogsPanel.debug-mode-on')}</Badge>
+              )}
+              {selectedScope !== 'backend' && (
+                <span>· {t('diagnosticLogsPanel.frontend-v1', { v1: frontendCounts.total })}</span>
+              )}
+              {selectedScope !== 'frontend' && backendAvailable && (
+                <span>
+                  · {t('diagnosticLogsPanel.backend-backendlogcount', { backendLogCount })}
+                </span>
+              )}
+              {(selectedScope === 'main' || selectedScope === 'all') && isDesktopJournal && (
+                <span>
+                  · {t('diagnosticLogsPanel.source-main')} {mainEntries.length}
+                </span>
+              )}
+              {(selectedScope === 'plugins' || selectedScope === 'all') && isDesktopJournal && (
+                <span>
+                  · {t('diagnosticLogsPanel.source-plugins')} {pluginEntries.length}
+                </span>
+              )}
             </div>
           </SettingsCard>
         </SettingsSection>
@@ -813,31 +1059,54 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
               >
                 <Globe className="size-4 text-tertiary" />
                 <span>{t('diagnosticLogsPanel.network-ledger')}</span>
-                <Badge variant="outline" className="tabular-nums">{networkEntries.length}</Badge>
-                {showNetworkLedger ? <ChevronDown className="size-3.5 text-tertiary" /> : <ChevronRight className="size-3.5 text-tertiary" />}
+                <Badge variant="outline" className="tabular-nums">
+                  {networkEntries.length}
+                </Badge>
+                {showNetworkLedger ? (
+                  <ChevronDown className="size-3.5 text-tertiary" />
+                ) : (
+                  <ChevronRight className="size-3.5 text-tertiary" />
+                )}
               </button>
               {showNetworkLedger && (
                 <div className="mt-3 max-h-[300px] divide-y divide-subtle overflow-y-auto">
                   {networkEntries.length === 0 ? (
-                    <p className="py-3 text-label-sm text-tertiary">{t('diagnosticLogsPanel.no-logs-yet')}</p>
+                    <p className="py-3 text-label-sm text-tertiary">
+                      {t('diagnosticLogsPanel.no-logs-yet')}
+                    </p>
                   ) : (
-                    [...networkEntries].reverse().slice(0, 100).map((entry) => {
-                      const entryData = entry.data as Record<string, unknown> | undefined;
-                      return (
-                        <div key={entry.id} className="py-2">
-                          <div className="flex items-center gap-2">
-                            <Badge variant={LEVEL_BADGE_VARIANTS[entry.level]}>{entry.level}</Badge>
-                            <span className="text-label-sm text-tertiary tabular-nums" title={entry.timestamp}>{formatRelativeTime(entry.timestamp)}</span>
-                            <span className="break-all font-mono text-mono-ui text-foreground">{entry.message}</span>
+                    [...networkEntries]
+                      .reverse()
+                      .slice(0, 100)
+                      .map((entry) => {
+                        const entryData = entry.data as Record<string, unknown> | undefined;
+                        return (
+                          <div key={entry.id} className="py-2">
+                            <div className="flex items-center gap-2">
+                              <Badge variant={LEVEL_BADGE_VARIANTS[entry.level]}>
+                                {entry.level}
+                              </Badge>
+                              <span
+                                className="text-label-sm text-tertiary tabular-nums"
+                                title={entry.timestamp}
+                              >
+                                {formatRelativeTime(entry.timestamp)}
+                              </span>
+                              <span className="break-all font-mono text-mono-ui text-foreground">
+                                {entry.message}
+                              </span>
+                            </div>
+                            {entryData?.durationMs != null && (
+                              <p className="mt-0.5 font-mono text-mono-ui text-secondary">
+                                {String(entryData.durationMs)}ms
+                                {entryData.responseContentType != null
+                                  ? ` · ${String(entryData.responseContentType)}`
+                                  : ''}
+                              </p>
+                            )}
                           </div>
-                          {entryData?.durationMs != null && (
-                            <p className="mt-0.5 font-mono text-mono-ui text-secondary">
-                              {String(entryData.durationMs)}ms{entryData.responseContentType != null ? ` · ${String(entryData.responseContentType)}` : ''}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })
+                        );
+                      })
                   )}
                 </div>
               )}
@@ -851,7 +1120,9 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
               <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center text-secondary">
                 <ScrollText className="size-9 text-tertiary stroke-[1.5]" />
                 <p className="text-label">
-                  {totalCount === 0 ? t('diagnosticLogsPanel.no-logs-yet') : t('diagnosticLogsPanel.no-matching-logs')}
+                  {totalCount === 0
+                    ? t('diagnosticLogsPanel.no-logs-yet')
+                    : t('diagnosticLogsPanel.no-matching-logs')}
                 </p>
               </div>
             ) : (
@@ -879,36 +1150,71 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                         <div
                           role={hasHttpDetail ? 'button' : undefined}
                           tabIndex={hasHttpDetail ? 0 : undefined}
-                          aria-label={hasHttpDetail ? t('diagnosticLogsPanel.view-http-details-v1-v2', { v1: entry.module, v2: entry.message }) : undefined}
+                          aria-label={
+                            hasHttpDetail
+                              ? t('diagnosticLogsPanel.view-http-details-v1-v2', {
+                                  v1: entry.module,
+                                  v2: entry.message,
+                                })
+                              : undefined
+                          }
                           className={cn(
                             'px-3.5 py-2.5 transition-[background-color] duration-micro ease-out-subtle',
-                            hasHttpDetail && 'cursor-pointer hover:bg-fill-hover hover:duration-instant',
+                            hasHttpDetail &&
+                              'cursor-pointer hover:bg-fill-hover hover:duration-instant',
                           )}
                           onClick={hasHttpDetail ? () => setDetailEntry(entry) : undefined}
-                          onKeyDown={hasHttpDetail ? (event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              setDetailEntry(entry);
-                            }
-                          } : undefined}
+                          onKeyDown={
+                            hasHttpDetail
+                              ? (event) => {
+                                  if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault();
+                                    setDetailEntry(entry);
+                                  }
+                                }
+                              : undefined
+                          }
                         >
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant={LEVEL_BADGE_VARIANTS[entry.level]}>{entry.level}</Badge>
                             <Badge variant="secondary">{sourceBadgeLabel(entry.source, t)}</Badge>
-                            <Badge variant="outline">
-                              {getEventTypeLabel(eventType, t)}
+                            <Badge variant="outline">{getEventTypeLabel(eventType, t)}</Badge>
+                            <span
+                              className="text-label-sm text-tertiary tabular-nums"
+                              title={entry.timestamp}
+                            >
+                              {formatRelativeTime(entry.timestamp)}
+                            </span>
+                            <Badge variant="outline" className="font-mono">
+                              {entry.module}
                             </Badge>
-                            <span className="text-label-sm text-tertiary tabular-nums" title={entry.timestamp}>{formatRelativeTime(entry.timestamp)}</span>
-                            <Badge variant="outline" className="font-mono">{entry.module}</Badge>
-                            {hasHttpDetail && <ChevronRight className="ml-auto size-3.5 shrink-0 text-tertiary" />}
+                            {hasHttpDetail && (
+                              <ChevronRight className="ml-auto size-3.5 shrink-0 text-tertiary" />
+                            )}
                           </div>
-                          <p className="mt-1 wrap-break-word text-label text-foreground">{entry.message}</p>
+                          <p className="mt-1 wrap-break-word text-label text-foreground">
+                            {entry.message}
+                          </p>
                           {hasHttpDetail && (
                             <div className="mt-1 flex items-center gap-1.5 font-mono text-mono-ui text-secondary">
-                              {entryData?.method != null && <span className="font-medium text-foreground">{String(entryData.method)}</span>}
-                              {(entryData?.endpoint != null || entryData?.path != null) && <span>{String(entryData.endpoint ?? entryData.path)}</span>}
-                              {entryData?.status != null && <span className={`font-medium ${statusColor}`}>→ {String(entryData.status)}</span>}
-                              {entryData?.durationMs != null && <span className="text-tertiary tabular-nums">{String(entryData.durationMs)}ms</span>}
+                              {entryData?.method != null && (
+                                <span className="font-medium text-foreground">
+                                  {String(entryData.method)}
+                                </span>
+                              )}
+                              {(entryData?.endpoint != null || entryData?.path != null) && (
+                                <span>{String(entryData.endpoint ?? entryData.path)}</span>
+                              )}
+                              {entryData?.status != null && (
+                                <span className={`font-medium ${statusColor}`}>
+                                  → {String(entryData.status)}
+                                </span>
+                              )}
+                              {entryData?.durationMs != null && (
+                                <span className="text-tertiary tabular-nums">
+                                  {String(entryData.durationMs)}ms
+                                </span>
+                              )}
                             </div>
                           )}
                         </div>
@@ -926,7 +1232,9 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                         size="sm"
                         onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
                       >
-                        {t('diagnosticLogsPanel.load-more-v1-remaining', { v1: filteredEntries.length - visibleCount })}
+                        {t('diagnosticLogsPanel.load-more-v1-remaining', {
+                          v1: filteredEntries.length - visibleCount,
+                        })}
                       </Button>
                     </div>
                   </>

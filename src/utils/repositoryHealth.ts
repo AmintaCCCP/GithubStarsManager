@@ -123,24 +123,19 @@ export function deriveRepositoryHealthSnapshot(
   const ownReleases = releasesForRepository(releases, repository.id);
   const releaseCount = ownReleases.length;
   const latestRelease = ownReleases[0] ?? null;
-  const latestStable =
-    ownReleases.find((release) => !isPrereleaseRelease(release)) ?? null;
-  const latestPrerelease =
-    ownReleases.find((release) => isPrereleaseRelease(release)) ?? null;
+  const latestStable = ownReleases.find((release) => !isPrereleaseRelease(release)) ?? null;
+  const latestPrerelease = ownReleases.find((release) => isPrereleaseRelease(release)) ?? null;
 
   const createdTimestamp = toTimestamp(repository.created_at);
   // 与 `hasRecentActivity` 及 electron/server 两份镜像一致：pushed_at 缺失或不可解析时
   // 回落到 updated_at，避免同一份数据在「最近活动」筛选与事实面板上给出不同答案。
-  const pushedTimestamp =
-    toTimestamp(repository.pushed_at) ?? toTimestamp(repository.updated_at);
+  const pushedTimestamp = toTimestamp(repository.pushed_at) ?? toTimestamp(repository.updated_at);
   const ageDays =
     createdTimestamp === null
       ? null
       : Math.max(0, Math.floor((now - createdTimestamp) / MS_PER_DAY));
   const daysSinceLastPush =
-    pushedTimestamp === null
-      ? null
-      : Math.max(0, Math.floor((now - pushedTimestamp) / MS_PER_DAY));
+    pushedTimestamp === null ? null : Math.max(0, Math.floor((now - pushedTimestamp) / MS_PER_DAY));
 
   // 发布频率：以仓库年龄为窗口，分母下限一个月，避免新仓库出现噪声极值。
   // 仓库年龄未知时无法换算「频率」：
@@ -152,10 +147,7 @@ export function deriveRepositoryHealthSnapshot(
       ? releases !== undefined && releaseCount === 0
         ? 0
         : null
-      : round1(
-          releaseCount /
-            (Math.max(ageDays, MIN_FREQUENCY_WINDOW_DAYS) / DAYS_PER_YEAR),
-        );
+      : round1(releaseCount / (Math.max(ageDays, MIN_FREQUENCY_WINDOW_DAYS) / DAYS_PER_YEAR));
 
   const forkCount =
     repository.forks_count !== undefined
@@ -343,9 +335,7 @@ function readFactValue(
     case 'license':
       // 空值统一收敛为「无 license」哨兵，避免 UI 把 '' 当成已声明。
       if (snapshot.license === undefined) return undefined;
-      return normalizeLicense(snapshot.license) === NO_LICENSE_SENTINEL
-        ? null
-        : snapshot.license;
+      return normalizeLicense(snapshot.license) === NO_LICENSE_SENTINEL ? null : snapshot.license;
     case 'template':
       // 事实 id 用 `template`（GitHub 语义），快照字段用 `isTemplate`（避免与 JS 保留语义混淆）。
       return snapshot.isTemplate;

@@ -1,4 +1,3 @@
-
 import { TranslateFn } from '../i18n/useT';
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -61,7 +60,14 @@ interface PluginPageModalProps {
  * （如自定义信息字段）使用；未声明的动作保持全屏弹窗不变。
  */
 export const PluginPageModal: React.FC<PluginPageModalProps> = ({
-  pluginId, pluginName, pageId, pageTitle, repository, display = 'fullscreen', onClose, t,
+  pluginId,
+  pluginName,
+  pageId,
+  pageTitle,
+  repository,
+  display = 'fullscreen',
+  onClose,
+  t,
 }) => {
   const language = useAppStore(useShallow((state) => state.language));
   const theme = useAppStore((state) => resolveTheme(state.themeMode, state.systemTheme));
@@ -93,9 +99,11 @@ export const PluginPageModal: React.FC<PluginPageModalProps> = ({
         t={t}
         // popup 面向轻量表单页，README 上下文没有意义：不抓取也不下发，避免
         // 每次点开都产生一次 GitHub 请求与一次 init 重发。
-        initContext={popup
-          ? { repository: repositoryContext(repository), language, theme }
-          : { repository: repositoryContext(repository), readme, language, theme }}
+        initContext={
+          popup
+            ? { repository: repositoryContext(repository), language, theme }
+            : { repository: repositoryContext(repository), readme, language, theme }
+        }
       />
     </Modal>
   );

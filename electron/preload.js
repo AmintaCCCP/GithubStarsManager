@@ -5,7 +5,9 @@ const DEV_SERVER_ORIGIN = 'http://localhost:5173';
 function isTrustedPreloadLocation(loc) {
   if (!loc || typeof loc !== 'object') return false;
   if (process.env.NODE_ENV === 'development') {
-    return (loc.protocol === 'http:' || loc.protocol === 'https:') && loc.origin === DEV_SERVER_ORIGIN;
+    return (
+      (loc.protocol === 'http:' || loc.protocol === 'https:') && loc.origin === DEV_SERVER_ORIGIN
+    );
   }
   if (loc.protocol !== 'file:' || loc.hostname) return false;
   let decodedPath;
@@ -20,80 +22,87 @@ function isTrustedPreloadLocation(loc) {
     : normalizedPath.endsWith('/dist/index.html');
 }
 
-if (process.isMainFrame && isTrustedPreloadLocation(window.location)) contextBridge.exposeInMainWorld('electronAPI', {
-  setProxy: (config) => ipcRenderer.invoke('set-proxy', config),
-  testProxy: (config) => ipcRenderer.invoke('test-proxy', config),
-  xFetchTimeline: (handle) => ipcRenderer.invoke('x-fetch-timeline', handle),
-  xFetchGraphQL: (url, auth) => ipcRenderer.invoke('x-fetch-graphql', url, auth),
-  xAuth: {
-    save: (auth, profileId) => ipcRenderer.invoke('x-auth:save', auth, profileId),
-    get: (profileId) => ipcRenderer.invoke('x-auth:get', profileId),
-    clear: (profileId) => ipcRenderer.invoke('x-auth:clear', profileId),
-  },
-  telegramFetchChannel: (channel, before) => ipcRenderer.invoke('telegram-fetch-channel', channel, before),
-  // WebDAV：主进程代发 DAV 请求，绕开渲染进程的 CORS 限制
-  webdavRequest: (params) => ipcRenderer.invoke('webdav-request', params),
-  desktop: {
-    getPrefs: () => ipcRenderer.invoke('desktop:getPrefs'),
-    setAutoLaunch: (enabled) => ipcRenderer.invoke('desktop:setAutoLaunch', enabled),
-    setCloseToTray: (enabled) => ipcRenderer.invoke('desktop:setCloseToTray', enabled),
-    setMinimizeToTray: (enabled) => ipcRenderer.invoke('desktop:setMinimizeToTray', enabled),
-    setLanguage: (language) => ipcRenderer.invoke('desktop:setLanguage', language),
-    readLocaleBundle: (language, tier) => ipcRenderer.invoke('desktop:readLocaleBundle', language, tier),
-    show: () => ipcRenderer.invoke('desktop:show'),
-  },
-  deepLink: {
-    consumePending: () => ipcRenderer.invoke('deep-link:consumePending'),
-    onOpen: (listener) => {
-      if (typeof listener !== 'function') return () => {};
-      const handler = (_event, payload) => listener(payload);
-      ipcRenderer.on('deep-link:open', handler);
-      return () => ipcRenderer.removeListener('deep-link:open', handler);
+if (process.isMainFrame && isTrustedPreloadLocation(window.location))
+  contextBridge.exposeInMainWorld('electronAPI', {
+    setProxy: (config) => ipcRenderer.invoke('set-proxy', config),
+    testProxy: (config) => ipcRenderer.invoke('test-proxy', config),
+    xFetchTimeline: (handle) => ipcRenderer.invoke('x-fetch-timeline', handle),
+    xFetchGraphQL: (url, auth) => ipcRenderer.invoke('x-fetch-graphql', url, auth),
+    xAuth: {
+      save: (auth, profileId) => ipcRenderer.invoke('x-auth:save', auth, profileId),
+      get: (profileId) => ipcRenderer.invoke('x-auth:get', profileId),
+      clear: (profileId) => ipcRenderer.invoke('x-auth:clear', profileId),
     },
-    notifyResult: (payload) => ipcRenderer.invoke('deep-link:notifyResult', payload),
-  },
-  // 诊断日志桥：批量追加（invoke）与卸载前冲刷（send 单向，不 await）
-  diagnostics: {
-    append: (payload) => ipcRenderer.invoke('diagnostics:append', payload),
-    flush: (payload) => ipcRenderer.send('diagnostics:flush', payload),
-    read: (options) => ipcRenderer.invoke('diagnostics:read', options),
-    exportBundle: (payload) => ipcRenderer.invoke('diagnostics:exportBundle', payload),
-  },
-  mcp: {
-    setConfig: (config) => ipcRenderer.invoke('mcp:setConfig', config),
-    pushSnapshot: (snapshot) => ipcRenderer.invoke('mcp:pushSnapshot', snapshot),
-    start: () => ipcRenderer.invoke('mcp:start'),
-    stop: () => ipcRenderer.invoke('mcp:stop'),
-  },
-  plugins: {
-    list: () => ipcRenderer.invoke('plugins:list'),
-    installFromDirectory: () => ipcRenderer.invoke('plugins:installFromDirectory'),
-    enable: (pluginId, grantedPermissions) => ipcRenderer.invoke('plugins:enable', pluginId, grantedPermissions),
-    disable: (pluginId) => ipcRenderer.invoke('plugins:disable', pluginId),
-    uninstall: (pluginId, removePluginData) => ipcRenderer.invoke('plugins:uninstall', pluginId, removePluginData),
-    runAction: (request) => ipcRenderer.invoke('plugins:runAction', request),
-    runProcessor: (request) => ipcRenderer.invoke('plugins:runProcessor', request),
-    pushSnapshot: (snapshot) => ipcRenderer.invoke('plugins:pushSnapshot', snapshot),
-    runReleaseProcessor: (request) => ipcRenderer.invoke('plugins:runReleaseProcessor', request),
-    downloadReleaseAsset: (request) => ipcRenderer.invoke('plugins:downloadReleaseAsset', request),
-    runExporter: (request) => ipcRenderer.invoke('plugins:runExporter', request),
-    getPage: (pluginId, pageId) => ipcRenderer.invoke('plugins:getPage', pluginId, pageId),
-    requestPageCapability: (request) => ipcRenderer.invoke('plugins:requestPageCapability', request),
-    getSearchEndpoint: () => ipcRenderer.invoke('plugins:getSearchEndpoint'),
-    configureWebSearch: (endpoint) => ipcRenderer.invoke('plugins:configureWebSearch', endpoint),
-    searchWeb: (request) => ipcRenderer.invoke('plugins:searchWeb', request),
-    // 社区插件注册表（开发守则 §17）：只读校验过的注册表，不含安装动作
-    registry: {
-      load: () => ipcRenderer.invoke('plugins:loadRegistry'),
+    telegramFetchChannel: (channel, before) =>
+      ipcRenderer.invoke('telegram-fetch-channel', channel, before),
+    // WebDAV：主进程代发 DAV 请求，绕开渲染进程的 CORS 限制
+    webdavRequest: (params) => ipcRenderer.invoke('webdav-request', params),
+    desktop: {
+      getPrefs: () => ipcRenderer.invoke('desktop:getPrefs'),
+      setAutoLaunch: (enabled) => ipcRenderer.invoke('desktop:setAutoLaunch', enabled),
+      setCloseToTray: (enabled) => ipcRenderer.invoke('desktop:setCloseToTray', enabled),
+      setMinimizeToTray: (enabled) => ipcRenderer.invoke('desktop:setMinimizeToTray', enabled),
+      setLanguage: (language) => ipcRenderer.invoke('desktop:setLanguage', language),
+      readLocaleBundle: (language, tier) =>
+        ipcRenderer.invoke('desktop:readLocaleBundle', language, tier),
+      show: () => ipcRenderer.invoke('desktop:show'),
     },
-    // 插件市场（自助插件源）：源管理 + 目录遍历 + 从源安装/更新
-    marketplace: {
-      getState: () => ipcRenderer.invoke('plugins:marketplace:getState'),
-      addSource: (input) => ipcRenderer.invoke('plugins:marketplace:addSource', input),
-      updateSource: (input) => ipcRenderer.invoke('plugins:marketplace:updateSource', input),
-      removeSource: (input) => ipcRenderer.invoke('plugins:marketplace:removeSource', input),
-      refresh: (options) => ipcRenderer.invoke('plugins:marketplace:refresh', options),
-      install: (request) => ipcRenderer.invoke('plugins:marketplace:install', request),
+    deepLink: {
+      consumePending: () => ipcRenderer.invoke('deep-link:consumePending'),
+      onOpen: (listener) => {
+        if (typeof listener !== 'function') return () => {};
+        const handler = (_event, payload) => listener(payload);
+        ipcRenderer.on('deep-link:open', handler);
+        return () => ipcRenderer.removeListener('deep-link:open', handler);
+      },
+      notifyResult: (payload) => ipcRenderer.invoke('deep-link:notifyResult', payload),
     },
-  },
-});
+    // 诊断日志桥：批量追加（invoke）与卸载前冲刷（send 单向，不 await）
+    diagnostics: {
+      append: (payload) => ipcRenderer.invoke('diagnostics:append', payload),
+      flush: (payload) => ipcRenderer.send('diagnostics:flush', payload),
+      read: (options) => ipcRenderer.invoke('diagnostics:read', options),
+      exportBundle: (payload) => ipcRenderer.invoke('diagnostics:exportBundle', payload),
+    },
+    mcp: {
+      setConfig: (config) => ipcRenderer.invoke('mcp:setConfig', config),
+      pushSnapshot: (snapshot) => ipcRenderer.invoke('mcp:pushSnapshot', snapshot),
+      start: () => ipcRenderer.invoke('mcp:start'),
+      stop: () => ipcRenderer.invoke('mcp:stop'),
+    },
+    plugins: {
+      list: () => ipcRenderer.invoke('plugins:list'),
+      installFromDirectory: () => ipcRenderer.invoke('plugins:installFromDirectory'),
+      enable: (pluginId, grantedPermissions) =>
+        ipcRenderer.invoke('plugins:enable', pluginId, grantedPermissions),
+      disable: (pluginId) => ipcRenderer.invoke('plugins:disable', pluginId),
+      uninstall: (pluginId, removePluginData) =>
+        ipcRenderer.invoke('plugins:uninstall', pluginId, removePluginData),
+      runAction: (request) => ipcRenderer.invoke('plugins:runAction', request),
+      runProcessor: (request) => ipcRenderer.invoke('plugins:runProcessor', request),
+      pushSnapshot: (snapshot) => ipcRenderer.invoke('plugins:pushSnapshot', snapshot),
+      runReleaseProcessor: (request) => ipcRenderer.invoke('plugins:runReleaseProcessor', request),
+      downloadReleaseAsset: (request) =>
+        ipcRenderer.invoke('plugins:downloadReleaseAsset', request),
+      runExporter: (request) => ipcRenderer.invoke('plugins:runExporter', request),
+      getPage: (pluginId, pageId) => ipcRenderer.invoke('plugins:getPage', pluginId, pageId),
+      requestPageCapability: (request) =>
+        ipcRenderer.invoke('plugins:requestPageCapability', request),
+      getSearchEndpoint: () => ipcRenderer.invoke('plugins:getSearchEndpoint'),
+      configureWebSearch: (endpoint) => ipcRenderer.invoke('plugins:configureWebSearch', endpoint),
+      searchWeb: (request) => ipcRenderer.invoke('plugins:searchWeb', request),
+      // 社区插件注册表（开发守则 §17）：只读校验过的注册表，不含安装动作
+      registry: {
+        load: () => ipcRenderer.invoke('plugins:loadRegistry'),
+      },
+      // 插件市场（自助插件源）：源管理 + 目录遍历 + 从源安装/更新
+      marketplace: {
+        getState: () => ipcRenderer.invoke('plugins:marketplace:getState'),
+        addSource: (input) => ipcRenderer.invoke('plugins:marketplace:addSource', input),
+        updateSource: (input) => ipcRenderer.invoke('plugins:marketplace:updateSource', input),
+        removeSource: (input) => ipcRenderer.invoke('plugins:marketplace:removeSource', input),
+        refresh: (options) => ipcRenderer.invoke('plugins:marketplace:refresh', options),
+        install: (request) => ipcRenderer.invoke('plugins:marketplace:install', request),
+      },
+    },
+  });

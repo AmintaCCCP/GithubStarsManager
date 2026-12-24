@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ReleaseCard from './ReleaseCard';
-import { hashReleaseBody, releaseSummaryCacheStorage } from '../services/releaseSummaryCacheStorage';
+import {
+  hashReleaseBody,
+  releaseSummaryCacheStorage,
+} from '../services/releaseSummaryCacheStorage';
 import type { Release } from '../types';
 
 const storeState: Record<string, unknown> = {
@@ -14,7 +17,8 @@ const storeState: Record<string, unknown> = {
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn((selector?: (state: Record<string, unknown>) => unknown) =>
-    selector ? selector(storeState) : storeState),
+    selector ? selector(storeState) : storeState,
+  ),
 }));
 
 vi.mock('../hooks/useDialog', () => ({
@@ -57,10 +61,18 @@ const makeRelease = (id: number, overrides: Partial<Release> = {}): Release => (
   ...overrides,
 });
 
-const buildCardProps = (props: Partial<Parameters<typeof ReleaseCard>[0]> = {}): Parameters<typeof ReleaseCard>[0] => ({
+const buildCardProps = (
+  props: Partial<Parameters<typeof ReleaseCard>[0]> = {},
+): Parameters<typeof ReleaseCard>[0] => ({
   release: makeRelease(1, { updated_asset_ids: [101] }),
   downloadLinks: [
-    { name: 'app.dmg', url: 'https://example.com/app.dmg', size: 1000, downloadCount: 5, assetId: 101 },
+    {
+      name: 'app.dmg',
+      url: 'https://example.com/app.dmg',
+      size: 1000,
+      downloadCount: 5,
+      assetId: 101,
+    },
   ],
   isUnread: true,
   isAssetsExpanded: true,
@@ -118,7 +130,12 @@ describe('ReleaseCard asset updated indicator', () => {
       isUnread: true,
       release: makeRelease(1, { updated_asset_ids: [101] }),
       downloadLinks: [
-        { name: 'Source code (v1.zip)', url: 'https://example.com/v1.zip', size: 0, downloadCount: 0 },
+        {
+          name: 'Source code (v1.zip)',
+          url: 'https://example.com/v1.zip',
+          size: 0,
+          downloadCount: 0,
+        },
       ],
     });
     // 容器级标识仍展示（updated_asset_ids 非空），但源码行没有 assetId，不展示资产级标识
@@ -219,13 +236,24 @@ describe('ReleaseCard asset updated indicator', () => {
     const mocked = vi.mocked(sendToRpcDownload);
     mocked.mockReset();
     mocked.mockResolvedValue({ success: true });
-    const linkV1 = { name: 'app.dmg', url: 'https://example.com/app.dmg', size: 1000, downloadCount: 5, assetId: 101, updatedAt: '2026-01-02T00:00:00.000Z' };
+    const linkV1 = {
+      name: 'app.dmg',
+      url: 'https://example.com/app.dmg',
+      size: 1000,
+      downloadCount: 5,
+      assetId: 101,
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
     const linkV2 = { ...linkV1, updatedAt: '2026-02-01T00:00:00.000Z' };
 
     const view = renderCard({ downloadLinks: [linkV1] });
     fireEvent.click(screen.getByRole('button', { name: /app\.dmg/ }));
     await waitFor(() => expect(mocked).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: /app\.dmg/ }).querySelector('.text-success')).not.toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /app\.dmg/ }).querySelector('.text-success'),
+      ).not.toBeNull(),
+    );
 
     // 同 URL 新版本：不得沿用旧 key 的 ✓，且仍可发送
     view.rerender(<ReleaseCard {...buildCardProps({ downloadLinks: [linkV2] })} />);
@@ -234,7 +262,11 @@ describe('ReleaseCard asset updated indicator', () => {
 
     fireEvent.click(v2Row);
     await waitFor(() => expect(mocked).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByRole('button', { name: /app\.dmg/ }).querySelector('.text-success')).not.toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /app\.dmg/ }).querySelector('.text-success'),
+      ).not.toBeNull(),
+    );
   });
 
   it('renders all five English header controls when body and download links exist', () => {
@@ -255,8 +287,20 @@ describe('ReleaseCard asset updated indicator', () => {
     renderCard({
       language: 'en',
       downloadLinks: [
-        { name: 'one.dmg', url: 'https://example.com/one.dmg', size: 1000, downloadCount: 1, assetId: 101 },
-        { name: 'many.dmg', url: 'https://example.com/many.dmg', size: 1000, downloadCount: 1234, assetId: 102 },
+        {
+          name: 'one.dmg',
+          url: 'https://example.com/one.dmg',
+          size: 1000,
+          downloadCount: 1,
+          assetId: 101,
+        },
+        {
+          name: 'many.dmg',
+          url: 'https://example.com/many.dmg',
+          size: 1000,
+          downloadCount: 1234,
+          assetId: 102,
+        },
       ],
     });
     expect(screen.getByText('1 download')).toBeInTheDocument();
@@ -287,7 +331,13 @@ describe('ReleaseCard asset updated indicator', () => {
   it('hides the asset updated time when updated_at is missing', () => {
     renderCard({
       downloadLinks: [
-        { name: 'app.dmg', url: 'https://example.com/app.dmg', size: 1000, downloadCount: 5, assetId: 101 },
+        {
+          name: 'app.dmg',
+          url: 'https://example.com/app.dmg',
+          size: 1000,
+          downloadCount: 5,
+          assetId: 101,
+        },
       ],
     });
     // 头部仍有中文相对时间，只能断言资产行内没有
@@ -298,196 +348,242 @@ describe('ReleaseCard asset updated indicator', () => {
   it('hides the asset updated time when updated_at is invalid', () => {
     renderCard({
       downloadLinks: [
-        { name: 'app.dmg', url: 'https://example.com/app.dmg', size: 1000, downloadCount: 5, assetId: 101, updatedAt: 'not-a-date' },
+        {
+          name: 'app.dmg',
+          url: 'https://example.com/app.dmg',
+          size: 1000,
+          downloadCount: 5,
+          assetId: 101,
+          updatedAt: 'not-a-date',
+        },
       ],
     });
     const assetRow = screen.getByRole('button', { name: /app\.dmg/ });
     expect(within(assetRow).queryByText(/前$/)).not.toBeInTheDocument();
   });
 
-describe('ReleaseCard long tag truncation', () => {
-  it('regression: an overly long tag truncates and expands on click to show the full tag', () => {
-    // 截图中 cmux 的超长 tag 会溢出并覆盖右侧时间列；修复后徽标按 200px 截断，
-    // 且 title 在触摸设备/键盘上不可达，徽标渲染为按钮，点击/回车可展开查看完整 tag
-    const longTag = 'cmux-app-ffi-dd99e8611da8ceb325798a92c7e201ce06bae07e';
-    const onMarkAsRead = vi.fn();
-    renderCard({ onMarkAsRead, release: makeRelease(1, { tag_name: longTag }) });
+  describe('ReleaseCard long tag truncation', () => {
+    it('regression: an overly long tag truncates and expands on click to show the full tag', () => {
+      // 截图中 cmux 的超长 tag 会溢出并覆盖右侧时间列；修复后徽标按 200px 截断，
+      // 且 title 在触摸设备/键盘上不可达，徽标渲染为按钮，点击/回车可展开查看完整 tag
+      const longTag = 'cmux-app-ffi-dd99e8611da8ceb325798a92c7e201ce06bae07e';
+      const onMarkAsRead = vi.fn();
+      renderCard({ onMarkAsRead, release: makeRelease(1, { tag_name: longTag }) });
 
-    const tag = screen.getByRole('button', { name: longTag });
-    expect(tag).toHaveTextContent(longTag);
-    expect(tag).toHaveAttribute('aria-expanded', 'false');
-    expect(tag).toHaveClass('truncate');
-    expect(tag).toHaveClass('max-w-[min(200px,100%)]');
+      const tag = screen.getByRole('button', { name: longTag });
+      expect(tag).toHaveTextContent(longTag);
+      expect(tag).toHaveAttribute('aria-expanded', 'false');
+      expect(tag).toHaveClass('truncate');
+      expect(tag).toHaveClass('max-w-[min(200px,100%)]');
 
-    // 展开（button 原生支持触摸点按与键盘 Enter/Space）
-    fireEvent.click(tag);
-    expect(tag).toHaveAttribute('aria-expanded', 'true');
-    expect(tag).not.toHaveClass('truncate');
-    expect(tag).toHaveClass('break-all');
-    expect(tag).toHaveTextContent(longTag);
+      // 展开（button 原生支持触摸点按与键盘 Enter/Space）
+      fireEvent.click(tag);
+      expect(tag).toHaveAttribute('aria-expanded', 'true');
+      expect(tag).not.toHaveClass('truncate');
+      expect(tag).toHaveClass('break-all');
+      expect(tag).toHaveTextContent(longTag);
 
-    // 再次点击收起
-    fireEvent.click(tag);
-    expect(tag).toHaveAttribute('aria-expanded', 'false');
-    expect(tag).toHaveClass('truncate');
+      // 再次点击收起
+      fireEvent.click(tag);
+      expect(tag).toHaveAttribute('aria-expanded', 'false');
+      expect(tag).toHaveClass('truncate');
 
-    // 点击徽标（展开/收起）不应触发卡片的「标记已读」
-    expect(onMarkAsRead).not.toHaveBeenCalled();
+      // 点击徽标（展开/收起）不应触发卡片的「标记已读」
+      expect(onMarkAsRead).not.toHaveBeenCalled();
+    });
+
+    it('keeps short tags as plain non-interactive badges', () => {
+      renderCard({ release: makeRelease(1, { tag_name: 'v2.16.0' }) });
+      expect(screen.queryByRole('button', { name: 'v2.16.0' })).not.toBeInTheDocument();
+      const tag = screen.getByTitle('v2.16.0');
+      expect(tag).toHaveTextContent('v2.16.0');
+      expect(tag).toHaveClass('truncate');
+      expect(tag).toHaveClass('max-w-[min(200px,100%)]');
+    });
   });
 
-  it('keeps short tags as plain non-interactive badges', () => {
-    renderCard({ release: makeRelease(1, { tag_name: 'v2.16.0' }) });
-    expect(screen.queryByRole('button', { name: 'v2.16.0' })).not.toBeInTheDocument();
-    const tag = screen.getByTitle('v2.16.0');
-    expect(tag).toHaveTextContent('v2.16.0');
-    expect(tag).toHaveClass('truncate');
-    expect(tag).toHaveClass('max-w-[min(200px,100%)]');
-  });
-});
+  describe('ReleaseCard asset list filtering', () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+      // 前面的用例会把 store 语言切成 en（模块级共享状态），这里复位到 zh
+      storeState.language = 'zh';
+    });
 
-describe('ReleaseCard asset list filtering', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    // 前面的用例会把 store 语言切成 en（模块级共享状态），这里复位到 zh
-    storeState.language = 'zh';
-  });
-
-  const links = [
-    { name: 'app.dmg', url: 'https://example.com/app.dmg', size: 1000, downloadCount: 5, assetId: 101 },
-    { name: 'app.exe', url: 'https://example.com/app.exe', size: 1000, downloadCount: 0, assetId: 102 },
-    { name: 'app.AppImage', url: 'https://example.com/app.AppImage', size: 1000, downloadCount: 0, assetId: 103 },
-  ];
-
-  it('lists only the filtered assets and can reveal the rest via the show-all toggle', () => {
-    renderCard({ downloadLinks: [links[0]], allDownloadLinks: links });
-
-    expect(screen.getByText('app.dmg')).toBeInTheDocument();
-    expect(screen.queryByText('app.exe')).not.toBeInTheDocument();
-    expect(screen.queryByText('app.AppImage')).not.toBeInTheDocument();
-    // 标题计数跟随可见资产数
-    expect(screen.getByText('(1)')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: '显示全部 3 个' }));
-    expect(screen.getByText('app.exe')).toBeInTheDocument();
-    expect(screen.getByText('app.AppImage')).toBeInTheDocument();
-    expect(screen.getByText('(3)')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: '仅显示命中的 1 个' }));
-    expect(screen.queryByText('app.exe')).not.toBeInTheDocument();
-    expect(screen.getByText('(1)')).toBeInTheDocument();
-  });
-
-  it('falls back to the filtered list when the match set changes (filter switched or edited)', () => {
-    const view = renderCard({ downloadLinks: [links[0]], allDownloadLinks: links });
-
-    fireEvent.click(screen.getByRole('button', { name: '显示全部 3 个' }));
-    expect(screen.getByText('app.exe')).toBeInTheDocument();
-
-    // 过滤器被切换或关键词被编辑（命中集合变化）→ 自动回到「只显示命中的资产」，
-    // 不让旧的展开态继续展示未命中的文件
-    view.rerender(<ReleaseCard {...buildCardProps({ downloadLinks: [links[1]], allDownloadLinks: links })} />);
-    expect(screen.queryByText('app.dmg')).not.toBeInTheDocument();
-    expect(screen.getByText('app.exe')).toBeInTheDocument();
-    expect(screen.queryByText('app.AppImage')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '显示全部 3 个' })).toBeInTheDocument();
-  });
-
-  it('renders every asset without a toggle when nothing was filtered out', () => {
-    renderCard({ downloadLinks: links });
-
-    expect(screen.getByText('app.dmg')).toBeInTheDocument();
-    expect(screen.getByText('app.exe')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /显示全部/ })).not.toBeInTheDocument();
-  });
-});
-
-describe('ReleaseCard current-system asset badges', () => {
-  it('renders recommended, emulated and unverified badges with tooltips', () => {
     const links = [
-      { name: 'App.dmg', url: 'https://example.com/App.dmg', size: 1, downloadCount: 0, assetId: 201 },
-      { name: 'App-x64.dmg', url: 'https://example.com/App-x64.dmg', size: 1, downloadCount: 0, assetId: 202 },
-      { name: 'App.zip', url: 'https://example.com/App.zip', size: 1, downloadCount: 0, assetId: 203 },
+      {
+        name: 'app.dmg',
+        url: 'https://example.com/app.dmg',
+        size: 1000,
+        downloadCount: 5,
+        assetId: 101,
+      },
+      {
+        name: 'app.exe',
+        url: 'https://example.com/app.exe',
+        size: 1000,
+        downloadCount: 0,
+        assetId: 102,
+      },
+      {
+        name: 'app.AppImage',
+        url: 'https://example.com/app.AppImage',
+        size: 1000,
+        downloadCount: 0,
+        assetId: 103,
+      },
     ];
-    renderCard({
-      downloadLinks: links,
-      assetBadges: new Map([
-        [links[0].url, 'recommended'],
-        [links[1].url, 'emulated'],
-        [links[2].url, 'unverified'],
-      ]),
-      currentPlatform: 'macos',
+
+    it('lists only the filtered assets and can reveal the rest via the show-all toggle', () => {
+      renderCard({ downloadLinks: [links[0]], allDownloadLinks: links });
+
+      expect(screen.getByText('app.dmg')).toBeInTheDocument();
+      expect(screen.queryByText('app.exe')).not.toBeInTheDocument();
+      expect(screen.queryByText('app.AppImage')).not.toBeInTheDocument();
+      // 标题计数跟随可见资产数
+      expect(screen.getByText('(1)')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: '显示全部 3 个' }));
+      expect(screen.getByText('app.exe')).toBeInTheDocument();
+      expect(screen.getByText('app.AppImage')).toBeInTheDocument();
+      expect(screen.getByText('(3)')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: '仅显示命中的 1 个' }));
+      expect(screen.queryByText('app.exe')).not.toBeInTheDocument();
+      expect(screen.getByText('(1)')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('推荐')).toHaveAttribute('title', '与当前系统和架构精确匹配');
-    expect(screen.getByText('需转译')).toHaveAttribute('title', '将通过 Rosetta 2 运行');
-    expect(screen.getByText('平台未确认')).toHaveAttribute(
-      'title',
-      '文件名未声明平台，也无法根据同版本资产或仓库信息推断',
-    );
+    it('falls back to the filtered list when the match set changes (filter switched or edited)', () => {
+      const view = renderCard({ downloadLinks: [links[0]], allDownloadLinks: links });
+
+      fireEvent.click(screen.getByRole('button', { name: '显示全部 3 个' }));
+      expect(screen.getByText('app.exe')).toBeInTheDocument();
+
+      // 过滤器被切换或关键词被编辑（命中集合变化）→ 自动回到「只显示命中的资产」，
+      // 不让旧的展开态继续展示未命中的文件
+      view.rerender(
+        <ReleaseCard {...buildCardProps({ downloadLinks: [links[1]], allDownloadLinks: links })} />,
+      );
+      expect(screen.queryByText('app.dmg')).not.toBeInTheDocument();
+      expect(screen.getByText('app.exe')).toBeInTheDocument();
+      expect(screen.queryByText('app.AppImage')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '显示全部 3 个' })).toBeInTheDocument();
+    });
+
+    it('renders every asset without a toggle when nothing was filtered out', () => {
+      renderCard({ downloadLinks: links });
+
+      expect(screen.getByText('app.dmg')).toBeInTheDocument();
+      expect(screen.getByText('app.exe')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /显示全部/ })).not.toBeInTheDocument();
+    });
   });
-});
 
-describe('ReleaseCard AI summary cache and regenerate', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    releaseSummaryCacheStorage.__resetForTests();
-    storeState.language = 'zh';
-    storeState.aiConfigs = [{
-      id: 'ai-config',
-      name: 'Test AI',
-      baseUrl: 'https://example.com/v1',
-      apiKey: 'ai-key',
-      model: 'ai-model',
-    }];
-    storeState.activeAIConfig = 'ai-config';
+  describe('ReleaseCard current-system asset badges', () => {
+    it('renders recommended, emulated and unverified badges with tooltips', () => {
+      const links = [
+        {
+          name: 'App.dmg',
+          url: 'https://example.com/App.dmg',
+          size: 1,
+          downloadCount: 0,
+          assetId: 201,
+        },
+        {
+          name: 'App-x64.dmg',
+          url: 'https://example.com/App-x64.dmg',
+          size: 1,
+          downloadCount: 0,
+          assetId: 202,
+        },
+        {
+          name: 'App.zip',
+          url: 'https://example.com/App.zip',
+          size: 1,
+          downloadCount: 0,
+          assetId: 203,
+        },
+      ];
+      renderCard({
+        downloadLinks: links,
+        assetBadges: new Map([
+          [links[0].url, 'recommended'],
+          [links[1].url, 'emulated'],
+          [links[2].url, 'unverified'],
+        ]),
+        currentPlatform: 'macos',
+      });
+
+      expect(screen.getByText('推荐')).toHaveAttribute('title', '与当前系统和架构精确匹配');
+      expect(screen.getByText('需转译')).toHaveAttribute('title', '将通过 Rosetta 2 运行');
+      expect(screen.getByText('平台未确认')).toHaveAttribute(
+        'title',
+        '文件名未声明平台，也无法根据同版本资产或仓库信息推断',
+      );
+    });
   });
 
-  it('stays collapsed on mount, shows cached badge + regenerate button on cache hit, and forces regeneration on click', async () => {
-    const analyzeMock = vi.fn().mockResolvedValue('新的总结内容');
-    const { AIService } = await import('../services/aiService');
-    vi.mocked(AIService).mockImplementation(function () {
-      return { analyzeReleaseSummary: analyzeMock } as unknown as InstanceType<typeof AIService>;
+  describe('ReleaseCard AI summary cache and regenerate', () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+      releaseSummaryCacheStorage.__resetForTests();
+      storeState.language = 'zh';
+      storeState.aiConfigs = [
+        {
+          id: 'ai-config',
+          name: 'Test AI',
+          baseUrl: 'https://example.com/v1',
+          apiKey: 'ai-key',
+          model: 'ai-model',
+        },
+      ];
+      storeState.activeAIConfig = 'ai-config';
     });
 
-    const releaseWithBody = makeRelease(10, { body: 'Release notes body' });
-    await releaseSummaryCacheStorage.set({
-      releaseId: releaseWithBody.id,
-      repoFullName: releaseWithBody.repository.full_name,
-      tagName: releaseWithBody.tag_name,
-      language: 'zh',
-      bodyHash: hashReleaseBody('Release notes body'),
-      content: '缓存的总结内容',
-      model: 'ai-model',
-      updatedAt: Date.now() - 60_000,
+    it('stays collapsed on mount, shows cached badge + regenerate button on cache hit, and forces regeneration on click', async () => {
+      const analyzeMock = vi.fn().mockResolvedValue('新的总结内容');
+      const { AIService } = await import('../services/aiService');
+      vi.mocked(AIService).mockImplementation(function () {
+        return { analyzeReleaseSummary: analyzeMock } as unknown as InstanceType<typeof AIService>;
+      });
+
+      const releaseWithBody = makeRelease(10, { body: 'Release notes body' });
+      await releaseSummaryCacheStorage.set({
+        releaseId: releaseWithBody.id,
+        repoFullName: releaseWithBody.repository.full_name,
+        tagName: releaseWithBody.tag_name,
+        language: 'zh',
+        bodyHash: hashReleaseBody('Release notes body'),
+        content: '缓存的总结内容',
+        model: 'ai-model',
+        updatedAt: Date.now() - 60_000,
+      });
+
+      renderCard({
+        release: releaseWithBody,
+        isAssetsExpanded: false,
+      });
+
+      // 挂载时不得预填充或自动展开 AI 总结面板
+      expect(screen.queryByText('AI 总结')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'AI 总结本次更新' }));
+
+      const cachedBadge = await screen.findByText('已缓存');
+      expect(cachedBadge).toHaveAttribute('title', expect.stringMatching(/^缓存于 /));
+      expect(analyzeMock).not.toHaveBeenCalled();
+
+      const regenerateButton = screen.getByRole('button', { name: '重新总结' });
+      fireEvent.click(regenerateButton);
+
+      await waitFor(() => expect(analyzeMock).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.queryByText('已缓存')).not.toBeInTheDocument());
+      expect(screen.getByRole('button', { name: '重新总结' })).toBeInTheDocument();
+
+      // 清空缓存后已展开的总结面板应自动收起
+      await act(async () => {
+        await releaseSummaryCacheStorage.clearAll();
+      });
+      await waitFor(() => expect(screen.queryByText('AI 总结')).not.toBeInTheDocument());
     });
-
-    renderCard({
-      release: releaseWithBody,
-      isAssetsExpanded: false,
-    });
-
-    // 挂载时不得预填充或自动展开 AI 总结面板
-    expect(screen.queryByText('AI 总结')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'AI 总结本次更新' }));
-
-    const cachedBadge = await screen.findByText('已缓存');
-    expect(cachedBadge).toHaveAttribute('title', expect.stringMatching(/^缓存于 /));
-    expect(analyzeMock).not.toHaveBeenCalled();
-
-    const regenerateButton = screen.getByRole('button', { name: '重新总结' });
-    fireEvent.click(regenerateButton);
-
-    await waitFor(() => expect(analyzeMock).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByText('已缓存')).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: '重新总结' })).toBeInTheDocument();
-
-    // 清空缓存后已展开的总结面板应自动收起
-    await act(async () => {
-      await releaseSummaryCacheStorage.clearAll();
-    });
-    await waitFor(() => expect(screen.queryByText('AI 总结')).not.toBeInTheDocument());
   });
-});
-
 });

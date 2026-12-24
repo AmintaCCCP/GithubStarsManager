@@ -1,8 +1,22 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EmbeddingConfig, Release, Repository, VectorSearchConfig, VectorSearchStatus, defaultReleaseSourceSettings } from '../types';
+import {
+  EmbeddingConfig,
+  Release,
+  Repository,
+  VectorSearchConfig,
+  VectorSearchStatus,
+  defaultReleaseSourceSettings,
+} from '../types';
 import { EMBEDDING_FORMAT_VERSION, indexAllRepos } from '../services/vectorSearchService';
-import { CUSTOM_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, createCustomReleaseRepository } from '../utils/releaseSources';
-import { findReleasesWithChangedAssets, shouldShowAssetsUpdatedIndicator } from '../utils/releaseAssets';
+import {
+  CUSTOM_RELEASE_SOURCE_ID,
+  WATCH_CUSTOM_RELEASE_SOURCE_ID,
+  createCustomReleaseRepository,
+} from '../utils/releaseSources';
+import {
+  findReleasesWithChangedAssets,
+  shouldShowAssetsUpdatedIndicator,
+} from '../utils/releaseAssets';
 import {
   buildExpectedResetDiscoveryState,
   buildPersistedSnapshot,
@@ -14,10 +28,13 @@ let useAppStore: typeof import('./useAppStore').useAppStore;
 let normalizePersistedState: typeof import('./useAppStore').normalizePersistedState;
 
 beforeAll(async () => {
-  const { indexedDBStorage } = await vi.importActual<typeof import('../services/indexedDbStorage')>('../services/indexedDbStorage');
+  const { indexedDBStorage } = await vi.importActual<typeof import('../services/indexedDbStorage')>(
+    '../services/indexedDbStorage',
+  );
   window.localStorage?.removeItem?.('github-stars-manager');
   await indexedDBStorage.removeItem('github-stars-manager');
-  ({ useAppStore, normalizePersistedState } = await vi.importActual<typeof import('./useAppStore')>('./useAppStore'));
+  ({ useAppStore, normalizePersistedState } =
+    await vi.importActual<typeof import('./useAppStore')>('./useAppStore'));
 });
 
 const createRepository = (id: number, overrides: Partial<Repository> = {}): Repository => ({
@@ -44,7 +61,9 @@ const createRepository = (id: number, overrides: Partial<Repository> = {}): Repo
 describe('discovery channel visibility', () => {
   beforeEach(() => {
     useAppStore.setState({
-      discoveryChannels: useAppStore.getInitialState().discoveryChannels.map(channel => ({ ...channel })),
+      discoveryChannels: useAppStore
+        .getInitialState()
+        .discoveryChannels.map((channel) => ({ ...channel })),
       selectedDiscoveryChannel: 'hot-release',
     });
   });
@@ -53,13 +72,15 @@ describe('discovery channel visibility', () => {
     useAppStore.getState().toggleDiscoveryChannel('hot-release');
 
     const state = useAppStore.getState();
-    expect(state.discoveryChannels.find(channel => channel.id === 'hot-release')?.enabled).toBe(false);
+    expect(state.discoveryChannels.find((channel) => channel.id === 'hot-release')?.enabled).toBe(
+      false,
+    );
     expect(state.selectedDiscoveryChannel).toBe('trending');
   });
 
   it('keeps the last visible channel available', () => {
     useAppStore.setState({
-      discoveryChannels: useAppStore.getState().discoveryChannels.map(channel => ({
+      discoveryChannels: useAppStore.getState().discoveryChannels.map((channel) => ({
         ...channel,
         enabled: channel.id === 'trending',
       })),
@@ -68,20 +89,25 @@ describe('discovery channel visibility', () => {
 
     useAppStore.getState().toggleDiscoveryChannel('trending');
 
-    expect(useAppStore.getState().discoveryChannels.find(channel => channel.id === 'trending')?.enabled).toBe(true);
+    expect(
+      useAppStore.getState().discoveryChannels.find((channel) => channel.id === 'trending')
+        ?.enabled,
+    ).toBe(true);
   });
 
   it('restores a visible selection from persisted channel settings', () => {
-    const discoveryChannels = useAppStore.getInitialState().discoveryChannels.map(channel => ({
+    const discoveryChannels = useAppStore.getInitialState().discoveryChannels.map((channel) => ({
       ...channel,
       enabled: channel.id !== 'telegram',
     }));
     const normalized = normalizePersistedState(
       { discoveryChannels, selectedDiscoveryChannel: 'telegram' },
-      useAppStore.getState()
+      useAppStore.getState(),
     );
 
-    expect(normalized.discoveryChannels?.find(channel => channel.id === 'telegram')?.enabled).toBe(false);
+    expect(
+      normalized.discoveryChannels?.find((channel) => channel.id === 'telegram')?.enabled,
+    ).toBe(false);
     expect(normalized.selectedDiscoveryChannel).toBe('trending');
   });
 });
@@ -97,12 +123,17 @@ describe('useAppStore release source settings', () => {
   });
 
   it('keeps the starred release subscription source enabled by default', () => {
-    expect(useAppStore.getState().releaseSourceSettings.enabledSourceIds).toEqual(['starred-release-subscription']);
+    expect(useAppStore.getState().releaseSourceSettings.enabledSourceIds).toEqual([
+      'starred-release-subscription',
+    ]);
   });
 
   it('dedupes custom release repositories by full name', () => {
     const first = createCustomReleaseRepository('owner/repo', CUSTOM_RELEASE_SOURCE_ID)!;
-    const duplicate = createCustomReleaseRepository('https://github.com/OWNER/repo', CUSTOM_RELEASE_SOURCE_ID)!;
+    const duplicate = createCustomReleaseRepository(
+      'https://github.com/OWNER/repo',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
 
     useAppStore.getState().addReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, first);
     useAppStore.getState().addReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, duplicate);
@@ -156,7 +187,7 @@ describe('useAppStore release add/upsert actions', () => {
   it('addReleases only appends new ids', () => {
     useAppStore.getState().addReleases([makeRelease(1), makeRelease(2)]);
     useAppStore.getState().addReleases([makeRelease(2), makeRelease(3)]);
-    expect(useAppStore.getState().releases.map(r => r.id)).toEqual([1, 2, 3]);
+    expect(useAppStore.getState().releases.map((r) => r.id)).toEqual([1, 2, 3]);
   });
 
   it('upsertReleases updates assets/metadata and resets read state', () => {
@@ -180,9 +211,11 @@ describe('useAppStore release add/upsert actions', () => {
     useAppStore.getState().addReleases([makeRelease(1), makeRelease(2)]);
     useAppStore.getState().markReleaseAsRead(2);
 
-    useAppStore.getState().upsertReleases([makeRelease(1, {
-      assets: [{ ...makeRelease(1).assets[0], size: 8888 }],
-    })]);
+    useAppStore.getState().upsertReleases([
+      makeRelease(1, {
+        assets: [{ ...makeRelease(1).assets[0], size: 8888 }],
+      }),
+    ]);
 
     expect(useAppStore.getState().readReleases.has(1)).toBe(false);
     expect(useAppStore.getState().readReleases.has(2)).toBe(true);
@@ -191,7 +224,7 @@ describe('useAppStore release add/upsert actions', () => {
   it('upsertReleases ignores ids not present in store', () => {
     useAppStore.getState().addReleases([makeRelease(1)]);
     useAppStore.getState().upsertReleases([makeRelease(99)]);
-    expect(useAppStore.getState().releases.map(r => r.id)).toEqual([1]);
+    expect(useAppStore.getState().releases.map((r) => r.id)).toEqual([1]);
   });
 
   it('regression: asset update resets read state and gates the "Assets updated" indicator until marked read', () => {
@@ -199,10 +232,12 @@ describe('useAppStore release add/upsert actions', () => {
     const assetAtPublish = { ...makeRelease(1).assets[0], updated_at: publishedAt };
 
     // 初始：已同步的 release，用户已标记为已读
-    useAppStore.getState().addReleases([makeRelease(1, {
-      published_at: publishedAt,
-      assets: [assetAtPublish],
-    })]);
+    useAppStore.getState().addReleases([
+      makeRelease(1, {
+        published_at: publishedAt,
+        assets: [assetAtPublish],
+      }),
+    ]);
     useAppStore.getState().markReleaseAsRead(1);
     const isUnread = () => !useAppStore.getState().readReleases.has(1);
 
@@ -220,12 +255,15 @@ describe('useAppStore release add/upsert actions', () => {
     });
 
     // 复用 handleRefresh 的共享筛选逻辑（findReleasesWithChangedAssets），不依赖已读状态
-    const updatedReleases = findReleasesWithChangedAssets([latest], useAppStore.getState().releases);
+    const updatedReleases = findReleasesWithChangedAssets(
+      [latest],
+      useAppStore.getState().releases,
+    );
     expect(updatedReleases).toHaveLength(1);
     useAppStore.getState().upsertReleases(updatedReleases);
 
     // 资产更新后：无论之前是否已读，都重置为未读并展示"资产已更新"
-    const merged = useAppStore.getState().releases.find(r => r.id === 1)!;
+    const merged = useAppStore.getState().releases.find((r) => r.id === 1)!;
     expect(merged.is_read).toBe(false);
     expect(merged.updated_asset_ids).toEqual([101, 999]);
     expect(isUnread()).toBe(true);
@@ -234,7 +272,7 @@ describe('useAppStore release add/upsert actions', () => {
     // 用户再次点击该条 release → 已读，"资产已更新"随 updated_asset_ids 清空而消失
     useAppStore.getState().markReleaseAsRead(1);
     expect(isUnread()).toBe(false);
-    const afterRead = useAppStore.getState().releases.find(r => r.id === 1)!;
+    const afterRead = useAppStore.getState().releases.find((r) => r.id === 1)!;
     expect(afterRead.updated_asset_ids).toEqual([]);
     expect(shouldShowAssetsUpdatedIndicator(afterRead)).toBe(false);
   });
@@ -243,12 +281,14 @@ describe('useAppStore release add/upsert actions', () => {
     // GitHub 上资产几乎都在 Release 创建后上传（updated_at > published_at 常态），
     // 只有"相对上次拉取发生了变化"（updated_asset_ids 非空）才允许展示标识。
     const publishedAt = '2026-01-01T00:00:00.000Z';
-    useAppStore.getState().addReleases([makeRelease(1, {
-      published_at: publishedAt,
-      assets: [{ ...makeRelease(1).assets[0], updated_at: '2026-01-02T00:00:00.000Z' }],
-    })]);
+    useAppStore.getState().addReleases([
+      makeRelease(1, {
+        published_at: publishedAt,
+        assets: [{ ...makeRelease(1).assets[0], updated_at: '2026-01-02T00:00:00.000Z' }],
+      }),
+    ]);
 
-    const fresh = useAppStore.getState().releases.find(r => r.id === 1)!;
+    const fresh = useAppStore.getState().releases.find((r) => r.id === 1)!;
     expect(fresh.updated_asset_ids).toBeUndefined();
     expect(shouldShowAssetsUpdatedIndicator(fresh)).toBe(false);
   });
@@ -265,15 +305,17 @@ describe('useAppStore release asset read actions', () => {
   });
 
   it('markAssetAsRead removes only the clicked asset id from updated_asset_ids', () => {
-    useAppStore.getState().addReleases([
-      makeRelease(1, { updated_asset_ids: [101, 202, 303] }),
-      makeRelease(2, { updated_asset_ids: [404] }),
-    ]);
+    useAppStore
+      .getState()
+      .addReleases([
+        makeRelease(1, { updated_asset_ids: [101, 202, 303] }),
+        makeRelease(2, { updated_asset_ids: [404] }),
+      ]);
 
     useAppStore.getState().markAssetAsRead(202);
 
-    const first = useAppStore.getState().releases.find(r => r.id === 1)!;
-    const second = useAppStore.getState().releases.find(r => r.id === 2)!;
+    const first = useAppStore.getState().releases.find((r) => r.id === 1)!;
+    const second = useAppStore.getState().releases.find((r) => r.id === 2)!;
     expect(first.updated_asset_ids).toEqual([101, 303]);
     expect(second.updated_asset_ids).toEqual([404]);
   });
@@ -293,10 +335,12 @@ describe('useAppStore release asset read actions', () => {
   });
 
   it('markReleaseAsRead clears updated_asset_ids only on the clicked release', () => {
-    useAppStore.getState().addReleases([
-      makeRelease(1, { updated_asset_ids: [101] }),
-      makeRelease(2, { updated_asset_ids: [202] }),
-    ]);
+    useAppStore
+      .getState()
+      .addReleases([
+        makeRelease(1, { updated_asset_ids: [101] }),
+        makeRelease(2, { updated_asset_ids: [202] }),
+      ]);
 
     useAppStore.getState().markReleaseAsRead(1);
 
@@ -305,10 +349,12 @@ describe('useAppStore release asset read actions', () => {
   });
 
   it('markAllReleasesAsRead clears updated_asset_ids and sets is_read across releases', () => {
-    useAppStore.getState().addReleases([
-      makeRelease(1, { updated_asset_ids: [101, 202] }),
-      makeRelease(2, { updated_asset_ids: [404] }),
-    ]);
+    useAppStore
+      .getState()
+      .addReleases([
+        makeRelease(1, { updated_asset_ids: [101, 202] }),
+        makeRelease(2, { updated_asset_ids: [404] }),
+      ]);
 
     useAppStore.getState().markAllReleasesAsRead();
 
@@ -341,23 +387,26 @@ describe('useAppStore vector search config normalization', () => {
   };
 
   it('preserves full vectorSearchConfig during persisted-state hydration', () => {
-    const normalized = normalizePersistedState({
-      embeddingConfigs: [embeddingConfig],
-      activeEmbeddingConfig: embeddingConfig.id,
-      vectorSearchConfig: {
-        enabled: true,
-        workerUrl: 'https://worker.example.com',
-        authToken: 'worker-token',
-        embeddingConfigId: embeddingConfig.id,
-        indexMode: 'description',
-        readmeMaxChars: 4096,
-        searchThreshold: 0,
-        searchTopK: 12,
-        enableHyDE: false,
-        enableReranking: false,
-        embeddingFormatVersion: 2,
+    const normalized = normalizePersistedState(
+      {
+        embeddingConfigs: [embeddingConfig],
+        activeEmbeddingConfig: embeddingConfig.id,
+        vectorSearchConfig: {
+          enabled: true,
+          workerUrl: 'https://worker.example.com',
+          authToken: 'worker-token',
+          embeddingConfigId: embeddingConfig.id,
+          indexMode: 'description',
+          readmeMaxChars: 4096,
+          searchThreshold: 0,
+          searchTopK: 12,
+          enableHyDE: false,
+          enableReranking: false,
+          embeddingFormatVersion: 2,
+        },
       },
-    }, useAppStore.getState());
+      useAppStore.getState(),
+    );
 
     expect(normalized.vectorSearchConfig).toEqual({
       enabled: true,
@@ -377,17 +426,20 @@ describe('useAppStore vector search config normalization', () => {
   });
 
   it('defaults missing vectorSearchConfig fields for old persisted state', () => {
-    const normalized = normalizePersistedState({
-      embeddingConfigs: [embeddingConfig],
-      vectorSearchConfig: {
-        enabled: true,
-        workerUrl: 'https://worker.example.com',
-        authToken: 'worker-token',
-        embeddingConfigId: embeddingConfig.id,
-        indexMode: 'readme',
-        readmeMaxChars: 6000,
+    const normalized = normalizePersistedState(
+      {
+        embeddingConfigs: [embeddingConfig],
+        vectorSearchConfig: {
+          enabled: true,
+          workerUrl: 'https://worker.example.com',
+          authToken: 'worker-token',
+          embeddingConfigId: embeddingConfig.id,
+          indexMode: 'readme',
+          readmeMaxChars: 6000,
+        },
       },
-    }, useAppStore.getState());
+      useAppStore.getState(),
+    );
 
     expect(normalized.vectorSearchConfig).toMatchObject({
       enabled: true,
@@ -407,7 +459,7 @@ describe('useAppStore vector search config normalization', () => {
   it('uses the latest format version for a fresh/reset config so new users are not forced into a full reindex', () => {
     const normalized = normalizePersistedState(
       { embeddingConfigs: [embeddingConfig] },
-      useAppStore.getState()
+      useAppStore.getState(),
     );
 
     expect(normalized.vectorSearchConfig?.embeddingFormatVersion).toBe(EMBEDDING_FORMAT_VERSION);
@@ -437,7 +489,9 @@ describe('useAppStore vector search config normalization', () => {
   it('does not downgrade embeddingFormatVersion from stale runtime config updates', () => {
     useAppStore.getState().setVectorSearchConfig({ embeddingFormatVersion: 1 });
 
-    expect(useAppStore.getState().vectorSearchConfig.embeddingFormatVersion).toBe(EMBEDDING_FORMAT_VERSION);
+    expect(useAppStore.getState().vectorSearchConfig.embeddingFormatVersion).toBe(
+      EMBEDDING_FORMAT_VERSION,
+    );
   });
 
   it('merges ordinary stale backend fields while preserving current embeddingFormatVersion', () => {
@@ -459,9 +513,13 @@ describe('useAppStore vector search config normalization', () => {
       vectorSearchConfig: { ...baseVectorSearchConfig, embeddingFormatVersion: 1 },
     });
 
-    useAppStore.getState().setVectorSearchConfig({ embeddingFormatVersion: EMBEDDING_FORMAT_VERSION });
+    useAppStore
+      .getState()
+      .setVectorSearchConfig({ embeddingFormatVersion: EMBEDDING_FORMAT_VERSION });
 
-    expect(useAppStore.getState().vectorSearchConfig.embeddingFormatVersion).toBe(EMBEDDING_FORMAT_VERSION);
+    expect(useAppStore.getState().vectorSearchConfig.embeddingFormatVersion).toBe(
+      EMBEDDING_FORMAT_VERSION,
+    );
   });
 
   it('ignores invalid runtime embeddingFormatVersion updates', () => {
@@ -469,12 +527,16 @@ describe('useAppStore vector search config normalization', () => {
       embeddingFormatVersion: EMBEDDING_FORMAT_VERSION + 1,
     });
 
-    expect(useAppStore.getState().vectorSearchConfig.embeddingFormatVersion).toBe(EMBEDDING_FORMAT_VERSION);
+    expect(useAppStore.getState().vectorSearchConfig.embeddingFormatVersion).toBe(
+      EMBEDDING_FORMAT_VERSION,
+    );
   });
 
   it('keeps incremental indexing scoped to newly analyzed repos after a stale backend config sync', async () => {
     useAppStore.getState().setVectorSearchConfig({ embeddingFormatVersion: 1 });
-    expect(useAppStore.getState().vectorSearchConfig.embeddingFormatVersion).toBe(EMBEDDING_FORMAT_VERSION);
+    expect(useAppStore.getState().vectorSearchConfig.embeddingFormatVersion).toBe(
+      EMBEDDING_FORMAT_VERSION,
+    );
 
     const indexedIds: number[] = [];
     const client = {
@@ -484,33 +546,50 @@ describe('useAppStore vector search config normalization', () => {
       upsert: vi.fn(async (vectors: Array<{ id: string }>) => ({ upserted: vectors.length })),
     } as unknown as Parameters<typeof indexAllRepos>[2];
 
-    const result = await indexAllRepos([
-      createRepository(1, { analyzed_at: '2026-01-04T00:00:00.000Z', vector_indexed_at: '2026-01-05T00:00:00.000Z' }),
-      createRepository(2, { analyzed_at: '2026-01-04T00:00:00.000Z', vector_indexed_at: '2026-01-05T00:00:00.000Z' }),
-      createRepository(3, { analyzed_at: '2026-01-06T00:00:00.000Z', vector_indexed_at: undefined }),
-      createRepository(4, { analyzed_at: undefined, vector_indexed_at: undefined }),
-    ], client, vectorService, {
-      incremental: true,
-      formatVersion: useAppStore.getState().vectorSearchConfig.embeddingFormatVersion,
-      currentFormatVersion: EMBEDDING_FORMAT_VERSION,
-      indexMode: 'description',
-      onRepoIndexed: (repoId) => indexedIds.push(repoId),
-    });
+    const result = await indexAllRepos(
+      [
+        createRepository(1, {
+          analyzed_at: '2026-01-04T00:00:00.000Z',
+          vector_indexed_at: '2026-01-05T00:00:00.000Z',
+        }),
+        createRepository(2, {
+          analyzed_at: '2026-01-04T00:00:00.000Z',
+          vector_indexed_at: '2026-01-05T00:00:00.000Z',
+        }),
+        createRepository(3, {
+          analyzed_at: '2026-01-06T00:00:00.000Z',
+          vector_indexed_at: undefined,
+        }),
+        createRepository(4, { analyzed_at: undefined, vector_indexed_at: undefined }),
+      ],
+      client,
+      vectorService,
+      {
+        incremental: true,
+        formatVersion: useAppStore.getState().vectorSearchConfig.embeddingFormatVersion,
+        currentFormatVersion: EMBEDDING_FORMAT_VERSION,
+        indexMode: 'description',
+        onRepoIndexed: (repoId) => indexedIds.push(repoId),
+      },
+    );
 
     expect(indexedIds).toEqual([3]);
     expect(result.indexedRepoIds).toEqual([3]);
   });
 
   it('sanitizes corrupt persisted vector search status before hydration', () => {
-    const normalized = normalizePersistedState({
-      vectorSearchStatus: {
-        connected: 'yes',
-        vectorCount: -1,
-        dimensions: Number.NaN,
-        lastSyncAt: 123,
-        error: { message: 'invalid' },
-      } as unknown as VectorSearchStatus,
-    }, useAppStore.getState());
+    const normalized = normalizePersistedState(
+      {
+        vectorSearchStatus: {
+          connected: 'yes',
+          vectorCount: -1,
+          dimensions: Number.NaN,
+          lastSyncAt: 123,
+          error: { message: 'invalid' },
+        } as unknown as VectorSearchStatus,
+      },
+      useAppStore.getState(),
+    );
 
     expect(normalized.vectorSearchStatus).toEqual({
       connected: false,
@@ -520,14 +599,17 @@ describe('useAppStore vector search config normalization', () => {
   });
 
   it('omits invalid persisted vector search status timestamps during hydration', () => {
-    const normalized = normalizePersistedState({
-      vectorSearchStatus: {
-        connected: true,
-        vectorCount: 42,
-        dimensions: 1536,
-        lastSyncAt: 'not-a-date',
+    const normalized = normalizePersistedState(
+      {
+        vectorSearchStatus: {
+          connected: true,
+          vectorCount: 42,
+          dimensions: 1536,
+          lastSyncAt: 'not-a-date',
+        },
       },
-    }, useAppStore.getState());
+      useAppStore.getState(),
+    );
 
     expect(normalized.vectorSearchStatus).toEqual({
       connected: true,
@@ -537,15 +619,18 @@ describe('useAppStore vector search config normalization', () => {
   });
 
   it('preserves valid persisted vector search status during hydration', () => {
-    const normalized = normalizePersistedState({
-      vectorSearchStatus: {
-        connected: true,
-        vectorCount: 42,
-        dimensions: 1536,
-        lastSyncAt: '2026-08-15T00:00:00.000Z',
-        error: 'stale error',
+    const normalized = normalizePersistedState(
+      {
+        vectorSearchStatus: {
+          connected: true,
+          vectorCount: 42,
+          dimensions: 1536,
+          lastSyncAt: '2026-08-15T00:00:00.000Z',
+          error: 'stale error',
+        },
       },
-    }, useAppStore.getState());
+      useAppStore.getState(),
+    );
 
     expect(normalized.vectorSearchStatus).toEqual({
       connected: true,
@@ -650,7 +735,9 @@ describe('useAppStore repository performance guards', () => {
   it('resets searchResults to the full list when no search filter is active', () => {
     // Reset searchFilters to defaults before the test; the license-only test above
     // may have left licenses set, which would keep hasActiveSearchFilters true.
-    useAppStore.setState({ searchFilters: { ...useAppStore.getState().searchFilters, licenses: [] } });
+    useAppStore.setState({
+      searchFilters: { ...useAppStore.getState().searchFilters, licenses: [] },
+    });
     const repo = createRepository(1);
     useAppStore.setState({
       repositories: [repo],
@@ -672,7 +759,9 @@ describe('useAppStore repository performance guards', () => {
 
     useAppStore.getState().addRepository(batchStarred);
 
-    const added = useAppStore.getState().repositories.find(r => r.full_name === 'owner/from-links');
+    const added = useAppStore
+      .getState()
+      .repositories.find((r) => r.full_name === 'owner/from-links');
     expect(added?.id).toBe(765_432_1);
   });
 
@@ -687,10 +776,12 @@ describe('useAppStore repository performance guards', () => {
     });
     useAppStore.setState({ repositories: [existing], searchResults: [] });
 
-    useAppStore.getState().addRepository(createRepository(1, {
-      full_name: 'owner/new',
-      description: '改名后的描述',
-    }));
+    useAppStore.getState().addRepository(
+      createRepository(1, {
+        full_name: 'owner/new',
+        description: '改名后的描述',
+      }),
+    );
 
     const repositories = useAppStore.getState().repositories;
     expect(repositories).toHaveLength(1);
@@ -719,10 +810,12 @@ describe('useAppStore repository performance guards', () => {
     useAppStore.setState({ repositories: [analyzed], searchResults: [] });
 
     // 同一 full_name，但 id 不同、且不带任何 AI 字段
-    useAppStore.getState().addRepository(createRepository(999, {
-      full_name: analyzed.full_name,
-      description: '来自 GitHub 的新描述',
-    }));
+    useAppStore.getState().addRepository(
+      createRepository(999, {
+        full_name: analyzed.full_name,
+        description: '来自 GitHub 的新描述',
+      }),
+    );
 
     expect(useAppStore.getState().repositories).toHaveLength(1);
     expect(useAppStore.getState().repositories[0]).toMatchObject({
@@ -742,10 +835,12 @@ describe('useAppStore repository performance guards', () => {
     const analyzed = createRepository(555, { ai_summary: 'AI 摘要', ai_tags: ['ai-tag'] });
     useAppStore.setState({ repositories: [analyzed], searchResults: [] });
 
-    useAppStore.getState().addRepository(createRepository(555, {
-      full_name: analyzed.full_name,
-      description: '来自 GitHub 的新描述',
-    }));
+    useAppStore.getState().addRepository(
+      createRepository(555, {
+        full_name: analyzed.full_name,
+        description: '来自 GitHub 的新描述',
+      }),
+    );
 
     expect(useAppStore.getState().repositories[0]).toMatchObject({
       id: 555,
@@ -768,10 +863,12 @@ describe('useAppStore repository performance guards', () => {
     });
     useAppStore.setState({ repositories: [old], searchResults: [] });
 
-    useAppStore.getState().addRepository(createRepository(999, {
-      full_name: old.full_name,
-      description: '一个完全不同的新项目',
-    }));
+    useAppStore.getState().addRepository(
+      createRepository(999, {
+        full_name: old.full_name,
+        description: '一个完全不同的新项目',
+      }),
+    );
 
     const repositories = useAppStore.getState().repositories;
     // 旧记录原样保留，新仓库作为独立记录加入
@@ -782,7 +879,7 @@ describe('useAppStore repository performance guards', () => {
       custom_category: '内部工具',
       category_locked: true,
     });
-    const added = repositories.find(r => r.id === 999);
+    const added = repositories.find((r) => r.id === 999);
     expect(added).toBeDefined();
     expect(added).toMatchObject({
       id: 999,
@@ -806,16 +903,18 @@ describe('useAppStore repository performance guards', () => {
     });
     useAppStore.setState({ repositories: [old, current], searchResults: [] });
 
-    useAppStore.getState().addRepository(createRepository(999, {
-      full_name: 'owner/old',
-      description: '刷新后的描述',
-    }));
+    useAppStore.getState().addRepository(
+      createRepository(999, {
+        full_name: 'owner/old',
+        description: '刷新后的描述',
+      }),
+    );
 
     const repositories = useAppStore.getState().repositories;
     // 不得出现重复 id
-    expect(repositories.map(r => r.id)).toEqual([5, 999]);
+    expect(repositories.map((r) => r.id)).toEqual([5, 999]);
     // id 999 的记录被就地更新，且保留其 AI 分析
-    const updated = repositories.find(r => r.id === 999)!;
+    const updated = repositories.find((r) => r.id === 999)!;
     expect(updated.description).toBe('刷新后的描述');
     expect(updated.ai_summary).toBe('新仓库的分析结果');
     expect(updated.ai_tags).toEqual(['新标签']);
@@ -829,10 +928,12 @@ describe('useAppStore repository performance guards', () => {
     });
     useAppStore.setState({ repositories: [legacy], searchResults: [] });
 
-    useAppStore.getState().addRepository(createRepository(42, {
-      full_name: 'owner/legacy',
-      description: '来自 GitHub 的描述',
-    }));
+    useAppStore.getState().addRepository(
+      createRepository(42, {
+        full_name: 'owner/legacy',
+        description: '来自 GitHub 的描述',
+      }),
+    );
 
     const repositories = useAppStore.getState().repositories;
     expect(repositories).toHaveLength(1);
@@ -848,13 +949,15 @@ describe('useAppStore repository performance guards', () => {
     const old = createRepository(5, { full_name: 'owner/old' });
     useAppStore.setState({ repositories: [old], searchResults: [] });
 
-    useAppStore.getState().addRepository(createRepository(999, {
-      full_name: 'owner/old',
-      description: '新项目',
-    }));
+    useAppStore.getState().addRepository(
+      createRepository(999, {
+        full_name: 'owner/old',
+        description: '新项目',
+      }),
+    );
 
     // 用户对新仓库做 AI 分析
-    const analyzed = useAppStore.getState().repositories.find(r => r.id === 999)!;
+    const analyzed = useAppStore.getState().repositories.find((r) => r.id === 999)!;
     useAppStore.getState().updateRepository({
       ...analyzed,
       ai_summary: '新仓库的分析结果',
@@ -863,11 +966,11 @@ describe('useAppStore repository performance guards', () => {
 
     // 同步时 GitHub 返回真实 id 999 ⇒ 必须按 id 命中，分析结果得以保留
     const storeRepos = useAppStore.getState().repositories;
-    const matched = storeRepos.find(r => r.id === 999);
+    const matched = storeRepos.find((r) => r.id === 999);
     expect(matched?.ai_summary).toBe('新仓库的分析结果');
     expect(matched?.ai_tags).toEqual(['新标签']);
     // 旧仓库的记录未被污染
-    expect(storeRepos.find(r => r.id === 5)?.ai_summary).toBeUndefined();
+    expect(storeRepos.find((r) => r.id === 5)?.ai_summary).toBeUndefined();
   });
 
   it('preserves an active search result set when addRepository runs (Issue #304)', () => {
@@ -896,7 +999,13 @@ describe('useAppStore repository performance guards', () => {
 
 describe('useAppStore auth localStorage mirror (Issue #259)', () => {
   const AUTH_MIRROR_KEY = 'github-stars-manager-auth';
-  const user = { id: 1, login: 'test-user', name: 'Test', avatar_url: 'https://x/a.png', email: null };
+  const user = {
+    id: 1,
+    login: 'test-user',
+    name: 'Test',
+    avatar_url: 'https://x/a.png',
+    email: null,
+  };
 
   beforeEach(() => {
     window.localStorage?.removeItem?.(AUTH_MIRROR_KEY);
@@ -931,7 +1040,7 @@ describe('useAppStore auth localStorage mirror (Issue #259)', () => {
     // persisted snapshot has empty auth while the mirror holds the real values.
     window.localStorage.setItem(
       AUTH_MIRROR_KEY,
-      JSON.stringify({ user, githubToken: 'ghp_restored', backendApiSecret: null })
+      JSON.stringify({ user, githubToken: 'ghp_restored', backendApiSecret: null }),
     );
 
     const normalized = normalizePersistedState({}, useAppStore.getState());
@@ -943,13 +1052,19 @@ describe('useAppStore auth localStorage mirror (Issue #259)', () => {
   it('prefers persisted credentials over the mirror when both exist', () => {
     window.localStorage.setItem(
       AUTH_MIRROR_KEY,
-      JSON.stringify({ user, githubToken: 'ghp_mirror', backendApiSecret: null })
+      JSON.stringify({ user, githubToken: 'ghp_mirror', backendApiSecret: null }),
     );
-    const otherUser = { id: 2, login: 'other', name: 'Other', avatar_url: 'https://x/b.png', email: null };
+    const otherUser = {
+      id: 2,
+      login: 'other',
+      name: 'Other',
+      avatar_url: 'https://x/b.png',
+      email: null,
+    };
 
     const normalized = normalizePersistedState(
       { user: otherUser, githubToken: 'ghp_persisted' },
-      useAppStore.getState()
+      useAppStore.getState(),
     );
     expect(normalized.user).toEqual(otherUser);
     expect(normalized.githubToken).toBe('ghp_persisted');
@@ -957,7 +1072,13 @@ describe('useAppStore auth localStorage mirror (Issue #259)', () => {
 });
 
 describe('useAppStore logout and per-account workspaces', () => {
-  const userA = { id: 1, login: 'alice', name: 'Alice', avatar_url: 'https://x/a.png', email: null };
+  const userA = {
+    id: 1,
+    login: 'alice',
+    name: 'Alice',
+    avatar_url: 'https://x/a.png',
+    email: null,
+  };
   const userB = { id: 2, login: 'bob', name: 'Bob', avatar_url: 'https://x/b.png', email: null };
 
   beforeEach(() => {
@@ -1069,7 +1190,10 @@ describe('useAppStore repository view mode', () => {
   });
 
   it('restores the persisted list preference', () => {
-    const normalized = normalizePersistedState({ repositoryViewMode: 'list' }, useAppStore.getState());
+    const normalized = normalizePersistedState(
+      { repositoryViewMode: 'list' },
+      useAppStore.getState(),
+    );
 
     expect(normalized.repositoryViewMode).toBe('list');
   });
@@ -1178,25 +1302,29 @@ describe('useAppStore update-check preferences', () => {
 });
 
 type PersistenceOptions = {
-  partialize: (state: typeof useAppStore extends never ? never : ReturnType<typeof useAppStore.getState>) => PersistedSnapshot;
-  migrate: (snapshot: PersistedSnapshot, version: number) => PersistedSnapshot | Promise<PersistedSnapshot>;
+  partialize: (
+    state: typeof useAppStore extends never ? never : ReturnType<typeof useAppStore.getState>,
+  ) => PersistedSnapshot;
+  migrate: (
+    snapshot: PersistedSnapshot,
+    version: number,
+  ) => PersistedSnapshot | Promise<PersistedSnapshot>;
   merge: (
     snapshot: PersistedSnapshot,
     currentState: ReturnType<typeof useAppStore.getState>,
   ) => ReturnType<typeof useAppStore.getState>;
 };
 
-const persistenceOptions = (): PersistenceOptions => (
-  useAppStore.persist.getOptions() as unknown as PersistenceOptions
-);
+const persistenceOptions = (): PersistenceOptions =>
+  useAppStore.persist.getOptions() as unknown as PersistenceOptions;
 
-const migrateSnapshot = async (snapshot: PersistedSnapshot): Promise<PersistedSnapshot> => (
-  await persistenceOptions().migrate(snapshot, 0)
-);
+const migrateSnapshot = async (snapshot: PersistedSnapshot): Promise<PersistedSnapshot> =>
+  await persistenceOptions().migrate(snapshot, 0);
 
-const partializeState = (overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}): PersistedSnapshot => (
-  persistenceOptions().partialize({ ...useAppStore.getState(), ...overrides })
-);
+const partializeState = (
+  overrides: Partial<ReturnType<typeof useAppStore.getState>> = {},
+): PersistedSnapshot =>
+  persistenceOptions().partialize({ ...useAppStore.getState(), ...overrides });
 
 const backendSecretMirror = (secret: string | null): void => {
   window.localStorage.setItem(
@@ -1212,21 +1340,32 @@ describe('useAppStore persisted-state historical fixtures', () => {
   });
 
   it('migrates the historical __EMPTY__ description marker to an explicit empty description', async () => {
-    const migrated = await migrateSnapshot(buildPersistedSnapshot({
-      repositories: [createRepository(1, { custom_description: '__EMPTY__' })],
-    }));
+    const migrated = await migrateSnapshot(
+      buildPersistedSnapshot({
+        repositories: [createRepository(1, { custom_description: '__EMPTY__' })],
+      }),
+    );
 
     expect((migrated.repositories as Repository[])[0].custom_description).toBe('');
   });
 
   it('backfills release-sync metadata from the latest persisted release for legacy repositories', () => {
-    const normalized = normalizePersistedState(buildPersistedSnapshot({
-      repositories: [createRepository(1)],
-      releases: [
-        makeRelease(11, { repository: { id: 1, full_name: 'owner/repo-1', name: 'repo-1' }, published_at: '2026-01-03T00:00:00.000Z' }),
-        makeRelease(12, { repository: { id: 1, full_name: 'owner/repo-1', name: 'repo-1' }, published_at: '2026-02-04T00:00:00.000Z' }),
-      ],
-    }), useAppStore.getInitialState());
+    const normalized = normalizePersistedState(
+      buildPersistedSnapshot({
+        repositories: [createRepository(1)],
+        releases: [
+          makeRelease(11, {
+            repository: { id: 1, full_name: 'owner/repo-1', name: 'repo-1' },
+            published_at: '2026-01-03T00:00:00.000Z',
+          }),
+          makeRelease(12, {
+            repository: { id: 1, full_name: 'owner/repo-1', name: 'repo-1' },
+            published_at: '2026-02-04T00:00:00.000Z',
+          }),
+        ],
+      }),
+      useAppStore.getInitialState(),
+    );
 
     expect(normalized.repositories?.[0]).toMatchObject({
       has_fetched_releases: true,
@@ -1263,9 +1402,11 @@ describe('useAppStore persisted-state historical fixtures', () => {
   });
 
   it('preserves a historical MCP token while filling host and port defaults during migration and hydration', async () => {
-    const migrated = await migrateSnapshot(buildPersistedSnapshot({
-      mcpConfig: { enabled: true, token: 'mcp-historical-token' },
-    }));
+    const migrated = await migrateSnapshot(
+      buildPersistedSnapshot({
+        mcpConfig: { enabled: true, token: 'mcp-historical-token' },
+      }),
+    );
     const normalized = normalizePersistedState(migrated, useAppStore.getInitialState());
 
     expect(normalized.mcpConfig).toEqual({
@@ -1276,15 +1417,19 @@ describe('useAppStore persisted-state historical fixtures', () => {
   });
 
   it('maps legacy daily-dev channels into the most-dev schema and restores the trending channel', async () => {
-    const migrated = await migrateSnapshot(buildPersistedSnapshot({
-      subscriptionChannels: [{ id: 'daily-dev', name: 'Daily developers', enabled: false }],
-    }));
+    const migrated = await migrateSnapshot(
+      buildPersistedSnapshot({
+        subscriptionChannels: [{ id: 'daily-dev', name: 'Daily developers', enabled: false }],
+      }),
+    );
     const channels = migrated.subscriptionChannels as Array<Record<string, unknown>>;
 
-    expect(channels).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'most-dev', nameEn: 'Top Developers', enabled: false }),
-      expect.objectContaining({ id: 'trending', nameEn: 'Trending', enabled: true }),
-    ]));
+    expect(channels).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'most-dev', nameEn: 'Top Developers', enabled: false }),
+        expect.objectContaining({ id: 'trending', nameEn: 'Trending', enabled: true }),
+      ]),
+    );
   });
 
   it('fills the header menu contract for snapshots written before the header configuration existed', async () => {
@@ -1360,20 +1505,28 @@ describe('useAppStore backend API secret three-store contract', () => {
     );
 
     expect(merged.backendApiSecret).toBe('idb-secret');
-    expect(JSON.parse(window.localStorage.getItem('github-stars-manager-auth') || '{}')).toMatchObject({
+    expect(
+      JSON.parse(window.localStorage.getItem('github-stars-manager-auth') || '{}'),
+    ).toMatchObject({
       backendApiSecret: 'idb-secret',
     });
   });
 
   it('uses the localStorage auth mirror when IndexedDB lacks the secret', () => {
     backendSecretMirror('mirror-secret');
-    const normalized = normalizePersistedState(buildPersistedSnapshot(), sessionState('session-secret'));
+    const normalized = normalizePersistedState(
+      buildPersistedSnapshot(),
+      sessionState('session-secret'),
+    );
 
     expect(normalized.backendApiSecret).toBe('mirror-secret');
   });
 
   it('falls back to the session secret when IndexedDB and the mirror are empty', () => {
-    const normalized = normalizePersistedState(buildPersistedSnapshot(), sessionState('session-secret'));
+    const normalized = normalizePersistedState(
+      buildPersistedSnapshot(),
+      sessionState('session-secret'),
+    );
 
     expect(normalized.backendApiSecret).toBe('session-secret');
   });
@@ -1396,7 +1549,9 @@ describe('useAppStore backend API secret three-store contract', () => {
     );
 
     expect(merged.backendApiSecret).toBeNull();
-    expect(JSON.parse(window.localStorage.getItem('github-stars-manager-auth') || '{}')).toMatchObject({
+    expect(
+      JSON.parse(window.localStorage.getItem('github-stars-manager-auth') || '{}'),
+    ).toMatchObject({
       backendApiSecret: null,
     });
   });
@@ -1405,9 +1560,23 @@ describe('useAppStore backend API secret three-store contract', () => {
 describe('useAppStore persistence contracts', () => {
   it('does not serialize discovery runtime repositories while retaining proxy credentials and the RPC secret', () => {
     const persisted = partializeState({
-      discoveryRepos: buildTransientDiscoverySnapshot().discoveryRepos as ReturnType<typeof useAppStore.getState>['discoveryRepos'],
-      proxyConfig: { enabled: true, type: 'http', host: 'proxy.example.com', port: 7890, username: 'user', password: 'proxy-password' },
-      rpcDownloadConfig: { enabled: true, host: 'rpc.example.com', port: 6800, secret: 'rpc-secret' },
+      discoveryRepos: buildTransientDiscoverySnapshot().discoveryRepos as ReturnType<
+        typeof useAppStore.getState
+      >['discoveryRepos'],
+      proxyConfig: {
+        enabled: true,
+        type: 'http',
+        host: 'proxy.example.com',
+        port: 7890,
+        username: 'user',
+        password: 'proxy-password',
+      },
+      rpcDownloadConfig: {
+        enabled: true,
+        host: 'rpc.example.com',
+        port: 6800,
+        secret: 'rpc-secret',
+      },
       routeMode: 'browser',
     });
 
@@ -1444,16 +1613,19 @@ describe('useAppStore persistence contracts', () => {
   });
 
   it('restores the full proxy credential set after hydration', () => {
-    const normalized = normalizePersistedState(buildPersistedSnapshot({
-      proxyConfig: {
-        enabled: true,
-        type: 'socks5',
-        host: 'proxy.example.com',
-        port: 1080,
-        username: 'user',
-        password: 'proxy-password',
-      },
-    }), useAppStore.getInitialState());
+    const normalized = normalizePersistedState(
+      buildPersistedSnapshot({
+        proxyConfig: {
+          enabled: true,
+          type: 'socks5',
+          host: 'proxy.example.com',
+          port: 1080,
+          username: 'user',
+          password: 'proxy-password',
+        },
+      }),
+      useAppStore.getInitialState(),
+    );
 
     expect(normalized.proxyConfig).toEqual({
       enabled: true,
@@ -1530,14 +1702,23 @@ describe('useAppStore batched timeline actions', () => {
       {
         sourceId: WATCH_CUSTOM_RELEASE_SOURCE_ID,
         fullName: 'owner/watch-a',
-        updates: { has_fetched_releases: true, last_release_fetch_time: '2026-08-20T00:00:00.000Z' },
+        updates: {
+          has_fetched_releases: true,
+          last_release_fetch_time: '2026-08-20T00:00:00.000Z',
+        },
       },
     ]);
     expect(notifications).toBe(1);
     expect(useAppStore.getState().releaseSourceSettings.customReleaseRepos).toHaveLength(1);
-    expect(useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].has_fetched_releases).toBeUndefined();
-    expect(useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[0].has_fetched_releases).toBe(true);
-    expect(useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[1].has_fetched_releases).toBeUndefined();
+    expect(
+      useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].has_fetched_releases,
+    ).toBeUndefined();
+    expect(
+      useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[0].has_fetched_releases,
+    ).toBe(true);
+    expect(
+      useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[1].has_fetched_releases,
+    ).toBeUndefined();
 
     // Updating both watch and custom in a single call emits 1 notification
     useAppStore.getState().updateReleaseSourceRepositories([
@@ -1549,13 +1730,22 @@ describe('useAppStore batched timeline actions', () => {
       {
         sourceId: CUSTOM_RELEASE_SOURCE_ID,
         fullName: 'owner/custom-a',
-        updates: { has_fetched_releases: true, last_release_fetch_time: '2026-08-21T00:00:00.000Z' },
+        updates: {
+          has_fetched_releases: true,
+          last_release_fetch_time: '2026-08-21T00:00:00.000Z',
+        },
       },
     ]);
     expect(notifications).toBe(2);
-    expect(useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[1].has_fetched_releases).toBe(true);
-    expect(useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].has_fetched_releases).toBe(true);
-    expect(useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].last_release_fetch_time).toBe('2026-08-21T00:00:00.000Z');
+    expect(
+      useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[1].has_fetched_releases,
+    ).toBe(true);
+    expect(
+      useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].has_fetched_releases,
+    ).toBe(true);
+    expect(
+      useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].last_release_fetch_time,
+    ).toBe('2026-08-21T00:00:00.000Z');
     unsubscribe();
   });
 
@@ -1585,20 +1775,24 @@ describe('useAppStore batched timeline actions', () => {
     useAppStore.getState().toggleReleaseSubscription(42);
     let state = useAppStore.getState();
     expect(state.releaseSubscriptions.has(42)).toBe(true);
-    expect(state.repositories.find(r => r.id === 42)?.subscribed_to_releases).toBe(true);
-    expect(state.searchResults.find(r => r.id === 42)?.subscribed_to_releases).toBe(true);
-    expect(state.similarView?.similarResults.find(r => r.id === 42)?.subscribed_to_releases).toBe(true);
-    expect(state.repositories.find(r => r.id === 43)?.subscribed_to_releases).toBe(false);
+    expect(state.repositories.find((r) => r.id === 42)?.subscribed_to_releases).toBe(true);
+    expect(state.searchResults.find((r) => r.id === 42)?.subscribed_to_releases).toBe(true);
+    expect(state.similarView?.similarResults.find((r) => r.id === 42)?.subscribed_to_releases).toBe(
+      true,
+    );
+    expect(state.repositories.find((r) => r.id === 43)?.subscribed_to_releases).toBe(false);
 
     // Unsubscribe clears watermarks
     useAppStore.getState().toggleReleaseSubscription(42);
     state = useAppStore.getState();
     expect(state.releaseSubscriptions.has(42)).toBe(false);
-    const unsubscribedRepo = state.repositories.find(r => r.id === 42);
+    const unsubscribedRepo = state.repositories.find((r) => r.id === 42);
     expect(unsubscribedRepo?.subscribed_to_releases).toBe(false);
     expect(unsubscribedRepo?.has_fetched_releases).toBe(false);
     expect(unsubscribedRepo?.last_release_fetch_time).toBeUndefined();
-    expect(state.searchResults.find(r => r.id === 42)?.has_fetched_releases).toBe(false);
-    expect(state.similarView?.similarResults.find(r => r.id === 42)?.has_fetched_releases).toBe(false);
+    expect(state.searchResults.find((r) => r.id === 42)?.has_fetched_releases).toBe(false);
+    expect(state.similarView?.similarResults.find((r) => r.id === 42)?.has_fetched_releases).toBe(
+      false,
+    );
   });
 });

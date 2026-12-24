@@ -5,7 +5,11 @@ import { cn } from '../../lib/utils';
 
 const Accordion = AccordionPrimitive.Root;
 
-const AccordionItem = ({ className, ref, ...props }: React.ComponentProps<typeof AccordionPrimitive.Item>) => (
+const AccordionItem = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AccordionPrimitive.Item>) => (
   <AccordionPrimitive.Item
     ref={ref}
     className={cn('border-b border-subtle last:border-b-0', className)}
@@ -14,7 +18,12 @@ const AccordionItem = ({ className, ref, ...props }: React.ComponentProps<typeof
 );
 AccordionItem.displayName = AccordionPrimitive.Item.displayName;
 
-const AccordionTrigger = ({ className, children, ref, ...props }: React.ComponentProps<typeof AccordionPrimitive.Trigger>) => (
+const AccordionTrigger = ({
+  className,
+  children,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AccordionPrimitive.Trigger>) => (
   <AccordionPrimitive.Header className="flex">
     <AccordionPrimitive.Trigger
       ref={ref}
@@ -25,13 +34,21 @@ const AccordionTrigger = ({ className, children, ref, ...props }: React.Componen
       {...props}
     >
       {children}
-      <ChevronDown className="size-4 shrink-0 text-tertiary transition-transform duration-200" aria-hidden="true" />
+      <ChevronDown
+        className="size-4 shrink-0 text-tertiary transition-transform duration-200"
+        aria-hidden="true"
+      />
     </AccordionPrimitive.Trigger>
   </AccordionPrimitive.Header>
 );
 AccordionTrigger.displayName = AccordionPrimitive.Trigger.displayName;
 
-const AccordionContent = ({ className, children, ref, ...props }: React.ComponentProps<typeof AccordionPrimitive.Content>) => (
+const AccordionContent = ({
+  className,
+  children,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AccordionPrimitive.Content>) => (
   <AccordionPrimitive.Content
     ref={ref}
     className="overflow-hidden text-label data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"
@@ -42,9 +59,4 @@ const AccordionContent = ({ className, children, ref, ...props }: React.Componen
 );
 AccordionContent.displayName = AccordionPrimitive.Content.displayName;
 
-export {
-  Accordion,
-  AccordionItem,
-  AccordionTrigger,
-  AccordionContent,
-};
+export { Accordion, AccordionItem, AccordionTrigger, AccordionContent };

@@ -153,10 +153,9 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
       .set('X-GSM-Profile', 'p_123')
       .expect(200);
     expect(bobRepos.body.total).toBe(2);
-    expect(bobRepos.body.repositories.map((r: { full_name: string }) => r.full_name).sort()).toEqual([
-      'bob/bob-repo-1',
-      'bob/bob-repo-2',
-    ]);
+    expect(
+      bobRepos.body.repositories.map((r: { full_name: string }) => r.full_name).sort(),
+    ).toEqual(['bob/bob-repo-1', 'bob/bob-repo-2']);
 
     // Default data.db is completely unaffected by p_123's isFullSync
     const aliceRepos = await request(app)
@@ -279,7 +278,9 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
 
     expect(Array.isArray(res.body.profiles)).toBe(true);
     const byId = new Map(
-      res.body.profiles.map((p: { id: string; login?: string; avatarUrl?: string; name?: string }) => [p.id, p])
+      res.body.profiles.map(
+        (p: { id: string; login?: string; avatarUrl?: string; name?: string }) => [p.id, p],
+      ),
     );
 
     expect(byId.get('p_123')).toEqual({
@@ -321,7 +322,9 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
       .get('/api/profiles')
       .set('Authorization', AUTH_HEADER)
       .expect(200);
-    expect(listRes.body.profiles.some((p: { id: string }) => p.id === 'p_empty_profile')).toBe(false);
+    expect(listRes.body.profiles.some((p: { id: string }) => p.id === 'p_empty_profile')).toBe(
+      false,
+    );
   });
 
   function withProfileDb<T>(profileId: string, fn: () => T): T {
@@ -339,7 +342,10 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
       const id = `p_lru_${i}`;
       withProfileDb(id, () => {
         const db = conn.getDb();
-        db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run('idx', String(i));
+        db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
+          'idx',
+          String(i),
+        );
       });
     }
 
@@ -347,7 +353,9 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
 
     // Evicted profile (p_lru_1) can still be transparently re-opened with its persisted data intact
     const value = withProfileDb('p_lru_1', () => {
-      const row = conn.getDb().prepare('SELECT value FROM settings WHERE key = ?').get('idx') as { value: string };
+      const row = conn.getDb().prepare('SELECT value FROM settings WHERE key = ?').get('idx') as {
+        value: string;
+      };
       return row.value;
     });
     expect(value).toBe('1');
@@ -442,10 +450,7 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
     expect(cfgRes.body.endpoints.sse).toBe('/mcp/sse?profile=p_123');
 
     // Default /mcp remains disabled (404)
-    await request(app)
-      .get('/mcp')
-      .set('Authorization', `Bearer ${cfgRes.body.token}`)
-      .expect(404);
+    await request(app).get('/mcp').set('Authorization', `Bearer ${cfgRes.body.token}`).expect(404);
 
     // Secondary /mcp?profile=p_123 authenticates with p_123's token (GET returns 405 after auth passes)
     await request(app)

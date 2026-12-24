@@ -45,13 +45,39 @@ describe('channel IndexedDB profile isolation', () => {
     const { telegramStorage } = await import('./telegramStorage');
 
     await weeklyIssuesStorage.saveIssues([
-      { number: 1, title: 't', body: null, labels: [], state: 'open', createdAt: '', updatedAt: '', htmlUrl: '', repoFullNames: [] },
+      {
+        number: 1,
+        title: 't',
+        body: null,
+        labels: [],
+        state: 'open',
+        createdAt: '',
+        updatedAt: '',
+        htmlUrl: '',
+        repoFullNames: [],
+      },
     ]);
     await xTweetStorage.saveTweets([
-      { tweetId: '1', handle: 'a', displayName: 'A', content: '', htmlUrl: '', createdAt: '', repoFullNames: [] },
+      {
+        tweetId: '1',
+        handle: 'a',
+        displayName: 'A',
+        content: '',
+        htmlUrl: '',
+        createdAt: '',
+        repoFullNames: [],
+      },
     ]);
     await telegramStorage.saveMessages([
-      { messageId: 'c/1', channel: 'c', displayName: 'C', content: '', htmlUrl: '', createdAt: '', repoFullNames: [] },
+      {
+        messageId: 'c/1',
+        channel: 'c',
+        displayName: 'C',
+        content: '',
+        htmlUrl: '',
+        createdAt: '',
+        repoFullNames: [],
+      },
     ]);
 
     expect(await storeCount(`github-stars-weekly__${PROFILE_ID}`, 'issues')).toBe(1);
@@ -78,7 +104,17 @@ describe('channel IndexedDB profile isolation', () => {
     });
     defaultDb.close();
     await weeklyIssuesStorage.saveIssues([
-      { number: 1, title: 't', body: null, labels: [], state: 'open', createdAt: '', updatedAt: '', htmlUrl: '', repoFullNames: [] },
+      {
+        number: 1,
+        title: 't',
+        body: null,
+        labels: [],
+        state: 'open',
+        createdAt: '',
+        updatedAt: '',
+        htmlUrl: '',
+        repoFullNames: [],
+      },
     ]);
 
     await deleteProfileIndexedDbs(PROFILE_ID);

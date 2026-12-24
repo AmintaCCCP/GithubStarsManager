@@ -50,9 +50,11 @@ const RECOMMENDED_BROWSERS = 'Chrome 80+ / Firefox 75+ / Safari 13+ / Edge 80+';
 const FALLBACK_STRINGS: Record<'en' | 'zh', LocalizedErrorStrings> = {
   en: {
     title: 'Application Error',
-    description: 'Sorry, the application encountered an issue. Please see the error details below or report the issue to us.',
+    description:
+      'Sorry, the application encountered an issue. Please see the error details below or report the issue to us.',
     viewTitle: 'Workspace display error',
-    viewDescription: 'This view encountered an unexpected error. Your navigation bar and data are unaffected.',
+    viewDescription:
+      'This view encountered an unexpected error. Your navigation bar and data are unaffected.',
     tryAgain: 'Try Again',
     reload: 'Reload Page',
     reportIssue: 'Report Issue on GitHub',
@@ -101,9 +103,17 @@ const getLocalizedStrings = (): LocalizedErrorStrings => {
     const fullKey = `errorBoundary.${key}`;
     let value: string | undefined;
     try {
-      if (i18n?.isInitialized && typeof i18n.exists === 'function' && i18n.exists(fullKey, { ns: 'errors' })) {
+      if (
+        i18n?.isInitialized &&
+        typeof i18n.exists === 'function' &&
+        i18n.exists(fullKey, { ns: 'errors' })
+      ) {
         const translated = i18n.t(fullKey, { ns: 'errors' });
-        if (typeof translated === 'string' && translated.trim().length > 0 && translated !== fullKey) {
+        if (
+          typeof translated === 'string' &&
+          translated.trim().length > 0 &&
+          translated !== fullKey
+        ) {
           value = translated;
         }
       }
@@ -292,15 +302,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
 
             {/* Heading & Subtitle */}
             <div className="text-center mb-6">
-              <h1
-                id={headingId}
-                className="text-title font-semibold text-foreground mb-2"
-              >
+              <h1 id={headingId} className="text-title font-semibold text-foreground mb-2">
                 {headingText}
               </h1>
-              <p className="text-label text-secondary leading-relaxed">
-                {descriptionText}
-              </p>
+              <p className="text-label text-secondary leading-relaxed">{descriptionText}</p>
             </div>
 
             {/* Recessed Error Summary Box */}

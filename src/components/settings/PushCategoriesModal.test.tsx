@@ -11,7 +11,9 @@ const categories: Category[] = [
 ];
 
 const renderModal = (onConfirm = vi.fn()) => {
-  render(<PushCategoriesModal isOpen onClose={vi.fn()} categories={categories} onConfirm={onConfirm} />);
+  render(
+    <PushCategoriesModal isOpen onClose={vi.fn()} categories={categories} onConfirm={onConfirm} />,
+  );
   return onConfirm;
 };
 
@@ -21,7 +23,7 @@ describe('PushCategoriesModal', () => {
 
     const boxes = screen.getAllByRole('checkbox');
     expect(boxes).toHaveLength(3);
-    boxes.forEach(box => expect(box).toBeChecked());
+    boxes.forEach((box) => expect(box).toBeChecked());
     expect(screen.getByRole('button', { name: '推送选中的 3 个分类' })).toBeEnabled();
   });
 
@@ -30,7 +32,7 @@ describe('PushCategoriesModal', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '全不选' }));
 
-    screen.getAllByRole('checkbox').forEach(box => expect(box).not.toBeChecked());
+    screen.getAllByRole('checkbox').forEach((box) => expect(box).not.toBeChecked());
     expect(screen.getByRole('button', { name: '推送选中的 0 个分类' })).toBeDisabled();
   });
 
@@ -53,7 +55,7 @@ describe('PushCategoriesModal', () => {
     rerender(<PushCategoriesModal isOpen={false} {...props} />);
     rerender(<PushCategoriesModal isOpen {...props} />);
 
-    screen.getAllByRole('checkbox').forEach(box => expect(box).toBeChecked());
+    screen.getAllByRole('checkbox').forEach((box) => expect(box).toBeChecked());
   });
 
   it('全不选后再全选，确认返回全部 id', async () => {

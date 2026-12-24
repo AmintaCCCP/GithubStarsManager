@@ -19,8 +19,20 @@ const DAYS_PER_YEAR = 365.25;
 const NO_RECENT_ACTIVITY_DAYS = 365;
 const MIN_FREQUENCY_WINDOW_DAYS = 30;
 const PRERELEASE_TOKENS = new Set([
-  'alpha', 'beta', 'rc', 'pre', 'prerelease', 'preview', 'dev', 'devel',
-  'next', 'canary', 'snapshot', 'nightly', 'insider', 'unstable',
+  'alpha',
+  'beta',
+  'rc',
+  'pre',
+  'prerelease',
+  'preview',
+  'dev',
+  'devel',
+  'next',
+  'canary',
+  'snapshot',
+  'nightly',
+  'insider',
+  'unstable',
 ]);
 
 function toTimestamp(value) {
@@ -85,17 +97,20 @@ function deriveRepositoryHealthFacts(repo, releases, now = Date.now()) {
 
   const createdTimestamp = toTimestamp(repo?.created_at);
   const pushedTimestamp = toTimestamp(repo?.pushed_at || repo?.updated_at);
-  const ageDays = createdTimestamp === null
-    ? null
-    : Math.max(0, Math.floor((now - createdTimestamp) / MS_PER_DAY));
-  const daysSinceLastPush = pushedTimestamp === null
-    ? null
-    : Math.max(0, Math.floor((now - pushedTimestamp) / MS_PER_DAY));
+  const ageDays =
+    createdTimestamp === null
+      ? null
+      : Math.max(0, Math.floor((now - createdTimestamp) / MS_PER_DAY));
+  const daysSinceLastPush =
+    pushedTimestamp === null ? null : Math.max(0, Math.floor((now - pushedTimestamp) / MS_PER_DAY));
   // 仓库年龄未知时无法换算「频率」：只有「确实没有任何 Release」才是 0，其余保持 null，
   // 否则会把「Release 总数」当成「次/年」报出去（与 TS 版必须一致）。
-  const releasesPerYear = ageDays === null
-    ? (provided && own.length === 0 ? 0 : null)
-    : round1(own.length / (Math.max(ageDays, MIN_FREQUENCY_WINDOW_DAYS) / DAYS_PER_YEAR));
+  const releasesPerYear =
+    ageDays === null
+      ? provided && own.length === 0
+        ? 0
+        : null
+      : round1(own.length / (Math.max(ageDays, MIN_FREQUENCY_WINDOW_DAYS) / DAYS_PER_YEAR));
 
   const facts = {
     // GitHub 原生状态字段：三态。`null` = 该记录里根本没有这个事实（例如后端未存储），
@@ -121,7 +136,8 @@ function deriveRepositoryHealthFacts(repo, releases, now = Date.now()) {
 
     stars: toCount(repo?.stargazers_count),
     forks: repo?.forks_count !== undefined ? toCount(repo.forks_count) : toCount(repo?.forks),
-    open_issues_count: repo?.open_issues_count === undefined ? null : toCount(repo.open_issues_count),
+    open_issues_count:
+      repo?.open_issues_count === undefined ? null : toCount(repo.open_issues_count),
     default_branch: repo?.default_branch ?? null,
     license: repo?.license ?? null,
   };
@@ -135,7 +151,10 @@ function deriveRepositoryHealthSignals(facts) {
   if (facts.archived) signals.push('archived');
   if (facts.disabled) signals.push('disabled');
   if (facts.releases_fetched && facts.release_count === 0) signals.push('no-releases');
-  if (facts.days_since_last_push !== null && facts.days_since_last_push >= NO_RECENT_ACTIVITY_DAYS) {
+  if (
+    facts.days_since_last_push !== null &&
+    facts.days_since_last_push >= NO_RECENT_ACTIVITY_DAYS
+  ) {
     signals.push('no-recent-activity');
   }
   return signals;

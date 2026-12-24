@@ -32,7 +32,13 @@ describe('BilingualMarkdownRenderer error recovery', () => {
 
     translateBatchMock
       .mockRejectedValueOnce(new Error('Request timed out after 30000ms'))
-      .mockResolvedValueOnce([{ original: '你好世界，这是一段测试文本。', translated: 'Hello world, this is a test text.', fromCache: false }]);
+      .mockResolvedValueOnce([
+        {
+          original: '你好世界，这是一段测试文本。',
+          translated: 'Hello world, this is a test text.',
+          fromCache: false,
+        },
+      ]);
 
     try {
       render(
@@ -69,7 +75,7 @@ describe('BilingualMarkdownRenderer error recovery', () => {
       new DOMException('The operation was aborted.', 'AbortError'),
     );
 
-      render(
+    render(
       <BilingualMarkdownRenderer
         ref={ref}
         markdown="你好世界，这是一段测试文本。"

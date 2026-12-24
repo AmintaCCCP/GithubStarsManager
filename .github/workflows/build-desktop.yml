@@ -2,10 +2,10 @@ name: Build Desktop App
 
 on:
   push:
-    branches: [ main, master ]
-    tags: [ 'v*' ]
+    branches: [main, master]
+    tags: ['v*']
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
 # Only a newer pull request attempt may cancel an older one. Main commits and
@@ -274,112 +274,112 @@ jobs:
       attestations: write
 
     steps:
-    - name: Download all artifacts
-      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-      with:
-        pattern: '*-app'
+      - name: Download all artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-app'
 
-    - name: List downloaded files
-      shell: bash
-      run: |
-        echo "Downloaded files structure:"
-        find . -type f | head -20
-        echo "Looking for build artifacts:"
-        find . -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.AppImage" | head -20
+      - name: List downloaded files
+        shell: bash
+        run: |
+          echo "Downloaded files structure:"
+          find . -type f | head -20
+          echo "Looking for build artifacts:"
+          find . -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.AppImage" | head -20
 
-    - name: Prepare release files
-      shell: bash
-      run: |
-        mkdir -p release-files
-        # Copy all found artifacts to a single directory
-        find . -name "*.exe" -exec cp {} release-files/ \; 2>/dev/null || true
-        find . -name "*.msi" -exec cp {} release-files/ \; 2>/dev/null || true
-        find . -name "*.dmg" -exec cp {} release-files/ \; 2>/dev/null || true
-        find . -name "*.AppImage" -exec cp {} release-files/ \; 2>/dev/null || true
-        echo "Files prepared for release:"
-        ls -la release-files/ || echo "No files found"
+      - name: Prepare release files
+        shell: bash
+        run: |
+          mkdir -p release-files
+          # Copy all found artifacts to a single directory
+          find . -name "*.exe" -exec cp {} release-files/ \; 2>/dev/null || true
+          find . -name "*.msi" -exec cp {} release-files/ \; 2>/dev/null || true
+          find . -name "*.dmg" -exec cp {} release-files/ \; 2>/dev/null || true
+          find . -name "*.AppImage" -exec cp {} release-files/ \; 2>/dev/null || true
+          echo "Files prepared for release:"
+          ls -la release-files/ || echo "No files found"
 
-    - name: Fail when no build artifacts exist
-      shell: bash
-      run: |
-        # Every desktop build failed (or produced nothing matching the upload
-        # globs). The vX.Y.Z release is pre-created as a draft by the release
-        # process before this workflow runs, so failing here leaves that draft
-        # unpublished and invisible — no public release can end up without
-        # installers. On success the release step below uploads the assets and
-        # flips the draft public.
-        if [ -z "$(find release-files -type f -print -quit 2>/dev/null)" ]; then
-          echo "::error::No desktop artifacts (.exe/.msi/.dmg/.AppImage) were produced by any platform build; refusing to publish an empty release."
-          exit 1
-        fi
+      - name: Fail when no build artifacts exist
+        shell: bash
+        run: |
+          # Every desktop build failed (or produced nothing matching the upload
+          # globs). The vX.Y.Z release is pre-created as a draft by the release
+          # process before this workflow runs, so failing here leaves that draft
+          # unpublished and invisible — no public release can end up without
+          # installers. On success the release step below uploads the assets and
+          # flips the draft public.
+          if [ -z "$(find release-files -type f -print -quit 2>/dev/null)" ]; then
+            echo "::error::No desktop artifacts (.exe/.msi/.dmg/.AppImage) were produced by any platform build; refusing to publish an empty release."
+            exit 1
+          fi
 
-    - name: Verify a hand-authored draft release exists for this tag
-      # Guard against the empty-notes hole: if the operator pushes the tag but
-      # forgets to pre-create the draft, softprops would silently CREATE a new
-      # release for the tag with no body (we deliberately pass neither `body`
-      # nor `generate_release_notes`), publishing a public release with no
-      # human-written notes. Fail here instead, before anything is created.
-      #
-      # The GitHub "get release by tag" endpoint 404s for drafts, so we list
-      # releases and match on tag_name to find a draft the operator created.
-      shell: bash
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        GH_REPO: ${{ github.repository }}
-        RELEASE_TAG: ${{ github.ref_name }}
-      run: |
-        set -euo pipefail
-        json="$(gh api --paginate "repos/{owner}/{repo}/releases?per_page=100" \
-          --jq "[.[] | select(.tag_name == \"$RELEASE_TAG\")][0]")"
-        if [ -z "$json" ] || [ "$json" = "null" ]; then
-          echo "::error::No release exists for tag $RELEASE_TAG. Create a DRAFT first: gh release create $RELEASE_TAG --draft --notes \"<hand-written notes>\""
-          exit 1
-        fi
-        draft="$(jq -r '.draft' <<<"$json")"
-        body="$(jq -r '.body // ""' <<<"$json")"
-        if [ "$draft" != "true" ]; then
-          echo "::error::Release for tag $RELEASE_TAG already exists but is NOT a draft. Refusing to touch a published release from CI."
-          exit 1
-        fi
-        if [ -z "${body//[[:space:]]/}" ]; then
-          echo "::error::Draft release for tag $RELEASE_TAG has an EMPTY body. Refusing to publish a release with no hand-written notes. Re-create it with: gh release create $RELEASE_TAG --draft --notes \"<hand-written notes>\""
-          exit 1
-        fi
-        echo "✓ Draft release for $RELEASE_TAG found with a non-empty body ($(wc -c <<<"$body") bytes)"
+      - name: Verify a hand-authored draft release exists for this tag
+        # Guard against the empty-notes hole: if the operator pushes the tag but
+        # forgets to pre-create the draft, softprops would silently CREATE a new
+        # release for the tag with no body (we deliberately pass neither `body`
+        # nor `generate_release_notes`), publishing a public release with no
+        # human-written notes. Fail here instead, before anything is created.
+        #
+        # The GitHub "get release by tag" endpoint 404s for drafts, so we list
+        # releases and match on tag_name to find a draft the operator created.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          json="$(gh api --paginate "repos/{owner}/{repo}/releases?per_page=100" \
+            --jq "[.[] | select(.tag_name == \"$RELEASE_TAG\")][0]")"
+          if [ -z "$json" ] || [ "$json" = "null" ]; then
+            echo "::error::No release exists for tag $RELEASE_TAG. Create a DRAFT first: gh release create $RELEASE_TAG --draft --notes \"<hand-written notes>\""
+            exit 1
+          fi
+          draft="$(jq -r '.draft' <<<"$json")"
+          body="$(jq -r '.body // ""' <<<"$json")"
+          if [ "$draft" != "true" ]; then
+            echo "::error::Release for tag $RELEASE_TAG already exists but is NOT a draft. Refusing to touch a published release from CI."
+            exit 1
+          fi
+          if [ -z "${body//[[:space:]]/}" ]; then
+            echo "::error::Draft release for tag $RELEASE_TAG has an EMPTY body. Refusing to publish a release with no hand-written notes. Re-create it with: gh release create $RELEASE_TAG --draft --notes \"<hand-written notes>\""
+            exit 1
+          fi
+          echo "✓ Draft release for $RELEASE_TAG found with a non-empty body ($(wc -c <<<"$body") bytes)"
 
-    - name: Generate SHA256SUMS.txt
-      shell: bash
-      run: |
-        set -euo pipefail
-        (
-          cd release-files
-          rm -f SHA256SUMS.txt
-          LC_ALL=C find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%P\0' \
-            | LC_ALL=C sort -z \
-            | xargs -0 -r sha256sum > SHA256SUMS.txt
-          test -s SHA256SUMS.txt
-        )
-        cat release-files/SHA256SUMS.txt
-        (cd release-files && sha256sum -c SHA256SUMS.txt)
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          (
+            cd release-files
+            rm -f SHA256SUMS.txt
+            LC_ALL=C find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%P\0' \
+              | LC_ALL=C sort -z \
+              | xargs -0 -r sha256sum > SHA256SUMS.txt
+            test -s SHA256SUMS.txt
+          )
+          cat release-files/SHA256SUMS.txt
+          (cd release-files && sha256sum -c SHA256SUMS.txt)
 
-    - name: Attest build provenance
-      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-      with:
-        subject-path: release-files/*
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-files/*
 
-    - name: Create Release
-      # Reuses the pre-authored draft release verified above: uploads the
-      # installers, then publishes it (input draft: false unmarks the draft in
-      # softprops' finalize step). The notes body is intentionally NOT set here
-      # — it was authored ahead of time with `gh release create <tag> --draft
-      # --notes ...`, and softprops would overwrite it if a workflow `body`
-      # were present. No `generate_release_notes` either, so nothing
-      # machine-generated is appended to the hand-written notes.
-      uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
-      with:
-        files: release-files/*
-        draft: false
-        prerelease: false
-        fail_on_unmatched_files: true
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create Release
+        # Reuses the pre-authored draft release verified above: uploads the
+        # installers, then publishes it (input draft: false unmarks the draft in
+        # softprops' finalize step). The notes body is intentionally NOT set here
+        # — it was authored ahead of time with `gh release create <tag> --draft
+        # --notes ...`, and softprops would overwrite it if a workflow `body`
+        # were present. No `generate_release_notes` either, so nothing
+        # machine-generated is appended to the hand-written notes.
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        with:
+          files: release-files/*
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

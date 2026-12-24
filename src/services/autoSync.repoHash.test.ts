@@ -1,8 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../types';
-import { CLIENT_ONLY_REPOSITORY_FIELDS, mergeRepositoriesPreservingLocalMetadata } from '../utils/repositoryMerge';
+import {
+  CLIENT_ONLY_REPOSITORY_FIELDS,
+  mergeRepositoriesPreservingLocalMetadata,
+} from '../utils/repositoryMerge';
 import { hasActiveSearchFilters } from '../utils/repoSearch';
-import { forceSyncToBackend, quickHash, repositoryPayloadHash, resetSyncHashes, startAutoSync, stopAutoSync, syncFromBackend, syncToBackend, vectorSearchFingerprint } from './autoSync';
+import {
+  forceSyncToBackend,
+  quickHash,
+  repositoryPayloadHash,
+  resetSyncHashes,
+  startAutoSync,
+  stopAutoSync,
+  syncFromBackend,
+  syncToBackend,
+  vectorSearchFingerprint,
+} from './autoSync';
 import { backend } from './backendAdapter';
 import { useAppStore } from '../store/useAppStore';
 
@@ -101,13 +114,15 @@ describe('backend sync hash convergence (Issue #304 loop-breaker)', () => {
     expect(JSON.stringify(secondMerge)).toBe(JSON.stringify(firstMerge));
   });
 
-it('omits client-only fields from both pull and successful-push hashes', () => {
+  it('omits client-only fields from both pull and successful-push hashes', () => {
     const backendPayload = [createRepository(1)];
-    const localRepositories = [createRepository(1, {
-      analysis_error: 'temporary failure detail',
-      has_fetched_releases: true,
-      last_release_fetch_time: '2026-08-01T00:00:00.000Z',
-    })];
+    const localRepositories = [
+      createRepository(1, {
+        analysis_error: 'temporary failure detail',
+        has_fetched_releases: true,
+        last_release_fetch_time: '2026-08-01T00:00:00.000Z',
+      }),
+    ];
 
     expect(repositoryPayloadHash(localRepositories)).toBe(repositoryPayloadHash(backendPayload));
   });
@@ -130,7 +145,10 @@ describe('syncFromBackend two-pull loop (Issue #304 end-to-end)', () => {
 
   beforeEach(() => {
     originalState = useAppStore.getState();
-    vi.mocked(backend.fetchRepositories).mockResolvedValue({ repositories: backendPayload, total: 1 });
+    vi.mocked(backend.fetchRepositories).mockResolvedValue({
+      repositories: backendPayload,
+      total: 1,
+    });
     vi.mocked(backend.fetchReleases).mockResolvedValue({ releases: [], total: 0 });
     vi.mocked(backend.fetchAIConfigs).mockResolvedValue([]);
     vi.mocked(backend.fetchWebDAVConfigs).mockResolvedValue([]);
@@ -157,7 +175,10 @@ describe('syncFromBackend two-pull loop (Issue #304 end-to-end)', () => {
     // equal the raw backend hash. If the pull side ever reverts to committing
     // quickHash(merged), the second pull below re-applies setRepositories
     // (new repositories reference) and this test fails.
-    const localRepo = createRepository(1, { ai_summary: 'from backend', analysis_error: 'stale local error' });
+    const localRepo = createRepository(1, {
+      ai_summary: 'from backend',
+      analysis_error: 'stale local error',
+    });
     useAppStore.setState({
       repositories: [localRepo],
       searchResults: [localRepo],
@@ -199,7 +220,10 @@ describe('syncFromBackend two-pull loop (Issue #304 end-to-end)', () => {
 
   it('force pull applies backend repositories even when a local debounce is pending', async () => {
     const backendRepos = [createRepository(2, { ai_summary: 'from-backend' })];
-    vi.mocked(backend.fetchRepositories).mockResolvedValue({ repositories: backendRepos, total: 1 });
+    vi.mocked(backend.fetchRepositories).mockResolvedValue({
+      repositories: backendRepos,
+      total: 1,
+    });
     const localRepo = createRepository(1, { ai_summary: 'local-only' });
     useAppStore.setState({
       repositories: [localRepo],
@@ -238,7 +262,12 @@ describe('sync defaultCategoryOverrides with backend settings', () => {
     vi.mocked(backend.fetchWebDAVConfigs).mockResolvedValue([]);
     vi.mocked(backend.fetchEmbeddingConfigs).mockResolvedValue([]);
     vi.mocked(backend.fetchVectorSearchConfig).mockResolvedValue({
-      enabled: false, workerUrl: '', authToken: '', embeddingConfigId: '', indexMode: 'readme', readmeMaxChars: 6000,
+      enabled: false,
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
     });
   };
 
@@ -311,14 +340,20 @@ describe('explicit backend push error reporting', () => {
     vi.mocked(backend.syncRepositories).mockRejectedValueOnce(new Error('offline'));
     await expect(forceSyncToBackend()).resolves.toBeUndefined();
     vi.mocked(backend.syncRepositories).mockRejectedValueOnce(new Error('offline'));
-    await expect(forceSyncToBackend({ reportFailures: true })).rejects.toThrow('Failed to sync to backend');
+    await expect(forceSyncToBackend({ reportFailures: true })).rejects.toThrow(
+      'Failed to sync to backend',
+    );
     // Failure must release the push lock, allowing a subsequent successful retry.
     await expect(forceSyncToBackend()).resolves.toBeUndefined();
   });
 
   it('reports synchronous adapter exceptions from the outer catch', async () => {
-    vi.mocked(backend.syncRepositories).mockImplementationOnce(() => { throw new Error('adapter failed'); });
-    await expect(forceSyncToBackend({ reportFailures: true })).rejects.toThrow('Failed to sync to backend');
+    vi.mocked(backend.syncRepositories).mockImplementationOnce(() => {
+      throw new Error('adapter failed');
+    });
+    await expect(forceSyncToBackend({ reportFailures: true })).rejects.toThrow(
+      'Failed to sync to backend',
+    );
     await expect(forceSyncToBackend()).resolves.toBeUndefined();
   });
 
@@ -362,13 +397,14 @@ describe('hasActiveSearchFilters (Issue #304 searchResults guard)', () => {
   });
 });
 
-
 describe('backend pushes requested during another sync', () => {
   let originalState: ReturnType<typeof useAppStore.getState>;
   let unsubscribe: () => void;
-  const deferred = <T,>() => {
+  const deferred = <T>() => {
     let resolve!: (value: T) => void;
-    const promise = new Promise<T>(done => { resolve = done; });
+    const promise = new Promise<T>((done) => {
+      resolve = done;
+    });
     return { promise, resolve };
   };
 
@@ -399,47 +435,74 @@ describe('backend pushes requested during another sync', () => {
     vi.mocked(backend.syncRepositories).mockRejectedValue(new Error('offline'));
     let settled = false;
     const forced = forceSyncToBackend({ reportFailures: true });
-    const outcome = forced.then(() => { settled = true; return ''; }, error => {
-      settled = true;
-      return (error as Error).message;
-    });
+    const outcome = forced.then(
+      () => {
+        settled = true;
+        return '';
+      },
+      (error) => {
+        settled = true;
+        return (error as Error).message;
+      },
+    );
     await Promise.resolve();
     expect(settled).toBe(false);
     fetch.resolve({ repositories: [createRepository(1)], total: 1 });
     await pull;
     expect(await outcome).toBe('Failed to sync to backend');
-    expect(useAppStore.getState().repositories.map(repo => repo.full_name)).toContain('owner/repo-2');
-    expect(backend.syncRepositories).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ full_name: 'owner/repo-2' })]));
+    expect(useAppStore.getState().repositories.map((repo) => repo.full_name)).toContain(
+      'owner/repo-2',
+    );
+    expect(backend.syncRepositories).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ full_name: 'owner/repo-2' })]),
+    );
     vi.mocked(backend.syncRepositories).mockResolvedValue(undefined);
     await expect(forceSyncToBackend()).resolves.toBeUndefined();
   });
 
-  it.each([false, true])('awaits the latest snapshot after an active push (failure: %s)', async fail => {
-    const first = deferred<void>();
-    const followUp = deferred<void>();
-    vi.mocked(backend.syncRepositories).mockReturnValueOnce(first.promise).mockImplementationOnce(() =>
-      followUp.promise.then(() => { if (fail) throw new Error('offline'); }),
-    );
-    const initialPush = syncToBackend();
-    useAppStore.getState().addRepository(createRepository(2));
-    let settled = false;
-    const outcome = forceSyncToBackend({ reportFailures: true }).then(() => { settled = true; return ''; }, error => {
-      settled = true;
-      return (error as Error).message;
-    });
-    first.resolve();
-    await vi.waitFor(() => expect(backend.syncRepositories).toHaveBeenCalledTimes(2));
-    expect(settled).toBe(false);
-    expect(vi.mocked(backend.syncRepositories).mock.calls[1][0]).toEqual(expect.arrayContaining([expect.objectContaining({ full_name: 'owner/repo-2' })]));
-    followUp.resolve();
-    expect(await outcome).toBe(fail ? 'Failed to sync to backend' : '');
-    await initialPush;
-    if (fail) {
-      await syncFromBackend();
-      expect(useAppStore.getState().repositories.map(repo => repo.full_name)).toContain('owner/repo-2');
-      await expect(forceSyncToBackend()).resolves.toBeUndefined();
-    }
-  });
+  it.each([false, true])(
+    'awaits the latest snapshot after an active push (failure: %s)',
+    async (fail) => {
+      const first = deferred<void>();
+      const followUp = deferred<void>();
+      vi.mocked(backend.syncRepositories)
+        .mockReturnValueOnce(first.promise)
+        .mockImplementationOnce(() =>
+          followUp.promise.then(() => {
+            if (fail) throw new Error('offline');
+          }),
+        );
+      const initialPush = syncToBackend();
+      useAppStore.getState().addRepository(createRepository(2));
+      let settled = false;
+      const outcome = forceSyncToBackend({ reportFailures: true }).then(
+        () => {
+          settled = true;
+          return '';
+        },
+        (error) => {
+          settled = true;
+          return (error as Error).message;
+        },
+      );
+      first.resolve();
+      await vi.waitFor(() => expect(backend.syncRepositories).toHaveBeenCalledTimes(2));
+      expect(settled).toBe(false);
+      expect(vi.mocked(backend.syncRepositories).mock.calls[1][0]).toEqual(
+        expect.arrayContaining([expect.objectContaining({ full_name: 'owner/repo-2' })]),
+      );
+      followUp.resolve();
+      expect(await outcome).toBe(fail ? 'Failed to sync to backend' : '');
+      await initialPush;
+      if (fail) {
+        await syncFromBackend();
+        expect(useAppStore.getState().repositories.map((repo) => repo.full_name)).toContain(
+          'owner/repo-2',
+        );
+        await expect(forceSyncToBackend()).resolves.toBeUndefined();
+      }
+    },
+  );
 
   it('automatically pushes edits made after the active snapshot', async () => {
     const first = deferred<void>();
@@ -449,7 +512,9 @@ describe('backend pushes requested during another sync', () => {
     first.resolve();
     await push;
     expect(backend.syncRepositories).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(backend.syncRepositories).mock.calls[1][0]).toEqual(expect.arrayContaining([expect.objectContaining({ full_name: 'owner/repo-2' })]));
+    expect(vi.mocked(backend.syncRepositories).mock.calls[1][0]).toEqual(
+      expect.arrayContaining([expect.objectContaining({ full_name: 'owner/repo-2' })]),
+    );
   });
 
   it('restarts sync with pending edits preserved after a failed push', async () => {
@@ -483,7 +548,9 @@ describe('backend pushes requested during another sync', () => {
     await pull;
 
     // The active pull must still honour the pending-edit guard after the stop.
-    expect(useAppStore.getState().repositories.map((repo) => repo.full_name)).toContain('owner/repo-2');
+    expect(useAppStore.getState().repositories.map((repo) => repo.full_name)).toContain(
+      'owner/repo-2',
+    );
   });
 
   it('keeps remotely arrived repositories when local edits queue a push after the pull', async () => {
@@ -494,14 +561,14 @@ describe('backend pushes requested during another sync', () => {
     fetch.resolve({ repositories: [createRepository(1), createRepository(3)], total: 2 });
     await pull;
 
-    const fullNames = useAppStore.getState().repositories.map(repo => repo.full_name);
+    const fullNames = useAppStore.getState().repositories.map((repo) => repo.full_name);
     expect(fullNames).toContain('owner/repo-2');
     expect(fullNames).toContain('owner/repo-3');
 
     await syncToBackend();
     const pushedCalls = vi.mocked(backend.syncRepositories).mock.calls;
     const pushed = pushedCalls[pushedCalls.length - 1][0];
-    const pushedNames = pushed.map(repo => repo.full_name);
+    const pushedNames = pushed.map((repo) => repo.full_name);
     expect(pushedNames).toContain('owner/repo-2');
     expect(pushedNames).toContain('owner/repo-3');
   });
@@ -514,7 +581,7 @@ describe('backend pushes requested during another sync', () => {
     fetch.resolve({ repositories: [createRepository(1), createRepository(3)], total: 2 });
     await pull;
 
-    const fullNames = useAppStore.getState().repositories.map(repo => repo.full_name);
+    const fullNames = useAppStore.getState().repositories.map((repo) => repo.full_name);
     expect(fullNames).not.toContain('owner/repo-1');
     expect(fullNames).toContain('owner/repo-3');
   });
@@ -526,7 +593,9 @@ describe('backend pushes requested during another sync', () => {
     await pull;
 
     expect(backend.syncRepositories).not.toHaveBeenCalled();
-    expect(useAppStore.getState().repositories.map(repo => repo.full_name)).toContain('owner/repo-2');
+    expect(useAppStore.getState().repositories.map((repo) => repo.full_name)).toContain(
+      'owner/repo-2',
+    );
   });
 
   it('treats a successful empty repository list as valid when local edits queue a push', async () => {
@@ -540,8 +609,10 @@ describe('backend pushes requested during another sync', () => {
     await vi.waitFor(() => expect(backend.syncRepositories).toHaveBeenCalled());
     const pushedCalls = vi.mocked(backend.syncRepositories).mock.calls;
     const pushed = pushedCalls[pushedCalls.length - 1][0];
-    expect(pushed.map(repo => repo.full_name)).toContain('owner/repo-2');
-    expect(useAppStore.getState().repositories.map(repo => repo.full_name)).toContain('owner/repo-2');
+    expect(pushed.map((repo) => repo.full_name)).toContain('owner/repo-2');
+    expect(useAppStore.getState().repositories.map((repo) => repo.full_name)).toContain(
+      'owner/repo-2',
+    );
   });
 });
 
@@ -590,9 +661,9 @@ describe('releaseSubscriptions synchronization across merge and Docker backend (
     ];
 
     const merged = mergeRepositoriesPreservingLocalMetadata(incomingRepos, localRepos);
-    expect(merged.find(r => r.id === 1)?.subscribed_to_releases).toBe(false);
-    expect(merged.find(r => r.id === 2)?.subscribed_to_releases).toBe(true);
-    expect(merged.find(r => r.id === 3)?.subscribed_to_releases).toBe(true);
+    expect(merged.find((r) => r.id === 1)?.subscribed_to_releases).toBe(false);
+    expect(merged.find((r) => r.id === 2)?.subscribed_to_releases).toBe(true);
+    expect(merged.find((r) => r.id === 3)?.subscribed_to_releases).toBe(true);
   });
 
   it('reconciles releaseSubscriptions from backend subscribed_to_releases on normal poll and force pull', async () => {
@@ -600,10 +671,16 @@ describe('releaseSubscriptions synchronization across merge and Docker backend (
       createRepository(1, { subscribed_to_releases: true }),
       createRepository(2, { subscribed_to_releases: false }),
     ];
-    vi.mocked(backend.fetchRepositories).mockResolvedValue({ repositories: backendRepos, total: 2 });
+    vi.mocked(backend.fetchRepositories).mockResolvedValue({
+      repositories: backendRepos,
+      total: 2,
+    });
 
     useAppStore.setState({
-      repositories: [createRepository(1, { subscribed_to_releases: false }), createRepository(2, { subscribed_to_releases: true })],
+      repositories: [
+        createRepository(1, { subscribed_to_releases: false }),
+        createRepository(2, { subscribed_to_releases: true }),
+      ],
       releaseSubscriptions: new Set([2]),
     });
 
@@ -637,9 +714,7 @@ describe('releaseSubscriptions synchronization across merge and Docker backend (
       await vi.advanceTimersByTimeAsync(2000);
 
       expect(vi.mocked(backend.syncRepositories)).toHaveBeenCalledWith(
-        expect.arrayContaining([
-          expect.objectContaining({ id: 10, subscribed_to_releases: true }),
-        ]),
+        expect.arrayContaining([expect.objectContaining({ id: 10, subscribed_to_releases: true })]),
         { isFullSync: false },
       );
     } finally {
@@ -690,7 +765,9 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
       default_branch: 'develop',
     };
 
-    expect(Object.keys(clientOnlyOverrides).sort()).toEqual([...CLIENT_ONLY_REPOSITORY_FIELDS].sort());
+    expect(Object.keys(clientOnlyOverrides).sort()).toEqual(
+      [...CLIENT_ONLY_REPOSITORY_FIELDS].sort(),
+    );
 
     for (const [field, value] of Object.entries(clientOnlyOverrides)) {
       const withField = createRepository(1, {
@@ -698,7 +775,9 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
         forks: undefined,
         [field]: value,
       });
-      expect(repositoryPayloadHash([withField]), `field "${field}" should be ignored`).toBe(baseDigest);
+      expect(repositoryPayloadHash([withField]), `field "${field}" should be ignored`).toBe(
+        baseDigest,
+      );
     }
 
     const withAllFields = createRepository(1, clientOnlyOverrides);
@@ -711,12 +790,19 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
     // as `fork`, `archived`, `forks_count` or `default_branch`. The legacy
     // projection only deleted top-level repository fields, so those nested
     // fields were part of the fingerprint and must stay part of the digest.
-    const withParent = (parent: Record<string, unknown>): Repository => ({
-      ...createRepository(1, { forks_count: undefined, forks: undefined }),
-      parent,
-    } as Repository);
+    const withParent = (parent: Record<string, unknown>): Repository =>
+      ({
+        ...createRepository(1, { forks_count: undefined, forks: undefined }),
+        parent,
+      }) as Repository;
 
-    const baseParent = { name: 'upstream', fork: false, forks_count: 1, archived: false, default_branch: 'main' };
+    const baseParent = {
+      name: 'upstream',
+      fork: false,
+      forks_count: 1,
+      archived: false,
+      default_branch: 'main',
+    };
     const baseDigest = repositoryPayloadHash([withParent(baseParent)]);
 
     for (const [field, value] of Object.entries({
@@ -735,20 +821,31 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
     }
 
     // Nested objects inside arrays are fingerprinted too.
-    const withParentArray = (value: boolean): Repository => ({
-      ...createRepository(1, { forks_count: undefined, forks: undefined }),
-      parent: [{ fork: value }],
-    } as unknown as Repository);
-    expect(repositoryPayloadHash([withParentArray(true)])).not.toBe(repositoryPayloadHash([withParentArray(false)]));
+    const withParentArray = (value: boolean): Repository =>
+      ({
+        ...createRepository(1, { forks_count: undefined, forks: undefined }),
+        parent: [{ fork: value }],
+      }) as unknown as Repository;
+    expect(repositoryPayloadHash([withParentArray(true)])).not.toBe(
+      repositoryPayloadHash([withParentArray(false)]),
+    );
 
     // A nested object whose key list happens to match the top-level repository's
     // key list must not reuse the top-level (ignored-keys-filtered) sorted-key
     // cache entry and silently drop its fields.
     const sameKeyShape = (forkValue: boolean): Repository => {
-      const parent = { id: 9, name: 'upstream', fork: forkValue, archived: false, parent: undefined };
+      const parent = {
+        id: 9,
+        name: 'upstream',
+        fork: forkValue,
+        archived: false,
+        parent: undefined,
+      };
       return { id: 1, name: 'repo', fork: false, archived: false, parent } as unknown as Repository;
     };
-    expect(repositoryPayloadHash([sameKeyShape(true)])).not.toBe(repositoryPayloadHash([sameKeyShape(false)]));
+    expect(repositoryPayloadHash([sameKeyShape(true)])).not.toBe(
+      repositoryPayloadHash([sameKeyShape(false)]),
+    );
 
     // The old top-level projection is still applied.
     const topLevelA = createRepository(1, { forks_count: 1, fork: false, archived: false });
@@ -761,26 +858,37 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
     const baseDigest = repositoryPayloadHash(base);
 
     // Synced top-level field change
-    expect(repositoryPayloadHash([createRepository(1, { topics: ['alpha', 'beta'], ai_summary: 'v2' })]))
-      .not.toBe(baseDigest);
+    expect(
+      repositoryPayloadHash([createRepository(1, { topics: ['alpha', 'beta'], ai_summary: 'v2' })]),
+    ).not.toBe(baseDigest);
 
     // Nested object field change
-    expect(repositoryPayloadHash([createRepository(1, {
-      topics: ['alpha', 'beta'],
-      ai_summary: 'v1',
-      owner: { login: 'other-owner', avatar_url: 'https://github.com/avatar.png' },
-    })])).not.toBe(baseDigest);
+    expect(
+      repositoryPayloadHash([
+        createRepository(1, {
+          topics: ['alpha', 'beta'],
+          ai_summary: 'v1',
+          owner: { login: 'other-owner', avatar_url: 'https://github.com/avatar.png' },
+        }),
+      ]),
+    ).not.toBe(baseDigest);
 
     // Array order change
-    expect(repositoryPayloadHash([createRepository(1, { topics: ['beta', 'alpha'], ai_summary: 'v1' })]))
-      .not.toBe(baseDigest);
+    expect(
+      repositoryPayloadHash([createRepository(1, { topics: ['beta', 'alpha'], ai_summary: 'v1' })]),
+    ).not.toBe(baseDigest);
 
     // Array element change
-    expect(repositoryPayloadHash([createRepository(1, { topics: ['alpha', 'gamma'], ai_summary: 'v1' })]))
-      .not.toBe(baseDigest);
+    expect(
+      repositoryPayloadHash([
+        createRepository(1, { topics: ['alpha', 'gamma'], ai_summary: 'v1' }),
+      ]),
+    ).not.toBe(baseDigest);
 
     // quickHash sensitivity on nested objects, arrays, and primitive types
-    expect(quickHash({ a: 1, nested: { x: true } })).not.toBe(quickHash({ a: 1, nested: { x: false } }));
+    expect(quickHash({ a: 1, nested: { x: true } })).not.toBe(
+      quickHash({ a: 1, nested: { x: false } }),
+    );
     expect(quickHash([1, 2, 3])).not.toBe(quickHash([1, 3, 2]));
     expect(quickHash([1, 2])).not.toBe(quickHash([1, 2, 3]));
     expect(quickHash(0)).not.toBe(quickHash('0'));
@@ -796,8 +904,9 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
     expect(quickHash([1, undefined, 'x'])).toBe(quickHash([1, null, 'x']));
 
     // Object keys hash identically regardless of insertion order
-    expect(quickHash({ z: 1, a: 2, m: { b: true, a: false } }))
-      .toBe(quickHash({ a: 2, m: { a: false, b: true }, z: 1 }));
+    expect(quickHash({ z: 1, a: 2, m: { b: true, a: false } })).toBe(
+      quickHash({ a: 2, m: { a: false, b: true }, z: 1 }),
+    );
 
     // Non-finite numbers normalize to null and -0 normalizes to 0
     expect(quickHash(Number.NaN)).toBe(quickHash(null));
@@ -808,22 +917,33 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
   it('keeps digests fixed-length under 64 characters across all 7 sync slice shapes', () => {
     const sliceDigests = {
       repos: repositoryPayloadHash(Array.from({ length: 50 }, (_, i) => createRepository(i + 1))),
-      releases: quickHash(Array.from({ length: 50 }, (_, i) => ({
-        id: i + 1,
-        tag_name: `v1.0.${i}`,
-        name: `Release ${i}`,
-        body: 'Notes '.repeat(50),
-        published_at: '2026-01-01T00:00:00.000Z',
-        html_url: `https://github.com/owner/repo/releases/tag/v1.0.${i}`,
-        assets: [],
-        repository: { id: 1, full_name: 'owner/repo', name: 'repo' },
-        is_read: false,
-      }))),
+      releases: quickHash(
+        Array.from({ length: 50 }, (_, i) => ({
+          id: i + 1,
+          tag_name: `v1.0.${i}`,
+          name: `Release ${i}`,
+          body: 'Notes '.repeat(50),
+          published_at: '2026-01-01T00:00:00.000Z',
+          html_url: `https://github.com/owner/repo/releases/tag/v1.0.${i}`,
+          assets: [],
+          repository: { id: 1, full_name: 'owner/repo', name: 'repo' },
+          is_read: false,
+        })),
+      ),
       ai: quickHash([{ id: 'ai-1', name: 'OpenAI', apiKey: 'sk-test', model: 'gpt-4o' }]),
-      webdav: quickHash([{ id: 'wd-1', name: 'Cloud', url: 'https://dav.example.com', path: '/stars' }]),
+      webdav: quickHash([
+        { id: 'wd-1', name: 'Cloud', url: 'https://dav.example.com', path: '/stars' },
+      ]),
       embedding: quickHash([{ id: 'emb-1', name: 'Embed', model: 'text-embedding-3-small' }]),
-      vectorSearch: vectorSearchFingerprint({ enabled: true, workerUrl: 'https://worker.example.com' }),
-      settings: quickHash({ activeAIConfig: 'ai-1', categoryOrder: ['web', 'ai'], collapsedSidebarCategoryCount: 8 }),
+      vectorSearch: vectorSearchFingerprint({
+        enabled: true,
+        workerUrl: 'https://worker.example.com',
+      }),
+      settings: quickHash({
+        activeAIConfig: 'ai-1',
+        categoryOrder: ['web', 'ai'],
+        collapsedSidebarCategoryCount: 8,
+      }),
     };
 
     for (const [slice, digest] of Object.entries(sliceDigests)) {

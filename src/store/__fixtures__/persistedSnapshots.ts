@@ -5,9 +5,7 @@ export type PersistedSnapshot = Record<string, unknown>;
  * snapshots. Individual tests override only the fields that define the
  * migration or hydration contract being exercised.
  */
-export const buildPersistedSnapshot = (
-  overrides: PersistedSnapshot = {},
-): PersistedSnapshot => ({
+export const buildPersistedSnapshot = (overrides: PersistedSnapshot = {}): PersistedSnapshot => ({
   repositories: [],
   gists: [],
   starredGists: [],

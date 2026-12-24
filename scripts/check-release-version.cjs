@@ -5,15 +5,9 @@ const path = require('node:path');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 
-const PACKAGE_MANIFEST_FILES = [
-  'package.json',
-  'server/package.json',
-];
+const PACKAGE_MANIFEST_FILES = ['package.json', 'server/package.json'];
 
-const LOCKFILE_MANIFEST_FILES = [
-  'package-lock.json',
-  'server/package-lock.json',
-];
+const LOCKFILE_MANIFEST_FILES = ['package-lock.json', 'server/package-lock.json'];
 
 const USAGE = 'Usage: node scripts/check-release-version.cjs [--root <dir>] vX.Y.Z';
 
@@ -89,7 +83,9 @@ function checkReleaseVersion(releaseTag, options = {}) {
     return {
       ok: false,
       exitCode: 2,
-      errors: [`Invalid release tag ${JSON.stringify(releaseTag)}. Tag must start with "v" and include a non-empty version.`],
+      errors: [
+        `Invalid release tag ${JSON.stringify(releaseTag)}. Tag must start with "v" and include a non-empty version.`,
+      ],
       mismatches: [],
     };
   }

@@ -21,7 +21,8 @@ vi.mock('../../src/services/aiService', () => ({
     generateChatTextStream = vi.fn();
     generateWithTools = vi.fn();
   },
-  isAIStreamUnsupportedError: (error: unknown): boolean => error instanceof Error && error.name === 'AIStreamUnsupportedError',
+  isAIStreamUnsupportedError: (error: unknown): boolean =>
+    error instanceof Error && error.name === 'AIStreamUnsupportedError',
   supportsChatToolCalls: (): boolean => true,
 }));
 
@@ -36,7 +37,10 @@ vi.mock('../../src/services/githubApiFactory', () => ({
   }),
 }));
 
-import { runEvidenceDrivenRepositoryChatTurn, type ChatToolEventInput } from '../../src/services/chat/loop';
+import {
+  runEvidenceDrivenRepositoryChatTurn,
+  type ChatToolEventInput,
+} from '../../src/services/chat/loop';
 import { evaluateAnswer, malformedCitations, toMarkdownReport } from './harness';
 import type { EvalResult } from './harness';
 
@@ -62,9 +66,13 @@ interface Fixture {
   };
 }
 
-const loadFixture = (name: string): Fixture => JSON.parse(
-  readFileSync(resolve(process.cwd(), `tests/repository-chat-eval/fixtures/${name}.json`), 'utf8'),
-) as Fixture;
+const loadFixture = (name: string): Fixture =>
+  JSON.parse(
+    readFileSync(
+      resolve(process.cwd(), `tests/repository-chat-eval/fixtures/${name}.json`),
+      'utf8',
+    ),
+  ) as Fixture;
 
 const repositoryFor = (fullName: string): Repository => {
   const [owner, name] = fullName.split('/');
@@ -107,15 +115,17 @@ const runFixture = async (fixture: Fixture) => {
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   };
-  const messages: RepositoryChatMessage[] = [{
-    id: 'fixture-user',
-    sessionId: session.id,
-    role: 'user',
-    content: fixture.question,
-    status: 'complete',
-    evidenceIds: [],
-    createdAt: '2026-01-01T00:00:01.000Z',
-  }];
+  const messages: RepositoryChatMessage[] = [
+    {
+      id: 'fixture-user',
+      sessionId: session.id,
+      role: 'user',
+      content: fixture.question,
+      status: 'complete',
+      evidenceIds: [],
+      createdAt: '2026-01-01T00:00:01.000Z',
+    },
+  ];
   const events: ChatToolEventInput[] = [];
 
   mocks.getRepositoryTree.mockResolvedValue({
@@ -123,14 +133,18 @@ const runFixture = async (fixture: Fixture) => {
     truncated: false,
     entries: fixture.tree.map((path) => ({ path, type: 'blob' })),
   });
-  mocks.getRepositoryFile.mockImplementation(async (_owner: string, _repo: string, path: string) => ({
-    path,
-    ref: fixture.sha,
-    sha: `file-${path}`,
-    size: fixture.files[path]?.length ?? 0,
-    content: fixture.files[path],
-  }));
-  mocks.getRepositoryMarkdownEvidenceFile.mockImplementation((...args: unknown[]) => mocks.getRepositoryFile(...args));
+  mocks.getRepositoryFile.mockImplementation(
+    async (_owner: string, _repo: string, path: string) => ({
+      path,
+      ref: fixture.sha,
+      sha: `file-${path}`,
+      size: fixture.files[path]?.length ?? 0,
+      content: fixture.files[path],
+    }),
+  );
+  mocks.getRepositoryMarkdownEvidenceFile.mockImplementation((...args: unknown[]) =>
+    mocks.getRepositoryFile(...args),
+  );
   mocks.getRepositoryReleases.mockResolvedValue([]);
   mocks.searchRepositoryIssues.mockResolvedValue([]);
   mocks.getRepositoryIssueComments.mockResolvedValue([]);
@@ -163,12 +177,16 @@ const runFixture = async (fixture: Fixture) => {
 
 const metricsOf = (events: ChatToolEventInput[]) => {
   const detail = events.filter((event) => event.toolName === 'turn_metrics').at(-1)?.detail;
-  return detail ? JSON.parse(detail) as { fastPath: boolean; llmCalls: number; rounds: number } : null;
+  return detail
+    ? (JSON.parse(detail) as { fastPath: boolean; llmCalls: number; rounds: number })
+    : null;
 };
 
 describe('repository chat fixture eval', () => {
   it('does not treat hyphenated paths as malformed citation ranges', () => {
-    expect(malformedCitations('See `/packages/engine/ADR-20260828-obtain-output.md - 1-68`.')).toEqual([]);
+    expect(
+      malformedCitations('See `/packages/engine/ADR-20260828-obtain-output.md - 1-68`.'),
+    ).toEqual([]);
     expect(malformedCitations('See `/a.md - 1-24` and `/README.md - 1` .')).toEqual([]);
     expect(malformedCitations('See `/README.md - 1-以24`.')).toHaveLength(1);
     expect(malformedCitations('See `/README.md - 1-24abc`.')).toHaveLength(1);
@@ -180,18 +198,38 @@ describe('repository chat fixture eval', () => {
   });
 
   it('checks forbidden patterns outside call syntax only', () => {
-    const base = { id: 'x', repo: 'a/b', question: 'q', language: 'en' as const, mustNotMatch: ['\\(\\s*\\)', 'download the binary'] };
+    const base = {
+      id: 'x',
+      repo: 'a/b',
+      question: 'q',
+      language: 'en' as const,
+      mustNotMatch: ['\\(\\s*\\)', 'download the binary'],
+    };
 
     expect(evaluateAnswer(base, 'Call `start()` first.')).toEqual([]);
-    expect(evaluateAnswer(base, 'It erases with `#clearDisplay()` (or moves the cursor).')).toEqual([]);
-    expect(evaluateAnswer(base, 'Then `run(download the binary)`.')).toContain('unexpected /download the binary/');
-    expect(evaluateAnswer(base, 'Then run `download the binary` in the shell.')).toContain('unexpected /download the binary/');
+    expect(evaluateAnswer(base, 'It erases with `#clearDisplay()` (or moves the cursor).')).toEqual(
+      [],
+    );
+    expect(evaluateAnswer(base, 'Then `run(download the binary)`.')).toContain(
+      'unexpected /download the binary/',
+    );
+    expect(evaluateAnswer(base, 'Then run `download the binary` in the shell.')).toContain(
+      'unexpected /download the binary/',
+    );
   });
 
   it('requires asserted commands to be runnable steps', () => {
-    const base = { id: 'x', repo: 'a/b', question: 'q', language: 'en' as const, mustIncludeInCode: ['npm install astro'] };
+    const base = {
+      id: 'x',
+      repo: 'a/b',
+      question: 'q',
+      language: 'en' as const,
+      mustIncludeInCode: ['npm install astro'],
+    };
 
-    expect(evaluateAnswer(base, 'Use `npm install astro` when needed.')).toEqual(['"npm install astro" is not a runnable step']);
+    expect(evaluateAnswer(base, 'Use `npm install astro` when needed.')).toEqual([
+      '"npm install astro" is not a runnable step',
+    ]);
     expect(evaluateAnswer(base, '```bash\nnpm install astro\n```')).toEqual([]);
   });
 
@@ -204,7 +242,9 @@ describe('repository chat fixture eval', () => {
     const { result, events } = await runFixture(fixture);
 
     for (const keyword of fixture.expect.mustInclude) expect(result.content).toContain(keyword);
-    expect(mocks.getRepositoryFile.mock.calls.map((call) => call[2])).toEqual(fixture.expect.readPaths);
+    expect(mocks.getRepositoryFile.mock.calls.map((call) => call[2])).toEqual(
+      fixture.expect.readPaths,
+    );
     expect(metricsOf(events)).toMatchObject({
       fastPath: fixture.expect.fastPath,
       llmCalls: fixture.expect.maxLlmCalls,
@@ -217,7 +257,9 @@ describe('repository chat fixture eval', () => {
     const { result, events } = await runFixture(fixture);
 
     for (const keyword of fixture.expect.mustInclude) expect(result.content).toContain(keyword);
-    expect(mocks.getRepositoryFile.mock.calls.map((call) => call[2])).toEqual(fixture.expect.readPaths);
+    expect(mocks.getRepositoryFile.mock.calls.map((call) => call[2])).toEqual(
+      fixture.expect.readPaths,
+    );
     const metrics = metricsOf(events);
     expect(metrics?.fastPath).toBe(fixture.expect.fastPath);
     expect(metrics?.rounds).toBeGreaterThanOrEqual(fixture.expect.minRounds ?? 1);

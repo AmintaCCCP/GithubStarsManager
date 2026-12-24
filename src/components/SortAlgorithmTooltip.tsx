@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React from 'react';
@@ -18,7 +14,9 @@ interface SortAlgorithmTooltipProps {
 export const SortAlgorithmTooltip: React.FC<SortAlgorithmTooltipProps> = ({ channelId }) => {
   const t = useT('app');
 
-  const getAlgorithmInfo = (channel: DiscoveryChannelId): { title: string; description: string; highlight: string } => {
+  const getAlgorithmInfo = (
+    channel: DiscoveryChannelId,
+  ): { title: string; description: string; highlight: string } => {
     switch (channel) {
       case 'trending':
         return {
@@ -104,7 +102,9 @@ export const SortAlgorithmTooltip: React.FC<SortAlgorithmTooltipProps> = ({ chan
         className="w-[calc(100vw_-_2rem)] max-w-sm whitespace-pre-line p-3.5 text-left"
       >
         <h4 className="mb-1 text-label font-semibold text-foreground">{info.title}</h4>
-        {info.highlight && <p className="mb-1.5 text-label-sm font-medium text-accent-text">{info.highlight}</p>}
+        {info.highlight && (
+          <p className="mb-1.5 text-label-sm font-medium text-accent-text">{info.highlight}</p>
+        )}
         <p className="text-label-sm leading-relaxed text-secondary">{info.description}</p>
       </PopoverContent>
     </Popover>

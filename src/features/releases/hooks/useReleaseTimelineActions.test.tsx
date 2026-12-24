@@ -8,7 +8,13 @@ import { useAppStore } from '../../../store/useAppStore';
 import { emptyAccountWorkspace } from '../../../store/helpers/accountWorkspace';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
-import type { GitHubUser, Release, ReleaseAsset, Repository, SimilarViewState } from '../../../types';
+import type {
+  GitHubUser,
+  Release,
+  ReleaseAsset,
+  Repository,
+  SimilarViewState,
+} from '../../../types';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
   STARRED_RELEASE_SOURCE_ID,
@@ -48,12 +54,19 @@ vi.mock('../../../services/backendAdapter', () => ({
 }));
 
 beforeAll(async () => {
-  const { indexedDBStorage } = await vi.importActual<typeof import('../../../services/indexedDbStorage')>('../../../services/indexedDbStorage');
+  const { indexedDBStorage } = await vi.importActual<
+    typeof import('../../../services/indexedDbStorage')
+  >('../../../services/indexedDbStorage');
   window.localStorage?.removeItem?.('github-stars-manager');
   await indexedDBStorage.removeItem('github-stars-manager');
 });
 
-const makeRepo = (id: number, name: string, fullName = `owner/${name}`, overrides: Partial<Repository> = {}): Repository => ({
+const makeRepo = (
+  id: number,
+  name: string,
+  fullName = `owner/${name}`,
+  overrides: Partial<Repository> = {},
+): Repository => ({
   id,
   name,
   full_name: fullName,
@@ -128,7 +141,11 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
       readReleases: new Set(),
       releaseExpandedRepositories: new Set(),
       releaseSourceSettings: {
-        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+        enabledSourceIds: [
+          STARRED_RELEASE_SOURCE_ID,
+          WATCH_CUSTOM_RELEASE_SOURCE_ID,
+          CUSTOM_RELEASE_SOURCE_ID,
+        ],
         watchCustomReleaseRepos: [],
         customReleaseRepos: [],
       },
@@ -136,15 +153,36 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
   });
 
   it('scopes handleUnsubscribeReleaseSource rollback across repositories, searchResults, similarView, sources, and releases while keeping concurrent updates', async () => {
-    const alpha = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true, description: 'alpha-desc' });
-    const beta = makeRepo(2, 'beta', 'owner/beta', { subscribed_to_releases: false, description: 'beta-desc' });
-    const gamma = makeRepo(3, 'gamma', 'owner/gamma', { subscribed_to_releases: true, description: 'gamma-desc' });
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha', {
+      subscribed_to_releases: true,
+      description: 'alpha-desc',
+    });
+    const beta = makeRepo(2, 'beta', 'owner/beta', {
+      subscribed_to_releases: false,
+      description: 'beta-desc',
+    });
+    const gamma = makeRepo(3, 'gamma', 'owner/gamma', {
+      subscribed_to_releases: true,
+      description: 'gamma-desc',
+    });
 
-    const watchFirst = createCustomReleaseRepository('owner/watch-first', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
-    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
-    const customFirst = createCustomReleaseRepository('owner/custom-first', CUSTOM_RELEASE_SOURCE_ID)!;
+    const watchFirst = createCustomReleaseRepository(
+      'owner/watch-first',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
+    const alphaWatch = createCustomReleaseRepository(
+      'owner/alpha',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
+    const customFirst = createCustomReleaseRepository(
+      'owner/custom-first',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const alphaCustom = createCustomReleaseRepository('owner/alpha', CUSTOM_RELEASE_SOURCE_ID)!;
-    const concurrentCustom = createCustomReleaseRepository('owner/gamma', CUSTOM_RELEASE_SOURCE_ID)!;
+    const concurrentCustom = createCustomReleaseRepository(
+      'owner/gamma',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
 
     const alphaRelease = makeRelease(101, alpha);
     const gammaRelease = makeRelease(999, gamma);
@@ -167,7 +205,11 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
       readReleases: new Set([alphaRelease.id]),
       releaseExpandedRepositories: new Set([alpha.id]),
       releaseSourceSettings: {
-        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+        enabledSourceIds: [
+          STARRED_RELEASE_SOURCE_ID,
+          WATCH_CUSTOM_RELEASE_SOURCE_ID,
+          CUSTOM_RELEASE_SOURCE_ID,
+        ],
         watchCustomReleaseRepos: [watchFirst, alphaWatch],
         customReleaseRepos: [customFirst, alphaCustom],
       },
@@ -175,9 +217,10 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     let rejectSync!: (err: Error) => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectSync = reject;
-      }),
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSync = reject;
+        }),
     );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
@@ -200,7 +243,11 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
       useAppStore.getState().toggleReleaseExpandedRepository(gamma.id);
       useAppStore.getState().toggleReleaseSubscription(gamma.id);
       useAppStore.getState().addReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, concurrentCustom);
-      useAppStore.getState().updateRepository({ ...alpha, subscribed_to_releases: false, description: 'alpha-updated-in-flight' });
+      useAppStore.getState().updateRepository({
+        ...alpha,
+        subscribed_to_releases: false,
+        description: 'alpha-updated-in-flight',
+      });
       useAppStore.getState().updateRepository({ ...beta, subscribed_to_releases: true });
     });
 
@@ -209,26 +256,35 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     expect(ok).toBe(false);
 
     const state = useAppStore.getState();
-    const restoredAlpha = state.repositories.find(r => r.id === alpha.id);
+    const restoredAlpha = state.repositories.find((r) => r.id === alpha.id);
     expect(restoredAlpha?.subscribed_to_releases).toBe(true);
     expect(restoredAlpha?.description).toBe('alpha-updated-in-flight');
-    expect(state.repositories.find(r => r.id === beta.id)?.subscribed_to_releases).toBe(true);
-    expect(state.searchResults.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
-    expect(state.searchResults.find(r => r.id === alpha.id)?.description).toBe('alpha-updated-in-flight');
-    expect(state.similarView?.similarResults.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
-    expect(state.similarView?.similarResults.find(r => r.id === beta.id)?.subscribed_to_releases).toBe(true);
+    expect(state.repositories.find((r) => r.id === beta.id)?.subscribed_to_releases).toBe(true);
+    expect(state.searchResults.find((r) => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
+    expect(state.searchResults.find((r) => r.id === alpha.id)?.description).toBe(
+      'alpha-updated-in-flight',
+    );
+    expect(
+      state.similarView?.similarResults.find((r) => r.id === alpha.id)?.subscribed_to_releases,
+    ).toBe(true);
+    expect(
+      state.similarView?.similarResults.find((r) => r.id === beta.id)?.subscribed_to_releases,
+    ).toBe(true);
 
     expect(state.releaseSubscriptions.has(alpha.id)).toBe(true);
     expect(state.releaseSubscriptions.has(gamma.id)).toBe(true);
 
-    expect(state.releaseSourceSettings.watchCustomReleaseRepos.find(r => r.full_name === 'owner/alpha')?.release_hidden).toBeUndefined();
-    expect(state.releaseSourceSettings.customReleaseRepos.map(r => r.full_name)).toEqual([
+    expect(
+      state.releaseSourceSettings.watchCustomReleaseRepos.find((r) => r.full_name === 'owner/alpha')
+        ?.release_hidden,
+    ).toBeUndefined();
+    expect(state.releaseSourceSettings.customReleaseRepos.map((r) => r.full_name)).toEqual([
       'owner/custom-first',
       'owner/alpha',
       'owner/gamma',
     ]);
 
-    expect(state.releases.map(r => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
+    expect(state.releases.map((r) => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
     expect(state.readReleases.has(alphaRelease.id)).toBe(true);
     expect(state.readReleases.has(gammaRelease.id)).toBe(true);
     expect(state.releaseExpandedRepositories.has(alpha.id)).toBe(true);
@@ -236,13 +292,28 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
   });
 
   it('captures pre-mutation state after confirm in handleUnsubscribeRelease and restores removed entries at original indices on sync failure', async () => {
-    const alpha = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true, description: 'before-confirm' });
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha', {
+      subscribed_to_releases: true,
+      description: 'before-confirm',
+    });
     const gamma = makeRepo(3, 'gamma', 'owner/gamma', { subscribed_to_releases: true });
-    const watchFirst = createCustomReleaseRepository('owner/watch-first', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
-    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
-    const customFirst = createCustomReleaseRepository('owner/custom-first', CUSTOM_RELEASE_SOURCE_ID)!;
+    const watchFirst = createCustomReleaseRepository(
+      'owner/watch-first',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
+    const alphaWatch = createCustomReleaseRepository(
+      'owner/alpha',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
+    const customFirst = createCustomReleaseRepository(
+      'owner/custom-first',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const alphaCustom = createCustomReleaseRepository('owner/alpha', CUSTOM_RELEASE_SOURCE_ID)!;
-    const concurrentCustom = createCustomReleaseRepository('owner/delta', CUSTOM_RELEASE_SOURCE_ID)!;
+    const concurrentCustom = createCustomReleaseRepository(
+      'owner/delta',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
 
     const alphaRelease = makeRelease(201, alpha);
     const gammaRelease = makeRelease(888, gamma);
@@ -255,7 +326,11 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
       readReleases: new Set([alphaRelease.id]),
       releaseExpandedRepositories: new Set([alpha.id]),
       releaseSourceSettings: {
-        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+        enabledSourceIds: [
+          STARRED_RELEASE_SOURCE_ID,
+          WATCH_CUSTOM_RELEASE_SOURCE_ID,
+          CUSTOM_RELEASE_SOURCE_ID,
+        ],
         watchCustomReleaseRepos: [watchFirst, alphaWatch],
         customReleaseRepos: [customFirst, alphaCustom],
       },
@@ -263,16 +338,18 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     let resolveConfirm!: (value: boolean) => void;
     dialogMocks.confirm.mockImplementationOnce(
-      () => new Promise<boolean>((resolve) => {
-        resolveConfirm = resolve;
-      }),
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
     );
 
     let rejectSync!: (err: Error) => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectSync = reject;
-      }),
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSync = reject;
+        }),
     );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
@@ -305,23 +382,23 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     await act(async () => pending);
 
     const state = useAppStore.getState();
-    const restoredAlpha = state.repositories.find(r => r.id === alpha.id);
+    const restoredAlpha = state.repositories.find((r) => r.id === alpha.id);
     expect(restoredAlpha?.subscribed_to_releases).toBe(true);
     expect(restoredAlpha?.description).toBe('updated-during-confirm');
     expect(state.releaseSubscriptions.has(alpha.id)).toBe(true);
     expect(state.releaseSubscriptions.has(gamma.id)).toBe(true);
 
-    expect(state.releaseSourceSettings.watchCustomReleaseRepos.map(r => r.full_name)).toEqual([
+    expect(state.releaseSourceSettings.watchCustomReleaseRepos.map((r) => r.full_name)).toEqual([
       'owner/watch-first',
       'owner/alpha',
     ]);
-    expect(state.releaseSourceSettings.customReleaseRepos.map(r => r.full_name)).toEqual([
+    expect(state.releaseSourceSettings.customReleaseRepos.map((r) => r.full_name)).toEqual([
       'owner/custom-first',
       'owner/alpha',
       'owner/delta',
     ]);
 
-    expect(state.releases.map(r => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
+    expect(state.releases.map((r) => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
     expect(state.readReleases.has(alphaRelease.id)).toBe(true);
     expect(state.readReleases.has(gammaRelease.id)).toBe(true);
     expect(state.releaseExpandedRepositories.has(alpha.id)).toBe(true);
@@ -343,9 +420,10 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     let rejectSync!: (err: Error) => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectSync = reject;
-      }),
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSync = reject;
+        }),
     );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
@@ -372,21 +450,31 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     expect(ok).toBe(false);
 
     const state = useAppStore.getState();
-    expect(state.releases.filter(r => r.id === alphaRelease.id)).toHaveLength(1);
+    expect(state.releases.filter((r) => r.id === alphaRelease.id)).toHaveLength(1);
     expect(state.readReleases.has(alphaRelease.id)).toBe(true);
     expect(state.releaseExpandedRepositories.has(alpha.id)).toBe(true);
   });
 
   it('does not re-insert a Watch entry removed by concurrent Watch sync when hide rollback runs', async () => {
     const alpha = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: false });
-    const watchFirst = createCustomReleaseRepository('owner/watch-first', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
-    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const watchFirst = createCustomReleaseRepository(
+      'owner/watch-first',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
+    const alphaWatch = createCustomReleaseRepository(
+      'owner/alpha',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const alphaRelease = makeRelease(401, alpha);
 
     useAppStore.setState({
       releases: [alphaRelease],
       releaseSourceSettings: {
-        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+        enabledSourceIds: [
+          STARRED_RELEASE_SOURCE_ID,
+          WATCH_CUSTOM_RELEASE_SOURCE_ID,
+          CUSTOM_RELEASE_SOURCE_ID,
+        ],
         watchCustomReleaseRepos: [watchFirst, alphaWatch],
         customReleaseRepos: [],
       },
@@ -394,26 +482,34 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     let rejectSync!: (err: Error) => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectSync = reject;
-      }),
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSync = reject;
+        }),
     );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
 
     let pending!: Promise<boolean>;
     act(() => {
-      pending = result.current.handleUnsubscribeReleaseSource(alpha, [WATCH_CUSTOM_RELEASE_SOURCE_ID]);
+      pending = result.current.handleUnsubscribeReleaseSource(alpha, [
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+      ]);
     });
 
     await waitFor(() => expect(forceSyncToBackend).toHaveBeenCalledTimes(1));
     expect(
-      useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos.find(r => r.full_name === 'owner/alpha')?.release_hidden,
+      useAppStore
+        .getState()
+        .releaseSourceSettings.watchCustomReleaseRepos.find((r) => r.full_name === 'owner/alpha')
+        ?.release_hidden,
     ).toBe(true);
 
     // Concurrent Watch sync drops owner/alpha from the Watch list
     act(() => {
-      useAppStore.getState().setReleaseSourceRepositories(WATCH_CUSTOM_RELEASE_SOURCE_ID, [watchFirst]);
+      useAppStore
+        .getState()
+        .setReleaseSourceRepositories(WATCH_CUSTOM_RELEASE_SOURCE_ID, [watchFirst]);
     });
 
     rejectSync(new Error('sync failed'));
@@ -421,7 +517,7 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     expect(ok).toBe(false);
 
     expect(
-      useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos.map(r => r.full_name),
+      useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos.map((r) => r.full_name),
     ).toEqual(['owner/watch-first']);
   });
 
@@ -444,9 +540,10 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     let rejectSync!: (err: Error) => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectSync = reject;
-      }),
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSync = reject;
+        }),
     );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
@@ -478,7 +575,7 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     expect(ok).toBe(false);
 
     const state = useAppStore.getState();
-    expect(state.releases.map(r => r.id)).toEqual([501, 502]);
+    expect(state.releases.map((r) => r.id)).toEqual([501, 502]);
     expect(state.readReleases.has(501)).toBe(false);
     expect(state.readReleases.has(502)).toBe(false);
   });
@@ -508,9 +605,10 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
       failedRepos: Array<{ repoId: number; full_name: string; error: string }>;
     }) => void;
     githubApiMocks.getMultipleRepositoryReleases.mockImplementationOnce(
-      () => new Promise((resolve) => {
-        resolveFetch = resolve;
-      }),
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
     );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
@@ -521,7 +619,9 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     });
 
     await waitFor(() => expect(createGitHubApiService).toHaveBeenCalledWith('token'));
-    await waitFor(() => expect(githubApiMocks.getMultipleRepositoryReleases).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(githubApiMocks.getMultipleRepositoryReleases).toHaveBeenCalledTimes(1),
+    );
 
     // Unsubscribe alpha while refresh request is still in-flight
     act(() => {
@@ -539,10 +639,10 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     await act(async () => refreshPromise);
 
     const state = useAppStore.getState();
-    expect(state.repositories.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(false);
-    expect(state.releases.map(r => r.id)).toEqual([betaExisting.id, betaNew.id]);
-    expect(state.releases.find(r => r.id === betaExisting.id)?.body).toBe('beta-v1-edited');
-    expect(state.releases.some(r => r.repository.id === alpha.id)).toBe(false);
+    expect(state.repositories.find((r) => r.id === alpha.id)?.subscribed_to_releases).toBe(false);
+    expect(state.releases.map((r) => r.id)).toEqual([betaExisting.id, betaNew.id]);
+    expect(state.releases.find((r) => r.id === betaExisting.id)?.body).toBe('beta-v1-edited');
+    expect(state.releases.some((r) => r.repository.id === alpha.id)).toBe(false);
   });
 
   it('rolls back into the origin account parked workspace when user logs out or switches accounts during pending sync', async () => {
@@ -550,7 +650,10 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     const userB = makeUser(202, 'bob');
     const alpha = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true });
     const beta = makeRepo(2, 'beta', 'owner/beta', { subscribed_to_releases: true });
-    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const alphaWatch = createCustomReleaseRepository(
+      'owner/alpha',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const alphaRelease = makeRelease(701, alpha);
     const betaRelease = makeRelease(702, beta);
 
@@ -565,7 +668,11 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
       readReleases: new Set([alphaRelease.id]),
       releaseExpandedRepositories: new Set([alpha.id]),
       releaseSourceSettings: {
-        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+        enabledSourceIds: [
+          STARRED_RELEASE_SOURCE_ID,
+          WATCH_CUSTOM_RELEASE_SOURCE_ID,
+          CUSTOM_RELEASE_SOURCE_ID,
+        ],
         watchCustomReleaseRepos: [alphaWatch],
         customReleaseRepos: [],
       },
@@ -582,9 +689,10 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     let rejectSync!: (err: Error) => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectSync = reject;
-      }),
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSync = reject;
+        }),
     );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
@@ -612,8 +720,8 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     const state = useAppStore.getState();
     // Live workspace (Account B) must remain untouched
     expect(state.user?.id).toBe(userB.id);
-    expect(state.repositories.map(r => r.id)).toEqual([beta.id]);
-    expect(state.releases.map(r => r.id)).toEqual([betaRelease.id]);
+    expect(state.repositories.map((r) => r.id)).toEqual([beta.id]);
+    expect(state.releases.map((r) => r.id)).toEqual([betaRelease.id]);
     expect(Array.from(state.releaseSubscriptions)).toEqual([beta.id]);
     expect(Array.from(state.readReleases)).toEqual([betaRelease.id]);
     expect(dialogMocks.toast).not.toHaveBeenCalled();
@@ -621,12 +729,14 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     // Account A's parked workspace receives the scoped rollback cleanly
     const parkedA = state.accountWorkspaces['101'];
     expect(parkedA).toBeDefined();
-    expect(parkedA.repositories.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
+    expect(parkedA.repositories.find((r) => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
     expect(parkedA.releaseSubscriptions).toEqual([alpha.id]);
     expect(
-      parkedA.releaseSourceSettings.watchCustomReleaseRepos.find(r => r.full_name === 'owner/alpha')?.release_hidden,
+      parkedA.releaseSourceSettings.watchCustomReleaseRepos.find(
+        (r) => r.full_name === 'owner/alpha',
+      )?.release_hidden,
     ).toBeUndefined();
-    expect(parkedA.releases.map(r => r.id)).toEqual([alphaRelease.id]);
+    expect(parkedA.releases.map((r) => r.id)).toEqual([alphaRelease.id]);
     expect(parkedA.readReleases).toEqual([alphaRelease.id]);
   });
 
@@ -657,9 +767,10 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     let resolveConfirm!: (value: boolean) => void;
     dialogMocks.confirm.mockImplementationOnce(
-      () => new Promise<boolean>((resolve) => {
-        resolveConfirm = resolve;
-      }),
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
     );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
@@ -680,12 +791,15 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     await act(async () => pending);
 
     expect(forceSyncToBackend).not.toHaveBeenCalled();
-    expect(useAppStore.getState().repositories.map(r => r.id)).toEqual([beta.id]);
+    expect(useAppStore.getState().repositories.map((r) => r.id)).toEqual([beta.id]);
     expect(Array.from(useAppStore.getState().releaseSubscriptions)).toEqual([beta.id]);
   });
 
   it('passes localLatestReleasesByRepo matching includePreRelease to getMultipleRepositoryReleases', async () => {
-    const alpha = makeRepo(1, 'alpha', 'owner/Alpha', { subscribed_to_releases: true, has_fetched_releases: true });
+    const alpha = makeRepo(1, 'alpha', 'owner/Alpha', {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+    });
     const olderStable = makeRelease(901, alpha, {
       tag_name: 'v1.0.0',
       published_at: '2026-01-01T00:00:00.000Z',
@@ -733,8 +847,14 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
   it('batches starred and custom source metadata updates in handleRefresh with first-match semantics', async () => {
     const firstStarred = makeRepo(1, 'alpha', 'Owner/Alpha', { subscribed_to_releases: true });
     const duplicateStarred = makeRepo(99, 'alpha', 'owner/alpha', { subscribed_to_releases: true });
-    const watchEntry = createCustomReleaseRepository('owner/watch-only', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
-    const customEntry = createCustomReleaseRepository('owner/custom-only', CUSTOM_RELEASE_SOURCE_ID)!;
+    const watchEntry = createCustomReleaseRepository(
+      'owner/watch-only',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
+    const customEntry = createCustomReleaseRepository(
+      'owner/custom-only',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
 
     useAppStore.setState({
       githubToken: 'token',
@@ -763,8 +883,8 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     let metadataOrSourceNotifications = 0;
     const unsubscribe = useAppStore.subscribe((next, prev) => {
       if (
-        next.repositories !== prev.repositories
-        || next.releaseSourceSettings !== prev.releaseSourceSettings
+        next.repositories !== prev.repositories ||
+        next.releaseSourceSettings !== prev.releaseSourceSettings
       ) {
         metadataOrSourceNotifications++;
       }
@@ -777,9 +897,15 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     const state = useAppStore.getState();
     expect(metadataOrSourceNotifications).toBeLessThanOrEqual(2);
-    expect(state.repositories.find(r => r.id === firstStarred.id)?.has_fetched_releases).toBe(true);
-    expect(state.repositories.find(r => r.id === firstStarred.id)?.last_release_fetch_time).toBeDefined();
-    expect(state.repositories.find(r => r.id === duplicateStarred.id)?.has_fetched_releases).toBeUndefined();
+    expect(state.repositories.find((r) => r.id === firstStarred.id)?.has_fetched_releases).toBe(
+      true,
+    );
+    expect(
+      state.repositories.find((r) => r.id === firstStarred.id)?.last_release_fetch_time,
+    ).toBeDefined();
+    expect(
+      state.repositories.find((r) => r.id === duplicateStarred.id)?.has_fetched_releases,
+    ).toBeUndefined();
     expect(state.releaseSourceSettings.watchCustomReleaseRepos[0].has_fetched_releases).toBe(true);
     expect(state.releaseSourceSettings.customReleaseRepos[0].has_fetched_releases).toBe(true);
   });
@@ -814,7 +940,7 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
       await result.current.handleRefresh();
     });
 
-    expect(useAppStore.getState().releases.map(r => r.id)).toEqual([950]);
+    expect(useAppStore.getState().releases.map((r) => r.id)).toEqual([950]);
   });
 
   it('clears has_fetched_releases and last_release_fetch_time on scoped unsubscribe and restores them on rollback (Issue #712)', async () => {
@@ -845,9 +971,10 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     let rejectSync!: (err: Error) => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectSync = reject;
-      }),
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSync = reject;
+        }),
     );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
@@ -862,7 +989,7 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     await waitFor(() => expect(forceSyncToBackend).toHaveBeenCalledTimes(1));
 
     // Optimistic state clears fetch watermarks
-    const optimisticRepo = useAppStore.getState().repositories.find(r => r.id === alpha.id);
+    const optimisticRepo = useAppStore.getState().repositories.find((r) => r.id === alpha.id);
     expect(optimisticRepo?.subscribed_to_releases).toBe(false);
     expect(optimisticRepo?.has_fetched_releases).toBe(false);
     expect(optimisticRepo?.last_release_fetch_time).toBeUndefined();
@@ -876,7 +1003,7 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     const ok = await act(async () => pending);
     expect(ok).toBe(false);
 
-    const restoredRepo = useAppStore.getState().repositories.find(r => r.id === alpha.id);
+    const restoredRepo = useAppStore.getState().repositories.find((r) => r.id === alpha.id);
     expect(restoredRepo?.subscribed_to_releases).toBe(true);
     expect(restoredRepo?.has_fetched_releases).toBe(true);
     expect(restoredRepo?.last_release_fetch_time).toBe('2026-08-20T00:00:00.000Z');
@@ -931,7 +1058,7 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     expect(fetchedRepos[0].has_fetched_releases).toBe(false);
     expect(fetchedRepos[0].last_release_fetch_time).toBeUndefined();
     expect(options.localReleaseIdsByRepo).toBeInstanceOf(Map);
-    expect(useAppStore.getState().releases.map(r => r.id)).toEqual([970]);
+    expect(useAppStore.getState().releases.map((r) => r.id)).toEqual([970]);
   });
 
   it('freezes store updates while isActive is false and catches up immediately when re-activated', () => {
@@ -959,7 +1086,9 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     // Mutate unsubscribed repo, subscribed repo metadata, and releases while inactive
     act(() => {
       useAppStore.getState().updateRepository({ ...unsubscribedRepo, ai_summary: 'new ai' });
-      useAppStore.getState().updateRepository({ ...subscribedRepo, description: 'updated while hidden' });
+      useAppStore
+        .getState()
+        .updateRepository({ ...subscribedRepo, description: 'updated while hidden' });
       useAppStore.getState().addReleases([makeRelease(102, subscribedRepo)]);
     });
 
@@ -1042,7 +1171,7 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
 
     expect(capturedSignal?.aborted).toBe(true);
     expect(result.current.releaseIsRefreshing).toBe(false);
-    expect(useAppStore.getState().releases.map(r => r.id)).toEqual([980]);
+    expect(useAppStore.getState().releases.map((r) => r.id)).toEqual([980]);
     expect(dialogMocks.toast).not.toHaveBeenCalled();
   });
 
@@ -1101,14 +1230,24 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     });
 
     let rejectFirst!: (err: Error) => void;
-    let resolveSecond!: (value: { releases: Release[]; latestReleases: Release[]; failedRepos: [] }) => void;
+    let resolveSecond!: (value: {
+      releases: Release[];
+      latestReleases: Release[];
+      failedRepos: [];
+    }) => void;
     githubApiMocks.getMultipleRepositoryReleases
-      .mockImplementationOnce(() => new Promise((_resolve, reject) => {
-        rejectFirst = reject;
-      }))
-      .mockImplementationOnce(() => new Promise((resolve) => {
-        resolveSecond = resolve;
-      }));
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectFirst = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
 
     const { result } = renderHook(() => useReleaseTimelineActions());
 

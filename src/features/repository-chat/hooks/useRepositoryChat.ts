@@ -1,7 +1,3 @@
-
-
-
-
 import { makeT, useT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,25 +28,26 @@ import { classifyError } from '../../../utils/userFacingError';
 const createId = (prefix: string): string => createSecureId(prefix);
 
 export type RepositoryChatErrorKind =
-  | 'github_auth'
-  | 'github_rate_limit'
-  | 'ai_transient'
-  | 'ai_config';
+  'github_auth' | 'github_rate_limit' | 'ai_transient' | 'ai_config';
 
-const extractChatErrorFields = (unknownError: unknown): { code: string; status: number | null; message: string } => {
+const extractChatErrorFields = (
+  unknownError: unknown,
+): { code: string; status: number | null; message: string } => {
   if (unknownError && typeof unknownError === 'object') {
     const record = unknownError as Record<string, unknown>;
     const code = typeof record.code === 'string' ? record.code : '';
-    const status = typeof record.status === 'number'
-      ? record.status
-      : typeof record.statusCode === 'number'
-        ? record.statusCode
-        : null;
-    const message = typeof record.message === 'string'
-      ? record.message
-      : unknownError instanceof Error
-        ? unknownError.message
-        : '';
+    const status =
+      typeof record.status === 'number'
+        ? record.status
+        : typeof record.statusCode === 'number'
+          ? record.statusCode
+          : null;
+    const message =
+      typeof record.message === 'string'
+        ? record.message
+        : unknownError instanceof Error
+          ? unknownError.message
+          : '';
     return { code, status, message };
   }
   if (typeof unknownError === 'string') {
@@ -65,30 +62,29 @@ export const classifyRepositoryChatError = (unknownError: unknown): RepositoryCh
   const isAiApiError = /\bAI API error\b/i.test(message);
 
   if (
-    message.includes(GITHUB_TOKEN_INVALID_ERROR)
-    || upperCode === 'GITHUB_TOKEN_NOT_CONFIGURED'
-    || upperCode === 'GITHUB_TOKEN_DECRYPT_FAILED'
-    || (!isAiApiError && /GitHub API error:\s*401\b/i.test(message))
-    || (!isAiApiError && /github/i.test(message) && (
-      status === 401
-      || /\b401\b|bad credentials|unauthorized|token expired|invalid token/i.test(message)
-    ))
+    message.includes(GITHUB_TOKEN_INVALID_ERROR) ||
+    upperCode === 'GITHUB_TOKEN_NOT_CONFIGURED' ||
+    upperCode === 'GITHUB_TOKEN_DECRYPT_FAILED' ||
+    (!isAiApiError && /GitHub API error:\s*401\b/i.test(message)) ||
+    (!isAiApiError &&
+      /github/i.test(message) &&
+      (status === 401 ||
+        /\b401\b|bad credentials|unauthorized|token expired|invalid token/i.test(message)))
   ) {
     return 'github_auth';
   }
 
   if (
-    !isAiApiError
-    && (
-      upperCode === 'GITHUB_RATE_LIMIT'
-      || /GitHub API rate limit exceeded/i.test(message)
-      || /GitHub API error:\s*429\b/i.test(message)
-      || /\bAPI rate limit exceeded for\b/i.test(message)
-      || (/github/i.test(message) && (
-        status === 429
-        || /rate[\s_-]*limit|too many requests|\b429\b|secondary rate limit|abuse detection/i.test(message)
-      ))
-    )
+    !isAiApiError &&
+    (upperCode === 'GITHUB_RATE_LIMIT' ||
+      /GitHub API rate limit exceeded/i.test(message) ||
+      /GitHub API error:\s*429\b/i.test(message) ||
+      /\bAPI rate limit exceeded for\b/i.test(message) ||
+      (/github/i.test(message) &&
+        (status === 429 ||
+          /rate[\s_-]*limit|too many requests|\b429\b|secondary rate limit|abuse detection/i.test(
+            message,
+          ))))
   ) {
     return 'github_rate_limit';
   }
@@ -100,7 +96,10 @@ export const classifyRepositoryChatError = (unknownError: unknown): RepositoryCh
   return 'ai_config';
 };
 
-export const repositoryChatErrorMessage = (unknownError: unknown, language: AppLanguage): string => {
+export const repositoryChatErrorMessage = (
+  unknownError: unknown,
+  language: AppLanguage,
+): string => {
   const t = makeT(language, 'chat');
   const kind = classifyRepositoryChatError(unknownError);
   if (kind === 'github_auth') {
@@ -134,21 +133,17 @@ export const useRepositoryChat = ({
   onSessionChange,
 }: UseRepositoryChatOptions) => {
   const t = useT('chat');
-  const {
-    language,
-    user,
-    githubToken,
-    aiConfigs,
-    activeAIConfig,
-    repositoryChatSettings,
-  } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    user: state.user,
-    githubToken: state.githubToken,
-    aiConfigs: state.aiConfigs,
-    activeAIConfig: state.activeAIConfig,
-    repositoryChatSettings: state.repositoryChatSettings,
-  })));
+  const { language, user, githubToken, aiConfigs, activeAIConfig, repositoryChatSettings } =
+    useAppStore(
+      useShallow((state) => ({
+        language: state.language,
+        user: state.user,
+        githubToken: state.githubToken,
+        aiConfigs: state.aiConfigs,
+        activeAIConfig: state.activeAIConfig,
+        repositoryChatSettings: state.repositoryChatSettings,
+      })),
+    );
   const abortControllerRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
   const sendingRef = useRef(false);
@@ -191,13 +186,15 @@ export const useRepositoryChat = ({
   const retainNewestSession = useCallback((candidate: RepositoryChatSession) => {
     const current = sessionRef.current;
     const sameSession = current?.id === candidate.id;
-    const currentWasRenamed = sameSession
-      && current.title !== candidate.title
-      && Date.parse(current.updatedAt) >= Date.parse(candidate.updatedAt);
-    sessionRef.current = sameSession
-      && (Date.parse(current.updatedAt) > Date.parse(candidate.updatedAt) || currentWasRenamed)
-      ? current
-      : candidate;
+    const currentWasRenamed =
+      sameSession &&
+      current.title !== candidate.title &&
+      Date.parse(current.updatedAt) >= Date.parse(candidate.updatedAt);
+    sessionRef.current =
+      sameSession &&
+      (Date.parse(current.updatedAt) > Date.parse(candidate.updatedAt) || currentWasRenamed)
+        ? current
+        : candidate;
   }, []);
   useEffect(() => {
     evidenceByIdRef.current = evidenceById;
@@ -235,18 +232,23 @@ export const useRepositoryChat = ({
     const missingIds = evidenceIds.filter((id) => !evidenceByIdRef.current[id]);
     if (missingIds.length === 0) return;
     let active = true;
-    void repositoryChatStorage.listEvidence(missingIds).then((evidences) => {
-      if (!active) return;
-      setEvidenceById((previous) => ({
-        ...previous,
-        ...Object.fromEntries(evidences.map((evidence) => [evidence.id, evidence])),
-      }));
-    }).catch((readError) => {
-      if (!active) return;
-      loadedEvidenceKeyRef.current = '';
-      console.warn('[repository-chat] unable to load evidence', readError);
-    });
-    return () => { active = false; };
+    void repositoryChatStorage
+      .listEvidence(missingIds)
+      .then((evidences) => {
+        if (!active) return;
+        setEvidenceById((previous) => ({
+          ...previous,
+          ...Object.fromEntries(evidences.map((evidence) => [evidence.id, evidence])),
+        }));
+      })
+      .catch((readError) => {
+        if (!active) return;
+        loadedEvidenceKeyRef.current = '';
+        console.warn('[repository-chat] unable to load evidence', readError);
+      });
+    return () => {
+      active = false;
+    };
   }, [messages]);
 
   useEffect(() => {
@@ -255,14 +257,19 @@ export const useRepositoryChat = ({
       return;
     }
     let active = true;
-    void repositoryChatStorage.listToolEvents(session.id, accountScope).then((events) => {
-      if (active) setToolEvents(events);
-    }).catch((readError) => {
-      if (!active) return;
-      setToolEvents([]);
-      console.warn('[repository-chat] unable to load tool events', readError);
-    });
-    return () => { active = false; };
+    void repositoryChatStorage
+      .listToolEvents(session.id, accountScope)
+      .then((events) => {
+        if (active) setToolEvents(events);
+      })
+      .catch((readError) => {
+        if (!active) return;
+        setToolEvents([]);
+        console.warn('[repository-chat] unable to load tool events', readError);
+      });
+    return () => {
+      active = false;
+    };
   }, [accountScope, session]);
 
   const activeSessionId = session?.id ?? null;
@@ -284,453 +291,573 @@ export const useRepositoryChat = ({
       setFeedbackById({});
     }
     let active = true;
-    void repositoryChatStorage.listFeedback(activeSessionId, accountScope).then((feedback) => {
-      if (!active) return;
-      const next = Object.fromEntries(feedback.map((item) => [item.messageId, item.rating])) as Record<string, 'up' | 'down'>;
-      submittedFeedbackIdsRef.current.forEach((messageId) => {
-        const localRating = feedbackByIdRef.current[messageId];
-        if (localRating) next[messageId] = localRating;
-        else delete next[messageId];
+    void repositoryChatStorage
+      .listFeedback(activeSessionId, accountScope)
+      .then((feedback) => {
+        if (!active) return;
+        const next = Object.fromEntries(
+          feedback.map((item) => [item.messageId, item.rating]),
+        ) as Record<string, 'up' | 'down'>;
+        submittedFeedbackIdsRef.current.forEach((messageId) => {
+          const localRating = feedbackByIdRef.current[messageId];
+          if (localRating) next[messageId] = localRating;
+          else delete next[messageId];
+        });
+        feedbackByIdRef.current = next;
+        setFeedbackById(next);
+      })
+      .catch((readError) => {
+        if (!active) return;
+        feedbackLoadKeyRef.current = '';
+        console.warn('[repository-chat] unable to load feedback', readError);
       });
-      feedbackByIdRef.current = next;
-      setFeedbackById(next);
-    }).catch((readError) => {
-      if (!active) return;
-      feedbackLoadKeyRef.current = '';
-      console.warn('[repository-chat] unable to load feedback', readError);
-    });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [accountScope, activeSessionId]);
 
   const resolvedConfigId = repositoryChatSettings.chatConfigId ?? activeAIConfig;
   const aiConfig = aiConfigs.find((config) => config.id === resolvedConfigId) ?? null;
   const unavailableReason = !repositoryChatSettings.enabled
-    ? (t('useRepositoryChat.repository-chat-is-disabled-in-ai-settings'))
+    ? t('useRepositoryChat.repository-chat-is-disabled-in-ai-settings')
     : !githubToken
-      ? (t('useRepositoryChat.configure-a-github-token-first'))
+      ? t('useRepositoryChat.configure-a-github-token-first')
       : !aiConfig
-        ? (t('useRepositoryChat.configure-an-active-ai-service-first'))
+        ? t('useRepositoryChat.configure-an-active-ai-service-first')
         : null;
 
-  const persistToolEvent = useCallback(async (
-    event: Omit<RepositoryChatToolEvent, 'id' | 'sessionId' | 'messageId' | 'createdAt'> & { toolName: string },
-    activeMessageId: string,
-    targetSession: RepositoryChatSession,
-  ) => {
-    // A tool's running and terminal event share one identity, while repeated
-    // actions in later Agent rounds must remain distinct timeline entries.
-    const eventKey = `${activeMessageId}:${event.stage ?? 'other'}:${event.round ?? 'global'}:${event.toolName}:${event.paramSummary}`;
-    const existing = toolEventIdsRef.current.get(eventKey);
-    const createdAt = existing?.createdAt ?? nextTimelineTimestamp();
-    const toolEvent: RepositoryChatToolEvent = {
-      id: existing?.id ?? createId('tool-event'),
-      sessionId: targetSession.id,
-      messageId: activeMessageId,
-      toolName: event.toolName,
-      status: event.status,
-      paramSummary: event.paramSummary,
-      stage: event.stage,
-      round: event.round,
-      detail: event.detail,
-      durationMs: event.durationMs,
-      resultSize: event.resultSize,
-      evidenceId: event.evidenceId,
-      createdAt,
-    };
-    toolEventIdsRef.current.set(eventKey, { id: toolEvent.id, createdAt });
-    if (mountedRef.current) {
-      setToolEvents((previous) => existing
-        ? previous.map((item) => item.id === existing.id ? toolEvent : item)
-        : [...previous, toolEvent]);
-    }
-    // Running and terminal states arrive asynchronously. Serialize writes for
-    // one event ID so an older delayed running write cannot overwrite success.
-    const previousWrite = toolEventWriteChainsRef.current.get(toolEvent.id) ?? Promise.resolve();
-    const write = previousWrite.catch(() => undefined).then(async () => {
-      await repositoryChatStorage.saveToolEvent(toolEvent);
-    });
-    toolEventWriteChainsRef.current.set(toolEvent.id, write);
-    try {
-      await write;
-    } finally {
-      if (toolEventWriteChainsRef.current.get(toolEvent.id) === write) {
-        toolEventWriteChainsRef.current.delete(toolEvent.id);
-      }
-    }
-  }, []);
-
-  const loadPriorEvidence = useCallback(async (sourceMessages: RepositoryChatMessage[]): Promise<ToolEvidence[]> => {
-    const ids = Array.from(new Set(sourceMessages
-      .filter((message) => message.role === 'assistant')
-      .slice(-2)
-      .flatMap((message) => message.evidenceIds)));
-    if (ids.length === 0) return [];
-    try {
-      return await repositoryChatStorage.listEvidence(ids);
-    } catch (readError) {
-      console.warn('[repository-chat] unable to load prior evidence', readError);
-      return [];
-    }
-  }, []);
-
-  const send = useCallback(async (
-    question: string,
-    baseMessages = messages,
-    isRetry = false,
-    sessionOverride?: RepositoryChatSession,
-  ) => {
-    const activeSession = sessionOverride ?? session;
-    if (!mountedRef.current) return;
-    if (!repository || !activeSession || !aiConfig || unavailableReason || sendingRef.current || isSending || (!isRetry && retryInFlightRef.current)) {
-      if (unavailableReason && mountedRef.current) {
-        setError(unavailableReason);
-        setErrorKind(null);
-      }
-      return;
-    }
-    const normalizedQuestion = question.trim();
-    if (!normalizedQuestion) return;
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-    sendingRef.current = true;
-    setIsSending(true);
-    setError(null);
-    setErrorKind(null);
-    toolEventIdsRef.current.clear();
-    toolEventWriteChainsRef.current.clear();
-    const priorEvidence = await loadPriorEvidence(baseMessages);
-    if (controller.signal.aborted) {
-      if (abortControllerRef.current === controller) abortControllerRef.current = null;
-      sendingRef.current = false;
-      if (mountedRef.current) setIsSending(false);
-      return;
-    }
-    const userCreatedAt = nextTimelineTimestamp();
-    const assistantCreatedAt = nextTimelineTimestamp();
-    const userMessage: RepositoryChatMessage = {
-      id: createId('message'),
-      sessionId: activeSession.id,
-      role: 'user',
-      content: normalizedQuestion,
-      status: 'complete',
-      evidenceIds: [],
-      // Keep a strict chronological order even after a persistence reload.
-      createdAt: userCreatedAt,
-    };
-    const assistantMessage: RepositoryChatMessage = {
-      id: createId('message'),
-      sessionId: activeSession.id,
-      role: 'assistant',
-      content: '',
-      status: 'streaming',
-      evidenceIds: [],
-      createdAt: assistantCreatedAt,
-    };
-    const nextMessages = [...baseMessages, userMessage, assistantMessage];
-    onMessagesChange(nextMessages);
-
-    // 流式渲染：增量回调以 ~60ms 节流刷新最后一条助手消息，最终结果仍以经过
-    // 引用校验的 result.content 为准。声明在外层以便中止时保留半截回答。
-    let streamedContent = '';
-    let liveEvidence: ToolEvidence[] = [];
-    const withLiveEvidence = (message: RepositoryChatMessage, content = message.content): RepositoryChatMessage => ({
-      ...message,
-      content,
-      evidenceIds: liveEvidence.map((evidence) => evidence.id),
-    });
-    try {
-      await Promise.all([
-        repositoryChatStorage.saveMessage(userMessage),
-        repositoryChatStorage.saveMessage(assistantMessage),
-      ]);
-      let streamFlushTimer: ReturnType<typeof setTimeout> | null = null;
-      const flushStreamedContent = (content: string) => {
-        if (streamFlushTimer) {
-          globalThis.clearTimeout(streamFlushTimer);
-          streamFlushTimer = null;
-        }
-        if (!mountedRef.current) return;
-        onMessagesChange([...baseMessages, userMessage, withLiveEvidence(assistantMessage, content)]);
+  const persistToolEvent = useCallback(
+    async (
+      event: Omit<RepositoryChatToolEvent, 'id' | 'sessionId' | 'messageId' | 'createdAt'> & {
+        toolName: string;
+      },
+      activeMessageId: string,
+      targetSession: RepositoryChatSession,
+    ) => {
+      // A tool's running and terminal event share one identity, while repeated
+      // actions in later Agent rounds must remain distinct timeline entries.
+      const eventKey = `${activeMessageId}:${event.stage ?? 'other'}:${event.round ?? 'global'}:${event.toolName}:${event.paramSummary}`;
+      const existing = toolEventIdsRef.current.get(eventKey);
+      const createdAt = existing?.createdAt ?? nextTimelineTimestamp();
+      const toolEvent: RepositoryChatToolEvent = {
+        id: existing?.id ?? createId('tool-event'),
+        sessionId: targetSession.id,
+        messageId: activeMessageId,
+        toolName: event.toolName,
+        status: event.status,
+        paramSummary: event.paramSummary,
+        stage: event.stage,
+        round: event.round,
+        detail: event.detail,
+        durationMs: event.durationMs,
+        resultSize: event.resultSize,
+        evidenceId: event.evidenceId,
+        createdAt,
       };
-      const scheduleStreamedFlush = () => {
-        if (streamFlushTimer || !mountedRef.current) return;
-        streamFlushTimer = globalThis.setTimeout(() => {
-          streamFlushTimer = null;
-          if (!mountedRef.current) return;
-          onMessagesChange([...baseMessages, userMessage, withLiveEvidence(assistantMessage, streamedContent)]);
-        }, 60);
-      };
-      try {
-        const result = await runRepositoryChatTurn({
-          repository,
-          session: activeSession,
-          messages: [...baseMessages, userMessage],
-          question: normalizedQuestion,
-          githubToken: githubToken ?? '',
-          aiConfig,
-          language,
-          maxToolsPerTurn: repositoryChatSettings.maxToolsPerTurn,
-          agentBudget: repositoryChatSettings.agentBudget,
-          enableAgentToolLoop: repositoryChatSettings.enableAgentToolLoop,
-          taskDepth: repositoryChatSettings.taskDepth,
-          fastPath: repositoryChatSettings.fastPath,
-          streaming: repositoryChatSettings.streamingMode !== 'off',
-          signal: controller.signal,
-          priorEvidence,
-          onToolEvent: (event) => {
-            void persistToolEvent(event, assistantMessage.id, activeSession);
-          },
-          onEvidence: (evidences) => {
-            const known = new Set(liveEvidence.map((evidence) => evidence.id));
-            const additions = evidences.filter((evidence) => !known.has(evidence.id));
-            if (additions.length === 0) return;
-            liveEvidence = [...liveEvidence, ...additions];
-            if (!mountedRef.current) return;
-            setEvidenceById((previous) => ({
-              ...previous,
-              ...Object.fromEntries(additions.map((evidence) => [evidence.id, evidence])),
-            }));
-            scheduleStreamedFlush();
-          },
-          onAnswerChunk: (fullText) => {
-            streamedContent = fullText;
-            if (!mountedRef.current) return;
-            if (fullText.length === 0) {
-              // 流式降级：立即清空已流出的无效内容。
-              flushStreamedContent('');
-              return;
-            }
-            scheduleStreamedFlush();
-          },
+      toolEventIdsRef.current.set(eventKey, { id: toolEvent.id, createdAt });
+      if (mountedRef.current) {
+        setToolEvents((previous) =>
+          existing
+            ? previous.map((item) => (item.id === existing.id ? toolEvent : item))
+            : [...previous, toolEvent],
+        );
+      }
+      // Running and terminal states arrive asynchronously. Serialize writes for
+      // one event ID so an older delayed running write cannot overwrite success.
+      const previousWrite = toolEventWriteChainsRef.current.get(toolEvent.id) ?? Promise.resolve();
+      const write = previousWrite
+        .catch(() => undefined)
+        .then(async () => {
+          await repositoryChatStorage.saveToolEvent(toolEvent);
         });
-        if (controller.signal.aborted) {
-          throw new DOMException('Aborted', 'AbortError');
+      toolEventWriteChainsRef.current.set(toolEvent.id, write);
+      try {
+        await write;
+      } finally {
+        if (toolEventWriteChainsRef.current.get(toolEvent.id) === write) {
+          toolEventWriteChainsRef.current.delete(toolEvent.id);
         }
-        // 拿到最终结果后立即取消挂起的节流刷新：否则最后一个分片若在
-        // saveEvidence/saveMessage 等持久化 await 之前不足 60ms 到达，挂起
-        // 定时器会把已完成的回答覆盖回流式状态（status: streaming 且无证据）。
-        if (streamFlushTimer) {
-          globalThis.clearTimeout(streamFlushTimer);
-          streamFlushTimer = null;
+      }
+    },
+    [],
+  );
+
+  const loadPriorEvidence = useCallback(
+    async (sourceMessages: RepositoryChatMessage[]): Promise<ToolEvidence[]> => {
+      const ids = Array.from(
+        new Set(
+          sourceMessages
+            .filter((message) => message.role === 'assistant')
+            .slice(-2)
+            .flatMap((message) => message.evidenceIds),
+        ),
+      );
+      if (ids.length === 0) return [];
+      try {
+        return await repositoryChatStorage.listEvidence(ids);
+      } catch (readError) {
+        console.warn('[repository-chat] unable to load prior evidence', readError);
+        return [];
+      }
+    },
+    [],
+  );
+
+  const send = useCallback(
+    async (
+      question: string,
+      baseMessages = messages,
+      isRetry = false,
+      sessionOverride?: RepositoryChatSession,
+    ) => {
+      const activeSession = sessionOverride ?? session;
+      if (!mountedRef.current) return;
+      if (
+        !repository ||
+        !activeSession ||
+        !aiConfig ||
+        unavailableReason ||
+        sendingRef.current ||
+        isSending ||
+        (!isRetry && retryInFlightRef.current)
+      ) {
+        if (unavailableReason && mountedRef.current) {
+          setError(unavailableReason);
+          setErrorKind(null);
         }
-        const finalEvidences = Array.from(new Map(
-          [...liveEvidence, ...result.evidences].map((evidence) => [evidence.id, evidence]),
-        ).values());
-        // Evidence persistence is auxiliary; never downgrade a verified answer to an
-        // error, and only persist IDs that are actually readable after a reload.
-        const evidenceWrites = await Promise.allSettled(finalEvidences.map(async (evidence) => {
-          await repositoryChatStorage.saveEvidence(evidence);
-          return evidence.id;
-        }));
-        const savedEvidenceIds = evidenceWrites.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
-        const failedEvidenceWrites = evidenceWrites.filter((result) => result.status === 'rejected');
-        if (failedEvidenceWrites.length > 0) {
-          console.warn('[repository-chat] unable to persist evidence', failedEvidenceWrites);
-        }
-        const messageEvidenceIds = Array.from(new Set([
-          ...priorEvidence.map((evidence) => evidence.id),
-          ...finalEvidences.map((evidence) => evidence.id),
-        ]));
-        const completedAssistant: RepositoryChatMessage = {
-          ...assistantMessage,
-          content: result.content,
-          status: 'complete',
-          evidenceIds: messageEvidenceIds,
+        return;
+      }
+      const normalizedQuestion = question.trim();
+      if (!normalizedQuestion) return;
+
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      sendingRef.current = true;
+      setIsSending(true);
+      setError(null);
+      setErrorKind(null);
+      toolEventIdsRef.current.clear();
+      toolEventWriteChainsRef.current.clear();
+      const priorEvidence = await loadPriorEvidence(baseMessages);
+      if (controller.signal.aborted) {
+        if (abortControllerRef.current === controller) abortControllerRef.current = null;
+        sendingRef.current = false;
+        if (mountedRef.current) setIsSending(false);
+        return;
+      }
+      const userCreatedAt = nextTimelineTimestamp();
+      const assistantCreatedAt = nextTimelineTimestamp();
+      const userMessage: RepositoryChatMessage = {
+        id: createId('message'),
+        sessionId: activeSession.id,
+        role: 'user',
+        content: normalizedQuestion,
+        status: 'complete',
+        evidenceIds: [],
+        // Keep a strict chronological order even after a persistence reload.
+        createdAt: userCreatedAt,
+      };
+      const assistantMessage: RepositoryChatMessage = {
+        id: createId('message'),
+        sessionId: activeSession.id,
+        role: 'assistant',
+        content: '',
+        status: 'streaming',
+        evidenceIds: [],
+        createdAt: assistantCreatedAt,
+      };
+      const nextMessages = [...baseMessages, userMessage, assistantMessage];
+      onMessagesChange(nextMessages);
+
+      // 流式渲染：增量回调以 ~60ms 节流刷新最后一条助手消息，最终结果仍以经过
+      // 引用校验的 result.content 为准。声明在外层以便中止时保留半截回答。
+      let streamedContent = '';
+      let liveEvidence: ToolEvidence[] = [];
+      const withLiveEvidence = (
+        message: RepositoryChatMessage,
+        content = message.content,
+      ): RepositoryChatMessage => ({
+        ...message,
+        content,
+        evidenceIds: liveEvidence.map((evidence) => evidence.id),
+      });
+      try {
+        await Promise.all([
+          repositoryChatStorage.saveMessage(userMessage),
+          repositoryChatStorage.saveMessage(assistantMessage),
+        ]);
+        let streamFlushTimer: ReturnType<typeof setTimeout> | null = null;
+        const flushStreamedContent = (content: string) => {
+          if (streamFlushTimer) {
+            globalThis.clearTimeout(streamFlushTimer);
+            streamFlushTimer = null;
+          }
+          if (!mountedRef.current) return;
+          onMessagesChange([
+            ...baseMessages,
+            userMessage,
+            withLiveEvidence(assistantMessage, content),
+          ]);
         };
-        // Prior evidence was loaded from storage, so preserve those IDs even when
-        // rewriting the same record fails during this turn.
-        const persistedEvidenceIds = Array.from(new Set([
-          ...priorEvidence.map((evidence) => evidence.id),
-          ...savedEvidenceIds,
-        ]));
-        await repositoryChatStorage.saveMessage({ ...completedAssistant, evidenceIds: persistedEvidenceIds });
-        if (mountedRef.current) {
-          onMessagesChange([...baseMessages, userMessage, completedAssistant]);
-        }
-        const latestSession = sessionRef.current?.id === activeSession.id
-          ? sessionRef.current
-          : activeSession;
-        const fallbackTitle = DEFAULT_CHAT_TITLES.has(latestSession.title)
+        const scheduleStreamedFlush = () => {
+          if (streamFlushTimer || !mountedRef.current) return;
+          streamFlushTimer = globalThis.setTimeout(() => {
+            streamFlushTimer = null;
+            if (!mountedRef.current) return;
+            onMessagesChange([
+              ...baseMessages,
+              userMessage,
+              withLiveEvidence(assistantMessage, streamedContent),
+            ]);
+          }, 60);
+        };
+        try {
+          const result = await runRepositoryChatTurn({
+            repository,
+            session: activeSession,
+            messages: [...baseMessages, userMessage],
+            question: normalizedQuestion,
+            githubToken: githubToken ?? '',
+            aiConfig,
+            language,
+            maxToolsPerTurn: repositoryChatSettings.maxToolsPerTurn,
+            agentBudget: repositoryChatSettings.agentBudget,
+            enableAgentToolLoop: repositoryChatSettings.enableAgentToolLoop,
+            taskDepth: repositoryChatSettings.taskDepth,
+            fastPath: repositoryChatSettings.fastPath,
+            streaming: repositoryChatSettings.streamingMode !== 'off',
+            signal: controller.signal,
+            priorEvidence,
+            onToolEvent: (event) => {
+              void persistToolEvent(event, assistantMessage.id, activeSession);
+            },
+            onEvidence: (evidences) => {
+              const known = new Set(liveEvidence.map((evidence) => evidence.id));
+              const additions = evidences.filter((evidence) => !known.has(evidence.id));
+              if (additions.length === 0) return;
+              liveEvidence = [...liveEvidence, ...additions];
+              if (!mountedRef.current) return;
+              setEvidenceById((previous) => ({
+                ...previous,
+                ...Object.fromEntries(additions.map((evidence) => [evidence.id, evidence])),
+              }));
+              scheduleStreamedFlush();
+            },
+            onAnswerChunk: (fullText) => {
+              streamedContent = fullText;
+              if (!mountedRef.current) return;
+              if (fullText.length === 0) {
+                // 流式降级：立即清空已流出的无效内容。
+                flushStreamedContent('');
+                return;
+              }
+              scheduleStreamedFlush();
+            },
+          });
+          if (controller.signal.aborted) {
+            throw new DOMException('Aborted', 'AbortError');
+          }
+          // 拿到最终结果后立即取消挂起的节流刷新：否则最后一个分片若在
+          // saveEvidence/saveMessage 等持久化 await 之前不足 60ms 到达，挂起
+          // 定时器会把已完成的回答覆盖回流式状态（status: streaming 且无证据）。
+          if (streamFlushTimer) {
+            globalThis.clearTimeout(streamFlushTimer);
+            streamFlushTimer = null;
+          }
+          const finalEvidences = Array.from(
+            new Map(
+              [...liveEvidence, ...result.evidences].map((evidence) => [evidence.id, evidence]),
+            ).values(),
+          );
+          // Evidence persistence is auxiliary; never downgrade a verified answer to an
+          // error, and only persist IDs that are actually readable after a reload.
+          const evidenceWrites = await Promise.allSettled(
+            finalEvidences.map(async (evidence) => {
+              await repositoryChatStorage.saveEvidence(evidence);
+              return evidence.id;
+            }),
+          );
+          const savedEvidenceIds = evidenceWrites.flatMap((result) =>
+            result.status === 'fulfilled' ? [result.value] : [],
+          );
+          const failedEvidenceWrites = evidenceWrites.filter(
+            (result) => result.status === 'rejected',
+          );
+          if (failedEvidenceWrites.length > 0) {
+            console.warn('[repository-chat] unable to persist evidence', failedEvidenceWrites);
+          }
+          const messageEvidenceIds = Array.from(
+            new Set([
+              ...priorEvidence.map((evidence) => evidence.id),
+              ...finalEvidences.map((evidence) => evidence.id),
+            ]),
+          );
+          const completedAssistant: RepositoryChatMessage = {
+            ...assistantMessage,
+            content: result.content,
+            status: 'complete',
+            evidenceIds: messageEvidenceIds,
+          };
+          // Prior evidence was loaded from storage, so preserve those IDs even when
+          // rewriting the same record fails during this turn.
+          const persistedEvidenceIds = Array.from(
+            new Set([...priorEvidence.map((evidence) => evidence.id), ...savedEvidenceIds]),
+          );
+          await repositoryChatStorage.saveMessage({
+            ...completedAssistant,
+            evidenceIds: persistedEvidenceIds,
+          });
+          if (mountedRef.current) {
+            onMessagesChange([...baseMessages, userMessage, completedAssistant]);
+          }
+          const latestSession =
+            sessionRef.current?.id === activeSession.id ? sessionRef.current : activeSession;
+          const fallbackTitle = DEFAULT_CHAT_TITLES.has(latestSession.title)
             ? normalizedQuestion.slice(0, 72)
             : latestSession.title;
-        const updatedSession = {
-          ...latestSession,
-          title: fallbackTitle,
-          modelConfigId: aiConfig.id,
-          modelLabelAtTime: `${aiConfig.name} · ${aiConfig.model}`,
-          updatedAt: new Date().toISOString(),
-        };
-        if (mountedRef.current) {
-          try {
-            await onSessionChange(updatedSession, { titleIfCurrent: latestSession.title });
-            retainNewestSession(updatedSession);
-          } catch (persistenceError) {
-            // The completed transcript is still valid even when only its metadata
-            // write fails; never replace a verified answer with a storage error.
-            console.warn('[repository-chat] unable to persist session metadata', persistenceError);
+          const updatedSession = {
+            ...latestSession,
+            title: fallbackTitle,
+            modelConfigId: aiConfig.id,
+            modelLabelAtTime: `${aiConfig.name} · ${aiConfig.model}`,
+            updatedAt: new Date().toISOString(),
+          };
+          if (mountedRef.current) {
+            try {
+              await onSessionChange(updatedSession, { titleIfCurrent: latestSession.title });
+              retainNewestSession(updatedSession);
+            } catch (persistenceError) {
+              // The completed transcript is still valid even when only its metadata
+              // write fails; never replace a verified answer with a storage error.
+              console.warn(
+                '[repository-chat] unable to persist session metadata',
+                persistenceError,
+              );
+            }
           }
+          if (mountedRef.current && fallbackTitle !== latestSession.title) {
+            void new AIService(aiConfig, language)
+              .generateChatText({
+                system:
+                  language === 'zh'
+                    ? '为仓库问答会话生成一个不超过 16 个汉字、不加引号和标点的标题。只输出标题。'
+                    : 'Write a repository-chat title of at most 8 words. Output only the title, without quotes or punctuation.',
+                user: `Question: ${normalizedQuestion}\nAnswer: ${result.content.slice(0, 1200)}`,
+                temperature: 0,
+                maxTokens: 64,
+              })
+              .then(async (generated) => {
+                if (!mountedRef.current) return;
+                const title = generated
+                  .replace(/^["'“”‘’]|["'“”‘’]$/g, '')
+                  .replace(/\s+/g, ' ')
+                  .trim()
+                  .slice(0, 48);
+                const currentSession = sessionRef.current;
+                if (
+                  !title ||
+                  currentSession?.id !== updatedSession.id ||
+                  currentSession.title !== fallbackTitle
+                )
+                  return;
+                const titledSession = {
+                  ...currentSession,
+                  title,
+                  updatedAt: new Date().toISOString(),
+                };
+                await onSessionChange(titledSession, { titleIfCurrent: fallbackTitle });
+                retainNewestSession(titledSession);
+              })
+              .catch(() => undefined);
+          }
+        } finally {
+          if (streamFlushTimer) globalThis.clearTimeout(streamFlushTimer);
         }
-        if (mountedRef.current && fallbackTitle !== latestSession.title) {
-          void new AIService(aiConfig, language).generateChatText({
-            system: language === 'zh'
-              ? '为仓库问答会话生成一个不超过 16 个汉字、不加引号和标点的标题。只输出标题。'
-              : 'Write a repository-chat title of at most 8 words. Output only the title, without quotes or punctuation.',
-            user: `Question: ${normalizedQuestion}\nAnswer: ${result.content.slice(0, 1200)}`,
-            temperature: 0,
-            maxTokens: 64,
-          }).then(async (generated) => {
-            if (!mountedRef.current) return;
-            const title = generated.replace(/^["'“”‘’]|["'“”‘’]$/g, '').replace(/\s+/g, ' ').trim().slice(0, 48);
-            const currentSession = sessionRef.current;
-            if (
-              !title
-              || currentSession?.id !== updatedSession.id
-              || currentSession.title !== fallbackTitle
-            ) return;
-            const titledSession = { ...currentSession, title, updatedAt: new Date().toISOString() };
-            await onSessionChange(titledSession, { titleIfCurrent: fallbackTitle });
-            retainNewestSession(titledSession);
-          }).catch(() => undefined);
+      } catch (unknownError) {
+        const aborted = controller.signal.aborted;
+        const failedAssistant: RepositoryChatMessage = {
+          ...withLiveEvidence(assistantMessage),
+          content: aborted
+            ? streamedContent
+            : t('useRepositoryChat.answer-generation-failed-please-retry'),
+          status: aborted ? 'aborted' : 'error',
+        };
+        // The visible transcript must always settle while mounted, even if the
+        // persistence backend is unavailable and cannot record the terminal state.
+        if (mountedRef.current) {
+          onMessagesChange([...baseMessages, userMessage, failedAssistant]);
+        }
+        try {
+          await Promise.all(
+            liveEvidence.map((evidence) => repositoryChatStorage.saveEvidence(evidence)),
+          );
+          await repositoryChatStorage.saveMessage(failedAssistant);
+        } catch {
+          // The original error is already represented in the transcript and banner.
+        }
+        if (!aborted && mountedRef.current) {
+          setError(repositoryChatErrorMessage(unknownError, language));
+          setErrorKind(classifyRepositoryChatError(unknownError));
         }
       } finally {
-        if (streamFlushTimer) globalThis.clearTimeout(streamFlushTimer);
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+        sendingRef.current = false;
+        if (mountedRef.current) {
+          setIsSending(false);
+        }
       }
-    } catch (unknownError) {
-      const aborted = controller.signal.aborted;
-      const failedAssistant: RepositoryChatMessage = {
-        ...withLiveEvidence(assistantMessage),
-        content: aborted
-          ? streamedContent
-          : (t('useRepositoryChat.answer-generation-failed-please-retry')),
-        status: aborted ? 'aborted' : 'error',
-      };
-      // The visible transcript must always settle while mounted, even if the
-      // persistence backend is unavailable and cannot record the terminal state.
-      if (mountedRef.current) {
-        onMessagesChange([...baseMessages, userMessage, failedAssistant]);
-      }
-      try {
-        await Promise.all(liveEvidence.map((evidence) => repositoryChatStorage.saveEvidence(evidence)));
-        await repositoryChatStorage.saveMessage(failedAssistant);
-      } catch {
-        // The original error is already represented in the transcript and banner.
-      }
-      if (!aborted && mountedRef.current) {
-        setError(repositoryChatErrorMessage(unknownError, language));
-        setErrorKind(classifyRepositoryChatError(unknownError));
-      }
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-      }
-      sendingRef.current = false;
-      if (mountedRef.current) {
-        setIsSending(false);
-      }
-    }
-  }, [aiConfig, githubToken, isSending, language, loadPriorEvidence, messages, onMessagesChange, onSessionChange, persistToolEvent, repository, repositoryChatSettings.agentBudget, repositoryChatSettings.enableAgentToolLoop, repositoryChatSettings.fastPath, repositoryChatSettings.maxToolsPerTurn, repositoryChatSettings.streamingMode, repositoryChatSettings.taskDepth, retainNewestSession, session, unavailableReason, t]);
+    },
+    [
+      aiConfig,
+      githubToken,
+      isSending,
+      language,
+      loadPriorEvidence,
+      messages,
+      onMessagesChange,
+      onSessionChange,
+      persistToolEvent,
+      repository,
+      repositoryChatSettings.agentBudget,
+      repositoryChatSettings.enableAgentToolLoop,
+      repositoryChatSettings.fastPath,
+      repositoryChatSettings.maxToolsPerTurn,
+      repositoryChatSettings.streamingMode,
+      repositoryChatSettings.taskDepth,
+      retainNewestSession,
+      session,
+      unavailableReason,
+      t,
+    ],
+  );
 
   const stop = useCallback(() => {
     abortControllerRef.current?.abort();
   }, []);
 
-  const resendLastPair = useCallback(async (requireFailedStatus: boolean) => {
-    if (retryInFlightRef.current || isSending) return;
-    if (messages.length < 2) return;
-    const lastAssistant = messages[messages.length - 1];
-    const lastUser = messages[messages.length - 2];
-    if (lastAssistant.role !== 'assistant' || lastUser.role !== 'user') return;
-    if (requireFailedStatus && lastAssistant.status !== 'error' && lastAssistant.status !== 'aborted') return;
-    const baseMessages = messages.slice(0, messages.length - 2);
-    retryInFlightRef.current = true;
-    try {
-      await repositoryChatStorage.permanentlyDeleteMessages([lastUser.id, lastAssistant.id]);
-      if (!mountedRef.current) return;
-      onMessagesChange(baseMessages);
-      await send(lastUser.content, baseMessages, true);
-    } catch (unknownError) {
-      if (mountedRef.current) {
-        setError(repositoryChatErrorMessage(unknownError, language));
-        setErrorKind(classifyRepositoryChatError(unknownError));
+  const resendLastPair = useCallback(
+    async (requireFailedStatus: boolean) => {
+      if (retryInFlightRef.current || isSending) return;
+      if (messages.length < 2) return;
+      const lastAssistant = messages[messages.length - 1];
+      const lastUser = messages[messages.length - 2];
+      if (lastAssistant.role !== 'assistant' || lastUser.role !== 'user') return;
+      if (
+        requireFailedStatus &&
+        lastAssistant.status !== 'error' &&
+        lastAssistant.status !== 'aborted'
+      )
+        return;
+      const baseMessages = messages.slice(0, messages.length - 2);
+      retryInFlightRef.current = true;
+      try {
+        await repositoryChatStorage.permanentlyDeleteMessages([lastUser.id, lastAssistant.id]);
+        if (!mountedRef.current) return;
+        onMessagesChange(baseMessages);
+        await send(lastUser.content, baseMessages, true);
+      } catch (unknownError) {
+        if (mountedRef.current) {
+          setError(repositoryChatErrorMessage(unknownError, language));
+          setErrorKind(classifyRepositoryChatError(unknownError));
+        }
+      } finally {
+        retryInFlightRef.current = false;
       }
-    } finally {
-      retryInFlightRef.current = false;
-    }
-  }, [isSending, language, messages, onMessagesChange, send]);
+    },
+    [isSending, language, messages, onMessagesChange, send],
+  );
 
   const retry = useCallback(() => resendLastPair(true), [resendLastPair]);
 
   /** 以同一问题、当前深度重跑最后一轮（ChatGPT 式“重新生成”）。 */
   const regenerate = useCallback(() => resendLastPair(false), [resendLastPair]);
 
-  const editAndResend = useCallback(async (userMessageId: string, content: string): Promise<boolean> => {
-    if (!session || isSending || retryInFlightRef.current) return false;
-    const normalized = content.trim();
-    const index = messages.findIndex((message) => message.id === userMessageId && message.role === 'user');
-    if (!normalized || index < 0) return false;
-    const baseMessages = messages.slice(0, index);
-    retryInFlightRef.current = true;
-    try {
-      await repositoryChatStorage.deleteMessagesAfter(session.id, messages[index]!.createdAt, accountScope);
-      if (!mountedRef.current) return false;
-      onMessagesChange(baseMessages);
-      await send(normalized, baseMessages, true);
-      return true;
-    } catch (unknownError) {
-      if (mountedRef.current) {
-        setError(repositoryChatErrorMessage(unknownError, language));
-        setErrorKind(classifyRepositoryChatError(unknownError));
-      }
-      return false;
-    } finally {
-      retryInFlightRef.current = false;
-    }
-  }, [accountScope, isSending, language, messages, onMessagesChange, send, session]);
-
-  const submitFeedback = useCallback(async (messageId: string, rating: 'up' | 'down') => {
-    const accountId = accountScope.accountId;
-    if (!session || !accountId) return;
-    const previousRating = feedbackByIdRef.current[messageId];
-    const submissionId = (feedbackSubmissionIdsRef.current[messageId] ?? 0) + 1;
-    feedbackSubmissionIdsRef.current[messageId] = submissionId;
-    submittedFeedbackIdsRef.current.add(messageId);
-    const optimistic = { ...feedbackByIdRef.current, [messageId]: rating };
-    feedbackByIdRef.current = optimistic;
-    if (mountedRef.current) setFeedbackById(optimistic);
-    const previousWrite = feedbackWriteChainsRef.current.get(messageId) ?? Promise.resolve();
-    const write = previousWrite.catch(() => undefined).then(async () => {
-      await repositoryChatStorage.saveFeedback({
-        id: messageId,
-        messageId,
-        sessionId: session.id,
-        accountId,
-        rating,
-        createdAt: new Date().toISOString(),
-      }, accountScope);
-    });
-    feedbackWriteChainsRef.current.set(messageId, write);
-    try {
-      await write;
-    } catch (unknownError) {
-      if (feedbackSubmissionIdsRef.current[messageId] === submissionId) {
-        const rolledBack = { ...feedbackByIdRef.current };
-        if (previousRating) rolledBack[messageId] = previousRating;
-        else delete rolledBack[messageId];
-        submittedFeedbackIdsRef.current.delete(messageId);
-        feedbackByIdRef.current = rolledBack;
+  const editAndResend = useCallback(
+    async (userMessageId: string, content: string): Promise<boolean> => {
+      if (!session || isSending || retryInFlightRef.current) return false;
+      const normalized = content.trim();
+      const index = messages.findIndex(
+        (message) => message.id === userMessageId && message.role === 'user',
+      );
+      if (!normalized || index < 0) return false;
+      const baseMessages = messages.slice(0, index);
+      retryInFlightRef.current = true;
+      try {
+        await repositoryChatStorage.deleteMessagesAfter(
+          session.id,
+          messages[index]!.createdAt,
+          accountScope,
+        );
+        if (!mountedRef.current) return false;
+        onMessagesChange(baseMessages);
+        await send(normalized, baseMessages, true);
+        return true;
+      } catch (unknownError) {
         if (mountedRef.current) {
-          setFeedbackById(rolledBack);
           setError(repositoryChatErrorMessage(unknownError, language));
           setErrorKind(classifyRepositoryChatError(unknownError));
         }
+        return false;
+      } finally {
+        retryInFlightRef.current = false;
       }
-    } finally {
-      if (feedbackWriteChainsRef.current.get(messageId) === write) {
-        feedbackWriteChainsRef.current.delete(messageId);
+    },
+    [accountScope, isSending, language, messages, onMessagesChange, send, session],
+  );
+
+  const submitFeedback = useCallback(
+    async (messageId: string, rating: 'up' | 'down') => {
+      const accountId = accountScope.accountId;
+      if (!session || !accountId) return;
+      const previousRating = feedbackByIdRef.current[messageId];
+      const submissionId = (feedbackSubmissionIdsRef.current[messageId] ?? 0) + 1;
+      feedbackSubmissionIdsRef.current[messageId] = submissionId;
+      submittedFeedbackIdsRef.current.add(messageId);
+      const optimistic = { ...feedbackByIdRef.current, [messageId]: rating };
+      feedbackByIdRef.current = optimistic;
+      if (mountedRef.current) setFeedbackById(optimistic);
+      const previousWrite = feedbackWriteChainsRef.current.get(messageId) ?? Promise.resolve();
+      const write = previousWrite
+        .catch(() => undefined)
+        .then(async () => {
+          await repositoryChatStorage.saveFeedback(
+            {
+              id: messageId,
+              messageId,
+              sessionId: session.id,
+              accountId,
+              rating,
+              createdAt: new Date().toISOString(),
+            },
+            accountScope,
+          );
+        });
+      feedbackWriteChainsRef.current.set(messageId, write);
+      try {
+        await write;
+      } catch (unknownError) {
+        if (feedbackSubmissionIdsRef.current[messageId] === submissionId) {
+          const rolledBack = { ...feedbackByIdRef.current };
+          if (previousRating) rolledBack[messageId] = previousRating;
+          else delete rolledBack[messageId];
+          submittedFeedbackIdsRef.current.delete(messageId);
+          feedbackByIdRef.current = rolledBack;
+          if (mountedRef.current) {
+            setFeedbackById(rolledBack);
+            setError(repositoryChatErrorMessage(unknownError, language));
+            setErrorKind(classifyRepositoryChatError(unknownError));
+          }
+        }
+      } finally {
+        if (feedbackWriteChainsRef.current.get(messageId) === write) {
+          feedbackWriteChainsRef.current.delete(messageId);
+        }
       }
-    }
-  }, [accountScope, language, session]);
+    },
+    [accountScope, language, session],
+  );
 
   return {
     canChat: !unavailableReason,

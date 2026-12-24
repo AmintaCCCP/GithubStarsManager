@@ -90,9 +90,9 @@ describe('RepositoryCard README lazy boundary', () => {
     vi.resetModules();
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(mocks.consoleError);
-    mocks.useAppStore.mockImplementation((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector(storeState) : storeState
-    ));
+    mocks.useAppStore.mockImplementation((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState,
+    );
   });
 
   it('restores focus to the keyboard trigger after the README modal closes', async () => {
@@ -127,7 +127,9 @@ describe('RepositoryCard README lazy boundary', () => {
 
     // The README modal is React.lazy-loaded; under parallel load the chunk can
     // take longer than findBy's default 1s timeout to resolve.
-    await user.click(await screen.findByRole('button', { name: 'Close README' }, { timeout: 10_000 }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Close README' }, { timeout: 10_000 }),
+    );
 
     expect(trigger).toHaveFocus();
   }, 15_000);
@@ -148,6 +150,8 @@ describe('RepositoryCard README lazy boundary', () => {
 
     await user.click(screen.getByRole('button', { name: /owner\/example-repository/i }));
 
-    expect(await screen.findByRole('heading', { name: 'Application Error' }, { timeout: 10_000 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Application Error' }, { timeout: 10_000 }),
+    ).toBeInTheDocument();
   }, 15_000);
 });

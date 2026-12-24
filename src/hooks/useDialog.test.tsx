@@ -2,8 +2,17 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogProvider, useDialog } from './useDialog';
-import { enqueueToast, MAX_VISIBLE_TOASTS, TOAST_DURATIONS, type ToastItem } from '../components/ui/toast-queue';
-import { clearToastBottomObstacles, setToastBottomObstacle, useToastBottomObstacle } from './useToastViewportOffset';
+import {
+  enqueueToast,
+  MAX_VISIBLE_TOASTS,
+  TOAST_DURATIONS,
+  type ToastItem,
+} from '../components/ui/toast-queue';
+import {
+  clearToastBottomObstacles,
+  setToastBottomObstacle,
+  useToastBottomObstacle,
+} from './useToastViewportOffset';
 
 const ToastHarness: React.FC<{
   onReady: (api: ReturnType<typeof useDialog>) => void;
@@ -19,7 +28,11 @@ const renderProvider = () => {
   let dialogApi: ReturnType<typeof useDialog> | null = null;
   const result = render(
     <DialogProvider>
-      <ToastHarness onReady={(api) => { dialogApi = api; }} />
+      <ToastHarness
+        onReady={(api) => {
+          dialogApi = api;
+        }}
+      />
     </DialogProvider>,
   );
   if (!dialogApi) {
@@ -88,7 +101,9 @@ describe('DialogProvider bottom-right toast stack', () => {
 
     // Newest toast has a lower CSS flex order so flex-col-reverse always anchors it at the bottom edge,
     // even when toasts mount asynchronously via Radix portals.
-    const items = Array.from(viewport?.querySelectorAll('li[data-toast-type]') ?? []) as HTMLElement[];
+    const items = Array.from(
+      viewport?.querySelectorAll('li[data-toast-type]') ?? [],
+    ) as HTMLElement[];
     expect(items).toHaveLength(2);
     const firstToastEl = items.find((el) => el.textContent?.includes('First toast'))!;
     const secondToastEl = items.find((el) => el.textContent?.includes('Second toast'))!;
@@ -265,8 +280,12 @@ describe('DialogProvider bottom-right toast stack', () => {
       const assertiveRegions = Array.from(document.querySelectorAll('[aria-live="assertive"]'));
       const politeRegions = Array.from(document.querySelectorAll('[aria-live="polite"]'));
 
-      expect(assertiveRegions.some((el) => el.textContent?.includes('Error live message'))).toBe(true);
-      expect(politeRegions.some((el) => el.textContent?.includes('Success live message'))).toBe(true);
+      expect(assertiveRegions.some((el) => el.textContent?.includes('Error live message'))).toBe(
+        true,
+      );
+      expect(politeRegions.some((el) => el.textContent?.includes('Success live message'))).toBe(
+        true,
+      );
     });
   });
 

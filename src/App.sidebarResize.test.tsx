@@ -65,9 +65,9 @@ const mocks = vi.hoisted(() => {
       workspacePageHeader: 0,
     },
     useAppStore: Object.assign(
-      vi.fn((selector?: (state: typeof storeState) => unknown) => (
-        selector ? selector(storeState) : storeState
-      )),
+      vi.fn((selector?: (state: typeof storeState) => unknown) =>
+        selector ? selector(storeState) : storeState,
+      ),
       {
         getState: vi.fn(() => storeState),
       },
@@ -90,8 +90,22 @@ vi.mock('./features/lifecycle/hooks/useBackendLifecycle', () => ({ useBackendLif
 vi.mock('./hooks/aiAnalysisJobController', () => ({
   aiAnalysisJobController: { abortAllJobs: vi.fn() },
   useAIAnalysisJobs: () => ({
-    repositories: { kind: 'repositories', originView: 'repositories', isRunning: false, isPaused: false, progress: { current: 0, total: 0 }, currentItemLabel: null },
-    discovery: { kind: 'discovery', originView: 'subscription', isRunning: false, isPaused: false, progress: { current: 0, total: 0 }, currentItemLabel: null },
+    repositories: {
+      kind: 'repositories',
+      originView: 'repositories',
+      isRunning: false,
+      isPaused: false,
+      progress: { current: 0, total: 0 },
+      currentItemLabel: null,
+    },
+    discovery: {
+      kind: 'discovery',
+      originView: 'subscription',
+      isRunning: false,
+      isPaused: false,
+      progress: { current: 0, total: 0 },
+      currentItemLabel: null,
+    },
   }),
 }));
 vi.mock('./services/logger', () => ({
@@ -112,11 +126,15 @@ vi.mock('./components/BackToTop', () => ({ BackToTop: () => null }));
 vi.mock('./components/UpdateNotificationBanner', () => ({ UpdateNotificationBanner: () => null }));
 vi.mock('./components/ProfileStatusBanners', () => ({ ProfileStatusBanners: () => null }));
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));
-vi.mock('./components/BackgroundAIAnalysisIndicator', () => ({ BackgroundAIAnalysisIndicator: () => null }));
+vi.mock('./components/BackgroundAIAnalysisIndicator', () => ({
+  BackgroundAIAnalysisIndicator: () => null,
+}));
 vi.mock('./components/FloatingOverlayDock', () => ({ FloatingOverlayDock: () => null }));
 vi.mock('./components/PluginPageHost', () => ({ PluginPageHost: () => null }));
 vi.mock('./components/DeepLinkHost', () => ({ DeepLinkHost: () => null }));
-vi.mock('./components/ErrorBoundary', () => ({ ErrorBoundary: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock('./components/ErrorBoundary', () => ({
+  ErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 vi.mock('./components/CategorySidebar', () => ({
   CategorySidebar: () => {
@@ -373,7 +391,7 @@ describe('Desktop sidebar resize RAF & DOM-ref performance', () => {
     expect(resizer).toHaveAttribute('aria-valuenow', '256');
 
     // RTL mode: dragging left widens sidebar, ArrowLeft widens sidebar
-    window.getComputedStyle = vi.fn(() => ({ direction: 'rtl' } as CSSStyleDeclaration));
+    window.getComputedStyle = vi.fn(() => ({ direction: 'rtl' }) as CSSStyleDeclaration);
 
     fireEvent.keyDown(resizer, { key: 'ArrowLeft' });
     expect(resizer).toHaveAttribute('aria-valuenow', '272');

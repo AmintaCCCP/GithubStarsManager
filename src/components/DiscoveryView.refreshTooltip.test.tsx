@@ -15,8 +15,24 @@ const createDiscoveryActionsReturn = (t: ReturnType<typeof useT>) => ({
   githubToken: 'token',
   language: 'zh' as const,
   discoveryChannels: [
-    { id: 'hot-release' as const, name: '热门发布', nameEn: 'Hot Release', icon: 'rocket' as const, description: '', descriptionEn: '', enabled: true },
-    { id: 'trending' as const, name: '趋势榜', nameEn: 'Trending', icon: 'trending' as const, description: '', descriptionEn: '', enabled: true },
+    {
+      id: 'hot-release' as const,
+      name: '热门发布',
+      nameEn: 'Hot Release',
+      icon: 'rocket' as const,
+      description: '',
+      descriptionEn: '',
+      enabled: true,
+    },
+    {
+      id: 'trending' as const,
+      name: '趋势榜',
+      nameEn: 'Trending',
+      icon: 'trending' as const,
+      description: '',
+      descriptionEn: '',
+      enabled: true,
+    },
   ],
   discoveryRepos: { 'hot-release': [], trending: [] },
   discoveryLastRefresh: { 'hot-release': null, trending: null },
@@ -125,7 +141,7 @@ describe('DiscoveryView refresh tooltip', () => {
     window.scrollTo = vi.fn();
     const state = createStoreState();
     mockUseAppStore.mockImplementation(((selector?: (s: typeof state) => unknown) =>
-      (selector ? selector(state) : state)) as unknown as typeof useAppStore);
+      selector ? selector(state) : state) as unknown as typeof useAppStore);
     (mockUseAppStore as unknown as { getState: () => typeof state }).getState = () => state;
   });
 

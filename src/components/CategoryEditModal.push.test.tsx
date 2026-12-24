@@ -27,7 +27,13 @@ vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({ toast: mocks.toast, confirm: vi.fn().mockResolvedValue(true) }),
 }));
 
-const category: Category = { id: 'cat-1', name: '分类A', icon: '📦', keywords: ['a'], isCustom: true };
+const category: Category = {
+  id: 'cat-1',
+  name: '分类A',
+  icon: '📦',
+  keywords: ['a'],
+  isCustom: true,
+};
 
 const storeState = {
   addCustomCategory: vi.fn(),
@@ -47,9 +53,8 @@ const pushLabel = 'categoryEditModal.push-to-github-list';
 beforeEach(() => {
   vi.clearAllMocks();
   storeState.listsPush.isRunning = false;
-  vi.mocked(useAppStore).mockImplementation(((
-    selector?: (state: typeof storeState) => unknown,
-  ) => (selector ? selector(storeState) : storeState)) as typeof useAppStore);
+  vi.mocked(useAppStore).mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+    selector ? selector(storeState) : storeState) as typeof useAppStore);
 });
 
 describe('CategoryEditModal push to GitHub list', () => {
@@ -73,7 +78,9 @@ describe('CategoryEditModal push to GitHub list', () => {
     render(<CategoryEditModal isOpen onClose={vi.fn()} category={category} />);
     const button = screen.getByText(pushLabel).closest('button') as HTMLButtonElement;
     expect(button.disabled).toBe(false);
-    fireEvent.change(screen.getByLabelText(/categoryEditModal.category-name/), { target: { value: '分类A2' } });
+    fireEvent.change(screen.getByLabelText(/categoryEditModal.category-name/), {
+      target: { value: '分类A2' },
+    });
     expect(button.disabled).toBe(true);
     expect(button.title).toBe('categoryEditModal.save-changes-before-push');
   });
@@ -95,7 +102,9 @@ describe('CategoryEditModal push to GitHub list', () => {
     render(<CategoryEditModal isOpen onClose={vi.fn()} category={category} />);
     const hint = 'categoryEditModal.name-too-long-for-github-list';
     expect(screen.queryByText(hint)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/categoryEditModal.category-name/), { target: { value: 'a'.repeat(33) } });
+    fireEvent.change(screen.getByLabelText(/categoryEditModal.category-name/), {
+      target: { value: 'a'.repeat(33) },
+    });
     expect(screen.getByText(hint)).toBeTruthy();
   });
 });

@@ -2,7 +2,12 @@ import * as React from 'react';
 import * as ToastPrimitive from '@radix-ui/react-toast';
 import { TriangleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { TOAST_DURATIONS, type ToastAction, type ToastOptions, type ToastType } from './toast-queue';
+import {
+  TOAST_DURATIONS,
+  type ToastAction,
+  type ToastOptions,
+  type ToastType,
+} from './toast-queue';
 
 export type { ToastAction, ToastOptions, ToastType };
 
@@ -16,7 +21,10 @@ interface ToastProps {
   order?: number;
 }
 
-const TOAST_META: Record<ToastType, { icon: React.ComponentType<{ className?: string }>; iconClassName: string }> = {
+const TOAST_META: Record<
+  ToastType,
+  { icon: React.ComponentType<{ className?: string }>; iconClassName: string }
+> = {
   success: { icon: CircleCheck, iconClassName: 'text-status-green' },
   error: { icon: TriangleAlert, iconClassName: 'text-destructive' },
   warning: { icon: TriangleAlert, iconClassName: 'text-status-amber' },
@@ -39,11 +47,14 @@ export const Toast: React.FC<ToastProps> = ({
   const [open, setOpen] = React.useState(true);
   const closeTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  React.useEffect(() => () => {
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current);
-    }
-  }, []);
+  React.useEffect(
+    () => () => {
+      if (closeTimeoutRef.current) {
+        clearTimeout(closeTimeoutRef.current);
+      }
+    },
+    [],
+  );
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);

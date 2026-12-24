@@ -41,15 +41,11 @@ import type { DiscoveryRepo } from '../../../types';
 
 const MASKED_SECRET = '***';
 
-const isRealSecret = (value: unknown): value is string => (
-  typeof value === 'string' && value.length > 0 && value !== MASKED_SECRET
-);
+const isRealSecret = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value !== MASKED_SECRET;
 
-const resolveImportedSecret = (
-  wasIncluded: boolean,
-  incoming: unknown,
-  fallback = '',
-): string => (wasIncluded && isRealSecret(incoming) ? incoming : fallback);
+const resolveImportedSecret = (wasIncluded: boolean, incoming: unknown, fallback = ''): string =>
+  wasIncluded && isRealSecret(incoming) ? incoming : fallback;
 
 const isJsonFile = (file: File): boolean => {
   const fileName = file.name.toLowerCase();
@@ -64,8 +60,8 @@ const isJsonFile = (file: File): boolean => {
 
 export const hasMaskedSecrets = (data: ExportData['data']): boolean => {
   return !!(
-    data.aiConfigs?.some(config => config.apiKey === MASKED_SECRET) ||
-    data.webdavConfigs?.some(config => config.password === MASKED_SECRET) ||
+    data.aiConfigs?.some((config) => config.apiKey === MASKED_SECRET) ||
+    data.webdavConfigs?.some((config) => config.password === MASKED_SECRET) ||
     data.proxyConfig?.password === MASKED_SECRET ||
     data.rpcDownloadConfig?.secret === MASKED_SECRET ||
     data.backendApiSecret === MASKED_SECRET
@@ -128,11 +124,13 @@ const IMPORT_KEY_ALIASES: Record<string, string> = {
 };
 
 export const resolveImportTypes = (data: ExportData['data']): string[] => {
-  const present = Array.from(new Set(
-    IMPORT_DATA_KEYS
-      .filter((key) => data[key] !== undefined)
-      .map((key) => IMPORT_KEY_ALIASES[key] ?? key)
-  ));
+  const present = Array.from(
+    new Set(
+      IMPORT_DATA_KEYS.filter((key) => data[key] !== undefined).map(
+        (key) => IMPORT_KEY_ALIASES[key] ?? key,
+      ),
+    ),
+  );
   if (UI_SETTINGS_DATA_KEYS.some((key) => data[key] !== undefined)) {
     present.push('uiSettings');
   }
@@ -166,26 +164,28 @@ export function useDataManagementActions(t: TranslateFn) {
     setRepositories,
     setReleases,
     setBackendApiSecret,
-  } = useAppStore(useShallow((state) => ({
-    user: state.user,
-    language: state.language,
-    repositories: state.repositories,
-    releases: state.releases,
-    aiConfigs: state.aiConfigs,
-    webdavConfigs: state.webdavConfigs,
-    customCategories: state.customCategories,
-    defaultCategoryOverrides: state.defaultCategoryOverrides,
-    hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
-    assetFilters: state.assetFilters,
-    discoveryRepos: state.discoveryRepos,
-    subscriptionRepos: state.subscriptionRepos,
-    releaseSubscriptions: state.releaseSubscriptions,
-    releaseSourceSettings: state.releaseSourceSettings,
-    readReleases: state.readReleases,
-    setRepositories: state.setRepositories,
-    setReleases: state.setReleases,
-    setBackendApiSecret: state.setBackendApiSecret,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      user: state.user,
+      language: state.language,
+      repositories: state.repositories,
+      releases: state.releases,
+      aiConfigs: state.aiConfigs,
+      webdavConfigs: state.webdavConfigs,
+      customCategories: state.customCategories,
+      defaultCategoryOverrides: state.defaultCategoryOverrides,
+      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+      assetFilters: state.assetFilters,
+      discoveryRepos: state.discoveryRepos,
+      subscriptionRepos: state.subscriptionRepos,
+      releaseSubscriptions: state.releaseSubscriptions,
+      releaseSourceSettings: state.releaseSourceSettings,
+      readReleases: state.readReleases,
+      setRepositories: state.setRepositories,
+      setReleases: state.setReleases,
+      setBackendApiSecret: state.setBackendApiSecret,
+    })),
+  );
 
   const dialog = useOptionalDialog();
   const [confirmation, setConfirmation] = useState<DeleteConfirmation>({
@@ -205,47 +205,64 @@ export function useDataManagementActions(t: TranslateFn) {
     fileName: '',
   });
 
-  const exportItems = useMemo<ExportItemOption[]>(() => [
-    { key: 'repositories', label: t('dataManagementPanel.repositories') },
-    { key: 'releases', label: t('dataManagementPanel.releases') },
-    { key: 'aiConfigs', label: t('dataManagementPanel.ai-configs') },
-    { key: 'webdavConfigs', label: t('dataManagementPanel.webdav-configs') },
-    { key: 'customCategories', label: t('dataManagementPanel.categories') },
-    { key: 'assetFilters', label: t('dataManagementPanel.asset-filters') },
-    { key: 'discoveryRepos', label: t('dataManagementPanel.discovery-data') },
-    { key: 'subscriptionRepos', label: t('dataManagementPanel.subscription-data') },
-    { key: 'releaseSubscriptions', label: t('dataManagementPanel.release-subscriptions') },
-    { key: 'searchFilters', label: t('dataManagementPanel.search-filters') },
-    { key: 'uiSettings', label: t('dataManagementPanel.ui-settings') },
-  ], [t]);
+  const exportItems = useMemo<ExportItemOption[]>(
+    () => [
+      { key: 'repositories', label: t('dataManagementPanel.repositories') },
+      { key: 'releases', label: t('dataManagementPanel.releases') },
+      { key: 'aiConfigs', label: t('dataManagementPanel.ai-configs') },
+      { key: 'webdavConfigs', label: t('dataManagementPanel.webdav-configs') },
+      { key: 'customCategories', label: t('dataManagementPanel.categories') },
+      { key: 'assetFilters', label: t('dataManagementPanel.asset-filters') },
+      { key: 'discoveryRepos', label: t('dataManagementPanel.discovery-data') },
+      { key: 'subscriptionRepos', label: t('dataManagementPanel.subscription-data') },
+      { key: 'releaseSubscriptions', label: t('dataManagementPanel.release-subscriptions') },
+      { key: 'searchFilters', label: t('dataManagementPanel.search-filters') },
+      { key: 'uiSettings', label: t('dataManagementPanel.ui-settings') },
+    ],
+    [t],
+  );
 
-  const [selectedExportTypes, setSelectedExportTypes] = useState<string[]>(() => exportItems.map((item) => item.key));
+  const [selectedExportTypes, setSelectedExportTypes] = useState<string[]>(() =>
+    exportItems.map((item) => item.key),
+  );
 
-  const addLog = useCallback((operation: string, success: boolean, details?: string) => {
-    const newLog: OperationLog = {
-      id: Date.now().toString(),
-      operation,
-      timestamp: formatDate(new Date(), language, { dateStyle: 'medium', timeStyle: 'medium' }),
-      success,
-      details,
-    };
-    setOperationLogs((prev) => [newLog, ...prev].slice(0, 50));
-  }, [language]);
+  const addLog = useCallback(
+    (operation: string, success: boolean, details?: string) => {
+      const newLog: OperationLog = {
+        id: Date.now().toString(),
+        operation,
+        timestamp: formatDate(new Date(), language, { dateStyle: 'medium', timeStyle: 'medium' }),
+        success,
+        details,
+      };
+      setOperationLogs((prev) => [newLog, ...prev].slice(0, 50));
+    },
+    [language],
+  );
 
-  const showSuccess = useCallback((message: string) => {
-    dialog?.toast(message, 'success');
-  }, [dialog]);
+  const showSuccess = useCallback(
+    (message: string) => {
+      dialog?.toast(message, 'success');
+    },
+    [dialog],
+  );
 
-  const showError = useCallback((message: string) => {
-    dialog?.toast(message, 'error');
-  }, [dialog]);
+  const showError = useCallback(
+    (message: string) => {
+      dialog?.toast(message, 'error');
+    },
+    [dialog],
+  );
 
   useEffect(() => {
     let cancelled = false;
     const refreshCount = () => {
-      void releaseSummaryCacheStorage.count().then((count) => {
-        if (!cancelled) setReleaseSummaryCacheCount(count);
-      }).catch(() => {});
+      void releaseSummaryCacheStorage
+        .count()
+        .then((count) => {
+          if (!cancelled) setReleaseSummaryCacheCount(count);
+        })
+        .catch(() => {});
     };
     refreshCount();
     const unsubscribe = releaseSummaryCacheStorage.subscribe(refreshCount);
@@ -268,7 +285,9 @@ export function useDataManagementActions(t: TranslateFn) {
     // 必须 await 删除真正落盘（zustand v4 的 clearStorage 不回传 Promise）：
     // 若链上还有排队的大写入，2 秒后的 reload 可能早于删除提交，数据复活。
     try {
-      await removePersistedSnapshot(useAppStore.persist.getOptions().name ?? scopedKey('github-stars-manager'));
+      await removePersistedSnapshot(
+        useAppStore.persist.getOptions().name ?? scopedKey('github-stars-manager'),
+      );
     } catch (error) {
       console.error('Failed to clear IndexedDB', error);
       throw new Error('IndexedDB clear failed');
@@ -281,11 +300,7 @@ export function useDataManagementActions(t: TranslateFn) {
       addLog(t('dataManagementPanel.delete-stars-repositories'), true);
       showSuccess(t('dataManagementPanel.stars-repositories-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-stars-repositories'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-stars-repositories'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -297,8 +312,8 @@ export function useDataManagementActions(t: TranslateFn) {
       const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
       if (store) {
         const repoUpdates = store.repositories
-          .filter(repo => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
-          .map(repo => ({
+          .filter((repo) => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
+          .map((repo) => ({
             id: repo.id,
             patch: { has_fetched_releases: false, last_release_fetch_time: undefined },
           }));
@@ -308,32 +323,35 @@ export function useDataManagementActions(t: TranslateFn) {
 
         const sourceUpdates = [
           ...(store.releaseSourceSettings?.watchCustomReleaseRepos || [])
-            .filter(repo => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
-            .map(repo => ({
+            .filter(
+              (repo) => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined,
+            )
+            .map((repo) => ({
               sourceId: WATCH_CUSTOM_RELEASE_SOURCE_ID,
               fullName: repo.full_name,
               updates: { has_fetched_releases: false, last_release_fetch_time: undefined },
             })),
           ...(store.releaseSourceSettings?.customReleaseRepos || [])
-            .filter(repo => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
-            .map(repo => ({
+            .filter(
+              (repo) => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined,
+            )
+            .map((repo) => ({
               sourceId: CUSTOM_RELEASE_SOURCE_ID,
               fullName: repo.full_name,
               updates: { has_fetched_releases: false, last_release_fetch_time: undefined },
             })),
         ];
-        if (sourceUpdates.length > 0 && typeof store.updateReleaseSourceRepositories === 'function') {
+        if (
+          sourceUpdates.length > 0 &&
+          typeof store.updateReleaseSourceRepositories === 'function'
+        ) {
           store.updateReleaseSourceRepositories(sourceUpdates);
         }
       }
       addLog(t('dataManagementPanel.delete-release-records'), true);
       showSuccess(t('dataManagementPanel.release-records-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-release-records'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-release-records'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -347,11 +365,7 @@ export function useDataManagementActions(t: TranslateFn) {
       addLog(t('dataManagementPanel.delete-ai-service-configs'), true);
       showSuccess(t('dataManagementPanel.ai-service-configs-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-ai-service-configs'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-ai-service-configs'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -365,11 +379,7 @@ export function useDataManagementActions(t: TranslateFn) {
       addLog(t('dataManagementPanel.delete-webdav-sync-configs'), true);
       showSuccess(t('dataManagementPanel.webdav-sync-configs-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-webdav-sync-configs'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-webdav-sync-configs'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -385,21 +395,17 @@ export function useDataManagementActions(t: TranslateFn) {
         store.deleteCustomCategory(cat.id);
       }
       // Clear hidden default categories and reset category-related settings
-      useAppStore.setState({ 
+      useAppStore.setState({
         hiddenDefaultCategoryIds: [],
         defaultCategoryOverrides: {},
         categoryOrder: [],
         collapsedSidebarCategoryCount: 20,
-        isSidebarCollapsed: false
+        isSidebarCollapsed: false,
       });
       addLog(t('dataManagementPanel.delete-category-display-settings'), true);
       showSuccess(t('dataManagementPanel.category-display-settings-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-category-display-settings'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-category-display-settings'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -411,11 +417,7 @@ export function useDataManagementActions(t: TranslateFn) {
       addLog(t('dataManagementPanel.delete-asset-filter-presets'), true);
       showSuccess(t('dataManagementPanel.asset-filter-presets-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-asset-filter-presets'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-asset-filter-presets'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -431,45 +433,111 @@ export function useDataManagementActions(t: TranslateFn) {
       await xTweetStorage.clearAll();
       await telegramStorage.clearAll();
       const emptyDiscoveryRepos = {
-        'trending': [],
+        trending: [],
         'hot-release': [],
         'most-popular': [],
-        'topic': [],
+        topic: [],
         'x-tweet': [],
-        'telegram': [],
-        'weekly': [],
-        'search': [],
-        'code-search': []
+        telegram: [],
+        weekly: [],
+        search: [],
+        'code-search': [],
       } as Record<string, DiscoveryRepo[]>;
       useAppStore.setState({
         discoveryRepos: emptyDiscoveryRepos,
         discoveryLastRefresh: {
-          'trending': null,
+          trending: null,
           'hot-release': null,
           'most-popular': null,
-          'topic': null,
+          topic: null,
           'x-tweet': null,
-          'telegram': null,
-          'weekly': null,
-          'search': null,
-          'code-search': null
+          telegram: null,
+          weekly: null,
+          search: null,
+          'code-search': null,
         },
-        discoveryNextPage: { 'trending': 1, 'hot-release': 1, 'most-popular': 1, 'topic': 1, 'x-tweet': 1, 'telegram': 1, 'weekly': 1, 'search': 1, 'code-search': 1 },
-        discoveryTotalCount: { 'trending': 0, 'hot-release': 0, 'most-popular': 0, 'topic': 0, 'x-tweet': 0, 'telegram': 0, 'weekly': 0, 'search': 0, 'code-search': 0 },
-        discoveryHasMore: { 'trending': false, 'hot-release': false, 'most-popular': false, 'topic': false, 'x-tweet': false, 'telegram': false, 'weekly': false, 'search': false, 'code-search': false },
-        discoveryIsLoadingMore: { 'trending': false, 'hot-release': false, 'most-popular': false, 'topic': false, 'x-tweet': false, 'telegram': false, 'weekly': false, 'search': false, 'code-search': false },
-        discoveryError: { 'trending': null, 'hot-release': null, 'most-popular': null, 'topic': null, 'x-tweet': null, 'telegram': null, 'weekly': null, 'search': null, 'code-search': null },
-        discoveryLoadMoreError: { 'trending': null, 'hot-release': null, 'most-popular': null, 'topic': null, 'x-tweet': null, 'telegram': null, 'weekly': null, 'search': null, 'code-search': null },
-        discoveryHydrationState: { 'trending': null, 'hot-release': null, 'most-popular': null, 'topic': null, 'x-tweet': null, 'telegram': null, 'weekly': null, 'search': null, 'code-search': null },
+        discoveryNextPage: {
+          trending: 1,
+          'hot-release': 1,
+          'most-popular': 1,
+          topic: 1,
+          'x-tweet': 1,
+          telegram: 1,
+          weekly: 1,
+          search: 1,
+          'code-search': 1,
+        },
+        discoveryTotalCount: {
+          trending: 0,
+          'hot-release': 0,
+          'most-popular': 0,
+          topic: 0,
+          'x-tweet': 0,
+          telegram: 0,
+          weekly: 0,
+          search: 0,
+          'code-search': 0,
+        },
+        discoveryHasMore: {
+          trending: false,
+          'hot-release': false,
+          'most-popular': false,
+          topic: false,
+          'x-tweet': false,
+          telegram: false,
+          weekly: false,
+          search: false,
+          'code-search': false,
+        },
+        discoveryIsLoadingMore: {
+          trending: false,
+          'hot-release': false,
+          'most-popular': false,
+          topic: false,
+          'x-tweet': false,
+          telegram: false,
+          weekly: false,
+          search: false,
+          'code-search': false,
+        },
+        discoveryError: {
+          trending: null,
+          'hot-release': null,
+          'most-popular': null,
+          topic: null,
+          'x-tweet': null,
+          telegram: null,
+          weekly: null,
+          search: null,
+          'code-search': null,
+        },
+        discoveryLoadMoreError: {
+          trending: null,
+          'hot-release': null,
+          'most-popular': null,
+          topic: null,
+          'x-tweet': null,
+          telegram: null,
+          weekly: null,
+          search: null,
+          'code-search': null,
+        },
+        discoveryHydrationState: {
+          trending: null,
+          'hot-release': null,
+          'most-popular': null,
+          topic: null,
+          'x-tweet': null,
+          telegram: null,
+          weekly: null,
+          search: null,
+          'code-search': null,
+        },
       });
       addLog(t('dataManagementPanel.delete-discovery-cache-data'), true);
       showSuccess(t('dataManagementPanel.discovery-cache-data-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-discovery-cache-data'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-discovery-cache-data'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -482,17 +550,13 @@ export function useDataManagementActions(t: TranslateFn) {
           'most-stars': [],
           'most-forks': [],
           'most-dev': [],
-          'trending': [],
+          trending: [],
         },
       });
       addLog(t('dataManagementPanel.delete-subscription-feed-cache'), true);
       showSuccess(t('dataManagementPanel.subscription-feed-cache-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-subscription-feed-cache'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-subscription-feed-cache'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -503,17 +567,18 @@ export function useDataManagementActions(t: TranslateFn) {
       useAppStore.setState({
         releaseSubscriptions: new Set<number>(),
         releaseSourceSettings: normalizeReleaseSourceSettings(null),
-        readReleases: new Set<number>()
+        readReleases: new Set<number>(),
       });
       const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
       if (store && typeof store.updateRepositoriesMetadata === 'function') {
         const repoUpdates = store.repositories
           .filter(
-            repo => repo.subscribed_to_releases
-              || repo.has_fetched_releases
-              || repo.last_release_fetch_time !== undefined,
+            (repo) =>
+              repo.subscribed_to_releases ||
+              repo.has_fetched_releases ||
+              repo.last_release_fetch_time !== undefined,
           )
-          .map(repo => ({
+          .map((repo) => ({
             id: repo.id,
             patch: {
               subscribed_to_releases: false,
@@ -528,11 +593,7 @@ export function useDataManagementActions(t: TranslateFn) {
       addLog(t('dataManagementPanel.delete-release-subscriptions-read'), true);
       showSuccess(t('dataManagementPanel.release-subscriptions-read-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-release-subscriptions-read'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-release-subscriptions-read'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -545,11 +606,7 @@ export function useDataManagementActions(t: TranslateFn) {
       addLog(t('dataManagementPanel.delete-release-summary-cache'), true);
       showSuccess(t('dataManagementPanel.release-summary-cache-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-release-summary-cache'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-release-summary-cache'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
@@ -557,7 +614,7 @@ export function useDataManagementActions(t: TranslateFn) {
 
   const deleteSearchHistory = async () => {
     try {
-      useAppStore.setState({ 
+      useAppStore.setState({
         searchFilters: {
           query: '',
           tags: [],
@@ -568,364 +625,224 @@ export function useDataManagementActions(t: TranslateFn) {
           sortOrder: 'desc',
           isAnalyzed: undefined,
           isSubscribed: undefined,
-        }
+        },
       });
       localStorage.removeItem(scopedKey('github-stars-search-history'));
       localStorage.removeItem(scopedKey('lastSearchTime'));
-      setSearchHistoryVersion(v => v + 1);
+      setSearchHistoryVersion((v) => v + 1);
       addLog(t('dataManagementPanel.delete-search-history'), true);
       showSuccess(t('dataManagementPanel.search-history-deleted'));
     } catch (error) {
-      addLog(
-        t('dataManagementPanel.delete-search-history'),
-        false,
-        String(error)
-      );
+      addLog(t('dataManagementPanel.delete-search-history'), false, String(error));
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
     }
   };
 
-  const exportData = useCallback(async (selectedTypes: string[]) => {
-    setIsExporting(true);
-    try {
-      const store = useAppStore.getState();
-      const includeKeys = store.includeKeysInBackup;
-
-      const exportDataObj: ExportData = {
-        version: '1.0',
-        exportDate: new Date().toISOString(),
-        appVersion: '0.4.0',
-        data: { includeKeysInBackup: includeKeys }
-      };
-
-      if (selectedTypes.includes('repositories')) {
-        exportDataObj.data.repositories = store.repositories;
-      }
-      if (selectedTypes.includes('releases')) {
-        exportDataObj.data.releases = store.releases;
-      }
-      if (selectedTypes.includes('aiConfigs')) {
-        exportDataObj.data.aiConfigs = includeKeys
-          ? store.aiConfigs
-          : store.aiConfigs.map(cfg => ({ ...cfg, apiKey: cfg.apiKey ? MASKED_SECRET : '' }));
-      }
-      if (selectedTypes.includes('webdavConfigs')) {
-        exportDataObj.data.webdavConfigs = includeKeys
-          ? store.webdavConfigs
-          : store.webdavConfigs.map(cfg => ({ ...cfg, password: cfg.password ? MASKED_SECRET : '' }));
-      }
-      if (selectedTypes.includes('customCategories')) {
-        exportDataObj.data.customCategories = store.customCategories;
-        exportDataObj.data.hiddenDefaultCategoryIds = store.hiddenDefaultCategoryIds;
-        exportDataObj.data.defaultCategoryOverrides = store.defaultCategoryOverrides;
-        exportDataObj.data.categoryOrder = store.categoryOrder;
-      }
-      if (selectedTypes.includes('assetFilters')) {
-        exportDataObj.data.assetFilters = store.assetFilters;
-      }
-      if (selectedTypes.includes('discoveryRepos')) {
-        exportDataObj.data.discoveryRepos = store.discoveryRepos;
-        exportDataObj.data.discoveryTotalCount = store.discoveryTotalCount;
-        exportDataObj.data.discoveryHasMore = store.discoveryHasMore;
-        exportDataObj.data.discoveryNextPage = store.discoveryNextPage;
-      }
-      if (selectedTypes.includes('subscriptionRepos')) {
-        exportDataObj.data.subscriptionRepos = store.subscriptionRepos;
-        exportDataObj.data.subscriptionLastRefresh = store.subscriptionLastRefresh;
-        exportDataObj.data.subscriptionChannels = store.subscriptionChannels;
-      }
-      if (selectedTypes.includes('releaseSubscriptions')) {
-        exportDataObj.data.releaseSubscriptions = Array.from(store.releaseSubscriptions);
-        exportDataObj.data.releaseSourceSettings = store.releaseSourceSettings;
-        exportDataObj.data.readReleases = Array.from(store.readReleases);
-      }
-      if (selectedTypes.includes('searchFilters')) {
-        exportDataObj.data.searchFilters = store.searchFilters;
-      }
-      if (selectedTypes.includes('uiSettings')) {
-        exportDataObj.data.themeMode = store.themeMode;
-        exportDataObj.data.themePresetLight = store.themePresetLight;
-        exportDataObj.data.themePresetDark = store.themePresetDark;
-        exportDataObj.data.language = store.language;
-        exportDataObj.data.isSidebarCollapsed = store.isSidebarCollapsed;
-        exportDataObj.data.releaseViewMode = store.releaseViewMode;
-        exportDataObj.data.releaseSelectedFilters = store.releaseSelectedFilters;
-        exportDataObj.data.releaseSearchQuery = store.releaseSearchQuery;
-        exportDataObj.data.releaseExpandedRepositories = Array.from(store.releaseExpandedRepositories);
-        exportDataObj.data.pluginCustomIcons = store.pluginCustomIcons;
-        exportDataObj.data.aiCacheSettings = store.aiCacheSettings;
-      }
-
-      // Export special configs (proxy, RPC, backend secret) only when uiSettings is selected
-      if (selectedTypes.includes('uiSettings')) {
-        exportDataObj.data.proxyConfig = includeKeys
-          ? store.proxyConfig
-          : { ...store.proxyConfig, password: store.proxyConfig.password ? MASKED_SECRET : '' };
-
-        exportDataObj.data.rpcDownloadConfig = includeKeys
-          ? store.rpcDownloadConfig
-          : { ...store.rpcDownloadConfig, secret: store.rpcDownloadConfig.secret ? MASKED_SECRET : '' };
-
-        exportDataObj.data.backendApiSecret = includeKeys
-          ? store.backendApiSecret
-          : (store.backendApiSecret ? MASKED_SECRET : null);
-      }
-
-      const blob = new Blob([JSON.stringify(exportDataObj, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `github-stars-manager-backup-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      addLog(t('dataManagementPanel.export-data'), true);
-      showSuccess(t('dataManagementPanel.data-exported-successfully'));
-    } catch (error) {
-      addLog(t('dataManagementPanel.export-data'), false, String(error));
-      showError(t('dataManagementPanel.export-failed-please-try-again'));
-    } finally {
-      setIsExporting(false);
-    }
-  }, [addLog, showSuccess, showError, t]);
-
-  const processImportFile = useCallback((file: File) => {
-    if (!isJsonFile(file)) {
-      showError(t('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'));
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
+  const exportData = useCallback(
+    async (selectedTypes: string[]) => {
+      setIsExporting(true);
       try {
-        const content = e.target?.result as string;
-        const data = JSON.parse(content) as ExportData;
+        const store = useAppStore.getState();
+        const includeKeys = store.includeKeysInBackup;
 
-        if (!data.version || !data.data) {
-          showError(t('dataManagementPanel.invalid-backup-file-format'));
-          return;
+        const exportDataObj: ExportData = {
+          version: '1.0',
+          exportDate: new Date().toISOString(),
+          appVersion: '0.4.0',
+          data: { includeKeysInBackup: includeKeys },
+        };
+
+        if (selectedTypes.includes('repositories')) {
+          exportDataObj.data.repositories = store.repositories;
         }
-
-        setImportPreview({ data, isOpen: true, fileName: file.name });
-      } catch {
-        showError(t('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'));
-      }
-    };
-    reader.onerror = () => {
-      showError(t('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'));
-    };
-    reader.readAsText(file);
-  }, [showError, t]);
-
-  const handleImportFile = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      processImportFile(file);
-    }
-    event.target.value = '';
-  }, [processImportFile]);
-
-  const importData = useCallback(async (selectedTypes: string[], mode: 'merge' | 'replace') => {
-    if (!importPreview.data) return;
-
-    setIsImporting(true);
-    try {
-      const store = useAppStore.getState();
-      const importedData = importPreview.data.data;
-      // Legacy compatibility: treat missing flag as true (older exports contained keys)
-      const wasIncluded = importedData.includeKeysInBackup ?? true;
-      let skippedWebdavConflicts = 0;
-      let firstConflictAccount = '';
-
-      if (mode === 'replace') {
-        if (selectedTypes.includes('repositories') && importedData.repositories) {
-          store.setRepositories(importedData.repositories, { allowEmpty: true });
+        if (selectedTypes.includes('releases')) {
+          exportDataObj.data.releases = store.releases;
         }
-        if (selectedTypes.includes('releases') && importedData.releases) {
-          store.setReleases(importedData.releases, { allowEmpty: true });
+        if (selectedTypes.includes('aiConfigs')) {
+          exportDataObj.data.aiConfigs = includeKeys
+            ? store.aiConfigs
+            : store.aiConfigs.map((cfg) => ({ ...cfg, apiKey: cfg.apiKey ? MASKED_SECRET : '' }));
         }
-        if (selectedTypes.includes('aiConfigs') && importedData.aiConfigs) {
-          const restoredConfigs = importedData.aiConfigs.map(cfg => ({
-            ...cfg,
-            apiKey: resolveImportedSecret(wasIncluded, cfg.apiKey, store.aiConfigs.find(c => c.id === cfg.id)?.apiKey || '')
-          }));
-          store.setAIConfigs(restoredConfigs);
-        }
-        if (selectedTypes.includes('webdavConfigs') && importedData.webdavConfigs) {
-          const restoredConfigs = importedData.webdavConfigs.map(cfg => ({
-            ...cfg,
-            password: resolveImportedSecret(wasIncluded, cfg.password, store.webdavConfigs.find(c => c.id === cfg.id)?.password || '')
-          }));
-          const nonConflictingConfigs = restoredConfigs.filter(cfg => {
-            const conflict = findConflictingWebdavProfile(cfg.url, cfg.path);
-            if (conflict) {
-              skippedWebdavConflicts += 1;
-              if (!firstConflictAccount) firstConflictAccount = conflict.login || conflict.id;
-              return false;
-            }
-            return true;
-          });
-          store.setWebDAVConfigs(nonConflictingConfigs);
+        if (selectedTypes.includes('webdavConfigs')) {
+          exportDataObj.data.webdavConfigs = includeKeys
+            ? store.webdavConfigs
+            : store.webdavConfigs.map((cfg) => ({
+                ...cfg,
+                password: cfg.password ? MASKED_SECRET : '',
+              }));
         }
         if (selectedTypes.includes('customCategories')) {
-          if (importedData.customCategories) {
-            useAppStore.setState({ customCategories: importedData.customCategories });
-          }
-          if (importedData.hiddenDefaultCategoryIds) {
-            useAppStore.setState({ hiddenDefaultCategoryIds: importedData.hiddenDefaultCategoryIds });
-          }
-          if (importedData.defaultCategoryOverrides) {
-            useAppStore.setState({ defaultCategoryOverrides: importedData.defaultCategoryOverrides });
-          }
-          if (importedData.categoryOrder) {
-            useAppStore.setState({ categoryOrder: importedData.categoryOrder });
-          }
+          exportDataObj.data.customCategories = store.customCategories;
+          exportDataObj.data.hiddenDefaultCategoryIds = store.hiddenDefaultCategoryIds;
+          exportDataObj.data.defaultCategoryOverrides = store.defaultCategoryOverrides;
+          exportDataObj.data.categoryOrder = store.categoryOrder;
         }
-        if (selectedTypes.includes('assetFilters') && Array.isArray(importedData.assetFilters)) {
-          useAppStore.setState({ assetFilters: normalizeAssetFilters(importedData.assetFilters) });
+        if (selectedTypes.includes('assetFilters')) {
+          exportDataObj.data.assetFilters = store.assetFilters;
         }
         if (selectedTypes.includes('discoveryRepos')) {
-          if (importedData.discoveryRepos) {
-            useAppStore.setState({ discoveryRepos: importedData.discoveryRepos });
-          }
-          if (importedData.discoveryTotalCount) {
-            useAppStore.setState({ discoveryTotalCount: importedData.discoveryTotalCount });
-          }
-          if (importedData.discoveryHasMore) {
-            useAppStore.setState({ discoveryHasMore: importedData.discoveryHasMore });
-          }
-          if (importedData.discoveryNextPage) {
-            useAppStore.setState({ discoveryNextPage: importedData.discoveryNextPage });
-          }
+          exportDataObj.data.discoveryRepos = store.discoveryRepos;
+          exportDataObj.data.discoveryTotalCount = store.discoveryTotalCount;
+          exportDataObj.data.discoveryHasMore = store.discoveryHasMore;
+          exportDataObj.data.discoveryNextPage = store.discoveryNextPage;
         }
         if (selectedTypes.includes('subscriptionRepos')) {
-          if (importedData.subscriptionRepos) {
-            useAppStore.setState({ subscriptionRepos: importedData.subscriptionRepos });
-          }
-          if (importedData.subscriptionLastRefresh) {
-            useAppStore.setState({ subscriptionLastRefresh: importedData.subscriptionLastRefresh });
-          }
-          if (importedData.subscriptionChannels) {
-            useAppStore.setState({ subscriptionChannels: importedData.subscriptionChannels });
-          }
+          exportDataObj.data.subscriptionRepos = store.subscriptionRepos;
+          exportDataObj.data.subscriptionLastRefresh = store.subscriptionLastRefresh;
+          exportDataObj.data.subscriptionChannels = store.subscriptionChannels;
         }
         if (selectedTypes.includes('releaseSubscriptions')) {
-          if (importedData.releaseSubscriptions !== undefined) {
-            useAppStore.setState({ releaseSubscriptions: new Set(importedData.releaseSubscriptions || []) });
-          }
-          if (importedData.releaseSourceSettings !== undefined) {
-            store.setReleaseSourceSettings(normalizeReleaseSourceSettings(importedData.releaseSourceSettings || null));
-          }
-          if (importedData.readReleases !== undefined) {
-            useAppStore.setState({ readReleases: new Set(importedData.readReleases || []) });
-          }
+          exportDataObj.data.releaseSubscriptions = Array.from(store.releaseSubscriptions);
+          exportDataObj.data.releaseSourceSettings = store.releaseSourceSettings;
+          exportDataObj.data.readReleases = Array.from(store.readReleases);
         }
-        if (selectedTypes.includes('searchFilters') && importedData.searchFilters) {
-          // 旧备份可能缺少新增的 licenses 字段，导入时默认 [] 保持 SearchFilters 契约
-          const importedFilters = importedData.searchFilters;
-          useAppStore.setState({
-            searchFilters: {
-              ...importedFilters,
-              licenses: importedFilters.licenses ?? [],
-            },
-          });
+        if (selectedTypes.includes('searchFilters')) {
+          exportDataObj.data.searchFilters = store.searchFilters;
         }
         if (selectedTypes.includes('uiSettings')) {
-          const importedMode = importedData.themeMode === 'light' || importedData.themeMode === 'dark' || importedData.themeMode === 'system'
-            ? importedData.themeMode
-            : (importedData.theme === 'light' || importedData.theme === 'dark' ? importedData.theme : null);
-          if (importedMode) {
-            useAppStore.getState().setThemeMode(importedMode);
-          }
-          const importedPresetLight = resolveKnownThemePresetId(importedData.themePresetLight)
-            ?? resolveKnownThemePresetId(importedData.themePreset);
-          const importedPresetDark = resolveKnownThemePresetId(importedData.themePresetDark)
-            ?? resolveKnownThemePresetId(importedData.themePreset);
-          if (importedPresetLight) {
-            useAppStore.getState().setThemePresetLight(importedPresetLight);
-          }
-          if (importedPresetDark) {
-            useAppStore.getState().setThemePresetDark(importedPresetDark);
-          }
-          if (importedData.language) {
-            useAppStore.setState({ language: importedData.language });
-          }
-          if (typeof importedData.isSidebarCollapsed === 'boolean') {
-            useAppStore.setState({ isSidebarCollapsed: importedData.isSidebarCollapsed });
-          }
-          if (importedData.releaseViewMode === 'timeline' || importedData.releaseViewMode === 'repository') {
-            useAppStore.setState({ releaseViewMode: importedData.releaseViewMode });
-          }
-          if (importedData.releaseSelectedFilters) {
-            useAppStore.setState({ releaseSelectedFilters: importedData.releaseSelectedFilters });
-          }
-          if (importedData.releaseSearchQuery !== undefined) {
-            useAppStore.setState({ releaseSearchQuery: importedData.releaseSearchQuery });
-          }
-          if (importedData.releaseExpandedRepositories) {
-            useAppStore.setState({ releaseExpandedRepositories: new Set(importedData.releaseExpandedRepositories) });
-          }
-          if (importedData.pluginCustomIcons !== undefined) {
-            useAppStore.setState({
-              pluginCustomIcons: normalizePluginCustomIcons(importedData.pluginCustomIcons),
-            });
-          }
-          if (importedData.aiCacheSettings !== undefined) {
-            useAppStore.setState({
-              aiCacheSettings: normalizeAICacheSettings(importedData.aiCacheSettings),
-            });
-          }
+          exportDataObj.data.themeMode = store.themeMode;
+          exportDataObj.data.themePresetLight = store.themePresetLight;
+          exportDataObj.data.themePresetDark = store.themePresetDark;
+          exportDataObj.data.language = store.language;
+          exportDataObj.data.isSidebarCollapsed = store.isSidebarCollapsed;
+          exportDataObj.data.releaseViewMode = store.releaseViewMode;
+          exportDataObj.data.releaseSelectedFilters = store.releaseSelectedFilters;
+          exportDataObj.data.releaseSearchQuery = store.releaseSearchQuery;
+          exportDataObj.data.releaseExpandedRepositories = Array.from(
+            store.releaseExpandedRepositories,
+          );
+          exportDataObj.data.pluginCustomIcons = store.pluginCustomIcons;
+          exportDataObj.data.aiCacheSettings = store.aiCacheSettings;
         }
 
-        // Import special configs (proxy, RPC, backend secret) only if they exist in backup
-        if (importedData.proxyConfig) {
-          const restoredProxy = {
-            ...importedData.proxyConfig,
-            password: resolveImportedSecret(wasIncluded, importedData.proxyConfig.password, store.proxyConfig.password)
-          };
-          useAppStore.setState({ proxyConfig: restoredProxy });
+        // Export special configs (proxy, RPC, backend secret) only when uiSettings is selected
+        if (selectedTypes.includes('uiSettings')) {
+          exportDataObj.data.proxyConfig = includeKeys
+            ? store.proxyConfig
+            : { ...store.proxyConfig, password: store.proxyConfig.password ? MASKED_SECRET : '' };
+
+          exportDataObj.data.rpcDownloadConfig = includeKeys
+            ? store.rpcDownloadConfig
+            : {
+                ...store.rpcDownloadConfig,
+                secret: store.rpcDownloadConfig.secret ? MASKED_SECRET : '',
+              };
+
+          exportDataObj.data.backendApiSecret = includeKeys
+            ? store.backendApiSecret
+            : store.backendApiSecret
+              ? MASKED_SECRET
+              : null;
         }
 
-        if (importedData.rpcDownloadConfig) {
-          const restoredRpc = {
-            ...importedData.rpcDownloadConfig,
-            secret: resolveImportedSecret(wasIncluded, importedData.rpcDownloadConfig.secret, store.rpcDownloadConfig.secret)
-          };
-          useAppStore.setState({ rpcDownloadConfig: restoredRpc });
-        }
+        const blob = new Blob([JSON.stringify(exportDataObj, null, 2)], {
+          type: 'application/json',
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `github-stars-manager-backup-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
 
-        if (wasIncluded && importedData.backendApiSecret !== undefined && isRealSecret(importedData.backendApiSecret)) {
-          setBackendApiSecret(importedData.backendApiSecret);
+        addLog(t('dataManagementPanel.export-data'), true);
+        showSuccess(t('dataManagementPanel.data-exported-successfully'));
+      } catch (error) {
+        addLog(t('dataManagementPanel.export-data'), false, String(error));
+        showError(t('dataManagementPanel.export-failed-please-try-again'));
+      } finally {
+        setIsExporting(false);
+      }
+    },
+    [addLog, showSuccess, showError, t],
+  );
+
+  const processImportFile = useCallback(
+    (file: File) => {
+      if (!isJsonFile(file)) {
+        showError(t('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const content = e.target?.result as string;
+          const data = JSON.parse(content) as ExportData;
+
+          if (!data.version || !data.data) {
+            showError(t('dataManagementPanel.invalid-backup-file-format'));
+            return;
+          }
+
+          setImportPreview({ data, isOpen: true, fileName: file.name });
+        } catch {
+          showError(t('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'));
         }
-      } else {
-        if (selectedTypes.includes('repositories') && importedData.repositories) {
-          const existingIds = new Set(store.repositories.map(r => r.id));
-          const newRepos = importedData.repositories.filter(r => !existingIds.has(r.id));
-          store.setRepositories([...store.repositories, ...newRepos]);
-        }
-        if (selectedTypes.includes('releases') && importedData.releases) {
-          const existingIds = new Set(store.releases.map(r => r.id));
-          const newReleases = importedData.releases.filter(r => !existingIds.has(r.id));
-          store.setReleases([...store.releases, ...newReleases]);
-        }
-        if (selectedTypes.includes('aiConfigs') && importedData.aiConfigs) {
-          const existingIds = new Set(store.aiConfigs.map(c => c.id));
-          const newConfigs = importedData.aiConfigs
-            .filter(c => !existingIds.has(c.id))
-            .map(cfg => ({
+      };
+      reader.onerror = () => {
+        showError(t('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'));
+      };
+      reader.readAsText(file);
+    },
+    [showError, t],
+  );
+
+  const handleImportFile = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (file) {
+        processImportFile(file);
+      }
+      event.target.value = '';
+    },
+    [processImportFile],
+  );
+
+  const importData = useCallback(
+    async (selectedTypes: string[], mode: 'merge' | 'replace') => {
+      if (!importPreview.data) return;
+
+      setIsImporting(true);
+      try {
+        const store = useAppStore.getState();
+        const importedData = importPreview.data.data;
+        // Legacy compatibility: treat missing flag as true (older exports contained keys)
+        const wasIncluded = importedData.includeKeysInBackup ?? true;
+        let skippedWebdavConflicts = 0;
+        let firstConflictAccount = '';
+
+        if (mode === 'replace') {
+          if (selectedTypes.includes('repositories') && importedData.repositories) {
+            store.setRepositories(importedData.repositories, { allowEmpty: true });
+          }
+          if (selectedTypes.includes('releases') && importedData.releases) {
+            store.setReleases(importedData.releases, { allowEmpty: true });
+          }
+          if (selectedTypes.includes('aiConfigs') && importedData.aiConfigs) {
+            const restoredConfigs = importedData.aiConfigs.map((cfg) => ({
               ...cfg,
-              apiKey: resolveImportedSecret(wasIncluded, cfg.apiKey)
+              apiKey: resolveImportedSecret(
+                wasIncluded,
+                cfg.apiKey,
+                store.aiConfigs.find((c) => c.id === cfg.id)?.apiKey || '',
+              ),
             }));
-          store.setAIConfigs([...store.aiConfigs, ...newConfigs]);
-        }
-        if (selectedTypes.includes('webdavConfigs') && importedData.webdavConfigs) {
-          const existingIds = new Set(store.webdavConfigs.map(c => c.id));
-          const newConfigs = importedData.webdavConfigs
-            .filter(c => !existingIds.has(c.id))
-            .filter(cfg => {
+            store.setAIConfigs(restoredConfigs);
+          }
+          if (selectedTypes.includes('webdavConfigs') && importedData.webdavConfigs) {
+            const restoredConfigs = importedData.webdavConfigs.map((cfg) => ({
+              ...cfg,
+              password: resolveImportedSecret(
+                wasIncluded,
+                cfg.password,
+                store.webdavConfigs.find((c) => c.id === cfg.id)?.password || '',
+              ),
+            }));
+            const nonConflictingConfigs = restoredConfigs.filter((cfg) => {
               const conflict = findConflictingWebdavProfile(cfg.url, cfg.path);
               if (conflict) {
                 skippedWebdavConflicts += 1;
@@ -933,229 +850,477 @@ export function useDataManagementActions(t: TranslateFn) {
                 return false;
               }
               return true;
-            })
-            .map(cfg => ({
-              ...cfg,
-              password: resolveImportedSecret(wasIncluded, cfg.password)
-            }));
-          store.setWebDAVConfigs([...store.webdavConfigs, ...newConfigs]);
-        }
-        if (selectedTypes.includes('customCategories')) {
-          if (importedData.customCategories) {
-            const existingIds = new Set(store.customCategories.map(c => c.id));
-            const newCategories = importedData.customCategories.filter(c => !existingIds.has(c.id));
+            });
+            store.setWebDAVConfigs(nonConflictingConfigs);
+          }
+          if (selectedTypes.includes('customCategories')) {
+            if (importedData.customCategories) {
+              useAppStore.setState({ customCategories: importedData.customCategories });
+            }
+            if (importedData.hiddenDefaultCategoryIds) {
+              useAppStore.setState({
+                hiddenDefaultCategoryIds: importedData.hiddenDefaultCategoryIds,
+              });
+            }
+            if (importedData.defaultCategoryOverrides) {
+              useAppStore.setState({
+                defaultCategoryOverrides: importedData.defaultCategoryOverrides,
+              });
+            }
+            if (importedData.categoryOrder) {
+              useAppStore.setState({ categoryOrder: importedData.categoryOrder });
+            }
+          }
+          if (selectedTypes.includes('assetFilters') && Array.isArray(importedData.assetFilters)) {
             useAppStore.setState({
-              customCategories: [...store.customCategories, ...newCategories]
+              assetFilters: normalizeAssetFilters(importedData.assetFilters),
             });
           }
-          if (importedData.hiddenDefaultCategoryIds) {
-            const current = useAppStore.getState().hiddenDefaultCategoryIds;
-            useAppStore.setState({
-              hiddenDefaultCategoryIds: Array.from(new Set([...current, ...importedData.hiddenDefaultCategoryIds])),
-            });
+          if (selectedTypes.includes('discoveryRepos')) {
+            if (importedData.discoveryRepos) {
+              useAppStore.setState({ discoveryRepos: importedData.discoveryRepos });
+            }
+            if (importedData.discoveryTotalCount) {
+              useAppStore.setState({ discoveryTotalCount: importedData.discoveryTotalCount });
+            }
+            if (importedData.discoveryHasMore) {
+              useAppStore.setState({ discoveryHasMore: importedData.discoveryHasMore });
+            }
+            if (importedData.discoveryNextPage) {
+              useAppStore.setState({ discoveryNextPage: importedData.discoveryNextPage });
+            }
           }
-          if (importedData.defaultCategoryOverrides) {
+          if (selectedTypes.includes('subscriptionRepos')) {
+            if (importedData.subscriptionRepos) {
+              useAppStore.setState({ subscriptionRepos: importedData.subscriptionRepos });
+            }
+            if (importedData.subscriptionLastRefresh) {
+              useAppStore.setState({
+                subscriptionLastRefresh: importedData.subscriptionLastRefresh,
+              });
+            }
+            if (importedData.subscriptionChannels) {
+              useAppStore.setState({ subscriptionChannels: importedData.subscriptionChannels });
+            }
+          }
+          if (selectedTypes.includes('releaseSubscriptions')) {
+            if (importedData.releaseSubscriptions !== undefined) {
+              useAppStore.setState({
+                releaseSubscriptions: new Set(importedData.releaseSubscriptions || []),
+              });
+            }
+            if (importedData.releaseSourceSettings !== undefined) {
+              store.setReleaseSourceSettings(
+                normalizeReleaseSourceSettings(importedData.releaseSourceSettings || null),
+              );
+            }
+            if (importedData.readReleases !== undefined) {
+              useAppStore.setState({ readReleases: new Set(importedData.readReleases || []) });
+            }
+          }
+          if (selectedTypes.includes('searchFilters') && importedData.searchFilters) {
+            // 旧备份可能缺少新增的 licenses 字段，导入时默认 [] 保持 SearchFilters 契约
+            const importedFilters = importedData.searchFilters;
             useAppStore.setState({
-              defaultCategoryOverrides: {
-                ...useAppStore.getState().defaultCategoryOverrides,
-                ...importedData.defaultCategoryOverrides,
+              searchFilters: {
+                ...importedFilters,
+                licenses: importedFilters.licenses ?? [],
               },
             });
           }
-          if (importedData.categoryOrder) {
-            const current = useAppStore.getState().categoryOrder;
-            useAppStore.setState({
-              categoryOrder: Array.from(new Set([...current, ...importedData.categoryOrder])),
-            });
+          if (selectedTypes.includes('uiSettings')) {
+            const importedMode =
+              importedData.themeMode === 'light' ||
+              importedData.themeMode === 'dark' ||
+              importedData.themeMode === 'system'
+                ? importedData.themeMode
+                : importedData.theme === 'light' || importedData.theme === 'dark'
+                  ? importedData.theme
+                  : null;
+            if (importedMode) {
+              useAppStore.getState().setThemeMode(importedMode);
+            }
+            const importedPresetLight =
+              resolveKnownThemePresetId(importedData.themePresetLight) ??
+              resolveKnownThemePresetId(importedData.themePreset);
+            const importedPresetDark =
+              resolveKnownThemePresetId(importedData.themePresetDark) ??
+              resolveKnownThemePresetId(importedData.themePreset);
+            if (importedPresetLight) {
+              useAppStore.getState().setThemePresetLight(importedPresetLight);
+            }
+            if (importedPresetDark) {
+              useAppStore.getState().setThemePresetDark(importedPresetDark);
+            }
+            if (importedData.language) {
+              useAppStore.setState({ language: importedData.language });
+            }
+            if (typeof importedData.isSidebarCollapsed === 'boolean') {
+              useAppStore.setState({ isSidebarCollapsed: importedData.isSidebarCollapsed });
+            }
+            if (
+              importedData.releaseViewMode === 'timeline' ||
+              importedData.releaseViewMode === 'repository'
+            ) {
+              useAppStore.setState({ releaseViewMode: importedData.releaseViewMode });
+            }
+            if (importedData.releaseSelectedFilters) {
+              useAppStore.setState({ releaseSelectedFilters: importedData.releaseSelectedFilters });
+            }
+            if (importedData.releaseSearchQuery !== undefined) {
+              useAppStore.setState({ releaseSearchQuery: importedData.releaseSearchQuery });
+            }
+            if (importedData.releaseExpandedRepositories) {
+              useAppStore.setState({
+                releaseExpandedRepositories: new Set(importedData.releaseExpandedRepositories),
+              });
+            }
+            if (importedData.pluginCustomIcons !== undefined) {
+              useAppStore.setState({
+                pluginCustomIcons: normalizePluginCustomIcons(importedData.pluginCustomIcons),
+              });
+            }
+            if (importedData.aiCacheSettings !== undefined) {
+              useAppStore.setState({
+                aiCacheSettings: normalizeAICacheSettings(importedData.aiCacheSettings),
+              });
+            }
           }
-        }
-        if (selectedTypes.includes('assetFilters') && Array.isArray(importedData.assetFilters)) {
-          const existingIds = new Set(store.assetFilters.map(f => f.id));
-          const newFilters = normalizeAssetFilters(importedData.assetFilters)
-            .filter(f => !existingIds.has(f.id));
-          useAppStore.setState({ assetFilters: [...store.assetFilters, ...newFilters] });
-        }
-        if (selectedTypes.includes('discoveryRepos')) {
-          const currentStore = useAppStore.getState();
-          if (importedData.discoveryRepos) {
-            const mergedDiscoveryRepos = { ...currentStore.discoveryRepos };
-            Object.entries(importedData.discoveryRepos).forEach(([channel, repos]) => {
-              const typedChannel = channel as keyof typeof currentStore.discoveryRepos;
-              const existingIds = new Set((currentStore.discoveryRepos[typedChannel] || []).map(repo => repo.id));
-              mergedDiscoveryRepos[typedChannel] = [
-                ...(currentStore.discoveryRepos[typedChannel] || []),
-                ...repos.filter(repo => !existingIds.has(repo.id)),
-              ];
-            });
-            useAppStore.setState({ discoveryRepos: mergedDiscoveryRepos });
-          }
-          if (importedData.discoveryTotalCount) {
-            useAppStore.setState({ discoveryTotalCount: {
-              ...useAppStore.getState().discoveryTotalCount,
-              ...importedData.discoveryTotalCount,
-            } });
-          }
-          if (importedData.discoveryHasMore) {
-            useAppStore.setState({ discoveryHasMore: {
-              ...useAppStore.getState().discoveryHasMore,
-              ...importedData.discoveryHasMore,
-            } });
-          }
-          if (importedData.discoveryNextPage) {
-            useAppStore.setState({ discoveryNextPage: {
-              ...useAppStore.getState().discoveryNextPage,
-              ...importedData.discoveryNextPage,
-            } });
-          }
-        }
-        if (selectedTypes.includes('subscriptionRepos')) {
-          const currentStore = useAppStore.getState();
-          if (importedData.subscriptionRepos) {
-            const mergedSubscriptionRepos = { ...currentStore.subscriptionRepos };
-            Object.entries(importedData.subscriptionRepos).forEach(([channel, repos]) => {
-              const existingIds = new Set((currentStore.subscriptionRepos[channel] || []).map(repo => repo.id));
-              mergedSubscriptionRepos[channel] = [
-                ...(currentStore.subscriptionRepos[channel] || []),
-                ...repos.filter(repo => !existingIds.has(repo.id)),
-              ];
-            });
-            useAppStore.setState({ subscriptionRepos: mergedSubscriptionRepos });
-          }
-          if (importedData.subscriptionLastRefresh) {
-            useAppStore.setState({ subscriptionLastRefresh: {
-              ...useAppStore.getState().subscriptionLastRefresh,
-              ...importedData.subscriptionLastRefresh,
-            } });
-          }
-          if (importedData.subscriptionChannels) {
-            const existingChannels = useAppStore.getState().subscriptionChannels;
-            const existingIds = new Set(existingChannels.map(channel => channel.id));
-            const newChannels = importedData.subscriptionChannels.filter(channel => !existingIds.has(channel.id));
-            useAppStore.setState({ subscriptionChannels: [...existingChannels, ...newChannels] });
-          }
-        }
-        if (selectedTypes.includes('releaseSubscriptions')) {
-          if (importedData.releaseSubscriptions) {
-            const existingSubs = store.releaseSubscriptions;
-            const newSubs = new Set([...Array.from(existingSubs), ...importedData.releaseSubscriptions]);
-            useAppStore.setState({ releaseSubscriptions: newSubs });
-          }
-          if (importedData.releaseSourceSettings) {
-            store.setReleaseSourceSettings(mergeReleaseSourceSettings(
-              store.releaseSourceSettings,
-              normalizeReleaseSourceSettings(importedData.releaseSourceSettings)
-            ));
-          }
-          if (importedData.readReleases) {
-            const currentReadReleases = useAppStore.getState().readReleases;
-            useAppStore.setState({
-              readReleases: new Set([...currentReadReleases, ...importedData.readReleases]),
-            });
-          }
-        }
-        if (selectedTypes.includes('searchFilters') && importedData.searchFilters) {
-          const currentFilters = useAppStore.getState().searchFilters;
-          useAppStore.setState({ searchFilters: {
-            ...currentFilters,
-            ...importedData.searchFilters,
-            licenses: importedData.searchFilters.licenses ?? currentFilters.licenses ?? [],
-          } });
-        }
-        if (selectedTypes.includes('uiSettings')) {
-          const importedUiSettings = importedData;
-          const currentStore = useAppStore.getState();
-          const importedMode = importedUiSettings.themeMode === 'light' || importedUiSettings.themeMode === 'dark' || importedUiSettings.themeMode === 'system'
-            ? importedUiSettings.themeMode
-            : (importedUiSettings.theme === 'light' || importedUiSettings.theme === 'dark' ? importedUiSettings.theme : null);
-          const importedPresetLight = resolveKnownThemePresetId(importedUiSettings.themePresetLight)
-            ?? resolveKnownThemePresetId(importedUiSettings.themePreset);
-          const importedPresetDark = resolveKnownThemePresetId(importedUiSettings.themePresetDark)
-            ?? resolveKnownThemePresetId(importedUiSettings.themePreset);
-          useAppStore.setState({
-            ...(importedMode
-              ? { themeMode: importedMode }
-              : {}),
-            ...(importedPresetLight
-              ? { themePresetLight: importedPresetLight }
-              : {}),
-            ...(importedPresetDark
-              ? { themePresetDark: importedPresetDark }
-              : {}),
-            ...(importedUiSettings.language ? { language: importedUiSettings.language } : {}),
-            ...(typeof importedUiSettings.isSidebarCollapsed === 'boolean'
-              ? { isSidebarCollapsed: importedUiSettings.isSidebarCollapsed }
-              : {}),
-            ...(importedUiSettings.releaseViewMode === 'timeline' || importedUiSettings.releaseViewMode === 'repository'
-              ? { releaseViewMode: importedUiSettings.releaseViewMode }
-              : {}),
-            ...(importedUiSettings.releaseSelectedFilters
-              ? { releaseSelectedFilters: importedUiSettings.releaseSelectedFilters }
-              : {}),
-            ...(importedUiSettings.releaseSearchQuery !== undefined
-              ? { releaseSearchQuery: importedUiSettings.releaseSearchQuery }
-              : {}),
-            ...(importedUiSettings.releaseExpandedRepositories
-              ? { releaseExpandedRepositories: new Set(importedUiSettings.releaseExpandedRepositories) }
-              : {}),
-            ...(importedUiSettings.pluginCustomIcons !== undefined
-              ? {
-                  pluginCustomIcons: {
-                    ...currentStore.pluginCustomIcons,
-                    ...normalizePluginCustomIcons(importedUiSettings.pluginCustomIcons),
-                  },
-                }
-              : {}),
-            ...(importedUiSettings.aiCacheSettings !== undefined
-              ? {
-                  aiCacheSettings: normalizeAICacheSettings(importedUiSettings.aiCacheSettings),
-                }
-              : {}),
-          });
-          if (importedUiSettings.proxyConfig) {
+
+          // Import special configs (proxy, RPC, backend secret) only if they exist in backup
+          if (importedData.proxyConfig) {
             const restoredProxy = {
-              ...importedUiSettings.proxyConfig,
-              password: resolveImportedSecret(wasIncluded, importedUiSettings.proxyConfig.password, currentStore.proxyConfig.password),
+              ...importedData.proxyConfig,
+              password: resolveImportedSecret(
+                wasIncluded,
+                importedData.proxyConfig.password,
+                store.proxyConfig.password,
+              ),
             };
             useAppStore.setState({ proxyConfig: restoredProxy });
           }
-          if (importedUiSettings.rpcDownloadConfig) {
+
+          if (importedData.rpcDownloadConfig) {
             const restoredRpc = {
-              ...importedUiSettings.rpcDownloadConfig,
-              secret: resolveImportedSecret(wasIncluded, importedUiSettings.rpcDownloadConfig.secret, currentStore.rpcDownloadConfig.secret),
+              ...importedData.rpcDownloadConfig,
+              secret: resolveImportedSecret(
+                wasIncluded,
+                importedData.rpcDownloadConfig.secret,
+                store.rpcDownloadConfig.secret,
+              ),
             };
             useAppStore.setState({ rpcDownloadConfig: restoredRpc });
           }
-          if (wasIncluded && importedUiSettings.backendApiSecret !== undefined && isRealSecret(importedUiSettings.backendApiSecret)) {
-            setBackendApiSecret(importedUiSettings.backendApiSecret);
+
+          if (
+            wasIncluded &&
+            importedData.backendApiSecret !== undefined &&
+            isRealSecret(importedData.backendApiSecret)
+          ) {
+            setBackendApiSecret(importedData.backendApiSecret);
+          }
+        } else {
+          if (selectedTypes.includes('repositories') && importedData.repositories) {
+            const existingIds = new Set(store.repositories.map((r) => r.id));
+            const newRepos = importedData.repositories.filter((r) => !existingIds.has(r.id));
+            store.setRepositories([...store.repositories, ...newRepos]);
+          }
+          if (selectedTypes.includes('releases') && importedData.releases) {
+            const existingIds = new Set(store.releases.map((r) => r.id));
+            const newReleases = importedData.releases.filter((r) => !existingIds.has(r.id));
+            store.setReleases([...store.releases, ...newReleases]);
+          }
+          if (selectedTypes.includes('aiConfigs') && importedData.aiConfigs) {
+            const existingIds = new Set(store.aiConfigs.map((c) => c.id));
+            const newConfigs = importedData.aiConfigs
+              .filter((c) => !existingIds.has(c.id))
+              .map((cfg) => ({
+                ...cfg,
+                apiKey: resolveImportedSecret(wasIncluded, cfg.apiKey),
+              }));
+            store.setAIConfigs([...store.aiConfigs, ...newConfigs]);
+          }
+          if (selectedTypes.includes('webdavConfigs') && importedData.webdavConfigs) {
+            const existingIds = new Set(store.webdavConfigs.map((c) => c.id));
+            const newConfigs = importedData.webdavConfigs
+              .filter((c) => !existingIds.has(c.id))
+              .filter((cfg) => {
+                const conflict = findConflictingWebdavProfile(cfg.url, cfg.path);
+                if (conflict) {
+                  skippedWebdavConflicts += 1;
+                  if (!firstConflictAccount) firstConflictAccount = conflict.login || conflict.id;
+                  return false;
+                }
+                return true;
+              })
+              .map((cfg) => ({
+                ...cfg,
+                password: resolveImportedSecret(wasIncluded, cfg.password),
+              }));
+            store.setWebDAVConfigs([...store.webdavConfigs, ...newConfigs]);
+          }
+          if (selectedTypes.includes('customCategories')) {
+            if (importedData.customCategories) {
+              const existingIds = new Set(store.customCategories.map((c) => c.id));
+              const newCategories = importedData.customCategories.filter(
+                (c) => !existingIds.has(c.id),
+              );
+              useAppStore.setState({
+                customCategories: [...store.customCategories, ...newCategories],
+              });
+            }
+            if (importedData.hiddenDefaultCategoryIds) {
+              const current = useAppStore.getState().hiddenDefaultCategoryIds;
+              useAppStore.setState({
+                hiddenDefaultCategoryIds: Array.from(
+                  new Set([...current, ...importedData.hiddenDefaultCategoryIds]),
+                ),
+              });
+            }
+            if (importedData.defaultCategoryOverrides) {
+              useAppStore.setState({
+                defaultCategoryOverrides: {
+                  ...useAppStore.getState().defaultCategoryOverrides,
+                  ...importedData.defaultCategoryOverrides,
+                },
+              });
+            }
+            if (importedData.categoryOrder) {
+              const current = useAppStore.getState().categoryOrder;
+              useAppStore.setState({
+                categoryOrder: Array.from(new Set([...current, ...importedData.categoryOrder])),
+              });
+            }
+          }
+          if (selectedTypes.includes('assetFilters') && Array.isArray(importedData.assetFilters)) {
+            const existingIds = new Set(store.assetFilters.map((f) => f.id));
+            const newFilters = normalizeAssetFilters(importedData.assetFilters).filter(
+              (f) => !existingIds.has(f.id),
+            );
+            useAppStore.setState({ assetFilters: [...store.assetFilters, ...newFilters] });
+          }
+          if (selectedTypes.includes('discoveryRepos')) {
+            const currentStore = useAppStore.getState();
+            if (importedData.discoveryRepos) {
+              const mergedDiscoveryRepos = { ...currentStore.discoveryRepos };
+              Object.entries(importedData.discoveryRepos).forEach(([channel, repos]) => {
+                const typedChannel = channel as keyof typeof currentStore.discoveryRepos;
+                const existingIds = new Set(
+                  (currentStore.discoveryRepos[typedChannel] || []).map((repo) => repo.id),
+                );
+                mergedDiscoveryRepos[typedChannel] = [
+                  ...(currentStore.discoveryRepos[typedChannel] || []),
+                  ...repos.filter((repo) => !existingIds.has(repo.id)),
+                ];
+              });
+              useAppStore.setState({ discoveryRepos: mergedDiscoveryRepos });
+            }
+            if (importedData.discoveryTotalCount) {
+              useAppStore.setState({
+                discoveryTotalCount: {
+                  ...useAppStore.getState().discoveryTotalCount,
+                  ...importedData.discoveryTotalCount,
+                },
+              });
+            }
+            if (importedData.discoveryHasMore) {
+              useAppStore.setState({
+                discoveryHasMore: {
+                  ...useAppStore.getState().discoveryHasMore,
+                  ...importedData.discoveryHasMore,
+                },
+              });
+            }
+            if (importedData.discoveryNextPage) {
+              useAppStore.setState({
+                discoveryNextPage: {
+                  ...useAppStore.getState().discoveryNextPage,
+                  ...importedData.discoveryNextPage,
+                },
+              });
+            }
+          }
+          if (selectedTypes.includes('subscriptionRepos')) {
+            const currentStore = useAppStore.getState();
+            if (importedData.subscriptionRepos) {
+              const mergedSubscriptionRepos = { ...currentStore.subscriptionRepos };
+              Object.entries(importedData.subscriptionRepos).forEach(([channel, repos]) => {
+                const existingIds = new Set(
+                  (currentStore.subscriptionRepos[channel] || []).map((repo) => repo.id),
+                );
+                mergedSubscriptionRepos[channel] = [
+                  ...(currentStore.subscriptionRepos[channel] || []),
+                  ...repos.filter((repo) => !existingIds.has(repo.id)),
+                ];
+              });
+              useAppStore.setState({ subscriptionRepos: mergedSubscriptionRepos });
+            }
+            if (importedData.subscriptionLastRefresh) {
+              useAppStore.setState({
+                subscriptionLastRefresh: {
+                  ...useAppStore.getState().subscriptionLastRefresh,
+                  ...importedData.subscriptionLastRefresh,
+                },
+              });
+            }
+            if (importedData.subscriptionChannels) {
+              const existingChannels = useAppStore.getState().subscriptionChannels;
+              const existingIds = new Set(existingChannels.map((channel) => channel.id));
+              const newChannels = importedData.subscriptionChannels.filter(
+                (channel) => !existingIds.has(channel.id),
+              );
+              useAppStore.setState({ subscriptionChannels: [...existingChannels, ...newChannels] });
+            }
+          }
+          if (selectedTypes.includes('releaseSubscriptions')) {
+            if (importedData.releaseSubscriptions) {
+              const existingSubs = store.releaseSubscriptions;
+              const newSubs = new Set([
+                ...Array.from(existingSubs),
+                ...importedData.releaseSubscriptions,
+              ]);
+              useAppStore.setState({ releaseSubscriptions: newSubs });
+            }
+            if (importedData.releaseSourceSettings) {
+              store.setReleaseSourceSettings(
+                mergeReleaseSourceSettings(
+                  store.releaseSourceSettings,
+                  normalizeReleaseSourceSettings(importedData.releaseSourceSettings),
+                ),
+              );
+            }
+            if (importedData.readReleases) {
+              const currentReadReleases = useAppStore.getState().readReleases;
+              useAppStore.setState({
+                readReleases: new Set([...currentReadReleases, ...importedData.readReleases]),
+              });
+            }
+          }
+          if (selectedTypes.includes('searchFilters') && importedData.searchFilters) {
+            const currentFilters = useAppStore.getState().searchFilters;
+            useAppStore.setState({
+              searchFilters: {
+                ...currentFilters,
+                ...importedData.searchFilters,
+                licenses: importedData.searchFilters.licenses ?? currentFilters.licenses ?? [],
+              },
+            });
+          }
+          if (selectedTypes.includes('uiSettings')) {
+            const importedUiSettings = importedData;
+            const currentStore = useAppStore.getState();
+            const importedMode =
+              importedUiSettings.themeMode === 'light' ||
+              importedUiSettings.themeMode === 'dark' ||
+              importedUiSettings.themeMode === 'system'
+                ? importedUiSettings.themeMode
+                : importedUiSettings.theme === 'light' || importedUiSettings.theme === 'dark'
+                  ? importedUiSettings.theme
+                  : null;
+            const importedPresetLight =
+              resolveKnownThemePresetId(importedUiSettings.themePresetLight) ??
+              resolveKnownThemePresetId(importedUiSettings.themePreset);
+            const importedPresetDark =
+              resolveKnownThemePresetId(importedUiSettings.themePresetDark) ??
+              resolveKnownThemePresetId(importedUiSettings.themePreset);
+            useAppStore.setState({
+              ...(importedMode ? { themeMode: importedMode } : {}),
+              ...(importedPresetLight ? { themePresetLight: importedPresetLight } : {}),
+              ...(importedPresetDark ? { themePresetDark: importedPresetDark } : {}),
+              ...(importedUiSettings.language ? { language: importedUiSettings.language } : {}),
+              ...(typeof importedUiSettings.isSidebarCollapsed === 'boolean'
+                ? { isSidebarCollapsed: importedUiSettings.isSidebarCollapsed }
+                : {}),
+              ...(importedUiSettings.releaseViewMode === 'timeline' ||
+              importedUiSettings.releaseViewMode === 'repository'
+                ? { releaseViewMode: importedUiSettings.releaseViewMode }
+                : {}),
+              ...(importedUiSettings.releaseSelectedFilters
+                ? { releaseSelectedFilters: importedUiSettings.releaseSelectedFilters }
+                : {}),
+              ...(importedUiSettings.releaseSearchQuery !== undefined
+                ? { releaseSearchQuery: importedUiSettings.releaseSearchQuery }
+                : {}),
+              ...(importedUiSettings.releaseExpandedRepositories
+                ? {
+                    releaseExpandedRepositories: new Set(
+                      importedUiSettings.releaseExpandedRepositories,
+                    ),
+                  }
+                : {}),
+              ...(importedUiSettings.pluginCustomIcons !== undefined
+                ? {
+                    pluginCustomIcons: {
+                      ...currentStore.pluginCustomIcons,
+                      ...normalizePluginCustomIcons(importedUiSettings.pluginCustomIcons),
+                    },
+                  }
+                : {}),
+              ...(importedUiSettings.aiCacheSettings !== undefined
+                ? {
+                    aiCacheSettings: normalizeAICacheSettings(importedUiSettings.aiCacheSettings),
+                  }
+                : {}),
+            });
+            if (importedUiSettings.proxyConfig) {
+              const restoredProxy = {
+                ...importedUiSettings.proxyConfig,
+                password: resolveImportedSecret(
+                  wasIncluded,
+                  importedUiSettings.proxyConfig.password,
+                  currentStore.proxyConfig.password,
+                ),
+              };
+              useAppStore.setState({ proxyConfig: restoredProxy });
+            }
+            if (importedUiSettings.rpcDownloadConfig) {
+              const restoredRpc = {
+                ...importedUiSettings.rpcDownloadConfig,
+                secret: resolveImportedSecret(
+                  wasIncluded,
+                  importedUiSettings.rpcDownloadConfig.secret,
+                  currentStore.rpcDownloadConfig.secret,
+                ),
+              };
+              useAppStore.setState({ rpcDownloadConfig: restoredRpc });
+            }
+            if (
+              wasIncluded &&
+              importedUiSettings.backendApiSecret !== undefined &&
+              isRealSecret(importedUiSettings.backendApiSecret)
+            ) {
+              setBackendApiSecret(importedUiSettings.backendApiSecret);
+            }
           }
         }
-      }
 
-      if (skippedWebdavConflicts > 0) {
-        showError(
-          t('dataManagementPanel.webdav-import-conflict-skipped', {
-            count: skippedWebdavConflicts,
-            account: firstConflictAccount,
-          }),
-        );
-      }
+        if (skippedWebdavConflicts > 0) {
+          showError(
+            t('dataManagementPanel.webdav-import-conflict-skipped', {
+              count: skippedWebdavConflicts,
+              account: firstConflictAccount,
+            }),
+          );
+        }
 
-      // 如果导入的数据包含屏蔽的密钥，提示用户
-      if (hasMaskedSecrets(importedData)) {
-        showSuccess(t('dataManagementPanel.data-imported-successfully-some-secrets-were-mas'));
-      } else {
-        showSuccess(t('dataManagementPanel.data-imported-successfully'));
-      }
+        // 如果导入的数据包含屏蔽的密钥，提示用户
+        if (hasMaskedSecrets(importedData)) {
+          showSuccess(t('dataManagementPanel.data-imported-successfully-some-secrets-were-mas'));
+        } else {
+          showSuccess(t('dataManagementPanel.data-imported-successfully'));
+        }
 
-      addLog(t('dataManagementPanel.import-data'), true);
-      setImportPreview({ data: null, isOpen: false, fileName: '' });
-    } catch (error) {
-      addLog(t('dataManagementPanel.import-data'), false, String(error));
-      showError(t('dataManagementPanel.import-failed-please-try-again'));
-    } finally {
-      setIsImporting(false);
-    }
-  }, [importPreview, addLog, showSuccess, showError, t, setBackendApiSecret]);
+        addLog(t('dataManagementPanel.import-data'), true);
+        setImportPreview({ data: null, isOpen: false, fileName: '' });
+      } catch (error) {
+        addLog(t('dataManagementPanel.import-data'), false, String(error));
+        showError(t('dataManagementPanel.import-failed-please-try-again'));
+      } finally {
+        setIsImporting(false);
+      }
+    },
+    [importPreview, addLog, showSuccess, showError, t, setBackendApiSecret],
+  );
 
   const cleanupSuggestions = useMemo<CleanupSuggestionData[]>(() => {
     const suggestions: CleanupSuggestionData[] = [];
@@ -1211,50 +1376,53 @@ export function useDataManagementActions(t: TranslateFn) {
     return suggestions;
   }, [releases, discoveryRepos, repositories, readReleases, t]);
 
-  const handleCleanup = useCallback(async (key: CleanupSuggestionData['key']) => {
-    try {
-      switch (key) {
-        case 'oldReleases': {
-          const now = Date.now();
-          const ninetyDaysAgo = now - 90 * 24 * 60 * 60 * 1000;
-          const filteredReleases = releases.filter((r) =>
-            new Date(r.published_at).getTime() >= ninetyDaysAgo
-          );
-          const remainingIds = new Set(filteredReleases.map((r) => r.id));
-          const cleanedReadReleases = new Set<number>();
-          for (const id of readReleases) {
-            if (remainingIds.has(id)) {
-              cleanedReadReleases.add(id);
+  const handleCleanup = useCallback(
+    async (key: CleanupSuggestionData['key']) => {
+      try {
+        switch (key) {
+          case 'oldReleases': {
+            const now = Date.now();
+            const ninetyDaysAgo = now - 90 * 24 * 60 * 60 * 1000;
+            const filteredReleases = releases.filter(
+              (r) => new Date(r.published_at).getTime() >= ninetyDaysAgo,
+            );
+            const remainingIds = new Set(filteredReleases.map((r) => r.id));
+            const cleanedReadReleases = new Set<number>();
+            for (const id of readReleases) {
+              if (remainingIds.has(id)) {
+                cleanedReadReleases.add(id);
+              }
             }
+            useAppStore.setState({ releases: filteredReleases, readReleases: cleanedReadReleases });
+            break;
           }
-          useAppStore.setState({ releases: filteredReleases, readReleases: cleanedReadReleases });
-          break;
-        }
-        case 'discoveryCache':
-          await deleteDiscoveryData();
-          return;
-        case 'readReleases': {
-          const validReleaseIds = new Set(releases.map((r) => r.id));
-          const cleanedReadReleases = new Set<number>();
-          for (const id of readReleases) {
-            if (validReleaseIds.has(id)) {
-              cleanedReadReleases.add(id);
+          case 'discoveryCache':
+            await deleteDiscoveryData();
+            return;
+          case 'readReleases': {
+            const validReleaseIds = new Set(releases.map((r) => r.id));
+            const cleanedReadReleases = new Set<number>();
+            for (const id of readReleases) {
+              if (validReleaseIds.has(id)) {
+                cleanedReadReleases.add(id);
+              }
             }
+            useAppStore.setState({ readReleases: cleanedReadReleases });
+            break;
           }
-          useAppStore.setState({ readReleases: cleanedReadReleases });
-          break;
+          case 'unanalyzedRepos':
+            showSuccess(t('dataManagementPanel.unanalyzed-repos-cannot-be-cleaned-directly-use'));
+            return;
         }
-        case 'unanalyzedRepos':
-          showSuccess(t('dataManagementPanel.unanalyzed-repos-cannot-be-cleaned-directly-use'));
-          return;
+        addLog(t('dataManagementPanel.cleanup-data'), true);
+        showSuccess(t('dataManagementPanel.data-cleanup-successful'));
+      } catch (error) {
+        addLog(t('dataManagementPanel.cleanup-data'), false, String(error));
+        showError(t('dataManagementPanel.cleanup-failed-please-try-again'));
       }
-      addLog(t('dataManagementPanel.cleanup-data'), true);
-      showSuccess(t('dataManagementPanel.data-cleanup-successful'));
-    } catch (error) {
-      addLog(t('dataManagementPanel.cleanup-data'), false, String(error));
-      showError(t('dataManagementPanel.cleanup-failed-please-try-again'));
-    }
-  }, [releases, readReleases, deleteDiscoveryData, addLog, showSuccess, showError, t]);
+    },
+    [releases, readReleases, deleteDiscoveryData, addLog, showSuccess, showError, t],
+  );
 
   const deleteAllData = async () => {
     // 分步跟踪未完成的存储：失败时记录哪一步未完成并保留失败状态（不重置内存、
@@ -1372,7 +1540,7 @@ export function useDataManagementActions(t: TranslateFn) {
           ? `${t('dataManagementPanel.delete-all-data')} (${t('dataManagementPanel.pending')}: ${pendingStorages.join(', ')})`
           : t('dataManagementPanel.delete-all-data'),
         false,
-        String(error)
+        String(error),
       );
       showError(t('dataManagementPanel.delete-failed-please-try-again'));
       throw error;
@@ -1451,11 +1619,13 @@ export function useDataManagementActions(t: TranslateFn) {
   }, []);
 
   const toggleExportType = useCallback((key: string, checked: boolean) => {
-    setSelectedExportTypes((prev) => (
+    setSelectedExportTypes((prev) =>
       checked
-        ? prev.includes(key) ? prev : [...prev, key]
-        : prev.filter((itemKey) => itemKey !== key)
-    ));
+        ? prev.includes(key)
+          ? prev
+          : [...prev, key]
+        : prev.filter((itemKey) => itemKey !== key),
+    );
   }, []);
 
   const handleExportSelected = useCallback(() => {
@@ -1495,7 +1665,9 @@ export function useDataManagementActions(t: TranslateFn) {
         const parsed = JSON.parse(saved);
         return Array.isArray(parsed) ? parsed.length : 0;
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return 0;
   })();
 
@@ -1504,11 +1676,17 @@ export function useDataManagementActions(t: TranslateFn) {
     releases: releases.length,
     aiConfigs: aiConfigs.length,
     webdavConfigs: webdavConfigs.length,
-    categorySettings: customCategories.length + Object.keys(defaultCategoryOverrides).length + hiddenDefaultCategoryIds.length,
+    categorySettings:
+      customCategories.length +
+      Object.keys(defaultCategoryOverrides).length +
+      hiddenDefaultCategoryIds.length,
     assetFilters: assetFilters.length,
     discoveryData: totalDiscoveryReposCount,
     subscriptionData: totalSubscriptionReposCount,
-    releaseSubscriptions: releaseSubscriptions.size + releaseSourceSettings.watchCustomReleaseRepos.length + releaseSourceSettings.customReleaseRepos.length,
+    releaseSubscriptions:
+      releaseSubscriptions.size +
+      releaseSourceSettings.watchCustomReleaseRepos.length +
+      releaseSourceSettings.customReleaseRepos.length,
     releaseSummaryCache: releaseSummaryCacheCount,
     searchHistory: searchHistoryCount,
   };

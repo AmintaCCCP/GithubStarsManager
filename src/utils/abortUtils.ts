@@ -7,7 +7,11 @@ export function isAbortError(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) {
     return true;
   }
-  if (error !== null && typeof error === 'object' && (error as { name?: unknown }).name === 'AbortError') {
+  if (
+    error !== null &&
+    typeof error === 'object' &&
+    (error as { name?: unknown }).name === 'AbortError'
+  ) {
     return true;
   }
   return error instanceof Error && error.message === 'Aborted';
@@ -31,7 +35,10 @@ export function createAbortError(message = 'Aborted'): Error {
  * 用原生 AbortController 实现等价语义：任一来源中止即中止。
  * controller 中止后清理定时器与监听，避免泄漏。
  */
-export function createCombinedAbortController(parentSignal: AbortSignal | undefined, timeoutMs: number): AbortController {
+export function createCombinedAbortController(
+  parentSignal: AbortSignal | undefined,
+  timeoutMs: number,
+): AbortController {
   const controller = new AbortController();
   // 父信号已中止时立即中止并返回：此时注册监听器不会被触发（abort 事件只广播一次），
   // 先建定时器再靠监听器中止反而会白等一个完整超时周期。
@@ -45,9 +52,13 @@ export function createCombinedAbortController(parentSignal: AbortSignal | undefi
   }
   const onParentAbort = () => controller.abort();
   parentSignal?.addEventListener('abort', onParentAbort, { once: true });
-  controller.signal.addEventListener('abort', () => {
-    if (timer) clearTimeout(timer);
-    parentSignal?.removeEventListener('abort', onParentAbort);
-  }, { once: true });
+  controller.signal.addEventListener(
+    'abort',
+    () => {
+      if (timer) clearTimeout(timer);
+      parentSignal?.removeEventListener('abort', onParentAbort);
+    },
+    { once: true },
+  );
   return controller;
 }

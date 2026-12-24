@@ -219,7 +219,15 @@ describe('tiered static JSON locale bundle loader', () => {
     const secondSwitch = changeAppLanguage('ar', { includeDeferred: true });
 
     // Resolve 'ar' first so it applies immediately.
-    arCore.resolve(makeJsonResponse({ common: { ok: 'حسناً' }, app: {}, login: {}, repositories: {}, errors: {} }));
+    arCore.resolve(
+      makeJsonResponse({
+        common: { ok: 'حسناً' },
+        app: {},
+        login: {},
+        repositories: {},
+        errors: {},
+      }),
+    );
     arDeferred.resolve(makeJsonResponse({ settings: { title: 'الإعدادات' } }));
     await secondSwitch;
 
@@ -229,7 +237,15 @@ describe('tiered static JSON locale bundle loader', () => {
     expect(i18n.hasResourceBundle('ar', 'settings')).toBe(true);
 
     // Now resolve the stale 'ja' request — it must NOT overwrite 'ar'.
-    jaCore.resolve(makeJsonResponse({ common: { ok: 'はい' }, app: {}, login: {}, repositories: {}, errors: {} }));
+    jaCore.resolve(
+      makeJsonResponse({
+        common: { ok: 'はい' },
+        app: {},
+        login: {},
+        repositories: {},
+        errors: {},
+      }),
+    );
     enCore.resolve(makeJsonResponse({ common: { ok: 'OK' } }));
     enDeferred.resolve(makeJsonResponse({ settings: { title: 'Settings' } }));
     await firstSwitch;
@@ -264,7 +280,10 @@ describe('tiered static JSON locale bundle loader', () => {
     expect([...combined].sort()).toEqual([...I18N_NAMESPACES].sort());
 
     // Keep vite.config.ts tier lists in sync with src/i18n/index.ts.
-    const viteConfigSource = fs.readFileSync(path.resolve(currentDir, '../../vite.config.ts'), 'utf-8');
+    const viteConfigSource = fs.readFileSync(
+      path.resolve(currentDir, '../../vite.config.ts'),
+      'utf-8',
+    );
     const coreMatch = viteConfigSource.match(/core:\s*\[([^\]]+)\]/);
     const deferredMatch = viteConfigSource.match(/deferred:\s*\[([^\]]+)\]/);
     expect(coreMatch).toBeTruthy();

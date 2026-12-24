@@ -1,7 +1,11 @@
 import type { EmbeddingConfig, Repository, VectorSearchConfig } from '../types';
 import { createAbortError } from '../utils/abortUtils';
 import { AIService, isAbortError } from './aiService';
-import type { EmbeddingClient, VectorQueryResult, VectorSearchService } from './vectorSearchService';
+import type {
+  EmbeddingClient,
+  VectorQueryResult,
+  VectorSearchService,
+} from './vectorSearchService';
 import {
   buildCrossEncoderDocument,
   deriveRepoKind,
@@ -49,9 +53,7 @@ export type GradedRerankResult =
   | { status: 'invalid'; grades: Map<number, RelevanceGrade> };
 
 export type VectorSearchDegradationReason =
-  | 'embedding_failed'
-  | 'dense_recall_failed'
-  | 'empty_recall';
+  'embedding_failed' | 'dense_recall_failed' | 'empty_recall';
 
 export interface VectorSearchDegradation {
   degraded: boolean;
@@ -78,10 +80,18 @@ export interface VectorSearchPipelineResult {
     crossEncoderPartial: boolean;
     llmStatus: 'complete' | 'empty' | 'invalid' | 'skipped';
     fallback: 'none' | 'cross-encoder' | 'fusion' | 'empty-guard';
-    timingsMs: Partial<Record<
-      'analysis' | 'rawEmbedding' | 'rawDense' | 'idealEmbedding' | 'idealDense' | 'crossEncoder' | 'llm',
-      number
-    >>;
+    timingsMs: Partial<
+      Record<
+        | 'analysis'
+        | 'rawEmbedding'
+        | 'rawDense'
+        | 'idealEmbedding'
+        | 'idealDense'
+        | 'crossEncoder'
+        | 'llm',
+        number
+      >
+    >;
   };
   degradation?: VectorSearchDegradation;
 }
@@ -98,15 +108,15 @@ export const CROSS_ENCODER_TIMEOUT_MS = 3000;
 export const LLM_TIMEOUT_MS = 8000;
 
 const ARTIFACT_ALIASES: Record<string, string> = {
-  '技能': 'skill',
+  技能: 'skill',
   skills: 'skill',
-  '插件': 'plugin',
+  插件: 'plugin',
   plugins: 'plugin',
-  '命令行': 'cli',
-  '桌面': 'desktop',
-  '网页': 'web',
-  '库': 'library',
-  '清单': 'awesome-list',
+  命令行: 'cli',
+  桌面: 'desktop',
+  网页: 'web',
+  库: 'library',
+  清单: 'awesome-list',
   awesome: 'awesome-list',
   'awesome list': 'awesome-list',
 };
@@ -156,8 +166,8 @@ export function withBudget<T>(
       return;
     }
     taskPromise.then(
-      value => settle(() => resolve(value)),
-      error => settle(() => reject(error)),
+      (value) => settle(() => resolve(value)),
+      (error) => settle(() => reject(error)),
     );
     // A timed-out task may reject after the budget already resolved.
     void taskPromise.catch(() => undefined);
@@ -199,9 +209,9 @@ export function hydrateMatches(
     if (!repo || !Number.isFinite(match.score) || match.score <= 0) return;
     const id = String(repo.id);
     if (
-      id === sourceId
-      || (sourceFullName && repo.full_name.trim().toLowerCase() === sourceFullName)
-      || (options.excludeForks && repo.fork === true)
+      id === sourceId ||
+      (sourceFullName && repo.full_name.trim().toLowerCase() === sourceFullName) ||
+      (options.excludeForks && repo.fork === true)
     ) {
       return;
     }
@@ -234,7 +244,9 @@ interface PreparedStructuredQuery {
   isEmpty: boolean;
 }
 
-const STRUCTURED_FACET_WEIGHTS: ReadonlyArray<readonly [keyof VectorQueryAnalysis['facets'], number]> = [
+const STRUCTURED_FACET_WEIGHTS: ReadonlyArray<
+  readonly [keyof VectorQueryAnalysis['facets'], number]
+> = [
   ['artifact', 2.4],
   ['action', 1.2],
   ['domain', 1.6],
@@ -245,7 +257,9 @@ function prepareStructuredQuery(
   analysis: VectorQueryAnalysis | null,
   rawQuery: string,
 ): PreparedStructuredQuery {
-  const lowConfidence = new Set((analysis?.lowConfidenceFacets || []).map(value => value.toLowerCase()));
+  const lowConfidence = new Set(
+    (analysis?.lowConfidenceFacets || []).map((value) => value.toLowerCase()),
+  );
   const facets: PreparedStructuredFacet[] = [];
   let hasAnyFacetValue = false;
 
@@ -253,9 +267,8 @@ function prepareStructuredQuery(
     const multiplier = lowConfidence.has(facet) ? 0.5 : 1;
     const values: string[] = [];
     for (const rawValue of analysis?.facets[facet] || []) {
-      const normalizedValue = facet === 'artifact'
-        ? normalizeArtifact(rawValue)
-        : rawValue.trim().toLowerCase();
+      const normalizedValue =
+        facet === 'artifact' ? normalizeArtifact(rawValue) : rawValue.trim().toLowerCase();
       if (normalizedValue) values.push(normalizedValue);
     }
     if (values.length > 0) hasAnyFacetValue = true;
@@ -270,10 +283,14 @@ function prepareStructuredQuery(
 
   const fallbackTerms = analysis
     ? []
-    : rawQuery.toLowerCase().split(/\s+/).filter(Boolean).map(term => ({
-        term,
-        normalizedArtifact: normalizeArtifact(term),
-      }));
+    : rawQuery
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((term) => ({
+          term,
+          normalizedArtifact: normalizeArtifact(term),
+        }));
 
   return {
     facets,
@@ -283,7 +300,10 @@ function prepareStructuredQuery(
   };
 }
 
-function repositorySignalText(repo: Repository, repoKind: string = deriveRepoKind(repo)): {
+function repositorySignalText(
+  repo: Repository,
+  repoKind: string = deriveRepoKind(repo),
+): {
   text: string;
   tags: Set<string>;
   highPrecisionText: string;
@@ -295,7 +315,9 @@ function repositorySignalText(repo: Repository, repoKind: string = deriveRepoKin
     ...(repo.ai_platforms || []),
     repo.language || '',
     repo.custom_category || '',
-  ].map(value => value.trim().toLowerCase()).filter(Boolean);
+  ]
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
   return {
     text: [
       repo.full_name,
@@ -305,7 +327,9 @@ function repositorySignalText(repo: Repository, repoKind: string = deriveRepoKin
       repo.custom_description || '',
       ...tags,
       repoKind,
-    ].join(' ').toLowerCase(),
+    ]
+      .join(' ')
+      .toLowerCase(),
     tags: new Set(tags),
     highPrecisionText: [
       repo.full_name,
@@ -314,7 +338,9 @@ function repositorySignalText(repo: Repository, repoKind: string = deriveRepoKin
       ...(repo.ai_tags || []),
       ...(repo.custom_tags || []),
       repo.custom_category || '',
-    ].join(' ').toLowerCase(),
+    ]
+      .join(' ')
+      .toLowerCase(),
   };
 }
 
@@ -393,7 +419,11 @@ export function fuseCandidates(input: {
       if (!Number.isFinite(item.score) || item.score <= 0) continue;
       const id = String(item.repo.id);
       const previous = best.get(id);
-      if (!previous || item.score > previous.score || (item.score === previous.score && item.rank < previous.rank)) {
+      if (
+        !previous ||
+        item.score > previous.score ||
+        (item.score === previous.score && item.rank < previous.rank)
+      ) {
         best.set(id, item);
       }
     }
@@ -435,16 +465,18 @@ export function fuseCandidates(input: {
   const idealMatches = dedupeRanked(input.idealMatches);
   addChannel(rawMatches, 'raw');
   addChannel(idealMatches, 'ideal');
-  const lexicalRanks = dedupeRanked(input.lexical.map((item, index) => ({
-    repo: item.repo,
-    score: item.score,
-    rank: index + 1,
-  })));
+  const lexicalRanks = dedupeRanked(
+    input.lexical.map((item, index) => ({
+      repo: item.repo,
+      score: item.score,
+      rank: index + 1,
+    })),
+  );
   addChannel(lexicalRanks, 'lexical');
   addChannel(dedupeRanked(input.structured), 'structured');
 
-  const rawById = new Map(rawMatches.map(item => [String(item.repo.id), item]));
-  const idealById = new Map(idealMatches.map(item => [String(item.repo.id), item]));
+  const rawById = new Map(rawMatches.map((item) => [String(item.repo.id), item]));
+  const idealById = new Map(idealMatches.map((item) => [String(item.repo.id), item]));
   const hasIdeal = idealMatches.length > 0 ? 1 : 0;
   for (const [id, candidate] of byId) {
     const raw = rawById.get(id);
@@ -454,30 +486,33 @@ export function fuseCandidates(input: {
     candidate.denseRank = raw?.rank ?? ideal?.rank ?? null;
     candidate.denseScore = (rawScore + 0.9 * idealScore) / (1 + 0.9 * hasIdeal);
     candidate.lexicalScore = candidate.lexicalRank ? 1 / (RRF_K + candidate.lexicalRank) : 0;
-    candidate.structuredScore = candidate.structuredRank ? 1 / (RRF_K + candidate.structuredRank) : 0;
+    candidate.structuredScore = candidate.structuredRank
+      ? 1 / (RRF_K + candidate.structuredRank)
+      : 0;
     candidate.fusedScore = finiteScore(
       candidate.denseScore + 0.55 * candidate.lexicalScore + 0.25 * candidate.structuredScore,
     );
   }
 
   return [...byId.values()].sort((a, b) => {
-    const similarityTieBreak = input.tieBreak === 'similarity'
-      ? a.repo.full_name.localeCompare(b.repo.full_name)
-      : 0;
-    return b.fusedScore - a.fusedScore
-      || b.lexicalScore - a.lexicalScore
-      || b.structuredScore - a.structuredScore
-      || (input.tieBreak === 'similarity'
+    const similarityTieBreak =
+      input.tieBreak === 'similarity' ? a.repo.full_name.localeCompare(b.repo.full_name) : 0;
+    return (
+      b.fusedScore - a.fusedScore ||
+      b.lexicalScore - a.lexicalScore ||
+      b.structuredScore - a.structuredScore ||
+      (input.tieBreak === 'similarity'
         ? similarityTieBreak
-        : (b.repo.stargazers_count || 0) - (a.repo.stargazers_count || 0))
-      || a.repo.id - b.repo.id;
+        : (b.repo.stargazers_count || 0) - (a.repo.stargazers_count || 0)) ||
+      a.repo.id - b.repo.id
+    );
   });
 }
 
 export function applyRelativeCutoff(fused: FusedCandidate[], topK: number): FusedCandidate[] {
   if (fused.length === 0) return [];
   const cutoff = fused[0].fusedScore * RELATIVE_FUSION_CUTOFF;
-  const filtered = fused.filter(item => item.fusedScore >= cutoff).slice(0, topK);
+  const filtered = fused.filter((item) => item.fusedScore >= cutoff).slice(0, topK);
   const minimum = Math.min(5, fused.length);
   return filtered.length >= minimum ? filtered : fused.slice(0, Math.min(minimum, topK));
 }
@@ -485,7 +520,7 @@ export function applyRelativeCutoff(fused: FusedCandidate[], topK: number): Fuse
 function hasStrongEvidence(item: FusedCandidate, analysis: VectorQueryAnalysis | null): boolean {
   if (item.lexicalScore > 0 && item.structuredScore > 0) return true;
   const signals = repositorySignalText(item.repo);
-  return (analysis?.highPrecisionTerms || []).some(term => {
+  return (analysis?.highPrecisionTerms || []).some((term) => {
     const normalized = term.trim().toLowerCase();
     return Boolean(normalized) && signals.highPrecisionText.includes(normalized);
   });
@@ -497,10 +532,12 @@ function orderByGrades(
 ): FusedCandidate[] {
   const rankById = new Map(ordered.map((item, index) => [String(item.repo.id), index]));
   return ordered
-    .filter(item => (grades.get(item.repo.id) || 0) > 0)
-    .sort((a, b) =>
-      (grades.get(b.repo.id) || 0) - (grades.get(a.repo.id) || 0)
-      || (rankById.get(String(a.repo.id)) || 0) - (rankById.get(String(b.repo.id)) || 0));
+    .filter((item) => (grades.get(item.repo.id) || 0) > 0)
+    .sort(
+      (a, b) =>
+        (grades.get(b.repo.id) || 0) - (grades.get(a.repo.id) || 0) ||
+        (rankById.get(String(a.repo.id)) || 0) - (rankById.get(String(b.repo.id)) || 0),
+    );
 }
 
 export function chooseFinalOrder(options: {
@@ -521,7 +558,7 @@ export function chooseFinalOrder(options: {
     if (ordered.length > 0) return ordered.slice(0, options.topK);
     if (noPositiveGradesPolicy === 'empty') return [];
     if (crossEncoderUsed) return ceOrdered.slice(0, Math.min(options.topK, 10));
-    return fused.some(item => hasStrongEvidence(item, analysis))
+    return fused.some((item) => hasStrongEvidence(item, analysis))
       ? fused.slice(0, Math.min(5, options.topK))
       : [];
   }
@@ -529,7 +566,7 @@ export function chooseFinalOrder(options: {
   if (graded?.status === 'empty') {
     if (noPositiveGradesPolicy === 'empty') return [];
     if (crossEncoderUsed) return ceOrdered.slice(0, Math.min(options.topK, 10));
-    return fused.some(item => hasStrongEvidence(item, analysis))
+    return fused.some((item) => hasStrongEvidence(item, analysis))
       ? fused.slice(0, Math.min(5, options.topK))
       : [];
   }
@@ -545,12 +582,14 @@ export interface FinishRankedCandidatesOptions {
   analysis: VectorQueryAnalysis | null;
   ceQuery: string;
   crossEncoder: CrossEncoderReranker | null;
-  rerankCandidates: ((
-    candidates: Repository[],
-    query: string,
-    analysis: VectorQueryAnalysis | null,
-    signal: AbortSignal,
-  ) => Promise<GradedRerankResult | null>) | null;
+  rerankCandidates:
+    | ((
+        candidates: Repository[],
+        query: string,
+        analysis: VectorQueryAnalysis | null,
+        signal: AbortSignal,
+      ) => Promise<GradedRerankResult | null>)
+    | null;
   noPositiveGradesPolicy?: 'fallback' | 'empty';
   onPhase?: (phase: 'reranking') => void;
 }
@@ -561,10 +600,7 @@ export interface FinishRankedCandidatesResult {
     VectorSearchPipelineResult['diagnostics'],
     'crossEncoderUsed' | 'crossEncoderPartial' | 'llmStatus' | 'fallback'
   > & {
-    timingsMs: Pick<
-      VectorSearchPipelineResult['diagnostics']['timingsMs'],
-      'crossEncoder' | 'llm'
-    >;
+    timingsMs: Pick<VectorSearchPipelineResult['diagnostics']['timingsMs'], 'crossEncoder' | 'llm'>;
   };
 }
 
@@ -578,25 +614,31 @@ export async function finishRankedCandidates(
   const timingsMs: FinishRankedCandidatesResult['diagnostics']['timingsMs'] = {};
 
   const ceStarted = Date.now();
-  const ce = options.crossEncoder?.isAvailable() && vectorConfig.enableReranking !== false
-    ? await withBudget(
-        stageSignal => options.crossEncoder!.rerank(
-          options.ceQuery,
-          fused.map(item => ({
-            id: String(item.repo.id),
-            text: buildCrossEncoderDocument(item.repo),
-          })),
-          stageSignal,
-        ),
-        CROSS_ENCODER_TIMEOUT_MS,
-        signal,
-        null,
-      ).catch(error => {
-        if (isAbortError(error)) throw error;
-        logger.warn('vector-search', 'Cross-encoder rerank failed, continuing with fusion order', { error });
-        return null;
-      })
-    : null;
+  const ce =
+    options.crossEncoder?.isAvailable() && vectorConfig.enableReranking !== false
+      ? await withBudget(
+          (stageSignal) =>
+            options.crossEncoder!.rerank(
+              options.ceQuery,
+              fused.map((item) => ({
+                id: String(item.repo.id),
+                text: buildCrossEncoderDocument(item.repo),
+              })),
+              stageSignal,
+            ),
+          CROSS_ENCODER_TIMEOUT_MS,
+          signal,
+          null,
+        ).catch((error) => {
+          if (isAbortError(error)) throw error;
+          logger.warn(
+            'vector-search',
+            'Cross-encoder rerank failed, continuing with fusion order',
+            { error },
+          );
+          return null;
+        })
+      : null;
   timingsMs.crossEncoder = Date.now() - ceStarted;
   if (ce && ce.length > 0) {
     crossEncoderUsed = true;
@@ -609,24 +651,27 @@ export async function finishRankedCandidates(
   let llmStatus: VectorSearchPipelineResult['diagnostics']['llmStatus'] = 'skipped';
   const llmStarted = Date.now();
   if (
-    options.rerankCandidates
-    && vectorConfig.enableReranking !== false
-    && llmCandidates.length >= 3
+    options.rerankCandidates &&
+    vectorConfig.enableReranking !== false &&
+    llmCandidates.length >= 3
   ) {
     options.onPhase?.('reranking');
     graded = await withBudget(
-      stageSignal => options.rerankCandidates!(
-        llmCandidates.map(item => item.repo),
-        options.ceQuery,
-        analysis,
-        stageSignal,
-      ),
+      (stageSignal) =>
+        options.rerankCandidates!(
+          llmCandidates.map((item) => item.repo),
+          options.ceQuery,
+          analysis,
+          stageSignal,
+        ),
       LLM_TIMEOUT_MS,
       signal,
       null,
-    ).catch(error => {
+    ).catch((error) => {
       if (isAbortError(error)) throw error;
-      logger.warn('vector-search', 'Graded LLM rerank failed, continuing with CE/fusion order', { error });
+      logger.warn('vector-search', 'Graded LLM rerank failed, continuing with CE/fusion order', {
+        error,
+      });
       return null;
     });
     llmStatus = graded?.status ?? 'invalid';
@@ -643,15 +688,17 @@ export async function finishRankedCandidates(
     crossEncoderUsed,
     noPositiveGradesPolicy: options.noPositiveGradesPolicy,
   });
-  const llmSelected = graded?.status === 'complete'
-    && candidates.some(item => (graded.grades.get(item.repo.id) || 0) > 0);
-  const fallback: VectorSearchPipelineResult['diagnostics']['fallback'] = candidates.length === 0
-    ? 'empty-guard'
-    : llmSelected
-      ? 'none'
-      : crossEncoderUsed
-        ? 'cross-encoder'
-        : 'fusion';
+  const llmSelected =
+    graded?.status === 'complete' &&
+    candidates.some((item) => (graded.grades.get(item.repo.id) || 0) > 0);
+  const fallback: VectorSearchPipelineResult['diagnostics']['fallback'] =
+    candidates.length === 0
+      ? 'empty-guard'
+      : llmSelected
+        ? 'none'
+        : crossEncoderUsed
+          ? 'cross-encoder'
+          : 'fusion';
 
   return {
     candidates,
@@ -674,7 +721,7 @@ export function orderByCrossEncoder(
   fused: FusedCandidate[],
   results: CrossEncoderResult[],
 ): FusedCandidate[] {
-  const byId = new Map(fused.map(item => [String(item.repo.id), item]));
+  const byId = new Map(fused.map((item) => [String(item.repo.id), item]));
   const ordered: FusedCandidate[] = [];
   const seen = new Set<string>();
   for (const result of [...results].sort((a, b) => a.rank - b.rank)) {
@@ -711,21 +758,23 @@ export async function runVectorSearchPipeline(
   const timingsMs: VectorSearchPipelineResult['diagnostics']['timingsMs'] = {};
   const threshold = vectorConfig.searchThreshold ?? 0.35;
   const analysisEnabled = Boolean(
-    options.aiService
-    && (vectorConfig.enableHyDE !== false || vectorConfig.enableReranking !== false),
+    options.aiService &&
+    (vectorConfig.enableHyDE !== false || vectorConfig.enableReranking !== false),
   );
 
   if (analysisEnabled) options.onPhase?.('analyzing');
   const analysisStarted = Date.now();
   const analysisPromise = analysisEnabled
     ? withBudget(
-        stageSignal => options.aiService!.analyzeVectorSearchQuery(query, stageSignal),
+        (stageSignal) => options.aiService!.analyzeVectorSearchQuery(query, stageSignal),
         ANALYSIS_TIMEOUT_MS,
         signal,
         null,
-      ).catch(error => {
+      ).catch((error) => {
         if (isAbortError(error)) throw error;
-        logger.warn('vector-search', 'Query analysis failed, continuing without analysis', { error });
+        logger.warn('vector-search', 'Query analysis failed, continuing without analysis', {
+          error,
+        });
         return null;
       })
     : Promise.resolve(null);
@@ -738,7 +787,7 @@ export async function runVectorSearchPipeline(
 
   const rawEmbeddingStarted = Date.now();
   const rawEmbeddingPromise = withBudget(
-    stageSignal => options.embeddingClient.embed([query], 'query', stageSignal),
+    (stageSignal) => options.embeddingClient.embed([query], 'query', stageSignal),
     EMBEDDING_TIMEOUT_MS,
     signal,
     [],
@@ -749,24 +798,23 @@ export async function runVectorSearchPipeline(
     .finally(() => {
       timingsMs.rawEmbedding = Date.now() - rawEmbeddingStarted;
     })
-    .catch(error => {
+    .catch((error) => {
       if (isAbortError(error)) throw error;
       rawEmbeddingFailed = true;
-      logger.warn('vector-search', 'Raw embedding or dense recall failed, continuing without it', { error });
+      logger.warn('vector-search', 'Raw embedding or dense recall failed, continuing without it', {
+        error,
+      });
       return [];
     });
 
   let rawDenseStarted = 0;
   const rawDensePromise = rawEmbeddingPromise
-    .then(vectors => {
+    .then((vectors) => {
       if (!vectors[0]) return [];
       rawDenseStarted = Date.now();
       return withBudget(
-        stageSignal => options.vectorService.query(
-          vectors[0],
-          { topK: RECALL_TOP_K, threshold },
-          stageSignal,
-        ),
+        (stageSignal) =>
+          options.vectorService.query(vectors[0], { topK: RECALL_TOP_K, threshold }, stageSignal),
         WORKER_TIMEOUT_MS,
         signal,
         [],
@@ -778,10 +826,12 @@ export async function runVectorSearchPipeline(
     .finally(() => {
       if (rawDenseStarted) timingsMs.rawDense = Date.now() - rawDenseStarted;
     })
-    .catch(error => {
+    .catch((error) => {
       if (isAbortError(error)) throw error;
       rawDenseFailed = true;
-      logger.warn('vector-search', 'Raw embedding or dense recall failed, continuing without it', { error });
+      logger.warn('vector-search', 'Raw embedding or dense recall failed, continuing without it', {
+        error,
+      });
       return [];
     });
   // Analysis may reject first on cancellation; keep the in-flight dense promise handled.
@@ -791,58 +841,65 @@ export async function runVectorSearchPipeline(
   timingsMs.analysis = Date.now() - analysisStarted;
 
   let idealEmbeddingStarted = 0;
-  const idealDensePromise = analysis?.idealDescription && vectorConfig.enableHyDE !== false
-    ? (() => {
-        idealEmbeddingStarted = Date.now();
-        return withBudget(
-          stageSignal => options.embeddingClient.embed(
-            [analysis.idealDescription],
-            'query',
-            stageSignal,
-          ),
-          EMBEDDING_TIMEOUT_MS,
-          signal,
-          [],
-          () => {
-            idealEmbeddingFailed = true;
-          },
-        )
-          .finally(() => {
-            timingsMs.idealEmbedding = Date.now() - idealEmbeddingStarted;
-          })
-          .catch(error => {
-            if (isAbortError(error)) throw error;
-            idealEmbeddingFailed = true;
-            logger.warn('vector-search', 'Ideal embedding or dense recall failed, continuing without it', { error });
-            return [];
-          });
-      })()
-        .then(vectors => {
-          if (!vectors[0]) return [];
-          const started = Date.now();
+  const idealDensePromise =
+    analysis?.idealDescription && vectorConfig.enableHyDE !== false
+      ? (() => {
+          idealEmbeddingStarted = Date.now();
           return withBudget(
-            stageSignal => options.vectorService.query(
-              vectors[0],
-              { topK: RECALL_TOP_K, threshold },
-              stageSignal,
-            ),
-            WORKER_TIMEOUT_MS,
+            (stageSignal) =>
+              options.embeddingClient.embed([analysis.idealDescription], 'query', stageSignal),
+            EMBEDDING_TIMEOUT_MS,
             signal,
             [],
             () => {
-              idealDenseFailed = true;
+              idealEmbeddingFailed = true;
             },
-          ).finally(() => {
-            timingsMs.idealDense = Date.now() - started;
-          });
-        })
-        .catch(error => {
-          if (isAbortError(error)) throw error;
-          idealDenseFailed = true;
-          logger.warn('vector-search', 'Ideal embedding or dense recall failed, continuing without it', { error });
-          return [];
-        })
-    : Promise.resolve([]);
+          )
+            .finally(() => {
+              timingsMs.idealEmbedding = Date.now() - idealEmbeddingStarted;
+            })
+            .catch((error) => {
+              if (isAbortError(error)) throw error;
+              idealEmbeddingFailed = true;
+              logger.warn(
+                'vector-search',
+                'Ideal embedding or dense recall failed, continuing without it',
+                { error },
+              );
+              return [];
+            });
+        })()
+          .then((vectors) => {
+            if (!vectors[0]) return [];
+            const started = Date.now();
+            return withBudget(
+              (stageSignal) =>
+                options.vectorService.query(
+                  vectors[0],
+                  { topK: RECALL_TOP_K, threshold },
+                  stageSignal,
+                ),
+              WORKER_TIMEOUT_MS,
+              signal,
+              [],
+              () => {
+                idealDenseFailed = true;
+              },
+            ).finally(() => {
+              timingsMs.idealDense = Date.now() - started;
+            });
+          })
+          .catch((error) => {
+            if (isAbortError(error)) throw error;
+            idealDenseFailed = true;
+            logger.warn(
+              'vector-search',
+              'Ideal embedding or dense recall failed, continuing without it',
+              { error },
+            );
+            return [];
+          })
+      : Promise.resolve([]);
 
   const [rawMatchResults, idealMatchResults] = await Promise.all([
     rawDensePromise,
@@ -854,11 +911,16 @@ export async function runVectorSearchPipeline(
   const repoById = buildRepoIndex(repositories);
   const rawMatches = hydrateMatches(rawMatchResults, repoById);
   const idealMatches = hydrateMatches(idealMatchResults, repoById);
-  const lexical = AIService.rankLexicalCandidates(repositories, query, analysis?.keywords ?? [])
-    .filter(item => item.score > 0);
+  const lexical = AIService.rankLexicalCandidates(
+    repositories,
+    query,
+    analysis?.keywords ?? [],
+  ).filter((item) => item.score > 0);
   const structured = rankStructuredCandidates(repositories, analysis, query);
-  const fused = fuseCandidates({ rawMatches, idealMatches, lexical, structured })
-    .slice(0, RECALL_TOP_K);
+  const fused = fuseCandidates({ rawMatches, idealMatches, lexical, structured }).slice(
+    0,
+    RECALL_TOP_K,
+  );
 
   const embeddingFailed = rawEmbeddingFailed || idealEmbeddingFailed;
   const denseFailed = rawDenseFailed || idealDenseFailed;
@@ -869,7 +931,7 @@ export async function runVectorSearchPipeline(
     ? 'embedding_failed'
     : denseFailed
       ? 'dense_recall_failed'
-      : (emptyDenseRecall || emptyFusedRecall)
+      : emptyDenseRecall || emptyFusedRecall
         ? 'empty_recall'
         : null;
   const degradation: VectorSearchDegradation = {
@@ -912,21 +974,20 @@ export async function runVectorSearchPipeline(
     ceQuery: query,
     crossEncoder: options.crossEncoder,
     rerankCandidates: options.aiService
-      ? (candidates, ignoredQuery, rerankAnalysis, stageSignal) => (
+      ? (candidates, ignoredQuery, rerankAnalysis, stageSignal) =>
           options.aiService!.rerankRepositoriesGraded(
             candidates,
             ignoredQuery,
             rerankAnalysis,
             stageSignal,
           )
-        )
       : null,
     onPhase: options.onPhase,
   });
   timingsMs.crossEncoder = finished.diagnostics.timingsMs.crossEncoder;
   timingsMs.llm = finished.diagnostics.timingsMs.llm;
   const finalCandidates = finished.candidates;
-  const finalRepos = finalCandidates.map(item => item.repo);
+  const finalRepos = finalCandidates.map((item) => item.repo);
 
   return {
     repositories: finalRepos,

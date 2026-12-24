@@ -63,9 +63,8 @@ describe('ReleaseSourceSettingsModal', () => {
       toggleReleaseSource,
     };
 
-    vi.mocked(useAppStore).mockImplementation(((selector?: (s: typeof state) => unknown) => (
-      typeof selector === 'function' ? selector(state) : state
-    )) as typeof useAppStore);
+    vi.mocked(useAppStore).mockImplementation(((selector?: (s: typeof state) => unknown) =>
+      typeof selector === 'function' ? selector(state) : state) as typeof useAppStore);
   };
 
   beforeEach(async () => {
@@ -75,14 +74,18 @@ describe('ReleaseSourceSettingsModal', () => {
     customReleaseRepos = [
       createCustomReleaseRepository('existing/repo', CUSTOM_RELEASE_SOURCE_ID)!,
     ];
-    addReleaseSourceRepository = vi.fn((_sourceId: ReleaseSourceId, repo: CustomReleaseRepository) => {
-      customReleaseRepos = [...customReleaseRepos, repo];
-      syncStoreMock();
-    });
-    setReleaseSourceRepositories = vi.fn((_sourceId: ReleaseSourceId, repos: CustomReleaseRepository[]) => {
-      customReleaseRepos = repos;
-      syncStoreMock();
-    });
+    addReleaseSourceRepository = vi.fn(
+      (_sourceId: ReleaseSourceId, repo: CustomReleaseRepository) => {
+        customReleaseRepos = [...customReleaseRepos, repo];
+        syncStoreMock();
+      },
+    );
+    setReleaseSourceRepositories = vi.fn(
+      (_sourceId: ReleaseSourceId, repos: CustomReleaseRepository[]) => {
+        customReleaseRepos = repos;
+        syncStoreMock();
+      },
+    );
     removeReleaseSourceRepository = vi.fn();
     updateReleaseSourceRepository = vi.fn();
     toggleReleaseSource = vi.fn();
@@ -93,14 +96,16 @@ describe('ReleaseSourceSettingsModal', () => {
     render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
 
     expect(
-      screen.getByText(/only repositories watched with "All Activity" are synced/i)
+      screen.getByText(/only repositories watched with "All Activity" are synced/i),
     ).toBeInTheDocument();
   });
 
   it('batch-imports multi-line repositories in one store update and keeps invalid lines for correction', () => {
     render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
 
-    const textarea = screen.getByRole('textbox', { name: /repository name/i }) as HTMLTextAreaElement;
+    const textarea = screen.getByRole('textbox', {
+      name: /repository name/i,
+    }) as HTMLTextAreaElement;
     fireEvent.change(textarea, {
       target: {
         value: [
@@ -116,7 +121,7 @@ describe('ReleaseSourceSettingsModal', () => {
 
     expect(setReleaseSourceRepositories).toHaveBeenCalledTimes(1);
     expect(addReleaseSourceRepository).not.toHaveBeenCalled();
-    expect(customReleaseRepos.map(repo => repo.full_name)).toEqual([
+    expect(customReleaseRepos.map((repo) => repo.full_name)).toEqual([
       'existing/repo',
       'owner/repo-one',
       'owner/repo-two',
@@ -124,14 +129,16 @@ describe('ReleaseSourceSettingsModal', () => {
     expect(textarea.value).toBe('invalid-entry');
     expect(toastMock).toHaveBeenCalledWith(
       'Added 2 repositories (1 duplicate, 1 invalid).',
-      'info'
+      'info',
     );
   });
 
   it('submits multi-line paste on Ctrl+Enter and clears input when all lines are valid', () => {
     render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
 
-    const textarea = screen.getByRole('textbox', { name: /repository name/i }) as HTMLTextAreaElement;
+    const textarea = screen.getByRole('textbox', {
+      name: /repository name/i,
+    }) as HTMLTextAreaElement;
     fireEvent.change(textarea, {
       target: {
         value: 'owner/alpha\nowner/beta',
@@ -141,7 +148,7 @@ describe('ReleaseSourceSettingsModal', () => {
     fireEvent.keyDown(textarea, { key: 'Enter', ctrlKey: true });
 
     expect(setReleaseSourceRepositories).toHaveBeenCalledTimes(1);
-    expect(customReleaseRepos.map(repo => repo.full_name)).toEqual([
+    expect(customReleaseRepos.map((repo) => repo.full_name)).toEqual([
       'existing/repo',
       'owner/alpha',
       'owner/beta',
@@ -153,13 +160,15 @@ describe('ReleaseSourceSettingsModal', () => {
   it('preserves single-line Enter submission behavior', () => {
     render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
 
-    const textarea = screen.getByRole('textbox', { name: /repository name/i }) as HTMLTextAreaElement;
+    const textarea = screen.getByRole('textbox', {
+      name: /repository name/i,
+    }) as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: 'owner/solo' } });
     fireEvent.keyDown(textarea, { key: 'Enter' });
 
     expect(addReleaseSourceRepository).toHaveBeenCalledTimes(1);
     expect(setReleaseSourceRepositories).not.toHaveBeenCalled();
-    expect(customReleaseRepos.map(repo => repo.full_name)).toEqual([
+    expect(customReleaseRepos.map((repo) => repo.full_name)).toEqual([
       'existing/repo',
       'owner/solo',
     ]);
@@ -170,7 +179,9 @@ describe('ReleaseSourceSettingsModal', () => {
   it('shows an inline error and focuses the textarea on invalid repository input without emitting an error toast', () => {
     render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
 
-    const textarea = screen.getByRole('textbox', { name: /repository name/i }) as HTMLTextAreaElement;
+    const textarea = screen.getByRole('textbox', {
+      name: /repository name/i,
+    }) as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: 'not-a-valid-repo' } });
     fireEvent.click(screen.getByRole('button', { name: /add/i }));
 
@@ -191,7 +202,10 @@ describe('ReleaseSourceSettingsModal', () => {
     const removeButton = screen.getByRole('button', { name: /remove/i });
     fireEvent.click(removeButton);
 
-    expect(removeReleaseSourceRepository).toHaveBeenCalledWith(CUSTOM_RELEASE_SOURCE_ID, 'existing/repo');
+    expect(removeReleaseSourceRepository).toHaveBeenCalledWith(
+      CUSTOM_RELEASE_SOURCE_ID,
+      'existing/repo',
+    );
     expect(toastUndoMock).toHaveBeenCalledTimes(1);
     const [message, undoCallback] = toastUndoMock.mock.calls[0];
     expect(message).toContain('existing/repo');

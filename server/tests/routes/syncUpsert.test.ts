@@ -9,7 +9,10 @@ vi.mock('../../src/db/connection.js', () => ({
 }));
 // sync 路由顶部引入 config/crypto，但 import 分支不实际使用它们，mock 为空即可。
 vi.mock('../../src/config.js', () => ({ config: { encryptionKey: 'test-key' } }));
-vi.mock('../../src/services/crypto.js', () => ({ encrypt: (v: string) => v, decrypt: (v: string) => v }));
+vi.mock('../../src/services/crypto.js', () => ({
+  encrypt: (v: string) => v,
+  decrypt: (v: string) => v,
+}));
 
 const { default: syncRouter } = await import('../../src/routes/sync.js');
 
@@ -49,12 +52,12 @@ function captureStatements() {
 
 // 两段式语句中，保留分支用 releases.is_read，覆盖分支用 excluded.is_read
 const releasePreserveIndex = (statements: { sql: string }[]) =>
-  statements.findIndex((s) =>
-    s.sql.includes('INSERT INTO releases') && s.sql.includes('is_read = releases.is_read')
+  statements.findIndex(
+    (s) => s.sql.includes('INSERT INTO releases') && s.sql.includes('is_read = releases.is_read'),
   );
 const releaseOverwriteIndex = (statements: { sql: string }[]) =>
-  statements.findIndex((s) =>
-    s.sql.includes('INSERT INTO releases') && s.sql.includes('is_read = excluded.is_read')
+  statements.findIndex(
+    (s) => s.sql.includes('INSERT INTO releases') && s.sql.includes('is_read = excluded.is_read'),
   );
 
 const validRelease = (overrides: Record<string, unknown> = {}) => ({
@@ -129,12 +132,14 @@ describe('POST /api/sync/import release upsert is_read semantics', () => {
       .post('/api/sync/import')
       .send({
         repositories: [],
-        releases: [{
-          id: 2,
-          tag_name: 'v2',
-          assets: [],
-          repository: { id: 20, full_name: 'owner/other', name: 'other' },
-        }],
+        releases: [
+          {
+            id: 2,
+            tag_name: 'v2',
+            assets: [],
+            repository: { id: 20, full_name: 'owner/other', name: 'other' },
+          },
+        ],
       })
       .expect(200);
 
@@ -165,10 +170,12 @@ describe('POST /api/sync/import release upsert is_read semantics', () => {
       .post('/api/sync/import')
       .send({
         repositories: [],
-        releases: [validRelease({
-          zipball_url: 'https://example.com/zip',
-          tarball_url: 'https://example.com/tar',
-        })],
+        releases: [
+          validRelease({
+            zipball_url: 'https://example.com/zip',
+            tarball_url: 'https://example.com/tar',
+          }),
+        ],
       })
       .expect(200);
 
@@ -187,11 +194,13 @@ describe('POST /api/sync/import release upsert is_read semantics', () => {
       .post('/api/sync/import')
       .send({
         repositories: [],
-        releases: [validRelease({
-          is_read: false,
-          zipball_url: 'https://example.com/z2',
-          tarball_url: 'https://example.com/t2',
-        })],
+        releases: [
+          validRelease({
+            is_read: false,
+            zipball_url: 'https://example.com/z2',
+            tarball_url: 'https://example.com/t2',
+          }),
+        ],
       })
       .expect(200);
 

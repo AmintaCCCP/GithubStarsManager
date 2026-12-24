@@ -15,7 +15,11 @@
  * 只能异步获取。拿不到时返回 undefined，调用方应跳过架构过滤、并列展示候选，
  * 而不是猜一个。
  */
-import type { DeviceTarget, InstallableArchitecture, InstallablePlatform } from '../types/installableAsset';
+import type {
+  DeviceTarget,
+  InstallableArchitecture,
+  InstallablePlatform,
+} from '../types/installableAsset';
 
 /** `navigator.userAgentData` 的最小类型（TS DOM lib 未内建 getHighEntropyValues）。 */
 interface UADataLike {
@@ -49,7 +53,12 @@ function normalizePlatformToken(value: string | undefined | null): InstallablePl
   const token = value.toLowerCase();
 
   // 不支持的平台：必须显式识别并放弃，而不是落到某个桌面平台上
-  if (token.includes('iphone') || token.includes('ipad') || token.includes('ipod') || token.includes('ios')) {
+  if (
+    token.includes('iphone') ||
+    token.includes('ipad') ||
+    token.includes('ipod') ||
+    token.includes('ios')
+  ) {
     return null;
   }
   if (token.includes('cros') || token.includes('crkey') || token.includes('chromeos')) {
@@ -60,7 +69,12 @@ function normalizePlatformToken(value: string | undefined | null): InstallablePl
   if (token.includes('mac') || token.includes('darwin') || token.includes('osx')) {
     return 'macos';
   }
-  if (token.includes('windows') || token.includes('win32') || token.includes('win64') || token.includes('win')) {
+  if (
+    token.includes('windows') ||
+    token.includes('win32') ||
+    token.includes('win64') ||
+    token.includes('win')
+  ) {
     return 'windows';
   }
   if (token.includes('linux') || token.includes('x11') || token.includes('ubuntu')) {
@@ -78,8 +92,9 @@ function normalizePlatformToken(value: string | undefined | null): InstallablePl
  */
 function isUnsupportedPlatform(): boolean {
   const signals = [readUserAgentData()?.platform, navigator.platform, navigator.userAgent];
-  const looksLikeTouchCapableMac = navigator.maxTouchPoints > 1
-    && signals.some((signal) => normalizePlatformToken(signal) === 'macos');
+  const looksLikeTouchCapableMac =
+    navigator.maxTouchPoints > 1 &&
+    signals.some((signal) => normalizePlatformToken(signal) === 'macos');
   if (looksLikeTouchCapableMac) return true;
   return signals.some((signal) => {
     const token = (signal ?? '').toLowerCase();
@@ -138,7 +153,8 @@ function architectureFromPlatformString(
 }
 
 function architectureFromWebGl(): Exclude<InstallableArchitecture, 'universal'> | undefined {
-  if (typeof document === 'undefined' || typeof WebGLRenderingContext === 'undefined') return undefined;
+  if (typeof document === 'undefined' || typeof WebGLRenderingContext === 'undefined')
+    return undefined;
   try {
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl') as WebGLRenderingContext | null;

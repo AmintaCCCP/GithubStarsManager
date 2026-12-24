@@ -28,17 +28,15 @@ const WEBDAV_FIELD_ORDER: readonly WebDAVField[] = [
 ];
 
 export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
-  const {
-    webdavConfigs,
-    activeWebDAVConfig,
-    deleteWebDAVConfig,
-    setActiveWebDAVConfig,
-  } = useAppStore(useShallow((state) => ({
-    webdavConfigs: state.webdavConfigs,
-    activeWebDAVConfig: state.activeWebDAVConfig,
-    deleteWebDAVConfig: state.deleteWebDAVConfig,
-    setActiveWebDAVConfig: state.setActiveWebDAVConfig,
-  })));
+  const { webdavConfigs, activeWebDAVConfig, deleteWebDAVConfig, setActiveWebDAVConfig } =
+    useAppStore(
+      useShallow((state) => ({
+        webdavConfigs: state.webdavConfigs,
+        activeWebDAVConfig: state.activeWebDAVConfig,
+        deleteWebDAVConfig: state.deleteWebDAVConfig,
+        setActiveWebDAVConfig: state.setActiveWebDAVConfig,
+      })),
+    );
 
   const { confirm } = useDialog();
   const { testingId, save, test } = useWebDAVActions();
@@ -70,7 +68,10 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
     setEditingId(null);
   };
 
-  const { recordOpener, markClosing, handleCloseAutoFocus } = useModalOpenerFocus(showForm, resetForm);
+  const { recordOpener, markClosing, handleCloseAutoFocus } = useModalOpenerFocus(
+    showForm,
+    resetForm,
+  );
 
   const handleSave = () => {
     const result = save(form, editingId);
@@ -110,26 +111,24 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
 
   const handleTest = (config: WebDAVConfig) => test(config);
 
-  const editingConfig = editingId ? webdavConfigs.find((config) => config.id === editingId) : undefined;
-  const isFormDirty = showForm && (
-    editingConfig
-      ? (
-        form.name !== editingConfig.name ||
+  const editingConfig = editingId
+    ? webdavConfigs.find((config) => config.id === editingId)
+    : undefined;
+  const isFormDirty =
+    showForm &&
+    (editingConfig
+      ? form.name !== editingConfig.name ||
         form.url !== editingConfig.url ||
         form.username !== editingConfig.username ||
         form.password !== editingConfig.password ||
         form.path !== editingConfig.path ||
         form.customUserAgent !== (editingConfig.customUserAgent ?? '')
-      )
-      : (
-        form.name !== '' ||
+      : form.name !== '' ||
         form.url !== '' ||
         form.username !== '' ||
         form.password !== '' ||
         form.path !== '/' ||
-        form.customUserAgent !== ''
-      )
-  );
+        form.customUserAgent !== '');
 
   return (
     <SettingsPageStack>
@@ -187,18 +186,34 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
         isOpen={showForm}
         onClose={handleClose}
         onCloseAutoFocus={handleCloseAutoFocus}
-        title={editingId ? t('webDAVPanel.edit-webdav-configuration') : t('webDAVPanel.add-webdav-configuration')}
+        title={
+          editingId
+            ? t('webDAVPanel.edit-webdav-configuration')
+            : t('webDAVPanel.add-webdav-configuration')
+        }
         maxWidth="max-w-2xl"
         scrollable
         hasUnsavedChanges={isFormDirty}
         closeDisabled={testingId !== null}
         footer={({ requestClose }) => (
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="md" onClick={requestClose} disabled={testingId !== null}>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={requestClose}
+              disabled={testingId !== null}
+            >
               <X className="size-4" />
               <span>{t('webDAVPanel.cancel')}</span>
             </Button>
-            <Button type="button" variant="primary" size="md" onClick={handleSave} disabled={testingId !== null}>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={handleSave}
+              disabled={testingId !== null}
+            >
               <Check className="size-4" />
               <span>{t('webDAVPanel.save')}</span>
             </Button>

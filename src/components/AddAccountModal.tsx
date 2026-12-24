@@ -57,12 +57,11 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
       await onSubmit(token.trim(), copySettings);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
-      const status = typeof (err as { status?: unknown })?.status === 'number'
-        ? (err as { status: number }).status
-        : undefined;
-      const isAuthError =
-        status === 401 ||
-        /\b401\b|bad credentials|unauthorized/i.test(msg);
+      const status =
+        typeof (err as { status?: unknown })?.status === 'number'
+          ? (err as { status: number }).status
+          : undefined;
+      const isAuthError = status === 401 || /\b401\b|bad credentials|unauthorized/i.test(msg);
       if (msg === DUPLICATE_ACCOUNT_ERROR) {
         setError(t('accountSwitcher.duplicate-account-error'));
       } else if (isAuthError || !msg) {
@@ -114,7 +113,9 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                 size="icon-sm"
                 className="absolute right-1 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
                 onClick={() => setShowToken((prev) => !prev)}
-                aria-label={showToken ? t('accountSwitcher.hide-token') : t('accountSwitcher.show-token')}
+                aria-label={
+                  showToken ? t('accountSwitcher.hide-token') : t('accountSwitcher.show-token')
+                }
                 disabled={submitting}
               >
                 {showToken ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
@@ -139,18 +140,16 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           </div>
 
           {error && (
-            <p className="rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive" role="alert">
+            <p
+              className="rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive"
+              role="alert"
+            >
               {error}
             </p>
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={requestClose}
-              disabled={submitting}
-            >
+            <Button type="button" variant="outline" onClick={requestClose} disabled={submitting}>
               {t('accountSwitcher.cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={submitting || !token.trim()}>

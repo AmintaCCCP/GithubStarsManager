@@ -80,7 +80,10 @@ const SIGNAL_KEYS: Record<RepositoryHealthSignalId, string> = {
   'no-recent-activity': 'repositoryHealthPanel.no-pushes-in-12-months',
 };
 
-const SIGNAL_ICONS: Record<RepositoryHealthSignalId, React.ComponentType<{ className?: string }>> = {
+const SIGNAL_ICONS: Record<
+  RepositoryHealthSignalId,
+  React.ComponentType<{ className?: string }>
+> = {
   archived: Archive,
   disabled: Ban,
   'no-releases': PackageOpen,
@@ -123,7 +126,12 @@ function formatFactValue(
     case 'count':
       if (fact.value === null) return { text: '—', muted: true };
       if (fact.id === 'releasesPerYear') {
-        return { text: t('repositoryHealthPanel.v1-year', { v1: formatCount(fact.value as number, language) }), muted: false };
+        return {
+          text: t('repositoryHealthPanel.v1-year', {
+            v1: formatCount(fact.value as number, language),
+          }),
+          muted: false,
+        };
       }
       return { text: formatCount(fact.value as number, language), muted: false };
     case 'duration': {
@@ -131,7 +139,10 @@ function formatFactValue(
       const days = fact.value as number;
       const years = Math.round((days / 365.25) * 10) / 10;
       return {
-        text: t('repositoryHealthPanel.v1-days-years-years', { v1: formatCount(days, language), years: years }),
+        text: t('repositoryHealthPanel.v1-days-years-years', {
+          v1: formatCount(days, language),
+          years: years,
+        }),
         muted: false,
       };
     }
@@ -174,10 +185,7 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
   const title = t('repositoryHealthPanel.repository-health-facts');
 
   return (
-    <section
-      className="mb-3 rounded-lg bg-raised shadow-elev-0"
-      aria-label={title}
-    >
+    <section className="mb-3 rounded-lg bg-raised shadow-elev-0" aria-label={title}>
       <Accordion type="single" collapsible>
         <AccordionItem value="facts" className="border-0">
           <AccordionTrigger className="px-3 py-2 text-label-sm hover:no-underline">
@@ -186,7 +194,11 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
               {snapshot.signals.map((signal) => {
                 const Icon = SIGNAL_ICONS[signal.id];
                 return (
-                  <Badge key={signal.id} variant="secondary" className="h-5 gap-1 rounded-xs bg-fill-hover px-1.5 text-caption font-normal text-secondary">
+                  <Badge
+                    key={signal.id}
+                    variant="secondary"
+                    className="h-5 gap-1 rounded-xs bg-fill-hover px-1.5 text-caption font-normal text-secondary"
+                  >
                     <Icon className="size-3 text-tertiary" aria-hidden="true" />
                     {t(SIGNAL_KEYS[signal.id])}
                   </Badge>
@@ -205,7 +217,10 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
                     {facts.map((fact) => {
                       const formatted = formatFactValue(fact, t, language);
                       return (
-                        <div key={fact.id} className="flex items-baseline justify-between gap-2 text-label-sm">
+                        <div
+                          key={fact.id}
+                          className="flex items-baseline justify-between gap-2 text-label-sm"
+                        >
                           <dt className="truncate text-secondary">{t(FACT_KEYS[fact.id])}</dt>
                           <dd
                             className={`shrink-0 text-right tabular-nums ${formatted.muted ? 'text-tertiary' : 'text-foreground'}`}

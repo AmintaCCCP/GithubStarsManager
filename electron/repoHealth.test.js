@@ -46,7 +46,7 @@ test('Electron health facts mirror the renderer algorithm', () => {
       release(2, 'v1.1.0', '2026-01-01T00:00:00.000Z'),
       release(3, 'v2.0.0-rc1', '2026-06-01T00:00:00.000Z', { prerelease: true }),
     ],
-    NOW
+    NOW,
   );
 
   assert.equal(facts.release_count, 3);
@@ -84,7 +84,7 @@ test('Electron health signals stay conservative and ordered', () => {
   const facts = deriveRepositoryHealthFacts(
     repo({ archived: true, disabled: true, pushed_at: '2020-01-01T00:00:00.000Z' }),
     [],
-    NOW
+    NOW,
   );
   assert.deepEqual(facts.signals, ['archived', 'disabled', 'no-releases', 'no-recent-activity']);
 });
@@ -110,7 +110,7 @@ test('Electron release lookup filters by repo and sorts newest first', () => {
   ];
   assert.deepEqual(
     releasesForRepository(releases, 1).map((item) => item.id),
-    [2, 1]
+    [2, 1],
   );
 });
 
@@ -122,8 +122,8 @@ test('Electron release lookup parses each matching release date at most once wit
       index % 7 === 0
         ? 'not-a-date'
         : new Date(Date.UTC(2025, 0, 1) + ((index * 17) % 40) * 86400000).toISOString(),
-      { repo_id: index % 4 === 0 ? 99 : 1 }
-    )
+      { repo_id: index % 4 === 0 ? 99 : 1 },
+    ),
   );
   const snapshotIds = releases.map((item) => item.id);
   const matchingCount = releases.filter((item) => item.repo_id === 1).length;
@@ -138,11 +138,17 @@ test('Electron release lookup parses each matching release date at most once wit
   try {
     const sorted = releasesForRepository(releases, 1);
     assert.ok(sorted.length > 10);
-    assert.ok(parseCalls <= matchingCount, `expected <= ${matchingCount} Date.parse calls, got ${parseCalls}`);
+    assert.ok(
+      parseCalls <= matchingCount,
+      `expected <= ${matchingCount} Date.parse calls, got ${parseCalls}`,
+    );
     for (let i = 1; i < sorted.length; i += 1) {
       assert.ok(originalParse(sorted[i - 1].published_at) >= originalParse(sorted[i].published_at));
     }
-    assert.deepEqual(releases.map((item) => item.id), snapshotIds);
+    assert.deepEqual(
+      releases.map((item) => item.id),
+      snapshotIds,
+    );
   } finally {
     Date.parse = originalParse;
   }

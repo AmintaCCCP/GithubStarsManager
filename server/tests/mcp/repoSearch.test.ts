@@ -10,7 +10,9 @@ import {
 } from '../../src/mcp/repoSearch.js';
 import { releasesForRepository } from '../../src/mcp/repoHealth.js';
 
-function repo(partial: Partial<McpRepository> & Pick<McpRepository, 'id' | 'name' | 'full_name'>): McpRepository {
+function repo(
+  partial: Partial<McpRepository> & Pick<McpRepository, 'id' | 'name' | 'full_name'>,
+): McpRepository {
   return {
     description: null,
     html_url: `https://github.com/${partial.full_name}`,
@@ -85,7 +87,7 @@ describe('mcp repoSearch', () => {
         maxStars: 200,
         isAnalyzed: true,
         isSubscribed: true,
-      })
+      }),
     ).toBe(true);
     expect(matchesRepoFilters(candidate, { isAnalyzed: false })).toBe(false);
     expect(matchesRepoFilters(candidate, { isSubscribed: false })).toBe(false);
@@ -93,8 +95,8 @@ describe('mcp repoSearch', () => {
     expect(
       matchesRepoFilters(
         { ...candidate, analyzed_at: '2026-09-01T00:00:00.000Z', analysis_failed: true },
-        { isAnalyzed: false }
-      )
+        { isAnalyzed: false },
+      ),
     ).toBe(false);
   });
 
@@ -143,19 +145,35 @@ describe('mcp repoSearch', () => {
     ];
     const originalOrder = fixtures.map((r) => r.id);
 
-    expect(applyRepoFilters(fixtures, { sortBy: 'stars', sortOrder: 'desc' }).map((r) => r.id)).toEqual([2, 3, 4, 1]);
-    expect(applyRepoFilters(fixtures, { sortBy: 'stars', sortOrder: 'asc' }).map((r) => r.id)).toEqual([1, 4, 2, 3]);
-    expect(applyRepoFilters(fixtures, { sortBy: 'updated', sortOrder: 'desc' }).map((r) => r.id)).toEqual([2, 3, 4, 1]);
-    expect(applyRepoFilters(fixtures, { sortBy: 'updated', sortOrder: 'asc' }).map((r) => r.id)).toEqual([4, 1, 2, 3]);
-    expect(applyRepoFilters(fixtures, { sortBy: 'name', sortOrder: 'asc' }).map((r) => r.id)).toEqual([2, 3, 4, 1]);
-    expect(applyRepoFilters(fixtures, { sortBy: 'name', sortOrder: 'desc' }).map((r) => r.id)).toEqual([1, 4, 2, 3]);
-    expect(applyRepoFilters(fixtures, { sortBy: 'starred', sortOrder: 'desc' }).map((r) => r.id)).toEqual([3, 4, 1, 2]);
-    expect(applyRepoFilters(fixtures, { sortBy: 'created', sortOrder: 'desc' }).map((r) => r.id)).toEqual([2, 4, 1, 3]);
+    expect(
+      applyRepoFilters(fixtures, { sortBy: 'stars', sortOrder: 'desc' }).map((r) => r.id),
+    ).toEqual([2, 3, 4, 1]);
+    expect(
+      applyRepoFilters(fixtures, { sortBy: 'stars', sortOrder: 'asc' }).map((r) => r.id),
+    ).toEqual([1, 4, 2, 3]);
+    expect(
+      applyRepoFilters(fixtures, { sortBy: 'updated', sortOrder: 'desc' }).map((r) => r.id),
+    ).toEqual([2, 3, 4, 1]);
+    expect(
+      applyRepoFilters(fixtures, { sortBy: 'updated', sortOrder: 'asc' }).map((r) => r.id),
+    ).toEqual([4, 1, 2, 3]);
+    expect(
+      applyRepoFilters(fixtures, { sortBy: 'name', sortOrder: 'asc' }).map((r) => r.id),
+    ).toEqual([2, 3, 4, 1]);
+    expect(
+      applyRepoFilters(fixtures, { sortBy: 'name', sortOrder: 'desc' }).map((r) => r.id),
+    ).toEqual([1, 4, 2, 3]);
+    expect(
+      applyRepoFilters(fixtures, { sortBy: 'starred', sortOrder: 'desc' }).map((r) => r.id),
+    ).toEqual([3, 4, 1, 2]);
+    expect(
+      applyRepoFilters(fixtures, { sortBy: 'created', sortOrder: 'desc' }).map((r) => r.id),
+    ).toEqual([2, 4, 1, 3]);
     expect(
       applyRepoFilters(fixtures, {
         sortBy: 'unknown' as McpSearchFilters['sortBy'],
         sortOrder: 'desc',
-      }).map((r) => r.id)
+      }).map((r) => r.id),
     ).toEqual([2, 3, 4, 1]);
     expect(fixtures.map((r) => r.id)).toEqual(originalOrder);
   });
@@ -164,7 +182,9 @@ describe('mcp repoSearch', () => {
     const count = 64;
     for (const sortBy of ['updated', 'starred', 'created'] as const) {
       const fixtures = Array.from({ length: count }, (_, index) => {
-        const iso = new Date(Date.UTC(2025, 0, 1) + ((index * 19) % count) * 86_400_000).toISOString();
+        const iso = new Date(
+          Date.UTC(2025, 0, 1) + ((index * 19) % count) * 86_400_000,
+        ).toISOString();
         return repo({
           id: index + 1,
           name: `repo-${index + 1}`,
@@ -228,7 +248,7 @@ describe('mcp repoSearch', () => {
       expect(parseSpy.mock.calls.length).toBeLessThanOrEqual(matchingCount);
       for (let i = 1; i < sorted.length; i += 1) {
         expect(Date.parse(sorted[i - 1].published_at ?? '')).toBeGreaterThanOrEqual(
-          Date.parse(sorted[i].published_at ?? '')
+          Date.parse(sorted[i].published_at ?? ''),
         );
       }
       expect(releases.map((item) => item.tag_name)).toEqual(snapshotTags);

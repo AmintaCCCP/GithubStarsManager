@@ -24,7 +24,9 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   if (!config.apiSecret) {
     if (config.allowInsecureNoAuth) {
       if (!warnedOnce) {
-        console.warn('⚠️  API_SECRET not set and ALLOW_INSECURE_NO_AUTH is enabled — auth is DISABLED (dev mode). Never expose this server to untrusted networks.');
+        console.warn(
+          '⚠️  API_SECRET not set and ALLOW_INSECURE_NO_AUTH is enabled — auth is DISABLED (dev mode). Never expose this server to untrusted networks.',
+        );
         warnedOnce = true;
       }
       next();

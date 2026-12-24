@@ -9,11 +9,7 @@ export type {
   RepositoryCardActionId,
   RepositoryCardActionPreference,
 } from './repositoryCardActions';
-export {
-  isPluginActionId,
-  makePluginActionId,
-  parsePluginActionId,
-} from './repositoryCardActions';
+export { isPluginActionId, makePluginActionId, parsePluginActionId } from './repositoryCardActions';
 import type { RepositoryChatSettings } from './repositoryChat';
 export type { RepositoryChatSettings } from './repositoryChat';
 import type { AICacheSettings } from './aiCache';
@@ -92,11 +88,11 @@ export interface Repository {
   /** 标签显示偏好：follow=跟随列表页"显示内容"开关（默认），ai=固定显示AI标签，topics=固定显示Topics */
   tags_display?: 'follow' | 'ai' | 'topics';
   last_edited?: string;
-  vector_indexed_at?: string;  // ISO timestamp of last successful vector indexing
+  vector_indexed_at?: string; // ISO timestamp of last successful vector indexing
   /** 上次向量索引时采用的 license（SPDX id / null）。增量谓词据此判断 license 是否变化以触发重索引。 */
   vector_indexed_license?: string | null;
-  last_release_fetch_time?: string;  // ISO timestamp, for incremental sync
-  has_fetched_releases?: boolean;   // whether this repo has been synced for releases
+  last_release_fetch_time?: string; // ISO timestamp, for incremental sync
+  has_fetched_releases?: boolean; // whether this repo has been synced for releases
   /** SPDX id（如 'MIT'、'Apache-2.0'）；无许可证/未识别为 null。AI/搜索/过滤均以此为准。 */
   license?: string | null;
 }
@@ -133,7 +129,8 @@ export interface Release {
   is_read?: boolean;
 }
 
-export type ReleaseSourceId = 'starred-release-subscription' | 'watch-custom-release' | 'custom-release';
+export type ReleaseSourceId =
+  'starred-release-subscription' | 'watch-custom-release' | 'custom-release';
 
 export interface CustomReleaseRepository {
   id: number;
@@ -218,13 +215,7 @@ export interface ForkRepo {
 }
 
 export type ForkSyncStatus =
-  | 'behind'
-  | 'diverged'
-  | 'ahead'
-  | 'identical'
-  | 'detached'
-  | 'check_failed'
-  | 'unchecked';
+  'behind' | 'diverged' | 'ahead' | 'identical' | 'detached' | 'check_failed' | 'unchecked';
 
 export interface ForkSyncRiskSignals {
   totalChangedFiles: number;
@@ -252,13 +243,7 @@ export interface ForkSyncCheckResult {
 }
 
 export type ForkBatchSyncItemStatus =
-  | 'pending'
-  | 'syncing'
-  | 'updated'
-  | 'up_to_date'
-  | 'conflict'
-  | 'failed'
-  | 'cancelled';
+  'pending' | 'syncing' | 'updated' | 'up_to_date' | 'conflict' | 'failed' | 'cancelled';
 
 export interface ForkBatchSyncItemResult {
   forkId: number;
@@ -329,10 +314,12 @@ export interface GistSearchFilters {
   isAnalyzed?: boolean;
 }
 
-export type AIApiType = 'openai' | 'openai-responses' | 'claude' | 'gemini' | 'deepseek' | 'mimo' | 'openai-compatible';
+export type AIApiType =
+  'openai' | 'openai-responses' | 'claude' | 'gemini' | 'deepseek' | 'mimo' | 'openai-compatible';
 
 // Embedding 提供商类型
-export type EmbeddingApiType = 'openai' | 'openai-compatible' | 'gemini' | 'cohere' | 'ollama' | 'siliconflow';
+export type EmbeddingApiType =
+  'openai' | 'openai-compatible' | 'gemini' | 'cohere' | 'ollama' | 'siliconflow';
 
 // Embedding 配置（结构与 AIConfig/WebDAVConfig 平行）
 export interface EmbeddingConfig {
@@ -357,15 +344,15 @@ export interface VectorSearchConfig {
   authToken: string;
   embeddingConfigId: string;
   indexMode: VectorIndexMode;
-  readmeMaxChars: number;  // README 截取字符数，默认 6000
+  readmeMaxChars: number; // README 截取字符数，默认 6000
   // 索引批次参数（可选，有默认值）：批大小与并发数，用于适配上游限流
-  batchSize?: number;        // 每个 embedding 请求包含的仓库数，默认 32
+  batchSize?: number; // 每个 embedding 请求包含的仓库数，默认 32
   embedConcurrency?: number; // 同时发送的 embedding 批次数，默认 1（串行）
   // 搜索参数（可选，有默认值）
-  searchThreshold?: number;   // 相似度阈值，默认 0.35
-  searchTopK?: number;        // 返回结果数，默认 30
-  enableHyDE?: boolean;       // 是否启用 HyDE 查询预处理，默认 true
-  enableReranking?: boolean;  // 是否启用 LLM 语义重排序，默认 true
+  searchThreshold?: number; // 相似度阈值，默认 0.35
+  searchTopK?: number; // 返回结果数，默认 30
+  enableHyDE?: boolean; // 是否启用 HyDE 查询预处理，默认 true
+  enableReranking?: boolean; // 是否启用 LLM 语义重排序，默认 true
   // 嵌入文本格式版本，buildEmbeddingText 格式变化时递增
   embeddingFormatVersion?: number;
 }
@@ -400,9 +387,9 @@ export interface McpServiceConfig {
 // 相似仓库视图状态：进入"查找相似仓库"后保存当前上下文，重置时恢复
 export interface SimilarViewState {
   active: boolean;
-  anchorRepoFullName: string;   // 当前锚点仓库 full_name（横幅展示）
-  anchorRepoName: string;        // 锚点仓库名
-  similarResults: Repository[];  // 相似结果，渲染用
+  anchorRepoFullName: string; // 当前锚点仓库 full_name（横幅展示）
+  anchorRepoName: string; // 锚点仓库名
+  similarResults: Repository[]; // 相似结果，渲染用
   originalSearchResults: Repository[]; // 进入前的 searchResults 快照，重置恢复用
   originalSearchFilters: SearchFilters; // 进入前的 searchFilters 快照，重置恢复用
 }
@@ -532,7 +519,8 @@ export interface AssetFilter {
   icon?: string;
 }
 
-export type HeaderMenuId = 'repositories' | 'gists' | 'releases' | 'forks' | 'subscription' | 'settings';
+export type HeaderMenuId =
+  'repositories' | 'gists' | 'releases' | 'forks' | 'subscription' | 'settings';
 
 export interface HeaderMenuItem {
   id: HeaderMenuId;
@@ -576,7 +564,7 @@ export interface AppState {
   isAuthenticated: boolean;
   hasHydrated: boolean;
   accountWorkspaces: Record<string, AccountWorkspace>;
-  
+
   // Repositories
   repositories: Repository[];
   isLoading: boolean;
@@ -601,7 +589,7 @@ export interface AppState {
   gistSearchResults: Gist[];
   selectedGistCategory: GistCategoryId;
   analyzingGistIds: Set<string>;
-  
+
   // AI
   aiConfigs: AIConfig[];
   activeAIConfig: string | null;
@@ -624,17 +612,17 @@ export interface AppState {
   webdavConfigs: WebDAVConfig[];
   activeWebDAVConfig: string | null;
   lastBackup: string | null;
-  
+
   // Search
   searchFilters: SearchFilters;
   searchResults: Repository[];
-  
+
   // Releases
   releases: Release[];
   releaseSubscriptions: Set<number>;
   releaseSourceSettings: ReleaseSourceSettings;
   readReleases: Set<number>; // 新增：已读Release
-  
+
   // Categories
   customCategories: Category[]; // 新增：自定义分类
   hiddenDefaultCategoryIds: string[];
@@ -642,10 +630,10 @@ export interface AppState {
   categoryOrder: string[]; // 新增：分类排序顺序
   collapsedSidebarCategoryCount: number; // 新增：折叠状态下显示的分类个数
   categoryMatchMode: CategoryMatchMode; // 分类匹配模式：按卡片展示标签（含自定义）或仅AI标签
-  
+
   // Asset Filters
   assetFilters: AssetFilter[]; // 新增：资源过滤器
-  
+
   // UI
   /** 显示模式偏好：跟随系统时由 systemTheme 解析出实际深浅 */
   themeMode: ThemeMode;
@@ -655,7 +643,8 @@ export interface AppState {
   themePresetLight: ThemePresetId;
   themePresetDark: ThemePresetId;
   currentView: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription';
-  settingsReturnView: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription' | null;
+  settingsReturnView:
+    'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription' | null;
   selectedCategory: string;
   language: AppLanguage;
   /** README 文档翻译引擎（微软 / Google / AI），见 TranslationEngine */
@@ -665,7 +654,7 @@ export interface AppState {
   isSidebarCollapsed: boolean;
   readmeModalOpen: boolean;
   headerMenuConfig: HeaderMenuItem[];
-  
+
   // Update
   updateNotification: UpdateNotification | null;
   /** 启动时自动检查更新（设置-通用-检查更新 中可关闭；关闭后仍可手动检查） */
@@ -674,7 +663,7 @@ export interface AppState {
   updatePromptDismissedVersion: string | null;
 
   // Analysis Progress
-  analysisProgress: AnalysisProgress
+  analysisProgress: AnalysisProgress;
 
   // Backend
   backendApiSecret: string | null;
@@ -704,7 +693,7 @@ export interface AppState {
   releaseSearchQuery: string;
   releaseExpandedRepositories: Set<number>;
   releaseIsRefreshing: boolean;
-  includePreRelease: boolean;  // whether to include pre-release in refresh
+  includePreRelease: boolean; // whether to include pre-release in refresh
 
   // Backup/Export key inclusion preference
   includeKeysInBackup: boolean;
@@ -803,30 +792,41 @@ export interface AnalysisProgress {
 
 export type DiscoveryPlatform = 'All' | 'Android' | 'Macos' | 'Windows' | 'Linux';
 
-export type ProgrammingLanguage = 
-  | 'All' 
-  | 'Kotlin' 
-  | 'Java' 
-  | 'JavaScript' 
-  | 'TypeScript' 
-  | 'Python' 
-  | 'Swift' 
-  | 'Rust' 
-  | 'Go' 
-  | 'CSharp' 
-  | 'CPlusPlus' 
-  | 'C' 
-  | 'Dart' 
-  | 'Ruby' 
+export type ProgrammingLanguage =
+  | 'All'
+  | 'Kotlin'
+  | 'Java'
+  | 'JavaScript'
+  | 'TypeScript'
+  | 'Python'
+  | 'Swift'
+  | 'Rust'
+  | 'Go'
+  | 'CSharp'
+  | 'CPlusPlus'
+  | 'C'
+  | 'Dart'
+  | 'Ruby'
   | 'PHP';
 
 export type SortBy = 'BestMatch' | 'MostStars' | 'MostForks';
 
 export type SortOrder = 'Descending' | 'Ascending';
 
-export type DiscoveryChannelId = 'trending' | 'hot-release' | 'most-popular' | 'topic' | 'x-tweet' | 'telegram' | 'weekly' | 'search' | 'code-search' | `external:${string}`;
+export type DiscoveryChannelId =
+  | 'trending'
+  | 'hot-release'
+  | 'most-popular'
+  | 'topic'
+  | 'x-tweet'
+  | 'telegram'
+  | 'weekly'
+  | 'search'
+  | 'code-search'
+  | `external:${string}`;
 
-export type DiscoveryChannelIcon = 'trending' | 'rocket' | 'star' | 'tag' | 'tweet' | 'telegram' | 'weekly' | 'search';
+export type DiscoveryChannelIcon =
+  'trending' | 'rocket' | 'star' | 'tag' | 'tweet' | 'telegram' | 'weekly' | 'search';
 
 /** 阮一峰周刊频道：来源 issue 的引用信息（周刊收录 = labels 含 'weekly'） */
 export interface WeeklyIssueRef {
@@ -944,15 +944,8 @@ export interface DiscoveryRepo extends Repository {
 
 export type TrendingTimeRange = 'daily' | 'weekly' | 'monthly';
 
-export type TopicCategory = 
-  | 'ai' 
-  | 'ml' 
-  | 'database' 
-  | 'web' 
-  | 'mobile' 
-  | 'devtools' 
-  | 'security' 
-  | 'game';
+export type TopicCategory =
+  'ai' | 'ml' | 'database' | 'web' | 'mobile' | 'devtools' | 'security' | 'game';
 
 // Subscription related types
 export interface SubscriptionRepo extends Repository {

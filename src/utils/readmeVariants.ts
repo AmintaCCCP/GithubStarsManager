@@ -15,7 +15,8 @@ export interface ReadmeVariant {
   isDefault: boolean;
 }
 
-const README_FILE_REGEX = /^README(?:[._-]([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)?))?\.(md|markdown|mdown|mkdn)$/i;
+const README_FILE_REGEX =
+  /^README(?:[._-]([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)?))?\.(md|markdown|mdown|mkdn)$/i;
 
 const LANGUAGE_LABELS: Record<string, { zh: string; en: string }> = {
   ar: { zh: '阿拉伯语', en: 'Arabic' },
@@ -56,7 +57,24 @@ const LANGUAGE_LABELS: Record<string, { zh: string; en: string }> = {
 };
 
 const COMMON_LANGUAGE_ORDER = [
-  'en', 'zh', 'zh-cn', 'zh-hans', 'zh-tw', 'zh-hant', 'ja', 'ko', 'de', 'fr', 'es', 'pt', 'pt-br', 'ru', 'it', 'tr', 'vi', 'id',
+  'en',
+  'zh',
+  'zh-cn',
+  'zh-hans',
+  'zh-tw',
+  'zh-hant',
+  'ja',
+  'ko',
+  'de',
+  'fr',
+  'es',
+  'pt',
+  'pt-br',
+  'ru',
+  'it',
+  'tr',
+  'vi',
+  'id',
 ];
 
 export const DEFAULT_README_VARIANT: ReadmeVariant = {
@@ -76,8 +94,9 @@ const getFileName = (path: string, fallback?: string): string => {
 const normalizeLanguageCode = (code: string): string => code.toLowerCase().replace(/_/g, '-');
 
 const getLanguageLabel = (languageCode: string, uiLanguage: AppLanguage): string => {
-  const labelFor = (record: { zh: string; en: string } & Partial<Record<AppLanguage, string>>): string =>
-    record[uiLanguage] ?? record.en;
+  const labelFor = (
+    record: { zh: string; en: string } & Partial<Record<AppLanguage, string>>,
+  ): string => record[uiLanguage] ?? record.en;
   const normalized = normalizeLanguageCode(languageCode);
   const exact = LANGUAGE_LABELS[normalized];
   if (exact) return labelFor(exact);
@@ -110,7 +129,8 @@ const UI_LANGUAGE_README_PRIORITY: Record<AppLanguage, string[]> = {
 const getLanguagePriority = (languageCode: string | undefined, uiLanguage: AppLanguage): number => {
   if (!languageCode) return 999;
   const normalized = normalizeLanguageCode(languageCode);
-  const currentLanguagePriority = UI_LANGUAGE_README_PRIORITY[uiLanguage] ?? UI_LANGUAGE_README_PRIORITY.en;
+  const currentLanguagePriority =
+    UI_LANGUAGE_README_PRIORITY[uiLanguage] ?? UI_LANGUAGE_README_PRIORITY.en;
 
   const currentIndex = currentLanguagePriority.indexOf(normalized);
   if (currentIndex >= 0) return currentIndex;
@@ -119,7 +139,8 @@ const getLanguagePriority = (languageCode: string | undefined, uiLanguage: AppLa
   if (commonIndex >= 0) return currentLanguagePriority.length + commonIndex;
 
   const baseIndex = COMMON_LANGUAGE_ORDER.indexOf(normalized.split('-')[0]);
-  if (baseIndex >= 0) return currentLanguagePriority.length + COMMON_LANGUAGE_ORDER.length + baseIndex;
+  if (baseIndex >= 0)
+    return currentLanguagePriority.length + COMMON_LANGUAGE_ORDER.length + baseIndex;
 
   return 998;
 };
@@ -132,7 +153,7 @@ export const isReadmeCandidateItem = (item: GitHubReadmeCandidateItem): boolean 
 
 export const buildReadmeVariants = (
   items: GitHubReadmeCandidateItem[],
-  uiLanguage: AppLanguage
+  uiLanguage: AppLanguage,
 ): ReadmeVariant[] => {
   const defaultVariant: ReadmeVariant = {
     ...DEFAULT_README_VARIANT,
@@ -166,11 +187,12 @@ export const buildReadmeVariants = (
     })
     .filter((variant): variant is ReadmeVariant => variant !== null)
     .sort((a, b) => {
-      const priorityDiff = getLanguagePriority(a.languageCode, uiLanguage) - getLanguagePriority(b.languageCode, uiLanguage);
+      const priorityDiff =
+        getLanguagePriority(a.languageCode, uiLanguage) -
+        getLanguagePriority(b.languageCode, uiLanguage);
       if (priorityDiff !== 0) return priorityDiff;
       return a.path!.localeCompare(b.path!, undefined, { sensitivity: 'base' });
     });
 
   return [defaultVariant, ...variants];
 };
-

@@ -13,6 +13,7 @@
   - **NPM 脚本**: 运行 `npm run deploy:interactive` 或 `npm run deploy:vector`
 
 ### 一键部署向导亮点：
+
 1. **中英双语交互式 TUI 引导**：支持中英双语自动识别与切换，提供全流程可视化步骤与帮助卡片，详细说明每个参数（模型维度、AUTH_TOKEN、索引配置等）的用途与获取方式。
 2. **无需打开 Cloudflare**：全流程基于 Wrangler CLI 自动完成索引探测、安全密钥注入与 Worker 部署。
 3. **数据安全无虞**：**严格保留现有向量索引与历史数据**，不会升级或重置现有索引版本，无需重新索引。
@@ -21,23 +22,25 @@
 
 ### 命令行参数（`deploy.mjs`）
 
-| 参数 | 说明 |
-|------|------|
-| `--lang=zh\|en` | 指定向导界面语言（中文 `zh` 或英文 `en`） |
-| `--quick` | 若已有本地配置（`.deploy-config.json`），直接执行非交互快速部署 |
-| `--status` | 仅测试现有配置的 Worker 连通性 |
-| `--help` | 显示帮助信息并退出 |
+| 参数            | 说明                                                            |
+| --------------- | --------------------------------------------------------------- |
+| `--lang=zh\|en` | 指定向导界面语言（中文 `zh` 或英文 `en`）                       |
+| `--quick`       | 若已有本地配置（`.deploy-config.json`），直接执行非交互快速部署 |
+| `--status`      | 仅测试现有配置的 Worker 连通性                                  |
+| `--help`        | 显示帮助信息并退出                                              |
 
 ---
 
 ## 方式二：手动分步部署（开发者备用）
 
 ### 1. 前置条件
+
 - [Cloudflare 账号](https://dash.cloudflare.com/)
 - [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/install-and-update/) (`npm install -g wrangler`)
 - 已登录 Wrangler (`wrangler login`)
 
 ### 2. 创建 Vectorize 索引
+
 索引维度必须与你选择的 Embedding 模型一致：
 
 ```bash
@@ -77,6 +80,7 @@ npm run deploy
 ```
 
 部署成功后，Wrangler 会输出 Worker 的 URL，格式类似：
+
 ```text
 https://github-stars-vectorize.<your-subdomain>.workers.dev
 ```
@@ -84,6 +88,7 @@ https://github-stars-vectorize.<your-subdomain>.workers.dev
 ### 6. 在 App 中配置
 
 在 GitHub Stars Manager 的 **设置 → 向量搜索** 中：
+
 - **Worker 地址**: 填入上一步的 URL
 - **认证 Token**: 填入你设置的 AUTH_TOKEN 值
 
@@ -116,6 +121,7 @@ npm run deploy
 > ⚠️ **更换模型后必须重建索引！** 不同模型生成的向量维度不同，混用会导致查询失败。
 
 步骤：
+
 1. 在 App 设置中更换 Embedding 模型
 2. 如果新模型的维度与旧模型不同，需要**删除旧索引并创建新索引**：
    ```bash
@@ -131,27 +137,27 @@ npm run deploy
 
 ## 文件说明
 
-| 文件 | 说明 |
-|------|------|
-| `src/index.ts` | Worker 主源码（TypeScript，CLI 部署入口，推荐使用） |
-| `src/metadata.ts` | 向量元数据安全压缩模块（写入 `/upsert` 前将单条向量元数据压缩至 ≤ 9500 字节，避免触发 Vectorize 10 KiB 限制） |
-| `deploy.mjs` | 一键交互式部署向导主脚本（零依赖 Node.js TUI，支持中英双语及 `--lang` / `--quick` / `--status` / `--help` 参数） |
-| `deploy.sh` | macOS / Linux 一键部署启动脚本（调用 `deploy.mjs`） |
-| `deploy.bat` | Windows CMD 一键部署启动脚本（调用 `deploy.mjs`） |
-| `deploy.ps1` | Windows PowerShell 一键部署启动脚本（调用 `deploy.mjs`） |
-| `worker.js` | 历史手动粘贴备用文件（纯 JS），**已落后于 `src/index.ts`**（缺少元数据安全压缩、默认阈值仍为 `0.3` 且缺少 `topK` 下界与非有限值防御性校验），建议优先通过 CLI 部署 `src/index.ts` |
-| `wrangler.toml` | Wrangler 部署配置 |
-| `package.json` | 依赖声明与部署脚本 |
+| 文件              | 说明                                                                                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/index.ts`    | Worker 主源码（TypeScript，CLI 部署入口，推荐使用）                                                                                                                               |
+| `src/metadata.ts` | 向量元数据安全压缩模块（写入 `/upsert` 前将单条向量元数据压缩至 ≤ 9500 字节，避免触发 Vectorize 10 KiB 限制）                                                                     |
+| `deploy.mjs`      | 一键交互式部署向导主脚本（零依赖 Node.js TUI，支持中英双语及 `--lang` / `--quick` / `--status` / `--help` 参数）                                                                  |
+| `deploy.sh`       | macOS / Linux 一键部署启动脚本（调用 `deploy.mjs`）                                                                                                                               |
+| `deploy.bat`      | Windows CMD 一键部署启动脚本（调用 `deploy.mjs`）                                                                                                                                 |
+| `deploy.ps1`      | Windows PowerShell 一键部署启动脚本（调用 `deploy.mjs`）                                                                                                                          |
+| `worker.js`       | 历史手动粘贴备用文件（纯 JS），**已落后于 `src/index.ts`**（缺少元数据安全压缩、默认阈值仍为 `0.3` 且缺少 `topK` 下界与非有限值防御性校验），建议优先通过 CLI 部署 `src/index.ts` |
+| `wrangler.toml`   | Wrangler 部署配置                                                                                                                                                                 |
+| `package.json`    | 依赖声明与部署脚本                                                                                                                                                                |
 
 ## API 接口
 
-| 方法 | 路径 | 说明与运行约束 |
-|------|------|------|
-| POST | `/upsert` | 批量写入向量；写入前自动执行元数据安全压缩（单条元数据裁剪至 ≤ 9500 字节，留足余量避免超过 Vectorize 10 KiB 上限） |
-| POST | `/query` | 向量相似度查询；默认 `topK=20`、`threshold=0.35`；受 Vectorize V2 `returnMetadata: 'all'` 限制，`topK` 会自动裁剪至 `[1, 50]`（非有限数值回退为 `20`） |
-| POST | `/delete` | 删除指定向量（按 `ids` 数组批量删除） |
-| POST | `/cleanup` | 清理不在 `keepIds` 列表中的向量；通过零向量采样最多迭代 10 轮、每轮最多处理 100 条（单次调用最多处理 1000 个向量） |
-| GET | `/status` | 获取索引状态（返回 `vectorCount` 与 `dimensions`） |
+| 方法 | 路径       | 说明与运行约束                                                                                                                                         |
+| ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST | `/upsert`  | 批量写入向量；写入前自动执行元数据安全压缩（单条元数据裁剪至 ≤ 9500 字节，留足余量避免超过 Vectorize 10 KiB 上限）                                     |
+| POST | `/query`   | 向量相似度查询；默认 `topK=20`、`threshold=0.35`；受 Vectorize V2 `returnMetadata: 'all'` 限制，`topK` 会自动裁剪至 `[1, 50]`（非有限数值回退为 `20`） |
+| POST | `/delete`  | 删除指定向量（按 `ids` 数组批量删除）                                                                                                                  |
+| POST | `/cleanup` | 清理不在 `keepIds` 列表中的向量；通过零向量采样最多迭代 10 轮、每轮最多处理 100 条（单次调用最多处理 1000 个向量）                                     |
+| GET  | `/status`  | 获取索引状态（返回 `vectorCount` 与 `dimensions`）                                                                                                     |
 
 所有请求需要 `Authorization: Bearer <AUTH_TOKEN>` 头。
 
@@ -163,12 +169,12 @@ npm run dev
 
 ## 常见 Embedding 模型维度参考
 
-| 模型 | 维度 | 多语言 | 价格 |
-|------|------|--------|------|
-| OpenAI text-embedding-3-small | **1536** | ✅ | $0.02/M |
-| OpenAI text-embedding-3-large | **3072** | ✅ | $0.13/M |
-| Gemini text-embedding-004 | **768** | ✅ | 免费 |
-| Cohere embed-multilingual-v3.0 | **1024** | ✅ | $0.1/M |
-| Ollama nomic-embed-text | **768** | ✅ | 免费 |
-| Ollama bge-m3 | **1024** | ✅ | 免费 |
-| 硅基流动 BAAI/bge-large-zh-v1.5 | **1024** | ✅ | ¥0.5/M |
+| 模型                            | 维度     | 多语言 | 价格    |
+| ------------------------------- | -------- | ------ | ------- |
+| OpenAI text-embedding-3-small   | **1536** | ✅     | $0.02/M |
+| OpenAI text-embedding-3-large   | **3072** | ✅     | $0.13/M |
+| Gemini text-embedding-004       | **768**  | ✅     | 免费    |
+| Cohere embed-multilingual-v3.0  | **1024** | ✅     | $0.1/M  |
+| Ollama nomic-embed-text         | **768**  | ✅     | 免费    |
+| Ollama bge-m3                   | **1024** | ✅     | 免费    |
+| 硅基流动 BAAI/bge-large-zh-v1.5 | **1024** | ✅     | ¥0.5/M  |

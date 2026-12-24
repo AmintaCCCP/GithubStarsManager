@@ -17,12 +17,22 @@ describe('grepAppService', () => {
 
   it('keeps words and regexp mutually exclusive by construction', () => {
     expect(buildGrepSearchUrl({ q: 'star', mode: 'words' })).toContain('words=true');
-    expect(buildGrepSearchUrl({ q: 'a@b', mode: 'regexp', caseSensitive: true })).toContain('regexp=true');
-    expect(buildGrepSearchUrl({ q: 'a@b', mode: 'regexp', caseSensitive: true })).toContain('case=true');
+    expect(buildGrepSearchUrl({ q: 'a@b', mode: 'regexp', caseSensitive: true })).toContain(
+      'regexp=true',
+    );
+    expect(buildGrepSearchUrl({ q: 'a@b', mode: 'regexp', caseSensitive: true })).toContain(
+      'case=true',
+    );
   });
 
   it('repeats f.* params for multi-value filters', () => {
-    const url = buildGrepSearchUrl({ q: 'x', langs: ['TypeScript', 'JavaScript'], repos: ['a/b'], paths: ['src/'], page: 2 });
+    const url = buildGrepSearchUrl({
+      q: 'x',
+      langs: ['TypeScript', 'JavaScript'],
+      repos: ['a/b'],
+      paths: ['src/'],
+      page: 2,
+    });
     expect(url).toContain('f.lang=TypeScript');
     expect(url).toContain('f.lang=JavaScript');
     expect(url).toContain('f.repo=a%2Fb');
@@ -41,8 +51,22 @@ describe('grepAppService', () => {
       hits: {
         total: 2,
         hits: [
-          { repo: 'a/b', branch: 'main', path: 'src/a.ts', language: 'TypeScript', total_matches: '4', content: { snippet: '<mark>x</mark>' } },
-          { repo: { raw: 'c/d' }, branch: { raw: 'dev' }, path: { raw: 'x.md' }, language: { raw: 'Markdown' }, total_matches: { raw: '1' }, content: { snippet: 'y' } },
+          {
+            repo: 'a/b',
+            branch: 'main',
+            path: 'src/a.ts',
+            language: 'TypeScript',
+            total_matches: '4',
+            content: { snippet: '<mark>x</mark>' },
+          },
+          {
+            repo: { raw: 'c/d' },
+            branch: { raw: 'dev' },
+            path: { raw: 'x.md' },
+            language: { raw: 'Markdown' },
+            total_matches: { raw: '1' },
+            content: { snippet: 'y' },
+          },
         ],
       },
     });
@@ -53,14 +77,30 @@ describe('grepAppService', () => {
 
   it('filters starred hits case-insensitively', () => {
     const hits = [
-      { repo: 'AmintaCCCP/GithubStarsManager', branch: 'main', path: 'a', language: 'TS', totalMatches: '1', snippetHtml: '' },
-      { repo: 'other/repo', branch: 'main', path: 'b', language: 'TS', totalMatches: '1', snippetHtml: '' },
+      {
+        repo: 'AmintaCCCP/GithubStarsManager',
+        branch: 'main',
+        path: 'a',
+        language: 'TS',
+        totalMatches: '1',
+        snippetHtml: '',
+      },
+      {
+        repo: 'other/repo',
+        branch: 'main',
+        path: 'b',
+        language: 'TS',
+        totalMatches: '1',
+        snippetHtml: '',
+      },
     ];
     expect(filterStarredHits(hits, ['amintacccp/githubstarsmanager'])).toHaveLength(1);
   });
 
   it('sanitizes snippet executable payloads but keeps mark', () => {
-    const out = sanitizeGrepSnippet('<table><tr><td onclick="evil()"><mark>x</mark><script>alert(1)</script></td></tr></table>');
+    const out = sanitizeGrepSnippet(
+      '<table><tr><td onclick="evil()"><mark>x</mark><script>alert(1)</script></td></tr></table>',
+    );
     expect(out).toContain('<mark>x</mark>');
     expect(out).not.toContain('<script>');
     expect(out).not.toContain('onclick');
@@ -76,12 +116,17 @@ describe('grepAppService', () => {
 
   it('marks 429 with status for retry UI', async () => {
     const fetchImpl = vi.fn().mockResolvedValue({ ok: false, status: 429 });
-    await expect(searchGrepApp({ q: 'star' }, { fetchImpl: fetchImpl as unknown as typeof fetch })).rejects.toMatchObject({ status: 429 });
+    await expect(
+      searchGrepApp({ q: 'star' }, { fetchImpl: fetchImpl as unknown as typeof fetch }),
+    ).rejects.toMatchObject({ status: 429 });
   });
 
   it('returns empty result for blank query without fetching', async () => {
     const fetchImpl = vi.fn();
-    const result = await searchGrepApp({ q: '  ' }, { fetchImpl: fetchImpl as unknown as typeof fetch });
+    const result = await searchGrepApp(
+      { q: '  ' },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
     expect(result.hits).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
   });

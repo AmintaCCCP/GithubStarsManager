@@ -11,13 +11,18 @@ export interface PluginEnablePrompt {
  * 组装"启用插件"的权限确认文案。本地插件面板与插件市场共用，
  * 保证两个入口向用户披露的信息完全一致。
  */
-export function buildPluginEnablePrompt(t: TranslateFn, manifest: PluginManifest): PluginEnablePrompt {
+export function buildPluginEnablePrompt(
+  t: TranslateFn,
+  manifest: PluginManifest,
+): PluginEnablePrompt {
   const permissions = manifest.permissions;
-  const permissionText = permissions.length > 0
-    ? permissions.map((permission) => `• ${permission}`).join('\n')
-    : t('pluginSettingsPanel.no-additional-host-permissions');
-  const repositoryDataNotice = permissions.some((permission) =>
-    permission === 'repositories:read' || permission === 'privateRepositories:read')
+  const permissionText =
+    permissions.length > 0
+      ? permissions.map((permission) => `• ${permission}`).join('\n')
+      : t('pluginSettingsPanel.no-additional-host-permissions');
+  const repositoryDataNotice = permissions.some(
+    (permission) => permission === 'repositories:read' || permission === 'privateRepositories:read',
+  )
     ? t('pluginSettingsPanel.note-repository-read-access-includes-metadata-of')
     : '';
   const networkNotice = permissions.some((permission) => permission.startsWith('network:'))

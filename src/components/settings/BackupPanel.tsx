@@ -81,9 +81,9 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
     try {
       const listed = await listSnapshots();
       if (
-        !isMountedRef.current
-        || listRequestIdRef.current !== requestId
-        || activeConfigIdRef.current !== requestConfigId
+        !isMountedRef.current ||
+        listRequestIdRef.current !== requestId ||
+        activeConfigIdRef.current !== requestConfigId
       ) {
         return;
       }
@@ -164,12 +164,12 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
         <SettingsCard>
           {lastBackupDate && (
             <>
-              <SettingsRow
-                icon={<Clock />}
-                title={t('backupPanel.last-backup')}
-              >
+              <SettingsRow icon={<Clock />} title={t('backupPanel.last-backup')}>
                 <span className="text-label-sm text-secondary tabular-nums">
-                  {formatDate(lastBackupDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
+                  {formatDate(lastBackupDate, language, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
                 </span>
               </SettingsRow>
               <SettingsDivider />
@@ -187,8 +187,14 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
               onClick={backup}
               disabled={isBackingUp || !activeConfig}
             >
-              {isBackingUp ? <RefreshCw className="size-4 animate-spin" /> : <Upload className="size-4" />}
-              <span>{isBackingUp ? t('backupPanel.backing-up') : t('backupPanel.start-backup')}</span>
+              {isBackingUp ? (
+                <RefreshCw className="size-4 animate-spin" />
+              ) : (
+                <Upload className="size-4" />
+              )}
+              <span>
+                {isBackingUp ? t('backupPanel.backing-up') : t('backupPanel.start-backup')}
+              </span>
             </Button>
           </SettingsRow>
           <SettingsDivider />
@@ -206,7 +212,11 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
               disabled={restoreBusy || !activeConfig}
               aria-busy={restoreBusy}
             >
-              {restoreBusy ? <RefreshCw className="size-4 animate-spin" /> : <Download className="size-4" />}
+              {restoreBusy ? (
+                <RefreshCw className="size-4 animate-spin" />
+              ) : (
+                <Download className="size-4" />
+              )}
               <span>
                 {isLoadingSnapshots
                   ? t('backupPanel.loading-snapshots')

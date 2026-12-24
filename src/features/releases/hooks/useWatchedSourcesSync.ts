@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../../../i18n/useT';
 import { useCallback, useState } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
@@ -38,16 +34,21 @@ export const useWatchedSourcesSync = () => {
       // hiddenByRepo 在 await 之后从最新 state 读取：同步期间用户仍可在设置面板
       // 切换 release_hidden，旧快照会在 setReleaseSourceRepositories 时覆盖该修改。
       const hiddenByRepo = new Map(
-        useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos.map(repo => [normalizeRepoKey(repo.full_name), repo.release_hidden]),
+        useAppStore
+          .getState()
+          .releaseSourceSettings.watchCustomReleaseRepos.map((repo) => [
+            normalizeRepoKey(repo.full_name),
+            repo.release_hidden,
+          ]),
       );
-      const sourceRepos = watchedRepos.map(repo => ({
+      const sourceRepos = watchedRepos.map((repo) => ({
         ...repositoryToCustomReleaseRepository(repo, WATCH_CUSTOM_RELEASE_SOURCE_ID),
         release_hidden: hiddenByRepo.get(normalizeRepoKey(repo.full_name)) || undefined,
       }));
       setReleaseSourceRepositories(WATCH_CUSTOM_RELEASE_SOURCE_ID, sourceRepos);
       toast(
         t('useWatchedSourcesSync.synced-v1-watch-repositories', { v1: sourceRepos.length }),
-        'success'
+        'success',
       );
     } catch (error) {
       console.error('Failed to sync watched repositories:', error);

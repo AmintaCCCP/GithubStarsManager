@@ -15,8 +15,20 @@ const DAYS_PER_YEAR = 365.25;
 export const NO_RECENT_ACTIVITY_DAYS = 365;
 const MIN_FREQUENCY_WINDOW_DAYS = 30;
 const PRERELEASE_TOKENS = new Set([
-  'alpha', 'beta', 'rc', 'pre', 'prerelease', 'preview', 'dev', 'devel',
-  'next', 'canary', 'snapshot', 'nightly', 'insider', 'unstable',
+  'alpha',
+  'beta',
+  'rc',
+  'pre',
+  'prerelease',
+  'preview',
+  'dev',
+  'devel',
+  'next',
+  'canary',
+  'snapshot',
+  'nightly',
+  'insider',
+  'unstable',
 ]);
 
 /** 供健康事实推导使用的最小仓库形状（后端不存储 GitHub 原生状态字段）。 */
@@ -92,7 +104,9 @@ function toTriState(value: unknown): boolean | null {
 }
 
 /** 预发布判定：先信任 GitHub 标记，再按 tag 词元兜底（避免 `presto` 里的 `pre` 误判）。 */
-export function isPrereleaseRelease(release: Pick<HealthReleaseInput, 'prerelease' | 'tag_name'>): boolean {
+export function isPrereleaseRelease(
+  release: Pick<HealthReleaseInput, 'prerelease' | 'tag_name'>,
+): boolean {
   if (release?.prerelease === true) return true;
   const tag = String(release?.tag_name ?? '').toLowerCase();
   if (!tag) return false;
@@ -141,7 +155,9 @@ export function deriveRepositoryHealthFacts(
   const createdTimestamp = toTimestamp(repo?.created_at);
   const pushedTimestamp = toTimestamp(repo?.pushed_at || repo?.updated_at);
   const ageDays =
-    createdTimestamp === null ? null : Math.max(0, Math.floor((now - createdTimestamp) / MS_PER_DAY));
+    createdTimestamp === null
+      ? null
+      : Math.max(0, Math.floor((now - createdTimestamp) / MS_PER_DAY));
   const daysSinceLastPush =
     pushedTimestamp === null ? null : Math.max(0, Math.floor((now - pushedTimestamp) / MS_PER_DAY));
   // 仓库年龄未知时无法换算「频率」：只有「确实没有任何 Release」才是 0，其余保持 null，
@@ -174,7 +190,8 @@ export function deriveRepositoryHealthFacts(
 
     stars: toCount(repo?.stargazers_count),
     forks: repo?.forks_count !== undefined ? toCount(repo.forks_count) : toCount(repo?.forks),
-    open_issues_count: repo?.open_issues_count === undefined ? null : toCount(repo.open_issues_count),
+    open_issues_count:
+      repo?.open_issues_count === undefined ? null : toCount(repo.open_issues_count),
     default_branch: repo?.default_branch ?? null,
     license: repo?.license ?? null,
     signals: [],
@@ -190,7 +207,10 @@ export function deriveRepositoryHealthSignals(facts: RepositoryHealthFacts): str
   if (facts.archived === true) signals.push('archived');
   if (facts.disabled === true) signals.push('disabled');
   if (facts.releases_fetched && facts.release_count === 0) signals.push('no-releases');
-  if (facts.days_since_last_push !== null && facts.days_since_last_push >= NO_RECENT_ACTIVITY_DAYS) {
+  if (
+    facts.days_since_last_push !== null &&
+    facts.days_since_last_push >= NO_RECENT_ACTIVITY_DAYS
+  ) {
     signals.push('no-recent-activity');
   }
   return signals;

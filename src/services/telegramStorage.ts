@@ -64,17 +64,23 @@ const createDefaultMeta = (): TelegramSyncMeta => ({
 const normalizeMeta = (meta: TelegramSyncMeta | null | undefined): TelegramSyncMeta => ({
   lastSyncedAt: meta?.lastSyncedAt ?? null,
   followsSignature: typeof meta?.followsSignature === 'string' ? meta.followsSignature : '',
-  pages: meta?.pages && typeof meta.pages === 'object'
-    ? Object.fromEntries(
-        Object.entries(meta.pages)
-          .filter(([, v]) => v && typeof v === 'object')
-          .map(([k, v]) => [k, {
-            cursor: typeof (v as TelegramChannelPageState).cursor === 'string'
-              ? (v as TelegramChannelPageState).cursor : null,
-            exhausted: Boolean((v as TelegramChannelPageState).exhausted),
-          }]),
-      )
-    : {},
+  pages:
+    meta?.pages && typeof meta.pages === 'object'
+      ? Object.fromEntries(
+          Object.entries(meta.pages)
+            .filter(([, v]) => v && typeof v === 'object')
+            .map(([k, v]) => [
+              k,
+              {
+                cursor:
+                  typeof (v as TelegramChannelPageState).cursor === 'string'
+                    ? (v as TelegramChannelPageState).cursor
+                    : null,
+                exhausted: Boolean((v as TelegramChannelPageState).exhausted),
+              },
+            ]),
+        )
+      : {},
 });
 
 // Same name as before for the default profile; suffixed per profile otherwise.

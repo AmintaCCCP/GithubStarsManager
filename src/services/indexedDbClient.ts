@@ -16,11 +16,7 @@ export interface IndexedDbClientConfig {
 }
 
 export interface IndexedDbClient {
-  withTimeout<T>(
-    promise: Promise<T>,
-    timeoutMs: number,
-    onLate?: (value: T) => void,
-  ): Promise<T>;
+  withTimeout<T>(promise: Promise<T>, timeoutMs: number, onLate?: (value: T) => void): Promise<T>;
   runWriteTx(
     storeName: string,
     timeoutMs: number,
@@ -31,15 +27,8 @@ export interface IndexedDbClient {
     timeoutMs: number,
     execute: (tx: IDBTransaction) => void,
   ): Promise<void>;
-  runGetTx<T>(
-    storeName: string,
-    timeoutMs: number,
-    key: IDBValidKey,
-  ): Promise<T | undefined>;
-  runGetAllKeysTx(
-    storeName: string,
-    timeoutMs: number,
-  ): Promise<string[]>;
+  runGetTx<T>(storeName: string, timeoutMs: number, key: IDBValidKey): Promise<T | undefined>;
+  runGetAllKeysTx(storeName: string, timeoutMs: number): Promise<string[]>;
   runCursorTx(
     storeName: string,
     timeoutMs: number,
@@ -48,7 +37,9 @@ export interface IndexedDbClient {
 }
 
 export const canUseIndexedDB = (): boolean =>
-  typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined' && window.indexedDB !== null;
+  typeof window !== 'undefined' &&
+  typeof window.indexedDB !== 'undefined' &&
+  window.indexedDB !== null;
 
 export const createIndexedDbClient = (config: IndexedDbClientConfig): IndexedDbClient => {
   const { dbName, version, stores, timeoutLabel, onOpenSuccess, openErrorMessage } = config;
@@ -229,10 +220,7 @@ export const createIndexedDbClient = (config: IndexedDbClientConfig): IndexedDbC
       };
     });
 
-  const runGetAllKeysTx = (
-    storeName: string,
-    timeoutMs: number,
-  ): Promise<string[]> =>
+  const runGetAllKeysTx = (storeName: string, timeoutMs: number): Promise<string[]> =>
     runTx<string[]>(storeName, 'readonly', timeoutMs, (tx, settle, resolve, reject) => {
       const req = tx.objectStore(storeName).getAllKeys();
       req.onsuccess = () => {

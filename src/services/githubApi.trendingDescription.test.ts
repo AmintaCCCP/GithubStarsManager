@@ -56,12 +56,15 @@ const graphqlRepoNode = (
   url: `https://github.com/${owner}/${name}`,
   stargazerCount: overrides.stargazerCount ?? 10,
   forkCount: overrides.forkCount ?? 2,
-  primaryLanguage: (overrides.language ?? 'TypeScript') ? { name: overrides.language ?? 'TypeScript' } : null,
+  primaryLanguage:
+    (overrides.language ?? 'TypeScript') ? { name: overrides.language ?? 'TypeScript' } : null,
   createdAt: '2025-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   pushedAt: '2026-01-02T00:00:00Z',
   repositoryTopics: {
-    nodes: (overrides.topics ?? ['cli', 'dev']).map((topicName) => ({ topic: { name: topicName } })),
+    nodes: (overrides.topics ?? ['cli', 'dev']).map((topicName) => ({
+      topic: { name: topicName },
+    })),
   },
   owner: { login: owner, avatarUrl: `https://avatars.githubusercontent.com/${owner}` },
   licenseInfo: { spdxId: 'MIT' },
@@ -74,12 +77,15 @@ const graphqlRepoNode = (
 });
 
 const buildRssXml = (count: number): string => {
-  const items = Array.from({ length: count }, (_, index) => `
+  const items = Array.from(
+    { length: count },
+    (_, index) => `
   <item>
     <title>owner${index}/repo-${index}</title>
     <link>https://github.com/owner${index}/repo-${index}</link>
     <description>&lt;p&gt;⭐ ${index + 1} | 🍴 ${index}&lt;/p&gt; &lt;h1&gt;README WALL ${index}&lt;/h1&gt;</description>
-  </item>`).join('');
+  </item>`,
+  ).join('');
   return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>${items}</channel></rss>`;
 };
 
@@ -147,14 +153,15 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
     const graphqlData: Record<string, unknown> = {};
     for (let i = 0; i < 20; i++) {
       // Make index 19 missing (null) to verify partial-failure retention of RSS fallback fields
-      graphqlData[`a${i}`] = i === 19
-        ? null
-        : graphqlRepoNode(`owner${i}`, `repo-${i}`, 100 + i, i % 2 === 0 ? null : `Desc ${i}`, {
-            stargazerCount: 500 + i,
-            forkCount: 50 + i,
-            language: i % 3 === 0 ? 'Rust' : 'TypeScript',
-            topics: [`topic-${i}`],
-          });
+      graphqlData[`a${i}`] =
+        i === 19
+          ? null
+          : graphqlRepoNode(`owner${i}`, `repo-${i}`, 100 + i, i % 2 === 0 ? null : `Desc ${i}`, {
+              stargazerCount: 500 + i,
+              forkCount: 50 + i,
+              language: i % 3 === 0 ? 'Rust' : 'TypeScript',
+              topics: [`topic-${i}`],
+            });
     }
 
     const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
@@ -178,7 +185,8 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
 
     const rssCalls = fetchMock.mock.calls.filter(([url]) => isRssFeedUrl(String(url)));
     const graphqlCalls = fetchMock.mock.calls.filter(
-      ([url, init]) => String(url).endsWith('/graphql') && (init as RequestInit | undefined)?.method === 'POST',
+      ([url, init]) =>
+        String(url).endsWith('/graphql') && (init as RequestInit | undefined)?.method === 'POST',
     );
     const restRepoCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes('/repos/'));
 
@@ -311,24 +319,37 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
     // 预检阈值是 remaining < 100 且已知 reset 时间：这时 makeRequest 会一直等到
     // X-RateLimit-Reset，兜底池的后续波次会把发现页卡在加载中（最长 1 小时）。
     const resetEpoch = String(Math.floor(Date.now() / 1000) + 3600);
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
-      if (isRssFeedUrl(url)) {
-        return { ok: true, status: 200, text: async () => rssXml };
-      }
-      if (url.endsWith('/graphql')) {
-        graphqlCalls++;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: string) => {
+        if (isRssFeedUrl(url)) {
+          return { ok: true, status: 200, text: async () => rssXml };
+        }
+        if (url.endsWith('/graphql')) {
+          graphqlCalls++;
+          return {
+            ok: true,
+            status: 200,
+            headers: {
+              get: (name: string) =>
+                name === 'X-RateLimit-Remaining'
+                  ? '60'
+                  : name === 'X-RateLimit-Reset'
+                    ? resetEpoch
+                    : null,
+            },
+            json: async () => ({ data: null, errors: [{ message: 'Proxy unsupported' }] }),
+          };
+        }
+        restCalls++;
         return {
           ok: true,
           status: 200,
-          headers: {
-            get: (name: string) => (name === 'X-RateLimit-Remaining' ? '60' : name === 'X-RateLimit-Reset' ? resetEpoch : null),
-          },
-          json: async () => ({ data: null, errors: [{ message: 'Proxy unsupported' }] }),
+          headers: { get: () => null },
+          json: async () => apiRepoDetail('REST description'),
         };
-      }
-      restCalls++;
-      return { ok: true, status: 200, headers: { get: () => null }, json: async () => apiRepoDetail('REST description') };
-    }));
+      }),
+    );
     const service = new GitHubApiService('token');
 
     const result = await service.getTrendingRepositories('All', 1, 20, 'weekly');
@@ -345,32 +366,35 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
 
   it('returns degraded status with api-error reason when both GraphQL and REST fail', async () => {
     const rssXml = buildRssXml(3);
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
-      if (isRssFeedUrl(url)) {
-        return { ok: true, status: 200, text: async () => rssXml };
-      }
-      if (url.endsWith('/graphql')) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: string) => {
+        if (isRssFeedUrl(url)) {
+          return { ok: true, status: 200, text: async () => rssXml };
+        }
+        if (url.endsWith('/graphql')) {
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => ({ data: null, errors: [{ message: 'GraphQL unavailable' }] }),
+          };
+        }
         return {
-          ok: true,
-          status: 200,
+          ok: false,
+          status: 404,
+          statusText: 'Not Found',
           headers: { get: () => null },
-          json: async () => ({ data: null, errors: [{ message: 'GraphQL unavailable' }] }),
+          json: async () => ({ message: 'Not Found' }),
         };
-      }
-      return {
-        ok: false,
-        status: 404,
-        statusText: 'Not Found',
-        headers: { get: () => null },
-        json: async () => ({ message: 'Not Found' }),
-      };
-    }));
+      }),
+    );
 
     const service = new GitHubApiService('token');
     const result = await service.getTrendingRepositories('All', 1, 20, 'weekly');
 
     expect(result.repos).toHaveLength(3);
-    expect(result.repos.every(repo => repo.metadataHydrated === false)).toBe(true);
+    expect(result.repos.every((repo) => repo.metadataHydrated === false)).toBe(true);
     expect(result.hydrationStatus).toBe('degraded');
     expect(result.hydrationReason).toBe('api-error');
   });
@@ -389,13 +413,19 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
         throw new DOMException('Aborted', 'AbortError');
       }
       restCalls++;
-      return { ok: true, status: 200, headers: { get: () => null }, json: async () => apiRepoDetail(null) };
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        json: async () => apiRepoDetail(null),
+      };
     });
     vi.stubGlobal('fetch', fetchMock);
 
     const service = new GitHubApiService('token');
-    await expect(service.getTrendingRepositories('All', 1, 20, 'weekly', controller.signal))
-      .rejects.toThrow();
+    await expect(
+      service.getTrendingRepositories('All', 1, 20, 'weekly', controller.signal),
+    ).rejects.toThrow();
     expect(restCalls).toBe(0);
   });
 
@@ -417,13 +447,19 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
         };
       }
       restCalls++;
-      return { ok: true, status: 200, headers: { get: () => null }, json: async () => apiRepoDetail(null) };
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        json: async () => apiRepoDetail(null),
+      };
     });
     vi.stubGlobal('fetch', fetchMock);
 
     const service = new GitHubApiService('token');
-    await expect(service.getTrendingRepositories('All', 1, 20, 'weekly'))
-      .rejects.toThrow(/rate limit exceeded/i);
+    await expect(service.getTrendingRepositories('All', 1, 20, 'weekly')).rejects.toThrow(
+      /rate limit exceeded/i,
+    );
     expect(restCalls).toBe(0);
   });
 });

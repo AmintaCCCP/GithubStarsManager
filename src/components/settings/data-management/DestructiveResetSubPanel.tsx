@@ -3,11 +3,7 @@ import { TriangleAlert, CircleCheckBig, FileWarning, Trash2, CircleX } from 'luc
 import type { TranslateFn } from '../../../i18n/useT';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
-import {
-  SettingsCard,
-  SettingsPageStack,
-  SettingsSection,
-} from '../SettingsPrimitives';
+import { SettingsCard, SettingsPageStack, SettingsSection } from '../SettingsPrimitives';
 import type { OperationLog } from './types';
 
 interface DestructiveResetSubPanelProps {
@@ -23,12 +19,12 @@ export const DestructiveResetSubPanel: React.FC<DestructiveResetSubPanelProps> =
 }) => (
   <SettingsPageStack>
     <SettingsSection
-      title={(
+      title={
         <span className="inline-flex items-center gap-1.5 text-destructive">
           <TriangleAlert className="size-3.5" />
           <span>{t('dataManagementPanel.danger-zone')}</span>
         </span>
-      )}
+      }
     >
       <SettingsCard className="ring-1 ring-destructive/25">
         <div className="flex flex-col gap-3 px-3.5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -80,9 +76,7 @@ export const DestructiveResetSubPanel: React.FC<DestructiveResetSubPanelProps> =
               <tbody className="divide-y divide-subtle">
                 {operationLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-fill-hover">
-                    <td className="px-3.5 py-2 text-tertiary tabular-nums">
-                      {log.timestamp}
-                    </td>
+                    <td className="px-3.5 py-2 text-tertiary tabular-nums">{log.timestamp}</td>
                     <td className="px-3.5 py-2 text-foreground">{log.operation}</td>
                     <td className="px-3.5 py-2">
                       {log.success ? (

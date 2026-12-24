@@ -4,16 +4,27 @@ import { cn } from '../../lib/utils';
 
 const Tabs = TabsPrimitive.Root;
 
-const TabsList = ({ className, ref, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) => (
+const TabsList = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.List>) => (
   <TabsPrimitive.List
     ref={ref}
-    className={cn('inline-flex h-control items-center justify-center gap-0.5 rounded-md bg-fill-hover p-0.5 text-secondary', className)}
+    className={cn(
+      'inline-flex h-control items-center justify-center gap-0.5 rounded-md bg-fill-hover p-0.5 text-secondary',
+      className,
+    )}
     {...props}
   />
 );
 TabsList.displayName = TabsPrimitive.List.displayName;
 
-const TabsTrigger = ({ className, ref, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) => (
+const TabsTrigger = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Trigger>) => (
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
@@ -25,10 +36,17 @@ const TabsTrigger = ({ className, ref, ...props }: React.ComponentProps<typeof T
 );
 TabsTrigger.displayName = TabsPrimitive.Trigger.displayName;
 
-const TabsContent = ({ className, ref, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) => (
+const TabsContent = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Content>) => (
   <TabsPrimitive.Content
     ref={ref}
-    className={cn('mt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50', className)}
+    className={cn(
+      'mt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+      className,
+    )}
     {...props}
   />
 );

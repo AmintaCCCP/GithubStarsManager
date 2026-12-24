@@ -8,9 +8,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) => selector({
-    recordTrendingSnapshot: mocks.recordTrendingSnapshot,
-  }),
+  useAppStore: (selector: (state: unknown) => unknown) =>
+    selector({
+      recordTrendingSnapshot: mocks.recordTrendingSnapshot,
+    }),
 }));
 
 const repo = (overrides: Partial<DiscoveryRepo> = {}): DiscoveryRepo => ({
@@ -41,58 +42,73 @@ describe('useTrendingSnapshotCapture', () => {
 
   it('records the visible trending list with ranks and stars', () => {
     let lastRefresh: string | null = null;
-    const { rerender } = renderHook(() => useTrendingSnapshotCapture(
-      [repo({ id: 1, full_name: 'owner/first', rank: 1 }), repo({ id: 2, full_name: 'owner/second', rank: 2, stargazers_count: 250 })],
-      true,
-      'daily',
-      'All',
-      lastRefresh,
-    ));
+    const { rerender } = renderHook(() =>
+      useTrendingSnapshotCapture(
+        [
+          repo({ id: 1, full_name: 'owner/first', rank: 1 }),
+          repo({ id: 2, full_name: 'owner/second', rank: 2, stargazers_count: 250 }),
+        ],
+        true,
+        'daily',
+        'All',
+        lastRefresh,
+      ),
+    );
     lastRefresh = '2026-09-21T12:00:00.000Z';
     rerender();
 
     expect(mocks.recordTrendingSnapshot).toHaveBeenCalledOnce();
-    expect(mocks.recordTrendingSnapshot).toHaveBeenCalledWith(expect.objectContaining({
-      period: 'daily',
-      platform: 'All',
-      entries: [
-        { repositoryFullName: 'owner/first', rank: 1, stars: 100 },
-        { repositoryFullName: 'owner/second', rank: 2, stars: 250 },
-      ],
-    }));
+    expect(mocks.recordTrendingSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        period: 'daily',
+        platform: 'All',
+        entries: [
+          { repositoryFullName: 'owner/first', rank: 1, stars: 100 },
+          { repositoryFullName: 'owner/second', rank: 2, stars: 250 },
+        ],
+      }),
+    );
   });
 
   it('falls back to the visible order when the API omits a rank', () => {
     let lastRefresh: string | null = null;
-    const { rerender } = renderHook(() => useTrendingSnapshotCapture(
-      [repo({ full_name: 'owner/no-rank', rank: 0 })],
-      true,
-      'weekly',
-      'All',
-      lastRefresh,
-    ));
+    const { rerender } = renderHook(() =>
+      useTrendingSnapshotCapture(
+        [repo({ full_name: 'owner/no-rank', rank: 0 })],
+        true,
+        'weekly',
+        'All',
+        lastRefresh,
+      ),
+    );
     lastRefresh = '2026-09-21T12:00:00.000Z';
     rerender();
 
-    expect(mocks.recordTrendingSnapshot).toHaveBeenCalledWith(expect.objectContaining({
-      entries: [{ repositoryFullName: 'owner/no-rank', rank: 1, stars: 100 }],
-    }));
+    expect(mocks.recordTrendingSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entries: [{ repositoryFullName: 'owner/no-rank', rank: 1, stars: 100 }],
+      }),
+    );
   });
 
   it('does nothing outside the trending channel or without data', () => {
-    renderHook(() => useTrendingSnapshotCapture([repo()], false, 'daily', 'All', '2026-09-21T12:00:00.000Z'));
+    renderHook(() =>
+      useTrendingSnapshotCapture([repo()], false, 'daily', 'All', '2026-09-21T12:00:00.000Z'),
+    );
     expect(mocks.recordTrendingSnapshot).not.toHaveBeenCalled();
 
-    renderHook(() => useTrendingSnapshotCapture([], true, 'daily', 'All', '2026-09-21T12:00:00.000Z'));
+    renderHook(() =>
+      useTrendingSnapshotCapture([], true, 'daily', 'All', '2026-09-21T12:00:00.000Z'),
+    );
     expect(mocks.recordTrendingSnapshot).not.toHaveBeenCalled();
   });
 
   it('does not capture stale repositories when only the filter changes', () => {
     let period: 'daily' | 'weekly' = 'daily';
     let lastRefresh = '2026-09-21T12:00:00.000Z';
-    const { rerender } = renderHook(() => useTrendingSnapshotCapture(
-      [repo()], true, period, 'All', lastRefresh,
-    ));
+    const { rerender } = renderHook(() =>
+      useTrendingSnapshotCapture([repo()], true, period, 'All', lastRefresh),
+    );
 
     period = 'weekly';
     rerender();
@@ -100,6 +116,8 @@ describe('useTrendingSnapshotCapture', () => {
 
     lastRefresh = '2026-09-21T12:01:00.000Z';
     rerender();
-    expect(mocks.recordTrendingSnapshot).toHaveBeenCalledWith(expect.objectContaining({ period: 'weekly' }));
+    expect(mocks.recordTrendingSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({ period: 'weekly' }),
+    );
   });
 });

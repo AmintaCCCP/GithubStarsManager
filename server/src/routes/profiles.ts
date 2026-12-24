@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { deleteProfileDb, isValidProfileId, listProfiles, ProfileInUseError } from '../db/connection.js';
+import {
+  deleteProfileDb,
+  isValidProfileId,
+  listProfiles,
+  ProfileInUseError,
+} from '../db/connection.js';
 import { logger } from '../services/logger.js';
 
 const router = Router();

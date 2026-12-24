@@ -6,12 +6,12 @@
 
 ## 文件
 
-| 文件 | 用途 |
-|---|---|
-| `community-plugins.json` | 已被接受的插件版本。一个条目 = 一个插件的**一个**版本。 |
-| `removed-plugins.json` | 被撤销或拉黑的插件。`revoke` 停用匹配的已安装版本并阻止安装/更新/回滚，`block` 只阻止新的安装/更新/回滚。 |
-| `schemas/community-plugin.schema.json` | `community-plugins.json` 的 JSON Schema。 |
-| `schemas/removed-plugin.schema.json` | `removed-plugins.json` 的 JSON Schema。 |
+| 文件                                   | 用途                                                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `community-plugins.json`               | 已被接受的插件版本。一个条目 = 一个插件的**一个**版本。                                                   |
+| `removed-plugins.json`                 | 被撤销或拉黑的插件。`revoke` 停用匹配的已安装版本并阻止安装/更新/回滚，`block` 只阻止新的安装/更新/回滚。 |
+| `schemas/community-plugin.schema.json` | `community-plugins.json` 的 JSON Schema。                                                                 |
+| `schemas/removed-plugin.schema.json`   | `removed-plugins.json` 的 JSON Schema。                                                                   |
 
 ## 贡献流程
 

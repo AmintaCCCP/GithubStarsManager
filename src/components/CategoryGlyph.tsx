@@ -242,9 +242,11 @@ const resolveCategoryGlyph = (
   const rawIcon = icon?.trim() ?? '';
   const iconKey = normalizeIconValue(rawIcon);
   if (rawIcon) {
-    return lookupOwnIcon(CATEGORY_ICON_BY_VALUE, rawIcon)
-      ?? lookupOwnIcon(CATEGORY_ICON_CHOICE_BY_KEY, iconKey)
-      ?? rawIcon;
+    return (
+      lookupOwnIcon(CATEGORY_ICON_BY_VALUE, rawIcon) ??
+      lookupOwnIcon(CATEGORY_ICON_CHOICE_BY_KEY, iconKey) ??
+      rawIcon
+    );
   }
 
   const byId = categoryId ? lookupOwnIcon(CATEGORY_ICON_BY_ID, categoryId) : undefined;

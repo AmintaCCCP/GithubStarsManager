@@ -12,11 +12,7 @@ import {
   normalizeRepositoryFullName,
 } from './repositoryIdentity';
 
-const repo = (
-  id: number,
-  full_name: string,
-  overrides: Partial<Repository> = {},
-): Repository => ({
+const repo = (id: number, full_name: string, overrides: Partial<Repository> = {}): Repository => ({
   id,
   full_name,
   name: full_name.split('/')[1] ?? 'repo',
@@ -82,10 +78,7 @@ describe('repositoryIdentity helpers', () => {
 
   it('does not let a renamed repo and a name-reusing repo share one candidate', () => {
     const old = repo(1, 'owner/old');
-    const assignments = assignIdentityMatches(
-      [repo(1, 'owner/new'), repo(2, 'owner/old')],
-      [old],
-    );
+    const assignments = assignIdentityMatches([repo(1, 'owner/new'), repo(2, 'owner/old')], [old]);
     // 改名的仓库按 id 认领；复用旧名的是新增
     expect(assignments[0]).toBe(old);
     expect(assignments[1]).toBeUndefined();
@@ -163,7 +156,7 @@ describe('repositoryIdentity helpers', () => {
     expect(findIdentityMatch(repo(3, 'OWNER/C'), snapshot2)).toBe(legacyC);
 
     // 删除条目产生新数组引用，缓存不得返回已删除的旧记录
-    const snapshot3 = snapshot2.filter(item => item.id !== repoA.id);
+    const snapshot3 = snapshot2.filter((item) => item.id !== repoA.id);
     expect(findIdentityMatch(repo(1, 'owner/a'), snapshot3)).toBeUndefined();
     expect(findIdentityMatch(repo(2, 'owner/b'), snapshot3)).toBe(repoB);
   });
@@ -180,7 +173,9 @@ describe('discovery list identity helpers', () => {
     // 大小写不同的同一仓库必须得到同一个 key（GitHub owner/repo 不区分大小写）
     expect(getDiscoveryRepoKey(repo(0, ' Owner/Repo '))).toBe('owner/repo');
     // fork / 同名不同 owner 必须是不同的 key
-    expect(getDiscoveryRepoKey(repo(0, 'fork-owner/repo'))).not.toBe(getDiscoveryRepoKey(repo(0, 'owner/repo')));
+    expect(getDiscoveryRepoKey(repo(0, 'fork-owner/repo'))).not.toBe(
+      getDiscoveryRepoKey(repo(0, 'owner/repo')),
+    );
     // 缺失 full_name 时回退到有效 id，再回退到索引
     expect(getDiscoveryRepoKey(repo(42, ''))).toBe('42');
     expect(getDiscoveryRepoKey(repo(0, ''), 3)).toBe('idx:3');

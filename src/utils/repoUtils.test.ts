@@ -43,21 +43,32 @@ describe('isRepoCustomized', () => {
   describe('custom_description branch', () => {
     it('returns true when custom_description is explicitly empty', () => {
       expect(isRepoCustomized({ ...baseRepo, custom_description: '' }, allCategories)).toBe(true);
-      expect(isRepoCustomized({ ...baseRepo, custom_description: '   ' }, allCategories)).toBe(true);
+      expect(isRepoCustomized({ ...baseRepo, custom_description: '   ' }, allCategories)).toBe(
+        true,
+      );
     });
 
     it('returns false when custom_description matches description or ai_summary after trimming', () => {
       expect(
-        isRepoCustomized({ ...baseRepo, custom_description: '  A React web application  ' }, allCategories)
+        isRepoCustomized(
+          { ...baseRepo, custom_description: '  A React web application  ' },
+          allCategories,
+        ),
       ).toBe(false);
       expect(
-        isRepoCustomized({ ...baseRepo, custom_description: ' Generated frontend summary ' }, allCategories)
+        isRepoCustomized(
+          { ...baseRepo, custom_description: ' Generated frontend summary ' },
+          allCategories,
+        ),
       ).toBe(false);
     });
 
     it('returns true when custom_description differs from both description and ai_summary', () => {
       expect(
-        isRepoCustomized({ ...baseRepo, custom_description: 'User edited description' }, allCategories)
+        isRepoCustomized(
+          { ...baseRepo, custom_description: 'User edited description' },
+          allCategories,
+        ),
       ).toBe(true);
     });
   });
@@ -68,17 +79,27 @@ describe('isRepoCustomized', () => {
     });
 
     it('returns false when custom_tags matches ai_tags regardless of order', () => {
-      expect(isRepoCustomized({ ...baseRepo, custom_tags: ['AI', 'LLM'] }, allCategories)).toBe(false);
-      expect(isRepoCustomized({ ...baseRepo, custom_tags: ['LLM', 'AI'] }, allCategories)).toBe(false);
+      expect(isRepoCustomized({ ...baseRepo, custom_tags: ['AI', 'LLM'] }, allCategories)).toBe(
+        false,
+      );
+      expect(isRepoCustomized({ ...baseRepo, custom_tags: ['LLM', 'AI'] }, allCategories)).toBe(
+        false,
+      );
     });
 
     it('returns false when custom_tags matches topics regardless of order', () => {
-      expect(isRepoCustomized({ ...baseRepo, custom_tags: ['frontend', 'react'] }, allCategories)).toBe(false);
+      expect(
+        isRepoCustomized({ ...baseRepo, custom_tags: ['frontend', 'react'] }, allCategories),
+      ).toBe(false);
     });
 
     it('returns true when custom_tags differs from both ai_tags and topics', () => {
-      expect(isRepoCustomized({ ...baseRepo, custom_tags: ['custom-tag'] }, allCategories)).toBe(true);
-      expect(isRepoCustomized({ ...baseRepo, custom_tags: ['AI', 'other'] }, allCategories)).toBe(true);
+      expect(isRepoCustomized({ ...baseRepo, custom_tags: ['custom-tag'] }, allCategories)).toBe(
+        true,
+      );
+      expect(isRepoCustomized({ ...baseRepo, custom_tags: ['AI', 'other'] }, allCategories)).toBe(
+        true,
+      );
     });
 
     it('handles single-element and duplicate multiset tag arrays accurately', () => {
@@ -88,10 +109,10 @@ describe('isRepoCustomized', () => {
 
       const multisetRepo: Repository = { ...baseRepo, ai_tags: ['AI', 'AI', 'LLM'], topics: [] };
       expect(
-        isRepoCustomized({ ...multisetRepo, custom_tags: ['LLM', 'AI', 'AI'] }, allCategories)
+        isRepoCustomized({ ...multisetRepo, custom_tags: ['LLM', 'AI', 'AI'] }, allCategories),
       ).toBe(false);
       expect(
-        isRepoCustomized({ ...multisetRepo, custom_tags: ['AI', 'LLM', 'LLM'] }, allCategories)
+        isRepoCustomized({ ...multisetRepo, custom_tags: ['AI', 'LLM', 'LLM'] }, allCategories),
       ).toBe(true);
     });
   });
@@ -102,45 +123,45 @@ describe('isRepoCustomized', () => {
     });
 
     it('returns false when custom_category matches AI inferred category', () => {
-      expect(
-        isRepoCustomized({ ...baseRepo, custom_category: 'AI/机器学习' }, allCategories)
-      ).toBe(false);
+      expect(isRepoCustomized({ ...baseRepo, custom_category: 'AI/机器学习' }, allCategories)).toBe(
+        false,
+      );
     });
 
     it('returns false when custom_category matches default inferred category', () => {
-      expect(
-        isRepoCustomized({ ...baseRepo, custom_category: 'Web应用' }, allCategories)
-      ).toBe(false);
+      expect(isRepoCustomized({ ...baseRepo, custom_category: 'Web应用' }, allCategories)).toBe(
+        false,
+      );
     });
 
     it('falls back to default category when ai_tags is empty', () => {
       const noAiTagsRepo: Repository = { ...baseRepo, ai_tags: [] };
+      expect(isRepoCustomized({ ...noAiTagsRepo, custom_category: 'Web应用' }, allCategories)).toBe(
+        false,
+      );
       expect(
-        isRepoCustomized({ ...noAiTagsRepo, custom_category: 'Web应用' }, allCategories)
-      ).toBe(false);
-      expect(
-        isRepoCustomized({ ...noAiTagsRepo, custom_category: 'AI/机器学习' }, allCategories)
+        isRepoCustomized({ ...noAiTagsRepo, custom_category: 'AI/机器学习' }, allCategories),
       ).toBe(true);
     });
 
     it('returns true when custom_category matches neither AI nor default category', () => {
-      expect(
-        isRepoCustomized({ ...baseRepo, custom_category: '开发工具' }, allCategories)
-      ).toBe(true);
+      expect(isRepoCustomized({ ...baseRepo, custom_category: '开发工具' }, allCategories)).toBe(
+        true,
+      );
     });
 
     it('returns false when category_locked is true and custom_category matches AI or default category', () => {
       expect(
         isRepoCustomized(
           { ...baseRepo, custom_category: 'AI/机器学习', category_locked: true },
-          allCategories
-        )
+          allCategories,
+        ),
       ).toBe(false);
       expect(
         isRepoCustomized(
           { ...baseRepo, custom_category: 'Web应用', category_locked: true },
-          allCategories
-        )
+          allCategories,
+        ),
       ).toBe(false);
     });
   });
@@ -150,7 +171,9 @@ describe('isRepoCustomized', () => {
       const aiSpy = vi.spyOn(categoryUtils, 'getAICategory');
       const defaultSpy = vi.spyOn(categoryUtils, 'getDefaultCategory');
       try {
-        expect(isRepoCustomized({ ...baseRepo, custom_description: 'Edited' }, allCategories)).toBe(true);
+        expect(isRepoCustomized({ ...baseRepo, custom_description: 'Edited' }, allCategories)).toBe(
+          true,
+        );
         expect(isRepoCustomized({ ...baseRepo, custom_tags: ['other'] }, allCategories)).toBe(true);
         expect(isRepoCustomized(baseRepo, allCategories)).toBe(false);
         expect(isRepoCustomized({ ...baseRepo, custom_category: '' }, allCategories)).toBe(true);
@@ -158,14 +181,14 @@ describe('isRepoCustomized', () => {
         expect(defaultSpy).not.toHaveBeenCalled();
 
         expect(
-          isRepoCustomized({ ...baseRepo, custom_category: 'AI/机器学习' }, allCategories)
+          isRepoCustomized({ ...baseRepo, custom_category: 'AI/机器学习' }, allCategories),
         ).toBe(false);
         expect(aiSpy).toHaveBeenCalledTimes(1);
         expect(defaultSpy).not.toHaveBeenCalled();
 
-        expect(
-          isRepoCustomized({ ...baseRepo, custom_category: 'Web应用' }, allCategories)
-        ).toBe(false);
+        expect(isRepoCustomized({ ...baseRepo, custom_category: 'Web应用' }, allCategories)).toBe(
+          false,
+        );
         expect(aiSpy).toHaveBeenCalledTimes(2);
         expect(defaultSpy).toHaveBeenCalledTimes(1);
       } finally {

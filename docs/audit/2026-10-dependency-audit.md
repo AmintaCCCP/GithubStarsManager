@@ -53,9 +53,9 @@ node_modules/sprintf-js
 
 PR-02 计划依据的审计快照中，npm audit 对 8 个 moderate 给出的修复方案是降级到 `electron-builder@26.5.0`（26.6.0 起重新引入带 global-agent 的 @electron/get）。实施当日实际执行降级并复跑 audit，结果**不降反升**：
 
-| 状态 | 漏洞数 | 构成 |
-|---|---|---|
-| `^26.15.3`（基线） | 13（8 moderate + 5 high） | high 全部为 braces 链 |
+| 状态                   | 漏洞数                         | 构成                                              |
+| ---------------------- | ------------------------------ | ------------------------------------------------- |
+| `^26.15.3`（基线）     | 13（8 moderate + 5 high）      | high 全部为 braces 链                             |
 | `26.5.0`（降级后实测） | **14（13 high + 1 critical）** | 新增 3 条计划快照后发布的 advisory 命中 26.5.0 树 |
 
 降级后新增命中（均不影响 26.15.3 树）：
@@ -81,8 +81,8 @@ PR-02 计划依据的审计快照中，npm audit 对 8 个 moderate 给出的修
 
 ## 5. 残余风险与后续路径
 
-| 风险 | 严重度 | 处置 |
-|---|---|---|
-| braces 链（tailwindcss@3） | 5 high（构建期） | PR-11 Tailwind v4 迁移根治 |
-| @electron/get → global-agent 链 | 8 moderate（构建期） | 等待上游 electron-builder 修复版本，Dependabot 跟进 |
-| electron-builder 26.5.0 降级 | 不适用 | 已按预案回退；tag 触发的 release 构建将在下个发布窗口用 26.15.3 验证三平台产物 |
+| 风险                            | 严重度               | 处置                                                                           |
+| ------------------------------- | -------------------- | ------------------------------------------------------------------------------ |
+| braces 链（tailwindcss@3）      | 5 high（构建期）     | PR-11 Tailwind v4 迁移根治                                                     |
+| @electron/get → global-agent 链 | 8 moderate（构建期） | 等待上游 electron-builder 修复版本，Dependabot 跟进                            |
+| electron-builder 26.5.0 降级    | 不适用               | 已按预案回退；tag 触发的 release 构建将在下个发布窗口用 26.15.3 验证三平台产物 |
