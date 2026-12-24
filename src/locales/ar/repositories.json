@@ -184,7 +184,11 @@
     "sync-scope-stars-only-hint": "مزامنة جميع مستودعاتك المميزة بنجمة",
     "sync-scope-stars-and-lists-hint": "جلب قوائم GitHub أيضًا كوسوم وفئات",
     "clear-search": "مسح البحث",
-    "no-matching-repositories-hint": "لم يتم العثور على مستودعات مطابقة. جرّب تعديل البحث أو الفلاتر."
+    "no-matching-repositories-hint": "لم يتم العثور على مستودعات مطابقة. جرّب تعديل البحث أو الفلاتر.",
+    "paused-v1-v2": "متوقف مؤقتًا ({{v1}}/{{v2}})",
+    "analysis-paused": "متوقف مؤقتًا",
+    "paused-at-item": "متوقف مؤقتًا عند {{item}}",
+    "paused-progress-preserved-hint": "تم حفظ التقدّم — انقر على استئناف لمواصلة التحليل"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "تأكيد إزالة النجمة",

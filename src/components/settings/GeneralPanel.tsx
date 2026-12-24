@@ -234,7 +234,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
         </SettingsSection>
       )}
 
-      <SettingsSection title={t('generalPanel.contact-information')}>
+      <SettingsSection>
         <SettingsCard>
           <SettingsRow
             icon={<Mail />}

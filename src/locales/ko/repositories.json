@@ -184,7 +184,11 @@
     "sync-scope-stars-only-hint": "모든 스타한 저장소를 동기화",
     "sync-scope-stars-and-lists-hint": "GitHub Lists도 태그와 카테고리로 가져오기",
     "clear-search": "검색 지우기",
-    "no-matching-repositories-hint": "일치하는 저장소가 없습니다. 검색어나 필터를 조정해 보세요."
+    "no-matching-repositories-hint": "일치하는 저장소가 없습니다. 검색어나 필터를 조정해 보세요.",
+    "paused-v1-v2": "일시 중지 ({{v1}}/{{v2}})",
+    "analysis-paused": "일시 중지됨",
+    "paused-at-item": "{{item}}에서 일시 중지됨",
+    "paused-progress-preserved-hint": "현재 진행 상황이 저장되었습니다. 계속하려면 재개를 클릭하세요"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "별표 확인 취소",

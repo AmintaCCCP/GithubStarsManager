@@ -288,9 +288,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   ) : (
                     <Folder className="size-3.5" />
                   )}
-                  <span className="text-label-sm font-medium">
-                    {isWorkflowsExpanded ? t('forkCard.hide') : t('forkCard.workflows')}
-                  </span>
+                  <span className="text-label-sm font-medium">{t('forkCard.workflows')}</span>
                   {isWorkflowsExpanded ? (
                     <ChevronUp className="size-3" />
                   ) : (
