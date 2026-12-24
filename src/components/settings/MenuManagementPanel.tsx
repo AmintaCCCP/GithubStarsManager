@@ -132,7 +132,7 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
         {t('menuManagementPanel.toggle-menu-visibility-and-drag-to-reorder-repos')}
       </SettingsNotice>
 
-      <SettingsSection title={t('menuManagementPanel.menu-management')}>
+      <SettingsSection>
         <SettingsCard>
           {sortedConfig.map((item, index) => {
             const meta = MENU_META[item.id];

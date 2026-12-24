@@ -11,6 +11,7 @@ import {
   Bell,
   BellOff,
   Bot,
+  Pause,
   PenLine,
   Lock,
   LockOpen,
@@ -308,13 +309,22 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
                 aria-label={t('repositories:repositoryList.ai-analysis-actions')}
                 className="h-control w-auto min-w-28 justify-between gap-1.5 rounded-md px-2.5 text-label font-medium shadow-elev-0"
               >
-                <Bot className="size-3.5 shrink-0" aria-hidden="true" />
+                {analysisActions.isLoading && analysisActions.isPaused ? (
+                  <Pause className="size-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Bot className="size-3.5 shrink-0" aria-hidden="true" />
+                )}
                 <span>
                   {analysisActions.isLoading
-                    ? t('repositories:repositoryList.analyzing-v1-v2', {
-                        v1: analysisActions.progress.current,
-                        v2: analysisActions.progress.total,
-                      })
+                    ? analysisActions.isPaused
+                      ? t('repositories:repositoryList.paused-v1-v2', {
+                          v1: analysisActions.progress.current,
+                          v2: analysisActions.progress.total,
+                        })
+                      : t('repositories:repositoryList.analyzing-v1-v2', {
+                          v1: analysisActions.progress.current,
+                          v2: analysisActions.progress.total,
+                        })
                     : t('repositories:repositoryList.ai-analysis')}
                 </span>
                 <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
@@ -1551,10 +1561,15 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel>
                     {mobileAnalysisActions.isLoading
-                      ? repositoryT('repositoryList.analyzing-v1-v2', {
-                          v1: mobileAnalysisActions.progress.current,
-                          v2: mobileAnalysisActions.progress.total,
-                        })
+                      ? mobileAnalysisActions.isPaused
+                        ? repositoryT('repositoryList.paused-v1-v2', {
+                            v1: mobileAnalysisActions.progress.current,
+                            v2: mobileAnalysisActions.progress.total,
+                          })
+                        : repositoryT('repositoryList.analyzing-v1-v2', {
+                            v1: mobileAnalysisActions.progress.current,
+                            v2: mobileAnalysisActions.progress.total,
+                          })
                       : repositoryT('repositoryList.ai-analysis')}
                   </DropdownMenuLabel>
                   <DropdownMenuItem
