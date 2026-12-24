@@ -180,3 +180,100 @@ test('fails with exit 2 when a manifest or lockfile contains invalid JSON', () =
     assert.equal(result.code, 2);
     assert.match(result.stderr, /package-lock\.json: invalid JSON/);
   }));
+
+const BUILD_DESKTOP_WORKFLOW = path.join(
+  __dirname,
+  '..',
+  '.github',
+  'workflows',
+  'build-desktop.yml',
+);
+const DRAFT_RELEASE_JQ_FILTER = '[(add // [])[] | select(.tag_name == $tag)][0]';
+
+function runDraftReleaseJq(pagesInput, tag) {
+  const result = spawnSync('jq', ['-s', '--arg', 'tag', tag, DRAFT_RELEASE_JQ_FILTER], {
+    input: pagesInput,
+    encoding: 'utf8',
+  });
+  return result;
+}
+
+test('build-desktop.yml verifies paginated draft releases with jq -s --arg and no --paginate --jq', () => {
+  const workflow = fs.readFileSync(BUILD_DESKTOP_WORKFLOW, 'utf8');
+  assert.match(
+    workflow,
+    /gh api --paginate "repos\/\{owner\}\/\{repo\}\/releases\?per_page=100" \\\n\s*\| jq -s --arg tag "\$RELEASE_TAG" '\[\(add \/\/ \[\]\)\[\] \| select\(\.tag_name == \$tag\)\]\[0\]'/,
+    'release job should pipe gh api --paginate into jq -s --arg tag "$RELEASE_TAG"',
+  );
+  assert.doesNotMatch(
+    workflow,
+    /gh api[^\n]*--paginate[\s\S]{0,160}--jq\b/,
+    'build-desktop.yml must not combine gh api --paginate with per-page --jq',
+  );
+  assert.doesNotMatch(
+    workflow,
+    /\.tag_name\s*==\s*\\?"\$RELEASE_TAG\\?"/,
+    'build-desktop.yml must not interpolate $RELEASE_TAG directly into a jq expression',
+  );
+});
+
+test('desktop draft release jq -s --arg filter handles multi-page hits, misses, empty pages, non-draft, and empty body', (t) => {
+  const probe = spawnSync('jq', ['--version'], { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) {
+    t.skip('jq binary not available in test environment');
+    return;
+  }
+
+  const page1 = JSON.stringify([
+    { tag_name: 'v1.2.0', draft: true, body: 'Hand-authored release notes for v1.2.0' },
+    { tag_name: 'v1.1.0', draft: false, body: 'Already published release' },
+  ]);
+  const page2 = JSON.stringify([
+    { tag_name: 'v1.0.0', draft: true, body: 'Page 2 draft release notes' },
+    { tag_name: 'v0.9.9', draft: true, body: '   \n\t  ' },
+  ]);
+  const multiPage = `${page1}\n${page2}\n`;
+
+  // Hit on page 1 -> single JSON object, draft=true, non-empty body
+  const hitPage1 = runDraftReleaseJq(multiPage, 'v1.2.0');
+  assert.equal(hitPage1.status, 0, hitPage1.stderr);
+  const parsedPage1 = JSON.parse(hitPage1.stdout);
+  assert.equal(parsedPage1.tag_name, 'v1.2.0');
+  assert.equal(parsedPage1.draft, true);
+  assert.ok(parsedPage1.body.trim().length > 0);
+
+  // Hit on page 2 (beyond 100 releases) -> single JSON object, draft=true, non-empty body
+  const hitPage2 = runDraftReleaseJq(multiPage, 'v1.0.0');
+  assert.equal(hitPage2.status, 0, hitPage2.stderr);
+  const parsedPage2 = JSON.parse(hitPage2.stdout);
+  assert.equal(parsedPage2.tag_name, 'v1.0.0');
+  assert.equal(parsedPage2.draft, true);
+  assert.ok(parsedPage2.body.trim().length > 0);
+
+  // No match across multiple pages -> single "null" line (not multi-line null)
+  const noMatch = runDraftReleaseJq(multiPage, 'v9.9.9');
+  assert.equal(noMatch.status, 0, noMatch.stderr);
+  assert.equal(noMatch.stdout.trim(), 'null');
+  assert.equal(noMatch.stdout.trim().split('\n').length, 1);
+
+  // Empty pages and empty input -> single "null" line
+  const emptyPages = runDraftReleaseJq('[]\n[]\n', 'v1.0.0');
+  assert.equal(emptyPages.status, 0, emptyPages.stderr);
+  assert.equal(emptyPages.stdout.trim(), 'null');
+
+  const emptyInput = runDraftReleaseJq('', 'v1.0.0');
+  assert.equal(emptyInput.status, 0, emptyInput.stderr);
+  assert.equal(emptyInput.stdout.trim(), 'null');
+
+  // Non-draft release -> draft is false
+  const nonDraft = runDraftReleaseJq(multiPage, 'v1.1.0');
+  assert.equal(nonDraft.status, 0, nonDraft.stderr);
+  assert.equal(JSON.parse(nonDraft.stdout).draft, false);
+
+  // Draft release with whitespace-only body -> trimmed body is empty
+  const emptyBody = runDraftReleaseJq(multiPage, 'v0.9.9');
+  assert.equal(emptyBody.status, 0, emptyBody.stderr);
+  const parsedEmptyBody = JSON.parse(emptyBody.stdout);
+  assert.equal(parsedEmptyBody.draft, true);
+  assert.equal(parsedEmptyBody.body.replace(/\s+/g, ''), '');
+});

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BatchStarImportDialog } from './BatchStarImportDialog';
@@ -429,7 +429,7 @@ describe('BatchStarImportDialog', () => {
     });
   });
 
-  it('prompts before closing via the footer Close button when draft text or unfinished preview rows exist', async () => {
+  it('closes directly via the footer Close button without prompting when draft text exists', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     mocks.rows = [];
@@ -446,16 +446,14 @@ describe('BatchStarImportDialog', () => {
     );
     await user.click(screen.getByRole('button', { name: 'batchStar.close' }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    });
-    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('closes directly without prompting once all preview rows are starred', async () => {
+  it('closes directly via Escape and the footer Close button without prompting when unfinished preview rows exist', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    mocks.rows = [row({ status: 'starred' })];
+    mocks.rows = [row({ status: 'ready' })];
 
     render(
       <DialogProvider>
@@ -463,9 +461,33 @@ describe('BatchStarImportDialog', () => {
       </DialogProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'batchStar.close' }));
+    await user.keyboard('{Escape}');
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'batchStar.close' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not close via Escape while locked by resolving or starring', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    mocks.isStarring = true;
+    mocks.rows = [row({ status: 'ready' })];
+
+    render(
+      <DialogProvider>
+        <BatchStarImportDialog isOpen onClose={onClose} />
+      </DialogProvider>,
+    );
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'batchStar.close' })).toBeDisabled();
   });
 });

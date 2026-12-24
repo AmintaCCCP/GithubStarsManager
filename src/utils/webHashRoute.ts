@@ -41,9 +41,6 @@ export const CONSOLIDATED_SETTINGS_SECTIONS = [
 
 export type ConsolidatedSettingsSectionId = (typeof CONSOLIDATED_SETTINGS_SECTIONS)[number];
 
-export const ADVANCED_SETTINGS_SECTIONS: ReadonlySet<ConsolidatedSettingsSectionId> =
-  new Set<ConsolidatedSettingsSectionId>(['webdav', 'network', 'diagnostics', 'extensions']);
-
 export type SettingsSubTabId =
   | 'starSync'
   | 'backup'

@@ -9,6 +9,8 @@ const test = require('node:test');
 
 const {
   DEFAULT_MACOS_POOLS,
+  POOL_ARCHITECTURES,
+  getPoolArchitecture,
   normalizePoolLabel,
   resolvePoolForJob,
   rankMacosPools,
@@ -81,7 +83,7 @@ test('rankMacosPools returns default priority order when no jobs exist', () => {
   assert.equal(ranked[0].score, 0);
 });
 
-test('rankMacosPools penalizes macos-26 via macos-latest capacity cancellation', () => {
+test('rankMacosPools penalizes macos-26 via macos-latest capacity cancellation and softens sibling arm64 pools', () => {
   const jobs = [
     {
       labels: ['macos-latest'],
@@ -96,12 +98,15 @@ test('rankMacosPools penalizes macos-26 via macos-latest capacity cancellation',
   const ranked = rankMacosPools(jobs, { nowMs: NOW });
   assert.deepEqual(
     ranked.map((r) => r.pool),
-    ['macos-15', 'macos-15-intel', 'macos-26-intel', 'xcode-27', 'macos-26'],
+    ['macos-15-intel', 'macos-26-intel', 'macos-15', 'xcode-27', 'macos-26'],
   );
-  assert.ok(ranked[4].score < 0, 'macos-26 should be penalized');
+  assert.equal(ranked[0].score, 0);
+  assert.equal(ranked[1].score, 0);
+  assert.ok(ranked[2].metrics.archCongestionPenalty > 0, 'arm64 sibling should get soft penalty');
+  assert.ok(ranked[4].score < ranked[2].score, 'macos-26 should be penalized more than siblings');
 });
 
-test('rankMacosPools routes to macos-26-intel and xcode-27 when earlier pools are queued or cancelled', () => {
+test('rankMacosPools routes to xcode-27 and macos-26-intel when earlier pools are queued or cancelled', () => {
   const jobs = [
     {
       labels: ['macos-15'],
@@ -132,11 +137,11 @@ test('rankMacosPools routes to macos-26-intel and xcode-27 when earlier pools ar
     },
   ];
   const ranked = rankMacosPools(jobs, { nowMs: NOW });
-  assert.equal(ranked[0].pool, 'macos-26-intel');
-  assert.equal(ranked[1].pool, 'xcode-27');
+  assert.equal(ranked[0].pool, 'xcode-27');
+  assert.equal(ranked[1].pool, 'macos-26-intel');
   assert.equal(ranked[0].score, 0);
-  assert.equal(ranked[1].score, 0);
-  assert.ok(ranked[2].score < 0);
+  assert.ok(ranked[1].score < 0, 'x64 sibling should receive arch congestion soft penalty');
+  assert.ok(ranked[2].score < ranked[1].score);
 });
 
 test('rankMacosPools promotes xcode-27 to primary when all GA pools are degraded', () => {
@@ -151,8 +156,8 @@ test('rankMacosPools promotes xcode-27 to primary when all GA pools are degraded
   }));
   const ranked = rankMacosPools(jobs, { nowMs: NOW });
   assert.equal(ranked[0].pool, 'xcode-27');
-  assert.equal(ranked[0].score, 0);
-  assert.ok(ranked[1].score < 0);
+  assert.ok(ranked[0].metrics.archCongestionPenalty > 0);
+  assert.ok(ranked[0].score > ranked[1].score);
 });
 
 test('rankMacosPools rewards recent fast healthy success on xcode-27 or macos-26-intel', () => {
@@ -448,4 +453,245 @@ test('CLI writes primary, fallback, and ranked outputs when token is absent', (t
     output,
     /^ranked=\["macos-15","macos-15-intel","macos-26","macos-26-intel","xcode-27"\]$/m,
   );
+});
+
+test('getPoolArchitecture maps default pools explicitly and infers custom pools by -intel suffix', () => {
+  assert.deepEqual(POOL_ARCHITECTURES, {
+    'macos-15': 'arm64',
+    'macos-15-intel': 'x64',
+    'macos-26': 'arm64',
+    'macos-26-intel': 'x64',
+    'xcode-27': 'arm64',
+  });
+  assert.equal(getPoolArchitecture('macos-15'), 'arm64');
+  assert.equal(getPoolArchitecture('macos-26'), 'arm64');
+  assert.equal(getPoolArchitecture('xcode-27'), 'arm64');
+  assert.equal(getPoolArchitecture('macos-15-intel'), 'x64');
+  assert.equal(getPoolArchitecture('macos-26-intel'), 'x64');
+  assert.equal(getPoolArchitecture('macos-27-intel'), 'x64');
+  assert.equal(getPoolArchitecture('  MACOS-CUSTOM-INTEL '), 'x64');
+  assert.equal(getPoolArchitecture('macos-27-custom'), 'arm64');
+  assert.equal(getPoolArchitecture(null), 'arm64');
+});
+
+test('selectMacosRunners deduplicates arm64 top-2 (macos-26 + xcode-27) by picking x64 fallback', async () => {
+  const fetchImpl = async (url) => {
+    if (url.includes('/actions/workflows/')) {
+      return {
+        ok: true,
+        json: async () => ({
+          workflow_runs: [{ id: 51426556398, created_at: iso(-15 * MIN) }],
+        }),
+      };
+    }
+    if (url.includes('/actions/runs/51426556398/jobs')) {
+      return {
+        ok: true,
+        json: async () => ({
+          jobs: [
+            {
+              labels: ['macos-26'],
+              status: 'completed',
+              conclusion: 'success',
+              created_at: iso(-15 * MIN),
+              started_at: iso(-14 * MIN),
+              completed_at: iso(-10 * MIN),
+              steps: [{ name: 'Build', conclusion: 'success' }],
+            },
+            {
+              labels: ['xcode-27'],
+              status: 'completed',
+              conclusion: 'success',
+              created_at: iso(-20 * MIN),
+              started_at: iso(-19 * MIN),
+              completed_at: iso(-15 * MIN),
+              steps: [{ name: 'Build', conclusion: 'success' }],
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const selection = await selectMacosRunners({
+    repo: 'AmintaCCCP/GithubStarsManager',
+    token: 'test-token',
+    currentRunId: '999',
+    nowMs: NOW,
+    fetchImpl,
+  });
+
+  assert.equal(selection.ranked[0].pool, 'macos-26');
+  assert.equal(selection.ranked[1].pool, 'xcode-27');
+  assert.equal(selection.primary, 'macos-26');
+  assert.equal(getPoolArchitecture(selection.primary), 'arm64');
+  assert.equal(selection.fallback, 'macos-15-intel');
+  assert.equal(getPoolArchitecture(selection.fallback), 'x64');
+});
+
+test('selectMacosRunners deduplicates x64 top-2 (macos-15-intel + macos-26-intel) by picking arm64 fallback', async () => {
+  const fetchImpl = async (url) => {
+    if (url.includes('/actions/workflows/')) {
+      return {
+        ok: true,
+        json: async () => ({
+          workflow_runs: [{ id: 700, created_at: iso(-15 * MIN) }],
+        }),
+      };
+    }
+    if (url.includes('/actions/runs/700/jobs')) {
+      return {
+        ok: true,
+        json: async () => ({
+          jobs: [
+            {
+              labels: ['macos-15-intel'],
+              status: 'completed',
+              conclusion: 'success',
+              created_at: iso(-15 * MIN),
+              started_at: iso(-14 * MIN),
+              completed_at: iso(-10 * MIN),
+              steps: [{ name: 'Build', conclusion: 'success' }],
+            },
+            {
+              labels: ['macos-26-intel'],
+              status: 'completed',
+              conclusion: 'success',
+              created_at: iso(-20 * MIN),
+              started_at: iso(-19 * MIN),
+              completed_at: iso(-15 * MIN),
+              steps: [{ name: 'Build', conclusion: 'success' }],
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const selection = await selectMacosRunners({
+    repo: 'AmintaCCCP/GithubStarsManager',
+    token: 'test-token',
+    currentRunId: '999',
+    nowMs: NOW,
+    fetchImpl,
+  });
+
+  assert.equal(selection.ranked[0].pool, 'macos-15-intel');
+  assert.equal(selection.ranked[1].pool, 'macos-26-intel');
+  assert.equal(selection.primary, 'macos-15-intel');
+  assert.equal(getPoolArchitecture(selection.primary), 'x64');
+  assert.equal(selection.fallback, 'macos-15');
+  assert.equal(getPoolArchitecture(selection.fallback), 'arm64');
+});
+
+test('rankMacosPools applies bounded architecture-level congestion soft penalty on capacity cancellations', () => {
+  const jobs = [
+    {
+      labels: ['macos-15'],
+      status: 'completed',
+      conclusion: 'cancelled',
+      created_at: iso(-30 * MIN),
+      started_at: iso(-5 * MIN),
+      completed_at: iso(-5 * MIN),
+      steps: [],
+    },
+    {
+      labels: ['macos-26'],
+      status: 'completed',
+      conclusion: 'cancelled',
+      created_at: iso(-28 * MIN),
+      started_at: iso(-4 * MIN),
+      completed_at: iso(-4 * MIN),
+      steps: [],
+    },
+  ];
+
+  const ranked = rankMacosPools(jobs, { nowMs: NOW });
+  const x64Primary = ranked[0];
+  const xcode27 = ranked.find((r) => r.pool === 'xcode-27');
+  const macos15 = ranked.find((r) => r.pool === 'macos-15');
+
+  assert.equal(x64Primary.pool, 'macos-15-intel');
+  assert.equal(x64Primary.metrics.archCongestionPenalty, 0);
+  assert.equal(xcode27.metrics.archCongestionPenalty, 25, 'arch soft penalty should cap at 25');
+  assert.ok(xcode27.score < x64Primary.score, 'congested arm64 sibling should rank below x64');
+  assert.ok(
+    xcode27.score > macos15.score,
+    'sibling soft penalty should be smaller than direct cancel',
+  );
+});
+
+test('rankMacosPools penalizes zero-step pull/disconnect failures without penalizing normal build failures', () => {
+  const jobs = [
+    {
+      labels: ['macos-26-intel'],
+      status: 'completed',
+      conclusion: 'failure',
+      created_at: iso(-12 * MIN),
+      started_at: iso(-11 * MIN),
+      completed_at: iso(-10 * MIN),
+      steps: [],
+    },
+    {
+      labels: ['macos-15'],
+      status: 'completed',
+      conclusion: 'failure',
+      created_at: iso(-12 * MIN),
+      started_at: iso(-11 * MIN),
+      completed_at: iso(-10 * MIN),
+      steps: [{ name: 'Set up job', conclusion: 'failure' }],
+    },
+    {
+      labels: ['macos-15-intel'],
+      status: 'completed',
+      conclusion: 'failure',
+      created_at: iso(-12 * MIN),
+      started_at: iso(-11 * MIN),
+      completed_at: iso(-6 * MIN),
+      steps: [
+        { name: 'Checkout code', conclusion: 'success' },
+        { name: 'Build Electron app', conclusion: 'failure' },
+      ],
+    },
+  ];
+
+  const ranked = rankMacosPools(jobs, { nowMs: NOW });
+  const macos26Intel = ranked.find((r) => r.pool === 'macos-26-intel');
+  const macos15 = ranked.find((r) => r.pool === 'macos-15');
+  const macos15Intel = ranked.find((r) => r.pool === 'macos-15-intel');
+
+  assert.equal(macos26Intel.metrics.capacityFailureCount, 1);
+  assert.ok(macos26Intel.score <= -35, 'zero-step disconnect failure should receive infra penalty');
+  assert.equal(macos15.metrics.capacityFailureCount, 1);
+  assert.ok(
+    macos15.score <= -35,
+    'Set up job failure with no user steps should receive infra penalty',
+  );
+  assert.equal(macos15Intel.metrics.capacityFailureCount, 0);
+  assert.equal(
+    macos15Intel.score,
+    0,
+    'normal build failure after checkout should not penalize pool',
+  );
+});
+
+test('selectMacosRunners falls back to ranked[1] when all custom pools share one architecture', async () => {
+  const selection = await selectMacosRunners({
+    pools: ['macos-15', 'macos-26', 'xcode-27'],
+    repo: 'AmintaCCCP/GithubStarsManager',
+    token: 'test-token',
+    currentRunId: '999',
+    nowMs: NOW,
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ workflow_runs: [] }),
+    }),
+  });
+
+  assert.equal(selection.primary, 'macos-15');
+  assert.equal(selection.fallback, 'macos-26');
+  assert.equal(getPoolArchitecture(selection.primary), 'arm64');
+  assert.equal(getPoolArchitecture(selection.fallback), 'arm64');
 });

@@ -29,6 +29,16 @@ const DEFAULT_MACOS_POOLS = Object.freeze([
   'xcode-27',
 ]);
 
+// Explicit architecture mapping for standard GitHub-hosted macOS runner pools.
+// Custom pools infer `x64` when ending with `-intel` and `arm64` otherwise.
+const POOL_ARCHITECTURES = Object.freeze({
+  'macos-15': 'arm64',
+  'macos-15-intel': 'x64',
+  'macos-26': 'arm64',
+  'macos-26-intel': 'x64',
+  'xcode-27': 'arm64',
+});
+
 // `macos-latest` currently targets `macos-26` (arm64). Aliasing ensures recent
 // `macos-latest` capacity cancellations immediately penalize `macos-26`.
 const LABEL_ALIASES = Object.freeze({
@@ -42,6 +52,16 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 5000;
 
 const CAPACITY_WAIT_THRESHOLD_MS = 3 * 60 * 1000; // 3 minutes
 const HIGH_QUEUE_LATENCY_SEC = 180; // 3 minutes
+const ARCH_CONGESTION_FACTOR = 0.25;
+const MAX_ARCH_CONGESTION_PENALTY = 25;
+
+/** Resolve the CPU architecture (`arm64` or `x64`) for a macOS runner pool. */
+function getPoolArchitecture(pool) {
+  if (typeof pool !== 'string') return 'arm64';
+  const trimmed = pool.trim().toLowerCase();
+  if (POOL_ARCHITECTURES[trimmed]) return POOL_ARCHITECTURES[trimmed];
+  return trimmed.endsWith('-intel') ? 'x64' : 'arm64';
+}
 
 /** Normalize a GitHub Actions runner label into a canonical candidate pool. */
 function normalizePoolLabel(label, pools = DEFAULT_MACOS_POOLS) {
@@ -83,16 +103,23 @@ function parseTimestamp(value) {
   return Number.isFinite(ms) ? ms : null;
 }
 
-/** Return true if at least one step in the job actually executed and finished. */
+/** Return true if at least one user step in the job actually executed and finished. */
 function hasCompletedStep(job) {
   if (!Array.isArray(job.steps) || job.steps.length === 0) return false;
-  return job.steps.some(
-    (step) =>
-      step &&
-      typeof step.conclusion === 'string' &&
-      step.conclusion !== 'skipped' &&
-      step.conclusion !== 'cancelled',
-  );
+  return job.steps.some((step) => {
+    if (!step || typeof step.conclusion !== 'string') return false;
+    if (step.conclusion === 'skipped' || step.conclusion === 'cancelled') return false;
+    // A failure during `Set up job` or `Complete job` with no completed user
+    // steps indicates a runner pull/init/disconnect failure rather than a code error.
+    if (
+      step.conclusion === 'failure' &&
+      typeof step.name === 'string' &&
+      /^(set up job|complete job)$/i.test(step.name.trim())
+    ) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /** Compute recency weight in [0.25, 1.0] for an event timestamp. */
@@ -115,11 +142,18 @@ function rankMacosPools(jobs, options = {}) {
   const lookbackMs = Number.isFinite(options.lookbackMs) ? options.lookbackMs : DEFAULT_LOOKBACK_MS;
 
   const statsByPool = new Map();
+  const archCapacityEvents = new Map();
   for (const pool of pools) {
+    const arch = getPoolArchitecture(pool);
+    if (!archCapacityEvents.has(arch)) {
+      archCapacityEvents.set(arch, []);
+    }
     statsByPool.set(pool, {
       pool,
+      arch,
       queuedPenalty: 0,
       capacityPenalty: 0,
+      archCongestionPenalty: 0,
       latencyPenalty: 0,
       successBonus: 0,
       queuedCount: 0,
@@ -168,14 +202,25 @@ function rankMacosPools(jobs, options = {}) {
           const totalWaitMs =
             createdMs !== null && endMs !== null ? Math.max(0, endMs - createdMs) : null;
           const isCapacityCancel =
-            totalWaitMs === null ||
-            totalWaitMs >= CAPACITY_WAIT_THRESHOLD_MS ||
-            startedMs === null ||
-            (completedMs !== null && startedMs === completedMs);
+            job.conclusion === 'cancelled' &&
+            (totalWaitMs === null ||
+              totalWaitMs >= CAPACITY_WAIT_THRESHOLD_MS ||
+              startedMs === null ||
+              (completedMs !== null && startedMs === completedMs));
+          const isZeroStepFailure = job.conclusion === 'failure';
 
-          const rawPenalty = (isCapacityCancel ? 60 : 10) * weight;
+          const basePenalty = isCapacityCancel ? 60 : isZeroStepFailure ? 40 : 10;
+          const rawPenalty = basePenalty * weight;
           stats.capacityFailureCount += 1;
           stats.capacityEvents.push({ eventMs: eventMs || 0, penalty: rawPenalty });
+
+          if (isCapacityCancel) {
+            archCapacityEvents.get(stats.arch).push({
+              pool,
+              eventMs: eventMs || 0,
+              penalty: rawPenalty,
+            });
+          }
         }
         continue;
       }
@@ -213,17 +258,30 @@ function rankMacosPools(jobs, options = {}) {
     }
     stats.capacityPenalty = capacityPenalty;
 
+    // Apply a bounded architecture-level congestion soft penalty when sibling
+    // pools of the same architecture experienced recent capacity cancellations.
+    let rawArchPenalty = 0;
+    for (const ev of archCapacityEvents.get(stats.arch) || []) {
+      if (ev.pool === pool) continue;
+      const recovered = stats.latestHealthySuccessMs > ev.eventMs;
+      const effectivePenalty = recovered ? ev.penalty * 0.5 : ev.penalty;
+      rawArchPenalty += effectivePenalty * ARCH_CONGESTION_FACTOR;
+    }
+    stats.archCongestionPenalty = Math.min(MAX_ARCH_CONGESTION_PENALTY, rawArchPenalty);
+
     const score = Number(
       (
         stats.successBonus -
         stats.queuedPenalty -
         stats.capacityPenalty -
+        stats.archCongestionPenalty -
         stats.latencyPenalty
       ).toFixed(2),
     );
 
     return {
       pool,
+      arch: stats.arch,
       score,
       defaultIndex,
       metrics: {
@@ -232,6 +290,7 @@ function rankMacosPools(jobs, options = {}) {
         successCount: stats.successCount,
         queuedPenalty: Number(stats.queuedPenalty.toFixed(2)),
         capacityPenalty: Number(stats.capacityPenalty.toFixed(2)),
+        archCongestionPenalty: Number(stats.archCongestionPenalty.toFixed(2)),
         latencyPenalty: Number(stats.latencyPenalty.toFixed(2)),
         successBonus: Number(stats.successBonus.toFixed(2)),
       },
@@ -243,7 +302,7 @@ function rankMacosPools(jobs, options = {}) {
     return a.defaultIndex - b.defaultIndex;
   });
 
-  return ranked.map(({ pool, score, metrics }) => ({ pool, score, metrics }));
+  return ranked.map(({ pool, arch, score, metrics }) => ({ pool, arch, score, metrics }));
 }
 
 /** Perform a bounded-timeout GitHub REST API JSON request. */
@@ -362,9 +421,16 @@ async function selectMacosRunners(options = {}) {
     lookbackMs: options.lookbackMs,
   });
 
+  const primary = ranked[0].pool;
+  const primaryArch = getPoolArchitecture(primary);
+  const crossArchFallback = ranked
+    .slice(1)
+    .find((entry) => getPoolArchitecture(entry.pool) !== primaryArch);
+  const fallback = crossArchFallback ? crossArchFallback.pool : ranked[1].pool;
+
   return {
-    primary: ranked[0].pool,
-    fallback: ranked[1].pool,
+    primary,
+    fallback,
     ranked,
     degraded: telemetry.degraded,
     observedJobs: telemetry.jobs.length,
@@ -424,7 +490,9 @@ if (require.main === module) {
 
 module.exports = {
   DEFAULT_MACOS_POOLS,
+  POOL_ARCHITECTURES,
   LABEL_ALIASES,
+  getPoolArchitecture,
   normalizePoolLabel,
   resolvePoolForJob,
   rankMacosPools,
