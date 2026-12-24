@@ -388,7 +388,7 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
 
   return (
     <>
-      <SettingsSection title={t('themeSettingsCard.appearance')}>
+      <SettingsSection>
         <SettingsCard>
           <div className="px-3.5 py-3">
             <p id="theme-mode-label" className="text-label font-medium text-foreground">

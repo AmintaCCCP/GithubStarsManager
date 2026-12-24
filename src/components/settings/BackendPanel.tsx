@@ -119,7 +119,7 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
 
   return (
     <SettingsPageStack>
-      <SettingsSection title={t('backendPanel.backend-server')}>
+      <SettingsSection>
         <SettingsCard>
           <SettingsRow
             icon={<Server />}

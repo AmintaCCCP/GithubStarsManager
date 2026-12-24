@@ -287,3 +287,36 @@ describe('BulkActionToolbar inline unstar progress', () => {
     expect(screen.queryByRole('button', { name: 'Confirm unstar' })).not.toBeInTheDocument();
   });
 });
+
+describe('BulkActionToolbar desktop sidebar offset layout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.pluginActions = [];
+    mocks.useAppStore.mockImplementation((selector: (s: unknown) => unknown) =>
+      selector({ language: 'en', currentView: 'repositories' }),
+    );
+  });
+
+  it('uses scoped desktop left-offset class and left border without full-viewport left-0 or inline left style', () => {
+    const repo = makeRepo(1, { archived: false });
+    const { container } = renderToolbar({
+      selectedCount: 1,
+      repositories: [repo],
+      allSelectedArchived: false,
+      onSelectAll: vi.fn(),
+      onDeselectAll: vi.fn(),
+      onBulkAction: vi.fn().mockResolvedValue(undefined),
+      onClose: vi.fn(),
+    });
+
+    const toolbar = container.querySelector('[data-bulk-action-toolbar="true"]');
+    expect(toolbar).not.toBeNull();
+    expect(toolbar).toHaveClass('bulk-action-toolbar-dock', 'lg:border-s', 'lg:border-subtle');
+    expect(toolbar).not.toHaveClass('left-0');
+    expect(toolbar).not.toHaveClass('right-0');
+    expect((toolbar as HTMLElement).style.left).toBe('');
+
+    const innerContainer = toolbar?.firstElementChild;
+    expect(innerContainer).toHaveClass('w-full', 'lg:mx-0', 'lg:max-w-none');
+  });
+});

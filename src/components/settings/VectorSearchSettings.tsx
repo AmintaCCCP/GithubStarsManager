@@ -1013,55 +1013,50 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title={t('vectorSearchSettings.index-content')}>
+      <SettingsSection
+        title={t('vectorSearchSettings.index-content')}
+        titleId="embedding-index-content-label"
+      >
         <SettingsCard className="space-y-4 p-3.5">
-          <div className="space-y-2">
-            <h4
-              id="embedding-index-content-label"
-              className="block text-label font-medium text-foreground"
+          <div
+            role="group"
+            aria-labelledby="embedding-index-content-label"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          >
+            <button
+              type="button"
+              onClick={() => setFormIndexMode('description')}
+              aria-pressed={formIndexMode === 'description'}
+              className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
+                formIndexMode === 'description'
+                  ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
+                  : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
+              }`}
             >
-              {t('vectorSearchSettings.index-content')}
-            </h4>
-            <div
-              role="group"
-              aria-labelledby="embedding-index-content-label"
-              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+              <span className="block text-label font-medium text-foreground">
+                {t('vectorSearchSettings.description')}
+              </span>
+              <span className="mt-0.5 block text-label-sm text-secondary">
+                {t('vectorSearchSettings.fast-lower-precision')}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormIndexMode('readme')}
+              aria-pressed={formIndexMode === 'readme'}
+              className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
+                formIndexMode === 'readme'
+                  ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
+                  : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
+              }`}
             >
-              <button
-                type="button"
-                onClick={() => setFormIndexMode('description')}
-                aria-pressed={formIndexMode === 'description'}
-                className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
-                  formIndexMode === 'description'
-                    ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
-                    : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
-                }`}
-              >
-                <span className="block text-label font-medium text-foreground">
-                  {t('vectorSearchSettings.description')}
-                </span>
-                <span className="mt-0.5 block text-label-sm text-secondary">
-                  {t('vectorSearchSettings.fast-lower-precision')}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setFormIndexMode('readme')}
-                aria-pressed={formIndexMode === 'readme'}
-                className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
-                  formIndexMode === 'readme'
-                    ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
-                    : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
-                }`}
-              >
-                <span className="block text-label font-medium text-foreground">
-                  {t('vectorSearchSettings.readme-content')}
-                </span>
-                <span className="mt-0.5 block text-label-sm text-secondary">
-                  {t('vectorSearchSettings.high-precision-slower')}
-                </span>
-              </button>
-            </div>
+              <span className="block text-label font-medium text-foreground">
+                {t('vectorSearchSettings.readme-content')}
+              </span>
+              <span className="mt-0.5 block text-label-sm text-secondary">
+                {t('vectorSearchSettings.high-precision-slower')}
+              </span>
+            </button>
           </div>
 
           {formIndexMode === 'readme' && (

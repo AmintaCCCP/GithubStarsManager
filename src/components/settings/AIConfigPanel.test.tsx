@@ -60,7 +60,7 @@ vi.mock('../../features/settings/hooks/useAIConfigActions', () => ({
 const t = (key: string, params?: Record<string, unknown>) =>
   params && 'count' in params ? `${key}:${params.count}` : key;
 
-describe('AIConfigPanel checkbox controls', () => {
+describe('AIConfigPanel switch and disclosure controls', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dialogMocks.confirm.mockResolvedValue(false);
@@ -93,7 +93,7 @@ describe('AIConfigPanel checkbox controls', () => {
     const user = userEvent.setup();
     render(<AIConfigPanel t={t} />);
 
-    const chat = screen.getByRole('checkbox', { name: 'aIConfigPanel.enable-repository-chat' });
+    const chat = screen.getByRole('switch', { name: 'aIConfigPanel.enable-repository-chat' });
     expect(chat).toHaveAttribute('data-state', 'unchecked');
     await user.click(chat);
     await waitFor(() => {
@@ -101,7 +101,7 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(useAppStore.getState().repositoryChatSettings.enabled).toBe(true);
     });
 
-    const translation = screen.getByRole('checkbox', {
+    const translation = screen.getByRole('switch', {
       name: /aIConfigPanel.auto-translate-repo-descriptions/,
     });
     expect(translation).toHaveAttribute('data-state', 'unchecked');
@@ -110,6 +110,68 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(translation).toHaveAttribute('data-state', 'checked');
       expect(useAppStore.getState().autoTranslateRepoDescription).toBe(true);
     });
+  });
+
+  it('expands and collapses Repository Chat advanced settings via SettingsDisclosure and toggles advanced switches', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<AIConfigPanel t={t} />);
+
+    expect(container.querySelector('details')).toBeNull();
+
+    const trigger = screen.getByRole('button', { name: /aIConfigPanel\.advanced-settings/ });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByRole('switch', { name: /aIConfigPanel\.external-web-search-and-fetch/ }),
+    ).toBeNull();
+
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    const webTools = screen.getByRole('switch', {
+      name: /aIConfigPanel\.external-web-search-and-fetch/,
+    });
+    const agentLoop = screen.getByRole('switch', {
+      name: /aIConfigPanel\.tool-loop-mode-experimental/,
+    });
+    const fastPath = screen.getByRole('switch', {
+      name: /aIConfigPanel\.readme-fast-path/,
+    });
+
+    expect(webTools).toHaveAttribute('id', 'repository-chat-web-tools');
+    expect(agentLoop).toHaveAttribute('id', 'repository-chat-agent-loop');
+    expect(fastPath).toHaveAttribute('id', 'repository-chat-fast-path');
+
+    await user.click(webTools);
+    await user.click(screen.getByText('aIConfigPanel.tool-loop-mode-experimental'));
+    const initialFastPath = useAppStore.getState().repositoryChatSettings.fastPath;
+    await user.click(fastPath);
+
+    await waitFor(() => {
+      expect(useAppStore.getState().repositoryChatSettings.enableWebTools).toBe(true);
+      expect(useAppStore.getState().repositoryChatSettings.enableAgentToolLoop).toBe(true);
+      expect(useAppStore.getState().repositoryChatSettings.fastPath).toBe(!initialFastPath);
+    });
+
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByRole('switch', { name: /aIConfigPanel\.external-web-search-and-fetch/ }),
+    ).toBeNull();
+  });
+
+  it('keeps modal form submit options as checkboxes', async () => {
+    const user = userEvent.setup();
+    render(<AIConfigPanel t={t} />);
+
+    await user.click(screen.getByRole('button', { name: /aIConfigPanel.add-ai-config/ }));
+    expect(
+      screen.getByRole('checkbox', {
+        name: /aIConfigPanel\.supports-tool-calling-function-calling/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', { name: 'aIConfigPanel.use-custom-prompt' }),
+    ).toBeInTheDocument();
   });
 
   it('renders AI cache settings, toggles policies, updates retention, and clears caches with confirmation', async () => {
@@ -129,20 +191,20 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(screen.getByText('aIConfigPanel.cached-items-count:3')).toBeInTheDocument();
     });
 
-    const releaseCheckbox = screen.getByRole('checkbox', {
+    const releaseSwitch = screen.getByRole('switch', {
       name: 'aIConfigPanel.release-summary-cache',
     });
-    expect(releaseCheckbox).toHaveAttribute('data-state', 'checked');
-    await user.click(releaseCheckbox);
+    expect(releaseSwitch).toHaveAttribute('data-state', 'checked');
+    await user.click(releaseSwitch);
     await waitFor(() => {
       expect(useAppStore.getState().aiCacheSettings.releaseSummary.enabled).toBe(false);
     });
 
-    const discoveryCheckbox = screen.getByRole('checkbox', {
+    const discoverySwitch = screen.getByRole('switch', {
       name: 'aIConfigPanel.discovery-analysis-cache',
     });
-    expect(discoveryCheckbox).toHaveAttribute('data-state', 'checked');
-    await user.click(discoveryCheckbox);
+    expect(discoverySwitch).toHaveAttribute('data-state', 'checked');
+    await user.click(discoverySwitch);
     await waitFor(() => {
       expect(useAppStore.getState().aiCacheSettings.discoveryAnalysis.enabled).toBe(false);
     });

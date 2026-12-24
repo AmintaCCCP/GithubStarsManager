@@ -67,4 +67,11 @@ describe('MenuManagementPanel', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /仓库/ })).not.toBeInTheDocument();
   });
+
+  it('omits the duplicate Menu Management section heading because the active sub-tab already shows it', () => {
+    render(<MenuManagementPanel t={t} />);
+    expect(
+      screen.queryByRole('heading', { name: t('menuManagementPanel.menu-management') }),
+    ).not.toBeInTheDocument();
+  });
 });

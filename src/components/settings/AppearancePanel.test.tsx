@@ -137,4 +137,13 @@ describe('GeneralPanel desktop section', () => {
     expect(screen.getByLabelText('关闭时最小化到托盘')).toBeTruthy();
     expect(screen.getByLabelText('最小化时隐藏到托盘')).toBeTruthy();
   });
+
+  it('renders Contact Information once in the card row without a duplicate section heading', () => {
+    mocks.isSupported.mockReturnValue(false);
+    render(<GeneralPanel t={t} />);
+    expect(
+      screen.queryByRole('heading', { name: t('generalPanel.contact-information') }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText(t('generalPanel.contact-information'))).toHaveLength(1);
+  });
 });
