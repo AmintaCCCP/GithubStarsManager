@@ -707,9 +707,11 @@ describe('MCP provider SQLite query pushdown', () => {
       resetQueries();
 
       const stats = provider.getStats();
-      expect(queries).toHaveLength(1);
-      expect(queries[0]).not.toContain('SELECT *');
-      expect(stats).toEqual({
+      expect(queries).toHaveLength(2);
+      expect(queries[0]).toMatch(/SELECT revision FROM sync_revisions WHERE slice = \?/i);
+      expect(queries[1]).toMatch(/FROM repositories/i);
+      expect(queries[1]).not.toContain('SELECT *');
+      const expectedStats = {
         totalRepositories: 3,
         analyzed: 1,
         analysisFailed: 1,
@@ -722,9 +724,149 @@ describe('MCP provider SQLite query pushdown', () => {
           { tag: 'fast', count: 1 },
           { tag: 'favorite', count: 1 },
         ],
-      });
+      };
+      expect(stats).toEqual(expectedStats);
+
+      // Warm call: hits revision-keyed cache with only the O(1) sync_revisions lookup
+      resetQueries();
+      const warmStats = provider.getStats();
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toMatch(/SELECT revision FROM sync_revisions WHERE slice = \?/i);
+      expect(warmStats).toEqual(expectedStats);
     } finally {
       db.close();
+    }
+  });
+
+  it('invalidates getStats cache on INSERT, UPDATE, and DELETE, isolates separate DB instances, clones defensively, and falls back without sync_revisions', () => {
+    const first = createTrackedSqliteDb();
+    const second = createTrackedSqliteDb();
+    try {
+      insertRepo(first.db, {
+        id: 1,
+        name: 'alpha',
+        full_name: 'acme/alpha',
+        language: 'Rust',
+        license: 'MIT',
+        ai_tags: JSON.stringify(['cli']),
+        custom_tags: JSON.stringify(['core']),
+      });
+      insertRepo(second.db, {
+        id: 1,
+        name: 'beta',
+        full_name: 'acme/beta',
+        language: 'Go',
+        license: 'Apache-2.0',
+        ai_tags: JSON.stringify(['net']),
+        custom_tags: JSON.stringify([]),
+      });
+
+      // Cold call on first DB -> 2 queries
+      getDbMock.mockReturnValue(first.trackedDb);
+      first.resetQueries();
+      const coldFirst = provider.getStats();
+      expect(first.queries).toHaveLength(2);
+      expect(coldFirst.totalRepositories).toBe(1);
+      expect(coldFirst.byLanguage).toEqual({ Rust: 1 });
+
+      // Mutating returned object from cold call must not pollute cached state
+      coldFirst.totalRepositories = 999;
+      coldFirst.byLanguage.Rust = 999;
+      coldFirst.byLicense.MIT = 999;
+      coldFirst.topTags[0].count = 999;
+      coldFirst.topTags.push({ tag: 'injected', count: 42 });
+
+      // Warm call on first DB -> 1 query, uncorrupted values
+      first.resetQueries();
+      const warmFirst = provider.getStats();
+      expect(first.queries).toHaveLength(1);
+      expect(warmFirst.totalRepositories).toBe(1);
+      expect(warmFirst.byLanguage).toEqual({ Rust: 1 });
+      expect(warmFirst.byLicense).toEqual({ MIT: 1 });
+      expect(warmFirst.topTags).toEqual([
+        { tag: 'cli', count: 1 },
+        { tag: 'core', count: 1 },
+      ]);
+
+      // Mutating warm return must also not pollute cache
+      warmFirst.byLanguage.Injected = 1;
+      warmFirst.topTags[0].tag = 'mutated';
+      first.resetQueries();
+      const warmFirstAgain = provider.getStats();
+      expect(first.queries).toHaveLength(1);
+      expect(warmFirstAgain.byLanguage).toEqual({ Rust: 1 });
+      expect(warmFirstAgain.topTags[0].tag).toBe('cli');
+
+      // Multi-profile isolation: second DB instance has independent cache
+      getDbMock.mockReturnValue(second.trackedDb);
+      second.resetQueries();
+      const coldSecond = provider.getStats();
+      expect(second.queries).toHaveLength(2);
+      expect(coldSecond.byLanguage).toEqual({ Go: 1 });
+      expect(coldSecond.byLicense).toEqual({ 'Apache-2.0': 1 });
+
+      second.resetQueries();
+      expect(provider.getStats().byLanguage).toEqual({ Go: 1 });
+      expect(second.queries).toHaveLength(1);
+
+      // Switching back to first DB still hits first DB cache
+      getDbMock.mockReturnValue(first.trackedDb);
+      first.resetQueries();
+      expect(provider.getStats().byLanguage).toEqual({ Rust: 1 });
+      expect(first.queries).toHaveLength(1);
+
+      // Invalidation on INSERT
+      insertRepo(first.db, {
+        id: 2,
+        name: 'gamma',
+        full_name: 'acme/gamma',
+        language: 'TypeScript',
+        license: 'MIT',
+        ai_tags: JSON.stringify(['cli']),
+        custom_tags: JSON.stringify([]),
+      });
+      first.resetQueries();
+      const afterInsert = provider.getStats();
+      expect(first.queries).toHaveLength(2);
+      expect(afterInsert.totalRepositories).toBe(2);
+      expect(afterInsert.byLanguage).toEqual({ Rust: 1, TypeScript: 1 });
+
+      // Invalidation on UPDATE
+      first.db.prepare('UPDATE repositories SET language = ? WHERE id = ?').run('Python', 2);
+      first.resetQueries();
+      const afterUpdate = provider.getStats();
+      expect(first.queries).toHaveLength(2);
+      expect(afterUpdate.byLanguage).toEqual({ Rust: 1, Python: 1 });
+
+      // Invalidation on DELETE
+      first.db.prepare('DELETE FROM repositories WHERE id = ?').run(2);
+      first.resetQueries();
+      const afterDelete = provider.getStats();
+      expect(first.queries).toHaveLength(2);
+      expect(afterDelete.totalRepositories).toBe(1);
+      expect(afterDelete.byLanguage).toEqual({ Rust: 1 });
+
+      // Graceful fallback when sync_revisions table is absent (legacy DB / mock DB)
+      first.db.exec('DROP TABLE sync_revisions');
+      first.resetQueries();
+      const noRevFirst = provider.getStats();
+      expect(noRevFirst.totalRepositories).toBe(1);
+      expect(first.queries.filter((sql) => sql.includes('FROM repositories'))).toHaveLength(1);
+
+      // Repeated call without sync_revisions skips cache and recomputes
+      first.resetQueries();
+      const noRevSecond = provider.getStats();
+      expect(noRevSecond.totalRepositories).toBe(1);
+      expect(first.queries.filter((sql) => sql.includes('FROM repositories'))).toHaveLength(1);
+
+      // Mock DB without sync_revisions handler also computes directly without caching null === null
+      configureDb({ repos: [repoRow({ id: 10, language: 'Zig' })] });
+      expect(provider.getStats().byLanguage).toEqual({ Zig: 1 });
+      configureDb({ repos: [repoRow({ id: 11, language: 'Elixir' })] });
+      expect(provider.getStats().byLanguage).toEqual({ Elixir: 1 });
+    } finally {
+      first.db.close();
+      second.db.close();
     }
   });
 
@@ -1018,9 +1160,11 @@ describe('MCP provider SQLite query pushdown', () => {
       expect(structured.count).toBeLessThanOrEqual(3);
       expect(structured.total).toBeGreaterThan(structured.count);
 
-      // 3) Pushed-down filters (SQL-safe query, licenses, health) use the 2-query SQL fast path with bounded rows read
+      // 3) Pushed-down filters (SQL-safe query, tags, platforms, licenses, health) use the 2-query SQL fast path with bounded rows read
       const pushedFastPathCases = [
         { query: 'repo-1', limit: 5 },
+        { tags: ['vector'], limit: 5 },
+        { platforms: ['macos'], limit: 5 },
         { licenses: ['MIT'], limit: 5 },
         { healthArchived: false, limit: 5 },
         { healthArchived: true, limit: 5 },
@@ -1047,12 +1191,8 @@ describe('MCP provider SQLite query pushdown', () => {
         expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
       }
 
-      // 4) Non-SQL filters (tags, platforms, non-ASCII cased query) fall back to single-query + in-memory searchRepositories
-      const fallbackCases = [
-        { tags: ['vector'], limit: 5 },
-        { platforms: ['macos'], limit: 5 },
-        { query: 'Café', limit: 5 },
-      ];
+      // 4) Non-SQL filters (non-ASCII cased query) fall back to single-query + in-memory searchRepositories
+      const fallbackCases = [{ query: 'Café', limit: 5 }];
       for (const filters of fallbackCases) {
         resetQueries();
         const result = provider.searchRepos(filters);
@@ -1388,6 +1528,150 @@ describe('MCP provider SQLite query pushdown', () => {
         expect(result.items.map((r) => r.id)).toEqual(expectedIds);
         expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
       }
+    } finally {
+      db.close();
+    }
+  });
+
+  it('pushes tags and platforms with byte-for-byte parity across JSON columns, escapes, case sensitivity, malformed/non-string JSON, empty strings, and oversized filter fallback', () => {
+    const { db, trackedDb, queries, getRowsRead, resetQueries } = createTrackedSqliteDb();
+    try {
+      insertRepo(db, {
+        id: 1,
+        name: 'from-ai-tags',
+        full_name: 'acme/from-ai-tags',
+        stargazers_count: 300,
+        ai_tags: JSON.stringify(['vector', 'CaseSensitive']),
+        topics: JSON.stringify([]),
+        custom_tags: JSON.stringify([]),
+        ai_platforms: JSON.stringify(['macos', 'linux']),
+      });
+      insertRepo(db, {
+        id: 2,
+        name: 'from-topics',
+        full_name: 'acme/from-topics',
+        stargazers_count: 250,
+        ai_tags: JSON.stringify([]),
+        topics: JSON.stringify(['sqlite', '中文标签']),
+        custom_tags: JSON.stringify([]),
+        ai_platforms: JSON.stringify(['windows']),
+      });
+      insertRepo(db, {
+        id: 3,
+        name: 'from-custom-tags',
+        full_name: 'acme/from-custom-tags',
+        stargazers_count: 200,
+        ai_tags: JSON.stringify([]),
+        topics: JSON.stringify([]),
+        custom_tags: JSON.stringify(['favorite', '']),
+        ai_platforms: JSON.stringify(['docker', '']),
+      });
+      insertRepo(db, {
+        id: 4,
+        name: 'json-escapes',
+        full_name: 'acme/json-escapes',
+        stargazers_count: 150,
+        // Raw JSON with Unicode escape (\u0076 = 'v') and literal backslash
+        ai_tags: '["\\u0076ector-escaped", "path\\\\slash"]',
+        topics: JSON.stringify([]),
+        custom_tags: JSON.stringify([]),
+        // Raw JSON with Unicode escape (\u006d = 'm') -> decodes to "macos"
+        ai_platforms: '["\\u006dacos"]',
+      });
+      insertRepo(db, {
+        id: 5,
+        name: 'malformed-and-non-string',
+        full_name: 'acme/malformed-and-non-string',
+        stargazers_count: 100,
+        ai_tags: '[123, true, false, null, {"nested": "vector"}]',
+        topics: '{invalid-json',
+        custom_tags: '{"not":"an-array"}',
+        ai_platforms: '"macos"',
+      });
+      insertRepo(db, {
+        id: 6,
+        name: 'null-and-empty-json',
+        full_name: 'acme/null-and-empty-json',
+        stargazers_count: 50,
+        ai_tags: null,
+        topics: '',
+        custom_tags: '42',
+        ai_platforms: null,
+      });
+      getDbMock.mockReturnValue(trackedDb);
+      const allRepos = provider.loadAllRepositories();
+
+      const fastPathCases = [
+        // Single tag across ai_tags, topics, custom_tags
+        { tags: ['vector'] },
+        { tags: ['sqlite'] },
+        { tags: ['favorite'] },
+        { tags: ['中文标签'] },
+        // Multi-tag OR + duplicates
+        { tags: ['vector', 'sqlite', 'favorite', 'vector'] },
+        // Case sensitivity (must NOT match 'CaseSensitive' for 'casesensitive')
+        { tags: ['CaseSensitive'] },
+        { tags: ['casesensitive'] },
+        { tags: ['VECTOR'] },
+        // Platforms single & multi OR + case sensitivity
+        { platforms: ['macos'] },
+        { platforms: ['windows', 'docker'] },
+        { platforms: ['MacOS'] },
+        // Backslash and Unicode escape decoding via json_each + INSTR '\' prefilter
+        { tags: ['vector-escaped'] },
+        { tags: ['path\\slash'] },
+        // Non-string JSON elements must NOT match stringified values
+        { tags: ['123'] },
+        { tags: ['true'] },
+        { tags: ['null'] },
+        // Empty string element in filter
+        { tags: [''] },
+        { platforms: [''] },
+        // Combined tags + platforms + sortBy
+        {
+          tags: ['vector', 'vector-escaped'],
+          platforms: ['macos'],
+          sortBy: 'name' as const,
+          sortOrder: 'asc' as const,
+        },
+      ];
+
+      for (const filters of fastPathCases) {
+        resetQueries();
+        const pushed = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
+        expect(queries).toHaveLength(2);
+        expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
+        expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+        expect(getRowsRead()).toBeLessThanOrEqual(10);
+
+        const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 10,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
+      }
+
+      // Specific assertions confirming Unicode-escaped platform & non-string rejection
+      expect(
+        provider.searchRepos({ platforms: ['macos'], limit: 10 }).items.map((r) => r.id),
+      ).toEqual([1, 4]);
+      expect(provider.searchRepos({ tags: ['123'], limit: 10 }).total).toBe(0);
+      expect(provider.searchRepos({ tags: [''], limit: 10 }).items.map((r) => r.id)).toEqual([3]);
+      expect(provider.searchRepos({ platforms: [''], limit: 10 }).items.map((r) => r.id)).toEqual([
+        3,
+      ]);
+
+      // Oversized tag list exceeds SQLITE_IN_CHUNK_SIZE param budget -> safely falls back to memory
+      const hugeTags = ['vector', ...Array.from({ length: 120 }, (_, i) => `unused-tag-${i}`)];
+      resetQueries();
+      const hugeResult = provider.searchRepos({ tags: hugeTags, limit: 10, offset: 0 });
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).not.toMatch(/OFFSET/i);
+      expect(hugeResult.items.map((r) => r.id)).toEqual([1]);
     } finally {
       db.close();
     }
