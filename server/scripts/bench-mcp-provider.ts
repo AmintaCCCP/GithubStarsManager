@@ -139,7 +139,15 @@ function seedDatabase(rowCount: number): Database.Database {
           TAG_POOL[i % TAG_POOL.length],
           TAG_POOL[(i + 1) % TAG_POOL.length],
         ]),
-        ai_platforms: JSON.stringify(['macos', 'linux']),
+        ai_platforms: JSON.stringify(
+          i % 4 === 0
+            ? ['macos', 'linux']
+            : i % 4 === 1
+              ? ['linux', 'docker']
+              : i % 4 === 2
+                ? ['windows', 'linux']
+                : ['web'],
+        ),
         analyzed_at: analyzed ? '2026-02-15T00:00:00.000Z' : null,
         analysis_failed: failed,
         custom_description: null,
@@ -261,6 +269,24 @@ function runSuite(rowCount: number) {
     limit: 20,
     offset: 0,
   };
+  const tagsFilters: McpSearchFilters = {
+    tags: ['vector', 'sqlite'],
+    limit: 20,
+    offset: 0,
+  };
+  const platformsFilters: McpSearchFilters = {
+    platforms: ['macos'],
+    limit: 20,
+    offset: 0,
+  };
+  const tagsPlatformsSortFilters: McpSearchFilters = {
+    tags: ['vector', 'mcp'],
+    platforms: ['macos', 'docker'],
+    sortBy: 'updated',
+    sortOrder: 'desc',
+    limit: 20,
+    offset: 0,
+  };
 
   try {
     if (rowCount === 5_000) {
@@ -280,11 +306,17 @@ function runSuite(rowCount: number) {
       const keywordCheck = searchRepos(keywordSearchFilters);
       const licenseHealthCheck = searchRepos(licenseHealthFilters);
       const combinedCheck = searchRepos(combinedQueryLicenseHealthFilters);
+      const tagsCheck = searchRepos(tagsFilters);
+      const platformsCheck = searchRepos(platformsFilters);
+      const tagsPlatformsSortCheck = searchRepos(tagsPlatformsSortFilters);
       if (
         structuredCheck.total === 0 ||
         keywordCheck.total === 0 ||
         licenseHealthCheck.total === 0 ||
-        combinedCheck.total === 0
+        combinedCheck.total === 0 ||
+        tagsCheck.total === 0 ||
+        platformsCheck.total === 0 ||
+        tagsPlatformsSortCheck.total === 0
       ) {
         throw new Error('Search benchmark matched 0 rows; check seed/filter alignment');
       }
@@ -360,6 +392,21 @@ function runSuite(rowCount: number) {
             iterations,
           ),
           postFix: measure(() => searchRepos(combinedQueryLicenseHealthFilters), iterations),
+        },
+        {
+          op: `searchRepos() tags (${tagsCheck.total})`,
+          baseline: measure(() => baselineSearchRepos(tagsFilters), iterations),
+          postFix: measure(() => searchRepos(tagsFilters), iterations),
+        },
+        {
+          op: `searchRepos() platforms (${platformsCheck.total})`,
+          baseline: measure(() => baselineSearchRepos(platformsFilters), iterations),
+          postFix: measure(() => searchRepos(platformsFilters), iterations),
+        },
+        {
+          op: `searchRepos() tags+plat+sort (${tagsPlatformsSortCheck.total})`,
+          baseline: measure(() => baselineSearchRepos(tagsPlatformsSortFilters), iterations),
+          postFix: measure(() => searchRepos(tagsPlatformsSortFilters), iterations),
         },
       ];
 

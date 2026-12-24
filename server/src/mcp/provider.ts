@@ -1,9 +1,11 @@
+import type Database from 'better-sqlite3';
 import { getDb } from '../db/connection.js';
 import { parseJsonColumn } from '../db/jsonColumn.js';
 import { decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../services/logger.js';
 import { redactUrl, sanitizeError } from '../services/logSanitizer.js';
+import { getSliceRevision } from '../services/syncRevisions.js';
 import {
   type McpRepository,
   type McpSearchFilters,
@@ -299,6 +301,31 @@ const SEARCHABLE_TEXT_COLUMNS = [
 ] as const;
 
 const SEARCHABLE_JSON_ARRAY_COLUMNS = ['topics', 'ai_tags', 'ai_platforms', 'custom_tags'] as const;
+const TAG_JSON_ARRAY_COLUMNS = ['ai_tags', 'topics', 'custom_tags'] as const;
+
+function dedupeStrings(values?: string[]): string[] {
+  if (!values?.length) return [];
+  return Array.from(new Set(values));
+}
+
+/**
+ * Builds a case-sensitive exact string membership predicate for a JSON array
+ * TEXT column, matching JS `Array.prototype.includes()` semantics:
+ * - Pre-filters with `INSTR` (including `\` for JSON escape safety) so SQLite
+ *   skips `json_each` on the vast majority of non-matching rows.
+ * - Guards with `json_valid` + `json_type = 'array'` + `type = 'text'` so
+ *   malformed JSON, non-arrays, and non-string elements safely return false.
+ */
+function buildJsonArrayExactMatchSql(col: string, values: string[], params: unknown[]): string {
+  const prefilterClauses = values.map(() => `INSTR(COALESCE(${col}, ''), ?) > 0`);
+  prefilterClauses.push(`INSTR(COALESCE(${col}, ''), '\\') > 0`);
+  params.push(...values);
+
+  const placeholders = values.map(() => '?').join(', ');
+  params.push(...values);
+
+  return `((${prefilterClauses.join(' OR ')}) AND CASE WHEN json_valid(${col}) THEN (json_type(${col}) = 'array' AND EXISTS (SELECT 1 FROM json_each(${col}) WHERE type = 'text' AND value IN (${placeholders}))) ELSE 0 END)`;
+}
 
 /**
  * SQLite's LOWER() only folds ASCII letters (A-Z). A token is SQL-safe iff it
@@ -352,9 +379,11 @@ function sqlLowerForToken(expr: string, token: string): string {
 function buildSearchReposWhereClause(filters: McpSearchFilters): {
   whereSql: string;
   params: unknown[];
+  allFiltersPushed: boolean;
 } {
   const clauses: string[] = [];
   const params: unknown[] = [];
+  let allFiltersPushed = true;
 
   if (filters.category && filters.category !== 'all') {
     clauses.push('custom_category = ?');
@@ -440,6 +469,27 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
     );
     params.push(NO_LICENSE_SENTINEL);
   }
+  const uniqueTags = dedupeStrings(filters.tags);
+  if (uniqueTags.length > 0) {
+    const neededParams = uniqueTags.length * TAG_JSON_ARRAY_COLUMNS.length * 2;
+    if (params.length + neededParams <= SQLITE_IN_CHUNK_SIZE) {
+      const tagColClauses = TAG_JSON_ARRAY_COLUMNS.map((col) =>
+        buildJsonArrayExactMatchSql(col, uniqueTags, params),
+      );
+      clauses.push(`(${tagColClauses.join(' OR ')})`);
+    } else {
+      allFiltersPushed = false;
+    }
+  }
+  const uniquePlatforms = dedupeStrings(filters.platforms);
+  if (uniquePlatforms.length > 0) {
+    const neededParams = uniquePlatforms.length * 2;
+    if (params.length + neededParams <= SQLITE_IN_CHUNK_SIZE) {
+      clauses.push(buildJsonArrayExactMatchSql('ai_platforms', uniquePlatforms, params));
+    } else {
+      allFiltersPushed = false;
+    }
+  }
   const { rawTokens, lowerTokens } = parseQueryTokens(filters.query);
   for (let i = 0; i < lowerTokens.length; i += 1) {
     const token = lowerTokens[i];
@@ -479,12 +529,17 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
   return {
     whereSql: clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '',
     params,
+    allFiltersPushed,
   };
 }
 
-function canUseSqlPaginationFastPath(filters: McpSearchFilters): boolean {
-  if (filters.tags?.length) return false;
-  if (filters.platforms?.length) return false;
+function canUseSqlPaginationFastPath(
+  filters: McpSearchFilters,
+  allFiltersPushed: boolean,
+  paramCount: number,
+): boolean {
+  if (!allFiltersPushed) return false;
+  if (paramCount > SQLITE_IN_CHUNK_SIZE) return false;
   if (!parseQueryTokens(filters.query).allSqlSafe) return false;
   return true;
 }
@@ -523,7 +578,7 @@ function buildSearchReposOrderByClause(filters: McpSearchFilters): string {
 
 export function searchRepos(filters: McpSearchFilters) {
   const db = getDb();
-  const { whereSql, params } = buildSearchReposWhereClause(filters);
+  const { whereSql, params, allFiltersPushed } = buildSearchReposWhereClause(filters);
   const rawLimit = filters.limit ?? 20;
   const rawOffset = filters.offset ?? 0;
   // SQLite rejects non-integer LIMIT/OFFSET bindings; truncate once so the SQL
@@ -532,7 +587,7 @@ export function searchRepos(filters: McpSearchFilters) {
   const offset = Math.max(0, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0);
   const pagedFilters = { ...filters, limit, offset };
 
-  if (canUseSqlPaginationFastPath(filters)) {
+  if (canUseSqlPaginationFastPath(filters, allFiltersPushed, params.length)) {
     const countRow = db
       .prepare(`SELECT COUNT(*) AS total FROM repositories${whereSql}`)
       .get(...params) as { total?: unknown } | undefined;
@@ -565,8 +620,47 @@ export function searchRepos(filters: McpSearchFilters) {
   };
 }
 
-export function getStats() {
+export interface McpStatsResult {
+  totalRepositories: number;
+  analyzed: number;
+  analysisFailed: number;
+  unanalyzed: number;
+  subscribedToReleases: number;
+  byLanguage: Record<string, number>;
+  byLicense: Record<string, number>;
+  topTags: Array<{ tag: string; count: number }>;
+}
+
+interface CachedStatsEntry {
+  revision: number;
+  stats: McpStatsResult;
+}
+
+const statsCache = new WeakMap<Database.Database, CachedStatsEntry>();
+
+function cloneStatsResult(stats: McpStatsResult): McpStatsResult {
+  return {
+    totalRepositories: stats.totalRepositories,
+    analyzed: stats.analyzed,
+    analysisFailed: stats.analysisFailed,
+    unanalyzed: stats.unanalyzed,
+    subscribedToReleases: stats.subscribedToReleases,
+    byLanguage: { ...stats.byLanguage },
+    byLicense: { ...stats.byLicense },
+    topTags: stats.topTags.map((entry) => ({ tag: entry.tag, count: entry.count })),
+  };
+}
+
+export function getStats(): McpStatsResult {
   const db = getDb();
+  const revision = getSliceRevision(db, 'repos');
+  if (revision !== null) {
+    const cached = statsCache.get(db);
+    if (cached && cached.revision === revision) {
+      return cloneStatsResult(cached.stats);
+    }
+  }
+
   const rows = db
     .prepare(
       `SELECT language, license, analyzed_at, analysis_failed, subscribed_to_releases, ai_tags, custom_tags
@@ -604,7 +698,7 @@ export function getStats() {
     .slice(0, 20)
     .map(([tag, count]) => ({ tag, count }));
 
-  return {
+  const stats: McpStatsResult = {
     totalRepositories: rows.length,
     analyzed,
     analysisFailed: failed,
@@ -614,6 +708,11 @@ export function getStats() {
     byLicense,
     topTags,
   };
+
+  if (revision !== null) {
+    statsCache.set(db, { revision, stats });
+  }
+  return cloneStatsResult(stats);
 }
 
 export interface VectorAvailability {
