@@ -384,9 +384,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                     ) : (
                       <Folder className="size-3.5" />
                     )}
-                    <span className="text-label-sm font-medium">
-                      {isAssetsExpanded ? t('releaseCard.hide') : t('releaseCard.assets')}
-                    </span>
+                    <span className="text-label-sm font-medium">{t('releaseCard.assets')}</span>
                     {isAssetsExpanded ? (
                       <ChevronUp className="size-3" />
                     ) : (
@@ -416,9 +414,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                     aria-expanded={isReleaseNotesExpanded}
                   >
                     <BookOpen className="size-3.5" />
-                    <span className="text-label-sm font-medium">
-                      {isReleaseNotesExpanded ? t('releaseCard.hide') : t('releaseCard.notes')}
-                    </span>
+                    <span className="text-label-sm font-medium">{t('releaseCard.notes')}</span>
                     {isReleaseNotesExpanded ? (
                       <ChevronUp className="size-3" />
                     ) : (

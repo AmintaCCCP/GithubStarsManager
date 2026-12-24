@@ -30,6 +30,7 @@ import {
   LayoutGrid,
   ChevronDown,
   CircleCheckBig,
+  Check,
   Inbox,
   Mail,
   BadgeCheck,
@@ -810,6 +811,21 @@ export const ReleaseTimeline: React.FC = () => {
     return subscribedReleases.filter((r) => !readReleases.has(r.id)).length;
   }, [subscribedReleases, readReleases]);
 
+  const hasMarkReadScopeFilter = Boolean(
+    releaseSourceRepoFilter ||
+    searchQuery.trim() ||
+    effectiveFilterIds.length > 0 ||
+    releaseLatestMode === 'latest',
+  );
+
+  const filteredUnreadReleaseIds = useMemo(() => {
+    return latestModeReleases
+      .filter(({ release }) => !readReleases.has(release.id))
+      .map(({ release }) => release.id);
+  }, [latestModeReleases, readReleases]);
+
+  const filteredUnreadCount = filteredUnreadReleaseIds.length;
+
   // 按仓库分组的 Release 数据（仅仓库视图需要）
   const repositoryGroups = useMemo(() => {
     if (viewMode === 'timeline') return [];
@@ -930,6 +946,16 @@ export const ReleaseTimeline: React.FC = () => {
 
   const handleClearFilters = () => {
     clearReleaseSelectedFilters();
+    setCurrentPage(1);
+  };
+
+  const handleClearSearchOrRepoFilter = () => {
+    if (releaseSourceRepoFilter) {
+      setReleaseSourceRepoFilter(null);
+    }
+    if (searchQuery.trim()) {
+      setReleaseSearchQuery('');
+    }
     setCurrentPage(1);
   };
 
@@ -1877,21 +1903,113 @@ export const ReleaseTimeline: React.FC = () => {
                       </Select>
                     </div>
 
-                    {/* Mark All Read button */}
-                    <Button
-                      variant="outline"
-                      onClick={handleMarkAllRead}
-                      disabled={isMarkingAllRead || unreadCount === 0}
-                      className="shrink-0 gap-1.5"
-                      title={t('releaseTimeline.mark-all-as-read')}
-                    >
-                      {isMarkingAllRead ? (
-                        <RefreshCw className="size-3.5 animate-spin" />
-                      ) : (
-                        <CircleCheckBig className="size-3.5" />
-                      )}
-                      <span>{t('releaseTimeline.mark-all-read')}</span>
-                    </Button>
+                    {/* Mark All Read button (filter-aware split button on desktop) */}
+                    {hasMarkReadScopeFilter ? (
+                      <div className="inline-flex shrink-0 items-center">
+                        <Button
+                          variant="outline"
+                          onClick={() =>
+                            void handleMarkAllRead({
+                              scope: 'filtered',
+                              releaseIds: filteredUnreadReleaseIds,
+                            })
+                          }
+                          disabled={isMarkingAllRead || filteredUnreadCount === 0}
+                          className="shrink-0 gap-1.5 rounded-r-none border-r-0 tabular-nums"
+                          title={t('releaseTimeline.mark-filtered-read', {
+                            count: filteredUnreadCount,
+                          })}
+                        >
+                          {isMarkingAllRead ? (
+                            <RefreshCw className="size-3.5 animate-spin" />
+                          ) : (
+                            <CircleCheckBig className="size-3.5" />
+                          )}
+                          <span>
+                            {t('releaseTimeline.mark-filtered-read', {
+                              count: filteredUnreadCount,
+                            })}
+                          </span>
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="outline"
+                              disabled={
+                                isMarkingAllRead || (filteredUnreadCount === 0 && unreadCount === 0)
+                              }
+                              className="shrink-0 rounded-l-none px-2"
+                              aria-label={t('releaseTimeline.mark-read-scope-menu')}
+                              title={t('releaseTimeline.mark-read-scope-menu')}
+                            >
+                              <ChevronDown className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-80">
+                            <DropdownMenuItem
+                              disabled={isMarkingAllRead || filteredUnreadCount === 0}
+                              onSelect={() => {
+                                void handleMarkAllRead({
+                                  scope: 'filtered',
+                                  releaseIds: filteredUnreadReleaseIds,
+                                });
+                              }}
+                              className="flex items-start justify-between gap-2 py-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-label font-medium text-foreground tabular-nums">
+                                  {t('releaseTimeline.mark-filtered-read', {
+                                    count: filteredUnreadCount,
+                                  })}
+                                </div>
+                                <div className="text-label-sm text-tertiary">
+                                  {t('releaseTimeline.mark-filtered-read-hint')}
+                                </div>
+                              </div>
+                              <Check
+                                className="mt-0.5 size-4 shrink-0 text-accent-text"
+                                aria-hidden="true"
+                              />
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              disabled={isMarkingAllRead || unreadCount === 0}
+                              onSelect={() => {
+                                void handleMarkAllRead({ scope: 'all' });
+                              }}
+                              className="flex items-start justify-between gap-2 py-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-label font-medium text-foreground tabular-nums">
+                                  {t('releaseTimeline.mark-all-read-menu-item', {
+                                    count: unreadCount,
+                                  })}
+                                </div>
+                                <div className="text-label-sm text-tertiary">
+                                  {t('releaseTimeline.mark-all-read-hint')}
+                                </div>
+                              </div>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        onClick={() => void handleMarkAllRead({ scope: 'all' })}
+                        disabled={isMarkingAllRead || unreadCount === 0}
+                        className="shrink-0 gap-1.5 tabular-nums"
+                        title={t('releaseTimeline.mark-all-as-read')}
+                      >
+                        {isMarkingAllRead ? (
+                          <RefreshCw className="size-3.5 animate-spin" />
+                        ) : (
+                          <CircleCheckBig className="size-3.5" />
+                        )}
+                        <span>
+                          {t('releaseTimeline.mark-all-read-count', { count: unreadCount })}
+                        </span>
+                      </Button>
+                    )}
                     <Select
                       value={viewMode}
                       onValueChange={(value) => {
@@ -1969,6 +2087,20 @@ export const ReleaseTimeline: React.FC = () => {
                     releaseShowMode !== 'unread' && (
                       <Button variant="secondary" onClick={handleClearFilters} className="mt-2">
                         {t('releaseTimeline.clear-filters')}
+                      </Button>
+                    )}
+                  {effectiveFilterIds.length === 0 &&
+                    !deviceEmptyState &&
+                    (Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)) &&
+                    (releaseShowMode !== 'unread' || unreadCount > 0) && (
+                      <Button
+                        variant="secondary"
+                        onClick={handleClearSearchOrRepoFilter}
+                        className="mt-2"
+                      >
+                        {releaseSourceRepoFilter
+                          ? t('releaseTimeline.clear-filters')
+                          : t('releaseTimeline.clear-search')}
                       </Button>
                     )}
                 </div>
