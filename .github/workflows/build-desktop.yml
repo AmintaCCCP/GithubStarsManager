@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.scope.outputs.run }}
+      desktop: ${{ steps.scope.outputs.desktop }}
       macos_primary: ${{ steps.macos_runner.outputs.primary }}
       macos_fallback: ${{ steps.macos_runner.outputs.fallback }}
 
@@ -37,7 +38,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Detect docs-only pull request
+      - name: Detect desktop build scope
         id: scope
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
@@ -45,18 +46,46 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CI_SCOPE_ROOT: ${{ github.workspace }}
         run: |
+          set -euo pipefail
           # Pull request code is untrusted; execute the scope logic from base.
           script="$RUNNER_TEMP/ci-scope.cjs"
-          if git cat-file blob "${PR_BASE_SHA}:scripts/ci-scope.cjs" >"$script" 2>/dev/null; then
-            node "$script"
+          scope_out="$RUNNER_TEMP/ci-scope.out"
+          : > "$scope_out"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            if git cat-file blob "${PR_BASE_SHA}:scripts/ci-scope.cjs" >"$script" 2>/dev/null; then
+              GITHUB_OUTPUT="$scope_out" node "$script" || {
+                echo "::warning::Trusted ci-scope script failed; running full desktop build"
+                printf 'run=true\ndesktop=true\n' > "$scope_out"
+              }
+            else
+              echo "::warning::Trusted ci-scope script unavailable; running full desktop build"
+              printf 'run=true\ndesktop=true\n' > "$scope_out"
+            fi
           else
-            echo "::warning::Trusted ci-scope script unavailable; running full CI"
-            echo "run=true" >> "$GITHUB_OUTPUT"
+            GITHUB_OUTPUT="$scope_out" node scripts/ci-scope.cjs || {
+              echo "::warning::ci-scope script failed; running full desktop build"
+              printf 'run=true\ndesktop=true\n' > "$scope_out"
+            }
           fi
+
+          run_val="$(grep -E '^run=' "$scope_out" | tail -n 1 | cut -d= -f2- || true)"
+          desktop_val="$(grep -E '^desktop=' "$scope_out" | tail -n 1 | cut -d= -f2- || true)"
+          if [ -z "$run_val" ]; then
+            run_val="true"
+          fi
+          if [ -z "$desktop_val" ]; then
+            # Fall back to `run` when PR_BASE_SHA predates the `desktop` output in
+            # ci-scope.cjs: docs-only PRs still skip, and non-doc PRs safely run.
+            desktop_val="$run_val"
+          fi
+          {
+            echo "run=$run_val"
+            echo "desktop=$desktop_val"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Select macOS runner pools
         id: macos_runner
-        if: steps.scope.outputs.run == 'true'
+        if: steps.scope.outputs.desktop == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -93,7 +122,7 @@ jobs:
   web:
     name: Build web bundle
     needs: scope
-    if: needs.scope.outputs.run == 'true'
+    if: needs.scope.outputs.desktop == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -141,7 +170,7 @@ jobs:
 
   build:
     needs: scope
-    if: needs.scope.outputs.run == 'true'
+    if: needs.scope.outputs.desktop == 'true'
     runs-on: ${{ matrix.os }}
     continue-on-error: false
     # Desktop packaging legs have historically landed well under 30 minutes,
@@ -176,7 +205,7 @@ jobs:
   build-macos:
     name: Build macOS (${{ needs.scope.outputs.macos_primary }})
     needs: scope
-    if: needs.scope.outputs.run == 'true'
+    if: needs.scope.outputs.desktop == 'true'
     runs-on: ${{ needs.scope.outputs.macos_primary }}
     # Allow build-macos-fallback to run on an alternate macOS pool if the
     # primary pool fails to acquire a runner or hits a pool-specific error.
@@ -217,7 +246,7 @@ jobs:
     if: >-
       always()
       && !cancelled()
-      && needs.scope.outputs.run == 'true'
+      && needs.scope.outputs.desktop == 'true'
       && needs.web.result == 'success'
       && needs.build-macos.outputs.succeeded != 'true'
       && needs.scope.outputs.macos_fallback != ''
@@ -237,6 +266,53 @@ jobs:
           csc-link: ${{ secrets.CSC_LINK }}
           csc-key-password: ${{ secrets.CSC_KEY_PASSWORD }}
           release-gh-token: ${{ github.ref_type == 'tag' && secrets.GITHUB_TOKEN || '' }}
+
+  desktop-status:
+    name: Desktop build gate
+    needs: [scope, web, build, build-macos, build-macos-fallback]
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Evaluate desktop build status
+        shell: bash
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          SCOPE_DESKTOP: ${{ needs.scope.outputs.desktop }}
+          WEB_RESULT: ${{ needs.web.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          MACOS_PRIMARY_RESULT: ${{ needs.build-macos.result }}
+          MACOS_PRIMARY_SUCCEEDED: ${{ needs.build-macos.outputs.succeeded }}
+          MACOS_FALLBACK_RESULT: ${{ needs.build-macos-fallback.result }}
+        run: |
+          set -euo pipefail
+          echo "Desktop build gate summary:"
+          echo "  scope:                ${SCOPE_RESULT} (desktop=${SCOPE_DESKTOP:-<empty>})"
+          echo "  web:                  ${WEB_RESULT}"
+          echo "  build (linux/win):    ${BUILD_RESULT}"
+          echo "  build-macos:          ${MACOS_PRIMARY_RESULT} (succeeded=${MACOS_PRIMARY_SUCCEEDED:-false})"
+          echo "  build-macos-fallback: ${MACOS_FALLBACK_RESULT}"
+
+          if [ "$SCOPE_RESULT" != "success" ]; then
+            echo "::error::Desktop scope job did not succeed (${SCOPE_RESULT})."
+            exit 1
+          fi
+
+          if [ "$SCOPE_DESKTOP" != "true" ]; then
+            echo "Desktop build skipped by scope; gate passed."
+            exit 0
+          fi
+
+          if [ "$WEB_RESULT" = "success" ] \
+            && [ "$BUILD_RESULT" = "success" ] \
+            && { [ "$MACOS_PRIMARY_SUCCEEDED" = "true" ] || [ "$MACOS_FALLBACK_RESULT" = "success" ]; }; then
+            echo "All required desktop builds succeeded; gate passed."
+            exit 0
+          fi
+
+          echo "::error::Desktop build gate failed. Check upstream job results above."
+          exit 1
 
   release:
     needs: [scope, web, build, build-macos, build-macos-fallback]
@@ -330,7 +406,7 @@ jobs:
         run: |
           set -euo pipefail
           json="$(gh api --paginate "repos/{owner}/{repo}/releases?per_page=100" \
-            --jq "[.[] | select(.tag_name == \"$RELEASE_TAG\")][0]")"
+            | jq -s --arg tag "$RELEASE_TAG" '[(add // [])[] | select(.tag_name == $tag)][0]')"
           if [ -z "$json" ] || [ "$json" = "null" ]; then
             echo "::error::No release exists for tag $RELEASE_TAG. Create a DRAFT first: gh release create $RELEASE_TAG --draft --notes \"<hand-written notes>\""
             exit 1
