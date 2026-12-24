@@ -140,23 +140,16 @@ afterEach(() => {
 });
 
 describe('SettingsPanel consolidated navigation and ownership', () => {
-  it('独立页面模式：标准 Web 模式默认仅展开 5 个常用设置，高级设置默认折叠，无仓库分类', () => {
+  it('独立页面模式：标准 Web 模式默认展开常用设置与高级设置，无折叠按钮且无仓库分类', () => {
     render(<SettingsPanel isOpen />);
 
     expect(document.querySelectorAll('[data-context-sidebar="settings"]')).toHaveLength(1);
 
     const sidebar = getSidebar() as HTMLElement;
     const tablist = within(sidebar).getByRole('tablist', { name: '设置标签页' });
-    expect(within(tablist).getAllByRole('tab')).toHaveLength(5);
-    expectSidebarTabs(
-      ['通用', '外观设置', '同步与备份', 'AI 与搜索', '工作区'],
-      ['WebDAV 与后端', '网络设置', '诊断', '扩展'],
-    );
-
-    const advancedToggle = within(sidebar).getByRole('button', { name: '高级设置' });
-    expect(advancedToggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(advancedToggle);
-    expect(advancedToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(tablist).getAllByRole('tab')).toHaveLength(7);
+    expect(within(sidebar).queryByRole('button', { name: '高级设置' })).toBeNull();
+    expect(within(sidebar).getByText('高级设置')).toBeTruthy();
     expectSidebarTabs(
       ['通用', '外观设置', '同步与备份', 'AI 与搜索', '工作区', 'WebDAV 与后端', '诊断'],
       ['网络设置', '扩展'],
@@ -167,12 +160,15 @@ describe('SettingsPanel consolidated navigation and ownership', () => {
     expect(screen.queryByText('添加分类')).toBeNull();
   });
 
-  it('Modal 模式：不渲染 data-context-sidebar，保留设置标签页与搜索', () => {
+  it('Modal 模式：不渲染 data-context-sidebar，默认展示常用与高级设置标签页及搜索', () => {
     render(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
 
     expect(document.querySelectorAll('[data-context-sidebar="settings"]')).toHaveLength(0);
-    expect(screen.getAllByRole('tablist', { name: '设置标签页' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('tab', { name: '通用' }).length).toBeGreaterThan(0);
+    const desktopTablist = screen.getAllByRole('tablist', { name: '设置标签页' })[0];
+    expect(within(desktopTablist).getByRole('tab', { name: '通用' })).toBeTruthy();
+    expect(within(desktopTablist).getByRole('tab', { name: 'WebDAV 与后端' })).toBeTruthy();
+    expect(within(desktopTablist).getByRole('tab', { name: '诊断' })).toBeTruthy();
+    expect(within(desktopTablist).queryByRole('button', { name: '高级设置' })).toBeNull();
     expect(screen.queryByText('仓库分类')).toBeNull();
   });
 
@@ -213,24 +209,24 @@ describe('SettingsPanel consolidated navigation and ownership', () => {
 });
 
 describe('SettingsPanel conditional tabs matrix (7.7)', () => {
-  it('纯 SPA：扩展与网络设置隐藏，展开高级设置后诊断直接渲染日志且无子标签条', async () => {
+  it('纯 SPA：扩展与网络设置隐藏，高级设置默认展开且诊断直接渲染日志且无子标签条', async () => {
     render(<SettingsPanel isOpen />);
     const sidebar = getSidebar() as HTMLElement;
-    fireEvent.click(within(sidebar).getByRole('button', { name: '高级设置' }));
     expectSidebarTabs(['WebDAV 与后端', '诊断'], ['网络设置', '扩展']);
 
-    fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
+    const diagnosticsTab = within(sidebar).getByRole('tab', { name: '诊断' });
+    fireEvent.click(diagnosticsTab);
+    expect(diagnosticsTab).toHaveAttribute('aria-selected', 'true');
     const tabpanel = screen.getByRole('tabpanel', { name: '诊断' });
     expect(await screen.findByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
     expect(within(tabpanel).queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('tab', { name: '网络设置' })).toBeNull();
   });
 
-  it('backend-only：展开高级设置后可见网络设置、诊断与扩展，诊断无子标签条，扩展仅含 MCP服务', async () => {
+  it('backend-only：默认直接可见网络设置、诊断与扩展，诊断无子标签条，扩展仅含 MCP服务', async () => {
     hookState.backendAvailable = true;
     render(<SettingsPanel isOpen />);
     const sidebar = getSidebar() as HTMLElement;
-    fireEvent.click(within(sidebar).getByRole('button', { name: '高级设置' }));
     expectSidebarTabs(['WebDAV 与后端', '网络设置', '诊断', '扩展']);
 
     fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
@@ -251,11 +247,10 @@ describe('SettingsPanel conditional tabs matrix (7.7)', () => {
     expect(screen.queryByRole('tab', { name: '插件管理' })).toBeNull();
   });
 
-  it('Electron：展开高级设置后网络设置为独立项，诊断无子标签条，扩展含 MCP服务 与 插件管理', async () => {
+  it('Electron：默认直接可见网络设置、诊断与扩展，诊断无子标签条，扩展含 MCP服务 与 插件管理', async () => {
     mockIsElectron.mockReturnValue(true);
     render(<SettingsPanel isOpen />);
     const sidebar = getSidebar() as HTMLElement;
-    fireEvent.click(within(sidebar).getByRole('button', { name: '高级设置' }));
     expectSidebarTabs(['WebDAV 与后端', '网络设置', '诊断', '扩展']);
 
     fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
@@ -480,7 +475,6 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     const { rerender } = render(<SettingsPanel isOpen />);
 
     const sidebar = getSidebar() as HTMLElement;
-    fireEvent.click(within(sidebar).getByRole('button', { name: '高级设置' }));
     fireEvent.click(within(sidebar).getByRole('tab', { name: '网络设置' }));
     await waitFor(() => {
       expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
@@ -509,7 +503,6 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     const { rerender } = render(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
 
     const desktopTablist = screen.getAllByRole('tablist', { name: '设置标签页' })[0];
-    fireEvent.click(within(desktopTablist).getByRole('button', { name: '高级设置' }));
     fireEvent.click(within(desktopTablist).getByRole('tab', { name: '网络设置' }));
     await waitFor(() => {
       expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
