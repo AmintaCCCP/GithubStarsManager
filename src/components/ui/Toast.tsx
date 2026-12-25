@@ -74,7 +74,7 @@ export const Toast: React.FC<ToastProps> = ({
       onOpenChange={handleOpenChange}
       data-toast-type={type}
       style={order !== undefined ? { order } : undefined}
-      className="pointer-events-auto flex min-h-[44px] w-[min(420px,calc(100vw_-_2rem))] items-center gap-2.5 rounded-lg bg-floating px-3.5 py-2.5 text-foreground shadow-elev-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in"
+      className="pointer-events-auto flex min-h-[44px] w-[min(420px,calc(100vw_-_2rem))] items-center gap-2.5 rounded-lg bg-floating px-3.5 py-2.5 text-foreground shadow-elev-2 outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in"
     >
       <Icon className={cn('size-4 shrink-0', iconClassName)} aria-hidden="true" />
       <ToastPrimitive.Description className="flex-1 whitespace-pre-line text-label text-foreground">
@@ -85,7 +85,7 @@ export const Toast: React.FC<ToastProps> = ({
           <button
             type="button"
             onClick={action.onClick}
-            className="motion-press inline-flex h-control-sm shrink-0 items-center justify-center rounded-sm border border-default bg-raised px-2.5 text-label-sm font-medium text-foreground whitespace-nowrap hover:bg-fill-hover active:bg-fill-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="motion-press inline-flex h-control-sm shrink-0 items-center justify-center rounded-sm border border-default bg-raised px-2.5 text-label-sm font-medium text-foreground whitespace-nowrap hover:bg-fill-hover active:bg-fill-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {action.label}
           </button>
@@ -95,7 +95,7 @@ export const Toast: React.FC<ToastProps> = ({
         <button
           type="button"
           aria-label={closeLabel}
-          className="motion-press inline-grid size-control-sm shrink-0 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="motion-press inline-grid size-control-sm shrink-0 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-3.5" aria-hidden="true" />
         </button>

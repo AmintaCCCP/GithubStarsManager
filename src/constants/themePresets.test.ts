@@ -21,6 +21,7 @@ const PALETTE_KEYS = [
   'popover-foreground',
   'primary',
   'primary-foreground',
+  'primary-emphasis',
   'secondary',
   'secondary-foreground',
   'muted',
@@ -29,6 +30,7 @@ const PALETTE_KEYS = [
   'accent-foreground',
   'destructive',
   'destructive-foreground',
+  'destructive-text-hsl',
   'border',
   'border-strong',
   'input',
@@ -71,11 +73,25 @@ function relativeLuminance(rgb: [number, number, number]): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function contrast(a: string, b: string): number {
-  const [l1, l2] = [relativeLuminance(tripletToRgb(a)), relativeLuminance(tripletToRgb(b))].sort(
-    (x, y) => y - x,
-  );
+function contrastRgb(a: [number, number, number], b: [number, number, number]): number {
+  const [l1, l2] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
   return (l1 + 0.05) / (l2 + 0.05);
+}
+
+function mixRgb(
+  fg: [number, number, number],
+  bg: [number, number, number],
+  fgWeight: number,
+): [number, number, number] {
+  return [
+    fg[0] * fgWeight + bg[0] * (1 - fgWeight),
+    fg[1] * fgWeight + bg[1] * (1 - fgWeight),
+    fg[2] * fgWeight + bg[2] * (1 - fgWeight),
+  ];
+}
+
+function contrast(a: string, b: string): number {
+  return contrastRgb(tripletToRgb(a), tripletToRgb(b));
 }
 
 describe('themePresets registry', () => {
@@ -179,6 +195,80 @@ describe('themePresets registry', () => {
             contrast(palette['muted-foreground'], palette[surface]),
             `${preset.id}/${mode}: muted-foreground vs ${surface}`,
           ).toBeGreaterThanOrEqual(4.55);
+        }
+      }
+    }
+  });
+
+  it('enforces >= 4.5:1 contrast for destructive-text-hsl and primary-emphasis on base and tinted surfaces across all 32 palettes', () => {
+    const surfaces = ['background', 'card', 'popover', 'muted'] as const;
+    for (const preset of THEME_PRESETS) {
+      for (const [mode, palette] of [
+        ['light', preset.lightColors],
+        ['dark', preset.darkColors],
+      ] as const) {
+        const destructiveTintAlpha = mode === 'light' ? 0.1 : 0.14;
+        const accentTintAlpha = mode === 'light' ? 0.12 : 0.16;
+        const destructiveTextRgb = tripletToRgb(palette['destructive-text-hsl']);
+        const destructiveFillRgb = tripletToRgb(palette.destructive);
+        const primaryEmphasisRgb = tripletToRgb(palette['primary-emphasis']);
+        const ringRgb = tripletToRgb(palette.ring);
+
+        for (const surface of surfaces) {
+          const surfaceRgb = tripletToRgb(palette[surface]);
+          expect(
+            contrastRgb(destructiveTextRgb, surfaceRgb),
+            `${preset.id}/${mode}: destructive-text-hsl vs ${surface}`,
+          ).toBeGreaterThanOrEqual(4.5);
+
+          const destructiveTintRgb = mixRgb(destructiveFillRgb, surfaceRgb, destructiveTintAlpha);
+          expect(
+            contrastRgb(destructiveTextRgb, destructiveTintRgb),
+            `${preset.id}/${mode}: destructive-text-hsl vs destructive-tint on ${surface}`,
+          ).toBeGreaterThanOrEqual(4.5);
+
+          expect(
+            contrastRgb(primaryEmphasisRgb, surfaceRgb),
+            `${preset.id}/${mode}: primary-emphasis vs ${surface}`,
+          ).toBeGreaterThanOrEqual(4.5);
+
+          const accentTintRgb = mixRgb(ringRgb, surfaceRgb, accentTintAlpha);
+          expect(
+            contrastRgb(primaryEmphasisRgb, accentTintRgb),
+            `${preset.id}/${mode}: primary-emphasis vs accent-tint on ${surface}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it('enforces >= 3:1 non-text contrast for --focus-ring and --border-control across all 32 palettes', () => {
+    const focusSurfaces = ['background', 'card', 'popover', 'muted'] as const;
+    const borderSurfaces = ['background', 'card', 'popover'] as const;
+    for (const preset of THEME_PRESETS) {
+      for (const [mode, palette] of [
+        ['light', preset.lightColors],
+        ['dark', preset.darkColors],
+      ] as const) {
+        const ringRgb = tripletToRgb(palette.ring);
+        for (const surface of focusSurfaces) {
+          expect(
+            contrastRgb(ringRgb, tripletToRgb(palette[surface])),
+            `${preset.id}/${mode}: --focus-ring vs ${surface}`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+
+        // Mirrors --border-control: color-mix(in srgb, hsl(var(--foreground)) 68%, hsl(var(--background)))
+        const borderControlRgb = mixRgb(
+          tripletToRgb(palette.foreground),
+          tripletToRgb(palette.background),
+          0.68,
+        );
+        for (const surface of borderSurfaces) {
+          expect(
+            contrastRgb(borderControlRgb, tripletToRgb(palette[surface])),
+            `${preset.id}/${mode}: --border-control vs ${surface}`,
+          ).toBeGreaterThanOrEqual(3);
         }
       }
     }

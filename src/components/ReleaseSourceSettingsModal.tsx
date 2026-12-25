@@ -533,7 +533,7 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
                   type="button"
                   onClick={() => handleToggle(source.id)}
                   aria-pressed={checked}
-                  className={`app-release-source-row motion-press flex h-auto min-h-[60px] w-full items-center! justify-between gap-3 rounded-none px-3.5 py-3 text-left font-normal transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset ${
+                  className={`app-release-source-row motion-press flex h-auto min-h-[60px] w-full items-center! justify-between gap-3 rounded-none px-3.5 py-3 text-left font-normal transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
                     checked
                       ? 'bg-fill-selected hover:bg-fill-selected'
                       : 'bg-transparent hover:bg-fill-hover'
