@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
 import type { EmbeddingApiType } from '../../../types';
 import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
 import { useT } from '../../../i18n/useT';
-import { useAppStore } from '../../../store/useAppStore';
 import { vectorIndexingJobController } from '../../../hooks/vectorIndexingJobController';
 import { useVectorIndexCounts } from './useUnindexedRepoCount';
 
@@ -35,21 +33,24 @@ export interface EmbeddingTestResult {
   error?: string;
 }
 
+export interface WorkerTestResult {
+  success: boolean;
+  vectorCount: number;
+  dimensions: number;
+  error?: string;
+}
+
 export interface VectorSearchActions {
   testingEmbedding: boolean;
   embeddingTestResult: EmbeddingTestResult | null;
   testingWorker: boolean;
-  workerTestResult: {
-    success: boolean;
-    vectorCount: number;
-    dimensions: number;
-    error?: string;
-  } | null;
+  workerTestResult: WorkerTestResult | null;
   incrementalTargetCount: number;
   unindexedRepoCount: number;
   testEmbedding: (draft: EmbeddingDraft) => Promise<EmbeddingTestResult>;
   resetEmbeddingTest: () => void;
-  testWorker: (draft: VectorWorkerDraft) => Promise<void>;
+  testWorker: (draft: VectorWorkerDraft) => Promise<WorkerTestResult>;
+  resetWorkerTest: () => void;
   rebuildIndex: (draft: VectorIndexDraft) => Promise<void>;
   incrementalIndex: (draft: VectorIndexDraft) => Promise<void>;
   abortIndexing: () => void;
@@ -61,25 +62,12 @@ export interface VectorSearchActions {
  */
 export const useVectorSearchActions = (): VectorSearchActions => {
   const t = useT('app');
-  const { setVectorSearchStatus } = useAppStore(
-    useShallow((store) => ({
-      setVectorSearchStatus: store.setVectorSearchStatus,
-    })),
-  );
   const [testingEmbedding, setTestingEmbedding] = useState(false);
-  const [embeddingTestResult, setEmbeddingTestResult] = useState<{
-    success: boolean;
-    dimensions: number;
-    error?: string;
-  } | null>(null);
+  const [embeddingTestResult, setEmbeddingTestResult] = useState<EmbeddingTestResult | null>(null);
   const [testingWorker, setTestingWorker] = useState(false);
-  const [workerTestResult, setWorkerTestResult] = useState<{
-    success: boolean;
-    vectorCount: number;
-    dimensions: number;
-    error?: string;
-  } | null>(null);
+  const [workerTestResult, setWorkerTestResult] = useState<WorkerTestResult | null>(null);
   const embeddingTestRequestRef = useRef(0);
+  const workerTestRequestRef = useRef(0);
 
   useEffect(() => vectorIndexingJobController.registerSettingsPanelMount(), []);
 
@@ -94,6 +82,12 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     embeddingTestRequestRef.current += 1;
     setTestingEmbedding(false);
     setEmbeddingTestResult(null);
+  }, []);
+
+  const resetWorkerTest = useCallback(() => {
+    workerTestRequestRef.current += 1;
+    setTestingWorker(false);
+    setWorkerTestResult(null);
   }, []);
 
   const testEmbedding = useCallback(async (draft: EmbeddingDraft): Promise<EmbeddingTestResult> => {
@@ -128,33 +122,33 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     }
   }, []);
 
-  const testWorker = useCallback(
-    async (draft: VectorWorkerDraft) => {
-      setTestingWorker(true);
-      setWorkerTestResult(null);
-      try {
-        const result = await new VectorSearchService(draft).testConnection();
+  const testWorker = useCallback(async (draft: VectorWorkerDraft): Promise<WorkerTestResult> => {
+    const requestId = ++workerTestRequestRef.current;
+    setTestingWorker(true);
+    setWorkerTestResult(null);
+    try {
+      const result = await new VectorSearchService(draft).testConnection();
+      if (workerTestRequestRef.current === requestId) {
         setWorkerTestResult(result);
-        if (result.success) {
-          setVectorSearchStatus({
-            connected: true,
-            vectorCount: result.vectorCount,
-            dimensions: result.dimensions,
-          });
-        }
-      } catch (reason) {
-        setWorkerTestResult({
-          success: false,
-          vectorCount: 0,
-          dimensions: 0,
-          error: reason instanceof Error ? reason.message : String(reason),
-        });
-      } finally {
+      }
+      return result;
+    } catch (reason) {
+      const failedResult: WorkerTestResult = {
+        success: false,
+        vectorCount: 0,
+        dimensions: 0,
+        error: reason instanceof Error ? reason.message : String(reason),
+      };
+      if (workerTestRequestRef.current === requestId) {
+        setWorkerTestResult(failedResult);
+      }
+      return failedResult;
+    } finally {
+      if (workerTestRequestRef.current === requestId) {
         setTestingWorker(false);
       }
-    },
-    [setVectorSearchStatus],
-  );
+    }
+  }, []);
 
   const rebuildIndex = useCallback(
     (draft: VectorIndexDraft) =>
@@ -180,6 +174,7 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     testEmbedding,
     resetEmbeddingTest,
     testWorker,
+    resetWorkerTest,
     rebuildIndex,
     incrementalIndex,
     abortIndexing,

@@ -1,4 +1,4 @@
-import { getDateFnsLocale } from '../i18n/format';
+import { getDateFnsLocale, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React, { memo } from 'react';
@@ -17,6 +17,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type { ForkRepo, ForkSyncCheckResult, WorkflowDefinition } from '../types';
+import type { ForkSyncSnapshot } from '../store/slices/timelineSlice';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from './ui/button';
 import { CardPrimaryTrigger } from './ui/card';
@@ -38,7 +39,7 @@ interface ForkCardProps {
   isSyncing: boolean;
   isRetryingCheck?: boolean;
   isRunningWorkflow: boolean;
-  syncResult?: ForkSyncCheckResult;
+  syncResult?: ForkSyncCheckResult | ForkSyncSnapshot;
   language: AppLanguage;
 }
 
@@ -68,6 +69,9 @@ const ForkCard: React.FC<ForkCardProps> = memo(
       fork.source?.full_name || fork.parent?.full_name || syncResult?.parentFullName || '';
     const parentUrl = fork.parent?.html_url || fork.source?.html_url || syncResult?.parentHtmlUrl;
     const status = syncResult?.status ?? 'unchecked';
+    const checkedAtDate = parseValidDate(
+      syncResult && 'checkedAt' in syncResult ? syncResult.checkedAt : undefined,
+    );
     const riskSignals = syncResult?.riskSignals;
     const isArchived = Boolean(
       fork.archived || riskSignals?.forkArchived || riskSignals?.parentArchived,
@@ -223,6 +227,16 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                       {syncResult.errorReason}
                     </span>
                   )}
+                  {checkedAtDate && status !== 'unchecked' && (
+                    <span className="text-tertiary tabular-nums">
+                      {t('services:forkCard.last-checked', {
+                        time: formatDistanceToNow(checkedAtDate, {
+                          addSuffix: true,
+                          locale: getDateFnsLocale(language),
+                        }),
+                      })}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -253,7 +267,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                 )}
               </div>
               <div className="app-row-actions relative z-10 flex items-center shrink-0">
-                {status === 'check_failed' && onRetryCheck && (
+                {(status === 'check_failed' || status === 'unchecked') && onRetryCheck && (
                   <Button
                     variant="ghost"
                     onClick={(e) => {
@@ -263,13 +277,23 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                     }}
                     disabled={isRetryingCheck}
                     className="app-row-action"
-                    title={t('forkCard.retry-check')}
-                    aria-label={t('forkCard.retry-check')}
+                    title={
+                      status === 'check_failed'
+                        ? t('forkCard.retry-check')
+                        : t('services:forkCard.check-status')
+                    }
+                    aria-label={
+                      status === 'check_failed'
+                        ? t('forkCard.retry-check')
+                        : t('services:forkCard.check-status')
+                    }
                   >
                     {isRetryingCheck ? (
                       <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : (
+                    ) : status === 'check_failed' ? (
                       <RotateCcw className="size-3.5" />
+                    ) : (
+                      <GitCompare className="size-3.5" />
                     )}
                   </Button>
                 )}

@@ -23,6 +23,8 @@ import {
   PersistedAppState,
 } from '../schema';
 import { normalizePersistedState } from '../normalizers/persistedState';
+import { createDiscoveryChannelMap } from '../helpers/discoveryChannelState';
+import { normalizePersistedForks } from '../slices/timelineSlice';
 import {
   clearPendingSeed,
   ACTIVE_PROFILE_ID,
@@ -354,17 +356,7 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
     }
     // discoveryIsLoading 不应持久化，migrate 时始终重置防止旧数据格式异常导致 spread 崩溃
     if (state) {
-      (state as Record<string, unknown>).discoveryIsLoading = {
-        trending: false,
-        'hot-release': false,
-        'most-popular': false,
-        topic: false,
-        'x-tweet': false,
-        telegram: false,
-        weekly: false,
-        search: false,
-        'code-search': false,
-      };
+      (state as Record<string, unknown>).discoveryIsLoading = createDiscoveryChannelMap(false);
     }
 
     // v14: 周刊频道过滤器偏好兜底
@@ -485,6 +477,11 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
       stateRecord.aiCacheSettings = normalizeAICacheSettings(
         stateRecord.aiCacheSettings ?? DEFAULT_AI_CACHE_SETTINGS,
       );
+    }
+
+    // v18→v19: normalize persisted fork sync snapshots
+    if (state && Array.isArray(state.forks)) {
+      state.forks = normalizePersistedForks(state.forks);
     }
 
     return state as PersistedAppState;
