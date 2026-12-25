@@ -15,9 +15,9 @@
 const LIST_SPECS = [
   { get: (b) => b.frontendLogs, set: (b, v) => (b.frontendLogs = v), indentDepth: 1 },
   { get: (b) => b.backendLogs, set: (b, v) => (b.backendLogs = v), indentDepth: 1 },
-  { get: (b) => b.sources.main, set: (b, v) => (b.sources.main = v), indentDepth: 2 },
-  { get: (b) => b.sources.network, set: (b, v) => (b.sources.network = v), indentDepth: 2 },
-  { get: (b) => b.sources.plugins, set: (b, v) => (b.sources.plugins = v), indentDepth: 2 },
+  { get: (b) => b.sources?.main, set: (b, v) => (b.sources.main = v), indentDepth: 2 },
+  { get: (b) => b.sources?.network, set: (b, v) => (b.sources.network = v), indentDepth: 2 },
+  { get: (b) => b.sources?.plugins, set: (b, v) => (b.sources.plugins = v), indentDepth: 2 },
 ];
 
 /**

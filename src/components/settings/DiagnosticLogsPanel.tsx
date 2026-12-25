@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   ScrollText,
   Search,
@@ -235,12 +235,13 @@ interface LogDetailModalProps {
   entry: LogEntry;
   t: TranslateFn;
   onClose: () => void;
-  onCopyJson: (entry: LogEntry) => Promise<void>;
+  onCopyJson: (entry: LogEntry) => Promise<boolean>;
 }
 
 const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCopyJson }) => {
   const [activeTab, setActiveTab] = useState<ModalTab>('general');
   const [copied, setCopied] = useState(false);
+  const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eventType = inferEventType(entry.module, entry.message, entry.data);
   const entryData =
     entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data)
@@ -252,12 +253,29 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
   useEffect(() => {
     setActiveTab('general');
     setCopied(false);
+    if (copyResetTimerRef.current) {
+      clearTimeout(copyResetTimerRef.current);
+      copyResetTimerRef.current = null;
+    }
+    return () => {
+      if (copyResetTimerRef.current) {
+        clearTimeout(copyResetTimerRef.current);
+        copyResetTimerRef.current = null;
+      }
+    };
   }, [entry.id]);
 
   const handleCopyClick = async () => {
-    await onCopyJson(entry);
+    const ok = await onCopyJson(entry);
+    if (!ok) return;
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    if (copyResetTimerRef.current) {
+      clearTimeout(copyResetTimerRef.current);
+    }
+    copyResetTimerRef.current = setTimeout(() => {
+      copyResetTimerRef.current = null;
+      setCopied(false);
+    }, 1500);
   };
 
   const renderTabContent = () => {
@@ -565,11 +583,19 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
   }, [isPollingActive]);
 
   // Desktop journal loader (shared by 10s polling and manual refresh button).
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const loadDesktopLogs = useCallback(async () => {
     if (!isDesktopJournal) return;
     try {
       const result = await window.electronAPI?.diagnostics?.read({ limit: 2000 });
-      if (!result?.success) return;
+      if (!isMountedRef.current || !result?.success) return;
       setMainEntries(result.main ?? []);
       setPluginEntries(result.plugins ?? []);
     } catch {
@@ -713,22 +739,26 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
       );
     }
 
-    if (desktopScopes.length > 0 && window.electronAPI?.diagnostics?.clear) {
-      const clearDesktop = window.electronAPI.diagnostics.clear;
-      tasks.push(
-        clearDesktop({ scopes: desktopScopes })
-          .then((result) => {
-            const cleared = result?.cleared ?? (result?.success ? desktopScopes : []);
-            if (cleared.includes('main')) setMainEntries([]);
-            if (cleared.includes('plugins')) setPluginEntries([]);
-            if (!result?.success) {
-              errors.push(result?.error || 'desktop clear failed');
-            }
-          })
-          .catch((err) => {
-            errors.push(err instanceof Error ? err.message : String(err));
-          }),
-      );
+    if (desktopScopes.length > 0) {
+      const clearDesktop = window.electronAPI?.diagnostics?.clear;
+      if (clearDesktop) {
+        tasks.push(
+          clearDesktop({ scopes: desktopScopes })
+            .then((result) => {
+              const cleared = result?.cleared ?? (result?.success ? desktopScopes : []);
+              if (cleared.includes('main')) setMainEntries([]);
+              if (cleared.includes('plugins')) setPluginEntries([]);
+              if (!result?.success) {
+                errors.push(result?.error || 'desktop clear failed');
+              }
+            })
+            .catch((err) => {
+              errors.push(err instanceof Error ? err.message : String(err));
+            }),
+        );
+      } else {
+        errors.push('desktop clear unavailable');
+      }
     }
 
     await Promise.all(tasks);
@@ -782,12 +812,14 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
   ]);
 
   const handleCopyEntryJson = useCallback(
-    async (entry: LogEntry) => {
+    async (entry: LogEntry): Promise<boolean> => {
       try {
         await navigator.clipboard.writeText(JSON.stringify(entry, null, 2));
         toast(t('settings:diagnosticLogsPanel.copied-json'), 'success');
+        return true;
       } catch {
         toast(t('settings:diagnosticLogsPanel.copy-failed'), 'error');
+        return false;
       }
     },
     [t, toast],

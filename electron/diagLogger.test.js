@@ -750,6 +750,20 @@ describe('fitBundleSize', () => {
     assert.equal(result, null);
   });
 
+  it('handles missing bundle.sources without throwing', () => {
+    const bundle = {
+      format: 'github-stars-manager-logs-v2',
+      frontendLogs: [{ id: 'f1', timestamp: '2026-01-01T00:00:00.000Z', message: 'x'.repeat(200) }],
+      backendLogs: [],
+    };
+    const result = fitBundleSize(bundle, 200);
+    assert.ok(result);
+    assert.equal(result.bundle.truncated, true);
+    assert.deepEqual(result.bundle.frontendLogs, []);
+    assert.deepEqual(result.bundle.sources, { main: [], network: [], plugins: [] });
+    assert.ok(Buffer.byteLength(result.serialized, 'utf8') <= 200);
+  });
+
   it('handles 8,500-entry large bundle with at most 2 full serializations and fast execution', () => {
     const bundle = makeBundle({ fe: 2000, be: 2000, main: 2000, net: 1000, plug: 1500 }, 1100);
     const origStringify = JSON.stringify;

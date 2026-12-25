@@ -10,13 +10,27 @@
 
 function mergeCollection(currentItems, upserts, removeIds, orderIds) {
   const existing = Array.isArray(currentItems) ? currentItems : [];
-  const removeSet = new Set(Array.isArray(removeIds) ? removeIds : []);
+  const removeSet = new Set();
+  if (Array.isArray(removeIds)) {
+    for (const id of removeIds) {
+      if (typeof id !== 'number' || !Number.isFinite(id)) {
+        return null;
+      }
+      removeSet.add(id);
+    }
+  }
   const upsertMap = new Map();
   if (Array.isArray(upserts)) {
     for (const item of upserts) {
-      if (item && typeof item.id === 'number') {
-        upsertMap.set(item.id, item);
+      if (
+        !item ||
+        typeof item !== 'object' ||
+        typeof item.id !== 'number' ||
+        !Number.isFinite(item.id)
+      ) {
+        return null;
       }
+      upsertMap.set(item.id, item);
     }
   }
 
@@ -42,9 +56,12 @@ function mergeCollection(currentItems, upserts, removeIds, orderIds) {
       return null;
     }
     const ordered = [];
+    const seenOrder = new Set();
     for (const id of orderIds) {
+      if (typeof id !== 'number' || !Number.isFinite(id) || seenOrder.has(id)) return null;
       const item = byId.get(id);
       if (!item) return null;
+      seenOrder.add(id);
       ordered.push(item);
     }
     return ordered;
@@ -58,6 +75,17 @@ function applyMcpSnapshotPatch(currentSnapshot, patch) {
     return { ok: false, needsFullSync: true };
   }
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    return { ok: false, needsFullSync: true };
+  }
+  if (patch.customCategories !== undefined && !Array.isArray(patch.customCategories)) {
+    return { ok: false, needsFullSync: true };
+  }
+  if (
+    patch.vectorSearchConfig !== undefined &&
+    (!patch.vectorSearchConfig ||
+      typeof patch.vectorSearchConfig !== 'object' ||
+      Array.isArray(patch.vectorSearchConfig))
+  ) {
     return { ok: false, needsFullSync: true };
   }
 

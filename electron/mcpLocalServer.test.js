@@ -1235,4 +1235,28 @@ test('applyMcpSnapshotPatch merges incremental upserts/removals/ordering and req
     repositoryOrder: [1],
   });
   assert.deepEqual(badOrder, { ok: false, needsFullSync: true });
+
+  // Duplicate IDs in orderIds matching length -> needsFullSync
+  const dupOrder = applyMcpSnapshotPatch(baseline, {
+    repositoryOrder: [1, 1],
+  });
+  assert.deepEqual(dupOrder, { ok: false, needsFullSync: true });
+
+  // Malformed upsert item / removeId / customCategories / vectorSearchConfig -> needsFullSync
+  assert.deepEqual(applyMcpSnapshotPatch(baseline, { upsertRepositories: [{ full_name: 'x' }] }), {
+    ok: false,
+    needsFullSync: true,
+  });
+  assert.deepEqual(applyMcpSnapshotPatch(baseline, { removeRepositoryIds: ['bad'] }), {
+    ok: false,
+    needsFullSync: true,
+  });
+  assert.deepEqual(applyMcpSnapshotPatch(baseline, { customCategories: 'not-an-array' }), {
+    ok: false,
+    needsFullSync: true,
+  });
+  assert.deepEqual(applyMcpSnapshotPatch(baseline, { vectorSearchConfig: null }), {
+    ok: false,
+    needsFullSync: true,
+  });
 });

@@ -1909,16 +1909,17 @@ handleTrustedIpc('diagnostics:exportBundle', async (_event, payload) =>
 /** Remove all plugin JSONL log files under <userData>/plugin-logs. */
 async function clearPluginLogs() {
   const logsRoot = path.join(app.getPath('userData'), 'plugin-logs');
-  let names;
+  let entries;
   try {
-    names = await fs.promises.readdir(logsRoot);
+    entries = await fs.promises.readdir(logsRoot, { withFileTypes: true });
   } catch (error) {
     if (error && error.code === 'ENOENT') return;
     throw error;
   }
-  for (const name of names) {
-    if (!name.endsWith('.log')) continue;
-    await fs.promises.rm(path.join(logsRoot, name), { force: true });
+  for (const entry of entries) {
+    if (!entry.name.endsWith('.log')) continue;
+    if (!entry.isFile() && !entry.isSymbolicLink()) continue;
+    await fs.promises.rm(path.join(logsRoot, entry.name), { force: true });
   }
 }
 

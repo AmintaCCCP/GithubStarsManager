@@ -392,4 +392,62 @@ describe('DiagnosticLogsPanel interactions and desktop diagnostics', () => {
     });
     expect(dialogMocks.toast).not.toHaveBeenCalled();
   });
+
+  it('does not show copied state when clipboard write fails in log detail modal', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('Clipboard blocked'));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    render(
+      <KeepAliveViewActiveContext value={true}>
+        <DiagnosticLogsPanel t={mockT} />
+      </KeepAliveViewActiveContext>,
+    );
+
+    const mainEntry = await screen.findByText('Main journal warning');
+    fireEvent.click(mainEntry);
+
+    const copyBtn = await screen.findByRole('button', {
+      name: 'settings:diagnosticLogsPanel.copy-json',
+    });
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(dialogMocks.toast).toHaveBeenCalledWith(
+        'settings:diagnosticLogsPanel.copy-failed',
+        'error',
+      );
+    });
+    expect(
+      screen.getByRole('button', { name: 'settings:diagnosticLogsPanel.copy-json' }),
+    ).toBeInTheDocument();
+  });
+
+  it('reports partial error instead of success when desktop clear API is unavailable', async () => {
+    window.electronAPI = {
+      diagnostics: {
+        read: diagnosticsReadMock,
+        exportBundle: diagnosticsExportBundleMock,
+      },
+    } as unknown as Window['electronAPI'];
+
+    render(
+      <KeepAliveViewActiveContext value={true}>
+        <DiagnosticLogsPanel t={mockT} />
+      </KeepAliveViewActiveContext>,
+    );
+
+    await screen.findByText('Main journal warning');
+    fireEvent.click(screen.getByRole('button', { name: 'diagnosticLogsPanel.source-main' }));
+    fireEvent.click(screen.getByRole('button', { name: /diagnosticLogsPanel\.clear/ }));
+
+    await waitFor(() => {
+      expect(dialogMocks.toast).toHaveBeenCalledWith(
+        'settings:diagnosticLogsPanel.clear-logs-partial-error',
+        'error',
+      );
+    });
+  });
 });
