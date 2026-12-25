@@ -479,7 +479,7 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
       );
     }
 
-    // v18→v19: normalize persisted fork sync snapshots
+    // v18 (additive): normalize persisted fork sync snapshots without bumping version
     if (state && Array.isArray(state.forks)) {
       state.forks = normalizePersistedForks(state.forks);
     }

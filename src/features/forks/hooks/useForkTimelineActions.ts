@@ -113,12 +113,54 @@ export const useForkTimelineActions = () => {
   const [forkSyncMap, setForkSyncMap] = useState<Record<number, ForkSyncSnapshot>>(() =>
     extractForkSyncMap(state.forks),
   );
+  const prevRawSnapshotsRef = useRef<Map<number, unknown>>(
+    new Map(
+      state.forks.map((fork) => [fork.id, (fork as { syncSnapshot?: unknown }).syncSnapshot]),
+    ),
+  );
   const forkSyncMapRef = useRef(forkSyncMap);
   useEffect(() => {
     forkSyncMapRef.current = forkSyncMap;
   }, [forkSyncMap]);
   useEffect(() => {
-    setForkSyncMap(extractForkSyncMap(state.forks));
+    const prevRaw = prevRawSnapshotsRef.current;
+    const nextRaw = new Map<number, unknown>();
+    const changed = new Map<number, ForkSyncSnapshot>();
+    const removed: number[] = [];
+
+    for (const fork of state.forks) {
+      const raw = (fork as { syncSnapshot?: unknown }).syncSnapshot;
+      nextRaw.set(fork.id, raw);
+      if (!prevRaw.has(fork.id) || prevRaw.get(fork.id) !== raw) {
+        const snapshot = getForkSyncSnapshot(fork);
+        if (snapshot) {
+          changed.set(fork.id, snapshot);
+        } else {
+          removed.push(fork.id);
+        }
+      }
+    }
+    for (const prevId of prevRaw.keys()) {
+      if (!nextRaw.has(prevId)) {
+        removed.push(prevId);
+      }
+    }
+    prevRawSnapshotsRef.current = nextRaw;
+
+    if (changed.size === 0 && removed.length === 0) return;
+
+    // Only patch keys whose persisted snapshot reference changed or was removed,
+    // preserving in-flight refresh results that have not yet been flushed to the store.
+    setForkSyncMap((previous) => {
+      const next = { ...previous };
+      for (const id of removed) {
+        delete next[id];
+      }
+      changed.forEach((snapshot, id) => {
+        next[id] = snapshot;
+      });
+      return next;
+    });
   }, [state.forks]);
   const [loadedForkOwners, setLoadedForkOwners] = useState<Set<string>>(new Set());
   const [syncModal, setSyncModal] = useState<SyncModalState>({
@@ -172,7 +214,11 @@ export const useForkTimelineActions = () => {
     workflowLoadInFlightRef.current.clear();
     setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
     setIsBatchSyncOpen(false);
-    setForkSyncMap(extractForkSyncMap(useAppStore.getState().forks));
+    const currentForks = useAppStore.getState().forks;
+    prevRawSnapshotsRef.current = new Map(
+      currentForks.map((fork) => [fork.id, (fork as { syncSnapshot?: unknown }).syncSnapshot]),
+    );
+    setForkSyncMap(extractForkSyncMap(currentForks));
   }, [authSessionIdentity, isCurrentSession, setForkIsRefreshing]);
 
   useEffect(() => {

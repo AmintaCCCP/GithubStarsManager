@@ -593,4 +593,36 @@ describe('VectorSearchSettings', () => {
     const alert = screen.getByRole('alert');
     expect(alert.className).toContain('bg-warning-tint');
   });
+
+  it('preserves lastSyncAt when saving after testing the unchanged Worker connection', async () => {
+    const user = userEvent.setup();
+    resetStore(true);
+    useAppStore.setState({
+      vectorSearchStatus: {
+        connected: true,
+        vectorCount: 10,
+        dimensions: 1536,
+        lastSyncAt: '2026-08-20T12:00:00.000Z',
+      },
+    });
+    mocks.testWorker.mockResolvedValue({ success: true, vectorCount: 42, dimensions: 1536 });
+    render(<VectorSearchSettings t={t} />);
+
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.test-worker-connection/ }),
+    );
+    await waitFor(() => expect(mocks.testWorker).toHaveBeenCalled());
+
+    // Change a non-Worker field so Save is enabled while workerUrl/authToken remain unchanged
+    await user.click(
+      screen.getByRole('switch', { name: 'vectorSearchSettings.enable-vector-search' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+    expect(useAppStore.getState().vectorSearchStatus).toEqual({
+      connected: true,
+      vectorCount: 42,
+      dimensions: 1536,
+      lastSyncAt: '2026-08-20T12:00:00.000Z',
+    });
+  });
 });

@@ -117,4 +117,23 @@ describe('timelineSlice fork sync snapshot helpers', () => {
     expect(updated[1]).toBe(fork2);
     expect(extractForkSyncMap(updated)).toEqual({ 1: validSnapshot });
   });
+
+  it('re-normalizes corrupted riskSignals fields even when hasAnyRisk matches', () => {
+    const corruptedFork = makeFork(1, {
+      syncSnapshot: {
+        ...validSnapshot,
+        riskSignals: {
+          ...validSnapshot.riskSignals,
+          totalChangedFiles: -5,
+          changedWorkflowPaths: [123 as unknown as string, 'ok.yml'],
+        },
+      },
+    });
+    const input = [corruptedFork];
+    const normalized = normalizePersistedForks(input);
+    expect(normalized).not.toBe(input);
+    const snapshot = (normalized[0] as ForkRepoWithSyncSnapshot).syncSnapshot!;
+    expect(snapshot.riskSignals.totalChangedFiles).toBe(0);
+    expect(snapshot.riskSignals.changedWorkflowPaths).toEqual(['ok.yml']);
+  });
 });

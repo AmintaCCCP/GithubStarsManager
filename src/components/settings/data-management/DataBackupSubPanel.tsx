@@ -545,7 +545,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                                 {item.sensitive && (
                                   <Badge
                                     variant="outline"
-                                    className="border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-caption font-medium text-amber-700 dark:text-amber-300"
+                                    className="border-warning/30 bg-warning-tint px-1.5 py-0 text-caption font-medium text-warning"
                                   >
                                     {t('services:dataManagementPanel.sensitive-badge')}
                                   </Badge>

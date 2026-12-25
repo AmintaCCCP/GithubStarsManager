@@ -87,6 +87,35 @@ const normalizeRiskSignals = (value: unknown): ForkSyncRiskSignals => {
   };
 };
 
+const areRiskSignalsEqual = (
+  left: ForkSyncRiskSignals | undefined,
+  right: ForkSyncRiskSignals,
+): boolean => {
+  if (!left) return false;
+  if (
+    left.totalChangedFiles !== right.totalChangedFiles ||
+    left.removedFilesCount !== right.removedFilesCount ||
+    left.removedFilesRatio !== right.removedFilesRatio ||
+    left.highDeletionRisk !== right.highDeletionRisk ||
+    left.workflowFilesChanged !== right.workflowFilesChanged ||
+    left.hasActiveWorkflows !== right.hasActiveWorkflows ||
+    left.forkArchived !== right.forkArchived ||
+    left.parentArchived !== right.parentArchived ||
+    left.hasAnyRisk !== right.hasAnyRisk
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(left.changedWorkflowPaths) ||
+    left.changedWorkflowPaths.length !== right.changedWorkflowPaths.length
+  ) {
+    return false;
+  }
+  return left.changedWorkflowPaths.every(
+    (path, index) => path === right.changedWorkflowPaths[index],
+  );
+};
+
 export const normalizeForkSyncSnapshot = (
   value: unknown,
   fallbackBranch = 'main',
@@ -170,7 +199,7 @@ export const normalizePersistedForks = (forks: unknown): ForkRepo[] => {
       record.syncSnapshot.parentHtmlUrl === normalized.parentHtmlUrl &&
       record.syncSnapshot.parentArchived === normalized.parentArchived &&
       record.syncSnapshot.errorReason === normalized.errorReason &&
-      record.syncSnapshot.riskSignals?.hasAnyRisk === normalized.riskSignals.hasAnyRisk
+      areRiskSignalsEqual(record.syncSnapshot.riskSignals, normalized.riskSignals)
     ) {
       return record;
     }

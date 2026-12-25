@@ -162,6 +162,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const probeEpochRef = React.useRef(0);
   const workerProbeEpochRef = React.useRef(0);
   const previousActiveEmbeddingConfigRef = React.useRef(activeEmbeddingConfig);
+  const previousSavedWorkerRef = React.useRef(
+    `${vectorSearchConfig.workerUrl || ''}\u0000${vectorSearchConfig.authToken || ''}`,
+  );
 
   // Invalidate pending probes whenever a value that determines the embedding
   // response changes. Late responses must not apply to a different draft.
@@ -210,6 +213,11 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     }
   }, [activeConfig, activeEmbeddingConfig, invalidateEmbeddingProbe]);
   React.useEffect(() => {
+    const nextSavedWorkerKey = `${vectorSearchConfig.workerUrl || ''}\u0000${vectorSearchConfig.authToken || ''}`;
+    if (previousSavedWorkerRef.current !== nextSavedWorkerKey) {
+      previousSavedWorkerRef.current = nextSavedWorkerKey;
+      invalidateWorkerProbe();
+    }
     setFormEnabled(vectorSearchConfig.enabled);
     setFormWorkerUrl(vectorSearchConfig.workerUrl || '');
     setFormAuthToken(vectorSearchConfig.authToken || '');
@@ -241,6 +249,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     vectorSearchConfig.searchTopK,
     vectorSearchConfig.enableHyDE,
     vectorSearchConfig.enableReranking,
+    invalidateWorkerProbe,
   ]);
 
   const parseDraftInt = (raw: string, fallback: number, min: number, max?: number): number => {
@@ -358,6 +367,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         connected: true,
         vectorCount: lastSuccessfulWorkerTest.vectorCount,
         dimensions: lastSuccessfulWorkerTest.dimensions,
+        ...(!workerConnectionChanged && vectorSearchStatus?.lastSyncAt
+          ? { lastSyncAt: vectorSearchStatus.lastSyncAt }
+          : {}),
       });
     } else if (workerConnectionChanged && vectorSearchStatus?.connected) {
       setVectorSearchStatus({
