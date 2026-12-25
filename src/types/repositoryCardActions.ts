@@ -1,5 +1,5 @@
 export type BuiltinRepositoryCardActionId =
-  'analyze' | 'ask' | 'subscribe' | 'edit' | 'releases' | 'docs' | 'github';
+  'analyze' | 'ask' | 'subscribe' | 'edit' | 'releases' | 'docs' | 'github' | 'copyLink';
 
 export type RepositoryCardActionId =
   BuiltinRepositoryCardActionId | `plugin:${string}` | (string & {});
@@ -18,6 +18,7 @@ export const REPOSITORY_CARD_ACTION_IDS: readonly BuiltinRepositoryCardActionId[
   'releases',
   'docs',
   'github',
+  'copyLink',
 ];
 
 const DEFAULT_VISIBLE_REPOSITORY_CARD_ACTION_IDS: ReadonlySet<BuiltinRepositoryCardActionId> =

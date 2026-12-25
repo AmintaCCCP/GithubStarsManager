@@ -61,3 +61,17 @@ export const normalizeRepositoryCardActions = (
 
   return result;
 };
+
+/**
+ * Resolves the canonical GitHub repository URL for copying or opening.
+ * Falls back to `https://github.com/${full_name}` when `html_url` is missing or blank.
+ */
+export const resolveRepositoryUrl = (repository: {
+  html_url?: string | null;
+  full_name?: string | null;
+}): string => {
+  const trimmedHtmlUrl = repository.html_url?.trim();
+  if (trimmedHtmlUrl) return trimmedHtmlUrl;
+  const trimmedFullName = repository.full_name?.trim().replace(/^\/+|\/+$/g, '');
+  return trimmedFullName ? `https://github.com/${trimmedFullName}` : '';
+};

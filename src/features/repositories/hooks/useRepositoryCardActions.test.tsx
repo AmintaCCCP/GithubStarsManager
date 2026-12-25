@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   unstarRepository: vi.fn(),
   getRepositoryReadme: vi.fn(),
   loggerInfo: vi.fn(),
+  safeWriteText: vi.fn(),
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
@@ -81,6 +82,10 @@ vi.mock('../../../services/githubApi', async (importOriginal) => {
 
 vi.mock('../../../services/logger', () => ({
   logger: { info: mocks.loggerInfo },
+}));
+
+vi.mock('../../../utils/clipboardUtils', () => ({
+  safeWriteText: mocks.safeWriteText,
 }));
 
 const repository: Repository = {
@@ -577,6 +582,75 @@ describe('useRepositoryCardActions', () => {
       '星标订阅来源已关闭，请在 Release 来源设置中启用后再订阅。',
       'info',
     );
+  });
+
+  it('copies repository html_url, sets temporary isLinkCopied state, and shows success toast', async () => {
+    vi.useFakeTimers();
+    mocks.safeWriteText.mockResolvedValue({ success: true });
+    const { result } = renderHook(() => useRepositoryCardActions({ repository, allCategories }));
+
+    let copied = false;
+    await act(async () => {
+      copied = await result.current.copyLink();
+    });
+
+    expect(copied).toBe(true);
+    expect(mocks.safeWriteText).toHaveBeenCalledWith('https://github.com/owner/example-repository');
+    expect(mocks.toast).toHaveBeenCalledWith('已复制仓库链接', 'success');
+    expect(result.current.isLinkCopied).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(result.current.isLinkCopied).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('falls back to https://github.com/${full_name} when html_url is missing or blank', async () => {
+    mocks.safeWriteText.mockResolvedValue({ success: true });
+    const repoWithoutUrl: Repository = {
+      ...repository,
+      html_url: '',
+      full_name: 'octocat/hello-world',
+    };
+    const { result } = renderHook(() =>
+      useRepositoryCardActions({ repository: repoWithoutUrl, allCategories }),
+    );
+
+    await act(async () => {
+      await result.current.copyLink();
+    });
+
+    expect(mocks.safeWriteText).toHaveBeenCalledWith('https://github.com/octocat/hello-world');
+    expect(mocks.toast).toHaveBeenCalledWith('已复制仓库链接', 'success');
+  });
+
+  it('shows error toast and keeps isLinkCopied false when clipboard write fails', async () => {
+    mocks.safeWriteText.mockResolvedValue({
+      success: false,
+      error: '剪贴板写入被拒绝',
+    });
+    const { result } = renderHook(() => useRepositoryCardActions({ repository, allCategories }));
+
+    let copied = true;
+    await act(async () => {
+      copied = await result.current.copyLink();
+    });
+
+    expect(copied).toBe(false);
+    expect(result.current.isLinkCopied).toBe(false);
+    expect(mocks.toast).toHaveBeenCalledWith('剪贴板写入被拒绝', 'error');
+  });
+
+  it('falls back to localized copy-link-failed toast when clipboard fails without a message', async () => {
+    mocks.safeWriteText.mockResolvedValue({ success: false });
+    const { result } = renderHook(() => useRepositoryCardActions({ repository, allCategories }));
+
+    await act(async () => {
+      await result.current.copyLink();
+    });
+
+    expect(mocks.toast).toHaveBeenCalledWith('复制仓库链接失败', 'error');
   });
 });
 

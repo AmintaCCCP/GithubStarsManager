@@ -75,6 +75,7 @@ describe('RepositoryCardActionsSettings', () => {
 
     // Built-in actions and plugin action are visible
     expect(screen.getByText('AI 分析')).toBeInTheDocument();
+    expect(screen.getByText('复制仓库链接')).toBeInTheDocument();
     expect(screen.getByText('仓库洞察')).toBeInTheDocument();
     expect(screen.getByText('(Repo Insights)')).toBeInTheDocument();
   });
@@ -109,16 +110,16 @@ describe('RepositoryCardActionsSettings', () => {
     const pluginIndex = lastCall.findIndex(
       (a) => a.id === 'plugin:com.example.insights:view-insights',
     );
-    // Originally at index 7 (after 7 built-ins), should now be at index 6
-    expect(pluginIndex).toBe(6);
+    // Originally at index 8 (after 8 built-ins), should now be at index 7
+    expect(pluginIndex).toBe(7);
   });
 
   it('renders a drag handle for every action row', () => {
     renderComponent();
 
     const handles = screen.getAllByRole('button', { name: /拖拽.+排序/ });
-    // 7 built-ins + 1 enabled plugin action
-    expect(handles).toHaveLength(8);
+    // 8 built-ins + 1 enabled plugin action
+    expect(handles).toHaveLength(9);
   });
 
   it('reorders actions when a row is dragged onto another row', () => {

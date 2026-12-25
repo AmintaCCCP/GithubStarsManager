@@ -30,12 +30,17 @@ import {
   MessageSquareText,
   RefreshCw,
   StickyNote,
+  Link2,
+  Check,
 } from 'lucide-react';
 import { Repository, Category, type ReleaseSourceId } from '../types';
 import { formatReleaseSourceLabels } from '../utils/releaseSources';
 import { useAppStore } from '../store/useAppStore';
 import { isRepositoryCardFieldVisible } from '../utils/repositoryCardFields';
-import { normalizeRepositoryCardActions } from '../utils/repositoryCardActions';
+import {
+  normalizeRepositoryCardActions,
+  resolveRepositoryUrl,
+} from '../utils/repositoryCardActions';
 import {
   isPluginActionId,
   makePluginActionId,
@@ -359,6 +364,8 @@ interface OverflowActionRowProps {
   onEdit: () => void;
   editButtonTitle: string;
   onViewReleases: () => void;
+  onCopyLink?: () => void | Promise<unknown>;
+  isLinkCopied?: boolean;
   onUnstar: () => void;
   menuAlign?: 'start' | 'end';
   onMenuPointerDownOutside?: (target: Node) => void;
@@ -404,6 +411,8 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   onEdit,
   editButtonTitle,
   onViewReleases,
+  onCopyLink,
+  isLinkCopied = false,
   onUnstar,
   menuAlign = 'start',
   onMenuPointerDownOutside,
@@ -701,6 +710,39 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         <TooltipContent side="top">{t('repositoryCard.view-on-github-2')}</TooltipContent>
       </Tooltip>
     ),
+    copyLink: (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">
+            <SelectionAwareButton
+              onClick={() => void onCopyLink?.()}
+              selectionMode={selectionMode}
+              className={
+                isLinkCopied
+                  ? 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong'
+                  : mutedIconButtonClass
+              }
+              aria-label={
+                isLinkCopied
+                  ? t('repositoryCard.repository-link-copied')
+                  : t('repositoryCard.copy-repository-link')
+              }
+            >
+              {isLinkCopied ? (
+                <Check className="size-3.5" aria-hidden="true" />
+              ) : (
+                <Link2 className="size-3.5" aria-hidden="true" />
+              )}
+            </SelectionAwareButton>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          {isLinkCopied
+            ? t('repositoryCard.repository-link-copied')
+            : t('repositoryCard.copy-repository-link')}
+        </TooltipContent>
+      </Tooltip>
+    ),
   };
   const menuActionNodes: Record<BuiltinRepositoryCardActionId, React.ReactNode> = {
     analyze: aiConfigStatus.isConfigured ? (
@@ -761,6 +803,18 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
           <ExternalLink className="mr-2 h-3.5 w-3.5" />
           {t('repositoryCard.view-on-github')}
         </a>
+      </DropdownMenuItem>
+    ),
+    copyLink: (
+      <DropdownMenuItem onSelect={() => void onCopyLink?.()}>
+        {isLinkCopied ? (
+          <Check className="mr-2 h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+        ) : (
+          <Link2 className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+        )}
+        {isLinkCopied
+          ? t('repositoryCard.repository-link-copied')
+          : t('repositoryCard.copy-repository-link')}
       </DropdownMenuItem>
     ),
   };
@@ -981,6 +1035,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   const {
     analyze: handleAIAnalyze,
     findSimilar: handleFindSimilar,
+    copyLink: handleCopyLink,
     unstar: handleUnstar,
     toggleReleaseSubscription,
     isSubscribed,
@@ -990,6 +1045,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     externalReleaseSources,
     isAnalyzing,
     isFindingSimilar,
+    isLinkCopied = false,
     isUnstarring: unstarring,
     isArchived: isArchivedFromActions,
     vectorSearchAvailable,
@@ -1505,7 +1561,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     repository,
     language,
     docsUrl,
-    githubUrl: repository.html_url,
+    githubUrl: resolveRepositoryUrl(repository),
     aiButtonTitle,
     isAnalyzing,
     isSubscribed,
@@ -1537,6 +1593,8 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
       ? t('repositoryCard.customized-edit-repository-info')
       : t('repositoryCard.edit-repository-info'),
     onViewReleases: () => setReleaseSheetOpen(true),
+    onCopyLink: handleCopyLink,
+    isLinkCopied,
     onUnstar: handleUnstar,
     onMenuPointerDownOutside: (target) => {
       if (cardRef.current?.contains(target)) {
@@ -2165,6 +2223,8 @@ export const RepositoryCard = React.memo(RepositoryCardComponent, (prevProps, ne
 
   return (
     prevProps.repository.id === nextProps.repository.id &&
+    prevProps.repository.full_name === nextProps.repository.full_name &&
+    prevProps.repository.html_url === nextProps.repository.html_url &&
     prevProps.repository.analyzed_at === nextProps.repository.analyzed_at &&
     prevProps.repository.analysis_failed === nextProps.repository.analysis_failed &&
     prevProps.repository.analysis_error === nextProps.repository.analysis_error &&

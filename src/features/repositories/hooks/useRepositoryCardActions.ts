@@ -21,7 +21,11 @@ import {
   STARRED_RELEASE_SOURCE_ID,
 } from '../../../utils/releaseSources';
 import { applyAnalysisFailure, applyAnalysisSuccess } from '../application/repositoryPatches';
+import { safeWriteText } from '../../../utils/clipboardUtils';
+import { resolveRepositoryUrl } from '../../../utils/repositoryCardActions';
 import { useSimilarRepositorySearch } from './useSimilarRepositorySearch';
+
+const COPY_LINK_FEEDBACK_MS = 2000;
 
 interface UseRepositoryCardActionsOptions {
   repository: Repository;
@@ -31,6 +35,7 @@ interface UseRepositoryCardActionsOptions {
 export interface RepositoryCardActions {
   analyze: () => Promise<void>;
   findSimilar: () => Promise<void>;
+  copyLink: () => Promise<boolean>;
   unstar: () => Promise<void>;
   toggleReleaseSubscription: () => void;
   isSubscribed: boolean;
@@ -40,6 +45,7 @@ export interface RepositoryCardActions {
   externalReleaseSources: ReleaseSourceId[];
   isAnalyzing: boolean;
   isFindingSimilar: boolean;
+  isLinkCopied: boolean;
   isUnstarring: boolean;
   isArchived: boolean;
   vectorSearchAvailable: boolean;
@@ -137,18 +143,26 @@ export const useRepositoryCardActions = ({
   const { findSimilarRepository, vectorSearchAvailable, findingSimilarRepoId } =
     useSimilarRepositorySearch();
   const abortControllerRef = useRef<AbortController | null>(null);
+  const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
   const [isLocallyAnalyzing, setIsLocallyAnalyzing] = useState(false);
+  const [isLinkCopied, setIsLinkCopied] = useState(false);
   const [isUnstarring, setIsUnstarring] = useState(false);
   const isFindingSimilar = isStoreFindingSimilar || findingSimilarRepoId === repoId;
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
+      if (copyResetTimerRef.current !== null) {
+        clearTimeout(copyResetTimerRef.current);
+        copyResetTimerRef.current = null;
+      }
       setAnalyzingRepository(repoId, false);
-    },
-    [repoId, setAnalyzingRepository],
-  );
+    };
+  }, [repoId, setAnalyzingRepository]);
 
   const analyze = useCallback(async () => {
     if (!githubToken) {
@@ -306,6 +320,35 @@ export const useRepositoryCardActions = ({
     [findSimilarRepository, repository],
   );
 
+  const copyLink = useCallback(async (): Promise<boolean> => {
+    const url = resolveRepositoryUrl(repository);
+    if (!url) {
+      toast(t('useRepositoryCardActions.copy-link-failed'), 'error');
+      return false;
+    }
+
+    const result = await safeWriteText(url);
+    if (result.success) {
+      if (isMountedRef.current) {
+        setIsLinkCopied(true);
+        if (copyResetTimerRef.current !== null) {
+          clearTimeout(copyResetTimerRef.current);
+        }
+        copyResetTimerRef.current = setTimeout(() => {
+          copyResetTimerRef.current = null;
+          if (isMountedRef.current) {
+            setIsLinkCopied(false);
+          }
+        }, COPY_LINK_FEEDBACK_MS);
+      }
+      toast(t('useRepositoryCardActions.repository-link-copied'), 'success');
+      return true;
+    }
+
+    toast(result.error || t('useRepositoryCardActions.copy-link-failed'), 'error');
+    return false;
+  }, [repository, t, toast]);
+
   const toggleReleaseSubscription = useCallback(() => {
     if (!isStarredSourceEnabled) {
       toast(t('useRepositoryCardActions.starred-release-source-disabled'), 'info');
@@ -384,6 +427,7 @@ export const useRepositoryCardActions = ({
     () => ({
       analyze,
       findSimilar,
+      copyLink,
       unstar,
       toggleReleaseSubscription,
       isSubscribed,
@@ -393,6 +437,7 @@ export const useRepositoryCardActions = ({
       externalReleaseSources,
       isAnalyzing: isLocallyAnalyzing || isStoreAnalyzing,
       isFindingSimilar,
+      isLinkCopied,
       isUnstarring,
       isArchived,
       vectorSearchAvailable,
@@ -402,10 +447,12 @@ export const useRepositoryCardActions = ({
       activeReleaseSources,
       aiConfigStatus,
       analyze,
+      copyLink,
       externalReleaseSources,
       findSimilar,
       isArchived,
       isFindingSimilar,
+      isLinkCopied,
       isLocallyAnalyzing,
       isStarredSourceEnabled,
       isStarredSubscribed,

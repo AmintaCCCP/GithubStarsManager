@@ -102,7 +102,9 @@
     "ai-error-details": "View AI analysis error details",
     "open-personal-notes": "View or edit personal notes",
     "notes-badge": "Notes",
-    "finding-similar-repositories": "Finding similar repositories…"
+    "finding-similar-repositories": "Finding similar repositories…",
+    "copy-repository-link": "Copy repository link",
+    "repository-link-copied": "Link copied"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Edit Repository Info",
@@ -272,7 +274,9 @@
     "failed-to-unstar-repository-please-check-your-ne": "Failed to unstar repository. Please check your network connection or login again.",
     "unsubscribed-starred-still-tracked-by-sources": "Starred Release subscription removed, but this repository is still tracked via {{sources}}. Manage it in Releases → Source Settings.",
     "starred-release-source-disabled": "Starred release source is disabled. Enable it in Release Source Settings first.",
-    "archived-repository-star-restricted": "This repository is archived. GitHub restricts Star/Unstar operations on archived repositories."
+    "archived-repository-star-restricted": "This repository is archived. GitHub restricts Star/Unstar operations on archived repositories.",
+    "repository-link-copied": "Repository link copied",
+    "copy-link-failed": "Failed to copy repository link"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Configure a GitHub token in Settings or connect the backend service first.",

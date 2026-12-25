@@ -20,6 +20,7 @@ const actionMocks = vi.hoisted(() => ({
   actions: {
     analyze: vi.fn(),
     findSimilar: vi.fn(),
+    copyLink: vi.fn(),
     unstar: vi.fn(),
     toggleReleaseSubscription: vi.fn(),
     isSubscribed: true,
@@ -33,6 +34,7 @@ const actionMocks = vi.hoisted(() => ({
     >,
     isAnalyzing: false,
     isFindingSimilar: false,
+    isLinkCopied: false,
     isUnstarring: false,
     isArchived: false,
     vectorSearchAvailable: true,
@@ -245,6 +247,7 @@ beforeEach(() => {
     externalReleaseSources: [],
     isAnalyzing: false,
     isFindingSimilar: false,
+    isLinkCopied: false,
     isUnstarring: false,
     isArchived: false,
     vectorSearchAvailable: true,
@@ -312,6 +315,7 @@ describe('RepositoryCard view modes', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
       '取消订阅 Release',
       '在 Zread 中查看',
+      '复制仓库链接',
       '查找同类仓库',
       '取消 Star',
     ]);
@@ -1814,5 +1818,55 @@ describe('RepositoryCard accessible article landmark and native title button', (
     const dragButton = screen.getByRole('button', { name: '编辑仓库分类' });
     expect(dragButton.tagName).toBe('BUTTON');
     expect(dragButton).toHaveAttribute('draggable', 'true');
+  });
+
+  it('triggers copyLink from the overflow menu under DEFAULT_REPOSITORY_CARD_ACTIONS in both grid and list views', async () => {
+    const user = userEvent.setup();
+    storeState.repositoryCardActions = DEFAULT_REPOSITORY_CARD_ACTIONS.map((item) => ({ ...item }));
+
+    for (const viewMode of ['grid', 'list'] as const) {
+      actionMocks.actions.copyLink.mockClear();
+      const { unmount } = renderRepositoryCard(viewMode);
+
+      await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
+      const copyItem = screen.getByRole('menuitem', { name: '复制仓库链接' });
+      expect(copyItem).toBeInTheDocument();
+      await user.click(copyItem);
+
+      expect(actionMocks.actions.copyLink).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('triggers copyLink inline when pinned and reflects copied state in both grid and list views', async () => {
+    const user = userEvent.setup();
+
+    for (const viewMode of ['grid', 'list'] as const) {
+      actionMocks.actions.copyLink.mockClear();
+      actionMocks.actions.isLinkCopied = false;
+      const { rerender, unmount } = renderRepositoryCard(viewMode);
+
+      const copyBtn = screen.getByRole('button', { name: '复制仓库链接' });
+      await user.click(copyBtn);
+      expect(actionMocks.actions.copyLink).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
+
+      actionMocks.actions.isLinkCopied = true;
+      rerender(
+        <DialogProvider>
+          <TooltipProvider>
+            <RepositoryCard
+              repository={{ ...repository, updated_at: '2026-01-03T00:00:00.000Z' }}
+              allCategories={[]}
+              viewMode={viewMode}
+            />
+          </TooltipProvider>
+        </DialogProvider>,
+      );
+
+      expect(screen.getByRole('button', { name: '已复制链接' })).toBeInTheDocument();
+      unmount();
+    }
   });
 });

@@ -102,7 +102,9 @@
     "ai-error-details": "Voir les détails de l'erreur IA",
     "open-personal-notes": "Afficher ou modifier les notes personnelles",
     "notes-badge": "Notes",
-    "finding-similar-repositories": "Recherche de dépôts similaires…"
+    "finding-similar-repositories": "Recherche de dépôts similaires…",
+    "copy-repository-link": "Copier le lien du dépôt",
+    "repository-link-copied": "Lien copié"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Modifier les informations de l'entrepôt",
@@ -272,7 +274,9 @@
     "failed-to-unstar-repository-please-check-your-ne": "Échec de l'annulation de Star, veuillez vérifier la connexion réseau ou vous reconnecter.",
     "unsubscribed-starred-still-tracked-by-sources": "Abonnement étoilé retiré, mais ce dépôt reste suivi via {{sources}}. Gérez-le dans Releases → Paramètres des sources.",
     "starred-release-source-disabled": "La source de releases étoilées est désactivée. Activez-la d'abord dans les paramètres des sources de releases.",
-    "archived-repository-star-restricted": "Ce dépôt est archivé. GitHub restreint les opérations Star/Unstar sur les dépôts archivés."
+    "archived-repository-star-restricted": "Ce dépôt est archivé. GitHub restreint les opérations Star/Unstar sur les dépôts archivés.",
+    "repository-link-copied": "Lien du dépôt copié",
+    "copy-link-failed": "Échec de la copie du lien du dépôt"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Veuillez d'abord configurer le jeton GitHub dans les paramètres ou vous connecter au service backend.",

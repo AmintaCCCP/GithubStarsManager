@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeRepositoryCardActions } from './repositoryCardActions';
+import { normalizeRepositoryCardActions, resolveRepositoryUrl } from './repositoryCardActions';
 import { REPOSITORY_CARD_ACTION_IDS } from '../types/repositoryCardActions';
 
 describe('normalizeRepositoryCardActions', () => {
@@ -27,5 +27,36 @@ describe('normalizeRepositoryCardActions', () => {
       'ask',
       'github',
     ]);
+  });
+});
+
+describe('resolveRepositoryUrl', () => {
+  it('prefers trimmed html_url when present', () => {
+    expect(
+      resolveRepositoryUrl({
+        html_url: '  https://github.com/owner/custom-repo  ',
+        full_name: 'owner/other-repo',
+      }),
+    ).toBe('https://github.com/owner/custom-repo');
+  });
+
+  it('falls back to https://github.com/${full_name} when html_url is missing or blank', () => {
+    expect(
+      resolveRepositoryUrl({
+        html_url: '',
+        full_name: 'owner/example-repository',
+      }),
+    ).toBe('https://github.com/owner/example-repository');
+
+    expect(
+      resolveRepositoryUrl({
+        html_url: '   ',
+        full_name: '/owner/example-repository/',
+      }),
+    ).toBe('https://github.com/owner/example-repository');
+  });
+
+  it('returns empty string when both html_url and full_name are missing', () => {
+    expect(resolveRepositoryUrl({ html_url: '', full_name: '' })).toBe('');
   });
 });
