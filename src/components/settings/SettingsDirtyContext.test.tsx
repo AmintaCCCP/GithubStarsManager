@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsDirtyContext, type SettingsDirtyRegistration } from './SettingsDirtyContext';
 import { DialogProvider } from '../../hooks/useDialog';
@@ -25,6 +25,7 @@ vi.mock('../../services/backendAdapter', () => ({
     configuredUrl: null,
     init: vi.fn().mockResolvedValue(undefined),
     checkHealth: vi.fn().mockResolvedValue(null),
+    verifyAuthDetails: vi.fn().mockResolvedValue({ ok: false, code: 'UNAUTHORIZED' }),
     rememberActiveUrl: vi.fn(),
   },
 }));
@@ -271,5 +272,57 @@ describe('Settings sub-panel dirty-state registration', () => {
     );
 
     expect(tracker.latest?.isDirty).toBe(false);
+  });
+
+  it('BackendPanel keeps typed secretInput and dirty state when testConnection fails auth', async () => {
+    const { backend } = await import('../../services/backendAdapter');
+    let resolveVerify!: (value: { ok: boolean; code?: 'UNAUTHORIZED' }) => void;
+    vi.mocked(backend.checkHealth).mockResolvedValue({
+      status: 'ok',
+      version: '0.1.0',
+      timestamp: '2026-12-25T00:00:00Z',
+    });
+    vi.mocked(backend.verifyAuthDetails).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveVerify = resolve;
+        }),
+    );
+
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    render(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <BackendPanel t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    await screen.findByText('Connected');
+
+    const secretInput = document.getElementById('backend-api-secret') as HTMLInputElement;
+    fireEvent.change(secretInput, { target: { value: 'wrong-secret' } });
+    expect(tracker.latest?.isDirty).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /Test Connection/i }));
+    await waitFor(() => {
+      expect(backend.verifyAuthDetails).toHaveBeenCalledTimes(1);
+    });
+    expect(useAppStore.getState().backendApiSecret).toBe('wrong-secret');
+
+    // Fail auth and revert store; secretInput must NOT be wiped.
+    resolveVerify({ ok: false, code: 'UNAUTHORIZED' });
+    await waitFor(() => {
+      expect(useAppStore.getState().backendApiSecret).toBeNull();
+    });
+
+    expect(secretInput).toHaveValue('wrong-secret');
+    expect(tracker.latest?.isDirty).toBe(true);
   });
 });

@@ -108,18 +108,21 @@ export const useNetworkActions = (): NetworkActions => {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const loadRpcConfig = async () => {
       try {
         const base = await getRpcBaseUrl();
+        if (cancelled) return;
         const headers: Record<string, string> = {
           ...(backendApiSecret ? { Authorization: `Bearer ${backendApiSecret}` } : {}),
           ...getProfileHeader(),
         };
         const response = await fetch(`${base}/settings/rpc-download`, { headers });
-        if (!response.ok) return;
+        if (!response.ok || cancelled) return;
         const data = (await response.json()) as Partial<RpcDownloadConfig> & {
           hasSecret?: boolean;
         };
+        if (cancelled) return;
         if (data.hasSecret) setHasStoredSecret(true);
         if (data.enabled !== undefined || data.host || data.port) {
           const currentStoreConfig = useAppStore.getState().rpcDownloadConfig;
@@ -129,16 +132,21 @@ export const useNetworkActions = (): NetworkActions => {
             host: data.host || currentStoreConfig.host,
             port: data.port || currentStoreConfig.port,
           };
-          setRpcForm((current) =>
-            isRpcConfigEqual(current, currentStoreConfig) ? hydratedConfig : current,
-          );
-          setRpcDownloadConfig(hydratedConfig);
+          if (!isRpcConfigEqual(hydratedConfig, currentStoreConfig)) {
+            setRpcForm((current) =>
+              isRpcConfigEqual(current, currentStoreConfig) ? hydratedConfig : current,
+            );
+            setRpcDownloadConfig(hydratedConfig);
+          }
         }
       } catch {
         // Backend RPC state is optional and should never prevent settings use.
       }
     };
     void loadRpcConfig();
+    return () => {
+      cancelled = true;
+    };
   }, [backendApiSecret, getRpcBaseUrl, setRpcDownloadConfig]);
 
   const backendHeaders = useCallback(
