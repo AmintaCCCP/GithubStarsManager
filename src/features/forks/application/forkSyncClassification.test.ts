@@ -8,7 +8,11 @@ import {
   createSyncedForkResult,
   enrichForkSyncResult,
   getForkSidebarBucket,
+  hasLocalCommitsAhead,
+  isParentArchivedFork,
   isSafeBatchSyncCandidate,
+  isStaleUnmodifiedFork,
+  partitionForksForHygieneCleanup,
   partitionForksForSafeBatchSync,
   shouldPreselectForBatchSync,
 } from './forkSyncClassification';
@@ -218,5 +222,53 @@ describe('forkSyncClassification', () => {
     const synced = createSyncedForkResult(forkSyncMap[1]);
     expect(synced.status).toBe('identical');
     expect(synced.behindBy).toBe(0);
+  });
+
+  it('classifies upstream-archived and stale-unmodified hygiene candidates safely', () => {
+    const nowMs = Date.parse('2026-07-01T00:00:00Z');
+    const parentArchivedFork = makeFork(10, {
+      pushed_at: '2026-06-15T00:00:00Z',
+      parent: {
+        id: 110,
+        full_name: 'upstream/repo-10',
+        name: 'repo-10',
+        html_url: 'https://github.com/upstream/repo-10',
+        archived: true,
+      },
+    });
+    const staleUnmodifiedFork = makeFork(11, {
+      pushed_at: '2025-01-01T00:00:00Z',
+      updated_at: '2025-01-01T00:00:00Z',
+    });
+    const aheadFork = makeFork(12, {
+      pushed_at: '2025-01-01T00:00:00Z',
+    });
+
+    const behindResult = classifyCompareResponse({ status: 'behind', behind_by: 1, ahead_by: 0 });
+    const divergedResult = classifyCompareResponse({
+      status: 'diverged',
+      behind_by: 1,
+      ahead_by: 2,
+    });
+
+    expect(isParentArchivedFork(parentArchivedFork, behindResult)).toBe(true);
+    expect(isStaleUnmodifiedFork(staleUnmodifiedFork, behindResult, 180, nowMs)).toBe(true);
+    expect(isStaleUnmodifiedFork(aheadFork, divergedResult, 180, nowMs)).toBe(false);
+    expect(hasLocalCommitsAhead(divergedResult)).toBe(true);
+
+    const partition = partitionForksForHygieneCleanup(
+      [parentArchivedFork, staleUnmodifiedFork, aheadFork],
+      { 10: behindResult, 11: behindResult, 12: divergedResult },
+      { 11: [activeWorkflow] },
+      { staleDays: 180, nowMs },
+    );
+
+    expect(partition.candidates.map((c) => c.fork.id)).toEqual([10, 11]);
+    expect(partition.parentArchivedCount).toBe(1);
+    expect(partition.staleUnmodifiedCount).toBe(1);
+    expect(partition.candidates[0].canDelete).toBe(true);
+    expect(partition.candidates[0].preselected).toBe(true);
+    expect(partition.candidates[1].hasActiveWorkflows).toBe(true);
+    expect(partition.candidates[1].preselected).toBe(false);
   });
 });
