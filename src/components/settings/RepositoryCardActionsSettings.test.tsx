@@ -75,6 +75,8 @@ describe('RepositoryCardActionsSettings', () => {
 
     // Built-in actions and plugin action are visible
     expect(screen.getByText('AI 分析')).toBeInTheDocument();
+    expect(screen.getByText('复制仓库链接')).toBeInTheDocument();
+    expect(screen.getByText('查找同类仓库')).toBeInTheDocument();
     expect(screen.getByText('仓库洞察')).toBeInTheDocument();
     expect(screen.getByText('(Repo Insights)')).toBeInTheDocument();
   });
@@ -109,16 +111,16 @@ describe('RepositoryCardActionsSettings', () => {
     const pluginIndex = lastCall.findIndex(
       (a) => a.id === 'plugin:com.example.insights:view-insights',
     );
-    // Originally at index 7 (after 7 built-ins), should now be at index 6
-    expect(pluginIndex).toBe(6);
+    // Originally at index 9 (after 9 built-ins), should now be at index 8
+    expect(pluginIndex).toBe(8);
   });
 
   it('renders a drag handle for every action row', () => {
     renderComponent();
 
     const handles = screen.getAllByRole('button', { name: /拖拽.+排序/ });
-    // 7 built-ins + 1 enabled plugin action
-    expect(handles).toHaveLength(8);
+    // 9 built-ins + 1 enabled plugin action
+    expect(handles).toHaveLength(10);
   });
 
   it('reorders actions when a row is dragged onto another row', () => {
@@ -265,5 +267,52 @@ describe('RepositoryCardActionsSettings', () => {
       'plugin:com.example.insights:view-insights',
     ]);
     expect(savedActions[2].visible).toBe(!DEFAULT_REPOSITORY_CARD_ACTIONS[1].visible);
+  });
+
+  it('backfills findSimilar and copyLink for legacy configs and supports toggling and reordering them', async () => {
+    const user = userEvent.setup();
+    state.repositoryCardActions = [
+      { id: 'github', visible: true },
+      { id: 'analyze', visible: true },
+      { id: 'ask', visible: true },
+      { id: 'subscribe', visible: false },
+      { id: 'edit', visible: false },
+      { id: 'releases', visible: false },
+      { id: 'docs', visible: false },
+    ];
+    const { rerender } = renderComponent();
+
+    const findSimilarSwitch = screen.getByRole('switch', { name: '显示查找同类仓库' });
+    const copyLinkSwitch = screen.getByRole('switch', { name: '显示复制仓库链接' });
+    expect(findSimilarSwitch).not.toBeChecked();
+    expect(copyLinkSwitch).not.toBeChecked();
+
+    await user.click(findSimilarSwitch);
+    expect(setRepositoryCardActions).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        { id: 'copyLink', visible: false },
+        { id: 'findSimilar', visible: true },
+      ]),
+    );
+
+    rerender(
+      <RepositoryCardActionsSettings
+        title="快捷操作设置"
+        hint="调整按钮顺序"
+        resetLabel="恢复默认按钮排列"
+        moveUpLabel={(a) => `${a}上移`}
+        moveDownLabel={(a) => `${a}下移`}
+        visibilityLabel={(a) => `显示${a}`}
+        dragHandleLabel={(a) => `拖拽${a}排序`}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '查找同类仓库上移' }));
+    const reordered = setRepositoryCardActions.mock.calls.at(-1)?.[0] as
+      RepositoryCardActionPreference[] | undefined;
+    expect(reordered).toBeDefined();
+    const findSimilarIndex = reordered!.findIndex((item) => item.id === 'findSimilar');
+    const copyLinkIndex = reordered!.findIndex((item) => item.id === 'copyLink');
+    expect(findSimilarIndex).toBeLessThan(copyLinkIndex);
   });
 });

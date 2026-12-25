@@ -101,7 +101,10 @@
     "retry-analysis": "إعادة التحليل",
     "ai-error-details": "عرض تفاصيل خطأ تحليل الذكاء الاصطناعي",
     "open-personal-notes": "عرض أو تعديل الملاحظات الشخصية",
-    "notes-badge": "ملاحظات"
+    "notes-badge": "ملاحظات",
+    "finding-similar-repositories": "جارٍ البحث عن مستودعات مشابهة…",
+    "copy-repository-link": "نسخ رابط المستودع",
+    "repository-link-copied": "تم نسخ الرابط"
   },
   "repositoryEditModal": {
     "edit-repository-info": "تعديل معلومات المستودع",
@@ -201,7 +204,9 @@
     "paused-v1-v2": "متوقف مؤقتًا ({{v1}}/{{v2}})",
     "analysis-paused": "متوقف مؤقتًا",
     "paused-at-item": "متوقف مؤقتًا عند {{item}}",
-    "paused-progress-preserved-hint": "تم حفظ التقدّم — انقر على استئناف لمواصلة التحليل"
+    "paused-progress-preserved-hint": "تم حفظ التقدّم — انقر على استئناف لمواصلة التحليل",
+    "finding-similar-repositories-hint": "جارٍ تحليل خصائص المستودع والبحث عن مشاريع مشابهة…",
+    "similar-search-failed-title": "فشل البحث عن مستودعات مشابهة"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "تأكيد إزالة النجمة",
@@ -269,7 +274,9 @@
     "failed-to-unstar-repository-please-check-your-ne": "تعذّرت إزالة النجمة من المستودع. يرجى التحقق من اتصالك بالشبكة أو تسجيل الدخول مرة أخرى.",
     "unsubscribed-starred-still-tracked-by-sources": "تمت إزالة اشتراك الإصدارات الخاص بالمستودعات المميّزة بنجمة، لكن هذا المستودع ما زال مُتتبَعًا عبر {{sources}}. يمكنك إدارته من الإصدارات ← إعدادات المصادر.",
     "starred-release-source-disabled": "مصدر إصدارات المستودعات المميّزة بنجمة معطّل. فعّله في إعدادات مصدر الإصدارات أولًا.",
-    "archived-repository-star-restricted": "هذا المستودع مؤرشف. يقيّد GitHub عمليات إضافة النجمة وإزالتها في المستودعات المؤرشفة."
+    "archived-repository-star-restricted": "هذا المستودع مؤرشف. يقيّد GitHub عمليات إضافة النجمة وإزالتها في المستودعات المؤرشفة.",
+    "repository-link-copied": "تم نسخ رابط المستودع",
+    "copy-link-failed": "فشل نسخ رابط المستودع"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "اضبط رمز وصول GitHub في الإعدادات، أو اربط الخادم الخلفي أولًا.",

@@ -101,7 +101,10 @@
     "retry-analysis": "Analyse wiederholen",
     "ai-error-details": "KI-Analysefehler anzeigen",
     "open-personal-notes": "Persönliche Notizen ansehen oder bearbeiten",
-    "notes-badge": "Notizen"
+    "notes-badge": "Notizen",
+    "finding-similar-repositories": "Ähnliche Repositories werden gesucht…",
+    "copy-repository-link": "Repository-Link kopieren",
+    "repository-link-copied": "Link kopiert"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Lagerinformationen bearbeiten",
@@ -201,7 +204,9 @@
     "paused-v1-v2": "Pausiert ({{v1}}/{{v2}})",
     "analysis-paused": "Pausiert",
     "paused-at-item": "Pausiert bei {{item}}",
-    "paused-progress-preserved-hint": "Fortschritt gespeichert — klicken Sie auf Fortsetzen, um fortzufahren"
+    "paused-progress-preserved-hint": "Fortschritt gespeichert — klicken Sie auf Fortsetzen, um fortzufahren",
+    "finding-similar-repositories-hint": "Repository-Merkmale werden analysiert und ähnliche Projekte gesucht…",
+    "similar-search-failed-title": "Suche nach ähnlichen Repositories fehlgeschlagen"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Star-Bestätigung abbrechen",
@@ -269,7 +274,9 @@
     "failed-to-unstar-repository-please-check-your-ne": "Star konnte nicht abgebrochen werden. Bitte überprüfen Sie die Netzwerkverbindung oder melden Sie sich erneut an.",
     "unsubscribed-starred-still-tracked-by-sources": "Star-Abo beendet, aber dieses Repository wird weiterhin über {{sources}} verfolgt. Verwaltung unter Releases → Quelleneinstellungen.",
     "starred-release-source-disabled": "Die Star-Release-Quelle ist deaktiviert. Aktivieren Sie sie zuerst in den Release-Quelleneinstellungen.",
-    "archived-repository-star-restricted": "Dieses Repository ist archiviert. GitHub schränkt Star/Unstar-Vorgänge für archivierte Repositories ein."
+    "archived-repository-star-restricted": "Dieses Repository ist archiviert. GitHub schränkt Star/Unstar-Vorgänge für archivierte Repositories ein.",
+    "repository-link-copied": "Repository-Link kopiert",
+    "copy-link-failed": "Kopieren des Repository-Links fehlgeschlagen"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Bitte konfigurieren Sie zuerst GitHub Token in den Einstellungen oder stellen Sie eine Verbindung zum Backend-Dienst her.",

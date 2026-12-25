@@ -170,7 +170,9 @@ export const createRepositorySlice: AppStoreSlice<
     | 'deleteRepository'
     | 'deleteRepositories'
     | 'setAnalyzingRepository'
+    | 'startSimilarView'
     | 'enterSimilarView'
+    | 'failSimilarView'
     | 'resetSimilarView'
     | 'exitSimilarView'
     | 'setSearchFilters'
@@ -869,27 +871,88 @@ export const createRepositorySlice: AppStoreSlice<
 
   // Similar repositories view actions
   /**
-   * 进入"查找相似仓库"视图：保存当前相似结果、锚点仓库，并快照进入前的
-   * searchResults/searchFilters 用于重置恢复（链式查找时保留首次快照）。
+   * 立即进入"查找相似仓库"加载态：展示横幅与骨架屏，并快照进入前的
+   * searchResults/searchFilters（链式查找或重试时保留首次快照）。
    */
-  enterSimilarView: (repos, anchor) =>
+  startSimilarView: (anchor, requestId) =>
     set((state) => ({
       similarView: {
         active: true,
+        status: 'loading',
+        requestId,
+        anchorRepo: anchor,
         anchorRepoFullName: anchor.full_name,
         anchorRepoName: anchor.name,
-        similarResults: repos,
-        // 链式查找时保留首次进入的快照，避免覆盖重置目标
+        similarResults: [],
+        error: null,
         originalSearchResults: state.similarView?.originalSearchResults ?? state.searchResults,
         originalSearchFilters: state.similarView?.originalSearchFilters ?? state.searchFilters,
       },
-      // 进入相似视图时清空搜索条件，但保留用户选择的排序。
       searchFilters: {
         ...initialSearchFilters,
         sortBy: state.searchFilters.sortBy,
         sortOrder: state.searchFilters.sortOrder,
       },
     })),
+  /**
+   * 进入"查找相似仓库"就绪态：保存当前相似结果、锚点仓库，并快照进入前的
+   * searchResults/searchFilters 用于重置恢复（链式查找时保留首次快照）。
+   * 若携带 requestId，则在视图已关闭或被新请求覆盖时安全忽略过期结果。
+   */
+  enterSimilarView: (repos, anchor, requestId) =>
+    set((state) => {
+      if (
+        requestId !== undefined &&
+        (!state.similarView?.active ||
+          (state.similarView.requestId !== undefined && state.similarView.requestId !== requestId))
+      ) {
+        return state;
+      }
+      return {
+        similarView: {
+          active: true,
+          status: 'ready',
+          requestId: requestId ?? state.similarView?.requestId,
+          anchorRepo: anchor,
+          anchorRepoFullName: anchor.full_name,
+          anchorRepoName: anchor.name,
+          similarResults: repos,
+          error: null,
+          // 链式查找时保留首次进入的快照，避免覆盖重置目标
+          originalSearchResults: state.similarView?.originalSearchResults ?? state.searchResults,
+          originalSearchFilters: state.similarView?.originalSearchFilters ?? state.searchFilters,
+        },
+        // 进入相似视图时清空搜索条件，但保留用户选择的排序。
+        searchFilters: {
+          ...initialSearchFilters,
+          sortBy: state.searchFilters.sortBy,
+          sortOrder: state.searchFilters.sortOrder,
+        },
+      };
+    }),
+  /**
+   * 将当前"查找相似仓库"视图切换为失败态并记录错误信息，供用户重试或重置；
+   * 若携带 requestId 且视图已关闭或被新请求覆盖，则安全忽略。
+   */
+  failSimilarView: (error, requestId) =>
+    set((state) => {
+      if (!state.similarView?.active) return state;
+      if (
+        requestId !== undefined &&
+        state.similarView.requestId !== undefined &&
+        state.similarView.requestId !== requestId
+      ) {
+        return state;
+      }
+      return {
+        similarView: {
+          ...state.similarView,
+          status: 'error',
+          similarResults: [],
+          error,
+        },
+      };
+    }),
   /**
    * 重置相似视图：恢复进入前的搜索结果与条件（回到"查找相似之前"的状态）。
    */

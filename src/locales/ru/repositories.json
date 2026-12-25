@@ -101,7 +101,10 @@
     "retry-analysis": "Повторить анализ",
     "ai-error-details": "Показать детали ошибки ИИ-анализа",
     "open-personal-notes": "Открыть или изменить личные заметки",
-    "notes-badge": "Заметки"
+    "notes-badge": "Заметки",
+    "finding-similar-repositories": "Поиск похожих репозиториев…",
+    "copy-repository-link": "Скопировать ссылку на репозиторий",
+    "repository-link-copied": "Ссылка скопирована"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Редактировать информацию о складе",
@@ -201,7 +204,9 @@
     "paused-v1-v2": "Приостановлено ({{v1}}/{{v2}})",
     "analysis-paused": "Приостановлено",
     "paused-at-item": "Приостановлено на {{item}}",
-    "paused-progress-preserved-hint": "Прогресс сохранён — нажмите «Продолжить», чтобы возобновить анализ"
+    "paused-progress-preserved-hint": "Прогресс сохранён — нажмите «Продолжить», чтобы возобновить анализ",
+    "finding-similar-repositories-hint": "Анализ характеристик репозитория и поиск похожих проектов…",
+    "similar-search-failed-title": "Не удалось найти похожие репозитории"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Отменить звездное подтверждение",
@@ -269,7 +274,9 @@
     "failed-to-unstar-repository-please-check-your-ne": "Не удалось отменить Star. Проверьте сетевое соединение или войдите в систему еще раз.",
     "unsubscribed-starred-still-tracked-by-sources": "Подписка по звезде снята, но репозиторий всё ещё отслеживается через {{sources}}. Настройте источники в разделе «Релизы → Настройки источников».",
     "starred-release-source-disabled": "Источник релизов по звёздам отключён. Сначала включите его в настройках источников релизов.",
-    "archived-repository-star-restricted": "Этот репозиторий находится в архиве. GitHub ограничивает операции Star/Unstar для архивных репозиториев."
+    "archived-repository-star-restricted": "Этот репозиторий находится в архиве. GitHub ограничивает операции Star/Unstar для архивных репозиториев.",
+    "repository-link-copied": "Ссылка на репозиторий скопирована",
+    "copy-link-failed": "Не удалось скопировать ссылку на репозиторий"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Сначала настройте токен GitHub в настройках или подключитесь к серверной службе.",

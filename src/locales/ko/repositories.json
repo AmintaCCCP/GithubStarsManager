@@ -101,7 +101,10 @@
     "retry-analysis": "분석 다시 시도",
     "ai-error-details": "AI 분석 오류 세부 정보 보기",
     "open-personal-notes": "개인 메모 보기 또는 편집",
-    "notes-badge": "메모"
+    "notes-badge": "메모",
+    "finding-similar-repositories": "유사 저장소 찾는 중…",
+    "copy-repository-link": "저장소 링크 복사",
+    "repository-link-copied": "링크 복사됨"
   },
   "repositoryEditModal": {
     "edit-repository-info": "창고 정보 편집",
@@ -201,7 +204,9 @@
     "paused-v1-v2": "일시 중지 ({{v1}}/{{v2}})",
     "analysis-paused": "일시 중지됨",
     "paused-at-item": "{{item}}에서 일시 중지됨",
-    "paused-progress-preserved-hint": "현재 진행 상황이 저장되었습니다. 계속하려면 재개를 클릭하세요"
+    "paused-progress-preserved-hint": "현재 진행 상황이 저장되었습니다. 계속하려면 재개를 클릭하세요",
+    "finding-similar-repositories-hint": "저장소 특징을 분석하고 유사한 프로젝트를 검색하고 있습니다…",
+    "similar-search-failed-title": "유사 저장소 검색 실패"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "별표 확인 취소",
@@ -269,7 +274,9 @@
     "failed-to-unstar-repository-please-check-your-ne": "스타를 취소하지 못했습니다. 네트워크 연결을 확인하거나 다시 로그인하세요.",
     "unsubscribed-starred-still-tracked-by-sources": "스타 구독이 해제되었지만 이 저장소는 {{sources}}를 통해 계속 추적됩니다. 「릴리스 → 소스 설정」에서 관리하세요.",
     "starred-release-source-disabled": "스타 릴리스 소스가 비활성화되어 있습니다. 먼저 릴리스 소스 설정에서 활성화하세요.",
-    "archived-repository-star-restricted": "이 저장소는 보관됨 상태이며, GitHub에서 Star/Unstar 작업을 제한하고 있습니다."
+    "archived-repository-star-restricted": "이 저장소는 보관됨 상태이며, GitHub에서 Star/Unstar 작업을 제한하고 있습니다.",
+    "repository-link-copied": "저장소 링크를 복사했습니다",
+    "copy-link-failed": "저장소 링크 복사에 실패했습니다"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "먼저 설정에서 GitHub 토큰을 구성하거나 백엔드 서비스에 연결하세요.",

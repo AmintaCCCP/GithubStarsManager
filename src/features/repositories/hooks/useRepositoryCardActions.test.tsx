@@ -9,6 +9,7 @@ import {
   createCustomReleaseRepository,
 } from '../../../utils/releaseSources';
 import { useRepositoryCardActions } from './useRepositoryCardActions';
+import { cancelActiveSimilarSearch } from './useSimilarRepositorySearch';
 import { useAppStore } from '../../../store/useAppStore';
 
 const mocks = vi.hoisted(() => ({
@@ -30,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   unstarRepository: vi.fn(),
   getRepositoryReadme: vi.fn(),
   loggerInfo: vi.fn(),
+  safeWriteText: vi.fn(),
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
@@ -80,6 +82,10 @@ vi.mock('../../../services/githubApi', async (importOriginal) => {
 
 vi.mock('../../../services/logger', () => ({
   logger: { info: mocks.loggerInfo },
+}));
+
+vi.mock('../../../utils/clipboardUtils', () => ({
+  safeWriteText: mocks.safeWriteText,
 }));
 
 const repository: Repository = {
@@ -139,7 +145,10 @@ const createStoreState = () => ({
   ],
   activeEmbeddingConfig: 'embedding-config',
   repositories: [repository],
+  similarView: null as import('../../../types').SimilarViewState | null,
+  startSimilarView: vi.fn(),
   enterSimilarView: vi.fn(),
+  failSimilarView: vi.fn(),
   aiConfigs: [
     {
       id: 'ai-config',
@@ -182,6 +191,7 @@ describe('useRepositoryCardActions', () => {
   });
 
   afterEach(() => {
+    cancelActiveSimilarSearch();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -309,6 +319,8 @@ describe('useRepositoryCardActions', () => {
       await result.current.findSimilar();
     });
 
+    expect(storeState.startSimilarView).toHaveBeenCalledWith(repository, expect.any(String));
+    const requestId = storeState.startSimilarView.mock.calls[0][1] as string;
     expect(mocks.runSimilarRepositoryPipeline).toHaveBeenCalledWith(
       expect.objectContaining({
         source: repository,
@@ -320,9 +332,70 @@ describe('useRepositoryCardActions', () => {
         signal: expect.any(AbortSignal),
       }),
     );
-    expect(storeState.enterSimilarView).toHaveBeenCalledWith([], repository);
+    expect(storeState.enterSimilarView).toHaveBeenCalledWith([], repository, requestId);
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith('未找到相似的仓库。', 'info');
+  });
+
+  it('immediately enters loading state and blocks duplicate concurrent findSimilar triggers', async () => {
+    let resolvePipeline!: (value: {
+      repositories: Repository[];
+      diagnostics: Record<string, unknown>;
+    }) => void;
+    mocks.runSimilarRepositoryPipeline.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePipeline = resolve;
+        }),
+    );
+    const similarRepo: Repository = {
+      ...repository,
+      id: 2,
+      name: 'peer-repo',
+      full_name: 'owner/peer-repo',
+    };
+    const { result } = renderActions();
+
+    let firstPromise!: Promise<void>;
+    act(() => {
+      firstPromise = result.current.findSimilar();
+    });
+
+    // 同步点击后立即进入加载反馈态
+    expect(storeState.startSimilarView).toHaveBeenCalledTimes(1);
+    expect(storeState.startSimilarView).toHaveBeenCalledWith(repository, expect.any(String));
+    expect(result.current.isFindingSimilar).toBe(true);
+
+    // 重复点击应被防重入拦截，不触发并发请求
+    await act(async () => {
+      await result.current.findSimilar();
+    });
+    await waitFor(() => expect(mocks.runSimilarRepositoryPipeline).toHaveBeenCalledTimes(1));
+    expect(storeState.startSimilarView).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvePipeline({ repositories: [similarRepo], diagnostics: {} });
+      await firstPromise;
+    });
+
+    const requestId = storeState.startSimilarView.mock.calls[0][1] as string;
+    expect(storeState.enterSimilarView).toHaveBeenCalledWith([similarRepo], repository, requestId);
+    expect(result.current.isFindingSimilar).toBe(false);
+  });
+
+  it('records error state and restores interactive state when findSimilar fails', async () => {
+    mocks.runSimilarRepositoryPipeline.mockRejectedValue(new Error('Vector worker timeout'));
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.findSimilar();
+    });
+
+    const requestId = storeState.startSimilarView.mock.calls[0][1] as string;
+    expect(storeState.failSimilarView).toHaveBeenCalledWith('Vector worker timeout', requestId);
+    expect(storeState.enterSimilarView).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith('Vector worker timeout', 'error');
+    expect(result.current.isFindingSimilar).toBe(false);
   });
 
   it('reads the latest repositories snapshot via getState in findSimilar without subscribing to repositories', async () => {
@@ -351,7 +424,7 @@ describe('useRepositoryCardActions', () => {
     );
   });
 
-  it('aborts a superseded similar search without entering the view', async () => {
+  it('survives source card unmount and aborts cleanly when cancelled explicitly', async () => {
     let capturedSignal: AbortSignal | undefined;
     mocks.runSimilarRepositoryPipeline.mockImplementation(({ signal }: { signal: AbortSignal }) => {
       capturedSignal = signal;
@@ -367,11 +440,17 @@ describe('useRepositoryCardActions', () => {
     });
     await waitFor(() => expect(mocks.runSimilarRepositoryPipeline).toHaveBeenCalledTimes(1));
 
+    // 进入相似视图加载态会卸载源卡片，不能因此误中止请求
     unmount();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    // 用户点击取消或重置相似视图时才中止在途请求
+    cancelActiveSimilarSearch();
     await expect(promise).resolves.toBeUndefined();
 
     expect(capturedSignal?.aborted).toBe(true);
     expect(storeState.enterSimilarView).not.toHaveBeenCalled();
+    expect(storeState.failSimilarView).not.toHaveBeenCalled();
     expect(mocks.toast).not.toHaveBeenCalledWith(expect.any(String), 'error');
   });
 
@@ -504,6 +583,80 @@ describe('useRepositoryCardActions', () => {
       'info',
     );
   });
+
+  it('copies repository html_url, sets temporary isLinkCopied state, and shows success toast', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.safeWriteText.mockResolvedValue({ success: true });
+      const { result } = renderHook(() => useRepositoryCardActions({ repository, allCategories }));
+
+      let copied = false;
+      await act(async () => {
+        copied = await result.current.copyLink();
+      });
+
+      expect(copied).toBe(true);
+      expect(mocks.safeWriteText).toHaveBeenCalledWith(
+        'https://github.com/owner/example-repository',
+      );
+      expect(mocks.toast).toHaveBeenCalledWith('已复制仓库链接', 'success');
+      expect(result.current.isLinkCopied).toBe(true);
+
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(result.current.isLinkCopied).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('falls back to https://github.com/${full_name} when html_url is missing or blank', async () => {
+    mocks.safeWriteText.mockResolvedValue({ success: true });
+    const repoWithoutUrl: Repository = {
+      ...repository,
+      html_url: '',
+      full_name: 'octocat/hello-world',
+    };
+    const { result } = renderHook(() =>
+      useRepositoryCardActions({ repository: repoWithoutUrl, allCategories }),
+    );
+
+    await act(async () => {
+      await result.current.copyLink();
+    });
+
+    expect(mocks.safeWriteText).toHaveBeenCalledWith('https://github.com/octocat/hello-world');
+    expect(mocks.toast).toHaveBeenCalledWith('已复制仓库链接', 'success');
+  });
+
+  it('shows error toast and keeps isLinkCopied false when clipboard write fails', async () => {
+    mocks.safeWriteText.mockResolvedValue({
+      success: false,
+      error: '剪贴板写入被拒绝',
+    });
+    const { result } = renderHook(() => useRepositoryCardActions({ repository, allCategories }));
+
+    let copied = true;
+    await act(async () => {
+      copied = await result.current.copyLink();
+    });
+
+    expect(copied).toBe(false);
+    expect(result.current.isLinkCopied).toBe(false);
+    expect(mocks.toast).toHaveBeenCalledWith('剪贴板写入被拒绝', 'error');
+  });
+
+  it('falls back to localized copy-link-failed toast when clipboard fails without a message', async () => {
+    mocks.safeWriteText.mockResolvedValue({ success: false });
+    const { result } = renderHook(() => useRepositoryCardActions({ repository, allCategories }));
+
+    await act(async () => {
+      await result.current.copyLink();
+    });
+
+    expect(mocks.toast).toHaveBeenCalledWith('复制仓库链接失败', 'error');
+  });
 });
 
 describe('useRepositoryCardActions cold lazy pipeline import', () => {
@@ -533,13 +686,14 @@ describe('useRepositoryCardActions cold lazy pipeline import', () => {
     // must yield to the dynamic import before the pipeline can run.
     vi.resetModules();
     const fresh = await import('./useRepositoryCardActions');
-    const { result, unmount } = renderHook(() =>
+    const freshSearch = await import('./useSimilarRepositorySearch');
+    const { result } = renderHook(() =>
       fresh.useRepositoryCardActions({ repository, allCategories }),
     );
     let promise!: Promise<void>;
     act(() => {
       promise = result.current.findSimilar();
-      unmount();
+      freshSearch.cancelActiveSimilarSearch();
     });
     await act(async () => {
       await promise;

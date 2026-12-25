@@ -500,7 +500,10 @@
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Visualizando",
     "text": "armazéns semelhantes",
-    "reset": "reiniciar"
+    "reset": "reiniciar",
+    "finding-similar-repositories": "Buscando repositórios semelhantes a {{repo}}…",
+    "failed-similar-repositories": "Falha ao buscar repositórios semelhantes a {{repo}}",
+    "cancel-search": "Cancelar busca"
   },
   "sortAlgorithmTooltip": {
     "trending-repositories": "Armazém popular",

@@ -474,3 +474,63 @@ export const PluginListSkeleton: React.FC<{
     </div>
   );
 };
+
+const SIMILAR_REPO_SKELETON_ITEMS = [
+  { titleWidth: 'w-44', line1Width: 'w-full', line2Width: 'w-4/5' },
+  { titleWidth: 'w-36', line1Width: 'w-11/12', line2Width: 'w-2/3' },
+  { titleWidth: 'w-48', line1Width: 'w-5/6', line2Width: 'w-3/4' },
+  { titleWidth: 'w-40', line1Width: 'w-full', line2Width: 'w-3/5' },
+] as const;
+
+export const SimilarRepositoriesSkeleton: React.FC<{
+  label: string;
+  viewMode?: 'grid' | 'list';
+  className?: string;
+}> = ({ label, viewMode = 'grid', className }) => (
+  <div
+    data-slot="similar-repositories-skeleton"
+    data-testid="similar-view-loading-skeleton"
+    className={cn('flex flex-col gap-3', className)}
+    role="status"
+    aria-live="polite"
+  >
+    <div className="flex items-center gap-2.5 rounded-lg border border-subtle bg-paper px-3.5 py-2.5 text-label-sm text-secondary shadow-elev-0">
+      <span
+        aria-hidden="true"
+        className="size-2 shrink-0 rounded-full bg-accent-solid/70 motion-safe:animate-pulse"
+      />
+      <span>{label}</span>
+    </div>
+    <div
+      className={cn(
+        viewMode === 'list' ? 'flex flex-col gap-2.5' : 'grid grid-cols-1 gap-3 md:grid-cols-2',
+      )}
+    >
+      {SIMILAR_REPO_SKELETON_ITEMS.map((item, index) => (
+        <div
+          key={index}
+          data-slot="similar-repository-skeleton-card"
+          className="flex flex-col gap-3 rounded-lg border border-subtle bg-paper p-4 shadow-elev-0"
+        >
+          <div className="flex items-start gap-2.5">
+            <Skeleton className="size-7 shrink-0 rounded-sm" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className={cn('h-4 max-w-full', item.titleWidth)} />
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <Skeleton className="h-6 w-14 shrink-0 rounded-full" />
+          </div>
+          <div className="space-y-1.5">
+            <Skeleton className={cn('h-3.5', item.line1Width)} />
+            <Skeleton className={cn('h-3.5', item.line2Width)} />
+          </div>
+          <div className="flex items-center gap-2 pt-0.5">
+            <Skeleton className="h-5 w-16 rounded-xs" />
+            <Skeleton className="h-5 w-14 rounded-xs" />
+            <Skeleton className="h-5 w-12 rounded-xs" />
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);

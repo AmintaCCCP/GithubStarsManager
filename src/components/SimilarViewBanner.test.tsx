@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -14,7 +14,11 @@ import { SimilarViewBanner } from './SimilarViewBanner';
 
 describe('SimilarViewBanner', () => {
   beforeAll(async () => {
-    await Promise.all([ensureLanguageLoaded('ar'), ensureLanguageLoaded('en')]);
+    await Promise.all([
+      ensureLanguageLoaded('ar'),
+      ensureLanguageLoaded('en'),
+      ensureLanguageLoaded('zh'),
+    ]);
   });
 
   it('renders the Arabic sentence without leaking the empty suffix key', () => {
@@ -34,5 +38,38 @@ describe('SimilarViewBanner', () => {
     );
     expect(container.textContent).not.toContain('similarViewBanner.text');
     expect(container.textContent).toContain('Viewing similar repositories of vitejs/vite');
+  });
+
+  it('renders loading status copy and cancel button when status is loading', () => {
+    mocks.state.language = 'zh';
+    const onCancel = vi.fn();
+    const onReset = vi.fn();
+    render(
+      <SimilarViewBanner
+        anchorRepoName="vite"
+        status="loading"
+        onReset={onReset}
+        onCancel={onCancel}
+        language="zh"
+      />,
+    );
+
+    const statusRegion = screen.getByRole('status');
+    expect(statusRegion.textContent).toContain('正在查找 vite 的相似仓库…');
+    fireEvent.click(screen.getByRole('button', { name: '取消查找' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onReset).not.toHaveBeenCalled();
+  });
+
+  it('renders error status copy and reset button when status is error', () => {
+    mocks.state.language = 'zh';
+    const onReset = vi.fn();
+    const { container } = render(
+      <SimilarViewBanner anchorRepoName="vite" status="error" onReset={onReset} language="zh" />,
+    );
+
+    expect(container.textContent).toContain('查找 vite 的相似仓库失败');
+    fireEvent.click(screen.getByRole('button', { name: '重置' }));
+    expect(onReset).toHaveBeenCalledTimes(1);
   });
 });

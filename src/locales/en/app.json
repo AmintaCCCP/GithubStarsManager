@@ -500,7 +500,10 @@
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Viewing similar repositories of ",
     "text": "",
-    "reset": "Reset"
+    "reset": "Reset",
+    "finding-similar-repositories": "Finding similar repositories for {{repo}}…",
+    "failed-similar-repositories": "Failed to find similar repositories for {{repo}}",
+    "cancel-search": "Cancel search"
   },
   "sortAlgorithmTooltip": {
     "trending-repositories": "Trending Repositories",

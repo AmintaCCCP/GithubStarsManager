@@ -6,9 +6,6 @@ import type { Category, ReleaseSourceId, Repository } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
-import { AIService, isAbortError } from '../../../services/aiService';
-import { CrossEncoderReranker } from '../../../services/crossEncoderReranker';
-import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
 import { analyzeRepository, createFailedAnalysisResult } from '../../../services/aiAnalysisHelper';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
@@ -24,9 +21,11 @@ import {
   STARRED_RELEASE_SOURCE_ID,
 } from '../../../utils/releaseSources';
 import { applyAnalysisFailure, applyAnalysisSuccess } from '../application/repositoryPatches';
+import { safeWriteText } from '../../../utils/clipboardUtils';
+import { resolveRepositoryUrl } from '../../../utils/repositoryCardActions';
+import { useSimilarRepositorySearch } from './useSimilarRepositorySearch';
 
-let cachedSimilarRepositoryPipeline:
-  typeof import('../../../services/similarRepositoryPipeline') | null = null;
+const COPY_LINK_FEEDBACK_MS = 2000;
 
 interface UseRepositoryCardActionsOptions {
   repository: Repository;
@@ -36,6 +35,7 @@ interface UseRepositoryCardActionsOptions {
 export interface RepositoryCardActions {
   analyze: () => Promise<void>;
   findSimilar: () => Promise<void>;
+  copyLink: () => Promise<boolean>;
   unstar: () => Promise<void>;
   toggleReleaseSubscription: () => void;
   isSubscribed: boolean;
@@ -45,6 +45,7 @@ export interface RepositoryCardActions {
   externalReleaseSources: ReleaseSourceId[];
   isAnalyzing: boolean;
   isFindingSimilar: boolean;
+  isLinkCopied: boolean;
   isUnstarring: boolean;
   isArchived: boolean;
   vectorSearchAvailable: boolean;
@@ -101,6 +102,17 @@ export const useRepositoryCardActions = ({
   const isStoreAnalyzing = useAppStore(
     useCallback((state) => state.analyzingRepositoryIds.has(repoId), [repoId]),
   );
+  const isStoreFindingSimilar = useAppStore(
+    useCallback(
+      (state) =>
+        Boolean(
+          state.similarView?.active &&
+          state.similarView.status === 'loading' &&
+          state.similarView.anchorRepoFullName === repoFullName,
+        ),
+      [repoFullName],
+    ),
+  );
   const {
     githubToken,
     activeAIConfig,
@@ -108,11 +120,6 @@ export const useRepositoryCardActions = ({
     language,
     updateRepository,
     deleteRepository,
-    vectorSearchConfig,
-    vectorSearchStatus,
-    embeddingConfigs,
-    activeEmbeddingConfig,
-    enterSimilarView,
     aiConfigs,
     toggleReleaseSubscription: toggleStoreReleaseSubscription,
   } = useAppStore(
@@ -125,11 +132,6 @@ export const useRepositoryCardActions = ({
           language: state.language,
           updateRepository: state.updateRepository,
           deleteRepository: state.deleteRepository,
-          vectorSearchConfig: state.vectorSearchConfig,
-          vectorSearchStatus: state.vectorSearchStatus,
-          embeddingConfigs: state.embeddingConfigs,
-          activeEmbeddingConfig: state.activeEmbeddingConfig,
-          enterSimilarView: state.enterSimilarView,
           aiConfigs: state.aiConfigs,
           toggleReleaseSubscription: state.toggleReleaseSubscription,
         }),
@@ -138,40 +140,29 @@ export const useRepositoryCardActions = ({
     ),
   );
   const { toast, confirm } = useDialog();
+  const { findSimilarRepository, vectorSearchAvailable, findingSimilarRepoId } =
+    useSimilarRepositorySearch();
   const abortControllerRef = useRef<AbortController | null>(null);
-  const similarityAbortRef = useRef<AbortController | null>(null);
+  const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
   const [isLocallyAnalyzing, setIsLocallyAnalyzing] = useState(false);
-  const [isFindingSimilar, setIsFindingSimilar] = useState(false);
+  const [isLinkCopied, setIsLinkCopied] = useState(false);
   const [isUnstarring, setIsUnstarring] = useState(false);
+  const isFindingSimilar = isStoreFindingSimilar || findingSimilarRepoId === repoId;
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
-      similarityAbortRef.current?.abort();
-      similarityAbortRef.current = null;
+      if (copyResetTimerRef.current !== null) {
+        clearTimeout(copyResetTimerRef.current);
+        copyResetTimerRef.current = null;
+      }
       setAnalyzingRepository(repoId, false);
-    },
-    [repoId, setAnalyzingRepository],
-  );
-
-  const vectorSearchAvailable = useMemo(() => {
-    const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
-    const configComplete =
-      !!activeConfig &&
-      !!activeConfig.baseUrl &&
-      !!activeConfig.model &&
-      (activeConfig.apiType === 'ollama' || !!activeConfig.apiKey);
-
-    return (
-      vectorSearchConfig.enabled &&
-      !!vectorSearchStatus?.connected &&
-      (vectorSearchStatus?.vectorCount ?? 0) > 0 &&
-      configComplete &&
-      !!vectorSearchConfig.workerUrl &&
-      !!vectorSearchConfig.authToken
-    );
-  }, [embeddingConfigs, activeEmbeddingConfig, vectorSearchConfig, vectorSearchStatus]);
+    };
+  }, [repoId, setAnalyzingRepository]);
 
   const analyze = useCallback(async () => {
     if (!githubToken) {
@@ -324,107 +315,39 @@ export const useRepositoryCardActions = ({
     t,
   ]);
 
-  const findSimilar = useCallback(async () => {
-    if (isFindingSimilar) return;
-    if (!vectorSearchAvailable) {
-      toast(t('useRepositoryCardActions.vector-search-is-not-ready-please-enable-vector'), 'error');
-      return;
+  const findSimilar = useCallback(
+    () => findSimilarRepository(repository),
+    [findSimilarRepository, repository],
+  );
+
+  const copyLink = useCallback(async (): Promise<boolean> => {
+    const url = resolveRepositoryUrl(repository);
+    if (!url) {
+      toast(t('useRepositoryCardActions.copy-link-failed'), 'error');
+      return false;
     }
 
-    const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
-    if (!activeConfig) return;
-
-    similarityAbortRef.current?.abort();
-    const controller = new AbortController();
-    similarityAbortRef.current = controller;
-    setIsFindingSimilar(true);
-    try {
-      const embeddingClient = new EmbeddingClient({
-        ...activeConfig,
-        apiType: activeConfig.apiType,
-        baseUrl: activeConfig.baseUrl,
-        apiKey: activeConfig.apiKey,
-        model: activeConfig.model,
-        dimensions: activeConfig.dimensions,
-      });
-      const vectorService = new VectorSearchService({
-        workerUrl: vectorSearchConfig.workerUrl,
-        authToken: vectorSearchConfig.authToken,
-      });
-      // Indexing enriches documents with README text in readme mode. Mirror that
-      // source representation for card-level similarity without changing SearchBar.
-      const githubApi = githubToken ? createGitHubApiService(githubToken) : null;
-      const readmeFetcher = githubApi
-        ? (owner: string, repo: string, signal?: AbortSignal) =>
-            githubApi.getRepositoryReadme(owner, repo, signal)
-        : undefined;
-      const aiConfig = aiConfigs.find((config) => config.id === activeAIConfig);
-      const aiService =
-        aiConfig &&
-        aiConfig.apiKeyStatus !== 'decrypt_failed' &&
-        aiConfig.apiKeyStatus !== 'empty' &&
-        aiConfig.baseUrl &&
-        aiConfig.apiKey &&
-        aiConfig.model
-          ? new AIService(aiConfig, language)
-          : null;
-      const { runSimilarRepositoryPipeline } =
-        cachedSimilarRepositoryPipeline ??
-        (cachedSimilarRepositoryPipeline =
-          await import('../../../services/similarRepositoryPipeline'));
-      if (controller.signal.aborted || similarityAbortRef.current !== controller) {
-        throw new DOMException('Similar search superseded', 'AbortError');
+    const result = await safeWriteText(url);
+    if (result.success) {
+      if (isMountedRef.current) {
+        setIsLinkCopied(true);
+        if (copyResetTimerRef.current !== null) {
+          clearTimeout(copyResetTimerRef.current);
+        }
+        copyResetTimerRef.current = setTimeout(() => {
+          copyResetTimerRef.current = null;
+          if (isMountedRef.current) {
+            setIsLinkCopied(false);
+          }
+        }, COPY_LINK_FEEDBACK_MS);
       }
-      const result = await runSimilarRepositoryPipeline({
-        source: repository,
-        repositories: useAppStore.getState().repositories,
-        vectorConfig: vectorSearchConfig,
-        embeddingClient,
-        embeddingConfig: activeConfig,
-        vectorService,
-        aiService,
-        crossEncoder: new CrossEncoderReranker(activeConfig),
-        readmeFetcher,
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted || similarityAbortRef.current !== controller) {
-        throw new DOMException('Similar search superseded', 'AbortError');
-      }
-
-      enterSimilarView(result.repositories, repository);
-
-      if (result.repositories.length === 0) {
-        toast(t('useRepositoryCardActions.no-similar-repositories-found'), 'info');
-      }
-    } catch (error) {
-      if (isAbortError(error) || controller.signal.aborted) return;
-      console.error('Find similar repositories failed:', error);
-      const errorMessage =
-        error instanceof Error && error.message
-          ? error.message
-          : t('useRepositoryCardActions.failed-to-find-similar-repositories-please-check');
-      toast(errorMessage, 'error');
-    } finally {
-      if (similarityAbortRef.current === controller) {
-        similarityAbortRef.current = null;
-        setIsFindingSimilar(false);
-      }
+      toast(t('useRepositoryCardActions.repository-link-copied'), 'success');
+      return true;
     }
-  }, [
-    activeAIConfig,
-    activeEmbeddingConfig,
-    aiConfigs,
-    embeddingConfigs,
-    enterSimilarView,
-    githubToken,
-    isFindingSimilar,
-    language,
-    repository,
-    toast,
-    vectorSearchAvailable,
-    vectorSearchConfig,
-    t,
-  ]);
+
+    toast(result.error || t('useRepositoryCardActions.copy-link-failed'), 'error');
+    return false;
+  }, [repository, t, toast]);
 
   const toggleReleaseSubscription = useCallback(() => {
     if (!isStarredSourceEnabled) {
@@ -504,6 +427,7 @@ export const useRepositoryCardActions = ({
     () => ({
       analyze,
       findSimilar,
+      copyLink,
       unstar,
       toggleReleaseSubscription,
       isSubscribed,
@@ -513,6 +437,7 @@ export const useRepositoryCardActions = ({
       externalReleaseSources,
       isAnalyzing: isLocallyAnalyzing || isStoreAnalyzing,
       isFindingSimilar,
+      isLinkCopied,
       isUnstarring,
       isArchived,
       vectorSearchAvailable,
@@ -522,10 +447,12 @@ export const useRepositoryCardActions = ({
       activeReleaseSources,
       aiConfigStatus,
       analyze,
+      copyLink,
       externalReleaseSources,
       findSimilar,
       isArchived,
       isFindingSimilar,
+      isLinkCopied,
       isLocallyAnalyzing,
       isStarredSourceEnabled,
       isStarredSubscribed,

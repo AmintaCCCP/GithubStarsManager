@@ -500,7 +500,10 @@
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Просмотр",
     "text": "аналогичные склады",
-    "reset": "перезагрузить"
+    "reset": "перезагрузить",
+    "finding-similar-repositories": "Поиск похожих репозиториев для {{repo}}…",
+    "failed-similar-repositories": "Не удалось найти похожие репозитории для {{repo}}",
+    "cancel-search": "Отменить поиск"
   },
   "sortAlgorithmTooltip": {
     "trending-repositories": "Популярный склад",

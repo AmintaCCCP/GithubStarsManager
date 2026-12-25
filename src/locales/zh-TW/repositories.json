@@ -101,7 +101,10 @@
     "retry-analysis": "重試分析",
     "ai-error-details": "檢視 AI 分析錯誤詳情",
     "open-personal-notes": "檢視或編輯個人筆記",
-    "notes-badge": "筆記"
+    "notes-badge": "筆記",
+    "finding-similar-repositories": "正在搜尋同類儲存庫…",
+    "copy-repository-link": "複製倉庫連結",
+    "repository-link-copied": "已複製連結"
   },
   "repositoryEditModal": {
     "edit-repository-info": "編輯倉庫訊息",
@@ -201,7 +204,9 @@
     "paused-v1-v2": "已暫停 ({{v1}}/{{v2}})",
     "analysis-paused": "已暫停",
     "paused-at-item": "已暫停於 {{item}}",
-    "paused-progress-preserved-hint": "目前進度已保留，點擊「繼續」恢復分析"
+    "paused-progress-preserved-hint": "目前進度已保留，點擊「繼續」恢復分析",
+    "finding-similar-repositories-hint": "正在分析儲存庫特徵並檢索相似專案，請稍候…",
+    "similar-search-failed-title": "搜尋同類儲存庫失敗"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star確認",
@@ -269,7 +274,9 @@
     "failed-to-unstar-repository-please-check-your-ne": "取消 Star 失敗，請檢查網路連線或重新登入。",
     "unsubscribed-starred-still-tracked-by-sources": "已取消星標訂閱，但此儲存庫仍透過 {{sources}} 追蹤 Release，如需停用請前往「發佈 → 來源設定」管理。",
     "starred-release-source-disabled": "星標訂閱來源已關閉，請先在 Release 來源設定中啟用後再訂閱。",
-    "archived-repository-star-restricted": "該倉庫已封存，GitHub 限制了對其的 Star/Unstar 操作。"
+    "archived-repository-star-restricted": "該倉庫已封存，GitHub 限制了對其的 Star/Unstar 操作。",
+    "repository-link-copied": "已複製倉庫連結",
+    "copy-link-failed": "複製倉庫連結失敗"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "請先在設定中設定 GitHub Token，或連線後端服務。",
