@@ -97,4 +97,19 @@ describe('LiveStatusRegion', () => {
     rerender(<MilestoneHarness active={false} current={100} total={100} phase="embedding" />);
     expect(region).toHaveTextContent('');
   });
+
+  it('does not announce 100% before completion when the rounded percent reaches 100', () => {
+    const { rerender } = render(
+      <MilestoneHarness active current={150} total={200} phase="embedding" />,
+    );
+    const region = screen.getByRole('status');
+    expect(region).toHaveTextContent('embedding: 150/200 (75%)');
+
+    rerender(<MilestoneHarness active current={199} total={200} phase="embedding" />);
+    // 99.5% rounds to 100% for display, but completion must not be announced yet.
+    expect(region).toHaveTextContent('embedding: 150/200 (75%)');
+
+    rerender(<MilestoneHarness active current={200} total={200} phase="embedding" />);
+    expect(region).toHaveTextContent('embedding: 200/200 (100%)');
+  });
 });

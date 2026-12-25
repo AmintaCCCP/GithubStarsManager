@@ -103,14 +103,17 @@ export function useProgressMilestoneAnnouncement({
     }
 
     const safeCurrent = Math.min(total, Math.max(0, current));
-    const percent = Math.min(100, Math.round((safeCurrent / total) * 100));
+    const exactPercent = Math.min(100, Math.max(0, (safeCurrent / total) * 100));
+    const percent = Math.round(exactPercent);
     const step = milestoneStep > 0 ? milestoneStep : 25;
-    const bucket = percent >= 100 ? 100 : Math.floor(percent / step) * step;
+    // Bucket by exact progress so rounding 199/200 (99.5%) up to 100% does not
+    // announce completion early or suppress the real 200/200 announcement.
+    const bucket = exactPercent >= 100 ? 100 : Math.floor(exactPercent / step) * step;
 
     const phaseChanged = !wasActiveRef.current || lastPhaseRef.current !== phase;
     const reachedMilestone =
       (bucket >= step && bucket > lastBucketRef.current) ||
-      (percent === 100 && lastBucketRef.current < 100);
+      (exactPercent >= 100 && lastBucketRef.current < 100);
 
     if (phaseChanged || reachedMilestone) {
       wasActiveRef.current = true;
