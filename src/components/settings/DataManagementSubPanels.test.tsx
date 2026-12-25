@@ -425,5 +425,28 @@ describe('DataManagementPanel modular sub-panels', () => {
     expect(screen.getByText('This backup file contains no importable data.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Merge Import' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Replace Import' })).toBeDisabled();
+
+    // 4. App-exported empty backup containing only includeKeysInBackup is still treated as empty
+    rerender(
+      <DataBackupSubPanel
+        {...baseProps}
+        isImporting={false}
+        importingMode={null}
+        importPreview={{
+          isOpen: true,
+          fileName: 'empty-exported.json',
+          data: {
+            version: '1.0',
+            exportDate: '2026-08-20T00:00:00.000Z',
+            appVersion: '0.9.5',
+            data: { includeKeysInBackup: false },
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText('This backup file contains no importable data.')).toBeInTheDocument();
+    expect(screen.queryByText('Interface & Sensitive Settings')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Merge Import' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Replace Import' })).toBeDisabled();
   });
 });

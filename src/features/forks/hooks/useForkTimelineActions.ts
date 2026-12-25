@@ -36,6 +36,7 @@ import {
   applyForkSyncSnapshots,
   extractForkSyncMap,
   getForkSyncSnapshot,
+  type ForkRepoWithSyncSnapshot,
   type ForkSyncSnapshot,
 } from '../../../store/slices/timelineSlice';
 
@@ -114,9 +115,7 @@ export const useForkTimelineActions = () => {
     extractForkSyncMap(state.forks),
   );
   const prevRawSnapshotsRef = useRef<Map<number, unknown>>(
-    new Map(
-      state.forks.map((fork) => [fork.id, (fork as { syncSnapshot?: unknown }).syncSnapshot]),
-    ),
+    new Map(state.forks.map((fork) => [fork.id, (fork as ForkRepoWithSyncSnapshot).syncSnapshot])),
   );
   const forkSyncMapRef = useRef(forkSyncMap);
   useEffect(() => {
@@ -129,7 +128,7 @@ export const useForkTimelineActions = () => {
     const removed: number[] = [];
 
     for (const fork of state.forks) {
-      const raw = (fork as { syncSnapshot?: unknown }).syncSnapshot;
+      const raw = (fork as ForkRepoWithSyncSnapshot).syncSnapshot;
       nextRaw.set(fork.id, raw);
       if (!prevRaw.has(fork.id) || prevRaw.get(fork.id) !== raw) {
         const snapshot = getForkSyncSnapshot(fork);
@@ -216,7 +215,7 @@ export const useForkTimelineActions = () => {
     setIsBatchSyncOpen(false);
     const currentForks = useAppStore.getState().forks;
     prevRawSnapshotsRef.current = new Map(
-      currentForks.map((fork) => [fork.id, (fork as { syncSnapshot?: unknown }).syncSnapshot]),
+      currentForks.map((fork) => [fork.id, (fork as ForkRepoWithSyncSnapshot).syncSnapshot]),
     );
     setForkSyncMap(extractForkSyncMap(currentForks));
   }, [authSessionIdentity, isCurrentSession, setForkIsRefreshing]);
@@ -429,7 +428,8 @@ export const useForkTimelineActions = () => {
                 upstream_updated_at: newFork.source?.updated_at,
               };
             const preservedParent = newFork.parent ?? existing.parent;
-            const preservedSnapshot = getForkSyncSnapshot(existing);
+            const rawSnapshot = (existing as ForkRepoWithSyncSnapshot).syncSnapshot;
+            const preservedSnapshot = getForkSyncSnapshot(existing) ? rawSnapshot : undefined;
             const previousTime = existing.upstream_updated_at;
             const currentTime = newFork.source?.updated_at;
             const hasNewUpdates =

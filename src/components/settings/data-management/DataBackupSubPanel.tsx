@@ -86,8 +86,7 @@ const hasUiSettingsData = (data: ExportData['data']): boolean =>
   data.hiddenDefaultCategoryIds !== undefined ||
   data.defaultCategoryOverrides !== undefined ||
   data.categoryOrder !== undefined ||
-  data.readReleases !== undefined ||
-  data.includeKeysInBackup !== undefined;
+  data.readReleases !== undefined;
 
 export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
   t,
