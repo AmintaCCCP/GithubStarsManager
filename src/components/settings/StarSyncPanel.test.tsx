@@ -72,4 +72,39 @@ describe('StarSyncPanel 推送入口', () => {
     expect(mocks.pushCategoriesToLists).toHaveBeenCalledTimes(1);
     expect(mocks.pushCategoriesToLists).toHaveBeenCalledWith(['a']);
   });
+
+  it('renders accessible progressbar, milestone live status, and status/alert notices', () => {
+    mocks.state.listsPush = {
+      isRunning: true,
+      total: 4,
+      done: 2,
+      currentLabel: 'Pushing Frontend',
+    };
+    const { rerender } = render(<StarSyncPanel t={t} />);
+
+    const progressBar = screen.getByRole('progressbar');
+    expect(progressBar).toHaveAttribute('aria-valuemin', '0');
+    expect(progressBar).toHaveAttribute('aria-valuemax', '4');
+    expect(progressBar).toHaveAttribute('aria-valuenow', '2');
+    expect(screen.getByRole('status')).toHaveTextContent('Pushing Frontend 2/4 (50%)');
+
+    mocks.state.listsPush = {
+      isRunning: false,
+      total: 4,
+      done: 4,
+      message: 'Push completed',
+    };
+    rerender(<StarSyncPanel t={t} />);
+    const statusRegions = screen.getAllByRole('status');
+    expect(statusRegions.some((el) => el.textContent?.includes('Push completed'))).toBe(true);
+
+    mocks.state.listsPush = {
+      isRunning: false,
+      total: 4,
+      done: 1,
+      error: 'Push failed',
+    };
+    rerender(<StarSyncPanel t={t} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Push failed');
+  });
 });

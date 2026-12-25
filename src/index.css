@@ -3,6 +3,15 @@
 @import './styles/theme.css';
 /* stylelint-enable */
 
+/* Surface-safe text color mappings (decouples text-destructive / text-primary
+   from solid button fills --destructive / --primary, and keeps text-quaternary
+   opaque so WCAG 2.2 SC 1.4.3 >= 4.5:1 holds across all 32 palettes). */
+@theme inline {
+  --text-color-destructive: hsl(var(--destructive-text-hsl));
+  --text-color-primary: hsl(var(--primary-emphasis, var(--primary)));
+  --color-text-quaternary: hsl(var(--muted-foreground));
+}
+
 /* ==========================================================================
    1. Design Tokens — Desktop Surface, Typography, Elevation & Motion
    Semantic HSL triplets remain compatible with themePresets & themeTokens.ts.
@@ -20,6 +29,7 @@
   --popover-foreground: 210 7.1% 11%;
   --primary: 222.2 47.4% 11.2%;
   --primary-foreground: 210 40% 98%;
+  --primary-emphasis: 222.2 47.4% 11.2%;
   --secondary: 210 10% 96.1%;
   --secondary-foreground: 210 7.1% 11%;
   --muted: 210 10% 96.1%;
@@ -28,6 +38,7 @@
   --accent-foreground: 210 7.1% 11%;
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
+  --destructive-text-hsl: 0 72% 44%;
   --border: 210 9% 89%;
   --border-strong: 210 8% 80%;
   --input: 210 9% 89%;
@@ -69,7 +80,7 @@
   --border-subtle: color-mix(in srgb, hsl(var(--foreground)) 7%, transparent);
   --border-default: color-mix(in srgb, hsl(var(--foreground)) 10%, transparent);
   --border-alpha-strong: color-mix(in srgb, hsl(var(--foreground)) 16%, transparent);
-  --border-control: color-mix(in srgb, hsl(var(--foreground)) 48%, hsl(var(--background)));
+  --border-control: color-mix(in srgb, hsl(var(--foreground)) 68%, hsl(var(--background)));
 
   /* Accent & Status Role Tokens */
   --accent-solid: hsl(var(--primary));
@@ -81,7 +92,7 @@
 
   --destructive-solid: hsl(var(--destructive));
   --on-destructive: hsl(var(--destructive-foreground));
-  --destructive-text: hsl(var(--destructive));
+  --destructive-text: hsl(var(--destructive-text-hsl));
   --destructive-tint: color-mix(in srgb, hsl(var(--destructive)) 10%, transparent);
   --success-tint: color-mix(in srgb, hsl(var(--success)) 10%, transparent);
   --warning-tint: color-mix(in srgb, hsl(var(--warning)) 12%, transparent);
@@ -172,7 +183,7 @@
   --ui-panel-hover: var(--fill-hover);
   --ui-text: var(--text);
   --ui-text-muted: var(--text-tertiary);
-  --ui-text-faint: color-mix(in srgb, hsl(var(--muted-foreground)) 75%, transparent);
+  --ui-text-faint: hsl(var(--muted-foreground));
   --ui-text-caption: var(--text-secondary);
   --ui-line: var(--border-default);
   --ui-line-subtle: var(--border-subtle);
@@ -181,7 +192,7 @@
   --ui-accent-hover: hsl(var(--primary) / 0.9);
   --ui-accent-soft: hsl(var(--accent));
   --ui-accent-ring: hsl(var(--ring));
-  --ui-focus-ring: hsl(var(--ring) / 0.42);
+  --ui-focus-ring: var(--focus-ring);
   --ui-selection: hsl(var(--selection));
   --ui-selection-foreground: hsl(var(--selection-foreground));
   --ui-search-highlight: hsl(var(--search-highlight));
@@ -199,9 +210,10 @@
 
   /* Application Shell Layout & Chrome Tokens */
   --app-shell-max-width: none;
-  --app-header-height: 44px;
+  --app-header-height: 2.75rem;
   --app-border-width: 1px;
   --app-header-offset: var(--app-header-height);
+  --app-scroll-padding-top: calc(var(--app-header-offset) + 0.75rem);
   --app-bulk-toolbar-offset: 0px;
   --app-overlay-dock-gap: 1rem;
   --app-overlay-dock-bottom: calc(var(--app-overlay-dock-gap) + var(--app-bulk-toolbar-offset));
@@ -328,6 +340,7 @@ html.dark {
   --popover-foreground: 220 9.1% 93.1%;
   --primary: 210 40% 98%;
   --primary-foreground: 222.2 47.4% 11.2%;
+  --primary-emphasis: 210 40% 98%;
   --secondary: 220 5.5% 10.8%;
   --secondary-foreground: 220 9.1% 93.1%;
   --muted: 220 8.1% 7.3%;
@@ -336,6 +349,7 @@ html.dark {
   --accent-foreground: 220 9.1% 93.1%;
   --destructive: 0 63% 44%;
   --destructive-foreground: 220 9.1% 93.1%;
+  --destructive-text-hsl: 0 63% 64.5%;
   --border: 220 5.3% 15.7%;
   --border-strong: 220 5% 24.5%;
   --input: 220 5.3% 15.7%;
@@ -365,7 +379,6 @@ html.dark {
 
   --accent-tint: color-mix(in srgb, hsl(var(--ring)) 16%, transparent);
   --accent-tint-strong: color-mix(in srgb, hsl(var(--ring)) 26%, transparent);
-  --destructive-text: color-mix(in srgb, hsl(var(--destructive)) 75%, white);
   --destructive-tint: color-mix(in srgb, hsl(var(--destructive)) 14%, transparent);
   --success-tint: color-mix(in srgb, hsl(var(--success)) 14%, transparent);
   --warning-tint: color-mix(in srgb, hsl(var(--warning)) 14%, transparent);
@@ -382,7 +395,7 @@ html.dark {
     inset 0 1px 0 color-mix(in srgb, hsl(var(--foreground)) 6%, transparent),
     0 4px 12px rgb(0 0 0 / 0.35), 0 32px 72px -12px rgb(0 0 0 / 0.65);
 
-  --ui-focus-ring: hsl(var(--ring) / 0.34);
+  --ui-focus-ring: var(--focus-ring);
 }
 
 html[data-font='inter'] {
@@ -412,6 +425,7 @@ html {
   -webkit-text-size-adjust: 100%;
   overflow-x: hidden;
   overflow-y: scroll;
+  scroll-padding-top: var(--app-scroll-padding-top);
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--border-alpha-strong) transparent;
@@ -490,10 +504,6 @@ textarea {
   border-radius: 0.25rem;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-}
-
-.text-primary {
-  color: hsl(var(--primary-emphasis, var(--primary)));
 }
 
 option {
@@ -694,7 +704,7 @@ textarea::-webkit-resizer {
   background: var(--surface-sunken);
   color: var(--text);
   border: 0;
-  box-shadow: inset 0 0 0 1px var(--border-default);
+  box-shadow: inset 0 0 0 1px var(--border-control);
   transition:
     box-shadow var(--dur-micro) var(--ease-out-subtle),
     background-color var(--dur-micro) var(--ease-out-subtle);
@@ -1288,7 +1298,7 @@ html[data-animation='reduced'] *::after {
 .ui-field {
   background: var(--surface-sunken);
   color: var(--text);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   box-shadow: none;
   transition:
@@ -1318,7 +1328,7 @@ html[data-animation='reduced'] *::after {
   gap: 0.375rem;
   background: var(--surface-raised);
   color: var(--text);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   font-size: var(--fs-label);
   font-weight: 500;
@@ -2415,7 +2425,7 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
 .app-workspace-content .ui-field {
   height: var(--h-control-lg);
   min-height: var(--h-control-lg);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
   color: var(--text);

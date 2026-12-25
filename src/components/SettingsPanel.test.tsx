@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { SettingsPanel } from './SettingsPanel';
@@ -273,8 +274,7 @@ describe('SettingsPanel search and mobile section picker', () => {
   it('搜索关键词 token / backup / cache 可直达对应分组和子面板', async () => {
     render(<SettingsPanel isOpen />);
 
-    const searchInputs = screen.getAllByRole('searchbox', { name: '搜索设置' });
-    const desktopSearch = searchInputs[0];
+    const desktopSearch = screen.getByRole('combobox', { name: '搜索设置' });
 
     // Search "backup" -> navigates to Sync & Data -> Backup
     fireEvent.change(desktopSearch, { target: { value: 'backup' } });
@@ -310,7 +310,7 @@ describe('SettingsPanel search and mobile section picker', () => {
     const header = sidebar.querySelector('.context-sidebar-head') as HTMLElement;
     expect(header.classList.contains('shrink-0')).toBe(true);
 
-    const searchInput = within(sidebar).getByRole('searchbox', { name: '搜索设置' });
+    const searchInput = within(sidebar).getByRole('combobox', { name: '搜索设置' });
     expect(searchInput.classList.contains('field-surface')).toBe(true);
 
     const searchWrapper = searchInput.closest('.shrink-0');
@@ -330,10 +330,9 @@ describe('SettingsPanel search and mobile section picker', () => {
   it('supports Ctrl+K, /, and scoped Escape search shortcuts on desktop', () => {
     render(<SettingsPanel isOpen />);
 
-    const searchInputs = screen.getAllByRole('searchbox', {
+    const desktopSearch = screen.getByRole('combobox', {
       name: '搜索设置',
-    }) as HTMLInputElement[];
-    const desktopSearch = searchInputs[0];
+    }) as HTMLInputElement;
 
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
     expect(document.activeElement).toBe(desktopSearch);
@@ -662,5 +661,162 @@ describe('SettingsPanel lazy-loading & error boundary regression', () => {
     } finally {
       hookState.suspendInAppearance = false;
     }
+  });
+});
+
+describe('SettingsPanel desktop composite ARIA & keyboard navigation', () => {
+  it('uses vertical Radix Tabs with manual activation, presentational group wrappers, and aria-labelledby tabpanel', async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel isOpen />);
+
+    const sidebar = getSidebar() as HTMLElement;
+    expect(sidebar).toHaveAttribute('id', 'workspace-sidebar');
+    expect(sidebar).toHaveAttribute('tabindex', '-1');
+
+    const mainContent = document.getElementById('main-content');
+    expect(mainContent).not.toBeNull();
+    expect(mainContent).toHaveAttribute('tabindex', '-1');
+
+    const tablist = within(sidebar).getByRole('tablist', { name: '设置标签页' });
+    expect(tablist).toHaveAttribute('aria-orientation', 'vertical');
+
+    // All non-tab children inside role="tablist" must be presentational
+    for (const element of Array.from(tablist.querySelectorAll('div, p'))) {
+      expect(element).toHaveAttribute('role', 'presentation');
+    }
+
+    const tabs = within(tablist).getAllByRole('tab');
+    const generalTab = tabs[0];
+    const appearanceTab = tabs[1];
+    const lastTab = tabs[tabs.length - 1];
+
+    // Tabpanel is linked to the active sidebar tab via aria-labelledby
+    const tabpanel = screen.getByRole('tabpanel', { name: '通用' });
+    expect(tabpanel).toHaveAttribute('aria-labelledby', generalTab.id);
+    expect(generalTab).toHaveAttribute('aria-controls', tabpanel.id);
+
+    // Arrow keys move focus without activating (manual activation mode)
+    act(() => {
+      generalTab.focus();
+    });
+    await user.keyboard('{ArrowDown}');
+    expect(appearanceTab).toHaveFocus();
+    expect(generalTab).toHaveAttribute('aria-selected', 'true');
+    expect(appearanceTab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByTestId('GeneralPanel-content')).toBeTruthy();
+
+    await user.keyboard('{End}');
+    expect(lastTab).toHaveFocus();
+    expect(generalTab).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{Home}');
+    expect(generalTab).toHaveFocus();
+
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByTestId('AppearancePanel-content')).toBeTruthy();
+    expect(appearanceTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: '外观设置' })).toHaveAttribute(
+      'aria-labelledby',
+      appearanceTab.id,
+    );
+  });
+
+  it('uses vertical Radix Tabs in modal layout with manual keyboard activation', async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
+
+    const tablist = screen.getByRole('tablist', { name: '设置标签页' });
+    expect(tablist).toHaveAttribute('aria-orientation', 'vertical');
+
+    const tabs = within(tablist).getAllByRole('tab');
+    act(() => {
+      tabs[0].focus();
+    });
+    await user.keyboard('{ArrowDown}');
+    expect(tabs[1]).toHaveFocus();
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard(' ');
+    expect(await screen.findByTestId('AppearancePanel-content')).toBeTruthy();
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('uses nested horizontal Radix Tabs for sub-tabs with linked sub-tabpanel', async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel isOpen />);
+
+    const sidebar = getSidebar() as HTMLElement;
+    await user.click(within(sidebar).getByRole('tab', { name: '工作区' }));
+    expect(await screen.findByTestId('CategoryPanel-content')).toBeTruthy();
+
+    const subTablist = screen.getByRole('tablist', { name: '工作区' });
+    expect(subTablist).toHaveAttribute('aria-orientation', 'horizontal');
+
+    const categorySubTab = within(subTablist).getByRole('tab', { name: '分类管理' });
+    const menuSubTab = within(subTablist).getByRole('tab', { name: '菜单管理' });
+
+    const subTabpanel = screen.getByRole('tabpanel', { name: '分类管理' });
+    expect(subTabpanel).toHaveAttribute('aria-labelledby', categorySubTab.id);
+    expect(categorySubTab).toHaveAttribute('aria-controls', subTabpanel.id);
+
+    // ArrowRight moves focus without activating until Enter/Space
+    act(() => {
+      categorySubTab.focus();
+    });
+    await user.keyboard('{ArrowRight}');
+    expect(menuSubTab).toHaveFocus();
+    expect(categorySubTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('CategoryPanel-content')).toBeTruthy();
+
+    await user.keyboard('{Enter}');
+    expect(await screen.findByTestId('MenuManagementPanel-content')).toBeTruthy();
+    expect(menuSubTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: '菜单管理' })).toHaveAttribute(
+      'aria-labelledby',
+      menuSubTab.id,
+    );
+  });
+
+  it('wires desktop search as a combobox with aria-activedescendant and renders empty states outside listbox/tablist', async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel isOpen />);
+
+    const sidebar = getSidebar() as HTMLElement;
+    const combobox = within(sidebar).getByRole('combobox', { name: '搜索设置' });
+    expect(combobox).toHaveAttribute('aria-expanded', 'false');
+
+    // Type query matching multiple entries
+    await user.type(combobox, 's');
+    expect(combobox).toHaveAttribute('aria-expanded', 'true');
+
+    const listboxId = combobox.getAttribute('aria-controls');
+    expect(listboxId).toBeTruthy();
+    const listbox = within(sidebar).getByRole('listbox', { name: '搜索结果' });
+    expect(listbox).toHaveAttribute('id', listboxId);
+
+    const options = within(listbox).getAllByRole('option');
+    expect(options.length).toBeGreaterThan(1);
+    expect(combobox).toHaveAttribute('aria-activedescendant', options[0].id);
+
+    await user.keyboard('{ArrowDown}');
+    expect(combobox).toHaveFocus();
+    expect(combobox).toHaveAttribute('aria-activedescendant', options[1].id);
+    expect(options[1]).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{ArrowUp}');
+    expect(combobox).toHaveAttribute('aria-activedescendant', options[0].id);
+
+    // No-match query renders empty messages outside both role="listbox" and role="tablist"
+    await user.clear(combobox);
+    await user.type(combobox, 'zzzz-no-match-xyz');
+    expect(combobox).toHaveAttribute('aria-expanded', 'false');
+    expect(within(sidebar).queryByRole('listbox')).toBeNull();
+    expect(within(sidebar).queryByRole('tablist')).toBeNull();
+    expect(within(sidebar).getAllByText('未找到匹配的设置项').length).toBeGreaterThanOrEqual(2);
+
+    await user.keyboard('{Escape}');
+    expect(combobox).toHaveValue('');
+    expect(within(sidebar).getByRole('tablist', { name: '设置标签页' })).toBeTruthy();
   });
 });

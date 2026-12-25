@@ -105,4 +105,27 @@ describe('NetworkPanel', () => {
     });
     expect(saved).toBe(false);
   });
+
+  it('exposes polite status and assertive alert roles on proxy and rpc connection test notices', () => {
+    const actions = {
+      ...baseActions(),
+      testResult: { success: true } as { success: boolean; error?: string },
+      rpcForm: { enabled: true, host: '127.0.0.1', port: 6800, secret: '' },
+      rpcTestResult: { success: false, error: 'RPC refused' } as {
+        success: boolean;
+        error?: string;
+      },
+    };
+    mocks.useNetworkActions.mockReturnValue(actions);
+
+    render(<NetworkPanel t={makeT('en', 'app')} />);
+
+    const successNotice = screen.getByRole('status');
+    expect(successNotice).toHaveAttribute('aria-live', 'polite');
+    expect(successNotice).toHaveTextContent('Proxy connection successful');
+
+    const errorNotice = screen.getByRole('alert');
+    expect(errorNotice).toHaveAttribute('aria-live', 'assertive');
+    expect(errorNotice).toHaveTextContent('RPC refused');
+  });
 });

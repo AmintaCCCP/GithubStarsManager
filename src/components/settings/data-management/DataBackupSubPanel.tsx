@@ -207,7 +207,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
               />
               <label
                 htmlFor="import-file-input"
-                className="motion-press inline-flex h-control cursor-pointer items-center justify-center rounded-md bg-raised px-3 text-label font-medium text-foreground shadow-elev-1 hover:bg-fill-hover peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50"
+                className="motion-press inline-flex h-control cursor-pointer items-center justify-center rounded-md bg-raised px-3 text-label font-medium text-foreground shadow-elev-1 hover:bg-fill-hover peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
               >
                 {t('dataManagementPanel.select-file')}
               </label>

@@ -83,7 +83,7 @@ export const BackToTop: React.FC = () => {
         rounded-lg border-0 bg-floating text-secondary shadow-elev-2
         transition-[opacity,transform,background-color,color] duration-micro ease-out-subtle
         hover:bg-fill-hover hover:text-foreground hover:duration-instant
-        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50
+        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
         ${isBouncing ? 'animate-bounce-twice' : ''}
       `}
       aria-label={t('backToTop.back-to-top')}

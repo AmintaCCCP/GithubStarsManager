@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPanel } from './SettingsPanel';
@@ -203,8 +203,8 @@ describe('SettingsPanel dirty-state guards', () => {
     expect(screen.getByTestId('VectorSearchSettings-content')).toBeInTheDocument();
 
     // 3. Search result jump -> Keep editing preserves search query
-    const searchInputs = screen.getAllByRole('searchbox', { name: 'Search settings' });
-    fireEvent.change(searchInputs[0], { target: { value: 'backup' } });
+    const desktopSearch = screen.getByRole('combobox', { name: 'Search settings' });
+    fireEvent.change(desktopSearch, { target: { value: 'backup' } });
     const options = screen.getAllByRole('option');
     await user.click(options[0]);
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
@@ -212,7 +212,7 @@ describe('SettingsPanel dirty-state guards', () => {
     await waitFor(() => {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
-    expect(searchInputs[0]).toHaveValue('backup');
+    expect(desktopSearch).toHaveValue('backup');
 
     // 4. Close button -> Save and leave fails validation -> stays open
     dirtyMockState.saveResult = false;
@@ -227,7 +227,7 @@ describe('SettingsPanel dirty-state guards', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     // 5. Clear search and Save and leave succeeds -> switches to Network
-    fireEvent.change(searchInputs[0], { target: { value: '' } });
+    fireEvent.change(desktopSearch, { target: { value: '' } });
     dirtyMockState.saveResult = true;
     await user.click(within(tablist).getByRole('tab', { name: /Network/i }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
@@ -264,5 +264,52 @@ describe('SettingsPanel dirty-state guards', () => {
       expect(useAppStore.getState().currentView).toBe('repositories');
     });
     expect(dirtyMockState.onDiscard).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not trigger dirty guard during arrow-key focus movement until Enter or Space activates the tab', async () => {
+    const user = userEvent.setup();
+    dirtyMockState.vectorDirty = true;
+
+    render(
+      <DialogProvider>
+        <SettingsPanel isOpen />
+      </DialogProvider>,
+    );
+
+    const sidebar = document.querySelector('[data-context-sidebar="settings"]') as HTMLElement;
+    const aiSearchTab = within(sidebar).getByRole('tab', { name: /AI & Search/i });
+    await user.click(aiSearchTab);
+    const vectorSubTab = screen.getByRole('tab', { name: /Vector Search/i });
+    await user.click(vectorSubTab);
+    expect(await screen.findByTestId('VectorSearchSettings-content')).toBeInTheDocument();
+
+    // Moving focus across sidebar tabs with ArrowDown/ArrowUp must NOT open alertdialog
+    act(() => {
+      aiSearchTab.focus();
+    });
+    await user.keyboard('{ArrowDown}');
+    const workspaceTab = within(sidebar).getByRole('tab', { name: /Workspace/i });
+    expect(workspaceTab).toHaveFocus();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    // Pressing Enter activates the focused tab and triggers the dirty guard
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    // Moving focus across sub-tabs with ArrowLeft must NOT open alertdialog until Space
+    act(() => {
+      vectorSubTab.focus();
+    });
+    await user.keyboard('{ArrowLeft}');
+    const aiConfigSubTab = screen.getByRole('tab', { name: /AI Config/i });
+    expect(aiConfigSubTab).toHaveFocus();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    await user.keyboard(' ');
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
 });

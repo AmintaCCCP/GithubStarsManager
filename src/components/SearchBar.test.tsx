@@ -3,6 +3,7 @@ import { act, fireEvent, render as rtlRender, screen } from '@testing-library/re
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepositoriesHeaderActions, SearchBar } from './SearchBar';
 import { TooltipProvider } from './ui/tooltip';
+import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
 
 const render = (ui: React.ReactElement) =>
   rtlRender(ui, {
@@ -205,7 +206,7 @@ describe('SearchBar', () => {
 
     render(<SearchBar />);
 
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
 
     expect(setSearchFilters).toHaveBeenCalledWith({ query: '' });
   });
@@ -233,7 +234,7 @@ describe('SearchBar', () => {
 
     const { rerender } = render(<SearchBar />);
 
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
 
     expect(storeState.searchFilters.query).toBe('');
 
@@ -264,7 +265,7 @@ describe('SearchBar', () => {
 
     try {
       render(<SearchBar />);
-      const input = screen.getByRole('textbox');
+      const input = screen.getByRole('combobox');
 
       fireEvent.compositionStart(input);
       fireEvent.change(input, { target: { value: 'rain' } });
@@ -308,7 +309,7 @@ describe('SearchBar', () => {
 
     try {
       render(<SearchBar />);
-      const input = screen.getByRole('textbox');
+      const input = screen.getByRole('combobox');
 
       fireEvent.change(input, { target: { value: 'rain' } });
       act(() => {
@@ -338,9 +339,9 @@ describe('SearchBar', () => {
 
     try {
       render(<SearchBar />);
-      const input = screen.getByRole('textbox');
+      const input = screen.getByRole('combobox');
       fireEvent.focus(input);
-      const historyItem = screen.getByRole('button', { name: 'react' });
+      const historyItem = screen.getByRole('option', { name: 'react' });
       setSearchResults.mockClear();
 
       fireEvent.blur(input);
@@ -368,9 +369,9 @@ describe('SearchBar', () => {
 
     try {
       const { rerender } = render(<SearchBar />);
-      const input = screen.getByRole('textbox');
+      const input = screen.getByRole('combobox');
       fireEvent.change(input, { target: { value: 'type' } });
-      const suggestionItem = screen.getByRole('button', { name: 'TypeScript' });
+      const suggestionItem = screen.getByRole('option', { name: 'TypeScript' });
 
       fireEvent.blur(input);
       fireEvent.click(suggestionItem);
@@ -496,7 +497,7 @@ describe('SearchBar', () => {
     });
 
     const { rerender } = render(<SearchBar />);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'relevance' } });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'relevance' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
     });
@@ -554,7 +555,7 @@ describe('SearchBar', () => {
 
     try {
       const { rerender } = render(<SearchBar />);
-      const input = screen.getByRole('textbox');
+      const input = screen.getByRole('combobox');
 
       fireEvent.change(input, { target: { value: 'rain' } });
       act(() => {
@@ -698,7 +699,7 @@ describe('SearchBar', () => {
 
     try {
       render(<SearchBar />);
-      const input = screen.getByRole('textbox');
+      const input = screen.getByRole('combobox');
 
       setSearchResults.mockClear();
       fireEvent.change(input, { target: { value: 'rain' } });
@@ -793,7 +794,7 @@ describe('SearchBar', () => {
       rerender(<SearchBar />);
 
       setSearchResults.mockClear();
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'rain' } });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'rain' } });
       act(() => {
         vi.advanceTimersByTime(300);
       });
@@ -887,7 +888,7 @@ describe('SearchBar', () => {
 
     try {
       const { rerender } = render(<SearchBar />);
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'rain' } });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'rain' } });
 
       setSearchResults.mockClear();
       storeState.repositories = [rainA, rainB];
@@ -1081,7 +1082,7 @@ describe('SearchBar', () => {
       });
 
     const { rerender } = render(<SearchBar />);
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'local llm runner' } });
 
     await act(async () => {
@@ -1089,7 +1090,9 @@ describe('SearchBar', () => {
     });
     rerender(<SearchBar />);
 
-    const statusBanner = screen.getByRole('status');
+    const statusBanner = screen
+      .getAllByRole('status')
+      .find((el) => !el.classList.contains('sr-only'));
     expect(statusBanner).toHaveTextContent('智能搜索无法连接 AI 服务，已改用关键词匹配结果。');
     expect(screen.queryByText('正在展示 AI 智能搜索结果')).not.toBeInTheDocument();
 
@@ -1117,7 +1120,9 @@ describe('SearchBar', () => {
     rerender(<SearchBar />);
 
     expect(runVectorSearchPipeline).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(
+      screen.queryAllByRole('status').find((el) => !el.classList.contains('sr-only')) ?? null,
+    ).not.toBeInTheDocument();
   });
 
   it('clears the fallback banner when dismissed or when the search query is cleared', async () => {
@@ -1169,35 +1174,38 @@ describe('SearchBar', () => {
     });
 
     render(<SearchBar />);
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'ollama' } });
+
+    const queryVisibleStatus = () =>
+      screen.queryAllByRole('status').find((el) => !el.classList.contains('sr-only')) ?? null;
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
     });
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(queryVisibleStatus()).toBeInTheDocument();
 
     // Dismiss button clears banner
     fireEvent.click(screen.getByRole('button', { name: '关闭提示' }));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(queryVisibleStatus()).not.toBeInTheDocument();
 
     // Trigger again and edit the search query (non-empty) -> clears stale banner
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
     });
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(queryVisibleStatus()).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: 'ollama-v2' } });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(queryVisibleStatus()).not.toBeInTheDocument();
 
     // Trigger again and clear search input
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
     });
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(queryVisibleStatus()).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '清除搜索' }));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(queryVisibleStatus()).not.toBeInTheDocument();
   });
 
   it('shows inline error banner when aiSearch encounters an unexpected non-abort error', async () => {
@@ -1227,7 +1235,7 @@ describe('SearchBar', () => {
         selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
       render(<SearchBar />);
-      const input = screen.getByRole('textbox');
+      const input = screen.getByRole('combobox');
       fireEvent.change(input, { target: { value: 'ollama' } });
 
       await act(async () => {
@@ -1496,7 +1504,7 @@ describe('SearchBar', () => {
 
     try {
       const { rerender } = render(<SearchBar />);
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'local llm runner' } });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'local llm runner' } });
 
       const moreButton = screen.getByRole('button', { name: '更多操作' });
       fireEvent.pointerDown(moreButton);
@@ -1509,9 +1517,10 @@ describe('SearchBar', () => {
       rerender(<SearchBar />);
 
       expect(runVectorSearchPipeline).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('status')).toHaveTextContent(
-        '智能搜索无法连接 AI 服务，已改用关键词匹配结果。',
-      );
+      const visibleStatus = screen
+        .getAllByRole('status')
+        .find((el) => !el.classList.contains('sr-only'));
+      expect(visibleStatus).toHaveTextContent('智能搜索无法连接 AI 服务，已改用关键词匹配结果。');
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     }
@@ -1632,7 +1641,7 @@ describe('SearchBar', () => {
       selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     const { rerender } = render(<SearchBar />);
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     expect(input).toHaveValue('react');
 
     // Even if user modified the input locally before an external reset fires
@@ -1695,26 +1704,29 @@ describe('SearchBar', () => {
     });
 
     const { rerender } = render(<SearchBar />);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ollama' } });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'ollama' } });
+    const queryVisibleStatus = () =>
+      screen.queryAllByRole('status').find((el) => !el.classList.contains('sr-only')) ?? null;
+
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
     });
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(queryVisibleStatus()).toBeInTheDocument();
 
     act(() => {
       window.dispatchEvent(new CustomEvent('gsm:reset-search-filters'));
     });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(queryVisibleStatus()).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ollama' } });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'ollama' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
     });
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(queryVisibleStatus()).toBeInTheDocument();
 
     storeState.searchFilters = { ...defaultSearchFilters, query: '' };
     rerender(<SearchBar />);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(queryVisibleStatus()).not.toBeInTheDocument();
   });
 
   it.each([
@@ -1849,7 +1861,7 @@ describe('SearchBar', () => {
       </div>,
     );
 
-    const searchInput = screen.getByRole('textbox', { name: '搜索仓库' }) as HTMLInputElement;
+    const searchInput = screen.getByRole('combobox', { name: '搜索仓库' }) as HTMLInputElement;
     const modalInput = screen.getByLabelText('Modal input') as HTMLInputElement;
 
     fireEvent.change(searchInput, { target: { value: 'react' } });
@@ -1913,7 +1925,7 @@ describe('SearchBar', () => {
 
     try {
       render(<SearchBar />);
-      const input = screen.getByRole('textbox', { name: '搜索仓库' });
+      const input = screen.getByRole('combobox', { name: '搜索仓库' });
 
       // Debounced typing matches description (12-field unified search)
       fireEvent.change(input, { target: { value: 'distributed sqlite' } });
@@ -2025,7 +2037,7 @@ describe('SearchBar', () => {
       selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
 
     render(<SearchBar />);
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     expect(input).toHaveValue('alpha');
 
     // Start an in-flight AI search so isSearching === true
@@ -2080,7 +2092,7 @@ describe('SearchBar', () => {
       selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
 
     render(<SearchBar />);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
 
     expect(setSearchFilters).toHaveBeenCalledWith({ query: '' });
     expect(setSearchResults).toHaveBeenLastCalledWith([repoRust]);
@@ -2194,7 +2206,7 @@ describe('SearchBar', () => {
     try {
       render(<SearchBar />);
 
-      const input = screen.getByRole('textbox', { name: '搜索仓库' });
+      const input = screen.getByRole('combobox', { name: '搜索仓库' });
       fireEvent.change(input, { target: { value: 'react' } });
 
       const aiSearchButton = screen.getByRole('button', { name: 'AI搜索' });
@@ -2246,7 +2258,7 @@ describe('SearchBar', () => {
       expect(aiSearchButton.querySelector('[data-testid="ai-setup-indicator"]')).toBeNull();
       expect(aiSearchButton).toBeDisabled();
 
-      fireEvent.change(screen.getByRole('textbox', { name: '搜索仓库' }), {
+      fireEvent.change(screen.getByRole('combobox', { name: '搜索仓库' }), {
         target: { value: 'react' },
       });
       expect(aiSearchButton).not.toBeDisabled();
@@ -2336,7 +2348,7 @@ describe('SearchBar', () => {
     try {
       render(<SearchBar />);
 
-      const input = screen.getByRole('textbox', { name: '搜索仓库' });
+      const input = screen.getByRole('combobox', { name: '搜索仓库' });
       expect(input).toHaveAttribute('aria-expanded', 'false');
 
       // Typing >= 2 matching characters opens suggestions dropdown on demand
@@ -2344,14 +2356,14 @@ describe('SearchBar', () => {
       expect(mockBuildLanguageFacets).toHaveBeenCalled();
       expect(mockBuildTagFacets).toHaveBeenCalled();
       expect(input).toHaveAttribute('aria-expanded', 'true');
-      expect(input).toHaveAttribute('aria-controls', 'search-suggestions-dropdown');
+      expect(input).toHaveAttribute('aria-controls', 'search-suggestions-listbox');
       expect(screen.getByText('TypeScript')).toBeInTheDocument();
 
       // Typing >= 2 non-matching characters keeps dropdown hidden and aria-expanded="false"
       fireEvent.change(input, { target: { value: 'zzzzz' } });
       expect(input).toHaveAttribute('aria-expanded', 'false');
       expect(input).not.toHaveAttribute('aria-controls');
-      expect(document.getElementById('search-suggestions-dropdown')).toBeNull();
+      expect(document.getElementById('search-suggestions-listbox')).toBeNull();
 
       // Clear input and open filters panel to verify all 4 facets render
       fireEvent.change(input, { target: { value: '' } });
@@ -2363,5 +2375,184 @@ describe('SearchBar', () => {
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     }
+  });
+
+  describe('Combobox ARIA, keyboard navigation, IME guard, and live status', () => {
+    it('exposes combobox ARIA attributes and separates history Clear button from role="listbox"', () => {
+      localStorage.setItem(
+        'github-stars-search-history',
+        JSON.stringify(['react hooks', 'typescript utils']),
+      );
+      currentState = createStoreState();
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(<SearchBar />);
+
+      const input = screen.getByRole('combobox', { name: '搜索仓库' });
+      expect(input).toHaveAttribute('aria-autocomplete', 'list');
+      expect(input).toHaveAttribute('aria-haspopup', 'listbox');
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(input).not.toHaveAttribute('aria-controls');
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      fireEvent.focus(input);
+
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(input).toHaveAttribute('aria-controls', 'search-history-listbox');
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      const listbox = screen.getByRole('listbox');
+      expect(listbox).toHaveAttribute('id', 'search-history-listbox');
+
+      const options = screen.getAllByRole('option');
+      expect(options).toHaveLength(2);
+      expect(options[0]).toHaveAttribute('aria-selected', 'false');
+      expect(options[1]).toHaveAttribute('aria-selected', 'false');
+      expect(options[0].tagName).toBe('DIV');
+
+      // Clear button must remain outside role="listbox"
+      const clearButton = screen.getByRole('button', { name: '清除' });
+      expect(listbox.contains(clearButton)).toBe(false);
+    });
+
+    it('supports ArrowDown, ArrowUp, Home, End, Enter, and two-step Escape navigation', () => {
+      localStorage.setItem(
+        'github-stars-search-history',
+        JSON.stringify(['react', 'vue', 'svelte']),
+      );
+      currentState = createStoreState({
+        repositories: [
+          createRepository({
+            id: 1,
+            language: 'TypeScript',
+          }),
+        ],
+      });
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(<SearchBar />);
+
+      const input = screen.getByRole('combobox', { name: '搜索仓库' }) as HTMLInputElement;
+      fireEvent.focus(input);
+
+      // Home/End when no option is active (-1) should not activate an option (cursor passthrough)
+      fireEvent.keyDown(input, { key: 'Home' });
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+      fireEvent.keyDown(input, { key: 'End' });
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      // ArrowDown activates first option
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      let options = screen.getAllByRole('option');
+      expect(options[0]).toHaveAttribute('aria-selected', 'true');
+      expect(input).toHaveAttribute('aria-activedescendant', options[0].id);
+
+      // End jumps to last option when activeOptionIndex >= 0
+      fireEvent.keyDown(input, { key: 'End' });
+      options = screen.getAllByRole('option');
+      expect(options[2]).toHaveAttribute('aria-selected', 'true');
+      expect(input).toHaveAttribute('aria-activedescendant', options[2].id);
+
+      // Home jumps back to first option when activeOptionIndex >= 0
+      fireEvent.keyDown(input, { key: 'Home' });
+      options = screen.getAllByRole('option');
+      expect(options[0]).toHaveAttribute('aria-selected', 'true');
+      expect(input).toHaveAttribute('aria-activedescendant', options[0].id);
+
+      // ArrowUp wraps to last option
+      fireEvent.keyDown(input, { key: 'ArrowUp' });
+      options = screen.getAllByRole('option');
+      expect(options[2]).toHaveAttribute('aria-selected', 'true');
+
+      // Enter selects the active option and closes the popup
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(input.value).toBe('svelte');
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      // Re-open suggestions and test two-step Escape:
+      // 1st Escape closes popup without clearing query; 2nd Escape clears query
+      fireEvent.change(input, { target: { value: 'Ty' } });
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(input).toHaveAttribute('aria-controls', 'search-suggestions-listbox');
+
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(input.value).toBe('Ty');
+
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(input.value).toBe('');
+    });
+
+    it('guards keyboard navigation during IME composition', () => {
+      localStorage.setItem('github-stars-search-history', JSON.stringify(['react', 'vue']));
+      currentState = createStoreState();
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(<SearchBar />);
+
+      const input = screen.getByRole('combobox', { name: '搜索仓库' }) as HTMLInputElement;
+      fireEvent.focus(input);
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.compositionStart(input);
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.compositionEnd(input);
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(input).toHaveAttribute('aria-activedescendant');
+    });
+
+    it('renders a polite live status region for searchPhase announcements', () => {
+      render(<SearchBar />);
+
+      const statusRegions = screen.getAllByRole('status');
+      expect(statusRegions.some((el) => el.getAttribute('aria-live') === 'polite')).toBe(true);
+    });
+
+    it('preserves visible label in accessible name for RepositoriesHeaderActions AI Analysis button', () => {
+      currentState = createStoreState({
+        repositories: [createRepository({ id: 1, analyzed_at: undefined })],
+        aiConfigs: [
+          {
+            id: 'cfg-1',
+            name: 'Default',
+            apiType: 'openai',
+            baseUrl: 'https://api.example.com/v1',
+            apiKey: 'test-key',
+            model: 'gpt-4o-mini',
+            isActive: true,
+          },
+        ],
+        activeAIConfig: 'cfg-1',
+      });
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(
+        <RepositoriesHeaderActions
+          analysisActions={{
+            isLoading: false,
+            isPaused: false,
+            progress: { current: 0, total: 1 },
+            totalCount: 1,
+            unanalyzedCount: 1,
+            failedCount: 0,
+            hasAnalyzedRepos: false,
+            onAnalyze: vi.fn(),
+          }}
+        />,
+      );
+
+      const aiButton = screen.getByRole('button', { name: /AI分析/ });
+      expectLabelInAccessibleName(aiButton, 'AI分析');
+    });
   });
 });

@@ -7,6 +7,8 @@ import { useStarSyncActions } from '../../features/settings/hooks/useStarSyncAct
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
+import { LiveStatusRegion, useProgressMilestoneAnnouncement } from '../ui/live-status-region';
+import { ProgressBar } from '../ui/progress-bar';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { PushCategoriesModal } from './PushCategoriesModal';
 import {
@@ -53,6 +55,15 @@ export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
 
   const progressPercent =
     listsPush.total > 0 ? Math.min(100, Math.round((listsPush.done / listsPush.total) * 100)) : 0;
+  const pushStatusLabel = listsPush.currentLabel || t('starSyncPanel.preparing');
+  const pushProgressAnnouncement = useProgressMilestoneAnnouncement({
+    active: listsPush.isRunning,
+    current: listsPush.done,
+    total: listsPush.total,
+    phase: pushStatusLabel,
+    formatMessage: ({ current, total, percent, phase }) =>
+      `${phase || t('starSyncPanel.pushing')} ${current}/${total} (${percent}%)`,
+  });
 
   return (
     <SettingsPageStack>
@@ -158,26 +169,27 @@ export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
               <SettingsDivider />
               <div className="space-y-2 px-3.5 py-3">
                 <div className="flex items-center justify-between text-label-sm">
-                  <span className="truncate text-secondary">
-                    {listsPush.currentLabel || t('starSyncPanel.preparing')}
-                  </span>
+                  <span className="truncate text-secondary">{pushStatusLabel}</span>
                   <span className="ml-2 shrink-0 text-tertiary tabular-nums">
                     {listsPush.done}/{listsPush.total}
                   </span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-fill-hover">
-                  <div
-                    className="h-full w-full origin-left bg-accent-solid transition-transform duration-200"
-                    style={{ transform: `scaleX(${progressPercent / 100})` }}
-                  />
-                </div>
+                <ProgressBar
+                  value={listsPush.done}
+                  max={listsPush.total}
+                  mode="scale"
+                  ariaLabel={t('starSyncPanel.push-categories-to-github-lists')}
+                  ariaValueText={`${pushStatusLabel} ${listsPush.done}/${listsPush.total} (${progressPercent}%)`}
+                />
               </div>
             </>
           )}
         </SettingsCard>
 
+        <LiveStatusRegion message={pushProgressAnnouncement} />
+
         {!listsPush.isRunning && listsPush.error && (
-          <SettingsNotice tone="destructive" role="alert" className="whitespace-pre-line">
+          <SettingsNotice tone="destructive" className="whitespace-pre-line">
             {listsPush.error}
           </SettingsNotice>
         )}

@@ -222,7 +222,7 @@ describe('ThemeSettingsCard', () => {
     render(<ThemeSettingsCard t={t} />);
     await user.click(screen.getByRole('button', { name: '微调外观' }));
 
-    await user.click(screen.getByRole('button', { name: '强调色' }));
+    await user.click(screen.getByRole('button', { name: /强调色$/ }));
     await user.click(await screen.findByRole('button', { name: '绿色 (#16a34a)' }));
     await user.keyboard('{Escape}');
     expect(mocks.state.themeTokens).toMatchObject({ accentColor: '#16a34a', radius: 'default' });
@@ -281,7 +281,7 @@ describe('ThemeSettingsCard', () => {
     expect(screen.queryByRole('button', { name: '蓝色 (#2563eb)' })).toBeNull();
     expect(screen.queryByRole('button', { name: '跟随主题预设' })).toBeNull();
 
-    const accentPickerTrigger = screen.getByRole('button', { name: '强调色' });
+    const accentPickerTrigger = screen.getByRole('button', { name: '跟随主题预设, 强调色' });
     expect(accentPickerTrigger).toHaveClass('w-52');
     expect(accentPickerTrigger).toHaveTextContent('跟随主题预设');
     expect(accentPickerTrigger.parentElement).toHaveClass(
@@ -350,7 +350,7 @@ describe('ThemeSettingsCard', () => {
     ];
 
     for (const item of cases) {
-      const trigger = screen.getByRole('button', { name: item.label });
+      const trigger = screen.getByRole('button', { name: new RegExp(`${item.label}$`) });
       await user.click(trigger);
 
       const hexInput = await screen.findByRole('textbox', { name: '十六进制色值' });
@@ -397,17 +397,17 @@ describe('ThemeSettingsCard', () => {
     const { rerender } = render(<ThemeSettingsCard t={t} />);
     await user.click(screen.getByRole('button', { name: '微调外观' }));
 
-    await user.click(screen.getByRole('button', { name: '背景色' }));
+    await user.click(screen.getByRole('button', { name: /背景色$/ }));
     expect(await screen.findByRole('button', { name: '石板灰 50 (#f8fafc)' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
-    await user.click(screen.getByRole('button', { name: '表面色' }));
+    await user.click(screen.getByRole('button', { name: /表面色$/ }));
     expect(await screen.findByRole('button', { name: '象牙卡 (#fcfaf5)' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     const enT = makeT('en', 'app');
     rerender(<ThemeSettingsCard t={enT} />);
-    await user.click(screen.getByRole('button', { name: 'Background color' }));
+    await user.click(screen.getByRole('button', { name: /Background color$/ }));
     expect(await screen.findByRole('button', { name: 'Slate 50 (#f8fafc)' })).toBeInTheDocument();
   });
 
