@@ -586,24 +586,29 @@ describe('useRepositoryCardActions', () => {
 
   it('copies repository html_url, sets temporary isLinkCopied state, and shows success toast', async () => {
     vi.useFakeTimers();
-    mocks.safeWriteText.mockResolvedValue({ success: true });
-    const { result } = renderHook(() => useRepositoryCardActions({ repository, allCategories }));
+    try {
+      mocks.safeWriteText.mockResolvedValue({ success: true });
+      const { result } = renderHook(() => useRepositoryCardActions({ repository, allCategories }));
 
-    let copied = false;
-    await act(async () => {
-      copied = await result.current.copyLink();
-    });
+      let copied = false;
+      await act(async () => {
+        copied = await result.current.copyLink();
+      });
 
-    expect(copied).toBe(true);
-    expect(mocks.safeWriteText).toHaveBeenCalledWith('https://github.com/owner/example-repository');
-    expect(mocks.toast).toHaveBeenCalledWith('已复制仓库链接', 'success');
-    expect(result.current.isLinkCopied).toBe(true);
+      expect(copied).toBe(true);
+      expect(mocks.safeWriteText).toHaveBeenCalledWith(
+        'https://github.com/owner/example-repository',
+      );
+      expect(mocks.toast).toHaveBeenCalledWith('已复制仓库链接', 'success');
+      expect(result.current.isLinkCopied).toBe(true);
 
-    act(() => {
-      vi.advanceTimersByTime(2000);
-    });
-    expect(result.current.isLinkCopied).toBe(false);
-    vi.useRealTimers();
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(result.current.isLinkCopied).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('falls back to https://github.com/${full_name} when html_url is missing or blank', async () => {

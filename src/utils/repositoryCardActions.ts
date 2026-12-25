@@ -62,16 +62,33 @@ export const normalizeRepositoryCardActions = (
   return result;
 };
 
+const isSafeHttpUrl = (value: string): boolean => {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Resolves the canonical GitHub repository URL for copying or opening.
- * Falls back to `https://github.com/${full_name}` when `html_url` is missing or blank.
+ * Accepts only `http:` / `https:` `html_url` values and otherwise falls back
+ * to `https://github.com/${full_name}`.
  */
 export const resolveRepositoryUrl = (repository: {
   html_url?: string | null;
   full_name?: string | null;
 }): string => {
   const trimmedHtmlUrl = repository.html_url?.trim();
-  if (trimmedHtmlUrl) return trimmedHtmlUrl;
+  if (trimmedHtmlUrl && isSafeHttpUrl(trimmedHtmlUrl)) {
+    return trimmedHtmlUrl;
+  }
   const trimmedFullName = repository.full_name?.trim().replace(/^\/+|\/+$/g, '');
-  return trimmedFullName ? `https://github.com/${trimmedFullName}` : '';
+  if (!trimmedFullName) return '';
+  const segments = trimmedFullName.split('/').filter(Boolean);
+  if (segments.length < 2 || segments.some((segment) => segment === '.' || segment === '..')) {
+    return '';
+  }
+  return `https://github.com/${segments.map(encodeURIComponent).join('/')}`;
 };

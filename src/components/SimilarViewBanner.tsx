@@ -50,7 +50,7 @@ export const SimilarViewBanner: React.FC<SimilarViewBannerProps> = ({
       aria-live={isLoading ? 'polite' : undefined}
       className={
         isError
-          ? 'flex items-center justify-between gap-3 rounded-lg bg-destructive/10 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--destructive-tint-strong,rgba(239,68,68,0.28))]'
+          ? 'flex items-center justify-between gap-3 rounded-lg bg-destructive-tint px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive-solid)_28%,transparent)]'
           : 'flex items-center justify-between gap-3 rounded-lg bg-accent-tint px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--accent-tint-strong)]'
       }
     >

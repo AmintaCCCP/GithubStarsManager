@@ -82,4 +82,43 @@ describe('resolveRepositoryUrl', () => {
   it('returns empty string when both html_url and full_name are missing', () => {
     expect(resolveRepositoryUrl({ html_url: '', full_name: '' })).toBe('');
   });
+
+  it('rejects non-http(s) or malformed html_url values and falls back to safe full_name URL', () => {
+    expect(
+      resolveRepositoryUrl({
+        html_url: 'javascript:alert(1)',
+        full_name: 'owner/safe-repo',
+      }),
+    ).toBe('https://github.com/owner/safe-repo');
+
+    expect(
+      resolveRepositoryUrl({
+        html_url: 'data:text/html,<script>alert(1)</script>',
+        full_name: 'owner/safe-repo',
+      }),
+    ).toBe('https://github.com/owner/safe-repo');
+
+    expect(
+      resolveRepositoryUrl({
+        html_url: 'javascript:alert(1)',
+        full_name: 'invalid',
+      }),
+    ).toBe('');
+
+    expect(
+      resolveRepositoryUrl({
+        html_url: '',
+        full_name: 'owner/../repo',
+      }),
+    ).toBe('');
+  });
+
+  it('allows http html_url for self-hosted GitHub Enterprise instances', () => {
+    expect(
+      resolveRepositoryUrl({
+        html_url: 'http://ghe.internal/team/repo',
+        full_name: 'team/repo',
+      }),
+    ).toBe('http://ghe.internal/team/repo');
+  });
 });
