@@ -508,7 +508,7 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
       scrollable
       footer={({ requestClose }) => (
         <div className="flex justify-end">
-          <Button type="button" variant="primary" onClick={requestClose}>
+          <Button type="button" variant="secondary" onClick={requestClose}>
             {t('releaseSourceSettingsModal.done')}
           </Button>
         </div>

@@ -31,6 +31,7 @@ export const BulkCategorizeModal: React.FC<BulkCategorizeModalProps> = ({
     );
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const categorySelectionLabelId = useId();
 
   const allCategories = getAllCategories(
@@ -43,10 +44,9 @@ export const BulkCategorizeModal: React.FC<BulkCategorizeModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setSelectedCategory(null);
+      setError(null);
     }
   }, [isOpen]);
-
-  const [error, setError] = useState<string | null>(null);
 
   const handleCategorize = async () => {
     if (!selectedCategory) return;
@@ -69,7 +69,12 @@ export const BulkCategorizeModal: React.FC<BulkCategorizeModalProps> = ({
   const t = useT('app');
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('bulkCategorizeModal.bulk-categorize')}>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('bulkCategorizeModal.bulk-categorize')}
+      closeDisabled={isProcessing}
+    >
       <div className="space-y-4">
         <p className="text-label text-secondary tabular-nums">
           {t('bulkCategorizeModal.will-set-category-for-v1-repositories', {
