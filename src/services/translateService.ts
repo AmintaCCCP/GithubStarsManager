@@ -1,4 +1,5 @@
-import { createCombinedAbortController } from '../utils/abortUtils';
+import { createAbortError, createCombinedAbortController } from '../utils/abortUtils';
+import { mapPool } from '../utils/concurrencyPool';
 import { useAppStore } from '../store/useAppStore';
 import { AIService } from './aiService';
 import type { TranslationEngine } from '../types';
@@ -29,6 +30,16 @@ const AI_TRANSLATE_TIMEOUT_MS = 90_000;
 /** 单条 HTTP 请求的引擎分块参数：请求数 × 字符上限（微软引擎沿用外层 translateBatch 的 100 条 / 50k 字符上限）。 */
 const GOOGLE_BATCH_LIMITS = { texts: 20, chars: 1_800 };
 const AI_BATCH_LIMITS = { texts: 10 };
+
+/**
+ * 按引擎配额特征分级的有界并发上限：
+ * 既避免串行瀑布拖慢长文档翻译，又防止无界并发触发 429 限流或耗尽浏览器连接池。
+ */
+const ENGINE_CONCURRENCY: Record<TranslationEngine, number> = {
+  microsoft: 3,
+  google: 4,
+  ai: 3,
+};
 
 /** 应用内语言代码 → 引擎语言代码映射（zh 在两家引擎里都不是合法目标码）。 */
 const MICROSOFT_LANG: Record<string, string> = { zh: 'zh-Hans', 'zh-TW': 'zh-Hant' };
@@ -63,6 +74,8 @@ const fetchWithTimeout = async <T>(
       throw new Error(`Request timed out after ${timeoutMs}ms`);
     }
     throw err;
+  } finally {
+    controller.abort();
   }
 };
 
@@ -219,33 +232,39 @@ const translateWithMicrosoft = async (
     isEnterpriseClient: 'false',
   }).toString()}`;
 
-  const data = await fetchWithTimeout<MsTranslateItem[]>(
-    url,
-    {
-      method: 'POST',
-      headers: { 'Content-type': 'application/json' },
-      body: JSON.stringify(payload),
+  const data = await withTranslateRetry(
+    async () => {
+      const responseData = await fetchWithTimeout<MsTranslateItem[]>(
+        url,
+        {
+          method: 'POST',
+          headers: { 'Content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+        signal,
+        TRANSLATE_TIMEOUT_MS,
+        async (response) => {
+          if (!response.ok) {
+            throw new Error(`Translation failed: ${response.status}`);
+          }
+          return (await response.json()) as MsTranslateItem[];
+        },
+      );
+      if (!Array.isArray(responseData) || responseData.length !== payload.length) {
+        throw new Error('Invalid translation response');
+      }
+      return responseData;
     },
     signal,
-    TRANSLATE_TIMEOUT_MS,
-    async (response) => {
-      if (!response.ok) {
-        throw new Error(`Translation failed: ${response.status}`);
-      }
-      return (await response.json()) as MsTranslateItem[];
-    },
+    3,
   );
-
-  if (!Array.isArray(data) || data.length !== payload.length) {
-    throw new Error('Invalid translation response');
-  }
   return restore(data.map((item) => item?.translations?.[0]?.text ?? ''));
 };
 
 /**
  * Google 免费翻译引擎（clients5 dict-chrome-ex）：POST 表单 q=…（可重复），
  * 响应依 sl 参数有 [译文, 源语言] 二元组与裸字符串两种形态，统一归一化。
- * 单条 HTTP 请求按条数与字符数分块，避免超长请求被拒。
+ * 单条 HTTP 请求按条数与字符数分块，通过有界并发池并行执行并保序合并。
  */
 const translateWithGoogle = async (
   texts: string[],
@@ -261,59 +280,70 @@ const translateWithGoogle = async (
     tl: GOOGLE_LANG[to] || to,
   }).toString()}`;
 
-  const results: string[] = [];
+  const batches: string[][] = [];
   let batch: string[] = [];
   let batchChars = 0;
-
-  const flush = async (): Promise<void> => {
-    if (batch.length === 0) return;
-    const body = new URLSearchParams();
-    batch.forEach((text) => body.append('q', text));
-
-    const data = await fetchWithTimeout<unknown>(
-      url,
-      { method: 'POST', body },
-      signal,
-      TRANSLATE_TIMEOUT_MS,
-      async (response) => {
-        if (!response.ok) {
-          throw new Error(`Translation failed: ${response.status}`);
-        }
-        return await response.json();
-      },
-    );
-
-    if (!Array.isArray(data) || data.length !== batch.length) {
-      throw new Error('Invalid translation response');
-    }
-    data.forEach((item) => {
-      results.push(Array.isArray(item) ? String(item[0] ?? '') : String(item ?? ''));
-    });
-    batch = [];
-    batchChars = 0;
-  };
 
   for (const text of payload) {
     if (
       batch.length >= GOOGLE_BATCH_LIMITS.texts ||
       (batchChars + text.length > GOOGLE_BATCH_LIMITS.chars && batch.length > 0)
     ) {
-      await flush();
+      batches.push(batch);
+      batch = [];
+      batchChars = 0;
     }
     batch.push(text);
     batchChars += text.length;
   }
-  await flush();
+  if (batch.length > 0) {
+    batches.push(batch);
+  }
 
-  return restore(results);
+  const chunkResults = await mapPool(
+    batches,
+    (chunk, _index, poolSignal) =>
+      withTranslateRetry(
+        async () => {
+          const body = new URLSearchParams();
+          chunk.forEach((text) => body.append('q', text));
+
+          const data = await fetchWithTimeout<unknown>(
+            url,
+            { method: 'POST', body },
+            poolSignal,
+            TRANSLATE_TIMEOUT_MS,
+            async (response) => {
+              if (!response.ok) {
+                throw new Error(`Translation failed: ${response.status}`);
+              }
+              return await response.json();
+            },
+          );
+
+          if (!Array.isArray(data) || data.length !== chunk.length) {
+            throw new Error('Invalid translation response');
+          }
+          return data.map((item) =>
+            Array.isArray(item) ? String(item[0] ?? '') : String(item ?? ''),
+          );
+        },
+        poolSignal,
+        3,
+      ),
+    ENGINE_CONCURRENCY.google,
+    signal,
+  );
+
+  return restore(chunkResults.flat());
 };
 
 /**
  * AI 翻译引擎：复用用户在设置中激活的 AI 配置（AIService.translateTexts），
- * 按小批量逐请求翻译，每个请求独立叠加超时（LLM 生成慢于直连 MT 接口）。
+ * 按小批量分块并通过有界并发池执行，每个请求独立叠加超时与重试。
  */
-const translateWithAI = async (
-  texts: string[],
+const translateWithAIChunks = async (
+  chunks: string[][],
   to: string,
   from: string | undefined,
   signal: AbortSignal | undefined,
@@ -329,26 +359,44 @@ const translateWithAI = async (
   }
 
   const aiService = new AIService(config, language);
-  const results: string[] = [];
+  const chunkResults = await mapPool(
+    chunks,
+    (chunk, _index, poolSignal) =>
+      withTranslateRetry(
+        async () => {
+          const controller = createCombinedAbortController(poolSignal, AI_TRANSLATE_TIMEOUT_MS);
+          try {
+            return await aiService.translateTexts(chunk, to, from, controller.signal);
+          } catch (err) {
+            if ((err as { name?: string })?.name === 'AbortError' && !poolSignal.aborted) {
+              throw new Error(`AI translation timed out after ${AI_TRANSLATE_TIMEOUT_MS}ms`);
+            }
+            throw err;
+          } finally {
+            controller.abort();
+          }
+        },
+        poolSignal,
+        2,
+      ),
+    ENGINE_CONCURRENCY.ai,
+    signal,
+  );
 
+  return chunkResults.flat();
+};
+
+const translateWithAI = async (
+  texts: string[],
+  to: string,
+  from: string | undefined,
+  signal: AbortSignal | undefined,
+): Promise<string[]> => {
+  const chunks: string[][] = [];
   for (let i = 0; i < texts.length; i += AI_BATCH_LIMITS.texts) {
-    if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
-    const chunk = texts.slice(i, i + AI_BATCH_LIMITS.texts);
-    const controller = createCombinedAbortController(signal, AI_TRANSLATE_TIMEOUT_MS);
-    try {
-      const translated = await aiService.translateTexts(chunk, to, from, controller.signal);
-      results.push(...translated);
-    } catch (err) {
-      if ((err as { name?: string })?.name === 'AbortError' && !signal?.aborted) {
-        throw new Error(`AI translation timed out after ${AI_TRANSLATE_TIMEOUT_MS}ms`);
-      }
-      throw err;
-    }
+    chunks.push(texts.slice(i, i + AI_BATCH_LIMITS.texts));
   }
-
-  return results;
+  return translateWithAIChunks(chunks, to, from, signal);
 };
 
 /** 按当前设置分派到对应翻译引擎，返回与输入等长的译文数组。 */
@@ -370,7 +418,7 @@ const dispatchTranslation = async (
   }
 };
 
-/** 单批翻译 + 重试（AI 引擎重试 2 次，直连引擎 3 次），结果映射为 TranslateResult。 */
+/** 单批翻译（各引擎内部按块执行指数退避重试），结果映射为 TranslateResult。 */
 const translateBatchInternal = async (
   texts: string[],
   to: string,
@@ -378,15 +426,8 @@ const translateBatchInternal = async (
   signal?: AbortSignal,
   textType?: 'html' | 'plain',
 ): Promise<TranslateResult[]> => {
-  const maxRetries = getTranslationEngine() === 'ai' ? 2 : 3;
-  return withTranslateRetry(
-    async () => {
-      const translated = await dispatchTranslation(texts, to, from, signal, textType);
-      return translated.map((text) => ({ translatedText: text, detectedLanguage: '' }));
-    },
-    signal,
-    maxRetries,
-  );
+  const translated = await dispatchTranslation(texts, to, from, signal, textType);
+  return translated.map((text) => ({ translatedText: text, detectedLanguage: '' }));
 };
 
 /** 翻译单条文本（空文本原样返回，不发起请求）。 */
@@ -453,15 +494,63 @@ export const translateBatch = async (
     return [result];
   }
 
-  const results: TranslateResult[] = [];
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
   const batchSize = 100;
   const maxChars = 50000;
+  const engine = getTranslationEngine();
 
-  for (let i = 0; i < texts.length; i += batchSize) {
-    if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
+  // Google 引擎内部已按条数（20）与字符数（1800）分块并自带单层有界并发池：
+  // 展开超长文本后交由单层并发池调度，避免内外层并发相乘触发限流。
+  if (engine === 'google') {
+    const expandedTexts: string[] = [];
+    for (const text of texts) {
+      if (text.length > maxChars) {
+        expandedTexts.push(...splitTextIntoChunks(text, maxChars));
+      } else {
+        expandedTexts.push(text);
+      }
+    }
+    return translateBatchInternal(expandedTexts, to, from, signal, textType);
+  }
+
+  // AI 引擎仅按条数（10）分批、无字符上限：超长文本切片保持为独立 [chunk] 任务，
+  // 避免多个 50k 字符切片被合并进同一次 LLM 请求，同时复用单层有界并发池调度。
+  if (engine === 'ai') {
+    const chunks: string[][] = [];
+    let currentBatch: string[] = [];
+
+    for (const text of texts) {
+      if (text.length > maxChars) {
+        if (currentBatch.length > 0) {
+          chunks.push(currentBatch);
+          currentBatch = [];
+        }
+        for (const chunk of splitTextIntoChunks(text, maxChars)) {
+          chunks.push([chunk]);
+        }
+        continue;
+      }
+
+      if (currentBatch.length >= AI_BATCH_LIMITS.texts) {
+        chunks.push(currentBatch);
+        currentBatch = [];
+      }
+      currentBatch.push(text);
     }
 
+    if (currentBatch.length > 0) {
+      chunks.push(currentBatch);
+    }
+
+    const translated = await translateWithAIChunks(chunks, to, from, signal);
+    return translated.map((text) => ({ translatedText: text, detectedLanguage: '' }));
+  }
+
+  const tasks: string[][] = [];
+  for (let i = 0; i < texts.length; i += batchSize) {
     const batch = texts.slice(i, i + batchSize);
     let currentBatch: string[] = [];
     let currentLength = 0;
@@ -470,29 +559,19 @@ export const translateBatch = async (
       // Always flush accumulated batch before handling an oversized item.
       if (text.length > maxChars) {
         if (currentBatch.length > 0) {
-          const batchResults = await translateBatchInternal(
-            currentBatch,
-            to,
-            from,
-            signal,
-            textType,
-          );
-          results.push(...batchResults);
+          tasks.push(currentBatch);
           currentBatch = [];
           currentLength = 0;
         }
         const chunks = splitTextIntoChunks(text, maxChars);
         for (const chunk of chunks) {
-          const batchResults = await translateBatchInternal([chunk], to, from, signal, textType);
-          results.push(...batchResults);
+          tasks.push([chunk]);
         }
         continue;
       }
 
       if (currentLength + text.length > maxChars && currentBatch.length > 0) {
-        // (this branch is now only reached for non-oversized items)
-        const batchResults = await translateBatchInternal(currentBatch, to, from, signal, textType);
-        results.push(...batchResults);
+        tasks.push(currentBatch);
         currentBatch = [];
         currentLength = 0;
       }
@@ -501,10 +580,16 @@ export const translateBatch = async (
     }
 
     if (currentBatch.length > 0) {
-      const batchResults = await translateBatchInternal(currentBatch, to, from, signal, textType);
-      results.push(...batchResults);
+      tasks.push(currentBatch);
     }
   }
 
-  return results;
+  const taskResults = await mapPool(
+    tasks,
+    (task, _index, poolSignal) => translateBatchInternal(task, to, from, poolSignal, textType),
+    ENGINE_CONCURRENCY.microsoft,
+    signal,
+  );
+
+  return taskResults.flat();
 };

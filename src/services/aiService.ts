@@ -476,6 +476,47 @@ function getErrorTypeFromStatus(statusCode: number): ConnectionTestResult['error
   return 'unknown';
 }
 
+const stripThinkBlocks = (content: string): string =>
+  content.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/gi, '');
+
+const findBalancedJsonObjectEnd = (text: string, start: number): number => {
+  let inString = false;
+  let escaped = false;
+  let depth = 0;
+
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+
+    if (char === '\\') {
+      escaped = true;
+      continue;
+    }
+
+    if (char === '"') {
+      inString = !inString;
+      continue;
+    }
+
+    if (inString) continue;
+
+    if (char === '{') {
+      depth++;
+    } else if (char === '}') {
+      depth--;
+      if (depth === 0) {
+        return i;
+      }
+    }
+  }
+
+  return -1;
+};
+
 export class AIService {
   private config: AIConfig;
   private language: string;
@@ -1322,92 +1363,22 @@ ${options.user}`
         }
       }
 
-      let text = '';
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-        text = extractFullTextFromResponse(apiType, parsed);
-      } catch {
-        text = raw;
-      }
-      if (!text) {
-        const gatewayError = extractGatewayErrorFromData(parsed);
-        if (gatewayError) {
-          this.logAIRequestDebug(
-            startTime,
-            { apiType, model, configId },
-            { error: 'gateway error body' },
-            { url: maskedUrl },
-          );
-          throw new AIRequestError(
-            `AI gateway error: ${gatewayError.message}`,
-            gatewayError.status,
-            undefined,
-            true,
-          );
-        }
-        this.logAIRequestDebug(
-          startTime,
-          { apiType, model, configId },
-          { error: 'request failed' },
-          { url: maskedUrl },
-        );
-        throw new Error('No content received from AI service');
-      }
-      options.onChunk(text);
-      this.logAIRequestDebug(
-        startTime,
-        { apiType, model, configId },
-        { responseLength: text.length },
-        { url: maskedUrl, streamed: false },
+      return this.handleNonStreamedFallback(
+        raw,
+        { startTime, apiType, model, configId, maskedUrl },
+        options.onChunk,
       );
-      return text;
     }
 
     if (!contentType.includes('text/event-stream')) {
       // 服务端忽略 stream:true 时可能返回整段 JSON（application/json）或纯文本
       // 回答：先按 JSON 解析提取结构化文本，失败则把原始文本作为一次性 chunk。
       const raw = await response.text();
-      let text = '';
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-        text = extractFullTextFromResponse(apiType, parsed);
-      } catch {
-        text = raw;
-      }
-      if (!text) {
-        const gatewayError = extractGatewayErrorFromData(parsed);
-        if (gatewayError) {
-          this.logAIRequestDebug(
-            startTime,
-            { apiType, model, configId },
-            { error: 'gateway error body' },
-            { url: maskedUrl },
-          );
-          throw new AIRequestError(
-            `AI gateway error: ${gatewayError.message}`,
-            gatewayError.status,
-            undefined,
-            true,
-          );
-        }
-        this.logAIRequestDebug(
-          startTime,
-          { apiType, model, configId },
-          { error: 'request failed' },
-          { url: maskedUrl },
-        );
-        throw new Error('No content received from AI service');
-      }
-      options.onChunk(text);
-      this.logAIRequestDebug(
-        startTime,
-        { apiType, model, configId },
-        { responseLength: text.length },
-        { url: maskedUrl, streamed: false },
+      return this.handleNonStreamedFallback(
+        raw,
+        { startTime, apiType, model, configId, maskedUrl },
+        options.onChunk,
       );
-      return text;
     }
 
     if (!response.body) {
@@ -2585,52 +2556,72 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
     }
   }
 
+  private handleNonStreamedFallback(
+    raw: string,
+    context: {
+      startTime: number;
+      apiType: AIApiType;
+      model: string;
+      configId: string;
+      maskedUrl: string;
+    },
+    onChunk: (delta: string) => void,
+  ): string {
+    const { startTime, apiType, model, configId, maskedUrl } = context;
+    let text = '';
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+      text = extractFullTextFromResponse(apiType, parsed);
+    } catch {
+      text = raw;
+    }
+    if (!text) {
+      const gatewayError = extractGatewayErrorFromData(parsed);
+      if (gatewayError) {
+        this.logAIRequestDebug(
+          startTime,
+          { apiType, model, configId },
+          { error: 'gateway error body' },
+          { url: maskedUrl },
+        );
+        throw new AIRequestError(
+          `AI gateway error: ${gatewayError.message}`,
+          gatewayError.status,
+          undefined,
+          true,
+        );
+      }
+      this.logAIRequestDebug(
+        startTime,
+        { apiType, model, configId },
+        { error: 'request failed' },
+        { url: maskedUrl },
+      );
+      throw new Error('No content received from AI service');
+    }
+    onChunk(text);
+    this.logAIRequestDebug(
+      startTime,
+      { apiType, model, configId },
+      { responseLength: text.length },
+      { url: maskedUrl, streamed: false },
+    );
+    return text;
+  }
+
   private extractAndParseAIJson(content: string): Record<string, unknown> | null {
     // Reasoning models may inline <think> chains in content; a stray "{" in the
     // chain would otherwise hijack the JSON extraction.
-    const cleaned = content
-      .replace(/<think>[\s\S]*?<\/think>/gi, '')
-      .replace(/<think>[\s\S]*$/gi, '');
+    const cleaned = stripThinkBlocks(content);
     const direct = this.tryParseJsonObject(cleaned);
     if (direct) return direct;
 
     const start = cleaned.indexOf('{');
     if (start === -1) return null;
 
-    let inString = false;
-    let escaped = false;
-    let depth = 0;
-
-    for (let i = start; i < cleaned.length; i++) {
-      const char = cleaned[i];
-
-      if (escaped) {
-        escaped = false;
-        continue;
-      }
-
-      if (char === '\\') {
-        escaped = true;
-        continue;
-      }
-
-      if (char === '"') {
-        inString = !inString;
-        continue;
-      }
-
-      if (inString) continue;
-
-      if (char === '{') depth++;
-      if (char === '}') {
-        depth--;
-        if (depth === 0) {
-          return this.tryParseJsonObject(cleaned.slice(start, i + 1));
-        }
-      }
-    }
-
-    return null;
+    const end = findBalancedJsonObjectEnd(cleaned, start);
+    return end === -1 ? null : this.tryParseJsonObject(cleaned.slice(start, end + 1));
   }
 
   private tryParseJsonObject(text: string): Record<string, unknown> | null {
@@ -2652,40 +2643,11 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
    * can skip prompt-echo objects instead of accepting the first one blindly.
    */
   private scanTopLevelJsonObjects(content: string): Record<string, unknown>[] {
-    const cleaned = content
-      .replace(/<think>[\s\S]*?<\/think>/gi, '')
-      .replace(/<think>[\s\S]*$/gi, '');
+    const cleaned = stripThinkBlocks(content);
     const objects: Record<string, unknown>[] = [];
     let start = cleaned.indexOf('{');
     while (start !== -1) {
-      let depth = 0;
-      let inString = false;
-      let escaped = false;
-      let end = -1;
-      for (let i = start; i < cleaned.length; i++) {
-        const char = cleaned[i];
-        if (escaped) {
-          escaped = false;
-          continue;
-        }
-        if (char === '\\') {
-          escaped = true;
-          continue;
-        }
-        if (char === '"') {
-          inString = !inString;
-          continue;
-        }
-        if (inString) continue;
-        if (char === '{') depth++;
-        else if (char === '}') {
-          depth--;
-          if (depth === 0) {
-            end = i;
-            break;
-          }
-        }
-      }
+      const end = findBalancedJsonObjectEnd(cleaned, start);
       if (end === -1) {
         // Unclosed brace (stray `{` in prose): skip it and keep scanning.
         start = cleaned.indexOf('{', start + 1);
@@ -3048,26 +3010,9 @@ grade 2 = directly satisfies the query intent.
 grade 1 = adjacent tool or implementation for the same topic.
 grade 0 = does not satisfy the query intent.
 Return strict JSON only.`;
-    const user = `Query: ${this.sanitizeForPrompt(query)}
-${analysisLines}
-
-Candidates:
-${this.sanitizeForPrompt(this.buildGradedCandidateSummaries(candidates))}
-
-Return:
-{"grades":[{"id":123,"grade":2}]}`;
-
-    const content = await this.requestText({
-      system,
-      user,
-      temperature: 0.1,
-      maxTokens:
-        this.config.reasoningEffort || this.getApiType() === 'gemini'
-          ? AIService.RERANKING_MAX_TOKENS
-          : 1200,
-      signal,
-    });
-    return this.parseGradedRerankResult(content, candidates);
+    const userPrefix = `Query: ${this.sanitizeForPrompt(query)}
+${analysisLines}`;
+    return this.executeGradedRerank(system, userPrefix, candidates, signal);
   }
 
   async rerankSimilarRepositoriesGraded(
@@ -3098,11 +3043,21 @@ grade 2 = same job-to-be-done and a credible peer or alternative.
 grade 1 = adjacent tool or implementation in the same domain.
 grade 0 = fork, mirror, same-brand variant, or only generic words, language, or popularity.
 Return strict JSON only.`;
-    const user = `Source intent: ${this.sanitizeForPrompt(analysis.intent).slice(0, 200)}
+    const userPrefix = `Source intent: ${this.sanitizeForPrompt(analysis.intent).slice(0, 200)}
 Peer profile: ${this.sanitizeForPrompt(analysis.idealDescription).slice(0, 600)}
 Keywords: ${this.sanitizeForPrompt(analysis.keywords.join(', ')).slice(0, 600)}
 Facets:
-${facetLines.join('\n') || 'None'}
+${facetLines.join('\n') || 'None'}`;
+    return this.executeGradedRerank(system, userPrefix, candidates, signal);
+  }
+
+  private async executeGradedRerank(
+    system: string,
+    userPrefix: string,
+    candidates: Repository[],
+    signal?: AbortSignal,
+  ): Promise<GradedRerankResult> {
+    const user = `${userPrefix}
 
 Candidates:
 ${this.sanitizeForPrompt(this.buildGradedCandidateSummaries(candidates))}
