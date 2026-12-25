@@ -124,22 +124,25 @@ describe('VectorSearchSettings', () => {
     vi.useRealTimers();
   });
 
-  it('orders sections by configuration dependency: Enable -> Embedding -> Worker -> Index Management', () => {
+  it('keeps Index Management at the top right after Enable Vector Search and before Embedding/Worker configuration', () => {
     render(<VectorSearchSettings t={t} />);
 
     const enableHeading = screen.getByText('vectorSearchSettings.vector-semantic-search');
+    const indexHeading = screen.getByText('vectorSearchSettings.index-management');
     const embeddingHeading = screen.getByText('vectorSearchSettings.embedding-model-configuration');
     const workerHeading = screen.getByText('vectorSearchSettings.cloudflare-vectorize-connection');
-    const indexHeading = screen.getByText('vectorSearchSettings.index-management');
 
     expect(
-      enableHeading.compareDocumentPosition(embeddingHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+      enableHeading.compareDocumentPosition(indexHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      indexHeading.compareDocumentPosition(embeddingHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      indexHeading.compareDocumentPosition(workerHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       embeddingHeading.compareDocumentPosition(workerHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      workerHeading.compareDocumentPosition(indexHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
