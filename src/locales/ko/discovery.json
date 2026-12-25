@@ -146,7 +146,8 @@
     "pause-analysis": "분석 일시중지",
     "resume-analysis": "분석 재개",
     "analysis-paused": "일시중지됨",
-    "grace-retained-badge": "방금 스타함 · 닫으면 숨김"
+    "grace-retained-badge": "방금 스타함 · 닫으면 숨김",
+    "stop-refresh": "새로고침 중지"
   },
   "weeklyIssueModal": {
     "submission-v1": "기여 #{{v1}}",
