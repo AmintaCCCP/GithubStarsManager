@@ -65,6 +65,7 @@ const renderCard = (overrides: Partial<SocialFollowListCardProps> = {}) => {
       placeholder={overrides.placeholder ?? '@handle'}
       probeState={probeState}
       labels={overrides.labels ?? defaultLabels}
+      onDirtyChange={overrides.onDirtyChange}
     />,
   );
 
@@ -230,5 +231,37 @@ describe('SocialFollowListCard', () => {
     const failStatus = screen.getByRole('status');
     expect(failStatus).toHaveTextContent('Probe failed');
     expect(failStatus.className).toContain('bg-destructive-tint');
+  });
+
+  it('reports draft dirty state via onDirtyChange, ignores whitespace, resets after add, and resets on unmount', () => {
+    const onDirtyChange = vi.fn();
+    const { unmount } = renderCard({ onDirtyChange });
+    const input = screen.getByRole('textbox', { name: 'Handle' });
+
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    // Whitespace-only input is not dirty
+    fireEvent.change(input, { target: { value: '   ' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    // Non-empty input marks dirty
+    fireEvent.change(input, { target: { value: '@draft_user' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    // Submitting via click clears input and resets dirty state
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    // Submitting via Enter also resets dirty state
+    fireEvent.change(input, { target: { value: '@enter_user' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    // Unmounting with an active draft resets dirty state to false
+    fireEvent.change(input, { target: { value: '@pending_user' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    unmount();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 });

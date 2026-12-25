@@ -475,6 +475,100 @@ describe('LoginScreen 后端登录', () => {
     expect(mocks.syncBackendData).toHaveBeenCalledOnce();
     expect(mocks.store.setGitHubToken).toHaveBeenCalledWith('ghp_restored');
   });
+
+  it('冲突确认对话框支持“保留本地数据并登录”与“取消”回滚凭据', async () => {
+    mocks.store.backendApiSecret = 'previous-secret';
+    mocks.store.accountWorkspaces = {
+      '1': {
+        repositories: [],
+        customCategories: [{ id: 'cat-1', name: 'Cat', icon: '', isCustom: true, keywords: [] }],
+      },
+    };
+    mocks.restoreBackendSession.mockResolvedValue({
+      status: 'connected',
+      githubToken: 'ghp_restored',
+      user: { id: 1, login: 'octocat' },
+    });
+    const { urlInput, apiKeyInput } = await enterBackendMode();
+
+    fireEvent.change(urlInput, { target: { value: 'https://backend.example.com' } });
+    fireEvent.change(apiKeyInput, { target: { value: 'new-secret' } });
+    fireEvent.click(screen.getByRole('button', { name: '连接并恢复数据' }));
+
+    expect(await screen.findByText('本地数据冲突')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '使用后端数据' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '保留本地数据并登录' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '取消' })).toBeInTheDocument();
+
+    // Click Cancel: should NOT sign in, and should rollback backendApiSecret to previous value
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => {
+      expect(screen.queryByText('本地数据冲突')).not.toBeInTheDocument();
+    });
+    expect(mocks.store.setUser).not.toHaveBeenCalled();
+    expect(mocks.store.setGitHubToken).not.toHaveBeenCalled();
+    expect(mocks.syncBackendData).not.toHaveBeenCalled();
+    expect(mocks.store.setBackendApiSecret).toHaveBeenLastCalledWith('previous-secret');
+
+    // Submit again and choose "Keep local and sign in"
+    fireEvent.click(screen.getByRole('button', { name: '连接并恢复数据' }));
+    expect(await screen.findByText('本地数据冲突')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '保留本地数据并登录' }));
+
+    await waitFor(() =>
+      expect(mocks.store.setUser).toHaveBeenCalledWith({ id: 1, login: 'octocat' }),
+    );
+    expect(mocks.syncBackendData).not.toHaveBeenCalled();
+    expect(mocks.store.setGitHubToken).toHaveBeenCalledWith('ghp_restored');
+  });
+
+  it('顶部语言和主题控制栏位于正常文档流而非 fixed 定位', () => {
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
+
+    const header = screen.getByRole('banner');
+    expect(header.className).not.toContain('fixed');
+    expect(header.parentElement?.className).toContain('z-toolbar');
+  });
+
+  it('卸载时若冲突确认对话框仍打开，不触发凭据回滚或登录', async () => {
+    mocks.store.backendApiSecret = 'previous-secret';
+    mocks.store.accountWorkspaces = {
+      '1': {
+        repositories: [],
+        customCategories: [{ id: 'cat-1', name: 'Cat', icon: '', isCustom: true, keywords: [] }],
+      },
+    };
+    mocks.restoreBackendSession.mockResolvedValue({
+      status: 'connected',
+      githubToken: 'ghp_restored',
+      user: { id: 1, login: 'octocat' },
+    });
+    const view = render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /已有后端数据/ }));
+    const urlInput = await screen.findByLabelText('后端 URL');
+    const apiKeyInput = screen.getByLabelText('API 密钥');
+
+    fireEvent.change(urlInput, { target: { value: 'https://backend.example.com' } });
+    fireEvent.change(apiKeyInput, { target: { value: 'new-secret' } });
+    fireEvent.click(screen.getByRole('button', { name: '连接并恢复数据' }));
+    expect(await screen.findByText('本地数据冲突')).toBeInTheDocument();
+
+    mocks.store.setBackendApiSecret.mockClear();
+    view.unmount();
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mocks.store.setBackendApiSecret).not.toHaveBeenCalled();
+    expect(mocks.store.setUser).not.toHaveBeenCalled();
+    expect(mocks.syncBackendData).not.toHaveBeenCalled();
+  });
 });
 
 describe('LoginScreen 后端 URL 预填', () => {

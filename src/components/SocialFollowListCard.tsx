@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PlugZap, Plus, Trash2, Users } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -41,6 +41,7 @@ export interface SocialFollowListCardProps {
   placeholder: string;
   probeState: SocialProbeState;
   labels: SocialFollowListLabels;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export const SocialFollowListCard: React.FC<SocialFollowListCardProps> = ({
@@ -52,11 +53,23 @@ export const SocialFollowListCard: React.FC<SocialFollowListCardProps> = ({
   placeholder,
   probeState,
   labels,
+  onDirtyChange,
 }) => {
   const { toast, toastUndo } = useDialog();
   const { probe, isProbing, message, probeOk } = probeState;
   const [input, setInput] = useState('');
   const validation = useFormValidation<'handle'>();
+
+  useEffect(() => {
+    onDirtyChange?.(input.trim().length > 0);
+  }, [input, onDirtyChange]);
+
+  useEffect(
+    () => () => {
+      onDirtyChange?.(false);
+    },
+    [onDirtyChange],
+  );
 
   const handleKeys = new Set(items.map((item) => item.toLowerCase()));
 

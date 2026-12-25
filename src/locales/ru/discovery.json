@@ -146,7 +146,8 @@
     "pause-analysis": "Приостановить анализ",
     "resume-analysis": "Возобновить анализ",
     "analysis-paused": "На паузе",
-    "grace-retained-badge": "Только что в избранном · скроется после закрытия"
+    "grace-retained-badge": "Только что в избранном · скроется после закрытия",
+    "stop-refresh": "Остановить обновление"
   },
   "weeklyIssueModal": {
     "submission-v1": "Вклад №{{v1}}",

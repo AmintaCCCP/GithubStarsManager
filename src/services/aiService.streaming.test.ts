@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AIConfig } from '../types';
 import {
+  AIRequestError,
   AIService,
   AIStreamUnsupportedError,
   consumeSseStream,
@@ -275,5 +276,79 @@ describe('requestTextStream gating', () => {
     await expect(
       service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} }),
     ).rejects.toBeInstanceOf(AIStreamUnsupportedError);
+  });
+});
+
+describe('non-SSE fallback handling', () => {
+  it('extracts structured JSON response and invokes onChunk for explicit application/json', async () => {
+    const service = new AIService(baseConfig('https://api.example.com/v1'), 'en');
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      text: async () => JSON.stringify({ choices: [{ message: { content: 'json answer' } }] }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const chunks: string[] = [];
+      const full = await service.generateChatTextStream({
+        system: 's',
+        user: 'u',
+        onChunk: (delta) => chunks.push(delta),
+      });
+      expect(full).toBe('json answer');
+      expect(chunks).toEqual(['json answer']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('throws retryable AIRequestError on gateway error JSON for both explicit application/json and missing Content-Type', async () => {
+    const service = new AIService(baseConfig('https://api.example.com/v1'), 'en');
+    const gatewayPayload = JSON.stringify({ error: { message: 'upstream overloaded', code: 503 } });
+
+    for (const headers of [
+      new Headers({ 'content-type': 'application/json' }),
+      { get: () => null },
+    ]) {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers,
+        text: async () => gatewayPayload,
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        await expect(
+          service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} }),
+        ).rejects.toSatisfy(
+          (err: unknown) =>
+            err instanceof AIRequestError &&
+            err.message === 'AI gateway error: upstream overloaded' &&
+            err.status === 502 &&
+            err.fromGatewayBody === true,
+        );
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  });
+
+  it('throws No content received from AI service when explicit application/json has empty content', async () => {
+    const service = new AIService(baseConfig('https://api.example.com/v1'), 'en');
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      text: async () => JSON.stringify({ choices: [{ message: { content: '' } }] }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await expect(
+        service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} }),
+      ).rejects.toThrow('No content received from AI service');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -1,1 +1,11 @@
-{}
+{
+  "codeSearchView": {
+    "active-filters": "已啟用篩選",
+    "remove-filter": "移除{{category}}篩選：{{value}}",
+    "clear-facet-filters": "清空分面篩選",
+    "no-hits-with-facets_one": "目前已套用 {{count}} 項分面篩選，沒有相符結果，可清空分面篩選或更換關鍵字重試",
+    "no-hits-with-facets_other": "目前已套用 {{count}} 項分面篩選，沒有相符結果，可清空分面篩選或更換關鍵字重試",
+    "no-hits-with-starred-and-facets_one": "收藏的儲存庫與目前 {{count}} 項分面篩選下沒有相符結果，可清空分面篩選或關閉收藏篩選",
+    "no-hits-with-starred-and-facets_other": "收藏的儲存庫與目前 {{count}} 項分面篩選下沒有相符結果，可清空分面篩選或關閉收藏篩選"
+  }
+}

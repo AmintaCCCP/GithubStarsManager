@@ -2,7 +2,11 @@ import { Router } from 'express';
 import { getDb } from '../db/connection.js';
 import { parseJsonColumn } from '../db/jsonColumn.js';
 import { upsertReleases } from '../db/releaseUpsert.js';
-import { checkSliceNotModified } from '../services/syncRevisions.js';
+import {
+  bumpSyncRevisions,
+  checkSliceNotModified,
+  runInTransaction,
+} from '../services/syncRevisions.js';
 
 const router = Router();
 
@@ -127,11 +131,14 @@ router.patch('/api/releases/:id', (req, res) => {
     }
 
     const nextIsRead = is_read ? 1 : 0;
-    db.prepare('UPDATE releases SET is_read = ? WHERE id = ? AND is_read IS NOT ?').run(
-      nextIsRead,
-      id,
-      nextIsRead,
-    );
+    runInTransaction(db, () => {
+      const result = db
+        .prepare('UPDATE releases SET is_read = ? WHERE id = ? AND is_read IS NOT ?')
+        .run(nextIsRead, id, nextIsRead);
+      if (result.changes > 0) {
+        bumpSyncRevisions(db, 'releases');
+      }
+    });
 
     const row = db.prepare('SELECT * FROM releases WHERE id = ?').get(id) as
       Record<string, unknown> | undefined;
@@ -205,6 +212,9 @@ router.post('/api/releases/batch-read', (req, res) => {
           missingIds.push(id);
         }
       }
+      if (updated > 0) {
+        bumpSyncRevisions(db, 'releases');
+      }
       return { updated, missingIds };
     });
 
@@ -222,9 +232,15 @@ router.post('/api/releases/batch-read', (req, res) => {
 router.post('/api/releases/mark-all-read', (_req, res) => {
   try {
     const db = getDb();
-    const result = db
-      .prepare('UPDATE releases SET is_read = 1 WHERE is_read = 0 OR is_read IS NULL')
-      .run();
+    const result = runInTransaction(db, () => {
+      const updateResult = db
+        .prepare('UPDATE releases SET is_read = 1 WHERE is_read = 0 OR is_read IS NULL')
+        .run();
+      if (updateResult.changes > 0) {
+        bumpSyncRevisions(db, 'releases');
+      }
+      return updateResult;
+    });
     res.json({ updated: result.changes });
   } catch (err) {
     console.error('POST /api/releases/mark-all-read error:', err);

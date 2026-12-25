@@ -74,6 +74,8 @@
     "initial-sync-scope-stars-only": "المستودعات المميزة بنجمة فقط",
     "initial-sync-scope-stars-and-lists": "المستودعات المميزة بنجمة والقوائم",
     "initial-sync-scope-hint": "يمكنك تأكيد هذا الإعداد أو تغييره في أي وقت من الإعدادات.",
-    "local-storage-short": "يُخزَّن محليًا على هذا الجهاز فقط."
+    "local-storage-short": "يُخزَّن محليًا على هذا الجهاز فقط.",
+    "keep-local-and-sign-in": "الاحتفاظ بالبيانات المحلية وتسجيل الدخول",
+    "cancel": "إلغاء"
   }
 }

@@ -14,6 +14,7 @@ import {
   LockOpen,
   RotateCcw,
   Ellipsis,
+  Info,
   type LucideIcon,
 } from 'lucide-react';
 import { Repository } from '../types';
@@ -43,6 +44,8 @@ interface BulkActionToolbarProps {
   selectedCount: number;
   repositories: Repository[];
   allSelectedArchived?: boolean;
+  prunedSelectionCount?: number;
+  onDismissPrunedNotice?: () => void;
   unstarProgress?: { current: number; total: number } | null;
   onStopUnstar?: () => void;
   onSelectAll: () => void;
@@ -79,6 +82,8 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   selectedCount,
   repositories,
   allSelectedArchived,
+  prunedSelectionCount = 0,
+  onDismissPrunedNotice,
   unstarProgress,
   onStopUnstar,
   onSelectAll,
@@ -542,6 +547,32 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
           )}
         </div>
       </div>
+
+      {prunedSelectionCount > 0 && !isClosing && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="bulk-selection-pruned-notice"
+          className="absolute bottom-full end-5 mb-3 flex max-w-md items-center gap-2 rounded-xl border border-subtle bg-floating px-3.5 py-2 text-label-sm text-foreground shadow-elev-2 lg:end-7"
+        >
+          <Info className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+          <span>
+            {t('repositories:bulkActionToolbar.pruned-selection-notice', {
+              count: prunedSelectionCount,
+            })}
+          </span>
+          {onDismissPrunedNotice && (
+            <button
+              type="button"
+              onClick={onDismissPrunedNotice}
+              aria-label={t('repositories:bulkActionToolbar.dismiss-notice')}
+              className="ms-1 inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-tertiary transition-colors hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

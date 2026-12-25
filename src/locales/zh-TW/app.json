@@ -250,7 +250,8 @@
     "menu-releases": "發布",
     "menu-forks": "復刻",
     "menu-subscription": "發現",
-    "menu-settings": "設定"
+    "menu-settings": "設定",
+    "settings-unsaved-changes": "設定中有未儲存的變更"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "同步分類到 GitHub list"
@@ -1693,7 +1694,8 @@
     "switch-account-failed": "切換帳號失敗，請重試。",
     "remove-account-failed": "移除帳號失敗，請重試。",
     "reload-failed": "重新載入工作區失敗，請重試。",
-    "remove-account-confirm-action": "移除帳號"
+    "remove-account-confirm-action": "移除帳號",
+    "danger-zone": "危險操作"
   },
   "appShell": {
     "loading": "載入中…",

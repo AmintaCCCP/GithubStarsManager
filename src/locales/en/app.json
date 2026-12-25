@@ -250,7 +250,8 @@
     "menu-releases": "Releases",
     "menu-forks": "Forks",
     "menu-subscription": "Discover",
-    "menu-settings": "Settings"
+    "menu-settings": "Settings",
+    "settings-unsaved-changes": "Unsaved changes in Settings"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "Pushing categories to lists"
@@ -1693,7 +1694,8 @@
     "switch-account-failed": "Failed to switch account. Please try again.",
     "remove-account-failed": "Failed to remove account. Please try again.",
     "reload-failed": "Failed to reload workspace. Please try again.",
-    "remove-account-confirm-action": "Remove account"
+    "remove-account-confirm-action": "Remove account",
+    "danger-zone": "Danger zone"
   },
   "appShell": {
     "loading": "Loading…",

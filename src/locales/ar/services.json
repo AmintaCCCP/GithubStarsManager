@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "فشل نسخ أمر النشر"
+  },
+  "dataManagementPanel": {
+    "selected-count": "تم تحديد {{selected}} / {{total}}",
+    "select-all": "تحديد الكل",
+    "clear-all": "إلغاء التحديد",
+    "included": "مضمّن",
+    "preview-group-core": "البيانات الأساسية",
+    "preview-group-subscriptions": "الاشتراكات والفلاتر",
+    "preview-group-settings": "الواجهة والإعدادات الحساسة",
+    "discovery-data": "بيانات الاستكشاف",
+    "subscription-data": "بيانات الاشتراكات",
+    "release-subscriptions": "اشتراكات الإصدارات",
+    "search-filters": "فلاتر البحث",
+    "ui-settings": "الواجهة والتفضيلات",
+    "proxy-config": "إعدادات الوكيل",
+    "rpc-download-config": "إعدادات تنزيل RPC",
+    "backend-api-secret": "سر واجهة برمجة التطبيقات الخلفية",
+    "sensitive-badge": "حساس",
+    "empty-backup-notice": "لا يحتوي ملف النسخ الاحتياطي هذا على أي بيانات قابلة للاستيراد.",
+    "replace-confirm-title": "هل تريد استبدال البيانات المحلية الحالية؟",
+    "replace-confirm-desc": "سيؤدي الاستيراد بالاستبدال إلى الكتابة فوق بياناتك المحلية الحالية بمحتويات النسخة الاحتياطية. لا يمكن التراجع عن هذا الإجراء.",
+    "replace-confirm-desc-with-stats": "سيؤدي الاستيراد بالاستبدال إلى الكتابة فوق بياناتك المحلية الحالية ({{stats}}) بمحتويات النسخة الاحتياطية. لا يمكن التراجع عن هذا الإجراء.",
+    "back": "رجوع",
+    "confirm-overwrite-existing-data": "تأكيد استبدال البيانات الحالية"
+  },
+  "forkCard": {
+    "check-status": "التحقق من حالة المزامنة",
+    "last-checked": "تم الفحص {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "قم بالتحديث لفحص تفريعة واحدة غير مفحوصة ({{count}}) قبل المزامنة الجماعية",
+    "disabled-unchecked_other": "قم بالتحديث لفحص {{count}} من التفريعات غير المفحوصة قبل المزامنة الجماعية",
+    "disabled-excluded_one": "تفريعة واحدة ({{count}}) تتطلب مراجعة يدوية (متفرعة أو عالية المخاطر أو مؤرشفة)",
+    "disabled-excluded_other": "{{count}} من التفريعات تتطلب مراجعة يدوية (متفرعة أو عالية المخاطر أو مؤرشفة)",
+    "disabled-up-to-date": "جميع التفريعات المفحوصة محدّثة بالكامل"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "الفرع {{branch}} في {{repo}} محدّث بالفعل",
+    "branch-updated-from-upstream": "تم تحديث الفرع {{branch}} في {{repo}} من المستودع الأصلي",
+    "non-default-branch-notice": "يعكس ملخص الاختلافات أعلاه الفرع الافتراضي ({{defaultBranch}}). لن تؤدي مزامنة {{branch}} إلى الكتابة فوق حالة الفرع الافتراضي."
+  }
+}

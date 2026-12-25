@@ -51,6 +51,40 @@ export function getSliceRevision(db: Database.Database, slice: SyncSlice): numbe
   }
 }
 
+/**
+ * Increments sync_revisions once per distinct slice inside the caller's active
+ * SQLite transaction. Callers should only invoke this when at least one row
+ * was actually written so no-op updates never invalidate client ETags.
+ */
+export function bumpSyncRevisions(
+  db: Database.Database,
+  slices: SyncSlice | ReadonlyArray<SyncSlice>,
+): void {
+  const uniqueSlices = Array.isArray(slices) ? Array.from(new Set(slices)) : [slices];
+  if (uniqueSlices.length === 0) {
+    return;
+  }
+  const stmt = db.prepare(
+    `INSERT INTO sync_revisions (slice, revision) VALUES (?, 1)
+     ON CONFLICT(slice) DO UPDATE SET revision = revision + 1`,
+  );
+  for (const slice of uniqueSlices) {
+    stmt.run(slice);
+  }
+}
+
+/**
+ * Runs a write + revision-bump callback inside a SQLite transaction when
+ * supported by `db` (always true for better-sqlite3; falls back gracefully for
+ * minimal unit-test stubs that only mock `prepare`).
+ */
+export function runInTransaction<T>(db: Database.Database, fn: () => T): T {
+  if (typeof db.transaction === 'function') {
+    return db.transaction(fn)();
+  }
+  return fn();
+}
+
 export function buildRevisionsEtag(revisions: SyncRevisions): string {
   const vector = SYNC_SLICES.map((slice) => revisions[slice]).join('-');
   return `W/"revisions:${vector}"`;

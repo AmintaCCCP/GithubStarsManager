@@ -126,6 +126,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
         onImportFileChange={dataActions.handleImportFile}
         importPreview={dataActions.importPreview}
         isImporting={dataActions.isImporting}
+        importingMode={dataActions.importingMode}
         onCloseImportPreview={dataActions.closeImportPreview}
         onImportMerge={dataActions.handleImportMerge}
         onImportReplace={dataActions.handleImportReplace}

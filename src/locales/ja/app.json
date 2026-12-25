@@ -250,7 +250,8 @@
     "menu-releases": "リリース",
     "menu-forks": "レプリカ",
     "menu-subscription": "発見する",
-    "menu-settings": "設定"
+    "menu-settings": "設定",
+    "settings-unsaved-changes": "設定に未保存の変更があります"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "カテゴリを GitHub リストに同期する"
@@ -1693,7 +1694,8 @@
     "switch-account-failed": "アカウントの切り替えに失敗しました。もう一度お試しください。",
     "remove-account-failed": "アカウントの削除に失敗しました。もう一度お試しください。",
     "reload-failed": "ワークスペースの再読み込みに失敗しました。もう一度お試しください。",
-    "remove-account-confirm-action": "アカウントを削除"
+    "remove-account-confirm-action": "アカウントを削除",
+    "danger-zone": "危険な操作"
   },
   "appShell": {
     "loading": "読み込み中…",

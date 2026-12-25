@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppState, HeaderMenuItem } from '../types';
@@ -29,29 +29,34 @@ const mocks = vi.hoisted(() => {
     logout: vi.fn(),
   };
 
+  const dialog = {
+    confirm: vi.fn().mockResolvedValue(false),
+    toast: vi.fn(),
+  };
+
+  const accountProfiles = {
+    profiles: [] as Array<{ id: string; name?: string; login?: string; avatarUrl?: string }>,
+    activeProfileId: 'default',
+    isSwitching: false,
+    removingProfileIds: [] as string[],
+    switchAccount: vi.fn(),
+    addAccount: vi.fn(),
+    removeProfile: vi.fn(),
+  };
+
   const useAppStore = (selector?: (s: typeof state) => unknown) =>
     selector ? selector(state) : state;
 
-  return { state, useAppStore };
+  return { state, dialog, accountProfiles, useAppStore };
 });
 
 vi.mock('../store/useAppStore', () => ({ useAppStore: mocks.useAppStore }));
 vi.mock('../hooks/useDialog', () => ({
-  useDialog: () => ({
-    confirm: vi.fn().mockResolvedValue(false),
-    toast: vi.fn(),
-  }),
+  useDialog: () => mocks.dialog,
+  useOptionalDialog: () => mocks.dialog,
 }));
 vi.mock('../hooks/useAccountProfiles', () => ({
-  useAccountProfiles: () => ({
-    profiles: [],
-    activeProfileId: 'default',
-    isSwitching: false,
-    removingProfileIds: [],
-    switchAccount: vi.fn(),
-    addAccount: vi.fn(),
-    removeProfile: vi.fn(),
-  }),
+  useAccountProfiles: () => mocks.accountProfiles,
 }));
 vi.mock('../services/electronProxy', () => ({
   isElectron: () => false,
@@ -63,6 +68,11 @@ vi.mock('./AddAccountModal', () => ({
 
 import { TooltipProvider } from './ui/tooltip';
 import { Header } from './Header';
+import {
+  _resetSettingsDirtyRegistryForTests,
+  setGlobalSettingsDirtyEntry,
+  setGlobalSettingsDirtyMeta,
+} from './settings/SettingsDirtyContext';
 
 const mockLgMatchMedia = (matchesLg: boolean) => {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -94,6 +104,10 @@ describe('Header', () => {
     mocks.state.setThemeMode = vi.fn((mode: AppState['themeMode']) => {
       mocks.state.themeMode = mode;
     });
+    mocks.dialog.confirm.mockResolvedValue(false);
+    mocks.accountProfiles.profiles = [];
+    mocks.accountProfiles.activeProfileId = 'default';
+    _resetSettingsDirtyRegistryForTests();
     mockLgMatchMedia(true);
   });
 
@@ -229,5 +243,73 @@ describe('Header', () => {
     if (avatarImg) {
       expect(avatarImg).toHaveAttribute('alt', '');
     }
+  });
+
+  it('groups remove-account items under a Danger zone label with destructive styling', async () => {
+    const user = userEvent.setup();
+    mocks.accountProfiles.profiles = [
+      { id: 'default', name: 'Octocat', login: 'octocat' },
+      { id: 'alt', name: 'AltUser', login: 'altuser' },
+    ];
+    renderHeader();
+
+    await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
+    await user.hover(await screen.findByRole('menuitem', { name: 'Switch Account' }));
+    expect(await screen.findByText('Danger zone')).toBeInTheDocument();
+
+    const removeItem = screen.getByRole('menuitem', { name: /Remove account: altuser/i });
+    expect(removeItem.className).toContain('text-destructive');
+  });
+
+  it('shows amber unsaved dot on Settings nav item and intercepts nav, account switch, and logout when dirty', async () => {
+    const user = userEvent.setup();
+    const onDiscard = vi.fn();
+    mocks.state.currentView = 'settings';
+    mocks.accountProfiles.profiles = [
+      { id: 'default', name: 'Octocat', login: 'octocat' },
+      { id: 'alt', name: 'AltUser', login: 'altuser' },
+    ];
+    setGlobalSettingsDirtyMeta({ tabLabel: 'Vector Search', sectionId: 'aiSearch' });
+    setGlobalSettingsDirtyEntry({ isDirty: true, onDiscard });
+
+    renderHeader();
+
+    expect(screen.getByTestId('settings-nav-dirty-dot')).toBeInTheDocument();
+
+    // 1. Clicking Repositories while dirty -> cancel -> stays on settings
+    mocks.dialog.confirm.mockResolvedValueOnce(false);
+    await user.click(screen.getByRole('button', { name: 'Repositories' }));
+    expect(mocks.dialog.confirm).toHaveBeenCalledTimes(1);
+    expect(mocks.state.setCurrentView).not.toHaveBeenCalled();
+
+    // 2. Switching account while dirty -> cancel -> does not switch
+    mocks.dialog.confirm.mockResolvedValueOnce(false);
+    await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
+    await user.hover(await screen.findByRole('menuitem', { name: 'Switch Account' }));
+    const altUserItems = await screen.findAllByRole('menuitem', { name: /altuser/i });
+    const switchAltItem = altUserItems.find((el) => !/remove account/i.test(el.textContent ?? ''));
+    expect(switchAltItem).toBeDefined();
+    fireEvent.click(switchAltItem!);
+    await waitFor(() => {
+      expect(mocks.dialog.confirm).toHaveBeenCalledTimes(2);
+    });
+    expect(mocks.accountProfiles.switchAccount).not.toHaveBeenCalled();
+
+    // 3. Logout while dirty -> cancel -> does not prompt logout or call logout
+    mocks.dialog.confirm.mockResolvedValueOnce(false);
+    await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
+    await waitFor(() => {
+      expect(mocks.dialog.confirm).toHaveBeenCalledTimes(3);
+    });
+    expect(mocks.state.logout).not.toHaveBeenCalled();
+
+    // 4. Clicking Repositories while dirty -> discard -> navigates away
+    mocks.dialog.confirm.mockResolvedValueOnce(true);
+    await user.click(screen.getByRole('button', { name: 'Repositories' }));
+    await waitFor(() => {
+      expect(onDiscard).toHaveBeenCalledTimes(1);
+      expect(mocks.state.setCurrentView).toHaveBeenCalledWith('repositories');
+    });
   });
 });

@@ -210,6 +210,40 @@ describe('ExternalDiscoveryFeedsModal', () => {
     );
     expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
   });
+
+  it('uses semantic text-on-accent token on enabled built-in channel checkboxes instead of hardcoded text-white', () => {
+    const trending: DiscoveryChannel = {
+      id: 'trending',
+      name: '趋势',
+      nameEn: 'Trending',
+      icon: 'trending',
+      description: 'Trending',
+      enabled: true,
+    };
+    const search: DiscoveryChannel = {
+      id: 'search',
+      name: '仓库搜索',
+      nameEn: 'Repo Search',
+      icon: 'search',
+      description: 'Search',
+      enabled: false,
+    };
+
+    render(
+      <ExternalDiscoveryFeedsModal
+        isOpen
+        onClose={vi.fn()}
+        channels={[trending, search]}
+        onToggleChannel={vi.fn()}
+      />,
+    );
+
+    const enabledCheckbox = screen.getByRole('checkbox', { name: /Trending|趋势/ });
+    const indicator = enabledCheckbox.querySelector('span[aria-hidden="true"]');
+    expect(indicator).not.toBeNull();
+    expect(indicator?.className).toContain('text-on-accent');
+    expect(indicator?.className).not.toContain('text-white');
+  });
 });
 
 describe('discoverySlice restoreExternalDiscoveryChannel', () => {

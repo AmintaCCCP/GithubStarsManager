@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "Failed to copy deploy command"
+  },
+  "dataManagementPanel": {
+    "selected-count": "{{selected}} / {{total}} selected",
+    "select-all": "Select all",
+    "clear-all": "Clear all",
+    "included": "Included",
+    "preview-group-core": "Core Data",
+    "preview-group-subscriptions": "Subscriptions & Filters",
+    "preview-group-settings": "Interface & Sensitive Settings",
+    "discovery-data": "Discovery Data",
+    "subscription-data": "Subscription Data",
+    "release-subscriptions": "Release Subscriptions",
+    "search-filters": "Search Filters",
+    "ui-settings": "Interface & Preferences",
+    "proxy-config": "Proxy Configuration",
+    "rpc-download-config": "RPC Download Configuration",
+    "backend-api-secret": "Backend API Secret",
+    "sensitive-badge": "Sensitive",
+    "empty-backup-notice": "This backup file contains no importable data.",
+    "replace-confirm-title": "Overwrite existing local data?",
+    "replace-confirm-desc": "Replace import will overwrite your current local data with the backup contents. This action cannot be undone.",
+    "replace-confirm-desc-with-stats": "Replace import will overwrite your current local data ({{stats}}) with the backup contents. This action cannot be undone.",
+    "back": "Back",
+    "confirm-overwrite-existing-data": "Confirm overwrite existing data"
+  },
+  "forkCard": {
+    "check-status": "Check sync status",
+    "last-checked": "Checked {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "Refresh to check {{count}} unchecked fork before batch syncing",
+    "disabled-unchecked_other": "Refresh to check {{count}} unchecked forks before batch syncing",
+    "disabled-excluded_one": "{{count}} fork requires manual review (diverged, risky, or archived)",
+    "disabled-excluded_other": "{{count}} forks require manual review (diverged, risky, or archived)",
+    "disabled-up-to-date": "All checked forks are up to date"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "Branch {{branch}} of {{repo}} is already up to date",
+    "branch-updated-from-upstream": "Branch {{branch}} of {{repo}} has been updated from upstream",
+    "non-default-branch-notice": "The diff summary above reflects the default branch ({{defaultBranch}}). Syncing {{branch}} will not overwrite the default branch status."
+  }
+}

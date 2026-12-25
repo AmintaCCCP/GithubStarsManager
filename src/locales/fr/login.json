@@ -74,6 +74,8 @@
     "initial-sync-scope-stars-only": "Dépôts favoris uniquement",
     "initial-sync-scope-stars-and-lists": "Favoris et Lists",
     "initial-sync-scope-hint": "Vous pouvez confirmer ou modifier ce choix à tout moment dans les Paramètres.",
-    "local-storage-short": "Stocké localement sur cet appareil uniquement."
+    "local-storage-short": "Stocké localement sur cet appareil uniquement.",
+    "keep-local-and-sign-in": "Conserver les données locales et se connecter",
+    "cancel": "Annuler"
   }
 }

@@ -74,6 +74,8 @@
     "initial-sync-scope-stars-only": "Solo repositorios con estrella",
     "initial-sync-scope-stars-and-lists": "Repositorios y Lists",
     "initial-sync-scope-hint": "Puedes confirmarlo o cambiarlo en cualquier momento en Configuración.",
-    "local-storage-short": "Almacenado localmente solo en este dispositivo."
+    "local-storage-short": "Almacenado localmente solo en este dispositivo.",
+    "keep-local-and-sign-in": "Conservar datos locales e iniciar sesión",
+    "cancel": "Cancelar"
   }
 }
