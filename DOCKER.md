@@ -300,11 +300,17 @@ docker exec github-stars-backend cat /app/data/.api-secret
 
 If your existing deployment ran without `API_SECRET` before upgrading, choose one of two paths:
 
-1. **Use the auto-generated secret:** Pull and restart the updated image, run `docker compose exec backend cat /app/data/.api-secret`, and enter that secret once in the Web UI / Desktop **Backend Settings → API Secret**.
+1. **Use the auto-generated secret:** Pull and restart the updated image, run `docker compose exec backend cat /app/data/.api-secret`, and enter that secret once in the Web UI / Desktop **Settings → Advanced → WebDAV & Backend → Backend → API Secret**.
 2. **Pin your own secret (recommended):** Generate a strong secret (e.g., `openssl rand -hex 32`), add `API_SECRET=<secret>` to `.env`, restart with `docker compose up -d`, and enter the same secret in your clients.
 
 > [!NOTE]
 > If the `/app/data` directory is read-only or `.api-secret` is empty/unreadable, the backend falls back to a temporary per-process in-memory secret (which changes on every restart) instead of crash-looping. Fix volume permissions or set `API_SECRET` explicitly to keep clients connected across restarts.
+
+### Built-In Runtime Security Behaviors
+
+- **Proxy redirect credential stripping:** When forwarding outbound proxy requests across origins or across an `https:` → `http:` protocol downgrade, the backend strips sensitive API key headers (`x-api-key`, `api-key`, `x-goog-api-key`) from redirected requests (while still allowing you to configure local or LAN HTTP services directly).
+- **Decrypted config endpoints are never cached:** Reading decrypted credentials via `/api/configs/*?decrypt=true` (`ai`, `webdav`, `embedding`, `vector-search`) explicitly removes `ETag` and enforces `Cache-Control: no-store, no-cache, must-revalidate` with `Vary: X-GSM-Profile, Authorization`, preventing reverse proxies or browsers from caching plaintext secrets or serving `304` responses.
+- **Gemini Embedding header & error redaction:** When the backend MCP server calls Gemini Embedding APIs, it passes the key via the `x-goog-api-key` request header instead of query strings and redacts sensitive URLs in error logs.
 
 ---
 
@@ -392,7 +398,7 @@ flowchart LR
 
 #### Setup Steps
 
-1. Open the app → switch to the target GitHub account → go to **Settings → Extensions → MCP Server**.
+1. Open the app → switch to the target GitHub account → go to **Settings → Advanced → Extensions → MCP Server**.
 2. Toggle **Enable MCP Server** (requires a connected backend).
 3. Copy the token and ready-to-paste agent JSON config (for secondary accounts, the UI automatically includes `?profile=<id>` in the URL).
 4. Paste into Claude Code, Cursor, or another MCP client:
@@ -537,12 +543,12 @@ docker compose up -d
 
 ## Troubleshooting
 
-| Symptom                                                               | Likely Cause                                                                              | Fix                                                                                                                                                             |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`401` / `AUTH_NOT_CONFIGURED`** after upgrading                     | Auth hardening auto-generated `/app/data/.api-secret` because `API_SECRET` was unset      | Run `docker compose exec backend cat /app/data/.api-secret` and enter it in client **API Secret**, or set `API_SECRET` explicitly in `.env` and restart.        |
-| **Blank page** over `http://<LAN-IP>:8080` in Full-Stack mode         | Helmet's `upgrade-insecure-requests` rewrites `http://` assets to `https://`              | Set `CSP_UPGRADE_INSECURE_REQUESTS=false` in `.env` (or `-e`) when accessing directly over plain HTTP without a TLS reverse proxy.                              |
-| **Browser-direct AI or Vector Worker requests blocked by CSP**        | Custom endpoint origin not in default `connect-src` allowlist                             | Set `CSP_CONNECT_SRC=https://your-ai-proxy.example.com,https://your-worker.workers.dev` on the backend/full-stack container.                                    |
-| **Full-Stack Compose refuses to start** (`Set API_SECRET in .env...`) | `docker-compose.fullstack.yml` enforces non-empty `API_SECRET`                            | Add `API_SECRET=<long-random-secret>` to `.env` in the same directory before running `docker compose -f docker-compose.fullstack.yml up -d`.                    |
-| **Stored tokens/keys unreadable after recreate or migration**         | `ENCRYPTION_KEY` changed or `/app/data/.encryption-key` was lost                          | Restore `/app/data/.encryption-key` from backup, or pass the exact previous `ENCRYPTION_KEY` value.                                                             |
-| **MCP returns `404` (`MCP_DISABLED`) for a secondary account**        | MCP is disabled for that profile, or `?profile=<id>` doesn't match an existing profile DB | Switch to that account in the app → **Settings → Extensions → MCP Server**, enable MCP, and copy the generated URL (`?profile=p_…`) and profile-specific token. |
-| **`denied` when pulling GHCR images**                                 | Package visibility or stale registry credentials                                          | Run `docker login ghcr.io -u YOUR_GITHUB_USERNAME` with a PAT containing `read:packages`.                                                                       |
+| Symptom                                                               | Likely Cause                                                                              | Fix                                                                                                                                                                        |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`401` / `AUTH_NOT_CONFIGURED`** after upgrading                     | Auth hardening auto-generated `/app/data/.api-secret` because `API_SECRET` was unset      | Run `docker compose exec backend cat /app/data/.api-secret` and enter it in client **API Secret**, or set `API_SECRET` explicitly in `.env` and restart.                   |
+| **Blank page** over `http://<LAN-IP>:8080` in Full-Stack mode         | Helmet's `upgrade-insecure-requests` rewrites `http://` assets to `https://`              | Set `CSP_UPGRADE_INSECURE_REQUESTS=false` in `.env` (or `-e`) when accessing directly over plain HTTP without a TLS reverse proxy.                                         |
+| **Browser-direct AI or Vector Worker requests blocked by CSP**        | Custom endpoint origin not in default `connect-src` allowlist                             | Set `CSP_CONNECT_SRC=https://your-ai-proxy.example.com,https://your-worker.workers.dev` on the backend/full-stack container.                                               |
+| **Full-Stack Compose refuses to start** (`Set API_SECRET in .env...`) | `docker-compose.fullstack.yml` enforces non-empty `API_SECRET`                            | Add `API_SECRET=<long-random-secret>` to `.env` in the same directory before running `docker compose -f docker-compose.fullstack.yml up -d`.                               |
+| **Stored tokens/keys unreadable after recreate or migration**         | `ENCRYPTION_KEY` changed or `/app/data/.encryption-key` was lost                          | Restore `/app/data/.encryption-key` from backup, or pass the exact previous `ENCRYPTION_KEY` value.                                                                        |
+| **MCP returns `404` (`MCP_DISABLED`) for a secondary account**        | MCP is disabled for that profile, or `?profile=<id>` doesn't match an existing profile DB | Switch to that account in the app → **Settings → Advanced → Extensions → MCP Server**, enable MCP, and copy the generated URL (`?profile=p_…`) and profile-specific token. |
+| **`denied` when pulling GHCR images**                                 | Package visibility or stale registry credentials                                          | Run `docker login ghcr.io -u YOUR_GITHUB_USERNAME` with a PAT containing `read:packages`.                                                                                  |

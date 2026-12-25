@@ -7,7 +7,7 @@ import { sanitizeForLog, sanitizeError } from './logSanitizer.js';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
-export interface LogEntry {
+interface LogEntry {
   id: string;
   timestamp: string;
   level: LogLevel;
@@ -114,14 +114,6 @@ class Logger {
     return entries;
   }
 
-  getCounts(): { total: number; debug: number; info: number; warn: number; error: number } {
-    const counts = { total: this.buffer.length, debug: 0, info: 0, warn: 0, error: 0 };
-    for (const entry of this.buffer) {
-      counts[entry.level]++;
-    }
-    return counts;
-  }
-
   clear(): void {
     this.buffer = [];
   }
@@ -132,14 +124,6 @@ class Logger {
 
   isDebugMode(): boolean {
     return this.minLevel === 'debug';
-  }
-
-  getModules(): string[] {
-    const modules = new Set<string>();
-    for (const entry of this.buffer) {
-      modules.add(entry.module);
-    }
-    return Array.from(modules).sort();
   }
 }
 

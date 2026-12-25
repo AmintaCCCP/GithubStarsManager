@@ -1,9 +1,14 @@
 import { Router, type Response } from 'express';
 import { getDb } from '../db/connection.js';
-import { encrypt, decrypt } from '../services/crypto.js';
+import { encrypt, decrypt, maskSecret } from '../services/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../services/logger.js';
-import { checkSliceNotModified } from '../services/syncRevisions.js';
+import {
+  bumpSyncRevisions,
+  checkSliceNotModified,
+  runInTransaction,
+  type SyncSlice,
+} from '../services/syncRevisions.js';
 
 const router = Router();
 const DECRYPTED_CACHE_CONTROL = 'no-store, no-cache, must-revalidate';
@@ -24,6 +29,7 @@ function sendNoStoreJson(res: Response, body: unknown): void {
 }
 
 type SecretStatus = 'ok' | 'empty' | 'decrypt_failed';
+type SecretKind = 'AI API key' | 'WebDAV password' | 'GitHub token';
 
 // 控制字符或 Latin-1 以外的码位会被 undici 拒绝，直接拒绝存储
 function sanitizeUserAgent(value: unknown): string | null {
@@ -33,7 +39,7 @@ function sanitizeUserAgent(value: unknown): string | null {
 function getMaskedSecretResult(params: {
   encryptedValue: unknown;
   encryptionKey: string;
-  kind: 'AI API key' | 'WebDAV password' | 'GitHub token';
+  kind: SecretKind;
   configId?: unknown;
   configName?: unknown;
 }): { decryptedValue: string; status: SecretStatus } {
@@ -60,23 +66,26 @@ function getMaskedSecretResult(params: {
 
 // ── Helpers ──
 
-function maskApiKey(key: string | null | undefined): string {
-  if (!key || typeof key !== 'string') return '';
-  if (key.length <= 4) return '****';
-  return '***' + key.slice(-4);
-}
-
 /**
- * 为加密配置表注册 bulk sync 路由
+ * 为加密配置表注册 GET 查询与 bulk sync 路由
  * 消除 AI configs 和 embedding configs 之间的重复代码
  */
 function registerEncryptedConfigRoutes(opts: {
   router: ReturnType<typeof Router>;
   basePath: string; // e.g. '/api/configs/ai'
   table: string; // e.g. 'ai_configs'
+  sliceName: SyncSlice; // e.g. 'ai'
   secretColumn: string; // e.g. 'api_key_encrypted'
+  secretKind: SecretKind;
   label: string; // e.g. 'AI config' (for error messages)
   logPrefix: string; // e.g. 'configs.ai'
+  getLogPrefix: string; // e.g. 'configs.getAI'
+  fetchErrorMessage: string;
+  fetchErrorCode: string;
+  mapRow: (
+    row: Record<string, unknown>,
+    secret: { value: string; status: SecretStatus },
+  ) => Record<string, unknown>;
   insertSql: string; // full INSERT statement with ? placeholders
   /** Extract ordered bind params from a config body item for INSERT */
   insertParams: (c: Record<string, unknown>, encryptedKey: string) => unknown[];
@@ -87,13 +96,55 @@ function registerEncryptedConfigRoutes(opts: {
     router,
     basePath,
     table,
+    sliceName,
     secretColumn,
+    secretKind,
     label,
     logPrefix,
+    getLogPrefix,
+    fetchErrorMessage,
+    fetchErrorCode,
+    mapRow,
     insertSql,
     insertParams,
     requiresSecret = true,
   } = opts;
+
+  // GET / — list configs (masked by default, decrypted when ?decrypt=true)
+  router.get(basePath, (req, res) => {
+    try {
+      const db = getDb();
+      const shouldDecrypt = req.query.decrypt === 'true';
+      if (!shouldDecrypt && checkSliceNotModified(req, res, db, sliceName, 'd=0')) {
+        return;
+      }
+      const rows = db.prepare(`SELECT * FROM ${table} ORDER BY id ASC`).all() as Record<
+        string,
+        unknown
+      >[];
+      const configs = rows.map((row) => {
+        const { decryptedValue, status } = getMaskedSecretResult({
+          encryptedValue: row[secretColumn],
+          encryptionKey: config.encryptionKey,
+          kind: secretKind,
+          configId: row.id,
+          configName: row.name,
+        });
+        return mapRow(row, {
+          value: shouldDecrypt ? decryptedValue : maskSecret(decryptedValue),
+          status,
+        });
+      });
+      if (shouldDecrypt) {
+        sendNoStoreJson(res, configs);
+        return;
+      }
+      res.json(configs);
+    } catch (err) {
+      logger.errorFromError(getLogPrefix, `GET ${basePath} error`, err);
+      res.status(500).json({ error: fetchErrorMessage, code: fetchErrorCode });
+    }
+  });
 
   // PUT /bulk — replace all configs (for sync)
   router.put(`${basePath}/bulk`, (req, res) => {
@@ -121,7 +172,7 @@ function registerEncryptedConfigRoutes(opts: {
           if (row[secretColumn]) existingKeys.set(String(row.id), row[secretColumn]);
         }
 
-        db.prepare(`DELETE FROM ${table}`).run();
+        const deleteResult = db.prepare(`DELETE FROM ${table}`).run();
         const stmt = db.prepare(insertSql);
 
         for (const c of configs) {
@@ -175,6 +226,10 @@ function registerEncryptedConfigRoutes(opts: {
         if (syncResult.skipped.length > 0) {
           throw new Error('SOME_CONFIGS_SKIPPED');
         }
+
+        if (deleteResult.changes > 0 || syncResult.inserted > 0) {
+          bumpSyncRevisions(db, sliceName);
+        }
       });
 
       bulkSync();
@@ -200,61 +255,34 @@ function registerEncryptedConfigRoutes(opts: {
   });
 }
 
-// GET /api/configs/ai
-router.get('/api/configs/ai', (req, res) => {
-  try {
-    const db = getDb();
-    const shouldDecrypt = req.query.decrypt === 'true';
-    if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'ai', 'd=0')) {
-      return;
-    }
-    const rows = db.prepare('SELECT * FROM ai_configs ORDER BY id ASC').all() as Record<
-      string,
-      unknown
-    >[];
-    const configs = rows.map((row) => {
-      const { decryptedValue, status } = getMaskedSecretResult({
-        encryptedValue: row.api_key_encrypted,
-        encryptionKey: config.encryptionKey,
-        kind: 'AI API key',
-        configId: row.id,
-        configName: row.name,
-      });
-      return {
-        id: row.id,
-        name: row.name,
-        apiType: row.api_type,
-        model: row.model,
-        baseUrl: row.base_url,
-        apiKey: shouldDecrypt ? decryptedValue : maskApiKey(decryptedValue),
-        apiKeyStatus: status,
-        isActive: !!row.is_active,
-        customPrompt: row.custom_prompt ?? null,
-        useCustomPrompt: !!row.use_custom_prompt,
-        concurrency: row.concurrency ?? 1,
-        reasoningEffort: row.reasoning_effort ?? null,
-        mimoPlan: row.mimo_plan ?? null,
-      };
-    });
-    if (shouldDecrypt) {
-      sendNoStoreJson(res, configs);
-      return;
-    }
-    res.json(configs);
-  } catch (err) {
-    logger.errorFromError('configs.getAI', 'GET /api/configs/ai error', err);
-    res.status(500).json({ error: 'Failed to fetch AI configs', code: 'FETCH_AI_CONFIGS_FAILED' });
-  }
-});
-
-// AI config bulk sync — delegated to shared factory
+// AI config GET & bulk sync — delegated to shared factory
 registerEncryptedConfigRoutes({
   router,
   basePath: '/api/configs/ai',
   table: 'ai_configs',
+  sliceName: 'ai',
   secretColumn: 'api_key_encrypted',
+  secretKind: 'AI API key',
   label: 'AI config',
   logPrefix: 'configs.ai',
+  getLogPrefix: 'configs.getAI',
+  fetchErrorMessage: 'Failed to fetch AI configs',
+  fetchErrorCode: 'FETCH_AI_CONFIGS_FAILED',
+  mapRow: (row, secret) => ({
+    id: row.id,
+    name: row.name,
+    apiType: row.api_type,
+    model: row.model,
+    baseUrl: row.base_url,
+    apiKey: secret.value,
+    apiKeyStatus: secret.status,
+    isActive: !!row.is_active,
+    customPrompt: row.custom_prompt ?? null,
+    useCustomPrompt: !!row.use_custom_prompt,
+    concurrency: row.concurrency ?? 1,
+    reasoningEffort: row.reasoning_effort ?? null,
+    mimoPlan: row.mimo_plan ?? null,
+  }),
   insertSql: `INSERT INTO ai_configs (id, name, api_type, base_url, api_key_encrypted, model, is_active, custom_prompt, use_custom_prompt, concurrency, reasoning_effort, mimo_plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   insertParams: (c, ek) => [
     c.id,
@@ -273,12 +301,6 @@ registerEncryptedConfigRoutes({
 });
 
 // ── WebDAV Configs ──
-
-function maskPassword(pwd: string | null | undefined): string {
-  if (!pwd || typeof pwd !== 'string') return '';
-  if (pwd.length <= 4) return '****';
-  return '***' + pwd.slice(-4);
-}
 
 // GET /api/configs/webdav
 router.get('/api/configs/webdav', (req, res) => {
@@ -305,7 +327,7 @@ router.get('/api/configs/webdav', (req, res) => {
         name: row.name,
         url: row.url,
         username: row.username,
-        password: shouldDecrypt ? decryptedValue : maskPassword(decryptedValue),
+        password: shouldDecrypt ? decryptedValue : maskSecret(decryptedValue),
         passwordStatus: status,
         path: row.path,
         isActive: !!row.is_active,
@@ -361,7 +383,7 @@ router.put('/api/configs/webdav/bulk', (req, res) => {
         if (row.password_encrypted) existingPwds.set(String(row.id), row.password_encrypted);
       }
 
-      db.prepare('DELETE FROM webdav_configs').run();
+      const deleteResult = db.prepare('DELETE FROM webdav_configs').run();
 
       const stmt = db.prepare(`
         INSERT INTO webdav_configs (id, name, url, username, password_encrypted, path, is_active, custom_user_agent)
@@ -424,6 +446,10 @@ router.put('/api/configs/webdav/bulk', (req, res) => {
       if (syncResult.inserted === 0 && configs.length > 0) {
         throw new Error('ALL_CONFIGS_SKIPPED');
       }
+
+      if (deleteResult.changes > 0 || syncResult.inserted > 0) {
+        bumpSyncRevisions(db, 'webdav');
+      }
     });
 
     bulkSync();
@@ -473,7 +499,7 @@ router.get('/api/settings', (req, res) => {
           encryptionKey: config.encryptionKey,
           kind: 'GitHub token',
         });
-        value = status === 'empty' ? '' : maskApiKey(decryptedValue);
+        value = status === 'empty' ? '' : maskSecret(decryptedValue);
         settings.github_token_status = status;
       }
 
@@ -496,6 +522,7 @@ router.put('/api/settings', (req, res) => {
     const stmt = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
 
     const upsert = db.transaction(() => {
+      let changes = 0;
       for (const [key, rawValue] of Object.entries(updates)) {
         let value = rawValue as string | null;
 
@@ -515,7 +542,11 @@ router.put('/api/settings', (req, res) => {
             : typeof value === 'object'
               ? JSON.stringify(value)
               : value;
-        stmt.run(key, serialized);
+        const result = stmt.run(key, serialized);
+        changes += result?.changes ?? 0;
+      }
+      if (changes > 0) {
+        bumpSyncRevisions(db, 'settings');
       }
     });
 
@@ -529,59 +560,30 @@ router.put('/api/settings', (req, res) => {
 
 // ── Embedding Configs ──
 
-// GET /api/configs/embedding
-router.get('/api/configs/embedding', (req, res) => {
-  try {
-    const db = getDb();
-    const shouldDecrypt = req.query.decrypt === 'true';
-    if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'embedding', 'd=0')) {
-      return;
-    }
-    const rows = db.prepare('SELECT * FROM embedding_configs ORDER BY id ASC').all() as Record<
-      string,
-      unknown
-    >[];
-    const configs = rows.map((row) => {
-      const { decryptedValue, status } = getMaskedSecretResult({
-        encryptedValue: row.api_key_encrypted,
-        encryptionKey: config.encryptionKey,
-        kind: 'AI API key',
-        configId: row.id,
-        configName: row.name,
-      });
-      return {
-        id: row.id,
-        name: row.name,
-        apiType: row.api_type,
-        baseUrl: row.base_url,
-        apiKey: shouldDecrypt ? decryptedValue : maskApiKey(decryptedValue),
-        apiKeyStatus: status,
-        model: row.model,
-        dimensions: row.dimensions,
-        isActive: !!row.is_active,
-      };
-    });
-    if (shouldDecrypt) {
-      sendNoStoreJson(res, configs);
-      return;
-    }
-    res.json(configs);
-  } catch (err) {
-    logger.errorFromError('configs.getEmbedding', 'GET /api/configs/embedding error', err);
-    res
-      .status(500)
-      .json({ error: 'Failed to fetch embedding configs', code: 'FETCH_EMBEDDING_CONFIGS_FAILED' });
-  }
-});
-
-// Embedding config bulk sync — delegated to shared factory
+// Embedding config GET & bulk sync — delegated to shared factory
 registerEncryptedConfigRoutes({
   router,
   basePath: '/api/configs/embedding',
   table: 'embedding_configs',
+  sliceName: 'embedding',
   secretColumn: 'api_key_encrypted',
+  secretKind: 'AI API key',
   label: 'Embedding config',
   logPrefix: 'configs.embedding',
+  getLogPrefix: 'configs.getEmbedding',
+  fetchErrorMessage: 'Failed to fetch embedding configs',
+  fetchErrorCode: 'FETCH_EMBEDDING_CONFIGS_FAILED',
+  mapRow: (row, secret) => ({
+    id: row.id,
+    name: row.name,
+    apiType: row.api_type,
+    baseUrl: row.base_url,
+    apiKey: secret.value,
+    apiKeyStatus: secret.status,
+    model: row.model,
+    dimensions: row.dimensions,
+    isActive: !!row.is_active,
+  }),
   insertSql: `INSERT INTO embedding_configs (id, name, api_type, base_url, api_key_encrypted, model, dimensions, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   insertParams: (c, ek) => [
     c.id,
@@ -638,7 +640,7 @@ router.get('/api/configs/vector-search', (req, res) => {
         encryptionKey: config.encryptionKey,
         kind: 'AI API key',
       });
-      authToken = shouldDecrypt ? result.decryptedValue : maskApiKey(result.decryptedValue);
+      authToken = shouldDecrypt ? result.decryptedValue : maskSecret(result.decryptedValue);
       authTokenStatus = result.status;
     }
 
@@ -742,27 +744,34 @@ router.put('/api/configs/vector-search', (req, res) => {
         ? embeddingFormatVersion
         : null;
 
-    db.prepare(
-      `
+    runInTransaction(db, () => {
+      const result = db
+        .prepare(
+          `
       INSERT OR REPLACE INTO vector_search_configs (id, enabled, worker_url, auth_token_encrypted, embedding_config_id, index_mode, readme_max_chars, search_threshold, search_top_k, enable_hyde, enable_reranking, embedding_format_version, status_json, last_sync_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     `,
-    ).run(
-      'default',
-      enabled ? 1 : 0,
-      workerUrl ?? '',
-      encryptedToken,
-      embeddingConfigId ?? '',
-      mode,
-      maxChars,
-      threshold,
-      topK,
-      hyde,
-      reranking,
-      formatVersion,
-      statusJson,
-      lastSyncAt ?? null,
-    );
+        )
+        .run(
+          'default',
+          enabled ? 1 : 0,
+          workerUrl ?? '',
+          encryptedToken,
+          embeddingConfigId ?? '',
+          mode,
+          maxChars,
+          threshold,
+          topK,
+          hyde,
+          reranking,
+          formatVersion,
+          statusJson,
+          lastSyncAt ?? null,
+        );
+      if (result && result.changes > 0) {
+        bumpSyncRevisions(db, 'vectorSearch');
+      }
+    });
 
     res.json({ updated: true });
   } catch (err) {

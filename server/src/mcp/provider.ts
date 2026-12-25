@@ -544,6 +544,34 @@ function canUseSqlPaginationFastPath(
   return true;
 }
 
+function isSimpleIndexedSearch(filters: McpSearchFilters): boolean {
+  const sortBy = filters.sortBy ?? 'stars';
+  if (sortBy !== 'stars' || filters.sortOrder === 'asc') return false;
+  if (filters.query?.trim()) return false;
+  if (filters.licenses?.length) return false;
+  if (typeof filters.minStars === 'number' && !Number.isNaN(filters.minStars)) return false;
+  if (typeof filters.maxStars === 'number' && !Number.isNaN(filters.maxStars)) return false;
+  if (filters.isAnalyzed !== undefined || filters.analysisFailed !== undefined) return false;
+  if (filters.isSubscribed !== undefined || filters.isCategoryLocked !== undefined) return false;
+  if (
+    filters.healthArchived !== undefined ||
+    filters.healthRecentActivity !== undefined ||
+    filters.healthHasLicense !== undefined
+  ) {
+    return false;
+  }
+  if (filters.tags?.length || filters.platforms?.length) return false;
+
+  const hasCategory = Boolean(filters.category && filters.category !== 'all');
+  const hasLanguageFilter = Boolean(filters.languages?.length);
+  if (hasCategory && hasLanguageFilter) return false;
+  if (hasLanguageFilter) {
+    const nonEmptyLanguages = filters.languages!.filter((lang) => lang.length > 0);
+    if (nonEmptyLanguages.length !== 1) return false;
+  }
+  return true;
+}
+
 function buildSearchReposOrderByClause(filters: McpSearchFilters): string {
   const sortBy = filters.sortBy ?? 'stars';
   const direction = filters.sortOrder === 'asc' ? 'ASC' : 'DESC';
@@ -551,7 +579,8 @@ function buildSearchReposOrderByClause(filters: McpSearchFilters): string {
   let primaryExpr: string;
   switch (sortBy) {
     case 'stars':
-      // Uses stargazers_count directly so SQLite can leverage idx_repositories_stargazers_count.
+      // Uses stargazers_count directly so SQLite can leverage composite indexes on
+      // (stargazers_count DESC, full_name COLLATE NOCASE ASC).
       primaryExpr = 'stargazers_count';
       break;
     case 'updated':
@@ -588,14 +617,44 @@ export function searchRepos(filters: McpSearchFilters) {
   const pagedFilters = { ...filters, limit, offset };
 
   if (canUseSqlPaginationFastPath(filters, allFiltersPushed, params.length)) {
-    const countRow = db
-      .prepare(`SELECT COUNT(*) AS total FROM repositories${whereSql}`)
-      .get(...params) as { total?: unknown } | undefined;
-    const total = Number(countRow?.total ?? 0);
     const orderBySql = buildSearchReposOrderByClause(filters);
-    const rows = db
-      .prepare(`SELECT * FROM repositories${whereSql} ORDER BY ${orderBySql} LIMIT ? OFFSET ?`)
-      .all(...params, limit, offset) as Record<string, unknown>[];
+    let rows: Record<string, unknown>[];
+    let total: number;
+
+    if (isSimpleIndexedSearch(filters)) {
+      // Composite index covers both WHERE and ORDER BY; avoid COUNT(*) OVER() so
+      // SQLite can stop after LIMIT+OFFSET rows, and short-circuit total on short first pages.
+      rows = db
+        .prepare(`SELECT * FROM repositories${whereSql} ORDER BY ${orderBySql} LIMIT ? OFFSET ?`)
+        .all(...params, limit, offset) as Record<string, unknown>[];
+      if (offset === 0 && rows.length < limit) {
+        total = rows.length;
+      } else {
+        const countRow = db
+          .prepare(`SELECT COUNT(*) AS total FROM repositories${whereSql}`)
+          .get(...params) as { total?: unknown } | undefined;
+        total = Number(countRow?.total ?? 0);
+      }
+    } else {
+      // Single-scan window query evaluates expensive WHERE predicates only once.
+      rows = db
+        .prepare(
+          `SELECT *, COUNT(*) OVER() AS __total_count FROM repositories${whereSql} ORDER BY ${orderBySql} LIMIT ? OFFSET ?`,
+        )
+        .all(...params, limit, offset) as Record<string, unknown>[];
+      if (rows.length > 0) {
+        total = Number(rows[0].__total_count ?? 0);
+      } else if (offset > 0) {
+        // Out-of-bounds offset returns 0 rows even when total > 0; run a fallback count.
+        const countRow = db
+          .prepare(`SELECT COUNT(*) AS total FROM repositories${whereSql}`)
+          .get(...params) as { total?: unknown } | undefined;
+        total = Number(countRow?.total ?? 0);
+      } else {
+        total = 0;
+      }
+    }
+
     const items = rows.map((row) => projectRepoForAgent(transformRepoRow(row)));
     return {
       total,
