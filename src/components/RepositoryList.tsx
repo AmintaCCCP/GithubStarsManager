@@ -200,7 +200,10 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const [showCategorizeModal, setShowCategorizeModal] = useState(false);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
   const [isExitingSelection, setIsExitingSelection] = useState(false);
+  const [prunedSelectionCount, setPrunedSelectionCount] = useState(0);
   const selectionExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prunedNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isBulkActionRunningRef = useRef(false);
   const [activeChatRepository, setActiveChatRepository] = useState<Repository | null>(null);
   const activeChatTriggerRef = useRef<HTMLElement | null>(null);
   // 全局问答历史（S4 入口）：抽屉 + 从历史进入单仓会话的目标会话。
@@ -306,6 +309,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   const virtualRows = virtualizer.getVirtualItems();
 
+  const visibleRepoIdSet = useMemo(
+    () => new Set(filteredRepositories.map((repo) => repo.id)),
+    [filteredRepositories],
+  );
+
   // 派生选中的仓库数组，统一用于计数与传递
   const selectedRepositories = useMemo(
     () => filteredRepositories.filter((repo) => selectedRepoIds.has(repo.id)),
@@ -317,6 +325,90 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       selectedRepositories.every((repo) => isArchivedRepository(repo) === true),
     [selectedRepositories],
   );
+
+  const dismissPrunedNotice = useCallback(() => {
+    if (prunedNoticeTimerRef.current !== null) {
+      clearTimeout(prunedNoticeTimerRef.current);
+      prunedNoticeTimerRef.current = null;
+    }
+    setPrunedSelectionCount(0);
+  }, []);
+
+  // 视图变化时自动裁剪不在当前可见列表中的选中项；若有效选中归零则同步关闭工具栏和弹窗
+  useEffect(() => {
+    if (isBulkActionRunningRef.current || bulkActions.isUnstarring) {
+      return;
+    }
+
+    if (selectedRepoIds.size === 0) {
+      if (
+        filteredRepositories.length === 0 &&
+        (showBulkToolbar || showCategorizeModal || showRestoreModal || isExitingSelection)
+      ) {
+        if (selectionExitTimerRef.current !== null) {
+          clearTimeout(selectionExitTimerRef.current);
+          selectionExitTimerRef.current = null;
+        }
+        setShowBulkToolbar(false);
+        setShowCategorizeModal(false);
+        setShowRestoreModal(false);
+        setIsExitingSelection(false);
+        dismissPrunedNotice();
+      }
+      return;
+    }
+
+    let removedCount = 0;
+    for (const id of selectedRepoIds) {
+      if (!visibleRepoIdSet.has(id)) {
+        removedCount += 1;
+      }
+    }
+
+    if (removedCount === 0) {
+      return;
+    }
+
+    const nextSelected = new Set<number>();
+    for (const id of selectedRepoIds) {
+      if (visibleRepoIdSet.has(id)) {
+        nextSelected.add(id);
+      }
+    }
+
+    setSelectedRepoIds(nextSelected);
+
+    if (nextSelected.size === 0) {
+      if (selectionExitTimerRef.current !== null) {
+        clearTimeout(selectionExitTimerRef.current);
+        selectionExitTimerRef.current = null;
+      }
+      setShowBulkToolbar(false);
+      setShowCategorizeModal(false);
+      setShowRestoreModal(false);
+      setIsExitingSelection(false);
+      dismissPrunedNotice();
+    } else {
+      setPrunedSelectionCount(removedCount);
+      if (prunedNoticeTimerRef.current !== null) {
+        clearTimeout(prunedNoticeTimerRef.current);
+      }
+      prunedNoticeTimerRef.current = setTimeout(() => {
+        prunedNoticeTimerRef.current = null;
+        setPrunedSelectionCount(0);
+      }, 5000);
+    }
+  }, [
+    visibleRepoIdSet,
+    filteredRepositories.length,
+    selectedRepoIds,
+    showBulkToolbar,
+    showCategorizeModal,
+    showRestoreModal,
+    isExitingSelection,
+    bulkActions.isUnstarring,
+    dismissPrunedNotice,
+  ]);
 
   // 使用 useMemo 缓存统计计数，避免每次渲染重新计算
   const repositoryStats = useMemo(() => {
@@ -537,47 +629,57 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   // 批量操作处理函数
   // 使用 useCallback 优化事件处理函数
-  const handleSelectRepo = useCallback((id: number) => {
-    setSelectedRepoIds((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return newSet;
-    });
-    // 使用 requestAnimationFrame 延迟显示工具栏，避免布局抖动
-    requestAnimationFrame(() => {
-      setSelectedRepoIds((current) => {
-        setShowBulkToolbar(current.size > 0);
-        return current;
+  const handleSelectRepo = useCallback(
+    (id: number) => {
+      dismissPrunedNotice();
+      setSelectedRepoIds((prev) => {
+        const newSet = new Set(prev);
+        if (newSet.has(id)) {
+          newSet.delete(id);
+        } else {
+          newSet.add(id);
+        }
+        return newSet;
       });
-    });
-  }, []);
+      // 使用 requestAnimationFrame 延迟显示工具栏，避免布局抖动
+      requestAnimationFrame(() => {
+        setSelectedRepoIds((current) => {
+          setShowBulkToolbar(current.size > 0);
+          return current;
+        });
+      });
+    },
+    [dismissPrunedNotice],
+  );
 
   const handleSelectAll = useCallback(() => {
+    dismissPrunedNotice();
+    if (filteredRepositories.length === 0) return;
     const allIds = new Set(filteredRepositories.map((repo) => repo.id));
     setSelectedRepoIds(allIds);
     setShowBulkToolbar(true);
-  }, [filteredRepositories]);
+  }, [filteredRepositories, dismissPrunedNotice]);
 
   const handleDeselectAll = useCallback(() => {
+    dismissPrunedNotice();
     setIsExitingSelection(true);
     if (selectionExitTimerRef.current !== null) clearTimeout(selectionExitTimerRef.current);
     selectionExitTimerRef.current = setTimeout(() => {
       selectionExitTimerRef.current = null;
       setSelectedRepoIds(new Set());
       setShowBulkToolbar(false);
+      setShowCategorizeModal(false);
+      setShowRestoreModal(false);
       requestAnimationFrame(() => {
         setIsExitingSelection(false);
       });
     }, 250);
-  }, []);
+  }, [dismissPrunedNotice]);
 
   useEffect(
     () => () => {
       if (selectionExitTimerRef.current !== null) clearTimeout(selectionExitTimerRef.current);
+      if (prunedNoticeTimerRef.current !== null) clearTimeout(prunedNoticeTimerRef.current);
     },
     [],
   );
@@ -671,37 +773,48 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     setGlobalHistoryOpen(true);
   }, []);
 
-  const handleBulkAction = async (action: string, selectedRepositories: Repository[]) => {
+  const handleBulkAction = async (action: string, targetRepositories: Repository[]) => {
+    if (action === 'categorize') {
+      if (selectedRepositories.length > 0) {
+        setShowCategorizeModal(true);
+      }
+      return;
+    }
+    if (action === 'restore') {
+      if (selectedRepositories.length > 0) {
+        setShowRestoreModal(true);
+      }
+      return;
+    }
+
+    const batchSnapshot = [...targetRepositories];
+    if (batchSnapshot.length === 0) return;
+
+    isBulkActionRunningRef.current = true;
     try {
       let completed = false;
       switch (action) {
         case 'unstar':
-          completed = await bulkActions.unstar(selectedRepositories);
+          completed = await bulkActions.unstar(batchSnapshot);
           break;
-        case 'categorize':
-          setShowCategorizeModal(true);
-          return;
-        case 'restore':
-          setShowRestoreModal(true);
-          return;
         case 'ai-summary':
           completed = await analysisJob.run({
-            repositories: selectedRepositories,
+            repositories: batchSnapshot,
             scope: 'selected',
             syncOnComplete: true,
           });
           break;
         case 'subscribe':
-          completed = await bulkActions.subscribe(selectedRepositories);
+          completed = await bulkActions.subscribe(batchSnapshot);
           break;
         case 'unsubscribe':
-          completed = await bulkActions.unsubscribe(selectedRepositories);
+          completed = await bulkActions.unsubscribe(batchSnapshot);
           break;
         case 'lock-category':
-          completed = await bulkActions.lockCategory(selectedRepositories);
+          completed = await bulkActions.lockCategory(batchSnapshot);
           break;
         case 'unlock-category':
-          completed = await bulkActions.unlockCategory(selectedRepositories);
+          completed = await bulkActions.unlockCategory(batchSnapshot);
           break;
         default:
           toast(t('repositoryList.unknown-action'), 'error');
@@ -714,24 +827,34 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     } catch (error) {
       console.error('Bulk action failed:', error);
       toast(t('repositoryList.bulk-action-failed'), 'error');
+    } finally {
+      isBulkActionRunningRef.current = false;
     }
   };
 
   const handleBulkCategorize = async (categoryName: string) => {
-    const selectedRepositories = filteredRepositories.filter((repository) =>
-      selectedRepoIds.has(repository.id),
-    );
-    if (await bulkActions.categorize(selectedRepositories, categoryName)) {
-      handleDeselectAll();
+    const targetRepositories = [...selectedRepositories];
+    if (targetRepositories.length === 0) return;
+    isBulkActionRunningRef.current = true;
+    try {
+      if (await bulkActions.categorize(targetRepositories, categoryName)) {
+        handleDeselectAll();
+      }
+    } finally {
+      isBulkActionRunningRef.current = false;
     }
   };
 
   const handleBulkRestore = async (config: RestoreConfig) => {
-    const selectedRepositories = repositories.filter((repository) =>
-      selectedRepoIds.has(repository.id),
-    );
-    if (await bulkActions.restore(selectedRepositories, config)) {
-      handleDeselectAll();
+    const targetRepositories = [...selectedRepositories];
+    if (targetRepositories.length === 0) return;
+    isBulkActionRunningRef.current = true;
+    try {
+      if (await bulkActions.restore(targetRepositories, config)) {
+        handleDeselectAll();
+      }
+    } finally {
+      isBulkActionRunningRef.current = false;
     }
   };
 
@@ -1116,7 +1239,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       </div>
 
       {/* Bulk Action Toolbar */}
-      {showBulkToolbar && (
+      {showBulkToolbar && selectedRepositories.length > 0 && (
         <ErrorBoundary>
           <React.Suspense
             fallback={
@@ -1124,6 +1247,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                 variant="toolbar"
                 title={t('common:overlayLoading.loading-bulk-actions')}
                 onClose={() => {
+                  dismissPrunedNotice();
                   setShowBulkToolbar(false);
                   setSelectedRepoIds(new Set());
                 }}
@@ -1131,31 +1255,24 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
             }
           >
             <LazyBulkActionToolbar
-              selectedCount={selectedRepoIds.size}
+              selectedCount={selectedRepositories.length}
               repositories={selectedRepositories}
               allSelectedArchived={allSelectedArchived}
+              prunedSelectionCount={prunedSelectionCount}
+              onDismissPrunedNotice={dismissPrunedNotice}
               unstarProgress={bulkActions.isUnstarring ? bulkActions.unstarProgress : null}
               onStopUnstar={bulkActions.requestStopUnstar}
               onSelectAll={handleSelectAll}
               onDeselectAll={handleDeselectAll}
               onBulkAction={handleBulkAction}
-              onClose={() => {
-                setIsExitingSelection(true);
-                setTimeout(() => {
-                  setShowBulkToolbar(false);
-                  setSelectedRepoIds(new Set());
-                  requestAnimationFrame(() => {
-                    setIsExitingSelection(false);
-                  });
-                }, 250);
-              }}
+              onClose={handleDeselectAll}
             />
           </React.Suspense>
         </ErrorBoundary>
       )}
 
       {/* Bulk Categorize Modal */}
-      {showCategorizeModal && (
+      {showCategorizeModal && selectedRepositories.length > 0 && (
         <ErrorBoundary>
           <React.Suspense
             fallback={
@@ -1176,7 +1293,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         </ErrorBoundary>
       )}
 
-      {showRestoreModal && (
+      {showRestoreModal && selectedRepositories.length > 0 && (
         <ErrorBoundary>
           <React.Suspense
             fallback={

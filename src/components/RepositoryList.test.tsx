@@ -54,17 +54,20 @@ vi.mock('./RepositoryCard', () => ({
     repository,
     viewMode,
     showAISummary,
+    isSelected,
     onSelect,
   }: {
     repository: Repository;
     viewMode: string;
     showAISummary: boolean;
+    isSelected?: boolean;
     onSelect?: (id: number) => void;
   }) => (
     <div
       data-testid={`repository-card-${repository.id}`}
       data-view-mode={viewMode}
       data-show-ai={String(showAISummary)}
+      data-selected={String(Boolean(isSelected))}
       onClick={() => onSelect?.(repository.id)}
     >
       {repository.name}
@@ -80,8 +83,35 @@ vi.mock('./SimilarViewBanner', () => ({
   ),
 }));
 vi.mock('./BulkActionToolbar', () => ({
-  BulkActionToolbar: ({ onClose }: { onClose?: () => void }) => (
-    <div data-testid="bulk-action-toolbar">
+  BulkActionToolbar: ({
+    selectedCount,
+    repositories,
+    prunedSelectionCount,
+    onDismissPrunedNotice,
+    onBulkAction,
+    onClose,
+  }: {
+    selectedCount?: number;
+    repositories?: Repository[];
+    prunedSelectionCount?: number;
+    onDismissPrunedNotice?: () => void;
+    onBulkAction?: (action: string, repos: Repository[]) => Promise<void>;
+    onClose?: () => void;
+  }) => (
+    <div
+      data-testid="bulk-action-toolbar"
+      data-selected-count={String(selectedCount ?? 0)}
+      data-repo-ids={(repositories ?? []).map((repo) => repo.id).join(',')}
+      data-pruned-count={String(prunedSelectionCount ?? 0)}
+    >
+      {prunedSelectionCount ? (
+        <button type="button" onClick={onDismissPrunedNotice}>
+          Dismiss pruned notice
+        </button>
+      ) : null}
+      <button type="button" onClick={() => void onBulkAction?.('restore', repositories ?? [])}>
+        Open bulk restore
+      </button>
       <button type="button" onClick={onClose}>
         Close bulk toolbar
       </button>
@@ -89,7 +119,45 @@ vi.mock('./BulkActionToolbar', () => ({
   ),
 }));
 vi.mock('./BulkCategorizeModal', () => ({ BulkCategorizeModal: () => null }));
-vi.mock('./BulkRestoreModal', () => ({ BulkRestoreModal: () => null }));
+vi.mock('./BulkRestoreModal', () => ({
+  BulkRestoreModal: ({
+    isOpen,
+    repositories,
+    onRestore,
+    onClose,
+  }: {
+    isOpen: boolean;
+    repositories: Repository[];
+    onRestore: (config: {
+      description: { enabled: boolean; target: 'original' | 'ai' };
+      tags: { enabled: boolean; target: 'original' | 'ai' };
+      category: { enabled: boolean; target: 'original' | 'ai' };
+    }) => Promise<void>;
+    onClose: () => void;
+  }) =>
+    isOpen ? (
+      <div
+        data-testid="bulk-restore-modal"
+        data-repo-ids={repositories.map((repo) => repo.id).join(',')}
+      >
+        <button
+          type="button"
+          onClick={() =>
+            void onRestore({
+              description: { enabled: true, target: 'original' },
+              tags: { enabled: false, target: 'original' },
+              category: { enabled: false, target: 'original' },
+            })
+          }
+        >
+          Confirm bulk restore
+        </button>
+        <button type="button" onClick={onClose}>
+          Close bulk restore
+        </button>
+      </div>
+    ) : null,
+}));
 
 const repository: Repository = {
   id: 1,
@@ -753,5 +821,140 @@ describe('RepositoryList isCategoryFiltered deduplication', () => {
     } finally {
       filterSpy.mockRestore();
     }
+  });
+});
+
+describe('RepositoryList view-bound bulk selection and restore scope consistency', () => {
+  const frontendCategory: Category = {
+    id: 'frontend',
+    name: '前端开发',
+    icon: 'globe',
+    isCustom: true,
+    keywords: ['frontend'],
+  };
+  const backendCategory: Category = {
+    id: 'backend',
+    name: '后端架构',
+    icon: 'server',
+    isCustom: true,
+    keywords: ['backend'],
+  };
+
+  const makeCategorizedRepo = (
+    id: number,
+    name: string,
+    customCategory: string,
+    customDescription: string,
+  ): Repository => ({
+    ...repository,
+    id,
+    name,
+    full_name: `owner/${name}`,
+    category_locked: true,
+    custom_category: customCategory,
+    custom_description: customDescription,
+  });
+
+  it('prunes out-of-view selections when switching categories and keeps toolbar count and restore scope in sync', async () => {
+    vi.mocked(getAllCategories).mockReturnValue([frontendCategory, backendCategory]);
+    const repo1 = makeCategorizedRepo(101, 'vite', '前端开发', 'Custom vite');
+    const repo2 = makeCategorizedRepo(102, 'shadcn-ui', '前端开发', 'Custom shadcn');
+    const repo3 = makeCategorizedRepo(103, 'fastify', '后端架构', 'Custom fastify');
+    const allRepos = [repo1, repo2, repo3];
+
+    const { rerender } = render(<RepositoryList repositories={allRepos} selectedCategory="all" />);
+
+    // Select all 3 repos across categories
+    fireEvent.click(screen.getByTestId('repository-card-101'));
+    fireEvent.click(screen.getByTestId('repository-card-102'));
+    fireEvent.click(screen.getByTestId('repository-card-103'));
+
+    const toolbar = await screen.findByTestId('bulk-action-toolbar');
+    expect(toolbar).toHaveAttribute('data-selected-count', '3');
+    expect(toolbar).toHaveAttribute('data-pruned-count', '0');
+
+    // Switch to Frontend category (repo3 is now hidden)
+    rerender(<RepositoryList repositories={allRepos} selectedCategory="frontend" />);
+
+    await waitFor(() => {
+      const updatedToolbar = screen.getByTestId('bulk-action-toolbar');
+      expect(updatedToolbar).toHaveAttribute('data-selected-count', '2');
+      expect(updatedToolbar.getAttribute('data-repo-ids')?.split(',').sort()).toEqual([
+        '101',
+        '102',
+      ]);
+      expect(updatedToolbar).toHaveAttribute('data-pruned-count', '1');
+    });
+
+    expect(screen.getByTestId('repository-card-101')).toHaveAttribute('data-selected', 'true');
+    expect(screen.getByTestId('repository-card-102')).toHaveAttribute('data-selected', 'true');
+    expect(screen.queryByTestId('repository-card-103')).not.toBeInTheDocument();
+
+    // Open Bulk Restore modal and confirm: only visible selected repos (101, 102) are restored
+    fireEvent.click(screen.getByRole('button', { name: 'Open bulk restore' }));
+    const restoreModal = await screen.findByTestId('bulk-restore-modal');
+    expect(restoreModal.getAttribute('data-repo-ids')?.split(',').sort()).toEqual(['101', '102']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm bulk restore' }));
+
+    await waitFor(() => {
+      expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+    });
+    const updatedIds = storeState.updateRepositoriesMetadata.mock.calls[0][0]
+      .map((item: { id: number }) => item.id)
+      .sort((a: number, b: number) => a - b);
+    expect(updatedIds).toEqual([101, 102]);
+    expect(updatedIds).not.toContain(103);
+  });
+
+  it('clears selection state when filtered results become empty so clearing the search does not reopen a stale toolbar', async () => {
+    const repo1 = makeCategorizedRepo(201, 'alpha', '前端开发', 'Custom alpha');
+    const repo2 = makeCategorizedRepo(202, 'beta', '前端开发', 'Custom beta');
+
+    const { rerender } = render(
+      <RepositoryList repositories={[repo1, repo2]} selectedCategory="all" />,
+    );
+
+    fireEvent.click(screen.getByTestId('repository-card-201'));
+    expect(await screen.findByTestId('bulk-action-toolbar')).toHaveAttribute(
+      'data-selected-count',
+      '1',
+    );
+
+    // Search yields zero matches
+    searchFilters.query = 'no-match-term';
+    rerender(<RepositoryList repositories={[]} selectedCategory="all" />);
+    expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+
+    // Clearing search brings repositories back without stale selection or toolbar
+    searchFilters.query = '';
+    rerender(<RepositoryList repositories={[repo1, repo2]} selectedCategory="all" />);
+
+    expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('repository-card-201')).toHaveAttribute('data-selected', 'false');
+    expect(screen.getByTestId('repository-card-202')).toHaveAttribute('data-selected', 'false');
+  });
+
+  it('closes the bulk toolbar and open restore modal when switching to a category with zero remaining selected repos', async () => {
+    vi.mocked(getAllCategories).mockReturnValue([frontendCategory, backendCategory]);
+    const repo1 = makeCategorizedRepo(301, 'vite', '前端开发', 'Custom vite');
+    const repo2 = makeCategorizedRepo(302, 'fastify', '后端架构', 'Custom fastify');
+
+    const { rerender } = render(
+      <RepositoryList repositories={[repo1, repo2]} selectedCategory="frontend" />,
+    );
+
+    fireEvent.click(screen.getByTestId('repository-card-301'));
+    expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open bulk restore' }));
+    expect(await screen.findByTestId('bulk-restore-modal')).toBeInTheDocument();
+
+    // Switch to Backend category where repo 301 is no longer visible
+    rerender(<RepositoryList repositories={[repo1, repo2]} selectedCategory="backend" />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('bulk-restore-modal')).not.toBeInTheDocument();
+    });
   });
 });

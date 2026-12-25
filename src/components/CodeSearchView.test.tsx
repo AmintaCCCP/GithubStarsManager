@@ -163,4 +163,165 @@ describe('CodeSearchView', () => {
     fireEvent.keyDown(document, { key: '/' });
     expect(document.activeElement).toBe(input);
   });
+
+  it('keeps active facet bar visible on zero results and allows one-click facet clearing to recover', async () => {
+    render(<CodeSearchView />);
+    const input = screen.getByLabelText('代码搜索关键词');
+
+    fireEvent.change(input, { target: { value: 'useEffect' } });
+    await screen.findByRole('link', { name: 'facebook/react' });
+
+    // Select both a repository and a language facet
+    fireEvent.click(screen.getByTitle('facebook/react (1)'));
+    fireEvent.click(screen.getByTitle('TypeScript (2)'));
+    await waitFor(() => expect(mockedSearch).toHaveBeenCalledTimes(2));
+
+    // Change query to something that returns zero hits and empty facets
+    mockedSearch.mockResolvedValueOnce({
+      total: 0,
+      repoFacets: [],
+      pathFacets: [],
+      langFacets: [],
+      hits: [],
+    });
+    fireEvent.change(input, { target: { value: 'debounceSearch' } });
+
+    await screen.findByText(/当前已生效 2 项分面筛选/);
+
+    // Persistent active filters bar remains visible with both chips and Clear filters
+    const activeBar = screen.getByTestId('code-search-active-filters');
+    expect(activeBar).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '移除仓库筛选：facebook/react' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '移除语言筛选：TypeScript' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '清空筛选' })).toBeInTheDocument();
+
+    // Clicking "清空分面筛选" in the empty state clears all facets and re-searches
+    mockedSearch.mockResolvedValueOnce(mockResult);
+    fireEvent.click(screen.getByRole('button', { name: '清空分面筛选' }));
+
+    await waitFor(() =>
+      expect(mockedSearch).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          q: 'debounceSearch',
+          langs: [],
+          repos: [],
+          paths: [],
+        }),
+        expect.anything(),
+      ),
+    );
+    expect(screen.queryByTestId('code-search-active-filters')).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
+  });
+
+  it('allows removing a single active facet chip during zero results and automatically re-searches', async () => {
+    render(<CodeSearchView />);
+    const input = screen.getByLabelText('代码搜索关键词');
+
+    fireEvent.change(input, { target: { value: 'useEffect' } });
+    await screen.findByRole('link', { name: 'facebook/react' });
+
+    fireEvent.click(screen.getByTitle('facebook/react (1)'));
+    fireEvent.click(screen.getByTitle('TypeScript (2)'));
+    await waitFor(() => expect(mockedSearch).toHaveBeenCalledTimes(2));
+
+    mockedSearch.mockResolvedValueOnce({
+      total: 0,
+      repoFacets: [],
+      pathFacets: [],
+      langFacets: [],
+      hits: [],
+    });
+    fireEvent.change(input, { target: { value: 'noMatchHere' } });
+    await screen.findByRole('button', { name: '清空分面筛选' });
+
+    // Remove only the repo chip
+    mockedSearch.mockResolvedValueOnce(mockResult);
+    fireEvent.click(screen.getByRole('button', { name: '移除仓库筛选：facebook/react' }));
+
+    await waitFor(() =>
+      expect(mockedSearch).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          q: 'noMatchHere',
+          repos: [],
+          langs: ['TypeScript'],
+        }),
+        expect.anything(),
+      ),
+    );
+    expect(
+      screen.queryByRole('button', { name: '移除仓库筛选：facebook/react' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '移除语言筛选：TypeScript' })).toBeInTheDocument();
+  });
+
+  it('preserves the active facet bar when clearing the search input via clear button or Escape', async () => {
+    render(<CodeSearchView />);
+    const input = screen.getByLabelText('代码搜索关键词') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'hello' } });
+    await screen.findByRole('link', { name: 'facebook/react' });
+
+    fireEvent.click(screen.getByTitle('TypeScript (2)'));
+    await waitFor(() => expect(mockedSearch).toHaveBeenCalledTimes(2));
+
+    // Clear query using the clear button
+    fireEvent.click(screen.getByRole('button', { name: '清空' }));
+    expect(input.value).toBe('');
+
+    // Active filter bar stays visible in idle state
+    expect(screen.getByTestId('code-search-active-filters')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '移除语言筛选：TypeScript' })).toBeInTheDocument();
+
+    // Typing again and pressing Escape also preserves active filters
+    fireEvent.change(input, { target: { value: 'world' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toBe('');
+    expect(screen.getByTestId('code-search-active-filters')).toBeInTheDocument();
+
+    // Clicking Clear filters resets facets cleanly without triggering a search
+    const callsBeforeClear = mockedSearch.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: '清空筛选' }));
+    expect(screen.queryByTestId('code-search-active-filters')).not.toBeInTheDocument();
+    expect(mockedSearch).toHaveBeenCalledTimes(callsBeforeClear);
+  });
+
+  it('renders both Clear facet filters and Turn off Starred only independently when both are active on zero hits', async () => {
+    render(<CodeSearchView />);
+    const input = screen.getByLabelText('代码搜索关键词');
+
+    fireEvent.change(input, { target: { value: 'hello' } });
+    await screen.findByRole('link', { name: 'facebook/react' });
+
+    // Enable starred-only and select a facet, then return only non-starred hits
+    fireEvent.click(screen.getByLabelText('只显示我收藏的仓库'));
+    mockedSearch.mockResolvedValueOnce({
+      total: 1,
+      repoFacets: [{ val: 'other/repo', count: 1 }],
+      pathFacets: [],
+      langFacets: [{ val: 'TypeScript', count: 1 }],
+      hits: [
+        {
+          repo: 'other/repo',
+          branch: 'main',
+          path: 'src/other.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre>other</pre>',
+        },
+      ],
+    });
+    fireEvent.click(screen.getByTitle('TypeScript (2)'));
+
+    await screen.findByText(/收藏的仓库与当前 1 项分面筛选下没有匹配结果/);
+    expect(screen.getByRole('button', { name: '清空分面筛选' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '关闭收藏过滤' })).toBeInTheDocument();
+
+    // Turning off Starred only reveals the non-starred hit while keeping the TypeScript facet active
+    fireEvent.click(screen.getByRole('button', { name: '关闭收藏过滤' }));
+    expect(await screen.findByRole('link', { name: 'other/repo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '移除语言筛选：TypeScript' })).toBeInTheDocument();
+  });
 });

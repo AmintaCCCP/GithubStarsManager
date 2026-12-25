@@ -1,1 +1,11 @@
-{}
+{
+  "codeSearchView": {
+    "active-filters": "활성 필터",
+    "remove-filter": "{{category}} 필터 제거: {{value}}",
+    "clear-facet-filters": "패싯 필터 지우기",
+    "no-hits-with-facets_one": "활성 패싯 필터 {{count}}개가 적용된 상태에서 일치하는 결과가 없습니다. 패싯 필터를 지우거나 다른 검색어를 입력해 보세요.",
+    "no-hits-with-facets_other": "활성 패싯 필터 {{count}}개가 적용된 상태에서 일치하는 결과가 없습니다. 패싯 필터를 지우거나 다른 검색어를 입력해 보세요.",
+    "no-hits-with-starred-and-facets_one": "별표 저장소 및 활성 패싯 필터 {{count}}개 조건에 맞는 결과가 없습니다. 패싯 필터를 지우거나 별표 저장소만 보기를 꺼 보세요.",
+    "no-hits-with-starred-and-facets_other": "별표 저장소 및 활성 패싯 필터 {{count}}개 조건에 맞는 결과가 없습니다. 패싯 필터를 지우거나 별표 저장소만 보기를 꺼 보세요."
+  }
+}

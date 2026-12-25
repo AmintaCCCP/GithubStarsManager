@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "确定取消 {{count}} 个仓库的 Star 吗？",
     "confirm-unstar-title_other": "确定取消 {{count}} 个仓库的 Star 吗？",
     "confirm-unstar-action": "确认取消 Star",
-    "cancel": "取消"
+    "cancel": "取消",
+    "pruned-selection-notice_one": "已自动移除 {{count}} 个当前视图外的已选仓库",
+    "pruned-selection-notice_other": "已自动移除 {{count}} 个当前视图外的已选仓库",
+    "dismiss-notice": "关闭提示"
   },
   "deepLink": {
     "sign-in-required": "请先登录 GitHub 后再处理此链接。",
