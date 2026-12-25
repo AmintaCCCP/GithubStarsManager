@@ -1,6 +1,6 @@
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { Modal } from './Modal';
 import { SocialFollowListCard } from './SocialFollowListCard';
@@ -27,6 +27,13 @@ export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({
   const probeState = useTelegramProbe();
 
   const t = useT('plugins');
+  const [hasFollowDraft, setHasFollowDraft] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setHasFollowDraft(false);
+    }
+  }, [isOpen]);
 
   return (
     <Modal
@@ -34,10 +41,11 @@ export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({
       onClose={onClose}
       title={t('telegramSettingsModal.telegram-channels-settings')}
       maxWidth="max-w-2xl"
+      hasUnsavedChanges={hasFollowDraft}
       scrollable
       footer={({ requestClose }) => (
         <div className="flex justify-end">
-          <Button type="button" variant="primary" onClick={requestClose}>
+          <Button type="button" variant="secondary" onClick={requestClose}>
             {t('telegramSettingsModal.done')}
           </Button>
         </div>
@@ -56,6 +64,7 @@ export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({
           profileUrlPrefix="https://t.me/"
           placeholder="https://t.me/geekhub23 / @geekhub23 / geekhub23"
           probeState={probeState}
+          onDirtyChange={setHasFollowDraft}
           labels={{
             title: t('telegramSettingsModal.follow-list'),
             description: t(

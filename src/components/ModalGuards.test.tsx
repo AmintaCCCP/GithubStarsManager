@@ -11,6 +11,7 @@ import { FilterModal } from './FilterModal';
 import { ReleaseSourceSettingsModal } from './ReleaseSourceSettingsModal';
 import { GistEditorModal } from './GistEditorModal';
 import { ExternalDiscoveryFeedsModal } from './ExternalDiscoveryFeedsModal';
+import { BulkCategorizeModal } from './BulkCategorizeModal';
 import { BulkRestoreModal } from './BulkRestoreModal';
 import { AddAccountModal } from './AddAccountModal';
 import { ReleaseSourceUnsubscribeModal } from './ReleaseSourceUnsubscribeModal';
@@ -402,5 +403,77 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
 
     deferred.resolve?.(true);
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('BulkCategorizeModal: locks dismissal while processing, recovers on error, and clears stale error on reopen', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const deferred: { reject: ((err: Error) => void) | null } = { reject: null };
+    const onCategorize = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          deferred.reject = reject;
+        }),
+    );
+
+    const { rerender } = render(
+      <DialogProvider>
+        <BulkCategorizeModal
+          isOpen
+          onClose={onClose}
+          repositories={[]}
+          onCategorize={onCategorize}
+        />
+      </DialogProvider>,
+    );
+
+    // Pick first available category button inside the category group
+    const categoryGroup = screen.getByRole('group');
+    const firstCategoryButton = categoryGroup.querySelector('button') as HTMLButtonElement;
+    await user.click(firstCategoryButton);
+
+    await user.click(screen.getByRole('button', { name: /Confirm Categorize/i }));
+    expect(onCategorize).toHaveBeenCalledTimes(1);
+
+    // Close button hidden and Escape blocked during async processing
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Rejecting resets processing lock and displays error alert
+    await act(async () => {
+      deferred.reject?.(new Error('Categorize failed'));
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Categorize failed');
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+
+    // Reopening clears the previous error
+    rerender(
+      <DialogProvider>
+        <BulkCategorizeModal
+          isOpen={false}
+          onClose={onClose}
+          repositories={[]}
+          onCategorize={onCategorize}
+        />
+      </DialogProvider>,
+    );
+    rerender(
+      <DialogProvider>
+        <BulkCategorizeModal
+          isOpen
+          onClose={onClose}
+          repositories={[]}
+          onCategorize={onCategorize}
+        />
+      </DialogProvider>,
+    );
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { bumpSyncRevisions } from '../services/syncRevisions.js';
 
 export type ReleaseIsReadConflictBehavior = 'releases.is_read' | 'excluded.is_read';
 
@@ -69,6 +70,7 @@ export function upsertReleases(
   const stmtOverwriteIsRead = db.prepare(buildReleaseUpsertSql('excluded.is_read'));
 
   let count = 0;
+  let totalChanges = 0;
   for (const release of releases) {
     const repository = release.repository as
       { id?: number; full_name?: string; name?: string } | undefined;
@@ -95,7 +97,7 @@ export function upsertReleases(
         ? (repository?.name ?? release.repo_name ?? null)
         : (release.repo_name ?? repository?.name ?? null);
 
-    stmt.run(
+    const result = stmt.run(
       release.id,
       release.tag_name ?? null,
       release.name ?? null,
@@ -114,7 +116,12 @@ export function upsertReleases(
       release.zipball_url ?? null,
       release.tarball_url ?? null,
     );
+    totalChanges += result?.changes ?? 0;
     count++;
+  }
+
+  if (totalChanges > 0) {
+    bumpSyncRevisions(db, 'releases');
   }
 
   return count;

@@ -2,6 +2,8 @@
 
 极简 Cloudflare Worker，作为 Cloudflare Vectorize 的代理。前端负责 Embedding 生成，Worker 只负责向量的存/查/删。
 
+> **环境要求**：运行交互式部署向导或本地 Wrangler 脚本需要 **Node.js 26 LTS（`>=26 <27`）**。
+
 ## 🌟 方式一：一键交互式部署向导（强烈推荐）
 
 无需繁琐敲击多条命令，也**无需打开 Cloudflare 网页后台**！交互式 TUI 会自动引导输入所有参数，并有详尽说明：
@@ -35,6 +37,7 @@
 
 ### 1. 前置条件
 
+- **Node.js 26 LTS**（`>=26 <27`）
 - [Cloudflare 账号](https://dash.cloudflare.com/)
 - [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/install-and-update/) (`npm install -g wrangler`)
 - 已登录 Wrangler (`wrangler login`)
@@ -87,7 +90,7 @@ https://github-stars-vectorize.<your-subdomain>.workers.dev
 
 ### 6. 在 App 中配置
 
-在 GitHub Stars Manager 的 **设置 → 向量搜索** 中：
+在 GitHub Stars Manager 的 **设置 → 常用设置 → AI 与搜索 → 向量搜索** 中：
 
 - **Worker 地址**: 填入上一步的 URL
 - **认证 Token**: 填入你设置的 AUTH_TOKEN 值
@@ -159,7 +162,7 @@ npm run deploy
 | POST | `/cleanup` | 清理不在 `keepIds` 列表中的向量；通过零向量采样最多迭代 10 轮、每轮最多处理 100 条（单次调用最多处理 1000 个向量）                                     |
 | GET  | `/status`  | 获取索引状态（返回 `vectorCount` 与 `dimensions`）                                                                                                     |
 
-所有请求需要 `Authorization: Bearer <AUTH_TOKEN>` 头。
+所有请求需要携带严格区分大小写的 `Authorization: Bearer <AUTH_TOKEN>` 请求头（不接受小写 `bearer ` 或多余空白）；`src/index.ts` 会先对令牌与已配置的 `AUTH_TOKEN` 分别计算 SHA-256 摘要，再通过 `crypto.subtle.timingSafeEqual` 执行常量时间比对，防止时序侧信道泄露。
 
 ## 本地开发
 

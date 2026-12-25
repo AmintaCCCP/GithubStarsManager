@@ -109,8 +109,9 @@ describe('upsertReleases (unit)', () => {
     );
 
     expect(count).toBe(3);
-    expect(preparedSql).toHaveLength(2);
-    expect(executions).toHaveLength(3);
+    // 2 release UPSERT statements + 1 sync_revisions bump statement
+    expect(preparedSql).toHaveLength(3);
+    expect(executions).toHaveLength(4);
 
     expect(executions[0].sql).toContain('is_read = releases.is_read');
     expect(executions[0].params[8]).toBe(0);
@@ -120,6 +121,54 @@ describe('upsertReleases (unit)', () => {
 
     expect(executions[2].sql).toContain('is_read = excluded.is_read');
     expect(executions[2].params[8]).toBe(0);
+
+    expect(executions[3].sql).toContain('INSERT INTO sync_revisions');
+    expect(executions[3].params).toEqual(['releases']);
+  });
+
+  it('persists zipball_url and tarball_url on both preserve and overwrite paths', () => {
+    const { db, executions } = createMockDb();
+    upsertReleases(
+      db,
+      [
+        {
+          id: 10,
+          tag_name: 'v1.0',
+          repo_id: 1,
+          repo_full_name: 'owner/repo',
+          repo_name: 'repo',
+          zipball_url: 'https://example.com/zip',
+          tarball_url: 'https://example.com/tar',
+        },
+        {
+          id: 11,
+          tag_name: 'v2.0',
+          is_read: false,
+          repo_id: 1,
+          repo_full_name: 'owner/repo',
+          repo_name: 'repo',
+          zipball_url: 'https://example.com/z2',
+          tarball_url: 'https://example.com/t2',
+        },
+      ],
+      {
+        allowStringifiedAssets: true,
+        repoFieldPrecedence: 'flatFirst',
+      },
+    );
+
+    expect(executions[0].sql).toContain('is_read = releases.is_read');
+    expect(executions[0].sql).toContain('zipball_url = excluded.zipball_url');
+    expect(executions[0].sql).toContain('tarball_url = excluded.tarball_url');
+    expect(executions[0].params[13]).toBe('https://example.com/zip');
+    expect(executions[0].params[14]).toBe('https://example.com/tar');
+
+    expect(executions[1].sql).toContain('is_read = excluded.is_read');
+    expect(executions[1].sql).toContain('zipball_url = excluded.zipball_url');
+    expect(executions[1].sql).toContain('tarball_url = excluded.tarball_url');
+    expect(executions[1].params[8]).toBe(0);
+    expect(executions[1].params[13]).toBe('https://example.com/z2');
+    expect(executions[1].params[14]).toBe('https://example.com/t2');
   });
 
   it('handles allowStringifiedAssets option', () => {
