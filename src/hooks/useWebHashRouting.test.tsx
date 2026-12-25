@@ -300,4 +300,55 @@ describe('useWebHashRouting', () => {
 
     expect(mocks.storeState.setCurrentView).not.toHaveBeenCalledWith('repositories');
   });
+
+  it('rolls back previousHash and clears re-entry guard when confirmLeaveSettings rejects', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.storeState.currentView = 'settings';
+    window.history.replaceState(null, '', '/#/settings?tab=vectorSearch');
+    setGlobalSettingsDirtyEntry({ isDirty: true });
+
+    const confirmLeaveSettings = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('save failed'))
+      .mockResolvedValueOnce(true);
+
+    renderHook(() =>
+      useWebHashRouting({
+        hasHydrated: true,
+        isAuthenticated: true,
+        currentView: 'settings',
+        selectedCategory: 'all',
+        confirmLeaveSettings,
+      }),
+    );
+
+    // 1. Navigating away triggers confirmLeaveSettings which rejects -> hash rolls back, stays on settings
+    act(() => {
+      window.history.replaceState(null, '', '/#/repos');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/settings?tab=vectorSearch');
+    });
+    expect(confirmLeaveSettings).toHaveBeenCalledTimes(1);
+    expect(confirmLeaveSettings).toHaveBeenCalledWith('repositories');
+    expect(mocks.storeState.setCurrentView).not.toHaveBeenCalledWith('repositories');
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+
+    // 2. Subsequent hash navigation is not locked and succeeds when allowed
+    act(() => {
+      window.history.replaceState(null, '', '/#/forks');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    await waitFor(() => {
+      expect(mocks.storeState.setCurrentView).toHaveBeenCalledWith('forks');
+    });
+    expect(confirmLeaveSettings).toHaveBeenCalledTimes(2);
+    expect(confirmLeaveSettings).toHaveBeenLastCalledWith('forks');
+    expect(window.location.hash).toBe('#/forks');
+
+    consoleErrorSpy.mockRestore();
+  });
 });
