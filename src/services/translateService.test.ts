@@ -256,4 +256,137 @@ describe('translateService', () => {
     expect(await translateBatch([], 'zh')).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('google engine: executes chunks with bounded concurrency, preserves order on out-of-order responses, and beats serial latency', async () => {
+    mockStoreState.translationEngine = 'google';
+    // 100 条文本 -> Google 每批 20 条，共 5 个分块（并发上限 4）
+    const texts = Array.from({ length: 100 }, (_, i) => `item-${i}`);
+    const chunkDelays = [80, 20, 60, 10, 30];
+    let callIndex = 0;
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const fetchMock = vi.fn(async (_url: string | URL, init: RequestInit = {}) => {
+      const idx = callIndex++;
+      const delay = chunkDelays[idx] ?? 10;
+      const params = new URLSearchParams(String(init.body));
+      const queries = params.getAll('q');
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      inFlight -= 1;
+      return createMockResponse(init, {
+        rawBody: queries.map((q) => [`zh:${q}`, 'en']),
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const start = Date.now();
+    const results = await translateBatch(texts, 'zh', 'en');
+    const elapsed = Date.now() - start;
+
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(4);
+    expect(results.map((r) => r.translatedText)).toEqual(texts.map((t) => `zh:${t}`));
+    // 串行总延迟为 200ms，4 并发下理论约 80ms，显著低于串行累加
+    expect(elapsed).toBeLessThan(180);
+  });
+
+  it('ai engine: executes chunks with bounded concurrency and preserves order on out-of-order responses', async () => {
+    mockStoreState.translationEngine = 'ai';
+    mockStoreState.aiConfigs = [{ id: 'cfg-1', name: 'Test AI' }];
+    mockStoreState.activeAIConfig = 'cfg-1';
+
+    // 45 条文本 -> AI 每批 10 条，共 5 个分块（并发上限 3）
+    const texts = Array.from({ length: 45 }, (_, i) => `para-${i}`);
+    const chunkDelays = [70, 15, 50, 10, 20];
+    let callIndex = 0;
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const { AIService } = await import('./aiService');
+    const translateTextsMock = vi.fn(async (chunk: string[]) => {
+      const idx = callIndex++;
+      const delay = chunkDelays[idx] ?? 10;
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      inFlight -= 1;
+      return chunk.map((t) => `ai:${t}`);
+    });
+    vi.mocked(AIService).mockImplementation(function () {
+      return { translateTexts: translateTextsMock } as unknown as InstanceType<typeof AIService>;
+    } as unknown as typeof AIService);
+
+    const start = Date.now();
+    const results = await translateBatch(texts, 'zh', 'en');
+    const elapsed = Date.now() - start;
+
+    expect(translateTextsMock).toHaveBeenCalledTimes(5);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(3);
+    expect(results.map((r) => r.translatedText)).toEqual(texts.map((t) => `ai:${t}`));
+    // 串行总延迟 165ms，3 并发下理论约 70ms
+    expect(elapsed).toBeLessThan(145);
+  });
+
+  it('google engine: aborts in-flight chunks and stops launching remaining chunks when signal aborts', async () => {
+    mockStoreState.translationEngine = 'google';
+    // 120 条文本 -> 6 个分块（并发上限 4），中止后第 5、6 块不应启动
+    const texts = Array.from({ length: 120 }, (_, i) => `seg-${i}`);
+    const controller = new AbortController();
+    let started = 0;
+
+    const fetchMock = vi.fn(async (_url: string | URL, init: RequestInit = {}) => {
+      started += 1;
+      const signal = init.signal as AbortSignal;
+      return await new Promise<Response>((_, reject) => {
+        if (signal.aborted) {
+          reject(new DOMException('Aborted', 'AbortError'));
+          return;
+        }
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {
+          once: true,
+        });
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const promise = translateBatch(texts, 'zh', 'en', controller.signal);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    controller.abort();
+
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+    expect(started).toBeLessThanOrEqual(4);
+  });
+
+  it('microsoft engine: schedules multiple outer batches with bounded concurrency and preserves order', async () => {
+    mockStoreState.translationEngine = 'microsoft';
+    // 250 条文本 -> 外层每批 100 条，共 3 个分块（并发上限 3）
+    const texts = Array.from({ length: 250 }, (_, i) => `ms-${i}`);
+    const delays = [60, 15, 30];
+    let callIndex = 0;
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const fetchMock = vi.fn(async (_url: string | URL, init: RequestInit = {}) => {
+      const idx = callIndex++;
+      const payload = JSON.parse(String(init.body)) as string[];
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, delays[idx] ?? 10));
+      inFlight -= 1;
+      return createMockResponse(init, {
+        msBody: payload.map((text) => ({ translations: [{ text: `zh:${text}` }] })),
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const results = await translateBatch(texts, 'zh', 'en');
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(maxInFlight).toBe(3);
+    expect(results.map((r) => r.translatedText)).toEqual(texts.map((t) => `zh:${t}`));
+  });
 });
