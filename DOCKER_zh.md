@@ -300,11 +300,17 @@ docker exec github-stars-backend cat /app/data/.api-secret
 
 如果你的旧部署此前未配置 `API_SECRET`，升级后可任选以下方式之一：
 
-1. **直接使用自动生成的密钥：** 拉取新镜像重启后，运行 `docker compose exec backend cat /app/data/.api-secret` 取出密钥，并在 Web 界面或桌面端的**后端设置 → API Secret**中填写一次即可。
+1. **直接使用自动生成的密钥：** 拉取新镜像重启后，运行 `docker compose exec backend cat /app/data/.api-secret` 取出密钥，并在 Web 界面或桌面端的**设置 → 高级设置 → WebDAV 与后端 → 后端同步 → API Secret** 中填写一次即可。
 2. **自定义固定密钥（推荐）：** 生成高强度随机密钥（如 `openssl rand -hex 32`），写入 `.env` 的 `API_SECRET=<密钥>`，执行 `docker compose up -d` 重启，并在客户端填入相同密钥。
 
 > [!NOTE]
 > 如果 `/app/data` 挂载为只读，或 `.api-secret` 为空/不可读，后端会退回到进程内临时随机密钥（每次重启都会变化）以避免崩溃循环。请修复目录写权限，或显式配置 `API_SECRET` 环境变量以保持重启后认证稳定。
+
+### 内置运行时安全行为
+
+- **代理重定向自动剥离凭据头：** 后端代理在跟踪跨源重定向或 `https:` → `http:` 协议降级重定向时，会自动剥离 `x-api-key`、`api-key` 与 `x-goog-api-key` 等敏感 API Key 请求头（同时仍保留你自由配置本机或局域网 HTTP 服务的自托管能力）。
+- **解密配置接口禁止缓存：** 携带 `?decrypt=true` 读取敏感配置（`ai`、`webdav`、`embedding`、`vector-search`）时，后端会显式移除 `ETag` 并强制返回 `Cache-Control: no-store, no-cache, must-revalidate` 与 `Vary: X-GSM-Profile, Authorization`，避免反代或浏览器缓存明文凭据或命中 `304`。
+- **Gemini Embedding 请求头与日志脱敏：** 后端 MCP 服务调用 Gemini Embedding 接口时改用 `x-goog-api-key` 请求头传递凭据（而非拼接在 URL 查询串中），并对错误日志中的敏感 URL 执行脱敏。
 
 ---
 
@@ -392,7 +398,7 @@ flowchart LR
 
 #### 接入步骤
 
-1. 在应用中切换到目标 GitHub 账号 → 打开 **设置 → 扩展 → MCP 服务**。
+1. 在应用中切换到目标 GitHub 账号 → 打开 **设置 → 高级设置 → 扩展 → MCP 服务**。
 2. 开启 **启用 MCP 服务**（需要已连接后端）。
 3. 复制生成的 Token 与客户端 JSON 配置（附加账号会自动在 URL 中带好 `?profile=<id>`）。
 4. 粘贴至 Claude Code、Cursor 等客户端的 MCP 配置中：
@@ -544,5 +550,5 @@ docker compose up -d
 | **浏览器直连模式请求自定义 AI 或 Worker 被 CSP 拦截**    | 自定义域名不在默认 `connect-src` 白名单中                                  | 在后端/全栈容器设置 `CSP_CONNECT_SRC=https://your-ai-proxy.example.com,https://your-worker.workers.dev`。                                      |
 | **全栈 Compose 启动报错**（`Set API_SECRET in .env...`） | `docker-compose.fullstack.yml` 强制要求设置非空 `API_SECRET`               | 在同目录 `.env` 中添加 `API_SECRET=<高强度随机密钥>` 后重新执行启动命令。                                                                      |
 | **重建或迁移后已保存的 Token / 密钥无法读取**            | `ENCRYPTION_KEY` 发生变化或 `/app/data/.encryption-key` 丢失               | 从备份恢复 `/app/data/.encryption-key`，或传入迁移前完全一致的 `ENCRYPTION_KEY`。                                                              |
-| **附加账号的 MCP 请求返回 `404`（`MCP_DISABLED`）**      | 该账号尚未启用 MCP，或 `?profile=<id>` 与实际 Profile ID 不匹配            | 在应用中切换到该账号 → **设置 → 扩展 → MCP 服务**开启 MCP，并复制该账号专属的 URL（`?profile=p_…`）与 Token。                                  |
+| **附加账号的 MCP 请求返回 `404`（`MCP_DISABLED`）**      | 该账号尚未启用 MCP，或 `?profile=<id>` 与实际 Profile ID 不匹配            | 在应用中切换到该账号 → **设置 → 高级设置 → 扩展 → MCP 服务**开启 MCP，并复制该账号专属的 URL（`?profile=p_…`）与 Token。                       |
 | **拉取 GHCR 镜像提示 `denied`**                          | 包权限为私有或本地登录凭据失效                                             | 使用带 `read:packages` 权限的 GitHub PAT 执行 `docker login ghcr.io -u YOUR_GITHUB_USERNAME`。                                                 |
