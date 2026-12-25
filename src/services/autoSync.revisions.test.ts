@@ -225,7 +225,7 @@ describe('autoSync per-slice revisions, visibility pause, and dirty-slice pushes
     expect(backend.syncVectorSearchConfig).not.toHaveBeenCalled();
   });
 
-  it('pulls all 7 slices on force: true and pushes all 7 slices on forceSyncToBackend', async () => {
+  it('pulls all 7 slices on force: true and pushes all 7 slices on forceSyncToBackend({ fullSync: true })', async () => {
     await syncFromBackend();
     vi.clearAllMocks();
 
@@ -246,7 +246,7 @@ describe('autoSync per-slice revisions, visibility pause, and dirty-slice pushes
     expect(backend.fetchSettings).toHaveBeenCalledTimes(1);
 
     vi.clearAllMocks();
-    await forceSyncToBackend();
+    await forceSyncToBackend({ fullSync: true });
 
     expect(backend.syncRepositories).toHaveBeenCalledTimes(1);
     expect(backend.syncReleases).toHaveBeenCalledTimes(1);

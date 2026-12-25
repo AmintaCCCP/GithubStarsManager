@@ -35,7 +35,7 @@ describe('backendAdapter 429 Retry-After 解析', () => {
       make429Response({ 'retry-after-ms': '60000', 'retry-after': '5' }),
     );
 
-    await expect(backend.checkRateLimit()).rejects.toMatchObject({
+    await expect(backend.fetchRepositories()).rejects.toMatchObject({
       statusCode: 429,
       retryAfterMs: 60000,
     });
@@ -45,7 +45,7 @@ describe('backendAdapter 429 Retry-After 解析', () => {
     adapter._backendUrl = 'http://localhost:3000/api';
     vi.mocked(window.fetch).mockResolvedValue(make429Response({ 'retry-after': '120' }));
 
-    await expect(backend.checkRateLimit()).rejects.toMatchObject({
+    await expect(backend.fetchRepositories()).rejects.toMatchObject({
       statusCode: 429,
       retryAfterMs: 120000,
     });
@@ -58,7 +58,7 @@ describe('backendAdapter 429 Retry-After 解析', () => {
       make429Response({ 'retry-after': future.toUTCString() }),
     );
 
-    const err = (await backend.checkRateLimit().catch((e: Error) => e)) as Error & {
+    const err = (await backend.fetchRepositories().catch((e: Error) => e)) as Error & {
       statusCode?: number;
       retryAfterMs?: number;
     };
@@ -72,7 +72,7 @@ describe('backendAdapter 429 Retry-After 解析', () => {
     adapter._backendUrl = 'http://localhost:3000/api';
     vi.mocked(window.fetch).mockResolvedValue(make429Response({ 'retry-after': 'bogus-value' }));
 
-    const err = (await backend.checkRateLimit().catch((e: Error) => e)) as Error & {
+    const err = (await backend.fetchRepositories().catch((e: Error) => e)) as Error & {
       statusCode?: number;
       retryAfterMs?: number;
     };

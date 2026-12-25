@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { APP_LANGUAGES } from '../i18n/languages';
 import {
   classifyError,
-  classifyGitHubError,
   isAbortError,
   isGitHubRateLimitError,
   isGitHubTokenInvalidError,
@@ -169,15 +168,5 @@ describe('toUserFacingError', () => {
     expect(isGitHubRateLimitError({ status: 429, message: 'Too many requests' })).toBe(true);
     expect(isGitHubRateLimitError({ status: 403, message: 'API rate limit exceeded' })).toBe(true);
     expect(isGitHubRateLimitError(new Error('Network error'))).toBe(false);
-
-    const abortErr = new Error('Aborted');
-    abortErr.name = 'AbortError';
-    expect(classifyGitHubError(abortErr)).toBe('abort');
-    expect(classifyGitHubError(new Error('GitHub token expired or invalid'))).toBe('token_invalid');
-    expect(classifyGitHubError(new Error('GitHub API rate limit exceeded.'))).toBe('rate_limit');
-    expect(classifyGitHubError(new Error('Resource not accessible by personal access token'))).toBe(
-      'permission',
-    );
-    expect(classifyGitHubError(new Error('Something else'))).toBe('other');
   });
 });

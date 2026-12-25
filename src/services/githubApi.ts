@@ -300,6 +300,8 @@ export interface GitHubRepoDetailRead {
   is_template?: boolean;
   open_issues_count?: number;
   default_branch?: string;
+  /** 当前认证用户是否已 Star 该仓库（仅在 GraphQL 开启 includeViewerHasStarred 时返回）。 */
+  viewer_has_starred?: boolean;
 }
 
 interface GitHubStarredItem {
@@ -324,13 +326,6 @@ function toLicenseSpdxId(license: unknown): string | null {
     return spdx || key || null;
   }
   return null;
-}
-
-interface GitHubRateLimitResponse {
-  rate: {
-    remaining: number;
-    reset: number;
-  };
 }
 
 /**
@@ -472,6 +467,9 @@ function mapGraphqlRepoDetail(node: Record<string, unknown>): GitHubRepoDetailRe
       typeof (node.defaultBranchRef as { name?: unknown } | null | undefined)?.name === 'string'
         ? (node.defaultBranchRef as { name: string }).name
         : '',
+    ...(typeof node.viewerHasStarred === 'boolean'
+      ? { viewer_has_starred: node.viewerHasStarred }
+      : {}),
   };
 }
 
@@ -1639,23 +1637,6 @@ export class GitHubApiService {
     return this.makeRequest<GitHubUser>('/user', {}, signal);
   }
 
-  async getStarredRepositories(
-    page = 1,
-    perPage = 100,
-    signal?: AbortSignal,
-  ): Promise<Repository[]> {
-    const repos = await this.makeRequest<Repository[]>(
-      `/user/starred?page=${page}&per_page=${perPage}&sort=updated`,
-      {
-        headers: {
-          Accept: 'application/vnd.github.star+json',
-        },
-      },
-      signal,
-    );
-    return repos;
-  }
-
   async getAllStarredRepositories(
     signal?: AbortSignal,
     onProgress?: (progress: { page: number; fetchedCount: number }) => void,
@@ -1720,10 +1701,6 @@ export class GitHubApiService {
     };
   }
 
-  async getGists(page = 1, perPage = 100, signal?: AbortSignal): Promise<Gist[]> {
-    return this.makeRequest<Gist[]>(`/gists?page=${page}&per_page=${perPage}`, {}, signal);
-  }
-
   async getAllGists(existingGists: Gist[] = [], signal?: AbortSignal): Promise<Gist[]> {
     const existingById = new Map(existingGists.map((gist) => [gist.id, gist]));
     const rawGists = await this.fetchAllPages<Gist>({
@@ -1740,10 +1717,6 @@ export class GitHubApiService {
     });
 
     return rawGists.map((gist) => this.mergeGistMetadata(existingById.get(gist.id), gist));
-  }
-
-  async getStarredGists(page = 1, perPage = 100, signal?: AbortSignal): Promise<Gist[]> {
-    return this.makeRequest<Gist[]>(`/gists/starred?page=${page}&per_page=${perPage}`, {}, signal);
   }
 
   async getAllStarredGists(existingGists: Gist[] = [], signal?: AbortSignal): Promise<Gist[]> {
@@ -1950,24 +1923,24 @@ export class GitHubApiService {
     return (repos ?? []).map((repo) => ({ ...repo, license: toLicenseSpdxId(repo.license) }));
   }
 
-  async getAllWatchedRepositories(): Promise<Repository[]> {
-    let allRepos: Repository[] = [];
-    let page = 1;
-    const perPage = 100;
-
-    while (true) {
-      const repos = await this.getWatchedRepositories(page, perPage);
-      if (repos.length === 0) break;
-
-      allRepos = [...allRepos, ...repos];
-
-      if (repos.length < perPage) break;
-      page++;
-
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-
-    return allRepos;
+  async getAllWatchedRepositories(signal?: AbortSignal): Promise<Repository[]> {
+    return this.fetchAllPages<Repository>({
+      fetchPage: async (page, perPage, pageSignal) => {
+        const { data, headers } = await this.makeRequestWithHeaders<Repository[] | null>(
+          `/user/subscriptions?page=${page}&per_page=${perPage}`,
+          {},
+          pageSignal,
+        );
+        return {
+          data: (data ?? []).map((repo) => ({ ...repo, license: toLicenseSpdxId(repo.license) })),
+          headers,
+        };
+      },
+      perPage: 100,
+      concurrency: DEFAULT_PAGINATION_CONCURRENCY,
+      signal,
+      getKey: (repo) => repo.id,
+    });
   }
 
   private decodeContentResponse(response: GitHubContentResponse): string {
@@ -2507,6 +2480,7 @@ export class GitHubApiService {
       signal?: AbortSignal;
       batchSize?: number;
       onBatchDone?: (doneBatches: number, totalBatches: number) => void;
+      includeViewerHasStarred?: boolean;
     } = {},
   ): Promise<Map<string, GitHubRepoDetailRead | null>> {
     const result = new Map<string, GitHubRepoDetailRead | null>();
@@ -2520,6 +2494,7 @@ export class GitHubApiService {
     for (let i = 0; i < validFullNames.length; i += batchSize) {
       batches.push(validFullNames.slice(i, i + batchSize));
     }
+    const viewerHasStarredField = options.includeViewerHasStarred ? '\n  viewerHasStarred' : '';
     for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
       const batch = batches[batchIndex];
       const aliases = batch.map((fullName, idx) => {
@@ -2528,7 +2503,7 @@ export class GitHubApiService {
       });
       // 注意：GitHub schema 已移除 openIssues 字段（实测报 undefinedField），改用语义等价的
       // issues(states: OPEN) { totalCount }，mapGraphqlRepoDetail 消费端同步改为读 node.issues
-      const query = `query WeeklyRepoBatch {\n${aliases.join('\n')}\n}\nfragment WeeklyRepoDetailFragment on Repository {\n  databaseId\n  name\n  nameWithOwner\n  description\n  url\n  stargazerCount\n  forkCount\n  primaryLanguage { name }\n  createdAt\n  updatedAt\n  pushedAt\n  repositoryTopics(first: 20) { nodes { topic { name } } }\n  owner { login avatarUrl }\n  licenseInfo { spdxId }\n  isArchived\n  isDisabled\n  isFork\n  isTemplate\n  issues(states: OPEN) { totalCount }\n  defaultBranchRef { name }\n}`;
+      const query = `query WeeklyRepoBatch {\n${aliases.join('\n')}\n}\nfragment WeeklyRepoDetailFragment on Repository {\n  databaseId\n  name\n  nameWithOwner\n  description\n  url\n  stargazerCount\n  forkCount\n  primaryLanguage { name }\n  createdAt\n  updatedAt\n  pushedAt\n  repositoryTopics(first: 20) { nodes { topic { name } } }\n  owner { login avatarUrl }\n  licenseInfo { spdxId }\n  isArchived\n  isDisabled\n  isFork\n  isTemplate\n  issues(states: OPEN) { totalCount }\n  defaultBranchRef { name }${viewerHasStarredField}\n}`;
       const response = await this.makeRequest<{
         data?: Record<string, unknown> | null;
         errors?: Array<{ message?: string }>;
@@ -3197,14 +3172,6 @@ export class GitHubApiService {
     }
   }
 
-  async checkRateLimit(): Promise<{ remaining: number; reset: number }> {
-    const response = await this.makeRequest<GitHubRateLimitResponse>('/rate_limit');
-    return {
-      remaining: response.rate.remaining,
-      reset: response.rate.reset,
-    };
-  }
-
   private buildPlatformQuery(platform: DiscoveryPlatform): string {
     switch (platform) {
       case 'Android':
@@ -3685,31 +3652,24 @@ export class GitHubApiService {
     }
   }
 
-  private async getPaginatedFromEndpoint<T>(
+  private async getPaginatedFromEndpoint<T extends { id: string | number }>(
     endpoint: string,
     operationTag: string,
     signal?: AbortSignal,
   ): Promise<T[]> {
-    let allItems: T[] = [];
-    let page = 1;
-    const perPage = 100;
-
-    while (true) {
-      if (signal?.aborted) throw createAbortError();
-      const separator = endpoint.includes('?') ? '&' : '?';
-      const items = await this.makeRequest<T[]>(
-        `${endpoint}${separator}per_page=${perPage}&page=${page}`,
-        { operationTag },
-        signal,
-      );
-      allItems = [...allItems, ...items];
-      if (items.length < perPage) break;
-      page++;
-      // Rate limiting protection
-      await delayWithAbort(100, signal);
-    }
-
-    return allItems;
+    const separator = endpoint.includes('?') ? '&' : '?';
+    return this.fetchAllPages<T>({
+      fetchPage: (page, perPage, pageSignal) =>
+        this.makeRequestWithHeaders<T[]>(
+          `${endpoint}${separator}per_page=${perPage}&page=${page}`,
+          { operationTag },
+          pageSignal,
+        ),
+      perPage: 100,
+      concurrency: DEFAULT_PAGINATION_CONCURRENCY,
+      signal,
+      getKey: (item) => item.id,
+    });
   }
 
   private async getForksFromEndpoint(endpoint: string, signal?: AbortSignal): Promise<ForkRepo[]> {

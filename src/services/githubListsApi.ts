@@ -723,19 +723,6 @@ export class GitHubListsApiService {
     return null;
   }
 
-  /** 删除 List。 */
-  async deleteUserList(listId: string): Promise<void> {
-    await this.request<{ deleteUserList: { clientMutationId: string | null } }>(
-      `mutation($listId: ID!) {
-        deleteUserList(input: { listId: $listId }) {
-          clientMutationId
-        }
-      }`,
-      { listId },
-      // 按 node id 删除具备幂等语义：重放至多命中"已删除"，不会造成额外副作用。
-      { replayableMutation: true },
-    );
-  }
   /**
    * 重命名 List（用于语言切换时的自动迁移）。
    * description 仅在显式传入时随请求发送：省略该参数时变量表中不含 description 键，

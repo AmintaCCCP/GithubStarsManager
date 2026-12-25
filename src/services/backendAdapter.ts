@@ -727,19 +727,6 @@ class BackendAdapter {
     return res.blob();
   }
 
-  async checkRateLimit(): Promise<{ remaining: number; reset: number }> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/rate_limit`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ method: 'GET' }),
-    });
-    if (!res.ok) await this.throwTranslatedError(res, 'Backend proxy error');
-    const data = (await res.json()) as { rate: { remaining: number; reset: number } };
-    return { remaining: data.rate.remaining, reset: data.rate.reset };
-  }
-
   // === AI Proxy ===
 
   async proxyAIRequestWithConfig(
@@ -1224,29 +1211,6 @@ class BackendAdapter {
       throw new Error('invalid settings response');
     }
     return hydrateBackendSettings(settings as Record<string, unknown>);
-  }
-
-  async exportData(): Promise<Record<string, unknown>> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/sync/export`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-    });
-    if (!res.ok) await this.throwTranslatedError(res, 'Export error');
-    return res.json() as Promise<Record<string, unknown>>;
-  }
-
-  async importData(data: Record<string, unknown>): Promise<Record<string, unknown>> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/sync/import`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) await this.throwTranslatedError(res, 'Import error');
-    return res.json() as Promise<Record<string, unknown>>;
   }
 
   // === Health ===

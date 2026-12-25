@@ -1758,20 +1758,45 @@ async function pushToBackend(): Promise<boolean> {
 }
 
 /**
- * Immediately push current local state to backend.
- * Used for destructive/high-priority operations such as unstar/delete.
+ * Immediately push pending local changes to backend.
+ * Used for destructive/high-priority operations such as unstar/delete or
+ * single-item edits where waiting for the 2s debounce is undesirable.
+ *
+ * By default (`fullSync: false`), flushes only the tracked incremental dirty
+ * slices/items and skips writing when there are no pending local changes
+ * (still awaiting any in-flight push without triggering an implicit full sync).
+ * Pass `fullSync: true` to explicitly mark all 7 slices dirty and push the
+ * full collections.
+ *
  * Silent by default: failures are logged and left pending for the next push,
  * the contract every pre-existing caller was written against. Pass
  * `reportFailures` to reject instead, so a caller can surface an explicit
  * synchronization warning (e.g. the batch star import dialog).
  */
 export async function forceSyncToBackend(
-  options: { reportFailures?: boolean } = {},
+  options: { reportFailures?: boolean; fullSync?: boolean } = {},
 ): Promise<void> {
   clearPushTimers();
-  markAllSlicesDirty();
-  if (!(await syncToBackend()) && options.reportFailures) {
-    throw new Error('Failed to sync to backend');
+  if (options.fullSync) {
+    markAllSlicesDirty();
+    if (!(await syncToBackend()) && options.reportFailures) {
+      throw new Error('Failed to sync to backend');
+    }
+    return;
+  }
+
+  if (hasPendingLocalChanges()) {
+    if (!(await syncToBackend()) && options.reportFailures) {
+      throw new Error('Failed to sync to backend');
+    }
+    return;
+  }
+
+  if (_pushPromise) {
+    const ok = await _pushPromise;
+    if (!ok && options.reportFailures) {
+      throw new Error('Failed to sync to backend');
+    }
   }
 }
 
