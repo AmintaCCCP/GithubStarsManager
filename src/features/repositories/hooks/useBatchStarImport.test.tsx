@@ -436,3 +436,191 @@ describe('useBatchStarImport', () => {
     expect(result.current.rows.filter((r) => r.status === 'ready')).toHaveLength(5);
   });
 });
+
+describe('useBatchStarImport GraphQL batch preview', () => {
+  const graphqlFetchRepositories = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.token = 'token';
+    mocks.language = 'zh';
+    mocks.getRepositoryDetails.mockImplementation(async (owner, name) => detail(owner, name));
+    mocks.isRepositoryStarred.mockResolvedValue(false);
+    mocks.starRepository.mockResolvedValue(undefined);
+    mocks.forceSyncToBackend.mockResolvedValue(undefined);
+    mocks.translateBatch.mockResolvedValue([]);
+    (mocks as Record<string, unknown>).graphqlFetchRepositories = graphqlFetchRepositories;
+  });
+
+  it('resolves 50 valid repositories in a single GraphQL batch call with zero REST calls', async () => {
+    const names = Array.from({ length: 50 }, (_, i) => `owner/repo-${i + 1}`);
+    graphqlFetchRepositories.mockImplementationOnce(async (fullNames: string[]) => {
+      const map = new Map();
+      fullNames.forEach((fullName, idx) => {
+        const [owner, name] = fullName.split('/');
+        map.set(fullName.toLowerCase(), {
+          ...detail(owner, name),
+          id: idx + 1,
+          viewer_has_starred: idx % 10 === 0,
+        });
+      });
+      return map;
+    });
+
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() =>
+      result.current.preview(names.map((name) => `https://github.com/${name}`).join('\n')),
+    );
+
+    expect(graphqlFetchRepositories).toHaveBeenCalledTimes(1);
+    expect(graphqlFetchRepositories).toHaveBeenCalledWith(names, {
+      includeViewerHasStarred: true,
+      signal: expect.any(AbortSignal),
+    });
+    expect(mocks.getRepositoryDetails).not.toHaveBeenCalled();
+    expect(mocks.isRepositoryStarred).not.toHaveBeenCalled();
+    expect(result.current.rows).toHaveLength(50);
+    expect(result.current.rows[0].status).toBe('already-starred');
+    expect(result.current.rows[0].selected).toBe(false);
+    expect(result.current.rows[1].status).toBe('ready');
+    expect(result.current.rows[1].selected).toBe(true);
+  });
+
+  it('marks null GraphQL nodes unavailable without REST retry, deduplicates renamed repos, and falls back to isRepositoryStarred only when viewer_has_starred is absent', async () => {
+    graphqlFetchRepositories.mockResolvedValueOnce(
+      new Map([
+        ['owner/missing', null],
+        [
+          'old-owner/repo',
+          {
+            ...detail('new-owner', 'repo'),
+            viewer_has_starred: false,
+          },
+        ],
+        [
+          'new-owner/repo',
+          {
+            ...detail('new-owner', 'repo'),
+            viewer_has_starred: false,
+          },
+        ],
+        [
+          'owner/no-star-flag',
+          {
+            ...detail('owner', 'no-star-flag'),
+          },
+        ],
+      ]),
+    );
+    mocks.isRepositoryStarred.mockResolvedValueOnce(true);
+
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() =>
+      result.current.preview(
+        [
+          'https://github.com/owner/missing',
+          'https://github.com/old-owner/repo',
+          'https://github.com/new-owner/repo',
+          'https://github.com/owner/no-star-flag',
+        ].join('\n'),
+      ),
+    );
+
+    expect(graphqlFetchRepositories).toHaveBeenCalledTimes(1);
+    expect(mocks.getRepositoryDetails).not.toHaveBeenCalled();
+    expect(mocks.isRepositoryStarred).toHaveBeenCalledTimes(1);
+    expect(mocks.isRepositoryStarred).toHaveBeenCalledWith('owner', 'no-star-flag');
+    expect(result.current.rows).toHaveLength(3);
+    expect(result.current.rows[0]).toMatchObject({ status: 'unavailable', selected: false });
+    expect(result.current.rows[1]).toMatchObject({ status: 'ready', selected: false });
+    expect(result.current.rows[2]).toMatchObject({ status: 'already-starred', selected: false });
+    expect(result.current.duplicateCount).toBe(1);
+  });
+
+  it('falls back to REST batch resolution and preserves token permission errors when GraphQL fails', async () => {
+    graphqlFetchRepositories.mockRejectedValueOnce(new Error('GraphQL endpoint unavailable'));
+    mocks.isRepositoryStarred.mockRejectedValueOnce(new GitHubTokenPermissionError());
+
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() => result.current.preview('https://github.com/owner/repo'));
+
+    expect(graphqlFetchRepositories).toHaveBeenCalledTimes(1);
+    expect(mocks.getRepositoryDetails).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      expect.any(AbortSignal),
+    );
+    expect(result.current.rows[0].status).toBe('unavailable');
+    expect(result.current.rows[0].error).toMatch(/Starring|starring/i);
+  });
+
+  it('discards stale GraphQL preview results and aborts the previous signal when superseded or unmounted', async () => {
+    let resolveFirst!: (value: Map<string, ReturnType<typeof detail> | null>) => void;
+    let firstSignal: AbortSignal | undefined;
+    graphqlFetchRepositories
+      .mockImplementationOnce(
+        (_names: string[], opts?: { signal?: AbortSignal }) =>
+          new Promise((resolve) => {
+            firstSignal = opts?.signal;
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(
+        new Map([
+          [
+            'owner/second',
+            {
+              ...detail('owner', 'second'),
+              viewer_has_starred: false,
+            },
+          ],
+        ]),
+      );
+
+    const { result } = renderHook(() => useBatchStarImport());
+    let firstPromise!: Promise<void>;
+    act(() => {
+      firstPromise = result.current.preview('https://github.com/owner/first');
+    });
+    expect(firstSignal?.aborted).toBe(false);
+
+    await act(() => result.current.preview('https://github.com/owner/second', { supersede: true }));
+    expect(firstSignal?.aborted).toBe(true);
+    expect(result.current.rows.map((row) => row.detail?.full_name)).toEqual(['owner/second']);
+
+    await act(async () => {
+      resolveFirst(
+        new Map([['owner/first', { ...detail('owner', 'first'), viewer_has_starred: false }]]),
+      );
+      await firstPromise;
+    });
+    expect(result.current.rows.map((row) => row.detail?.full_name)).toEqual(['owner/second']);
+
+    let unmountSignal: AbortSignal | undefined;
+    let rejectUnmount!: (err: Error) => void;
+    graphqlFetchRepositories.mockImplementationOnce(
+      (_names: string[], opts?: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          unmountSignal = opts?.signal;
+          rejectUnmount = reject;
+        }),
+    );
+
+    const secondHook = renderHook(() => useBatchStarImport());
+    let unmountPromise!: Promise<void>;
+    act(() => {
+      unmountPromise = secondHook.result.current.preview('https://github.com/owner/third');
+    });
+    expect(unmountSignal?.aborted).toBe(false);
+    secondHook.unmount();
+    expect(unmountSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      rejectUnmount(abortErr);
+      await unmountPromise;
+    });
+    expect(mocks.getRepositoryDetails).not.toHaveBeenCalled();
+  });
+});

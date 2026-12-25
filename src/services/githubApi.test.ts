@@ -243,14 +243,20 @@ describe('GitHubApiService.getWatchedRepositories', () => {
 
   it('paginates /user/subscriptions only and stops on a partial page', async () => {
     const service = new GitHubApiService('token');
-    const makeRequestSpy = vi
-      .spyOn(service as unknown as { makeRequest: () => Promise<unknown> }, 'makeRequest')
-      .mockResolvedValueOnce(
-        Array.from({ length: 100 }, (_, i) =>
-          makeRepository(i + 1, `owner/repo-${i + 1}`),
-        ) as never,
+    const emptyHeaders = { link: null, rateLimitRemaining: null, retryAfterSeconds: null };
+    const makeRequestWithHeadersSpy = vi
+      .spyOn(
+        service as unknown as { makeRequestWithHeaders: () => Promise<unknown> },
+        'makeRequestWithHeaders',
       )
-      .mockResolvedValueOnce([makeRepository(999, 'owner/last')] as never);
+      .mockResolvedValueOnce({
+        data: Array.from({ length: 100 }, (_, i) => makeRepository(i + 1, `owner/repo-${i + 1}`)),
+        headers: emptyHeaders,
+      } as never)
+      .mockResolvedValueOnce({
+        data: [makeRepository(999, 'owner/last')],
+        headers: emptyHeaders,
+      } as never);
 
     const repos = await service.getAllWatchedRepositories();
 
@@ -258,7 +264,9 @@ describe('GitHubApiService.getWatchedRepositories', () => {
     // 固定分页行为与端点序列：只走 /user/subscriptions
     // （旧的 /users/{login}/subscriptions 并行合并已整体移除，由编译器兜底）
     expect(
-      makeRequestSpy.mock.calls.map((call: unknown[]) => (call[0] as string).split('?')[0]),
+      makeRequestWithHeadersSpy.mock.calls.map(
+        (call: unknown[]) => (call[0] as string).split('?')[0],
+      ),
     ).toEqual(['/user/subscriptions', '/user/subscriptions']);
   });
 });
@@ -2936,5 +2944,266 @@ describe('GitHubApiService Link-header bounded concurrent pagination', () => {
     expect(starred).toHaveLength(201);
     expect(starred[0].starred).toBe(true);
     expect(starred[0].files['note.md'].content).toBe('cached content');
+  });
+
+  it('getAllWatchedRepositories uses bounded parallel pagination (<=4), normalizes license & 204, deduplicates by id, and avoids fixed 100ms sleep', async () => {
+    const totalPages = 10;
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const requestedPages: number[] = [];
+
+    const makeWatchedPage = (page: number) =>
+      Array.from({ length: 100 }, (_, i) => {
+        // Introduce one duplicate id across page 1 -> page 2 boundary
+        const id = page === 2 && i === 0 ? 100 : (page - 1) * 100 + i + 1;
+        return {
+          id,
+          name: `watched-${id}`,
+          full_name: `owner/watched-${id}`,
+          description: null,
+          html_url: `https://github.com/owner/watched-${id}`,
+          stargazers_count: 1,
+          forks_count: 0,
+          language: 'TypeScript',
+          topics: [],
+          license: id % 2 === 0 ? { spdx_id: 'MIT', key: 'mit' } : { spdx_id: '', key: 'other' },
+          owner: { login: 'owner', avatar_url: '' },
+          created_at: '',
+          updated_at: '',
+          pushed_at: '',
+        };
+      });
+
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = new URL(String(input));
+      expect(url.pathname).toBe('/user/subscriptions');
+      const page = Number(url.searchParams.get('page'));
+      requestedPages.push(page);
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-RateLimit-Remaining': '4800',
+        };
+        if (page === 1) {
+          headers.Link = `<https://api.github.com/user/subscriptions?page=${totalPages}&per_page=100>; rel="last"`;
+        }
+        return new Response(JSON.stringify(makeWatchedPage(page)), { status: 200, headers });
+      } finally {
+        inFlight--;
+      }
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const startedAt = Date.now();
+    const repos = await service.getAllWatchedRepositories();
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(requestedPages).toHaveLength(totalPages);
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(4);
+    expect(elapsedMs).toBeLessThan(800);
+    // 1000 items minus 1 duplicate across page boundary
+    expect(repos).toHaveLength(999);
+    expect(repos[0].license).toBe('other');
+    expect(repos[1].license).toBe('MIT');
+
+    // Also verify 204 empty response normalization
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const emptyRepos = await service.getAllWatchedRepositories();
+    expect(emptyRepos).toEqual([]);
+  });
+
+  it('getAllWatchedRepositories falls back to sequential pagination when Link header is absent and aborts in-flight pages on signal', async () => {
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page'));
+      const count = page === 1 ? 100 : 2;
+      const items = Array.from({ length: count }, (_, i) => ({
+        id: (page - 1) * 100 + i + 1,
+        name: `w-${(page - 1) * 100 + i + 1}`,
+        full_name: `owner/w-${(page - 1) * 100 + i + 1}`,
+        license: { spdx_id: 'Apache-2.0' },
+      }));
+      return new Response(JSON.stringify(items), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'X-RateLimit-Remaining': '4800' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const repos = await service.getAllWatchedRepositories();
+    expect(repos).toHaveLength(102);
+    expect(repos[0].license).toBe('Apache-2.0');
+
+    // Abort mid-flight
+    const controller = new AbortController();
+    const abortedSignals: boolean[] = [];
+    fetchMock.mockImplementation(async (input: string | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page'));
+      if (page === 1) {
+        return new Response(
+          JSON.stringify(Array.from({ length: 100 }, (_, i) => ({ id: i + 1, license: null }))),
+          {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json',
+              'X-RateLimit-Remaining': '4800',
+              Link: '<https://api.github.com/user/subscriptions?page=5&per_page=100>; rel="last"',
+            },
+          },
+        );
+      }
+      return await new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          'abort',
+          () => {
+            abortedSignals.push(true);
+            const err = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+          },
+          { once: true },
+        );
+        if (page === 2) {
+          setTimeout(() => controller.abort(), 5);
+        }
+      });
+    });
+
+    await expect(service.getAllWatchedRepositories(controller.signal)).rejects.toThrow('Aborted');
+    expect(abortedSignals.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('getUserOrganizations, getUserForks, and getOrganizationForks use parallel fetchAllPages with <=4 concurrency and id deduplication', async () => {
+    let inFlight = 0;
+    let peakInFlight = 0;
+
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page'));
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        const items =
+          page < 6
+            ? Array.from({ length: 100 }, (_, i) => ({
+                id: page === 2 && i === 0 ? 100 : (page - 1) * 100 + i + 1,
+                login: `item-${(page - 1) * 100 + i + 1}`,
+                name: `fork-${(page - 1) * 100 + i + 1}`,
+                full_name: `owner/fork-${(page - 1) * 100 + i + 1}`,
+              }))
+            : [{ id: 501, login: 'item-501', name: 'fork-501', full_name: 'owner/fork-501' }];
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-RateLimit-Remaining': '4800',
+        };
+        if (page === 1) {
+          headers.Link = `<https://api.github.com${url.pathname}?per_page=100&page=6>; rel="last"`;
+        }
+        return new Response(JSON.stringify(items), { status: 200, headers });
+      } finally {
+        inFlight--;
+      }
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const orgs = await service.getUserOrganizations();
+    expect(orgs).toHaveLength(500);
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(4);
+
+    peakInFlight = 0;
+    const userForks = await service.getUserForks();
+    expect(userForks).toHaveLength(500);
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(4);
+
+    peakInFlight = 0;
+    const orgForks = await service.getOrganizationForks('acme');
+    expect(orgForks).toHaveLength(500);
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(4);
+  });
+
+  it('graphqlFetchRepositories conditionally requests and maps viewerHasStarred only when includeViewerHasStarred is true', async () => {
+    const queries: string[] = [];
+    const fetchMock = vi.fn(async (_input: string | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { query: string };
+      queries.push(body.query);
+      const includeStarred = body.query.includes('viewerHasStarred');
+      return new Response(
+        JSON.stringify({
+          data: {
+            a0: {
+              databaseId: 42,
+              name: 'repo',
+              nameWithOwner: 'owner/repo',
+              description: 'desc',
+              url: 'https://github.com/owner/repo',
+              stargazerCount: 10,
+              forkCount: 2,
+              primaryLanguage: { name: 'TypeScript' },
+              createdAt: '2025-01-01T00:00:00Z',
+              updatedAt: '2025-01-02T00:00:00Z',
+              pushedAt: '2025-01-03T00:00:00Z',
+              repositoryTopics: { nodes: [] },
+              owner: { login: 'owner', avatarUrl: '' },
+              licenseInfo: { spdxId: 'MIT' },
+              isArchived: false,
+              isDisabled: false,
+              isFork: false,
+              isTemplate: false,
+              issues: { totalCount: 1 },
+              defaultBranchRef: { name: 'main' },
+              ...(includeStarred ? { viewerHasStarred: true } : {}),
+            },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+
+    const defaultMap = await service.graphqlFetchRepositories(['owner/repo']);
+    expect(queries[0]).not.toContain('viewerHasStarred');
+    expect('viewer_has_starred' in (defaultMap.get('owner/repo') ?? {})).toBe(false);
+
+    const withStarredMap = await service.graphqlFetchRepositories(['owner/repo'], {
+      includeViewerHasStarred: true,
+    });
+    expect(queries[1]).toContain('viewerHasStarred');
+    expect(withStarredMap.get('owner/repo')?.viewer_has_starred).toBe(true);
+  });
+
+  it('fetchAllPages stops sequential fallback when a full page without Link header returns only duplicates', async () => {
+    const duplicatePage = Array.from({ length: 100 }, (_, i) => ({
+      id: i + 1,
+      name: `w-${i + 1}`,
+      full_name: `owner/w-${i + 1}`,
+      license: null,
+    }));
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify(duplicatePage), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'X-RateLimit-Remaining': '4800' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const repos = await service.getAllWatchedRepositories();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(repos).toHaveLength(100);
   });
 });

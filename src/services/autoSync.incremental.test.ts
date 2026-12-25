@@ -311,7 +311,7 @@ describe('autoSync incremental dirty-item delta sync', () => {
     expect(backend.syncReleases).not.toHaveBeenCalled();
   });
 
-  it('preserves full-collection sync on forceSyncToBackend even after incremental edits', async () => {
+  it('flushes only tracked incremental repo edits on default forceSyncToBackend()', async () => {
     const repos = [createRepository(1), createRepository(2)];
     const releases = [createRelease(10, 1), createRelease(20, 2)];
     useAppStore.setState({ repositories: repos, releases });
@@ -324,6 +324,66 @@ describe('autoSync incremental dirty-item delta sync', () => {
 
     expect(backend.syncRepositories).toHaveBeenCalledTimes(1);
     expect(backend.syncRepositories).toHaveBeenCalledWith(
+      [expect.objectContaining({ id: 1, custom_description: 'Edited' })],
+      { isFullSync: false },
+    );
+    expect(backend.syncReleases).not.toHaveBeenCalled();
+    expect(backend.syncAIConfigs).not.toHaveBeenCalled();
+    expect(backend.syncWebDAVConfigs).not.toHaveBeenCalled();
+    expect(backend.syncEmbeddingConfigs).not.toHaveBeenCalled();
+    expect(backend.syncVectorSearchConfig).not.toHaveBeenCalled();
+    expect(backend.syncSettings).not.toHaveBeenCalled();
+  });
+
+  it('deletes only the unstarred repository on default forceSyncToBackend()', async () => {
+    const repos = [createRepository(1), createRepository(2)];
+    const releases = [createRelease(10, 1)];
+    useAppStore.setState({ repositories: repos, releases });
+
+    unsubscribe = startAutoSync();
+    vi.clearAllMocks();
+
+    useAppStore.getState().deleteRepository(1);
+    await forceSyncToBackend();
+
+    expect(backend.deleteRepository).toHaveBeenCalledTimes(1);
+    expect(backend.deleteRepository).toHaveBeenCalledWith(1);
+    expect(backend.syncRepositories).not.toHaveBeenCalled();
+    expect(backend.syncReleases).not.toHaveBeenCalled();
+  });
+
+  it('skips backend writes when forceSyncToBackend() is called with no pending local changes', async () => {
+    const repos = [createRepository(1), createRepository(2)];
+    const releases = [createRelease(10, 1)];
+    useAppStore.setState({ repositories: repos, releases });
+
+    unsubscribe = startAutoSync();
+    vi.clearAllMocks();
+
+    await forceSyncToBackend();
+
+    expect(backend.syncRepositories).not.toHaveBeenCalled();
+    expect(backend.syncReleases).not.toHaveBeenCalled();
+    expect(backend.syncAIConfigs).not.toHaveBeenCalled();
+    expect(backend.syncWebDAVConfigs).not.toHaveBeenCalled();
+    expect(backend.syncEmbeddingConfigs).not.toHaveBeenCalled();
+    expect(backend.syncVectorSearchConfig).not.toHaveBeenCalled();
+    expect(backend.syncSettings).not.toHaveBeenCalled();
+  });
+
+  it('pushes all 7 slices and full collections when forceSyncToBackend({ fullSync: true }) is called', async () => {
+    const repos = [createRepository(1), createRepository(2)];
+    const releases = [createRelease(10, 1), createRelease(20, 2)];
+    useAppStore.setState({ repositories: repos, releases });
+
+    unsubscribe = startAutoSync();
+    vi.clearAllMocks();
+
+    useAppStore.getState().updateRepository({ ...repos[0], custom_description: 'Edited' });
+    await forceSyncToBackend({ fullSync: true });
+
+    expect(backend.syncRepositories).toHaveBeenCalledTimes(1);
+    expect(backend.syncRepositories).toHaveBeenCalledWith(
       expect.arrayContaining([
         expect.objectContaining({ id: 1, custom_description: 'Edited' }),
         expect.objectContaining({ id: 2 }),
@@ -331,6 +391,11 @@ describe('autoSync incremental dirty-item delta sync', () => {
     );
     expect(backend.syncReleases).toHaveBeenCalledTimes(1);
     expect(backend.syncReleases).toHaveBeenCalledWith(releases);
+    expect(backend.syncAIConfigs).toHaveBeenCalledTimes(1);
+    expect(backend.syncWebDAVConfigs).toHaveBeenCalledTimes(1);
+    expect(backend.syncEmbeddingConfigs).toHaveBeenCalledTimes(1);
+    expect(backend.syncVectorSearchConfig).toHaveBeenCalledTimes(1);
+    expect(backend.syncSettings).toHaveBeenCalledTimes(1);
   });
 
   it('flushes pending incremental edits before profile switch without dropping dirty IDs', async () => {

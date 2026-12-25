@@ -330,7 +330,7 @@ describe('sync defaultCategoryOverrides with backend settings', () => {
 
 describe('explicit backend push error reporting', () => {
   it('resolves when all backend writes succeed', async () => {
-    await expect(forceSyncToBackend()).resolves.toBeUndefined();
+    await expect(forceSyncToBackend({ fullSync: true })).resolves.toBeUndefined();
     expect(backend.syncRepositories).toHaveBeenCalled();
   });
 
@@ -338,29 +338,29 @@ describe('explicit backend push error reporting', () => {
     vi.mocked(backend.syncRepositories).mockRejectedValueOnce(new Error('offline'));
     await expect(syncToBackend()).resolves.toBe(false);
     vi.mocked(backend.syncRepositories).mockRejectedValueOnce(new Error('offline'));
-    await expect(forceSyncToBackend()).resolves.toBeUndefined();
+    await expect(forceSyncToBackend({ fullSync: true })).resolves.toBeUndefined();
     vi.mocked(backend.syncRepositories).mockRejectedValueOnce(new Error('offline'));
-    await expect(forceSyncToBackend({ reportFailures: true })).rejects.toThrow(
+    await expect(forceSyncToBackend({ fullSync: true, reportFailures: true })).rejects.toThrow(
       'Failed to sync to backend',
     );
     // Failure must release the push lock, allowing a subsequent successful retry.
-    await expect(forceSyncToBackend()).resolves.toBeUndefined();
+    await expect(forceSyncToBackend({ fullSync: true })).resolves.toBeUndefined();
   });
 
   it('reports synchronous adapter exceptions from the outer catch', async () => {
     vi.mocked(backend.syncRepositories).mockImplementationOnce(() => {
       throw new Error('adapter failed');
     });
-    await expect(forceSyncToBackend({ reportFailures: true })).rejects.toThrow(
+    await expect(forceSyncToBackend({ fullSync: true, reportFailures: true })).rejects.toThrow(
       'Failed to sync to backend',
     );
-    await expect(forceSyncToBackend()).resolves.toBeUndefined();
+    await expect(forceSyncToBackend({ fullSync: true })).resolves.toBeUndefined();
   });
 
   it('keeps standalone mode a no-op when no backend is configured', async () => {
     const available = vi.spyOn(backend, 'isAvailable', 'get').mockReturnValue(false);
     try {
-      await expect(forceSyncToBackend()).resolves.toBeUndefined();
+      await expect(forceSyncToBackend({ fullSync: true })).resolves.toBeUndefined();
     } finally {
       available.mockRestore();
     }
@@ -455,6 +455,7 @@ describe('backend pushes requested during another sync', () => {
     );
     expect(backend.syncRepositories).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ full_name: 'owner/repo-2' })]),
+      { isFullSync: false },
     );
     vi.mocked(backend.syncRepositories).mockResolvedValue(undefined);
     await expect(forceSyncToBackend()).resolves.toBeUndefined();

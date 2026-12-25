@@ -108,8 +108,6 @@ export function isAbortError(error: unknown): boolean {
   return message.trim().toLowerCase() === 'aborted';
 }
 
-export type GitHubErrorKind = 'token_invalid' | 'rate_limit' | 'permission' | 'abort' | 'other';
-
 const BACKEND_PROXY_AUTH_CODES = new Set(['UNAUTHORIZED', 'AUTH_NOT_CONFIGURED']);
 
 /**
@@ -139,23 +137,6 @@ export function isGitHubRateLimitError(error: unknown): boolean {
     (status === 403 && /rate[\s_-]*limit|secondary rate limit|abuse detection/i.test(message)) ||
     /rate limit exceeded/i.test(message)
   );
-}
-
-/**
- * Classifies a GitHub API error for targeted recovery flows (cancel, token update, rate-limit).
- */
-export function classifyGitHubError(error: unknown): GitHubErrorKind {
-  if (isAbortError(error)) return 'abort';
-  if (isGitHubTokenInvalidError(error)) return 'token_invalid';
-  if (isGitHubRateLimitError(error)) return 'rate_limit';
-  const { name, message } = extractErrorMetadata(error);
-  if (
-    name === 'GitHubTokenPermissionError' ||
-    /resource not accessible by personal access token/i.test(message)
-  ) {
-    return 'permission';
-  }
-  return 'other';
 }
 
 function resolvePluginCodeKey(code: string): string | null {
