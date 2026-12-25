@@ -326,7 +326,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                     autoFocus
                   />
                   <Button
-                    variant="primary"
+                    variant="secondary"
                     size="md"
                     onClick={handleCustomIconSubmit}
                     disabled={!customIcon.trim()}

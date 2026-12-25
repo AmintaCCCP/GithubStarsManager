@@ -124,4 +124,25 @@ describe('CategoryEditModal unsaved-changes guard', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
   });
+
+  it('keeps footer Save as the sole primary button even when custom icon input is open', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <DialogProvider>
+        <CategoryEditModal isOpen onClose={vi.fn()} category={category} />
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Custom Emoji/i }));
+
+    const dialog = screen.getByRole('dialog');
+    const primaryButtons = dialog.querySelectorAll('button[data-ui-variant="primary"]');
+    expect(primaryButtons).toHaveLength(1);
+    expect(primaryButtons[0]).toBe(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'OK' })).toHaveAttribute(
+      'data-ui-variant',
+      'secondary',
+    );
+  });
 });
