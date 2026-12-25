@@ -31,8 +31,10 @@
     "last-checked": "Geprüft {{time}}"
   },
   "forkBatchSync": {
-    "disabled-unchecked": "Aktualisieren Sie, um {{count}} ungeprüfte Forks vor der Stapelsynchronisierung zu prüfen",
-    "disabled-excluded": "{{count}} Forks erfordern eine manuelle Prüfung (abweichend, riskant oder archiviert)",
+    "disabled-unchecked_one": "Aktualisieren Sie, um {{count}} ungeprüften Fork vor der Stapelsynchronisierung zu prüfen",
+    "disabled-unchecked_other": "Aktualisieren Sie, um {{count}} ungeprüfte Forks vor der Stapelsynchronisierung zu prüfen",
+    "disabled-excluded_one": "{{count}} Fork erfordert eine manuelle Prüfung (abweichend, riskant oder archiviert)",
+    "disabled-excluded_other": "{{count}} Forks erfordern eine manuelle Prüfung (abweichend, riskant oder archiviert)",
     "disabled-up-to-date": "Alle geprüften Forks sind auf dem neuesten Stand"
   },
   "forkTimeline": {

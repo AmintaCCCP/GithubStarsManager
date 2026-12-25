@@ -31,8 +31,10 @@
     "last-checked": "检查于 {{time}}"
   },
   "forkBatchSync": {
-    "disabled-unchecked": "请先刷新以检查 {{count}} 个未检测的 Fork",
-    "disabled-excluded": "{{count}} 个 Fork 存在分叉、风险或已归档，需手动处理",
+    "disabled-unchecked_one": "请先刷新以检查 {{count}} 个未检测的 Fork",
+    "disabled-unchecked_other": "请先刷新以检查 {{count}} 个未检测的 Fork",
+    "disabled-excluded_one": "{{count}} 个 Fork 存在分叉、风险或已归档，需手动处理",
+    "disabled-excluded_other": "{{count}} 个 Fork 存在分叉、风险或已归档，需手动处理",
     "disabled-up-to-date": "所有已检查的 Fork 均已是最新状态"
   },
   "forkTimeline": {

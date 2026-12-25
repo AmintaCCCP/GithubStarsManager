@@ -31,8 +31,10 @@
     "last-checked": "Checked {{time}}"
   },
   "forkBatchSync": {
-    "disabled-unchecked": "Refresh to check {{count}} unchecked forks before batch syncing",
-    "disabled-excluded": "{{count}} forks require manual review (diverged, risky, or archived)",
+    "disabled-unchecked_one": "Refresh to check {{count}} unchecked fork before batch syncing",
+    "disabled-unchecked_other": "Refresh to check {{count}} unchecked forks before batch syncing",
+    "disabled-excluded_one": "{{count}} fork requires manual review (diverged, risky, or archived)",
+    "disabled-excluded_other": "{{count}} forks require manual review (diverged, risky, or archived)",
     "disabled-up-to-date": "All checked forks are up to date"
   },
   "forkTimeline": {

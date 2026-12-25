@@ -31,8 +31,10 @@
     "last-checked": "Vérifié {{time}}"
   },
   "forkBatchSync": {
-    "disabled-unchecked": "Actualisez pour vérifier {{count}} forks non vérifiés avant la synchronisation par lot",
-    "disabled-excluded": "{{count}} forks nécessitent une vérification manuelle (divergents, à risque ou archivés)",
+    "disabled-unchecked_one": "Actualisez pour vérifier {{count}} fork non vérifié avant la synchronisation par lot",
+    "disabled-unchecked_other": "Actualisez pour vérifier {{count}} forks non vérifiés avant la synchronisation par lot",
+    "disabled-excluded_one": "{{count}} fork nécessite une vérification manuelle (divergent, à risque ou archivé)",
+    "disabled-excluded_other": "{{count}} forks nécessitent une vérification manuelle (divergents, à risque ou archivés)",
     "disabled-up-to-date": "Tous les forks vérifiés sont à jour"
   },
   "forkTimeline": {

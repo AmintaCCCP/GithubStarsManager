@@ -31,8 +31,10 @@
     "last-checked": "확인됨 {{time}}"
   },
   "forkBatchSync": {
-    "disabled-unchecked": "일괄 동기화 전에 새로고침하여 확인되지 않은 {{count}}개의 Fork를 검사하세요",
-    "disabled-excluded": "{{count}}개의 Fork는 분기, 위험 또는 보관 상태로 인해 수동 검토가 필요합니다",
+    "disabled-unchecked_one": "일괄 동기화 전에 새로고침하여 확인되지 않은 {{count}}개의 Fork를 검사하세요",
+    "disabled-unchecked_other": "일괄 동기화 전에 새로고침하여 확인되지 않은 {{count}}개의 Fork를 검사하세요",
+    "disabled-excluded_one": "{{count}}개의 Fork는 분기, 위험 또는 보관 상태로 인해 수동 검토가 필요합니다",
+    "disabled-excluded_other": "{{count}}개의 Fork는 분기, 위험 또는 보관 상태로 인해 수동 검토가 필요합니다",
     "disabled-up-to-date": "확인된 모든 Fork가 최신 상태입니다"
   },
   "forkTimeline": {

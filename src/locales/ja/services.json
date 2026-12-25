@@ -31,8 +31,10 @@
     "last-checked": "確認: {{time}}"
   },
   "forkBatchSync": {
-    "disabled-unchecked": "一括同期の前に更新して未確認の {{count}} 件の Fork をチェックしてください",
-    "disabled-excluded": "{{count}} 件の Fork は分岐・リスク・アーカイブのため手動確認が必要です",
+    "disabled-unchecked_one": "一括同期の前に更新して未確認の {{count}} 件の Fork をチェックしてください",
+    "disabled-unchecked_other": "一括同期の前に更新して未確認の {{count}} 件の Fork をチェックしてください",
+    "disabled-excluded_one": "{{count}} 件の Fork は分岐・リスク・アーカイブのため手動確認が必要です",
+    "disabled-excluded_other": "{{count}} 件の Fork は分岐・リスク・アーカイブのため手動確認が必要です",
     "disabled-up-to-date": "確認済みのすべての Fork は最新です"
   },
   "forkTimeline": {
