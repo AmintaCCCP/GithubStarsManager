@@ -330,7 +330,6 @@ interface OverflowActionRowProps {
   testId: string;
   className: string;
   visibleActionCount: number;
-  primaryActionCount: number;
   actionPreferences: RepositoryCardActionPreference[];
   selectionMode: boolean;
   onAskRepository?: (repository: Repository) => void;
@@ -350,7 +349,6 @@ interface OverflowActionRowProps {
   vectorSearchAvailable?: boolean;
   isFindingSimilar?: boolean;
   onFindSimilar?: () => void;
-  persistFindSimilarInMenu?: boolean;
   pluginActions: RegisteredPluginAction[];
   pluginActionRunsRef: React.RefObject<Map<string, PluginActionRun>>;
   runningPluginActionIds: Set<string>;
@@ -377,7 +375,6 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   testId,
   className,
   visibleActionCount,
-  primaryActionCount,
   actionPreferences,
   selectionMode,
   onAskRepository,
@@ -397,7 +394,6 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   vectorSearchAvailable = false,
   isFindingSimilar = false,
   onFindSimilar,
-  persistFindSimilarInMenu = false,
   pluginActions,
   pluginActionRunsRef,
   runningPluginActionIds,
@@ -484,19 +480,20 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     }
   };
 
-  const availableActions = actionPreferences.filter((item) => item.id !== 'ask' || onAskRepository);
+  const availableActions = actionPreferences.filter(
+    (item) =>
+      (item.id !== 'ask' || Boolean(onAskRepository)) &&
+      (item.id !== 'findSimilar' || Boolean(vectorSearchAvailable && onFindSimilar)),
+  );
   const inlineCandidates = availableActions.filter((item) => item.visible);
   const inlineActionIds = inlineCandidates.slice(0, visibleActionCount).map((item) => item.id);
   const inlineActionSet = new Set(inlineActionIds);
   const overflowActionIds = availableActions
     .filter((item) => !inlineActionSet.has(item.id))
     .map((item) => item.id);
-  const showFindSimilarInMenu = Boolean(
-    vectorSearchAvailable &&
-    onFindSimilar &&
-    (persistFindSimilarInMenu || visibleActionCount < primaryActionCount),
-  );
-  const hasActionsAboveUnstar = overflowActionIds.length > 0 || showFindSimilarInMenu;
+  const hasActionsAboveUnstar = overflowActionIds.length > 0;
+  const showMoreButtonFindingSpinner =
+    isFindingSimilar && overflowActionIds.includes('findSimilar');
   const menuOpenProps = onActionsMenuOpenChange
     ? { open: isActionsMenuOpen, onOpenChange: onActionsMenuOpenChange }
     : {};
@@ -743,6 +740,40 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         </TooltipContent>
       </Tooltip>
     ),
+    findSimilar: (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">
+            <SelectionAwareButton
+              onClick={() => void onFindSimilar?.()}
+              disabled={isFindingSimilar}
+              aria-busy={isFindingSimilar || undefined}
+              selectionMode={selectionMode}
+              className={mutedIconButtonClass}
+              aria-label={
+                isFindingSimilar
+                  ? t('repositoryCard.finding-similar-repositories')
+                  : t('repositoryCard.find-similar-repositories')
+              }
+            >
+              {isFindingSimilar ? (
+                <LoaderCircle
+                  className="size-3.5 animate-spin text-accent-text"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Search className="size-3.5" aria-hidden="true" />
+              )}
+            </SelectionAwareButton>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          {isFindingSimilar
+            ? t('repositoryCard.finding-similar-repositories')
+            : t('repositoryCard.find-similar-repositories')}
+        </TooltipContent>
+      </Tooltip>
+    ),
   };
   const menuActionNodes: Record<BuiltinRepositoryCardActionId, React.ReactNode> = {
     analyze: aiConfigStatus.isConfigured ? (
@@ -815,6 +846,18 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         {isLinkCopied
           ? t('repositoryCard.repository-link-copied')
           : t('repositoryCard.copy-repository-link')}
+      </DropdownMenuItem>
+    ),
+    findSimilar: (
+      <DropdownMenuItem disabled={isFindingSimilar} onSelect={() => void onFindSimilar?.()}>
+        {isFindingSimilar ? (
+          <LoaderCircle className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+        ) : (
+          <Search className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+        )}
+        {isFindingSimilar
+          ? t('repositoryCard.finding-similar-repositories')
+          : t('repositoryCard.find-similar-repositories')}
       </DropdownMenuItem>
     ),
   };
@@ -904,12 +947,12 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
                   variant="ghost"
                   size="icon"
                   disabled={selectionMode}
-                  aria-busy={isFindingSimilar || undefined}
+                  aria-busy={showMoreButtonFindingSpinner || undefined}
                   className={`size-control shrink-0 rounded-sm ${mutedIconButtonClass}`}
                   aria-label={t('repositoryCard.more-repository-actions')}
                   onClick={(event) => event.stopPropagation()}
                 >
-                  {isFindingSimilar ? (
+                  {showMoreButtonFindingSpinner ? (
                     <LoaderCircle
                       className="size-3.5 animate-spin text-accent-text"
                       aria-hidden="true"
@@ -936,18 +979,6 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
           {overflowActionIds.map((id) => (
             <React.Fragment key={id}>{renderMenuActionNode(id)}</React.Fragment>
           ))}
-          {showFindSimilarInMenu ? (
-            <DropdownMenuItem disabled={isFindingSimilar} onSelect={() => onFindSimilar?.()}>
-              {isFindingSimilar ? (
-                <LoaderCircle className="mr-2 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Search className="mr-2 h-3.5 w-3.5" />
-              )}
-              {isFindingSimilar
-                ? t('repositoryCard.finding-similar-repositories')
-                : t('repositoryCard.find-similar-repositories')}
-            </DropdownMenuItem>
-          ) : null}
           {hasActionsAboveUnstar ? <DropdownMenuSeparator /> : null}
           {isArchived ? (
             <Tooltip>
@@ -1072,7 +1103,9 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   const editModalOutsideDismissedAtRef = useRef<number | null>(null);
   const overflowActionRowRef = useRef<HTMLDivElement>(null);
   const availableActionPreferences = actionPreferences.filter(
-    (item) => item.id !== 'ask' || onAskRepository,
+    (item) =>
+      (item.id !== 'ask' || Boolean(onAskRepository)) &&
+      (item.id !== 'findSimilar' || Boolean(vectorSearchAvailable && handleFindSimilar)),
   );
   const primaryOverflowActionCount = availableActionPreferences.filter(
     (item) => item.visible,
@@ -1554,7 +1587,6 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   > = {
     actionRowRef: overflowActionRowRef,
     visibleActionCount: visibleOverflowActionCount,
-    primaryActionCount: primaryOverflowActionCount,
     actionPreferences,
     selectionMode,
     onAskRepository,
@@ -1574,7 +1606,6 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     vectorSearchAvailable,
     isFindingSimilar,
     onFindSimilar: handleFindSimilar,
-    persistFindSimilarInMenu: true,
     pluginActions: pluginActions.actions,
     pluginActionRunsRef,
     runningPluginActionIds,

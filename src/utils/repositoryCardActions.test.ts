@@ -28,6 +28,29 @@ describe('normalizeRepositoryCardActions', () => {
       'github',
     ]);
   });
+
+  it('auto-backfills copyLink and findSimilar with visible: false for legacy user configs', () => {
+    const legacyConfig = [
+      { id: 'edit', visible: true },
+      { id: 'github', visible: false },
+      { id: 'analyze', visible: true },
+      { id: 'ask', visible: false },
+      { id: 'subscribe', visible: true },
+      { id: 'releases', visible: false },
+      { id: 'docs', visible: false },
+      { id: 'plugin:com.example.insights:view-insights', visible: true },
+    ];
+
+    const normalized = normalizeRepositoryCardActions(legacyConfig, [
+      { pluginId: 'com.example.insights', id: 'view-insights' },
+    ]);
+
+    expect(normalized).toEqual([
+      ...legacyConfig,
+      { id: 'copyLink', visible: false },
+      { id: 'findSimilar', visible: false },
+    ]);
+  });
 });
 
 describe('resolveRepositoryUrl', () => {

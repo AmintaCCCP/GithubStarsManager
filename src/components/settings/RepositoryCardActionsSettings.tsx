@@ -11,6 +11,7 @@ import {
   Link2,
   MessageSquareText,
   PackageOpen,
+  Search,
   type LucideIcon,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -40,6 +41,7 @@ const ACTION_LABEL_KEYS: Record<BuiltinRepositoryCardActionId, string> = {
   docs: 'repositoryCard.view-on-deepwiki',
   github: 'repositoryCard.view-on-github',
   copyLink: 'repositoryCard.copy-repository-link',
+  findSimilar: 'repositoryCard.find-similar-repositories',
 };
 
 const BUILTIN_ICONS: Record<BuiltinRepositoryCardActionId, LucideIcon> = {
@@ -51,6 +53,7 @@ const BUILTIN_ICONS: Record<BuiltinRepositoryCardActionId, LucideIcon> = {
   docs: BookOpen,
   github: ExternalLink,
   copyLink: Link2,
+  findSimilar: Search,
 };
 
 interface RepositoryCardActionsSettingsProps {

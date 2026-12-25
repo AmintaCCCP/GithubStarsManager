@@ -1636,6 +1636,29 @@ describe('useAppStore persistence contracts', () => {
       password: 'proxy-password',
     });
   });
+
+  it('backfills copyLink and findSimilar during hydration when legacy repositoryCardActions omits them', () => {
+    const legacyActions = [
+      { id: 'github', visible: true },
+      { id: 'edit', visible: true },
+      { id: 'analyze', visible: false },
+      { id: 'ask', visible: true },
+      { id: 'subscribe', visible: false },
+      { id: 'releases', visible: false },
+      { id: 'docs', visible: false },
+    ];
+
+    const normalized = normalizePersistedState(
+      buildPersistedSnapshot({ repositoryCardActions: legacyActions }),
+      useAppStore.getInitialState(),
+    );
+
+    expect(normalized.repositoryCardActions).toEqual([
+      ...legacyActions,
+      { id: 'copyLink', visible: false },
+      { id: 'findSimilar', visible: false },
+    ]);
+  });
 });
 
 describe('useAppStore batched timeline actions', () => {

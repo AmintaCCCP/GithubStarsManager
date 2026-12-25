@@ -235,7 +235,7 @@ beforeEach(() => {
   };
   storeState.repositoryCardActions = DEFAULT_REPOSITORY_CARD_ACTIONS.map((item) => ({
     ...item,
-    visible: true,
+    visible: item.id !== 'findSimilar',
   }));
   storeState.pluginCustomIcons = {};
   storeState.vectorSearchConfig.enabled = true;
@@ -1868,5 +1868,109 @@ describe('RepositoryCard accessible article landmark and native title button', (
       expect(screen.getByRole('button', { name: '已复制链接' })).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it('renders findSimilar inline when pinned in both grid and list views and shows inline loading feedback', async () => {
+    const user = userEvent.setup();
+    storeState.repositoryCardActions = [
+      { id: 'findSimilar', visible: true },
+      { id: 'copyLink', visible: true },
+      ...DEFAULT_REPOSITORY_CARD_ACTIONS.filter(
+        (item) => item.id !== 'findSimilar' && item.id !== 'copyLink',
+      ),
+    ];
+
+    for (const viewMode of ['grid', 'list'] as const) {
+      actionMocks.actions.findSimilar.mockClear();
+      actionMocks.actions.isFindingSimilar = false;
+      const { rerender, unmount } = renderRepositoryCard(viewMode);
+
+      const findSimilarBtn = screen.getByRole('button', { name: '查找同类仓库' });
+      await user.click(findSimilarBtn);
+      expect(actionMocks.actions.findSimilar).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
+
+      actionMocks.actions.isFindingSimilar = true;
+      rerender(
+        <DialogProvider>
+          <TooltipProvider>
+            <RepositoryCard
+              repository={{ ...repository, updated_at: '2026-01-03T00:00:00.000Z' }}
+              allCategories={[]}
+              viewMode={viewMode}
+            />
+          </TooltipProvider>
+        </DialogProvider>,
+      );
+
+      const loadingBtn = screen.getByRole('button', { name: '正在查找同类仓库…' });
+      expect(loadingBtn).toBeDisabled();
+      expect(loadingBtn).toHaveAttribute('aria-busy', 'true');
+      expect(screen.getByRole('button', { name: '更多仓库操作' })).not.toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      unmount();
+    }
+  });
+
+  it('respects custom order for findSimilar and copyLink in both inline row and overflow menu', async () => {
+    const user = userEvent.setup();
+    storeState.repositoryCardActions = [
+      { id: 'copyLink', visible: true },
+      { id: 'findSimilar', visible: true },
+      { id: 'github', visible: true },
+      { id: 'analyze', visible: false },
+      { id: 'ask', visible: false },
+      { id: 'subscribe', visible: false },
+      { id: 'edit', visible: false },
+      { id: 'releases', visible: false },
+      { id: 'docs', visible: false },
+    ];
+
+    renderRepositoryCard('grid');
+    const actionRow = screen.getByTestId('grid-action-row');
+    expect(
+      Array.from(actionRow.children)
+        .slice(0, 3)
+        .map(
+          (element) =>
+            element.getAttribute('aria-label') ??
+            element.querySelector('[aria-label]')?.getAttribute('aria-label'),
+        ),
+    ).toEqual(['复制仓库链接', '查找同类仓库', '在GitHub上查看']);
+
+    storeState.repositoryCardActions = [
+      { id: 'github', visible: true },
+      { id: 'findSimilar', visible: false },
+      { id: 'copyLink', visible: false },
+      { id: 'edit', visible: false },
+      { id: 'analyze', visible: false },
+      { id: 'ask', visible: false },
+      { id: 'subscribe', visible: false },
+      { id: 'releases', visible: false },
+      { id: 'docs', visible: false },
+    ];
+
+    cleanup();
+    renderRepositoryCard('list');
+    await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
+    expect(
+      screen
+        .getAllByRole('menuitem')
+        .slice(0, 3)
+        .map((item) => item.textContent?.trim()),
+    ).toEqual(['查找同类仓库', '复制仓库链接', '编辑仓库信息']);
+  });
+
+  it('hides findSimilar even when configured visible if vector search is unavailable', () => {
+    actionMocks.actions.vectorSearchAvailable = false;
+    storeState.repositoryCardActions = [
+      { id: 'findSimilar', visible: true },
+      ...DEFAULT_REPOSITORY_CARD_ACTIONS.filter((item) => item.id !== 'findSimilar'),
+    ];
+
+    renderRepositoryCard('grid');
+    expect(screen.queryByRole('button', { name: '查找同类仓库' })).not.toBeInTheDocument();
   });
 });
