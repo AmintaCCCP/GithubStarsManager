@@ -250,7 +250,8 @@
     "menu-releases": "发布",
     "menu-forks": "复刻",
     "menu-subscription": "发现",
-    "menu-settings": "设置"
+    "menu-settings": "设置",
+    "settings-unsaved-changes": "设置中有未保存的更改"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "同步分类到 GitHub list"
@@ -1693,7 +1694,8 @@
     "switch-account-failed": "切换账号失败，请重试。",
     "remove-account-failed": "移除账号失败，请重试。",
     "reload-failed": "刷新工作区失败，请重试。",
-    "remove-account-confirm-action": "移除账号"
+    "remove-account-confirm-action": "移除账号",
+    "danger-zone": "危险操作"
   },
   "appShell": {
     "loading": "加载中…",

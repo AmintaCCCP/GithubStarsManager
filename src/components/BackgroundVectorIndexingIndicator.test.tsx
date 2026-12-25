@@ -6,10 +6,12 @@ import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/
 
 const mocks = vi.hoisted(() => ({
   setCurrentView: vi.fn(),
+  setSettingsReturnView: vi.fn(),
   storeState: {
     language: 'en' as const,
     currentView: 'repositories' as string,
     setCurrentView: vi.fn(),
+    setSettingsReturnView: vi.fn(),
     vectorIndexingState: {
       isIndexing: false,
       phase: null as 'readme' | 'embedding' | 'uploading' | null,
@@ -34,6 +36,7 @@ describe('BackgroundVectorIndexingIndicator', () => {
     vectorIndexingJobController._resetForTests();
     mocks.storeState.currentView = 'repositories';
     mocks.storeState.setCurrentView = mocks.setCurrentView;
+    mocks.storeState.setSettingsReturnView = mocks.setSettingsReturnView;
     mocks.storeState.vectorIndexingState = {
       isIndexing: false,
       phase: null,
@@ -131,11 +134,29 @@ describe('BackgroundVectorIndexingIndicator', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Return to Vector Search' }));
 
     expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('vectorSearch');
+    expect(mocks.setSettingsReturnView).toHaveBeenCalledWith('repositories');
     expect(mocks.setCurrentView).toHaveBeenCalledWith('settings');
     expect(navigateListener).toHaveBeenCalledTimes(1);
     const event = navigateListener.mock.calls[0][0] as CustomEvent<{ tab: string }>;
     expect(event.detail).toEqual({ tab: 'vectorSearch' });
 
     window.removeEventListener(NAVIGATE_SETTINGS_TAB_EVENT, navigateListener);
+  });
+
+  it('does not overwrite settingsReturnView when already on settings view', () => {
+    mocks.storeState.currentView = 'settings';
+    mocks.storeState.vectorIndexingState = {
+      isIndexing: true,
+      phase: 'embedding',
+      phaseDone: 2,
+      phaseTotal: 10,
+      result: null,
+    };
+
+    render(<BackgroundVectorIndexingIndicator />);
+    fireEvent.click(screen.getByRole('button', { name: 'Return to Vector Search' }));
+
+    expect(mocks.setSettingsReturnView).not.toHaveBeenCalled();
+    expect(mocks.setCurrentView).toHaveBeenCalledWith('settings');
   });
 });

@@ -2555,4 +2555,53 @@ describe('SearchBar', () => {
       expectLabelInAccessibleName(aiButton, 'AI分析');
     });
   });
+
+  describe('single source of truth search execution', () => {
+    it('commits search query via single pipeline without duplicate setSearchResults calls on Enter or same-query re-submit', () => {
+      const repos = [
+        createRepository({ id: 1, name: 'vite', full_name: 'vitejs/vite', stargazers_count: 100 }),
+        createRepository({
+          id: 2,
+          name: 'react',
+          full_name: 'facebook/react',
+          stargazers_count: 200,
+        }),
+      ];
+      let latestResults: Repository[] = [];
+      const storeState = createStoreState({
+        repositories: repos,
+        searchFilters: { ...defaultSearchFilters },
+      });
+      const setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+        storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+      });
+      const setSearchResults = vi.fn((results: Repository[]) => {
+        latestResults = results;
+      });
+      storeState.setSearchFilters = setSearchFilters;
+      storeState.setSearchResults = setSearchResults;
+      currentState = storeState;
+      mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+        selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
+
+      const { rerender } = render(<SearchBar />);
+      setSearchResults.mockClear();
+
+      const input = screen.getByRole('combobox');
+      fireEvent.change(input, { target: { value: 'vite' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(<SearchBar />);
+
+      expect(setSearchResults).toHaveBeenCalledTimes(1);
+      expect(latestResults.map((r) => r.name)).toEqual(['vite']);
+
+      // Re-submitting the exact same query still triggers exactly one search execution
+      setSearchResults.mockClear();
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(<SearchBar />);
+
+      expect(setSearchResults).toHaveBeenCalledTimes(1);
+      expect(latestResults.map((r) => r.name)).toEqual(['vite']);
+    });
+  });
 });

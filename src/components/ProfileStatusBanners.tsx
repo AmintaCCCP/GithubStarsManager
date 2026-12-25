@@ -66,7 +66,7 @@ export const ProfileStatusBanners: React.FC = () => {
       <GitHubStatusBanner />
       {isSwitching && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-[2px]"
+          className="fixed inset-0 z-lightbox flex items-center justify-center bg-scrim backdrop-blur-[2px]"
           role="status"
         >
           <div className="flex items-center gap-3 rounded-xl bg-floating px-5 py-3.5 shadow-elev-3">

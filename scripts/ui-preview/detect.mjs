@@ -1246,7 +1246,7 @@ export function mapPathsToScenes(paths, localeKeysByPath = {}, inertPaths = new 
     let classification;
     if (
       LOCALE_FILE_PATTERN.test(path.replace(/\\/g, '/')) &&
-      Object.prototype.hasOwnProperty.call(localeKeysByPath, path)
+      Object.hasOwn(localeKeysByPath, path)
     ) {
       classification = classifyLocaleFile(path, localeKeysByPath[path]);
     } else {

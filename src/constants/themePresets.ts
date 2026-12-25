@@ -225,10 +225,7 @@ export function isThemePresetId(value: unknown): value is ThemePresetId {
  */
 export function resolveKnownThemePresetId(value: unknown): ThemePresetId | null {
   if (isThemePresetId(value)) return value;
-  if (
-    typeof value === 'string' &&
-    Object.prototype.hasOwnProperty.call(LEGACY_THEME_PRESET_ALIASES, value)
-  ) {
+  if (typeof value === 'string' && Object.hasOwn(LEGACY_THEME_PRESET_ALIASES, value)) {
     return LEGACY_THEME_PRESET_ALIASES[value];
   }
   return null;

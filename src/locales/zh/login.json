@@ -74,6 +74,8 @@
     "initial-sync-scope-stars-only": "仅星标仓库",
     "initial-sync-scope-stars-and-lists": "星标仓库与 Lists",
     "initial-sync-scope-hint": "登录后可确认同步，也可随时在设置中修改。",
-    "local-storage-short": "仅保存在当前设备本地。"
+    "local-storage-short": "仅保存在当前设备本地。",
+    "keep-local-and-sign-in": "保留本地数据并登录",
+    "cancel": "取消"
   }
 }

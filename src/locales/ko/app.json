@@ -250,7 +250,8 @@
     "menu-releases": "풀어 주다",
     "menu-forks": "레플리카",
     "menu-subscription": "발견하다",
-    "menu-settings": "설정"
+    "menu-settings": "설정",
+    "settings-unsaved-changes": "설정에 저장되지 않은 변경 사항이 있습니다"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "카테고리를 GitHub 목록에 동기화"
@@ -1693,7 +1694,8 @@
     "switch-account-failed": "계정 전환에 실패했습니다. 다시 시도하세요.",
     "remove-account-failed": "계정 제거에 실패했습니다. 다시 시도하세요.",
     "reload-failed": "작업 공간을 새로 고치지 못했습니다. 다시 시도하세요.",
-    "remove-account-confirm-action": "계정 제거"
+    "remove-account-confirm-action": "계정 제거",
+    "danger-zone": "위험 영역"
   },
   "appShell": {
     "loading": "불러오는 중…",

@@ -250,7 +250,8 @@
     "menu-releases": "libérer",
     "menu-forks": "réplique",
     "menu-subscription": "Découvrir",
-    "menu-settings": "installation"
+    "menu-settings": "installation",
+    "settings-unsaved-changes": "Modifications non enregistrées dans les paramètres"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "Synchroniser les catégories avec la liste GitHub"
@@ -1693,7 +1694,8 @@
     "switch-account-failed": "Échec du changement de compte. Veuillez réessayer.",
     "remove-account-failed": "Échec de la suppression du compte. Veuillez réessayer.",
     "reload-failed": "Échec du rechargement de l’espace de travail. Veuillez réessayer.",
-    "remove-account-confirm-action": "Supprimer le compte"
+    "remove-account-confirm-action": "Supprimer le compte",
+    "danger-zone": "Zone dangereuse"
   },
   "appShell": {
     "loading": "Chargement…",

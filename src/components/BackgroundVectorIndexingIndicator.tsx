@@ -7,7 +7,7 @@ import {
   useVectorIndexingController,
   vectorIndexingJobController,
 } from '../hooks/vectorIndexingJobController';
-import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
+import { navigateToSettingsTab } from '../utils/settingsNavigation';
 
 /**
  * Persistent background vector indexing status indicator rendered inside
@@ -16,10 +16,9 @@ import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/
  */
 export const BackgroundVectorIndexingIndicator: React.FC = () => {
   const t = useT('common');
-  const { currentView, setCurrentView, vectorIndexingState } = useAppStore(
+  const { currentView, vectorIndexingState } = useAppStore(
     useShallow((state) => ({
       currentView: state.currentView,
-      setCurrentView: state.setCurrentView,
       vectorIndexingState: state.vectorIndexingState,
     })),
   );
@@ -49,15 +48,7 @@ export const BackgroundVectorIndexingIndicator: React.FC = () => {
   };
 
   const handleReturnToVectorSearch = () => {
-    try {
-      sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, 'vectorSearch');
-    } catch {
-      // Ignore storage failures in restricted environments.
-    }
-    setCurrentView('settings');
-    window.dispatchEvent(
-      new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: 'vectorSearch' } }),
-    );
+    navigateToSettingsTab('vectorSearch');
   };
 
   return (

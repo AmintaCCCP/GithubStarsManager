@@ -232,7 +232,7 @@ const normalizeIconValue = (value: string | undefined): string => {
 // 普通对象字面量会命中 Object.prototype 上的键（如 __proto__），
 // 图标查找必须限制在自有属性，否则该值会被当作组件渲染导致崩溃
 const lookupOwnIcon = <T,>(table: Record<string, T>, key: string): T | undefined =>
-  Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+  Object.hasOwn(table, key) ? table[key] : undefined;
 
 const resolveCategoryGlyph = (
   icon: string | undefined,

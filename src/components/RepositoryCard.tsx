@@ -54,6 +54,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { isArchivedRepository } from '../utils/repositoryHealth';
+import { formatNumber, getLanguageColor } from '../utils/repositoryDisplay';
 import { useRepositoryCardActions } from '../features/repositories/hooks/useRepositoryCardActions';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import type { AIConfigStatus } from '../utils/configGuards';
@@ -98,6 +99,64 @@ const LazyRepositoryReleaseSheet = React.lazy(() =>
   Promise.all([import('./RepositoryReleaseSheet'), loadDeferredLocaleForActiveLanguage()]).then(
     ([module]) => ({ default: module.RepositoryReleaseSheet }),
   ),
+);
+
+interface AnalysisFailedPopoverProps {
+  align: 'start' | 'end';
+  triggerLabel: string;
+  triggerAriaLabel: string;
+  errorMessage: string;
+  retryLabel: string;
+  isAnalyzing: boolean;
+  onRetry: () => void;
+  triggerClassName?: string;
+}
+
+const AnalysisFailedPopover: React.FC<AnalysisFailedPopoverProps> = ({
+  align,
+  triggerLabel,
+  triggerAriaLabel,
+  errorMessage,
+  retryLabel,
+  isAnalyzing,
+  onRetry,
+  triggerClassName,
+}) => (
+  <Popover>
+    <PopoverTrigger asChild>
+      <button
+        type="button"
+        onClick={(e) => e.stopPropagation()}
+        aria-label={triggerAriaLabel}
+        className={`inline-flex h-5 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive transition-colors hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50${triggerClassName ? ` ${triggerClassName}` : ''}`}
+      >
+        <Bot className="size-3" aria-hidden="true" />
+        <span>{triggerLabel}</span>
+      </button>
+    </PopoverTrigger>
+    <PopoverContent
+      side="top"
+      align={align}
+      onClick={(e) => e.stopPropagation()}
+      className="w-72 max-w-xs p-2.5 text-label-sm text-secondary"
+    >
+      <p className="leading-relaxed whitespace-normal wrap-break-word">{errorMessage}</p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={isAnalyzing}
+        onClick={(e) => {
+          e.stopPropagation();
+          onRetry();
+        }}
+        className="mt-2 h-7 w-full gap-1.5 text-label-sm"
+      >
+        <RefreshCw className={isAnalyzing ? 'size-3 animate-spin' : 'size-3'} aria-hidden="true" />
+        <span>{retryLabel}</span>
+      </Button>
+    </PopoverContent>
+  </Popover>
 );
 
 const ReadmeModalLoadingFallback: React.FC<{
@@ -1048,45 +1107,6 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     };
   }, []);
 
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-    if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
-    return num.toString();
-  };
-
-  // 缓存语言颜色映射
-  const languageColors = useMemo(
-    () => ({
-      JavaScript: '#f1e05a',
-      TypeScript: '#3178c6',
-      Python: '#3572A5',
-      Java: '#b07219',
-      'C++': '#f34b7d',
-      C: '#555555',
-      'C#': '#239120',
-      Go: '#00ADD8',
-      Rust: '#dea584',
-      PHP: '#4F5D95',
-      Ruby: '#701516',
-      Swift: '#fa7343',
-      Kotlin: '#A97BFF',
-      Dart: '#00B4AB',
-      Shell: '#89e051',
-      HTML: '#e34c26',
-      CSS: '#1572B6',
-      Vue: '#4FC08D',
-      React: '#61DAFB',
-    }),
-    [],
-  );
-
-  const getLanguageColor = useCallback(
-    (language: string | null) => {
-      return languageColors[language as keyof typeof languageColors] || '#6b7280';
-    },
-    [languageColors],
-  );
-
   // 展示平台：优先 release 资产/仓库元数据的确定性识别，无信号时回退 ai_platforms
   const displayPlatforms = useRepositoryPlatforms(repository);
   const docsUrl = getRepositoryDocsUrl(repository, language);
@@ -1567,47 +1587,21 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
               </span>
             )}
             {displayContent.isAnalysisFailed ? (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={(e) => e.stopPropagation()}
-                    aria-label={t('repositoryCard.ai-error-details')}
-                    className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive transition-colors hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  >
-                    <Bot className="size-3" aria-hidden="true" />
-                    <span>{t('repositoryCard.analysis-failed')}</span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  side="top"
-                  align="end"
-                  onClick={(e) => e.stopPropagation()}
-                  className="w-72 max-w-xs p-2.5 text-label-sm text-secondary"
-                >
-                  <p className="leading-relaxed whitespace-normal wrap-break-word">
-                    {repository.analysis_error ||
-                      t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isAnalyzing}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleAIAnalyze();
-                    }}
-                    className="mt-2 h-7 w-full gap-1.5 text-label-sm"
-                  >
-                    <RefreshCw
-                      className={isAnalyzing ? 'size-3 animate-spin' : 'size-3'}
-                      aria-hidden="true"
-                    />
-                    <span>{t('repositoryCard.retry-analysis')}</span>
-                  </Button>
-                </PopoverContent>
-              </Popover>
+              <AnalysisFailedPopover
+                align="end"
+                triggerLabel={t('repositoryCard.analysis-failed')}
+                triggerAriaLabel={t('repositoryCard.ai-error-details')}
+                errorMessage={
+                  repository.analysis_error ||
+                  t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')
+                }
+                retryLabel={t('repositoryCard.retry-analysis')}
+                isAnalyzing={isAnalyzing}
+                onRetry={() => {
+                  void handleAIAnalyze();
+                }}
+                triggerClassName="shrink-0"
+              />
             ) : displayContent.isAnalyzed ? (
               <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
                 <Sparkles className="size-3" />
@@ -1679,7 +1673,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
             </Tooltip>
             {/* 弱气泡提示 */}
             {showDragHint && (
-              <div className="popover-styled motion-popover absolute top-full right-0 z-50 mt-1.5 whitespace-nowrap px-2.5 py-1.5 text-label-sm text-foreground">
+              <div className="popover-styled motion-popover absolute top-full right-0 z-dropdown mt-1.5 whitespace-nowrap px-2.5 py-1.5 text-label-sm text-foreground">
                 {t('repositoryCard.drag-me-to-left-sidebar')}
               </div>
             )}
@@ -1743,47 +1737,20 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                   </Tooltip>
                 )}
                 {displayContent.isAnalysisFailed ? (
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={(e) => e.stopPropagation()}
-                        aria-label={t('repositoryCard.ai-error-details')}
-                        className="inline-flex h-5 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive transition-colors hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                      >
-                        <Bot className="size-3" aria-hidden="true" />
-                        <span>{t('repositoryCard.failed')}</span>
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      side="top"
-                      align="start"
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-72 max-w-xs p-2.5 text-label-sm text-secondary"
-                    >
-                      <p className="leading-relaxed whitespace-normal wrap-break-word">
-                        {repository.analysis_error ||
-                          t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isAnalyzing}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleAIAnalyze();
-                        }}
-                        className="mt-2 h-7 w-full gap-1.5 text-label-sm"
-                      >
-                        <RefreshCw
-                          className={isAnalyzing ? 'size-3 animate-spin' : 'size-3'}
-                          aria-hidden="true"
-                        />
-                        <span>{t('repositoryCard.retry-analysis')}</span>
-                      </Button>
-                    </PopoverContent>
-                  </Popover>
+                  <AnalysisFailedPopover
+                    align="start"
+                    triggerLabel={t('repositoryCard.failed')}
+                    triggerAriaLabel={t('repositoryCard.ai-error-details')}
+                    errorMessage={
+                      repository.analysis_error ||
+                      t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')
+                    }
+                    retryLabel={t('repositoryCard.retry-analysis')}
+                    isAnalyzing={isAnalyzing}
+                    onRetry={() => {
+                      void handleAIAnalyze();
+                    }}
+                  />
                 ) : displayContent.isAnalyzed ? (
                   displayContent.analyzedAt ? (
                     <Tooltip>

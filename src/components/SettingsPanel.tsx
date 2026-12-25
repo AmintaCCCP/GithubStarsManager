@@ -69,6 +69,10 @@ import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import * as dialogHook from '../hooks/useDialog';
 import {
   SettingsDirtyContext,
+  requestLeaveSettingsIfDirty,
+  setGlobalSettingsDirtyEntry,
+  setGlobalSettingsDirtyMeta,
+  useSettingsDirtyState,
   type SettingsDirtyContextValue,
   type SettingsDirtyRegistration,
 } from './settings/SettingsDirtyContext';
@@ -81,7 +85,7 @@ import {
 const useNullDialog = () => null;
 
 function useSafeOptionalDialog() {
-  const useDialogContext = Object.prototype.hasOwnProperty.call(dialogHook, 'useOptionalDialog')
+  const useDialogContext = Object.hasOwn(dialogHook, 'useOptionalDialog')
     ? dialogHook.useOptionalDialog
     : useNullDialog;
   return useDialogContext();
@@ -258,6 +262,8 @@ interface MobileSettingsNavProps {
   clearSearchLabel: string;
   pickerAriaLabel: string;
   noResultsLabel: string;
+  hasUnsavedChanges?: boolean;
+  unsavedChangesLabel?: string;
 }
 
 const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
@@ -274,6 +280,8 @@ const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
   clearSearchLabel,
   pickerAriaLabel,
   noResultsLabel,
+  hasUnsavedChanges = false,
+  unsavedChangesLabel,
 }) => {
   const hasQuery = searchQuery.trim().length > 0;
 
@@ -332,6 +340,13 @@ const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
                 <span className="truncate text-label font-semibold text-foreground">
                   {activeSectionItem.label}
                 </span>
+                {hasUnsavedChanges && (
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-warning"
+                    title={unsavedChangesLabel}
+                    aria-label={unsavedChangesLabel}
+                  />
+                )}
                 <span className="truncate text-label-sm text-tertiary">
                   {activeSectionItem.groupLabel}
                 </span>
@@ -415,6 +430,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
   const activeSearchInputRef = isMobile ? mobileSearchInputRef : desktopSearchInputRef;
   const dirtyEntryRef = useRef<SettingsDirtyRegistration | null>(null);
+  const settingsDirty = useSettingsDirtyState();
   const confirmingLeaveRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isOpenRef = useRef(isOpen);
@@ -423,6 +439,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   const registerDirtyState = useCallback((entry: SettingsDirtyRegistration | null) => {
     dirtyEntryRef.current = entry;
+    if (isOpenRef.current) {
+      setGlobalSettingsDirtyEntry(entry);
+    }
   }, []);
 
   const dirtyContextValue = useMemo<SettingsDirtyContextValue>(
@@ -441,6 +460,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     if (!isOpen) {
       sessionRef.current += 1;
       cancelPendingConfirm();
+      setGlobalSettingsDirtyEntry(null);
+    } else if (dirtyEntryRef.current) {
+      setGlobalSettingsDirtyEntry(dirtyEntryRef.current);
     }
   }, [cancelPendingConfirm, isOpen]);
 
@@ -450,6 +472,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       mountedRef.current = false;
       sessionRef.current += 1;
       cancelPendingConfirm();
+      setGlobalSettingsDirtyEntry(null);
     };
   }, [cancelPendingConfirm]);
   const backendAvailable = useBackendAvailability();
@@ -676,6 +699,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     );
   }, [activeSubTab, resolvedActiveSectionItem, t]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setGlobalSettingsDirtyMeta({
+      tabLabel: activeTabLabel,
+      sectionId: resolvedActiveSection,
+    });
+  }, [activeTabLabel, isOpen, resolvedActiveSection]);
+
   const runWithDirtyGuard = useCallback(
     (action: () => void, targetLabel?: string) => {
       const dirtyEntry = dirtyEntryRef.current;
@@ -690,52 +721,23 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       abortControllerRef.current = abortController;
       const requestSession = sessionRef.current;
 
-      let chosenAction: 'discard' | 'save' | 'cancel' = 'cancel';
-      const title = t('settingsPanel.unsaved-changes-in', { tab: activeTabLabel });
-      const message = targetLabel
-        ? t('settingsPanel.unsaved-changes-switch-message', { target: targetLabel })
-        : t('modal.unsaved-changes-message');
-
-      void dialog
-        .confirm(title, message, {
-          confirmText: t('modal.discard-changes'),
-          cancelText: t('modal.keep-editing'),
-          type: 'danger',
-          signal: abortController.signal,
-          ...(dirtyEntry.onSave
-            ? {
-                extraActionText: t('settingsPanel.save-and-leave'),
-                onExtraAction: () => {
-                  chosenAction = 'save';
-                },
-              }
-            : {}),
-        })
-        .then(async (confirmed) => {
-          if (confirmed) {
-            chosenAction = 'discard';
-          }
+      void requestLeaveSettingsIfDirty({
+        dialog,
+        t,
+        targetLabel,
+        tabLabel: activeTabLabel,
+        signal: abortController.signal,
+        entryOverride: dirtyEntry,
+        isStillValid: () =>
+          mountedRef.current && isOpenRef.current && sessionRef.current === requestSession,
+      })
+        .then((allowed) => {
+          if (!allowed) return;
           if (!mountedRef.current || !isOpenRef.current || sessionRef.current !== requestSession) {
             return;
           }
-          if (chosenAction === 'discard') {
-            dirtyEntry.onDiscard?.();
-            dirtyEntryRef.current = null;
-            action();
-            return;
-          }
-          if (chosenAction === 'save' && dirtyEntry.onSave) {
-            const saved = await dirtyEntry.onSave();
-            if (
-              saved !== false &&
-              mountedRef.current &&
-              isOpenRef.current &&
-              sessionRef.current === requestSession
-            ) {
-              dirtyEntryRef.current = null;
-              action();
-            }
-          }
+          dirtyEntryRef.current = null;
+          action();
         })
         .finally(() => {
           if (abortControllerRef.current === abortController) {
@@ -1070,6 +1072,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         {section.icon}
                       </span>
                       <span className="truncate">{section.label}</span>
+                      {isActive && settingsDirty.isDirty && (
+                        <span
+                          data-testid="settings-sidebar-dirty-dot"
+                          className="size-1.5 shrink-0 rounded-full bg-warning"
+                          title={t('header.settings-unsaved-changes')}
+                          aria-label={t('header.settings-unsaved-changes')}
+                        />
+                      )}
                     </span>
                     {section.badge != null && (
                       <span
@@ -1258,6 +1268,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     clearSearchLabel: t('settingsPanel.clear-search'),
     pickerAriaLabel: t('settingsPanel.select-section'),
     noResultsLabel: t('settingsPanel.no-search-results'),
+    hasUnsavedChanges: settingsDirty.isDirty,
+    unsavedChangesLabel: t('header.settings-unsaved-changes'),
   };
 
   if (isModal) {

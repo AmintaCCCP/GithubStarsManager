@@ -8,7 +8,7 @@ import { cn } from '../lib/utils';
 const useNullDialog = () => null;
 
 function useSafeOptionalDialog() {
-  const useDialogContext = Object.prototype.hasOwnProperty.call(dialogHook, 'useOptionalDialog')
+  const useDialogContext = Object.hasOwn(dialogHook, 'useOptionalDialog')
     ? dialogHook.useOptionalDialog
     : useNullDialog;
   return useDialogContext();

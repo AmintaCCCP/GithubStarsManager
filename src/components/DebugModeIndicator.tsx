@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useT } from '../i18n/useT';
 import { logger } from '../services/logger';
 import { useDebugActions } from '../features/settings/hooks/useDebugActions';
-import { useAppStore } from '../store/useAppStore';
+import { navigateToSettingsTab } from '../utils/settingsNavigation';
 import { Button } from './ui/button';
 
 /**
@@ -18,7 +18,6 @@ export const DebugModeIndicator: React.FC = () => {
   const [backendDebug, setBackendDebug] = useState(
     () => sessionStorage.getItem('gsm:backend-debug') === 'true',
   );
-  const setCurrentView = useAppStore((s) => s.setCurrentView);
   const { disableBackendDebug } = useDebugActions();
 
   // Sync with sessionStorage changes (e.g. from DiagnosticLogsPanel)
@@ -48,16 +47,9 @@ export const DebugModeIndicator: React.FC = () => {
     sessionStorage.setItem('gsm:backend-debug', 'false');
     setBackendDebug(false);
 
-    // Navigate to settings → logs tab
-    // Store in sessionStorage BEFORE switching view so the new SettingsPanel
-    // instance can pick it up after remount (event may fire before listener is ready)
-    sessionStorage.setItem('gsm:pending-settings-tab', 'logs');
-    setCurrentView('settings');
-    // Also dispatch event as a backup for same-instance navigation
-    window.dispatchEvent(
-      new CustomEvent('gsm:navigate-to-settings-tab', { detail: { tab: 'logs' } }),
-    );
-  }, [setCurrentView, disableBackendDebug]);
+    // Navigate to settings → logs tab while preserving settingsReturnView
+    navigateToSettingsTab('logs');
+  }, [disableBackendDebug]);
 
   if (!frontendDebug && !backendDebug) return null;
 

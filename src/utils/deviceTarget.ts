@@ -122,6 +122,19 @@ export function detectDevicePlatformSync(): InstallablePlatform | null {
   return fromUserAgent;
 }
 
+/**
+ * 读取用于诊断/展示的平台标签字符串：优先使用现代 `navigator.userAgentData.platform`，
+ * 缺失时回退至 `navigator.platform`，最后回退至归一化平台名或空字符串。
+ */
+export function getPlatformDisplayLabel(): string {
+  if (typeof navigator === 'undefined') return '';
+  const uaDataPlatform = readUserAgentData()?.platform?.trim();
+  if (uaDataPlatform) return uaDataPlatform;
+  const legacyPlatform = navigator.platform?.trim();
+  if (legacyPlatform) return legacyPlatform;
+  return detectDevicePlatformSync() ?? '';
+}
+
 /** 把 high-entropy 的 `architecture` + `bitness` 组合归一化为目标架构。 */
 function normalizeArchitecture(
   architecture: string | undefined,
