@@ -212,10 +212,22 @@ describe('Header', () => {
 
     expect(screen.queryByTestId('add-account-modal')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
     const addAccountItem = await screen.findByRole('menuitem', { name: 'Add Account' });
     await user.click(addAccountItem);
 
     expect(await screen.findByTestId('add-account-modal')).toBeInTheDocument();
+  });
+
+  it('renders brand labels as spans instead of h1 and uses visible-username-first account menu aria-label', () => {
+    renderHeader();
+
+    expect(screen.queryAllByRole('heading', { level: 1 })).toHaveLength(0);
+    const accountBtn = screen.getByRole('button', { name: 'Octocat, Account menu' });
+    expect(accountBtn).toBeInTheDocument();
+    const avatarImg = accountBtn.querySelector('img');
+    if (avatarImg) {
+      expect(avatarImg).toHaveAttribute('alt', '');
+    }
   });
 });

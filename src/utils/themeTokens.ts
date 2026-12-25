@@ -653,6 +653,7 @@ export const themeTokenStyle = (
   tokens: ThemeTokens,
   surfaceTriplet = '0 0% 100%',
   cardSurfaceTriplet?: string,
+  destructiveTriplet?: string,
 ): TokenStyle => {
   const normalized = normalizeThemeTokens(tokens);
   const variables: Record<string, string | null> = {};
@@ -669,6 +670,23 @@ export const themeTokenStyle = (
   variables['--background'] = backgroundTriplet;
   variables['--card'] = surfaceTripletCustom;
   variables['--popover'] = surfaceTripletCustom;
+
+  const hasCustomSurface = Boolean(backgroundTriplet || surfaceTripletCustom);
+  const effectiveSurfaceRgbForDestructive = parseHslTriplet(effectiveCardSurface);
+  const isDarkSurfaceForDestructive = effectiveSurfaceRgbForDestructive
+    ? relativeLuminance(effectiveSurfaceRgbForDestructive) < 0.2
+    : false;
+  const baseDestructiveTriplet =
+    destructiveTriplet || (isDarkSurfaceForDestructive ? '0 63% 44%' : '0 72% 51%');
+  const destructiveHex = hasCustomSurface ? hslTripletToHex(baseDestructiveTriplet) : null;
+  variables['--destructive-text-hsl'] = destructiveHex
+    ? pickAccentEmphasisForSurfaces(
+        destructiveHex,
+        effectiveCardSurface,
+        effectiveBackgroundSurface,
+        4.5,
+      )
+    : null;
 
   const triplet = normalized.accentColor ? hexToHslTriplet(normalized.accentColor) : null;
   const emphasis = normalized.accentColor
@@ -761,13 +779,18 @@ export const applyThemeTokens = (tokens: ThemeTokens, root?: HTMLElement): void 
     ? computedStyles.getPropertyValue('--background').trim()
     : '';
   const computedCard = computedStyles ? computedStyles.getPropertyValue('--card').trim() : '';
+  const computedDestructive = computedStyles
+    ? computedStyles.getPropertyValue('--destructive').trim()
+    : '';
   const isDark = target.classList.contains('dark');
   const bgFallback = isDark ? '220 10.7% 5.5%' : '210 10% 95.3%';
   const cardFallback = isDark ? '220 10.7% 8%' : '210 33.3% 99.2%';
+  const destructiveFallback = isDark ? '0 63% 44%' : '0 72% 51%';
   const style = themeTokenStyle(
     normalized,
     computedBackground || bgFallback,
     computedCard || cardFallback,
+    computedDestructive || destructiveFallback,
   );
 
   for (const [name, value] of Object.entries(style.variables)) {

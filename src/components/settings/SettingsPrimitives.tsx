@@ -15,6 +15,7 @@ export const SettingsPageStack: React.FC<SettingsPageStackProps> = ({ children, 
 interface SettingsSectionProps {
   title?: React.ReactNode;
   titleId?: string;
+  headingLevel?: 'h2' | 'h3';
   description?: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;
@@ -28,28 +29,32 @@ interface SettingsSectionProps {
 export const SettingsSection: React.FC<SettingsSectionProps> = ({
   title,
   titleId,
+  headingLevel = 'h2',
   description,
   actions,
   children,
   className,
-}) => (
-  <section className={cn('flex flex-col gap-2', className)}>
-    {(title || actions || description) && (
-      <div className="flex flex-wrap items-end justify-between gap-2 px-0.5">
-        <div className="min-w-0">
-          {title && (
-            <h3 id={titleId} className="text-label-sm font-medium text-tertiary">
-              {title}
-            </h3>
-          )}
-          {description && <p className="mt-0.5 text-label-sm text-secondary">{description}</p>}
+}) => {
+  const HeadingTag = headingLevel;
+  return (
+    <section className={cn('flex flex-col gap-2', className)}>
+      {(title || actions || description) && (
+        <div className="flex flex-wrap items-end justify-between gap-2 px-0.5">
+          <div className="min-w-0">
+            {title && (
+              <HeadingTag id={titleId} className="text-label-sm font-medium text-tertiary">
+                {title}
+              </HeadingTag>
+            )}
+            {description && <p className="mt-0.5 text-label-sm text-secondary">{description}</p>}
+          </div>
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-      </div>
-    )}
-    {children}
-  </section>
-);
+      )}
+      {children}
+    </section>
+  );
+};
 
 interface SettingsCardProps {
   children: React.ReactNode;
@@ -161,6 +166,13 @@ interface SettingsNoticeProps {
   children: React.ReactNode;
   className?: string;
   role?: string;
+  /**
+   * Controls whether non-neutral notices expose default ARIA live-region semantics
+   * (`destructive` -> `role="alert"` / `aria-live="assertive"`;
+   * `success` / `warning` -> `role="status"` / `aria-live="polite"`).
+   * Pass `false` for static notices rendered on initial mount.
+   */
+  live?: boolean;
 }
 
 const NOTICE_TONE_CLASSES: Record<SettingsNoticeTone, string> = {
@@ -180,34 +192,55 @@ export const SettingsNotice: React.FC<SettingsNoticeProps> = ({
   children,
   className,
   role,
-}) => (
-  <div
-    role={role}
-    className={cn(
-      'flex rounded-lg px-3.5 py-2.5 text-label-sm leading-[18px]',
-      action
-        ? 'flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
-        : 'items-start gap-2.5',
-      NOTICE_TONE_CLASSES[tone],
-      className,
-    )}
-  >
-    {action ? (
-      <>
-        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+  live,
+}) => {
+  const isLive = live ?? tone !== 'neutral';
+  const defaultRole =
+    isLive && tone === 'destructive'
+      ? 'alert'
+      : isLive && (tone === 'success' || tone === 'warning')
+        ? 'status'
+        : undefined;
+  const resolvedRole = role ?? defaultRole;
+  const ariaLive: 'assertive' | 'polite' | undefined =
+    live === false
+      ? undefined
+      : resolvedRole === 'alert'
+        ? 'assertive'
+        : resolvedRole === 'status'
+          ? 'polite'
+          : undefined;
+
+  return (
+    <div
+      role={resolvedRole}
+      aria-live={ariaLive}
+      className={cn(
+        'flex rounded-lg px-3.5 py-2.5 text-label-sm leading-[18px]',
+        action
+          ? 'flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
+          : 'items-start gap-2.5',
+        NOTICE_TONE_CLASSES[tone],
+        className,
+      )}
+    >
+      {action ? (
+        <>
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            {icon && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</span>}
+            <div className="min-w-0 flex-1">{children}</div>
+          </div>
+          <div className="shrink-0 pl-6.5 sm:pl-0">{action}</div>
+        </>
+      ) : (
+        <>
           {icon && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</span>}
           <div className="min-w-0 flex-1">{children}</div>
-        </div>
-        <div className="shrink-0 pl-6.5 sm:pl-0">{action}</div>
-      </>
-    ) : (
-      <>
-        {icon && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</span>}
-        <div className="min-w-0 flex-1">{children}</div>
-      </>
-    )}
-  </div>
-);
+        </>
+      )}
+    </div>
+  );
+};
 
 interface SettingsDisclosureProps {
   title: React.ReactNode;

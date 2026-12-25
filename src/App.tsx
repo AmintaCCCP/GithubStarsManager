@@ -9,12 +9,13 @@ import React, {
   useRef,
 } from 'react';
 import { Header } from './components/Header';
+import { SkipLinks } from './components/SkipLinks';
 import { SearchBar, RepositoriesHeaderActions } from './components/SearchBar';
 import { RepositoryList, type MobileRepositoryAnalysisActions } from './components/RepositoryList';
 import { CategorySidebar } from './components/CategorySidebar';
 import { WorkspacePageHeader } from './components/WorkspacePageHeader';
 import { useIsMobile } from './hooks/useIsMobile';
-import { KeepAliveViewActiveContext } from './hooks/useKeepAliveViewActive';
+import { KeepAliveViewActiveContext, useKeepAliveViewActive } from './hooks/useKeepAliveViewActive';
 
 import { DebugModeIndicator } from './components/DebugModeIndicator';
 
@@ -136,6 +137,7 @@ const RepositoriesView = React.memo(
     onCategorySelect: (category: string) => void;
   }) => {
     const t = useT('app');
+    const isViewActive = useKeepAliveViewActive();
     const similarView = useAppStore((state) => state.similarView);
     const exitSimilarView = useAppStore((state) => state.exitSimilarView);
     const {
@@ -392,7 +394,11 @@ const RepositoriesView = React.memo(
 
     if (isFirstRunEmptyCanvas) {
       return (
-        <div className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center px-4 py-8 sm:px-6">
+        <div
+          id={isViewActive ? 'main-content' : undefined}
+          tabIndex={-1}
+          className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center px-4 py-8 sm:px-6 focus:outline-none"
+        >
           <div className="w-full max-w-xl">
             <RepositoryList
               repositories={listRepositories}
@@ -437,7 +443,9 @@ const RepositoriesView = React.memo(
           <div className="w-px bg-border transition-[width,background-color] duration-micro ease-out-subtle group-hover:w-[2px] group-hover:bg-accent-solid/70 group-focus-visible:w-[2px] group-focus-visible:bg-accent-solid/70 group-data-[resizing=true]:w-[2px] group-data-[resizing=true]:bg-accent-solid/70" />
         </div>
         <div
-          className={`workspace-content app-workspace-content flex flex-col p-0! lg:py-2! lg:pr-2.5! lg:pl-0! ${isMobile ? 'gap-0!' : ''}`}
+          id={isViewActive ? 'main-content' : undefined}
+          tabIndex={-1}
+          className={`workspace-content app-workspace-content flex flex-col p-0! lg:py-2! lg:pr-2.5! lg:pl-0! focus:outline-none ${isMobile ? 'gap-0!' : ''}`}
         >
           {isMobile ? (
             <>
@@ -817,6 +825,7 @@ function App() {
   if (!isAuthenticated) {
     return (
       <>
+        <SkipLinks />
         <ProfileStatusBanners />
         <Suspense fallback={<AppShellSkeleton label={t('appShell.loading')} />}>
           <LazyLoginScreen />
@@ -828,10 +837,11 @@ function App() {
 
   return (
     <div className="ui-shell min-h-screen bg-navigator text-foreground transition-colors duration-200">
+      <SkipLinks />
       <ProfileStatusBanners />
       <UpdateNotificationBanner />
       <Header />
-      <main className="app-main">
+      <main tabIndex={-1} className="app-main focus:outline-none">
         {/* Lazy-mounted keep-alive shell: each top-level view mounts on first
             visit and remains mounted across tab switches. Inactive views are
             hidden via CSS display hiding, hidden, aria-hidden, and inert so

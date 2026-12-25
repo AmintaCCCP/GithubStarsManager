@@ -121,7 +121,7 @@ describe('RepositoryCard README lazy boundary', () => {
       </TooltipProvider>,
     );
 
-    const trigger = screen.getByRole('button', { name: /owner\/example-repository/i });
+    const trigger = screen.getByRole('button', { name: 'example-repository' });
     trigger.focus();
     await user.keyboard('{Enter}');
 
@@ -148,7 +148,7 @@ describe('RepositoryCard README lazy boundary', () => {
       </TooltipProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: /owner\/example-repository/i }));
+    await user.click(screen.getByRole('button', { name: 'example-repository' }));
 
     expect(
       await screen.findByRole('heading', { name: 'Application Error' }, { timeout: 10_000 }),

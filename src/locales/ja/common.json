@@ -69,5 +69,13 @@
     "phase-preparing": "索引を準備中",
     "abort": "中止",
     "return-to-vector-search": "ベクトル検索に戻る"
+  },
+  "skipLinks": {
+    "navigation-label": "ナビゲーションをスキップ",
+    "skip-to-main": "メインコンテンツへ移動",
+    "skip-to-sidebar": "サイドバーへ移動"
+  },
+  "cardActions": {
+    "mark-as-read": "既読にする"
   }
 }

@@ -1,7 +1,7 @@
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useId, useMemo } from 'react';
 import {
   X,
   Plus,
@@ -17,6 +17,7 @@ import {
 import { Modal } from './Modal';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { Listbox, ListboxOption } from './ui/listbox';
 import { AssetFilter } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -146,68 +147,73 @@ const RepoPickerPanel: React.FC<{
   selected,
   isSelected,
   onToggle,
-}) => (
-  <div
-    role="group"
-    aria-label={title}
-    className={cn(
-      'mt-3 rounded-lg p-3',
-      accent === 'primary'
-        ? 'bg-accent-tint shadow-[inset_0_0_0_1px_var(--accent-tint-strong)]'
-        : 'bg-destructive-tint shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive-solid)_28%,transparent)]',
-    )}
-  >
-    <div className="flex items-center justify-between gap-2">
-      <p
-        className={cn(
-          'text-label font-medium',
-          accent === 'primary' ? 'text-accent-text' : 'text-destructive',
-        )}
-      >
-        {title}
-      </p>
-      {selected.length > 0 && (
-        <span className="inline-flex h-5 items-center rounded-xs bg-accent-solid px-1.5 text-caption text-on-accent tabular-nums whitespace-nowrap">
-          {selectedCountText}
-        </span>
-      )}
-    </div>
+}) => {
+  const headingId = useId();
+  const isEmpty = !hasReleaseRepos || options.length === 0;
 
-    <div className="relative mt-2.5">
-      <Search
-        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary"
-        aria-hidden="true"
-      />
-      <Input
-        type="text"
-        value={search}
-        onChange={(e) => onSearchChange(e.target.value)}
-        placeholder={searchPlaceholder}
-        aria-label={searchPlaceholder}
-        autoFocus
-        className="h-control-lg w-full pl-8 pr-3 text-label"
-      />
-    </div>
-
+  return (
     <div
-      className="mt-2 max-h-60 divide-y divide-separator overflow-y-auto rounded-md bg-paper shadow-elev-0"
-      role="listbox"
-      aria-multiselectable="true"
+      role="group"
+      aria-label={title}
+      className={cn(
+        'mt-3 rounded-lg p-3',
+        accent === 'primary'
+          ? 'bg-accent-tint shadow-[inset_0_0_0_1px_var(--accent-tint-strong)]'
+          : 'bg-destructive-tint shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive-solid)_28%,transparent)]',
+      )}
     >
-      {!hasReleaseRepos ? (
-        <p className="px-3 py-6 text-center text-label text-secondary">{noReleaseReposText}</p>
-      ) : options.length === 0 ? (
-        <p className="px-3 py-6 text-center text-label text-secondary">{emptyText}</p>
-      ) : (
-        options.map((fullName) => {
+      <div className="flex items-center justify-between gap-2">
+        <p
+          id={headingId}
+          className={cn(
+            'text-label font-medium',
+            accent === 'primary' ? 'text-accent-text' : 'text-destructive',
+          )}
+        >
+          {title}
+        </p>
+        {selected.length > 0 && (
+          <span className="inline-flex h-5 items-center rounded-xs bg-accent-solid px-1.5 text-caption text-on-accent tabular-nums whitespace-nowrap">
+            {selectedCountText}
+          </span>
+        )}
+      </div>
+
+      <div className="relative mt-2.5">
+        <Search
+          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary"
+          aria-hidden="true"
+        />
+        <Input
+          type="text"
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder}
+          autoFocus
+          className="h-control-lg w-full pl-8 pr-3 text-label"
+        />
+      </div>
+
+      <Listbox
+        aria-labelledby={headingId}
+        multiselectable
+        isEmpty={isEmpty}
+        emptyState={
+          <p className="px-3 py-6 text-center text-label text-secondary">
+            {!hasReleaseRepos ? noReleaseReposText : emptyText}
+          </p>
+        }
+        className="mt-2 max-h-60 divide-y divide-separator overflow-y-auto rounded-md bg-paper shadow-elev-0"
+      >
+        {options.map((fullName, index) => {
           const checked = isSelected(fullName);
           return (
-            <button
-              type="button"
+            <ListboxOption
               key={fullName}
-              role="option"
-              aria-selected={checked}
-              onClick={() => onToggle(fullName)}
+              index={index}
+              selected={checked}
+              onSelect={() => onToggle(fullName)}
               className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-fill-hover"
             >
               <span
@@ -229,13 +235,13 @@ const RepoPickerPanel: React.FC<{
                 </TooltipTrigger>
                 <TooltipContent side="top">{fullName}</TooltipContent>
               </Tooltip>
-            </button>
+            </ListboxOption>
           );
-        })
-      )}
+        })}
+      </Listbox>
     </div>
-  </div>
-);
+  );
+};
 
 export const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, filter, onSave }) => {
   const t = useT('app');

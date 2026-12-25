@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
 import { BatchStarImportDialog } from './BatchStarImportDialog';
 import { DialogProvider } from '../hooks/useDialog';
 
@@ -114,7 +115,12 @@ describe('BatchStarImportDialog', () => {
   it('opens README without changing selection and restores the batch dialog', async () => {
     const user = userEvent.setup();
     render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: 'batchStar.view-readme owner/repo' }));
+    const previewButton = screen.getByRole('button', {
+      name: 'owner/repo, batchStar.view-readme owner/repo',
+    });
+    expectLabelInAccessibleName(previewButton, 'owner/repo');
+    expect(previewButton).toHaveAttribute('aria-describedby', 'batch-star-row-meta-0');
+    await user.click(previewButton);
     expect(await screen.findByRole('dialog', { name: 'README' })).toBeVisible();
     expect(mocks.toggleRow).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Close README' }));
@@ -142,7 +148,9 @@ describe('BatchStarImportDialog', () => {
       }),
     ];
     render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: 'batchStar.view-readme broken/repo' }));
+    await user.click(
+      screen.getByRole('button', { name: 'broken/repo, batchStar.view-readme broken/repo' }),
+    );
     expect(await screen.findByRole('alert')).toHaveTextContent('batchStar.readme-load-error');
     await user.click(screen.getByRole('button', { name: 'batchStar.close' }));
     expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toBeVisible();

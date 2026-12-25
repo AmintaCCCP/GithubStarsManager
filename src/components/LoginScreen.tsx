@@ -445,7 +445,7 @@ export const LoginScreen: React.FC = () => {
     <div className="relative flex min-h-screen bg-navigator p-4 text-foreground transition-colors duration-base sm:p-6">
       <div aria-hidden className="titlebar-drag-region hd-drag fixed inset-x-0 top-0 h-10" />
 
-      <div className="titlebar-no-drag hd-btns fixed right-4 top-3.5 z-50 flex items-center gap-1.5">
+      <header className="titlebar-no-drag hd-btns fixed right-4 top-3.5 z-50 flex items-center gap-1.5">
         <Select value={language} onValueChange={(value) => setLanguage(value as AppLanguage)}>
           <SelectTrigger
             aria-label={t('loginScreen.interface-language')}
@@ -477,10 +477,14 @@ export const LoginScreen: React.FC = () => {
           </TooltipTrigger>
           <TooltipContent>{t('loginScreen.toggle-theme')}</TooltipContent>
         </Tooltip>
-      </div>
+      </header>
 
       {/* 语言/主题切换是 fixed 定位，窄屏会压住 logo，因此顶部留出它的高度。 */}
-      <div className="relative m-auto w-full max-w-[450px] pt-10 sm:pt-0">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative m-auto w-full max-w-[450px] pt-10 sm:pt-0 focus:outline-none"
+      >
         <div className="mb-4 text-center">
           <div className="mx-auto mb-2.5 flex size-11 items-center justify-center overflow-hidden rounded-lg bg-paper shadow-elev-0">
             <img
@@ -841,7 +845,7 @@ export const LoginScreen: React.FC = () => {
             </div>
           </div>
         </Card>
-      </div>
+      </main>
 
       <ConfirmDialog
         isOpen={conflictDialogOpen}

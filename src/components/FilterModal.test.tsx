@@ -280,4 +280,68 @@ describe('FilterModal repository pickers', () => {
     expect(screen.getAllByText('owner/repo')).toHaveLength(2);
     expect(screen.getAllByText('该仓库同时存在于两组中，排除规则优先').length).toBeGreaterThan(0);
   });
+
+  it('exposes accessible listbox naming, roving tabindex keyboard navigation, and external empty state', async () => {
+    const user = userEvent.setup();
+    const secondRepo: Repository = {
+      ...repository,
+      id: 8,
+      name: 'beta',
+      full_name: 'owner/beta',
+    };
+    const thirdRepo: Repository = {
+      ...repository,
+      id: 9,
+      name: 'zeta',
+      full_name: 'owner/zeta',
+    };
+    const multiRepoState = {
+      ...storeState,
+      repositories: [repository, secondRepo, thirdRepo],
+      releaseSubscriptions: new Set<number>([repository.id, secondRepo.id, thirdRepo.id]),
+    };
+    mockUseAppStore.mockImplementation(((selector?: (s: typeof multiRepoState) => unknown) =>
+      selector ? selector(multiRepoState) : multiRepoState) as unknown as typeof useAppStore);
+
+    renderModal();
+    await user.click(screen.getByRole('tab', { name: '仓库过滤 · 0' }));
+    await user.click(screen.getByRole('button', { name: '添加始终包含的仓库' }));
+
+    const heading = screen.getByText('选择要始终包含的仓库');
+    expect(heading.id).toBeTruthy();
+
+    const listbox = screen.getByRole('listbox', { name: '选择要始终包含的仓库' });
+    expect(listbox).toHaveAttribute('aria-labelledby', heading.id);
+    expect(listbox).toHaveAttribute('aria-multiselectable', 'true');
+
+    const options = screen.getAllByRole('option');
+    expect(options).toHaveLength(3);
+    expect(options[0]).toHaveAttribute('tabindex', '0');
+    expect(options[1]).toHaveAttribute('tabindex', '-1');
+    expect(options[2]).toHaveAttribute('tabindex', '-1');
+
+    // Keyboard navigation: ArrowDown, Space, End, Enter, Home
+    options[0].focus();
+    await user.keyboard('{ArrowDown}');
+    expect(options[1]).toHaveFocus();
+    expect(options[1]).toHaveAttribute('tabindex', '0');
+    expect(options[0]).toHaveAttribute('tabindex', '-1');
+
+    await user.keyboard(' ');
+    expect(options[1]).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{End}');
+    expect(options[2]).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(options[2]).toHaveAttribute('aria-selected', 'true');
+    expect(options[1]).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{Home}');
+    expect(options[0]).toHaveFocus();
+
+    // Filtering to no matches renders empty state outside role="listbox"
+    await user.type(screen.getByPlaceholderText('搜索仓库名'), 'non-existent-repo');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByText('没有匹配的仓库')).toBeInTheDocument();
+  });
 });

@@ -69,5 +69,13 @@
     "phase-preparing": "正在準備索引",
     "abort": "中止",
     "return-to-vector-search": "返回向量搜尋"
+  },
+  "skipLinks": {
+    "navigation-label": "快速跳轉",
+    "skip-to-main": "跳至主要內容",
+    "skip-to-sidebar": "跳至側邊欄"
+  },
+  "cardActions": {
+    "mark-as-read": "標記為已讀"
   }
 }

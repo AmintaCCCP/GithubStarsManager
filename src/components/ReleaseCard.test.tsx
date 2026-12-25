@@ -164,7 +164,7 @@ describe('ReleaseCard asset updated indicator', () => {
       repository: { id: 99, full_name: 'owner/repo', name: 'repo' },
     });
 
-    const { container } = renderCard({
+    renderCard({
       release,
       isAssetsExpanded: false,
       isReleaseNotesExpanded: true,
@@ -176,10 +176,10 @@ describe('ReleaseCard asset updated indicator', () => {
       onMarkAsRead,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: '显示下载资产' }));
+    fireEvent.click(screen.getByRole('button', { name: '资产 (显示下载资产)' }));
     expect(onToggleAssets).toHaveBeenCalledWith(42);
 
-    fireEvent.click(screen.getByRole('button', { name: '隐藏更新日志' }));
+    fireEvent.click(screen.getByRole('button', { name: '日志 (隐藏更新日志)' }));
     expect(onToggleReleaseNotes).toHaveBeenCalledWith(42);
 
     fireEvent.click(screen.getByRole('button', { name: '查看完整' }));
@@ -191,7 +191,7 @@ describe('ReleaseCard asset updated indicator', () => {
     fireEvent.click(screen.getByRole('link', { name: '在GitHub上查看' }));
     expect(onMarkAsRead).toHaveBeenCalledWith(42);
 
-    fireEvent.click(container.querySelector('.release-card') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'repo, 标记为已读' }));
     expect(onMarkAsRead).toHaveBeenCalledTimes(2);
     expect(onMarkAsRead).toHaveBeenLastCalledWith(42);
   });
@@ -275,9 +275,11 @@ describe('ReleaseCard asset updated indicator', () => {
       language: 'en',
       release: makeRelease(1, { body: 'release notes', updated_asset_ids: [101] }),
     });
-    expect(screen.getByRole('button', { name: 'Hide Assets' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show Changelog' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'AI Summary of this update' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Assets (Hide Assets)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Notes (Show Changelog)' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Summary (AI Summary of this update)' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Unsubscribe from releases' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View on GitHub' })).toBeInTheDocument();
   });
@@ -293,8 +295,8 @@ describe('ReleaseCard asset updated indicator', () => {
       truncatedBody: 'release notes body',
     });
 
-    const zhAssetsBtn = screen.getByRole('button', { name: '隐藏下载资产' });
-    const zhNotesBtn = screen.getByRole('button', { name: '隐藏更新日志' });
+    const zhAssetsBtn = screen.getByRole('button', { name: '资产 (隐藏下载资产)' });
+    const zhNotesBtn = screen.getByRole('button', { name: '日志 (隐藏更新日志)' });
     expect(zhAssetsBtn).toHaveAttribute('aria-expanded', 'true');
     expect(zhNotesBtn).toHaveAttribute('aria-expanded', 'true');
     expect(zhAssetsBtn).toHaveTextContent('资产');
@@ -312,8 +314,8 @@ describe('ReleaseCard asset updated indicator', () => {
       truncatedBody: 'release notes body',
     });
 
-    const enAssetsBtn = screen.getByRole('button', { name: 'Hide Assets' });
-    const enNotesBtn = screen.getByRole('button', { name: 'Hide Changelog' });
+    const enAssetsBtn = screen.getByRole('button', { name: 'Assets (Hide Assets)' });
+    const enNotesBtn = screen.getByRole('button', { name: 'Notes (Hide Changelog)' });
     expect(enAssetsBtn).toHaveAttribute('aria-expanded', 'true');
     expect(enNotesBtn).toHaveAttribute('aria-expanded', 'true');
     expect(enAssetsBtn).toHaveTextContent('Assets');
@@ -606,7 +608,7 @@ describe('ReleaseCard asset updated indicator', () => {
       // 挂载时不得预填充或自动展开 AI 总结面板
       expect(screen.queryByText('AI 总结')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'AI 总结本次更新' }));
+      fireEvent.click(screen.getByRole('button', { name: '总结 (AI 总结本次更新)' }));
 
       const cachedBadge = await screen.findByText('已缓存');
       expect(cachedBadge).toHaveAttribute('title', expect.stringMatching(/^缓存于 /));
@@ -624,6 +626,25 @@ describe('ReleaseCard asset updated indicator', () => {
         await releaseSummaryCacheStorage.clearAll();
       });
       await waitFor(() => expect(screen.queryByText('AI 总结')).not.toBeInTheDocument());
+    });
+  });
+
+  describe('ReleaseCard CardPrimaryTrigger and heading hierarchy', () => {
+    it('renders h2 by default and h3 when headingLevel="h3", and only renders mark-as-read button when unread', () => {
+      const onMarkAsRead = vi.fn();
+      const { rerender } = renderCard({ isUnread: true, onMarkAsRead });
+
+      const heading = screen.getByRole('heading', { level: 2 });
+      expect(heading).toHaveTextContent('repo');
+      const markReadBtn = screen.getByRole('button', { name: 'repo, 标记为已读' });
+      expect(heading).toContainElement(markReadBtn);
+
+      fireEvent.click(markReadBtn);
+      expect(onMarkAsRead).toHaveBeenCalledWith(1);
+
+      rerender(<ReleaseCard {...buildCardProps({ isUnread: false, headingLevel: 'h3' })} />);
+      expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('repo');
+      expect(screen.queryByRole('button', { name: 'repo, 标记为已读' })).not.toBeInTheDocument();
     });
   });
 });

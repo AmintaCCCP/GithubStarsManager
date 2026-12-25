@@ -69,5 +69,13 @@
     "phase-preparing": "Подготовка индекса",
     "abort": "Прервать",
     "return-to-vector-search": "Вернуться к векторному поиску"
+  },
+  "skipLinks": {
+    "navigation-label": "Быстрый переход",
+    "skip-to-main": "Перейти к основному содержимому",
+    "skip-to-sidebar": "Перейти к боковой панели"
+  },
+  "cardActions": {
+    "mark-as-read": "Отметить как прочитанное"
   }
 }

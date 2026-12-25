@@ -209,7 +209,7 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="linear-header titlebar-drag-region hd-drag sticky top-0 z-(--app-z-header) h-[44px]! min-h-[44px]! border-b border-subtle bg-navigator">
+    <header className="linear-header titlebar-drag-region hd-drag sticky top-0 z-(--app-z-header) border-b border-subtle bg-navigator">
       <div className="h-full w-full px-3 sm:px-4">
         <div
           className={`flex h-full items-center justify-between gap-3 ${
@@ -266,14 +266,14 @@ export const Header: React.FC = () => {
               />
             </div>
             <div className="min-w-0 hidden sm:block">
-              <h1 className="truncate text-label font-semibold tracking-[-0.011em] text-foreground">
-                GitHub Stars Manager
-              </h1>
+              <span className="block truncate text-label font-semibold tracking-[-0.011em] text-foreground">
+                GitHub Stars Manager {/* i18n-allow-literal */}
+              </span>
             </div>
             <div className="min-w-0 sm:hidden">
-              <h1 className="truncate text-label font-semibold tracking-[-0.011em] text-foreground">
-                GitHub Stars
-              </h1>
+              <span className="block truncate text-label font-semibold tracking-[-0.011em] text-foreground">
+                GitHub Stars {/* i18n-allow-literal */}
+              </span>
             </div>
           </div>
 
@@ -299,7 +299,7 @@ export const Header: React.FC = () => {
                   }}
                   aria-pressed={isActive}
                   aria-label={label}
-                  className={`motion-press inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-label font-medium select-none outline-none transition-colors duration-micro ease-out-subtle focus-visible:ring-2 focus-visible:ring-ring/50 ${
+                  className={`motion-press inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-label font-medium select-none outline-none transition-colors duration-micro ease-out-subtle focus-visible:ring-2 focus-visible:ring-ring ${
                     isActive
                       ? 'bg-fill-selected text-foreground'
                       : 'text-secondary hover:bg-fill-hover hover:text-foreground'
@@ -350,12 +350,12 @@ export const Header: React.FC = () => {
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="motion-press inline-flex h-control min-w-0 items-center gap-1.5 rounded-md pl-1 pr-1.5 text-label font-medium text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-fill-hover data-[state=open]:text-foreground"
-                    aria-label={t('accountSwitcher.account-menu')}
+                    className="motion-press inline-flex h-control min-w-0 items-center gap-1.5 rounded-md pl-1 pr-1.5 text-label font-medium text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill-hover data-[state=open]:text-foreground"
+                    aria-label={`${user.name || user.login}, ${t('accountSwitcher.account-menu')}`}
                   >
                     <Avatar
                       src={user.avatar_url}
-                      alt={user.name || user.login}
+                      alt=""
                       fallbackName={user.name || user.login}
                       className="size-5 rounded-sm shadow-elev-0"
                     />

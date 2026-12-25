@@ -38,11 +38,13 @@ import { TimelineCardSkeletonList } from './ui/skeleton';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 
 type ForkSyncFilter = 'all' | ForkSidebarBucket;
 
 export const ForkTimeline: React.FC = () => {
   const t = useT('releases');
+  const isViewActive = useKeepAliveViewActive();
   const {
     readForks,
     language,
@@ -205,14 +207,16 @@ export const ForkTimeline: React.FC = () => {
 
   const forkContextSidebar = (
     <aside
+      id={isViewActive ? 'workspace-sidebar' : undefined}
+      tabIndex={-1}
       data-context-sidebar="forks"
       aria-label={t('forkTimeline.fork')}
-      className="context-sidebar w-full shrink-0 lg:w-(--app-sidebar-width) lg:self-start"
+      className="context-sidebar w-full shrink-0 focus:outline-none lg:w-(--app-sidebar-width) lg:self-start"
     >
       <div className="context-sidebar-head">
         <div>
           <p className="app-side-eyebrow">{t('forkTimeline.fork-control-label')}</p>
-          <h3 className="app-side-title">{t('forkTimeline.fork-status')}</h3>
+          <h2 className="app-side-title">{t('forkTimeline.fork-status')}</h2>
         </div>
       </div>
       <ContextSidebarBody>
@@ -350,7 +354,11 @@ export const ForkTimeline: React.FC = () => {
     <>
       <div className="route-workspace">
         {forkContextSidebar}
-        <div className="workspace-content app-workspace-content">
+        <div
+          id={isViewActive ? 'main-content' : undefined}
+          tabIndex={-1}
+          className="workspace-content app-workspace-content focus:outline-none"
+        >
           <div className="w-full">
             <WorkspacePageHeader
               eyebrow={t('forkTimeline.fork-control-label')}
@@ -542,11 +550,11 @@ export const ForkTimeline: React.FC = () => {
                 <div className="ui-empty-state app-empty-state border-0">
                   <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
                   <div className="app-empty-copy">
-                    <h3 className="app-empty-title">
+                    <h2 className="app-empty-title">
                       {hasActiveFilter
                         ? t('forkTimeline.no-matching-results')
                         : t('forkTimeline.no-forked-repositories')}
-                    </h3>
+                    </h2>
                     <p className="app-empty-description">
                       {hasActiveFilter
                         ? t('forkTimeline.no-matching-forks-found')

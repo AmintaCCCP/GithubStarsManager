@@ -1628,14 +1628,16 @@ export const ReleaseTimeline: React.FC = () => {
     </Sheet>
   ) : (
     <aside
+      id={isViewActive ? 'workspace-sidebar' : undefined}
+      tabIndex={-1}
       data-context-sidebar="releases"
       aria-label={t('releaseTimeline.release')}
-      className="context-sidebar w-full shrink-0 lg:w-(--app-sidebar-width) lg:self-start"
+      className="context-sidebar w-full shrink-0 focus:outline-none lg:w-(--app-sidebar-width) lg:self-start"
     >
       <div className="context-sidebar-head">
         <div>
           <p className="app-side-eyebrow">{t('releaseTimeline.inbox-label')}</p>
-          <h3 className="app-side-title">{t('releaseTimeline.filters')}</h3>
+          <h2 className="app-side-title">{t('releaseTimeline.filters')}</h2>
         </div>
       </div>
       {releaseSidebarBody}
@@ -1685,7 +1687,9 @@ export const ReleaseTimeline: React.FC = () => {
         <div className="route-workspace">
           {releaseContextSidebar}
           <div
-            className={`workspace-content app-workspace-content ${isMobile ? 'gap-0! p-0!' : ''}`}
+            id={isViewActive ? 'main-content' : undefined}
+            tabIndex={-1}
+            className={`workspace-content app-workspace-content focus:outline-none ${isMobile ? 'gap-0! p-0!' : ''}`}
           >
             {isMobile ? (
               mobileReleaseStickyHeader
@@ -1713,11 +1717,11 @@ export const ReleaseTimeline: React.FC = () => {
                 <div className="ui-empty-state app-empty-state border-0 bg-paper shadow-elev-0">
                   <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
                   <div className="app-empty-copy">
-                    <h3 className="app-empty-title">
+                    <h2 className="app-empty-title">
                       {subscribedRepoCount === 0
                         ? t('releaseTimeline.no-release-subscriptions')
                         : t('releaseTimeline.no-recent-releases')}
-                    </h3>
+                    </h2>
                     <p className="app-empty-description">
                       {subscribedRepoCount === 0
                         ? t('releaseTimeline.subscribe-to-repository-releases-from-the-reposi')
@@ -1766,12 +1770,10 @@ export const ReleaseTimeline: React.FC = () => {
     );
   }
 
-  const renderReleaseCard = ({
-    release,
-    displayLinks,
-    allLinks,
-    assetBadges,
-  }: (typeof filteredReleases)[number]) => {
+  const renderReleaseCard = (
+    { release, displayLinks, allLinks, assetBadges }: (typeof filteredReleases)[number],
+    headingLevel: 'h2' | 'h3' = 'h2',
+  ) => {
     const isUnread = isReleaseUnread(release.id);
     const isAssetsExpanded = expandedAssets.has(release.id);
     const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
@@ -1786,6 +1788,7 @@ export const ReleaseTimeline: React.FC = () => {
         allDownloadLinks={allLinks}
         assetBadges={assetBadges}
         currentPlatform={device.platform ?? undefined}
+        headingLevel={headingLevel}
         isUnread={isUnread}
         isAssetsExpanded={isAssetsExpanded}
         isReleaseNotesExpanded={isReleaseNotesExpanded}
@@ -1807,7 +1810,11 @@ export const ReleaseTimeline: React.FC = () => {
     <>
       <div className="route-workspace">
         {releaseContextSidebar}
-        <div className={`workspace-content app-workspace-content ${isMobile ? 'gap-0! p-0!' : ''}`}>
+        <div
+          id={isViewActive ? 'main-content' : undefined}
+          tabIndex={-1}
+          className={`workspace-content app-workspace-content focus:outline-none ${isMobile ? 'gap-0! p-0!' : ''}`}
+        >
           {isMobile && mobileReleaseStickyHeader}
           <div className={isMobile ? 'w-full px-3 pt-2.5 pb-4' : 'w-full'}>
             {/* Header */}
@@ -2047,11 +2054,11 @@ export const ReleaseTimeline: React.FC = () => {
                 <div className="ui-empty-state app-empty-state border-0">
                   <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
                   <div className="app-empty-copy">
-                    <h3 className="app-empty-title">
+                    <h2 className="app-empty-title">
                       {releaseShowMode === 'unread' && unreadCount === 0
                         ? t('releaseTimeline.no-unread-releases')
                         : t('releaseTimeline.no-matching-results')}
-                    </h3>
+                    </h2>
                     <p className="app-empty-description">
                       {releaseShowMode === 'unread' && unreadCount === 0
                         ? t('releaseTimeline.all-releases-have-been-marked-as-read')
@@ -2106,7 +2113,7 @@ export const ReleaseTimeline: React.FC = () => {
                 </div>
               ) : viewMode === 'timeline' ? (
                 // 按日期排序视图
-                paginatedReleases.map(renderReleaseCard)
+                paginatedReleases.map((item) => renderReleaseCard(item, 'h2'))
               ) : (
                 // 仓库分类视图
                 paginatedRepositoryGroups.map(
@@ -2127,69 +2134,71 @@ export const ReleaseTimeline: React.FC = () => {
                       <ReleaseArtifactActionsScope key={repository.id}>
                         <div className="ui-card overflow-hidden">
                           {/* Repository Header */}
-                          <Button
-                            variant="ghost"
-                            onClick={() => toggleReleaseExpandedRepository(repository.id)}
-                            aria-expanded={isExpanded}
-                            aria-controls={`release-group-${repository.id}`}
-                            className="h-auto! w-full flex items-center justify-between rounded-none px-3.5 py-2.5 font-normal hover:bg-fill-hover"
-                          >
-                            <span className="flex items-center gap-2.5 min-w-0">
-                              <span className="app-unread-marker-slot" aria-hidden="true">
-                                {hasUnread && <span className="app-unread-marker" />}
-                              </span>
-                              <span className="flex items-center justify-center size-7 bg-fill-hover rounded-sm shrink-0 text-secondary">
-                                <LayoutGrid className="size-3.5" />
-                              </span>
-                              <span className="text-left min-w-0">
-                                <span className="block font-semibold text-label-lg text-foreground truncate">
-                                  {repository.name}
+                          <h2 className="m-0">
+                            <Button
+                              variant="ghost"
+                              onClick={() => toggleReleaseExpandedRepository(repository.id)}
+                              aria-expanded={isExpanded}
+                              aria-controls={`release-group-${repository.id}`}
+                              className="h-auto! w-full flex items-center justify-between rounded-none px-3.5 py-2.5 font-normal hover:bg-fill-hover"
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <span className="app-unread-marker-slot" aria-hidden="true">
+                                  {hasUnread && <span className="app-unread-marker" />}
                                 </span>
-                                <span className="block text-label-sm text-tertiary font-mono truncate">
-                                  {repository.full_name}
+                                <span className="flex items-center justify-center size-7 bg-fill-hover rounded-sm shrink-0 text-secondary">
+                                  <LayoutGrid className="size-3.5" />
+                                </span>
+                                <span className="text-left min-w-0">
+                                  <span className="block font-semibold text-label-lg text-foreground truncate">
+                                    {repository.name}
+                                  </span>
+                                  <span className="block text-label-sm text-tertiary font-mono truncate">
+                                    {repository.full_name}
+                                  </span>
                                 </span>
                               </span>
-                            </span>
-                            <span className="flex items-center gap-3 min-w-0 ml-2">
-                              <span className="text-right min-w-0 tabular-nums">
-                                <span className="hidden sm:block text-label-sm text-tertiary">
-                                  {releases.length} {t('releaseTimeline.releases')}
-                                </span>
-                                {latestRelease && (
-                                  <>
-                                    <span className="block text-label-sm text-secondary truncate">
-                                      {t('releaseTimeline.latest')} {latestRelease.tag_name}
-                                    </span>
-                                    {latestEffectiveTime && (
-                                      <span className="flex items-center justify-end gap-1.5 text-label-sm text-tertiary whitespace-nowrap">
-                                        {formatDistanceToNow(new Date(latestEffectiveTime), {
-                                          addSuffix: true,
-                                          locale: getDateFnsLocale(language),
-                                        })}
-                                        {latestAssetsUpdated && (
-                                          <span className="rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text">
-                                            {t('releaseTimeline.assets-updated')}
-                                          </span>
-                                        )}
+                              <span className="flex items-center gap-3 min-w-0 ml-2">
+                                <span className="text-right min-w-0 tabular-nums">
+                                  <span className="hidden sm:block text-label-sm text-tertiary">
+                                    {releases.length} {t('releaseTimeline.releases')}
+                                  </span>
+                                  {latestRelease && (
+                                    <>
+                                      <span className="block text-label-sm text-secondary truncate">
+                                        {t('releaseTimeline.latest')} {latestRelease.tag_name}
                                       </span>
-                                    )}
-                                  </>
-                                )}
+                                      {latestEffectiveTime && (
+                                        <span className="flex items-center justify-end gap-1.5 text-label-sm text-tertiary whitespace-nowrap">
+                                          {formatDistanceToNow(new Date(latestEffectiveTime), {
+                                            addSuffix: true,
+                                            locale: getDateFnsLocale(language),
+                                          })}
+                                          {latestAssetsUpdated && (
+                                            <span className="rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text">
+                                              {t('releaseTimeline.assets-updated')}
+                                            </span>
+                                          )}
+                                        </span>
+                                      )}
+                                    </>
+                                  )}
+                                </span>
+                                <span
+                                  className={`transform transition-transform duration-fast shrink-0 ${isExpanded ? 'rotate-180' : ''}`}
+                                >
+                                  <ChevronDown className="size-4 text-tertiary" />
+                                </span>
                               </span>
-                              <span
-                                className={`transform transition-transform duration-fast shrink-0 ${isExpanded ? 'rotate-180' : ''}`}
-                              >
-                                <ChevronDown className="size-4 text-tertiary" />
-                              </span>
-                            </span>
-                          </Button>
+                            </Button>
+                          </h2>
 
                           {/* Repository Releases (Collapsible) */}
                           <div id={`release-group-${repository.id}`}>
                             {isExpanded && (
                               <div className="border-t border-subtle bg-sunken/60">
                                 <div className="p-2 space-y-2">
-                                  {releases.map(renderReleaseCard)}
+                                  {releases.map((item) => renderReleaseCard(item, 'h3'))}
                                 </div>
                               </div>
                             )}

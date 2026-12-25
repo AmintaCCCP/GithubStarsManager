@@ -992,7 +992,7 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                               setShowToc(false);
                             }
                           }}
-                          className={`motion-press block h-auto min-h-row-sidebar w-full truncate rounded-sm px-2 py-1 text-left text-label-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${tocIndentClass(item.level)} ${tocTextClass(item.level)} ${
+                          className={`motion-press block h-auto min-h-row-sidebar w-full truncate rounded-sm px-2 py-1 text-left text-label-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${tocIndentClass(item.level)} ${tocTextClass(item.level)} ${
                             activeHeadingId === item.id
                               ? 'bg-fill-selected font-medium text-foreground'
                               : 'hover:bg-fill-hover hover:text-foreground'
