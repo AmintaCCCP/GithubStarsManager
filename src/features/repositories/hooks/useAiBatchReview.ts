@@ -9,7 +9,6 @@ import { buildAiBatchCommitPlan } from '../application/aiBatchReview';
 export function useAiBatchReview() {
   const {
     repositories,
-    userId,
     aiBatchDrafts,
     aiBatchReviewOpen,
     aiBatchUndoHistory,
@@ -22,7 +21,6 @@ export function useAiBatchReview() {
   } = useAppStore(
     useShallow((state) => ({
       repositories: state.repositories ?? [],
-      userId: state.user?.id ?? null,
       aiBatchDrafts: state.aiBatchDrafts ?? [],
       aiBatchReviewOpen: state.aiBatchReviewOpen ?? false,
       aiBatchUndoHistory: state.aiBatchUndoHistory ?? [],
@@ -40,8 +38,6 @@ export function useAiBatchReview() {
   const [isApplying, setIsApplying] = useState(false);
   const isApplyingRef = useRef(false);
   const isMountedRef = useRef(true);
-  const userIdRef = useRef(userId);
-  userIdRef.current = userId;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -50,14 +46,14 @@ export function useAiBatchReview() {
     };
   }, []);
 
-  const isStale = useCallback(
-    (startUserId: number | null) => !isMountedRef.current || userIdRef.current !== startUserId,
+  const isAccountChanged = useCallback(
+    (startUserId: number | null) => (useAppStore.getState().user?.id ?? null) !== startUserId,
     [],
   );
 
   const undoLatestBatch = useCallback(async () => {
     if (isApplyingRef.current) return false;
-    const startUserId = userIdRef.current;
+    const startUserId = useAppStore.getState().user?.id ?? null;
     const restored = undoLastAiBatchReview();
     if (!restored) return false;
     let syncFailed = false;
@@ -66,7 +62,7 @@ export function useAiBatchReview() {
     } catch {
       syncFailed = true;
     }
-    if (isStale(startUserId)) return true;
+    if (isAccountChanged(startUserId)) return true;
     if (syncFailed) {
       toast(
         t('repositories:useSearchActions.sync-failed-please-check-your-network-connection'),
@@ -76,11 +72,11 @@ export function useAiBatchReview() {
       toast(t('aiBatchReview.undo-success', { count: restored.affectedCount }), 'success');
     }
     return true;
-  }, [isStale, t, toast, undoLastAiBatchReview]);
+  }, [isAccountChanged, t, toast, undoLastAiBatchReview]);
 
   const applySelectedDrafts = useCallback(async () => {
     if (isApplyingRef.current) return false;
-    const startUserId = userIdRef.current;
+    const startUserId = useAppStore.getState().user?.id ?? null;
     const plan = buildAiBatchCommitPlan(aiBatchDrafts, repositories);
     if (plan.patches.length === 0) {
       toast(t('aiBatchReview.no-selected-items'), 'warning');
@@ -90,6 +86,8 @@ export function useAiBatchReview() {
     isApplyingRef.current = true;
     setIsApplying(true);
     try {
+      // Closing the sheet inside commitAiBatchReview unmounts this hook instance
+      // while forceSyncToBackend is still pending; guard root toasts by live account id.
       commitAiBatchReview(plan.patches, plan.snapshot);
       let syncFailed = false;
       try {
@@ -97,7 +95,7 @@ export function useAiBatchReview() {
       } catch {
         syncFailed = true;
       }
-      if (isStale(startUserId)) return true;
+      if (isAccountChanged(startUserId)) return true;
       if (syncFailed) {
         toastUndo(
           t('repositories:useSearchActions.sync-failed-please-check-your-network-connection'),
@@ -132,7 +130,7 @@ export function useAiBatchReview() {
   }, [
     aiBatchDrafts,
     commitAiBatchReview,
-    isStale,
+    isAccountChanged,
     repositories,
     t,
     toast,
