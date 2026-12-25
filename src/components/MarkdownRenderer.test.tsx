@@ -661,7 +661,9 @@ describe('MarkdownRenderer', () => {
 
       render(<DialogHost />);
       const triggerImg = screen.getByAltText('System diagram');
-      await user.click(triggerImg);
+      const triggerButton = triggerImg.closest('button') as HTMLButtonElement;
+      expect(triggerButton).not.toBeNull();
+      await user.click(triggerButton);
 
       expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
 
@@ -672,8 +674,8 @@ describe('MarkdownRenderer', () => {
       });
       // Host dialog must remain open
       expect(screen.getByText('README Host')).toBeInTheDocument();
-      // Focus must return to the trigger image
-      expect(document.activeElement).toBe(triggerImg);
+      // Focus must return to the trigger button
+      expect(document.activeElement).toBe(triggerButton);
     });
 
     it('closes only the lightbox on backdrop click inside a host Dialog', async () => {
@@ -720,7 +722,9 @@ describe('MarkdownRenderer', () => {
 
       render(<SheetHost />);
       const triggerImg = screen.getByAltText('Release screenshot');
-      await user.click(triggerImg);
+      const triggerButton = triggerImg.closest('button') as HTMLButtonElement;
+      expect(triggerButton).not.toBeNull();
+      await user.click(triggerButton);
 
       expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
 
@@ -730,10 +734,10 @@ describe('MarkdownRenderer', () => {
         expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
       });
       expect(screen.getByText('Release Notes Sheet')).toBeInTheDocument();
-      expect(document.activeElement).toBe(triggerImg);
+      expect(document.activeElement).toBe(triggerButton);
 
       // Re-open and verify backdrop click closes only the lightbox
-      await user.click(triggerImg);
+      await user.click(triggerButton);
       const stage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
       await user.click(stage);
       await waitFor(() => {
@@ -781,15 +785,97 @@ describe('MarkdownRenderer', () => {
       expect(reopenedImg.style.transform).toMatch(/scale\(1\) translate\(0px(?:, 0px)?\)/);
     });
 
-    it('provides an accessible fallback dialog title when alt text is empty', () => {
+    it('provides an accessible fallback button label and dialog title when alt text is empty', () => {
       const { container } = render(
         <MarkdownRenderer content="![](https://example.com/no-alt.png)" />,
       );
       const triggerImg = container.querySelector('img') as HTMLImageElement;
-      fireEvent.click(triggerImg);
+      expect(triggerImg).not.toHaveAttribute('tabindex');
+      const triggerButton = screen.getByRole('button', { name: '图片预览' });
+      expect(triggerButton).toContainElement(triggerImg);
+      fireEvent.click(triggerButton);
 
       const dialog = screen.getByRole('dialog');
       expect(dialog).toHaveAccessibleName('图片预览');
+    });
+
+    it('renders linked images without nested <a><button>, supports keyboard activation, and exposes a focusable <a> caption', async () => {
+      const user = userEvent.setup();
+      const { container } = render(
+        <MarkdownRenderer content="[![Build status](https://example.com/chart.png)](https://example.com/docs)" />,
+      );
+
+      const triggerButton = screen.getByRole('button', { name: 'Build status' });
+      expect(triggerButton.closest('a')).toBeNull();
+
+      const img = container.querySelector('img') as HTMLImageElement;
+      Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 800 });
+      Object.defineProperty(img, 'naturalHeight', { configurable: true, value: 450 });
+      fireEvent.load(img);
+
+      // Caption link is a native focusable <a> with aria-hidden icon
+      const captionLink = screen.getByRole('link', { name: /example\.com\/docs/ });
+      expect(captionLink).toHaveAttribute('href', 'https://example.com/docs');
+      expect(captionLink).toHaveAttribute('target', '_blank');
+      expect(captionLink).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(captionLink.className).toContain('group-focus-within/img:opacity-100');
+      expect(captionLink.className).toContain('focus-visible:opacity-100');
+      expect(captionLink.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+
+      // Keyboard activation on the button opens the lightbox
+      triggerButton.focus();
+      await user.keyboard('{Enter}');
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '打开链接' })).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+      });
+      expect(document.activeElement).toBe(triggerButton);
+    });
+
+    it('supports single-pointer pan buttons, arrow-key panning when zoomed, and resets pan when zooming back to <= 100%', () => {
+      render(<MarkdownRenderer content="![Pannable diagram](https://example.com/pan.png)" />);
+      fireEvent.click(screen.getByRole('button', { name: 'Pannable diagram' }));
+
+      const content = document.querySelector('[data-slot="lightbox-content"]') as HTMLElement;
+      const stage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
+      const previewImg = stage.querySelector('img') as HTMLImageElement;
+
+      // Pan buttons are hidden at 100% and arrow keys do not pan
+      expect(screen.queryByRole('button', { name: '向左平移' })).not.toBeInTheDocument();
+      fireEvent.keyDown(content, { key: 'ArrowRight' });
+      expect(previewImg.style.transform).toMatch(/scale\(1\) translate\(0px(?:, 0px)?\)/);
+
+      // Zoom in to 150% -> directional pan buttons appear
+      fireEvent.click(screen.getByRole('button', { name: '放大' }));
+      expect(content).toHaveTextContent('150%');
+
+      const panRightBtn = screen.getByRole('button', { name: '向右平移' });
+      const panDownBtn = screen.getByRole('button', { name: '向下平移' });
+      expect(screen.getByRole('button', { name: '向左平移' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '向上平移' })).toBeInTheDocument();
+
+      // Clicking pan buttons updates transform
+      fireEvent.click(panRightBtn);
+      fireEvent.click(panDownBtn);
+      const afterButtonPan = previewImg.style.transform;
+      expect(afterButtonPan).not.toContain('translate(0px, 0px)');
+
+      // Arrow keys pan the zoomed image
+      fireEvent.keyDown(content, { key: 'ArrowLeft' });
+      fireEvent.keyDown(content, { key: 'ArrowUp' });
+      expect(previewImg.style.transform).toMatch(/scale\(1\.5\) translate\(0px(?:, 0px)?\)/);
+
+      // Pan again, then zoom out back to 100% -> zoomPos resets to 0,0 and pan buttons hide
+      fireEvent.keyDown(content, { key: 'ArrowRight' });
+      expect(previewImg.style.transform).not.toContain('translate(0px, 0px)');
+
+      fireEvent.click(screen.getByRole('button', { name: '缩小' }));
+      expect(content).toHaveTextContent('100%');
+      expect(previewImg.style.transform).toMatch(/scale\(1\) translate\(0px(?:, 0px)?\)/);
+      expect(screen.queryByRole('button', { name: '向左平移' })).not.toBeInTheDocument();
     });
 
     it('suspends the lightbox portal when KeepAliveViewActiveContext becomes false and reopens on return', () => {
@@ -835,10 +921,11 @@ describe('MarkdownRenderer', () => {
       );
 
       const triggerImg = screen.getByAltText('Focus diagram');
-      await user.click(triggerImg);
+      const triggerButton = triggerImg.closest('button') as HTMLButtonElement;
+      await user.click(triggerButton);
       expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
 
-      // Deactivating the view suspends the lightbox without stealing focus back to the hidden trigger image
+      // Deactivating the view suspends the lightbox without stealing focus back to the hidden trigger button
       rerender(
         <KeepAliveViewActiveContext value={false}>
           <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
@@ -847,9 +934,9 @@ describe('MarkdownRenderer', () => {
 
       expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
       await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(document.activeElement).not.toBe(triggerImg);
+      expect(document.activeElement).not.toBe(triggerButton);
 
-      // Returning to the view reopens the lightbox, and normal Escape close restores focus to triggerImg
+      // Returning to the view reopens the lightbox, and normal Escape close restores focus to triggerButton
       rerender(
         <KeepAliveViewActiveContext value={true}>
           <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
@@ -862,7 +949,7 @@ describe('MarkdownRenderer', () => {
       await waitFor(() => {
         expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
       });
-      expect(document.activeElement).toBe(triggerImg);
+      expect(document.activeElement).toBe(triggerButton);
     });
 
     it('resets drag state when KeepAliveViewActiveContext becomes false mid-drag', () => {

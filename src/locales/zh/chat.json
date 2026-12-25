@@ -182,5 +182,10 @@
     "unverified-heading": "## 未证实或缺失的信息",
     "unverified-note": "以下段落未能与精确来源逐条核验，请谨慎采信：",
     "evidence-insufficient-default-reason": "未能在取证预算内确认完整答案。"
+  },
+  "useTurnStatusAnnouncement": {
+    "answer-complete": "回答已完成。",
+    "answer-generation-failed": "回答生成失败。",
+    "generation-stopped": "已停止生成。"
   }
 }

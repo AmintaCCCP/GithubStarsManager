@@ -93,21 +93,21 @@ const BANNED_BARE_LOCALE_METHOD_SELECTORS = [
 // language === 'zh'); scripts/check-i18n.cjs enforces these rules on diff-added lines across src/.
 const BANNED_UI_I18N_SYNTAX_SELECTORS = [
   {
-    selector: "BinaryExpression[operator=/^[!=]==?$/][left.name='language'][right.value='zh']",
+    selector: "BinaryExpression[operator=/^[!=]==?$/][left.name=/language$/i][right.value='zh']",
     message: BANNED_BINARY_ZH_MESSAGE,
   },
   {
     selector:
-      "BinaryExpression[operator=/^[!=]==?$/][left.property.name='language'][right.value='zh']",
+      "BinaryExpression[operator=/^[!=]==?$/][left.property.name=/language$/i][right.value='zh']",
     message: BANNED_BINARY_ZH_MESSAGE,
   },
   {
-    selector: "BinaryExpression[operator=/^[!=]==?$/][left.value='zh'][right.name='language']",
+    selector: "BinaryExpression[operator=/^[!=]==?$/][left.value='zh'][right.name=/language$/i]",
     message: BANNED_BINARY_ZH_MESSAGE,
   },
   {
     selector:
-      "BinaryExpression[operator=/^[!=]==?$/][left.value='zh'][right.property.name='language']",
+      "BinaryExpression[operator=/^[!=]==?$/][left.value='zh'][right.property.name=/language$/i]",
     message: BANNED_BINARY_ZH_MESSAGE,
   },
   ...BANNED_BARE_LOCALE_METHOD_SELECTORS,
@@ -364,7 +364,7 @@ export default defineConfig([
         'error',
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
-        ...BANNED_BARE_LOCALE_METHOD_SELECTORS,
+        ...BANNED_UI_I18N_SYNTAX_SELECTORS,
         BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },

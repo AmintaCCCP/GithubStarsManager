@@ -182,5 +182,10 @@
     "unverified-heading": "## معلومات غير موثّقة أو مفقودة",
     "unverified-note": "تعذّر التحقق من الفقرات التالية مقابل مصادر دقيقة؛ تعامل معها بحذر:",
     "evidence-insufficient-default-reason": "تعذّر تأكيد إجابة كاملة ضمن ميزانية البحث."
+  },
+  "useTurnStatusAnnouncement": {
+    "answer-complete": "اكتملت الإجابة.",
+    "answer-generation-failed": "فشل إنشاء الإجابة.",
+    "generation-stopped": "تم إيقاف الإنشاء."
   }
 }

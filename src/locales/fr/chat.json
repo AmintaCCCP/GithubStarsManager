@@ -182,5 +182,10 @@
     "unverified-heading": "## Informations non vérifiées ou manquantes",
     "unverified-note": "Les paragraphes suivants ne peuvent pas être vérifiés élément par élément auprès de sources précises, veuillez donc les accepter avec prudence :",
     "evidence-insufficient-default-reason": "Impossible de confirmer les réponses complètes dans le cadre du budget médico-légal."
+  },
+  "useTurnStatusAnnouncement": {
+    "answer-complete": "Réponse terminée.",
+    "answer-generation-failed": "Échec de la génération de la réponse.",
+    "generation-stopped": "Génération arrêtée."
   }
 }

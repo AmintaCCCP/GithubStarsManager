@@ -287,7 +287,9 @@
     "release-pagination": "Release 分頁",
     "regenerate-summary": "重新總結",
     "summary-cached": "已快取",
-    "summary-cached-at": "快取於 {{time}}"
+    "summary-cached-at": "快取於 {{time}}",
+    "pagination-previous-page": "{{label}} 上一頁",
+    "pagination-next-page": "{{label}} 下一頁"
   },
   "subscriptionRepoCard": {
     "no-description": "暫無描述",

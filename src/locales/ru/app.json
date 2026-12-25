@@ -267,9 +267,15 @@
     "zoom-out": "уменьшить масштаб",
     "reset": "перезагрузить",
     "close-esc": "Закрыть (Esc)",
-    "scroll-to-zoom-drag-to-pan": "Колесико масштабирования · Перетаскивайте и перемещайте",
+    "scroll-to-zoom-drag-to-pan": "Прокрутка для масштаба · Перетаскивание или стрелки для сдвига",
     "esc-or-click-background-to-close": "Esc или нажмите на фон, чтобы закрыть",
-    "image-preview": "Предпросмотр изображения"
+    "image-preview": "Предпросмотр изображения",
+    "copy-code": "Копировать код",
+    "pan-up": "Сдвинуть вверх",
+    "pan-down": "Сдвинуть вниз",
+    "pan-left": "Сдвинуть влево",
+    "pan-right": "Сдвинуть вправо",
+    "mermaid-render-failed": "Не удалось отобразить диаграмму Mermaid"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "Не удалось загрузить страницу плагина",
@@ -1707,5 +1713,8 @@
   "passwordInput": {
     "show": "Показать",
     "hide": "Скрыть"
+  },
+  "debugModeIndicator": {
+    "disable-and-open-logs": "Нажмите, чтобы отключить режим отладки и открыть журналы"
   }
 }

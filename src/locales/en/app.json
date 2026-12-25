@@ -267,9 +267,15 @@
     "zoom-out": "Zoom out",
     "reset": "Reset",
     "close-esc": "Close (Esc)",
-    "scroll-to-zoom-drag-to-pan": "Scroll to zoom · Drag to pan",
+    "scroll-to-zoom-drag-to-pan": "Scroll to zoom · Drag or use arrow keys to pan",
     "esc-or-click-background-to-close": "Esc or click background to close",
-    "image-preview": "Image preview"
+    "image-preview": "Image preview",
+    "copy-code": "Copy code",
+    "pan-up": "Pan up",
+    "pan-down": "Pan down",
+    "pan-left": "Pan left",
+    "pan-right": "Pan right",
+    "mermaid-render-failed": "Failed to render Mermaid diagram"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "Failed to load plugin page",
@@ -1707,5 +1713,8 @@
   "passwordInput": {
     "show": "Show",
     "hide": "Hide"
+  },
+  "debugModeIndicator": {
+    "disable-and-open-logs": "Click to disable debug mode and open logs"
   }
 }

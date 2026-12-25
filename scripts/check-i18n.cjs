@@ -75,6 +75,14 @@ const UI_PROP_NAMES = new Set([
 ]);
 const T_PAIR_NAMES = new Set(['useTPair', 'makeTPair', 'tPair']);
 const ENGLISH_SENTENCE_RE = /\b[A-Za-z][A-Za-z'’-]*\s+[A-Za-z][A-Za-z'’-]*\s+[A-Za-z][A-Za-z'’-]*/;
+const ENGLISH_TWO_WORD_RE = /\b[A-Za-z][A-Za-z'’-]*\s+[A-Za-z][A-Za-z'’-]*/;
+const ARIA_EXPRESSION_PROP_NAMES = new Set([
+  'aria-label',
+  'aria-description',
+  'title',
+  'closeLabel',
+]);
+const LANGUAGE_REF_RE = /language$/i;
 const LOWERCASE_WORD_RE = /\b[a-z]{3,}\b/;
 const TEST_FILE_RE = /\.test\.(ts|tsx)$/;
 const SOURCE_FILE_RE = /\.(ts|tsx)$/;
@@ -516,9 +524,48 @@ function callName(node) {
 }
 
 function isLanguageRef(node) {
-  if (ts.isIdentifier(node) && node.text === 'language') return true;
-  if (ts.isPropertyAccessExpression(node) && node.name.text === 'language') return true;
+  if (ts.isIdentifier(node) && LANGUAGE_REF_RE.test(node.text)) return true;
+  if (ts.isPropertyAccessExpression(node) && LANGUAGE_REF_RE.test(node.name.text)) return true;
   return false;
+}
+
+function collectExpressionLiterals(expr, out = []) {
+  if (!expr) return out;
+  if (ts.isParenthesizedExpression(expr)) {
+    return collectExpressionLiterals(expr.expression, out);
+  }
+  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
+    out.push({ node: expr, text: expr.text.trim() });
+    return out;
+  }
+  if (ts.isTemplateExpression(expr)) {
+    if (expr.head.text.trim()) {
+      out.push({ node: expr.head, text: expr.head.text.trim() });
+    }
+    for (const span of expr.templateSpans) {
+      collectExpressionLiterals(span.expression, out);
+      if (span.literal.text.trim()) {
+        out.push({ node: span.literal, text: span.literal.text.trim() });
+      }
+    }
+    return out;
+  }
+  if (ts.isConditionalExpression(expr)) {
+    collectExpressionLiterals(expr.whenTrue, out);
+    collectExpressionLiterals(expr.whenFalse, out);
+    return out;
+  }
+  if (
+    ts.isBinaryExpression(expr) &&
+    (expr.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+      expr.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+      expr.operatorToken.kind === ts.SyntaxKind.PlusToken)
+  ) {
+    collectExpressionLiterals(expr.left, out);
+    collectExpressionLiterals(expr.right, out);
+    return out;
+  }
+  return out;
 }
 
 function isZhLiteral(node) {
@@ -622,6 +669,7 @@ function collectHardcodedNodes(source, filePath, addedLines) {
     }
 
     if (ts.isJsxAttribute(node) && UI_PROP_NAMES.has(node.name.getText(sourceFile))) {
+      const propName = node.name.getText(sourceFile);
       const initializer = node.initializer;
       if (initializer && ts.isStringLiteral(initializer)) {
         const value = initializer.text.trim();
@@ -629,6 +677,31 @@ function collectHardcodedNodes(source, filePath, addedLines) {
           const line = nodeTouchesAddedLines(sourceFile, initializer, addedLines);
           if (line != null && !ALLOW_LITERAL_RE.test(sourceLines[line - 1] || '')) {
             violations.push(`${filePath}:${line}: hardcoded UI string ${JSON.stringify(value)}`);
+          }
+        }
+      } else if (
+        initializer &&
+        ts.isJsxExpression(initializer) &&
+        initializer.expression &&
+        ARIA_EXPRESSION_PROP_NAMES.has(propName)
+      ) {
+        const attrLine = offsetToLine(sourceFile, node.getStart(sourceFile));
+        const literals = collectExpressionLiterals(initializer.expression);
+        for (const literal of literals) {
+          if (
+            literal.text &&
+            (CJK_RE.test(literal.text) || ENGLISH_TWO_WORD_RE.test(literal.text))
+          ) {
+            const line = nodeTouchesAddedLines(sourceFile, literal.node, addedLines);
+            if (
+              line != null &&
+              !ALLOW_LITERAL_RE.test(sourceLines[line - 1] || '') &&
+              !ALLOW_LITERAL_RE.test(sourceLines[attrLine - 1] || '')
+            ) {
+              violations.push(
+                `${filePath}:${line}: hardcoded UI string ${JSON.stringify(literal.text)}`,
+              );
+            }
           }
         }
       }

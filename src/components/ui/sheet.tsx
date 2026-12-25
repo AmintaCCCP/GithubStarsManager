@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useT } from '../../i18n/useT';
 import { useKeepAliveCloseAutoFocus, useKeepAliveOverlayOpen } from './useKeepAliveOverlay';
 
 const Sheet = ({ open, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) => {
@@ -44,7 +45,7 @@ const sideClasses: Record<SheetSide, string> = {
 const SheetContent = ({
   side = 'right',
   showClose = true,
-  closeLabel = 'Close',
+  closeLabel,
   closeClassName,
   className,
   children,
@@ -60,6 +61,8 @@ const SheetContent = ({
   /** 追加到内置关闭按钮上的类，用于与自定义头部行垂直居中对齐（如 top-2）。 */
   closeClassName?: string;
 }) => {
+  const t = useT('common');
+  const resolvedCloseLabel = closeLabel ?? t('overlayLoading.close');
   const handleCloseAutoFocus = useKeepAliveCloseAutoFocus(onCloseAutoFocus);
 
   return (
@@ -87,12 +90,12 @@ const SheetContent = ({
         {showClose && (
           <DialogPrimitive.Close
             className={cn(
-              'motion-press absolute right-3 top-3 inline-grid size-control place-items-center rounded-md text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none',
+              'motion-press absolute right-3 top-3 inline-grid size-control place-items-center rounded-md text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none',
               closeClassName,
             )}
           >
             <X className="size-4" aria-hidden="true" />
-            <span className="sr-only">{closeLabel}</span>
+            <span className="sr-only">{resolvedCloseLabel}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>

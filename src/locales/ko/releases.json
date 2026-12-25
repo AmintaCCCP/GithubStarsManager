@@ -287,7 +287,9 @@
     "release-pagination": "릴리스 페이징",
     "regenerate-summary": "다시 요약",
     "summary-cached": "캐시됨",
-    "summary-cached-at": "{{time}} 캐시됨"
+    "summary-cached-at": "{{time}} 캐시됨",
+    "pagination-previous-page": "{{label}} 이전 페이지",
+    "pagination-next-page": "{{label}} 다음 페이지"
   },
   "subscriptionRepoCard": {
     "no-description": "아직 설명이 없습니다",

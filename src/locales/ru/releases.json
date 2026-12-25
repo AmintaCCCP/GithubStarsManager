@@ -287,7 +287,9 @@
     "release-pagination": "Пейджинг релиза",
     "regenerate-summary": "Пересоздать сводку",
     "summary-cached": "Кэшировано",
-    "summary-cached-at": "Кэшировано {{time}}"
+    "summary-cached-at": "Кэшировано {{time}}",
+    "pagination-previous-page": "{{label}}: предыдущая страница",
+    "pagination-next-page": "{{label}}: следующая страница"
   },
   "subscriptionRepoCard": {
     "no-description": "Описания пока нет",

@@ -287,7 +287,9 @@
     "release-pagination": "リリースページング",
     "regenerate-summary": "再要約",
     "summary-cached": "キャッシュ済み",
-    "summary-cached-at": "{{time}} にキャッシュ"
+    "summary-cached-at": "{{time}} にキャッシュ",
+    "pagination-previous-page": "{{label}} 前のページ",
+    "pagination-next-page": "{{label}} 次のページ"
   },
   "subscriptionRepoCard": {
     "no-description": "まだ説明がありません",

@@ -267,9 +267,15 @@
     "zoom-out": "ズームアウト",
     "reset": "リセット",
     "close-esc": "閉じる (Esc)",
-    "scroll-to-zoom-drag-to-pan": "ホイールズーム・ドラッグして移動",
+    "scroll-to-zoom-drag-to-pan": "スクロールで拡大・縮小 · ドラッグまたは矢印キーで移動",
     "esc-or-click-background-to-close": "Esc キーを押すか、背景をクリックして閉じます",
-    "image-preview": "画像プレビュー"
+    "image-preview": "画像プレビュー",
+    "copy-code": "コードをコピー",
+    "pan-up": "上に移動",
+    "pan-down": "下に移動",
+    "pan-left": "左に移動",
+    "pan-right": "右に移動",
+    "mermaid-render-failed": "Mermaid 図の描画に失敗しました"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "プラグインページの読み込みに失敗しました",
@@ -1707,5 +1713,8 @@
   "passwordInput": {
     "show": "表示",
     "hide": "非表示"
+  },
+  "debugModeIndicator": {
+    "disable-and-open-logs": "クリックしてデバッグモードを無効にし、ログを開く"
   }
 }

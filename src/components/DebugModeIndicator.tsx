@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useT } from '../i18n/useT';
 import { logger } from '../services/logger';
 import { useDebugActions } from '../features/settings/hooks/useDebugActions';
 import { useAppStore } from '../store/useAppStore';
@@ -10,6 +11,7 @@ import { Button } from './ui/button';
  * Click to disable all debug modes and navigate to diagnostic logs.
  */
 export const DebugModeIndicator: React.FC = () => {
+  const t = useT('app');
   const [frontendDebug, setFrontendDebug] = useState(
     () => sessionStorage.getItem('gsm:frontend-debug') === 'true',
   );
@@ -66,7 +68,7 @@ export const DebugModeIndicator: React.FC = () => {
       onClick={handleClick}
       data-overlay-item="debug-mode"
       className="pointer-events-auto h-control gap-1.5 rounded-md border border-default bg-floating px-2.5 text-label-sm font-medium text-foreground shadow-elev-2 hover:bg-fill-hover"
-      title="Click to disable debug mode and open logs / 点击关闭调试并打开日志"
+      title={t('debugModeIndicator.disable-and-open-logs')}
     >
       <span className="size-1.5 rounded-full bg-status-green animate-pulse" />
       <span>DEBUG</span>

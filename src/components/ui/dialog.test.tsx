@@ -146,7 +146,23 @@ describe('Dialog keep-alive view suspension', () => {
     );
 
     expect(screen.getByRole('dialog', { name: 'Global Dialog' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const closeButton = screen.getByRole('button', { name: '关闭' });
+    expect(closeButton.className).toContain('focus-visible:ring-ring');
+    expect(closeButton.className).not.toContain('focus-visible:ring-ring/50');
+    fireEvent.click(closeButton);
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('allows explicit closeLabel prop to override the localized default', () => {
+    render(
+      <Dialog open>
+        <DialogContent closeLabel="Custom close">
+          <DialogTitle>Override Dialog</DialogTitle>
+          <DialogDescription>Override description</DialogDescription>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Custom close' })).toBeInTheDocument();
   });
 });

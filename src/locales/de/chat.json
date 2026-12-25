@@ -182,5 +182,10 @@
     "unverified-heading": "## Nicht bestätigte oder fehlende Informationen",
     "unverified-note": "Die folgenden Absätze können nicht einzeln mit genauen Quellen überprüft werden. Akzeptieren Sie sie daher bitte mit Vorsicht:",
     "evidence-insufficient-default-reason": "Vollständige Antworten können im Rahmen des forensischen Budgets nicht bestätigt werden."
+  },
+  "useTurnStatusAnnouncement": {
+    "answer-complete": "Antwort abgeschlossen.",
+    "answer-generation-failed": "Antwort konnte nicht generiert werden.",
+    "generation-stopped": "Generierung gestoppt."
   }
 }
