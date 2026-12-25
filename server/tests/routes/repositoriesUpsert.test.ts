@@ -429,11 +429,11 @@ describeIfDb('Incremental and full sync SQLite behavior (repositories & releases
       { id: 30, is_read: 0 },
     ]);
 
-    // Exactly 2 rows actually changed, so revision incremented by 2
-    expect(syncRev.getSyncRevisions(db).releases).toBe(revBefore + 2);
+    // 2 rows changed in one transaction -> transaction-level revision increments by 1
+    expect(syncRev.getSyncRevisions(db).releases).toBe(revBefore + 1);
     await request(app).get('/api/releases?limit=100').set('If-None-Match', initialEtag).expect(200);
 
-    // Re-sending identical read states fires 0 triggers
+    // Re-sending identical read states does not bump revision
     const noopRes = await request(app)
       .post('/api/releases/batch-read')
       .send({
@@ -444,7 +444,7 @@ describeIfDb('Incremental and full sync SQLite behavior (repositories & releases
       })
       .expect(200);
     expect(noopRes.body).toEqual({ updated: 0, missingIds: [] });
-    expect(syncRev.getSyncRevisions(db).releases).toBe(revBefore + 2);
+    expect(syncRev.getSyncRevisions(db).releases).toBe(revBefore + 1);
   });
 
   it('rejects malformed payloads on POST /api/releases/batch-read with HTTP 400', async () => {

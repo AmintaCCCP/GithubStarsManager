@@ -3,6 +3,7 @@ import { getDb } from '../db/connection.js';
 import { encrypt, decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../services/logger.js';
+import { bumpSyncRevisions, runInTransaction } from '../services/syncRevisions.js';
 
 export const MCP_SETTING_ENABLED = 'mcp_enabled';
 export const MCP_SETTING_TOKEN = 'mcp_token';
@@ -26,7 +27,14 @@ export function getSettingRaw(key: string): string | null {
 
 export function setSettingRaw(key: string, value: string | null): void {
   const db = getDb();
-  db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value);
+  runInTransaction(db, () => {
+    const result = db
+      .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+      .run(key, value);
+    if (result && result.changes > 0) {
+      bumpSyncRevisions(db, 'settings');
+    }
+  });
 }
 
 export function isMcpEnabled(): boolean {
