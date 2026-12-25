@@ -69,5 +69,13 @@
     "phase-preparing": "جارٍ تحضير الفهرس",
     "abort": "إيقاف",
     "return-to-vector-search": "العودة إلى البحث بالمتجهات"
+  },
+  "skipLinks": {
+    "navigation-label": "تخطي التنقل",
+    "skip-to-main": "الانتقال إلى المحتوى الرئيسي",
+    "skip-to-sidebar": "الانتقال إلى الشريط الجانبي"
+  },
+  "cardActions": {
+    "mark-as-read": "تحديد كمقروء"
   }
 }

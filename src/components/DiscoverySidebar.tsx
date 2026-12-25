@@ -18,6 +18,7 @@ import type { DiscoveryChannel, DiscoveryChannelId, DiscoveryChannelIcon } from 
 import { Button } from './ui/button';
 import { DiscoveryChannelMenu } from './DiscoveryChannelMenu';
 import { ContextSidebarBody } from './ContextSidebarBody';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 
 const discoveryChannelIconMap: Record<
   DiscoveryChannelIcon,
@@ -61,6 +62,7 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
   showFooter = true,
 }) => {
   const t = useT('discovery');
+  const isViewActive = useKeepAliveViewActive();
 
   const formatLastRefresh = (timestamp: string | null | undefined) => {
     const date = parseValidDate(timestamp);
@@ -89,12 +91,16 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
       : false;
 
   return (
-    <div className="flex h-full min-h-0 w-full shrink-0 flex-col">
+    <div
+      id={isViewActive ? 'workspace-sidebar' : undefined}
+      tabIndex={-1}
+      className="flex h-full min-h-0 w-full shrink-0 flex-col focus:outline-none"
+    >
       <div className="context-sidebar-head min-h-[44px]! px-4! pt-3! pb-1.5!">
         <div className="min-w-0">
-          <h3 className="app-side-title truncate text-label-lg! font-semibold!">
+          <h2 className="app-side-title truncate text-label-lg! font-semibold!">
             {t('discoverySidebar.discovery-channels')}
-          </h3>
+          </h2>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <DiscoveryChannelMenu

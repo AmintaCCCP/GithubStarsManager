@@ -69,5 +69,13 @@
     "phase-preparing": "Preparando índice",
     "abort": "Detener",
     "return-to-vector-search": "Volver a búsqueda vectorial"
+  },
+  "skipLinks": {
+    "navigation-label": "Saltar navegación",
+    "skip-to-main": "Ir al contenido principal",
+    "skip-to-sidebar": "Ir a la barra lateral"
+  },
+  "cardActions": {
+    "mark-as-read": "Marcar como leído"
   }
 }

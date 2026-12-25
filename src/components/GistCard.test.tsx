@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GistCard } from './GistCard';
 import { useAppStore } from '../store/useAppStore';
@@ -156,5 +157,33 @@ describe('GistCard body fallback deduplication', () => {
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('gist:abcdef12');
     const body = container.querySelector('.app-list-row-description');
     expect(body).toHaveTextContent('暂无描述');
+  });
+
+  it('activates onOpen via keyboard Enter and Space on the CardPrimaryTrigger without triggering from sibling actions', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    const onEdit = vi.fn();
+
+    render(
+      <GistCard gist={baseGist} isMine onOpen={onOpen} onEdit={onEdit} onUnstarred={vi.fn()} />,
+    );
+
+    const heading = screen.getByRole('heading', { level: 3 });
+    const primaryButton = heading.querySelector('button');
+    expect(primaryButton).not.toBeNull();
+    expect(primaryButton).toHaveTextContent('Helpful snippet');
+
+    primaryButton!.focus();
+    await user.keyboard('{Enter}');
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith(baseGist);
+
+    await user.keyboard(' ');
+    expect(onOpen).toHaveBeenCalledTimes(2);
+
+    const editButton = screen.getByRole('button', { name: '编辑' });
+    await user.click(editButton);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledTimes(2);
   });
 });

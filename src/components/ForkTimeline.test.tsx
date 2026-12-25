@@ -1853,4 +1853,45 @@ describe('ForkTimeline workflow error recovery vs empty state', () => {
       expect(result.current.workflowsMap).toEqual({});
     });
   });
+
+  it('exposes workspace-sidebar and main-content landmarks, h2 headings, and keyboard mark-as-read only on unread forks', async () => {
+    const user = userEvent.setup();
+    const markForkAsRead = vi.fn();
+    storeState = createStoreState({
+      forks: [personalFork],
+      readForks: new Set<number>(),
+      markForkAsRead,
+    });
+
+    const { container, rerender } = render(<ForkTimeline />);
+
+    const sidebar = container.querySelector('aside#workspace-sidebar');
+    expect(sidebar).not.toBeNull();
+    expect(sidebar).toHaveAttribute('tabindex', '-1');
+
+    const mainContent = container.querySelector('#main-content');
+    expect(mainContent).not.toBeNull();
+    expect(mainContent).toHaveAttribute('tabindex', '-1');
+
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.some((h) => h.textContent?.includes('personal-fork'))).toBe(true);
+
+    const markReadButton = screen.getByRole('button', {
+      name: /personal-fork.*标记为已读/,
+    });
+    markReadButton.focus();
+    await user.keyboard('{Enter}');
+    expect(markForkAsRead).toHaveBeenCalledWith(personalFork.id);
+
+    // When already read, no mark-as-read CardPrimaryTrigger should be rendered
+    storeState = createStoreState({
+      forks: [personalFork],
+      readForks: new Set<number>([personalFork.id]),
+      markForkAsRead,
+    });
+    rerender(<ForkTimeline />);
+    expect(
+      screen.queryByRole('button', { name: /personal-fork.*标记为已读/ }),
+    ).not.toBeInTheDocument();
+  });
 });

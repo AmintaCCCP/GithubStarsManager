@@ -69,5 +69,13 @@
     "phase-preparing": "Preparing index",
     "abort": "Abort",
     "return-to-vector-search": "Return to Vector Search"
+  },
+  "skipLinks": {
+    "navigation-label": "Skip navigation",
+    "skip-to-main": "Skip to main content",
+    "skip-to-sidebar": "Skip to sidebar"
+  },
+  "cardActions": {
+    "mark-as-read": "Mark as read"
   }
 }

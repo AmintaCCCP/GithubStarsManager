@@ -69,5 +69,13 @@
     "phase-preparing": "인덱스 준비 중",
     "abort": "중단",
     "return-to-vector-search": "벡터 검색으로 돌아가기"
+  },
+  "skipLinks": {
+    "navigation-label": "탐색 건너뛰기",
+    "skip-to-main": "본문으로 건너뛰기",
+    "skip-to-sidebar": "사이드바로 건너뛰기"
+  },
+  "cardActions": {
+    "mark-as-read": "읽음으로 표시"
   }
 }
