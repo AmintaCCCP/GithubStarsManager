@@ -42,9 +42,18 @@ import {
   CircleCheck,
   FolderGit2,
   Ellipsis,
+  AlertTriangle,
+  Radio,
+  Filter,
 } from 'lucide-react';
 import { AssetFilter, Release, ReleaseSourceId } from '../types';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
+import {
+  hasCustomRepoRule,
+  shouldIncludeRelease,
+} from '../features/releases/application/releaseRuleEngine';
+import { ReleaseMonitorDrawer } from './ReleaseMonitorDrawer';
+import { RepoReleaseRuleModal } from './RepoReleaseRuleModal';
 import { useAppStore } from '../store/useAppStore';
 import type { ReleaseTimelineRepository } from '../store/selectors';
 import { formatDistanceToNow } from 'date-fns';
@@ -334,6 +343,17 @@ export const ReleaseTimeline: React.FC = () => {
     setReleaseLatestMode,
     lastRefreshTime,
     isMarkingAllRead,
+    monitorConfig,
+    repoRules,
+    repoHealth,
+    failedDeliveries,
+    saveMonitorConfig,
+    saveRepoRule,
+    testWebhookChannel,
+    resendFailedWebhook,
+    dismissFailedWebhook,
+    retryFailedRepos,
+    runMonitorNow,
     handleRefresh,
     handleCancelRefresh,
     handleMarkAllRead,
@@ -352,6 +372,9 @@ export const ReleaseTimeline: React.FC = () => {
   const [expandedReleaseNotes, setExpandedReleaseNotes] = useState<Set<number>>(new Set());
   const [fullContentReleases, setFullContentReleases] = useState<Set<number>>(new Set());
   const [isReleaseSourceSettingsOpen, setIsReleaseSourceSettingsOpen] = useState(false);
+  const [isMonitorDrawerOpen, setIsMonitorDrawerOpen] = useState(false);
+  const [ruleModalRepo, setRuleModalRepo] = useState<string | null>(null);
+  const [showOnlyErrorSources, setShowOnlyErrorSources] = useState(false);
   const [unsubscribeTarget, setUnsubscribeTarget] =
     useState<ResolvedReleaseSourceRepository | null>(null);
   const [releaseSourceRepoFilter, setReleaseSourceRepoFilter] = useState<string | null>(null);
@@ -384,13 +407,28 @@ export const ReleaseTimeline: React.FC = () => {
   );
   const activeReleaseRepoCount = resolvedReleaseSources.repositories.length;
 
+  const errorSourceCount = useMemo(
+    () =>
+      resolvedReleaseSources.entries.filter(
+        (entry) =>
+          repoHealth[normalizeRepoKey(entry.repository.full_name)]?.monitor_status === 'error',
+      ).length,
+    [resolvedReleaseSources.entries, repoHealth],
+  );
+
   const filteredReleaseSourceEntries = useMemo(() => {
     const normalizedQuery = sourceSearchQuery.trim().toLowerCase();
-    if (!normalizedQuery) return resolvedReleaseSources.entries;
-    return resolvedReleaseSources.entries.filter((entry) =>
-      entry.repository.full_name.toLowerCase().includes(normalizedQuery),
-    );
-  }, [resolvedReleaseSources.entries, sourceSearchQuery]);
+    return resolvedReleaseSources.entries.filter((entry) => {
+      const repoKey = normalizeRepoKey(entry.repository.full_name);
+      if (showOnlyErrorSources && repoHealth[repoKey]?.monitor_status !== 'error') {
+        return false;
+      }
+      if (normalizedQuery && !entry.repository.full_name.toLowerCase().includes(normalizedQuery)) {
+        return false;
+      }
+      return true;
+    });
+  }, [resolvedReleaseSources.entries, sourceSearchQuery, showOnlyErrorSources, repoHealth]);
 
   useEffect(() => {
     if (isSourceSearchOpen && releaseSourcesExpanded && shouldFocusSourceSearchRef.current) {
@@ -468,13 +506,19 @@ export const ReleaseTimeline: React.FC = () => {
 
   const subscribedReleases = useMemo(
     () =>
-      releases.filter(
-        (release) =>
-          releaseBelongsToResolvedSources(release, resolvedReleaseSources) &&
-          (includePreRelease || !release.prerelease),
-      ),
-    [releases, resolvedReleaseSources, includePreRelease],
+      releases.filter((release) => {
+        if (!releaseBelongsToResolvedSources(release, resolvedReleaseSources)) return false;
+        const repoKey = normalizeRepoKey(release.repository.full_name);
+        return shouldIncludeRelease(release, includePreRelease, repoRules[repoKey]);
+      }),
+    [releases, resolvedReleaseSources, repoRules, includePreRelease],
   );
+
+  const ruleModalSampleReleases = useMemo(() => {
+    if (!ruleModalRepo) return [];
+    const targetKey = normalizeRepoKey(ruleModalRepo);
+    return releases.filter((r) => normalizeRepoKey(r.repository.full_name) === targetKey);
+  }, [releases, ruleModalRepo]);
 
   const currentSystemSelected = selectedFilters.includes(BUILTIN_CURRENT_SYSTEM_FILTER_ID);
   const currentSystemActive = currentSystemSelected && device.platform !== null;
@@ -1088,11 +1132,29 @@ export const ReleaseTimeline: React.FC = () => {
           aria-label={t('releaseTimeline.include-pre-release')}
         />
       </label>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => setIsMonitorDrawerOpen(true)}
+        className="gap-1.5"
+        title={t('releaseMonitor.drawer-title')}
+      >
+        <Radio
+          className={`size-3.5 ${monitorConfig.enabled ? 'text-success' : 'text-tertiary'}`}
+          aria-hidden="true"
+        />
+        <span>{t('releaseMonitor.drawer-button')}</span>
+        {failedDeliveries.length > 0 && (
+          <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium text-on-destructive tabular-nums">
+            {failedDeliveries.length}
+          </span>
+        )}
+      </Button>
       {activeReleaseRepoCount > 0 && (
         <div className="flex items-center gap-1.5">
           <Button
             variant="primary"
-            onClick={handleRefresh}
+            onClick={() => void handleRefresh()}
             disabled={releaseIsRefreshing}
             className="gap-1.5"
           >
@@ -1264,7 +1326,7 @@ export const ReleaseTimeline: React.FC = () => {
             {activeReleaseRepoCount > 0 && (
               <Button
                 variant="primary"
-                onClick={handleRefresh}
+                onClick={() => void handleRefresh()}
                 disabled={releaseIsRefreshing}
                 className="h-9 min-h-9 gap-1.5 px-3"
               >
@@ -1517,6 +1579,30 @@ export const ReleaseTimeline: React.FC = () => {
             )}
           </div>
         )}
+        {releaseSourcesExpanded && errorSourceCount > 0 && (
+          <div className="mb-1.5 flex items-center justify-between gap-1.5 rounded-md border border-destructive/30 bg-destructive-tint/40 px-2 py-1 text-caption">
+            <button
+              type="button"
+              onClick={() => setShowOnlyErrorSources((prev) => !prev)}
+              className="inline-flex items-center gap-1 text-destructive hover:underline"
+            >
+              <AlertTriangle className="size-3 shrink-0" />
+              <span>
+                {showOnlyErrorSources
+                  ? t('releaseMonitor.showing-errors-only', { count: errorSourceCount })
+                  : t('releaseMonitor.error-sources-count', { count: errorSourceCount })}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={releaseIsRefreshing}
+              onClick={() => void retryFailedRepos()}
+              className="shrink-0 font-medium text-accent-text hover:underline disabled:opacity-50"
+            >
+              {t('releaseMonitor.retry-failed')}
+            </button>
+          </div>
+        )}
         {releaseSourcesExpanded && (
           <div id="release-source-list" className="app-side-list">
             {resolvedReleaseSources.entries.length === 0 ? (
@@ -1528,12 +1614,20 @@ export const ReleaseTimeline: React.FC = () => {
             ) : (
               filteredReleaseSourceEntries.map((entry) => {
                 const repoName = entry.repository.full_name;
-                const count = releaseCountByRepoName.get(normalizeRepoKey(repoName)) ?? 0;
+                const repoKey = normalizeRepoKey(repoName);
+                const count = releaseCountByRepoName.get(repoKey) ?? 0;
+                const health = repoHealth[repoKey];
+                const hasCustomRule = hasCustomRepoRule(repoRules[repoKey]);
                 const sourceLabels = formatReleaseSourceLabels(entry.sources, language);
-                const sourceTitle = sourceLabels ? `${repoName} · ${sourceLabels}` : repoName;
+                const healthTooltip =
+                  health?.monitor_status === 'error' && health.last_error_message
+                    ? `${repoName} · ${health.last_error_message}`
+                    : sourceLabels
+                      ? `${repoName} · ${sourceLabels}`
+                      : repoName;
                 const isSelected =
                   !!releaseSourceRepoFilter &&
-                  normalizeRepoKey(releaseSourceRepoFilter) === normalizeRepoKey(repoName);
+                  normalizeRepoKey(releaseSourceRepoFilter) === repoKey;
                 return (
                   <div
                     key={repoName}
@@ -1543,17 +1637,15 @@ export const ReleaseTimeline: React.FC = () => {
                       variant="ghost"
                       onClick={() => {
                         setReleaseSourceRepoFilter((current) =>
-                          current && normalizeRepoKey(current) === normalizeRepoKey(repoName)
-                            ? null
-                            : repoName,
+                          current && normalizeRepoKey(current) === repoKey ? null : repoName,
                         );
                         setCurrentPage(1);
                         if (isMobile) setMobileFiltersOpen(false);
                       }}
                       aria-pressed={isSelected}
                       className="app-side-item w-full min-w-0 justify-between"
-                      title={sourceTitle}
-                      aria-label={sourceTitle}
+                      title={healthTooltip}
+                      aria-label={healthTooltip}
                     >
                       <span className="app-side-item-label min-w-0 flex-1">
                         <span
@@ -1566,8 +1658,41 @@ export const ReleaseTimeline: React.FC = () => {
                           })}
                         </span>
                         <span className="truncate">{repoName}</span>
+                        {health?.monitor_status === 'ok' && (
+                          <span
+                            className="size-1.5 shrink-0 rounded-full bg-success"
+                            title={t('releaseMonitor.status-ok')}
+                          />
+                        )}
+                        {health?.monitor_status === 'no_releases' && (
+                          <span
+                            className="shrink-0 rounded-xs bg-fill-hover px-1 text-[10px] text-tertiary"
+                            title={t('releaseMonitor.status-no-releases')}
+                          >
+                            {t('releaseMonitor.status-no-releases')}
+                          </span>
+                        )}
+                        {health?.monitor_status === 'error' && (
+                          <span
+                            className="shrink-0 rounded-xs bg-destructive-tint px-1 text-[10px] text-destructive"
+                            title={health.last_error_message || t('releaseMonitor.status-error')}
+                          >
+                            {t('releaseMonitor.status-error')}
+                          </span>
+                        )}
                       </span>
                       <span className="app-side-count app-side-source-count">{count}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setRuleModalRepo(repoName)}
+                      className={`linear-icon-button app-side-source-delete right-7! ${hasCustomRule ? 'text-accent-text opacity-100!' : ''}`}
+                      title={t('releaseMonitor.configure-repo-rule')}
+                      aria-label={t('releaseMonitor.configure-repo-rule')}
+                    >
+                      <Filter className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                     <Button
                       type="button"
@@ -1650,6 +1775,27 @@ export const ReleaseTimeline: React.FC = () => {
       <ReleaseSourceSettingsModal
         isOpen={isReleaseSourceSettingsOpen}
         onClose={() => setIsReleaseSourceSettingsOpen(false)}
+      />
+      <ReleaseMonitorDrawer
+        isOpen={isMonitorDrawerOpen}
+        onClose={() => setIsMonitorDrawerOpen(false)}
+        config={monitorConfig}
+        failedDeliveries={failedDeliveries}
+        onSaveConfig={saveMonitorConfig}
+        onTestWebhook={testWebhookChannel}
+        onResendFailedWebhook={resendFailedWebhook}
+        onDismissFailedWebhook={dismissFailedWebhook}
+        onRunNow={runMonitorNow}
+        isRefreshing={releaseIsRefreshing}
+      />
+      <RepoReleaseRuleModal
+        isOpen={ruleModalRepo !== null}
+        repoFullName={ruleModalRepo}
+        currentRule={ruleModalRepo ? repoRules[normalizeRepoKey(ruleModalRepo)] : undefined}
+        globalIncludePreRelease={includePreRelease}
+        sampleReleases={ruleModalSampleReleases}
+        onClose={() => setRuleModalRepo(null)}
+        onSave={saveRepoRule}
       />
       <ReleaseSourceUnsubscribeModal
         isOpen={unsubscribeTarget !== null}

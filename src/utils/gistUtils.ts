@@ -1,4 +1,114 @@
 import type { Gist, GistCategoryId, GistSearchFilters } from '../types';
+import type { GistLanguageSummary, GistTagSummary } from '../types/gistExtensions';
+
+export interface GistExtraFilters {
+  tag?: string;
+  language?: string;
+  customTagsMap?: Record<string, string[]>;
+}
+
+/**
+ * Extracts Lepton-style `#tag` tokens from a Gist description while ignoring
+ * fenced code blocks, inline code spans, and URL fragments (e.g. https://...#anchor).
+ */
+export const extractDescriptionTags = (description: string | null | undefined): string[] => {
+  if (!description || !description.includes('#')) return [];
+  // Strip fenced code blocks, inline code spans, and URLs before scanning for #tags
+  const sanitized = description
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ');
+
+  const tagRegex =
+    /(?:^|[\s,;|([{\u3000])#([A-Za-z0-9_\u4e00-\u9fff][A-Za-z0-9_\-.\u4e00-\u9fff]{0,47})/g;
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = tagRegex.exec(sanitized)) !== null) {
+    const rawTag = match[1].replace(/[.,;:!?)]+$/, '');
+    if (!rawTag) continue;
+    const lower = rawTag.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    tags.push(rawTag);
+  }
+  return tags;
+};
+
+export const getGistCombinedTags = (
+  gist: Gist,
+  customTagsMap?: Record<string, string[]>,
+): { descriptionTags: string[]; customTags: string[]; allTags: string[] } => {
+  const descriptionTags = extractDescriptionTags(gist.description);
+  const customTags = customTagsMap?.[gist.id] ?? [];
+  const seen = new Set<string>();
+  const allTags: string[] = [];
+  for (const tag of [...descriptionTags, ...customTags]) {
+    const trimmed = tag.trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    allTags.push(trimmed);
+  }
+  return { descriptionTags, customTags, allTags };
+};
+
+export const aggregateGistTags = (
+  gists: Gist[],
+  customTagsMap?: Record<string, string[]>,
+  pinnedTags: string[] = [],
+): GistTagSummary[] => {
+  const pinnedSet = new Set(pinnedTags.map((tag) => tag.toLowerCase()));
+  const counts = new Map<string, { label: string; count: number }>();
+
+  for (const gist of gists) {
+    const { allTags } = getGistCombinedTags(gist, customTagsMap);
+    for (const tag of allTags) {
+      const key = tag.toLowerCase();
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(key, { label: tag, count: 1 });
+      }
+    }
+  }
+
+  return Array.from(counts.entries())
+    .map(([key, entry]) => ({
+      tag: entry.label,
+      count: entry.count,
+      pinned: pinnedSet.has(key),
+    }))
+    .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      if (b.count !== a.count) return b.count - a.count;
+      return a.tag.localeCompare(b.tag);
+    });
+};
+
+export const aggregateGistLanguages = (gists: Gist[]): GistLanguageSummary[] => {
+  const counts = new Map<string, number>();
+  for (const gist of gists) {
+    const languagesInGist = new Set<string>();
+    for (const file of Object.values(gist.files || {})) {
+      if (file.language?.trim()) {
+        languagesInGist.add(file.language.trim());
+      }
+    }
+    for (const lang of languagesInGist) {
+      counts.set(lang, (counts.get(lang) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(counts.entries())
+    .map(([language, count]) => ({ language, count }))
+    .sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.language.localeCompare(b.language);
+    });
+};
 
 const extensionLanguageMap: Record<string, string> = {
   js: 'javascript',
@@ -101,14 +211,51 @@ export const applyGistAnalysisFilter = (
   });
 };
 
-export const filterAndSortGists = (gists: Gist[], filters: GistSearchFilters): Gist[] => {
+export const applyGistTagAndLanguageFilter = (
+  gists: Gist[],
+  extraFilters?: GistExtraFilters,
+): Gist[] => {
+  if (!extraFilters) return gists;
+  let filtered = gists;
+
+  const targetTag = extraFilters.tag?.trim().toLowerCase();
+  if (targetTag) {
+    filtered = filtered.filter((gist) => {
+      const { allTags } = getGistCombinedTags(gist, extraFilters.customTagsMap);
+      return allTags.some((tag) => tag.toLowerCase() === targetTag);
+    });
+  }
+
+  const targetLanguage = extraFilters.language?.trim().toLowerCase();
+  if (targetLanguage) {
+    filtered = filtered.filter((gist) =>
+      Object.values(gist.files || {}).some(
+        (file) => (file.language || '').trim().toLowerCase() === targetLanguage,
+      ),
+    );
+  }
+
+  return filtered;
+};
+
+export const filterAndSortGists = (
+  gists: Gist[],
+  filters: GistSearchFilters,
+  extraFilters?: GistExtraFilters,
+): Gist[] => {
   const queryWords = filters.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   let filtered = gists;
 
   if (queryWords.length > 0) {
     filtered = filtered.filter((gist) => {
       // 逐字段匹配并提前中断，避免把所有文件内容拼接成超大字符串导致的性能问题。
-      const fields = [gist.description || '', gist.owner?.login || '', gist.ai_summary || ''];
+      const { allTags } = getGistCombinedTags(gist, extraFilters?.customTagsMap);
+      const fields = [
+        gist.description || '',
+        gist.owner?.login || '',
+        gist.ai_summary || '',
+        ...allTags,
+      ];
       const files = Object.values(gist.files || {});
       return queryWords.every((word) => {
         if (fields.some((field) => field.toLowerCase().includes(word))) return true;
@@ -124,6 +271,7 @@ export const filterAndSortGists = (gists: Gist[], filters: GistSearchFilters): G
   }
 
   filtered = applyGistAnalysisFilter(filtered, filters.isAnalyzed);
+  filtered = applyGistTagAndLanguageFilter(filtered, extraFilters);
 
   const sorted = [...filtered];
   sorted.sort((a, b) => {
@@ -156,6 +304,7 @@ export const resolveGistAiSearchResults = (
   currentItems: Gist[],
   filters: GistSearchFilters,
   preserveAiOrder: boolean,
+  extraFilters?: GistExtraFilters,
 ): Gist[] => {
   const currentById = new Map(currentItems.map((gist) => [gist.id, gist]));
   const latestAiItems = aiResults.flatMap((gist) => {
@@ -164,6 +313,9 @@ export const resolveGistAiSearchResults = (
   });
   const orderedItems = preserveAiOrder
     ? latestAiItems
-    : filterAndSortGists(latestAiItems, { ...filters, query: '' });
-  return applyGistAnalysisFilter(orderedItems, filters.isAnalyzed);
+    : filterAndSortGists(latestAiItems, { ...filters, query: '' }, extraFilters);
+  return applyGistTagAndLanguageFilter(
+    applyGistAnalysisFilter(orderedItems, filters.isAnalyzed),
+    extraFilters,
+  );
 };

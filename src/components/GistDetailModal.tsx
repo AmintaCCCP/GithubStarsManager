@@ -1,25 +1,35 @@
 import { useT } from '../i18n/useT';
 import { formatDate, formatNumber, parseValidDate } from '../i18n/format';
 import { Button } from './ui/button';
+import { Input } from './ui/input';
 import { DocumentSkeleton } from './ui/skeleton';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
 import {
   Bot,
   CircleAlert,
+  Columns2,
   Copy,
   ExternalLink,
+  FileCode2,
+  History,
   LoaderCircle,
   PenLine,
+  Plus,
   RefreshCw,
+  Rows3,
   StarOff,
+  Tag,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Modal } from './Modal';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import type { AIConfigStatus } from '../utils/configGuards';
 import type { Gist, GistFile } from '../types';
-import { getGistTitle, inferGistCodeLanguage } from '../utils/gistUtils';
+import type { GistRevisionSnapshot, GistRevisionSummary } from '../types/gistExtensions';
+import { extractDescriptionTags, getGistTitle, inferGistCodeLanguage } from '../utils/gistUtils';
+import { computeLineDiff } from '../utils/gistDiff';
 import { safeWriteText } from '../utils/clipboardUtils';
 import { useAppStore } from '../store/useAppStore';
 import { useGistActions } from '../features/gists/hooks/useGistActions';
@@ -35,6 +45,10 @@ export interface GistDetailModalProps {
   isAnalyzing?: boolean;
   isMutating?: boolean;
   aiConfigStatus?: AIConfigStatus;
+  customTags?: string[];
+  onAddTag?: (gistId: string, tag: string) => void;
+  onRemoveTag?: (gistId: string, tag: string) => void;
+  onTagClick?: (tag: string) => void;
   onAnalyze?: (gist: Gist) => void | Promise<void>;
   onEdit?: (gist: Gist) => void;
   onUnstar?: (gist: Gist) => void | Promise<void>;
@@ -172,6 +186,10 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
   isAnalyzing = false,
   isMutating = false,
   aiConfigStatus,
+  customTags = [],
+  onAddTag,
+  onRemoveTag,
+  onTagClick,
   onAnalyze,
   onEdit,
   onUnstar,
@@ -179,9 +197,23 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
 }) => {
   const updateGist = useAppStore((state) => state.updateGist);
   const language = useAppStore((state) => state.language);
-  const { fetchGistFileRaw } = useGistActions();
+  const { fetchGistFileRaw, fetchGistCommits, fetchGistRevision } = useGistActions();
   const { toast } = useDialog();
+  const resolveError = useUserFacingError();
   const [activeFilename, setActiveFilename] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<'files' | 'history'>('files');
+  const [tagInput, setTagInput] = useState('');
+  const [commits, setCommits] = useState<GistRevisionSummary[]>([]);
+  const [commitsLoading, setCommitsLoading] = useState(false);
+  const [commitsError, setCommitsError] = useState<string | null>(null);
+  const [selectedCommitSha, setSelectedCommitSha] = useState<string | null>(null);
+  const [revisionSnapshots, setRevisionSnapshots] = useState<Record<string, GistRevisionSnapshot>>(
+    {},
+  );
+  const [diffLoading, setDiffLoading] = useState(false);
+  const [diffError, setDiffError] = useState<string | null>(null);
+  const [historyFilename, setHistoryFilename] = useState<string>('');
+  const [diffMode, setDiffMode] = useState<'split' | 'unified'>('split');
   const [loadedContents, setLoadedContents] = useState<Record<string, string>>({});
   const previousGistIdRef = useRef<Gist['id'] | null>(null);
   const t = useT('gists');
@@ -240,9 +272,164 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
         : files[0]?.filename || '';
     });
     if (gistChanged) {
+      commitsAbortRef.current?.abort();
+      commitsAbortRef.current = null;
       setLoadedContents({});
+      setActiveTab('files');
+      setTagInput('');
+      setCommits([]);
+      setCommitsLoading(false);
+      setCommitsError(null);
+      setSelectedCommitSha(null);
+      setRevisionSnapshots({});
+      setDiffLoading(false);
+      setDiffError(null);
+      setHistoryFilename('');
     }
   }, [gist?.id, files]);
+
+  const commitsAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      commitsAbortRef.current?.abort();
+      commitsAbortRef.current = null;
+    };
+  }, []);
+
+  const loadCommits = useCallback(async () => {
+    if (!gist) return;
+    commitsAbortRef.current?.abort();
+    const controller = new AbortController();
+    commitsAbortRef.current = controller;
+    setCommitsLoading(true);
+    setCommitsError(null);
+    try {
+      const list = await fetchGistCommits(gist.id, 1, controller.signal);
+      if (controller.signal.aborted || commitsAbortRef.current !== controller) return;
+      setCommits(list);
+      setSelectedCommitSha((prev) =>
+        prev && list.some((item) => item.version === prev) ? prev : (list[0]?.version ?? null),
+      );
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setCommitsError(resolveError(error, { fallback: t('gistHistory.load-commits-failed') }));
+    } finally {
+      if (commitsAbortRef.current === controller) {
+        commitsAbortRef.current = null;
+        setCommitsLoading(false);
+      }
+    }
+  }, [gist, fetchGistCommits, resolveError, t]);
+
+  useEffect(() => {
+    if (!isOpen || !gist || activeTab !== 'history') return;
+    if (commits.length > 0 || commitsLoading || commitsError) return;
+    void loadCommits();
+  }, [isOpen, gist, activeTab, commits.length, commitsLoading, commitsError, loadCommits]);
+
+  const selectedCommitIndex = useMemo(
+    () => (selectedCommitSha ? commits.findIndex((c) => c.version === selectedCommitSha) : -1),
+    [commits, selectedCommitSha],
+  );
+  const parentCommitSha =
+    selectedCommitIndex >= 0 && selectedCommitIndex + 1 < commits.length
+      ? commits[selectedCommitIndex + 1].version
+      : null;
+
+  useEffect(() => {
+    if (!isOpen || !gist || activeTab !== 'history' || !selectedCommitSha) return;
+    const controller = new AbortController();
+    let cancelled = false;
+
+    const neededShas: string[] = [];
+    if (!revisionSnapshots[selectedCommitSha]) neededShas.push(selectedCommitSha);
+    if (parentCommitSha && !revisionSnapshots[parentCommitSha]) neededShas.push(parentCommitSha);
+    if (neededShas.length === 0) {
+      setDiffLoading(false);
+      return;
+    }
+
+    setDiffLoading(true);
+    setDiffError(null);
+    Promise.all(neededShas.map((sha) => fetchGistRevision(gist.id, sha, controller.signal)))
+      .then((results) => {
+        if (cancelled) return;
+        setRevisionSnapshots((prev) => {
+          const next = { ...prev };
+          results.forEach((snap, idx) => {
+            next[neededShas[idx]] = snap;
+          });
+          return next;
+        });
+      })
+      .catch((error) => {
+        if (cancelled || controller.signal.aborted) return;
+        setDiffError(resolveError(error, { fallback: t('gistHistory.load-revision-failed') }));
+      })
+      .finally(() => {
+        if (!cancelled) setDiffLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [
+    isOpen,
+    gist,
+    activeTab,
+    selectedCommitSha,
+    parentCommitSha,
+    revisionSnapshots,
+    fetchGistRevision,
+    resolveError,
+    t,
+  ]);
+
+  const selectedRevision = selectedCommitSha ? revisionSnapshots[selectedCommitSha] : undefined;
+  const parentRevision = parentCommitSha ? revisionSnapshots[parentCommitSha] : undefined;
+
+  const historyFilenames = useMemo(() => {
+    const names = new Set<string>();
+    if (selectedRevision) {
+      Object.keys(selectedRevision.files || {}).forEach((name) => names.add(name));
+    }
+    if (parentRevision) {
+      Object.keys(parentRevision.files || {}).forEach((name) => names.add(name));
+    }
+    return Array.from(names);
+  }, [selectedRevision, parentRevision]);
+
+  const effectiveHistoryFilename =
+    historyFilename && historyFilenames.includes(historyFilename)
+      ? historyFilename
+      : (historyFilenames[0] ?? '');
+
+  const diffComputation = useMemo(() => {
+    if (!selectedRevision || !effectiveHistoryFilename) return null;
+    const newContent = selectedRevision.files?.[effectiveHistoryFilename]?.content ?? '';
+    const oldContent = parentRevision?.files?.[effectiveHistoryFilename]?.content ?? '';
+    return computeLineDiff(oldContent, newContent);
+  }, [selectedRevision, parentRevision, effectiveHistoryFilename]);
+
+  const descriptionTags = useMemo(
+    () => (gist ? extractDescriptionTags(gist.description) : []),
+    [gist],
+  );
+  const customTagSet = useMemo(() => new Set(customTags), [customTags]);
+  const mergedTags = useMemo(() => {
+    const set = new Set<string>([...descriptionTags, ...customTags]);
+    return Array.from(set);
+  }, [descriptionTags, customTags]);
+
+  const handleSubmitNewTag = () => {
+    if (!gist || !onAddTag) return;
+    const cleaned = tagInput.trim().replace(/^#+/, '');
+    if (!cleaned) return;
+    onAddTag(gist.id, cleaned);
+    setTagInput('');
+  };
 
   const handleCopy = async (text: string, message: string) => {
     const result = await safeWriteText(text);
@@ -366,64 +553,439 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap gap-1.5">
-          {files.map((file) => {
-            const isSelected = activeFile?.filename === file.filename;
-            return (
-              <Button
-                key={file.filename}
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-pressed={isSelected}
-                onClick={() => setActiveFilename(file.filename)}
-                className={`h-auto! min-h-control-sm min-w-0 max-w-full whitespace-normal break-all px-2.5 py-1 text-left ${
-                  isSelected
-                    ? 'bg-fill-selected text-foreground shadow-elev-0'
-                    : 'bg-fill-hover/60 text-secondary hover:bg-fill-hover hover:text-foreground'
-                }`}
-              >
-                {file.filename}
-              </Button>
-            );
-          })}
+        {(mergedTags.length > 0 || onAddTag) && (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-subtle bg-sunken/50 px-3 py-2">
+            <Tag className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+            {mergedTags.map((tag) => {
+              const isCustom = customTagSet.has(tag);
+              return (
+                <span
+                  key={tag}
+                  className="inline-flex items-center gap-1 rounded-xs bg-fill-hover px-2 py-0.5 text-caption font-medium text-secondary"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTagClick?.(tag);
+                      onClose();
+                    }}
+                    className="hover:text-accent-text"
+                  >
+                    #{tag}
+                  </button>
+                  {isCustom && onRemoveTag && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveTag(gist.id, tag)}
+                      aria-label={t('gistTags.remove-tag', { tag })}
+                      className="text-tertiary hover:text-destructive"
+                    >
+                      <X className="size-3" aria-hidden="true" />
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+            {onAddTag && (
+              <div className="ml-auto flex items-center gap-1.5">
+                <Input
+                  value={tagInput}
+                  onChange={(event) => setTagInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      handleSubmitNewTag();
+                    }
+                  }}
+                  placeholder={t('gistTags.add-tag-placeholder')}
+                  aria-label={t('gistTags.add-tag-placeholder')}
+                  className="h-7 w-36 text-caption"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!tagInput.trim().replace(/^#+/, '')}
+                  onClick={handleSubmitNewTag}
+                  className="h-7 gap-1 px-2 text-caption"
+                >
+                  <Plus className="size-3" aria-hidden="true" />
+                  {t('gistTags.add')}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center gap-1 border-b border-subtle pb-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={activeTab === 'files'}
+            onClick={() => setActiveTab('files')}
+            className={`gap-1.5 ${
+              activeTab === 'files'
+                ? 'bg-fill-selected text-foreground shadow-elev-0'
+                : 'text-secondary hover:text-foreground'
+            }`}
+          >
+            <FileCode2 className="size-3.5" aria-hidden="true" />
+            {t('gistHistory.tab-files')}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={activeTab === 'history'}
+            onClick={() => setActiveTab('history')}
+            className={`gap-1.5 ${
+              activeTab === 'history'
+                ? 'bg-fill-selected text-foreground shadow-elev-0'
+                : 'text-secondary hover:text-foreground'
+            }`}
+          >
+            <History className="size-3.5" aria-hidden="true" />
+            {t('gistHistory.tab-history')}
+            {commits.length > 0 && (
+              <span className="rounded-xs bg-fill-hover px-1.5 text-caption tabular-nums">
+                {commits.length}
+              </span>
+            )}
+          </Button>
         </div>
 
-        {activeFile ? (
-          <div className="min-w-0 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="truncate text-label font-medium text-foreground">
-                  {activeFile.filename}
+        {activeTab === 'files' ? (
+          <>
+            <div className="flex flex-wrap gap-1.5">
+              {files.map((file) => {
+                const isSelected = activeFile?.filename === file.filename;
+                return (
+                  <Button
+                    key={file.filename}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={isSelected}
+                    onClick={() => setActiveFilename(file.filename)}
+                    className={`h-auto! min-h-control-sm min-w-0 max-w-full whitespace-normal break-all px-2.5 py-1 text-left ${
+                      isSelected
+                        ? 'bg-fill-selected text-foreground shadow-elev-0'
+                        : 'bg-fill-hover/60 text-secondary hover:bg-fill-hover hover:text-foreground'
+                    }`}
+                  >
+                    {file.filename}
+                  </Button>
+                );
+              })}
+            </div>
+
+            {activeFile ? (
+              <div className="min-w-0 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-label font-medium text-foreground">
+                      {activeFile.filename}
+                    </div>
+                    <div className="text-label-sm text-tertiary tabular-nums">
+                      {activeFile.language || inferGistCodeLanguage(activeFile.filename)} ·{' '}
+                      {formatNumber(activeFile.size, language)} bytes
+                      {activeFile.truncated ? ` · ${t('gistDetailModal.content-truncated')}` : ''}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!canCopyActiveFile}
+                    onClick={() => handleCopy(activeCopyContent, t('gistDetailModal.file-copied'))}
+                    className="gap-1.5"
+                  >
+                    <Copy className="size-3.5" />
+                    {t('gistDetailModal.copy-file')}
+                  </Button>
                 </div>
-                <div className="text-label-sm text-tertiary tabular-nums">
-                  {activeFile.language || inferGistCodeLanguage(activeFile.filename)} ·{' '}
-                  {formatNumber(activeFile.size, language)} bytes
-                  {activeFile.truncated ? ` · ${t('gistDetailModal.content-truncated')}` : ''}
+                <HighlightedCode
+                  key={`${gist.id}:${activeFile.filename}:${activeFile.raw_url ?? ''}`}
+                  file={effectiveActiveFile!}
+                  fetchRaw={fetchGistFileRaw}
+                  onContentLoaded={handleContentLoaded}
+                />
+              </div>
+            ) : (
+              <div className="rounded-md bg-sunken py-10 text-center text-label text-tertiary">
+                {t('gistDetailModal.no-files')}
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="min-w-0">
+            {commitsLoading ? (
+              <div className="rounded-md border border-subtle bg-sunken px-6 py-4">
+                <DocumentSkeleton label={t('gistHistory.loading-commits')} />
+              </div>
+            ) : commitsError ? (
+              <div className="flex flex-col items-center justify-center rounded-md border border-subtle bg-sunken p-8">
+                <CircleAlert className="mb-3 size-8 stroke-[1.5] text-tertiary" />
+                <p className="mb-4 max-w-md text-center text-label text-secondary">
+                  {commitsError}
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void loadCommits()}
+                  className="gap-1.5"
+                >
+                  <RefreshCw className="size-3.5" />
+                  {t('gistDetailModal.retry')}
+                </Button>
+              </div>
+            ) : commits.length === 0 ? (
+              <div className="rounded-md border border-subtle bg-sunken py-10 text-center text-label text-tertiary">
+                {t('gistHistory.no-commits')}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4 lg:flex-row">
+                <div className="w-full shrink-0 space-y-1.5 lg:max-h-[58vh] lg:w-64 lg:overflow-y-auto lg:pr-1">
+                  {commits.map((commit, index) => {
+                    const isSelected = commit.version === selectedCommitSha;
+                    const commitDate = parseValidDate(commit.committed_at);
+                    return (
+                      <button
+                        key={commit.version}
+                        type="button"
+                        onClick={() => setSelectedCommitSha(commit.version)}
+                        className={`w-full rounded-md border px-3 py-2 text-left transition-colors ${
+                          isSelected
+                            ? 'border-accent-solid/50 bg-accent-tint/40 text-foreground'
+                            : 'border-subtle bg-sunken/40 text-secondary hover:bg-fill-hover'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-caption font-semibold text-foreground">
+                            {commit.version.slice(0, 7)}
+                          </span>
+                          <span className="text-caption tabular-nums">
+                            <span className="text-success">
+                              +{commit.change_status?.additions ?? 0}
+                            </span>{' '}
+                            <span className="text-destructive">
+                              -{commit.change_status?.deletions ?? 0}
+                            </span>
+                          </span>
+                        </div>
+                        <div className="mt-1 truncate text-caption text-tertiary">
+                          {commit.user?.login || t('gistDetailModal.unknown-owner')}
+                          {index === commits.length - 1
+                            ? ` · ${t('gistHistory.initial-revision')}`
+                            : ''}
+                        </div>
+                        {commitDate && (
+                          <div className="mt-0.5 text-caption text-tertiary tabular-nums">
+                            {formatDate(commitDate, language, {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            })}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-3">
+                  {diffLoading ? (
+                    <div className="rounded-md border border-subtle bg-sunken px-6 py-4">
+                      <DocumentSkeleton label={t('gistHistory.loading-diff')} />
+                    </div>
+                  ) : diffError ? (
+                    <div className="flex flex-col items-center justify-center rounded-md border border-subtle bg-sunken p-8">
+                      <CircleAlert className="mb-3 size-8 stroke-[1.5] text-tertiary" />
+                      <p className="mb-4 max-w-md text-center text-label text-secondary">
+                        {diffError}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setDiffError(null);
+                          setRevisionSnapshots((prev) => {
+                            const next = { ...prev };
+                            if (selectedCommitSha) delete next[selectedCommitSha];
+                            if (parentCommitSha) delete next[parentCommitSha];
+                            return next;
+                          });
+                        }}
+                        className="gap-1.5"
+                      >
+                        <RefreshCw className="size-3.5" />
+                        {t('gistDetailModal.retry')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {historyFilenames.map((name) => (
+                            <Button
+                              key={name}
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-pressed={effectiveHistoryFilename === name}
+                              onClick={() => setHistoryFilename(name)}
+                              className={`h-7 px-2 text-caption ${
+                                effectiveHistoryFilename === name
+                                  ? 'bg-fill-selected text-foreground shadow-elev-0'
+                                  : 'bg-fill-hover/60 text-secondary hover:bg-fill-hover'
+                              }`}
+                            >
+                              {name}
+                            </Button>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <div className="inline-flex rounded-md border border-subtle bg-sunken p-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-pressed={diffMode === 'split'}
+                              onClick={() => setDiffMode('split')}
+                              className={`h-6 gap-1 px-2 text-caption ${
+                                diffMode === 'split'
+                                  ? 'bg-raised text-foreground shadow-elev-0'
+                                  : 'text-tertiary'
+                              }`}
+                            >
+                              <Columns2 className="size-3" aria-hidden="true" />
+                              {t('gistHistory.diff-split')}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-pressed={diffMode === 'unified'}
+                              onClick={() => setDiffMode('unified')}
+                              className={`h-6 gap-1 px-2 text-caption ${
+                                diffMode === 'unified'
+                                  ? 'bg-raised text-foreground shadow-elev-0'
+                                  : 'text-tertiary'
+                              }`}
+                            >
+                              <Rows3 className="size-3" aria-hidden="true" />
+                              {t('gistHistory.diff-unified')}
+                            </Button>
+                          </div>
+                          {selectedRevision?.files?.[effectiveHistoryFilename] && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                handleCopy(
+                                  selectedRevision.files[effectiveHistoryFilename]?.content ?? '',
+                                  t('gistHistory.revision-copied'),
+                                )
+                              }
+                              className="h-7 gap-1 px-2 text-caption"
+                            >
+                              <Copy className="size-3" aria-hidden="true" />
+                              {t('gistHistory.copy-revision')}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      {diffComputation?.truncated ? (
+                        <div className="rounded-md border border-subtle bg-sunken p-6 text-center text-label-sm text-secondary">
+                          {t('gistHistory.diff-truncated')}
+                        </div>
+                      ) : diffComputation && diffMode === 'unified' ? (
+                        <div className="max-h-[52vh] overflow-auto rounded-md border border-subtle bg-sunken font-mono text-caption leading-5">
+                          <table className="w-full border-collapse">
+                            <tbody>
+                              {diffComputation.unified.map((line, idx) => (
+                                <tr
+                                  key={idx}
+                                  className={
+                                    line.type === 'added'
+                                      ? 'bg-success-tint/50'
+                                      : line.type === 'removed'
+                                        ? 'bg-destructive-tint/50'
+                                        : ''
+                                  }
+                                >
+                                  <td className="w-10 select-none border-r border-subtle px-2 text-right text-tertiary tabular-nums">
+                                    {line.oldLineNumber ?? ''}
+                                  </td>
+                                  <td className="w-10 select-none border-r border-subtle px-2 text-right text-tertiary tabular-nums">
+                                    {line.newLineNumber ?? ''}
+                                  </td>
+                                  <td className="w-5 select-none px-1 text-center text-tertiary">
+                                    {line.type === 'added'
+                                      ? '+'
+                                      : line.type === 'removed'
+                                        ? '-'
+                                        : ' '}
+                                  </td>
+                                  <td className="whitespace-pre px-2 text-foreground">
+                                    {line.content}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : diffComputation ? (
+                        <div className="max-h-[52vh] overflow-auto rounded-md border border-subtle bg-sunken font-mono text-caption leading-5">
+                          <table className="w-full table-fixed border-collapse">
+                            <tbody>
+                              {diffComputation.split.map((row, idx) => (
+                                <tr key={idx}>
+                                  <td
+                                    className={`w-10 select-none border-r border-subtle px-1.5 text-right text-tertiary tabular-nums ${
+                                      row.left.type === 'removed' ? 'bg-destructive-tint/50' : ''
+                                    }`}
+                                  >
+                                    {row.left.lineNumber ?? ''}
+                                  </td>
+                                  <td
+                                    className={`w-1/2 overflow-x-auto whitespace-pre border-r border-subtle px-2 text-foreground ${
+                                      row.left.type === 'removed' ? 'bg-destructive-tint/40' : ''
+                                    }`}
+                                  >
+                                    {row.left.content}
+                                  </td>
+                                  <td
+                                    className={`w-10 select-none border-r border-subtle px-1.5 text-right text-tertiary tabular-nums ${
+                                      row.right.type === 'added' ? 'bg-success-tint/50' : ''
+                                    }`}
+                                  >
+                                    {row.right.lineNumber ?? ''}
+                                  </td>
+                                  <td
+                                    className={`w-1/2 overflow-x-auto whitespace-pre px-2 text-foreground ${
+                                      row.right.type === 'added' ? 'bg-success-tint/40' : ''
+                                    }`}
+                                  >
+                                    {row.right.content}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <div className="rounded-md bg-sunken py-10 text-center text-label text-tertiary">
+                          {t('gistDetailModal.no-files')}
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!canCopyActiveFile}
-                onClick={() => handleCopy(activeCopyContent, t('gistDetailModal.file-copied'))}
-                className="gap-1.5"
-              >
-                <Copy className="size-3.5" />
-                {t('gistDetailModal.copy-file')}
-              </Button>
-            </div>
-            <HighlightedCode
-              key={`${gist.id}:${activeFile.filename}:${activeFile.raw_url ?? ''}`}
-              file={effectiveActiveFile!}
-              fetchRaw={fetchGistFileRaw}
-              onContentLoaded={handleContentLoaded}
-            />
-          </div>
-        ) : (
-          <div className="rounded-md bg-sunken py-10 text-center text-label text-tertiary">
-            {t('gistDetailModal.no-files')}
+            )}
           </div>
         )}
       </div>

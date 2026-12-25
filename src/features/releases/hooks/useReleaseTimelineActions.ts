@@ -40,6 +40,49 @@ import {
   isGitHubTokenInvalidError,
 } from '../../../utils/userFacingError';
 import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
+import type {
+  ReleaseMonitorConfig,
+  RepoMonitorHealth,
+  RepoReleaseRule,
+  WebhookChannelConfig,
+  WebhookDeliveryFailure,
+} from '../../../types/releaseMonitor';
+import {
+  appendFailedWebhookDeliveries,
+  loadReleaseMonitorSnapshot,
+  removeFailedWebhookDelivery,
+  saveReleaseMonitorConfig as persistReleaseMonitorConfig,
+  saveRepoReleaseRule as persistRepoReleaseRule,
+  updateRepoMonitorHealthBatch,
+} from '../../../services/releaseMonitorStorage';
+import {
+  dispatchReleaseWebhooks,
+  isInQuietHours,
+  sendWebhookPayload,
+  sendWebhookTest,
+  type WebhookSendResult,
+} from '../../../services/releaseWebhookService';
+
+interface ElectronReleaseMonitorBridge {
+  updateConfig?: (payload: Record<string, unknown>) => Promise<unknown>;
+  runNow?: () => Promise<unknown>;
+  testWebhook?: (channel: WebhookChannelConfig) => Promise<WebhookSendResult>;
+  onNewReleases?: (
+    listener: (payload: {
+      releases?: Release[];
+      repoHealthUpdates?: Record<string, RepoMonitorHealth>;
+      failedDeliveries?: WebhookDeliveryFailure[];
+    }) => void,
+  ) => () => void;
+}
+
+const getElectronReleaseMonitor = (): ElectronReleaseMonitorBridge | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  const api = (
+    window as unknown as { electronAPI?: { releaseMonitor?: ElectronReleaseMonitorBridge } }
+  ).electronAPI;
+  return api?.releaseMonitor;
+};
 
 interface ScopedEntryRollback {
   entry: CustomReleaseRepository;
@@ -444,9 +487,21 @@ export const useReleaseTimelineActions = ({
   const t = useT('releases');
   const refreshControllerRef = useRef<AbortController | null>(null);
   const batchReadRevisionRef = useRef(0);
+  const currentAccountId = useAppStore((storeState) => accountIdKey(storeState.user));
   const authSessionIdentity = useAppStore(
     (storeState) => `${storeState.githubToken ?? ''}\u0000${accountIdKey(storeState.user) ?? ''}`,
   );
+  const [monitorSnapshot, setMonitorSnapshot] = useState(() =>
+    loadReleaseMonitorSnapshot(accountIdKey(useAppStore.getState().user)),
+  );
+
+  const lastMonitorAccountIdRef = useRef(currentAccountId);
+
+  useEffect(() => {
+    if (lastMonitorAccountIdRef.current === currentAccountId) return;
+    lastMonitorAccountIdRef.current = currentAccountId;
+    setMonitorSnapshot(loadReleaseMonitorSnapshot(currentAccountId));
+  }, [currentAccountId]);
 
   useEffect(() => {
     batchReadRevisionRef.current += 1;
@@ -468,202 +523,301 @@ export const useReleaseTimelineActions = ({
     state.setReleaseIsRefreshing(false);
   }, [state]);
 
-  const handleRefresh = useCallback(async () => {
-    const {
-      githubToken,
-      setReleaseIsRefreshing,
-      updateRepositoriesMetadata,
-      updateReleaseSourceRepositories,
-      addReleases,
-      upsertReleases,
-    } = state;
-    if (!githubToken) {
-      toast(t('useReleaseTimelineActions.github-token-not-found-please-login-again'), 'error');
-      return;
-    }
-
-    const currentState = useAppStore.getState();
-    const { includePreRelease } = currentState;
-    const resolvedSources = resolveReleaseSources(currentState);
-    const subscribedRepos = resolvedSources.repositories;
-    if (resolvedSources.enabledSourceIds.length === 0) {
-      toast(t('useReleaseTimelineActions.no-release-sources-enabled'), 'error');
-      return;
-    }
-    if (subscribedRepos.length === 0) {
-      toast(
-        t('useReleaseTimelineActions.no-repositories-to-check-in-the-selected-sources'),
-        'error',
-      );
-      return;
-    }
-
-    refreshControllerRef.current?.abort();
-    const controller = new AbortController();
-    refreshControllerRef.current = controller;
-
-    setReleaseIsRefreshing(true);
-    try {
-      const githubApi = createGitHubApiService(githubToken);
-      const { localLatestReleasesByRepo, localReleaseIdsByRepo } = buildLocalReleaseIndex(
-        currentState.releases,
-        includePreRelease,
-      );
+  const handleRefresh = useCallback(
+    async (options?: { repoFullNames?: string[]; silent?: boolean }) => {
       const {
-        releases: newReleases,
-        latestReleases,
-        failedRepos,
-      } = await githubApi.getMultipleRepositoryReleases(subscribedRepos, {
-        includePreRelease,
-        refreshExistingAssets: true,
-        localLatestReleasesByRepo,
-        localReleaseIdsByRepo,
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted || refreshControllerRef.current !== controller) {
-        return;
-      }
-      const stateAfterFetch = useAppStore.getState();
-      if (accountIdKey(stateAfterFetch.user) !== accountIdKey(currentState.user)) {
-        return;
-      }
-      const activeSourcesAfterFetch = resolveReleaseSources(stateAfterFetch);
-      const activeRepoKeysAfterFetch = activeSourcesAfterFetch.entryKeys;
-      const activeEntriesByKey = new Map(
-        activeSourcesAfterFetch.entries.map((entry) => [
-          normalizeRepoKey(entry.repository.full_name),
-          entry,
-        ]),
-      );
-
-      const now = new Date().toISOString();
-      const failedRepoIds = new Set(failedRepos.map((repo) => repo.repoId));
-      const starredReposByKey = new Map<string, Repository>();
-      for (const item of stateAfterFetch.repositories) {
-        const key = normalizeRepoKey(item.full_name);
-        if (!starredReposByKey.has(key)) {
-          starredReposByKey.set(key, item);
+        githubToken,
+        setReleaseIsRefreshing,
+        updateRepositoriesMetadata,
+        updateReleaseSourceRepositories,
+        addReleases,
+        upsertReleases,
+      } = state;
+      const silent = Boolean(options?.silent);
+      if (!githubToken) {
+        if (!silent) {
+          toast(t('useReleaseTimelineActions.github-token-not-found-please-login-again'), 'error');
         }
+        return;
       }
 
-      const starredUpdates: Array<{ id: number; patch: Partial<Repository> }> = [];
-      const sourceUpdates: Array<{
-        sourceId: ReleaseSourceId;
-        fullName: string;
-        updates: Partial<CustomReleaseRepository>;
-      }> = [];
+      const currentState = useAppStore.getState();
+      const originAccountId = accountIdKey(currentState.user);
+      const { includePreRelease } = currentState;
+      const resolvedSources = resolveReleaseSources(currentState);
+      const targetKeyFilter =
+        options?.repoFullNames && options.repoFullNames.length > 0
+          ? new Set(options.repoFullNames.map((name) => normalizeRepoKey(name)))
+          : null;
+      const subscribedRepos = targetKeyFilter
+        ? resolvedSources.repositories.filter((repo) =>
+            targetKeyFilter.has(normalizeRepoKey(repo.full_name)),
+          )
+        : resolvedSources.repositories;
+      if (resolvedSources.enabledSourceIds.length === 0) {
+        if (!silent) {
+          toast(t('useReleaseTimelineActions.no-release-sources-enabled'), 'error');
+        }
+        return;
+      }
+      if (subscribedRepos.length === 0) {
+        if (!silent) {
+          toast(
+            t('useReleaseTimelineActions.no-repositories-to-check-in-the-selected-sources'),
+            'error',
+          );
+        }
+        return;
+      }
 
-      for (const entry of resolvedSources.entries) {
-        const repo = entry.repository;
-        const repoKey = normalizeRepoKey(repo.full_name);
-        if (failedRepoIds.has(repo.id) || !activeRepoKeysAfterFetch.has(repoKey)) continue;
-        const activeSourcesForRepo = activeEntriesByKey.get(repoKey)?.sources ?? [];
-        if (activeSourcesForRepo.includes(STARRED_RELEASE_SOURCE_ID)) {
-          const starredRepo = starredReposByKey.get(repoKey);
-          if (starredRepo) {
-            starredUpdates.push({
-              id: starredRepo.id,
-              patch: { has_fetched_releases: true, last_release_fetch_time: now },
+      refreshControllerRef.current?.abort();
+      const controller = new AbortController();
+      refreshControllerRef.current = controller;
+
+      setReleaseIsRefreshing(true);
+      try {
+        const githubApi = createGitHubApiService(githubToken);
+        const latestSnapshot = loadReleaseMonitorSnapshot(originAccountId);
+        const repoEtags: Record<string, string> = {};
+        for (const [key, health] of Object.entries(latestSnapshot.repoHealth)) {
+          if (health.last_etag) {
+            repoEtags[key] = health.last_etag;
+          }
+        }
+        const { localLatestReleasesByRepo, localReleaseIdsByRepo } = buildLocalReleaseIndex(
+          currentState.releases,
+          includePreRelease,
+        );
+        const {
+          releases: newReleases,
+          latestReleases,
+          failedRepos,
+          repoHealthUpdates,
+        } = await githubApi.getMultipleRepositoryReleases(subscribedRepos, {
+          includePreRelease,
+          refreshExistingAssets: true,
+          localLatestReleasesByRepo,
+          localReleaseIdsByRepo,
+          repoEtags,
+          repoRules: latestSnapshot.repoRules,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || refreshControllerRef.current !== controller) {
+          return;
+        }
+        const stateAfterFetch = useAppStore.getState();
+        if (accountIdKey(stateAfterFetch.user) !== originAccountId) {
+          return;
+        }
+        if (repoHealthUpdates && Object.keys(repoHealthUpdates).length > 0) {
+          const updatedSnapshot = updateRepoMonitorHealthBatch(originAccountId, repoHealthUpdates);
+          setMonitorSnapshot(updatedSnapshot);
+        }
+        const activeSourcesAfterFetch = resolveReleaseSources(stateAfterFetch);
+        const activeRepoKeysAfterFetch = activeSourcesAfterFetch.entryKeys;
+        const activeEntriesByKey = new Map(
+          activeSourcesAfterFetch.entries.map((entry) => [
+            normalizeRepoKey(entry.repository.full_name),
+            entry,
+          ]),
+        );
+
+        const now = new Date().toISOString();
+        const failedRepoIds = new Set(failedRepos.map((repo) => repo.repoId));
+        const starredReposByKey = new Map<string, Repository>();
+        for (const item of stateAfterFetch.repositories) {
+          const key = normalizeRepoKey(item.full_name);
+          if (!starredReposByKey.has(key)) {
+            starredReposByKey.set(key, item);
+          }
+        }
+
+        const starredUpdates: Array<{ id: number; patch: Partial<Repository> }> = [];
+        const sourceUpdates: Array<{
+          sourceId: ReleaseSourceId;
+          fullName: string;
+          updates: Partial<CustomReleaseRepository>;
+        }> = [];
+
+        for (const entry of resolvedSources.entries) {
+          const repo = entry.repository;
+          const repoKey = normalizeRepoKey(repo.full_name);
+          if (targetKeyFilter && !targetKeyFilter.has(repoKey)) continue;
+          if (failedRepoIds.has(repo.id) || !activeRepoKeysAfterFetch.has(repoKey)) continue;
+          const activeSourcesForRepo = activeEntriesByKey.get(repoKey)?.sources ?? [];
+          if (activeSourcesForRepo.includes(STARRED_RELEASE_SOURCE_ID)) {
+            const starredRepo = starredReposByKey.get(repoKey);
+            if (starredRepo) {
+              starredUpdates.push({
+                id: starredRepo.id,
+                patch: { has_fetched_releases: true, last_release_fetch_time: now },
+              });
+            }
+          }
+          if (activeSourcesForRepo.includes(WATCH_CUSTOM_RELEASE_SOURCE_ID)) {
+            sourceUpdates.push({
+              sourceId: WATCH_CUSTOM_RELEASE_SOURCE_ID,
+              fullName: repo.full_name,
+              updates: { has_fetched_releases: true, last_release_fetch_time: now },
+            });
+          }
+          if (activeSourcesForRepo.includes(CUSTOM_RELEASE_SOURCE_ID)) {
+            sourceUpdates.push({
+              sourceId: CUSTOM_RELEASE_SOURCE_ID,
+              fullName: repo.full_name,
+              updates: { has_fetched_releases: true, last_release_fetch_time: now },
             });
           }
         }
-        if (activeSourcesForRepo.includes(WATCH_CUSTOM_RELEASE_SOURCE_ID)) {
-          sourceUpdates.push({
-            sourceId: WATCH_CUSTOM_RELEASE_SOURCE_ID,
-            fullName: repo.full_name,
-            updates: { has_fetched_releases: true, last_release_fetch_time: now },
-          });
-        }
-        if (activeSourcesForRepo.includes(CUSTOM_RELEASE_SOURCE_ID)) {
-          sourceUpdates.push({
-            sourceId: CUSTOM_RELEASE_SOURCE_ID,
-            fullName: repo.full_name,
-            updates: { has_fetched_releases: true, last_release_fetch_time: now },
-          });
-        }
-      }
 
-      if (starredUpdates.length > 0) {
-        updateRepositoriesMetadata(starredUpdates);
-      }
-      if (sourceUpdates.length > 0) {
-        updateReleaseSourceRepositories(sourceUpdates);
-      }
-
-      const latestState = useAppStore.getState();
-      const activeRepoKeys = resolveReleaseSources(latestState).entryKeys;
-      const existingReleases = latestState.releases;
-      const existingReleaseIds = new Set(existingReleases.map((item) => item.id));
-      const actuallyNewById = new Map<number, Release>();
-      for (const release of newReleases) {
-        if (
-          !existingReleaseIds.has(release.id) &&
-          activeRepoKeys.has(normalizeRepoKey(release.repository.full_name))
-        ) {
-          actuallyNewById.set(release.id, release);
+        if (starredUpdates.length > 0) {
+          updateRepositoriesMetadata(starredUpdates);
         }
-      }
-      const activeLatestReleases = (latestReleases || []).filter((release) =>
-        activeRepoKeys.has(normalizeRepoKey(release.repository.full_name)),
-      );
-      for (const latest of activeLatestReleases) {
-        if (!existingReleaseIds.has(latest.id) && !actuallyNewById.has(latest.id)) {
-          actuallyNewById.set(latest.id, latest);
+        if (sourceUpdates.length > 0) {
+          updateReleaseSourceRepositories(sourceUpdates);
         }
-      }
-      const actuallyNewReleases = Array.from(actuallyNewById.values());
-      const updatedReleases = findReleasesWithChangedAssets(activeLatestReleases, existingReleases);
-      if (actuallyNewReleases.length > 0) addReleases(actuallyNewReleases);
-      if (updatedReleases.length > 0) upsertReleases(updatedReleases);
-      setLastRefreshTime(now);
 
-      // updatedReleases 既含资产变化也含正文回填（空日志补回），文案不再只提资产。
-      const updatedPart =
-        updatedReleases.length > 0
-          ? t('useReleaseTimelineActions.releases-updated', { count: updatedReleases.length })
-          : '';
-      const message =
-        failedRepos.length > 0
-          ? t('useReleaseTimelineActions.refresh-completed-found-v1-new-releases-updatedp', {
-              v1: actuallyNewReleases.length,
-              updatedPart: updatedPart,
-              v3: failedRepos.length,
-            })
-          : t('useReleaseTimelineActions.refresh-completed-found-v1-new-releases-updatedp-2', {
-              v1: actuallyNewReleases.length,
-              updatedPart: updatedPart,
-            });
-      toast(
-        message,
-        actuallyNewReleases.length > 0 || updatedReleases.length > 0 ? 'success' : 'info',
-      );
-    } catch (error) {
-      if (isAbortError(error) || controller.signal.aborted) {
-        return;
-      }
-      console.error('Refresh failed:', error);
-      if (isGitHubTokenInvalidError(error)) {
-        toast(t('common:githubStatus.token-expired-toast'), 'error', {
-          action: {
-            label: t('common:githubStatus.update-token'),
-            onClick: () => navigateToSettingsTab('general'),
-          },
-        });
-      } else if (isGitHubRateLimitError(error)) {
-        toast(t('common:githubStatus.rate-limit-exceeded-toast'), 'error');
-      } else {
-        toast(
-          t('useReleaseTimelineActions.release-refresh-failed-please-check-your-network'),
-          'error',
+        const latestState = useAppStore.getState();
+        const activeRepoKeys = resolveReleaseSources(latestState).entryKeys;
+        const existingReleases = latestState.releases;
+        const existingReleaseIds = new Set(existingReleases.map((item) => item.id));
+        const actuallyNewById = new Map<number, Release>();
+        for (const release of newReleases) {
+          if (
+            !existingReleaseIds.has(release.id) &&
+            activeRepoKeys.has(normalizeRepoKey(release.repository.full_name))
+          ) {
+            actuallyNewById.set(release.id, release);
+          }
+        }
+        const activeLatestReleases = (latestReleases || []).filter((release) =>
+          activeRepoKeys.has(normalizeRepoKey(release.repository.full_name)),
         );
+        for (const latest of activeLatestReleases) {
+          if (!existingReleaseIds.has(latest.id) && !actuallyNewById.has(latest.id)) {
+            actuallyNewById.set(latest.id, latest);
+          }
+        }
+        const actuallyNewReleases = Array.from(actuallyNewById.values());
+        const updatedReleases = findReleasesWithChangedAssets(
+          activeLatestReleases,
+          existingReleases,
+        );
+        if (actuallyNewReleases.length > 0) addReleases(actuallyNewReleases);
+        if (updatedReleases.length > 0) upsertReleases(updatedReleases);
+        setLastRefreshTime(now);
+
+        // Dispatch webhooks and optional browser notification when new releases arrive
+        if (actuallyNewReleases.length > 0) {
+          const currentConfig = loadReleaseMonitorSnapshot(originAccountId).config;
+          if (currentConfig.webhooks.some((ch) => ch.enabled && ch.url.trim())) {
+            const dispatchResult = await dispatchReleaseWebhooks({
+              releases: actuallyNewReleases,
+              channels: currentConfig.webhooks,
+              aggregateSummary: currentConfig.aggregateSummary,
+              quietHours: currentConfig.quietHours,
+              signal: controller.signal,
+            });
+            if (
+              dispatchResult.failures.length > 0 &&
+              !controller.signal.aborted &&
+              accountIdKey(useAppStore.getState().user) === originAccountId
+            ) {
+              const nextSnap = appendFailedWebhookDeliveries(
+                originAccountId,
+                dispatchResult.failures,
+              );
+              setMonitorSnapshot(nextSnap);
+            }
+          }
+          if (
+            silent &&
+            currentConfig.desktopNotificationEnabled &&
+            !isInQuietHours(currentConfig.quietHours) &&
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            window.Notification.permission === 'granted' &&
+            !getElectronReleaseMonitor()
+          ) {
+            const first = actuallyNewReleases[0];
+            const title =
+              actuallyNewReleases.length === 1
+                ? `${first.repository.full_name} ${first.tag_name}`
+                : t(
+                    'useReleaseTimelineActions.refresh-completed-found-v1-new-releases-updatedp-2',
+                    {
+                      v1: actuallyNewReleases.length,
+                      updatedPart: '',
+                    },
+                  );
+            const body =
+              actuallyNewReleases.length === 1
+                ? first.name || first.tag_name
+                : actuallyNewReleases
+                    .slice(0, 3)
+                    .map((r) => `${r.repository.full_name} ${r.tag_name}`)
+                    .join(' · ');
+            try {
+              new window.Notification(title, { body });
+            } catch {
+              // Ignore browser notification errors
+            }
+          }
+        }
+
+        if (!silent) {
+          // updatedReleases 既含资产变化也含正文回填（空日志补回），文案不再只提资产。
+          const updatedPart =
+            updatedReleases.length > 0
+              ? t('useReleaseTimelineActions.releases-updated', { count: updatedReleases.length })
+              : '';
+          const message =
+            failedRepos.length > 0
+              ? t('useReleaseTimelineActions.refresh-completed-found-v1-new-releases-updatedp', {
+                  v1: actuallyNewReleases.length,
+                  updatedPart: updatedPart,
+                  v3: failedRepos.length,
+                })
+              : t('useReleaseTimelineActions.refresh-completed-found-v1-new-releases-updatedp-2', {
+                  v1: actuallyNewReleases.length,
+                  updatedPart: updatedPart,
+                });
+          toast(
+            message,
+            actuallyNewReleases.length > 0 || updatedReleases.length > 0 ? 'success' : 'info',
+          );
+        }
+      } catch (error) {
+        if (isAbortError(error) || controller.signal.aborted) {
+          return;
+        }
+        console.error('Refresh failed:', error);
+        if (!silent) {
+          if (isGitHubTokenInvalidError(error)) {
+            toast(t('common:githubStatus.token-expired-toast'), 'error', {
+              action: {
+                label: t('common:githubStatus.update-token'),
+                onClick: () => navigateToSettingsTab('general'),
+              },
+            });
+          } else if (isGitHubRateLimitError(error)) {
+            toast(t('common:githubStatus.rate-limit-exceeded-toast'), 'error');
+          } else {
+            toast(
+              t('useReleaseTimelineActions.release-refresh-failed-please-check-your-network'),
+              'error',
+            );
+          }
+        }
+      } finally {
+        if (refreshControllerRef.current === controller) {
+          refreshControllerRef.current = null;
+          setReleaseIsRefreshing(false);
+        }
       }
-    } finally {
-      if (refreshControllerRef.current === controller) {
-        refreshControllerRef.current = null;
-        setReleaseIsRefreshing(false);
-      }
-    }
-  }, [state, toast, t]);
+    },
+    [state, toast, t],
+  );
 
   const handleMarkAllRead = useCallback(
     async (options: MarkReleasesReadOptions = {}) => {
@@ -996,10 +1150,168 @@ export const useReleaseTimelineActions = ({
     [executeScopedUnsubscribe],
   );
 
+  // Sync monitor config to Electron main process or browser background timer
+  const syncMonitorToRuntime = useCallback(
+    (nextConfig: ReleaseMonitorConfig, nextRules: Record<string, RepoReleaseRule>) => {
+      const electronBridge = getElectronReleaseMonitor();
+      if (!electronBridge?.updateConfig) return;
+      const storeState = useAppStore.getState();
+      const resolved = resolveReleaseSources(storeState);
+      void electronBridge.updateConfig({
+        config: nextConfig,
+        githubToken: storeState.githubToken ?? '',
+        includePreRelease: storeState.includePreRelease,
+        repoRules: nextRules,
+        repositories: resolved.repositories.map((repo) => ({
+          id: repo.id,
+          full_name: repo.full_name,
+          name: repo.name,
+        })),
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const electronBridge = getElectronReleaseMonitor();
+    if (!electronBridge?.onNewReleases) return undefined;
+    return electronBridge.onNewReleases((payload) => {
+      if (payload.releases && payload.releases.length > 0) {
+        state.addReleases(payload.releases);
+        setLastRefreshTime(new Date().toISOString());
+      }
+      if (payload.repoHealthUpdates && Object.keys(payload.repoHealthUpdates).length > 0) {
+        const nextSnap = updateRepoMonitorHealthBatch(currentAccountId, payload.repoHealthUpdates);
+        setMonitorSnapshot(nextSnap);
+      }
+      if (payload.failedDeliveries && payload.failedDeliveries.length > 0) {
+        const nextSnap = appendFailedWebhookDeliveries(currentAccountId, payload.failedDeliveries);
+        setMonitorSnapshot(nextSnap);
+      }
+    });
+  }, [currentAccountId, state]);
+
+  useEffect(() => {
+    if (!monitorSnapshot.config.enabled) return undefined;
+    const electronBridge = getElectronReleaseMonitor();
+    if (electronBridge?.updateConfig) {
+      syncMonitorToRuntime(monitorSnapshot.config, monitorSnapshot.repoRules);
+      return undefined;
+    }
+    const intervalMs = Math.max(15, monitorSnapshot.config.intervalMinutes) * 60 * 1000;
+    const timer = window.setInterval(() => {
+      if (useAppStore.getState().releaseIsRefreshing) return;
+      void handleRefresh({ silent: true });
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [monitorSnapshot.config, monitorSnapshot.repoRules, syncMonitorToRuntime, handleRefresh]);
+
+  const saveMonitorConfig = useCallback(
+    (nextConfig: ReleaseMonitorConfig) => {
+      const nextSnap = persistReleaseMonitorConfig(currentAccountId, nextConfig);
+      setMonitorSnapshot(nextSnap);
+      syncMonitorToRuntime(nextSnap.config, nextSnap.repoRules);
+      toast(t('releaseMonitor.config-saved'), 'success');
+    },
+    [currentAccountId, syncMonitorToRuntime, toast, t],
+  );
+
+  const saveRepoRule = useCallback(
+    (repoFullName: string, rule: RepoReleaseRule) => {
+      const nextSnap = persistRepoReleaseRule(currentAccountId, repoFullName, rule);
+      setMonitorSnapshot(nextSnap);
+      syncMonitorToRuntime(nextSnap.config, nextSnap.repoRules);
+      toast(t('releaseMonitor.rule-saved'), 'success');
+    },
+    [currentAccountId, syncMonitorToRuntime, toast, t],
+  );
+
+  const testWebhookChannel = useCallback(
+    async (channel: WebhookChannelConfig): Promise<WebhookSendResult> => {
+      const electronBridge = getElectronReleaseMonitor();
+      const result = electronBridge?.testWebhook
+        ? await electronBridge.testWebhook(channel)
+        : await sendWebhookTest(channel);
+      if (result.ok) {
+        toast(t('releaseMonitor.webhook-test-success', { detail: result.message }), 'success');
+      } else {
+        toast(t('releaseMonitor.webhook-test-failed', { detail: result.message }), 'error');
+      }
+      return result;
+    },
+    [toast, t],
+  );
+
+  const resendFailedWebhook = useCallback(
+    async (failure: WebhookDeliveryFailure): Promise<boolean> => {
+      const originAccountId = currentAccountId;
+      const channel = monitorSnapshot.config.webhooks.find((ch) => ch.id === failure.channelId);
+      if (!channel) {
+        toast(t('releaseMonitor.webhook-channel-missing'), 'error');
+        return false;
+      }
+      const result = await sendWebhookPayload(channel, {
+        repo: failure.repoFullName,
+        tag: failure.tagName,
+        name: failure.releaseName,
+        url: failure.releaseUrl,
+        published_at: failure.publishedAt,
+        summary: failure.summary,
+      });
+      if (accountIdKey(useAppStore.getState().user) !== originAccountId) {
+        return result.ok;
+      }
+      if (result.ok) {
+        const nextSnap = removeFailedWebhookDelivery(originAccountId, failure.id);
+        setMonitorSnapshot(nextSnap);
+        toast(t('releaseMonitor.webhook-resend-success'), 'success');
+        return true;
+      }
+      toast(t('releaseMonitor.webhook-test-failed', { detail: result.message }), 'error');
+      return false;
+    },
+    [currentAccountId, monitorSnapshot.config.webhooks, toast, t],
+  );
+
+  const dismissFailedWebhook = useCallback(
+    (failureId: string) => {
+      const nextSnap = removeFailedWebhookDelivery(currentAccountId, failureId);
+      setMonitorSnapshot(nextSnap);
+    },
+    [currentAccountId],
+  );
+
+  const retryFailedRepos = useCallback(async () => {
+    const failedFullNames = Object.entries(monitorSnapshot.repoHealth)
+      .filter(([, health]) => health.monitor_status === 'error')
+      .map(([repoKey]) => repoKey);
+    if (failedFullNames.length === 0) return;
+    await handleRefresh({ repoFullNames: failedFullNames });
+  }, [monitorSnapshot.repoHealth, handleRefresh]);
+
+  const runMonitorNow = useCallback(async () => {
+    const electronBridge = getElectronReleaseMonitor();
+    if (electronBridge?.runNow) {
+      await electronBridge.runNow();
+    }
+    await handleRefresh();
+  }, [handleRefresh]);
+
   return {
     ...state,
     lastRefreshTime,
     isMarkingAllRead,
+    monitorConfig: monitorSnapshot.config,
+    repoRules: monitorSnapshot.repoRules,
+    repoHealth: monitorSnapshot.repoHealth,
+    failedDeliveries: monitorSnapshot.failedDeliveries,
+    saveMonitorConfig,
+    saveRepoRule,
+    testWebhookChannel,
+    resendFailedWebhook,
+    dismissFailedWebhook,
+    retryFailedRepos,
+    runMonitorNow,
     handleRefresh,
     handleCancelRefresh,
     handleMarkAllRead,

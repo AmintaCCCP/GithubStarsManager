@@ -281,9 +281,12 @@ describe('GitHubApiService.getRepositoryReleases draft filtering', () => {
     };
     const published = makeRelease(2, '2026-01-02T00:00:00.000Z');
     vi.spyOn(
-      service as unknown as { makeRequest: () => Promise<unknown> },
-      'makeRequest',
-    ).mockResolvedValueOnce([draft, published] as never);
+      service as unknown as { makeRequestWithHeaders: () => Promise<unknown> },
+      'makeRequestWithHeaders',
+    ).mockResolvedValueOnce({
+      data: [draft, published],
+      headers: { link: null, rateLimitRemaining: null, retryAfterSeconds: null },
+    } as never);
 
     const releases = await service.getRepositoryReleases('owner', 'repo');
 

@@ -27,6 +27,8 @@ export interface ProxyRequestOptions {
   preserveRawResponse?: boolean;
   /** 放行回环/私有网段（仅用于用户自有配置来源的 URL）。 */
   allowPrivate?: boolean;
+  /** 可选：响应体最大字节数（用于 webhook 等不可信目标防止 OOM）。 */
+  maxContentLength?: number;
 }
 
 export interface ProxyResponse {
@@ -36,7 +38,14 @@ export interface ProxyResponse {
 }
 
 const BLOCKED_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0.0.0.0', '169.254.169.254']);
-const PRIVATE_IP_PATTERNS = [/^10\./, /^172\.(1[6-9]|2\d|3[01])\./, /^192\.168\./];
+const PRIVATE_IP_PATTERNS = [
+  /^10\./,
+  /^127\./,
+  /^169\.254\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
+  /^172\.(1[6-9]|2\d|3[01])\./,
+  /^192\.168\./,
+];
 
 // 无论严格/宽松档，DNS 解析结果或 IP 字面量命中一律拒绝：云元数据（IMDS 的
 // v4/v6 端点）与未指定地址不可能是合法业务目标。宽松档（allowPrivate）仅
@@ -475,6 +484,9 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
       if (preserveRawResponse) {
         axiosConfig.responseType = 'text';
         axiosConfig.transformResponse = [(data) => data];
+      }
+      if (typeof options.maxContentLength === 'number' && options.maxContentLength > 0) {
+        axiosConfig.maxContentLength = options.maxContentLength;
       }
 
       if (currentBody && currentMethod !== 'GET' && currentMethod !== 'HEAD') {

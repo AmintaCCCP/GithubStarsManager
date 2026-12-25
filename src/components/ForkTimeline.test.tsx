@@ -524,6 +524,7 @@ describe('ForkTimeline async session and sync contracts', () => {
         getUserForks: vi.fn().mockResolvedValue([personalFork]),
         getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
         checkForkSyncNeeded,
+        findOpenSyncPullRequest: vi.fn().mockResolvedValue(null),
         getBranches: vi.fn().mockResolvedValue(['main']),
         syncFork: vi.fn().mockResolvedValue({
           hasUpdates: true,
@@ -736,6 +737,7 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
         getOrganizationForks: vi.fn().mockResolvedValue([]),
         getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
         checkForkSyncNeeded,
+        findOpenSyncPullRequest: vi.fn().mockResolvedValue(null),
         getBranches: vi.fn().mockResolvedValue(['main']),
         syncFork: vi.fn().mockResolvedValue({
           hasUpdates: true,
@@ -749,7 +751,7 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
     await waitFor(() => expect(checkForkSyncNeeded).toHaveBeenCalledOnce());
 
-    fireEvent.click(await screen.findByRole('button', { name: '更新分支' }));
+    fireEvent.click(await screen.findByRole('button', { name: '创建同步 PR' }));
     const dialog = await screen.findByRole('dialog');
 
     expect(
@@ -821,6 +823,7 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
         getOrganizationForks: vi.fn().mockResolvedValue([]),
         getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
         checkForkSyncNeeded,
+        findOpenSyncPullRequest: vi.fn().mockResolvedValue(null),
         getBranches: vi.fn().mockResolvedValue(['main']),
         syncFork,
       } as unknown as GitHubApiService;
@@ -978,6 +981,7 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
         getOrganizationForks: vi.fn().mockResolvedValue([]),
         getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
         checkForkSyncNeeded,
+        findOpenSyncPullRequest: vi.fn().mockResolvedValue(null),
         getBranches: vi.fn().mockResolvedValue(['main']),
         syncFork,
       } as unknown as GitHubApiService;
@@ -1463,6 +1467,7 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
         getOrganizationForks: vi.fn().mockResolvedValue([]),
         getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
         checkForkSyncNeeded,
+        findOpenSyncPullRequest: vi.fn().mockResolvedValue(null),
         getBranches: vi.fn().mockResolvedValue(['main']),
         syncFork,
       } as unknown as GitHubApiService;
@@ -1552,6 +1557,7 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
         getOrganizationForks: vi.fn().mockResolvedValue([]),
         getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
         checkForkSyncNeeded,
+        findOpenSyncPullRequest: vi.fn().mockResolvedValue(null),
         getBranches: vi.fn().mockResolvedValue(['main']),
         syncFork,
       } as unknown as GitHubApiService;
@@ -1647,6 +1653,7 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
         getOrganizationForks: vi.fn().mockResolvedValue([]),
         getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
         checkForkSyncNeeded,
+        findOpenSyncPullRequest: vi.fn().mockResolvedValue(null),
         getBranches: vi.fn().mockResolvedValue(['main']),
         syncFork,
       } as unknown as GitHubApiService;

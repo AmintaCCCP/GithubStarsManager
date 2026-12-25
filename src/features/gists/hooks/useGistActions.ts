@@ -18,6 +18,19 @@ import {
   isGitHubTokenInvalidError,
 } from '../../../utils/userFacingError';
 import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
+import { accountIdKey } from '../../../store/helpers/accountWorkspace';
+import type {
+  GistBulkOperationProgress,
+  GistRevisionSnapshot,
+  GistRevisionSummary,
+} from '../../../types/gistExtensions';
+import {
+  addCustomTagToGists,
+  loadGistTagSnapshot,
+  removeCustomTagFromGist,
+  togglePinnedGistTagInStorage,
+} from '../../../services/gistTagStorage';
+import { getGistTitle } from '../../../utils/gistUtils';
 
 export type { GistCreateInput, GistUpdateInput };
 
@@ -47,6 +60,23 @@ export const useGistActions = () => {
   const refreshControllerRef = useRef<AbortController | null>(null);
   const gistsJob = useAIAnalysisJobs().gists;
   const [isMutating, setIsMutating] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<GistBulkOperationProgress | null>(null);
+  const bulkControllerRef = useRef<AbortController | null>(null);
+  const commitsCacheRef = useRef<Map<string, GistRevisionSummary[]>>(new Map());
+  const revisionCacheRef = useRef<Map<string, GistRevisionSnapshot>>(new Map());
+  const currentAccountId = useAppStore((s) => accountIdKey(s.user));
+  const [tagSnapshot, setTagSnapshot] = useState(() =>
+    loadGistTagSnapshot(accountIdKey(useAppStore.getState().user)),
+  );
+
+  useEffect(() => {
+    bulkControllerRef.current?.abort();
+    bulkControllerRef.current = null;
+    setBulkProgress(null);
+    setTagSnapshot(loadGistTagSnapshot(currentAccountId));
+    commitsCacheRef.current.clear();
+    revisionCacheRef.current.clear();
+  }, [currentAccountId]);
   // isAnalyzingGist(id) 的渲染值恒等于 store 集合值：原 GistCard 的本地 isAnalyzingLocal
   // 与 setAnalyzingGist 同置同清，渲染上与集合值等价，故本 hook 只操作 store 集合、
   // 不再设本地 flag（勿"修复"回双 flag 写法）。
@@ -61,6 +91,8 @@ export const useGistActions = () => {
     () => () => {
       refreshControllerRef.current?.abort();
       refreshControllerRef.current = null;
+      bulkControllerRef.current?.abort();
+      bulkControllerRef.current = null;
     },
     [],
   );
@@ -427,6 +459,352 @@ export const useGistActions = () => {
     [state.githubToken],
   );
 
+  const fetchGistCommits = useCallback(
+    async (
+      gistId: string,
+      page: number = 1,
+      signal?: AbortSignal,
+    ): Promise<GistRevisionSummary[]> => {
+      if (!state.githubToken) {
+        const currentLanguage = useAppStore.getState().language;
+        throw new Error(
+          makeT(currentLanguage, 'gists')('useGistActions.github-token-not-configured'),
+        );
+      }
+      const originAccountId = accountIdKey(useAppStore.getState().user);
+      const cacheKey = `${gistId}:${page}`;
+      const cached = commitsCacheRef.current.get(cacheKey);
+      if (cached) return cached;
+      const commits = await createGitHubApiService(state.githubToken).getGistCommits(
+        gistId,
+        page,
+        30,
+        signal,
+      );
+      if (!signal?.aborted && accountIdKey(useAppStore.getState().user) === originAccountId) {
+        commitsCacheRef.current.set(cacheKey, commits);
+      }
+      return commits;
+    },
+    [state.githubToken],
+  );
+
+  const fetchGistRevision = useCallback(
+    async (gistId: string, sha: string, signal?: AbortSignal): Promise<GistRevisionSnapshot> => {
+      if (!state.githubToken) {
+        const currentLanguage = useAppStore.getState().language;
+        throw new Error(
+          makeT(currentLanguage, 'gists')('useGistActions.github-token-not-configured'),
+        );
+      }
+      const originAccountId = accountIdKey(useAppStore.getState().user);
+      const cacheKey = `${gistId}:${sha}`;
+      const cached = revisionCacheRef.current.get(cacheKey);
+      if (cached) return cached;
+      const snapshot = await createGitHubApiService(state.githubToken).getGistRevision(
+        gistId,
+        sha,
+        signal,
+      );
+      if (!signal?.aborted && accountIdKey(useAppStore.getState().user) === originAccountId) {
+        revisionCacheRef.current.set(cacheKey, snapshot);
+      }
+      return snapshot;
+    },
+    [state.githubToken],
+  );
+
+  const addGistTag = useCallback(
+    (gistId: string, rawTag: string) => {
+      const next = addCustomTagToGists(currentAccountId, [gistId], rawTag);
+      setTagSnapshot(next);
+    },
+    [currentAccountId],
+  );
+
+  const removeGistTag = useCallback(
+    (gistId: string, rawTag: string) => {
+      const next = removeCustomTagFromGist(currentAccountId, gistId, rawTag);
+      setTagSnapshot(next);
+    },
+    [currentAccountId],
+  );
+
+  const togglePinnedGistTag = useCallback(
+    (rawTag: string) => {
+      const next = togglePinnedGistTagInStorage(currentAccountId, rawTag);
+      setTagSnapshot(next);
+    },
+    [currentAccountId],
+  );
+
+  const bulkAddGistTags = useCallback(
+    (gistIds: string[], rawTag: string) => {
+      const trimmed = rawTag.trim();
+      if (!trimmed || gistIds.length === 0) return;
+      const next = addCustomTagToGists(currentAccountId, gistIds, trimmed);
+      setTagSnapshot(next);
+      toast(t('gistBulk.tag-added-toast', { count: gistIds.length, tag: trimmed }), 'success');
+    },
+    [currentAccountId, t, toast],
+  );
+
+  const cancelBulkOperation = useCallback(() => {
+    bulkControllerRef.current?.abort();
+  }, []);
+
+  const bulkUnstarGists = useCallback(
+    async (targets: Gist[]): Promise<{ succeeded: number; failed: number; skipped: number }> => {
+      if (!state.githubToken || targets.length === 0) {
+        return { succeeded: 0, failed: 0, skipped: 0 };
+      }
+      const starredTargets = targets.filter((g) => g.starred);
+      const skippedCount = targets.length - starredTargets.length;
+      if (starredTargets.length === 0) {
+        toast(t('gistBulk.no-starred-to-unstar'), 'info');
+        return { succeeded: 0, failed: 0, skipped: skippedCount };
+      }
+      const confirmed = await confirm(
+        t('gistBulk.unstar-confirm-title'),
+        t('gistBulk.unstar-confirm-desc', { count: starredTargets.length }),
+        { type: 'warning', confirmText: t('useGistActions.unstar') },
+      );
+      if (!confirmed) return { succeeded: 0, failed: 0, skipped: 0 };
+
+      const originAccountId = accountIdKey(useAppStore.getState().user);
+      const isSameAccount = () => accountIdKey(useAppStore.getState().user) === originAccountId;
+
+      bulkControllerRef.current?.abort();
+      const controller = new AbortController();
+      bulkControllerRef.current = controller;
+      setIsMutating(true);
+      const api = createGitHubApiService(state.githubToken);
+
+      let completed = 0;
+      let succeeded = 0;
+      let failed = 0;
+      const unstarredIds = new Set<string>();
+
+      setBulkProgress({
+        action: 'unstar',
+        total: starredTargets.length,
+        completed: 0,
+        succeeded: 0,
+        failed: 0,
+        skipped: skippedCount,
+        cancelled: false,
+      });
+
+      try {
+        for (const gist of starredTargets) {
+          if (controller.signal.aborted || !isSameAccount()) break;
+          setBulkProgress({
+            action: 'unstar',
+            total: starredTargets.length,
+            completed,
+            succeeded,
+            failed,
+            skipped: skippedCount,
+            cancelled: false,
+            currentGistTitle: getGistTitle(gist),
+          });
+          try {
+            await api.unstarGist(gist.id);
+            if (!isSameAccount()) break;
+            unstarredIds.add(gist.id);
+            state.updateGist({ ...gist, starred: false });
+            succeeded += 1;
+          } catch {
+            if (!isSameAccount()) break;
+            failed += 1;
+          }
+          completed += 1;
+        }
+
+        if (isSameAccount() && unstarredIds.size > 0) {
+          const latestStarred = useAppStore.getState().starredGists;
+          state.setStarredGists(latestStarred.filter((item) => !unstarredIds.has(item.id)));
+        }
+
+        if (isSameAccount()) {
+          toast(
+            t('gistBulk.unstar-summary-toast', {
+              succeeded,
+              failed,
+              skipped: skippedCount,
+            }),
+            failed > 0 ? 'info' : 'success',
+          );
+        }
+        return { succeeded, failed, skipped: skippedCount };
+      } finally {
+        if (bulkControllerRef.current === controller) {
+          bulkControllerRef.current = null;
+        }
+        setIsMutating(false);
+        setBulkProgress(null);
+      }
+    },
+    [state, confirm, t, toast],
+  );
+
+  const bulkDeleteGists = useCallback(
+    async (targets: Gist[]): Promise<{ succeeded: number; failed: number; skipped: number }> => {
+      if (!state.githubToken || targets.length === 0) {
+        return { succeeded: 0, failed: 0, skipped: 0 };
+      }
+      const userLogin = state.user?.login;
+      const ownedTargets = targets.filter((g) =>
+        Boolean(userLogin && g.owner?.login === userLogin),
+      );
+      const skippedCount = targets.length - ownedTargets.length;
+      if (ownedTargets.length === 0) {
+        toast(t('gistBulk.no-owned-to-delete'), 'info');
+        return { succeeded: 0, failed: 0, skipped: skippedCount };
+      }
+      const confirmed = await confirm(
+        t('gistBulk.delete-confirm-title'),
+        skippedCount > 0
+          ? t('gistBulk.delete-confirm-desc-with-skip', {
+              count: ownedTargets.length,
+              skipped: skippedCount,
+            })
+          : t('gistBulk.delete-confirm-desc', { count: ownedTargets.length }),
+        { type: 'danger', confirmText: t('useGistActions.delete') },
+      );
+      if (!confirmed) return { succeeded: 0, failed: 0, skipped: 0 };
+
+      const originAccountId = accountIdKey(useAppStore.getState().user);
+      const isSameAccount = () => accountIdKey(useAppStore.getState().user) === originAccountId;
+
+      bulkControllerRef.current?.abort();
+      const controller = new AbortController();
+      bulkControllerRef.current = controller;
+      setIsMutating(true);
+      const api = createGitHubApiService(state.githubToken);
+
+      let completed = 0;
+      let succeeded = 0;
+      let failed = 0;
+
+      setBulkProgress({
+        action: 'delete',
+        total: ownedTargets.length,
+        completed: 0,
+        succeeded: 0,
+        failed: 0,
+        skipped: skippedCount,
+        cancelled: false,
+      });
+
+      try {
+        for (const gist of ownedTargets) {
+          if (controller.signal.aborted || !isSameAccount()) break;
+          setBulkProgress({
+            action: 'delete',
+            total: ownedTargets.length,
+            completed,
+            succeeded,
+            failed,
+            skipped: skippedCount,
+            cancelled: false,
+            currentGistTitle: getGistTitle(gist),
+          });
+          try {
+            await api.deleteGist(gist.id);
+            if (!isSameAccount()) break;
+            state.deleteGist(gist.id);
+            succeeded += 1;
+          } catch {
+            if (!isSameAccount()) break;
+            failed += 1;
+          }
+          completed += 1;
+        }
+
+        if (isSameAccount()) {
+          toast(
+            t('gistBulk.delete-summary-toast', {
+              succeeded,
+              failed,
+              skipped: skippedCount,
+            }),
+            failed > 0 ? 'info' : 'success',
+          );
+        }
+        return { succeeded, failed, skipped: skippedCount };
+      } finally {
+        if (bulkControllerRef.current === controller) {
+          bulkControllerRef.current = null;
+        }
+        setIsMutating(false);
+        setBulkProgress(null);
+      }
+    },
+    [state, confirm, t, toast],
+  );
+
+  const exportGists = useCallback(
+    (targets: Gist[], format: 'markdown' | 'json') => {
+      if (targets.length === 0) return;
+      const timestamp = new Date().toISOString().slice(0, 10);
+      let content: string;
+      let mimeType: string;
+      let filename: string;
+
+      if (format === 'json') {
+        content = JSON.stringify(
+          targets.map((g) => ({
+            id: g.id,
+            title: getGistTitle(g),
+            description: g.description,
+            html_url: g.html_url,
+            public: g.public,
+            owner: g.owner?.login ?? null,
+            created_at: g.created_at,
+            updated_at: g.updated_at,
+            tags: tagSnapshot.customTagsMap[g.id] ?? [],
+            files: g.files,
+          })),
+          null,
+          2,
+        );
+        mimeType = 'application/json;charset=utf-8';
+        filename = `gists-export-${timestamp}.json`;
+      } else {
+        const blocks = targets.map((g) => {
+          const title = getGistTitle(g);
+          const filesMd = Object.values(g.files || {})
+            .map((file) => {
+              const lang = (file.language || '').toLowerCase();
+              const body = file.content ?? `// Raw URL: ${file.raw_url ?? g.html_url}`;
+              return `### ${file.filename}\n\n\`\`\`${lang}\n${body}\n\`\`\``;
+            })
+            .join('\n\n');
+          return `## ${title}\n\n- URL: ${g.html_url}\n- Updated: ${g.updated_at}\n\n${filesMd}`;
+        });
+        content = `# Gists Export (${targets.length})\n\n${blocks.join('\n\n---\n\n')}\n`;
+        mimeType = 'text/markdown;charset=utf-8';
+        filename = `gists-export-${timestamp}.md`;
+      }
+
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast(
+        t('gistBulk.exported-toast', { count: targets.length, format: format.toUpperCase() }),
+        'success',
+      );
+    },
+    [tagSnapshot.customTagsMap, t, toast],
+  );
+
   const aiConfigStatus = useAIConfigStatus();
 
   return {
@@ -440,6 +818,9 @@ export const useGistActions = () => {
     togglePauseAnalysis,
     requestStopAnalysis,
     isMutating,
+    bulkProgress,
+    customTagsMap: tagSnapshot.customTagsMap,
+    pinnedTags: tagSnapshot.pinnedTags,
     refreshGists,
     cancelRefreshGists,
     aiSearch,
@@ -451,6 +832,16 @@ export const useGistActions = () => {
     unstarGist,
     deleteGist,
     fetchGistFileRaw,
+    fetchGistCommits,
+    fetchGistRevision,
+    addGistTag,
+    removeGistTag,
+    togglePinnedGistTag,
+    bulkAddGistTags,
+    bulkUnstarGists,
+    bulkDeleteGists,
+    cancelBulkOperation,
+    exportGists,
     isAnalyzingGist,
   };
 };

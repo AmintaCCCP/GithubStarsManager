@@ -14,6 +14,7 @@ import {
   LoaderCircle,
   TriangleAlert,
   GitCompare,
+  GitPullRequest,
   RotateCcw,
 } from 'lucide-react';
 import type { ForkRepo, ForkSyncCheckResult, WorkflowDefinition } from '../types';
@@ -73,22 +74,32 @@ const ForkCard: React.FC<ForkCardProps> = memo(
       syncResult && 'checkedAt' in syncResult ? syncResult.checkedAt : undefined,
     );
     const riskSignals = syncResult?.riskSignals;
-    const isArchived = Boolean(
-      fork.archived || riskSignals?.forkArchived || riskSignals?.parentArchived,
+    const isForkArchived = Boolean(fork.archived || riskSignals?.forkArchived);
+    const isParentArchived = Boolean(
+      fork.parent?.archived ||
+      fork.source?.archived ||
+      syncResult?.parentArchived ||
+      riskSignals?.parentArchived,
     );
-    const canSync = (status === 'behind' || status === 'diverged') && !isArchived;
+    const isArchived = isForkArchived || isParentArchived;
+    const isDiverged = status === 'diverged';
+    const canSync = (status === 'behind' || isDiverged) && !isArchived;
 
     const syncButtonLabel = canSync
-      ? t('forkCard.update-branch')
-      : isArchived
-        ? t('forkCard.risk-archived')
-        : status === 'identical' || status === 'ahead'
-          ? t('forkCard.already-up-to-date')
-          : status === 'detached'
-            ? t('forkCard.status-detached')
-            : status === 'check_failed'
-              ? t('forkCard.status-check-failed')
-              : t('forkTimeline.check-pending');
+      ? isDiverged
+        ? t('forkSyncPr.create-sync-pr')
+        : t('forkCard.update-branch')
+      : isForkArchived
+        ? t('forkHygiene.badge-fork-archived')
+        : isParentArchived
+          ? t('forkHygiene.badge-parent-archived')
+          : status === 'identical' || status === 'ahead'
+            ? t('forkCard.already-up-to-date')
+            : status === 'detached'
+              ? t('forkCard.status-detached')
+              : status === 'check_failed'
+                ? t('forkCard.status-check-failed')
+                : t('forkTimeline.check-pending');
 
     const renderStatusBadge = () => {
       switch (status) {
@@ -177,7 +188,12 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   {riskSignals?.hasActiveWorkflows && (
                     <Badge variant="outline">{t('forkCard.risk-active-workflows')}</Badge>
                   )}
-                  {isArchived && <Badge variant="outline">{t('forkCard.risk-archived')}</Badge>}
+                  {isForkArchived && (
+                    <Badge variant="outline">{t('forkHygiene.badge-fork-archived')}</Badge>
+                  )}
+                  {isParentArchived && (
+                    <Badge variant="outline">{t('forkHygiene.badge-parent-archived')}</Badge>
+                  )}
                 </div>
                 <p className="app-list-row-meta font-mono truncate mt-0.5">{fork.full_name}</p>
                 <div className="app-list-row-meta mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
@@ -332,16 +348,16 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   )}
                 </Button>
 
-                {/* Sync Upstream button */}
+                {/* Sync Upstream / Create Sync PR button */}
                 <Button
-                  variant="ghost"
+                  variant={canSync && isDiverged ? 'secondary' : 'ghost'}
                   onClick={(e) => {
                     e.stopPropagation();
                     onSyncUpstream();
                     onMarkAsRead();
                   }}
                   disabled={isSyncing || !canSync}
-                  className={`app-row-action disabled:cursor-not-allowed ${
+                  className={`app-row-action ${canSync && isDiverged ? 'app-row-action--label' : ''} disabled:cursor-not-allowed ${
                     canSync ? '' : 'opacity-45'
                   } ${isSyncing ? 'opacity-50' : ''}`}
                   title={syncButtonLabel}
@@ -349,6 +365,13 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                 >
                   {isSyncing ? (
                     <LoaderCircle className="size-3.5 animate-spin" />
+                  ) : isDiverged && canSync ? (
+                    <>
+                      <GitPullRequest className="size-3.5" />
+                      <span className="text-label-sm font-medium">
+                        {t('forkSyncPr.create-sync-pr')}
+                      </span>
+                    </>
                   ) : (
                     <RefreshCw className="size-3.5" />
                   )}

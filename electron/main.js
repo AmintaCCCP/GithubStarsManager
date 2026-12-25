@@ -1550,6 +1550,601 @@ handleTrustedIpc('deep-link:notifyResult', (_event, payload) => {
   }
 });
 
+// ── Release Monitor background scheduler & native desktop notifications ──
+let releaseMonitorTimer = null;
+let releaseMonitorRunning = false;
+let releaseMonitorState = {
+  enabled: false,
+  intervalMinutes: 30,
+  desktopNotificationEnabled: true,
+  aggregateSummary: true,
+  quietHours: { enabled: false, start: '23:00', end: '08:00', webhookPolicy: 'skip' },
+  webhooks: [],
+  repos: [],
+  repoRules: {},
+  repoEtags: {},
+  knownReleaseIds: new Set(),
+  includePreRelease: true,
+  githubToken: '',
+};
+
+function isElectronQuietHours(quietHours, now = new Date()) {
+  if (!quietHours || !quietHours.enabled) return false;
+  const parse = (hhmm) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+    if (!m) return null;
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+    return h * 60 + min;
+  };
+  const start = parse(quietHours.start);
+  const end = parse(quietHours.end);
+  if (start === null || end === null || start === end) return false;
+  const cur = now.getHours() * 60 + now.getMinutes();
+  return start < end ? cur >= start && cur < end : cur >= start || cur < end;
+}
+
+const RELEASE_MONITOR_TIMEOUT_MS = 15_000;
+const RELEASE_MONITOR_MAX_REGEX_LENGTH = 200;
+const RELEASE_MONITOR_REPO_SEGMENT_RE = /^[A-Za-z0-9._-]+$/;
+const RELEASE_MONITOR_FORBIDDEN_HEADERS = new Set([
+  'host',
+  'content-length',
+  'transfer-encoding',
+  'connection',
+  'keep-alive',
+  'proxy-authorization',
+]);
+const RELEASE_MONITOR_BLOCKED_HOSTS = new Set([
+  '169.254.169.254',
+  'fd00:ec2::254',
+  '0.0.0.0',
+  '::',
+]);
+
+function isValidElectronRepoSegment(segment) {
+  return (
+    typeof segment === 'string' &&
+    segment.length > 0 &&
+    segment !== '.' &&
+    segment !== '..' &&
+    RELEASE_MONITOR_REPO_SEGMENT_RE.test(segment)
+  );
+}
+
+function hasElectronReDoSRisk(pattern) {
+  const stack = [{ hasQuantifier: false, hasAlternation: false }];
+  let inCharClass = false;
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i];
+    if (ch === '\\') {
+      i += 1;
+      continue;
+    }
+    if (inCharClass) {
+      if (ch === ']') inCharClass = false;
+      continue;
+    }
+    if (ch === '[') {
+      inCharClass = true;
+      continue;
+    }
+    if (ch === '(') {
+      stack.push({ hasQuantifier: false, hasAlternation: false });
+      continue;
+    }
+    if (ch === '|') {
+      stack[stack.length - 1].hasAlternation = true;
+      continue;
+    }
+    if (ch === ')') {
+      if (stack.length > 1) {
+        const closed = stack.pop();
+        let isQuantified = false;
+        let isRepeated = false;
+        const next = pattern[i + 1];
+        if (next === '+' || next === '*') {
+          isQuantified = true;
+          isRepeated = true;
+        } else if (next === '{') {
+          const m = /^\{\d+,(\d*)\}/.exec(pattern.slice(i + 1));
+          if (m) {
+            isQuantified = true;
+            isRepeated = m[1] === '' || Number(m[1]) > 1;
+          }
+        } else if (next === '?') {
+          isQuantified = true;
+        }
+        if (isRepeated && (closed.hasQuantifier || closed.hasAlternation)) return true;
+        if (isQuantified || closed.hasQuantifier) stack[stack.length - 1].hasQuantifier = true;
+      }
+      continue;
+    }
+    if (ch === '+' || ch === '*') {
+      stack[stack.length - 1].hasQuantifier = true;
+      continue;
+    }
+    if (ch === '{') {
+      const m = /^\{\d+,(\d*)\}/.exec(pattern.slice(i));
+      if (m) {
+        if (m[1] === '' || Number(m[1]) > 1) stack[stack.length - 1].hasQuantifier = true;
+        i += m[0].length - 1;
+      }
+    }
+  }
+  return false;
+}
+
+function isSafeElectronVersionRegex(pattern) {
+  const trimmed = String(pattern || '').trim();
+  if (!trimmed) return true;
+  if (trimmed.length > RELEASE_MONITOR_MAX_REGEX_LENGTH) return false;
+  if (hasElectronReDoSRisk(trimmed)) return false;
+  try {
+    new RegExp(trimmed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readElectronErrorSnippet(res, maxBytes = 1024) {
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const txt = await res.text().catch(() => '');
+    return txt.slice(0, 160);
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (total < maxBytes) {
+      const { value, done } = await reader.read();
+      if (done || !value) break;
+      const slice = value.subarray(0, maxBytes - total);
+      chunks.push(slice);
+      total += slice.byteLength;
+    }
+  } catch {
+    // ignore read errors
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+  return Buffer.concat(chunks).toString('utf8').slice(0, 160);
+}
+
+function normalizeElectronHostname(hostname) {
+  const h = String(hostname || '')
+    .replace(/\.$/, '')
+    .replace(/^\[(.+)\]$/, '$1')
+    .toLowerCase();
+  if (h.startsWith('::ffff:') && h.includes('.')) return h.slice(7);
+  const mapped = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (mapped) {
+    const octets = [mapped[1], mapped[2]].flatMap((hex) => {
+      const v = parseInt(hex, 16);
+      return [(v >>> 8) & 0xff, v & 0xff];
+    });
+    return octets.join('.');
+  }
+  return h;
+}
+
+function validateElectronWebhookUrl(rawUrl) {
+  const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+  if (!trimmed) throw new Error('Webhook URL is empty');
+  const parsed = new URL(trimmed);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Unsupported webhook protocol: ${parsed.protocol}`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Webhook URL must not contain embedded credentials');
+  }
+  const host = normalizeElectronHostname(parsed.hostname);
+  if (RELEASE_MONITOR_BLOCKED_HOSTS.has(host) || /^169\.254\./.test(host)) {
+    throw new Error(`Blocked webhook address: ${host}`);
+  }
+  return parsed.toString();
+}
+
+function clampElectronIntervalMinutes(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 30;
+  return Math.min(1440, Math.max(15, Math.round(num)));
+}
+
+function matchesElectronReleaseRule(release, globalIncludePreRelease, rule) {
+  const mode = rule?.prerelease_mode || 'inherit';
+  const allowPre = mode === 'include' ? true : mode === 'exclude' ? false : globalIncludePreRelease;
+  if (release.prerelease && !allowPre) return false;
+  const target = release.tag_name || release.name || '';
+  if (rule?.version_include_regex && String(rule.version_include_regex).trim()) {
+    const pattern = String(rule.version_include_regex).trim();
+    if (isSafeElectronVersionRegex(pattern)) {
+      try {
+        if (!new RegExp(pattern).test(target)) return false;
+      } catch {
+        /* ignore invalid regex */
+      }
+    }
+  }
+  if (rule?.version_exclude_regex && String(rule.version_exclude_regex).trim()) {
+    const pattern = String(rule.version_exclude_regex).trim();
+    if (isSafeElectronVersionRegex(pattern)) {
+      try {
+        if (new RegExp(pattern).test(target)) return false;
+      } catch {
+        /* ignore invalid regex */
+      }
+    }
+  }
+  return true;
+}
+
+function renderElectronWebhookPlaceholders(template, payload) {
+  return String(template || '').replace(
+    /\{\{\s*(repo|tag|name|url|published_at|summary)\s*\}\}/g,
+    (_match, key) => String(payload[key] ?? ''),
+  );
+}
+
+/** Local-first desktop webhook sender with scheme, credential, metadata IP, header, and timeout guards. */
+async function sendElectronWebhook(channel, payload) {
+  let url;
+  try {
+    url = validateElectronWebhookUrl(channel?.url);
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : 'Invalid webhook URL' };
+  }
+  const sanitizeVal = (val) =>
+    String(val ?? '')
+      .replace(/[\r\n]+/g, ' ')
+      .trim();
+  const headers = {};
+  if (channel.headers && typeof channel.headers === 'object') {
+    for (const [k, v] of Object.entries(channel.headers)) {
+      const key = String(k || '')
+        .replace(/[\r\n]+/g, '')
+        .trim();
+      if (!key || RELEASE_MONITOR_FORBIDDEN_HEADERS.has(key.toLowerCase())) continue;
+      if (typeof v !== 'string') continue;
+      headers[key] = sanitizeVal(renderElectronWebhookPlaceholders(v, payload));
+    }
+  }
+  const title = `${payload.repo} ${payload.tag}`;
+  let method = channel.method === 'PUT' ? 'PUT' : 'POST';
+  let body;
+  if (channel.bodyTemplate && String(channel.bodyTemplate).trim()) {
+    headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+    body = renderElectronWebhookPlaceholders(channel.bodyTemplate, payload);
+  } else if (channel.template === 'bark') {
+    headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+    body = JSON.stringify({
+      title,
+      body: payload.summary || payload.name,
+      url: payload.url,
+      group: 'GitHubStarsManager',
+      ...(channel.token ? { device_key: channel.token } : {}),
+    });
+  } else if (channel.template === 'ntfy') {
+    headers.Title = headers.Title || sanitizeVal(title);
+    headers.Click = headers.Click || sanitizeVal(payload.url);
+    if (channel.token && !headers.Authorization) {
+      headers.Authorization = `Bearer ${sanitizeVal(channel.token)}`;
+    }
+    body = payload.summary || payload.name;
+  } else if (channel.template === 'telegram') {
+    method = 'POST';
+    headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+    body = JSON.stringify({
+      chat_id: channel.chatId || '',
+      text: `${title}\n${payload.name}\n${payload.url}`,
+    });
+  } else if (channel.template === 'wecom') {
+    method = 'POST';
+    headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+    body = JSON.stringify({
+      msgtype: 'markdown',
+      markdown: {
+        content: `### [${title}](${payload.url})\n> ${payload.name}\n\n${payload.summary || ''}`,
+      },
+    });
+  } else if (channel.template === 'dingtalk') {
+    method = 'POST';
+    headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+    body = JSON.stringify({
+      msgtype: 'markdown',
+      markdown: {
+        title,
+        text: `### [${title}](${payload.url})\n\n${payload.name}\n\n${payload.summary || ''}`,
+      },
+    });
+  } else {
+    headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+    body = JSON.stringify({ event: 'release.published', ...payload });
+  }
+  try {
+    const res = await undiciFetchTapped(url, {
+      method,
+      headers,
+      body,
+      redirect: 'error',
+      signal: AbortSignal.timeout(RELEASE_MONITOR_TIMEOUT_MS),
+    });
+    if (res.ok) {
+      return {
+        ok: true,
+        statusCode: res.status,
+        message: `${res.status} ${res.statusText}`.trim(),
+      };
+    }
+    const text = await readElectronErrorSnippet(res);
+    return {
+      ok: false,
+      statusCode: res.status,
+      message: text ? `HTTP ${res.status}: ${text}` : `HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+let releaseMonitorStopped = false;
+
+function stopReleaseMonitorScheduler() {
+  releaseMonitorStopped = true;
+  if (releaseMonitorTimer) {
+    clearInterval(releaseMonitorTimer);
+    releaseMonitorTimer = null;
+  }
+}
+
+async function runReleaseMonitorPoll() {
+  if (releaseMonitorRunning || !releaseMonitorState.githubToken) {
+    return { ok: true, newReleases: [], healthUpdates: {} };
+  }
+  releaseMonitorRunning = true;
+  releaseMonitorStopped = false;
+  const newReleases = [];
+  const healthUpdates = {};
+  const checkedAt = new Date().toISOString();
+
+  try {
+    for (const repo of releaseMonitorState.repos) {
+      if (releaseMonitorStopped) break;
+      const parts = String(repo.full_name || '').split('/');
+      if (parts.length !== 2) continue;
+      const [owner, name] = parts;
+      if (!isValidElectronRepoSegment(owner) || !isValidElectronRepoSegment(name)) continue;
+      const repoKey = repo.full_name.toLowerCase();
+      const prevEtag = releaseMonitorState.repoEtags[repoKey];
+      const headers = {
+        Authorization: `Bearer ${releaseMonitorState.githubToken}`,
+        Accept: 'application/vnd.github.v3+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'GitHubStarsManager-Desktop',
+      };
+      if (prevEtag) headers['If-None-Match'] = prevEtag;
+
+      try {
+        const res = await undiciFetchTapped(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/releases?page=1&per_page=10`,
+          { headers, signal: AbortSignal.timeout(RELEASE_MONITOR_TIMEOUT_MS) },
+        );
+        const nextEtag = res.headers.get('etag') || prevEtag;
+        if (res.status === 304) {
+          releaseMonitorState.repoEtags[repoKey] = nextEtag;
+          healthUpdates[repoKey] = {
+            monitor_status: 'ok',
+            last_etag: nextEtag,
+            last_checked_at: checkedAt,
+          };
+          continue;
+        }
+        if (!res.ok) {
+          healthUpdates[repoKey] = {
+            monitor_status: 'error',
+            last_etag: prevEtag,
+            last_checked_at: checkedAt,
+            last_error_message: `HTTP ${res.status} ${res.statusText}`,
+          };
+          continue;
+        }
+        const rawList = await res.json();
+        const valid = (Array.isArray(rawList) ? rawList : []).filter(
+          (item) => item.draft !== true && typeof item.published_at === 'string',
+        );
+        const rule = releaseMonitorState.repoRules[repoKey];
+        const matched = valid.filter((item) =>
+          matchesElectronReleaseRule(item, releaseMonitorState.includePreRelease, rule),
+        );
+        if (nextEtag) releaseMonitorState.repoEtags[repoKey] = nextEtag;
+        healthUpdates[repoKey] = {
+          monitor_status: valid.length > 0 ? 'ok' : 'no_releases',
+          last_etag: nextEtag,
+          last_checked_at: checkedAt,
+        };
+        for (const item of matched) {
+          if (!releaseMonitorState.knownReleaseIds.has(item.id)) {
+            releaseMonitorState.knownReleaseIds.add(item.id);
+            newReleases.push({
+              id: item.id,
+              tag_name: item.tag_name,
+              name: item.name || item.tag_name,
+              body: item.body || '',
+              published_at: item.published_at,
+              html_url: item.html_url,
+              assets: item.assets || [],
+              zipball_url: item.zipball_url,
+              tarball_url: item.tarball_url,
+              prerelease: Boolean(item.prerelease),
+              repository: { id: repo.id || 0, full_name: repo.full_name, name },
+            });
+          }
+        }
+      } catch (err) {
+        healthUpdates[repoKey] = {
+          monitor_status: 'error',
+          last_etag: prevEtag,
+          last_checked_at: checkedAt,
+          last_error_message: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+
+    const inQuietHours = isElectronQuietHours(releaseMonitorState.quietHours);
+    if (
+      newReleases.length > 0 &&
+      !inQuietHours &&
+      releaseMonitorState.desktopNotificationEnabled &&
+      typeof Notification?.isSupported === 'function' &&
+      Notification.isSupported()
+    ) {
+      try {
+        const first = newReleases[0];
+        const title =
+          newReleases.length === 1
+            ? `${first.repository.full_name} ${first.tag_name}`
+            : `${newReleases.length} 个新 Release 更新`;
+        const body =
+          newReleases.length === 1
+            ? (first.name || first.tag_name).slice(0, 200)
+            : newReleases
+                .slice(0, 4)
+                .map((r) => `${r.repository.full_name} ${r.tag_name}`)
+                .join(' · ')
+                .slice(0, 240);
+        const notif = new Notification({ title, body });
+        notif.on('click', () => {
+          restoreMainWindow();
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('releaseMonitor:onNewReleases', {
+              releases: newReleases,
+              healthUpdates,
+              focusReleases: true,
+            });
+          }
+        });
+        notif.show();
+      } catch {
+        /* ignore notification errors */
+      }
+    }
+
+    if (newReleases.length > 0 && !inQuietHours) {
+      const enabledWebhooks = (releaseMonitorState.webhooks || []).filter(
+        (ch) => ch && ch.enabled && typeof ch.url === 'string' && ch.url.trim(),
+      );
+      if (enabledWebhooks.length > 0) {
+        const payloads =
+          releaseMonitorState.aggregateSummary && newReleases.length > 1
+            ? [
+                {
+                  repo: `${newReleases[0].repository.full_name} (+${newReleases.length - 1})`,
+                  tag: `${newReleases.length} releases`,
+                  name: `${newReleases.length} new GitHub releases`,
+                  url: newReleases[0].html_url,
+                  published_at: newReleases[0].published_at,
+                  summary: newReleases
+                    .slice(0, 10)
+                    .map((r) => `- ${r.repository.full_name} ${r.tag_name}`)
+                    .join('\n'),
+                },
+              ]
+            : newReleases.map((r) => ({
+                repo: r.repository.full_name,
+                tag: r.tag_name,
+                name: r.name || r.tag_name,
+                url: r.html_url,
+                published_at: r.published_at,
+                summary: String(r.body || '').slice(0, 260),
+              }));
+        for (const channel of enabledWebhooks) {
+          if (releaseMonitorStopped) break;
+          for (const payload of payloads) {
+            if (releaseMonitorStopped) break;
+            await sendElectronWebhook(channel, payload);
+          }
+        }
+      }
+    }
+
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('releaseMonitor:onNewReleases', {
+        releases: newReleases,
+        healthUpdates,
+        focusReleases: false,
+      });
+    }
+  } finally {
+    releaseMonitorRunning = false;
+  }
+  return { ok: true, newReleases, healthUpdates };
+}
+
+function restartReleaseMonitorScheduler() {
+  stopReleaseMonitorScheduler();
+  releaseMonitorStopped = false;
+  if (!releaseMonitorState.enabled || !releaseMonitorState.githubToken) return;
+  const intervalMs = clampElectronIntervalMinutes(releaseMonitorState.intervalMinutes) * 60 * 1000;
+  releaseMonitorTimer = setInterval(() => {
+    void runReleaseMonitorPoll();
+  }, intervalMs);
+  releaseMonitorTimer.unref?.();
+}
+
+handleTrustedIpc('releaseMonitor:updateConfig', (_event, payload) => {
+  if (!payload || typeof payload !== 'object') return { ok: false };
+  releaseMonitorState = {
+    ...releaseMonitorState,
+    enabled: Boolean(payload.enabled),
+    intervalMinutes: clampElectronIntervalMinutes(payload.intervalMinutes),
+    desktopNotificationEnabled:
+      typeof payload.desktopNotificationEnabled === 'boolean'
+        ? payload.desktopNotificationEnabled
+        : true,
+    aggregateSummary:
+      typeof payload.aggregateSummary === 'boolean' ? payload.aggregateSummary : true,
+    quietHours: payload.quietHours || releaseMonitorState.quietHours,
+    webhooks: Array.isArray(payload.webhooks) ? payload.webhooks : [],
+    repos: Array.isArray(payload.repos) ? payload.repos : releaseMonitorState.repos,
+    repoRules:
+      payload.repoRules && typeof payload.repoRules === 'object'
+        ? payload.repoRules
+        : releaseMonitorState.repoRules,
+    repoEtags:
+      payload.repoEtags && typeof payload.repoEtags === 'object'
+        ? { ...releaseMonitorState.repoEtags, ...payload.repoEtags }
+        : releaseMonitorState.repoEtags,
+    knownReleaseIds: Array.isArray(payload.knownReleaseIds)
+      ? new Set(payload.knownReleaseIds)
+      : releaseMonitorState.knownReleaseIds,
+    includePreRelease:
+      typeof payload.includePreRelease === 'boolean'
+        ? payload.includePreRelease
+        : releaseMonitorState.includePreRelease,
+    githubToken:
+      typeof payload.githubToken === 'string'
+        ? payload.githubToken
+        : releaseMonitorState.githubToken,
+  };
+  restartReleaseMonitorScheduler();
+  return { ok: true };
+});
+
+handleTrustedIpc('releaseMonitor:runNow', async () => runReleaseMonitorPoll());
+
+handleTrustedIpc('releaseMonitor:testWebhook', async (_event, channel) =>
+  sendElectronWebhook(channel, {
+    repo: 'owner/example-repo',
+    tag: 'v1.0.0-test',
+    name: 'GitHub Stars Manager Webhook Test',
+    url: 'https://github.com/owner/example-repo/releases/tag/v1.0.0-test',
+    published_at: new Date().toISOString(),
+    summary: 'This is a test notification from GitHub Stars Manager.',
+  }),
+);
+
 // ── MCP local server (read-only tools for agents) ──
 let mcpConfig = {
   enabled: false,
@@ -2359,6 +2954,7 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   // Allow the real quit path to bypass the close-to-tray interceptor.
   isQuitting = true;
+  stopReleaseMonitorScheduler();
 });
 
 let pluginShutdownStarted = false;
