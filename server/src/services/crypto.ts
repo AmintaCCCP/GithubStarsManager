@@ -46,3 +46,9 @@ export function decrypt(encryptedStr: string, key: string): string {
 
   return decrypted.toString('utf8');
 }
+
+export function maskSecret(secret: string | null | undefined): string {
+  if (!secret || typeof secret !== 'string') return '';
+  if (secret.length <= 4) return '****';
+  return '***' + secret.slice(-4);
+}

@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "{{count}} 件のスターを解除しますか？",
     "confirm-unstar-title_other": "{{count}} 件のスターを解除しますか？",
     "confirm-unstar-action": "解除を確定",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "pruned-selection-notice_one": "現在のビュー外にある選択済みリポジトリ {{count}} 件を自動的に解除しました",
+    "pruned-selection-notice_other": "現在のビュー外にある選択済みリポジトリ {{count}} 件を自動的に解除しました",
+    "dismiss-notice": "通知を閉じる"
   },
   "deepLink": {
     "sign-in-required": "このリンクを処理するには、先に GitHub にサインインしてください。",

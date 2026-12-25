@@ -1,1 +1,11 @@
-{}
+{
+  "codeSearchView": {
+    "active-filters": "Filtros activos",
+    "remove-filter": "Quitar filtro de {{category}}: {{value}}",
+    "clear-facet-filters": "Limpiar filtros de facetas",
+    "no-hits-with-facets_one": "No hay coincidencias con {{count}} filtro de faceta activo. Limpia los filtros o prueba con otra palabra clave.",
+    "no-hits-with-facets_other": "No hay coincidencias con {{count}} filtros de facetas activos. Limpia los filtros o prueba con otra palabra clave.",
+    "no-hits-with-starred-and-facets_one": "No hay coincidencias en repositorios destacados con {{count}} filtro de faceta activo. Limpia los filtros de facetas o desactiva Solo destacados.",
+    "no-hits-with-starred-and-facets_other": "No hay coincidencias en repositorios destacados con {{count}} filtros de facetas activos. Limpia los filtros de facetas o desactiva Solo destacados."
+  }
+}

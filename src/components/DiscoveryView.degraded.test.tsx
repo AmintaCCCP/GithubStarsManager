@@ -181,8 +181,22 @@ describe('DiscoveryView degraded Trending state', () => {
     const banner = screen.getByTestId('trending-hydration-banner');
     expect(banner).toBeInTheDocument();
     expect(banner).toHaveTextContent('discoveryView.hydration-degraded-rate-limit');
+    expect(banner.className).toContain('bg-warning-tint');
+    expect(banner.className).toContain('border-warning/30');
+    expect(banner.className).toContain('text-foreground');
+    expect(banner.className).not.toContain('amber-');
 
-    fireEvent.click(screen.getByRole('button', { name: 'discoveryView.retry' }));
+    const warningIcon = banner.querySelector('svg[aria-hidden="true"]');
+    expect(warningIcon?.getAttribute('class')).toContain('text-warning');
+    expect(warningIcon?.getAttribute('class')).not.toContain('amber-');
+
+    const retryButton = screen.getByRole('button', { name: 'discoveryView.retry' });
+    expect(retryButton.className).toContain('border-warning/30');
+    expect(retryButton.className).toContain('bg-paper');
+    expect(retryButton.className).toContain('text-foreground');
+    expect(retryButton.className).not.toContain('amber-');
+
+    fireEvent.click(retryButton);
     expect(mockRefreshChannel).toHaveBeenCalledWith('trending', 1, false);
   });
 

@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "¿Quitar estrella a {{count}} repositorio?",
     "confirm-unstar-title_other": "¿Quitar estrella a {{count}} repositorios?",
     "confirm-unstar-action": "Confirmar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "pruned-selection-notice_one": "Se quitó {{count}} repositorio seleccionado fuera de la vista actual",
+    "pruned-selection-notice_other": "Se quitaron {{count}} repositorios seleccionados fuera de la vista actual",
+    "dismiss-notice": "Cerrar aviso"
   },
   "deepLink": {
     "sign-in-required": "Inicia sesión en GitHub primero para procesar este enlace.",

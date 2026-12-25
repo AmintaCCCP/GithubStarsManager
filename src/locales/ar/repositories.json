@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "إزالة النجمة من {{count}} مستودع؟",
     "confirm-unstar-title_other": "إزالة النجمة من {{count}} مستودعاً؟",
     "confirm-unstar-action": "تأكيد الإزالة",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "pruned-selection-notice_one": "تمت إزالة {{count}} مستودع محدد خارج العرض الحالي تلقائيًا",
+    "pruned-selection-notice_other": "تمت إزالة {{count}} مستودعات محددة خارج العرض الحالي تلقائيًا",
+    "dismiss-notice": "إغلاق الإشعار"
   },
   "deepLink": {
     "sign-in-required": "يرجى تسجيل الدخول إلى GitHub أولًا للتعامل مع هذا الرابط.",

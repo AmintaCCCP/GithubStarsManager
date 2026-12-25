@@ -200,6 +200,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
       onClose={onClose}
       title={t('forkBatchSync.title')}
       maxWidth="max-w-2xl"
+      closeDisabled={batchSyncState.isRunning}
       scrollable
       footer={footer}
     >

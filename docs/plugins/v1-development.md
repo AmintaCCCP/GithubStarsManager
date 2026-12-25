@@ -73,7 +73,7 @@ my-plugin/
    └─ style.css
 ```
 
-安装与管理入口位于桌面端 **设置 → 扩展 → 插件管理**：
+安装与管理入口位于桌面端 **设置 → 高级设置 → 扩展 → 插件管理**：
 
 - **安装本地插件**：选择包含 `manifest.json` 的本地目录。
 - **插件市场（社区插件注册表）**：用户可添加公开的 GitHub 仓库目录 URL（`https://github.com/{owner}/{repo}[/tree/{ref}[/path]]`）作为插件源，客户端按提交 SHA 固定拉取对应子目录并复用本地安装校验流程。
@@ -141,8 +141,8 @@ my-plugin/
 ### `repositoryActions` 图标与卡片快捷操作
 
 - `icon`（可选字符串）：指定该动作的默认图标 key，支持宿主内置的 59 个 Lucide 图标 key（例如 `plug`、`sparkles`、`chart`、`file-text`、`code`、`tag`、`bookmark`、`rocket` 等，完整列表见 [`src/plugins/pluginIcons.ts`](../../src/plugins/pluginIcons.ts)）。宿主会自动去除首尾空白、转小写并剥离可选的 `lucide:` 前缀；无法识别的 key 会回退到默认 `plug` 图标。
-- 用户可在 **设置 → 扩展 → 插件管理** 中点击插件卡片上的 **自定义图标** 覆盖插件图标，渲染优先级为：**用户自定义图标 > Manifest `action.icon` > 默认 `plug` 图标**。
-- `placement: "repository-card"` 的已启用动作会自动出现在 **设置 → 应用 → 外观设置 → 仓库卡片快捷操作** 列表中，用户可开启快捷显示将其固定到仓库卡片操作栏，并通过拖拽把手或上移/下移按钮调整顺序（关闭快捷显示时仍保留在卡片 `…` 菜单中）。
+- 用户可在 **设置 → 高级设置 → 扩展 → 插件管理** 中点击插件卡片上的 **自定义图标** 覆盖插件图标，渲染优先级为：**用户自定义图标 > Manifest `action.icon` > 默认 `plug` 图标**。
+- `placement: "repository-card"` 的已启用动作会自动出现在 **设置 → 常用设置 → 外观设置 → 仓库卡片快捷操作** 列表中，用户可开启快捷显示将其固定到仓库卡片操作栏，并通过拖拽把手或上移/下移按钮调整顺序（关闭快捷显示时仍保留在卡片 `…` 菜单中）。
 
 ## Worker API
 

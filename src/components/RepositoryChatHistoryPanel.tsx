@@ -1,6 +1,6 @@
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Check, History, Search, Trash2, X } from 'lucide-react';
 import type { RepositoryChatSession } from '../types/repositoryChat';
 import { Button } from './ui/button';
@@ -44,6 +44,7 @@ export const RepositoryChatHistoryPanel: React.FC<RepositoryChatHistoryPanelProp
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const t = useT('chat');
 
   const groupedSessions = useMemo(() => {
@@ -85,12 +86,28 @@ export const RepositoryChatHistoryPanel: React.FC<RepositoryChatHistoryPanelProp
           aria-hidden="true"
         />
         <Input
+          ref={searchInputRef}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="h-control-lg pl-8 text-label"
+          className="h-control-lg pl-8 pr-8 text-label"
           placeholder={t('repositoryChatHistoryPanel.search-this-repository')}
           aria-label={t('repositoryChatHistoryPanel.search-repository-chat-history')}
         />
+        {query && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => {
+              setQuery('');
+              searchInputRef.current?.focus();
+            }}
+            aria-label={t('repositoryChatHistoryPanel.clear-search')}
+            className="absolute right-1 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </Button>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {!hasVisibleSessions ? (

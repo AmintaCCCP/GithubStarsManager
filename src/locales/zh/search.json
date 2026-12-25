@@ -1,1 +1,11 @@
-{}
+{
+  "codeSearchView": {
+    "active-filters": "已激活筛选",
+    "remove-filter": "移除{{category}}筛选：{{value}}",
+    "clear-facet-filters": "清空分面筛选",
+    "no-hits-with-facets_one": "当前已生效 {{count}} 项分面筛选，没有匹配结果，可清空分面筛选或更换关键词重试",
+    "no-hits-with-facets_other": "当前已生效 {{count}} 项分面筛选，没有匹配结果，可清空分面筛选或更换关键词重试",
+    "no-hits-with-starred-and-facets_one": "收藏的仓库与当前 {{count}} 项分面筛选下没有匹配结果，可清空分面筛选或关闭收藏过滤",
+    "no-hits-with-starred-and-facets_other": "收藏的仓库与当前 {{count}} 项分面筛选下没有匹配结果，可清空分面筛选或关闭收藏过滤"
+  }
+}
