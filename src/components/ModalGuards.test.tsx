@@ -476,4 +476,35 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('AddAccountModal & XTweetSettingsModal disable password autofill with autoComplete="new-password"', () => {
+    const { unmount } = render(
+      <DialogProvider>
+        <AddAccountModal open onOpenChange={vi.fn()} onSubmit={vi.fn()} />
+      </DialogProvider>,
+    );
+    expect(document.getElementById('add-account-pat')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+    unmount();
+
+    useAppStore.setState({
+      xTweetAuth: { authToken: '  saved-auth  ', ct0: '  saved-ct0  ' },
+    });
+    const onClose = vi.fn();
+    render(
+      <DialogProvider>
+        <XTweetSettingsModal isOpen onClose={onClose} />
+      </DialogProvider>,
+    );
+    expect(document.getElementById('xtweet-auth-token')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+    expect(document.getElementById('xtweet-ct0')).toHaveAttribute('autocomplete', 'new-password');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
 });

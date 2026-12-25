@@ -149,4 +149,127 @@ describe('Settings sub-panel dirty-state registration', () => {
     expect(tracker.latest?.isDirty).toBe(true);
     expect(typeof tracker.latest?.onDiscard).toBe('function');
   });
+
+  it('VectorSearchSettings stays clean when activeConfig has missing/undefined optional fields and disables password autofill', () => {
+    useAppStore.setState({
+      activeEmbeddingConfig: 'emb-partial',
+      embeddingConfigs: [
+        {
+          id: 'emb-partial',
+          name: 'Partial',
+          apiType: '' as never,
+          baseUrl: undefined as never,
+          apiKey: undefined as never,
+          model: undefined as never,
+          dimensions: 0,
+          isActive: true,
+        },
+      ],
+    });
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    render(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <VectorSearchSettings t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+    expect(document.getElementById('embedding-api-key')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+    expect(document.getElementById('vectorize-auth-token')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+  });
+
+  it('NetworkPanel normalizes empty vs undefined auth fields without false dirty state', () => {
+    useAppStore.setState({
+      proxyConfig: {
+        enabled: true,
+        type: 'http',
+        host: '127.0.0.1',
+        port: 7890,
+        username: '',
+        password: '',
+      },
+    });
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    render(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <NetworkPanel t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+
+    // Open optional authentication fields, type a username, then clear it (sets undefined vs store '')
+    fireEvent.click(screen.getByRole('button', { name: /Authentication/i }));
+    const usernameInput = document.getElementById('proxy-username') as HTMLInputElement;
+    const passwordInput = document.getElementById('proxy-password') as HTMLInputElement;
+    expect(passwordInput).toHaveAttribute('autocomplete', 'new-password');
+
+    fireEvent.change(usernameInput, { target: { value: 'alice' } });
+    expect(tracker.latest?.isDirty).toBe(true);
+
+    fireEvent.change(usernameInput, { target: { value: '' } });
+    expect(tracker.latest?.isDirty).toBe(false);
+  });
+
+  it('BackendPanel keeps clean state when backendApiSecret hydrates externally and sets autoComplete="new-password"', () => {
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    const { rerender } = render(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <BackendPanel t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+    expect(document.getElementById('backend-api-secret')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+
+    useAppStore.setState({ backendApiSecret: 'restored-secret-from-backend' });
+    rerender(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <BackendPanel t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+  });
 });

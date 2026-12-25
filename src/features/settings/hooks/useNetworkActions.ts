@@ -11,6 +11,26 @@ import { testRpcDownload } from '../../../services/rpcDownloadService';
 type ConnectionResult = { success: boolean; error?: string };
 type RpcConnectionResult = ConnectionResult & { version?: string };
 
+function isProxyConfigEqual(a: ProxyConfig, b: ProxyConfig): boolean {
+  return (
+    Boolean(a.enabled) === Boolean(b.enabled) &&
+    (a.type || 'http') === (b.type || 'http') &&
+    (a.host ?? '') === (b.host ?? '') &&
+    (a.port ?? 0) === (b.port ?? 0) &&
+    (a.username || '') === (b.username || '') &&
+    (a.password || '') === (b.password || '')
+  );
+}
+
+function isRpcConfigEqual(a: RpcDownloadConfig, b: RpcDownloadConfig): boolean {
+  return (
+    Boolean(a.enabled) === Boolean(b.enabled) &&
+    (a.host ?? '') === (b.host ?? '') &&
+    (a.port ?? 0) === (b.port ?? 0) &&
+    (a.secret || '') === (b.secret || '')
+  );
+}
+
 export type NetworkFormField = 'proxyHost' | 'proxyPort' | 'rpcHost' | 'rpcPort';
 export type NetworkFieldErrors = Partial<Record<NetworkFormField, string>>;
 
@@ -110,9 +130,7 @@ export const useNetworkActions = (): NetworkActions => {
             port: data.port || currentStoreConfig.port,
           };
           setRpcForm((current) =>
-            JSON.stringify(current) === JSON.stringify(currentStoreConfig)
-              ? hydratedConfig
-              : current,
+            isRpcConfigEqual(current, currentStoreConfig) ? hydratedConfig : current,
           );
           setRpcDownloadConfig(hydratedConfig);
         }
@@ -370,8 +388,8 @@ export const useNetworkActions = (): NetworkActions => {
     hasStoredSecret,
     isFormValid,
     isRpcFormValid,
-    hasProxyChanges: JSON.stringify(form) !== JSON.stringify(proxyConfig),
-    hasRpcChanges: JSON.stringify(rpcForm) !== JSON.stringify(rpcDownloadConfig),
+    hasProxyChanges: !isProxyConfigEqual(form, proxyConfig),
+    hasRpcChanges: !isRpcConfigEqual(rpcForm, rpcDownloadConfig),
     setForm,
     setRpcForm,
     clearStoredSecret: () => setHasStoredSecret(false),

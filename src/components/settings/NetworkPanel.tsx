@@ -253,6 +253,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                           </label>
                           <PasswordInput
                             id="proxy-password"
+                            autoComplete="new-password"
                             value={form.password || ''}
                             onChange={(e) =>
                               setForm({ ...form, password: e.target.value || undefined })
@@ -390,6 +391,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                   </label>
                   <PasswordInput
                     id="rpc-secret"
+                    autoComplete="new-password"
                     value={rpcForm.secret || ''}
                     onChange={(e) => {
                       setRpcForm({ ...rpcForm, secret: e.target.value || undefined });

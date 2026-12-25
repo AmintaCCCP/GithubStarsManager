@@ -143,11 +143,11 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
     clearAllErrors();
     setCustomIcon('');
     setShowCustomInput(false);
-    if (category && !isCreating) {
+    if (effectiveCategory && !isCreating) {
       setFormData({
-        name: category.name,
-        icon: category.icon,
-        keywords: category.keywords.join(', '),
+        name: effectiveCategory.name,
+        icon: effectiveCategory.icon,
+        keywords: effectiveCategory.keywords?.join(', ') || '',
       });
     } else if (isCreating) {
       setFormData({
@@ -156,7 +156,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
         keywords: '',
       });
     }
-  }, [category, clearAllErrors, isCreating, isOpen]);
+  }, [clearAllErrors, effectiveCategory, isCreating, isOpen]);
 
   const handleSave = () => {
     const result = validateCategoryName(formData.name, t);

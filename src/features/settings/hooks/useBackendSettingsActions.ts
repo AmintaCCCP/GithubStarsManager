@@ -1,6 +1,6 @@
 import { useT } from '../../../i18n/useT';
 import { useUserFacingError } from '../../../utils/userFacingError';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Category } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
@@ -80,6 +80,16 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     () => backend.configuredUrl?.replace(/\/api$/, '') || '',
   );
   const [secretInput, setSecretInput] = useState(state.backendApiSecret || '');
+  const prevStoredSecretRef = useRef(state.backendApiSecret || '');
+
+  useEffect(() => {
+    const nextStoredSecret = state.backendApiSecret || '';
+    if (prevStoredSecretRef.current !== nextStoredSecret) {
+      const previousStored = prevStoredSecretRef.current;
+      prevStoredSecretRef.current = nextStoredSecret;
+      setSecretInput((current) => (current === previousStored ? nextStoredSecret : current));
+    }
+  }, [state.backendApiSecret]);
 
   const checkConnection = useCallback(
     async (syncToken: boolean, preferredUrl?: string, allowAutoDetect = false) => {
