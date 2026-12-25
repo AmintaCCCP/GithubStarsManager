@@ -56,7 +56,8 @@
     "the-old-token-will-stop-working-immediately-upda": "リセット後、古いトークンはすぐに無効になるため、エージェント構成を更新する必要があります。続く？",
     "token-reset": "トークンがリセットされました",
     "reset-failed": "リセットに失敗しました",
-    "reset-token": "トークンをリセット"
+    "reset-token": "トークンをリセット",
+    "mcp-start-failed": "ローカル MCP サーバーの起動に失敗しました"
   },
   "useNetworkActions": {
     "save-failed": "保存に失敗しました",
@@ -85,5 +86,32 @@
   "generalPanel": {
     "account-token-hint": "現在のアカウント {{login}}。有効期限が切れたら、ログアウトせずにここでトークンを直接置き換えることができます。",
     "token-hint": "有効期限が切れたら、ログアウトせずにここでトークンを直接置き換えることができます。"
+  },
+  "mcpSettingsPanel": {
+    "starting": "起動中",
+    "start-failed": "起動失敗",
+    "retry-start": "再起動を試す",
+    "url-unavailable": "URL を取得できません",
+    "ready-hint-invalid-url": "有効な MCP サービス URL を解決できないため、設定をコピーできません。",
+    "ready-hint-start-failed": "ローカル MCP サーバーの起動に失敗しました。ポートの使用状況を確認して再試行してください。",
+    "ready-hint-not-running": "接続設定をコピーする前に MCP サーバーを有効にしてください。",
+    "ready-hint-no-token": "アクセストークンが未生成です。サービスを有効化するかトークンをリセットしてください。"
+  },
+  "diagnosticLogsPanel": {
+    "tab-data": "構造化データ",
+    "no-structured-data": "構造化データはありません",
+    "copy-json": "JSON をコピー",
+    "copied-json": "JSON をコピーしました",
+    "copy-failed": "コピーに失敗しました",
+    "clear-search": "検索をクリア",
+    "reset-filters": "フィルターをリセット",
+    "clear-logs-desc-scoped": "次の範囲の診断ログを削除します：{{scopes}}。この操作は元に戻せません。",
+    "clear-logs-success": "選択した範囲の診断ログを削除しました",
+    "clear-logs-partial-error": "一部のログの削除に失敗しました：{{error}}",
+    "export-success": "診断ログをエクスポートしました：{{fileName}}",
+    "export-failed": "診断ログのエクスポートに失敗しました：{{error}}",
+    "export-bundle-success": "診断バンドルをエクスポートしました：{{fileName}}",
+    "export-bundle-failed": "診断バンドルのエクスポートに失敗しました：{{error}}",
+    "view-log-details-v1-v2": "ログの詳細を表示：{{v1}} - {{v2}}"
   }
 }

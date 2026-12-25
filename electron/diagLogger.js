@@ -703,6 +703,45 @@ function createDiagLogger({
     await waitForWrites();
   }
 
+  /**
+   * Serialized clear: cancel pending aggregations, drop queued writes and
+   * in-memory ring entries, wait for any in-flight write batch to settle,
+   * remove all `diagnostics-*.jsonl` files in `logsDir`, and reset file state.
+   */
+  async function clear() {
+    for (const active of aggregations.values()) {
+      if (active.timer) clearTimeout(active.timer);
+    }
+    aggregations.clear();
+    pendingQueue.length = 0;
+    memoryRing.length = 0;
+
+    const op = writeChain
+      .catch(() => {})
+      .then(async () => {
+        memoryRing.length = 0;
+        try {
+          const names = await fsp.readdir(logsDir);
+          for (const name of names) {
+            if (!FILENAME_RE.test(name)) continue;
+            await fsp.rm(path.join(logsDir, name), { force: true });
+          }
+        } catch (error) {
+          if (error && error.code !== 'ENOENT') {
+            throw error;
+          }
+        }
+        currentDay = null;
+        currentFilePath = null;
+        currentFileSize = 0;
+        saturated = false;
+        degraded = false;
+        initialized = false;
+      });
+    writeChain = op.catch(() => {});
+    await op;
+  }
+
   function stats() {
     return {
       sessionId,
@@ -715,7 +754,7 @@ function createDiagLogger({
     };
   }
 
-  return { record, ingestRenderer, readTail, flush, flushSync, stats, sessionId };
+  return { record, ingestRenderer, readTail, flush, flushSync, clear, stats, sessionId };
 }
 
 module.exports = {

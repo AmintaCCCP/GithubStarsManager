@@ -110,6 +110,7 @@ function handleTrustedIpc(channel, handler) {
   });
 }
 const { createMcpLocalServer } = require('./mcpLocalServer');
+const { applyMcpSnapshotPatch } = require('./mcpSnapshotPatch');
 const { readLocaleBundle } = require('./localeBundles');
 // 主进程出站请求的网络栈选择：npm undici@8 的 ProxyAgent（getFetchDispatcher）
 // 与 Node 内置 fetch 的 handler 协议不兼容，混用会在拨号前抛
@@ -133,6 +134,7 @@ const {
 // 裸调用正则（该门禁同时要求本解构行字节级原样保留）。
 const diagTap = require('./netTap');
 const { createDiagLogger, readLinesReverse } = require('./diagLogger');
+const { fitBundleSize } = require('./diagBundle');
 const { buildSystemInfo } = require('./systemInfo');
 const redact = require('./redact');
 const { setNetworkRecorder } = require('./plugins/webSearch');
@@ -1590,6 +1592,15 @@ handleTrustedIpc('mcp:pushSnapshot', async (_e, snapshot) => {
   return { success: true };
 });
 
+handleTrustedIpc('mcp:patchSnapshot', async (_e, patch) => {
+  const result = applyMcpSnapshotPatch(mcpSnapshot, patch);
+  if (!result.ok) {
+    return { success: false, needsFullSync: true };
+  }
+  mcpSnapshot = result.snapshot;
+  return { success: true };
+});
+
 handleTrustedIpc('mcp:start', async () => {
   try {
     return await mcpServer.start();
@@ -1727,7 +1738,7 @@ handleTrustedIpc('plugins:runReleaseProcessor', async (_event, request) =>
   getPluginManager().runReleaseProcessor(request),
 );
 handleTrustedIpc('plugins:downloadReleaseAsset', async (_event, request) => {
-  const resolved = getPluginManager().getDownloadAsset(
+  const resolved = await getPluginManager().getDownloadAsset(
     request?.pluginId,
     request?.releaseId,
     request?.assetId,
@@ -1861,9 +1872,55 @@ handleTrustedIpc('diagnostics:read', async (_event, options) => {
   }
 });
 
+handleTrustedIpc('diagnostics:clear', async (_event, options) => {
+  const requested = Array.isArray(options?.scopes)
+    ? options.scopes.filter((s) => s === 'main' || s === 'plugins')
+    : ['main', 'plugins'];
+  const uniqueScopes = Array.from(new Set(requested));
+  const cleared = [];
+  const errors = [];
+  if (uniqueScopes.includes('main')) {
+    try {
+      await diagLog.clear();
+      cleared.push('main');
+    } catch (error) {
+      errors.push(`main: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (uniqueScopes.includes('plugins')) {
+    try {
+      await clearPluginLogs();
+      cleared.push('plugins');
+    } catch (error) {
+      errors.push(`plugins: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return {
+    success: errors.length === 0,
+    cleared,
+    ...(errors.length > 0 ? { error: errors.join('; ') } : {}),
+  };
+});
+
 handleTrustedIpc('diagnostics:exportBundle', async (_event, payload) =>
   exportDiagnosticsBundle(payload),
 );
+
+/** Remove all plugin JSONL log files under <userData>/plugin-logs. */
+async function clearPluginLogs() {
+  const logsRoot = path.join(app.getPath('userData'), 'plugin-logs');
+  let names;
+  try {
+    names = await fs.promises.readdir(logsRoot);
+  } catch (error) {
+    if (error && error.code === 'ENOENT') return;
+    throw error;
+  }
+  for (const name of names) {
+    if (!name.endsWith('.log')) continue;
+    await fs.promises.rm(path.join(logsRoot, name), { force: true });
+  }
+}
 
 /** Read the tail of every plugin's own JSONL log (<userData>/plugin-logs). */
 async function readPluginLogTails({ limit = 1000 } = {}) {
@@ -1912,47 +1969,6 @@ async function readPluginLogTails({ limit = 1000 } = {}) {
     /* no plugin logs yet */
   }
   return result.slice(-limit);
-}
-
-/**
- * Halve-then-drop the oldest records (by timestamp, across every source)
- * until the SERIALIZED (indent=2, same as the writeFile) bundle fits the
- * budget. Returns null when even a metadata-only bundle would exceed the
- * cap — the caller must then fail the export instead of writing a file.
- */
-function fitBundleSize(bundle, maxBytes) {
-  const serializedLength = (obj) => Buffer.byteLength(JSON.stringify(obj, null, 2), 'utf8');
-  if (serializedLength(bundle) <= maxBytes) return bundle;
-  const out = { ...bundle, truncated: true, sources: { ...bundle.sources } };
-  const lists = [
-    { host: out, key: 'frontendLogs' },
-    { host: out, key: 'backendLogs' },
-    { host: out.sources, key: 'main' },
-    { host: out.sources, key: 'network' },
-    { host: out.sources, key: 'plugins' },
-  ];
-  for (;;) {
-    if (serializedLength(out) <= maxBytes) return out;
-    // Find the source holding the globally oldest record and drop its
-    // oldest eighth (at least one entry). Each array is chronological, so
-    // prefix drops mirror "drop oldest first" while keeping this O(log n)
-    // re-serializations instead of one per record.
-    let target = -1;
-    let targetTs = null;
-    lists.forEach(({ host, key }, li) => {
-      const arr = Array.isArray(host[key]) ? host[key] : [];
-      if (arr.length === 0) return;
-      const ts = typeof arr[0]?.timestamp === 'string' ? arr[0].timestamp : '';
-      if (targetTs === null || ts < targetTs) {
-        targetTs = ts;
-        target = li;
-      }
-    });
-    if (target < 0) return null;
-    const { host, key } = lists[target];
-    const arr = host[key];
-    host[key] = arr.slice(Math.max(1, Math.floor(arr.length / 8)));
-  }
 }
 
 /**
@@ -2020,7 +2036,7 @@ async function exportDiagnosticsBundle(payload = {}) {
       diagLog.readTail({ since, limit: 2000 }),
       readPluginLogTails({ limit: 1500 }),
     ]);
-    const bundle = fitBundleSize(
+    const fitted = fitBundleSize(
       {
         format: 'github-stars-manager-logs-v2',
         exportDate: new Date().toISOString(),
@@ -2052,7 +2068,7 @@ async function exportDiagnosticsBundle(payload = {}) {
       },
       5 * 1024 * 1024,
     );
-    if (!bundle) {
+    if (!fitted) {
       return {
         success: false,
         error: 'diagnostics bundle exceeds size budget even after truncation',
@@ -2063,7 +2079,7 @@ async function exportDiagnosticsBundle(payload = {}) {
       properties: ['showOverwriteConfirmation', 'createDirectory'],
     });
     if (result.canceled || !result.filePath) return { success: false, canceled: true };
-    await fs.promises.writeFile(result.filePath, JSON.stringify(bundle, null, 2), 'utf8');
+    await fs.promises.writeFile(result.filePath, fitted.serialized, 'utf8');
     diagLog.record({
       level: 'info',
       module: 'electron.diagnostics',

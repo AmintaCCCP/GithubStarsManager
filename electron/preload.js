@@ -62,11 +62,13 @@ if (process.isMainFrame && isTrustedPreloadLocation(window.location))
       append: (payload) => ipcRenderer.invoke('diagnostics:append', payload),
       flush: (payload) => ipcRenderer.send('diagnostics:flush', payload),
       read: (options) => ipcRenderer.invoke('diagnostics:read', options),
+      clear: (options) => ipcRenderer.invoke('diagnostics:clear', options),
       exportBundle: (payload) => ipcRenderer.invoke('diagnostics:exportBundle', payload),
     },
     mcp: {
       setConfig: (config) => ipcRenderer.invoke('mcp:setConfig', config),
       pushSnapshot: (snapshot) => ipcRenderer.invoke('mcp:pushSnapshot', snapshot),
+      patchSnapshot: (patch) => ipcRenderer.invoke('mcp:patchSnapshot', patch),
       start: () => ipcRenderer.invoke('mcp:start'),
       stop: () => ipcRenderer.invoke('mcp:stop'),
     },

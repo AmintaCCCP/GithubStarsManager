@@ -145,7 +145,7 @@ test('runs the V1.1 Smart Release Recommendation example without exposing downlo
   });
   assert.equal(operation.success, true);
   assert.equal(operation.result.recommendedAssetId, 21);
-  assert.equal(manager.getDownloadAsset(pluginId, 20, 21).success, true);
+  assert.equal((await manager.getDownloadAsset(pluginId, 20, 21)).success, true);
   const incompatibleNames = {
     win32: `project-${process.arch}.AppImage`,
     darwin: `project-${process.arch}.AppImage`,
@@ -193,7 +193,7 @@ test('installs and serves the V1.2 page-only example without starting a Worker',
     ]),
     { success: true },
   );
-  const page = manager.getPage(pluginId, 'insights');
+  const page = await manager.getPage(pluginId, 'insights');
   assert.equal(page.success, true);
   assert.match((await manager.readPageResource(page.url)).body.toString(), /Repository Insights/);
   assert.match(
@@ -233,7 +233,7 @@ test('installs the V1.4 modal-action example and serves its opensPage without a 
     { success: true },
   );
   // opensPage 动作不启动 Worker，宿主通过 getPage 弹出页面。
-  const page = manager.getPage(pluginId, 'info-card');
+  const page = await manager.getPage(pluginId, 'info-card');
   assert.equal(page.success, true);
   assert.match((await manager.readPageResource(page.url)).body.toString(), /Repository Info Card/);
   assert.match(

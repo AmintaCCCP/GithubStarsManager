@@ -38,115 +38,153 @@ function isInside(parent, candidate) {
   );
 }
 
-function validateEntry(pluginDirectory, relativeEntry) {
+function validateEntryRelativePath(pluginDirectory, relativeEntry) {
   if (typeof relativeEntry !== 'string' || path.isAbsolute(relativeEntry)) {
     return {
-      code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
-      message: 'Plugin entry must be a relative path',
+      error: {
+        code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
+        message: 'Plugin entry must be a relative path',
+      },
     };
   }
   const candidate = path.resolve(pluginDirectory, relativeEntry);
   if (!isInside(pluginDirectory, candidate)) {
     return {
-      code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
-      message: 'Plugin entry resolves outside its plugin directory',
+      error: {
+        code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
+        message: 'Plugin entry resolves outside its plugin directory',
+      },
     };
   }
+  return { candidate };
+}
 
-  let stat;
-  try {
-    stat = fs.statSync(candidate);
-  } catch (error) {
-    if (error && error.code === 'ENOENT') {
-      return {
-        code: 'PLUGIN_ENTRY_NOT_FOUND',
-        message: `Plugin entry '${relativeEntry}' does not exist`,
-      };
-    }
+function mapEntryStatError(relativeEntry, error) {
+  if (error && error.code === 'ENOENT') {
     return {
-      code: 'PLUGIN_ENTRY_UNREADABLE',
-      message: `Plugin entry '${relativeEntry}' cannot be inspected`,
+      code: 'PLUGIN_ENTRY_NOT_FOUND',
+      message: `Plugin entry '${relativeEntry}' does not exist`,
     };
   }
+  return {
+    code: 'PLUGIN_ENTRY_UNREADABLE',
+    message: `Plugin entry '${relativeEntry}' cannot be inspected`,
+  };
+}
+
+function validateEntryStat(relativeEntry, stat) {
   if (!stat.isFile()) {
     return {
       code: 'PLUGIN_ENTRY_NOT_FILE',
       message: `Plugin entry '${relativeEntry}' is not a file`,
-    };
-  }
-
-  try {
-    const realPluginDirectory = fs.realpathSync(pluginDirectory);
-    const realCandidate = fs.realpathSync(candidate);
-    if (!isInside(realPluginDirectory, realCandidate)) {
-      return {
-        code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
-        message: 'Plugin entry symlink resolves outside its plugin directory',
-      };
-    }
-  } catch {
-    return {
-      code: 'PLUGIN_ENTRY_UNREADABLE',
-      message: `Plugin entry '${relativeEntry}' cannot be resolved`,
     };
   }
   return null;
 }
 
-async function validateEntryAsync(pluginDirectory, relativeEntry, cachedRealPluginDirectory) {
-  if (typeof relativeEntry !== 'string' || path.isAbsolute(relativeEntry)) {
+function validateEntryRealPaths(realPluginDirectory, realCandidate) {
+  if (!isInside(realPluginDirectory, realCandidate)) {
     return {
       code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
-      message: 'Plugin entry must be a relative path',
+      message: 'Plugin entry symlink resolves outside its plugin directory',
     };
   }
-  const candidate = path.resolve(pluginDirectory, relativeEntry);
-  if (!isInside(pluginDirectory, candidate)) {
+  return null;
+}
+
+function entryUnresolvableError(relativeEntry) {
+  return {
+    code: 'PLUGIN_ENTRY_UNREADABLE',
+    message: `Plugin entry '${relativeEntry}' cannot be resolved`,
+  };
+}
+
+function mapManifestReadError(directoryName, error) {
+  const code = error && error.code === 'ENOENT' ? 'MANIFEST_NOT_FOUND' : 'MANIFEST_UNREADABLE';
+  return invalid(directoryName, code, 'Plugin manifest cannot be read');
+}
+
+function collectManifestEntryPaths(manifest) {
+  const entryPaths = [];
+  if (manifest.main) entryPaths.push(manifest.main);
+  for (const page of manifest.contributes.pages || []) {
+    if (page.entry) entryPaths.push(page.entry);
+  }
+  return entryPaths;
+}
+
+function parseAndValidateManifest(directoryName, manifestText, ids) {
+  let parsed;
+  try {
+    parsed = JSON.parse(manifestText);
+  } catch {
     return {
-      code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
-      message: 'Plugin entry resolves outside its plugin directory',
+      error: invalid(directoryName, 'MANIFEST_JSON_INVALID', 'Plugin manifest is not valid JSON'),
     };
   }
 
+  const validation = validateManifest(parsed);
+  if (!validation.success) {
+    return { error: invalid(directoryName, validation.code, validation.message) };
+  }
+  const manifest = validation.data;
+
+  if (ids && ids.has(manifest.id)) {
+    return {
+      error: invalid(
+        directoryName,
+        'PLUGIN_ID_DUPLICATE',
+        `Plugin id '${manifest.id}' is already provided by '${ids.get(manifest.id)}'`,
+      ),
+    };
+  }
+
+  return { manifest, entryPaths: collectManifestEntryPaths(manifest) };
+}
+
+function validateEntry(pluginDirectory, relativeEntry, cachedRealPluginDirectory) {
+  const pathCheck = validateEntryRelativePath(pluginDirectory, relativeEntry);
+  if (pathCheck.error) return pathCheck.error;
+
   let stat;
   try {
-    stat = await fs.promises.stat(candidate);
+    stat = fs.statSync(pathCheck.candidate);
   } catch (error) {
-    if (error && error.code === 'ENOENT') {
-      return {
-        code: 'PLUGIN_ENTRY_NOT_FOUND',
-        message: `Plugin entry '${relativeEntry}' does not exist`,
-      };
-    }
-    return {
-      code: 'PLUGIN_ENTRY_UNREADABLE',
-      message: `Plugin entry '${relativeEntry}' cannot be inspected`,
-    };
+    return mapEntryStatError(relativeEntry, error);
   }
-  if (!stat.isFile()) {
-    return {
-      code: 'PLUGIN_ENTRY_NOT_FILE',
-      message: `Plugin entry '${relativeEntry}' is not a file`,
-    };
+  const statError = validateEntryStat(relativeEntry, stat);
+  if (statError) return statError;
+
+  try {
+    const realPluginDirectory = cachedRealPluginDirectory || fs.realpathSync(pluginDirectory);
+    const realCandidate = fs.realpathSync(pathCheck.candidate);
+    return validateEntryRealPaths(realPluginDirectory, realCandidate);
+  } catch {
+    return entryUnresolvableError(relativeEntry);
   }
+}
+
+async function validateEntryAsync(pluginDirectory, relativeEntry, cachedRealPluginDirectory) {
+  const pathCheck = validateEntryRelativePath(pluginDirectory, relativeEntry);
+  if (pathCheck.error) return pathCheck.error;
+
+  let stat;
+  try {
+    stat = await fs.promises.stat(pathCheck.candidate);
+  } catch (error) {
+    return mapEntryStatError(relativeEntry, error);
+  }
+  const statError = validateEntryStat(relativeEntry, stat);
+  if (statError) return statError;
 
   try {
     const realPluginDirectory =
       cachedRealPluginDirectory || (await fs.promises.realpath(pluginDirectory));
-    const realCandidate = await fs.promises.realpath(candidate);
-    if (!isInside(realPluginDirectory, realCandidate)) {
-      return {
-        code: 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY',
-        message: 'Plugin entry symlink resolves outside its plugin directory',
-      };
-    }
+    const realCandidate = await fs.promises.realpath(pathCheck.candidate);
+    return validateEntryRealPaths(realPluginDirectory, realCandidate);
   } catch {
-    return {
-      code: 'PLUGIN_ENTRY_UNREADABLE',
-      message: `Plugin entry '${relativeEntry}' cannot be resolved`,
-    };
+    return entryUnresolvableError(relativeEntry);
   }
-  return null;
 }
 
 function safeError(error, fallbackCode = 'PLUGIN_OPERATION_FAILED') {
@@ -193,10 +231,7 @@ async function inspectPluginSourceAsync(sourceDirectory) {
   if (!validation.success)
     throw Object.assign(new Error(validation.message), { code: validation.code });
   manifest = validation.data;
-  const entries = [
-    manifest.main,
-    ...(manifest.contributes.pages || []).map((page) => page.entry),
-  ].filter(Boolean);
+  const entries = collectManifestEntryPaths(manifest);
   for (const relativeEntry of entries) {
     const error = await validateEntryAsync(resolvedSource, relativeEntry);
     if (error) throw Object.assign(new Error(error.message), { code: error.code });
@@ -457,11 +492,6 @@ function createPluginManager({
     return { success: true };
   }
 
-  function findPlugin(pluginId) {
-    const scanResult = scanCache || scan();
-    return scanResult.plugins.find((plugin) => plugin.manifest.id === pluginId) || null;
-  }
-
   async function findPluginAsync(pluginId) {
     const scanResult = scanCache || (await scanAsync());
     return scanResult.plugins.find((plugin) => plugin.manifest.id === pluginId) || null;
@@ -638,46 +668,22 @@ function createPluginManager({
         }
         manifestText = fs.readFileSync(manifestPath, 'utf8');
       } catch (error) {
-        const code =
-          error && error.code === 'ENOENT' ? 'MANIFEST_NOT_FOUND' : 'MANIFEST_UNREADABLE';
-        invalidPlugins.push(invalid(directoryName, code, 'Plugin manifest cannot be read'));
+        invalidPlugins.push(mapManifestReadError(directoryName, error));
         continue;
       }
 
-      let manifest;
-      try {
-        manifest = JSON.parse(manifestText);
-      } catch {
-        invalidPlugins.push(
-          invalid(directoryName, 'MANIFEST_JSON_INVALID', 'Plugin manifest is not valid JSON'),
-        );
+      const parsedManifest = parseAndValidateManifest(directoryName, manifestText, ids);
+      if (parsedManifest.error) {
+        invalidPlugins.push(parsedManifest.error);
         continue;
       }
+      const { manifest, entryPaths } = parsedManifest;
 
-      const validation = validateManifest(manifest);
-      if (!validation.success) {
-        invalidPlugins.push(invalid(directoryName, validation.code, validation.message));
-        continue;
+      let entryError = null;
+      for (const entryPath of entryPaths) {
+        entryError = validateEntry(pluginDirectory, entryPath, pluginDirectoryRealPath);
+        if (entryError) break;
       }
-      manifest = validation.data;
-
-      if (ids.has(manifest.id)) {
-        invalidPlugins.push(
-          invalid(
-            directoryName,
-            'PLUGIN_ID_DUPLICATE',
-            `Plugin id '${manifest.id}' is already provided by '${ids.get(manifest.id)}'`,
-          ),
-        );
-        continue;
-      }
-
-      const entryPaths = [];
-      if (manifest.main) entryPaths.push(manifest.main);
-      for (const page of manifest.contributes.pages || []) entryPaths.push(page.entry);
-      const entryError = entryPaths
-        .map((entryPath) => validateEntry(pluginDirectory, entryPath))
-        .find(Boolean);
       if (entryError) {
         invalidPlugins.push(invalid(directoryName, entryError.code, entryError.message));
         continue;
@@ -757,43 +763,17 @@ function createPluginManager({
         }
         manifestText = await fs.promises.readFile(manifestPath, 'utf8');
       } catch (error) {
-        const code =
-          error && error.code === 'ENOENT' ? 'MANIFEST_NOT_FOUND' : 'MANIFEST_UNREADABLE';
-        invalidPlugins.push(invalid(directoryName, code, 'Plugin manifest cannot be read'));
+        invalidPlugins.push(mapManifestReadError(directoryName, error));
         continue;
       }
 
-      let manifest;
-      try {
-        manifest = JSON.parse(manifestText);
-      } catch {
-        invalidPlugins.push(
-          invalid(directoryName, 'MANIFEST_JSON_INVALID', 'Plugin manifest is not valid JSON'),
-        );
+      const parsedManifest = parseAndValidateManifest(directoryName, manifestText, ids);
+      if (parsedManifest.error) {
+        invalidPlugins.push(parsedManifest.error);
         continue;
       }
+      const { manifest, entryPaths } = parsedManifest;
 
-      const validation = validateManifest(manifest);
-      if (!validation.success) {
-        invalidPlugins.push(invalid(directoryName, validation.code, validation.message));
-        continue;
-      }
-      manifest = validation.data;
-
-      if (ids.has(manifest.id)) {
-        invalidPlugins.push(
-          invalid(
-            directoryName,
-            'PLUGIN_ID_DUPLICATE',
-            `Plugin id '${manifest.id}' is already provided by '${ids.get(manifest.id)}'`,
-          ),
-        );
-        continue;
-      }
-
-      const entryPaths = [];
-      if (manifest.main) entryPaths.push(manifest.main);
-      for (const page of manifest.contributes.pages || []) entryPaths.push(page.entry);
       let entryError = null;
       for (const entryPath of entryPaths) {
         entryError = await validateEntryAsync(pluginDirectory, entryPath, pluginDirectoryRealPath);
@@ -1106,8 +1086,8 @@ function createPluginManager({
     async disable(pluginId) {
       return runLifecycle(pluginId, () => disableUnlocked(pluginId));
     },
-    getPage(pluginId, pageId) {
-      const plugin = findPlugin(pluginId);
+    async getPage(pluginId, pageId) {
+      const plugin = await findPluginAsync(pluginId);
       const page = plugin?.manifest.contributes.pages?.find((item) => item.id === pageId);
       if (!plugin || !page) {
         return {
@@ -1402,8 +1382,8 @@ function createPluginManager({
         return { success: false, error: safeError(error) };
       }
     },
-    getDownloadAsset(pluginId, releaseId, assetId) {
-      const plugin = findPlugin(pluginId);
+    async getDownloadAsset(pluginId, releaseId, assetId) {
+      const plugin = await findPluginAsync(pluginId);
       if (!plugin)
         return {
           success: false,

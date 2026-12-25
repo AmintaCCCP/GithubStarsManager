@@ -43,6 +43,18 @@ export interface DiagnosticsExportResult {
   error?: string;
 }
 
+export type DesktopDiagnosticsScope = 'main' | 'plugins';
+
+export interface DiagnosticsClearOptions {
+  scopes?: DesktopDiagnosticsScope[];
+}
+
+export interface DiagnosticsClearResult {
+  success: boolean;
+  cleared?: DesktopDiagnosticsScope[];
+  error?: string;
+}
+
 export interface DiagnosticsElectronAPI {
   append: (
     payload: DiagnosticsIpcPayload,
@@ -50,6 +62,7 @@ export interface DiagnosticsElectronAPI {
   /** One-way send (ipcRenderer.send) used on pagehide/beforeunload. */
   flush: (payload: DiagnosticsIpcPayload) => void;
   read: (options?: DiagnosticsReadOptions) => Promise<DiagnosticsReadResult>;
+  clear?: (options?: DiagnosticsClearOptions) => Promise<DiagnosticsClearResult>;
   exportBundle: (payload: DiagnosticsExportPayload) => Promise<DiagnosticsExportResult>;
 }
 
@@ -120,9 +133,28 @@ export interface McpDataSnapshot {
   snapshotAt: string;
 }
 
+export interface McpDataSnapshotPatch {
+  upsertRepositories?: McpSnapshotRepository[];
+  removeRepositoryIds?: number[];
+  repositoryOrder?: number[];
+  upsertReleases?: McpSnapshotRelease[];
+  removeReleaseIds?: number[];
+  releaseOrder?: number[];
+  customCategories?: Category[];
+  vectorSearchConfig?: McpVectorRuntimeConfig;
+  snapshotAt: string;
+}
+
+export interface McpPatchSnapshotResult {
+  success: boolean;
+  needsFullSync?: boolean;
+  error?: string;
+}
+
 export interface McpElectronAPI {
   setConfig: (config: McpLocalConfig) => Promise<{ success: boolean; error?: string }>;
   pushSnapshot: (snapshot: McpDataSnapshot) => Promise<{ success: boolean }>;
+  patchSnapshot?: (patch: McpDataSnapshotPatch) => Promise<McpPatchSnapshotResult>;
   start: () => Promise<{ success: boolean; error?: string; url?: string }>;
   stop: () => Promise<{ success: boolean }>;
 }
