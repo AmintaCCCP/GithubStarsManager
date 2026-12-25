@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
   detectDevicePlatformSync,
+  getPlatformDisplayLabel,
   resetDeviceTargetCacheForTests,
   resolveDeviceArchitectureDetails,
 } from './deviceTarget';
@@ -287,5 +288,32 @@ describe('resolveDeviceArchitectureDetails', () => {
       userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)',
     });
     expect((await resolveDeviceArchitectureDetails()).architecture).toBeUndefined();
+  });
+});
+
+describe('getPlatformDisplayLabel', () => {
+  it('prefers userAgentData.platform when present', () => {
+    stubNavigator({ userAgentData: { platform: 'macOS' }, platform: 'MacIntel' });
+    expect(getPlatformDisplayLabel()).toBe('macOS');
+  });
+
+  it('falls back to navigator.platform when userAgentData.platform is absent', () => {
+    stubNavigator({ userAgentData: undefined, platform: 'Win32', userAgent: 'Windows NT 10.0' });
+    expect(getPlatformDisplayLabel()).toBe('Win32');
+
+    stubNavigator({ userAgentData: undefined, platform: 'MacIntel', userAgent: 'Macintosh' });
+    expect(getPlatformDisplayLabel()).toBe('MacIntel');
+  });
+
+  it('falls back to detectDevicePlatformSync or empty string when platform is empty', () => {
+    stubNavigator({
+      userAgentData: undefined,
+      platform: '',
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
+    });
+    expect(getPlatformDisplayLabel()).toBe('linux');
+
+    stubNavigator({ userAgentData: undefined, platform: '', userAgent: 'CustomUA' });
+    expect(getPlatformDisplayLabel()).toBe('');
   });
 });

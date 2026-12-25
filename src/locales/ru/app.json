@@ -250,7 +250,8 @@
     "menu-releases": "выпускать",
     "menu-forks": "копия",
     "menu-subscription": "Обнаружить",
-    "menu-settings": "настраивать"
+    "menu-settings": "настраивать",
+    "settings-unsaved-changes": "Несохранённые изменения в настройках"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "Синхронизировать категории со списком GitHub"
@@ -1693,7 +1694,8 @@
     "switch-account-failed": "Не удалось переключить аккаунт. Повторите попытку.",
     "remove-account-failed": "Не удалось удалить аккаунт. Повторите попытку.",
     "reload-failed": "Не удалось перезагрузить рабочую область. Повторите попытку.",
-    "remove-account-confirm-action": "Удалить аккаунт"
+    "remove-account-confirm-action": "Удалить аккаунт",
+    "danger-zone": "Опасная зона"
   },
   "appShell": {
     "loading": "Загрузка…",

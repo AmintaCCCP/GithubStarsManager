@@ -74,6 +74,8 @@
     "initial-sync-scope-stars-only": "スター済みリポジトリのみ",
     "initial-sync-scope-stars-and-lists": "スター済みと Lists",
     "initial-sync-scope-hint": "設定からいつでも確認・変更できます。",
-    "local-storage-short": "このデバイス内にのみ保存されます。"
+    "local-storage-short": "このデバイス内にのみ保存されます。",
+    "keep-local-and-sign-in": "ローカルデータを保持してサインイン",
+    "cancel": "キャンセル"
   }
 }

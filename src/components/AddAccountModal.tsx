@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import React, { useEffect, useId, useState } from 'react';
+import { ChevronDown, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { DUPLICATE_ACCOUNT_ERROR } from '../hooks/useAccountProfiles';
+import { cn } from '../lib/utils';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { PasswordInput } from './ui/password-input';
 import { Modal } from './Modal';
+import { CLASSIC_TOKEN_URL, GitHubTokenPermissions } from './GitHubTokenPermissions';
 
 interface AddAccountModalProps {
   open: boolean;
@@ -22,6 +24,8 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
   const [token, setToken] = useState('');
   const [showToken, setShowToken] = useState(false);
   const [copySettings, setCopySettings] = useState(true);
+  const [showPermissionsDisclosure, setShowPermissionsDisclosure] = useState(false);
+  const permissionsDisclosureId = useId();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,6 +34,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
       setToken('');
       setShowToken(false);
       setCopySettings(true);
+      setShowPermissionsDisclosure(false);
       setError(null);
     }
   }, [open]);
@@ -39,6 +44,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
     setToken('');
     setShowToken(false);
     setCopySettings(true);
+    setShowPermissionsDisclosure(false);
     setError(null);
     onOpenChange(false);
   };
@@ -90,9 +96,19 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           </p>
 
           <div className="space-y-1.5">
-            <label htmlFor="add-account-pat" className="text-label font-medium text-foreground">
-              {t('accountSwitcher.github-pat-label')}
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="add-account-pat" className="text-label font-medium text-foreground">
+                {t('accountSwitcher.github-pat-label')}
+              </label>
+              <a
+                href={CLASSIC_TOKEN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 rounded-xs text-caption font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                {t('login:loginScreen.create-token-on-github')}
+              </a>
+            </div>
             <PasswordInput
               id="add-account-pat"
               visible={showToken}
@@ -143,6 +159,39 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               {submitting && <LoaderCircle className="mr-1.5 size-4 animate-spin" />}
               {t('accountSwitcher.add-and-switch')}
             </Button>
+          </div>
+
+          <div className="border-t border-subtle pt-3.5">
+            <button
+              type="button"
+              aria-expanded={showPermissionsDisclosure}
+              aria-controls={permissionsDisclosureId}
+              onClick={() => setShowPermissionsDisclosure((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-2 rounded-sm text-left text-label-sm text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <span>{t('login:loginScreen.token-permissions-disclosure-label')}</span>
+              <ChevronDown
+                className={cn(
+                  'size-4 shrink-0 text-tertiary transition-transform duration-200',
+                  showPermissionsDisclosure && 'rotate-180',
+                )}
+                aria-hidden="true"
+              />
+            </button>
+
+            {showPermissionsDisclosure && (
+              <div
+                id={permissionsDisclosureId}
+                className="mt-3 rounded-lg border border-subtle bg-raised/60 p-3.5"
+              >
+                <GitHubTokenPermissions heading={false} />
+              </div>
+            )}
+
+            <div className="mt-2.5 flex items-center gap-1.5 text-caption text-tertiary">
+              <ShieldCheck className="size-3.5 shrink-0 text-status-green" aria-hidden="true" />
+              <span>{t('login:loginScreen.local-storage-short')}</span>
+            </div>
           </div>
         </form>
       )}

@@ -28,6 +28,7 @@ import { logger } from '../services/logger';
 import { writeSessionBackendSecret } from '../store/persistence/authStorage';
 import { flushPendingPersistSnapshot } from '../store/persistence/storage';
 import { useAppStore } from '../store/useAppStore';
+import { setBypassSettingsBeforeUnload } from '../components/settings/SettingsDirtyContext';
 
 export const DUPLICATE_ACCOUNT_ERROR = 'DUPLICATE_ACCOUNT';
 
@@ -161,10 +162,12 @@ export const useAccountProfiles = (): AccountProfilesController => {
         await flushCurrentProfileBeforeReload();
         autoSyncStopped = true;
         setActiveProfileId(targetProfileId);
+        setBypassSettingsBeforeUnload(true);
         window.location.reload();
       } catch (error) {
         // The flush stops auto-sync; if the switch itself failed the page stays
         // open, so resume it or local edits stop reaching the backend.
+        setBypassSettingsBeforeUnload(false);
         if (autoSyncStopped) startAutoSync({ preservePending: true });
         setGlobalIsSwitching(false);
         throw error;
@@ -238,9 +241,11 @@ export const useAccountProfiles = (): AccountProfilesController => {
         await flushProfileRegistryWrites();
 
         setActiveProfileId(newProfileId);
+        setBypassSettingsBeforeUnload(true);
         window.location.reload();
       } catch (error) {
         // The flush stops auto-sync; adding the account failed, so resume it.
+        setBypassSettingsBeforeUnload(false);
         if (autoSyncStopped) startAutoSync({ preservePending: true });
         if (profileAdded) {
           // The account never became usable (e.g. the registry write failed), so

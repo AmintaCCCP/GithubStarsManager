@@ -477,4 +477,28 @@ describe('PluginMarketplaceDialog', () => {
     await waitForCatalog();
     expect(list.querySelector('[data-slot="plugin-list-skeleton"]')).toBeNull();
   });
+
+  it('renders entry warnings using SettingsDisclosure with aria-expanded toggle', async () => {
+    const stateWithWarnings = marketplaceState();
+    stateWithWarnings.entries[0].warnings = ['Skipped invalid manifest in bad-plugin/'];
+    mocks.getState.mockResolvedValue(stateWithWarnings);
+
+    const user = userEvent.setup();
+    renderDialog();
+    await waitForCatalog();
+
+    const trigger = screen.getByRole('button', {
+      name: t('pluginSettingsPanel.marketplace-warnings-v1', { v1: 1 }),
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Skipped invalid manifest in bad-plugin/')).not.toBeInTheDocument();
+
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Skipped invalid manifest in bad-plugin/')).toBeInTheDocument();
+
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Skipped invalid manifest in bad-plugin/')).not.toBeInTheDocument();
+  });
 });

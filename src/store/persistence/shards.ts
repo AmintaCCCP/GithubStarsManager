@@ -228,7 +228,7 @@ const accountWorkspacesUnchanged = (prev: unknown, next: unknown): boolean => {
   const prevKeys = Object.keys(prevRecord);
   if (prevKeys.length !== Object.keys(nextRecord).length) return false;
   for (const accountId of prevKeys) {
-    if (!Object.prototype.hasOwnProperty.call(nextRecord, accountId)) return false;
+    if (!Object.hasOwn(nextRecord, accountId)) return false;
     const prevWorkspace = prevRecord[accountId];
     const nextWorkspace = nextRecord[accountId];
     if (Object.is(prevWorkspace, nextWorkspace)) continue;
