@@ -357,7 +357,7 @@ export const useSearchActions = (): SearchActions => {
   const keywordSearch = useCallback(
     async (
       query: string,
-      applyFilters: (repos: Repository[]) => Repository[],
+      applyFilters: (repos: Repository[], queryOverride?: string) => Repository[],
       options?: { signal?: AbortSignal },
     ): Promise<boolean> => {
       const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
@@ -433,7 +433,7 @@ export const useSearchActions = (): SearchActions => {
       }
 
       // Apply other filters and update results
-      const finalFiltered = applyFilters(filtered);
+      const finalFiltered = applyFilters(filtered, aiOrdered ? undefined : query);
       if (aiOrdered) {
         // AI 返回的顺序（LLM 精选序或词法兜底序）就是相关性顺序；applyFilters 会按
         // 排序控件重排（默认 star 降序），这里恢复 AI 顺序——与向量路径的
@@ -480,7 +480,7 @@ export const useSearchActions = (): SearchActions => {
   const aiSearch = useCallback(
     async (
       query: string,
-      applyFilters: (repos: Repository[]) => Repository[],
+      applyFilters: (repos: Repository[], queryOverride?: string) => Repository[],
     ): Promise<boolean> => {
       if (!query.trim()) return false;
 

@@ -1013,7 +1013,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     // Single source of truth for text search, filtering, and sorting
     vectorScoreMapRef.current = null;
     const textResults = performBasicTextSearch(repositories, effectiveQuery);
-    const finalFiltered = applyFilters(textResults);
+    const finalFiltered = applyFilters(textResults, effectiveQuery);
     hasRealTimeResultsRef.current = isRealTimeSearch;
     hasFilteredResultsRef.current = true;
     setSearchResults(finalFiltered);
@@ -1114,10 +1114,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const performBasicTextSearch = (repos: typeof repositories, query: string) =>
     basicTextSearch(repos, query);
 
-  const applyFilters = (repos: typeof repositories) => {
+  const applyFilters = (repos: typeof repositories, queryOverride?: string) => {
     const latestState =
       typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
-    const currentSearchFilters = latestState?.searchFilters ?? searchFilters;
+    const baseSearchFilters = latestState?.searchFilters ?? searchFilters;
+    const currentSearchFilters =
+      queryOverride !== undefined
+        ? { ...baseSearchFilters, query: queryOverride }
+        : baseSearchFilters;
     const currentReleaseSubscriptions = latestState?.releaseSubscriptions ?? releaseSubscriptions;
     const currentReleaseSourceSettings =
       latestState?.releaseSourceSettings ?? releaseSourceSettings;
