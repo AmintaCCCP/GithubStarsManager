@@ -437,6 +437,13 @@ const countProspectiveCards = (
 
 const syncRunner = createExclusiveSyncRunner();
 
+/**
+ * 中止并等待当前正在运行的周刊同步完成。
+ */
+export function abortWeeklySync(): Promise<void> {
+  return syncRunner.abort();
+}
+
 /** 补全 targets 并在 finally 中落盘（中途限流/中止也不丢已获取详情）。 */
 async function enrichAndPersist(
   ctx: WalkContext,

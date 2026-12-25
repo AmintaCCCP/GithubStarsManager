@@ -146,7 +146,8 @@
     "pause-analysis": "Pause analysis",
     "resume-analysis": "Resume analysis",
     "analysis-paused": "Paused",
-    "grace-retained-badge": "Just starred · hides on close"
+    "grace-retained-badge": "Just starred · hides on close",
+    "stop-refresh": "Stop refresh"
   },
   "weeklyIssueModal": {
     "submission-v1": "Submission #{{v1}}",

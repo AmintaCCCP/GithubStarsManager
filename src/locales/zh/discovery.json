@@ -146,7 +146,8 @@
     "pause-analysis": "暂停分析",
     "resume-analysis": "继续分析",
     "analysis-paused": "已暂停",
-    "grace-retained-badge": "刚收藏 · 关闭后隐藏"
+    "grace-retained-badge": "刚收藏 · 关闭后隐藏",
+    "stop-refresh": "停止刷新"
   },
   "weeklyIssueModal": {
     "submission-v1": "投稿 #{{v1}}",
