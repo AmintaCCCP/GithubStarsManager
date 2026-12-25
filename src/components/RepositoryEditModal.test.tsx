@@ -541,4 +541,42 @@ describe('RepositoryEditModal', () => {
       expect(onClose).toHaveBeenCalledTimes(2);
     });
   });
+
+  it('clears stale newTag draft after saving so reopening does not falsely prompt', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText('自定义描述'), {
+      target: { value: 'Updated summary' },
+    });
+    fireEvent.change(screen.getByLabelText('添加自定义标签'), {
+      target: { value: 'leftover-draft' },
+    });
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    rerender(
+      <DialogProvider>
+        <RepositoryEditModal isOpen={false} onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+    rerender(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+
+    expect(screen.getByLabelText('添加自定义标签')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
 });
