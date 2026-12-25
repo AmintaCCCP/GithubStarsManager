@@ -29,9 +29,11 @@
     "unknown-error": "未知错误"
   },
   "aiBatchReview": {
-    "undo-success": "已撤销上次批量应用，恢复了 {{count}} 个仓库的原始状态。",
+    "undo-success_one": "已撤销上次批量应用，恢复了 {{count}} 个仓库的原始状态。",
+    "undo-success_other": "已撤销上次批量应用，恢复了 {{count}} 个仓库的原始状态。",
     "no-selected-items": "请至少勾选一条草稿后再应用。",
-    "apply-success": "已应用 {{count}} 个仓库的 AI 分类草稿。",
+    "apply-success_one": "已应用 {{count}} 个仓库的 AI 分类草稿。",
+    "apply-success_other": "已应用 {{count}} 个仓库的 AI 分类草稿。",
     "undo-action": "撤销"
   }
 }

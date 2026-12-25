@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "Repository-Vergleich",
-    "repo-count": "{{count}} Repos",
+    "repo-count_one": "{{count}} Repo",
+    "repo-count_other": "{{count}} Repos",
     "subtitle": "Vergleiche Kennzahlen, objektive Zustandsdaten, KI-Zusammenfassungen und persönliche Notizen samt KI-Empfehlung.",
     "copy-markdown": "Markdown-Bericht kopieren",
     "copied-markdown-report": "Markdown-Vergleichsbericht kopiert",
@@ -429,7 +430,8 @@
     "health-disabled": "Deaktiviert",
     "health-fork": "Abzweigung",
     "health-template": "Vorlage",
-    "health-open-issues": "{{count}} offene Issues",
+    "health-open-issues_one": "{{count}} offenes Issue",
+    "health-open-issues_other": "{{count}} offene Issues",
     "health-inactive-days": "Seit {{days}} T. kein Push"
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "KI-Stapelklassifizierung prüfen",
-    "draft-count": "{{count}} Entwürfe",
+    "draft-count_one": "{{count}} Entwurf",
+    "draft-count_other": "{{count}} Entwürfe",
     "subtitle": "Prüfe KI-Entwürfe für Kategorie, Zusammenfassung und Tags vor der Übernahme. Gesperrte Kategorien bleiben geschützt und Änderungen sind rückgängig machbar.",
     "filter-all": "Alle",
     "filter-category-changed": "Kategorie geändert",

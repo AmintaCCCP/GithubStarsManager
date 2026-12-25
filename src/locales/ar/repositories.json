@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "مقارنة المستودعات جنباً إلى جنب",
-    "repo-count": "{{count}} مستودعات",
+    "repo-count_one": "مستودع واحد ({{count}})",
+    "repo-count_other": "{{count}} مستودعات",
     "subtitle": "استعرض المقاييس الأساسية والحقائق الموضوعية وملخصات الذكاء الاصطناعي والملاحظات الشخصية جنباً إلى جنب.",
     "copy-markdown": "نسخ تقرير Markdown",
     "copied-markdown-report": "تم نسخ تقرير المقارنة بصيغة Markdown",
@@ -429,7 +430,8 @@
     "health-disabled": "معطل",
     "health-fork": "تفرع",
     "health-template": "قالب",
-    "health-open-issues": "{{count}} مشكلات مفتوحة",
+    "health-open-issues_one": "مشكلة مفتوحة واحدة ({{count}})",
+    "health-open-issues_other": "{{count}} مشكلات مفتوحة",
     "health-inactive-days": "منذ {{days}} يوماً بلا دفع"
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "مراجعة مسودة التصنيف الدفعي بالذكاء الاصطناعي",
-    "draft-count": "{{count}} مسودات",
+    "draft-count_one": "مسودة واحدة ({{count}})",
+    "draft-count_other": "{{count}} مسودات",
     "subtitle": "راجع مسودات التصنيف والملخص والوسوم قبل التطبيق. تبقى التصنيفات المقفلة محمية مع إمكانية التراجع.",
     "filter-all": "الكل",
     "filter-category-changed": "تغيّر التصنيف",

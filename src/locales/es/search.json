@@ -25,7 +25,9 @@
     "field-tags": "etiquetas",
     "matched-fields": "Coincide en {{fields}}",
     "semantic-match": "Coincidencia por relevancia semántica",
-    "overview-with-languages": "Se encontraron {{count}} repositorios para «{{query}}», principalmente en {{languages}}.",
-    "overview-basic": "Se encontraron {{count}} repositorios relevantes para «{{query}}»."
+    "overview-with-languages_one": "Se encontró {{count}} repositorio para «{{query}}», principalmente en {{languages}}.",
+    "overview-with-languages_other": "Se encontraron {{count}} repositorios para «{{query}}», principalmente en {{languages}}.",
+    "overview-basic_one": "Se encontró {{count}} repositorio relevante para «{{query}}».",
+    "overview-basic_other": "Se encontraron {{count}} repositorios relevantes para «{{query}}»."
   }
 }

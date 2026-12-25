@@ -75,4 +75,31 @@ describe('GlobalCommandPalette', () => {
       blockingDialog.remove();
     }
   });
+
+  it('works without DialogProvider and resets stale filters when jumping to a repository', () => {
+    useAppStore.setState({
+      searchFilters: {
+        query: 'old',
+        tags: ['legacy'],
+        languages: ['Rust'],
+        platforms: ['linux'],
+        licenses: ['MIT'],
+        minStars: 500,
+        sortBy: 'stars',
+        sortOrder: 'desc',
+      },
+    });
+
+    render(<GlobalCommandPalette />);
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'withastro/astro' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    const filters = useAppStore.getState().searchFilters;
+    expect(filters.query).toBe('withastro/astro');
+    expect(filters.languages).toEqual([]);
+    expect(filters.tags).toEqual([]);
+    expect(filters.minStars).toBeUndefined();
+  });
 });

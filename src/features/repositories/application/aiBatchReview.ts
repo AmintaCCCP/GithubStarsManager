@@ -7,7 +7,7 @@ import type {
   Repository,
 } from '../../../types';
 import { getAICategory, getDefaultCategory } from '../../../utils/categoryUtils';
-import { applyAnalysisFailure, applyAnalysisSuccess } from './repositoryPatches';
+import { applyAnalysisSuccess } from './repositoryPatches';
 
 export type AiBatchReviewFilter = 'all' | 'category-changed' | 'low-confidence' | 'locked';
 
@@ -203,23 +203,20 @@ export function buildAiBatchCommitPlan(
         custom_category: currentRepo.custom_category,
         category_locked: currentRepo.category_locked,
         analyzed_at: currentRepo.analyzed_at,
+        analysis_failed: currentRepo.analysis_failed,
+        analysis_error: currentRepo.analysis_error,
       },
     });
 
     const isLocked = Boolean(currentRepo.category_locked);
-    const updated = draft.failed
-      ? applyAnalysisFailure(currentRepo, {
-          analyzedAt: draft.analyzedAt,
-          error: draft.errorMessage,
-        })
-      : applyAnalysisSuccess(currentRepo, {
-          summary: draft.suggestedSummary,
-          tags: draft.suggestedTags,
-          platforms: draft.suggestedPlatforms,
-          category: isLocked ? undefined : draft.selectedCategory,
-          categoryLocked: isLocked,
-          analyzedAt: draft.analyzedAt,
-        });
+    const updated = applyAnalysisSuccess(currentRepo, {
+      summary: draft.suggestedSummary,
+      tags: draft.suggestedTags,
+      platforms: draft.suggestedPlatforms,
+      category: isLocked ? undefined : draft.selectedCategory,
+      categoryLocked: isLocked,
+      analyzedAt: draft.analyzedAt,
+    });
 
     patches.push({
       id: currentRepo.id,

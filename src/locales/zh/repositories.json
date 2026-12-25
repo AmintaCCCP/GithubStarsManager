@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "仓库并排对比",
-    "repo-count": "{{count}} 个仓库",
+    "repo-count_one": "{{count}} 个仓库",
+    "repo-count_other": "{{count}} 个仓库",
     "subtitle": "并排查看核心指标、客观健康事实、AI 摘要与个人笔记，并可生成 AI 选型结论。",
     "copy-markdown": "复制 Markdown 报告",
     "copied-markdown-report": "已复制 Markdown 对比报告",
@@ -429,7 +430,8 @@
     "health-disabled": "已禁用",
     "health-fork": "Fork 仓库",
     "health-template": "模板仓库",
-    "health-open-issues": "{{count}} 个未关闭 Issue",
+    "health-open-issues_one": "{{count}} 个未关闭 Issue",
+    "health-open-issues_other": "{{count}} 个未关闭 Issue",
     "health-inactive-days": "{{days}} 天未推送"
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "AI 批量分类草稿审阅",
-    "draft-count": "{{count}} 项草稿",
+    "draft-count_one": "{{count}} 项草稿",
+    "draft-count_other": "{{count}} 项草稿",
     "subtitle": "审核本次 AI 生成的分类、摘要与标签草稿。已锁定分类的仓库不会覆盖原分类，确认后一次性应用并支持撤销。",
     "filter-all": "全部",
     "filter-category-changed": "分类变更",

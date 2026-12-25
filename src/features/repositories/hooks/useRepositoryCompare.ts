@@ -28,7 +28,7 @@ export interface UseRepositoryCompareResult {
   askFollowUp: (question: string) => Promise<void>;
   stopGeneration: () => void;
   resetConversation: () => void;
-  copyMarkdownReport: () => Promise<void>;
+  copyMarkdownReport: () => Promise<boolean>;
   formatHealthFacts: (facts: CompareHealthFactTags) => string;
 }
 
@@ -36,12 +36,13 @@ export function useRepositoryCompare(
   repositories: Repository[],
   isOpen: boolean,
 ): UseRepositoryCompareResult {
-  const { aiConfigs, activeAIConfig, language, releases } = useAppStore(
+  const { aiConfigs, activeAIConfig, language, releases, userId } = useAppStore(
     useShallow((state) => ({
       aiConfigs: state.aiConfigs,
       activeAIConfig: state.activeAIConfig,
       language: state.language,
       releases: state.releases,
+      userId: state.user?.id ?? null,
     })),
   );
   const t = useT('repositories');
@@ -83,7 +84,7 @@ export function useRepositoryCompare(
     setStreamingText('');
     setError(null);
     setIsGenerating(false);
-  }, [isOpen, repoSignature]);
+  }, [isOpen, repoSignature, userId]);
 
   useEffect(() => {
     return () => {
@@ -178,6 +179,7 @@ export function useRepositoryCompare(
             maxTokens: 2400,
             signal: controller.signal,
             onChunk: (delta) => {
+              if (controller.signal.aborted) return;
               accumulated += delta;
               setStreamingText(accumulated);
             },
@@ -272,12 +274,13 @@ export function useRepositoryCompare(
         iso ? formatDate(new Date(iso), language) : t('compareSheet.empty-value'),
     });
 
-    const copied = await safeWriteText(markdown);
-    if (copied) {
+    const result = await safeWriteText(markdown);
+    if (result.success) {
       toast(t('compareSheet.report-copied'), 'success');
     } else {
       toast(t('compareSheet.report-copy-failed'), 'error');
     }
+    return result.success;
   }, [columns, formatHealthFacts, language, t, toast, turns]);
 
   return {

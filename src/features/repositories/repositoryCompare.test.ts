@@ -164,4 +164,35 @@ describe('Feature 1: Notes, Alias & Side-by-Side Comparison', () => {
     expect(markdown).toContain('支持插件系统');
     expect(markdown).toContain('Recommend **org/alpha**');
   });
+
+  it('escapes backslashes and pipes in markdown table cells', () => {
+    const repoA = makeRepo({
+      id: 1,
+      full_name: 'org/one',
+      name: 'one',
+      custom_alias: 'a\\b|c',
+      custom_notes: 'escape \\| sequence\nline2',
+    });
+    const repoB = makeRepo({ id: 2, full_name: 'org/two', name: 'two' });
+    const columns = buildRepositoryCompareColumns([repoA, repoB], [], Date.now());
+    const markdown = buildCompareMarkdownReport(columns, [], {
+      title: 'Compare',
+      dimension: 'Dimension',
+      alias: 'Alias',
+      language: 'Language',
+      starsForks: 'Stars / Forks',
+      lastPushed: 'Last pushed',
+      license: 'License',
+      healthFacts: 'Health',
+      aiSummary: 'Summary',
+      notes: 'Notes',
+      aiConclusion: 'AI',
+      none: '—',
+      formatHealthFacts: () => 'ok',
+      formatDate: () => '2026-01-01',
+    });
+
+    expect(markdown).toContain('a\\\\b\\|c');
+    expect(markdown).toContain('escape \\\\\\| sequence line2');
+  });
 });

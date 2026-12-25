@@ -12,7 +12,6 @@ import {
   CircleCheck,
   Layers3,
   Ellipsis,
-  Bookmark,
   RefreshCw,
 } from 'lucide-react';
 import { Category, Repository, type SmartView } from '../types';
@@ -31,8 +30,18 @@ import {
 import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
 import { useDialog } from '../hooks/useDialog';
 import { CategoryGlyph } from './CategoryGlyph';
+import { SmartViewIcon } from './SmartViewIcon';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
+import { Input } from './ui/input';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -254,15 +263,24 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     }
   };
 
-  const handleRenameSmartView = async (view: SmartView) => {
-    const nextName =
-      typeof window !== 'undefined'
-        ? window.prompt(t('smartViews.rename-message'), view.name)
-        : null;
-    const trimmed = (nextName ?? '').trim();
-    if (!trimmed || trimmed === view.name) return;
-    updateSmartView(view.id, { name: trimmed });
+  const [renamingSmartView, setRenamingSmartView] = useState<SmartView | null>(null);
+  const [renameSmartViewDraft, setRenameSmartViewDraft] = useState('');
+
+  const handleRenameSmartView = (view: SmartView) => {
+    setRenamingSmartView(view);
+    setRenameSmartViewDraft(view.name);
+  };
+
+  const handleConfirmRenameSmartView = () => {
+    if (!renamingSmartView) return;
+    const trimmed = renameSmartViewDraft.trim();
+    if (!trimmed || trimmed === renamingSmartView.name) {
+      setRenamingSmartView(null);
+      return;
+    }
+    updateSmartView(renamingSmartView.id, { name: trimmed });
     toast(t('smartViews.renamed-toast', { name: trimmed }), 'success');
+    setRenamingSmartView(null);
   };
 
   const handleUpdateSmartViewFilters = (view: SmartView) => {
@@ -821,13 +839,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                             title={view.name}
                           >
                             <span className="app-side-item-label min-w-0 flex-1">
-                              {view.icon && /[^\x20-\x7E]/.test(view.icon) ? (
-                                <span className="text-sm leading-none" aria-hidden="true">
-                                  {view.icon}
-                                </span>
-                              ) : (
-                                <Bookmark className="size-3.5 shrink-0" aria-hidden="true" />
-                              )}
+                              <SmartViewIcon icon={view.icon} className="size-3.5 shrink-0" />
                               <span className="truncate">{view.name}</span>
                             </span>
                             <span className="app-side-count ml-auto flex shrink-0 justify-center tabular-nums">
@@ -848,7 +860,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                              <DropdownMenuItem onSelect={() => void handleRenameSmartView(view)}>
+                              <DropdownMenuItem onSelect={() => handleRenameSmartView(view)}>
                                 <PencilLine className="mr-2 size-3.5" aria-hidden="true" />
                                 <span>{t('smartViews.rename')}</span>
                               </DropdownMenuItem>
@@ -1047,6 +1059,54 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
           />
         </Suspense>
       )}
+
+      <Dialog
+        open={Boolean(renamingSmartView)}
+        onOpenChange={(open) => {
+          if (!open) setRenamingSmartView(null);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('smartViews.rename-title')}</DialogTitle>
+            <DialogDescription>{t('smartViews.rename-message')}</DialogDescription>
+          </DialogHeader>
+          <Input
+            type="text"
+            autoFocus
+            value={renameSmartViewDraft}
+            onChange={(e) => setRenameSmartViewDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                handleConfirmRenameSmartView();
+              }
+            }}
+            aria-label={t('smartViews.rename-title')}
+            placeholder={t('smartViews.name-placeholder')}
+            maxLength={48}
+          />
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setRenamingSmartView(null)}
+            >
+              {t('smartViews.cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={!renameSmartViewDraft.trim()}
+              onClick={handleConfirmRenameSmartView}
+            >
+              {t('smartViews.rename')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </aside>
   );
 };

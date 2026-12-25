@@ -25,7 +25,9 @@
     "field-tags": "الوسوم",
     "matched-fields": "تطابق في {{fields}}",
     "semantic-match": "تطابق دلالي ذو صلة",
-    "overview-with-languages": "تم العثور على {{count}} مستودعاً لـ \"{{query}}\"، معظمها بلغات {{languages}}.",
-    "overview-basic": "تم العثور على {{count}} مستودعاً ذا صلة بـ \"{{query}}\"."
+    "overview-with-languages_one": "تم العثور على مستودع واحد ({{count}}) لـ \"{{query}}\"، غالباً بلغة {{languages}}.",
+    "overview-with-languages_other": "تم العثور على {{count}} مستودعاً لـ \"{{query}}\"، معظمها بلغات {{languages}}.",
+    "overview-basic_one": "تم العثور على مستودع واحد ({{count}}) ذي صلة بـ \"{{query}}\".",
+    "overview-basic_other": "تم العثور على {{count}} مستودعاً ذا صلة بـ \"{{query}}\"."
   }
 }

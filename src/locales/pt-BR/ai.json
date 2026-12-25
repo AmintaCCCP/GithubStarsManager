@@ -29,9 +29,11 @@
     "unknown-error": "Erro desconhecido"
   },
   "aiBatchReview": {
-    "undo-success": "A última aplicação em lote foi desfeita e {{count}} repositórios foram restaurados.",
+    "undo-success_one": "A última aplicação em lote foi desfeita e {{count}} repositório foi restaurado.",
+    "undo-success_other": "A última aplicação em lote foi desfeita e {{count}} repositórios foram restaurados.",
     "no-selected-items": "Selecione pelo menos um rascunho antes de aplicar.",
-    "apply-success": "Rascunhos de classificação de IA aplicados a {{count}} repositórios.",
+    "apply-success_one": "Rascunho de classificação de IA aplicado a {{count}} repositório.",
+    "apply-success_other": "Rascunhos de classificação de IA aplicados a {{count}} repositórios.",
     "undo-action": "Desfazer"
   }
 }

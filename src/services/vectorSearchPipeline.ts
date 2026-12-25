@@ -1,5 +1,6 @@
 import type { EmbeddingConfig, Repository, VectorSearchConfig } from '../types';
 import { createAbortError } from '../utils/abortUtils';
+import { getCurrentAppLanguage } from '../i18n';
 import {
   AIService,
   buildDeterministicMatchReasonsMap,
@@ -997,7 +998,7 @@ export async function runVectorSearchPipeline(
   timingsMs.llm = finished.diagnostics.timingsMs.llm;
   const finalCandidates = finished.candidates;
   const finalRepos = finalCandidates.map((item) => item.repo);
-  const explanationLanguage = options.aiService ? 'zh' : 'en';
+  const explanationLanguage = getCurrentAppLanguage();
   const overview = analysis?.intent?.trim()
     ? analysis.intent.trim().slice(0, 60)
     : buildDeterministicSearchOverview(query, finalRepos, explanationLanguage);

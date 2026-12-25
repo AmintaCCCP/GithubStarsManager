@@ -29,9 +29,11 @@
     "unknown-error": "Erreur inconnue"
   },
   "aiBatchReview": {
-    "undo-success": "Dernier lot annulé et {{count}} dépôts restaurés.",
+    "undo-success_one": "Dernier lot annulé et {{count}} dépôt restauré.",
+    "undo-success_other": "Dernier lot annulé et {{count}} dépôts restaurés.",
     "no-selected-items": "Sélectionnez au moins un brouillon avant d’appliquer.",
-    "apply-success": "Brouillons de classification IA appliqués à {{count}} dépôts.",
+    "apply-success_one": "Brouillon de classification IA appliqué à {{count}} dépôt.",
+    "apply-success_other": "Brouillons de classification IA appliqués à {{count}} dépôts.",
     "undo-action": "Annuler"
   }
 }

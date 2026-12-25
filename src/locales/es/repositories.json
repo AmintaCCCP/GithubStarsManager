@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "Comparación en paralelo",
-    "repo-count": "{{count}} repos",
+    "repo-count_one": "{{count}} repositorio",
+    "repo-count_other": "{{count}} repositorios",
     "subtitle": "Revisa métricas clave, estado objetivo, resúmenes de IA y notas personales con recomendaciones de IA.",
     "copy-markdown": "Copiar informe Markdown",
     "copied-markdown-report": "Informe de comparación Markdown copiado",
@@ -429,7 +430,8 @@
     "health-disabled": "Deshabilitado",
     "health-fork": "Bifurcación",
     "health-template": "Plantilla",
-    "health-open-issues": "{{count}} incidencias abiertas",
+    "health-open-issues_one": "{{count}} incidencia abierta",
+    "health-open-issues_other": "{{count}} incidencias abiertas",
     "health-inactive-days": "{{days}} días sin push"
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "Revisión de clasificación en lote por IA",
-    "draft-count": "{{count}} borradores",
+    "draft-count_one": "{{count}} borrador",
+    "draft-count_other": "{{count}} borradores",
     "subtitle": "Revisa borradores de categoría, resumen y etiquetas generados por IA antes de aplicarlos. Las categorías bloqueadas quedan protegidas y puedes deshacer.",
     "filter-all": "Todos",
     "filter-category-changed": "Categoría cambiada",

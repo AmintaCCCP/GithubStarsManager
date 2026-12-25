@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "Side-by-Side Comparison",
-    "repo-count": "{{count}} repos",
+    "repo-count_one": "{{count}} repo",
+    "repo-count_other": "{{count}} repos",
     "subtitle": "Inspect core metrics, objective health facts, AI summaries, and personal notes side by side with AI selection advice.",
     "copy-markdown": "Copy Markdown report",
     "copied-markdown-report": "Markdown comparison report copied",
@@ -429,7 +430,8 @@
     "health-disabled": "Disabled",
     "health-fork": "Fork",
     "health-template": "Template",
-    "health-open-issues": "{{count}} open issues",
+    "health-open-issues_one": "{{count}} open issue",
+    "health-open-issues_other": "{{count}} open issues",
     "health-inactive-days": "{{days}}d since push"
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "AI Batch Classification Review",
-    "draft-count": "{{count}} drafts",
+    "draft-count_one": "{{count}} draft",
+    "draft-count_other": "{{count}} drafts",
     "subtitle": "Review AI-generated category, summary, and tag drafts before applying. Locked categories stay protected and applied batches can be undone.",
     "filter-all": "All",
     "filter-category-changed": "Category changed",

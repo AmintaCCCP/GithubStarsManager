@@ -33,7 +33,9 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     isOpen,
     setOpen,
     hasUndoAvailable,
+    isApplying,
     updateDraft,
+    toggleAllDrafts,
     applySelectedDrafts,
     discardDrafts,
     undoLatestBatch,
@@ -63,11 +65,9 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     updateDraft(repoId, { selected: !target.selected });
   };
   const selectAllVisible = (selected: boolean) => {
-    for (const item of filteredDrafts) {
-      if (!item.failed && item.selected !== selected) {
-        updateDraft(item.repoId, { selected });
-      }
-    }
+    const visibleIds = filteredDrafts.filter((item) => !item.failed).map((item) => item.repoId);
+    if (visibleIds.length === 0) return;
+    toggleAllDrafts(visibleIds, selected);
   };
   const setCategoryOverride = (repoId: number, selectedCategory: string | undefined) => {
     updateDraft(repoId, { selectedCategory });
@@ -329,7 +329,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
               type="button"
               variant="primary"
               size="md"
-              disabled={selectedCount === 0}
+              disabled={selectedCount === 0 || isApplying}
               onClick={() => void applySelectedDrafts()}
               className="gap-1.5"
             >

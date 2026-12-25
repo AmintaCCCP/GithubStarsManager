@@ -29,9 +29,11 @@
     "unknown-error": "未知錯誤"
   },
   "aiBatchReview": {
-    "undo-success": "已復原上次批次套用，還原了 {{count}} 個儲存庫的原始狀態。",
+    "undo-success_one": "已復原上次批次套用，還原了 {{count}} 個儲存庫的原始狀態。",
+    "undo-success_other": "已復原上次批次套用，還原了 {{count}} 個儲存庫的原始狀態。",
     "no-selected-items": "請至少勾選一筆草稿後再套用。",
-    "apply-success": "已套用 {{count}} 個儲存庫的 AI 分類草稿。",
+    "apply-success_one": "已套用 {{count}} 個儲存庫的 AI 分類草稿。",
+    "apply-success_other": "已套用 {{count}} 個儲存庫的 AI 分類草稿。",
     "undo-action": "復原"
   }
 }

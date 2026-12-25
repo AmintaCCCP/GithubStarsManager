@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "Comparação lado a lado",
-    "repo-count": "{{count}} repos",
+    "repo-count_one": "{{count}} repositório",
+    "repo-count_other": "{{count}} repositórios",
     "subtitle": "Compare métricas principais, dados objetivos de saúde, resumos de IA e notas pessoais com conselhos de IA.",
     "copy-markdown": "Copiar relatório Markdown",
     "copied-markdown-report": "Relatório de comparação Markdown copiado",
@@ -429,7 +430,8 @@
     "health-disabled": "Desativado",
     "health-fork": "Bifurcação",
     "health-template": "Modelo",
-    "health-open-issues": "{{count}} issues abertas",
+    "health-open-issues_one": "{{count}} issue aberta",
+    "health-open-issues_other": "{{count}} issues abertas",
     "health-inactive-days": "{{days}} dias sem push"
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "Revisão de classificação em lote por IA",
-    "draft-count": "{{count}} rascunhos",
+    "draft-count_one": "{{count}} rascunho",
+    "draft-count_other": "{{count}} rascunhos",
     "subtitle": "Revise rascunhos de categoria, resumo e tags gerados por IA antes de aplicar. Categorias bloqueadas ficam protegidas e é possível desfazer.",
     "filter-all": "Todos",
     "filter-category-changed": "Categoria alterada",

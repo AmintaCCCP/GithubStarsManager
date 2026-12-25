@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "リポジトリ並列比較",
-    "repo-count": "{{count}} 件",
+    "repo-count_one": "{{count}} 件",
+    "repo-count_other": "{{count}} 件",
     "subtitle": "主要指標・客観的ヘルス情報・AI 要約・個人メモを並べて確認し、AI 選定アドバイスを生成できます。",
     "copy-markdown": "Markdown レポートをコピー",
     "copied-markdown-report": "Markdown 比較レポートをコピーしました",
@@ -429,7 +430,8 @@
     "health-disabled": "無効化",
     "health-fork": "フォーク",
     "health-template": "テンプレート",
-    "health-open-issues": "未解決 Issue {{count}} 件",
+    "health-open-issues_one": "未解決 Issue {{count}} 件",
+    "health-open-issues_other": "未解決 Issue {{count}} 件",
     "health-inactive-days": "{{days}}日間プッシュなし"
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "AI 一括分類ドラフト確認",
-    "draft-count": "{{count}} 件のドラフト",
+    "draft-count_one": "{{count}} 件のドラフト",
+    "draft-count_other": "{{count}} 件のドラフト",
     "subtitle": "AI が生成した分類・要約・タグのドラフトを適用前に確認します。ロック済み分類は保護され、適用後も元に戻せます。",
     "filter-all": "すべて",
     "filter-category-changed": "分類変更あり",

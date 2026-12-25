@@ -25,7 +25,9 @@
     "field-tags": "태그",
     "matched-fields": "{{fields}} 일치",
     "semantic-match": "의미적 연관성 일치",
-    "overview-with-languages": "\"{{query}}\" 관련 저장소 {{count}}개를 찾았습니다(주로 {{languages}}).",
-    "overview-basic": "\"{{query}}\"와 관련된 저장소 {{count}}개를 찾았습니다."
+    "overview-with-languages_one": "\"{{query}}\" 관련 저장소 {{count}}개를 찾았습니다(주로 {{languages}}).",
+    "overview-with-languages_other": "\"{{query}}\" 관련 저장소 {{count}}개를 찾았습니다(주로 {{languages}}).",
+    "overview-basic_one": "\"{{query}}\"와 관련된 저장소 {{count}}개를 찾았습니다.",
+    "overview-basic_other": "\"{{query}}\"와 관련된 저장소 {{count}}개를 찾았습니다."
   }
 }

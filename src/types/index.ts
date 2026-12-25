@@ -826,6 +826,8 @@ export interface AiBatchUndoSnapshotEntry {
     | 'custom_category'
     | 'category_locked'
     | 'analyzed_at'
+    | 'analysis_failed'
+    | 'analysis_error'
   >;
 }
 

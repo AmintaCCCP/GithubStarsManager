@@ -25,7 +25,9 @@
     "field-tags": "tags",
     "matched-fields": "Correspond à {{fields}}",
     "semantic-match": "Correspondance sémantique",
-    "overview-with-languages": "{{count}} dépôts trouvés pour « {{query}} », principalement en {{languages}}.",
-    "overview-basic": "{{count}} dépôts pertinents trouvés pour « {{query}} »."
+    "overview-with-languages_one": "{{count}} dépôt trouvé pour « {{query}} », principalement en {{languages}}.",
+    "overview-with-languages_other": "{{count}} dépôts trouvés pour « {{query}} », principalement en {{languages}}.",
+    "overview-basic_one": "{{count}} dépôt pertinent trouvé pour « {{query}} ».",
+    "overview-basic_other": "{{count}} dépôts pertinents trouvés pour « {{query}} »."
   }
 }

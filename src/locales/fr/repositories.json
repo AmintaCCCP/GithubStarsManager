@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "Comparaison côte à côte",
-    "repo-count": "{{count}} dépôts",
+    "repo-count_one": "{{count}} dépôt",
+    "repo-count_other": "{{count}} dépôts",
     "subtitle": "Comparez métriques, indicateurs objectifs, résumés IA et notes personnelles avec recommandation IA.",
     "copy-markdown": "Copier le rapport Markdown",
     "copied-markdown-report": "Rapport de comparaison Markdown copié",
@@ -429,7 +430,8 @@
     "health-disabled": "Désactivé",
     "health-fork": "Dérivé",
     "health-template": "Modèle",
-    "health-open-issues": "{{count}} tickets ouverts",
+    "health-open-issues_one": "{{count}} ticket ouvert",
+    "health-open-issues_other": "{{count}} tickets ouverts",
     "health-inactive-days": "{{days}} j sans push"
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "Révision de classification IA par lot",
-    "draft-count": "{{count}} brouillons",
+    "draft-count_one": "{{count}} brouillon",
+    "draft-count_other": "{{count}} brouillons",
     "subtitle": "Vérifiez les brouillons de catégorie, résumé et tags avant application. Les catégories verrouillées restent protégées et l’action est annulable.",
     "filter-all": "Tous",
     "filter-category-changed": "Catégorie modifiée",

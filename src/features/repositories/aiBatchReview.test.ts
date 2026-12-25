@@ -171,4 +171,46 @@ describe('Feature 2: Structured Search Reasons & AI Batch Review', () => {
     expect(useAppStore.getState().aiBatchDrafts).toEqual([]);
     expect(useAppStore.getState().aiBatchUndoHistory).toEqual([]);
   });
+
+  it('recomputes categoryChanged when clearing selectedCategory and restores failure state on undo', () => {
+    const failedRepo = makeRepo(10, {
+      full_name: 'org/flaky',
+      name: 'flaky',
+      custom_category: 'DevTools',
+      category_locked: false,
+      analysis_failed: true,
+      analysis_error: 'rate limit',
+    });
+    useAppStore.setState({ repositories: [failedRepo], searchResults: [failedRepo] });
+
+    const draft = buildAiBatchDraftItem(
+      {
+        repo: failedRepo,
+        success: true,
+        summary: 'Recovered repository summary with good detail.',
+        tags: ['cli'],
+        platforms: [],
+        resolvedCategory: 'DevTools',
+        analyzedAt: '2026-12-25T00:00:00Z',
+      },
+      categories,
+    );
+    expect(draft.categoryChanged).toBe(false);
+
+    useAppStore.getState().setAiBatchDrafts([draft]);
+    useAppStore.getState().updateAiBatchDraft(10, { selectedCategory: undefined });
+    expect(useAppStore.getState().aiBatchDrafts[0].categoryChanged).toBe(true);
+
+    const plan = buildAiBatchCommitPlan(
+      [{ ...useAppStore.getState().aiBatchDrafts[0], selected: true }],
+      useAppStore.getState().repositories,
+    );
+    useAppStore.getState().commitAiBatchReview(plan.patches, plan.snapshot);
+    expect(useAppStore.getState().repositories[0].analysis_failed).toBe(false);
+    expect(useAppStore.getState().repositories[0].analysis_error).toBeUndefined();
+
+    useAppStore.getState().undoLastAiBatchReview();
+    expect(useAppStore.getState().repositories[0].analysis_failed).toBe(true);
+    expect(useAppStore.getState().repositories[0].analysis_error).toBe('rate limit');
+  });
 });

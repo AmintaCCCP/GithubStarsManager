@@ -938,7 +938,7 @@ export const createRepositorySlice: AppStoreSlice<
               ...item,
               ...updates,
               categoryChanged:
-                updates.selectedCategory !== undefined
+                'selectedCategory' in updates
                   ? !item.categoryLocked &&
                     (updates.selectedCategory || '') !== (item.oldCategory || '')
                   : item.categoryChanged,
@@ -994,6 +994,8 @@ export const createRepositorySlice: AppStoreSlice<
           custom_category: before.custom_category,
           category_locked: before.category_locked,
           analyzed_at: before.analyzed_at,
+          analysis_failed: before.analysis_failed,
+          analysis_error: before.analysis_error,
         };
       });
 

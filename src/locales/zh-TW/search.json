@@ -21,11 +21,13 @@
     "field-alias": "別名",
     "field-name": "儲存庫名稱",
     "field-notes": "個人筆記",
-    "field-summary": "摘要描述",
+    "field-summary": "簡介與說明",
     "field-tags": "標籤",
-    "matched-fields": "命中 {{fields}}",
+    "matched-fields": "符合 {{fields}}",
     "semantic-match": "語意相關度匹配",
-    "overview-with-languages": "圍繞「{{query}}」找到 {{count}} 個相關儲存庫，主要集中在 {{languages}} 生態。",
-    "overview-basic": "圍繞「{{query}}」找到 {{count}} 個相關儲存庫。"
+    "overview-with-languages_one": "圍繞「{{query}}」找到 {{count}} 個相關儲存庫，主要集中在 {{languages}} 生態。",
+    "overview-with-languages_other": "圍繞「{{query}}」找到 {{count}} 個相關儲存庫，主要集中在 {{languages}} 生態。",
+    "overview-basic_one": "圍繞「{{query}}」找到 {{count}} 個相關儲存庫。",
+    "overview-basic_other": "圍繞「{{query}}」找到 {{count}} 個相關儲存庫。"
   }
 }

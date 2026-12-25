@@ -25,7 +25,9 @@
     "field-tags": "tags",
     "matched-fields": "Matched {{fields}}",
     "semantic-match": "Semantic relevance match",
-    "overview-with-languages": "Found {{count}} repositories for \"{{query}}\", mostly across {{languages}}.",
-    "overview-basic": "Found {{count}} repositories relevant to \"{{query}}\"."
+    "overview-with-languages_one": "Found {{count}} repository for \"{{query}}\", mostly in {{languages}}.",
+    "overview-with-languages_other": "Found {{count}} repositories for \"{{query}}\", mostly across {{languages}}.",
+    "overview-basic_one": "Found {{count}} repository relevant to \"{{query}}\".",
+    "overview-basic_other": "Found {{count}} repositories relevant to \"{{query}}\"."
   }
 }

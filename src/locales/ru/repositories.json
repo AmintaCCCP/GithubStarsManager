@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "Сравнение репозиториев",
-    "repo-count": "{{count}} репоз.",
+    "repo-count_one": "{{count}} репозиторий",
+    "repo-count_other": "{{count}} репоз.",
     "subtitle": "Сравнивайте метрики, объективные показатели состояния, ИИ-сводки и личные заметки с рекомендацией ИИ.",
     "copy-markdown": "Копировать отчёт Markdown",
     "copied-markdown-report": "Отчёт сравнения Markdown скопирован",
@@ -429,7 +430,8 @@
     "health-disabled": "Отключён",
     "health-fork": "Форк",
     "health-template": "Шаблон",
-    "health-open-issues": "Открытых задач: {{count}}",
+    "health-open-issues_one": "{{count}} открытая задача",
+    "health-open-issues_other": "Открытых задач: {{count}}",
     "health-inactive-days": "Без push {{days}} дн."
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "Проверка черновиков ИИ-классификации",
-    "draft-count": "Черновиков: {{count}}",
+    "draft-count_one": "{{count}} черновик",
+    "draft-count_other": "Черновиков: {{count}}",
     "subtitle": "Проверьте черновики категорий, сводок и тегов перед применением. Заблокированные категории защищены, а применение можно отменить.",
     "filter-all": "Все",
     "filter-category-changed": "Категория изменена",

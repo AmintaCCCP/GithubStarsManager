@@ -578,8 +578,8 @@ export function buildEmbeddingText(
   if (aiSummary) parts.push(`Summary: ${aiSummary}`);
   if (repo.custom_notes && repo.custom_notes.trim()) {
     const cleanedNotes = repo.custom_notes
-      .replace(/\[!\[.*?\]\(.*?\)\]\(.*?\)/g, '')
-      .replace(/!\[.*?\]\(.*?\)/g, '')
+      .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
       .replace(/<[^>]+>/g, ' ')
       .replace(/```[\s\S]*?```/g, ' ')
       .replace(/\s+/g, ' ')

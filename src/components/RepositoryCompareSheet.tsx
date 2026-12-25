@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
   Check,
@@ -69,12 +69,28 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
 
   const [question, setQuestion] = useState('');
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const [editingNotesRepo, setEditingNotesRepo] = useState<Repository | null>(null);
 
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleCopyMarkdown = async () => {
-    await copyMarkdownReport();
+    const ok = await copyMarkdownReport();
+    if (!ok) return;
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 1800);
   };
 
   const handleSubmitQuestion = (e: React.FormEvent) => {

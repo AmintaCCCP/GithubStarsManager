@@ -29,9 +29,11 @@
     "unknown-error": "Unbekannter Fehler"
   },
   "aiBatchReview": {
-    "undo-success": "Letzte Stapelübernahme rückgängig gemacht und {{count}} Repositories wiederhergestellt.",
+    "undo-success_one": "Letzte Stapelübernahme rückgängig gemacht und {{count}} Repository wiederhergestellt.",
+    "undo-success_other": "Letzte Stapelübernahme rückgängig gemacht und {{count}} Repositories wiederhergestellt.",
     "no-selected-items": "Wähle mindestens einen Entwurf zum Anwenden aus.",
-    "apply-success": "KI-Klassifizierungsentwürfe auf {{count}} Repositories angewendet.",
+    "apply-success_one": "KI-Klassifizierungsentwurf auf {{count}} Repository angewendet.",
+    "apply-success_other": "KI-Klassifizierungsentwürfe auf {{count}} Repositories angewendet.",
     "undo-action": "Rückgängig"
   }
 }

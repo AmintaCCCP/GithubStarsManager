@@ -25,7 +25,9 @@
     "field-tags": "标签",
     "matched-fields": "命中 {{fields}}",
     "semantic-match": "语义相关度匹配",
-    "overview-with-languages": "围绕「{{query}}」找到 {{count}} 个相关仓库，主要集中在 {{languages}} 生态。",
-    "overview-basic": "围绕「{{query}}」找到 {{count}} 个相关仓库。"
+    "overview-with-languages_one": "围绕「{{query}}」找到 {{count}} 个相关仓库，主要集中在 {{languages}} 生态。",
+    "overview-with-languages_other": "围绕「{{query}}」找到 {{count}} 个相关仓库，主要集中在 {{languages}} 生态。",
+    "overview-basic_one": "围绕「{{query}}」找到 {{count}} 个相关仓库。",
+    "overview-basic_other": "围绕「{{query}}」找到 {{count}} 个相关仓库。"
   }
 }

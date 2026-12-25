@@ -61,6 +61,7 @@ import {
   COMMAND_PALETTE_TRIGGER_SYNC_EVENT,
 } from '../features/command-palette/hooks/useGlobalCommandPalette';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { SmartViewIcon } from './SmartViewIcon';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { useDialog } from '../hooks/useDialog';
@@ -2235,14 +2236,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                         <button
                           key={icon}
                           type="button"
+                          aria-label={icon}
+                          aria-pressed={smartViewIcon === icon}
                           onClick={() => setSmartViewIcon(icon)}
-                          className={`inline-flex size-7 items-center justify-center rounded-sm text-sm transition-colors ${
+                          className={`inline-flex size-7 items-center justify-center rounded-sm transition-colors ${
                             smartViewIcon === icon
-                              ? 'bg-accent-tint ring-1 ring-accent-solid'
-                              : 'bg-sunken hover:bg-fill-hover'
+                              ? 'bg-accent-tint text-accent-text ring-1 ring-accent-solid'
+                              : 'bg-sunken text-secondary hover:bg-fill-hover hover:text-foreground'
                           }`}
                         >
-                          {icon}
+                          <SmartViewIcon icon={icon} className="size-3.5" />
                         </button>
                       ))}
                     </div>

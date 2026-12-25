@@ -25,7 +25,9 @@
     "field-tags": "タグ",
     "matched-fields": "{{fields}} に一致",
     "semantic-match": "意味的関連度で一致",
-    "overview-with-languages": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました（主に {{languages}}）。",
-    "overview-basic": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました。"
+    "overview-with-languages_one": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました（主に {{languages}}）。",
+    "overview-with-languages_other": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました（主に {{languages}}）。",
+    "overview-basic_one": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました。",
+    "overview-basic_other": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました。"
   }
 }

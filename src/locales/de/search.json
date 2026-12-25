@@ -25,7 +25,9 @@
     "field-tags": "Tags",
     "matched-fields": "Treffer in {{fields}}",
     "semantic-match": "Semantische Relevanz",
-    "overview-with-languages": "{{count}} Repositories für „{{query}}“ gefunden, überwiegend in {{languages}}.",
-    "overview-basic": "{{count}} relevante Repositories für „{{query}}“ gefunden."
+    "overview-with-languages_one": "{{count}} Repository für „{{query}}“ gefunden, überwiegend in {{languages}}.",
+    "overview-with-languages_other": "{{count}} Repositories für „{{query}}“ gefunden, überwiegend in {{languages}}.",
+    "overview-basic_one": "{{count}} relevantes Repository für „{{query}}“ gefunden.",
+    "overview-basic_other": "{{count}} relevante Repositories für „{{query}}“ gefunden."
   }
 }

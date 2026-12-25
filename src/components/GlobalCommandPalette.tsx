@@ -18,7 +18,11 @@ import {
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { useT } from '../i18n/useT';
-import { useGlobalCommandPalette } from '../features/command-palette/hooks/useGlobalCommandPalette';
+import {
+  useGlobalCommandPalette,
+  useGlobalCommandPaletteTrigger,
+} from '../features/command-palette/hooks/useGlobalCommandPalette';
+import { SmartViewIcon } from './SmartViewIcon';
 import type {
   CommandPaletteGroupId,
   CommandPaletteItem,
@@ -40,6 +44,14 @@ function renderItemIcon(item: CommandPaletteItem): React.ReactNode {
       return <ArrowLeftRight className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
     case 'bookmark':
       return <Bookmark className="size-4 shrink-0 text-accent-text" aria-hidden="true" />;
+    case 'filter':
+    case 'star':
+    case 'flame':
+    case 'layers':
+    case 'shield':
+    case 'clock':
+    case 'tag':
+      return <SmartViewIcon icon={item.icon} className="size-4 shrink-0 text-accent-text" />;
     case 'settings':
     case 'sliders':
       return <Settings className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
@@ -53,40 +65,31 @@ function renderItemIcon(item: CommandPaletteItem): React.ReactNode {
   }
 }
 
-export const GlobalCommandPalette: React.FC = () => {
+const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const t = useT('app');
-  const {
-    isOpen,
-    setIsOpen,
-    query,
-    setQuery,
-    groups,
-    flatItems,
-    activeIndex,
-    setActiveIndex,
-    executeItem,
-  } = useGlobalCommandPalette();
+  const { query, setQuery, groups, flatItems, activeIndex, setActiveIndex, executeItem } =
+    useGlobalCommandPalette(true, onClose);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
     const frame = window.requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [isOpen]);
+  }, []);
 
   useEffect(() => {
-    if (!isOpen || !listRef.current) return;
+    if (!listRef.current) return;
     const activeEl = listRef.current.querySelector<HTMLElement>(
       `[data-command-index="${activeIndex}"]`,
     );
     activeEl?.scrollIntoView({ block: 'nearest' });
-  }, [activeIndex, isOpen]);
+  }, [activeIndex]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (flatItems.length === 0) return;
@@ -118,7 +121,7 @@ export const GlobalCommandPalette: React.FC = () => {
   let flatIndex = -1;
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         data-command-palette="true"
         showClose={false}
@@ -233,4 +236,10 @@ export const GlobalCommandPalette: React.FC = () => {
       </DialogContent>
     </Dialog>
   );
+};
+
+export const GlobalCommandPalette: React.FC = () => {
+  const { isOpen, close } = useGlobalCommandPaletteTrigger();
+  if (!isOpen) return null;
+  return <GlobalCommandPaletteDialog onClose={close} />;
 };

@@ -401,7 +401,8 @@
   },
   "repositoryCompare": {
     "title": "저장소 나란히 비교",
-    "repo-count": "{{count}}개 저장소",
+    "repo-count_one": "{{count}}개 저장소",
+    "repo-count_other": "{{count}}개 저장소",
     "subtitle": "핵심 지표, 객관적 상태 정보, AI 요약 및 개인 메모를 나란히 비교하고 AI 선택 조언을 받아보세요.",
     "copy-markdown": "Markdown 보고서 복사",
     "copied-markdown-report": "Markdown 비교 보고서를 복사했습니다",
@@ -429,7 +430,8 @@
     "health-disabled": "비활성화됨",
     "health-fork": "포크",
     "health-template": "템플릿",
-    "health-open-issues": "열린 이슈 {{count}}개",
+    "health-open-issues_one": "열린 이슈 {{count}}개",
+    "health-open-issues_other": "열린 이슈 {{count}}개",
     "health-inactive-days": "{{days}}일간 푸시 없음"
   },
   "compareSheet": {
@@ -459,7 +461,8 @@
   },
   "aiBatchReview": {
     "title": "AI 일괄 분류 초안 검토",
-    "draft-count": "초안 {{count}}개",
+    "draft-count_one": "초안 {{count}}개",
+    "draft-count_other": "초안 {{count}}개",
     "subtitle": "적용 전에 AI가 생성한 분류, 요약, 태그 초안을 검토하세요. 잠긴 분류는 보호되며 적용 후 되돌릴 수 있습니다.",
     "filter-all": "전체",
     "filter-category-changed": "분류 변경됨",

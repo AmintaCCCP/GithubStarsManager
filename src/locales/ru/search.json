@@ -25,7 +25,9 @@
     "field-tags": "теги",
     "matched-fields": "Совпадение: {{fields}}",
     "semantic-match": "Семантическое совпадение",
-    "overview-with-languages": "Найдено {{count}} репозиториев по запросу «{{query}}», в основном на {{languages}}.",
-    "overview-basic": "Найдено {{count}} релевантных репозиториев по запросу «{{query}}»."
+    "overview-with-languages_one": "Найден {{count}} репозиторий по запросу «{{query}}», в основном на {{languages}}.",
+    "overview-with-languages_other": "Найдено {{count}} репозиториев по запросу «{{query}}», в основном на {{languages}}.",
+    "overview-basic_one": "Найден {{count}} релевантный репозиторий по запросу «{{query}}».",
+    "overview-basic_other": "Найдено {{count}} релевантных репозиториев по запросу «{{query}}»."
   }
 }

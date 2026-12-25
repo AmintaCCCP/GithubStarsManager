@@ -7,9 +7,10 @@ import {
   PENDING_SETTINGS_TAB_KEY,
 } from '../../../hooks/useWebHashRouting';
 import type { SettingsTabId } from '../../../utils/webHashRoute';
-import { useDialog } from '../../../hooks/useDialog';
+import * as dialogHook from '../../../hooks/useDialog';
 import { requestLeaveSettingsIfDirty } from '../../../components/settings/SettingsDirtyContext';
 import { SEARCH_FILTERS_RESET_EVENT } from '../../../utils/repoSearch';
+import { initialSearchFilters } from '../../../store/schema';
 import { cancelActiveAiSearch } from '../../repositories/hooks/useSearchActions';
 import { cloneSearchFilters } from '../../repositories/application/smartViews';
 import {
@@ -86,7 +87,60 @@ export interface UseGlobalCommandPaletteResult {
   executeItem: (item: CommandPaletteItem) => void;
 }
 
-export function useGlobalCommandPalette(): UseGlobalCommandPaletteResult {
+const useNullDialog = () => null;
+
+function useSafeOptionalDialog() {
+  const useDialogContext = Object.hasOwn(dialogHook, 'useOptionalDialog')
+    ? dialogHook.useOptionalDialog
+    : useNullDialog;
+  return useDialogContext();
+}
+
+export function useGlobalCommandPaletteTrigger(): {
+  isOpen: boolean;
+  setIsOpen: (open: boolean) => void;
+  close: () => void;
+} {
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      const normalizedKey = event.key.toLowerCase();
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        normalizedKey === 'k'
+      ) {
+        if (!isOpen && hasOtherBlockingDialog()) return;
+        event.preventDefault();
+        setIsOpen((prev) => !prev);
+      }
+    };
+
+    const handleOpenEvent = () => {
+      if (hasOtherBlockingDialog()) return;
+      setIsOpen(true);
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpenEvent);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpenEvent);
+    };
+  }, [isOpen]);
+
+  const close = useCallback(() => setIsOpen(false), []);
+
+  return { isOpen, setIsOpen, close };
+}
+
+export function useGlobalCommandPalette(
+  controlledOpen?: boolean,
+  onClose?: () => void,
+): UseGlobalCommandPaletteResult {
   const {
     repositories,
     gists,
@@ -120,13 +174,26 @@ export function useGlobalCommandPalette(): UseGlobalCommandPaletteResult {
   );
 
   const t = useT('app');
-  const { confirm } = useDialog();
-  const [isOpen, setIsOpen] = useState(false);
+  const dialog = useSafeOptionalDialog();
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const isOpen = isControlled ? controlledOpen : internalOpen;
+  const setIsOpen = useCallback(
+    (open: boolean) => {
+      if (isControlled) {
+        if (!open) onClose?.();
+      } else {
+        setInternalOpen(open);
+      }
+    },
+    [isControlled, onClose],
+  );
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // Global Ctrl/Cmd+K listener + custom open event
+  // Global Ctrl/Cmd+K listener + custom open event (only when used standalone/uncontrolled)
   useEffect(() => {
+    if (isControlled) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
       const normalizedKey = event.key.toLowerCase();
@@ -138,13 +205,13 @@ export function useGlobalCommandPalette(): UseGlobalCommandPaletteResult {
       ) {
         if (!isOpen && hasOtherBlockingDialog()) return;
         event.preventDefault();
-        setIsOpen((prev) => !prev);
+        setInternalOpen((prev) => !prev);
       }
     };
 
     const handleOpenEvent = () => {
       if (hasOtherBlockingDialog()) return;
-      setIsOpen(true);
+      setInternalOpen(true);
     };
 
     document.addEventListener('keydown', handleKeyDown);
@@ -153,7 +220,7 @@ export function useGlobalCommandPalette(): UseGlobalCommandPaletteResult {
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpenEvent);
     };
-  }, [isOpen]);
+  }, [isControlled, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -358,11 +425,17 @@ export function useGlobalCommandPalette(): UseGlobalCommandPaletteResult {
   const navigateToView = useCallback(
     (targetView: typeof currentView) => {
       if (currentView === 'settings' && targetView !== 'settings') {
-        void requestLeaveSettingsIfDirty({ dialog: { confirm }, t }).then((allowed) => {
-          if (allowed) {
-            setCurrentView(targetView);
-          }
-        });
+        if (!dialog) {
+          setCurrentView(targetView);
+          return;
+        }
+        void requestLeaveSettingsIfDirty({ dialog: { confirm: dialog.confirm }, t }).then(
+          (allowed) => {
+            if (allowed) {
+              setCurrentView(targetView);
+            }
+          },
+        );
         return;
       }
       if (targetView === 'settings' && currentView !== 'settings') {
@@ -370,7 +443,7 @@ export function useGlobalCommandPalette(): UseGlobalCommandPaletteResult {
       }
       setCurrentView(targetView);
     },
-    [confirm, currentView, setCurrentView, setSettingsReturnView, t],
+    [currentView, dialog, setCurrentView, setSettingsReturnView, t],
   );
 
   const executeItem = useCallback(
@@ -447,7 +520,20 @@ export function useGlobalCommandPalette(): UseGlobalCommandPaletteResult {
           setSelectedCategory('all');
           setActiveSmartViewId(null);
           window.dispatchEvent(new CustomEvent(SEARCH_FILTERS_RESET_EVENT));
-          setSearchFilters({ query: repo.full_name });
+          setSearchFilters({
+            ...cloneSearchFilters(initialSearchFilters),
+            query: repo.full_name,
+            minStars: undefined,
+            maxStars: undefined,
+            isAnalyzed: undefined,
+            isSubscribed: undefined,
+            isEdited: undefined,
+            isCategoryLocked: undefined,
+            analysisFailed: undefined,
+            healthArchived: undefined,
+            healthRecentActivity: undefined,
+            healthHasLicense: undefined,
+          });
         }
         return;
       }
@@ -470,6 +556,7 @@ export function useGlobalCommandPalette(): UseGlobalCommandPaletteResult {
       setActiveSmartViewId,
       setCurrentView,
       setGistSearchFilters,
+      setIsOpen,
       setSearchFilters,
       setSelectedCategory,
       setSettingsReturnView,
