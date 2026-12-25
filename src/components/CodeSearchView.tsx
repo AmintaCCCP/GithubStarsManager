@@ -173,6 +173,7 @@ export const CodeSearchView: React.FC = () => {
   const { repositories } = useAppStore(
     useShallow((state) => ({ repositories: state.repositories })),
   );
+  useT('search');
   const t = useT('app');
   const resolveError = useUserFacingError();
   // 错误文案经 ref 读取，避免纯语言切换触发网络重搜
@@ -297,14 +298,42 @@ export const CodeSearchView: React.FC = () => {
   }, [result, starredOnly, starredSet]);
 
   const hasMore = result ? result.hits.length < result.total : false;
-  const hasActiveFilters =
-    selectedLangs.size > 0 || selectedRepos.size > 0 || selectedPaths.size > 0 || starredOnly;
-  const clearFilters = useCallback(() => {
+  const activeFacetCount = selectedRepos.size + selectedLangs.size + selectedPaths.size;
+  const hasActiveFacetFilters = activeFacetCount > 0;
+  const hasActiveFilters = hasActiveFacetFilters || starredOnly;
+  const clearFacetFilters = useCallback(() => {
     setSelectedLangs(new Set());
     setSelectedRepos(new Set());
     setSelectedPaths(new Set());
-    setStarredOnly(false);
   }, []);
+  const clearFilters = useCallback(() => {
+    clearFacetFilters();
+    setStarredOnly(false);
+  }, [clearFacetFilters]);
+
+  const activeFacetChips = useMemo(
+    () => [
+      ...[...selectedRepos].map((value) => ({
+        type: 'repo' as const,
+        value,
+        categoryLabel: t('codeSearchView.repository'),
+        onRemove: () => setSelectedRepos((prev) => toggleInSet(prev, value)),
+      })),
+      ...[...selectedLangs].map((value) => ({
+        type: 'lang' as const,
+        value,
+        categoryLabel: t('codeSearchView.language'),
+        onRemove: () => setSelectedLangs((prev) => toggleInSet(prev, value)),
+      })),
+      ...[...selectedPaths].map((value) => ({
+        type: 'path' as const,
+        value,
+        categoryLabel: t('codeSearchView.path'),
+        onRemove: () => setSelectedPaths((prev) => toggleInSet(prev, value)),
+      })),
+    ],
+    [selectedRepos, selectedLangs, selectedPaths, t],
+  );
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -430,6 +459,45 @@ export const CodeSearchView: React.FC = () => {
           </div>
         </div>
 
+        {/* 常驻已激活筛选条（与动态分面列表解耦，零结果或清空查询时保持可见） */}
+        {hasActiveFacetFilters && (
+          <div
+            role="region"
+            aria-label={t('search:codeSearchView.active-filters')}
+            data-testid="code-search-active-filters"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle pt-3"
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="text-label-sm font-medium text-tertiary">
+                {t('search:codeSearchView.active-filters')}
+              </span>
+              {activeFacetChips.map((chip) => (
+                <button
+                  key={`${chip.type}:${chip.value}`}
+                  type="button"
+                  onClick={chip.onRemove}
+                  aria-label={t('search:codeSearchView.remove-filter', {
+                    category: chip.categoryLabel,
+                    value: chip.value,
+                  })}
+                  className="inline-flex h-control-sm max-w-full items-center gap-1 rounded-full bg-accent-tint px-2.5 text-label-sm font-medium text-accent-text shadow-[inset_0_0_0_1px_var(--accent-tint-strong)] transition-colors hover:bg-accent-tint/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <span className="shrink-0 opacity-80">{chip.categoryLabel}:</span>
+                  <span className="truncate">{chip.value}</span>
+                  <X className="size-3 shrink-0" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="shrink-0 text-label-sm font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-xs"
+            >
+              {t('codeSearchView.clear-filters')}
+            </button>
+          </div>
+        )}
+
         {/* 动态过滤器 */}
         {result &&
           (result.repoFacets.length > 0 ||
@@ -445,7 +513,7 @@ export const CodeSearchView: React.FC = () => {
                     </span>
                   )}
                 </p>
-                {hasActiveFilters && (
+                {hasActiveFilters && !hasActiveFacetFilters && (
                   <button
                     type="button"
                     onClick={clearFilters}
@@ -525,17 +593,36 @@ export const CodeSearchView: React.FC = () => {
             </span>
           </div>
           {visibleHits.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-lg bg-paper py-12 text-center shadow-elev-0">
-              <Star className="size-10 stroke-[1.5] text-tertiary" />
-              <p className="text-label text-secondary">
-                {starredOnly
-                  ? t('codeSearchView.no-hits-in-starred-repos-try-turning-off-starred')
-                  : t('codeSearchView.no-matches-try-another-keyword-or-looser-filters')}
+            <div className="flex flex-col items-center gap-3 rounded-lg bg-paper px-6 py-12 text-center shadow-elev-0">
+              {starredOnly ? (
+                <Star className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
+              ) : (
+                <Search className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
+              )}
+              <p className="max-w-md text-label text-secondary">
+                {starredOnly && hasActiveFacetFilters
+                  ? t('search:codeSearchView.no-hits-with-starred-and-facets', {
+                      count: activeFacetCount,
+                    })
+                  : hasActiveFacetFilters
+                    ? t('search:codeSearchView.no-hits-with-facets', { count: activeFacetCount })
+                    : starredOnly
+                      ? t('codeSearchView.no-hits-in-starred-repos-try-turning-off-starred')
+                      : t('codeSearchView.no-matches-try-another-keyword-or-looser-filters')}
               </p>
-              {starredOnly && (
-                <Button variant="secondary" size="sm" onClick={() => setStarredOnly(false)}>
-                  {t('codeSearchView.turn-off-starred-only')}
-                </Button>
+              {(hasActiveFacetFilters || starredOnly) && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {hasActiveFacetFilters && (
+                    <Button variant="primary" size="sm" onClick={clearFacetFilters}>
+                      {t('search:codeSearchView.clear-facet-filters')}
+                    </Button>
+                  )}
+                  {starredOnly && (
+                    <Button variant="secondary" size="sm" onClick={() => setStarredOnly(false)}>
+                      {t('codeSearchView.turn-off-starred-only')}
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
           ) : (

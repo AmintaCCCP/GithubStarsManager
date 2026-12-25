@@ -200,3 +200,15 @@ test('all Docker publish workflows have push path filters, least-privilege valid
     );
   }
 });
+
+test('docker-compose manifests omit deprecated top-level version and declare services', () => {
+  for (const relPath of ['docker-compose.yml', 'docker-compose.fullstack.yml']) {
+    const content = readRepoFile(relPath);
+    assert.doesNotMatch(
+      content,
+      /^version\s*:/m,
+      `${relPath} must not declare the deprecated top-level version attribute`,
+    );
+    assert.match(content, /^services\s*:/m, `${relPath} must declare a top-level services section`);
+  }
+});

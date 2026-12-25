@@ -146,7 +146,8 @@
     "pause-analysis": "Mettre l'analyse en pause",
     "resume-analysis": "Reprendre l'analyse",
     "analysis-paused": "En pause",
-    "grace-retained-badge": "Ajouté · masqué à la fermeture"
+    "grace-retained-badge": "Ajouté · masqué à la fermeture",
+    "stop-refresh": "Arrêter l’actualisation"
   },
   "weeklyIssueModal": {
     "submission-v1": "N° de contribution {{v1}}",

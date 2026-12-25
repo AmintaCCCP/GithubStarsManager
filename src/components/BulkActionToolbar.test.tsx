@@ -319,4 +319,28 @@ describe('BulkActionToolbar desktop sidebar offset layout', () => {
     const innerContainer = toolbar?.firstElementChild;
     expect(innerContainer).toHaveClass('w-full', 'lg:mx-0', 'lg:max-w-none');
   });
+
+  it('renders a dismissible pruned-selection notice above the toolbar when out-of-view selections are removed', async () => {
+    const user = userEvent.setup();
+    const onDismissPrunedNotice = vi.fn();
+    const repos = [makeRepo(1, { archived: false }), makeRepo(2, { archived: false })];
+
+    renderToolbar({
+      selectedCount: 2,
+      repositories: repos,
+      allSelectedArchived: false,
+      prunedSelectionCount: 2,
+      onDismissPrunedNotice,
+      onSelectAll: vi.fn(),
+      onDeselectAll: vi.fn(),
+      onBulkAction: vi.fn().mockResolvedValue(undefined),
+      onClose: vi.fn(),
+    });
+
+    const notice = screen.getByTestId('bulk-selection-pruned-notice');
+    expect(notice).toHaveTextContent('Removed 2 selected repositories outside the current view');
+
+    await user.click(screen.getByRole('button', { name: 'Dismiss notice' }));
+    expect(onDismissPrunedNotice).toHaveBeenCalledTimes(1);
+  });
 });

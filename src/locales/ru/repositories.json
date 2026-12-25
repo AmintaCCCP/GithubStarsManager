@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "Убрать звезду у {{count}} репозитория?",
     "confirm-unstar-title_other": "Убрать звезду у {{count}} репозиториев?",
     "confirm-unstar-action": "Подтвердить",
-    "cancel": "Отмена"
+    "cancel": "Отмена",
+    "pruned-selection-notice_one": "Автоматически снят выбор с {{count}} репозитория вне текущего списка",
+    "pruned-selection-notice_other": "Автоматически снят выбор с {{count}} репозиториев вне текущего списка",
+    "dismiss-notice": "Закрыть уведомление"
   },
   "deepLink": {
     "sign-in-required": "Сначала войдите в GitHub, чтобы обработать эту ссылку.",

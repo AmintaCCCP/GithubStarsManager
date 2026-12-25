@@ -230,7 +230,7 @@ export function ExternalDiscoveryFeedsModal({
                       aria-hidden="true"
                       className={`flex size-4 shrink-0 items-center justify-center rounded-xs border ${
                         channel.enabled
-                          ? 'border-accent-solid bg-accent-solid text-white'
+                          ? 'border-accent-solid bg-accent-solid text-on-accent'
                           : 'border-default bg-transparent'
                       }`}
                     >

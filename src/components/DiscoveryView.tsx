@@ -32,6 +32,10 @@ import {
 import { SiAndroid, SiApple, SiLinux, SiX, SiTelegram } from '@icons-pack/react-simple-icons';
 import { SiWindows } from './SiWindows';
 import { useAppStore } from '../store/useAppStore';
+import {
+  EMPTY_STARRED_REPOSITORY_IDENTITIES,
+  selectStarredRepositoryIdentities,
+} from '../store/selectors';
 import { findIdentityMatch, getDiscoveryRepoKeys } from '../utils/repositoryIdentity';
 import {
   buildDiscoverySearchKey,
@@ -551,11 +555,14 @@ export const DiscoveryView: React.FC = React.memo(() => {
     handleTogglePauseAnalysis,
     handleAbortAnalysis,
     handleAbortSearch,
+    handleAbortChannel,
   } = useDiscoveryActions(scrollContainerRef);
-  const starredRepositories = useAppStore((state) => state.repositories);
-  const safeStarredRepos = useMemo(
-    () => (Array.isArray(starredRepositories) ? starredRepositories : []),
-    [starredRepositories],
+  const [hideStarred, setHideStarred] = useState(false);
+  const shouldSubscribeStarredIdentities = isViewActive && hideStarred;
+  const safeStarredRepos = useAppStore((state) =>
+    shouldSubscribeStarredIdentities
+      ? selectStarredRepositoryIdentities(state)
+      : EMPTY_STARRED_REPOSITORY_IDENTITIES,
   );
   const fallbackAIConfigStatus = useAIConfigStatus();
   const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
@@ -564,7 +571,6 @@ export const DiscoveryView: React.FC = React.memo(() => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [localKeyword, setLocalKeyword] = useState('');
   const [localLanguage, setLocalLanguage] = useState('All');
-  const [hideStarred, setHideStarred] = useState(false);
   const [graceRetainedKeys, setGraceRetainedKeys] = useState<Set<string>>(() => new Set());
   const [graceExitingKeys, setGraceExitingKeys] = useState<Set<string>>(() => new Set());
   const graceExitTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -771,15 +777,18 @@ export const DiscoveryView: React.FC = React.memo(() => {
     return Array.from(languages).sort((a, b) => a.localeCompare(b));
   }, [allRepos]);
 
-  const trimmedLocalKeyword = localKeyword.trim().toLowerCase();
-  const hasLocalFilters = trimmedLocalKeyword.length > 0 || localLanguage !== 'All' || hideStarred;
+  const isSearchChannel = selectedDiscoveryChannel === 'search';
+  const effectiveLocalKeyword = isSearchChannel ? '' : localKeyword.trim().toLowerCase();
+  const effectiveLocalLanguage = isSearchChannel ? 'All' : localLanguage;
+  const hasLocalFilters =
+    effectiveLocalKeyword.length > 0 || effectiveLocalLanguage !== 'All' || hideStarred;
 
   const filteredRepos = useMemo(() => {
     if (!hasLocalFilters) return allRepos;
     return allRepos.filter((repo) => {
       if (
-        localLanguage !== 'All' &&
-        (repo.language ?? '').toLowerCase() !== localLanguage.toLowerCase()
+        effectiveLocalLanguage !== 'All' &&
+        (repo.language ?? '').toLowerCase() !== effectiveLocalLanguage.toLowerCase()
       ) {
         return false;
       }
@@ -790,7 +799,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
       ) {
         return false;
       }
-      if (trimmedLocalKeyword) {
+      if (effectiveLocalKeyword) {
         const haystack = [
           repo.full_name,
           repo.name,
@@ -803,7 +812,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
           .filter(Boolean)
           .join(' ')
           .toLowerCase();
-        if (!haystack.includes(trimmedLocalKeyword)) {
+        if (!haystack.includes(effectiveLocalKeyword)) {
           return false;
         }
       }
@@ -812,11 +821,11 @@ export const DiscoveryView: React.FC = React.memo(() => {
   }, [
     allRepos,
     hasLocalFilters,
-    localLanguage,
+    effectiveLocalLanguage,
     hideStarred,
     safeStarredRepos,
     graceRetainedKeys,
-    trimmedLocalKeyword,
+    effectiveLocalKeyword,
   ]);
 
   // 同一列表理论上不应有重复仓库，但分页结果漂移 / 外部 feed 仍可能带入副本；
@@ -1193,51 +1202,78 @@ export const DiscoveryView: React.FC = React.memo(() => {
             }
             actions={
               selectedDiscoveryChannel !== 'code-search' ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          clearGraceState();
-                          void refreshChannel(selectedDiscoveryChannel, 1, false);
-                        }}
-                        disabled={currentIsLoading || isAnalyzing}
-                        className="ui-icon-button"
-                        aria-label={t('discoveryView.refresh')}
-                      >
-                        <RefreshCw
-                          className={`w-4 h-4 ${currentIsLoading ? 'animate-spin' : ''}`}
-                        />
-                      </Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    side="bottom"
-                    align="end"
-                    className={
-                      selectedDiscoveryChannel === 'hot-release'
-                        ? 'flex-col items-start gap-0.5 whitespace-normal text-left'
-                        : undefined
-                    }
-                  >
-                    <span
+                (currentIsLoading || currentIsLoadingMore) && !isAnalyzing ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex shrink-0">
+                        <Button
+                          variant="danger"
+                          onClick={() => {
+                            if (handleAbortChannel) {
+                              handleAbortChannel(selectedDiscoveryChannel);
+                            } else if (selectedDiscoveryChannel === 'search') {
+                              handleAbortSearch();
+                            }
+                          }}
+                          className="gap-1.5 border border-destructive/40 bg-paper"
+                          aria-label={t('discoveryView.stop-refresh')}
+                        >
+                          <Square className="size-3.5 fill-current" />
+                          <span>{t('discoveryView.stop-refresh')}</span>
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" align="end">
+                      <span>{t('discoveryView.stop-refresh')}</span>
+                    </TooltipContent>
+                  </Tooltip>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {
+                            clearGraceState();
+                            void refreshChannel(selectedDiscoveryChannel, 1, false);
+                          }}
+                          disabled={currentIsLoading || isAnalyzing}
+                          className="ui-icon-button"
+                          aria-label={t('discoveryView.refresh')}
+                        >
+                          <RefreshCw
+                            className={`w-4 h-4 ${currentIsLoading ? 'animate-spin' : ''}`}
+                          />
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="bottom"
+                      align="end"
                       className={
                         selectedDiscoveryChannel === 'hot-release'
-                          ? 'font-medium text-foreground'
+                          ? 'flex-col items-start gap-0.5 whitespace-normal text-left'
                           : undefined
                       }
                     >
-                      {t('discoveryView.refresh')}
-                    </span>
-                    {selectedDiscoveryChannel === 'hot-release' && (
-                      <span className="text-secondary">
-                        {t('discoveryView.each-refresh-shows-different-content')}
+                      <span
+                        className={
+                          selectedDiscoveryChannel === 'hot-release'
+                            ? 'font-medium text-foreground'
+                            : undefined
+                        }
+                      >
+                        {t('discoveryView.refresh')}
                       </span>
-                    )}
-                  </TooltipContent>
-                </Tooltip>
+                      {selectedDiscoveryChannel === 'hot-release' && (
+                        <span className="text-secondary">
+                          {t('discoveryView.each-refresh-shows-different-content')}
+                        </span>
+                      )}
+                    </TooltipContent>
+                  </Tooltip>
+                )
               ) : undefined
             }
           />
@@ -1378,43 +1414,47 @@ export const DiscoveryView: React.FC = React.memo(() => {
                           language={language}
                         />
                       )}
-                    <Select value={localLanguage} onValueChange={setLocalLanguage}>
-                      <SelectTrigger
-                        aria-label={t('discoveryView.programming-language')}
-                        className="h-control w-auto min-w-28 px-2.5 text-label font-medium"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="All">{t('discoveryView.all-languages')}</SelectItem>
-                        {availableLocalLanguages.map((lang) => (
-                          <SelectItem key={lang} value={lang}>
-                            {lang}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <div className="relative flex items-center">
-                      <Search className="pointer-events-none absolute left-2.5 size-3.5 text-tertiary" />
-                      <Input
-                        type="text"
-                        value={localKeyword}
-                        onChange={(event) => setLocalKeyword(event.target.value)}
-                        placeholder={t('discoveryView.local-filter-placeholder')}
-                        aria-label={t('discoveryView.local-filter-label')}
-                        className="h-control w-48 pl-8 pr-7 text-label"
-                      />
-                      {localKeyword && (
-                        <button
-                          type="button"
-                          onClick={() => setLocalKeyword('')}
-                          aria-label={t('externalFeeds.close')}
-                          className="absolute right-2 text-tertiary hover:text-foreground"
-                        >
-                          <X className="size-3.5" />
-                        </button>
-                      )}
-                    </div>
+                    {selectedDiscoveryChannel !== 'search' && (
+                      <>
+                        <Select value={localLanguage} onValueChange={setLocalLanguage}>
+                          <SelectTrigger
+                            aria-label={t('discoveryView.programming-language')}
+                            className="h-control w-auto min-w-28 px-2.5 text-label font-medium"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="All">{t('discoveryView.all-languages')}</SelectItem>
+                            {availableLocalLanguages.map((lang) => (
+                              <SelectItem key={lang} value={lang}>
+                                {lang}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <div className="relative flex items-center">
+                          <Search className="pointer-events-none absolute left-2.5 size-3.5 text-tertiary" />
+                          <Input
+                            type="text"
+                            value={localKeyword}
+                            onChange={(event) => setLocalKeyword(event.target.value)}
+                            placeholder={t('discoveryView.local-filter-placeholder')}
+                            aria-label={t('discoveryView.local-filter-label')}
+                            className="h-control w-48 pl-8 pr-7 text-label"
+                          />
+                          {localKeyword && (
+                            <button
+                              type="button"
+                              onClick={() => setLocalKeyword('')}
+                              aria-label={t('externalFeeds.close')}
+                              className="absolute right-2 text-tertiary hover:text-foreground"
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1852,11 +1892,11 @@ export const DiscoveryView: React.FC = React.memo(() => {
                     <div
                       role="status"
                       data-testid="trending-hydration-banner"
-                      className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-amber-900 dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-200/90"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-tint px-3.5 py-2 text-foreground"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <TriangleAlert
-                          className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                          className="size-4 shrink-0 text-warning"
                           aria-hidden="true"
                         />
                         <p className="text-label-sm leading-snug">
@@ -1873,7 +1913,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                         size="sm"
                         onClick={() => refreshChannel('trending', 1, false)}
                         disabled={currentIsLoading}
-                        className="h-7 shrink-0 gap-1.5 border-amber-500/40 bg-amber-500/10 px-2.5 text-label-sm font-medium text-amber-900 hover:bg-amber-500/20 dark:border-amber-700/50 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50"
+                        className="h-7 shrink-0 gap-1.5 border border-warning/30 bg-paper px-2.5 text-label-sm font-medium text-foreground hover:bg-fill-hover"
                       >
                         <RefreshCw className={`size-3 ${currentIsLoading ? 'animate-spin' : ''}`} />
                         <span>{t('discoveryView.retry')}</span>

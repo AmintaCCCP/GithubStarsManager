@@ -435,4 +435,89 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
       .expect(200);
     expect(profileReopened.body.settings).toBe(1);
   });
+
+  it('registers zero trg_sync_rev_* triggers, bumps batch writes by strictly +1, preserves revision on rollback, and returns 404 for removed sync export/import routes', async () => {
+    const db = conn.getDb();
+
+    // 1. No per-row sync_revisions triggers exist and all 7 slices are seeded
+    const triggers = db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_sync_rev_%'",
+      )
+      .all();
+    expect(triggers).toHaveLength(0);
+
+    const sliceRows = db.prepare('SELECT slice FROM sync_revisions ORDER BY slice').all() as Array<{
+      slice: string;
+    }>;
+    expect(sliceRows.map((r) => r.slice)).toEqual([
+      'ai',
+      'embedding',
+      'releases',
+      'repos',
+      'settings',
+      'vectorSearch',
+      'webdav',
+    ]);
+
+    const getRevs = async () =>
+      (await request(app).get('/api/sync/revisions').set('Authorization', AUTH_HEADER).expect(200))
+        .body as Record<string, number>;
+
+    // 2. Batch writes of multiple rows increment each affected slice by strictly +1
+    const beforeBatch = await getRevs();
+    const tenRepos = Array.from({ length: 10 }, (_, idx) =>
+      makeRepo(100 + idx, 'batch-owner', `batch-repo-${idx}`),
+    );
+    await request(app)
+      .put('/api/repositories')
+      .set('Authorization', AUTH_HEADER)
+      .send({ repositories: tenRepos, isFullSync: false })
+      .expect(200);
+    expect((await getRevs()).repos).toBe(beforeBatch.repos + 1);
+
+    const tenReleases = Array.from({ length: 10 }, (_, idx) => makeRelease(1000 + idx, 100));
+    await request(app)
+      .put('/api/releases')
+      .set('Authorization', AUTH_HEADER)
+      .send({ releases: tenReleases })
+      .expect(200);
+    expect((await getRevs()).releases).toBe(beforeBatch.releases + 1);
+
+    await request(app)
+      .put('/api/settings')
+      .set('Authorization', AUTH_HEADER)
+      .send({ k1: 'v1', k2: 'v2', k3: 'v3' })
+      .expect(200);
+    expect((await getRevs()).settings).toBe(beforeBatch.settings + 1);
+
+    // 3. Rolled-back transaction (422 partial skip) must NOT increment revision
+    const beforeRollback = await getRevs();
+    await request(app)
+      .put('/api/configs/ai/bulk')
+      .set('Authorization', AUTH_HEADER)
+      .send({
+        configs: [
+          {
+            id: 'ai-rollback',
+            name: 'Missing Secret',
+            apiType: 'openai',
+            baseUrl: 'https://api.example.com/v1',
+            apiKey: '',
+            model: 'gpt-4o',
+            isActive: false,
+          },
+        ],
+      })
+      .expect(422);
+    expect((await getRevs()).ai).toBe(beforeRollback.ai);
+
+    // 4. Removed unused sync export/import routes return 404
+    await request(app).post('/api/sync/export').set('Authorization', AUTH_HEADER).expect(404);
+    await request(app)
+      .post('/api/sync/import')
+      .set('Authorization', AUTH_HEADER)
+      .send({})
+      .expect(404);
+  });
 });

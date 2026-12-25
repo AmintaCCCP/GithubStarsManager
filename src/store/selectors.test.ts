@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Repository } from '../types';
 import type { AppStoreState } from './types';
-import { selectReleaseTimelineState, selectSubscribedReleaseRepositories } from './selectors';
+import {
+  EMPTY_STARRED_REPOSITORY_IDENTITIES,
+  selectReleaseTimelineState,
+  selectStarredRepositoryIdentities,
+  selectSubscribedReleaseRepositories,
+} from './selectors';
+import { SYNTHETIC_REPOSITORY_ID_FLOOR } from '../utils/repositoryIdentity';
 
 const makeRepo = (id: number, overrides: Partial<Repository> = {}): Repository => ({
   id,
@@ -118,5 +124,59 @@ describe('selectReleaseTimelineState & selectSubscribedReleaseRepositories', () 
     });
     expect(afterSubscriptionChange).not.toBe(afterTopicsChange);
     expect(afterSubscriptionChange.map((repo) => repo.id)).toEqual([1, 2]);
+  });
+});
+
+describe('selectStarredRepositoryIdentities', () => {
+  it('returns the frozen empty constant when repositories is empty', () => {
+    expect(selectStarredRepositoryIdentities({ repositories: [] })).toBe(
+      EMPTY_STARRED_REPOSITORY_IDENTITIES,
+    );
+  });
+
+  it('keeps referential stability on non-identity metadata edits and updates on identity changes', () => {
+    const realRepo = makeRepo(101, { full_name: 'owner/real-repo' });
+    const legacyRepo = makeRepo(SYNTHETIC_REPOSITORY_ID_FLOOR + 5, {
+      full_name: 'owner/legacy-repo',
+    });
+
+    const first = selectStarredRepositoryIdentities({ repositories: [realRepo, legacyRepo] });
+    expect(first).toEqual([
+      { id: 101, full_name: '' },
+      { id: SYNTHETIC_REPOSITORY_ID_FLOOR + 5, full_name: 'owner/legacy-repo' },
+    ]);
+
+    // Updating AI summary, tags, stars, or even real-repo full_name does not change projection reference
+    const afterMetadataEdit = selectStarredRepositoryIdentities({
+      repositories: [
+        {
+          ...realRepo,
+          ai_summary: 'changed summary',
+          ai_tags: ['new-tag'],
+          stargazers_count: 9999,
+          full_name: 'owner/renamed-real-repo',
+        },
+        {
+          ...legacyRepo,
+          ai_summary: 'legacy summary',
+          ai_tags: ['legacy'],
+        },
+      ],
+    });
+    expect(afterMetadataEdit).toBe(first);
+
+    // Adding a new repo returns a new reference
+    const afterAdd = selectStarredRepositoryIdentities({
+      repositories: [realRepo, legacyRepo, makeRepo(202)],
+    });
+    expect(afterAdd).not.toBe(first);
+    expect(afterAdd.map((item) => item.id)).toEqual([101, SYNTHETIC_REPOSITORY_ID_FLOOR + 5, 202]);
+
+    // Removing a repo returns a new reference
+    const afterRemove = selectStarredRepositoryIdentities({
+      repositories: [realRepo],
+    });
+    expect(afterRemove).not.toBe(afterAdd);
+    expect(afterRemove).toEqual([{ id: 101, full_name: '' }]);
   });
 });

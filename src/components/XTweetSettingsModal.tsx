@@ -37,6 +37,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
   const t = useT('plugins');
   const [authTokenInput, setAuthTokenInput] = useState('');
   const [ct0Input, setCt0Input] = useState('');
+  const [hasFollowDraft, setHasFollowDraft] = useState(false);
   const validation = useFormValidation<'authToken' | 'ct0'>();
   const { clearAllErrors } = validation;
 
@@ -45,6 +46,8 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
       clearAllErrors();
       setAuthTokenInput(xTweetAuth?.authToken || '');
       setCt0Input(xTweetAuth?.ct0 || '');
+    } else {
+      setHasFollowDraft(false);
     }
   }, [clearAllErrors, isOpen, xTweetAuth]);
 
@@ -116,11 +119,11 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
       onClose={onClose}
       title={t('xTweetSettingsModal.x-tweets-channel-settings')}
       maxWidth="max-w-2xl"
-      hasUnsavedChanges={isAuthDirty}
+      hasUnsavedChanges={isAuthDirty || hasFollowDraft}
       scrollable
       footer={({ requestClose }) => (
         <div className="flex justify-end">
-          <Button type="button" variant="primary" onClick={requestClose}>
+          <Button type="button" variant="secondary" onClick={requestClose}>
             {t('xTweetSettingsModal.done')}
           </Button>
         </div>
@@ -139,6 +142,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
           profileUrlPrefix="https://x.com/"
           placeholder="@geekbb / geekbb / https://x.com/geekbb"
           probeState={probeState}
+          onDirtyChange={setHasFollowDraft}
           labels={{
             title: t('xTweetSettingsModal.follow-list'),
             description: t('xTweetSettingsModal.accepts-handle-handle-or-an-x-com-profile-url-ti'),

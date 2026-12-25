@@ -3,6 +3,7 @@ import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeSchema } from '../../src/db/schema.js';
 import { projectRepoForAgent, searchRepositories } from '../../src/mcp/repoSearch.js';
+import { bumpSyncRevisions } from '../../src/services/syncRevisions.js';
 
 const { getDbMock, loggerWarnMock } = vi.hoisted(() => ({
   getDbMock: vi.fn(),
@@ -810,7 +811,7 @@ describe('MCP provider SQLite query pushdown', () => {
       expect(provider.getStats().byLanguage).toEqual({ Rust: 1 });
       expect(first.queries).toHaveLength(1);
 
-      // Invalidation on INSERT
+      // Invalidation on INSERT (raw SQL + explicit transaction-level revision bump)
       insertRepo(first.db, {
         id: 2,
         name: 'gamma',
@@ -820,6 +821,7 @@ describe('MCP provider SQLite query pushdown', () => {
         ai_tags: JSON.stringify(['cli']),
         custom_tags: JSON.stringify([]),
       });
+      bumpSyncRevisions(first.db, 'repos');
       first.resetQueries();
       const afterInsert = provider.getStats();
       expect(first.queries).toHaveLength(2);
@@ -828,6 +830,7 @@ describe('MCP provider SQLite query pushdown', () => {
 
       // Invalidation on UPDATE
       first.db.prepare('UPDATE repositories SET language = ? WHERE id = ?').run('Python', 2);
+      bumpSyncRevisions(first.db, 'repos');
       first.resetQueries();
       const afterUpdate = provider.getStats();
       expect(first.queries).toHaveLength(2);
@@ -835,6 +838,7 @@ describe('MCP provider SQLite query pushdown', () => {
 
       // Invalidation on DELETE
       first.db.prepare('DELETE FROM repositories WHERE id = ?').run(2);
+      bumpSyncRevisions(first.db, 'repos');
       first.resetQueries();
       const afterDelete = provider.getStats();
       expect(first.queries).toHaveLength(2);
@@ -979,7 +983,7 @@ describe('MCP provider SQLite query pushdown', () => {
         expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
       }
 
-      // Verify structured filter actually generates SQL WHERE clause on the 2-query fast path
+      // Verify structured multi-filter generates a single-scan window query evaluating WHERE once
       resetQueries();
       provider.searchRepos({
         category: 'infra',
@@ -989,17 +993,16 @@ describe('MCP provider SQLite query pushdown', () => {
         isSubscribed: true,
         isCategoryLocked: true,
       });
-      expect(queries).toHaveLength(2);
-      expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories/i);
-      expect(queries[1]).toMatch(/SELECT \* FROM repositories.*ORDER BY .* LIMIT \? OFFSET \?/i);
-      for (const sql of queries) {
-        expect(sql).toContain('WHERE');
-        expect(sql).toContain('custom_category = ?');
-        expect(sql).toContain('language IN (?)');
-        expect(sql).toContain('COALESCE(stargazers_count, 0) >= ?');
-        expect(sql).toContain('COALESCE(subscribed_to_releases, 0) != 0');
-        expect(sql).toContain('COALESCE(category_locked, 0) != 0');
-      }
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toMatch(
+        /SELECT \*, COUNT\(\*\) OVER\(\) AS __total_count FROM repositories.*ORDER BY .* LIMIT \? OFFSET \?/i,
+      );
+      expect(queries[0]).toContain('WHERE');
+      expect(queries[0]).toContain('custom_category = ?');
+      expect(queries[0]).toContain('language IN (?)');
+      expect(queries[0]).toContain('COALESCE(stargazers_count, 0) >= ?');
+      expect(queries[0]).toContain('COALESCE(subscribed_to_releases, 0) != 0');
+      expect(queries[0]).toContain('COALESCE(category_locked, 0) != 0');
     } finally {
       db.close();
     }
@@ -1082,9 +1085,9 @@ describe('MCP provider SQLite query pushdown', () => {
             const filters = { sortBy, sortOrder, ...page };
             resetQueries();
             const pushed = provider.searchRepos(filters);
-            expect(queries).toHaveLength(2);
-            expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories/i);
-            expect(queries[1]).toMatch(
+            expect(queries.length).toBeGreaterThanOrEqual(1);
+            expect(queries.length).toBeLessThanOrEqual(2);
+            expect(queries[0]).toMatch(
               /ORDER BY .*full_name COLLATE NOCASE ASC LIMIT \? OFFSET \?/i,
             );
 
@@ -1124,19 +1127,27 @@ describe('MCP provider SQLite query pushdown', () => {
       getDbMock.mockReturnValue(trackedDb);
       const allRepos = provider.loadAllRepositories();
 
-      // 1) Unfiltered fast path: 2 queries (COUNT(*) + LIMIT/OFFSET), reads at most `limit` rows
+      // 1) Unfiltered fast path (non-zero offset): composite-index page query + covering COUNT(*), reads at most `limit` rows
       resetQueries();
       const unfiltered = provider.searchRepos({ limit: 5, offset: 10 });
       expect(queries).toHaveLength(2);
-      expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories/i);
-      expect(queries[1]).toMatch(/LIMIT \? OFFSET \?/i);
+      expect(queries[0]).toMatch(/SELECT \* FROM repositories ORDER BY .* LIMIT \? OFFSET \?/i);
+      expect(queries[1]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories/i);
       expect(getRowsRead()).toBeLessThanOrEqual(5);
       expect(unfiltered.total).toBe(50);
       expect(unfiltered.count).toBe(5);
       expect(unfiltered.offset).toBe(10);
       expect(unfiltered.limit).toBe(5);
 
-      // 2) Structured fast path (with whitespace-only query and empty non-SQL arrays): still fast path
+      // 1b) Short first page on simple indexed path short-circuits COUNT(*) -> only 1 query
+      resetQueries();
+      const shortFirstPage = provider.searchRepos({ category: 'infra', limit: 100, offset: 0 });
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toMatch(/SELECT \* FROM repositories WHERE custom_category = \?/i);
+      expect(shortFirstPage.total).toBe(shortFirstPage.count);
+      expect(shortFirstPage.count).toBeGreaterThan(0);
+
+      // 2) Structured multi-filter fast path: single-scan window query evaluates WHERE only once
       resetQueries();
       const structured = provider.searchRepos({
         category: 'infra',
@@ -1148,14 +1159,15 @@ describe('MCP provider SQLite query pushdown', () => {
         limit: 3,
         offset: 0,
       });
-      expect(queries).toHaveLength(2);
-      expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
-      expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toMatch(
+        /SELECT \*, COUNT\(\*\) OVER\(\) AS __total_count FROM repositories WHERE .* ORDER BY .* LIMIT \? OFFSET \?/i,
+      );
       expect(getRowsRead()).toBeLessThanOrEqual(3);
       expect(structured.count).toBeLessThanOrEqual(3);
       expect(structured.total).toBeGreaterThan(structured.count);
 
-      // 3) Pushed-down filters (SQL-safe query, tags, platforms, licenses, health) use the 2-query SQL fast path with bounded rows read
+      // 3) Pushed-down filters (SQL-safe query, tags, platforms, licenses, health) use the single-scan window query
       const pushedFastPathCases = [
         { query: 'repo-1', limit: 5 },
         { tags: ['vector'], limit: 5 },
@@ -1171,9 +1183,10 @@ describe('MCP provider SQLite query pushdown', () => {
       for (const filters of pushedFastPathCases) {
         resetQueries();
         const result = provider.searchRepos(filters);
-        expect(queries).toHaveLength(2);
-        expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
-        expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+        expect(queries).toHaveLength(1);
+        expect(queries[0]).toMatch(
+          /SELECT \*, COUNT\(\*\) OVER\(\) AS __total_count FROM repositories WHERE .* ORDER BY .* LIMIT \? OFFSET \?/i,
+        );
         expect(getRowsRead()).toBeLessThanOrEqual(5);
         const baselineRaw = searchRepositories(allRepos, filters);
         const baseline = {
@@ -1184,6 +1197,35 @@ describe('MCP provider SQLite query pushdown', () => {
           items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
         };
         expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
+      }
+
+      // 3b) Pagination boundary regression: offset=0, middle page, last page, empty result, and offset >= total
+      const boundaryFilterSets = [
+        { category: 'infra' }, // simple indexed path
+        { languages: ['Rust'] }, // simple indexed path
+        { query: 'repo-1' }, // window-count path
+        { tags: ['vector'] }, // window-count path
+        { query: 'no-such-match-xyz' }, // empty result set
+      ];
+      for (const baseFilters of boundaryFilterSets) {
+        for (const page of [
+          { limit: 4, offset: 0 },
+          { limit: 4, offset: 4 },
+          { limit: 4, offset: 12 },
+          { limit: 4, offset: 200 }, // out-of-bounds offset >= total
+        ]) {
+          const filters = { ...baseFilters, ...page };
+          const pushed = provider.searchRepos(filters);
+          const baselineRaw = searchRepositories(allRepos, filters);
+          const baseline = {
+            total: baselineRaw.total,
+            count: baselineRaw.items.length,
+            offset: page.offset,
+            limit: page.limit,
+            items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+          };
+          expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
+        }
       }
 
       // 4) Non-SQL filters (non-ASCII cased query) fall back to single-query + in-memory searchRepositories
@@ -1335,9 +1377,10 @@ describe('MCP provider SQLite query pushdown', () => {
       for (const filters of sqlFastPathCases) {
         resetQueries();
         const pushed = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
-        expect(queries).toHaveLength(2);
-        expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
-        expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+        expect(queries).toHaveLength(1);
+        expect(queries[0]).toMatch(
+          /SELECT \*, COUNT\(\*\) OVER\(\) AS __total_count FROM repositories WHERE .* ORDER BY .* LIMIT \? OFFSET \?/i,
+        );
         expect(getRowsRead()).toBeLessThanOrEqual(10);
 
         const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
@@ -1462,7 +1505,8 @@ describe('MCP provider SQLite query pushdown', () => {
       for (const filters of fastPathCases) {
         resetQueries();
         const pushed = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
-        expect(queries).toHaveLength(2);
+        expect(queries).toHaveLength(1);
+        expect(queries[0]).toMatch(/COUNT\(\*\) OVER\(\) AS __total_count/i);
         const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
         const baseline = {
           total: baselineRaw.total,
@@ -1634,9 +1678,10 @@ describe('MCP provider SQLite query pushdown', () => {
       for (const filters of fastPathCases) {
         resetQueries();
         const pushed = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
-        expect(queries).toHaveLength(2);
-        expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
-        expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+        expect(queries).toHaveLength(1);
+        expect(queries[0]).toMatch(
+          /SELECT \*, COUNT\(\*\) OVER\(\) AS __total_count FROM repositories WHERE .* ORDER BY .* LIMIT \? OFFSET \?/i,
+        );
         expect(getRowsRead()).toBeLessThanOrEqual(10);
 
         const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
