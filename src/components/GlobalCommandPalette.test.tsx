@@ -104,4 +104,103 @@ describe('GlobalCommandPalette', () => {
       expect(filters.minStars).toBeUndefined();
     });
   });
+
+  it('focuses the borderless search input, exposes combobox ARIA attributes, and supports keyboard navigation wrap-around', async () => {
+    render(
+      <DialogProvider>
+        <GlobalCommandPalette />
+      </DialogProvider>,
+    );
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+
+    const input = screen.getByRole('combobox');
+    const listbox = screen.getByRole('listbox');
+    const options = screen.getAllByRole('option');
+
+    expect(input).toHaveAttribute('data-command-palette-input', 'true');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(input).toHaveAttribute('aria-controls', listbox.id);
+    expect(input).toHaveAttribute('aria-activedescendant', options[0].id);
+    expect(options[0]).toHaveAttribute('aria-selected', 'true');
+    expect(options[0]).toHaveAttribute('tabindex', '-1');
+
+    await waitFor(() => {
+      expect(input).toHaveFocus();
+    });
+
+    // ArrowDown advances active option
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input).toHaveAttribute('aria-activedescendant', options[1].id);
+    expect(options[1]).toHaveAttribute('aria-selected', 'true');
+    expect(options[0]).toHaveAttribute('aria-selected', 'false');
+
+    // ArrowUp returns to first, then wraps around to last option
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(options[0]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    const lastOption = options[options.length - 1];
+    expect(input).toHaveAttribute('aria-activedescendant', lastOption.id);
+    expect(lastOption).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('shows a trailing clear button when query is non-empty and refocuses input on clear', () => {
+    render(
+      <DialogProvider>
+        <GlobalCommandPalette />
+      </DialogProvider>,
+    );
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const input = screen.getByRole('combobox');
+
+    expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: 'astro' } });
+    expect(screen.getByText('50.0K')).toBeInTheDocument();
+    expect(screen.getByText('DocsFramework')).toBeInTheDocument();
+
+    const clearBtn = screen.getByRole('button', { name: 'Clear search' });
+    fireEvent.click(clearBtn);
+
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+  });
+
+  it('renders a helpful empty state with a clear action outside role="listbox" when no commands match', () => {
+    render(
+      <DialogProvider>
+        <GlobalCommandPalette />
+      </DialogProvider>,
+    );
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const input = screen.getByRole('combobox');
+
+    fireEvent.change(input, { target: { value: 'nonexistent-query-xyz' } });
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).not.toHaveAttribute('aria-controls');
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('No matching commands or items');
+    expect(status).toHaveTextContent('Try a different keyword or clear the search filter');
+
+    const clearButtons = screen.getAllByRole('button', { name: 'Clear search' });
+    expect(clearButtons.length).toBeGreaterThanOrEqual(2);
+    const emptyClearButton = clearButtons[clearButtons.length - 1];
+    expect(emptyClearButton.closest('[role="listbox"]')).toBeNull();
+    expect(emptyClearButton.closest('[role="status"]')).toBeNull();
+
+    fireEvent.click(emptyClearButton);
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+    const listbox = screen.getByRole('listbox');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(input).toHaveAttribute('aria-controls', listbox.id);
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
+  });
 });

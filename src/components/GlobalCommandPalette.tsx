@@ -11,10 +11,13 @@ import {
   Compass,
   FolderGit2,
   FileCode2,
+  GitFork,
   Settings,
   CornerDownLeft,
   ArrowUp,
   ArrowDown,
+  Star,
+  X,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { useT } from '../i18n/useT';
@@ -28,22 +31,40 @@ import type {
   CommandPaletteItem,
 } from '../features/command-palette/application/commandRegistry';
 
-function renderItemIcon(item: CommandPaletteItem): React.ReactNode {
+const ACCENT_ICON_KEYS = new Set([
+  'sync',
+  'sparkles',
+  'bookmark',
+  'filter',
+  'star',
+  'flame',
+  'layers',
+  'shield',
+  'clock',
+  'tag',
+]);
+
+function renderItemGlyph(item: CommandPaletteItem, isActive: boolean): React.ReactNode {
+  const isAccent = ACCENT_ICON_KEYS.has(item.icon);
+  const glyphClass = isAccent
+    ? 'size-3.5 shrink-0 text-accent-text'
+    : `size-3.5 shrink-0 transition-colors ${isActive ? 'text-foreground' : 'text-secondary'}`;
+
   switch (item.icon) {
     case 'sync':
-      return <RefreshCw className="size-4 shrink-0 text-accent-text" aria-hidden="true" />;
+      return <RefreshCw className={glyphClass} aria-hidden="true" />;
     case 'sparkles':
-      return <Bot className="size-4 shrink-0 text-accent-text" aria-hidden="true" />;
+      return <Bot className={glyphClass} aria-hidden="true" />;
     case 'sun':
-      return <Sun className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
+      return <Sun className={glyphClass} aria-hidden="true" />;
     case 'moon':
-      return <Moon className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
+      return <Moon className={glyphClass} aria-hidden="true" />;
     case 'monitor':
-      return <MonitorCog className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
+      return <MonitorCog className={glyphClass} aria-hidden="true" />;
     case 'users':
-      return <ArrowLeftRight className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
+      return <ArrowLeftRight className={glyphClass} aria-hidden="true" />;
     case 'bookmark':
-      return <Bookmark className="size-4 shrink-0 text-accent-text" aria-hidden="true" />;
+      return <Bookmark className={glyphClass} aria-hidden="true" />;
     case 'filter':
     case 'star':
     case 'flame':
@@ -51,19 +72,49 @@ function renderItemIcon(item: CommandPaletteItem): React.ReactNode {
     case 'shield':
     case 'clock':
     case 'tag':
-      return <SmartViewIcon icon={item.icon} className="size-4 shrink-0 text-accent-text" />;
+      return <SmartViewIcon icon={item.icon} className={glyphClass} />;
+    case 'git-fork':
+      return <GitFork className={glyphClass} aria-hidden="true" />;
     case 'settings':
     case 'sliders':
-      return <Settings className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
+      return <Settings className={glyphClass} aria-hidden="true" />;
     case 'repo':
     case 'folder':
-      return <FolderGit2 className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
+      return <FolderGit2 className={glyphClass} aria-hidden="true" />;
     case 'code':
-      return <FileCode2 className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
+      return <FileCode2 className={glyphClass} aria-hidden="true" />;
     default:
-      return <Compass className="size-4 shrink-0 text-secondary" aria-hidden="true" />;
+      return <Compass className={glyphClass} aria-hidden="true" />;
   }
 }
+
+function renderItemIconBadge(item: CommandPaletteItem, isActive: boolean): React.ReactNode {
+  const isAccent = ACCENT_ICON_KEYS.has(item.icon);
+  const badgeClasses = isAccent
+    ? isActive
+      ? 'border-default bg-accent-tint-strong'
+      : 'border-subtle bg-accent-tint'
+    : isActive
+      ? 'border-default bg-raised'
+      : 'border-subtle bg-sunken';
+
+  return (
+    <span
+      className={`flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors ${badgeClasses}`}
+      aria-hidden="true"
+    >
+      {renderItemGlyph(item, isActive)}
+    </span>
+  );
+}
+
+const GROUP_LABEL_KEY: Record<CommandPaletteGroupId, string> = {
+  actions: 'commandPalette.group-actions',
+  'smart-views': 'commandPalette.group-smart-views',
+  navigation: 'commandPalette.group-navigation',
+  repositories: 'commandPalette.group-repositories',
+  gists: 'commandPalette.group-gists',
+};
 
 const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const t = useT('app');
@@ -88,6 +139,11 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
     activeEl?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex]);
 
+  const handleClearQuery = () => {
+    setQuery('');
+    inputRef.current?.focus();
+  };
+
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown') {
@@ -110,71 +166,71 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
     }
   };
 
-  const groupLabelKey: Record<CommandPaletteGroupId, string> = {
-    actions: 'commandPalette.group-actions',
-    'smart-views': 'commandPalette.group-smart-views',
-    navigation: 'commandPalette.group-navigation',
-    repositories: 'commandPalette.group-repositories',
-    gists: 'commandPalette.group-gists',
-  };
-
   let flatIndex = -1;
   const listboxId = 'global-command-palette-listbox';
+  const hasResults = flatItems.length > 0;
+  const activeItem = flatItems[activeIndex];
   const activeOptionId =
-    flatItems[activeIndex] !== undefined
-      ? `global-command-palette-option-${activeIndex}`
-      : undefined;
+    activeItem !== undefined ? `global-command-palette-option-${activeIndex}` : undefined;
+  const hasQuery = query.length > 0;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         data-command-palette="true"
         showClose={false}
-        className="top-[18%] max-w-[640px] translate-y-0 gap-0 overflow-hidden p-0"
+        className="top-[16vh] flex max-h-[min(560px,70vh)] w-[640px] max-w-[calc(100vw-2rem)] translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border border-default bg-floating p-0 shadow-elev-3"
       >
         <DialogTitle className="sr-only">{t('commandPalette.title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('commandPalette.description')}</DialogDescription>
 
-        {/* Search Input */}
-        <div className="flex items-center gap-2.5 border-b border-subtle px-4 py-3">
-          <Search className="size-4 shrink-0 text-tertiary" aria-hidden="true" />
+        {/* Seamless Header Search Bar */}
+        <div className="flex shrink-0 items-center gap-3 border-b border-subtle px-4 py-3.5">
+          <Search className="size-[18px] shrink-0 text-tertiary" aria-hidden="true" />
           <input
             ref={inputRef}
+            data-command-palette-input="true"
             type="text"
             role="combobox"
-            aria-expanded="true"
-            aria-controls={listboxId}
+            aria-expanded={hasResults}
+            aria-controls={hasResults ? listboxId : undefined}
             aria-activedescendant={activeOptionId}
             aria-autocomplete="list"
+            autoComplete="off"
+            spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={t('commandPalette.placeholder')}
             aria-label={t('commandPalette.placeholder')}
-            className="h-7 flex-1 bg-transparent text-label-lg text-foreground placeholder:text-tertiary focus:outline-none"
+            className="h-7 min-w-0 flex-1 border-0 bg-transparent text-copy text-foreground shadow-none outline-none ring-0 placeholder:text-tertiary focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
           />
-          <kbd className="inline-flex h-5 items-center rounded-xs border border-subtle bg-sunken px-1.5 font-mono text-caption text-tertiary">
-            ESC
-          </kbd>
+          {hasQuery && (
+            <button
+              type="button"
+              onClick={handleClearQuery}
+              aria-label={t('commandPalette.clear-query')}
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-fill-hover hover:text-foreground"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+          <kbd className="keycap shrink-0 font-mono">ESC</kbd>
         </div>
 
         {/* Grouped Command List */}
-        <div
-          id={listboxId}
-          ref={listRef}
-          role="listbox"
-          aria-label={t('commandPalette.title')}
-          className="max-h-[380px] overflow-y-auto scrollbar-auto p-2"
-        >
-          {flatItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <p className="text-label text-secondary">{t('commandPalette.empty')}</p>
-            </div>
-          ) : (
-            groups.map((group) => (
-              <div key={group.id} className="mb-2 last:mb-0">
-                <div className="px-2.5 py-1 text-caption font-medium text-tertiary">
-                  {t(groupLabelKey[group.id])}
+        {hasResults ? (
+          <div
+            id={listboxId}
+            ref={listRef}
+            role="listbox"
+            aria-label={t('commandPalette.title')}
+            className="command-palette-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2 scroll-py-2"
+          >
+            {groups.map((group) => (
+              <div key={group.id} className="mb-2.5 last:mb-0">
+                <div className="flex select-none items-center justify-between px-2.5 pb-1 pt-1.5 text-caption font-medium tracking-[0.02em] text-tertiary">
+                  <span>{t(GROUP_LABEL_KEY[group.id])}</span>
                 </div>
                 <div className="space-y-0.5">
                   {group.items.map((item) => {
@@ -186,64 +242,130 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                         key={item.id}
                         id={`global-command-palette-option-${currentIndex}`}
                         type="button"
+                        tabIndex={-1}
                         role="option"
                         aria-selected={isActive}
                         data-command-index={currentIndex}
                         onMouseEnter={() => setActiveIndex(currentIndex)}
                         onClick={() => executeItem(item)}
-                        className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors ${
+                        className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start transition-colors ${
                           isActive
-                            ? 'bg-fill-selected text-foreground'
+                            ? 'bg-fill-selected text-foreground shadow-[inset_0_0_0_1px_var(--border-subtle)]'
                             : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                         }`}
                       >
-                        {renderItemIcon(item)}
+                        {renderItemIconBadge(item, isActive)}
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-label font-medium text-foreground">
                             {item.title}
                           </div>
                           {item.subtitle && (
-                            <div className="truncate text-caption text-tertiary">
+                            <div
+                              className={`truncate text-caption transition-colors ${
+                                isActive ? 'text-secondary' : 'text-tertiary'
+                              }`}
+                            >
                               {item.subtitle}
                             </div>
                           )}
                         </div>
-                        {item.badge && (
-                          <span className="shrink-0 rounded-xs bg-fill-hover px-1.5 py-0.5 text-caption text-secondary">
-                            {item.badge}
-                          </span>
-                        )}
-                        {isActive && (
-                          <CornerDownLeft
-                            className="size-3.5 shrink-0 text-tertiary"
-                            aria-hidden="true"
-                          />
-                        )}
+                        <div className="flex shrink-0 items-center gap-2">
+                          {item.meta && (
+                            <span className="inline-flex items-center gap-1 font-mono text-caption tabular-nums text-tertiary">
+                              <Star className="size-3 shrink-0" aria-hidden="true" />
+                              <span>{item.meta}</span>
+                            </span>
+                          )}
+                          {item.badge && (
+                            <span
+                              className={`max-w-[160px] truncate rounded-sm border px-1.5 py-0.5 text-caption transition-colors ${
+                                isActive
+                                  ? 'border-default bg-raised text-foreground'
+                                  : 'border-subtle bg-sunken text-secondary'
+                              }`}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                          {item.shortcut && <kbd className="keycap font-mono">{item.shortcut}</kbd>}
+                          {isActive && (
+                            <span
+                              className="inline-flex size-5 items-center justify-center rounded-xs border border-subtle bg-raised text-secondary"
+                              aria-hidden="true"
+                            >
+                              <CornerDownLeft className="size-3" />
+                            </span>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
                 </div>
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="command-palette-scroll flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-12 text-center">
+            <div className="mb-3 flex size-10 items-center justify-center rounded-xl border border-subtle bg-sunken text-tertiary">
+              <Search className="size-4" aria-hidden="true" />
+            </div>
+            <div role="status" aria-live="polite">
+              <p className="text-label font-medium text-foreground">{t('commandPalette.empty')}</p>
+              <p className="mt-1 text-caption text-tertiary">{t('commandPalette.empty-hint')}</p>
+            </div>
+            {hasQuery && (
+              <button
+                type="button"
+                onClick={handleClearQuery}
+                className="mt-3 inline-flex h-7 items-center gap-1.5 rounded-md border border-default bg-raised px-2.5 text-caption font-medium text-secondary transition-colors hover:bg-fill-hover hover:text-foreground"
+              >
+                <X className="size-3" aria-hidden="true" />
+                <span>{t('commandPalette.clear-query')}</span>
+              </button>
+            )}
+          </div>
+        )}
 
-        {/* Keyboard Hints Footer */}
-        <div className="flex items-center justify-between border-t border-subtle bg-sunken/60 px-4 py-2 text-caption text-tertiary">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1">
-              <ArrowUp className="size-3" aria-hidden="true" />
-              <ArrowDown className="size-3" aria-hidden="true" />
-              <span>{t('commandPalette.hint-navigate')}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <CornerDownLeft className="size-3" aria-hidden="true" />
-              <span>{t('commandPalette.hint-select')}</span>
+        {/* Raycast-Style Footer Action Bar */}
+        <div className="flex shrink-0 items-center justify-between gap-4 border-t border-subtle bg-sunken/70 px-4 py-2.5 text-caption text-tertiary">
+          <div className="flex min-w-0 items-center gap-2">
+            {activeItem && (
+              <>
+                <span className="truncate font-medium text-secondary">
+                  {t(GROUP_LABEL_KEY[activeItem.group])}
+                </span>
+                <span aria-hidden="true" className="text-tertiary/60">
+                  ·
+                </span>
+              </>
+            )}
+            <span className="shrink-0 tabular-nums">
+              {t('commandPalette.result-count', { count: flatItems.length })}
             </span>
           </div>
-          <span className="tabular-nums">
-            {t('commandPalette.result-count', { count: flatItems.length })}
-          </span>
+          <div className="hidden shrink-0 items-center gap-3.5 sm:flex">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-0.5">
+                <kbd className="keycap">
+                  <ArrowUp className="size-2.5" aria-hidden="true" />
+                </kbd>
+                <kbd className="keycap">
+                  <ArrowDown className="size-2.5" aria-hidden="true" />
+                </kbd>
+              </span>
+              <span>{t('commandPalette.hint-navigate')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="keycap">
+                <CornerDownLeft className="size-2.5" aria-hidden="true" />
+              </kbd>
+              <span>{t('commandPalette.hint-select')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="keycap font-mono">ESC</kbd>
+              <span>{t('commandPalette.hint-close')}</span>
+            </span>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
