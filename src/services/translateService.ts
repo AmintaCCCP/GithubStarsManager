@@ -74,6 +74,8 @@ const fetchWithTimeout = async <T>(
       throw new Error(`Request timed out after ${timeoutMs}ms`);
     }
     throw err;
+  } finally {
+    controller.abort();
   }
 };
 
@@ -340,8 +342,8 @@ const translateWithGoogle = async (
  * AI 翻译引擎：复用用户在设置中激活的 AI 配置（AIService.translateTexts），
  * 按小批量分块并通过有界并发池执行，每个请求独立叠加超时与重试。
  */
-const translateWithAI = async (
-  texts: string[],
+const translateWithAIChunks = async (
+  chunks: string[][],
   to: string,
   from: string | undefined,
   signal: AbortSignal | undefined,
@@ -357,11 +359,6 @@ const translateWithAI = async (
   }
 
   const aiService = new AIService(config, language);
-  const chunks: string[][] = [];
-  for (let i = 0; i < texts.length; i += AI_BATCH_LIMITS.texts) {
-    chunks.push(texts.slice(i, i + AI_BATCH_LIMITS.texts));
-  }
-
   const chunkResults = await mapPool(
     chunks,
     (chunk, _index, poolSignal) =>
@@ -375,6 +372,8 @@ const translateWithAI = async (
               throw new Error(`AI translation timed out after ${AI_TRANSLATE_TIMEOUT_MS}ms`);
             }
             throw err;
+          } finally {
+            controller.abort();
           }
         },
         poolSignal,
@@ -385,6 +384,19 @@ const translateWithAI = async (
   );
 
   return chunkResults.flat();
+};
+
+const translateWithAI = async (
+  texts: string[],
+  to: string,
+  from: string | undefined,
+  signal: AbortSignal | undefined,
+): Promise<string[]> => {
+  const chunks: string[][] = [];
+  for (let i = 0; i < texts.length; i += AI_BATCH_LIMITS.texts) {
+    chunks.push(texts.slice(i, i + AI_BATCH_LIMITS.texts));
+  }
+  return translateWithAIChunks(chunks, to, from, signal);
 };
 
 /** 按当前设置分派到对应翻译引擎，返回与输入等长的译文数组。 */
@@ -490,9 +502,9 @@ export const translateBatch = async (
   const maxChars = 50000;
   const engine = getTranslationEngine();
 
-  // Google 与 AI 引擎内部已自带按引擎配额分级的有界并发池：
-  // 将超长文本展开后一次性交由单层并发池调度，避免内外层并发相乘触发限流。
-  if (engine === 'google' || engine === 'ai') {
+  // Google 引擎内部已按条数（20）与字符数（1800）分块并自带单层有界并发池：
+  // 展开超长文本后交由单层并发池调度，避免内外层并发相乘触发限流。
+  if (engine === 'google') {
     const expandedTexts: string[] = [];
     for (const text of texts) {
       if (text.length > maxChars) {
@@ -502,6 +514,39 @@ export const translateBatch = async (
       }
     }
     return translateBatchInternal(expandedTexts, to, from, signal, textType);
+  }
+
+  // AI 引擎仅按条数（10）分批、无字符上限：超长文本切片保持为独立 [chunk] 任务，
+  // 避免多个 50k 字符切片被合并进同一次 LLM 请求，同时复用单层有界并发池调度。
+  if (engine === 'ai') {
+    const chunks: string[][] = [];
+    let currentBatch: string[] = [];
+
+    for (const text of texts) {
+      if (text.length > maxChars) {
+        if (currentBatch.length > 0) {
+          chunks.push(currentBatch);
+          currentBatch = [];
+        }
+        for (const chunk of splitTextIntoChunks(text, maxChars)) {
+          chunks.push([chunk]);
+        }
+        continue;
+      }
+
+      if (currentBatch.length >= AI_BATCH_LIMITS.texts) {
+        chunks.push(currentBatch);
+        currentBatch = [];
+      }
+      currentBatch.push(text);
+    }
+
+    if (currentBatch.length > 0) {
+      chunks.push(currentBatch);
+    }
+
+    const translated = await translateWithAIChunks(chunks, to, from, signal);
+    return translated.map((text) => ({ translatedText: text, detectedLanguage: '' }));
   }
 
   const tasks: string[][] = [];

@@ -34,9 +34,9 @@ export async function mapPool<T, R>(
   const recordError = (err: unknown) => {
     if (!failed) {
       failed = true;
-      firstError = err;
+      firstError = signal?.aborted ? createAbortError() : err;
       controller.abort();
-    } else if (!isAbortError(err) && isAbortError(firstError)) {
+    } else if (!signal?.aborted && !isAbortError(err) && isAbortError(firstError)) {
       // 优先保留真实失败原因，而非随后被取消的兄弟任务抛出的 AbortError
       firstError = err;
     }

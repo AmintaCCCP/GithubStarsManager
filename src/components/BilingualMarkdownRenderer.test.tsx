@@ -178,13 +178,23 @@ describe('BilingualMarkdownRenderer concurrent scheduling', () => {
   it('schedules outer slices with bounded concurrency across more than 10 segments', async () => {
     const ref = createRef<BilingualMarkdownRendererHandle>();
     const progressEvents: Array<{ current: number; total: number }> = [];
+    const resolvers: Array<() => void> = [];
+    let notifyThirdStarted!: () => void;
+    const thirdStarted = new Promise<void>((resolve) => {
+      notifyThirdStarted = resolve;
+    });
     let inFlight = 0;
     let maxInFlight = 0;
 
     translateBatchMock.mockImplementation(async (texts: string[]) => {
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 15));
+      if (resolvers.length === 2) {
+        notifyThirdStarted();
+      }
+      await new Promise<void>((resolve) => {
+        resolvers.push(resolve);
+      });
       inFlight -= 1;
       return texts.map((text) => ({ translatedText: `译:${text}`, detectedLanguage: '' }));
     });
@@ -204,13 +214,28 @@ describe('BilingualMarkdownRenderer concurrent scheduling', () => {
       />,
     );
 
+    let translatePromise!: Promise<void>;
     await act(async () => {
-      await ref.current?.translate();
+      translatePromise = ref.current!.translate();
+      await Promise.resolve();
+    });
+
+    expect(translateBatchMock).toHaveBeenCalledTimes(2);
+    expect(maxInFlight).toBe(2);
+
+    await act(async () => {
+      // 先完成第 2 个切片，等待第 3 个切片真正启动
+      resolvers[1]();
+      await thirdStarted;
+      expect(translateBatchMock).toHaveBeenCalledTimes(3);
+      expect(maxInFlight).toBe(2);
+
+      resolvers[0]();
+      resolvers[2]();
+      await translatePromise;
     });
 
     expect(ref.current?.getStatus()).toBe('translated');
-    expect(translateBatchMock).toHaveBeenCalledTimes(3);
-    expect(maxInFlight).toBe(2);
     for (let i = 1; i < progressEvents.length; i++) {
       expect(progressEvents[i].current).toBeGreaterThanOrEqual(progressEvents[i - 1].current);
     }
