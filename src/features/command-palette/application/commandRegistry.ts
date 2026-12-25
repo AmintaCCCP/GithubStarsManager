@@ -7,6 +7,7 @@ export interface CommandPaletteItem {
   title: string;
   subtitle?: string;
   badge?: string;
+  meta?: string;
   keywords?: string[];
   icon: string;
   shortcut?: string;

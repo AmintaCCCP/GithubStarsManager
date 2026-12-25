@@ -10,6 +10,7 @@ import type { SettingsTabId } from '../../../utils/webHashRoute';
 import * as dialogHook from '../../../hooks/useDialog';
 import { requestLeaveSettingsIfDirty } from '../../../components/settings/SettingsDirtyContext';
 import { SEARCH_FILTERS_RESET_EVENT } from '../../../utils/repoSearch';
+import { formatNumber } from '../../../utils/repositoryDisplay';
 import { initialSearchFilters } from '../../../store/schema';
 import { cancelActiveAiSearch } from '../../repositories/hooks/useSearchActions';
 import { cloneSearchFilters } from '../../repositories/application/smartViews';
@@ -377,6 +378,7 @@ export function useGlobalCommandPalette(
         title: repo.full_name,
         subtitle: repo.ai_summary || repo.description || undefined,
         badge: repo.custom_alias?.trim() || repo.language || undefined,
+        meta: repo.stargazers_count > 0 ? formatNumber(repo.stargazers_count) : undefined,
         icon: 'repo',
         keywords: [
           repo.name,
@@ -417,6 +419,8 @@ export function useGlobalCommandPalette(
 
   const groups = useMemo(() => filterAndGroupCommands(allItems, query), [allItems, query]);
   const flatItems = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+  const safeActiveIndex =
+    flatItems.length === 0 ? 0 : Math.min(Math.max(activeIndex, 0), flatItems.length - 1);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -583,7 +587,7 @@ export function useGlobalCommandPalette(
     setQuery,
     groups,
     flatItems,
-    activeIndex,
+    activeIndex: safeActiveIndex,
     setActiveIndex,
     executeItem,
   };
