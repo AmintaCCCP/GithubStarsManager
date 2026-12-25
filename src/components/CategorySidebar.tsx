@@ -11,7 +11,7 @@ import {
   Sparkles,
   CircleCheck,
   Layers3,
-  MoreHorizontal,
+  Ellipsis,
 } from 'lucide-react';
 import { Category, Repository } from '../types';
 import { useAppStore, getAllCategories, sortCategoriesByOrder } from '../store/useAppStore';
@@ -794,7 +794,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                                 name: category.name,
                               })}
                             >
-                              <MoreHorizontal className="size-3.5" />
+                              <Ellipsis className="size-3.5" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>

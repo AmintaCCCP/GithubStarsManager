@@ -98,11 +98,107 @@ describe('GlobalChatHistorySheet', () => {
     );
     await screen.findByTitle('进入 owner/repo-one 的会话');
 
-    fireEvent.change(screen.getByLabelText('搜索问答历史'), { target: { value: 'repo-two' } });
+    const searchInput = screen.getByLabelText('搜索问答历史');
+    expect(screen.queryByRole('button', { name: '清除搜索' })).toBeNull();
+
+    fireEvent.change(searchInput, { target: { value: 'repo-two' } });
+    expect(screen.getByRole('heading', { name: /问答历史\s*\(1\/2\)/ })).toBeInTheDocument();
     expect(screen.queryByTitle('进入 owner/repo-one 的会话')).toBeNull();
 
     fireEvent.click(screen.getByTitle('进入 owner/repo-two 的会话'));
     expect(onSelectSession).toHaveBeenCalledWith(repositories[1], 's2');
+  });
+
+  it('清空搜索按钮可重置输入、恢复完整列表并重新聚焦输入框，纯空格不触发筛选计数', async () => {
+    await saveSession(createSession('s1', 1, 'owner/repo-one', '2026-08-24T00:00:00.000Z'));
+    await saveSession(createSession('s2', 2, 'owner/repo-two', '2026-08-26T00:00:00.000Z'));
+
+    renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
+    await screen.findByTitle('进入 owner/repo-one 的会话');
+
+    const searchInput = screen.getByLabelText('搜索问答历史') as HTMLInputElement;
+
+    // 仅输入空格：不进入筛选计数格式，但显示清空按钮以便一键清除。
+    fireEvent.change(searchInput, { target: { value: '   ' } });
+    expect(screen.getByRole('heading', { name: /问答历史\s*\(2\)/ })).toBeInTheDocument();
+    const clearButton = screen.getByRole('button', { name: '清除搜索' });
+    fireEvent.click(clearButton);
+    expect(searchInput.value).toBe('');
+    expect(document.activeElement).toBe(searchInput);
+    expect(screen.queryByRole('button', { name: '清除搜索' })).toBeNull();
+
+    // 输入关键词后显示筛选计数与清空按钮，点击后恢复完整列表并保持聚焦。
+    fireEvent.change(searchInput, { target: { value: 'repo-two' } });
+    expect(screen.getByRole('heading', { name: /问答历史\s*\(1\/2\)/ })).toBeInTheDocument();
+    expect(screen.queryByTitle('进入 owner/repo-one 的会话')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '清除搜索' }));
+    expect(searchInput.value).toBe('');
+    expect(document.activeElement).toBe(searchInput);
+    expect(screen.getByRole('heading', { name: /问答历史\s*\(2\)/ })).toBeInTheDocument();
+    expect(screen.getByTitle('进入 owner/repo-one 的会话')).toBeInTheDocument();
+    expect(screen.getByTitle('进入 owner/repo-two 的会话')).toBeInTheDocument();
+  });
+
+  it('超过 50 条会话分页截断时在标题栏展示 (50+) 与筛选态 (N/50+)，加载下一页后同步更新计数', async () => {
+    const observers: Array<{ cb: IntersectionObserverCallback }> = [];
+    class MockIntersectionObserver {
+      cb: IntersectionObserverCallback;
+      constructor(cb: IntersectionObserverCallback) {
+        this.cb = cb;
+        observers.push(this);
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+    Object.defineProperty(window, 'IntersectionObserver', {
+      configurable: true,
+      value: MockIntersectionObserver,
+    });
+
+    try {
+      for (let i = 0; i < 55; i += 1) {
+        await saveSession(
+          createSession(
+            `p${i}`,
+            1,
+            i < 3 ? 'owner/rust-tool' : 'owner/repo-one',
+            `2026-08-24T00:00:${String(i % 60).padStart(2, '0')}.${String(i).padStart(3, '0')}Z`,
+          ),
+        );
+      }
+
+      renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
+      await screen.findAllByTitle(/进入 owner\//);
+
+      expect(screen.getByRole('heading', { name: /问答历史\s*\(50\+\)/ })).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText('搜索问答历史'), { target: { value: 'p54' } });
+      expect(screen.getByRole('heading', { name: /问答历史\s*\(1\/50\+\)/ })).toBeInTheDocument();
+
+      // 触发加载下一页：全部 55 条加载完成后，hasMore 变为 false，计数同步更新为 (1/55)
+      await waitFor(() => expect(observers.length).toBeGreaterThan(0));
+      const observer = observers[observers.length - 1];
+      await act(async () => {
+        observer.cb(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      });
+      expect(
+        await screen.findByRole('heading', { name: /问答历史\s*\(1\/55\)/ }),
+      ).toBeInTheDocument();
+
+      // 清空搜索后恢复为 (55)
+      fireEvent.click(screen.getByRole('button', { name: '清除搜索' }));
+      expect(screen.getByRole('heading', { name: /问答历史\s*\(55\)/ })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'IntersectionObserver', {
+        configurable: true,
+        value: undefined,
+      });
+    }
   });
 
   it('删除会话后立即从列表移除并可通过撤销 Toast 恢复（即使抽屉已关闭）', async () => {

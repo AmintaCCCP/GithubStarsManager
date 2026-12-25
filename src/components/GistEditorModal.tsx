@@ -6,7 +6,7 @@ import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { DocumentSkeleton } from './ui/skeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, CircleAlert, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react';
+import { CircleAlert, CircleCheck, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react';
 import { Modal } from './Modal';
 import type { Gist, GistFile } from '../types';
 import type {
@@ -653,7 +653,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
         <div className="space-y-4">
           {gist && isHydratedFromRemote && (
             <div className="flex items-center gap-2 rounded-lg border border-subtle bg-sunken px-3 py-2 text-label-sm text-secondary">
-              <CheckCircle2 className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+              <CircleCheck className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
               <span>{t('gistEditorModal.synced-latest-notice')}</span>
             </div>
           )}

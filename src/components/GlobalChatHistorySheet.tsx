@@ -1,7 +1,7 @@
 import { getIntlLocale } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { History, Search, Trash2 } from 'lucide-react';
+import { History, Search, Trash2, X } from 'lucide-react';
 import type { Repository } from '../types';
 import type { RepositoryChatSession } from '../types/repositoryChat';
 import { useAppStore } from '../store/useAppStore';
@@ -89,6 +89,7 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
   // 重叠刷新只允许最新请求提交，避免旧结果覆盖新状态。
   const requestIdRef = useRef(0);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const mountedRef = useRef(true);
   // 分页偏移跟随已加载数量，删除会话后下一页仍从列表末尾继续。
   const loadedCountRef = useRef(0);
@@ -297,6 +298,12 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     [t],
   );
 
+  const hasActiveQuery = query.trim().length > 0;
+  const totalCountLabel = hasMore ? `${sessions.length}+` : `${sessions.length}`;
+  const headerCountLabel = hasActiveQuery
+    ? `${visibleSessions.length}/${totalCountLabel}`
+    : totalCountLabel;
+
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
@@ -314,7 +321,7 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
             {t('globalChatHistorySheet.chat-history')}
             {!isLoading && !loadError && (
               <span className="text-label font-normal text-tertiary tabular-nums">
-                ({sessions.length})
+                ({headerCountLabel})
               </span>
             )}
           </SheetTitle>
@@ -329,12 +336,28 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
             aria-hidden="true"
           />
           <Input
+            ref={searchInputRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="h-control-lg pl-8 text-label"
+            className="h-control-lg pl-8 pr-8 text-label"
             placeholder={t('globalChatHistorySheet.search-title-or-repository')}
             aria-label={t('globalChatHistorySheet.search-chat-history')}
           />
+          {query && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => {
+                setQuery('');
+                searchInputRef.current?.focus();
+              }}
+              aria-label={t('globalChatHistorySheet.clear-search')}
+              className="absolute right-1 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </Button>
+          )}
         </div>
 
         <section
