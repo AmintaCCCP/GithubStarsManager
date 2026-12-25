@@ -360,7 +360,9 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     }
 
     const remainingTriggers = db
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_sync_rev_%'")
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_sync_rev_%'",
+      )
       .all();
     expect(remainingTriggers).toHaveLength(0);
 

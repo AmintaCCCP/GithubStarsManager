@@ -441,7 +441,9 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
 
     // 1. No per-row sync_revisions triggers exist and all 7 slices are seeded
     const triggers = db
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_sync_rev_%'")
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_sync_rev_%'",
+      )
       .all();
     expect(triggers).toHaveLength(0);
 
