@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsDirtyContext, type SettingsDirtyRegistration } from './SettingsDirtyContext';
 import { DialogProvider } from '../../hooks/useDialog';
@@ -25,6 +25,7 @@ vi.mock('../../services/backendAdapter', () => ({
     configuredUrl: null,
     init: vi.fn().mockResolvedValue(undefined),
     checkHealth: vi.fn().mockResolvedValue(null),
+    verifyAuthDetails: vi.fn().mockResolvedValue({ ok: false, code: 'UNAUTHORIZED' }),
     rememberActiveUrl: vi.fn(),
   },
 }));
@@ -148,5 +149,180 @@ describe('Settings sub-panel dirty-state registration', () => {
     });
     expect(tracker.latest?.isDirty).toBe(true);
     expect(typeof tracker.latest?.onDiscard).toBe('function');
+  });
+
+  it('VectorSearchSettings stays clean when activeConfig has missing/undefined optional fields and disables password autofill', () => {
+    useAppStore.setState({
+      activeEmbeddingConfig: 'emb-partial',
+      embeddingConfigs: [
+        {
+          id: 'emb-partial',
+          name: 'Partial',
+          apiType: '' as never,
+          baseUrl: undefined as never,
+          apiKey: undefined as never,
+          model: undefined as never,
+          dimensions: 0,
+          isActive: true,
+        },
+      ],
+    });
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    render(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <VectorSearchSettings t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+    expect(document.getElementById('embedding-api-key')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+    expect(document.getElementById('vectorize-auth-token')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+  });
+
+  it('NetworkPanel normalizes empty vs undefined auth fields without false dirty state', () => {
+    useAppStore.setState({
+      proxyConfig: {
+        enabled: true,
+        type: 'http',
+        host: '127.0.0.1',
+        port: 7890,
+        username: '',
+        password: '',
+      },
+    });
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    render(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <NetworkPanel t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+
+    // Open optional authentication fields, type a username, then clear it (sets undefined vs store '')
+    fireEvent.click(screen.getByRole('button', { name: /Authentication/i }));
+    const usernameInput = document.getElementById('proxy-username') as HTMLInputElement;
+    const passwordInput = document.getElementById('proxy-password') as HTMLInputElement;
+    expect(passwordInput).toHaveAttribute('autocomplete', 'new-password');
+
+    fireEvent.change(usernameInput, { target: { value: 'alice' } });
+    expect(tracker.latest?.isDirty).toBe(true);
+
+    fireEvent.change(usernameInput, { target: { value: '' } });
+    expect(tracker.latest?.isDirty).toBe(false);
+  });
+
+  it('BackendPanel keeps clean state when backendApiSecret hydrates externally and sets autoComplete="new-password"', () => {
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    const { rerender } = render(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <BackendPanel t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+    expect(document.getElementById('backend-api-secret')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+
+    useAppStore.setState({ backendApiSecret: 'restored-secret-from-backend' });
+    rerender(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <BackendPanel t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+  });
+
+  it('BackendPanel keeps typed secretInput and dirty state when testConnection fails auth', async () => {
+    const { backend } = await import('../../services/backendAdapter');
+    let resolveVerify!: (value: { ok: boolean; code?: 'UNAUTHORIZED' }) => void;
+    vi.mocked(backend.checkHealth).mockResolvedValue({
+      status: 'ok',
+      version: '0.1.0',
+      timestamp: '2026-12-25T00:00:00Z',
+    });
+    vi.mocked(backend.verifyAuthDetails).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveVerify = resolve;
+        }),
+    );
+
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    render(
+      <DialogProvider>
+        <SettingsDirtyContext
+          value={{
+            registerDirtyState: (entry) => {
+              tracker.latest = entry;
+            },
+          }}
+        >
+          <BackendPanel t={getT()} />
+        </SettingsDirtyContext>
+      </DialogProvider>,
+    );
+
+    await screen.findByText('Connected');
+
+    const secretInput = document.getElementById('backend-api-secret') as HTMLInputElement;
+    fireEvent.change(secretInput, { target: { value: 'wrong-secret' } });
+    expect(tracker.latest?.isDirty).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /Test Connection/i }));
+    await waitFor(() => {
+      expect(backend.verifyAuthDetails).toHaveBeenCalledTimes(1);
+    });
+    expect(useAppStore.getState().backendApiSecret).toBe('wrong-secret');
+
+    // Fail auth and revert store; secretInput must NOT be wiped.
+    resolveVerify({ ok: false, code: 'UNAUTHORIZED' });
+    await waitFor(() => {
+      expect(useAppStore.getState().backendApiSecret).toBeNull();
+    });
+
+    expect(secretInput).toHaveValue('wrong-secret');
+    expect(tracker.latest?.isDirty).toBe(true);
   });
 });

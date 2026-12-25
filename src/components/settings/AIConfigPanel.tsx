@@ -764,6 +764,7 @@ Repository information:
               <PasswordInput
                 {...fieldProps}
                 ref={validation.registerField('apiKey')}
+                autoComplete="new-password"
                 value={form.apiKey}
                 onChange={(e) => {
                   validation.clearError('apiKey');

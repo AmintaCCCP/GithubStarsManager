@@ -176,6 +176,7 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
                   <PasswordInput
                     {...fieldProps}
                     ref={validation.registerField('secret')}
+                    autoComplete="new-password"
                     leadingIcon={<Key className="size-4" aria-hidden="true" />}
                     value={secretInput}
                     onChange={(e) => {

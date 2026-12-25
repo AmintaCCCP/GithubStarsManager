@@ -11,6 +11,26 @@ import { testRpcDownload } from '../../../services/rpcDownloadService';
 type ConnectionResult = { success: boolean; error?: string };
 type RpcConnectionResult = ConnectionResult & { version?: string };
 
+function isProxyConfigEqual(a: ProxyConfig, b: ProxyConfig): boolean {
+  return (
+    Boolean(a.enabled) === Boolean(b.enabled) &&
+    (a.type || 'http') === (b.type || 'http') &&
+    (a.host ?? '') === (b.host ?? '') &&
+    (a.port ?? 0) === (b.port ?? 0) &&
+    (a.username || '') === (b.username || '') &&
+    (a.password || '') === (b.password || '')
+  );
+}
+
+function isRpcConfigEqual(a: RpcDownloadConfig, b: RpcDownloadConfig): boolean {
+  return (
+    Boolean(a.enabled) === Boolean(b.enabled) &&
+    (a.host ?? '') === (b.host ?? '') &&
+    (a.port ?? 0) === (b.port ?? 0) &&
+    (a.secret || '') === (b.secret || '')
+  );
+}
+
 export type NetworkFormField = 'proxyHost' | 'proxyPort' | 'rpcHost' | 'rpcPort';
 export type NetworkFieldErrors = Partial<Record<NetworkFormField, string>>;
 
@@ -88,18 +108,21 @@ export const useNetworkActions = (): NetworkActions => {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const loadRpcConfig = async () => {
       try {
         const base = await getRpcBaseUrl();
+        if (cancelled) return;
         const headers: Record<string, string> = {
           ...(backendApiSecret ? { Authorization: `Bearer ${backendApiSecret}` } : {}),
           ...getProfileHeader(),
         };
         const response = await fetch(`${base}/settings/rpc-download`, { headers });
-        if (!response.ok) return;
+        if (!response.ok || cancelled) return;
         const data = (await response.json()) as Partial<RpcDownloadConfig> & {
           hasSecret?: boolean;
         };
+        if (cancelled) return;
         if (data.hasSecret) setHasStoredSecret(true);
         if (data.enabled !== undefined || data.host || data.port) {
           const currentStoreConfig = useAppStore.getState().rpcDownloadConfig;
@@ -109,18 +132,21 @@ export const useNetworkActions = (): NetworkActions => {
             host: data.host || currentStoreConfig.host,
             port: data.port || currentStoreConfig.port,
           };
-          setRpcForm((current) =>
-            JSON.stringify(current) === JSON.stringify(currentStoreConfig)
-              ? hydratedConfig
-              : current,
-          );
-          setRpcDownloadConfig(hydratedConfig);
+          if (!isRpcConfigEqual(hydratedConfig, currentStoreConfig)) {
+            setRpcForm((current) =>
+              isRpcConfigEqual(current, currentStoreConfig) ? hydratedConfig : current,
+            );
+            setRpcDownloadConfig(hydratedConfig);
+          }
         }
       } catch {
         // Backend RPC state is optional and should never prevent settings use.
       }
     };
     void loadRpcConfig();
+    return () => {
+      cancelled = true;
+    };
   }, [backendApiSecret, getRpcBaseUrl, setRpcDownloadConfig]);
 
   const backendHeaders = useCallback(
@@ -370,8 +396,8 @@ export const useNetworkActions = (): NetworkActions => {
     hasStoredSecret,
     isFormValid,
     isRpcFormValid,
-    hasProxyChanges: JSON.stringify(form) !== JSON.stringify(proxyConfig),
-    hasRpcChanges: JSON.stringify(rpcForm) !== JSON.stringify(rpcDownloadConfig),
+    hasProxyChanges: !isProxyConfigEqual(form, proxyConfig),
+    hasRpcChanges: !isRpcConfigEqual(rpcForm, rpcDownloadConfig),
     setForm,
     setRpcForm,
     clearStoredSecret: () => setHasStoredSecret(false),

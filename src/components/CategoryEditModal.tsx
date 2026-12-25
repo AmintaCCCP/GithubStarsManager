@@ -2,7 +2,7 @@ import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { FormField } from './ui/form-field';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Save, X, Plus, ListPlus } from 'lucide-react';
 import { Modal } from './Modal';
 import { Category } from '../types';
@@ -138,16 +138,30 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
   });
   const [customIcon, setCustomIcon] = useState('');
   const [showCustomInput, setShowCustomInput] = useState(false);
+  const lastInitKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) {
+      lastInitKeyRef.current = null;
+      return;
+    }
+    const targetKey = isCreating
+      ? 'create'
+      : effectiveCategory
+        ? `edit:${effectiveCategory.id}`
+        : null;
+    if (!targetKey || lastInitKeyRef.current === targetKey) {
+      return;
+    }
+    lastInitKeyRef.current = targetKey;
     clearAllErrors();
     setCustomIcon('');
     setShowCustomInput(false);
-    if (category && !isCreating) {
+    if (effectiveCategory && !isCreating) {
       setFormData({
-        name: category.name,
-        icon: category.icon,
-        keywords: category.keywords.join(', '),
+        name: effectiveCategory.name,
+        icon: effectiveCategory.icon,
+        keywords: effectiveCategory.keywords?.join(', ') || '',
       });
     } else if (isCreating) {
       setFormData({
@@ -156,7 +170,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
         keywords: '',
       });
     }
-  }, [category, clearAllErrors, isCreating, isOpen]);
+  }, [clearAllErrors, effectiveCategory, isCreating, isOpen]);
 
   const handleSave = () => {
     const result = validateCategoryName(formData.name, t);

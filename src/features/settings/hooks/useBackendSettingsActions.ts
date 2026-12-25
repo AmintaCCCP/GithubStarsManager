@@ -1,6 +1,6 @@
 import { useT } from '../../../i18n/useT';
 import { useUserFacingError } from '../../../utils/userFacingError';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Category } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
@@ -80,6 +80,18 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     () => backend.configuredUrl?.replace(/\/api$/, '') || '',
   );
   const [secretInput, setSecretInput] = useState(state.backendApiSecret || '');
+  const prevStoredSecretRef = useRef(state.backendApiSecret || '');
+  const isVerifyingAuthRef = useRef(false);
+
+  useEffect(() => {
+    if (isVerifyingAuthRef.current) return;
+    const nextStoredSecret = state.backendApiSecret || '';
+    if (prevStoredSecretRef.current !== nextStoredSecret) {
+      const previousStored = prevStoredSecretRef.current;
+      prevStoredSecretRef.current = nextStoredSecret;
+      setSecretInput((current) => (current === previousStored ? nextStoredSecret : current));
+    }
+  }, [state.backendApiSecret]);
 
   const checkConnection = useCallback(
     async (syncToken: boolean, preferredUrl?: string, allowAutoDetect = false) => {
@@ -140,6 +152,8 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       return { ok: false, fieldErrors: { url: message } };
     }
 
+    let authVerified = false;
+    isVerifyingAuthRef.current = true;
     state.setBackendApiSecret(candidateSecret || null);
     try {
       const authResult: {
@@ -166,6 +180,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
         toast(message, 'error');
         return { ok: false, fieldErrors: { secret: message } };
       }
+      authVerified = true;
       // Health and auth both passed — remember the address (shared with the
       // login screen prefill).
       backend.rememberActiveUrl();
@@ -187,6 +202,9 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
           : t('useBackendSettingsActions.api-secret-invalid');
       toast(message, 'error');
       return { ok: false, fieldErrors: { secret: message } };
+    } finally {
+      isVerifyingAuthRef.current = false;
+      prevStoredSecretRef.current = authVerified ? candidateSecret : previousApiSecret || '';
     }
   }, [checkConnection, health, secretInput, state, status, t, toast, urlInput]);
 

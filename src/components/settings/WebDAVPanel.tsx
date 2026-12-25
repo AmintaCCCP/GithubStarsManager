@@ -98,11 +98,11 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
   const handleEdit = (config: WebDAVConfig, opener: HTMLElement) => {
     recordOpener(opener);
     setForm({
-      name: config.name,
-      url: config.url,
-      username: config.username,
-      password: config.password,
-      path: config.path,
+      name: config.name ?? '',
+      url: config.url ?? '',
+      username: config.username ?? '',
+      password: config.password ?? '',
+      path: config.path ?? '/',
       customUserAgent: config.customUserAgent ?? '',
     });
     validation.clearAllErrors();
@@ -118,11 +118,11 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
   const isFormDirty =
     showForm &&
     (editingConfig
-      ? form.name !== editingConfig.name ||
-        form.url !== editingConfig.url ||
-        form.username !== editingConfig.username ||
-        form.password !== editingConfig.password ||
-        form.path !== editingConfig.path ||
+      ? form.name !== (editingConfig.name ?? '') ||
+        form.url !== (editingConfig.url ?? '') ||
+        form.username !== (editingConfig.username ?? '') ||
+        form.password !== (editingConfig.password ?? '') ||
+        form.path !== (editingConfig.path ?? '/') ||
         form.customUserAgent !== (editingConfig.customUserAgent ?? '')
       : form.name !== '' ||
         form.url !== '' ||
@@ -295,6 +295,7 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
               <PasswordInput
                 {...fieldProps}
                 ref={validation.registerField('password')}
+                autoComplete="new-password"
                 value={form.password}
                 onChange={(e) => {
                   validation.clearError('password');
