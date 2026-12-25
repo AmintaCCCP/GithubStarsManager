@@ -7,12 +7,13 @@ import { useDialog } from '../../../hooks/useDialog';
 import {
   aiAnalysisJobController,
   useAIAnalysisJobs,
+  type RepositoryAnalysisApplyMode,
   type RepositoryAnalysisScope,
 } from '../../../hooks/aiAnalysisJobController';
 import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 import type { AIConfigStatus } from '../../../utils/configGuards';
 
-export type { RepositoryAnalysisScope };
+export type { RepositoryAnalysisApplyMode, RepositoryAnalysisScope };
 
 interface UseRepositoryAnalysisJobOptions {
   allCategories: Category[];
@@ -22,6 +23,7 @@ interface RunRepositoryAnalysisOptions {
   repositories: Repository[];
   scope: RepositoryAnalysisScope;
   syncOnComplete: boolean;
+  applyMode?: RepositoryAnalysisApplyMode;
 }
 
 export interface RepositoryAnalysisJob {
@@ -85,11 +87,12 @@ export const useRepositoryAnalysisJob = ({
   );
 
   const run = useCallback(
-    async ({ repositories, scope, syncOnComplete }: RunRepositoryAnalysisOptions) =>
+    async ({ repositories, scope, syncOnComplete, applyMode }: RunRepositoryAnalysisOptions) =>
       aiAnalysisJobController.runRepositoryJob({
         repositories,
         scope,
         syncOnComplete,
+        applyMode,
         allCategories,
         githubToken,
         aiConfigs,

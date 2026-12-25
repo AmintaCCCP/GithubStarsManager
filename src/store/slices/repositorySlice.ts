@@ -43,6 +43,8 @@ const mergeMatchedRepository = (existing: Repository, repo: Repository): Reposit
   id: existing.id,
   // 保留自定义编辑的内容
   custom_description: existing.custom_description,
+  custom_alias: existing.custom_alias,
+  custom_notes: existing.custom_notes,
   custom_tags: existing.custom_tags,
   custom_category: existing.custom_category,
   category_locked: existing.category_locked,
@@ -173,6 +175,15 @@ export const createRepositorySlice: AppStoreSlice<
     | 'exitSimilarView'
     | 'setSearchFilters'
     | 'setSearchResults'
+    | 'setSearchMatchReasons'
+    | 'setShowSearchMatchReasons'
+    | 'setAiBatchDrafts'
+    | 'setAiBatchReviewOpen'
+    | 'updateAiBatchDraft'
+    | 'toggleAllAiBatchDrafts'
+    | 'commitAiBatchReview'
+    | 'undoLastAiBatchReview'
+    | 'clearAiBatchUndoHistory'
   > & {
     starSyncProgress: StarSyncProgress | null;
     setStarSyncProgress: (progress: StarSyncProgress | null) => void;
@@ -913,4 +924,85 @@ export const createRepositorySlice: AppStoreSlice<
       return { searchFilters: newFilters };
     }),
   setSearchResults: (searchResults) => set({ searchResults }),
+  setSearchMatchReasons: (searchMatchReasons) => set({ searchMatchReasons }),
+  setShowSearchMatchReasons: (showSearchMatchReasons) => set({ showSearchMatchReasons }),
+
+  // Batch AI review & undo actions (runtime-only, max 3 undo batches)
+  setAiBatchDrafts: (aiBatchDrafts) => set({ aiBatchDrafts }),
+  setAiBatchReviewOpen: (aiBatchReviewOpen) => set({ aiBatchReviewOpen }),
+  updateAiBatchDraft: (repoId, updates) =>
+    set((state) => ({
+      aiBatchDrafts: state.aiBatchDrafts.map((item) =>
+        item.repoId === repoId
+          ? {
+              ...item,
+              ...updates,
+              categoryChanged:
+                updates.selectedCategory !== undefined
+                  ? !item.categoryLocked &&
+                    (updates.selectedCategory || '') !== (item.oldCategory || '')
+                  : item.categoryChanged,
+            }
+          : item,
+      ),
+    })),
+  toggleAllAiBatchDrafts: (repoIds, selected) =>
+    set((state) => {
+      const idSet = new Set(repoIds);
+      return {
+        aiBatchDrafts: state.aiBatchDrafts.map((item) =>
+          idSet.has(item.repoId) && !item.failed ? { ...item, selected } : item,
+        ),
+      };
+    }),
+  commitAiBatchReview: (patches, snapshot) =>
+    set((state) => {
+      if (patches.length === 0) {
+        return { aiBatchDrafts: [], aiBatchReviewOpen: false };
+      }
+      const patchMap = new Map(patches.map((entry) => [entry.id, entry.patch]));
+      const applyPatch = (list: Repository[]): Repository[] =>
+        list.map((repo) => {
+          const patch = patchMap.get(repo.id);
+          return patch ? { ...repo, ...patch } : repo;
+        });
+
+      const nextUndoHistory = [snapshot, ...state.aiBatchUndoHistory].slice(0, 3);
+      return {
+        repositories: applyPatch(state.repositories),
+        searchResults: applyPatch(state.searchResults),
+        aiBatchDrafts: [],
+        aiBatchReviewOpen: false,
+        aiBatchUndoHistory: nextUndoHistory,
+      };
+    }),
+  undoLastAiBatchReview: () => {
+    const current = get();
+    const latest = current.aiBatchUndoHistory[0];
+    if (!latest) return null;
+
+    const beforeMap = new Map(latest.entries.map((entry) => [entry.repoId, entry.before]));
+    const restoreList = (list: Repository[]): Repository[] =>
+      list.map((repo) => {
+        const before = beforeMap.get(repo.id);
+        if (!before) return repo;
+        return {
+          ...repo,
+          ai_summary: before.ai_summary,
+          ai_tags: before.ai_tags,
+          ai_platforms: before.ai_platforms,
+          custom_category: before.custom_category,
+          category_locked: before.category_locked,
+          analyzed_at: before.analyzed_at,
+        };
+      });
+
+    set((state) => ({
+      repositories: restoreList(state.repositories),
+      searchResults: restoreList(state.searchResults),
+      aiBatchUndoHistory: state.aiBatchUndoHistory.slice(1),
+    }));
+    return latest;
+  },
+  clearAiBatchUndoHistory: () => set({ aiBatchUndoHistory: [] }),
 });

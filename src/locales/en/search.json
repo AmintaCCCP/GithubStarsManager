@@ -7,5 +7,25 @@
     "no-hits-with-facets_other": "No matches with {{count}} active facet filters. Clear facet filters or try another keyword.",
     "no-hits-with-starred-and-facets_one": "No matches in starred repositories with {{count}} active facet filter. Clear facet filters or turn off Starred only.",
     "no-hits-with-starred-and-facets_other": "No matches in starred repositories with {{count}} active facet filters. Clear facet filters or turn off Starred only."
+  },
+  "explanation": {
+    "mode-vector": "Vector semantic search",
+    "mode-ai": "AI reranked search",
+    "mode-lexical": "Keyword fallback search",
+    "hide-reasons": "Hide match reasons",
+    "show-reasons": "Show match reasons",
+    "expand": "Expand",
+    "collapse": "Collapse"
+  },
+  "aiSearchReasons": {
+    "field-alias": "alias",
+    "field-name": "name",
+    "field-notes": "notes",
+    "field-summary": "summary",
+    "field-tags": "tags",
+    "matched-fields": "Matched {{fields}}",
+    "semantic-match": "Semantic relevance match",
+    "overview-with-languages": "Found {{count}} repositories for \"{{query}}\", mostly across {{languages}}.",
+    "overview-basic": "Found {{count}} repositories relevant to \"{{query}}\"."
   }
 }

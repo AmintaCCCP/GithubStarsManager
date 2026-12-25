@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Ellipsis,
   Info,
+  Scale,
   type LucideIcon,
 } from 'lucide-react';
 import { Repository } from '../types';
@@ -235,6 +236,10 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
     isUnstarring && unstarProgress
       ? Math.min(100, Math.round((unstarProgress.current / unstarProgress.total) * 100))
       : 0;
+  const isCompareEnabled = selectedCount >= 2 && selectedCount <= 5;
+  const compareTooltip = isCompareEnabled
+    ? t('repositories:bulkActionToolbar.compare-selected-tooltip')
+    : t('repositories:bulkActionToolbar.compare-limit-tooltip');
   const isUnstarDisabledByArchive =
     allSelectedArchived ??
     (repositories.length > 0 && repositories.every((repo) => isArchivedRepository(repo) === true));
@@ -395,6 +400,27 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                 )}
                 <span>{t('repositories:bulkActionToolbar.ai-summary')}</span>
               </Button>
+
+              {/* Primary Action 2.5: Compare Selected (2-5 repos only) */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="md"
+                      aria-label={t('repositories:bulkActionToolbar.compare-selected')}
+                      onClick={() => void executeAction('compare')}
+                      disabled={isBusy || !isCompareEnabled}
+                      className="h-control shrink-0 gap-1.5 rounded-md px-2.5 text-label text-secondary hover:text-foreground"
+                    >
+                      <Scale className="size-3.5" aria-hidden="true" />
+                      <span>{t('repositories:bulkActionToolbar.compare-selected')}</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">{compareTooltip}</TooltipContent>
+              </Tooltip>
 
               {/* Primary Action 3: Unstar (explicit confirmation popover) */}
               {isUnstarDisabledByArchive ? (

@@ -26,8 +26,11 @@ import {
   TriangleAlert,
   Ellipsis,
   EyeOff,
+  Bookmark,
+  StickyNote,
 } from 'lucide-react';
 import { Modal } from './Modal';
+import MarkdownRenderer from './MarkdownRenderer';
 import { Repository } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -43,6 +46,8 @@ interface RepositoryEditModalProps {
   repository: Repository | null;
   /** List-page Display switch state: keeps Auto previews aligned with RepositoryCard */
   showAISummary?: boolean;
+  /** Optional section to focus when opening the modal */
+  initialSection?: 'notes';
 }
 
 type FieldMode = 'auto' | 'custom' | 'hidden';
@@ -65,6 +70,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
   onOutsideDismiss,
   repository,
   showAISummary = true,
+  initialSection,
 }) => {
   const {
     updateRepository,
@@ -84,14 +90,19 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
   const { forceSyncToBackend } = useCategorySyncActions();
 
   const [formData, setFormData] = useState({
+    alias: '',
+    notes: '',
     description: '',
     tags: [] as string[],
     category: '',
     categoryLocked: false,
   });
   const [newTag, setNewTag] = useState('');
+  const notesTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const initialDataRef = useRef({
+    alias: '',
+    notes: '',
     description: '',
     tags: [] as string[],
     category: '',
@@ -258,6 +269,8 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     setResetFlags({ description: false, tags: false });
 
     const initialData = {
+      alias: repository.custom_alias ?? '',
+      notes: repository.custom_notes ?? '',
       description: effectiveDescription,
       tags: effectiveTags,
       category: currentCategory.trim().toLowerCase() === 'none' ? '' : currentCategory,
@@ -274,6 +287,15 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     getEffectiveDisplayContent,
     getCurrentCategory,
   ]);
+
+  useEffect(() => {
+    if (!isOpen || initialSection !== 'notes') return;
+    const frame = window.requestAnimationFrame(() => {
+      notesTextareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      notesTextareaRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isOpen, initialSection, repository?.id]);
 
   const handleSave = async () => {
     // Initialization maps the legacy "none" value to an empty category, and save validation rejects it.
@@ -383,6 +405,11 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       }
     }
 
+    // Alias & Personal Notes (independent of custom_description and ai_summary)
+    const trimmedAlias = formData.alias.trim();
+    updatedRepo.custom_alias = trimmedAlias ? trimmedAlias : undefined;
+    updatedRepo.custom_notes = formData.notes.trim() ? formData.notes : undefined;
+
     updatedRepo.last_edited = new Date().toISOString();
 
     updateRepository(updatedRepo);
@@ -392,6 +419,8 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
 
   const handleClose = () => {
     setFormData({
+      alias: '',
+      notes: '',
       description: '',
       tags: [],
       category: '',
@@ -473,6 +502,8 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
 
   const hasChanges = useMemo(() => {
     const formChanged =
+      formData.alias !== initialDataRef.current.alias ||
+      formData.notes !== initialDataRef.current.notes ||
       formData.description !== initialDataRef.current.description ||
       JSON.stringify(formData.tags) !== JSON.stringify(initialDataRef.current.tags) ||
       formData.category !== initialDataRef.current.category ||
@@ -540,7 +571,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       onClose={handleClose}
       hasUnsavedChanges={hasChanges || newTag.trim().length > 0}
       title={t('repositoryEditModal.edit-repository-info')}
-      maxWidth="max-w-[600px]"
+      maxWidth="max-w-[780px]"
       scrollable
       contentClassName="p-4"
       onOverlayPointerDown={onOutsideDismiss}
@@ -592,6 +623,115 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
             </div>
           )}
         </div>
+
+        {/* Alias Section */}
+        <section className={sectionClass} data-testid="edit-section-alias">
+          <div className={headerClass}>
+            <div className={headerLeftClass}>
+              <Bookmark className="size-3.5 shrink-0 text-accent-text" />
+              <span className="text-label font-medium text-foreground">
+                {t('repositoryEditModal.custom-alias')}
+              </span>
+            </div>
+            <div className={headerRightClass}>
+              {formData.alias.trim().length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFormData((prev) => ({ ...prev, alias: '' }));
+                  }}
+                  className={resetButtonClass}
+                >
+                  <X className="size-3" />
+                  <span>{t('repositoryEditModal.clear-alias')}</span>
+                </Button>
+              )}
+            </div>
+          </div>
+          <Input
+            aria-label={t('repositoryEditModal.custom-alias')}
+            type="text"
+            value={formData.alias}
+            onChange={(e) => setFormData((prev) => ({ ...prev, alias: e.target.value }))}
+            className={inputClass}
+            placeholder={t('repositoryEditModal.custom-alias-placeholder')}
+            maxLength={80}
+          />
+          <p className="text-label-sm text-tertiary">
+            {t('repositoryEditModal.custom-alias-hint')}
+          </p>
+        </section>
+
+        {/* Personal Markdown Notes Section */}
+        <section className={sectionClass} data-testid="edit-section-notes">
+          <div className={headerClass}>
+            <div className={headerLeftClass}>
+              <StickyNote className="size-3.5 shrink-0 text-accent-text" />
+              <span className="text-label font-medium text-foreground">
+                {t('repositoryEditModal.personal-notes')}
+              </span>
+            </div>
+            <div className={headerRightClass}>
+              {formData.notes.trim().length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFormData((prev) => ({ ...prev, notes: '' }));
+                  }}
+                  className={resetButtonClass}
+                >
+                  <X className="size-3" />
+                  <span>{t('repositoryEditModal.clear-notes')}</span>
+                </Button>
+              )}
+              <span className="text-label-sm font-normal text-tertiary tabular-nums">
+                {formData.notes.length > 0
+                  ? t('app:repositoryEditModal.char-count', { count: formData.notes.length })
+                  : t('repositoryEditModal.empty')}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-caption font-medium text-tertiary">
+                {t('repositoryEditModal.notes-editor-label')}
+              </span>
+              <Textarea
+                ref={notesTextareaRef}
+                aria-label={t('repositoryEditModal.personal-notes')}
+                value={formData.notes}
+                onChange={(e) => setFormData((prev) => ({ ...prev, notes: e.target.value }))}
+                className="min-h-[168px] max-h-[300px] resize-y overflow-y-auto scrollbar-auto font-mono text-label-sm leading-relaxed"
+                rows={7}
+                placeholder={t('repositoryEditModal.personal-notes-placeholder')}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-caption font-medium text-tertiary">
+                {t('repositoryEditModal.notes-preview-label')}
+              </span>
+              <div className="min-h-[168px] max-h-[300px] overflow-y-auto scrollbar-auto rounded-md border border-subtle bg-sunken/60 p-3">
+                {formData.notes.trim() ? (
+                  <MarkdownRenderer content={formData.notes} fontSize="small" breaks />
+                ) : (
+                  <p className="text-label-sm text-tertiary">
+                    {t('repositoryEditModal.notes-preview-empty')}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+          <p className="text-label-sm text-tertiary">
+            {t('repositoryEditModal.personal-notes-hint')}
+          </p>
+        </section>
 
         {/* Description Section */}
         <section className={sectionClass} data-testid="edit-section-description">

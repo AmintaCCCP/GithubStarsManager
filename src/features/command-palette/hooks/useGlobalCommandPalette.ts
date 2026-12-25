@@ -1,0 +1,493 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { useT } from '../../../i18n/useT';
+import { useAppStore } from '../../../store/useAppStore';
+import {
+  NAVIGATE_SETTINGS_TAB_EVENT,
+  PENDING_SETTINGS_TAB_KEY,
+} from '../../../hooks/useWebHashRouting';
+import type { SettingsTabId } from '../../../utils/webHashRoute';
+import { useDialog } from '../../../hooks/useDialog';
+import { requestLeaveSettingsIfDirty } from '../../../components/settings/SettingsDirtyContext';
+import { SEARCH_FILTERS_RESET_EVENT } from '../../../utils/repoSearch';
+import { cancelActiveAiSearch } from '../../repositories/hooks/useSearchActions';
+import { cloneSearchFilters } from '../../repositories/application/smartViews';
+import {
+  filterAndGroupCommands,
+  type CommandPaletteGroup,
+  type CommandPaletteItem,
+} from '../application/commandRegistry';
+
+export const OPEN_COMMAND_PALETTE_EVENT = 'gsm:open-command-palette';
+export const COMMAND_PALETTE_TRIGGER_SYNC_EVENT = 'gsm:command-palette-trigger-sync';
+export const COMMAND_PALETTE_TRIGGER_AI_EVENT = 'gsm:command-palette-trigger-ai';
+export const COMMAND_PALETTE_OPEN_ACCOUNT_SWITCHER_EVENT = 'gsm:command-palette-open-account';
+
+const OPEN_DIALOG_SELECTOR =
+  '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"]';
+
+function hasOtherBlockingDialog(): boolean {
+  if (typeof document === 'undefined') return false;
+  const dialogs = Array.from(document.querySelectorAll(OPEN_DIALOG_SELECTOR));
+  return dialogs.some((el) => el.getAttribute('data-command-palette') !== 'true');
+}
+
+const SETTINGS_TAB_ITEMS: ReadonlyArray<{
+  id: SettingsTabId;
+  labelKey: string;
+  keywords: string[];
+}> = [
+  {
+    id: 'general',
+    labelKey: 'commandPalette.settings-general',
+    keywords: ['general', 'language', 'backup', '通用', '语言', '备份'],
+  },
+  {
+    id: 'appearance',
+    labelKey: 'commandPalette.settings-appearance',
+    keywords: ['appearance', 'theme', 'dark', 'light', '外观', '主题'],
+  },
+  {
+    id: 'ai',
+    labelKey: 'commandPalette.settings-ai',
+    keywords: ['ai', 'llm', 'model', 'openai', '模型', '人工智能'],
+  },
+  {
+    id: 'aiSearch',
+    labelKey: 'commandPalette.settings-vector',
+    keywords: ['vector', 'embedding', 'semantic', '向量', '语义'],
+  },
+  {
+    id: 'syncData',
+    labelKey: 'commandPalette.settings-sync',
+    keywords: ['sync', 'webdav', 'github', '同步', '备份'],
+  },
+  {
+    id: 'network',
+    labelKey: 'commandPalette.settings-network',
+    keywords: ['network', 'proxy', '网络', '代理'],
+  },
+  {
+    id: 'plugins',
+    labelKey: 'commandPalette.settings-plugins',
+    keywords: ['plugins', 'extensions', '插件', '扩展'],
+  },
+];
+
+export interface UseGlobalCommandPaletteResult {
+  isOpen: boolean;
+  setIsOpen: (open: boolean) => void;
+  query: string;
+  setQuery: (query: string) => void;
+  groups: CommandPaletteGroup[];
+  flatItems: CommandPaletteItem[];
+  activeIndex: number;
+  setActiveIndex: (index: number) => void;
+  executeItem: (item: CommandPaletteItem) => void;
+}
+
+export function useGlobalCommandPalette(): UseGlobalCommandPaletteResult {
+  const {
+    repositories,
+    gists,
+    starredGists,
+    smartViews,
+    currentView,
+    themeMode,
+    setCurrentView,
+    setSettingsReturnView,
+    setSelectedCategory,
+    setSearchFilters,
+    setActiveSmartViewId,
+    setThemeMode,
+    setGistSearchFilters,
+  } = useAppStore(
+    useShallow((state) => ({
+      repositories: state.repositories,
+      gists: state.gists,
+      starredGists: state.starredGists,
+      smartViews: state.smartViews,
+      currentView: state.currentView,
+      themeMode: state.themeMode,
+      setCurrentView: state.setCurrentView,
+      setSettingsReturnView: state.setSettingsReturnView,
+      setSelectedCategory: state.setSelectedCategory,
+      setSearchFilters: state.setSearchFilters,
+      setActiveSmartViewId: state.setActiveSmartViewId,
+      setThemeMode: state.setThemeMode,
+      setGistSearchFilters: state.setGistSearchFilters,
+    })),
+  );
+
+  const t = useT('app');
+  const { confirm } = useDialog();
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  // Global Ctrl/Cmd+K listener + custom open event
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      const normalizedKey = event.key.toLowerCase();
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        normalizedKey === 'k'
+      ) {
+        if (!isOpen && hasOtherBlockingDialog()) return;
+        event.preventDefault();
+        setIsOpen((prev) => !prev);
+      }
+    };
+
+    const handleOpenEvent = () => {
+      if (hasOtherBlockingDialog()) return;
+      setIsOpen(true);
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpenEvent);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpenEvent);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setQuery('');
+      setActiveIndex(0);
+    }
+  }, [isOpen]);
+
+  const allItems = useMemo<CommandPaletteItem[]>(() => {
+    if (!isOpen) return [];
+    const items: CommandPaletteItem[] = [];
+
+    // 1. Common actions
+    items.push(
+      {
+        id: 'action:sync-stars',
+        group: 'actions',
+        title: t('commandPalette.action-sync-stars'),
+        subtitle: t('commandPalette.action-sync-stars-desc'),
+        icon: 'sync',
+        keywords: ['sync', 'stars', 'github', 'refresh', '同步', '星标'],
+      },
+      {
+        id: 'action:ai-analyze',
+        group: 'actions',
+        title: t('commandPalette.action-ai-analyze'),
+        subtitle: t('commandPalette.action-ai-analyze-desc'),
+        icon: 'sparkles',
+        keywords: ['ai', 'analyze', 'classify', '分析', '分类'],
+      },
+      {
+        id: 'action:theme-light',
+        group: 'actions',
+        title: t('commandPalette.action-theme-light'),
+        badge: themeMode === 'light' ? t('commandPalette.current') : undefined,
+        icon: 'sun',
+        keywords: ['theme', 'light', 'day', '主题', '浅色'],
+      },
+      {
+        id: 'action:theme-dark',
+        group: 'actions',
+        title: t('commandPalette.action-theme-dark'),
+        badge: themeMode === 'dark' ? t('commandPalette.current') : undefined,
+        icon: 'moon',
+        keywords: ['theme', 'dark', 'night', '主题', '深色'],
+      },
+      {
+        id: 'action:theme-system',
+        group: 'actions',
+        title: t('commandPalette.action-theme-system'),
+        badge: themeMode === 'system' ? t('commandPalette.current') : undefined,
+        icon: 'monitor',
+        keywords: ['theme', 'system', 'auto', '主题', '系统'],
+      },
+      {
+        id: 'action:switch-account',
+        group: 'actions',
+        title: t('commandPalette.action-switch-account'),
+        subtitle: t('commandPalette.action-switch-account-desc'),
+        icon: 'users',
+        keywords: ['account', 'profile', 'switch', '账号', '切换'],
+      },
+    );
+
+    // 2. Smart views
+    for (const view of smartViews) {
+      items.push({
+        id: `smart-view:${view.id}`,
+        group: 'smart-views',
+        title: view.name,
+        subtitle: view.filters.query || undefined,
+        icon: view.icon || 'sparkles',
+        keywords: [
+          view.name,
+          view.filters.query || '',
+          ...(view.filters.languages || []),
+          ...(view.filters.tags || []),
+        ],
+      });
+    }
+
+    // 3. Primary views & settings sub-tabs
+    const navViews: ReadonlyArray<{
+      id: typeof currentView;
+      labelKey: string;
+      icon: string;
+      keywords: string[];
+    }> = [
+      {
+        id: 'repositories',
+        labelKey: 'commandPalette.nav-repositories',
+        icon: 'folder',
+        keywords: ['repositories', 'stars', 'repos', '仓库', '星标'],
+      },
+      {
+        id: 'gists',
+        labelKey: 'commandPalette.nav-gists',
+        icon: 'code',
+        keywords: ['gists', 'snippets', '代码片段'],
+      },
+      {
+        id: 'releases',
+        labelKey: 'commandPalette.nav-releases',
+        icon: 'tag',
+        keywords: ['releases', 'changelog', '发布', '版本'],
+      },
+      {
+        id: 'forks',
+        labelKey: 'commandPalette.nav-forks',
+        icon: 'git-fork',
+        keywords: ['forks', '复刻'],
+      },
+      {
+        id: 'subscription',
+        labelKey: 'commandPalette.nav-discovery',
+        icon: 'compass',
+        keywords: ['discovery', 'trending', '发现', '趋势'],
+      },
+      {
+        id: 'settings',
+        labelKey: 'commandPalette.nav-settings',
+        icon: 'settings',
+        keywords: ['settings', 'preferences', '设置', '偏好'],
+      },
+    ];
+
+    for (const nav of navViews) {
+      items.push({
+        id: `nav:${nav.id}`,
+        group: 'navigation',
+        title: t(nav.labelKey),
+        badge: currentView === nav.id ? t('commandPalette.current') : undefined,
+        icon: nav.icon,
+        keywords: nav.keywords,
+      });
+    }
+
+    for (const tab of SETTINGS_TAB_ITEMS) {
+      items.push({
+        id: `settings-tab:${tab.id}`,
+        group: 'navigation',
+        title: t(tab.labelKey),
+        subtitle: t('commandPalette.nav-settings'),
+        icon: 'sliders',
+        keywords: tab.keywords,
+      });
+    }
+
+    // 4. Repositories (fuzzy search across name, alias, description, summary, notes)
+    for (const repo of repositories) {
+      items.push({
+        id: `repo:${repo.id}`,
+        group: 'repositories',
+        title: repo.full_name,
+        subtitle: repo.ai_summary || repo.description || undefined,
+        badge: repo.custom_alias?.trim() || repo.language || undefined,
+        icon: 'repo',
+        keywords: [
+          repo.name,
+          repo.full_name,
+          repo.custom_alias || '',
+          repo.language || '',
+          ...(repo.topics || []),
+          ...(repo.ai_tags || []),
+          ...(repo.custom_tags || []),
+          (repo.custom_notes || '').slice(0, 160),
+        ],
+      });
+    }
+
+    // 5. Gists
+    const allGists = [...gists, ...starredGists];
+    const seenGistIds = new Set<string>();
+    for (const gist of allGists) {
+      if (seenGistIds.has(gist.id)) continue;
+      seenGistIds.add(gist.id);
+      const firstFile = Object.keys(gist.files || {})[0] || gist.id;
+      items.push({
+        id: `gist:${gist.id}`,
+        group: 'gists',
+        title: gist.description?.trim() || firstFile,
+        subtitle: firstFile,
+        icon: 'code',
+        keywords: [
+          firstFile,
+          gist.description || '',
+          ...Object.values(gist.files || {}).map((f) => f.language || ''),
+        ],
+      });
+    }
+
+    return items;
+  }, [currentView, gists, isOpen, repositories, smartViews, starredGists, t, themeMode]);
+
+  const groups = useMemo(() => filterAndGroupCommands(allItems, query), [allItems, query]);
+  const flatItems = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
+
+  const navigateToView = useCallback(
+    (targetView: typeof currentView) => {
+      if (currentView === 'settings' && targetView !== 'settings') {
+        void requestLeaveSettingsIfDirty({ dialog: { confirm }, t }).then((allowed) => {
+          if (allowed) {
+            setCurrentView(targetView);
+          }
+        });
+        return;
+      }
+      if (targetView === 'settings' && currentView !== 'settings') {
+        setSettingsReturnView(currentView);
+      }
+      setCurrentView(targetView);
+    },
+    [confirm, currentView, setCurrentView, setSettingsReturnView, t],
+  );
+
+  const executeItem = useCallback(
+    (item: CommandPaletteItem) => {
+      setIsOpen(false);
+
+      if (item.id === 'action:sync-stars') {
+        navigateToView('repositories');
+        window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_TRIGGER_SYNC_EVENT));
+        return;
+      }
+      if (item.id === 'action:ai-analyze') {
+        navigateToView('repositories');
+        window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_TRIGGER_AI_EVENT));
+        return;
+      }
+      if (item.id === 'action:theme-light') {
+        setThemeMode('light');
+        return;
+      }
+      if (item.id === 'action:theme-dark') {
+        setThemeMode('dark');
+        return;
+      }
+      if (item.id === 'action:theme-system') {
+        setThemeMode('system');
+        return;
+      }
+      if (item.id === 'action:switch-account') {
+        window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_OPEN_ACCOUNT_SWITCHER_EVENT));
+        return;
+      }
+
+      if (item.id.startsWith('smart-view:')) {
+        const viewId = item.id.slice('smart-view:'.length);
+        const target = smartViews.find((v) => v.id === viewId);
+        if (target) {
+          cancelActiveAiSearch();
+          navigateToView('repositories');
+          setSelectedCategory(target.categoryId || 'all');
+          setSearchFilters(cloneSearchFilters(target.filters));
+          setActiveSmartViewId(target.id);
+        }
+        return;
+      }
+
+      if (item.id.startsWith('nav:')) {
+        const targetView = item.id.slice('nav:'.length) as typeof currentView;
+        navigateToView(targetView);
+        return;
+      }
+
+      if (item.id.startsWith('settings-tab:')) {
+        const tabId = item.id.slice('settings-tab:'.length) as SettingsTabId;
+        try {
+          sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, tabId);
+        } catch {
+          // Ignore storage restrictions
+        }
+        if (currentView !== 'settings') {
+          setSettingsReturnView(currentView);
+          setCurrentView('settings');
+        }
+        window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: tabId }));
+        return;
+      }
+
+      if (item.id.startsWith('repo:')) {
+        const repoId = Number(item.id.slice('repo:'.length));
+        const repo = repositories.find((r) => r.id === repoId);
+        if (repo) {
+          cancelActiveAiSearch();
+          navigateToView('repositories');
+          setSelectedCategory('all');
+          setActiveSmartViewId(null);
+          window.dispatchEvent(new CustomEvent(SEARCH_FILTERS_RESET_EVENT));
+          setSearchFilters({ query: repo.full_name });
+        }
+        return;
+      }
+
+      if (item.id.startsWith('gist:')) {
+        const gistId = item.id.slice('gist:'.length);
+        const gist = [...gists, ...starredGists].find((g) => g.id === gistId);
+        if (gist) {
+          const firstFile = Object.keys(gist.files || {})[0] || '';
+          navigateToView('gists');
+          setGistSearchFilters({ query: gist.description?.trim() || firstFile });
+        }
+      }
+    },
+    [
+      currentView,
+      gists,
+      navigateToView,
+      repositories,
+      setActiveSmartViewId,
+      setCurrentView,
+      setGistSearchFilters,
+      setSearchFilters,
+      setSelectedCategory,
+      setSettingsReturnView,
+      setThemeMode,
+      smartViews,
+      starredGists,
+    ],
+  );
+
+  return {
+    isOpen,
+    setIsOpen,
+    query,
+    setQuery,
+    groups,
+    flatItems,
+    activeIndex,
+    setActiveIndex,
+    executeItem,
+  };
+}

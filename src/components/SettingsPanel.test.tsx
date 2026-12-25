@@ -327,7 +327,7 @@ describe('SettingsPanel search and mobile section picker', () => {
     expect(pickerTrigger.textContent).toContain('常用设置');
   });
 
-  it('supports Ctrl+K, /, and scoped Escape search shortcuts on desktop', () => {
+  it('supports / and scoped Escape search shortcuts on desktop (leaving Ctrl+K for command palette)', () => {
     render(<SettingsPanel isOpen />);
 
     const desktopSearch = screen.getByRole('combobox', {
@@ -335,6 +335,9 @@ describe('SettingsPanel search and mobile section picker', () => {
     }) as HTMLInputElement;
 
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(document.activeElement).not.toBe(desktopSearch);
+
+    fireEvent.keyDown(document, { key: '/' });
     expect(document.activeElement).toBe(desktopSearch);
 
     fireEvent.change(desktopSearch, { target: { value: 'backup' } });

@@ -90,6 +90,7 @@ export type PersistedAppState = Partial<
       | 'categoryOrder'
       | 'collapsedSidebarCategoryCount'
       | 'categoryMatchMode'
+      | 'smartViews'
       | 'assetFilters'
       | 'trendingSnapshots'
       | 'repositoryCardFields'

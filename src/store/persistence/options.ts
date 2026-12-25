@@ -105,6 +105,7 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
     collapsedSidebarCategoryCount: state.collapsedSidebarCategoryCount,
     categoryMatchMode: state.categoryMatchMode,
     defaultCategoryOverrides: state.defaultCategoryOverrides,
+    smartViews: state.smartViews,
 
     // 持久化资源过滤器
     assetFilters: state.assetFilters,

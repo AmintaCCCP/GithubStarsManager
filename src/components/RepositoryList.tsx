@@ -72,6 +72,14 @@ const LazyBatchStarImportDialog = React.lazy(() =>
   import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog })),
 );
 
+const LazyRepositoryCompareSheet = React.lazy(() =>
+  import('./RepositoryCompareSheet').then((module) => ({ default: module.RepositoryCompareSheet })),
+);
+
+const LazyAiBatchReviewSheet = React.lazy(() =>
+  import('./AiBatchReviewSheet').then((module) => ({ default: module.AiBatchReviewSheet })),
+);
+
 export interface MobileRepositoryAnalysisActions {
   totalCount: number;
   unanalyzedCount: number;
@@ -81,7 +89,11 @@ export interface MobileRepositoryAnalysisActions {
   isPaused?: boolean;
   progress: { current: number; total: number };
   aiConfigStatus?: ReturnType<typeof useAIConfigStatus>;
-  onAnalyze: (onlyUnanalyzed: boolean, onlyFailed?: boolean) => void;
+  onAnalyze: (
+    onlyUnanalyzed: boolean,
+    onlyFailed?: boolean,
+    applyMode?: 'direct' | 'review',
+  ) => void;
 }
 
 const GRID_MIN_CARD_WIDTH_REM = 18;
@@ -147,6 +159,9 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     isSyncingStars,
     syncMode,
     setSyncMode,
+    searchMatchReasons,
+    showSearchMatchReasons,
+    aiBatchReviewOpen,
   } = useAppStore(
     useShallow((state) => ({
       storeRepositories: state.repositories,
@@ -164,6 +179,9 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       isSyncingStars: state.isSyncingStars,
       syncMode: state.syncMode,
       setSyncMode: state.setSyncMode,
+      searchMatchReasons: state.searchMatchReasons,
+      showSearchMatchReasons: state.showSearchMatchReasons,
+      aiBatchReviewOpen: state.aiBatchReviewOpen,
     })),
   );
   const fallbackAIConfigStatus = useAIConfigStatus();
@@ -199,6 +217,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const [showBulkToolbar, setShowBulkToolbar] = useState(false);
   const [showCategorizeModal, setShowCategorizeModal] = useState(false);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
+  const [compareRepositories, setCompareRepositories] = useState<Repository[] | null>(null);
   const [isExitingSelection, setIsExitingSelection] = useState(false);
   const [prunedSelectionCount, setPrunedSelectionCount] = useState(0);
   const [bulkExecutionSnapshot, setBulkExecutionSnapshot] = useState<Repository[] | null>(null);
@@ -570,6 +589,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const handleAIAnalyze = (
     analyzeUnanalyzedOnly: boolean = false,
     analyzeFailedOnly: boolean = false,
+    applyMode: 'direct' | 'review' = 'direct',
   ) => {
     const scope = analyzeFailedOnly ? 'failed' : analyzeUnanalyzedOnly ? 'unanalyzed' : 'all';
     const targetRepositories = analyzeFailedOnly
@@ -582,6 +602,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       repositories: targetRepositories,
       scope,
       syncOnComplete: false,
+      applyMode,
     });
   };
 
@@ -589,8 +610,12 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   handleAIAnalyzeRef.current = handleAIAnalyze;
 
   const triggerMobileAIAnalyze = useCallback(
-    (onlyUnanalyzed: boolean, onlyFailed: boolean = false) => {
-      void handleAIAnalyzeRef.current(onlyUnanalyzed, onlyFailed);
+    (
+      onlyUnanalyzed: boolean,
+      onlyFailed: boolean = false,
+      applyMode: 'direct' | 'review' = 'direct',
+    ) => {
+      void handleAIAnalyzeRef.current(onlyUnanalyzed, onlyFailed, applyMode);
     },
     [],
   );
@@ -713,6 +738,8 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       if (
         showCategorizeModal ||
         showRestoreModal ||
+        compareRepositories ||
+        aiBatchReviewOpen ||
         activeChatRepository ||
         globalHistoryOpen ||
         batchStarOpen
@@ -739,6 +766,8 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     isViewActive,
     showCategorizeModal,
     showRestoreModal,
+    compareRepositories,
+    aiBatchReviewOpen,
     activeChatRepository,
     globalHistoryOpen,
     batchStarOpen,
@@ -791,6 +820,12 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     if (action === 'restore') {
       if (selectedRepositories.length > 0) {
         setShowRestoreModal(true);
+      }
+      return;
+    }
+    if (action === 'compare') {
+      if (selectedRepositories.length >= 2 && selectedRepositories.length <= 5) {
+        setCompareRepositories([...selectedRepositories]);
       }
       return;
     }
@@ -963,6 +998,44 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         }
       >
         <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
+      </React.Suspense>
+    </ErrorBoundary>
+  ) : null;
+
+  const compareSheet = compareRepositories ? (
+    <ErrorBoundary>
+      <React.Suspense
+        fallback={
+          <LazyOverlayFallback
+            variant="sheet"
+            contentVariant="list"
+            title={t('repositoryCompare.title')}
+            onClose={() => setCompareRepositories(null)}
+          />
+        }
+      >
+        <LazyRepositoryCompareSheet
+          isOpen
+          repositories={compareRepositories}
+          onClose={() => setCompareRepositories(null)}
+        />
+      </React.Suspense>
+    </ErrorBoundary>
+  ) : null;
+
+  const aiBatchReviewSheet = aiBatchReviewOpen ? (
+    <ErrorBoundary>
+      <React.Suspense
+        fallback={
+          <LazyOverlayFallback
+            variant="sheet"
+            contentVariant="list"
+            title={t('aiBatchReview.title')}
+            onClose={() => useAppStore.getState().setAiBatchReviewOpen(false)}
+          />
+        }
+      >
+        <LazyAiBatchReviewSheet allCategories={allCategories} />
       </React.Suspense>
     </ErrorBoundary>
   ) : null;
@@ -1243,6 +1316,8 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         {batchStarDialog}
         {chatPortal}
         {globalHistorySheet}
+        {compareSheet}
+        {aiBatchReviewSheet}
         {isBulkActionRunning ? bulkActionOverlays : null}
       </>
     );
@@ -1317,6 +1392,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                     repository={repo}
                     showAISummary={effectiveShowAISummary}
                     searchQuery={searchFilters.query}
+                    matchReason={showSearchMatchReasons ? searchMatchReasons?.[repo.id] : undefined}
                     isSelected={selectedRepoIds.has(repo.id)}
                     onSelect={handleSelectRepo}
                     selectionMode={showBulkToolbar}
@@ -1349,6 +1425,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                     repository={repo}
                     showAISummary={effectiveShowAISummary}
                     searchQuery={searchFilters.query}
+                    matchReason={showSearchMatchReasons ? searchMatchReasons?.[repo.id] : undefined}
                     isSelected={selectedRepoIds.has(repo.id)}
                     onSelect={handleSelectRepo}
                     selectionMode={showBulkToolbar}
@@ -1369,6 +1446,8 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       {batchStarDialog}
       {chatPortal}
       {globalHistorySheet}
+      {compareSheet}
+      {aiBatchReviewSheet}
     </div>
   );
 };

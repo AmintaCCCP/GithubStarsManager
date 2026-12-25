@@ -17,6 +17,11 @@ export const createCategorySlice: AppStoreSlice<
     | 'showDefaultCategory'
     | 'setCategoryOrder'
     | 'setCategoryMatchMode'
+    | 'addSmartView'
+    | 'updateSmartView'
+    | 'deleteSmartView'
+    | 'reorderSmartViews'
+    | 'setActiveSmartViewId'
     | 'addAssetFilter'
     | 'updateAssetFilter'
     | 'deleteAssetFilter'
@@ -294,6 +299,37 @@ export const createCategorySlice: AppStoreSlice<
     })),
   setCategoryOrder: (order) => set({ categoryOrder: order }),
   setCategoryMatchMode: (mode) => set({ categoryMatchMode: mode }),
+
+  // Smart View actions (immutable updates for core shard dirty detection)
+  addSmartView: (view) =>
+    set((state) => ({
+      smartViews: [...state.smartViews, view],
+      activeSmartViewId: view.id,
+    })),
+  updateSmartView: (id, updates) =>
+    set((state) => ({
+      smartViews: state.smartViews.map((view) =>
+        view.id === id ? { ...view, ...updates, updatedAt: new Date().toISOString() } : view,
+      ),
+    })),
+  deleteSmartView: (id) =>
+    set((state) => ({
+      smartViews: state.smartViews.filter((view) => view.id !== id),
+      activeSmartViewId: state.activeSmartViewId === id ? null : state.activeSmartViewId,
+    })),
+  reorderSmartViews: (orderedIds) =>
+    set((state) => {
+      const byId = new Map(state.smartViews.map((view) => [view.id, view]));
+      const reordered = orderedIds
+        .map((id) => byId.get(id))
+        .filter((v): v is NonNullable<typeof v> => Boolean(v));
+      const seen = new Set(reordered.map((v) => v.id));
+      for (const view of state.smartViews) {
+        if (!seen.has(view.id)) reordered.push(view);
+      }
+      return { smartViews: reordered };
+    }),
+  setActiveSmartViewId: (activeSmartViewId) => set({ activeSmartViewId }),
 
   // Asset Filter actions
   addAssetFilter: (filter) =>

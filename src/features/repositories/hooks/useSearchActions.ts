@@ -4,6 +4,10 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Category, Repository } from '../../../types';
 import { useAppStore, getAllCategories } from '../../../store/useAppStore';
 import { AIService, isAbortError } from '../../../services/aiService';
+import {
+  buildDeterministicMatchReasonsMap,
+  buildDeterministicSearchOverview,
+} from '../../../utils/searchMatchReasons';
 import { GITHUB_TOKEN_INVALID_ERROR } from '../../../services/githubApi';
 import { githubStatusStore } from '../../../hooks/githubStatusStore';
 import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
@@ -232,17 +236,23 @@ export const applyListsToRepositories = (
 
 // ===== Hook =====
 
-export type SearchOutcomeStatus = 'vector' | 'fallback' | 'error';
+export type SearchOutcomeStatus = 'vector' | 'ai' | 'fallback' | 'error';
 
 export interface SearchOutcome {
   status: SearchOutcomeStatus;
   reason: string | null;
 }
 
+export interface SearchExplanationBanner {
+  overview: string;
+  mode: 'vector' | 'ai' | 'lexical';
+}
+
 export interface SearchActions {
   isSearching: boolean;
   searchPhase: string | null;
   searchOutcome: SearchOutcome | null;
+  searchExplanation: SearchExplanationBanner | null;
   clearSearchOutcome: () => void;
   // 渲染相关 ref：View 的过滤 effect 仍要读写，故以 RefObject 暴露。
   // 实体挂 hook、以 RefObject 暴露给 View 原样读写——写点在 aiSearch（本 hook），
@@ -317,12 +327,15 @@ export const useSearchActions = (): SearchActions => {
   const [isSearching, setIsSearching] = useState(false);
   const [searchPhase, setSearchPhase] = useState<string | null>(null);
   const [searchOutcome, setSearchOutcome] = useState<SearchOutcome | null>(null);
+  const [searchExplanation, setSearchExplanation] = useState<SearchExplanationBanner | null>(null);
   const vectorScoreMapRef = useRef<{ query: string; scores: Map<string, number> } | null>(null);
   const skipNextTextSearchRef = useRef(false);
   const t = useT('repositories');
 
   const clearSearchOutcome = useCallback(() => {
     setSearchOutcome(null);
+    setSearchExplanation(null);
+    useAppStore.getState?.()?.setSearchMatchReasons?.({});
   }, []);
 
   const getVectorFallbackReason = useCallback(
@@ -351,6 +364,11 @@ export const useSearchActions = (): SearchActions => {
 
       let filtered = repositories;
       let aiOrdered = false;
+      let explanation: {
+        overview: string;
+        reasons: Record<number, string>;
+        mode: 'ai' | 'lexical';
+      } | null = null;
       if (activeConfig) {
         try {
           // 无向量降级链：查询扩展+意图复述 → 词法候选召回 → LLM 精选排序
@@ -374,6 +392,13 @@ export const useSearchActions = (): SearchActions => {
                 );
               }
             },
+            onExplanation: (exp) => {
+              explanation = {
+                overview: exp.overview ?? '',
+                reasons: exp.matchReasons,
+                mode: 'ai',
+              };
+            },
           });
           console.log('✅ AI selection search completed, results:', aiResults.length);
           filtered = aiResults;
@@ -386,11 +411,21 @@ export const useSearchActions = (): SearchActions => {
           console.warn('❌ AI search failed, falling back to basic search:', error);
           toast(t('useSearchActions.ai-request-failed-fell-back-to-local-lexical-sea'), 'warning');
           filtered = performBasicTextSearch(repositories, query);
+          explanation = {
+            overview: buildDeterministicSearchOverview(query, filtered, language),
+            reasons: buildDeterministicMatchReasonsMap(filtered, query, language),
+            mode: 'lexical',
+          };
         }
       } else {
         console.log('⚠️ No AI config found, using basic text search');
         // Basic text search if no AI config
         filtered = performBasicTextSearch(repositories, query);
+        explanation = {
+          overview: buildDeterministicSearchOverview(query, filtered, language),
+          reasons: buildDeterministicMatchReasonsMap(filtered, query, language),
+          mode: 'lexical',
+        };
       }
 
       if (options?.signal?.aborted) {
@@ -415,6 +450,16 @@ export const useSearchActions = (): SearchActions => {
         skipNextTextSearchRef.current = true;
       }
       setSearchResults(finalFiltered);
+
+      if (explanation) {
+        useAppStore.getState?.()?.setSearchMatchReasons?.(explanation.reasons);
+        setSearchExplanation(
+          explanation.overview ? { overview: explanation.overview, mode: explanation.mode } : null,
+        );
+      } else {
+        useAppStore.getState?.()?.setSearchMatchReasons?.({});
+        setSearchExplanation(null);
+      }
 
       // Update search filters to keep query synchronized
       setSearchFilters({ query });
@@ -448,6 +493,7 @@ export const useSearchActions = (): SearchActions => {
       setIsSearching(true);
       setSearchPhase(null);
       setSearchOutcome(null);
+      useAppStore.getState?.()?.setSearchMatchReasons?.({});
       vectorScoreMapRef.current = null;
 
       try {
@@ -509,7 +555,10 @@ export const useSearchActions = (): SearchActions => {
                 signal: controller.signal,
               });
               if (!controller.signal.aborted && aiSearchAbortRef.current === controller) {
-                setSearchOutcome({ status: 'fallback', reason: fallbackReason });
+                setSearchOutcome({
+                  status: 'fallback',
+                  reason: fallbackReason,
+                });
               }
               return ranAiKeyword;
             }
@@ -527,13 +576,20 @@ export const useSearchActions = (): SearchActions => {
             skipNextTextSearchRef.current = true;
             setSearchResults(finalFiltered);
             setSearchFilters({ query });
+            useAppStore.getState?.()?.setSearchMatchReasons?.(result.matchReasons ?? {});
+            setSearchExplanation(
+              result.overview ? { overview: result.overview, mode: 'vector' } : null,
+            );
             if (result.degradation?.degraded) {
               setSearchOutcome({
                 status: 'fallback',
                 reason: getVectorFallbackReason(result.degradation.reason),
               });
             } else {
-              setSearchOutcome({ status: 'vector', reason: null });
+              setSearchOutcome({
+                status: 'vector',
+                reason: null,
+              });
             }
             return true;
           } catch (vectorError) {
@@ -554,7 +610,10 @@ export const useSearchActions = (): SearchActions => {
           !controller.signal.aborted &&
           aiSearchAbortRef.current === controller
         ) {
-          setSearchOutcome({ status: 'fallback', reason: vectorFallbackReason });
+          setSearchOutcome({
+            status: 'fallback',
+            reason: vectorFallbackReason,
+          });
         }
         return ranAiKeyword;
       } catch (error) {
@@ -876,6 +935,7 @@ export const useSearchActions = (): SearchActions => {
       isSearching,
       searchPhase,
       searchOutcome,
+      searchExplanation,
       clearSearchOutcome,
       vectorScoreMapRef,
       skipNextTextSearchRef,
@@ -888,6 +948,7 @@ export const useSearchActions = (): SearchActions => {
       isSearching,
       searchPhase,
       searchOutcome,
+      searchExplanation,
       clearSearchOutcome,
       aiSearch,
       keywordSearch,

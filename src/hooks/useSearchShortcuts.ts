@@ -96,17 +96,8 @@ export const useSearchShortcuts = ({
 
       if (dialogOpen) return;
 
-      // Ctrl/Cmd + K: 聚焦搜索框
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        !event.shiftKey &&
-        !event.altKey &&
-        normalizedKey === 'k'
-      ) {
-        event.preventDefault();
-        onFocusSearch();
-        return;
-      }
+      // Ctrl/Cmd + K 已统一收口至全局命令面板（GlobalCommandPalette），
+      // 当前视图本地搜索框聚焦继续由 '/' 快捷键负责。
 
       // Ctrl/Cmd + Shift + F: 切换过滤器
       if (

@@ -28,6 +28,14 @@ import {
   Ellipsis,
   LayoutGrid,
   List,
+  Sparkles,
+  BookmarkPlus,
+  Undo2,
+  ClipboardCheck,
+  Eye,
+  EyeOff,
+  ChevronUp,
+  Save,
 } from 'lucide-react';
 import type { MobileRepositoryAnalysisActions } from './RepositoryList';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -42,6 +50,17 @@ import {
   cancelActiveAiSearch,
   cancelActiveStarSync,
 } from '../features/repositories/hooks/useSearchActions';
+import { useAiBatchReview } from '../features/repositories/hooks/useAiBatchReview';
+import {
+  createSmartViewRecord,
+  isSmartViewModified,
+  SMART_VIEW_ICONS,
+} from '../features/repositories/application/smartViews';
+import {
+  COMMAND_PALETTE_TRIGGER_AI_EVENT,
+  COMMAND_PALETTE_TRIGGER_SYNC_EVENT,
+} from '../features/command-palette/hooks/useGlobalCommandPalette';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { useDialog } from '../hooks/useDialog';
@@ -301,8 +320,35 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
   );
   const { confirm } = useDialog();
   const { syncStars } = useSearchActions();
+  const {
+    drafts: aiBatchDrafts,
+    hasUndoAvailable: canUndoAiBatch,
+    setOpen: setAiBatchReviewOpen,
+    undoLatestBatch: undoLastAiBatchCommit,
+  } = useAiBatchReview();
+  const openAiBatchReview = () => setAiBatchReviewOpen(true);
   const fallbackAIConfigStatus = useAIConfigStatus();
   const aiConfigStatus = analysisActions?.aiConfigStatus ?? fallbackAIConfigStatus;
+
+  const syncStarsRef = useRef(syncStars);
+  syncStarsRef.current = syncStars;
+  const analysisActionsRef = useRef(analysisActions);
+  analysisActionsRef.current = analysisActions;
+
+  useEffect(() => {
+    const handleTriggerSync = () => {
+      void syncStarsRef.current();
+    };
+    const handleTriggerAi = () => {
+      analysisActionsRef.current?.onAnalyze(true);
+    };
+    window.addEventListener(COMMAND_PALETTE_TRIGGER_SYNC_EVENT, handleTriggerSync);
+    window.addEventListener(COMMAND_PALETTE_TRIGGER_AI_EVENT, handleTriggerAi);
+    return () => {
+      window.removeEventListener(COMMAND_PALETTE_TRIGGER_SYNC_EVENT, handleTriggerSync);
+      window.removeEventListener(COMMAND_PALETTE_TRIGGER_AI_EVENT, handleTriggerAi);
+    };
+  }, []);
 
   const openGlobalChatHistory = () => {
     window.dispatchEvent(new CustomEvent('gsm:open-global-chat-history'));
@@ -424,6 +470,45 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
                       failedCount: analysisActions.failedCount,
                     })}
                   </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={analysisActions.isLoading || analysisActions.unanalyzedCount === 0}
+                    onSelect={() => analysisActions.onAnalyze(true, false, 'review')}
+                  >
+                    <ClipboardCheck className="mr-2 size-3.5" aria-hidden="true" />
+                    <span>
+                      {t('repositories:aiBatchReview.analyze-unanalyzed-review', {
+                        count: analysisActions.unanalyzedCount,
+                      })}
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={analysisActions.isLoading || analysisActions.totalCount === 0}
+                    onSelect={() => analysisActions.onAnalyze(false, false, 'review')}
+                  >
+                    <ClipboardCheck className="mr-2 size-3.5" aria-hidden="true" />
+                    <span>
+                      {t('repositories:aiBatchReview.analyze-all-review', {
+                        count: analysisActions.totalCount,
+                      })}
+                    </span>
+                  </DropdownMenuItem>
+                  {aiBatchDrafts.length > 0 && (
+                    <DropdownMenuItem onSelect={openAiBatchReview}>
+                      <Sparkles className="mr-2 size-3.5 text-accent-text" aria-hidden="true" />
+                      <span>
+                        {t('repositories:aiBatchReview.open-pending-review', {
+                          count: aiBatchDrafts.length,
+                        })}
+                      </span>
+                    </DropdownMenuItem>
+                  )}
+                  {canUndoAiBatch && (
+                    <DropdownMenuItem onSelect={() => void undoLastAiBatchCommit()}>
+                      <Undo2 className="mr-2 size-3.5" aria-hidden="true" />
+                      <span>{t('repositories:aiBatchReview.undo-last-commit')}</span>
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             );
@@ -544,6 +629,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     embeddingConfigs,
     repositoryViewMode,
     setRepositoryViewMode,
+    selectedCategory,
+    smartViews,
+    activeSmartViewId,
+    addSmartView,
+    updateSmartView,
+    setActiveSmartViewId,
+    showSearchMatchReasons,
+    setShowSearchMatchReasons,
   } = useAppStore(
     useShallow((state) => ({
       searchFilters: state.searchFilters,
@@ -566,6 +659,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       embeddingConfigs: state.embeddingConfigs,
       repositoryViewMode: state.repositoryViewMode ?? 'grid',
       setRepositoryViewMode: state.setRepositoryViewMode,
+      selectedCategory: state.selectedCategory,
+      smartViews: state.smartViews ?? [],
+      activeSmartViewId: state.activeSmartViewId ?? null,
+      addSmartView: state.addSmartView,
+      updateSmartView: state.updateSmartView,
+      setActiveSmartViewId: state.setActiveSmartViewId,
+      showSearchMatchReasons: state.showSearchMatchReasons ?? true,
+      setShowSearchMatchReasons: state.setShowSearchMatchReasons,
     })),
   );
 
@@ -577,13 +678,18 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   );
   const canUseAiSearch = aiConfigStatus.isConfigured || hasValidVectorSearch;
 
-  const { confirm } = useDialog();
+  const { confirm, toast } = useDialog();
+  const [overviewCollapsed, setOverviewCollapsed] = useState(false);
+  const [saveViewOpen, setSaveViewOpen] = useState(false);
+  const [smartViewName, setSmartViewName] = useState('');
+  const [smartViewIcon, setSmartViewIcon] = useState<string>(SMART_VIEW_ICONS[0]);
   // 搜索动作（向量/关键词/AI 搜索、星标同步）由 hook 承担；
   // 两 ref 实体挂 hook、以 RefObject 暴露，View 的过滤 effect 原样读写。
   const {
     isSearching,
     searchPhase,
     searchOutcome,
+    searchExplanation,
     clearSearchOutcome,
     vectorScoreMapRef,
     skipNextTextSearchRef,
@@ -1396,6 +1502,49 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     },
   });
 
+  const activeSmartView = useMemo(
+    () => smartViews.find((v) => v.id === activeSmartViewId) ?? null,
+    [smartViews, activeSmartViewId],
+  );
+  const canSaveSmartView = Boolean(
+    activeFiltersCount > 0 || searchFilters.query.trim() || selectedCategory !== 'all',
+  );
+  const activeSmartViewModified = Boolean(
+    activeSmartView && isSmartViewModified(activeSmartView, searchFilters, selectedCategory),
+  );
+
+  const handleCreateSmartView = () => {
+    const trimmed = smartViewName.trim();
+    if (!trimmed) return;
+    const created = createSmartViewRecord({
+      name: trimmed,
+      icon: smartViewIcon,
+      filters: searchFilters,
+      categoryId: selectedCategory,
+    });
+    addSmartView(created);
+    setActiveSmartViewId(created.id);
+    setSmartViewName('');
+    setSaveViewOpen(false);
+    toast(t('smartViews.saved-toast', { name: created.name }), 'success');
+  };
+
+  const handleUpdateActiveSmartView = () => {
+    if (!activeSmartView) return;
+    updateSmartView(activeSmartView.id, {
+      filters: {
+        ...searchFilters,
+        tags: [...searchFilters.tags],
+        languages: [...searchFilters.languages],
+        platforms: [...searchFilters.platforms],
+        licenses: [...(searchFilters.licenses ?? [])],
+      },
+      categoryId: selectedCategory,
+    });
+    setSaveViewOpen(false);
+    toast(t('smartViews.updated-toast', { name: activeSmartView.name }), 'success');
+  };
+
   const showSearchOutcomeBanner = Boolean(
     searchOutcome &&
     (searchOutcome.status === 'fallback' || searchOutcome.status === 'error') &&
@@ -2016,6 +2165,112 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               </Button>
             )}
 
+            {canSaveSmartView && (
+              <Popover open={saveViewOpen} onOpenChange={setSaveViewOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    className={`h-control rounded-md px-2.5 gap-1.5 ${
+                      activeSmartViewModified
+                        ? 'border-accent-solid/50 bg-accent-tint/60 text-accent-text hover:bg-accent-tint'
+                        : 'text-secondary hover:text-foreground'
+                    }`}
+                  >
+                    <BookmarkPlus className="size-3.5" aria-hidden="true" />
+                    <span>
+                      {activeSmartViewModified
+                        ? t('smartViews.update-or-save-view')
+                        : t('smartViews.save-as-view')}
+                    </span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-80 space-y-3 p-3.5">
+                  <div className="space-y-1">
+                    <p className="text-label font-semibold text-foreground">
+                      {t('smartViews.save-dialog-title')}
+                    </p>
+                    <p className="text-caption text-secondary">
+                      {t('smartViews.save-dialog-hint')}
+                    </p>
+                  </div>
+
+                  {activeSmartView && activeSmartViewModified && (
+                    <div className="flex items-center justify-between gap-2 rounded-md border border-subtle bg-sunken/70 px-2.5 py-2">
+                      <span className="truncate text-caption text-secondary">
+                        {t('smartViews.active-view-modified', { name: activeSmartView.name })}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleUpdateActiveSmartView}
+                        className="h-6 shrink-0 gap-1 px-2 text-caption"
+                      >
+                        <Save className="size-3" aria-hidden="true" />
+                        <span>{t('smartViews.update-current')}</span>
+                      </Button>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <Input
+                      type="text"
+                      value={smartViewName}
+                      onChange={(e) => setSmartViewName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          handleCreateSmartView();
+                        }
+                      }}
+                      placeholder={t('smartViews.name-placeholder')}
+                      aria-label={t('smartViews.name-placeholder')}
+                      maxLength={48}
+                      className="h-control text-label"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {SMART_VIEW_ICONS.map((icon) => (
+                        <button
+                          key={icon}
+                          type="button"
+                          onClick={() => setSmartViewIcon(icon)}
+                          className={`inline-flex size-7 items-center justify-center rounded-sm text-sm transition-colors ${
+                            smartViewIcon === icon
+                              ? 'bg-accent-tint ring-1 ring-accent-solid'
+                              : 'bg-sunken hover:bg-fill-hover'
+                          }`}
+                        >
+                          {icon}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSaveViewOpen(false)}
+                    >
+                      {t('smartViews.cancel')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={!smartViewName.trim()}
+                      onClick={handleCreateSmartView}
+                    >
+                      {t('smartViews.save-new')}
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
+
             <SortByDropdown
               value={searchFilters.sortBy}
               onChange={(value) => setSearchFilters({ sortBy: value })}
@@ -2124,6 +2379,68 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 title={repositoryT('repositoryList.list-view')}
               >
                 <List className="size-3.5" aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Structured AI Search Overview Explanation Bar */}
+      {searchExplanation?.overview && (
+        <div
+          data-testid="search-explanation-bar"
+          className="flex flex-col gap-1.5 rounded-md border border-accent-solid/25 bg-accent-tint/40 px-3 py-2 text-label-sm"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Sparkles className="size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+              <span className="inline-flex h-5 shrink-0 items-center rounded-xs bg-accent-tint px-1.5 text-caption font-medium text-accent-text">
+                {searchExplanation.mode === 'vector'
+                  ? t('search:explanation.mode-vector')
+                  : searchExplanation.mode === 'ai'
+                    ? t('search:explanation.mode-ai')
+                    : t('search:explanation.mode-lexical')}
+              </span>
+              {!overviewCollapsed && (
+                <span className="truncate text-foreground">{searchExplanation.overview}</span>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowSearchMatchReasons(!showSearchMatchReasons)}
+                className="h-6 gap-1 rounded-sm px-2 text-caption text-secondary hover:text-foreground"
+              >
+                {showSearchMatchReasons ? (
+                  <EyeOff className="size-3" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-3" aria-hidden="true" />
+                )}
+                <span>
+                  {showSearchMatchReasons
+                    ? t('search:explanation.hide-reasons')
+                    : t('search:explanation.show-reasons')}
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setOverviewCollapsed((prev) => !prev)}
+                aria-label={
+                  overviewCollapsed
+                    ? t('search:explanation.expand')
+                    : t('search:explanation.collapse')
+                }
+                className="size-6 rounded-sm text-tertiary hover:text-foreground"
+              >
+                {overviewCollapsed ? (
+                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronUp className="size-3.5" aria-hidden="true" />
+                )}
               </Button>
             </div>
           </div>

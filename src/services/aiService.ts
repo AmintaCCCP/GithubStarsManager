@@ -3278,11 +3278,13 @@ Output only the JSON object.`;
       /** AI 精选未能产出结果时回调，供 UI 提示原因：ai_failed=请求/配置失败，
        *  unparseable=响应无法解析，ai_empty=模型判定无相关仓库。 */
       onFallback?: (reason: 'ai_failed' | 'unparseable' | 'ai_empty') => void;
+      /** 可选命中解释回调（一句话总览 + 单卡命中理由，单次请求产出，无额外 LLM 调用） */
+      onExplanation?: (meta: { overview?: string; matchReasons: Record<number, string> }) => void;
     } = {},
   ): Promise<Repository[]> {
     const startTime = Date.now();
     if (!query.trim()) return repositories;
-    const { signal, onPhase, onFallback } = options;
+    const { signal, onPhase, onFallback, onExplanation } = options;
     let aiTerms: string[] = [];
     let intent = '';
 
@@ -3325,7 +3327,24 @@ Output only the JSON object.`;
 
       // ③ LLM 精选排序
       onPhase?.('selecting');
-      const ranked = await this.selectRelevantRepositories(candidates, query, intent, signal);
+      let ranked: Repository[] | null;
+      let overview: string | undefined;
+      let matchReasons: Record<number, string> = {};
+
+      if (onExplanation) {
+        const structured = await this.selectRelevantRepositoriesWithReasons(
+          candidates,
+          query,
+          intent,
+          signal,
+        );
+        ranked = structured ? structured.repositories : null;
+        overview = structured?.overview;
+        matchReasons = structured?.matchReasons ?? {};
+      } else {
+        ranked = await this.selectRelevantRepositories(candidates, query, intent, signal);
+      }
+
       if (ranked === null) {
         // 响应缺失或格式非法：按词法得分序兜底
         onFallback?.('unparseable');
@@ -3334,10 +3353,22 @@ Output only the JSON object.`;
           'AI selection returned unparseable result, falling back to lexical ranking',
           { configId: this.config.id, durationMs: Date.now() - startTime },
         );
-        return this.performEnhancedBasicSearch(repositories, query, aiTerms).slice(
+        const fallbackRepos = this.performEnhancedBasicSearch(repositories, query, aiTerms).slice(
           0,
           AIService.SELECTION_CANDIDATE_LIMIT,
         );
+        if (onExplanation && fallbackRepos.length > 0) {
+          onExplanation({
+            overview: buildDeterministicSearchOverview(query, fallbackRepos, this.language),
+            matchReasons: buildDeterministicMatchReasonsMap(
+              fallbackRepos,
+              query,
+              this.language,
+              aiTerms,
+            ),
+          });
+        }
+        return fallbackRepos;
       }
       if (ranked.length === 0) {
         // 模型明确判定无相关仓库：尊重该判断返回空态，但让调用方知道原因
@@ -3347,6 +3378,23 @@ Output only the JSON object.`;
           durationMs: Date.now() - startTime,
         });
         return [];
+      }
+      if (onExplanation) {
+        const filledReasons: Record<number, string> = { ...matchReasons };
+        for (const repo of ranked) {
+          if (!filledReasons[repo.id]) {
+            filledReasons[repo.id] = buildDeterministicMatchReason(
+              repo,
+              query,
+              this.language,
+              aiTerms,
+            );
+          }
+        }
+        onExplanation({
+          overview: overview || buildDeterministicSearchOverview(query, ranked, this.language),
+          matchReasons: filledReasons,
+        });
       }
       logger.info('ai', 'AI selection completed', {
         apiType: this.getApiType(),
@@ -3368,10 +3416,22 @@ Output only the JSON object.`;
         durationMs: Date.now() - startTime,
         error: error instanceof Error ? error.message : String(error),
       });
-      return this.performEnhancedBasicSearch(repositories, query, aiTerms).slice(
+      const fallbackRepos = this.performEnhancedBasicSearch(repositories, query, aiTerms).slice(
         0,
         AIService.SELECTION_CANDIDATE_LIMIT,
       );
+      if (onExplanation && fallbackRepos.length > 0) {
+        onExplanation({
+          overview: buildDeterministicSearchOverview(query, fallbackRepos, this.language),
+          matchReasons: buildDeterministicMatchReasonsMap(
+            fallbackRepos,
+            query,
+            this.language,
+            aiTerms,
+          ),
+        });
+      }
+      return fallbackRepos;
     }
   }
 
@@ -3439,6 +3499,50 @@ Output only the JSON object.`;
   }
 
   /**
+   * 单次重排请求同时返回一句话总览与单卡简短命中理由（≤30 字），
+   * 同时完全向后兼容纯 ID 数组响应。
+   */
+  async selectRelevantRepositoriesWithReasons(
+    candidates: Repository[],
+    query: string,
+    intent: string,
+    signal?: AbortSignal,
+  ): Promise<StructuredSelectionResult | null> {
+    const summaries = this.sanitizeForPrompt(this.buildCandidateSummaries(candidates));
+    const intentLine = intent ? `\n\nQuery intent: ${this.sanitizeForPrompt(intent)}` : '';
+    const langDirective = getOutputLanguageDirective(this.language);
+
+    const system = `You are a GitHub repository search reranking assistant. ${langDirective} Select repositories that match the user query ordered by relevance and output ONLY valid JSON: {"overview":"One-sentence summary of matched directions (<=50 chars)","items":[{"id":real_repo_id,"reason":"Short match reason (<=28 chars)"}]}. Use the real repository ID from the candidate list, never ordinals. If none match, output {"overview":"","items":[]}.`;
+
+    const user = `User query: "${this.sanitizeForPrompt(query)}"${intentLine}\n\nCandidate repositories (${candidates.length} total):\n${summaries}\n\nRequirements:\n- Keep only repositories that satisfy the query intent; if none do, return empty items.\n- Keep each reason concise (<=28 chars) explaining why it matched.\n- Return at most ${AIService.SELECTION_MAX_RESULTS} items.`;
+
+    const content = await this.requestText({
+      system,
+      user,
+      temperature: 0.1,
+      maxTokens: AIService.RERANKING_MAX_TOKENS,
+      signal,
+    });
+
+    const parsed = parseStructuredSelectionResponse(content, candidates);
+    if (parsed === null) return null;
+    const limitedRepos = parsed.repositories.slice(0, AIService.SELECTION_MAX_RESULTS);
+    const allowedIds = new Set(limitedRepos.map((repo) => repo.id));
+    const filteredReasons: Record<number, string> = {};
+    for (const [idStr, reason] of Object.entries(parsed.matchReasons)) {
+      const id = Number(idStr);
+      if (allowedIds.has(id) && reason) {
+        filteredReasons[id] = reason;
+      }
+    }
+    return {
+      repositories: limitedRepos,
+      overview: parsed.overview,
+      matchReasons: filteredReasons,
+    };
+  }
+
+  /**
    * 词法加权打分（候选召回与失败兜底共用）。查询词用高权重；AI 扩展词是弱
    * 信号，只用于召回与加分，权重约为查询词的六成。
    */
@@ -3483,19 +3587,23 @@ Output only the JSON object.`;
       const aiTags = (repo.ai_tags || []).join(' ').toLowerCase();
       const aiPlatforms = (repo.ai_platforms || []).join(' ').toLowerCase();
       const customDescription = (repo.custom_description || '').toLowerCase();
+      const customAlias = (repo.custom_alias || '').toLowerCase();
+      const customNotes = (repo.custom_notes || '').toLowerCase();
       const customTags = (repo.custom_tags || []).join(' ').toLowerCase();
       const license = normalizeLicense(repo.license).toLowerCase();
 
       // 单次遍历完成命中检测与加权打分；所有字段权重均严格大于 0，
       // 因此遍历结束后 score === 0 等价于完全无命中
       for (const word of queryWords) {
-        // Name matches (highest weight)
+        // Name & alias matches (highest weight)
         if (name.includes(word)) score += 0.4;
         if (fullName.includes(word)) score += 0.35;
+        if (customAlias && customAlias.includes(word)) score += 0.42;
 
-        // Description matches
+        // Description & notes matches
         if (description.includes(word)) score += 0.3;
         if (customDescription.includes(word)) score += 0.32;
+        if (customNotes && customNotes.includes(word)) score += 0.28;
 
         // Tags and topics matches
         if (topics.includes(word)) score += 0.25;
@@ -3675,4 +3783,208 @@ Reply in JSON format:
       return queryWords.every((word) => searchableText.includes(word));
     });
   }
+}
+
+export interface StructuredSelectionResult {
+  repositories: Repository[];
+  overview?: string;
+  matchReasons: Record<number, string>;
+}
+
+function clampMatchReason(reason: unknown): string | undefined {
+  if (typeof reason !== 'string') return undefined;
+  const cleaned = reason.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return undefined;
+  return cleaned.length > 36 ? `${cleaned.slice(0, 35)}…` : cleaned;
+}
+
+function resolveCandidateByIdOrOrdinal(
+  rawId: unknown,
+  byId: Map<string, Repository>,
+  candidates: readonly Repository[],
+): Repository | undefined {
+  const key = String(rawId ?? '').trim();
+  if (!key) return undefined;
+  const direct = byId.get(key);
+  if (direct) return direct;
+  const ordinal = Number(key);
+  if (Number.isInteger(ordinal) && ordinal >= 1 && ordinal <= candidates.length) {
+    return candidates[ordinal - 1];
+  }
+  return undefined;
+}
+
+/**
+ * Parses either structured JSON (`{ overview, items: [{ id, reason }] }`) or
+ * legacy plain ID array (`[123, 456]`) returned by AI reranking.
+ * Returns `null` when the response is malformed or contains only hallucinated IDs.
+ */
+export function parseStructuredSelectionResponse(
+  content: string,
+  candidates: readonly Repository[],
+): StructuredSelectionResult | null {
+  const trimmed = content.trim();
+  if (!trimmed) return null;
+
+  const byId = new Map(candidates.map((repo) => [String(repo.id), repo]));
+  const seen = new Set<number>();
+  const repositories: Repository[] = [];
+  const matchReasons: Record<number, string> = {};
+
+  // 1) Try structured JSON object first
+  const objectMatch = trimmed.match(/\{[\s\S]*\}/);
+  if (objectMatch) {
+    try {
+      const parsed = JSON.parse(objectMatch[0]) as {
+        overview?: unknown;
+        items?: unknown;
+        results?: unknown;
+        ids?: unknown;
+      };
+      const rawList = Array.isArray(parsed.items)
+        ? parsed.items
+        : Array.isArray(parsed.results)
+          ? parsed.results
+          : Array.isArray(parsed.ids)
+            ? parsed.ids
+            : null;
+      if (rawList !== null) {
+        for (const entry of rawList) {
+          let rawId: unknown;
+          let rawReason: unknown;
+          if (entry && typeof entry === 'object') {
+            const obj = entry as { id?: unknown; repo_id?: unknown; reason?: unknown };
+            rawId = obj.id ?? obj.repo_id;
+            rawReason = obj.reason;
+          } else {
+            rawId = entry;
+          }
+          const repo = resolveCandidateByIdOrOrdinal(rawId, byId, candidates);
+          if (repo && !seen.has(repo.id)) {
+            seen.add(repo.id);
+            repositories.push(repo);
+            const reason = clampMatchReason(rawReason);
+            if (reason) matchReasons[repo.id] = reason;
+          }
+        }
+        if (rawList.length > 0 && repositories.length === 0) return null;
+        const overview =
+          typeof parsed.overview === 'string' && parsed.overview.trim()
+            ? parsed.overview.replace(/\s+/g, ' ').trim().slice(0, 100)
+            : undefined;
+        return { repositories, overview, matchReasons };
+      }
+    } catch {
+      // Fall through to legacy array parser
+    }
+  }
+
+  // 2) Backward-compatible legacy plain ID array: `[101, 202]`
+  const arrayMatch = trimmed.match(/\[[\s\S]*?\]/);
+  if (!arrayMatch) return null;
+  try {
+    const ids = JSON.parse(arrayMatch[0]) as unknown;
+    if (!Array.isArray(ids)) return null;
+    for (const rawId of ids) {
+      const repo = resolveCandidateByIdOrOrdinal(rawId, byId, candidates);
+      if (repo && !seen.has(repo.id)) {
+        seen.add(repo.id);
+        repositories.push(repo);
+      }
+    }
+    if (ids.length > 0 && repositories.length === 0) return null;
+    return { repositories, matchReasons };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Generates a short deterministic match reason (<=30 chars) from local repository metadata
+ * without triggering any extra LLM call.
+ */
+export function buildDeterministicMatchReason(
+  repo: Repository,
+  query: string,
+  language: string,
+  extraTerms: readonly string[] = [],
+): string {
+  const t = makeT(language, 'search');
+  const tokens = [
+    ...query.toLowerCase().split(/\s+/).filter(Boolean),
+    ...extraTerms.map((term) => term.toLowerCase()).filter(Boolean),
+  ];
+
+  const matchedFields: string[] = [];
+  const hasToken = (text: string | null | undefined): boolean => {
+    if (!text) return false;
+    const lower = text.toLowerCase();
+    return tokens.some((token) => lower.includes(token));
+  };
+
+  if (hasToken(repo.custom_alias)) matchedFields.push(t('aiSearchReasons.field-alias'));
+  if (hasToken(repo.name) || hasToken(repo.full_name))
+    matchedFields.push(t('aiSearchReasons.field-name'));
+  if (hasToken(repo.custom_notes)) matchedFields.push(t('aiSearchReasons.field-notes'));
+  if (
+    hasToken(repo.ai_summary) ||
+    hasToken(repo.custom_description) ||
+    hasToken(repo.description)
+  ) {
+    matchedFields.push(t('aiSearchReasons.field-summary'));
+  }
+  const allTags = [...(repo.custom_tags ?? []), ...(repo.ai_tags ?? []), ...(repo.topics ?? [])];
+  if (allTags.some((tag) => hasToken(tag))) {
+    matchedFields.push(t('aiSearchReasons.field-tags'));
+  }
+  if (hasToken(repo.language)) {
+    matchedFields.push(repo.language!);
+  }
+
+  if (matchedFields.length > 0) {
+    return t('aiSearchReasons.matched-fields', {
+      fields: matchedFields.slice(0, 2).join(' · '),
+    });
+  }
+
+  return t('aiSearchReasons.semantic-match');
+}
+
+export function buildDeterministicMatchReasonsMap(
+  repositories: readonly Repository[],
+  query: string,
+  language: string,
+  extraTerms: readonly string[] = [],
+): Record<number, string> {
+  const reasons: Record<number, string> = {};
+  for (const repo of repositories) {
+    reasons[repo.id] = buildDeterministicMatchReason(repo, query, language, extraTerms);
+  }
+  return reasons;
+}
+
+export function buildDeterministicSearchOverview(
+  query: string,
+  repositories: readonly Repository[],
+  language: string,
+): string {
+  const t = makeT(language, 'search');
+  const topLanguages = [
+    ...new Set(
+      repositories.map((repo) => repo.language).filter((lang): lang is string => Boolean(lang)),
+    ),
+  ].slice(0, 2);
+
+  if (topLanguages.length > 0) {
+    return t('aiSearchReasons.overview-with-languages', {
+      count: repositories.length,
+      query: query.trim().slice(0, 24),
+      languages: topLanguages.join(' / '),
+    });
+  }
+
+  return t('aiSearchReasons.overview-basic', {
+    count: repositories.length,
+    query: query.trim().slice(0, 24),
+  });
 }

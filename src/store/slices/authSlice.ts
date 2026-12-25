@@ -36,11 +36,21 @@ export const createAuthSlice: AppStoreSlice<
     const nextAccountId = accountIdKey(user);
     if (user && nextAccountId) {
       const switched = switchAccountWorkspace(current, previousAccountId, nextAccountId);
+      const accountChanged = previousAccountId !== nextAccountId;
       set({
         user,
         isAuthenticated: true,
         accountWorkspaces: switched.accountWorkspaces,
         ...(switched.workspace ?? {}),
+        ...(accountChanged
+          ? {
+              aiBatchDrafts: [],
+              aiBatchReviewOpen: false,
+              aiBatchUndoHistory: [],
+              searchMatchReasons: {},
+              activeSmartViewId: null,
+            }
+          : {}),
       });
     } else {
       set({ user, isAuthenticated: !!user });
@@ -89,6 +99,11 @@ export const createAuthSlice: AppStoreSlice<
       isAuthenticated: false,
       accountWorkspaces,
       vectorIndexingState: { ...INITIAL_VECTOR_INDEXING_STATE },
+      aiBatchDrafts: [],
+      aiBatchReviewOpen: false,
+      aiBatchUndoHistory: [],
+      searchMatchReasons: {},
+      activeSmartViewId: null,
       ...applyAccountWorkspace(undefined),
     });
   },

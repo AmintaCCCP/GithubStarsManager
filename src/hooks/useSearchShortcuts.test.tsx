@@ -224,8 +224,9 @@ describe('useSearchShortcuts', () => {
       primaryInput.blur();
 
       fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      expect(onFocusSearch).not.toHaveBeenCalled();
       fireEvent.keyDown(document, { key: '/' });
-      expect(onFocusSearch).toHaveBeenCalledTimes(2);
+      expect(onFocusSearch).toHaveBeenCalledTimes(1);
 
       primaryInput.focus();
       fireEvent.keyDown(primaryInput, { key: 'Escape' });
@@ -248,9 +249,10 @@ describe('useSearchShortcuts', () => {
       outsideButton.focus();
 
       fireEvent.keyDown(outsideButton, { key: 'k', ctrlKey: true });
+      expect(onFocusSearch).not.toHaveBeenCalled();
       fireEvent.keyDown(outsideButton, { key: '/' });
 
-      expect(onFocusSearch).toHaveBeenCalledTimes(2);
+      expect(onFocusSearch).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -343,7 +345,7 @@ describe('useSearchShortcuts', () => {
       fireEvent.keyDown(document, { key: 'f', ctrlKey: true, shiftKey: true });
       fireEvent.keyDown(document, { key: 'F', metaKey: true, shiftKey: true });
 
-      expect(onFocusSearch).toHaveBeenCalledTimes(2);
+      expect(onFocusSearch).not.toHaveBeenCalled();
       expect(onToggleFilters).toHaveBeenCalledTimes(2);
     });
 
@@ -410,7 +412,7 @@ describe('useSearchShortcuts', () => {
         </KeepAliveViewActiveContext>,
       );
 
-      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.keyDown(document, { key: '/' });
       expect(onFocusSearch).not.toHaveBeenCalled();
 
       rerender(
@@ -419,7 +421,7 @@ describe('useSearchShortcuts', () => {
         </KeepAliveViewActiveContext>,
       );
 
-      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.keyDown(document, { key: '/' });
       expect(onFocusSearch).toHaveBeenCalledTimes(1);
     });
   });

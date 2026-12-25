@@ -76,6 +76,7 @@ export const PERSISTENCE_SHARD_FIELDS: Record<PersistenceShardName, readonly str
     'collapsedSidebarCategoryCount',
     'categoryMatchMode',
     'defaultCategoryOverrides',
+    'smartViews',
     'assetFilters',
     'repositoryCardFields',
     'repositoryCardActions',

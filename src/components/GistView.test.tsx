@@ -237,12 +237,15 @@ describe('GistView sort dropdown', () => {
     expect(screen.queryByText(/若私有 gist 未拉取到/)).not.toBeInTheDocument();
   });
 
-  it('supports Ctrl+K, /, and Escape search shortcuts', () => {
+  it('supports / and Escape search shortcuts (leaving Ctrl+K for command palette)', () => {
     render(<GistView />);
 
     const input = screen.getByRole('textbox') as HTMLInputElement;
 
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(document.activeElement).not.toBe(input);
+
+    fireEvent.keyDown(document, { key: '/' });
     expect(document.activeElement).toBe(input);
 
     fireEvent.change(input, { target: { value: 'snippet' } });
