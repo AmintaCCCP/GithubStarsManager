@@ -36,6 +36,7 @@ import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
 import { useViewportMetrics } from '../hooks/useViewportMetrics';
 import { Button } from './ui/button';
 import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
+import { LiveStatusRegion, useProgressMilestoneAnnouncement } from './ui/live-status-region';
 
 const loadDeferredLocaleForActiveLanguage = () => {
   const activeLanguage =
@@ -428,6 +429,45 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   }, [isViewActive]);
 
   const t = useT('repositories');
+
+  const analysisProgressAnnouncement = useProgressMilestoneAnnouncement({
+    active: isLoading && analysisProgress.total > 0,
+    current: analysisProgress.current,
+    total: analysisProgress.total,
+    phase: isPaused ? t('repositoryList.analysis-paused') : t('repositoryList.ai-analysis'),
+    formatMessage: ({ current, total, percent, phase }) =>
+      `${phase || t('repositoryList.ai-analysis')} ${current}/${total} (${percent}%)`,
+  });
+
+  const repositoryCountAnnouncement = useMemo(() => {
+    const filteredCount = filteredRepositories.length;
+    const totalCount = storeRepositories.length;
+    if (filteredCount === 0) {
+      if (totalCount === 0) return '';
+      return `${t('repositoryList.no-repositories-found')} ${t('repositoryList.filtered-from-v1', { v1: totalCount })}`;
+    }
+    const parts = [
+      t('repositoryList.showing-startindex-endindex-of-v3-repositories', {
+        startIndex: 1,
+        endIndex: filteredCount,
+        v3: filteredCount,
+      }),
+    ];
+    if (totalCount > filteredCount) {
+      parts.push(t('repositoryList.filtered-from-v1', { v1: totalCount }));
+    }
+    if (repositoryStats.failedCount > 0) {
+      parts.push(`${repositoryStats.failedCount} ${t('repositoryList.analysis-failed')}`);
+    }
+    return parts.join(' ');
+  }, [filteredRepositories.length, storeRepositories.length, repositoryStats.failedCount, t]);
+
+  const liveStatusRegions = (
+    <>
+      <LiveStatusRegion message={repositoryCountAnnouncement} debounceMs={300} />
+      <LiveStatusRegion message={analysisProgressAnnouncement} />
+    </>
+  );
 
   const handleAIAnalyze = (
     analyzeUnanalyzedOnly: boolean = false,
@@ -951,6 +991,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
             )}
           </div>
         )}
+        {liveStatusRegions}
         {batchStarDialog}
         {chatPortal}
         {globalHistorySheet}
@@ -1156,6 +1197,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         </ErrorBoundary>
       )}
 
+      {liveStatusRegions}
       {batchStarDialog}
       {chatPortal}
       {globalHistorySheet}

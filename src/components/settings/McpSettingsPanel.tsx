@@ -180,12 +180,12 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
         </SettingsCard>
 
         {vectorAvailable === false && (
-          <SettingsNotice tone="warning" icon={<CircleAlert />}>
+          <SettingsNotice tone="warning" live={false} icon={<CircleAlert />}>
             {t('mcpSettingsPanel.vector-search-not-configured-gsm-vector-search-w')}
           </SettingsNotice>
         )}
         {vectorAvailable === true && (
-          <SettingsNotice tone="success" icon={<CircleCheckBig />}>
+          <SettingsNotice tone="success" live={false} icon={<CircleCheckBig />}>
             {t('mcpSettingsPanel.vector-search-enabled-gsm-vector-search-is-liste')}
           </SettingsNotice>
         )}

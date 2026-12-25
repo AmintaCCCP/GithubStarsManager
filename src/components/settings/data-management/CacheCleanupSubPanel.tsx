@@ -61,7 +61,7 @@ export const CacheCleanupSubPanel: React.FC<CacheCleanupSubPanelProps> = ({
           ))}
         </SettingsCard>
       ) : (
-        <SettingsNotice tone="success" icon={<CircleCheckBig />}>
+        <SettingsNotice tone="success" live={false} icon={<CircleCheckBig />}>
           {t('dataManagementPanel.no-cleanup-needed')}
         </SettingsNotice>
       )}

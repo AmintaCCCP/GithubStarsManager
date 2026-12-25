@@ -19,6 +19,7 @@ import { Textarea } from './ui/textarea';
 import { Modal } from './Modal';
 import { logger } from '../services/logger';
 import { useBatchStarHistory } from '../features/repositories/hooks/useBatchStarHistory';
+import { composeAccessibleName } from '../utils/accessibleName';
 import type { Repository } from '../types';
 
 const LazyReadmeModal = lazy(() =>
@@ -373,6 +374,9 @@ export function BatchStarImportDialog({
                   translationsVisible && translatedDescription
                     ? translatedDescription
                     : originalDescription;
+                const titleText =
+                  row.detail && renamed ? `${row.candidate.repositoryFullName} → ${label}` : label;
+                const metadataId = `batch-star-row-meta-${index}`;
                 return (
                   <div
                     key={`${row.candidate.originalValue}-${index}`}
@@ -387,58 +391,66 @@ export function BatchStarImportDialog({
                         className="mt-1"
                       />
                       <div className="min-w-0 flex-1">
-                        <button
-                          type="button"
-                          className="block w-full rounded-sm text-left"
-                          aria-label={t('batchStar.view-readme', { name: label })}
-                          disabled={
-                            locked ||
-                            !row.candidate.repositoryFullName ||
-                            row.candidate.status === 'invalid'
-                          }
-                          onClick={() => {
-                            const fullName =
-                              row.detail?.full_name ?? row.candidate.repositoryFullName;
-                            setReadmeRepository(
-                              row.detail ?? {
-                                full_name: fullName,
-                                html_url: `https://github.com/${fullName}`,
-                                owner: { login: fullName.split('/')[0], avatar_url: '' },
-                              },
-                            );
-                          }}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            className="min-w-0 rounded-sm text-left"
+                            aria-label={composeAccessibleName(
+                              titleText,
+                              t('batchStar.view-readme', { name: label }),
+                            )}
+                            aria-describedby={row.detail || row.error ? metadataId : undefined}
+                            disabled={
+                              locked ||
+                              !row.candidate.repositoryFullName ||
+                              row.candidate.status === 'invalid'
+                            }
+                            onClick={() => {
+                              const fullName =
+                                row.detail?.full_name ?? row.candidate.repositoryFullName;
+                              setReadmeRepository(
+                                row.detail ?? {
+                                  full_name: fullName,
+                                  html_url: `https://github.com/${fullName}`,
+                                  owner: { login: fullName.split('/')[0], avatar_url: '' },
+                                },
+                              );
+                            }}
+                          >
                             {row.detail ? (
                               <span className="break-all text-label font-medium text-foreground hover:underline">
-                                {renamed ? `${row.candidate.repositoryFullName} → ${label}` : label}
+                                {titleText}
                               </span>
                             ) : (
                               <span className="break-all text-label font-medium text-foreground">
-                                {label}
+                                {titleText}
                               </span>
                             )}
-                            <span className="inline-flex h-5 items-center rounded-xs bg-fill-hover px-1.5 text-label-sm text-secondary">
-                              {t(`batchStar.${statusKey}`)}
-                            </span>
+                          </button>
+                          <span className="inline-flex h-5 shrink-0 items-center rounded-xs bg-fill-hover px-1.5 text-label-sm text-secondary">
+                            {t(`batchStar.${statusKey}`)}
+                          </span>
+                        </div>
+                        {(row.detail || row.error) && (
+                          <div id={metadataId}>
+                            {row.detail && (
+                              <>
+                                <p className="mt-1 text-label-sm leading-4.5 text-secondary">
+                                  {description}
+                                </p>
+                                <p className="mt-1 text-label-sm text-tertiary tabular-nums">
+                                  {row.detail.language || '—'} · ★{' '}
+                                  {formatNumber(row.detail.stargazers_count, language)}
+                                </p>
+                              </>
+                            )}
+                            {row.error && (
+                              <p className="mt-1 break-all text-label-sm text-destructive">
+                                {row.error}
+                              </p>
+                            )}
                           </div>
-                          {row.detail && (
-                            <>
-                              <p className="mt-1 text-label-sm leading-4.5 text-secondary">
-                                {description}
-                              </p>
-                              <p className="mt-1 text-label-sm text-tertiary tabular-nums">
-                                {row.detail.language || '—'} · ★{' '}
-                                {formatNumber(row.detail.stargazers_count, language)}
-                              </p>
-                            </>
-                          )}
-                          {row.error && (
-                            <p className="mt-1 break-all text-label-sm text-destructive">
-                              {row.error}
-                            </p>
-                          )}
-                        </button>
+                        )}
                         {row.detail && (
                           <a
                             href={row.detail.html_url}

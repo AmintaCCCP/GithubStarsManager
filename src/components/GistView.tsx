@@ -32,6 +32,8 @@ import { GistCard } from './GistCard';
 import { GistDetailModal } from './GistDetailModal';
 import { GistEditorModal } from './GistEditorModal';
 import { AIAnalysisInlineProgressBar } from './AIAnalysisInlineProgressBar';
+import { LiveStatusRegion, useProgressMilestoneAnnouncement } from './ui/live-status-region';
+import { composeAccessibleName } from '../utils/accessibleName';
 import {
   useGistActions,
   type GistCreateInput,
@@ -305,6 +307,17 @@ export const GistView: React.FC = () => {
   });
 
   const virtualGistItems = gistVirtualizer.getVirtualItems();
+
+  const gistAnalysisAnnouncement = useProgressMilestoneAnnouncement({
+    active: isAnalyzingAll && analysisProgress.total > 0,
+    current: analysisProgress.current,
+    total: analysisProgress.total,
+    phase: isAnalysisPaused
+      ? t('repositories:repositoryList.analysis-paused')
+      : t('gistView.ai-analyze'),
+    formatMessage: ({ current, total, percent, phase }) =>
+      `${phase || t('gistView.ai-analyze')} ${current}/${total} (${percent}%)`,
+  });
 
   return (
     <div className="route-workspace w-full">
@@ -585,6 +598,7 @@ export const GistView: React.FC = () => {
                     </Button>
                   </AISetupPopover>
                 )}
+                <LiveStatusRegion message={gistAnalysisAnnouncement} />
                 {isAnalyzingAll && analysisProgress.total > 0 && (
                   <AIAnalysisInlineProgressBar
                     current={analysisProgress.current}
@@ -625,7 +639,10 @@ export const GistView: React.FC = () => {
                       type="button"
                       variant="ghost"
                       size="md"
-                      aria-label={t('gistView.gist-sort-order')}
+                      aria-label={composeAccessibleName(
+                        t(`gistView.sort-${gistSearchFilters.sortBy}`),
+                        t('gistView.gist-sort-order'),
+                      )}
                       className="h-control w-40 justify-between! gap-1.5 rounded-md border border-default bg-sunken px-2.5 text-left! font-medium hover:border-alpha-strong"
                     >
                       <span className="truncate text-left">

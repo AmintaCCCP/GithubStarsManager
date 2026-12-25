@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ChevronDown, Pipette, RotateCcw } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { composeAccessibleName } from '../../utils/accessibleName';
 import { Button } from './button';
 import { Input } from './input';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
@@ -475,6 +476,8 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   const roundedS = Math.round(hsv.s);
   const roundedV = Math.round(hsv.v);
   const roundedH = Math.round(hsv.h);
+  const triggerVisibleLabel =
+    isFollowingPreset && defaultBadgeLabel ? defaultBadgeLabel : displayHex;
 
   return (
     <Popover open={open && !disabled} onOpenChange={handleOpenChange}>
@@ -482,7 +485,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         <button
           type="button"
           disabled={disabled}
-          aria-label={ariaLabel}
+          aria-label={composeAccessibleName(triggerVisibleLabel, ariaLabel)}
           className={cn(
             'group field-surface h-control rounded-md px-2 inline-flex items-center gap-2 text-left select-none disabled:cursor-not-allowed disabled:opacity-50',
             className,

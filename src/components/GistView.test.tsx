@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
 import { GistView } from './GistView';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { useAppStore } from '../store/useAppStore';
@@ -134,7 +135,8 @@ describe('GistView sort dropdown', () => {
   it('renders a left-aligned, unified sort dropdown trigger inside the gist toolbar', () => {
     render(<GistView />);
 
-    const trigger = screen.getByRole('button', { name: 'Gist 排序方式' });
+    const trigger = screen.getByRole('button', { name: '按更新时间, Gist 排序方式' });
+    expectLabelInAccessibleName(trigger, '按更新时间');
     expect(trigger).toHaveClass(
       'h-control',
       'w-40',
@@ -160,7 +162,7 @@ describe('GistView sort dropdown', () => {
     const user = userEvent.setup();
     render(<GistView />);
 
-    const trigger = screen.getByRole('button', { name: 'Gist 排序方式' });
+    const trigger = screen.getByRole('button', { name: '按更新时间, Gist 排序方式' });
     await user.click(trigger);
 
     const activeItem = await screen.findByRole('menuitemradio', { name: '按更新时间' });

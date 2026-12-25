@@ -1,6 +1,7 @@
 import { discoveryChannelName, discoveryPlatformName } from '../i18n/discoveryNames';
 import { formatDate, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
+import { composeAccessibleName } from '../utils/accessibleName';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
 import { InlineErrorState } from './ui/inline-error-state';
@@ -360,7 +361,7 @@ const CustomSelect: React.FC<CustomSelectProps> = ({
           type="button"
           variant="outline"
           disabled={disabled}
-          aria-label={ariaLabel ?? selectedOption?.label}
+          aria-label={composeAccessibleName(selectedOption?.label, ariaLabel)}
           className={`gap-1.5 ${className}`}
         >
           {selectedOption?.icon && (
