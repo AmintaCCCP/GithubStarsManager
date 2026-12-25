@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { buildMcpDataSnapshot, computeMcpSnapshotFingerprint } from './mcpSnapshot';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  buildMcpDataSnapshot,
+  computeMcpSnapshotFingerprint,
+  createMcpSnapshotTracker,
+} from './mcpSnapshot';
 import type { EmbeddingConfig, Repository, Release, VectorSearchConfig } from '../types';
 
 const repository = {
@@ -270,5 +274,132 @@ describe('buildMcpDataSnapshot', () => {
     }).length;
     const slimBytes = JSON.stringify(first).length;
     expect(slimBytes).toBeLessThan(rawBytes * 0.4);
+  });
+});
+
+describe('createMcpSnapshotTracker', () => {
+  function makeRepos(count: number): Repository[] {
+    return Array.from({ length: count }, (_, idx) => ({
+      ...repository,
+      id: idx + 1,
+      name: `repo-${idx + 1}`,
+      full_name: `acme/repo-${idx + 1}`,
+      html_url: `https://github.com/acme/repo-${idx + 1}`,
+      stargazers_count: idx + 10,
+    }));
+  }
+
+  function makeReleases(count: number): Release[] {
+    return Array.from({ length: count }, (_, idx) => ({
+      ...release,
+      id: idx + 1000,
+      tag_name: `v1.0.${idx}`,
+      name: `Release ${idx}`,
+      html_url: `https://github.com/acme/repo-1/releases/tag/v1.0.${idx}`,
+      repository: { id: (idx % 50) + 1, full_name: 'acme/repo-1', name: 'repo-1' },
+    }));
+  }
+
+  it('returns noop on large dataset is_read toggle without calling JSON.stringify on repos or releases', () => {
+    const tracker = createMcpSnapshotTracker();
+    const repos = makeRepos(2000);
+    const releases = makeReleases(1000);
+    const baseState = {
+      repositories: repos,
+      customCategories: [],
+      releases,
+      vectorSearchConfig,
+      embeddingConfigs: [embedding],
+      activeEmbeddingConfig: 'embedding-1',
+    };
+
+    const initial = tracker.diff(baseState, '2026-09-05T00:00:00.000Z');
+    expect(initial.kind).toBe('full');
+    if (initial.kind === 'full') {
+      initial.commit();
+    }
+
+    const stringifySpy = vi.spyOn(JSON, 'stringify');
+    try {
+      const nextReleases = releases.slice();
+      nextReleases[0] = { ...nextReleases[0], is_read: true, updated_asset_ids: [] };
+      const diffResult = tracker.diff(
+        { ...baseState, releases: nextReleases },
+        '2026-09-05T00:01:00.000Z',
+      );
+      expect(diffResult.kind).toBe('noop');
+      // Only tiny vectorSearchConfig comparison may run; never serialize repositories or releases.
+      expect(stringifySpy.mock.calls.length).toBeLessThanOrEqual(2);
+      for (const [arg] of stringifySpy.mock.calls) {
+        expect(Array.isArray(arg)).toBe(false);
+        expect(arg).not.toHaveProperty('repositories');
+        expect(arg).not.toHaveProperty('releases');
+      }
+    } finally {
+      stringifySpy.mockRestore();
+    }
+  });
+
+  it('emits a minimal single-repo patch when one repository is edited and matches full build after delete + category/vector updates', () => {
+    const tracker = createMcpSnapshotTracker();
+    const repos = makeRepos(5);
+    const releases = makeReleases(3);
+    const baseState = {
+      repositories: repos,
+      customCategories: [{ id: 'c1', name: 'CLI', icon: 'Terminal', keywords: ['cli'] }],
+      releases,
+      vectorSearchConfig,
+      embeddingConfigs: [embedding],
+      activeEmbeddingConfig: 'embedding-1',
+    };
+
+    const full = tracker.buildFullAndCommit(baseState, '2026-09-05T00:00:00.000Z');
+    expect(full.repositories).toHaveLength(5);
+
+    // Edit one repository
+    const editedRepos = repos.slice();
+    editedRepos[2] = { ...editedRepos[2], ai_summary: 'New summary for repo 3' };
+    const patch1 = tracker.diff(
+      { ...baseState, repositories: editedRepos },
+      '2026-09-05T00:01:00.000Z',
+    );
+    expect(patch1.kind).toBe('patch');
+    if (patch1.kind === 'patch') {
+      expect(patch1.patch.upsertRepositories).toHaveLength(1);
+      expect(patch1.patch.upsertRepositories?.[0].id).toBe(3);
+      expect(patch1.patch.upsertRepositories?.[0].ai_summary).toBe('New summary for repo 3');
+      expect(patch1.patch.removeRepositoryIds).toBeUndefined();
+      expect(patch1.patch.upsertReleases).toBeUndefined();
+      expect(patch1.patch.removeReleaseIds).toBeUndefined();
+      expect(patch1.patch.customCategories).toBeUndefined();
+      expect(patch1.patch.vectorSearchConfig).toBeUndefined();
+      patch1.commit();
+    }
+
+    // Delete repo 5, remove release 1002, update categories & vector config
+    const nextState = {
+      ...baseState,
+      repositories: editedRepos.slice(0, 4),
+      releases: releases.slice(0, 2),
+      customCategories: [
+        { id: 'c1', name: 'CLI', icon: 'Terminal', keywords: ['cli'] },
+        { id: 'c2', name: 'Rust', icon: 'Code', keywords: ['rust'] },
+      ],
+      vectorSearchConfig: { ...vectorSearchConfig, enabled: false },
+    };
+    const patch2 = tracker.diff(nextState, '2026-09-05T00:02:00.000Z');
+    expect(patch2.kind).toBe('patch');
+    if (patch2.kind === 'patch') {
+      expect(patch2.patch.removeRepositoryIds).toEqual([5]);
+      expect(patch2.patch.removeReleaseIds).toEqual([1002]);
+      expect(patch2.patch.customCategories).toHaveLength(2);
+      expect(patch2.patch.vectorSearchConfig?.enabled).toBe(false);
+      patch2.commit();
+    }
+
+    // Reset forces a full snapshot on next diff
+    tracker.reset();
+    const afterReset = tracker.diff(nextState, '2026-09-05T00:03:00.000Z');
+    expect(afterReset.kind).toBe('full');
   });
 });

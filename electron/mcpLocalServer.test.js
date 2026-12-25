@@ -1173,3 +1173,105 @@ test('Electron MCP gsm_get_repo_evidence indexes mixed/500+ releases once per sn
     await local.stop();
   }
 });
+
+test('applyMcpSnapshotPatch merges incremental upserts/removals/ordering and requests full sync when baseline is missing or order mismatches', () => {
+  const { applyMcpSnapshotPatch } = require('./mcpSnapshotPatch');
+
+  // Missing baseline snapshot -> needsFullSync
+  assert.deepEqual(applyMcpSnapshotPatch(null, { snapshotAt: '2026-09-05T00:00:00.000Z' }), {
+    ok: false,
+    needsFullSync: true,
+  });
+
+  const baseline = {
+    repositories: [
+      { id: 1, full_name: 'acme/a', stargazers_count: 10 },
+      { id: 2, full_name: 'acme/b', stargazers_count: 20 },
+    ],
+    releases: [
+      { id: 101, repo_id: 1, tag_name: 'v1.0.0' },
+      { id: 102, repo_id: 2, tag_name: 'v2.0.0' },
+    ],
+    customCategories: [{ id: 'c1', name: 'CLI' }],
+    vectorSearchConfig: { enabled: false },
+    snapshotAt: '2026-09-05T00:00:00.000Z',
+  };
+
+  // Upsert repo 2, add repo 3, remove repo 1, reorder [3, 2], update categories & vector config
+  const patched = applyMcpSnapshotPatch(baseline, {
+    upsertRepositories: [
+      { id: 2, full_name: 'acme/b', stargazers_count: 25 },
+      { id: 3, full_name: 'acme/c', stargazers_count: 30 },
+    ],
+    removeRepositoryIds: [1],
+    repositoryOrder: [3, 2],
+    removeReleaseIds: [101],
+    customCategories: [
+      { id: 'c1', name: 'CLI' },
+      { id: 'c2', name: 'Tools' },
+    ],
+    vectorSearchConfig: { enabled: true },
+    snapshotAt: '2026-09-05T00:05:00.000Z',
+  });
+
+  assert.equal(patched.ok, true);
+  assert.deepEqual(
+    patched.snapshot.repositories.map((r) => [r.id, r.stargazers_count]),
+    [
+      [3, 30],
+      [2, 25],
+    ],
+  );
+  assert.deepEqual(
+    patched.snapshot.releases.map((r) => r.id),
+    [102],
+  );
+  assert.equal(patched.snapshot.customCategories.length, 2);
+  assert.equal(patched.snapshot.vectorSearchConfig.enabled, true);
+  assert.equal(patched.snapshot.snapshotAt, '2026-09-05T00:05:00.000Z');
+
+  // Mismatched order length -> needsFullSync
+  const badOrder = applyMcpSnapshotPatch(baseline, {
+    repositoryOrder: [1],
+  });
+  assert.deepEqual(badOrder, { ok: false, needsFullSync: true });
+
+  // Duplicate IDs in orderIds matching length -> needsFullSync
+  const dupOrder = applyMcpSnapshotPatch(baseline, {
+    repositoryOrder: [1, 1],
+  });
+  assert.deepEqual(dupOrder, { ok: false, needsFullSync: true });
+
+  // Malformed upsert item / removeId / customCategories / vectorSearchConfig -> needsFullSync
+  assert.deepEqual(applyMcpSnapshotPatch(baseline, { upsertRepositories: [{ full_name: 'x' }] }), {
+    ok: false,
+    needsFullSync: true,
+  });
+  assert.deepEqual(applyMcpSnapshotPatch(baseline, { removeRepositoryIds: ['bad'] }), {
+    ok: false,
+    needsFullSync: true,
+  });
+  assert.deepEqual(applyMcpSnapshotPatch(baseline, { customCategories: 'not-an-array' }), {
+    ok: false,
+    needsFullSync: true,
+  });
+  assert.deepEqual(applyMcpSnapshotPatch(baseline, { vectorSearchConfig: null }), {
+    ok: false,
+    needsFullSync: true,
+  });
+
+  // Non-array collection patch fields -> needsFullSync
+  for (const [field, badValue] of [
+    ['upsertRepositories', 'bad'],
+    ['removeRepositoryIds', 123],
+    ['repositoryOrder', {}],
+    ['upsertReleases', null],
+    ['removeReleaseIds', 'bad'],
+    ['releaseOrder', false],
+  ]) {
+    assert.deepEqual(applyMcpSnapshotPatch(baseline, { [field]: badValue }), {
+      ok: false,
+      needsFullSync: true,
+    });
+  }
+});

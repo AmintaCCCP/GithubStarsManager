@@ -56,7 +56,8 @@
     "the-old-token-will-stop-working-immediately-upda": "重置后旧 Token 立即失效，需要更新 Agent 配置。是否繼續？",
     "token-reset": "Token 已重置",
     "reset-failed": "重置失敗",
-    "reset-token": "重設權杖"
+    "reset-token": "重設權杖",
+    "mcp-start-failed": "本機 MCP 服務啟動失敗"
   },
   "useNetworkActions": {
     "save-failed": "保存失敗",
@@ -85,5 +86,32 @@
   "generalPanel": {
     "account-token-hint": "當前帳號 {{login}}。過期後可在此直接更換 token，不必登出登入。",
     "token-hint": "過期後可在此直接更換 token，不必登出登入。"
+  },
+  "mcpSettingsPanel": {
+    "starting": "啟動中",
+    "start-failed": "啟動失敗",
+    "retry-start": "重試啟動",
+    "url-unavailable": "位址不可用",
+    "ready-hint-invalid-url": "目前無法解析有效的 MCP 服務位址，無法複製連線設定。",
+    "ready-hint-start-failed": "本機 MCP 服務啟動失敗，請檢查連接埠佔用後重試啟動。",
+    "ready-hint-not-running": "請先啟用 MCP 服務後再複製連線設定。",
+    "ready-hint-no-token": "存取 Token 尚未產生，請先啟用服務或重設 Token。"
+  },
+  "diagnosticLogsPanel": {
+    "tab-data": "結構化資料",
+    "no-structured-data": "暫無結構化資料",
+    "copy-json": "複製 JSON",
+    "copied-json": "已複製 JSON",
+    "copy-failed": "複製失敗",
+    "clear-search": "清除搜尋",
+    "reset-filters": "重設篩選",
+    "clear-logs-desc-scoped": "將清除以下範圍的診斷日誌：{{scopes}}。此操作無法復原。",
+    "clear-logs-success": "已清除所選範圍的診斷日誌",
+    "clear-logs-partial-error": "部分日誌清除失敗：{{error}}",
+    "export-success": "診斷日誌已匯出：{{fileName}}",
+    "export-failed": "匯出診斷日誌失敗：{{error}}",
+    "export-bundle-success": "診斷包已匯出：{{fileName}}",
+    "export-bundle-failed": "匯出診斷包失敗：{{error}}",
+    "view-log-details-v1-v2": "檢視日誌詳情：{{v1}} - {{v2}}"
   }
 }

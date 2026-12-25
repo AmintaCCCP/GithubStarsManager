@@ -56,7 +56,8 @@
     "the-old-token-will-stop-working-immediately-upda": "سيتوقف الرمز القديم عن العمل فورًا. حدّث تهيئة الوكيل. هل تريد المتابعة؟",
     "token-reset": "تمت إعادة تعيين الرمز",
     "reset-failed": "تعذّرت إعادة التعيين",
-    "reset-token": "إعادة تعيين الرمز"
+    "reset-token": "إعادة تعيين الرمز",
+    "mcp-start-failed": "فشل تشغيل خادم MCP المحلي"
   },
   "useNetworkActions": {
     "save-failed": "تعذّر الحفظ",
@@ -85,5 +86,32 @@
   "generalPanel": {
     "account-token-hint": "تم تسجيل الدخول باسم {{login}}. حدّث رمز الوصول المنتهي الصلاحية هنا دون تسجيل الخروج.",
     "token-hint": "حدّث رمز الوصول المنتهي الصلاحية هنا دون تسجيل الخروج."
+  },
+  "mcpSettingsPanel": {
+    "starting": "جارٍ التشغيل",
+    "start-failed": "فشل التشغيل",
+    "retry-start": "إعادة المحاولة",
+    "url-unavailable": "الرابط غير متاح",
+    "ready-hint-invalid-url": "تعذّر تحديد عنوان خدمة MCP صالح؛ تم تعطيل نسخ الإعدادات.",
+    "ready-hint-start-failed": "فشل تشغيل خادم MCP المحلي. تحقق من توفر المنفذ ثم أعد المحاولة.",
+    "ready-hint-not-running": "فعّل خادم MCP قبل نسخ إعدادات الاتصال.",
+    "ready-hint-no-token": "لم يتم إنشاء رمز الوصول بعد. فعّل الخدمة أو أعد تعيين الرمز أولاً."
+  },
+  "diagnosticLogsPanel": {
+    "tab-data": "بيانات منظمة",
+    "no-structured-data": "لا توجد بيانات منظمة",
+    "copy-json": "نسخ JSON",
+    "copied-json": "تم نسخ JSON",
+    "copy-failed": "فشل النسخ",
+    "clear-search": "مسح البحث",
+    "reset-filters": "إعادة تعيين الفلاتر",
+    "clear-logs-desc-scoped": "سيتم مسح سجلات التشخيص للنطاقات التالية: {{scopes}}. لا يمكن التراجع عن هذا الإجراء.",
+    "clear-logs-success": "تم مسح سجلات التشخيص",
+    "clear-logs-partial-error": "فشل مسح بعض السجلات: {{error}}",
+    "export-success": "تم تصدير السجلات: {{fileName}}",
+    "export-failed": "فشل تصدير السجلات: {{error}}",
+    "export-bundle-success": "تم تصدير حزمة التشخيص: {{fileName}}",
+    "export-bundle-failed": "فشل تصدير حزمة التشخيص: {{error}}",
+    "view-log-details-v1-v2": "عرض تفاصيل السجل: {{v1}} - {{v2}}"
   }
 }

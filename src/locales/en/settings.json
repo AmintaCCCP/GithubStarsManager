@@ -56,7 +56,8 @@
     "the-old-token-will-stop-working-immediately-upda": "The old token will stop working immediately. Update your agent config. Continue?",
     "token-reset": "Token reset",
     "reset-failed": "Reset failed",
-    "reset-token": "Reset token"
+    "reset-token": "Reset token",
+    "mcp-start-failed": "Failed to start local MCP server"
   },
   "useNetworkActions": {
     "save-failed": "Save failed",
@@ -85,5 +86,32 @@
   "generalPanel": {
     "account-token-hint": "Signed in as {{login}}. Update an expired token here without logging out.",
     "token-hint": "Update an expired token here without logging out."
+  },
+  "mcpSettingsPanel": {
+    "starting": "Starting",
+    "start-failed": "Start failed",
+    "retry-start": "Retry start",
+    "url-unavailable": "URL unavailable",
+    "ready-hint-invalid-url": "No valid MCP service URL could be resolved; configuration copy is disabled.",
+    "ready-hint-start-failed": "Local MCP server failed to start. Check port availability and retry.",
+    "ready-hint-not-running": "Enable the MCP server before copying the connection configuration.",
+    "ready-hint-no-token": "Access token is not generated yet. Enable the server or reset the token first."
+  },
+  "diagnosticLogsPanel": {
+    "tab-data": "Structured Data",
+    "no-structured-data": "No structured data available",
+    "copy-json": "Copy JSON",
+    "copied-json": "JSON copied",
+    "copy-failed": "Copy failed",
+    "clear-search": "Clear search",
+    "reset-filters": "Reset filters",
+    "clear-logs-desc-scoped": "This will clear diagnostic logs for: {{scopes}}. This action cannot be undone.",
+    "clear-logs-success": "Diagnostic logs cleared",
+    "clear-logs-partial-error": "Some log scopes failed to clear: {{error}}",
+    "export-success": "Diagnostic logs exported: {{fileName}}",
+    "export-failed": "Failed to export diagnostic logs: {{error}}",
+    "export-bundle-success": "Diagnostics bundle exported: {{fileName}}",
+    "export-bundle-failed": "Failed to export diagnostics bundle: {{error}}",
+    "view-log-details-v1-v2": "View log details: {{v1}} - {{v2}}"
   }
 }

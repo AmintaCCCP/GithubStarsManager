@@ -56,7 +56,8 @@
     "the-old-token-will-stop-working-immediately-upda": "Après la réinitialisation, l'ancien jeton devient immédiatement invalide et la configuration de l'agent doit être mise à jour. Continuer?",
     "token-reset": "Le jeton a été réinitialisé",
     "reset-failed": "Échec de la réinitialisation",
-    "reset-token": "Réinitialiser le jeton"
+    "reset-token": "Réinitialiser le jeton",
+    "mcp-start-failed": "Échec du démarrage du serveur MCP local"
   },
   "useNetworkActions": {
     "save-failed": "Échec de l'enregistrement",
@@ -85,5 +86,32 @@
   "generalPanel": {
     "account-token-hint": "Compte courant {{login}}. Après expiration, vous pouvez directement remplacer le token ici sans vous déconnecter.",
     "token-hint": "Après expiration, vous pouvez directement remplacer le token ici sans vous déconnecter."
+  },
+  "mcpSettingsPanel": {
+    "starting": "Démarrage",
+    "start-failed": "Échec du démarrage",
+    "retry-start": "Réessayer",
+    "url-unavailable": "URL indisponible",
+    "ready-hint-invalid-url": "Aucune URL de service MCP valide trouvée ; la copie de la configuration est désactivée.",
+    "ready-hint-start-failed": "Le serveur MCP local n’a pas pu démarrer. Vérifiez le port et réessayez.",
+    "ready-hint-not-running": "Activez le serveur MCP avant de copier la configuration de connexion.",
+    "ready-hint-no-token": "Aucun jeton d’accès généré. Activez le service ou réinitialisez le jeton."
+  },
+  "diagnosticLogsPanel": {
+    "tab-data": "Données structurées",
+    "no-structured-data": "Aucune donnée structurée",
+    "copy-json": "Copier le JSON",
+    "copied-json": "JSON copié",
+    "copy-failed": "Échec de la copie",
+    "clear-search": "Effacer la recherche",
+    "reset-filters": "Réinitialiser les filtres",
+    "clear-logs-desc-scoped": "Les journaux de diagnostic suivants seront effacés : {{scopes}}. Cette action est irréversible.",
+    "clear-logs-success": "Journaux de diagnostic effacés",
+    "clear-logs-partial-error": "Échec de l’effacement de certains journaux : {{error}}",
+    "export-success": "Journaux exportés : {{fileName}}",
+    "export-failed": "Échec de l’exportation des journaux : {{error}}",
+    "export-bundle-success": "Archive de diagnostic exportée : {{fileName}}",
+    "export-bundle-failed": "Échec de l’exportation de l’archive de diagnostic : {{error}}",
+    "view-log-details-v1-v2": "Afficher les détails du journal : {{v1}} - {{v2}}"
   }
 }

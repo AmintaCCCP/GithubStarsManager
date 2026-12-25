@@ -1,6 +1,6 @@
 /**
  * Long-lived Electron MCP lifecycle bridge.
- * Keeps local MCP start/stop + data snapshots in sync for the whole app session,
+ * Keeps local MCP start/stop + incremental data snapshots in sync for the whole app session,
  * not only while the MCP settings panel is mounted.
  */
 import { useAppStore } from '../store/useAppStore';
@@ -8,26 +8,69 @@ import { normalizeMcpHost } from '../utils/mcpHost';
 import { isElectron } from './electronProxy';
 import { backend } from './backendAdapter';
 import { logger } from './logger';
-import { buildMcpDataSnapshot, computeMcpSnapshotFingerprint } from './mcpSnapshot';
+import { createMcpSnapshotTracker } from './mcpSnapshot';
+
+export type McpRuntimeStatus = 'stopped' | 'starting' | 'running' | 'error';
+
+export interface McpRuntimeState {
+  status: McpRuntimeStatus;
+  error: string | null;
+  url: string | null;
+}
+
+const INITIAL_RUNTIME_STATE: McpRuntimeState = {
+  status: 'stopped',
+  error: null,
+  url: null,
+};
 
 let started = false;
 let unsub: (() => void) | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-/** Serialize setConfig → pushSnapshot → start/stop so concurrent store updates don't race. */
+/** Serialize setConfig → pushSnapshot/patchSnapshot → start/stop so concurrent store updates don't race. */
 let chain: Promise<void> = Promise.resolve();
 let lastConfigSignature: string | null = null;
 let lastConfigHostPort: string | null = null;
-let lastSnapshotFingerprint: string | null = null;
 let serverRunning = false;
 let stoppedForBackend = false;
 let bridgeEpoch = 0;
 
+const snapshotTracker = createMcpSnapshotTracker();
+let runtimeState: McpRuntimeState = { ...INITIAL_RUNTIME_STATE };
+const runtimeListeners = new Set<(state: McpRuntimeState) => void>();
+
+function setRuntimeState(next: McpRuntimeState): void {
+  if (
+    runtimeState.status === next.status &&
+    runtimeState.error === next.error &&
+    runtimeState.url === next.url
+  ) {
+    return;
+  }
+  runtimeState = next;
+  for (const listener of runtimeListeners) {
+    listener(runtimeState);
+  }
+}
+
+export function getMcpRuntimeState(): McpRuntimeState {
+  return runtimeState;
+}
+
+export function subscribeMcpRuntimeState(listener: (state: McpRuntimeState) => void): () => void {
+  runtimeListeners.add(listener);
+  return () => {
+    runtimeListeners.delete(listener);
+  };
+}
+
 function resetSyncState(): void {
   lastConfigSignature = null;
   lastConfigHostPort = null;
-  lastSnapshotFingerprint = null;
+  snapshotTracker.reset();
   serverRunning = false;
   stoppedForBackend = false;
+  setRuntimeState({ ...INITIAL_RUNTIME_STATE });
 }
 
 function clearDebounce(): void {
@@ -37,12 +80,13 @@ function clearDebounce(): void {
   }
 }
 
-function enqueue(task: () => Promise<void>): void {
+function enqueue(task: () => Promise<void>): Promise<void> {
   chain = chain.then(task).catch((err) => {
     logger.warn('mcp.bridge', 'Electron MCP lifecycle step failed', {
       error: err instanceof Error ? err.message : String(err),
     });
   });
+  return chain;
 }
 
 async function pushLifecycle(epoch: number): Promise<void> {
@@ -58,6 +102,7 @@ async function pushLifecycle(epoch: number): Promise<void> {
       if (epoch !== bridgeEpoch) return;
       stoppedForBackend = true;
       serverRunning = false;
+      setRuntimeState({ status: 'stopped', error: null, url: null });
     } catch (err) {
       logger.warn('mcp.bridge', 'Failed to stop local MCP (backend mode)', {
         error: err instanceof Error ? err.message : String(err),
@@ -93,6 +138,7 @@ async function pushLifecycle(epoch: number): Promise<void> {
         lastConfigHostPort = hostPort;
         serverRunning = false;
       }
+      setRuntimeState({ status: 'stopped', error: null, url: null });
       return;
     }
 
@@ -112,30 +158,63 @@ async function pushLifecycle(epoch: number): Promise<void> {
       }
     }
 
-    const snapshot = buildMcpDataSnapshot(state, new Date().toISOString());
-    const fingerprint = computeMcpSnapshotFingerprint(snapshot);
-    if (fingerprint !== lastSnapshotFingerprint) {
+    const nowIso = new Date().toISOString();
+    const diffResult = snapshotTracker.diff(state, nowIso);
+    if (diffResult.kind === 'noop') {
+      diffResult.commit();
+    } else if (diffResult.kind === 'full') {
       // Pass runtime secrets only over IPC to main (never logged / never disk-persisted by MCP)
-      await api.pushSnapshot(snapshot);
+      await api.pushSnapshot(diffResult.snapshot);
       if (epoch !== bridgeEpoch) return;
-      lastSnapshotFingerprint = fingerprint;
+      diffResult.commit();
+    } else if (typeof api.patchSnapshot === 'function') {
+      const patchRes = await api.patchSnapshot(diffResult.patch);
+      if (epoch !== bridgeEpoch) return;
+      if (patchRes && patchRes.success) {
+        diffResult.commit();
+      } else {
+        // Main snapshot is missing or out-of-sync: fall back to a full push.
+        snapshotTracker.reset();
+        const fullDiff = snapshotTracker.diff(state, nowIso);
+        if (fullDiff.kind === 'full') {
+          await api.pushSnapshot(fullDiff.snapshot);
+          if (epoch !== bridgeEpoch) return;
+          fullDiff.commit();
+        }
+      }
+    } else {
+      // Fallback when preload/test mock only implements full pushSnapshot.
+      const fullSnapshot = snapshotTracker.buildFullAndCommit(state, nowIso);
+      await api.pushSnapshot(fullSnapshot);
+      if (epoch !== bridgeEpoch) return;
     }
 
     if (!serverRunning) {
+      setRuntimeState({ status: 'starting', error: null, url: null });
       const startResult = await api.start();
       if (epoch !== bridgeEpoch) return;
       if (startResult && startResult.success === false) {
         serverRunning = false;
+        const errorMessage = startResult.error || 'Failed to start local MCP server';
+        setRuntimeState({ status: 'error', error: errorMessage, url: null });
         logger.warn('mcp.bridge', 'MCP start returned failure', {
           error: startResult.error,
         });
       } else {
         serverRunning = true;
+        setRuntimeState({
+          status: 'running',
+          error: null,
+          url: startResult?.url ?? `http://${host}:${mcpConfig.port}/mcp`,
+        });
       }
     }
   } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    serverRunning = false;
+    setRuntimeState({ status: 'error', error: errorMessage, url: null });
     logger.warn('mcp.bridge', 'Electron MCP lifecycle failed', {
-      error: err instanceof Error ? err.message : String(err),
+      error: errorMessage,
     });
   }
 }
@@ -145,7 +224,7 @@ function schedulePush(): void {
   clearDebounce();
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
-    enqueue(() => pushLifecycle(epoch));
+    void enqueue(() => pushLifecycle(epoch));
   }, 300);
 }
 
@@ -192,7 +271,7 @@ export function stopMcpElectronBridge(): void {
   }
   resetSyncState();
   if (isElectron() && window.electronAPI?.mcp) {
-    enqueue(async () => {
+    void enqueue(async () => {
       try {
         await window.electronAPI!.mcp!.stop();
       } catch {
@@ -210,4 +289,18 @@ export function refreshMcpElectronBridge(): void {
     return;
   }
   schedulePush();
+}
+
+/**
+ * Flush any pending debounced update and run a lifecycle sync immediately,
+ * resolving with the resulting local MCP runtime state.
+ */
+export async function syncMcpElectronBridgeNow(): Promise<McpRuntimeState> {
+  if (!isElectron() || !window.electronAPI?.mcp) {
+    return runtimeState;
+  }
+  clearDebounce();
+  const epoch = bridgeEpoch;
+  await enqueue(() => pushLifecycle(epoch));
+  return runtimeState;
 }

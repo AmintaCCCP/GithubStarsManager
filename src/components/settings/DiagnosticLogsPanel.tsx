@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   ScrollText,
   Search,
@@ -25,10 +25,12 @@ import {
   ChevronDown,
   ChevronRight,
   Check,
+  Copy,
   X,
   Package,
   Globe,
 } from 'lucide-react';
+import type { DesktopDiagnosticsScope } from '../../services/electronProxy';
 import { logger, LogLevel, LogEntry } from '../../services/logger';
 import { maskUrlDomain } from '../../utils/logSanitizer';
 import { inferEventType, LogEventType } from '../../utils/logEventTypes';
@@ -78,9 +80,15 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 type ModalTab =
-  'general' | 'timing' | 'requestHeader' | 'requestBody' | 'responseHeader' | 'responseBody';
+  | 'general'
+  | 'data'
+  | 'timing'
+  | 'requestHeader'
+  | 'requestBody'
+  | 'responseHeader'
+  | 'responseBody';
 
-const MODAL_TABS: ModalTab[] = [
+const HTTP_MODAL_TABS: ModalTab[] = [
   'general',
   'timing',
   'requestHeader',
@@ -89,10 +97,47 @@ const MODAL_TABS: ModalTab[] = [
   'responseBody',
 ];
 
+const STRUCTURED_MODAL_TABS: ModalTab[] = ['general', 'data'];
+
+function hasHttpFields(entryData: Record<string, unknown> | undefined): boolean {
+  if (!entryData) return false;
+  return (
+    entryData.method != null ||
+    entryData.status != null ||
+    entryData.durationMs != null ||
+    entryData.url != null ||
+    entryData.endpoint != null ||
+    entryData.path != null ||
+    entryData.requestHeaders != null ||
+    entryData.requestBody != null ||
+    entryData.responseHeaders != null ||
+    entryData.responseBody != null
+  );
+}
+
+function getOsPlatform(): string {
+  if (typeof navigator === 'undefined') return 'unknown';
+  const uaData = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData;
+  if (uaData?.platform) return uaData.platform;
+  const ua = navigator.userAgent || '';
+  if (/Windows/i.test(ua)) return 'Windows';
+  if (/Mac OS X|Macintosh/i.test(ua)) return 'macOS';
+  if (/Linux/i.test(ua)) return 'Linux';
+  return 'unknown';
+}
+
+function extractFileName(filePath?: string): string {
+  if (!filePath) return '';
+  const parts = filePath.split(/[/\\]/);
+  return parts[parts.length - 1] || filePath;
+}
+
 function getModalTabLabel(tab: ModalTab, t: TranslateFn): string {
   switch (tab) {
     case 'general':
       return t('diagnosticLogsPanel.tab-general');
+    case 'data':
+      return t('settings:diagnosticLogsPanel.tab-data');
     case 'timing':
       return t('diagnosticLogsPanel.tab-timing');
     case 'requestHeader':
@@ -190,12 +235,52 @@ interface LogDetailModalProps {
   entry: LogEntry;
   t: TranslateFn;
   onClose: () => void;
+  onCopyJson: (entry: LogEntry) => Promise<boolean>;
 }
 
-const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) => {
+const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCopyJson }) => {
   const [activeTab, setActiveTab] = useState<ModalTab>('general');
+  const [copied, setCopied] = useState(false);
+  const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyGenRef = useRef(0);
   const eventType = inferEventType(entry.module, entry.message, entry.data);
-  const entryData = entry.data as Record<string, unknown> | undefined;
+  const entryData =
+    entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data)
+      ? (entry.data as Record<string, unknown>)
+      : undefined;
+  const isHttpEntry = hasHttpFields(entryData);
+  const availableTabs = isHttpEntry ? HTTP_MODAL_TABS : STRUCTURED_MODAL_TABS;
+
+  useEffect(() => {
+    setActiveTab('general');
+    setCopied(false);
+    if (copyResetTimerRef.current) {
+      clearTimeout(copyResetTimerRef.current);
+      copyResetTimerRef.current = null;
+    }
+    return () => {
+      copyGenRef.current += 1;
+      if (copyResetTimerRef.current) {
+        clearTimeout(copyResetTimerRef.current);
+        copyResetTimerRef.current = null;
+      }
+    };
+  }, [entry.id]);
+
+  const handleCopyClick = async () => {
+    const gen = copyGenRef.current;
+    const ok = await onCopyJson(entry);
+    if (!ok || copyGenRef.current !== gen) return;
+    setCopied(true);
+    if (copyResetTimerRef.current) {
+      clearTimeout(copyResetTimerRef.current);
+    }
+    copyResetTimerRef.current = setTimeout(() => {
+      copyResetTimerRef.current = null;
+      if (copyGenRef.current !== gen) return;
+      setCopied(false);
+    }, 1500);
+  };
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -235,6 +320,13 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) =>
               </Row>
             )}
           </div>
+        );
+      case 'data':
+        return (
+          <DataBlock
+            data={entry.data}
+            emptyText={t('settings:diagnosticLogsPanel.no-structured-data')}
+          />
         );
       case 'timing':
         return (
@@ -316,9 +408,9 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) =>
       <DialogContent
         aria-describedby={undefined}
         showClose={false}
-        className="app-diagnostic-detail-dialog grid-rows-[auto_auto_minmax(0,1fr)] max-h-[80vh] max-w-3xl overflow-hidden p-0 pr-12"
+        className="app-diagnostic-detail-dialog grid-rows-[auto_auto_minmax(0,1fr)] max-h-[80vh] max-w-3xl overflow-hidden p-0"
       >
-        <DialogHeader className="app-diagnostic-dialog-header items-center justify-between space-y-0 border-b border-subtle px-5 py-3.5">
+        <DialogHeader className="app-diagnostic-dialog-header flex-row items-center justify-between gap-2 space-y-0 border-b border-subtle px-5 py-3.5 pr-12">
           <div className="flex min-w-0 items-center gap-2.5">
             <Badge variant={LEVEL_BADGE_VARIANTS[entry.level]} className="shrink-0">
               {entry.level}
@@ -327,6 +419,24 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) =>
               {entry.message}
             </DialogTitle>
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            onClick={() => void handleCopyClick()}
+          >
+            {copied ? (
+              <Check className="size-3.5 text-status-green" />
+            ) : (
+              <Copy className="size-3.5" />
+            )}
+            <span>
+              {copied
+                ? t('settings:diagnosticLogsPanel.copied-json')
+                : t('settings:diagnosticLogsPanel.copy-json')}
+            </span>
+          </Button>
         </DialogHeader>
         <DialogClose asChild>
           <Button
@@ -340,7 +450,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) =>
         </DialogClose>
 
         <div className="flex min-w-0 gap-1 overflow-x-auto border-b border-subtle px-5 py-1.5">
-          {MODAL_TABS.map((tab) => {
+          {availableTabs.map((tab) => {
             const isActive = activeTab === tab;
             return (
               <button
@@ -476,29 +586,38 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     };
   }, [isPollingActive]);
 
+  // Desktop journal loader (shared by 10s polling and manual refresh button).
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const loadDesktopLogs = useCallback(async () => {
+    if (!isDesktopJournal) return;
+    try {
+      const result = await window.electronAPI?.diagnostics?.read({ limit: 2000 });
+      if (!isMountedRef.current || !result?.success) return;
+      setMainEntries(result.main ?? []);
+      setPluginEntries(result.plugins ?? []);
+    } catch {
+      /* diagnostics read is best-effort */
+    }
+  }, [isDesktopJournal]);
+
   // Desktop journal polling (main-process + plugin entries), 10s cadence.
   useEffect(() => {
     if (!isDesktopJournal || !isPollingActive) return;
-    let active = true;
-    const load = async () => {
-      try {
-        const result = await window.electronAPI?.diagnostics?.read({ limit: 2000 });
-        if (!active || !result?.success) return;
-        setMainEntries(result.main ?? []);
-        setPluginEntries(result.plugins ?? []);
-      } catch {
-        /* diagnostics read is best-effort */
-      }
-    };
-    void load();
+    void loadDesktopLogs();
     const interval = setInterval(() => {
-      void load();
+      void loadDesktopLogs();
     }, 10_000);
     return () => {
-      active = false;
       clearInterval(interval);
     };
-  }, [isDesktopJournal, isPollingActive]);
+  }, [isDesktopJournal, isPollingActive, loadDesktopLogs]);
 
   // Network ledger refresh while visible in debug mode.
   useEffect(() => {
@@ -576,33 +695,149 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     }
   }, [frontendDebug]);
 
-  // Clear logs
-  const { confirm } = useDialog();
+  // Clear logs (scope-aware across frontend, backend, main, and plugins)
+  const { confirm, toast } = useDialog();
   const handleClear = useCallback(async () => {
-    const confirmed = await confirm(
-      t('diagnosticLogsPanel.clear-logs-title'),
-      t('diagnosticLogsPanel.clear-logs-desc'),
-      { type: 'danger', confirmText: t('diagnosticLogsPanel.clear-logs-confirm') },
-    );
+    const scopeLabels: string[] = [];
+    const clearFrontend = selectedScope === 'frontend' || selectedScope === 'all';
+    const clearBackendScope =
+      (selectedScope === 'backend' || selectedScope === 'all') && backendAvailable;
+    const desktopScopes: DesktopDiagnosticsScope[] = [];
+    if (isDesktopJournal) {
+      if (selectedScope === 'main' || selectedScope === 'all') desktopScopes.push('main');
+      if (selectedScope === 'plugins' || selectedScope === 'all') desktopScopes.push('plugins');
+    }
+
+    if (clearFrontend) scopeLabels.push(t('diagnosticLogsPanel.frontend'));
+    if (desktopScopes.includes('main')) scopeLabels.push(t('diagnosticLogsPanel.source-main'));
+    if (desktopScopes.includes('plugins'))
+      scopeLabels.push(t('diagnosticLogsPanel.source-plugins'));
+    if (clearBackendScope) scopeLabels.push(t('diagnosticLogsPanel.backend'));
+
+    const description =
+      scopeLabels.length > 0
+        ? t('settings:diagnosticLogsPanel.clear-logs-desc-scoped', {
+            scopes: scopeLabels.join(' / '),
+          })
+        : t('diagnosticLogsPanel.clear-logs-desc');
+
+    const confirmed = await confirm(t('diagnosticLogsPanel.clear-logs-title'), description, {
+      type: 'danger',
+      confirmText: t('diagnosticLogsPanel.clear-logs-confirm'),
+    });
     if (!confirmed) return;
-    if (selectedScope === 'frontend' || selectedScope === 'all') {
+
+    const errors: string[] = [];
+    const tasks: Array<Promise<void>> = [];
+
+    if (clearFrontend) {
       logger.clear();
       setEntries([]);
     }
-    if ((selectedScope === 'backend' || selectedScope === 'all') && backendAvailable) {
-      await clearBackend();
-    }
-  }, [confirm, t, selectedScope, backendAvailable, clearBackend]);
 
-  // Refresh
+    if (clearBackendScope) {
+      tasks.push(
+        clearBackend().catch((err) => {
+          errors.push(err instanceof Error ? err.message : String(err));
+        }),
+      );
+    }
+
+    if (desktopScopes.length > 0) {
+      const clearDesktop = window.electronAPI?.diagnostics?.clear;
+      if (clearDesktop) {
+        tasks.push(
+          clearDesktop({ scopes: desktopScopes })
+            .then((result) => {
+              const cleared = result?.cleared ?? (result?.success ? desktopScopes : []);
+              if (cleared.includes('main')) setMainEntries([]);
+              if (cleared.includes('plugins')) setPluginEntries([]);
+              if (!result?.success) {
+                errors.push(result?.error || 'desktop clear failed');
+              }
+            })
+            .catch((err) => {
+              errors.push(err instanceof Error ? err.message : String(err));
+            }),
+        );
+      } else {
+        errors.push('desktop clear unavailable');
+      }
+    }
+
+    await Promise.all(tasks);
+
+    if (errors.length > 0) {
+      toast(
+        t('settings:diagnosticLogsPanel.clear-logs-partial-error', { error: errors.join('; ') }),
+        'error',
+      );
+    } else {
+      toast(t('settings:diagnosticLogsPanel.clear-logs-success'), 'success');
+    }
+  }, [confirm, toast, t, selectedScope, backendAvailable, isDesktopJournal, clearBackend]);
+
+  const canRefresh = useMemo(() => {
+    if (selectedScope === 'frontend') return true;
+    if (selectedScope === 'backend') return backendAvailable;
+    if (selectedScope === 'main' || selectedScope === 'plugins') return isDesktopJournal;
+    return true;
+  }, [selectedScope, backendAvailable, isDesktopJournal]);
+
+  // Refresh (scope-aware across frontend, desktop journal, and backend)
   const handleRefresh = useCallback(async () => {
+    if (!canRefresh) return;
     setIsRefreshing(true);
     try {
-      await refreshBackend();
+      const tasks: Array<Promise<unknown>> = [];
+      if (selectedScope === 'frontend' || selectedScope === 'all') {
+        setEntries([...logger.getEntries()]);
+      }
+      if (
+        (selectedScope === 'main' || selectedScope === 'plugins' || selectedScope === 'all') &&
+        isDesktopJournal
+      ) {
+        tasks.push(loadDesktopLogs());
+      }
+      if ((selectedScope === 'backend' || selectedScope === 'all') && backendAvailable) {
+        tasks.push(refreshBackend());
+      }
+      await Promise.all(tasks);
     } finally {
       setIsRefreshing(false);
     }
-  }, [refreshBackend]);
+  }, [
+    canRefresh,
+    selectedScope,
+    isDesktopJournal,
+    loadDesktopLogs,
+    backendAvailable,
+    refreshBackend,
+  ]);
+
+  const handleCopyEntryJson = useCallback(
+    async (entry: LogEntry): Promise<boolean> => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(entry, null, 2));
+        toast(t('settings:diagnosticLogsPanel.copied-json'), 'success');
+        return true;
+      } catch {
+        toast(t('settings:diagnosticLogsPanel.copy-failed'), 'error');
+        return false;
+      }
+    },
+    [t, toast],
+  );
+
+  const handleResetFilters = useCallback(() => {
+    setSearchQuery('');
+    setSelectedLevels(
+      frontendDebug
+        ? new Set(['debug', 'info', 'warn', 'error'])
+        : new Set(['info', 'warn', 'error']),
+    );
+    setSelectedEventTypes(new Set());
+  }, [frontendDebug]);
 
   // Export
   const handleExport = useCallback(async () => {
@@ -632,7 +867,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
         electronVersion: isElectron
           ? (navigator.userAgent.match(/Electron\/([\d.]+)/)?.[1] ?? 'unknown')
           : null,
-        osPlatform: navigator.platform,
+        osPlatform: getOsPlatform(),
         screenResolution: `${screen.width}x${screen.height}`,
         backendAvailable,
         backendUrl: backendAvailable ? maskUrlDomain(backendUrl) : null,
@@ -651,17 +886,24 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
         frontendLogs,
         backendLogs,
       };
+      const fileName = `github-stars-manager-logs-${new Date().toISOString().split('T')[0]}.json`;
       const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `github-stars-manager-logs-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch {
-      /* Export failed */
+      toast(t('settings:diagnosticLogsPanel.export-success', { fileName }), 'success');
+    } catch (error) {
+      toast(
+        t('settings:diagnosticLogsPanel.export-failed', {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        'error',
+      );
     } finally {
       setIsExporting(false);
     }
@@ -674,6 +916,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     fetchBackendLogs,
     frontendDebug,
     t,
+    toast,
   ]);
 
   // Diagnostics bundle (desktop): the main process merges its journal tail,
@@ -704,7 +947,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
       const state = useAppStore.getState();
       const environment = {
         platform: 'electron',
-        osPlatform: navigator.platform,
+        osPlatform: getOsPlatform(),
         screenResolution: `${screen.width}x${screen.height}`,
         backendAvailable,
         backendUrl: backendAvailable ? maskUrlDomain(backendUrl) : null,
@@ -714,7 +957,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
         backendDebugMode: backendDebug,
         appVersion,
       };
-      await exportApi({
+      const result = await exportApi({
         windowHours: exportWindow,
         frontendLogs,
         backendLogs,
@@ -722,8 +965,29 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
         environment,
         sanitizationNote: t('diagnosticLogsPanel.all-tokens-api-keys-passwords-and-emails-have-be'),
       });
-    } catch {
-      /* Bundle export failed */
+      if (result?.canceled) return;
+      if (result?.success) {
+        toast(
+          t('settings:diagnosticLogsPanel.export-bundle-success', {
+            fileName: extractFileName(result.filePath),
+          }),
+          'success',
+        );
+      } else {
+        toast(
+          t('settings:diagnosticLogsPanel.export-bundle-failed', {
+            error: result?.error || 'unknown error',
+          }),
+          'error',
+        );
+      }
+    } catch (error) {
+      toast(
+        t('settings:diagnosticLogsPanel.export-bundle-failed', {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        'error',
+      );
     } finally {
       setIsExportingBundle(false);
     }
@@ -737,6 +1001,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     frontendDebug,
     exportWindow,
     t,
+    toast,
   ]);
 
   const toggleLevel = useCallback((level: LogLevel) => {
@@ -762,7 +1027,12 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
   return (
     <>
       {detailEntry && (
-        <LogDetailModal entry={detailEntry} t={t} onClose={() => setDetailEntry(null)} />
+        <LogDetailModal
+          entry={detailEntry}
+          t={t}
+          onClose={() => setDetailEntry(null)}
+          onCopyJson={handleCopyEntryJson}
+        />
       )}
 
       <SettingsPageStack className="app-diagnostic-panel">
@@ -835,8 +1105,18 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label={t('diagnosticLogsPanel.search-log-modules-or-messages')}
                 placeholder={t('diagnosticLogsPanel.search-module-or-message')}
-                className="pl-8"
+                className={cn('pl-8', searchQuery && 'pr-8')}
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label={t('settings:diagnosticLogsPanel.clear-search')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-tertiary hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -931,7 +1211,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                   variant="ghost"
                   size="icon"
                   onClick={handleRefresh}
-                  disabled={isRefreshing || !backendAvailable}
+                  disabled={isRefreshing || !canRefresh}
                   aria-label={t('diagnosticLogsPanel.refresh')}
                   title={t('diagnosticLogsPanel.refresh')}
                 >
@@ -1124,48 +1404,52 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                     ? t('diagnosticLogsPanel.no-logs-yet')
                     : t('diagnosticLogsPanel.no-matching-logs')}
                 </p>
+                {totalCount > 0 && (
+                  <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
+                    {t('settings:diagnosticLogsPanel.reset-filters')}
+                  </Button>
+                )}
               </div>
             ) : (
               <>
                 <div className="max-h-[520px] overflow-y-auto">
                   {visibleEntries.map((entry, index) => {
                     const eventType = inferEventType(entry.module, entry.message, entry.data);
-                    const entryData = entry.data as Record<string, unknown> | undefined;
+                    const entryData =
+                      entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data)
+                        ? (entry.data as Record<string, unknown>)
+                        : undefined;
                     const statusColor = entryData?.status ? getStatusColor(entryData.status) : '';
-                    const hasHttpDetail =
-                      entryData?.method != null ||
-                      entryData?.status != null ||
-                      entryData?.durationMs != null ||
-                      entryData?.url != null ||
-                      entryData?.endpoint != null ||
-                      entryData?.path != null ||
-                      entryData?.requestHeaders != null ||
-                      entryData?.requestBody != null ||
-                      entryData?.responseHeaders != null ||
-                      entryData?.responseBody != null;
+                    const hasHttpDetail = hasHttpFields(entryData);
+                    const hasDetail = hasHttpDetail || entry.data !== undefined;
 
                     return (
                       <React.Fragment key={entry.id}>
                         {index > 0 && <SettingsDivider />}
                         <div
-                          role={hasHttpDetail ? 'button' : undefined}
-                          tabIndex={hasHttpDetail ? 0 : undefined}
+                          role={hasDetail ? 'button' : undefined}
+                          tabIndex={hasDetail ? 0 : undefined}
                           aria-label={
-                            hasHttpDetail
-                              ? t('diagnosticLogsPanel.view-http-details-v1-v2', {
-                                  v1: entry.module,
-                                  v2: entry.message,
-                                })
+                            hasDetail
+                              ? hasHttpDetail
+                                ? t('diagnosticLogsPanel.view-http-details-v1-v2', {
+                                    v1: entry.module,
+                                    v2: entry.message,
+                                  })
+                                : t('settings:diagnosticLogsPanel.view-log-details-v1-v2', {
+                                    v1: entry.module,
+                                    v2: entry.message,
+                                  })
                               : undefined
                           }
                           className={cn(
                             'px-3.5 py-2.5 transition-[background-color] duration-micro ease-out-subtle',
-                            hasHttpDetail &&
+                            hasDetail &&
                               'cursor-pointer hover:bg-fill-hover hover:duration-instant',
                           )}
-                          onClick={hasHttpDetail ? () => setDetailEntry(entry) : undefined}
+                          onClick={hasDetail ? () => setDetailEntry(entry) : undefined}
                           onKeyDown={
-                            hasHttpDetail
+                            hasDetail
                               ? (event) => {
                                   if (event.key === 'Enter' || event.key === ' ') {
                                     event.preventDefault();
@@ -1188,7 +1472,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                             <Badge variant="outline" className="font-mono">
                               {entry.module}
                             </Badge>
-                            {hasHttpDetail && (
+                            {hasDetail && (
                               <ChevronRight className="ml-auto size-3.5 shrink-0 text-tertiary" />
                             )}
                           </div>

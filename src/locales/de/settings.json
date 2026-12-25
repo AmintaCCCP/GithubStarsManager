@@ -56,7 +56,8 @@
     "the-old-token-will-stop-working-immediately-upda": "Nach dem Zurücksetzen wird das alte Token sofort ungültig und die Agentenkonfiguration muss aktualisiert werden. Weitermachen?",
     "token-reset": "Token wurde zurückgesetzt",
     "reset-failed": "Zurücksetzen fehlgeschlagen",
-    "reset-token": "Token zurücksetzen"
+    "reset-token": "Token zurücksetzen",
+    "mcp-start-failed": "Lokaler MCP-Server konnte nicht gestartet werden"
   },
   "useNetworkActions": {
     "save-failed": "Speichern fehlgeschlagen",
@@ -85,5 +86,32 @@
   "generalPanel": {
     "account-token-hint": "Girokonto {{login}}. Nach Ablauf können Sie den Token hier direkt ersetzen, ohne sich abzumelden.",
     "token-hint": "Nach Ablauf können Sie den Token hier direkt ersetzen, ohne sich abzumelden."
+  },
+  "mcpSettingsPanel": {
+    "starting": "Wird gestartet",
+    "start-failed": "Start fehlgeschlagen",
+    "retry-start": "Erneut starten",
+    "url-unavailable": "URL nicht verfügbar",
+    "ready-hint-invalid-url": "Keine gültige MCP-Dienst-URL gefunden; Kopieren der Konfiguration deaktiviert.",
+    "ready-hint-start-failed": "Start des lokalen MCP-Servers fehlgeschlagen. Port prüfen und erneut versuchen.",
+    "ready-hint-not-running": "Aktivieren Sie den MCP-Server, bevor Sie die Verbindungskonfiguration kopieren.",
+    "ready-hint-no-token": "Noch kein Zugriffstoken erzeugt. Aktivieren Sie den Dienst oder setzen Sie das Token zurück."
+  },
+  "diagnosticLogsPanel": {
+    "tab-data": "Strukturierte Daten",
+    "no-structured-data": "Keine strukturierten Daten vorhanden",
+    "copy-json": "JSON kopieren",
+    "copied-json": "JSON kopiert",
+    "copy-failed": "Kopieren fehlgeschlagen",
+    "clear-search": "Suche leeren",
+    "reset-filters": "Filter zurücksetzen",
+    "clear-logs-desc-scoped": "Diagnoseprotokolle für folgende Bereiche werden gelöscht: {{scopes}}. Dies kann nicht rückgängig gemacht werden.",
+    "clear-logs-success": "Diagnoseprotokolle gelöscht",
+    "clear-logs-partial-error": "Einige Protokollbereiche konnten nicht gelöscht werden: {{error}}",
+    "export-success": "Diagnoseprotokolle exportiert: {{fileName}}",
+    "export-failed": "Export der Diagnoseprotokolle fehlgeschlagen: {{error}}",
+    "export-bundle-success": "Diagnosepaket exportiert: {{fileName}}",
+    "export-bundle-failed": "Export des Diagnosepakets fehlgeschlagen: {{error}}",
+    "view-log-details-v1-v2": "Protokolldetails anzeigen: {{v1}} - {{v2}}"
   }
 }

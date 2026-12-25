@@ -1,11 +1,75 @@
 import { useT } from '../../../i18n/useT';
 import { useUserFacingError } from '../../../utils/userFacingError';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { backend } from '../../../services/backendAdapter';
 import { isElectron } from '../../../services/electronProxy';
+import { MCP_DEFAULT_PORT, normalizeMcpHost } from '../../../utils/mcpHost';
+import {
+  getMcpRuntimeState,
+  subscribeMcpRuntimeState,
+  syncMcpElectronBridgeNow,
+  type McpRuntimeState,
+} from '../../../services/mcpElectronBridge';
+
+export function resolveMcpBaseUrl(options: {
+  isElectronApp: boolean;
+  backendMode: boolean;
+  backendUrl: string | null;
+  host: string;
+  port: number;
+  runtimeUrl?: string | null;
+  locationOrigin?: string;
+}): string | null {
+  if (options.isElectronApp && !options.backendMode) {
+    if (options.runtimeUrl) {
+      try {
+        const parsed = new URL(options.runtimeUrl);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          return parsed.origin;
+        }
+      } catch {
+        // Fall through to configured loopback host/port.
+      }
+    }
+    const host = normalizeMcpHost(options.host);
+    return `http://${host}:${options.port || MCP_DEFAULT_PORT}`;
+  }
+
+  if (options.backendMode) {
+    const rawBackend = (options.backendUrl || '').trim();
+    if (rawBackend) {
+      const stripped = rawBackend.replace(/\/api\/?$/, '');
+      if (/^https?:\/\//i.test(stripped)) {
+        try {
+          const parsed = new URL(stripped);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            const pathname = parsed.pathname.replace(/\/+$/, '');
+            return `${parsed.origin}${pathname}`;
+          }
+        } catch {
+          // Ignore malformed backend URL and fall through.
+        }
+      }
+    }
+  }
+
+  const origin = (options.locationOrigin || '').trim();
+  if (/^https?:\/\//i.test(origin)) {
+    try {
+      const parsed = new URL(origin);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.origin;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
 
 const generateLocalToken = (): string => {
   const bytes = new Uint8Array(24);
@@ -22,11 +86,14 @@ export interface McpActions {
   saving: boolean;
   error: string | null;
   backendMode: boolean;
+  backendUrl: string | null;
   vectorAvailable: boolean | null;
   endpoints: { streamableHttp: string; sse: string; messages: string };
+  runtimeState: McpRuntimeState;
   clearError: () => void;
   refresh: () => Promise<void>;
   toggle: (enabled: boolean) => Promise<void>;
+  retryLocalStart: () => Promise<void>;
   resetToken: () => Promise<void>;
 }
 
@@ -51,6 +118,11 @@ export const useMcpActions = (): McpActions => {
     sse: '/sse',
     messages: '/messages',
   });
+  const runtimeState = useSyncExternalStore(
+    subscribeMcpRuntimeState,
+    getMcpRuntimeState,
+    getMcpRuntimeState,
+  );
 
   const refreshFromBackend = useCallback(async () => {
     if (!backend.isAvailable) {
@@ -101,12 +173,18 @@ export const useMcpActions = (): McpActions => {
         } else if (isElectron()) {
           const token = enabled && !mcpConfig.token ? generateLocalToken() : mcpConfig.token;
           setMcpConfig({ enabled, token });
-          toast(
-            enabled
-              ? t('useMcpActions.mcp-server-enabled-local')
-              : t('useMcpActions.mcp-server-disabled'),
-            'success',
-          );
+          const nextRuntime = await syncMcpElectronBridgeNow();
+          if (enabled) {
+            if (nextRuntime.status === 'running') {
+              toast(t('useMcpActions.mcp-server-enabled-local'), 'success');
+            } else {
+              const reason = nextRuntime.error || t('useMcpActions.mcp-start-failed');
+              setError(reason);
+              toast(t('useMcpActions.mcp-start-failed'), 'error');
+            }
+          } else {
+            toast(t('useMcpActions.mcp-server-disabled'), 'success');
+          }
         } else {
           toast(t('useMcpActions.backend-or-desktop-client-required-for-mcp'), 'error');
         }
@@ -120,6 +198,28 @@ export const useMcpActions = (): McpActions => {
     },
     [backendMode, mcpConfig.token, resolveError, setMcpConfig, t, toast],
   );
+
+  const retryLocalStart = useCallback(async () => {
+    if (backendMode || !isElectron()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const nextRuntime = await syncMcpElectronBridgeNow();
+      if (nextRuntime.status === 'running') {
+        toast(t('useMcpActions.mcp-server-enabled-local'), 'success');
+      } else {
+        const reason = nextRuntime.error || t('useMcpActions.mcp-start-failed');
+        setError(reason);
+        toast(t('useMcpActions.mcp-start-failed'), 'error');
+      }
+    } catch (reason) {
+      console.error('Failed to retry local MCP start:', reason);
+      setError(resolveError(reason));
+      toast(t('useMcpActions.mcp-start-failed'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  }, [backendMode, resolveError, t, toast]);
 
   const resetToken = useCallback(async () => {
     if (!mcpConfig.enabled) {
@@ -155,11 +255,14 @@ export const useMcpActions = (): McpActions => {
     saving,
     error,
     backendMode,
+    backendUrl: backend.backendUrl,
     vectorAvailable,
     endpoints,
+    runtimeState,
     clearError: () => setError(null),
     refresh: refreshFromBackend,
     toggle,
+    retryLocalStart,
     resetToken,
   };
 };
