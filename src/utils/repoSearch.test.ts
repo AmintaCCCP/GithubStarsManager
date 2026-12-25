@@ -5,6 +5,7 @@ import {
   applyRepoFilters,
   sortRepositories,
   searchRepositories,
+  getRepoNameMatchTier,
   projectRepoForAgent,
   buildLanguageFacets,
   buildTagFacets,
@@ -362,6 +363,292 @@ describe('searchRepositories', () => {
     const { items, total } = searchRepositories(sample, { category: 'tools' });
     expect(total).toBe(1);
     expect(items[0].full_name).toBe('acme/beta');
+  });
+});
+
+describe('non-AI search name-match priority sorting', () => {
+  it('ranks exact > prefix > contains > non-name matches even when non-name repos have more stars', () => {
+    const repos: Repository[] = [
+      makeRepo({
+        id: 101,
+        name: 'vite',
+        full_name: 'vitejs/vite',
+        description: 'Next generation frontend tooling for react apps',
+        stargazers_count: 90_000,
+      }),
+      makeRepo({
+        id: 102,
+        name: 'ui-notes',
+        full_name: 'acme/ui-notes',
+        custom_notes: 'Personal notes about react hooks',
+        stargazers_count: 80_000,
+      }),
+      makeRepo({
+        id: 103,
+        name: 'ai-helper',
+        full_name: 'acme/ai-helper',
+        ai_summary: 'Great react component generator',
+        topics: ['react'],
+        ai_tags: ['react'],
+        stargazers_count: 70_000,
+      }),
+      makeRepo({
+        id: 104,
+        name: 'awesome-react',
+        full_name: 'enaqx/awesome-react',
+        stargazers_count: 60_000,
+      }),
+      makeRepo({
+        id: 105,
+        name: 'react-router',
+        full_name: 'remix-run/react-router',
+        stargazers_count: 50_000,
+      }),
+      makeRepo({
+        id: 106,
+        name: 'react',
+        full_name: 'facebook/react',
+        stargazers_count: 10_000,
+      }),
+    ];
+
+    const searched = performBasicTextSearch(repos, 'ReAcT');
+    expect(searched.map((r) => r.id)).toEqual([106, 105, 104, 101, 102, 103]);
+
+    const filtered = applyRepoFilters(searched, {
+      query: 'ReAcT',
+      sortBy: 'stars',
+      sortOrder: 'desc',
+    });
+    expect(filtered.map((r) => r.id)).toEqual([106, 105, 104, 101, 102, 103]);
+
+    const { items } = searchRepositories(repos, {
+      query: 'react',
+      sortBy: 'stars',
+      sortOrder: 'desc',
+    });
+    expect(items.map((r) => r.id)).toEqual([106, 105, 104, 101, 102, 103]);
+  });
+
+  it('supports case-insensitive exact and prefix matching on full_name', () => {
+    const repos: Repository[] = [
+      makeRepo({
+        id: 1,
+        name: 'guide',
+        full_name: 'docs/guide',
+        description: 'Comparison with facebook/react internals',
+        stargazers_count: 50_000,
+      }),
+      makeRepo({
+        id: 2,
+        name: 'react-native',
+        full_name: 'facebook/react-native',
+        stargazers_count: 40_000,
+      }),
+      makeRepo({
+        id: 3,
+        name: 'react',
+        full_name: 'facebook/react',
+        stargazers_count: 5_000,
+      }),
+    ];
+
+    const { items } = searchRepositories(repos, {
+      query: 'FACEBOOK/REACT',
+      sortBy: 'stars',
+      sortOrder: 'desc',
+    });
+    expect(items.map((r) => r.id)).toEqual([3, 2, 1]);
+  });
+
+  it('gives custom_alias the same name-class priority tiers as name and full_name', () => {
+    const repos: Repository[] = [
+      makeRepo({
+        id: 201,
+        name: 'envoy',
+        full_name: 'envoyproxy/envoy',
+        description: 'Cloud-native gateway proxy',
+        stargazers_count: 99_000,
+      }),
+      makeRepo({
+        id: 202,
+        name: 'caddy',
+        full_name: 'caddyserver/caddy',
+        custom_alias: 'my-gateway-tool',
+        stargazers_count: 500,
+      }),
+      makeRepo({
+        id: 203,
+        name: 'traefik',
+        full_name: 'traefik/traefik',
+        custom_alias: 'gateway-edge',
+        stargazers_count: 300,
+      }),
+      makeRepo({
+        id: 204,
+        name: 'apisix',
+        full_name: 'apache/apisix',
+        custom_alias: 'Gateway',
+        stargazers_count: 100,
+      }),
+    ];
+
+    const { items } = searchRepositories(repos, {
+      query: 'gateway',
+      sortBy: 'stars',
+      sortOrder: 'desc',
+    });
+    expect(items.map((r) => r.id)).toEqual([204, 203, 202, 201]);
+  });
+
+  it('distinguishes all-tokens vs partial-tokens vs non-name matches for multi-word queries', () => {
+    const repos: Repository[] = [
+      makeRepo({
+        id: 301,
+        name: 'toolbox',
+        full_name: 'acme/toolbox',
+        description: 'react router utility kit',
+        stargazers_count: 90_000,
+      }),
+      makeRepo({
+        id: 302,
+        name: 'react-query',
+        full_name: 'tanstack/react-query',
+        description: 'Works great with any router',
+        stargazers_count: 50_000,
+      }),
+      makeRepo({
+        id: 303,
+        name: 'react-router',
+        full_name: 'remix-run/react-router',
+        stargazers_count: 20_000,
+      }),
+      makeRepo({
+        id: 304,
+        name: 'nav-lib',
+        full_name: 'acme/nav-lib',
+        custom_alias: 'React Router v7',
+        stargazers_count: 2_000,
+      }),
+      makeRepo({
+        id: 305,
+        name: 'core-nav',
+        full_name: 'acme/core-nav',
+        custom_alias: 'React Router',
+        stargazers_count: 500,
+      }),
+    ];
+
+    expect(getRepoNameMatchTier(repos[4], 'react router')).toBe(1);
+    expect(getRepoNameMatchTier(repos[3], 'react router')).toBe(2);
+    expect(getRepoNameMatchTier(repos[2], 'react router')).toBe(3);
+    expect(getRepoNameMatchTier(repos[1], 'react router')).toBe(4);
+    expect(getRepoNameMatchTier(repos[0], 'react router')).toBe(5);
+
+    const { items } = searchRepositories(repos, {
+      query: 'react router',
+      sortBy: 'stars',
+      sortOrder: 'desc',
+    });
+    expect(items.map((r) => r.id)).toEqual([305, 304, 303, 302, 301]);
+  });
+
+  it('respects sortBy and sortOrder within the same match priority tier', () => {
+    const repos: Repository[] = [
+      makeRepo({
+        id: 401,
+        name: 'react-zeta',
+        full_name: 'acme/react-zeta',
+        stargazers_count: 500,
+        pushed_at: '2025-01-01T00:00:00Z',
+      }),
+      makeRepo({
+        id: 402,
+        name: 'react-alpha',
+        full_name: 'acme/react-alpha',
+        stargazers_count: 100,
+        pushed_at: '2026-06-01T00:00:00Z',
+      }),
+      makeRepo({
+        id: 403,
+        name: 'react-mid',
+        full_name: 'acme/react-mid',
+        stargazers_count: 300,
+        pushed_at: '2026-01-01T00:00:00Z',
+      }),
+      makeRepo({
+        id: 404,
+        name: 'other-high',
+        full_name: 'acme/other-high',
+        description: 'react helper',
+        stargazers_count: 99_999,
+        pushed_at: '2026-12-01T00:00:00Z',
+      }),
+      makeRepo({
+        id: 405,
+        name: 'other-low',
+        full_name: 'acme/other-low',
+        description: 'react helper',
+        stargazers_count: 10,
+        pushed_at: '2024-01-01T00:00:00Z',
+      }),
+    ];
+
+    // Within Tier 2 (prefix) and Tier 5 (description), stars desc / asc apply independently
+    expect(sortRepositories(repos, 'stars', 'desc', { query: 'react' }).map((r) => r.id)).toEqual([
+      401, 403, 402, 404, 405,
+    ]);
+    expect(sortRepositories(repos, 'stars', 'asc', { query: 'react' }).map((r) => r.id)).toEqual([
+      402, 403, 401, 405, 404,
+    ]);
+
+    // Within each tier, updated desc applies
+    expect(sortRepositories(repos, 'updated', 'desc', { query: 'react' }).map((r) => r.id)).toEqual(
+      [402, 403, 401, 404, 405],
+    );
+
+    // Within each tier, name asc applies
+    expect(sortRepositories(repos, 'name', 'asc', { query: 'react' }).map((r) => r.id)).toEqual([
+      402, 403, 401, 404, 405,
+    ]);
+  });
+
+  it('does not affect default sorting when query is empty or whitespace-only', () => {
+    const repos: Repository[] = [
+      makeRepo({
+        id: 501,
+        name: 'react',
+        full_name: 'facebook/react',
+        stargazers_count: 100,
+      }),
+      makeRepo({
+        id: 502,
+        name: 'vite',
+        full_name: 'vitejs/vite',
+        stargazers_count: 500,
+      }),
+      makeRepo({
+        id: 503,
+        name: 'astro',
+        full_name: 'withastro/astro',
+        stargazers_count: 300,
+      }),
+    ];
+
+    expect(getRepoNameMatchTier(repos[0], '')).toBe(0);
+    expect(getRepoNameMatchTier(repos[0], '   ')).toBe(0);
+
+    expect(
+      applyRepoFilters(repos, { query: '', sortBy: 'stars', sortOrder: 'desc' }).map((r) => r.id),
+    ).toEqual([502, 503, 501]);
+    expect(
+      applyRepoFilters(repos, { query: '   ', sortBy: 'stars', sortOrder: 'desc' }).map(
+        (r) => r.id,
+      ),
+    ).toEqual([502, 503, 501]);
+    expect(sortRepositories(repos, 'name', 'asc', { query: '' }).map((r) => r.id)).toEqual([
+      503, 501, 502,
+    ]);
   });
 });
 

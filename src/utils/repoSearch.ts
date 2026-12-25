@@ -11,13 +11,97 @@ export type RepoSearchFilterInput = Partial<SearchFilters> & {
   offset?: number;
 };
 
+/**
+ * Options for {@link sortRepositories}.
+ */
+export interface SortRepositoriesOptions {
+  /**
+   * Non-empty text search query. When provided, repositories are grouped by
+   * name-class match priority (`name`, `full_name`, `custom_alias`) first, and
+   * sorted by `sortBy`/`sortOrder` within each priority tier.
+   */
+  query?: string;
+}
+
+const normalizeSearchPhrase = (value?: string | null): string =>
+  value ? value.trim().toLowerCase().replace(/\s+/g, ' ') : '';
+
+function computeRepoNameMatchTier(
+  repo: Pick<Repository, 'name' | 'full_name' | 'custom_alias'>,
+  normalizedQuery: string,
+  queryWords: readonly string[],
+): number {
+  if (!normalizedQuery || queryWords.length === 0) return 0;
+
+  const nameFields: string[] = [];
+  const name = normalizeSearchPhrase(repo.name);
+  if (name) nameFields.push(name);
+  const fullName = normalizeSearchPhrase(repo.full_name);
+  if (fullName) nameFields.push(fullName);
+  const alias = normalizeSearchPhrase(repo.custom_alias);
+  if (alias) nameFields.push(alias);
+
+  if (nameFields.length === 0) return 5;
+
+  // Tier 1: exact match on name, full_name, or custom_alias (case-insensitive)
+  if (nameFields.some((field) => field === normalizedQuery)) {
+    return 1;
+  }
+
+  // Tier 2: prefix match on name, full_name, or custom_alias
+  if (nameFields.some((field) => field.startsWith(normalizedQuery))) {
+    return 2;
+  }
+
+  // Single-token query: contains match -> Tier 3, non-name match -> Tier 5
+  if (queryWords.length === 1) {
+    const token = queryWords[0];
+    return nameFields.some((field) => field.includes(token)) ? 3 : 5;
+  }
+
+  // Multi-token query:
+  // Tier 3: all tokens hit name-class fields (across name / full_name / custom_alias)
+  // Tier 4: partial tokens hit name-class fields
+  // Tier 5: no tokens hit name-class fields (only description / summary / notes / tags / etc.)
+  let matchedNameTokens = 0;
+  for (const word of queryWords) {
+    if (nameFields.some((field) => field.includes(word))) {
+      matchedNameTokens += 1;
+    }
+  }
+
+  if (matchedNameTokens === queryWords.length) return 3;
+  if (matchedNameTokens > 0) return 4;
+  return 5;
+}
+
+/**
+ * Compute the name-class match priority tier for non-AI text search (lower is higher priority):
+ * - 0: empty query (neutral)
+ * - 1: exact match on `name`, `full_name`, or `custom_alias`
+ * - 2: prefix match on `name`, `full_name`, or `custom_alias`
+ * - 3: contains match (single-word) or all tokens matching name-class fields (multi-word)
+ * - 4: partial tokens matching name-class fields (multi-word)
+ * - 5: matched only in non-name fields (description, ai_summary, custom_notes, tags, etc.)
+ */
+export function getRepoNameMatchTier(
+  repo: Pick<Repository, 'name' | 'full_name' | 'custom_alias'>,
+  query: string,
+): number {
+  const normalizedQuery = normalizeSearchPhrase(query);
+  if (!normalizedQuery) return 0;
+  const queryWords = normalizedQuery.split(' ').filter(Boolean);
+  return computeRepoNameMatchTier(repo, normalizedQuery, queryWords);
+}
+
 export function performBasicTextSearch<T extends Repository>(repos: T[], query: string): T[] {
-  const normalizedQuery = query.toLowerCase().trim();
+  const normalizedQuery = normalizeSearchPhrase(query);
   if (!normalizedQuery) return repos;
 
-  const queryWords = normalizedQuery.split(/\s+/).filter(Boolean);
+  const queryWords = normalizedQuery.split(' ').filter(Boolean);
 
-  return repos.filter((repo) => {
+  const matched: Array<{ repo: T; tier: number }> = [];
+  for (const repo of repos) {
     const searchableText = [
       repo.name,
       repo.full_name,
@@ -37,8 +121,16 @@ export function performBasicTextSearch<T extends Repository>(repos: T[], query: 
       .join(' ')
       .toLowerCase();
 
-    return queryWords.every((word) => searchableText.includes(word));
-  });
+    if (queryWords.every((word) => searchableText.includes(word))) {
+      matched.push({
+        repo,
+        tier: computeRepoNameMatchTier(repo, normalizedQuery, queryWords),
+      });
+    }
+  }
+
+  matched.sort((a, b) => a.tier - b.tier);
+  return matched.map((item) => item.repo);
 }
 
 const toSortableTimestamp = (value?: string): number => {
@@ -94,14 +186,20 @@ export function sortRepositories<T extends Repository>(
   repos: T[],
   sortBy: SearchFilters['sortBy'] = 'stars',
   sortOrder: SearchFilters['sortOrder'] = 'desc',
+  options?: SortRepositoriesOptions,
 ): T[] {
   if (repos.length <= 1) return [...repos];
   const direction = sortOrder === 'desc' ? -1 : 1;
+  const normalizedQuery = normalizeSearchPhrase(options?.query);
+  const queryWords = normalizedQuery ? normalizedQuery.split(' ').filter(Boolean) : [];
+  const hasQuery = queryWords.length > 0;
   const decorated = repos.map((repo) => ({
     repo,
+    tier: hasQuery ? computeRepoNameMatchTier(repo, normalizedQuery, queryWords) : 0,
     key: getSortValue(repo, sortBy),
   }));
   decorated.sort((a, b) => {
+    if (a.tier !== b.tier) return a.tier - b.tier;
     if (a.key < b.key) return -direction;
     if (a.key > b.key) return direction;
     return a.repo.full_name.localeCompare(b.repo.full_name);
@@ -239,7 +337,7 @@ export function applyRepoFilters<T extends Repository>(
 
   const sortBy = searchFilters.sortBy ?? 'stars';
   const sortOrder = searchFilters.sortOrder ?? 'desc';
-  return sortRepositories(filtered, sortBy, sortOrder);
+  return sortRepositories(filtered, sortBy, sortOrder, { query: searchFilters.query });
 }
 
 /** Frequency-sorted facet item with repository count. */
