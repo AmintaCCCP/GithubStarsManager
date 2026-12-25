@@ -533,6 +533,42 @@ describe('LoginScreen 后端登录', () => {
     expect(header.className).not.toContain('fixed');
     expect(header.parentElement?.className).toContain('z-toolbar');
   });
+
+  it('卸载时若冲突确认对话框仍打开，不触发凭据回滚或登录', async () => {
+    mocks.store.backendApiSecret = 'previous-secret';
+    mocks.store.accountWorkspaces = {
+      '1': {
+        repositories: [],
+        customCategories: [{ id: 'cat-1', name: 'Cat', icon: '', isCustom: true, keywords: [] }],
+      },
+    };
+    mocks.restoreBackendSession.mockResolvedValue({
+      status: 'connected',
+      githubToken: 'ghp_restored',
+      user: { id: 1, login: 'octocat' },
+    });
+    const view = render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /已有后端数据/ }));
+    const urlInput = await screen.findByLabelText('后端 URL');
+    const apiKeyInput = screen.getByLabelText('API 密钥');
+
+    fireEvent.change(urlInput, { target: { value: 'https://backend.example.com' } });
+    fireEvent.change(apiKeyInput, { target: { value: 'new-secret' } });
+    fireEvent.click(screen.getByRole('button', { name: '连接并恢复数据' }));
+    expect(await screen.findByText('本地数据冲突')).toBeInTheDocument();
+
+    mocks.store.setBackendApiSecret.mockClear();
+    view.unmount();
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mocks.store.setBackendApiSecret).not.toHaveBeenCalled();
+    expect(mocks.store.setUser).not.toHaveBeenCalled();
+    expect(mocks.syncBackendData).not.toHaveBeenCalled();
+  });
 });
 
 describe('LoginScreen 后端 URL 预填', () => {

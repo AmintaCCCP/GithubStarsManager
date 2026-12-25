@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { isElectron } from '../services/electronProxy';
-import { getSettingsDirtySnapshot } from '../components/settings/SettingsDirtyContext';
+import {
+  getSettingsDirtySnapshot,
+  isConfirmingSettingsLeave,
+} from '../components/settings/SettingsDirtyContext';
 import {
   formatWebHashRoute,
   parseWebHashRoute,
@@ -78,6 +81,9 @@ export function useWebHashRouting({
   useEffect(() => {
     if (!hasHydrated || !isAuthenticated || isElectron()) {
       initializedRef.current = false;
+      if (!isAuthenticated) {
+        lastCommittedHash = '';
+      }
       return;
     }
 
@@ -160,6 +166,8 @@ export function useWebHashRouting({
   // 3. 监听浏览器前进/后退与手动修改地址栏 Hash
   useEffect(() => {
     if (!hasHydrated || !isAuthenticated || isElectron()) return;
+    let isEffectActive = true;
+    let pendingLeaveConfirm = false;
 
     const applyParsedRoute = (parsed: ParsedWebHashRoute) => {
       applyingFromHashRef.current = true;
@@ -216,23 +224,34 @@ export function useWebHashRouting({
         typeof confirmLeaveSettingsRef.current === 'function';
 
       if (isLeavingDirtySettings) {
+        // Ignore duplicate popstate/hashchange events while a leave guard is already open
+        // so the address bar isn't rolled back prematurely before the user decides.
+        if (pendingLeaveConfirm || isConfirmingSettingsLeave()) {
+          return;
+        }
         const previousHash =
           lastCommittedHash && parseWebHashRoute(lastCommittedHash)?.view === 'settings'
             ? lastCommittedHash
             : formatWebHashRoute({ view: 'settings' });
         const targetHash = window.location.hash;
-        void confirmLeaveSettingsRef.current!(parsed.view).then((allowed) => {
-          if (!allowed) {
-            if (window.location.hash !== previousHash) {
-              window.history.replaceState(null, '', getCurrentUrlWithHash(previousHash));
+        pendingLeaveConfirm = true;
+        void confirmLeaveSettingsRef.current!(parsed.view)
+          .then((allowed) => {
+            if (!isEffectActive) return;
+            if (!allowed) {
+              if (window.location.hash !== previousHash) {
+                window.history.replaceState(null, '', getCurrentUrlWithHash(previousHash));
+              }
+              return;
             }
-            return;
-          }
-          if (window.location.hash !== targetHash) {
-            window.history.replaceState(null, '', getCurrentUrlWithHash(targetHash));
-          }
-          applyParsedRoute(parsed);
-        });
+            if (window.location.hash !== targetHash) {
+              window.history.replaceState(null, '', getCurrentUrlWithHash(targetHash));
+            }
+            applyParsedRoute(parsed);
+          })
+          .finally(() => {
+            pendingLeaveConfirm = false;
+          });
         return;
       }
 
@@ -242,6 +261,7 @@ export function useWebHashRouting({
     window.addEventListener('hashchange', syncFromLocation);
     window.addEventListener('popstate', syncFromLocation);
     return () => {
+      isEffectActive = false;
       window.removeEventListener('hashchange', syncFromLocation);
       window.removeEventListener('popstate', syncFromLocation);
     };

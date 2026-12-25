@@ -806,6 +806,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const hasRealTimeResultsRef = useRef(false);
   const hasFilteredResultsRef = useRef(false);
   const pendingCommittedQueryRef = useRef<string | null>(null);
+  const forceOverrideAiRef = useRef(false);
   const [searchCommitNonce, setSearchCommitNonce] = useState(0);
 
   const clearRealTimeDebounce = () => {
@@ -847,11 +848,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     clearRealTimeDebounce();
 
     const pendingQuery = pendingCommittedQueryRef.current;
+    const forceOverrideAi = forceOverrideAiRef.current;
     pendingCommittedQueryRef.current = null;
+    forceOverrideAiRef.current = false;
 
     // Never overwrite displayed results while an AI search request is in flight,
-    // except when the user explicitly cleared the search query (which cancels AI search).
-    if (isSearching && pendingQuery !== '') {
+    // except when the user explicitly cancelled it (clear or new text search commit).
+    if (isSearching && pendingQuery !== '' && !forceOverrideAi) {
       return;
     }
 
@@ -1069,6 +1072,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
     hasRealTimeResultsRef.current = false;
     pendingCommittedQueryRef.current = trimmed;
+    forceOverrideAiRef.current = true;
     setSearchFilters({ query: trimmed });
     setSearchCommitNonce((prev) => prev + 1);
   };
@@ -1136,6 +1140,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     skipNextTextSearchRef.current = false;
     previousStoredQueryRef.current = '';
     pendingCommittedQueryRef.current = '';
+    forceOverrideAiRef.current = true;
     setSearchQuery('');
     setIsRealTimeSearch(false);
     setIsAiSearchActive(false);
@@ -1159,6 +1164,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       vectorScoreMapRef.current = null;
       skipNextTextSearchRef.current = false;
       pendingCommittedQueryRef.current = '';
+      forceOverrideAiRef.current = true;
       if (searchFilters.query) {
         previousStoredQueryRef.current = '';
         setSearchFilters({ query: '' });

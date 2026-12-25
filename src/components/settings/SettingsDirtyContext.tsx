@@ -98,6 +98,10 @@ export function getSettingsDirtySnapshot(): SettingsDirtySnapshot {
   return cachedSnapshot;
 }
 
+export function isConfirmingSettingsLeave(): boolean {
+  return confirmingLeave;
+}
+
 export function useSettingsDirtyState(): SettingsDirtySnapshot {
   return useSyncExternalStore(
     subscribeSettingsDirty,

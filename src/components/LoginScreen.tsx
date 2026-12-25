@@ -132,6 +132,8 @@ export const LoginScreen: React.FC = () => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      conflictResolveRef.current?.('cancel');
+      conflictResolveRef.current = null;
     };
   }, []);
   const {
@@ -366,7 +368,12 @@ export const LoginScreen: React.FC = () => {
           setIsLoading(false); // Let user interact with dialog
         });
         if (decision === 'cancel') {
-          setBackendApiSecret(previousApiSecret);
+          if (isMountedRef.current) {
+            setBackendApiSecret(previousApiSecret);
+          }
+          return;
+        }
+        if (!isMountedRef.current) {
           return;
         }
         setIsLoading(true);

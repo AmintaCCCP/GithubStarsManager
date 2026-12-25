@@ -258,4 +258,46 @@ describe('useWebHashRouting', () => {
       expect(mocks.storeState.setCurrentView).toHaveBeenCalledWith('forks');
     });
   });
+
+  it('ignores duplicate popstate/hashchange events while a leave confirmation is pending and ignores late resolution after unmount', async () => {
+    mocks.storeState.currentView = 'settings';
+    window.history.replaceState(null, '', '/#/settings?tab=vectorSearch');
+    setGlobalSettingsDirtyEntry({ isDirty: true });
+
+    let resolveConfirm!: (allowed: boolean) => void;
+    const confirmLeaveSettings = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
+    );
+
+    const { unmount } = renderHook(() =>
+      useWebHashRouting({
+        hasHydrated: true,
+        isAuthenticated: true,
+        currentView: 'settings',
+        selectedCategory: 'all',
+        confirmLeaveSettings,
+      }),
+    );
+
+    act(() => {
+      window.history.replaceState(null, '', '/#/repos');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    expect(confirmLeaveSettings).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe('#/repos');
+
+    unmount();
+
+    await act(async () => {
+      resolveConfirm(true);
+      await Promise.resolve();
+    });
+
+    expect(mocks.storeState.setCurrentView).not.toHaveBeenCalledWith('repositories');
+  });
 });
