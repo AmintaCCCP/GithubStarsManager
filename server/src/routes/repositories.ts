@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
 import { parseJsonColumn } from '../db/jsonColumn.js';
-import { checkSliceNotModified } from '../services/syncRevisions.js';
+import {
+  bumpSyncRevisions,
+  checkSliceNotModified,
+  runInTransaction,
+  type SyncSlice,
+} from '../services/syncRevisions.js';
 
 const router = Router();
 
@@ -274,6 +279,8 @@ router.put('/api/repositories', (req, res) => {
 
     const upsert = db.transaction(() => {
       const isFullSync = Boolean(req.body?.isFullSync);
+      let repoChanges = 0;
+      let releaseChanges = 0;
 
       if (isFullSync) {
         const repoIds = repositories
@@ -281,8 +288,12 @@ router.put('/api/repositories', (req, res) => {
           .filter((id): id is number => typeof id === 'number');
 
         if (repoIds.length === 0) {
-          deleteAllReleases.run();
-          deleteAllRepositories.run();
+          releaseChanges += deleteAllReleases.run().changes;
+          repoChanges += deleteAllRepositories.run().changes;
+          const changedSlices: SyncSlice[] = [];
+          if (repoChanges > 0) changedSlices.push('repos');
+          if (releaseChanges > 0) changedSlices.push('releases');
+          bumpSyncRevisions(db, changedSlices);
           return 0;
         }
 
@@ -305,8 +316,8 @@ router.put('/api/repositories', (req, res) => {
         for (const id of repoIds) {
           insertKeptId.run(id);
         }
-        deleteReleasesNotKept.run();
-        deleteRepositoriesNotKept.run();
+        releaseChanges += deleteReleasesNotKept.run().changes;
+        repoChanges += deleteRepositoriesNotKept.run().changes;
         clearKeptIds.run();
       }
 
@@ -315,7 +326,7 @@ router.put('/api/repositories', (req, res) => {
         const owner = repo.owner as { login?: string; avatar_url?: string } | undefined;
         // 仅当 payload 显式提供 license 字段时才覆盖已存储值；省略（旧客户端/旧备份）则保留。
         const licenseProvided = Object.hasOwn(repo, 'license') ? 1 : 0;
-        stmt.run(
+        const result = stmt.run(
           repo.id,
           repo.name,
           repo.full_name,
@@ -352,8 +363,15 @@ router.put('/api/repositories', (req, res) => {
           toDisplayPref(repo.tags_display, TAGS_DISPLAY_VALUES),
           { licenseProvided },
         );
+        repoChanges += result.changes;
         count++;
       }
+
+      const changedSlices: SyncSlice[] = [];
+      if (repoChanges > 0) changedSlices.push('repos');
+      if (releaseChanges > 0) changedSlices.push('releases');
+      bumpSyncRevisions(db, changedSlices);
+
       return count;
     });
 
@@ -430,7 +448,14 @@ router.patch('/api/repositories/:id', (req, res) => {
     }
 
     values.push(id);
-    db.prepare(`UPDATE repositories SET ${setClauses.join(', ')} WHERE id = ?`).run(...values);
+    runInTransaction(db, () => {
+      const result = db
+        .prepare(`UPDATE repositories SET ${setClauses.join(', ')} WHERE id = ?`)
+        .run(...values);
+      if (result.changes > 0) {
+        bumpSyncRevisions(db, 'repos');
+      }
+    });
 
     const row = db.prepare('SELECT * FROM repositories WHERE id = ?').get(id) as
       Record<string, unknown> | undefined;
@@ -486,6 +511,10 @@ router.post('/api/repositories/batch-delete', (req, res) => {
         releasesDeleted += releaseResult.changes;
         deleted += repoResult.changes;
       }
+      const changedSlices: SyncSlice[] = [];
+      if (deleted > 0) changedSlices.push('repos');
+      if (releasesDeleted > 0) changedSlices.push('releases');
+      bumpSyncRevisions(db, changedSlices);
       return { deleted, releasesDeleted };
     });
 
@@ -526,6 +555,10 @@ router.delete('/api/repositories/:id', (req, res) => {
     const deleteAll = db.transaction(() => {
       const releaseResult = deleteReleases.run(id);
       const repoResult = deleteRepo.run(id);
+      const changedSlices: SyncSlice[] = [];
+      if (repoResult.changes > 0) changedSlices.push('repos');
+      if (releaseResult.changes > 0) changedSlices.push('releases');
+      bumpSyncRevisions(db, changedSlices);
 
       return {
         releasesDeleted: releaseResult.changes,

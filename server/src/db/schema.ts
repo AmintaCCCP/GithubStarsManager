@@ -186,8 +186,16 @@ export function initializeSchema(db: Database.Database): void {
 
 export function ensureSecondaryIndexes(db: Database.Database): void {
   db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_repositories_stargazers_count
-      ON repositories(stargazers_count DESC);
+    DROP INDEX IF EXISTS idx_repositories_stargazers_count;
+
+    CREATE INDEX IF NOT EXISTS idx_repositories_stars_full_name_nocase
+      ON repositories(stargazers_count DESC, full_name COLLATE NOCASE ASC);
+
+    CREATE INDEX IF NOT EXISTS idx_repositories_category_stars_full_name_nocase
+      ON repositories(custom_category, stargazers_count DESC, full_name COLLATE NOCASE ASC);
+
+    CREATE INDEX IF NOT EXISTS idx_repositories_language_stars_full_name_nocase
+      ON repositories(language, stargazers_count DESC, full_name COLLATE NOCASE ASC);
 
     CREATE INDEX IF NOT EXISTS idx_repositories_full_name_nocase
       ON repositories(full_name COLLATE NOCASE);
@@ -226,16 +234,8 @@ export function ensureSyncRevisionsSchema(db: Database.Database): void {
   );
   for (const { slice, table } of SYNC_REVISION_TABLE_MAPPINGS) {
     seedStmt.run(slice);
-    for (const op of ['INSERT', 'UPDATE', 'DELETE'] as const) {
-      const triggerName = `trg_sync_rev_${table}_${op.toLowerCase()}`;
-      db.exec(`
-        CREATE TRIGGER IF NOT EXISTS ${triggerName}
-        AFTER ${op} ON ${table}
-        BEGIN
-          INSERT INTO sync_revisions (slice, revision) VALUES ('${slice}', 1)
-          ON CONFLICT(slice) DO UPDATE SET revision = revision + 1;
-        END;
-      `);
+    for (const op of ['insert', 'update', 'delete'] as const) {
+      db.exec(`DROP TRIGGER IF EXISTS trg_sync_rev_${table}_${op};`);
     }
   }
 }
