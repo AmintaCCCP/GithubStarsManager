@@ -58,6 +58,7 @@ const UPSTREAM_RATE_LIMIT_HEADERS = new Set([
   'anthropic-ratelimit-output-tokens-remaining',
   'anthropic-ratelimit-output-tokens-reset',
   'x-should-retry',
+  'etag',
 ]);
 
 function relayRateLimitHeaders(
@@ -270,6 +271,10 @@ router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
     if (contentType) {
       headers['Content-Type'] = contentType;
     }
+    const ifNoneMatch = body.headers?.['If-None-Match'] || body.headers?.['if-none-match'];
+    if (typeof ifNoneMatch === 'string' && ifNoneMatch.trim()) {
+      headers['If-None-Match'] = ifNoneMatch.replace(/[\r\n]+/g, ' ').trim();
+    }
 
     const proxyConfig = getProxyConfig();
     const result = await proxyRequest({
@@ -280,6 +285,10 @@ router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
       proxyConfig,
     });
     relayRateLimitHeaders(res, result.headers);
+    if (result.status === 304) {
+      res.status(304).end();
+      return;
+    }
     res.status(result.status).json(result.data);
   } catch (err) {
     logger.errorFromError('proxy.github', 'GitHub proxy error', err);

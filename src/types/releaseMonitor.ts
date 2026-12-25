@@ -1,0 +1,99 @@
+export type ReleaseMonitorStatus = 'ok' | 'no_releases' | 'error';
+
+export type ReleasePrereleaseMode = 'inherit' | 'include' | 'exclude';
+
+export interface RepoReleaseRule {
+  prerelease_mode: ReleasePrereleaseMode;
+  version_include_regex: string;
+  version_exclude_regex: string;
+}
+
+export const DEFAULT_REPO_RELEASE_RULE: RepoReleaseRule = {
+  prerelease_mode: 'inherit',
+  version_include_regex: '',
+  version_exclude_regex: '',
+};
+
+export interface RepoMonitorHealth {
+  monitor_status: ReleaseMonitorStatus;
+  last_etag?: string;
+  last_checked_at?: string;
+  last_error_message?: string;
+}
+
+export type WebhookTemplateType = 'generic' | 'bark' | 'ntfy' | 'telegram' | 'wecom' | 'dingtalk';
+
+export interface WebhookChannelConfig {
+  id: string;
+  name: string;
+  enabled: boolean;
+  template: WebhookTemplateType;
+  url: string;
+  method?: 'POST' | 'PUT';
+  headers?: Record<string, string>;
+  bodyTemplate?: string;
+  /** Optional secret / token / chat_id for templates like Telegram or Bark */
+  token?: string;
+  chatId?: string;
+  lastTestStatus?: 'ok' | 'error';
+  lastTestCode?: number;
+  lastTestMessage?: string;
+  lastTestedAt?: string;
+}
+
+export interface WebhookDeliveryFailure {
+  id: string;
+  channelId: string;
+  channelName: string;
+  repoFullName: string;
+  tagName: string;
+  releaseName: string;
+  releaseUrl: string;
+  publishedAt: string;
+  summary: string;
+  error: string;
+  statusCode?: number;
+  failedAt: string;
+}
+
+export type QuietHoursWebhookPolicy = 'skip' | 'digest_after';
+
+export interface QuietHoursConfig {
+  enabled: boolean;
+  /** HH:mm 24-hour format, e.g. "23:00" */
+  start: string;
+  /** HH:mm 24-hour format, e.g. "08:00" */
+  end: string;
+  webhookPolicy: QuietHoursWebhookPolicy;
+}
+
+export interface ReleaseMonitorConfig {
+  enabled: boolean;
+  /** Polling interval in minutes (15 | 30 | 60 | 180) */
+  intervalMinutes: number;
+  desktopNotificationEnabled: boolean;
+  aggregateSummary: boolean;
+  quietHours: QuietHoursConfig;
+  webhooks: WebhookChannelConfig[];
+}
+
+export const DEFAULT_RELEASE_MONITOR_CONFIG: ReleaseMonitorConfig = {
+  enabled: false,
+  intervalMinutes: 30,
+  desktopNotificationEnabled: true,
+  aggregateSummary: true,
+  quietHours: {
+    enabled: false,
+    start: '23:00',
+    end: '08:00',
+    webhookPolicy: 'skip',
+  },
+  webhooks: [],
+};
+
+export interface ReleaseMonitorStorageSnapshot {
+  config: ReleaseMonitorConfig;
+  repoRules: Record<string, RepoReleaseRule>;
+  repoHealth: Record<string, RepoMonitorHealth>;
+  failedDeliveries: WebhookDeliveryFailure[];
+}

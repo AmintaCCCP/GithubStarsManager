@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MAX_VERSION_REGEX_LENGTH,
+  evaluateReleaseAgainstRule,
+  hasCustomRepoRule,
+  previewRuleMatches,
+  shouldIncludeRelease,
+  validateRepoReleaseRule,
+  validateVersionRegex,
+} from './releaseRuleEngine';
+import { DEFAULT_REPO_RELEASE_RULE, type RepoReleaseRule } from '../../../types/releaseMonitor';
+
+describe('releaseRuleEngine', () => {
+  it('validates regex syntax and enforces maximum length', () => {
+    expect(validateVersionRegex('').valid).toBe(true);
+    expect(validateVersionRegex('^v\\d+\\.\\d+\\.\\d+$').valid).toBe(true);
+
+    const invalid = validateVersionRegex('[unclosed');
+    expect(invalid.valid).toBe(false);
+    expect(invalid.errorCode).toBe('invalid_syntax');
+
+    const tooLong = validateVersionRegex('a'.repeat(MAX_VERSION_REGEX_LENGTH + 1));
+    expect(tooLong.valid).toBe(false);
+    expect(tooLong.errorCode).toBe('too_long');
+  });
+
+  it('evaluates prerelease inherit/include/exclude modes properly', () => {
+    const preRelease = { tag_name: 'v2.0.0-beta.1', name: 'Beta 1', prerelease: true };
+    const stableRelease = { tag_name: 'v2.0.0', name: 'Release 2.0', prerelease: false };
+
+    expect(shouldIncludeRelease(preRelease, false, DEFAULT_REPO_RELEASE_RULE)).toBe(false);
+    expect(shouldIncludeRelease(preRelease, true, DEFAULT_REPO_RELEASE_RULE)).toBe(true);
+
+    const includePre: RepoReleaseRule = {
+      ...DEFAULT_REPO_RELEASE_RULE,
+      prerelease_mode: 'include',
+    };
+    expect(shouldIncludeRelease(preRelease, false, includePre)).toBe(true);
+
+    const excludePre: RepoReleaseRule = {
+      ...DEFAULT_REPO_RELEASE_RULE,
+      prerelease_mode: 'exclude',
+    };
+    expect(shouldIncludeRelease(preRelease, true, excludePre)).toBe(false);
+    expect(shouldIncludeRelease(stableRelease, true, excludePre)).toBe(true);
+  });
+
+  it('applies include and exclude regex rules and returns match reasons', () => {
+    const rule: RepoReleaseRule = {
+      prerelease_mode: 'include',
+      version_include_regex: '^v\\d+\\.\\d+\\.\\d+',
+      version_exclude_regex: 'nightly|canary',
+    };
+
+    expect(
+      evaluateReleaseAgainstRule(
+        { tag_name: 'v1.2.3', name: 'v1.2.3', prerelease: false },
+        false,
+        rule,
+      ),
+    ).toEqual({ matched: true, reason: 'matched' });
+
+    expect(
+      evaluateReleaseAgainstRule(
+        { tag_name: 'release-2026', name: 'r', prerelease: false },
+        false,
+        rule,
+      ),
+    ).toEqual({ matched: false, reason: 'include_mismatch' });
+
+    expect(
+      evaluateReleaseAgainstRule(
+        { tag_name: 'v1.2.3-nightly', name: 'Nightly', prerelease: true },
+        false,
+        rule,
+      ),
+    ).toEqual({ matched: false, reason: 'exclude_matched' });
+  });
+
+  it('produces live preview items and detects custom rules', () => {
+    const rule: RepoReleaseRule = {
+      prerelease_mode: 'exclude',
+      version_include_regex: '^v',
+      version_exclude_regex: '',
+    };
+    expect(hasCustomRepoRule(DEFAULT_REPO_RELEASE_RULE)).toBe(false);
+    expect(hasCustomRepoRule(rule)).toBe(true);
+    expect(validateRepoReleaseRule(rule).valid).toBe(true);
+
+    const previews = previewRuleMatches(
+      [
+        { id: 1, tag_name: 'v1.0.0', name: 'v1', prerelease: false },
+        { id: 2, tag_name: 'v1.1.0-rc.1', name: 'rc1', prerelease: true },
+      ],
+      true,
+      rule,
+    );
+    expect(previews).toHaveLength(2);
+    expect(previews[0].matched).toBe(true);
+    expect(previews[1].matched).toBe(false);
+    expect(previews[1].reason).toBe('prerelease_excluded');
+  });
+});

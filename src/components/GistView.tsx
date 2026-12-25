@@ -13,15 +13,20 @@ import {
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
+  CheckSquare,
   ChevronDown,
+  ChevronRight,
+  Code2,
   FileCode2,
   CircleHelp,
   LoaderCircle,
   Pause,
+  Pin,
   Plus,
   RefreshCw,
   Search,
   Star,
+  Tag,
   User,
   X,
   ListFilter,
@@ -31,6 +36,7 @@ import {
 import { GistCard } from './GistCard';
 import { GistDetailModal } from './GistDetailModal';
 import { GistEditorModal } from './GistEditorModal';
+import { GistBulkActionToolbar } from './GistBulkActionToolbar';
 import { AIAnalysisInlineProgressBar } from './AIAnalysisInlineProgressBar';
 import { LiveStatusRegion, useProgressMilestoneAnnouncement } from './ui/live-status-region';
 import { composeAccessibleName } from '../utils/accessibleName';
@@ -44,8 +50,11 @@ import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useAppStore } from '../store/useAppStore';
 import type { Gist, GistCategoryId } from '../types';
 import {
+  aggregateGistLanguages,
+  aggregateGistTags,
   filterAndSortGists,
   getGistCategoryItems,
+  getGistCombinedTags,
   resolveGistAiSearchResults,
 } from '../utils/gistUtils';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
@@ -88,6 +97,9 @@ export const GistView: React.FC = () => {
     togglePauseAnalysis,
     requestStopAnalysis,
     isMutating,
+    bulkProgress,
+    customTagsMap,
+    pinnedTags,
     refreshGists,
     cancelRefreshGists,
     aiSearch: runAiSearch,
@@ -99,6 +111,14 @@ export const GistView: React.FC = () => {
     analyzeOne,
     unstarGist,
     deleteGist,
+    addGistTag,
+    removeGistTag,
+    togglePinnedGistTag,
+    bulkAddGistTags,
+    bulkUnstarGists,
+    bulkDeleteGists,
+    cancelBulkOperation,
+    exportGists,
     isAnalyzingGist,
     aiConfigStatus: hookAIConfigStatus,
   } = useGistActions();
@@ -112,6 +132,13 @@ export const GistView: React.FC = () => {
   const [query, setQuery] = useState(gistSearchFilters.query);
   const [isComposing, setIsComposing] = useState(false);
   const [isAiSearchActive, setIsAiSearchActive] = useState(false);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
+  const [isTagsExpanded, setIsTagsExpanded] = useState(true);
+  const [isLanguagesExpanded, setIsLanguagesExpanded] = useState(true);
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedGistIds, setSelectedGistIds] = useState<Set<string>>(() => new Set());
+  const lastSelectedIdRef = useRef<string | null>(null);
   const searchDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [detailGist, setDetailGist] = useState<Gist | null>(null);
@@ -153,13 +180,33 @@ export const GistView: React.FC = () => {
   );
 
   const currentCategoryItems = categoryItems[selectedGistCategory];
+  const tagSummaries = useMemo(
+    () => aggregateGistTags(currentCategoryItems, customTagsMap, pinnedTags),
+    [currentCategoryItems, customTagsMap, pinnedTags],
+  );
+  const combinedTagsByGistId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const gist of currentCategoryItems) {
+      map.set(gist.id, getGistCombinedTags(gist, customTagsMap).allTags);
+    }
+    return map;
+  }, [currentCategoryItems, customTagsMap]);
+  const languageSummaries = useMemo(
+    () => aggregateGistLanguages(currentCategoryItems),
+    [currentCategoryItems],
+  );
   const hasActiveGistFilters =
-    Boolean(gistSearchFilters.query.trim()) || gistSearchFilters.isAnalyzed !== undefined;
+    Boolean(gistSearchFilters.query.trim()) ||
+    gistSearchFilters.isAnalyzed !== undefined ||
+    selectedTag !== null ||
+    selectedLanguage !== null;
   const clearGistFilters = () => {
     clearSearchDebounce();
     aiSearchSnapshotRef.current = null;
     setIsAiSearchActive(false);
     setQuery('');
+    setSelectedTag(null);
+    setSelectedLanguage(null);
     setGistSearchFilters({ query: '', isAnalyzed: undefined });
   };
   const analyzedGistCount = currentCategoryItems.filter(
@@ -175,6 +222,11 @@ export const GistView: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
+    const extraFilters = {
+      tag: selectedTag ?? undefined,
+      language: selectedLanguage ?? undefined,
+      customTagsMap,
+    };
     const snapshot = aiSearchSnapshotRef.current;
     const matchesAiContext =
       snapshot &&
@@ -183,7 +235,9 @@ export const GistView: React.FC = () => {
     if (!matchesAiContext) {
       aiSearchSnapshotRef.current = null;
       setIsAiSearchActive(false);
-      setGistSearchResults(filterAndSortGists(currentCategoryItems, gistSearchFilters));
+      setGistSearchResults(
+        filterAndSortGists(currentCategoryItems, gistSearchFilters, extraFilters),
+      );
       return;
     }
     setIsAiSearchActive(true);
@@ -196,9 +250,93 @@ export const GistView: React.FC = () => {
         currentCategoryItems,
         gistSearchFilters,
         preserveAiOrder,
+        extraFilters,
       ),
     );
-  }, [currentCategoryItems, gistSearchFilters, selectedGistCategory, setGistSearchResults]);
+  }, [
+    currentCategoryItems,
+    gistSearchFilters,
+    selectedGistCategory,
+    selectedTag,
+    selectedLanguage,
+    customTagsMap,
+    setGistSearchResults,
+  ]);
+
+  const selectedGists = useMemo(
+    () => gistSearchResults.filter((item) => selectedGistIds.has(item.id)),
+    [gistSearchResults, selectedGistIds],
+  );
+  useEffect(() => {
+    if (selectedGistIds.size === 0) return;
+    const visibleIds = new Set(gistSearchResults.map((item) => item.id));
+    let hasStale = false;
+    for (const id of selectedGistIds) {
+      if (!visibleIds.has(id)) {
+        hasStale = true;
+        break;
+      }
+    }
+    if (hasStale) {
+      setSelectedGistIds((prev) => {
+        const next = new Set<string>();
+        for (const id of prev) {
+          if (visibleIds.has(id)) next.add(id);
+        }
+        return next;
+      });
+    }
+  }, [gistSearchResults, selectedGistIds]);
+  const ownedSelectedCount = useMemo(
+    () => selectedGists.filter((item) => item.owner?.login === user?.login).length,
+    [selectedGists, user?.login],
+  );
+  const starredSelectedCount = useMemo(
+    () => selectedGists.filter((item) => item.starred).length,
+    [selectedGists],
+  );
+
+  const handleToggleSelectGist = useCallback(
+    (gistId: string, shiftKey: boolean) => {
+      setSelectedGistIds((prev) => {
+        const next = new Set(prev);
+        if (shiftKey && lastSelectedIdRef.current) {
+          const startIdx = gistSearchResults.findIndex((g) => g.id === lastSelectedIdRef.current);
+          const endIdx = gistSearchResults.findIndex((g) => g.id === gistId);
+          if (startIdx >= 0 && endIdx >= 0) {
+            const [from, to] = startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+            const shouldSelect = !prev.has(gistId);
+            for (let i = from; i <= to; i += 1) {
+              const id = gistSearchResults[i]?.id;
+              if (!id) continue;
+              if (shouldSelect) next.add(id);
+              else next.delete(id);
+            }
+            lastSelectedIdRef.current = gistId;
+            return next;
+          }
+        }
+        if (next.has(gistId)) {
+          next.delete(gistId);
+        } else {
+          next.add(gistId);
+        }
+        lastSelectedIdRef.current = gistId;
+        return next;
+      });
+    },
+    [gistSearchResults],
+  );
+
+  const handleExitSelectionMode = useCallback(() => {
+    setIsSelectionMode(false);
+    setSelectedGistIds(new Set());
+    lastSelectedIdRef.current = null;
+  }, []);
+
+  const handleTagClick = useCallback((tag: string) => {
+    setSelectedTag((prev) => (prev === tag ? null : tag));
+  }, []);
 
   useEffect(() => {
     clearSearchDebounce();
@@ -445,6 +583,112 @@ export const GistView: React.FC = () => {
               </Button>
             </div>
           </section>
+
+          {tagSummaries.length > 0 && (
+            <section className="app-side-section" aria-label={t('gistTags.sidebar-title')}>
+              <button
+                type="button"
+                onClick={() => setIsTagsExpanded((prev) => !prev)}
+                className="app-section-label app-side-group-label flex w-full items-center justify-between text-left"
+              >
+                <span>{t('gistTags.sidebar-title')}</span>
+                {isTagsExpanded ? (
+                  <ChevronDown className="size-3.5 text-tertiary" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="size-3.5 text-tertiary" aria-hidden="true" />
+                )}
+              </button>
+              {isTagsExpanded && (
+                <div className="app-side-list">
+                  {tagSummaries.map((item) => {
+                    const active = selectedTag?.toLowerCase() === item.tag.toLowerCase();
+                    return (
+                      <div key={item.tag} className="group/tag flex items-center gap-0.5">
+                        <Button
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() =>
+                            setSelectedTag((prev) =>
+                              prev?.toLowerCase() === item.tag.toLowerCase() ? null : item.tag,
+                            )
+                          }
+                          variant="ghost"
+                          className="app-side-item min-w-0 flex-1 justify-between"
+                        >
+                          <span className="app-side-item-label min-w-0">
+                            <Tag className="size-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">#{item.tag}</span>
+                          </span>
+                          <span className="app-side-count">{item.count}</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => togglePinnedGistTag(item.tag)}
+                          aria-label={item.pinned ? t('gistTags.unpin-tag') : t('gistTags.pin-tag')}
+                          title={item.pinned ? t('gistTags.unpin-tag') : t('gistTags.pin-tag')}
+                          className={`size-6 shrink-0 ${
+                            item.pinned
+                              ? 'text-accent-text'
+                              : 'opacity-0 text-tertiary transition-opacity group-hover/tag:opacity-100 hover:text-foreground'
+                          }`}
+                        >
+                          <Pin className="size-3" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
+          {languageSummaries.length > 0 && (
+            <section className="app-side-section" aria-label={t('gistTags.languages-title')}>
+              <button
+                type="button"
+                onClick={() => setIsLanguagesExpanded((prev) => !prev)}
+                className="app-section-label app-side-group-label flex w-full items-center justify-between text-left"
+              >
+                <span>{t('gistTags.languages-title')}</span>
+                {isLanguagesExpanded ? (
+                  <ChevronDown className="size-3.5 text-tertiary" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="size-3.5 text-tertiary" aria-hidden="true" />
+                )}
+              </button>
+              {isLanguagesExpanded && (
+                <div className="app-side-list">
+                  {languageSummaries.map((item) => {
+                    const active = selectedLanguage?.toLowerCase() === item.language.toLowerCase();
+                    return (
+                      <Button
+                        key={item.language}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setSelectedLanguage((prev) =>
+                            prev?.toLowerCase() === item.language.toLowerCase()
+                              ? null
+                              : item.language,
+                          )
+                        }
+                        variant="ghost"
+                        className="app-side-item justify-between"
+                      >
+                        <span className="app-side-item-label min-w-0">
+                          <Code2 className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{item.language}</span>
+                        </span>
+                        <span className="app-side-count">{item.count}</span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
         </ContextSidebarBody>
         <div className="context-sidebar-foot">
           <div className="app-side-foot-status">
@@ -611,6 +855,21 @@ export const GistView: React.FC = () => {
                 )}
                 <Button
                   type="button"
+                  variant={isSelectionMode ? 'secondary' : 'outline'}
+                  onClick={() => {
+                    if (isSelectionMode) {
+                      handleExitSelectionMode();
+                    } else {
+                      setIsSelectionMode(true);
+                    }
+                  }}
+                  className={`gap-1.5 ${isSelectionMode ? 'bg-accent-tint text-accent-text' : ''}`}
+                >
+                  <CheckSquare className="size-3.5" aria-hidden="true" />
+                  {t('gistBulk.toggle-selection')}
+                </Button>
+                <Button
+                  type="button"
                   variant="outline"
                   onClick={refreshGists}
                   disabled={isRefreshing}
@@ -739,6 +998,11 @@ export const GistView: React.FC = () => {
                       isMine={gist.owner?.login === user?.login}
                       isAnalyzing={isAnalyzingGist(gist.id)}
                       isMutating={isMutating}
+                      selectionMode={isSelectionMode}
+                      isSelected={selectedGistIds.has(gist.id)}
+                      onToggleSelect={handleToggleSelectGist}
+                      tags={combinedTagsByGistId.get(gist.id)}
+                      onTagClick={handleTagClick}
                       onOpen={openDetail}
                       onEdit={handleEditGist}
                       onUnstarred={handleUnstarredGist}
@@ -818,6 +1082,10 @@ export const GistView: React.FC = () => {
         isAnalyzing={resolvedDetailGist ? isAnalyzingGist(resolvedDetailGist.id) : false}
         isMutating={isMutating}
         aiConfigStatus={aiConfigStatus}
+        customTags={resolvedDetailGist ? (customTagsMap[resolvedDetailGist.id] ?? []) : []}
+        onAddTag={addGistTag}
+        onRemoveTag={removeGistTag}
+        onTagClick={handleTagClick}
         onAnalyze={analyzeOne}
         onEdit={(target) => {
           setIsDetailOpen(false);
@@ -830,6 +1098,42 @@ export const GistView: React.FC = () => {
             setDetailGist(null);
           })
         }
+      />
+      <GistBulkActionToolbar
+        isVisible={isSelectionMode}
+        selectedCount={selectedGists.length}
+        totalVisibleCount={gistSearchResults.length}
+        ownedSelectedCount={ownedSelectedCount}
+        starredSelectedCount={starredSelectedCount}
+        bulkProgress={bulkProgress}
+        onSelectAll={() => setSelectedGistIds(new Set(gistSearchResults.map((g) => g.id)))}
+        onClearSelection={() => {
+          setSelectedGistIds(new Set());
+          lastSelectedIdRef.current = null;
+        }}
+        onBulkAddTag={(tag) =>
+          bulkAddGistTags(
+            selectedGists.map((g) => g.id),
+            tag,
+          )
+        }
+        onBulkExport={(format) => exportGists(selectedGists, format)}
+        onBulkUnstar={async () => {
+          const result = await bulkUnstarGists(selectedGists);
+          if (result.succeeded > 0) {
+            setSelectedGistIds(new Set());
+            lastSelectedIdRef.current = null;
+          }
+        }}
+        onBulkDelete={async () => {
+          const result = await bulkDeleteGists(selectedGists);
+          if (result.succeeded > 0) {
+            setSelectedGistIds(new Set());
+            lastSelectedIdRef.current = null;
+          }
+        }}
+        onCancelBulk={cancelBulkOperation}
+        onClose={handleExitSelectionMode}
       />
       <GistEditorModal
         gist={editingGist}

@@ -10,7 +10,8 @@ import type {
 } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { selectForkTimelineState } from '../../../store/selectors';
-import type { GitHubApiService } from '../../../services/githubApi';
+import type { GitHubApiService, GitHubSyncPullRequestSummary } from '../../../services/githubApi';
+import { GitHubRepositoryPermissionError } from '../../../services/githubApi';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { mapPool } from '../../../services/githubListsApi';
 import { logger } from '../../../services/logger';
@@ -60,6 +61,34 @@ export interface BatchSyncRunState {
   completedCount: number;
   totalCount: number;
 }
+
+export type ForkHygieneActionMode = 'archive' | 'delete';
+
+export interface ForkHygieneItemResult {
+  forkId: number;
+  fullName: string;
+  status: 'pending' | 'running' | 'success' | 'failed' | 'cancelled';
+  error?: string;
+  permissionMissing?: boolean;
+}
+
+export interface HygieneCleanupRunState {
+  isRunning: boolean;
+  isCancelled: boolean;
+  mode: ForkHygieneActionMode;
+  items: ForkHygieneItemResult[];
+  completedCount: number;
+  totalCount: number;
+}
+
+const INITIAL_HYGIENE_RUN_STATE: HygieneCleanupRunState = {
+  isRunning: false,
+  isCancelled: false,
+  mode: 'archive',
+  items: [],
+  completedCount: 0,
+  totalCount: 0,
+};
 
 const INITIAL_BATCH_SYNC_STATE: BatchSyncRunState = {
   isRunning: false,
@@ -172,12 +201,21 @@ export const useForkTimelineActions = () => {
   });
   const [syncModalBranches, setSyncModalBranches] = useState<string[]>([]);
   const [isFetchingBranches, setIsFetchingBranches] = useState(false);
+  const [existingSyncPr, setExistingSyncPr] = useState<GitHubSyncPullRequestSummary | null>(null);
+  const [isCheckingSyncPr, setIsCheckingSyncPr] = useState(false);
+  const [isCreatingSyncPr, setIsCreatingSyncPr] = useState(false);
+  const [createdSyncPr, setCreatedSyncPr] = useState<GitHubSyncPullRequestSummary | null>(null);
   const [isBatchSyncOpen, setIsBatchSyncOpen] = useState(false);
   const [batchSyncState, setBatchSyncState] = useState<BatchSyncRunState>(INITIAL_BATCH_SYNC_STATE);
   const batchCancelRequestedRef = useRef(false);
   const batchSyncControllerRef = useRef<AbortController | null>(null);
   const batchSyncInFlightIdRef = useRef<number | null>(null);
   const nextBatchSyncRunIdRef = useRef(0);
+  const [isHygieneModalOpen, setIsHygieneModalOpen] = useState(false);
+  const [hygieneRunState, setHygieneRunState] =
+    useState<HygieneCleanupRunState>(INITIAL_HYGIENE_RUN_STATE);
+  const hygieneCancelRequestedRef = useRef(false);
+  const hygieneControllerRef = useRef<AbortController | null>(null);
   const t = useT('common');
   const formatUserFacingError = useUserFacingError();
   const activeForkOwner = selectedForkOwner || personalOwnerLogin;
@@ -213,6 +251,14 @@ export const useForkTimelineActions = () => {
     workflowLoadInFlightRef.current.clear();
     setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
     setIsBatchSyncOpen(false);
+    hygieneCancelRequestedRef.current = true;
+    hygieneControllerRef.current?.abort();
+    hygieneControllerRef.current = null;
+    setHygieneRunState(INITIAL_HYGIENE_RUN_STATE);
+    setIsHygieneModalOpen(false);
+    setExistingSyncPr(null);
+    setCreatedSyncPr(null);
+    setIsCheckingSyncPr(false);
     const currentForks = useAppStore.getState().forks;
     prevRawSnapshotsRef.current = new Map(
       currentForks.map((fork) => [fork.id, (fork as ForkRepoWithSyncSnapshot).syncSnapshot]),
@@ -226,6 +272,9 @@ export const useForkTimelineActions = () => {
       batchCancelRequestedRef.current = true;
       batchSyncControllerRef.current?.abort();
       batchSyncControllerRef.current = null;
+      hygieneCancelRequestedRef.current = true;
+      hygieneControllerRef.current?.abort();
+      hygieneControllerRef.current = null;
     };
   }, []);
 
@@ -788,7 +837,35 @@ export const useForkTimelineActions = () => {
         full_name: fork.full_name,
       });
       setSyncModalBranches([]);
+      setExistingSyncPr(null);
+      setCreatedSyncPr(null);
+      setIsCheckingSyncPr(false);
       setIsFetchingBranches(true);
+      const syncResult = forkSyncMapRef.current[fork.id];
+      const parentFullName =
+        fork.parent?.full_name || fork.source?.full_name || syncResult?.parentFullName;
+      if (syncResult?.status === 'diverged' && parentFullName) {
+        const [parentOwner] = parentFullName.split('/');
+        const api = createGitHubApiService(state.githubToken);
+        if (typeof api.findOpenSyncPullRequest === 'function') {
+          setIsCheckingSyncPr(true);
+          void api
+            .findOpenSyncPullRequest(owner, repo, parentOwner, defaultBranch, defaultBranch)
+            .then((existing) => {
+              if (isCurrentBranchRequest()) {
+                setExistingSyncPr(existing);
+              }
+            })
+            .catch(() => {
+              // Non-blocking check
+            })
+            .finally(() => {
+              if (isCurrentBranchRequest()) {
+                setIsCheckingSyncPr(false);
+              }
+            });
+        }
+      }
       try {
         const branches = await createGitHubApiService(state.githubToken).getBranches(owner, repo);
         if (!isCurrentBranchRequest()) return;
@@ -1242,6 +1319,227 @@ export const useForkTimelineActions = () => {
     [loadWorkflows, t, toast],
   );
 
+  const createSyncPr = useCallback(
+    async (title: string, body: string): Promise<GitHubSyncPullRequestSummary | null> => {
+      const githubToken = useAppStore.getState().githubToken;
+      if (!githubToken || !syncModal.forkId) return null;
+      const fork = useAppStore.getState().forks.find((item) => item.id === syncModal.forkId);
+      if (!fork) return null;
+      const syncResult = forkSyncMapRef.current[fork.id];
+      const parentFullName =
+        fork.parent?.full_name || fork.source?.full_name || syncResult?.parentFullName;
+      if (!parentFullName) {
+        toast(t('releases:forkSyncPr.missing-upstream'), 'error');
+        return null;
+      }
+      const [parentOwner] = parentFullName.split('/');
+      const headRef = `${parentOwner}:${syncModal.branch}`;
+      const requestSession = captureSession();
+      setIsCreatingSyncPr(true);
+      try {
+        const api = createGitHubApiService(githubToken);
+        const existing = await api.findOpenSyncPullRequest(
+          syncModal.owner,
+          syncModal.repo,
+          parentOwner,
+          syncModal.branch,
+          syncModal.branch,
+        );
+        if (!isCurrentSession(requestSession)) return null;
+        if (existing) {
+          setExistingSyncPr(existing);
+          setCreatedSyncPr(existing);
+          toast(t('releases:forkSyncPr.existing-pr-reused', { number: existing.number }), 'info');
+          return existing;
+        }
+        const pr = await api.createSyncPullRequest(syncModal.owner, syncModal.repo, {
+          base: syncModal.branch,
+          head: headRef,
+          title: title.trim() || `Sync upstream ${parentFullName}:${syncModal.branch}`,
+          body: body.trim(),
+        });
+        if (!isCurrentSession(requestSession)) return null;
+        setCreatedSyncPr(pr);
+        setExistingSyncPr(pr);
+        toast(t('releases:forkSyncPr.created-success', { number: pr.number }), 'success');
+        return pr;
+      } catch (error) {
+        if (!isCurrentSession(requestSession)) return null;
+        const message = error instanceof Error ? error.message : String(error);
+        toast(t('releases:forkSyncPr.create-failed', { error: message }), 'error');
+        return null;
+      } finally {
+        if (isCurrentSession(requestSession)) {
+          setIsCreatingSyncPr(false);
+        }
+      }
+    },
+    [captureSession, isCurrentSession, syncModal, t, toast],
+  );
+
+  const openHygieneModal = useCallback(() => {
+    setHygieneRunState(INITIAL_HYGIENE_RUN_STATE);
+    hygieneCancelRequestedRef.current = false;
+    setIsHygieneModalOpen(true);
+  }, []);
+
+  const closeHygieneModal = useCallback(() => {
+    if (hygieneRunState.isRunning) {
+      hygieneCancelRequestedRef.current = true;
+      hygieneControllerRef.current?.abort();
+      return;
+    }
+    setIsHygieneModalOpen(false);
+    setHygieneRunState(INITIAL_HYGIENE_RUN_STATE);
+  }, [hygieneRunState.isRunning]);
+
+  const cancelHygieneCleanup = useCallback(() => {
+    hygieneCancelRequestedRef.current = true;
+    hygieneControllerRef.current?.abort();
+  }, []);
+
+  const runHygieneCleanup = useCallback(
+    async (forkIds: number[], mode: ForkHygieneActionMode) => {
+      const githubToken = useAppStore.getState().githubToken;
+      if (!githubToken) {
+        toast(t('useForkTimelineActions.github-token-not-found-please-login-again'), 'error');
+        return;
+      }
+      if (forkIds.length === 0) return;
+
+      const requestSession = captureSession();
+      const currentForks = useAppStore.getState().forks;
+      const forkById = new Map(currentForks.map((f) => [f.id, f]));
+      const targets = forkIds
+        .map((id) => forkById.get(id))
+        .filter((f): f is ForkRepo => f !== undefined);
+      if (targets.length === 0) return;
+
+      const controller = new AbortController();
+      hygieneControllerRef.current = controller;
+      hygieneCancelRequestedRef.current = false;
+
+      const workingItems: ForkHygieneItemResult[] = targets.map((fork) => ({
+        forkId: fork.id,
+        fullName: fork.full_name,
+        status: 'pending',
+      }));
+
+      setHygieneRunState({
+        isRunning: true,
+        isCancelled: false,
+        mode,
+        items: workingItems.map((item) => ({ ...item })),
+        completedCount: 0,
+        totalCount: targets.length,
+      });
+
+      const api = createGitHubApiService(githubToken);
+      let completedCount = 0;
+
+      for (let i = 0; i < targets.length; i += 1) {
+        if (
+          !isCurrentSession(requestSession) ||
+          hygieneCancelRequestedRef.current ||
+          controller.signal.aborted
+        ) {
+          for (let j = i; j < workingItems.length; j += 1) {
+            if (workingItems[j].status === 'pending') {
+              workingItems[j] = { ...workingItems[j], status: 'cancelled' };
+            }
+          }
+          break;
+        }
+
+        const fork = targets[i];
+        const [owner, repo] = fork.full_name.split('/');
+        workingItems[i] = { ...workingItems[i], status: 'running' };
+        setHygieneRunState({
+          isRunning: true,
+          isCancelled: false,
+          mode,
+          items: workingItems.map((item) => ({ ...item })),
+          completedCount,
+          totalCount: targets.length,
+        });
+
+        try {
+          if (mode === 'archive') {
+            await api.archiveRepository(owner, repo, controller.signal);
+            if (isCurrentSession(requestSession)) {
+              useAppStore.setState((current) => ({
+                forks: current.forks.map((item) =>
+                  item.id === fork.id ? { ...item, archived: true } : item,
+                ),
+              }));
+            }
+          } else {
+            await api.deleteRepository(owner, repo, controller.signal);
+            if (isCurrentSession(requestSession)) {
+              useAppStore.setState((current) => ({
+                forks: current.forks.filter((item) => item.id !== fork.id),
+              }));
+            }
+          }
+          workingItems[i] = { ...workingItems[i], status: 'success' };
+          completedCount += 1;
+        } catch (error) {
+          if (isAbortError(error, controller.signal)) {
+            workingItems[i] = { ...workingItems[i], status: 'cancelled' };
+            break;
+          }
+          const permissionMissing = error instanceof GitHubRepositoryPermissionError;
+          const message = error instanceof Error ? error.message : String(error);
+          workingItems[i] = {
+            ...workingItems[i],
+            status: 'failed',
+            error: message,
+            permissionMissing,
+          };
+          completedCount += 1;
+        }
+
+        if (isCurrentSession(requestSession)) {
+          setHygieneRunState({
+            isRunning: true,
+            isCancelled: false,
+            mode,
+            items: workingItems.map((item) => ({ ...item })),
+            completedCount,
+            totalCount: targets.length,
+          });
+        }
+      }
+
+      if (hygieneControllerRef.current === controller) {
+        hygieneControllerRef.current = null;
+      }
+      if (!isCurrentSession(requestSession)) return;
+
+      const wasCancelled = hygieneCancelRequestedRef.current || controller.signal.aborted;
+      const successCount = workingItems.filter((item) => item.status === 'success').length;
+      const failedCount = workingItems.filter((item) => item.status === 'failed').length;
+
+      setHygieneRunState({
+        isRunning: false,
+        isCancelled: wasCancelled,
+        mode,
+        items: workingItems.map((item) => ({ ...item })),
+        completedCount,
+        totalCount: targets.length,
+      });
+
+      toast(
+        t('releases:forkHygiene.cleanup-summary-toast', {
+          success: successCount,
+          failed: failedCount,
+        }),
+        failedCount > 0 ? 'info' : 'success',
+      );
+    },
+    [captureSession, isCurrentSession, t, toast],
+  );
+
   return {
     ...state,
     organizations,
@@ -1263,8 +1561,14 @@ export const useForkTimelineActions = () => {
     setSyncModal,
     syncModalBranches,
     isFetchingBranches,
+    existingSyncPr,
+    isCheckingSyncPr,
+    isCreatingSyncPr,
+    createdSyncPr,
     isBatchSyncOpen,
     batchSyncState,
+    isHygieneModalOpen,
+    hygieneRunState,
     t,
     loadForksForOwner,
     handleRefresh: () => loadForksForOwner(activeForkOwner),
@@ -1275,10 +1579,15 @@ export const useForkTimelineActions = () => {
     retryLoadWorkflows,
     handleSyncUpstream,
     confirmSyncUpstream,
+    createSyncPr,
     openBatchSync,
     closeBatchSync,
     runSafeBatchSync,
     cancelSafeBatchSync,
+    openHygieneModal,
+    closeHygieneModal,
+    runHygieneCleanup,
+    cancelHygieneCleanup,
     handleRunWorkflow,
   };
 };
