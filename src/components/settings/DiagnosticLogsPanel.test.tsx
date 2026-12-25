@@ -450,4 +450,38 @@ describe('DiagnosticLogsPanel interactions and desktop diagnostics', () => {
       );
     });
   });
+
+  it('ignores in-flight copy completion after switching/unmounting log detail modal', async () => {
+    let resolveCopy!: () => void;
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveCopy = resolve;
+        }),
+    );
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const { unmount } = render(
+      <KeepAliveViewActiveContext value={true}>
+        <DiagnosticLogsPanel t={mockT} />
+      </KeepAliveViewActiveContext>,
+    );
+
+    fireEvent.click(await screen.findByText('Main journal warning'));
+    const copyBtn = await screen.findByRole('button', {
+      name: 'settings:diagnosticLogsPanel.copy-json',
+    });
+    fireEvent.click(copyBtn);
+    unmount();
+
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    await act(async () => {
+      resolveCopy();
+    });
+    expect(setTimeoutSpy).not.toHaveBeenCalled();
+    setTimeoutSpy.mockRestore();
+  });
 });

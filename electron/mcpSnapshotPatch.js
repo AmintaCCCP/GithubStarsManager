@@ -70,12 +70,26 @@ function mergeCollection(currentItems, upserts, removeIds, orderIds) {
   return next;
 }
 
+const ARRAY_PATCH_FIELDS = [
+  'upsertRepositories',
+  'removeRepositoryIds',
+  'repositoryOrder',
+  'upsertReleases',
+  'removeReleaseIds',
+  'releaseOrder',
+];
+
 function applyMcpSnapshotPatch(currentSnapshot, patch) {
   if (!currentSnapshot || typeof currentSnapshot !== 'object') {
     return { ok: false, needsFullSync: true };
   }
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     return { ok: false, needsFullSync: true };
+  }
+  for (const field of ARRAY_PATCH_FIELDS) {
+    if (patch[field] !== undefined && !Array.isArray(patch[field])) {
+      return { ok: false, needsFullSync: true };
+    }
   }
   if (patch.customCategories !== undefined && !Array.isArray(patch.customCategories)) {
     return { ok: false, needsFullSync: true };

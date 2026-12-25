@@ -694,6 +694,37 @@ describe('diagLogger.clear', () => {
       ['after-clear-1'],
     );
   });
+
+  it('skips directories matching FILENAME_RE instead of failing with EISDIR', async () => {
+    const { logger, fsImpl } = createLogger();
+    const removed = [];
+    const origLstat = fsImpl.promises.lstat;
+    const origRm = fsImpl.promises.rm;
+    const fakeDirPath = path.join(
+      '/tmp/user-data/logs/diagnostics',
+      'diagnostics-2026-08-25.jsonl',
+    );
+    fsImpl.files.set(fakeDirPath, '');
+    fsImpl.promises.lstat = async (targetPath) => {
+      if (String(targetPath) === fakeDirPath) {
+        return { isFile: () => false, isSymbolicLink: () => false };
+      }
+      return origLstat
+        ? origLstat.call(fsImpl.promises, targetPath)
+        : { isFile: () => true, isSymbolicLink: () => false };
+    };
+    fsImpl.promises.rm = async (targetPath, opts) => {
+      removed.push(String(targetPath));
+      if (origRm) return origRm.call(fsImpl.promises, targetPath, opts);
+      fsImpl.files.delete(targetPath);
+    };
+
+    await logger.clear();
+    assert.equal(
+      removed.some((p) => p === fakeDirPath),
+      false,
+    );
+  });
 });
 
 describe('fitBundleSize', () => {

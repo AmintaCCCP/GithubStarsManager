@@ -242,6 +242,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
   const [activeTab, setActiveTab] = useState<ModalTab>('general');
   const [copied, setCopied] = useState(false);
   const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyGenRef = useRef(0);
   const eventType = inferEventType(entry.module, entry.message, entry.data);
   const entryData =
     entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data)
@@ -258,6 +259,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
       copyResetTimerRef.current = null;
     }
     return () => {
+      copyGenRef.current += 1;
       if (copyResetTimerRef.current) {
         clearTimeout(copyResetTimerRef.current);
         copyResetTimerRef.current = null;
@@ -266,14 +268,16 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
   }, [entry.id]);
 
   const handleCopyClick = async () => {
+    const gen = copyGenRef.current;
     const ok = await onCopyJson(entry);
-    if (!ok) return;
+    if (!ok || copyGenRef.current !== gen) return;
     setCopied(true);
     if (copyResetTimerRef.current) {
       clearTimeout(copyResetTimerRef.current);
     }
     copyResetTimerRef.current = setTimeout(() => {
       copyResetTimerRef.current = null;
+      if (copyGenRef.current !== gen) return;
       setCopied(false);
     }, 1500);
   };

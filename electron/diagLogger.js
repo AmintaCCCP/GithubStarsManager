@@ -724,7 +724,18 @@ function createDiagLogger({
           const names = await fsp.readdir(logsDir);
           for (const name of names) {
             if (!FILENAME_RE.test(name)) continue;
-            await fsp.rm(path.join(logsDir, name), { force: true });
+            const targetPath = path.join(logsDir, name);
+            if (typeof fsp.lstat === 'function') {
+              let entryStat;
+              try {
+                entryStat = await fsp.lstat(targetPath);
+              } catch (statError) {
+                if (statError && statError.code === 'ENOENT') continue;
+                throw statError;
+              }
+              if (!entryStat.isFile() && !entryStat.isSymbolicLink()) continue;
+            }
+            await fsp.rm(targetPath, { force: true });
           }
         } catch (error) {
           if (error && error.code !== 'ENOENT') {

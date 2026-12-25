@@ -1259,4 +1259,19 @@ test('applyMcpSnapshotPatch merges incremental upserts/removals/ordering and req
     ok: false,
     needsFullSync: true,
   });
+
+  // Non-array collection patch fields -> needsFullSync
+  for (const [field, badValue] of [
+    ['upsertRepositories', 'bad'],
+    ['removeRepositoryIds', 123],
+    ['repositoryOrder', {}],
+    ['upsertReleases', null],
+    ['removeReleaseIds', 'bad'],
+    ['releaseOrder', false],
+  ]) {
+    assert.deepEqual(applyMcpSnapshotPatch(baseline, { [field]: badValue }), {
+      ok: false,
+      needsFullSync: true,
+    });
+  }
 });
