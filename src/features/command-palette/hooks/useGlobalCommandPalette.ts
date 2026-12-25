@@ -423,25 +423,23 @@ export function useGlobalCommandPalette(
   }, [query]);
 
   const navigateToView = useCallback(
-    (targetView: typeof currentView) => {
+    async (targetView: typeof currentView): Promise<boolean> => {
       if (currentView === 'settings' && targetView !== 'settings') {
-        if (!dialog) {
-          setCurrentView(targetView);
-          return;
+        if (dialog) {
+          const allowed = await requestLeaveSettingsIfDirty({
+            dialog: { confirm: dialog.confirm },
+            t,
+          });
+          if (!allowed) return false;
         }
-        void requestLeaveSettingsIfDirty({ dialog: { confirm: dialog.confirm }, t }).then(
-          (allowed) => {
-            if (allowed) {
-              setCurrentView(targetView);
-            }
-          },
-        );
-        return;
+        setCurrentView(targetView);
+        return true;
       }
       if (targetView === 'settings' && currentView !== 'settings') {
         setSettingsReturnView(currentView);
       }
       setCurrentView(targetView);
+      return true;
     },
     [currentView, dialog, setCurrentView, setSettingsReturnView, t],
   );
@@ -451,13 +449,19 @@ export function useGlobalCommandPalette(
       setIsOpen(false);
 
       if (item.id === 'action:sync-stars') {
-        navigateToView('repositories');
-        window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_TRIGGER_SYNC_EVENT));
+        void navigateToView('repositories').then((allowed) => {
+          if (allowed) {
+            window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_TRIGGER_SYNC_EVENT));
+          }
+        });
         return;
       }
       if (item.id === 'action:ai-analyze') {
-        navigateToView('repositories');
-        window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_TRIGGER_AI_EVENT));
+        void navigateToView('repositories').then((allowed) => {
+          if (allowed) {
+            window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_TRIGGER_AI_EVENT));
+          }
+        });
         return;
       }
       if (item.id === 'action:theme-light') {
@@ -481,18 +485,20 @@ export function useGlobalCommandPalette(
         const viewId = item.id.slice('smart-view:'.length);
         const target = smartViews.find((v) => v.id === viewId);
         if (target) {
-          cancelActiveAiSearch();
-          navigateToView('repositories');
-          setSelectedCategory(target.categoryId || 'all');
-          setSearchFilters(cloneSearchFilters(target.filters));
-          setActiveSmartViewId(target.id);
+          void navigateToView('repositories').then((allowed) => {
+            if (!allowed) return;
+            cancelActiveAiSearch();
+            setSelectedCategory(target.categoryId || 'all');
+            setSearchFilters(cloneSearchFilters(target.filters));
+            setActiveSmartViewId(target.id);
+          });
         }
         return;
       }
 
       if (item.id.startsWith('nav:')) {
         const targetView = item.id.slice('nav:'.length) as typeof currentView;
-        navigateToView(targetView);
+        void navigateToView(targetView);
         return;
       }
 
@@ -515,24 +521,26 @@ export function useGlobalCommandPalette(
         const repoId = Number(item.id.slice('repo:'.length));
         const repo = repositories.find((r) => r.id === repoId);
         if (repo) {
-          cancelActiveAiSearch();
-          navigateToView('repositories');
-          setSelectedCategory('all');
-          setActiveSmartViewId(null);
-          window.dispatchEvent(new CustomEvent(SEARCH_FILTERS_RESET_EVENT));
-          setSearchFilters({
-            ...cloneSearchFilters(initialSearchFilters),
-            query: repo.full_name,
-            minStars: undefined,
-            maxStars: undefined,
-            isAnalyzed: undefined,
-            isSubscribed: undefined,
-            isEdited: undefined,
-            isCategoryLocked: undefined,
-            analysisFailed: undefined,
-            healthArchived: undefined,
-            healthRecentActivity: undefined,
-            healthHasLicense: undefined,
+          void navigateToView('repositories').then((allowed) => {
+            if (!allowed) return;
+            cancelActiveAiSearch();
+            setSelectedCategory('all');
+            setActiveSmartViewId(null);
+            window.dispatchEvent(new CustomEvent(SEARCH_FILTERS_RESET_EVENT));
+            setSearchFilters({
+              ...cloneSearchFilters(initialSearchFilters),
+              query: repo.full_name,
+              minStars: undefined,
+              maxStars: undefined,
+              isAnalyzed: undefined,
+              isSubscribed: undefined,
+              isEdited: undefined,
+              isCategoryLocked: undefined,
+              analysisFailed: undefined,
+              healthArchived: undefined,
+              healthRecentActivity: undefined,
+              healthHasLicense: undefined,
+            });
           });
         }
         return;
@@ -543,8 +551,10 @@ export function useGlobalCommandPalette(
         const gist = [...gists, ...starredGists].find((g) => g.id === gistId);
         if (gist) {
           const firstFile = Object.keys(gist.files || {})[0] || '';
-          navigateToView('gists');
-          setGistSearchFilters({ query: gist.description?.trim() || firstFile });
+          void navigateToView('gists').then((allowed) => {
+            if (!allowed) return;
+            setGistSearchFilters({ query: gist.description?.trim() || firstFile });
+          });
         }
       }
     },

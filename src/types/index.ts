@@ -555,6 +555,7 @@ export interface AccountWorkspace {
   hiddenDefaultCategoryIds: string[];
   categoryOrder: string[];
   defaultCategoryOverrides: Record<string, Partial<Category>>;
+  smartViews: SmartView[];
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
 }

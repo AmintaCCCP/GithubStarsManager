@@ -53,6 +53,7 @@ export function buildCrossEncoderDocument(repo: Repository): string {
   const customAlias = repo.custom_alias?.trim() || '';
   const customNotes = repo.custom_notes
     ? repo.custom_notes
+        .slice(0, 2000)
         .replace(/<[^>]+>/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()

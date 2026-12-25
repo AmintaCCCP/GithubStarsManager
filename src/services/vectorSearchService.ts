@@ -577,7 +577,9 @@ export function buildEmbeddingText(
   if (customDesc) parts.push(`About: ${customDesc}`);
   if (aiSummary) parts.push(`Summary: ${aiSummary}`);
   if (repo.custom_notes && repo.custom_notes.trim()) {
+    // Bound input before regex cleanup to prevent quadratic backtracking on pathological notes.
     const cleanedNotes = repo.custom_notes
+      .slice(0, 4000)
       .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, '')
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
       .replace(/<[^>]+>/g, ' ')

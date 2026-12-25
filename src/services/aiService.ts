@@ -3635,7 +3635,9 @@ Output only the JSON object.`;
       for (const term of terms) {
         if (name.includes(term)) score += 0.25;
         if (fullName.includes(term)) score += 0.2;
+        if (customAlias && customAlias.includes(term)) score += 0.26;
         if (customDescription.includes(term)) score += 0.2;
+        if (customNotes && customNotes.includes(term)) score += 0.17;
         if (description.includes(term)) score += 0.18;
         if (topics.includes(term)) score += 0.15;
         if (aiTags.includes(term)) score += 0.13;
@@ -3776,6 +3778,8 @@ Reply in JSON format:
       const searchableText = [
         repo.name,
         repo.full_name,
+        repo.custom_alias || '',
+        repo.custom_notes || '',
         repo.description || '',
         repo.language || '',
         ...(repo.topics || []),
@@ -3841,11 +3845,12 @@ export function parseStructuredSelectionResponse(
   const repositories: Repository[] = [];
   const matchReasons: Record<number, string> = {};
 
-  // 1) Try structured JSON object first
-  const objectMatch = trimmed.match(/\{[\s\S]*\}/);
-  if (objectMatch) {
+  // 1) Try structured JSON object first (linear bounds instead of backtracking regex)
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
     try {
-      const parsed = JSON.parse(objectMatch[0]) as {
+      const parsed = JSON.parse(trimmed.slice(firstBrace, lastBrace + 1)) as {
         overview?: unknown;
         items?: unknown;
         results?: unknown;

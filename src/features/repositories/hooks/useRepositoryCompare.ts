@@ -193,6 +193,7 @@ export function useRepositoryCompare(
               maxTokens: 2400,
               signal: controller.signal,
             });
+            if (controller.signal.aborted) return;
             setStreamingText(accumulated);
           } else {
             throw streamError;

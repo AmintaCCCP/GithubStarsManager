@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 
 vi.unmock('../store/useAppStore');
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { GlobalCommandPalette } from './GlobalCommandPalette';
 import { useAppStore } from '../store/useAppStore';
 import { DialogProvider } from '../hooks/useDialog';
@@ -47,7 +47,7 @@ describe('GlobalCommandPalette', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     expect(input).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: 'Dark' } });
@@ -76,7 +76,7 @@ describe('GlobalCommandPalette', () => {
     }
   });
 
-  it('works without DialogProvider and resets stale filters when jumping to a repository', () => {
+  it('works without DialogProvider and resets stale filters when jumping to a repository', async () => {
     useAppStore.setState({
       searchFilters: {
         query: 'old',
@@ -92,14 +92,16 @@ describe('GlobalCommandPalette', () => {
 
     render(<GlobalCommandPalette />);
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'withastro/astro' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    const filters = useAppStore.getState().searchFilters;
-    expect(filters.query).toBe('withastro/astro');
-    expect(filters.languages).toEqual([]);
-    expect(filters.tags).toEqual([]);
-    expect(filters.minStars).toBeUndefined();
+    await waitFor(() => {
+      const filters = useAppStore.getState().searchFilters;
+      expect(filters.query).toBe('withastro/astro');
+      expect(filters.languages).toEqual([]);
+      expect(filters.tags).toEqual([]);
+      expect(filters.minStars).toBeUndefined();
+    });
   });
 });

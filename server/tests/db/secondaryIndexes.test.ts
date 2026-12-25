@@ -214,7 +214,7 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
       version: number;
     };
-    expect(versionRow.version).toBe(6);
+    expect(versionRow.version).toBe(7);
 
     const repoIndexes = getIndexList(db, 'repositories');
     const releaseIndexes = getIndexList(db, 'releases');
@@ -270,7 +270,7 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
       version: number;
     };
-    expect(versionRow.version).toBe(6);
+    expect(versionRow.version).toBe(7);
 
     const repoAfter = getIndexList(db, 'repositories');
     const releaseAfter = getIndexList(db, 'releases');
@@ -316,7 +316,7 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
       version: number;
     };
-    expect(versionRow.version).toBe(6);
+    expect(versionRow.version).toBe(7);
 
     const allIndexNames = [
       ...getIndexList(db, 'repositories').map((i) => i.name),
@@ -351,7 +351,7 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
       version: number;
     };
-    expect(versionRow.version).toBe(6);
+    expect(versionRow.version).toBe(7);
 
     const repoIndexNames = getIndexList(db, 'repositories').map((i) => i.name);
     expect(repoIndexNames).not.toContain('idx_repositories_stargazers_count');

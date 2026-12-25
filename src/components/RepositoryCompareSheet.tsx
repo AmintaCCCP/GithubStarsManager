@@ -180,7 +180,7 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
           <SheetHeader className="flex flex-row items-center justify-between gap-3 border-b border-subtle px-5 py-3.5 pr-12">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <SheetTitle className="truncate text-title-sm font-semibold text-foreground">
+                <SheetTitle className="truncate text-title font-semibold text-foreground">
                   {t('repositoryCompare.title')}
                 </SheetTitle>
                 <span className="inline-flex h-5 items-center rounded-full bg-accent-tint px-2 text-caption font-medium text-accent-text tabular-nums">
@@ -459,6 +459,7 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
                       type="button"
                       variant="primary"
                       size="sm"
+                      disabled={columns.length < 2}
                       onClick={() => void generateSummary()}
                       className="h-control-sm gap-1.5 rounded-md px-3 text-label-sm"
                     >

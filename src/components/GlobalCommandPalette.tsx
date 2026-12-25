@@ -119,6 +119,11 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
   };
 
   let flatIndex = -1;
+  const listboxId = 'global-command-palette-listbox';
+  const activeOptionId =
+    flatItems[activeIndex] !== undefined
+      ? `global-command-palette-option-${activeIndex}`
+      : undefined;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -136,6 +141,11 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listboxId}
+            aria-activedescendant={activeOptionId}
+            aria-autocomplete="list"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -150,6 +160,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
 
         {/* Grouped Command List */}
         <div
+          id={listboxId}
           ref={listRef}
           role="listbox"
           aria-label={t('commandPalette.title')}
@@ -173,6 +184,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                     return (
                       <button
                         key={item.id}
+                        id={`global-command-palette-option-${currentIndex}`}
                         type="button"
                         role="option"
                         aria-selected={isActive}

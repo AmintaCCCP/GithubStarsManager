@@ -48,6 +48,7 @@ const source = (overrides: Partial<AccountWorkspaceSource> = {}): AccountWorkspa
   hiddenDefaultCategoryIds: [],
   categoryOrder: ['custom-1'],
   defaultCategoryOverrides: {},
+  smartViews: [],
   categoryListIdMap: { 'custom-1': 'L1' },
   syncMode: 'stars-and-lists',
   ...overrides,

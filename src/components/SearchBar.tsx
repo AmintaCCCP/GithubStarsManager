@@ -331,26 +331,6 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
   const fallbackAIConfigStatus = useAIConfigStatus();
   const aiConfigStatus = analysisActions?.aiConfigStatus ?? fallbackAIConfigStatus;
 
-  const syncStarsRef = useRef(syncStars);
-  syncStarsRef.current = syncStars;
-  const analysisActionsRef = useRef(analysisActions);
-  analysisActionsRef.current = analysisActions;
-
-  useEffect(() => {
-    const handleTriggerSync = () => {
-      void syncStarsRef.current();
-    };
-    const handleTriggerAi = () => {
-      analysisActionsRef.current?.onAnalyze(true);
-    };
-    window.addEventListener(COMMAND_PALETTE_TRIGGER_SYNC_EVENT, handleTriggerSync);
-    window.addEventListener(COMMAND_PALETTE_TRIGGER_AI_EVENT, handleTriggerAi);
-    return () => {
-      window.removeEventListener(COMMAND_PALETTE_TRIGGER_SYNC_EVENT, handleTriggerSync);
-      window.removeEventListener(COMMAND_PALETTE_TRIGGER_AI_EVENT, handleTriggerAi);
-    };
-  }, []);
-
   const openGlobalChatHistory = () => {
     window.dispatchEvent(new CustomEvent('gsm:open-global-chat-history'));
   };
@@ -697,6 +677,27 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     aiSearch,
     syncStars,
   } = useSearchActions();
+
+  // Command palette action listeners live in SearchBar so both desktop and mobile work.
+  const syncStarsCommandRef = useRef(syncStars);
+  syncStarsCommandRef.current = syncStars;
+  const mobileAnalysisCommandRef = useRef(mobileAnalysisActions);
+  mobileAnalysisCommandRef.current = mobileAnalysisActions;
+
+  useEffect(() => {
+    const handleTriggerSync = () => {
+      void syncStarsCommandRef.current();
+    };
+    const handleTriggerAi = () => {
+      mobileAnalysisCommandRef.current?.onAnalyze(true);
+    };
+    window.addEventListener(COMMAND_PALETTE_TRIGGER_SYNC_EVENT, handleTriggerSync);
+    window.addEventListener(COMMAND_PALETTE_TRIGGER_AI_EVENT, handleTriggerAi);
+    return () => {
+      window.removeEventListener(COMMAND_PALETTE_TRIGGER_SYNC_EVENT, handleTriggerSync);
+      window.removeEventListener(COMMAND_PALETTE_TRIGGER_AI_EVENT, handleTriggerAi);
+    };
+  }, []);
 
   const [showFilters, setShowFilters] = useState(false);
   const [searchQuery, setSearchQuery] = useState(searchFilters.query);

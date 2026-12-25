@@ -2031,7 +2031,10 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 <LazyOverlayFallback
                   variant="dialog"
                   title={t('common:overlayLoading.loading-editor')}
-                  onClose={() => setEditModalOpen(false)}
+                  onClose={() => {
+                    setEditModalOpen(false);
+                    setEditInitialSection(undefined);
+                  }}
                   onPointerDownOutside={() => handleEditModalOutsideDismiss()}
                 />
               }

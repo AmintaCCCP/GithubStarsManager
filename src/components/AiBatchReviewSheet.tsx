@@ -65,11 +65,13 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     updateDraft(repoId, { selected: !target.selected });
   };
   const selectAllVisible = (selected: boolean) => {
+    if (isApplying) return;
     const visibleIds = filteredDrafts.filter((item) => !item.failed).map((item) => item.repoId);
     if (visibleIds.length === 0) return;
     toggleAllDrafts(visibleIds, selected);
   };
   const setCategoryOverride = (repoId: number, selectedCategory: string | undefined) => {
+    if (isApplying) return;
     updateDraft(repoId, { selectedCategory });
   };
 
@@ -92,12 +94,12 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     { id: 'locked', label: t('aiBatchReview.filter-locked'), count: counts.locked },
   ];
 
+  const selectableVisible = filteredDrafts.filter((item) => !item.failed);
   const allVisibleSelected =
-    filteredDrafts.length > 0 &&
-    filteredDrafts.filter((item) => !item.failed).every((item) => item.selected);
+    selectableVisible.length > 0 && selectableVisible.every((item) => item.selected);
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && closeReview()}>
+    <Sheet open={isOpen} onOpenChange={(open) => !open && !isApplying && closeReview()}>
       <SheetContent
         side="right"
         className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-[min(90vw,860px)]"
@@ -106,7 +108,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
         <SheetHeader className="border-b border-subtle px-5 py-3.5 pr-12">
           <div className="flex items-center gap-2">
             <Sparkles className="size-4 text-accent-text" aria-hidden="true" />
-            <SheetTitle className="text-title-sm font-semibold text-foreground">
+            <SheetTitle className="text-title font-semibold text-foreground">
               {t('aiBatchReview.title')}
             </SheetTitle>
             <span className="inline-flex h-5 items-center rounded-full bg-accent-tint px-2 text-caption font-medium text-accent-text tabular-nums">
@@ -127,6 +129,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                 <button
                   key={tab.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setFilter(tab.id)}
                   className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-label-sm font-medium transition-colors ${
                     active
@@ -146,7 +149,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
               variant="ghost"
               size="sm"
               onClick={() => selectAllVisible(!allVisibleSelected)}
-              disabled={filteredDrafts.length === 0}
+              disabled={selectableVisible.length === 0 || isApplying}
               className="h-7 px-2 text-label-sm text-secondary hover:text-foreground"
             >
               {allVisibleSelected
@@ -181,7 +184,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                     <div className="flex items-start gap-3">
                       <Checkbox
                         checked={item.selected && !item.failed}
-                        disabled={item.failed}
+                        disabled={item.failed || isApplying}
                         onCheckedChange={() => toggleSelected(item.repoId)}
                         aria-label={item.repoFullName}
                         className="mt-0.5"
@@ -225,6 +228,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                                 </span>
                               ) : (
                                 <Select
+                                  disabled={isApplying}
                                   value={effectiveCategory || '__none__'}
                                   onValueChange={(val) =>
                                     setCategoryOverride(
@@ -302,6 +306,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
               type="button"
               variant="ghost"
               size="sm"
+              disabled={isApplying}
               onClick={discardDrafts}
               className="h-control-sm gap-1.5 text-label-sm text-destructive hover:bg-destructive-tint hover:text-destructive"
             >
@@ -313,6 +318,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isApplying}
                 onClick={() => void undoLatestBatch()}
                 className="h-control-sm gap-1.5 text-label-sm"
               >
@@ -322,7 +328,13 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="md" onClick={closeReview}>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              disabled={isApplying}
+              onClick={closeReview}
+            >
               {t('aiBatchReview.close')}
             </Button>
             <Button
