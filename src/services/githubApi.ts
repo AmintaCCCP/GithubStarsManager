@@ -1609,7 +1609,9 @@ export class GitHubApiService {
         const items = Array.isArray(res.data) ? res.data : [];
         if (items.length === 0) break;
 
+        const prevSize = merged.length;
         appendUnique(items);
+        if (merged.length === prevSize) break;
         fetchedCount += items.length;
         reportProgress(page, fetchedCount);
         if (signal?.aborted) {

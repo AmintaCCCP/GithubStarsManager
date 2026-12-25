@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { translateBatch } from '../../../services/translateService';
@@ -61,6 +61,15 @@ export function useBatchStarImport() {
   const starringRef = useRef(false);
   const translatingRef = useRef(false);
   const previewRunIdRef = useRef(0);
+  const previewAbortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      previewRunIdRef.current += 1;
+      previewAbortControllerRef.current?.abort();
+      previewAbortControllerRef.current = null;
+    };
+  }, []);
 
   const isNonPreviewBusy = () => starringRef.current || translatingRef.current;
   const isAnyBusy = () => resolvingRef.current || starringRef.current || translatingRef.current;
@@ -79,6 +88,8 @@ export function useBatchStarImport() {
       if (isNonPreviewBusy()) return;
       if (resolvingRef.current && !options?.supersede) return;
       const runId = ++previewRunIdRef.current;
+      previewAbortControllerRef.current?.abort();
+      previewAbortControllerRef.current = null;
       setInputError('');
       setSyncError('');
       setRows([]);
@@ -114,6 +125,8 @@ export function useBatchStarImport() {
         return;
       }
 
+      const controller = new AbortController();
+      previewAbortControllerRef.current = controller;
       resolvingRef.current = true;
       setIsResolving(true);
       try {
@@ -145,17 +158,18 @@ export function useBatchStarImport() {
           try {
             graphqlDetails = await api.graphqlFetchRepositories(validFullNames, {
               includeViewerHasStarred: true,
+              signal: controller.signal,
             });
           } catch {
             graphqlDetails = null;
           }
         }
-        if (previewRunIdRef.current !== runId) return;
+        if (controller.signal.aborted || previewRunIdRef.current !== runId) return;
 
         if (graphqlDetails !== null || validFullNames.length === 0) {
           const batchRows: BatchStarRow[] = [];
           for (const candidate of candidates) {
-            if (previewRunIdRef.current !== runId) return;
+            if (controller.signal.aborted || previewRunIdRef.current !== runId) return;
             if (candidate.status === 'invalid') {
               batchRows.push({ candidate, status: 'unavailable', selected: false });
               continue;
@@ -170,7 +184,7 @@ export function useBatchStarImport() {
                 typeof detail.viewer_has_starred === 'boolean'
                   ? detail.viewer_has_starred
                   : await api.isRepositoryStarred(detail.owner.login, detail.name);
-              if (previewRunIdRef.current !== runId) return;
+              if (controller.signal.aborted || previewRunIdRef.current !== runId) return;
               const renamed =
                 detail.full_name.toLowerCase() !== candidate.repositoryFullName.toLowerCase();
               batchRows.push({
@@ -188,11 +202,11 @@ export function useBatchStarImport() {
               });
             }
           }
-          if (previewRunIdRef.current !== runId) return;
+          if (controller.signal.aborted || previewRunIdRef.current !== runId) return;
           appendRows(batchRows);
         } else {
           for (let start = 0; start < candidates.length; start += RESOLVE_BATCH_SIZE) {
-            if (previewRunIdRef.current !== runId) return;
+            if (controller.signal.aborted || previewRunIdRef.current !== runId) return;
             const batch = candidates.slice(start, start + RESOLVE_BATCH_SIZE);
             const batchRows = await Promise.all(
               batch.map(async (candidate): Promise<BatchStarRow> => {
@@ -201,7 +215,7 @@ export function useBatchStarImport() {
                 }
                 const [owner, repo] = candidate.repositoryFullName.split('/');
                 try {
-                  const detail = await api.getRepositoryDetails(owner, repo);
+                  const detail = await api.getRepositoryDetails(owner, repo, controller.signal);
                   const alreadyStarred = await api.isRepositoryStarred(
                     detail.owner.login,
                     detail.name,
@@ -224,12 +238,13 @@ export function useBatchStarImport() {
                 }
               }),
             );
-            if (previewRunIdRef.current !== runId) return;
+            if (controller.signal.aborted || previewRunIdRef.current !== runId) return;
             appendRows(batchRows);
           }
         }
       } finally {
         if (previewRunIdRef.current === runId) {
+          previewAbortControllerRef.current = null;
           resolvingRef.current = false;
           setIsResolving(false);
         }

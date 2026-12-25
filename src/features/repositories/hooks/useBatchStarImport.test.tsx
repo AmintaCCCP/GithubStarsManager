@@ -475,6 +475,7 @@ describe('useBatchStarImport GraphQL batch preview', () => {
     expect(graphqlFetchRepositories).toHaveBeenCalledTimes(1);
     expect(graphqlFetchRepositories).toHaveBeenCalledWith(names, {
       includeViewerHasStarred: true,
+      signal: expect.any(AbortSignal),
     });
     expect(mocks.getRepositoryDetails).not.toHaveBeenCalled();
     expect(mocks.isRepositoryStarred).not.toHaveBeenCalled();
@@ -544,17 +545,23 @@ describe('useBatchStarImport GraphQL batch preview', () => {
     await act(() => result.current.preview('https://github.com/owner/repo'));
 
     expect(graphqlFetchRepositories).toHaveBeenCalledTimes(1);
-    expect(mocks.getRepositoryDetails).toHaveBeenCalledWith('owner', 'repo');
+    expect(mocks.getRepositoryDetails).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      expect.any(AbortSignal),
+    );
     expect(result.current.rows[0].status).toBe('unavailable');
     expect(result.current.rows[0].error).toMatch(/Starring|starring/i);
   });
 
-  it('discards stale GraphQL preview results when superseded by a newer preview', async () => {
+  it('discards stale GraphQL preview results and aborts the previous signal when superseded or unmounted', async () => {
     let resolveFirst!: (value: Map<string, ReturnType<typeof detail> | null>) => void;
+    let firstSignal: AbortSignal | undefined;
     graphqlFetchRepositories
       .mockImplementationOnce(
-        () =>
+        (_names: string[], opts?: { signal?: AbortSignal }) =>
           new Promise((resolve) => {
+            firstSignal = opts?.signal;
             resolveFirst = resolve;
           }),
       )
@@ -575,8 +582,10 @@ describe('useBatchStarImport GraphQL batch preview', () => {
     act(() => {
       firstPromise = result.current.preview('https://github.com/owner/first');
     });
+    expect(firstSignal?.aborted).toBe(false);
 
     await act(() => result.current.preview('https://github.com/owner/second', { supersede: true }));
+    expect(firstSignal?.aborted).toBe(true);
     expect(result.current.rows.map((row) => row.detail?.full_name)).toEqual(['owner/second']);
 
     await act(async () => {
@@ -586,5 +595,32 @@ describe('useBatchStarImport GraphQL batch preview', () => {
       await firstPromise;
     });
     expect(result.current.rows.map((row) => row.detail?.full_name)).toEqual(['owner/second']);
+
+    let unmountSignal: AbortSignal | undefined;
+    let rejectUnmount!: (err: Error) => void;
+    graphqlFetchRepositories.mockImplementationOnce(
+      (_names: string[], opts?: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          unmountSignal = opts?.signal;
+          rejectUnmount = reject;
+        }),
+    );
+
+    const secondHook = renderHook(() => useBatchStarImport());
+    let unmountPromise!: Promise<void>;
+    act(() => {
+      unmountPromise = secondHook.result.current.preview('https://github.com/owner/third');
+    });
+    expect(unmountSignal?.aborted).toBe(false);
+    secondHook.unmount();
+    expect(unmountSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      rejectUnmount(abortErr);
+      await unmountPromise;
+    });
+    expect(mocks.getRepositoryDetails).not.toHaveBeenCalled();
   });
 });

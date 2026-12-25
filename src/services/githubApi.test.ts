@@ -3184,4 +3184,26 @@ describe('GitHubApiService Link-header bounded concurrent pagination', () => {
     expect(queries[1]).toContain('viewerHasStarred');
     expect(withStarredMap.get('owner/repo')?.viewer_has_starred).toBe(true);
   });
+
+  it('fetchAllPages stops sequential fallback when a full page without Link header returns only duplicates', async () => {
+    const duplicatePage = Array.from({ length: 100 }, (_, i) => ({
+      id: i + 1,
+      name: `w-${i + 1}`,
+      full_name: `owner/w-${i + 1}`,
+      license: null,
+    }));
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify(duplicatePage), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'X-RateLimit-Remaining': '4800' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const repos = await service.getAllWatchedRepositories();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(repos).toHaveLength(100);
+  });
 });
