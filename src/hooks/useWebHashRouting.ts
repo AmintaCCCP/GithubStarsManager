@@ -235,8 +235,9 @@ export function useWebHashRouting({
             : formatWebHashRoute({ view: 'settings' });
         const targetHash = window.location.hash;
         pendingLeaveConfirm = true;
-        void confirmLeaveSettingsRef.current!(parsed.view)
-          .then((allowed) => {
+        void (async () => {
+          try {
+            const allowed = await confirmLeaveSettingsRef.current!(parsed.view);
             if (!isEffectActive) return;
             if (!allowed) {
               if (window.location.hash !== previousHash) {
@@ -248,10 +249,15 @@ export function useWebHashRouting({
               window.history.replaceState(null, '', getCurrentUrlWithHash(targetHash));
             }
             applyParsedRoute(parsed);
-          })
-          .finally(() => {
+          } catch (error) {
+            console.error('Failed to confirm leaving settings:', error);
+            if (isEffectActive && window.location.hash !== previousHash) {
+              window.history.replaceState(null, '', getCurrentUrlWithHash(previousHash));
+            }
+          } finally {
             pendingLeaveConfirm = false;
-          });
+          }
+        })();
         return;
       }
 

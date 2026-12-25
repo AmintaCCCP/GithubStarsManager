@@ -99,7 +99,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
   const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
   const vectorLastSyncDate = parseValidDate(vectorSearchStatus?.lastSyncAt);
-  const savedEnabled = vectorSearchConfig.enabled;
+  const savedEnabled = Boolean(vectorSearchConfig.enabled);
   const savedApiType: EmbeddingApiType = activeConfig?.apiType || 'openai';
   const savedBaseUrl = activeConfig?.baseUrl || '';
   const savedApiKey = activeConfig?.apiKey || '';
@@ -204,12 +204,14 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       invalidateEmbeddingProbe();
     }
     if (activeConfig) {
-      setFormApiType(activeConfig.apiType);
-      setFormBaseUrl(activeConfig.baseUrl);
-      setFormApiKey(activeConfig.apiKey);
-      setFormModel(activeConfig.model);
-      setFormDimensions(activeConfig.dimensions);
-      setFormDimensionsInput(String(activeConfig.dimensions));
+      const nextApiType: EmbeddingApiType = activeConfig.apiType || 'openai';
+      const nextDimensions = activeConfig.dimensions || DEFAULT_EMBEDDING_DIMENSIONS.openai;
+      setFormApiType(nextApiType);
+      setFormBaseUrl(activeConfig.baseUrl || '');
+      setFormApiKey(activeConfig.apiKey || '');
+      setFormModel(activeConfig.model || '');
+      setFormDimensions(nextDimensions);
+      setFormDimensionsInput(String(nextDimensions));
     }
   }, [activeConfig, activeEmbeddingConfig, invalidateEmbeddingProbe]);
   React.useEffect(() => {
@@ -218,7 +220,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       previousSavedWorkerRef.current = nextSavedWorkerKey;
       invalidateWorkerProbe();
     }
-    setFormEnabled(vectorSearchConfig.enabled);
+    setFormEnabled(Boolean(vectorSearchConfig.enabled));
     setFormWorkerUrl(vectorSearchConfig.workerUrl || '');
     setFormAuthToken(vectorSearchConfig.authToken || '');
     setFormIndexMode(vectorSearchConfig.indexMode || 'readme');
@@ -519,9 +521,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const handleAbortIndexing = () => abortIndexing();
   const isSavedConfigComplete = Boolean(
     activeConfig &&
-    activeConfig.baseUrl.trim() &&
-    activeConfig.model.trim() &&
-    (activeConfig.apiType === 'ollama' || activeConfig.apiKey.trim()) &&
+    savedBaseUrl.trim() &&
+    savedModel.trim() &&
+    (savedApiType === 'ollama' || savedApiKey.trim()) &&
     savedWorkerUrl.trim() &&
     savedAuthToken.trim() &&
     !savedWorkerConflict,
@@ -698,6 +700,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             </label>
             <PasswordInput
               id="embedding-api-key"
+              autoComplete="new-password"
               value={formApiKey}
               onChange={(e) => {
                 setFormApiKey(e.target.value);
@@ -871,6 +874,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             </label>
             <PasswordInput
               id="vectorize-auth-token"
+              autoComplete="new-password"
               value={formAuthToken}
               onChange={(e) => {
                 setFormAuthToken(e.target.value);

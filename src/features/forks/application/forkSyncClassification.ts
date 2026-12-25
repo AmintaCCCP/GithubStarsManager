@@ -9,6 +9,28 @@ import type {
 export const HIGH_DELETION_MIN_FILES = 10;
 export const HIGH_DELETION_RATIO_THRESHOLD = 0.3;
 export const WORKFLOW_PATH_PREFIX = '.github/workflows/';
+export const DEFAULT_STALE_FORK_DAYS = 180;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export type ForkHygieneReason = 'parent_archived' | 'stale_unmodified';
+
+export interface ForkHygieneCandidate {
+  fork: ForkRepo;
+  syncResult?: ForkSyncCheckResult;
+  reasons: ForkHygieneReason[];
+  hasActiveWorkflows: boolean;
+  daysSinceLastPush: number;
+  /** True when the fork has no local commits ahead of upstream and is safe to consider for delete */
+  canDelete: boolean;
+  /** Default selection state in the hygiene modal (active workflows are unchecked by default) */
+  preselected: boolean;
+}
+
+export interface ForkHygienePartition {
+  candidates: ForkHygieneCandidate[];
+  parentArchivedCount: number;
+  staleUnmodifiedCount: number;
+}
 
 export interface CompareFileSummary {
   filename: string;
@@ -310,4 +332,99 @@ export function partitionForksForSafeBatchSync(
   }
 
   return { candidates, excludedCount };
+}
+
+export function isParentArchivedFork(fork: ForkRepo, result?: ForkSyncCheckResult): boolean {
+  if (fork.archived || result?.riskSignals.forkArchived) return false;
+  return Boolean(
+    fork.parent?.archived ||
+    fork.source?.archived ||
+    result?.parentArchived ||
+    result?.riskSignals.parentArchived,
+  );
+}
+
+export function getDaysSinceLastPush(fork: ForkRepo, nowMs: number = Date.now()): number {
+  const pushedMs = Date.parse(fork.pushed_at || fork.updated_at || '');
+  if (Number.isNaN(pushedMs)) return 0;
+  return Math.max(0, Math.floor((nowMs - pushedMs) / MS_PER_DAY));
+}
+
+/**
+ * Identifies stale unmodified forks:
+ * - Not already archived
+ * - Strictly no local commits (`aheadBy === 0`, status `identical` or `behind`; NEVER `diverged` or `ahead`)
+ * - Last push older than `staleDays` (default 180 days)
+ */
+export function isStaleUnmodifiedFork(
+  fork: ForkRepo,
+  result?: ForkSyncCheckResult,
+  staleDays: number = DEFAULT_STALE_FORK_DAYS,
+  nowMs: number = Date.now(),
+): boolean {
+  if (fork.archived || result?.riskSignals.forkArchived) return false;
+  if (!result) return false;
+  if (result.status !== 'identical' && result.status !== 'behind') return false;
+  if (result.aheadBy > 0) return false;
+  return getDaysSinceLastPush(fork, nowMs) >= staleDays;
+}
+
+export function hasLocalCommitsAhead(result?: ForkSyncCheckResult): boolean {
+  if (!result) return false;
+  return result.aheadBy > 0 || result.status === 'diverged' || result.status === 'ahead';
+}
+
+export function partitionForksForHygieneCleanup(
+  forks: ForkRepo[],
+  forkSyncMap: Record<number, ForkSyncCheckResult>,
+  workflowsMap: Record<number, WorkflowDefinition[]>,
+  options: { staleDays?: number; nowMs?: number } = {},
+): ForkHygienePartition {
+  const staleDays = options.staleDays ?? DEFAULT_STALE_FORK_DAYS;
+  const nowMs = options.nowMs ?? Date.now();
+  const candidates: ForkHygieneCandidate[] = [];
+  let parentArchivedCount = 0;
+  let staleUnmodifiedCount = 0;
+
+  for (const fork of forks) {
+    const enriched = enrichForkSyncResult(forkSyncMap[fork.id], fork, workflowsMap[fork.id]);
+    const parentArchived = isParentArchivedFork(fork, enriched);
+    const staleUnmodified = isStaleUnmodifiedFork(fork, enriched, staleDays, nowMs);
+
+    if (!parentArchived && !staleUnmodified) continue;
+
+    const reasons: ForkHygieneReason[] = [];
+    if (parentArchived) {
+      reasons.push('parent_archived');
+      parentArchivedCount += 1;
+    }
+    if (staleUnmodified) {
+      reasons.push('stale_unmodified');
+      staleUnmodifiedCount += 1;
+    }
+
+    const hasActiveWorkflows = Boolean(
+      enriched?.riskSignals.hasActiveWorkflows ||
+      (Array.isArray(workflowsMap[fork.id]) &&
+        workflowsMap[fork.id].some((wf) => wf.state === 'active')),
+    );
+    const localAhead = hasLocalCommitsAhead(enriched);
+    const canDelete = !localAhead && Boolean(enriched && enriched.status !== 'check_failed');
+
+    candidates.push({
+      fork,
+      syncResult: enriched,
+      reasons,
+      hasActiveWorkflows,
+      daysSinceLastPush: getDaysSinceLastPush(fork, nowMs),
+      canDelete,
+      preselected: !hasActiveWorkflows,
+    });
+  }
+
+  return {
+    candidates,
+    parentArchivedCount,
+    staleUnmodifiedCount,
+  };
 }

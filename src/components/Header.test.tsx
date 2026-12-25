@@ -295,13 +295,20 @@ describe('Header', () => {
     });
     expect(mocks.accountProfiles.switchAccount).not.toHaveBeenCalled();
 
-    // 3. Logout while dirty -> cancel -> does not prompt logout or call logout
+    // 3. Logout while dirty -> cancel logout confirmation -> does not prompt settings guard, discard, or logout
     mocks.dialog.confirm.mockResolvedValueOnce(false);
     await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
     await waitFor(() => {
       expect(mocks.dialog.confirm).toHaveBeenCalledTimes(3);
     });
+    expect(mocks.dialog.confirm).toHaveBeenNthCalledWith(
+      3,
+      'Logout Confirmation',
+      expect.any(String),
+      expect.objectContaining({ type: 'warning' }),
+    );
+    expect(onDiscard).not.toHaveBeenCalled();
     expect(mocks.state.logout).not.toHaveBeenCalled();
 
     // 4. Clicking Repositories while dirty -> discard -> navigates away
@@ -311,5 +318,69 @@ describe('Header', () => {
       expect(onDiscard).toHaveBeenCalledTimes(1);
       expect(mocks.state.setCurrentView).toHaveBeenCalledWith('repositories');
     });
+  });
+
+  it('asks for logout confirmation before settings leave guard so cancelling logout never saves or discards drafts', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(true);
+    const onDiscard = vi.fn();
+    mocks.state.currentView = 'settings';
+    setGlobalSettingsDirtyMeta({ tabLabel: 'Vector Search', sectionId: 'aiSearch' });
+    setGlobalSettingsDirtyEntry({ isDirty: true, onSave, onDiscard });
+
+    renderHeader();
+
+    // 1. Cancel logout confirmation -> never invokes settings leave guard, onSave, onDiscard, or logout
+    mocks.dialog.confirm.mockResolvedValueOnce(false);
+    await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
+
+    await waitFor(() => {
+      expect(mocks.dialog.confirm).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.dialog.confirm).toHaveBeenNthCalledWith(
+      1,
+      'Logout Confirmation',
+      expect.any(String),
+      expect.objectContaining({ type: 'warning' }),
+    );
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onDiscard).not.toHaveBeenCalled();
+    expect(mocks.state.logout).not.toHaveBeenCalled();
+
+    // 2. Confirm logout -> cancel settings leave guard -> still does not save, discard, or logout
+    mocks.dialog.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
+
+    await waitFor(() => {
+      expect(mocks.dialog.confirm).toHaveBeenCalledTimes(3);
+    });
+    expect(mocks.dialog.confirm).toHaveBeenNthCalledWith(
+      2,
+      'Logout Confirmation',
+      expect.any(String),
+      expect.objectContaining({ type: 'warning' }),
+    );
+    expect(mocks.dialog.confirm).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining('Vector Search'),
+      expect.any(String),
+      expect.objectContaining({ type: 'danger' }),
+    );
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onDiscard).not.toHaveBeenCalled();
+    expect(mocks.state.logout).not.toHaveBeenCalled();
+
+    // 3. Confirm logout -> discard settings draft -> discards and completes logout
+    mocks.dialog.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+    await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
+
+    await waitFor(() => {
+      expect(onDiscard).toHaveBeenCalledTimes(1);
+      expect(mocks.state.logout).toHaveBeenCalledTimes(1);
+    });
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

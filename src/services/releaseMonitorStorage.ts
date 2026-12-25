@@ -1,0 +1,227 @@
+import {
+  DEFAULT_RELEASE_MONITOR_CONFIG,
+  DEFAULT_REPO_RELEASE_RULE,
+  type ReleaseMonitorConfig,
+  type ReleaseMonitorStorageSnapshot,
+  type RepoMonitorHealth,
+  type RepoReleaseRule,
+  type WebhookDeliveryFailure,
+} from '../types/releaseMonitor';
+
+const STORAGE_PREFIX = 'gsm:release-monitor:v1:';
+const MAX_FAILED_DELIVERIES = 50;
+
+const normalizeAccountScope = (accountKey: string | null | undefined): string => {
+  const trimmed = typeof accountKey === 'string' ? accountKey.trim() : '';
+  return trimmed || 'default';
+};
+
+const normalizeRepoKey = (fullName: string): string => fullName.trim().toLowerCase();
+
+const getStorageKey = (accountKey: string | null | undefined): string =>
+  `${STORAGE_PREFIX}${normalizeAccountScope(accountKey)}`;
+
+const createEmptySnapshot = (): ReleaseMonitorStorageSnapshot => ({
+  config: {
+    ...DEFAULT_RELEASE_MONITOR_CONFIG,
+    quietHours: { ...DEFAULT_RELEASE_MONITOR_CONFIG.quietHours },
+    webhooks: [],
+  },
+  repoRules: {},
+  repoHealth: {},
+  failedDeliveries: [],
+});
+
+const sanitizeConfig = (raw: unknown): ReleaseMonitorConfig => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return createEmptySnapshot().config;
+  }
+  const obj = raw as Record<string, unknown>;
+  const intervalRaw = typeof obj.intervalMinutes === 'number' ? obj.intervalMinutes : 30;
+  const intervalMinutes = [15, 30, 60, 180].includes(intervalRaw) ? intervalRaw : 30;
+  const quietRaw =
+    obj.quietHours && typeof obj.quietHours === 'object' && !Array.isArray(obj.quietHours)
+      ? (obj.quietHours as Record<string, unknown>)
+      : {};
+  const webhooks = Array.isArray(obj.webhooks)
+    ? obj.webhooks.filter(
+        (item): item is ReleaseMonitorConfig['webhooks'][number] =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof (item as Record<string, unknown>).id === 'string' &&
+          typeof (item as Record<string, unknown>).url === 'string',
+      )
+    : [];
+
+  return {
+    enabled: Boolean(obj.enabled),
+    intervalMinutes,
+    desktopNotificationEnabled:
+      typeof obj.desktopNotificationEnabled === 'boolean' ? obj.desktopNotificationEnabled : true,
+    aggregateSummary: typeof obj.aggregateSummary === 'boolean' ? obj.aggregateSummary : true,
+    quietHours: {
+      enabled: Boolean(quietRaw.enabled),
+      start: typeof quietRaw.start === 'string' && quietRaw.start ? quietRaw.start : '23:00',
+      end: typeof quietRaw.end === 'string' && quietRaw.end ? quietRaw.end : '08:00',
+      webhookPolicy: quietRaw.webhookPolicy === 'digest_after' ? 'digest_after' : 'skip',
+    },
+    webhooks,
+  };
+};
+
+export const loadReleaseMonitorSnapshot = (
+  accountKey: string | null | undefined,
+): ReleaseMonitorStorageSnapshot => {
+  try {
+    if (typeof localStorage === 'undefined') return createEmptySnapshot();
+    const raw = localStorage.getItem(getStorageKey(accountKey));
+    if (!raw) return createEmptySnapshot();
+    const parsed = JSON.parse(raw) as Partial<ReleaseMonitorStorageSnapshot>;
+    return {
+      config: sanitizeConfig(parsed.config),
+      repoRules:
+        parsed.repoRules && typeof parsed.repoRules === 'object' && !Array.isArray(parsed.repoRules)
+          ? parsed.repoRules
+          : {},
+      repoHealth:
+        parsed.repoHealth &&
+        typeof parsed.repoHealth === 'object' &&
+        !Array.isArray(parsed.repoHealth)
+          ? parsed.repoHealth
+          : {},
+      failedDeliveries: Array.isArray(parsed.failedDeliveries)
+        ? parsed.failedDeliveries.slice(0, MAX_FAILED_DELIVERIES)
+        : [],
+    };
+  } catch {
+    return createEmptySnapshot();
+  }
+};
+
+export const saveReleaseMonitorSnapshot = (
+  accountKey: string | null | undefined,
+  snapshot: ReleaseMonitorStorageSnapshot,
+): void => {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const trimmed: ReleaseMonitorStorageSnapshot = {
+      ...snapshot,
+      failedDeliveries: snapshot.failedDeliveries.slice(0, MAX_FAILED_DELIVERIES),
+    };
+    localStorage.setItem(getStorageKey(accountKey), JSON.stringify(trimmed));
+  } catch {
+    // Ignore storage quota errors in restricted environments
+  }
+};
+
+export const saveReleaseMonitorConfig = (
+  accountKey: string | null | undefined,
+  config: ReleaseMonitorConfig,
+): ReleaseMonitorStorageSnapshot => {
+  const current = loadReleaseMonitorSnapshot(accountKey);
+  const next: ReleaseMonitorStorageSnapshot = {
+    ...current,
+    config: sanitizeConfig(config),
+  };
+  saveReleaseMonitorSnapshot(accountKey, next);
+  return next;
+};
+
+export const saveRepoReleaseRule = (
+  accountKey: string | null | undefined,
+  repoFullName: string,
+  rule: RepoReleaseRule,
+): ReleaseMonitorStorageSnapshot => {
+  const current = loadReleaseMonitorSnapshot(accountKey);
+  const key = normalizeRepoKey(repoFullName);
+  const isDefault =
+    rule.prerelease_mode === DEFAULT_REPO_RELEASE_RULE.prerelease_mode &&
+    !rule.version_include_regex.trim() &&
+    !rule.version_exclude_regex.trim();
+
+  const nextRules = { ...current.repoRules };
+  if (isDefault) {
+    delete nextRules[key];
+  } else {
+    nextRules[key] = {
+      prerelease_mode: rule.prerelease_mode,
+      version_include_regex: rule.version_include_regex.trim(),
+      version_exclude_regex: rule.version_exclude_regex.trim(),
+    };
+  }
+
+  const next: ReleaseMonitorStorageSnapshot = {
+    ...current,
+    repoRules: nextRules,
+  };
+  saveReleaseMonitorSnapshot(accountKey, next);
+  return next;
+};
+
+export const updateRepoMonitorHealthBatch = (
+  accountKey: string | null | undefined,
+  updates: Record<string, RepoMonitorHealth>,
+): ReleaseMonitorStorageSnapshot => {
+  const current = loadReleaseMonitorSnapshot(accountKey);
+  const nextHealth = { ...current.repoHealth };
+  for (const [fullName, health] of Object.entries(updates)) {
+    const key = normalizeRepoKey(fullName);
+    if (!key) continue;
+    nextHealth[key] = {
+      ...nextHealth[key],
+      ...health,
+    };
+  }
+  const next: ReleaseMonitorStorageSnapshot = {
+    ...current,
+    repoHealth: nextHealth,
+  };
+  saveReleaseMonitorSnapshot(accountKey, next);
+  return next;
+};
+
+export const appendFailedWebhookDeliveries = (
+  accountKey: string | null | undefined,
+  failures: WebhookDeliveryFailure[],
+): ReleaseMonitorStorageSnapshot => {
+  if (failures.length === 0) return loadReleaseMonitorSnapshot(accountKey);
+  const current = loadReleaseMonitorSnapshot(accountKey);
+  const next: ReleaseMonitorStorageSnapshot = {
+    ...current,
+    failedDeliveries: [...failures, ...current.failedDeliveries].slice(0, MAX_FAILED_DELIVERIES),
+  };
+  saveReleaseMonitorSnapshot(accountKey, next);
+  return next;
+};
+
+export const removeFailedWebhookDelivery = (
+  accountKey: string | null | undefined,
+  failureId: string,
+): ReleaseMonitorStorageSnapshot => {
+  const current = loadReleaseMonitorSnapshot(accountKey);
+  const next: ReleaseMonitorStorageSnapshot = {
+    ...current,
+    failedDeliveries: current.failedDeliveries.filter((item) => item.id !== failureId),
+  };
+  saveReleaseMonitorSnapshot(accountKey, next);
+  return next;
+};
+
+export const redactSensitiveUrl = (rawUrl: string): string => {
+  try {
+    const parsed = new URL(rawUrl);
+    for (const key of ['token', 'key', 'access_token', 'secret', 'password', 'api_key']) {
+      if (parsed.searchParams.has(key)) {
+        parsed.searchParams.set(key, '***');
+      }
+    }
+    if (parsed.password) {
+      parsed.password = '***';
+    }
+    // Redact Telegram bot token segment (/bot123456:ABC...)
+    parsed.pathname = parsed.pathname.replace(/\/bot[^/]+/gi, '/bot***');
+    return parsed.toString();
+  } catch {
+    return rawUrl.replace(/(token|key|secret|password)=([^&\s]+)/gi, '$1=***');
+  }
+};

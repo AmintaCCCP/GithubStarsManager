@@ -3,12 +3,14 @@ import { useT } from '../i18n/useT';
 import React, { useMemo } from 'react';
 import {
   Bot,
+  CheckSquare,
   Clock,
   Copy,
   PenLine,
   ExternalLink,
   FileCode2,
   LoaderCircle,
+  Square,
   StarOff,
   Trash2,
   User,
@@ -28,6 +30,11 @@ interface GistCardProps {
   isMine: boolean;
   isAnalyzing?: boolean;
   isMutating?: boolean;
+  selectionMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (gistId: string, shiftKey: boolean) => void;
+  tags?: string[];
+  onTagClick?: (tag: string) => void;
   onOpen: (gist: Gist) => void;
   onEdit: (gist: Gist) => void;
   onDeleted?: (gistId: string) => void;
@@ -38,11 +45,18 @@ interface GistCardProps {
   onDelete?: (gist: Gist, onDeleted?: (gistId: string) => void) => void | Promise<void>;
 }
 
+const EMPTY_TAGS: string[] = [];
+
 const GistCardComponent: React.FC<GistCardProps> = ({
   gist,
   isMine,
   isAnalyzing = false,
   isMutating = false,
+  selectionMode = false,
+  isSelected = false,
+  onToggleSelect,
+  tags = EMPTY_TAGS,
+  onTagClick,
   onOpen,
   onEdit,
   onDeleted,
@@ -108,35 +122,69 @@ const GistCardComponent: React.FC<GistCardProps> = ({
   };
 
   return (
-    <article className="app-list-row ui-card group relative">
+    <article
+      className={`app-list-row ui-card group relative ${
+        selectionMode && isSelected ? 'border-accent-solid/50 bg-accent-tint/20' : ''
+      }`}
+    >
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h3 className="app-list-row-title min-w-0">
-            <CardPrimaryTrigger onClick={() => onOpen(gist)} className="block w-full truncate">
-              {title}
-            </CardPrimaryTrigger>
-          </h3>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-label-sm text-tertiary tabular-nums">
-            <span className="inline-flex items-center gap-1.5">
-              <User className="size-3.5 shrink-0" />
-              {gist.owner?.login || t('gistCard.unknown')}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="size-3.5 shrink-0" />
-              {updatedDate ? formatDate(updatedDate, language) : ''}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <FileCode2 className="size-3.5 shrink-0" />
-              {t('gistCard.file-count', { count: fileCount })}
-            </span>
-            {primaryLanguage && (
-              <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption font-medium text-secondary">
-                {primaryLanguage}
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          {selectionMode && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={isSelected}
+              aria-label={t('gistBulk.select-item', { title })}
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleSelect?.(gist.id, event.shiftKey);
+              }}
+              className="relative z-10 mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {isSelected ? (
+                <CheckSquare className="size-4 text-accent-text" aria-hidden="true" />
+              ) : (
+                <Square className="size-4 text-tertiary" aria-hidden="true" />
+              )}
+            </button>
+          )}
+          <div className="min-w-0 flex-1">
+            <h3 className="app-list-row-title min-w-0">
+              <CardPrimaryTrigger
+                onClick={(event) => {
+                  if (selectionMode && onToggleSelect) {
+                    onToggleSelect(gist.id, event.shiftKey);
+                    return;
+                  }
+                  onOpen(gist);
+                }}
+                className="block w-full truncate"
+              >
+                {title}
+              </CardPrimaryTrigger>
+            </h3>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-label-sm text-tertiary tabular-nums">
+              <span className="inline-flex items-center gap-1.5">
+                <User className="size-3.5 shrink-0" />
+                {gist.owner?.login || t('gistCard.unknown')}
               </span>
-            )}
-            <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption text-tertiary">
-              {gist.public ? t('gistCard.public') : t('gistCard.secret')}
-            </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="size-3.5 shrink-0" />
+                {updatedDate ? formatDate(updatedDate, language) : ''}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <FileCode2 className="size-3.5 shrink-0" />
+                {t('gistCard.file-count', { count: fileCount })}
+              </span>
+              {primaryLanguage && (
+                <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption font-medium text-secondary">
+                  {primaryLanguage}
+                </span>
+              )}
+              <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption text-tertiary">
+                {gist.public ? t('gistCard.public') : t('gistCard.secret')}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -238,6 +286,27 @@ const GistCardComponent: React.FC<GistCardProps> = ({
       </div>
 
       {bodyText && <p className="app-list-row-description mt-2.5 line-clamp-2">{bodyText}</p>}
+
+      {tags.length > 0 && (
+        <div className="relative z-10 mt-2 flex flex-wrap items-center gap-1.5">
+          {tags.slice(0, 6).map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onTagClick?.(tag);
+              }}
+              className="rounded-xs bg-fill-hover px-1.5 py-0.5 text-caption font-medium text-secondary transition-colors hover:bg-accent-tint hover:text-accent-text"
+            >
+              #{tag}
+            </button>
+          ))}
+          {tags.length > 6 && (
+            <span className="text-caption text-tertiary">+{tags.length - 6}</span>
+          )}
+        </div>
+      )}
 
       {gist.analysis_failed && (
         <div className="mt-2.5 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive">

@@ -110,8 +110,8 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
   };
 
   const isAuthDirty =
-    authTokenInput.trim() !== (xTweetAuth?.authToken || '') ||
-    ct0Input.trim() !== (xTweetAuth?.ct0 || '');
+    authTokenInput.trim() !== (xTweetAuth?.authToken || '').trim() ||
+    ct0Input.trim() !== (xTweetAuth?.ct0 || '').trim();
 
   return (
     <Modal
@@ -190,7 +190,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
                     setAuthTokenInput(event.target.value);
                   }}
                   placeholder="auth_token"
-                  autoComplete="off"
+                  autoComplete="new-password"
                   className="font-mono"
                 />
               )}
@@ -209,7 +209,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
                     setCt0Input(event.target.value);
                   }}
                   placeholder="ct0"
-                  autoComplete="off"
+                  autoComplete="new-password"
                   className="font-mono"
                 />
               )}

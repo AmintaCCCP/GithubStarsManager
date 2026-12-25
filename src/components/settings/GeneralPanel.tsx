@@ -44,13 +44,15 @@ interface GeneralPanelProps {
 }
 
 export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
-  const { user, autoUpdateCheckEnabled, setAutoUpdateCheckEnabled } = useAppStore(
-    useShallow((state) => ({
-      user: state.user,
-      autoUpdateCheckEnabled: state.autoUpdateCheckEnabled,
-      setAutoUpdateCheckEnabled: state.setAutoUpdateCheckEnabled,
-    })),
-  );
+  const { user, storedGitHubToken, autoUpdateCheckEnabled, setAutoUpdateCheckEnabled } =
+    useAppStore(
+      useShallow((state) => ({
+        user: state.user,
+        storedGitHubToken: state.githubToken,
+        autoUpdateCheckEnabled: state.autoUpdateCheckEnabled,
+        setAutoUpdateCheckEnabled: state.setAutoUpdateCheckEnabled,
+      })),
+    );
   const desktop = useDesktopActions();
   const githubToken = useGitHubTokenActions();
   const tokenValidation = useFormValidation<GitHubTokenField>();
@@ -65,8 +67,12 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
     return Boolean(result?.ok);
   };
 
+  const trimmedTokenInput = githubToken.tokenInput.trim();
+  const currentStoredToken = (storedGitHubToken ?? '').trim();
+  const isTokenDirty = trimmedTokenInput.length > 0 && trimmedTokenInput !== currentStoredToken;
+
   useSettingsDirtyGuard({
-    isDirty: githubToken.tokenInput.trim().length > 0,
+    isDirty: isTokenDirty,
     onSave: handleUpdateToken,
     onDiscard: () => {
       githubToken.setTokenInput('');
@@ -149,7 +155,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                   <PasswordInput
                     {...fieldProps}
                     ref={tokenValidation.registerField('token')}
-                    autoComplete="off"
+                    autoComplete="new-password"
                     placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
                     value={githubToken.tokenInput}
                     onChange={(event) => {

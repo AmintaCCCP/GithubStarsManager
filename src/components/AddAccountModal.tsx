@@ -121,7 +121,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                 if (error) setError(null);
               }}
               placeholder={t('accountSwitcher.github-pat-placeholder')}
-              autoComplete="off"
+              autoComplete="new-password"
               disabled={submitting}
             />
           </div>

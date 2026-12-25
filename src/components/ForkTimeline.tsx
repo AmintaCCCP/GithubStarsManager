@@ -20,14 +20,23 @@ import {
   Unlink,
   Layers,
   ExternalLink,
+  Archive,
+  Clock,
+  GitPullRequest,
+  Sparkles,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import ForkCard from './ForkCard';
 import { ForkBatchSyncModal } from './ForkBatchSyncModal';
+import { ForkHygieneCleanupModal } from './ForkHygieneCleanupModal';
+import { Textarea } from './ui/textarea';
 import { useForkTimelineActions } from '../features/forks/hooks/useForkTimelineActions';
 import {
   enrichForkSyncResult,
   getForkSidebarBucket,
+  isParentArchivedFork,
+  isStaleUnmodifiedFork,
+  partitionForksForHygieneCleanup,
   partitionForksForSafeBatchSync,
   type ForkSidebarBucket,
 } from '../features/forks/application/forkSyncClassification';
@@ -40,7 +49,7 @@ import { ContextSidebarBody } from './ContextSidebarBody';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 
-type ForkSyncFilter = 'all' | ForkSidebarBucket;
+type ForkSyncFilter = 'all' | ForkSidebarBucket | 'parent_archived' | 'stale_unmodified';
 
 export const ForkTimeline: React.FC = () => {
   const t = useT('releases');
@@ -70,8 +79,14 @@ export const ForkTimeline: React.FC = () => {
     setSyncModal,
     syncModalBranches,
     isFetchingBranches,
+    existingSyncPr,
+    isCheckingSyncPr,
+    isCreatingSyncPr,
+    createdSyncPr,
     isBatchSyncOpen,
     batchSyncState,
+    isHygieneModalOpen,
+    hygieneRunState,
     handleRefresh,
     handleCancelRefresh,
     retryForkSyncCheck,
@@ -80,16 +95,23 @@ export const ForkTimeline: React.FC = () => {
     retryLoadWorkflows,
     handleSyncUpstream,
     confirmSyncUpstream,
+    createSyncPr,
     openBatchSync,
     closeBatchSync,
     runSafeBatchSync,
     cancelSafeBatchSync,
+    openHygieneModal,
+    closeHygieneModal,
+    runHygieneCleanup,
+    cancelHygieneCleanup,
     handleRunWorkflow,
   } = useForkTimelineActions();
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
   const [forkSyncFilter, setForkSyncFilter] = useState<ForkSyncFilter>('all');
+  const [syncPrTitle, setSyncPrTitle] = useState('');
+  const [syncPrBody, setSyncPrBody] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchQuery = forkSearchQuery;
 
@@ -141,6 +163,11 @@ export const ForkTimeline: React.FC = () => {
     [sortedOwnerForks, forkSyncMap, workflowsMap],
   );
 
+  const hygienePartition = useMemo(
+    () => partitionForksForHygieneCleanup(sortedOwnerForks, forkSyncMap, workflowsMap),
+    [sortedOwnerForks, forkSyncMap, workflowsMap],
+  );
+
   const batchSyncDisabledReason = useMemo(() => {
     if (forkIsRefreshing || batchSyncPartition.candidates.length > 0 || ownerForks.length === 0) {
       return null;
@@ -177,7 +204,21 @@ export const ForkTimeline: React.FC = () => {
   const filteredForks = useMemo(() => {
     let filtered = sortedOwnerForks;
 
-    if (forkSyncFilter !== 'all') {
+    if (forkSyncFilter === 'parent_archived') {
+      filtered = filtered.filter((fork) =>
+        isParentArchivedFork(
+          fork,
+          enrichForkSyncResult(forkSyncMap[fork.id], fork, workflowsMap[fork.id]),
+        ),
+      );
+    } else if (forkSyncFilter === 'stale_unmodified') {
+      filtered = filtered.filter((fork) =>
+        isStaleUnmodifiedFork(
+          fork,
+          enrichForkSyncResult(forkSyncMap[fork.id], fork, workflowsMap[fork.id]),
+        ),
+      );
+    } else if (forkSyncFilter !== 'all') {
       filtered = filtered.filter(
         (fork) => getForkSidebarBucket(forkSyncMap[fork.id]) === forkSyncFilter,
       );
@@ -197,7 +238,7 @@ export const ForkTimeline: React.FC = () => {
     }
 
     return filtered;
-  }, [sortedOwnerForks, forkSyncMap, forkSyncFilter, searchQuery]);
+  }, [sortedOwnerForks, forkSyncMap, workflowsMap, forkSyncFilter, searchQuery]);
 
   // Pagination
   const totalPages = Math.ceil(filteredForks.length / itemsPerPage);
@@ -240,6 +281,30 @@ export const ForkTimeline: React.FC = () => {
   const isNonDefaultSyncBranch = Boolean(
     syncModal.branch && syncModal.branch !== syncModalDefaultBranch,
   );
+  const isSyncModalDiverged = syncModalResult?.status === 'diverged';
+  const syncModalParentFullName =
+    syncModalFork?.parent?.full_name ||
+    syncModalFork?.source?.full_name ||
+    syncModalResult?.parentFullName ||
+    '';
+
+  useEffect(() => {
+    if (!syncModal.isOpen || !isSyncModalDiverged) return;
+    setSyncPrTitle(`Sync upstream ${syncModalParentFullName}:${syncModal.branch}`);
+    setSyncPrBody(
+      `Sync upstream changes from \`${syncModalParentFullName}\` into \`${syncModal.full_name}:${syncModal.branch}\`.\n\n` +
+        `- Behind upstream: ${syncModalResult?.behindBy ?? 0} commits\n` +
+        `- Ahead of upstream: ${syncModalResult?.aheadBy ?? 0} commits`,
+    );
+  }, [
+    syncModal.isOpen,
+    syncModal.branch,
+    syncModal.full_name,
+    isSyncModalDiverged,
+    syncModalParentFullName,
+    syncModalResult?.behindBy,
+    syncModalResult?.aheadBy,
+  ]);
 
   const forkContextSidebar = (
     <aside
@@ -368,6 +433,44 @@ export const ForkTimeline: React.FC = () => {
             </Button>
           </div>
         </section>
+
+        <section className="app-side-section" aria-label={t('forkHygiene.sidebar-section')}>
+          <p className="app-section-label app-side-group-label">
+            {t('forkHygiene.sidebar-section')}
+          </p>
+          <div className="app-side-list">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setForkSyncFilter('parent_archived');
+                setCurrentPage(1);
+              }}
+              aria-pressed={forkSyncFilter === 'parent_archived'}
+              className="app-side-item justify-between"
+            >
+              <span className="app-side-item-label">
+                <Archive className="h-4 w-4" />
+                <span>{t('forkHygiene.filter-parent-archived')}</span>
+              </span>
+              <span className="app-side-count">{hygienePartition.parentArchivedCount}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setForkSyncFilter('stale_unmodified');
+                setCurrentPage(1);
+              }}
+              aria-pressed={forkSyncFilter === 'stale_unmodified'}
+              className="app-side-item justify-between"
+            >
+              <span className="app-side-item-label">
+                <Clock className="h-4 w-4" />
+                <span>{t('forkHygiene.filter-stale-unmodified')}</span>
+              </span>
+              <span className="app-side-count">{hygienePartition.staleUnmodifiedCount}</span>
+            </Button>
+          </div>
+        </section>
       </ContextSidebarBody>
       <div className="context-sidebar-foot">
         <div className="app-side-foot-status">
@@ -473,6 +576,22 @@ export const ForkTimeline: React.FC = () => {
                     </Button>
                   )}
                 </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={openHygieneModal}
+                  disabled={forkIsRefreshing || hygienePartition.candidates.length === 0}
+                  className="shrink-0 gap-1.5"
+                  title={t('forkHygiene.toolbar-button')}
+                >
+                  <Sparkles className="size-3.5" />
+                  <span>{t('forkHygiene.toolbar-button')}</span>
+                  {hygienePartition.candidates.length > 0 && (
+                    <Badge variant="secondary" className="tabular-nums">
+                      {hygienePartition.candidates.length}
+                    </Badge>
+                  )}
+                </Button>
                 <Button
                   type="button"
                   variant="secondary"
@@ -674,6 +793,7 @@ export const ForkTimeline: React.FC = () => {
       {/* Single-Fork Sync Branch Modal */}
       <Modal
         isOpen={syncModal.isOpen}
+        closeDisabled={isCreatingSyncPr}
         onClose={() => setSyncModal((prev) => ({ ...prev, isOpen: false }))}
         title={t('forkTimeline.sync-upstream')}
       >
@@ -801,20 +921,129 @@ export const ForkTimeline: React.FC = () => {
             </div>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-subtle pt-3">
+          {isSyncModalDiverged && (
+            <div className="space-y-3 rounded-lg border border-subtle bg-sunken p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-label font-semibold text-foreground">
+                  <GitPullRequest className="size-4 text-accent-text" />
+                  {t('forkSyncPr.recommended-section-title')}
+                </span>
+                {isCheckingSyncPr && (
+                  <span className="inline-flex items-center gap-1 text-caption text-tertiary">
+                    <LoaderCircle className="size-3 animate-spin" />
+                    {t('forkSyncPr.checking-existing')}
+                  </span>
+                )}
+              </div>
+
+              {existingSyncPr || createdSyncPr ? (
+                <div className="flex items-center justify-between gap-2 rounded-md border border-success/30 bg-success-tint px-3 py-2 text-label-sm">
+                  <span className="truncate text-foreground">
+                    {t('forkSyncPr.existing-pr-notice', {
+                      number: (createdSyncPr ?? existingSyncPr)!.number,
+                    })}
+                  </span>
+                  <a
+                    href={(createdSyncPr ?? existingSyncPr)!.html_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 font-medium text-accent-text hover:underline"
+                  >
+                    <span>{t('forkSyncPr.open-pr-on-github')}</span>
+                    <ExternalLink className="size-3" />
+                  </a>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="fork-sync-pr-title"
+                      className="block text-caption text-secondary"
+                    >
+                      {t('forkSyncPr.pr-title-label')}
+                    </label>
+                    <Input
+                      id="fork-sync-pr-title"
+                      value={syncPrTitle}
+                      onChange={(e) => setSyncPrTitle(e.target.value)}
+                      className="h-control text-label-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="fork-sync-pr-body"
+                      className="block text-caption text-secondary"
+                    >
+                      {t('forkSyncPr.pr-body-label')}
+                    </label>
+                    <Textarea
+                      id="fork-sync-pr-body"
+                      rows={3}
+                      value={syncPrBody}
+                      onChange={(e) => setSyncPrBody(e.target.value)}
+                      className="text-caption"
+                    />
+                  </div>
+                  <p className="text-caption text-tertiary">
+                    {t('forkSyncPr.conflict-resolution-note')}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-subtle pt-3">
             <Button
               variant="outline"
+              disabled={isCreatingSyncPr}
               onClick={() => setSyncModal((prev) => ({ ...prev, isOpen: false }))}
             >
               {t('forkTimeline.cancel')}
             </Button>
-            <Button
-              variant="primary"
-              onClick={confirmSyncUpstream}
-              disabled={isFetchingBranches || !syncModal.branch}
-            >
-              {t('forkTimeline.sync-branch')}
-            </Button>
+            {isSyncModalDiverged ? (
+              <>
+                <Button
+                  variant="ghost"
+                  onClick={confirmSyncUpstream}
+                  disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
+                >
+                  {t('forkSyncPr.try-direct-merge')}
+                </Button>
+                {existingSyncPr || createdSyncPr ? (
+                  <a
+                    href={(createdSyncPr ?? existingSyncPr)!.html_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-control items-center gap-1.5 rounded-md bg-accent-solid px-3.5 text-label font-medium text-on-accent hover:opacity-90"
+                  >
+                    <GitPullRequest className="size-3.5" />
+                    <span>{t('forkSyncPr.open-pr-on-github')}</span>
+                  </a>
+                ) : (
+                  <Button
+                    variant="primary"
+                    onClick={() => void createSyncPr(syncPrTitle, syncPrBody)}
+                    disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
+                    className="gap-1.5"
+                  >
+                    {isCreatingSyncPr ? (
+                      <LoaderCircle className="size-3.5 animate-spin" />
+                    ) : (
+                      <GitPullRequest className="size-3.5" />
+                    )}
+                    <span>{t('forkSyncPr.create-sync-pr-recommended')}</span>
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Button
+                variant="primary"
+                onClick={confirmSyncUpstream}
+                disabled={isFetchingBranches || !syncModal.branch}
+              >
+                {t('forkTimeline.sync-branch')}
+              </Button>
+            )}
           </div>
         </div>
       </Modal>
@@ -828,6 +1057,16 @@ export const ForkTimeline: React.FC = () => {
         batchSyncState={batchSyncState}
         onStartBatchSync={(forkIds) => void runSafeBatchSync(forkIds)}
         onCancelBatchSync={cancelSafeBatchSync}
+      />
+
+      {/* Fork Hygiene Cleanup Modal */}
+      <ForkHygieneCleanupModal
+        isOpen={isHygieneModalOpen}
+        onClose={closeHygieneModal}
+        candidates={hygienePartition.candidates}
+        runState={hygieneRunState}
+        onStartCleanup={(forkIds, mode) => void runHygieneCleanup(forkIds, mode)}
+        onCancelCleanup={cancelHygieneCleanup}
       />
     </>
   );
