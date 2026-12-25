@@ -90,18 +90,138 @@ function getSortValue(repo: Repository, sortBy: SearchFilters['sortBy']): number
   }
 }
 
+export const REPO_SEARCH_MATCH_PRIORITY = {
+  /** 精确匹配：名称类字段完全等于查询词 */
+  EXACT_NAME: 0,
+  /** 前缀匹配：名称类字段以查询词开头，或多词查询全部词命中名称且包含前缀命中 */
+  PREFIX_NAME: 1,
+  /** 名称包含匹配：查询词（或多词全部词）出现在名称类字段中 */
+  CONTAINS_NAME: 2,
+  /** 多词部分名称命中：多词查询时部分词命中名称类字段 */
+  PARTIAL_NAME: 3,
+  /** 其他字段命中：description / ai_summary / custom_notes / topics / tags / owner.login 等 */
+  OTHER_FIELD: 4,
+} as const;
+
+export type RepoSearchMatchPriority =
+  (typeof REPO_SEARCH_MATCH_PRIORITY)[keyof typeof REPO_SEARCH_MATCH_PRIORITY];
+
+function normalizeNameToken(value?: string | null): string {
+  return value ? value.trim().toLowerCase().replace(/\s+/g, ' ') : '';
+}
+
+function getRepoNameCandidates(repo: Repository): {
+  primary: string[];
+  fullName: string;
+} {
+  const name = normalizeNameToken(repo.name);
+  const fullName = normalizeNameToken(repo.full_name);
+  const slashIndex = fullName.lastIndexOf('/');
+  const shortName = slashIndex >= 0 ? fullName.slice(slashIndex + 1).trim() : fullName;
+  const customAlias = normalizeNameToken(repo.custom_alias);
+
+  const primary: string[] = [];
+  for (const candidate of [name, shortName, customAlias]) {
+    if (candidate && !primary.includes(candidate)) {
+      primary.push(candidate);
+    }
+  }
+  return { primary, fullName };
+}
+
+function getCandidatesForTerm(
+  candidates: { primary: string[]; fullName: string },
+  term: string,
+): string[] {
+  if (
+    term.includes('/') &&
+    candidates.fullName &&
+    !candidates.primary.includes(candidates.fullName)
+  ) {
+    return [...candidates.primary, candidates.fullName];
+  }
+  return candidates.primary;
+}
+
+/**
+ * Compute deterministic name-match priority tier for non-AI repository text search.
+ * Lower number means higher priority.
+ *
+ * Name fields (`name`, short name after `/` in `full_name`, `custom_alias`, plus
+ * `full_name` when the query/term contains `/`) strictly outrank non-name fields
+ * (`description`, `custom_description`, `ai_summary`, `custom_notes`, `language`,
+ * `topics`, `ai_tags`, `custom_tags`, `owner.login`, etc.).
+ */
+export function getRepoNameMatchPriority(repo: Repository, query: string): RepoSearchMatchPriority {
+  const normalizedQuery = query.toLowerCase().trim();
+  if (!normalizedQuery) return REPO_SEARCH_MATCH_PRIORITY.OTHER_FIELD;
+
+  const queryWords = normalizedQuery.split(/\s+/).filter(Boolean);
+  if (queryWords.length === 0) return REPO_SEARCH_MATCH_PRIORITY.OTHER_FIELD;
+
+  const repoNames = getRepoNameCandidates(repo);
+  const collapsedQuery = queryWords.join(' ');
+  const fullQueryCandidates = getCandidatesForTerm(repoNames, collapsedQuery);
+
+  // 1. 精确匹配（单词或多词完整匹配 name / shortName / custom_alias / full_name）
+  if (fullQueryCandidates.some((candidate) => candidate === collapsedQuery)) {
+    return REPO_SEARCH_MATCH_PRIORITY.EXACT_NAME;
+  }
+
+  // 2. 前缀匹配（完整查询词前缀命中）
+  if (fullQueryCandidates.some((candidate) => candidate.startsWith(collapsedQuery))) {
+    return REPO_SEARCH_MATCH_PRIORITY.PREFIX_NAME;
+  }
+
+  // 单词查询：包含匹配 → 名称包含，否则归入其他字段命中
+  if (queryWords.length === 1) {
+    if (fullQueryCandidates.some((candidate) => candidate.includes(collapsedQuery))) {
+      return REPO_SEARCH_MATCH_PRIORITY.CONTAINS_NAME;
+    }
+    return REPO_SEARCH_MATCH_PRIORITY.OTHER_FIELD;
+  }
+
+  // 多词查询：按分词评估名称类字段命中情况
+  let matchedWordCount = 0;
+  let hasPrefixMatch = false;
+  for (const word of queryWords) {
+    const wordCandidates = getCandidatesForTerm(repoNames, word);
+    if (wordCandidates.some((candidate) => candidate.includes(word))) {
+      matchedWordCount += 1;
+      if (!hasPrefixMatch && wordCandidates.some((candidate) => candidate.startsWith(word))) {
+        hasPrefixMatch = true;
+      }
+    }
+  }
+
+  if (matchedWordCount === queryWords.length) {
+    return hasPrefixMatch
+      ? REPO_SEARCH_MATCH_PRIORITY.PREFIX_NAME
+      : REPO_SEARCH_MATCH_PRIORITY.CONTAINS_NAME;
+  }
+  if (matchedWordCount > 0) {
+    return REPO_SEARCH_MATCH_PRIORITY.PARTIAL_NAME;
+  }
+  return REPO_SEARCH_MATCH_PRIORITY.OTHER_FIELD;
+}
+
 export function sortRepositories<T extends Repository>(
   repos: T[],
   sortBy: SearchFilters['sortBy'] = 'stars',
   sortOrder: SearchFilters['sortOrder'] = 'desc',
+  query?: string,
 ): T[] {
   if (repos.length <= 1) return [...repos];
   const direction = sortOrder === 'desc' ? -1 : 1;
+  const trimmedQuery = query?.trim() ?? '';
+  const useNamePriority = trimmedQuery.length > 0;
   const decorated = repos.map((repo) => ({
     repo,
+    priority: useNamePriority ? getRepoNameMatchPriority(repo, trimmedQuery) : 0,
     key: getSortValue(repo, sortBy),
   }));
   decorated.sort((a, b) => {
+    if (a.priority !== b.priority) return a.priority - b.priority;
     if (a.key < b.key) return -direction;
     if (a.key > b.key) return direction;
     return a.repo.full_name.localeCompare(b.repo.full_name);
@@ -239,7 +359,7 @@ export function applyRepoFilters<T extends Repository>(
 
   const sortBy = searchFilters.sortBy ?? 'stars';
   const sortOrder = searchFilters.sortOrder ?? 'desc';
-  return sortRepositories(filtered, sortBy, sortOrder);
+  return sortRepositories(filtered, sortBy, sortOrder, searchFilters.query);
 }
 
 /** Frequency-sorted facet item with repository count. */

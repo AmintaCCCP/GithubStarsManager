@@ -11,6 +11,8 @@ import {
   countActiveFilters,
   hasActiveQueryOrFilters,
   createResetSearchFilters,
+  REPO_SEARCH_MATCH_PRIORITY,
+  getRepoNameMatchPriority,
 } from './repoSearch';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from './licenseFilter';
 import {
@@ -341,6 +343,319 @@ describe('sortRepositories', () => {
     expect(sortRepositories(repos, 'starred', 'asc').map((r) => r.id)).toEqual([2, 3, 1]);
     expect(sortRepositories(repos, 'created', 'desc').map((r) => r.id)).toEqual([2, 1, 3]);
     expect(sortRepositories(repos, 'created', 'asc').map((r) => r.id)).toEqual([3, 1, 2]);
+  });
+
+  it('prioritizes exact > prefix > name contains > non-name field hits regardless of star count', () => {
+    const repos = [
+      makeRepo({
+        id: 1,
+        name: 'ui-framework',
+        full_name: 'org/ui-framework',
+        description: 'inspired by react',
+        stargazers_count: 90000,
+      }),
+      makeRepo({
+        id: 2,
+        name: 'ai-helper',
+        full_name: 'org/ai-helper',
+        ai_summary: 'Summarizes react projects',
+        stargazers_count: 80000,
+      }),
+      makeRepo({
+        id: 3,
+        name: 'note-repo',
+        full_name: 'org/note-repo',
+        custom_notes: 'Personal notes on react',
+        stargazers_count: 70000,
+      }),
+      makeRepo({
+        id: 4,
+        name: 'tagged-repo',
+        full_name: 'org/tagged-repo',
+        topics: ['react'],
+        ai_tags: ['react'],
+        custom_tags: ['react'],
+        stargazers_count: 60000,
+      }),
+      makeRepo({
+        id: 5,
+        name: 'owner-only',
+        full_name: 'react/owner-only',
+        owner: { login: 'react', avatar_url: '' },
+        stargazers_count: 50000,
+      }),
+      makeRepo({
+        id: 6,
+        name: 'my-react-kit',
+        full_name: 'someone/my-react-kit',
+        stargazers_count: 100,
+      }),
+      makeRepo({
+        id: 7,
+        name: 'react-router',
+        full_name: 'remix-run/react-router',
+        stargazers_count: 50,
+      }),
+      makeRepo({
+        id: 8,
+        name: 'react',
+        full_name: 'facebook/react',
+        stargazers_count: 10,
+      }),
+    ];
+
+    const sorted = sortRepositories(repos, 'stars', 'desc', 'react');
+    expect(sorted.map((r) => r.id)).toEqual([8, 7, 6, 1, 2, 3, 4, 5]);
+    expect(getRepoNameMatchPriority(repos[7], 'react')).toBe(REPO_SEARCH_MATCH_PRIORITY.EXACT_NAME);
+    expect(getRepoNameMatchPriority(repos[6], 'react')).toBe(
+      REPO_SEARCH_MATCH_PRIORITY.PREFIX_NAME,
+    );
+    expect(getRepoNameMatchPriority(repos[5], 'react')).toBe(
+      REPO_SEARCH_MATCH_PRIORITY.CONTAINS_NAME,
+    );
+    expect(getRepoNameMatchPriority(repos[4], 'react')).toBe(
+      REPO_SEARCH_MATCH_PRIORITY.OTHER_FIELD,
+    );
+  });
+
+  it('prioritizes custom_alias and full_name short name matches over non-name hits (case-insensitive)', () => {
+    const repos = [
+      makeRepo({
+        id: 1,
+        name: 'desc-hit',
+        full_name: 'org/desc-hit',
+        description: 'Gateway proxy service',
+        stargazers_count: 5000,
+      }),
+      makeRepo({
+        id: 2,
+        name: 'internal-core',
+        full_name: 'org/internal-core',
+        custom_alias: 'My-Gateway-Tool',
+        stargazers_count: 100,
+      }),
+      makeRepo({
+        id: 3,
+        name: 'edge-node',
+        full_name: 'org/edge-node',
+        custom_alias: 'Gateway-Pro',
+        stargazers_count: 50,
+      }),
+      makeRepo({
+        id: 4,
+        name: 'caddy',
+        full_name: 'caddyserver/caddy',
+        custom_alias: 'GATEWAY',
+        stargazers_count: 10,
+      }),
+      makeRepo({
+        id: 5,
+        name: 'display-only',
+        full_name: 'org/gateway-short',
+        stargazers_count: 200,
+      }),
+    ];
+
+    const sorted = sortRepositories(repos, 'stars', 'desc', 'gAtEwAy');
+    // Exact: 4 (alias GATEWAY)
+    // Prefix: 5 (short name gateway-short, 200 stars) > 3 (alias Gateway-Pro, 50 stars)
+    // Contains: 2 (alias My-Gateway-Tool)
+    // Other: 1 (description)
+    expect(sorted.map((r) => r.id)).toEqual([4, 5, 3, 2, 1]);
+  });
+
+  it('supports full_name exact/prefix/contains matching when query contains slash', () => {
+    const repos = [
+      makeRepo({
+        id: 1,
+        name: 'notes',
+        full_name: 'other/notes',
+        custom_notes: 'forked from acme/alpha',
+        stargazers_count: 9999,
+      }),
+      makeRepo({
+        id: 2,
+        name: 'alpha-ext',
+        full_name: 'my-acme/alpha-ext',
+        stargazers_count: 500,
+      }),
+      makeRepo({
+        id: 3,
+        name: 'alpha-cli',
+        full_name: 'acme/alpha-cli',
+        stargazers_count: 200,
+      }),
+      makeRepo({
+        id: 4,
+        name: 'alpha',
+        full_name: 'acme/alpha',
+        stargazers_count: 10,
+      }),
+    ];
+
+    expect(sortRepositories(repos, 'stars', 'desc', 'ACME/ALPHA').map((r) => r.id)).toEqual([
+      4, 3, 2, 1,
+    ]);
+  });
+
+  it('ranks multi-word queries cleanly: exact > all-words prefix > all-words contains > partial name > other fields', () => {
+    const repos = [
+      makeRepo({
+        id: 1,
+        name: 'toolkit',
+        full_name: 'org/toolkit',
+        description: 'github star manager utility',
+        stargazers_count: 9000,
+      }),
+      makeRepo({
+        id: 2,
+        name: 'star-sync',
+        full_name: 'org/star-sync',
+        description: 'manager for repos',
+        stargazers_count: 5000,
+      }),
+      makeRepo({
+        id: 3,
+        name: 'my-star-manager',
+        full_name: 'org/my-star-manager',
+        stargazers_count: 3000,
+      }),
+      makeRepo({
+        id: 4,
+        name: 'star-manager-cli',
+        full_name: 'org/star-manager-cli',
+        stargazers_count: 200,
+      }),
+      makeRepo({
+        id: 5,
+        name: 'gsm',
+        full_name: 'org/gsm',
+        custom_alias: 'Star Manager',
+        stargazers_count: 10,
+      }),
+    ];
+
+    expect(sortRepositories(repos, 'stars', 'desc', 'star   manager').map((r) => r.id)).toEqual([
+      5, 4, 3, 2, 1,
+    ]);
+    expect(getRepoNameMatchPriority(repos[4], 'star manager')).toBe(
+      REPO_SEARCH_MATCH_PRIORITY.EXACT_NAME,
+    );
+    expect(getRepoNameMatchPriority(repos[3], 'star manager')).toBe(
+      REPO_SEARCH_MATCH_PRIORITY.PREFIX_NAME,
+    );
+    expect(getRepoNameMatchPriority(repos[2], 'star manager')).toBe(
+      REPO_SEARCH_MATCH_PRIORITY.CONTAINS_NAME,
+    );
+    expect(getRepoNameMatchPriority(repos[1], 'star manager')).toBe(
+      REPO_SEARCH_MATCH_PRIORITY.PARTIAL_NAME,
+    );
+    expect(getRepoNameMatchPriority(repos[0], 'star manager')).toBe(
+      REPO_SEARCH_MATCH_PRIORITY.OTHER_FIELD,
+    );
+  });
+
+  it('preserves user sortBy and sortOrder within the same priority tier', () => {
+    const repos = [
+      makeRepo({
+        id: 1,
+        name: 'vite-plugin-a',
+        full_name: 'org/vite-plugin-a',
+        stargazers_count: 300,
+        pushed_at: '2025-01-01T00:00:00Z',
+      }),
+      makeRepo({
+        id: 2,
+        name: 'vite-plugin-b',
+        full_name: 'org/vite-plugin-b',
+        stargazers_count: 100,
+        pushed_at: '2025-06-01T00:00:00Z',
+      }),
+      makeRepo({
+        id: 3,
+        name: 'bundler',
+        full_name: 'org/bundler',
+        description: 'works with vite',
+        stargazers_count: 5000,
+        pushed_at: '2026-01-01T00:00:00Z',
+      }),
+      makeRepo({
+        id: 4,
+        name: 'compiler',
+        full_name: 'org/compiler',
+        description: 'alternative to vite',
+        stargazers_count: 1000,
+        pushed_at: '2026-05-01T00:00:00Z',
+      }),
+    ];
+
+    // Both 1 & 2 are PREFIX_NAME; both 3 & 4 are OTHER_FIELD.
+    expect(sortRepositories(repos, 'stars', 'desc', 'vite').map((r) => r.id)).toEqual([1, 2, 3, 4]);
+    expect(sortRepositories(repos, 'stars', 'asc', 'vite').map((r) => r.id)).toEqual([2, 1, 4, 3]);
+    expect(sortRepositories(repos, 'updated', 'desc', 'vite').map((r) => r.id)).toEqual([
+      2, 1, 4, 3,
+    ]);
+    expect(sortRepositories(repos, 'name', 'desc', 'vite').map((r) => r.id)).toEqual([2, 1, 4, 3]);
+  });
+
+  it('keeps empty or whitespace-only queries strictly on user sortBy and sortOrder', () => {
+    const repos = [
+      makeRepo({ id: 1, name: 'alpha', full_name: 'org/alpha', stargazers_count: 10 }),
+      makeRepo({ id: 2, name: 'zeta', full_name: 'org/zeta', stargazers_count: 500 }),
+    ];
+
+    expect(sortRepositories(repos, 'stars', 'desc', '').map((r) => r.id)).toEqual([2, 1]);
+    expect(sortRepositories(repos, 'stars', 'desc', '   ').map((r) => r.id)).toEqual([2, 1]);
+    expect(
+      applyRepoFilters(repos, { query: '   ', sortBy: 'stars', sortOrder: 'desc' }).map(
+        (r) => r.id,
+      ),
+    ).toEqual([2, 1]);
+  });
+
+  it('keeps name-match priority through applyRepoFilters and searchRepositories', () => {
+    const repos = [
+      makeRepo({
+        id: 1,
+        name: 'notes-app',
+        full_name: 'org/notes-app',
+        custom_notes: 'uses prisma orm',
+        stargazers_count: 4000,
+      }),
+      makeRepo({
+        id: 2,
+        name: 'my-prisma-adapter',
+        full_name: 'org/my-prisma-adapter',
+        stargazers_count: 800,
+      }),
+      makeRepo({
+        id: 3,
+        name: 'prisma-client',
+        full_name: 'org/prisma-client',
+        stargazers_count: 200,
+      }),
+      makeRepo({
+        id: 4,
+        name: 'prisma',
+        full_name: 'prisma/prisma',
+        stargazers_count: 50,
+      }),
+    ];
+
+    const filtered = applyRepoFilters(performBasicTextSearch(repos, 'prisma'), {
+      query: 'prisma',
+      sortBy: 'stars',
+      sortOrder: 'desc',
+    });
+    expect(filtered.map((r) => r.id)).toEqual([4, 3, 2, 1]);
+
+    const searched = searchRepositories(repos, {
+      query: 'prisma',
+      sortBy: 'stars',
+      sortOrder: 'desc',
+      limit: 10,
+    });
+    expect(searched.items.map((r) => r.id)).toEqual([4, 3, 2, 1]);
   });
 });
 
