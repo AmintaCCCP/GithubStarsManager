@@ -206,6 +206,7 @@ describe('themeTokenStyle', () => {
       '--primary-emphasis': null,
       '--ring': null,
       '--primary-foreground': null,
+      '--destructive-text-hsl': null,
       '--background': null,
       '--card': null,
       '--popover': null,
@@ -320,6 +321,41 @@ describe('themeTokenStyle', () => {
     const fallbackOnly = pickAccentEmphasisForSurfaces('#ffff00', '0 0% 50%', '0 0% 45%', 4.5);
     expect(fallbackOnly).not.toBeNull();
     expect(tripletContrast(fallbackOnly!, '0 0% 50%')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('recomputes --destructive-text-hsl at >= 4.5:1 when backgroundColor or surfaceColor is customized', () => {
+    const darkCustom = themeTokenStyle(
+      {
+        ...DEFAULT_THEME_TOKENS,
+        backgroundColor: '#0f172a',
+        surfaceColor: '#1e293b',
+      },
+      '210 10% 95.3%',
+      '210 33.3% 99.2%',
+      '0 63% 44%',
+    );
+    const destructiveText = darkCustom.variables['--destructive-text-hsl'];
+    expect(destructiveText).not.toBeNull();
+    expect(tripletContrast(destructiveText!, hexToHslTriplet('#0f172a')!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(tripletContrast(destructiveText!, hexToHslTriplet('#1e293b')!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+
+    const lightCustom = themeTokenStyle(
+      {
+        ...DEFAULT_THEME_TOKENS,
+        surfaceColor: '#ffffff',
+      },
+      '210 10% 95.3%',
+      '210 33.3% 99.2%',
+      '0 72% 51%',
+    );
+    const lightDestructiveText = lightCustom.variables['--destructive-text-hsl'];
+    expect(lightDestructiveText).not.toBeNull();
+    expect(tripletContrast(lightDestructiveText!, '0 0% 100%')).toBeGreaterThanOrEqual(4.5);
+    expect(tripletContrast(lightDestructiveText!, '210 10% 95.3%')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('computes exact feasible dual-surface --primary-emphasis for #ffff00 on 210 33.3% 99.2% and 0 0% 0%', () => {
@@ -555,6 +591,7 @@ describe('applyThemeTokens', () => {
       '--ring',
       '--primary-emphasis',
       '--primary-foreground',
+      '--destructive-text-hsl',
       '--background',
       '--card',
       '--popover',

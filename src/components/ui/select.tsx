@@ -121,7 +121,7 @@ const SelectItem = ({
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex min-h-row-menu w-full cursor-default select-none items-center rounded-md py-1 pl-8 pr-2.5 text-label font-normal outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
+      'relative flex min-h-row-menu w-full cursor-default select-none items-center rounded-md py-1 pl-8 pr-2.5 text-label font-normal outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover focus:text-foreground focus:ring-2 focus:ring-inset focus:ring-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
       className,
     )}
     {...props}
