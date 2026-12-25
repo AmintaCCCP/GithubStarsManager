@@ -168,7 +168,7 @@ describe('GlobalCommandPalette', () => {
     expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
   });
 
-  it('renders a helpful empty state with a clear action when no commands match', () => {
+  it('renders a helpful empty state with a clear action outside role="listbox" when no commands match', () => {
     render(
       <DialogProvider>
         <GlobalCommandPalette />
@@ -180,17 +180,27 @@ describe('GlobalCommandPalette', () => {
 
     fireEvent.change(input, { target: { value: 'nonexistent-query-xyz' } });
 
-    expect(screen.getByText('No matching commands or items')).toBeInTheDocument();
-    expect(
-      screen.getByText('Try a different keyword or clear the search filter'),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).not.toHaveAttribute('aria-controls');
     expect(input).not.toHaveAttribute('aria-activedescendant');
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('No matching commands or items');
+    expect(status).toHaveTextContent('Try a different keyword or clear the search filter');
 
     const clearButtons = screen.getAllByRole('button', { name: 'Clear search' });
     expect(clearButtons.length).toBeGreaterThanOrEqual(2);
+    const emptyClearButton = clearButtons[clearButtons.length - 1];
+    expect(emptyClearButton.closest('[role="listbox"]')).toBeNull();
+    expect(emptyClearButton.closest('[role="status"]')).toBeNull();
 
-    fireEvent.click(clearButtons[clearButtons.length - 1]);
+    fireEvent.click(emptyClearButton);
     expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+    const listbox = screen.getByRole('listbox');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(input).toHaveAttribute('aria-controls', listbox.id);
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
   });
 });

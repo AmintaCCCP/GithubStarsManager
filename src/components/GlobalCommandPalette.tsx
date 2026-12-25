@@ -168,6 +168,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
 
   let flatIndex = -1;
   const listboxId = 'global-command-palette-listbox';
+  const hasResults = flatItems.length > 0;
   const activeItem = flatItems[activeIndex];
   const activeOptionId =
     activeItem !== undefined ? `global-command-palette-option-${activeIndex}` : undefined;
@@ -191,8 +192,8 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
             data-command-palette-input="true"
             type="text"
             role="combobox"
-            aria-expanded="true"
-            aria-controls={listboxId}
+            aria-expanded={hasResults}
+            aria-controls={hasResults ? listboxId : undefined}
             aria-activedescendant={activeOptionId}
             aria-autocomplete="list"
             autoComplete="off"
@@ -218,33 +219,15 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
         </div>
 
         {/* Grouped Command List */}
-        <div
-          id={listboxId}
-          ref={listRef}
-          role="listbox"
-          aria-label={t('commandPalette.title')}
-          className="command-palette-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2 scroll-py-2"
-        >
-          {flatItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-              <div className="mb-3 flex size-10 items-center justify-center rounded-xl border border-subtle bg-sunken text-tertiary">
-                <Search className="size-4" aria-hidden="true" />
-              </div>
-              <p className="text-label font-medium text-foreground">{t('commandPalette.empty')}</p>
-              <p className="mt-1 text-caption text-tertiary">{t('commandPalette.empty-hint')}</p>
-              {hasQuery && (
-                <button
-                  type="button"
-                  onClick={handleClearQuery}
-                  className="mt-3 inline-flex h-7 items-center gap-1.5 rounded-md border border-default bg-raised px-2.5 text-caption font-medium text-secondary transition-colors hover:bg-fill-hover hover:text-foreground"
-                >
-                  <X className="size-3" aria-hidden="true" />
-                  <span>{t('commandPalette.clear-query')}</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            groups.map((group) => (
+        {hasResults ? (
+          <div
+            id={listboxId}
+            ref={listRef}
+            role="listbox"
+            aria-label={t('commandPalette.title')}
+            className="command-palette-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2 scroll-py-2"
+          >
+            {groups.map((group) => (
               <div key={group.id} className="mb-2.5 last:mb-0">
                 <div className="flex select-none items-center justify-between px-2.5 pb-1 pt-1.5 text-caption font-medium tracking-[0.02em] text-tertiary">
                   <span>{t(GROUP_LABEL_KEY[group.id])}</span>
@@ -265,7 +248,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                         data-command-index={currentIndex}
                         onMouseEnter={() => setActiveIndex(currentIndex)}
                         onClick={() => executeItem(item)}
-                        className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                        className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start transition-colors ${
                           isActive
                             ? 'bg-fill-selected text-foreground shadow-[inset_0_0_0_1px_var(--border-subtle)]'
                             : 'text-secondary hover:bg-fill-hover hover:text-foreground'
@@ -295,7 +278,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                           )}
                           {item.badge && (
                             <span
-                              className={`rounded-sm border px-1.5 py-0.5 text-caption transition-colors ${
+                              className={`max-w-[160px] truncate rounded-sm border px-1.5 py-0.5 text-caption transition-colors ${
                                 isActive
                                   ? 'border-default bg-raised text-foreground'
                                   : 'border-subtle bg-sunken text-secondary'
@@ -319,9 +302,29 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                   })}
                 </div>
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="command-palette-scroll flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-12 text-center">
+            <div className="mb-3 flex size-10 items-center justify-center rounded-xl border border-subtle bg-sunken text-tertiary">
+              <Search className="size-4" aria-hidden="true" />
+            </div>
+            <div role="status" aria-live="polite">
+              <p className="text-label font-medium text-foreground">{t('commandPalette.empty')}</p>
+              <p className="mt-1 text-caption text-tertiary">{t('commandPalette.empty-hint')}</p>
+            </div>
+            {hasQuery && (
+              <button
+                type="button"
+                onClick={handleClearQuery}
+                className="mt-3 inline-flex h-7 items-center gap-1.5 rounded-md border border-default bg-raised px-2.5 text-caption font-medium text-secondary transition-colors hover:bg-fill-hover hover:text-foreground"
+              >
+                <X className="size-3" aria-hidden="true" />
+                <span>{t('commandPalette.clear-query')}</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Raycast-Style Footer Action Bar */}
         <div className="flex shrink-0 items-center justify-between gap-4 border-t border-subtle bg-sunken/70 px-4 py-2.5 text-caption text-tertiary">
@@ -340,7 +343,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
               {t('commandPalette.result-count', { count: flatItems.length })}
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-3.5">
+          <div className="hidden shrink-0 items-center gap-3.5 sm:flex">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-flex items-center gap-0.5">
                 <kbd className="keycap">

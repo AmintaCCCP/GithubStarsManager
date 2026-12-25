@@ -735,9 +735,13 @@ textarea::-webkit-resizer {
   outline: none;
 }
 
-/* Command palette search input blends into the launcher header without an outer focus box */
+/* Command palette dialog suppresses focus outline while keeping its elevation shadow */
 [data-command-palette='true']:focus,
-[data-command-palette='true']:focus-visible,
+[data-command-palette='true']:focus-visible {
+  outline: none;
+}
+
+/* Command palette search input blends into the launcher header without an outer focus box */
 [data-command-palette='true'] [data-command-palette-input]:focus,
 [data-command-palette='true'] [data-command-palette-input]:focus-visible {
   outline: none;
@@ -786,11 +790,11 @@ textarea::-webkit-resizer {
 
 .command-palette-scroll:hover::-webkit-scrollbar-thumb,
 .command-palette-scroll:focus-within::-webkit-scrollbar-thumb {
-  background: var(--border-alpha-strong);
+  background-color: var(--border-alpha-strong);
 }
 
 .command-palette-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--border-control);
+  background-color: var(--border-control);
 }
 
 .state-overlay {
