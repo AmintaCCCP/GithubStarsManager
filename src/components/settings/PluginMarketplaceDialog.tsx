@@ -40,7 +40,7 @@ import { PluginListSkeleton } from '../ui/skeleton';
 import { Switch } from '../ui/switch';
 import { PluginSourcesDialog } from './PluginSourcesDialog';
 import { PluginUninstallDialog } from './PluginUninstallDialog';
-import { SettingsCard, SettingsDivider } from './SettingsPrimitives';
+import { SettingsCard, SettingsDisclosure, SettingsDivider } from './SettingsPrimitives';
 import { usePluginLifecycleActions } from './usePluginLifecycleActions';
 
 interface PluginMarketplaceDialogProps {
@@ -469,11 +469,17 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
           </div>
         )}
         {entry.warnings.length > 0 && (
-          <details className="border-b border-subtle px-3.5 py-2">
-            <summary className="cursor-pointer text-label-sm text-secondary">
-              {t('pluginSettingsPanel.marketplace-warnings-v1', { v1: entry.warnings.length })}
-            </summary>
-            <ul className="mt-1 space-y-1">
+          <SettingsDisclosure
+            value={`warnings-${entry.source.id}`}
+            title={
+              <span className="text-label-sm font-normal text-secondary">
+                {t('pluginSettingsPanel.marketplace-warnings-v1', { v1: entry.warnings.length })}
+              </span>
+            }
+            className="rounded-none border-x-0 border-t-0 border-b border-subtle bg-transparent shadow-none"
+            contentClassName="px-3.5 pb-2.5 pt-0"
+          >
+            <ul className="space-y-1">
               {entry.warnings.map((warning, index) => (
                 <li
                   key={`${entry.source.id}-warning-${index}`}
@@ -483,7 +489,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                 </li>
               ))}
             </ul>
-          </details>
+          </SettingsDisclosure>
         )}
         {visiblePlugins.length === 0 ? (
           <p className="px-3.5 py-5 text-center text-label-sm text-secondary">

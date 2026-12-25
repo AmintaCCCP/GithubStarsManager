@@ -227,6 +227,7 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
     expect(repeatMetrics.repoDetailCalls).toBe(0);
     expect(repeatMetrics.compareCalls).toBe(forkCount);
     expect(repeatMetrics.restCallCount).toBe(forkCount);
-    expect(repeatMetrics.setStateCalls).toBe(1);
+    // 1 initial fork-list merge + 1 final batched syncSnapshot persist
+    expect(repeatMetrics.setStateCalls).toBe(2);
   });
 });

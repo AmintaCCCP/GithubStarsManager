@@ -132,7 +132,7 @@ test('scanning reads metadata but never executes plugin code', (t) => {
   assert.equal(fs.existsSync(marker), false);
 });
 
-test('reuses cached discovery for lookups and scan explicitly refreshes it', (t) => {
+test('reuses cached discovery for lookups and scan explicitly refreshes it', async (t) => {
   const root = createWorkspace(t);
   writePlugin(
     root,
@@ -155,8 +155,8 @@ test('reuses cached discovery for lookups and scan explicitly refreshes it', (t)
   });
 
   manager.scan();
-  manager.getPage('com.example.cached', 'dashboard');
-  manager.getPage('com.example.cached', 'dashboard');
+  await manager.getPage('com.example.cached', 'dashboard');
+  await manager.getPage('com.example.cached', 'dashboard');
   assert.equal(manifestReads, 1);
   manager.scan();
   assert.equal(manifestReads, 2);
@@ -797,9 +797,9 @@ test('runs declared release processors and authorizes only Host-known asset down
     ).success,
     true,
   );
-  assert.equal(manager.getDownloadAsset('com.example.release', 2, 3).success, true);
+  assert.equal((await manager.getDownloadAsset('com.example.release', 2, 3)).success, true);
   assert.equal(
-    manager.getDownloadAsset('com.example.release', 2, 4).error.code,
+    (await manager.getDownloadAsset('com.example.release', 2, 4)).error.code,
     'PLUGIN_ASSET_NOT_FOUND',
   );
   const payload = events.find(
@@ -861,13 +861,13 @@ test('rejects oversized manifests and activates page-only plugins without a Work
   const enabled = await manager.enable('com.example.page-only', []);
   assert.deepEqual(enabled, { success: true });
   assert.equal(
-    manager.getPage('com.example.page-only', 'dashboard').url,
+    (await manager.getPage('com.example.page-only', 'dashboard')).url,
     'plugin-page://com.example.page-only/dashboard/index.html',
   );
   assert.equal((await manager.list()).plugins[0].status, 'active');
   assert.deepEqual(await manager.disable('com.example.page-only'), { success: true });
   assert.equal(
-    manager.getPage('com.example.page-only', 'dashboard').error.code,
+    (await manager.getPage('com.example.page-only', 'dashboard')).error.code,
     'PLUGIN_NOT_ACTIVE',
   );
 });
@@ -1228,7 +1228,7 @@ test('readPageResource caches page roots across concurrent reads with zero sync 
   });
   assert.deepEqual(await manager.installFromDirectory(sourceV1), { success: true, pluginId });
   assert.deepEqual(await manager.enable(pluginId, []), { success: true });
-  const page = manager.getPage(pluginId, 'dashboard');
+  const page = await manager.getPage(pluginId, 'dashboard');
   assert.equal(page.success, true);
 
   const uiV1Root = path.resolve(pluginsRoot, pluginId, 'ui-v1');
@@ -1835,5 +1835,101 @@ test('initialize() activates enabled plugins with bounded concurrency and isolat
   assert.equal(statusById.get('com.example.p3'), 'error');
   for (const id of pluginIds) {
     if (id !== 'com.example.p3') assert.equal(statusById.get(id), 'active');
+  }
+});
+
+test('getPage and getDownloadAsset use async scan with zero sync fs calls on cold cache and share scanInFlight', async (t) => {
+  const root = createWorkspace(t);
+  const statePath = path.join(root, '..', `${path.basename(root)}-cold-cache-state.json`);
+  t.after(() => fs.rmSync(statePath, { force: true }));
+
+  const pageManifest = validManifest('com.example.cold-page', {
+    permissions: ['downloads:create'],
+    contributes: {
+      pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'index.html' }],
+    },
+  });
+  delete pageManifest.main;
+  writePlugin(root, 'cold-page', pageManifest, { 'index.html': '<!doctype html>' });
+
+  const manager = createPluginManager({ pluginsRoot: root, statePath });
+  assert.deepEqual(await manager.enable('com.example.cold-page', ['downloads:create']), {
+    success: true,
+  });
+
+  // Install a fresh plugin to invalidate scanCache (simulating post-install cold cache).
+  const sourceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-plugin-cold-src-'));
+  t.after(() => fs.rmSync(sourceRoot, { recursive: true, force: true }));
+  const source = writePlugin(sourceRoot, 'extra', validManifest('com.example.extra'), {
+    'worker.js': 'module.exports = {};',
+  });
+  assert.equal((await manager.installFromDirectory(source)).success, true);
+
+  const syncCalls = [];
+  const syncMethods = ['existsSync', 'realpathSync', 'readdirSync', 'statSync', 'readFileSync'];
+  const originals = {};
+  for (const name of syncMethods) {
+    originals[name] = fs[name];
+    fs[name] = function (...args) {
+      syncCalls.push(name);
+      return originals[name].apply(this, args);
+    };
+  }
+  let asyncReaddirCount = 0;
+  const origReaddir = fs.promises.readdir;
+  fs.promises.readdir = async function (...args) {
+    if (String(args[0]) === path.resolve(root)) asyncReaddirCount += 1;
+    return origReaddir.apply(this, args);
+  };
+  t.after(() => {
+    for (const name of syncMethods) fs[name] = originals[name];
+    fs.promises.readdir = origReaddir;
+  });
+
+  // Fire concurrent cold-cache getPage + getDownloadAsset calls.
+  const [pageResult, assetResult] = await Promise.all([
+    manager.getPage('com.example.cold-page', 'dashboard'),
+    manager.getDownloadAsset('com.example.cold-page', 1, 2),
+  ]);
+
+  assert.equal(pageResult.success, true);
+  assert.equal(assetResult.success, false);
+  assert.equal(assetResult.error.code, 'PLUGIN_NOT_ACTIVE');
+  assert.deepEqual(syncCalls, []);
+  assert.equal(asyncReaddirCount, 1);
+});
+
+test('scan and scanAsync produce identical results for symlink entry escape and outside-directory paths', async (t) => {
+  const root = createWorkspace(t);
+  const outsideFile = path.join(root, '..', `outside-entry-${Date.now()}.js`);
+  fs.writeFileSync(outsideFile, 'module.exports = {};');
+  t.after(() => fs.rmSync(outsideFile, { force: true }));
+
+  const escapeDir = writePlugin(
+    root,
+    '01-escape',
+    validManifest('com.example.escape', { main: '../escape.js' }),
+  );
+  assert.ok(escapeDir);
+
+  const symlinkDir = writePlugin(root, '02-symlink', validManifest('com.example.symlink'));
+  let symlinkCreated = false;
+  try {
+    fs.symlinkSync(outsideFile, path.join(symlinkDir, 'worker.js'), 'file');
+    symlinkCreated = true;
+  } catch {
+    // Symlink unavailable on this platform — outside-directory test still runs.
+  }
+
+  const manager = createPluginManager({ pluginsRoot: root });
+  const syncResult = manager.scan();
+  const asyncResult = await manager.scanAsync();
+
+  assert.deepEqual(asyncResult, syncResult);
+  const escapeInvalid = syncResult.invalidPlugins.find((p) => p.directoryName === '01-escape');
+  assert.equal(escapeInvalid.code, 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY');
+  if (symlinkCreated) {
+    const symlinkInvalid = syncResult.invalidPlugins.find((p) => p.directoryName === '02-symlink');
+    assert.equal(symlinkInvalid.code, 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY');
   }
 });

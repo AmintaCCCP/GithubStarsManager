@@ -146,7 +146,8 @@
     "pause-analysis": "إيقاف التحليل مؤقتًا",
     "resume-analysis": "استئناف التحليل",
     "analysis-paused": "متوقف مؤقتًا",
-    "grace-retained-badge": "أُضيف للتو · يُخفى عند الإغلاق"
+    "grace-retained-badge": "أُضيف للتو · يُخفى عند الإغلاق",
+    "stop-refresh": "إيقاف التحديث"
   },
   "weeklyIssueModal": {
     "submission-v1": "إرسال #{{v1}}",

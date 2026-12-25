@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "Échec de la copie de la commande de déploiement"
+  },
+  "dataManagementPanel": {
+    "selected-count": "{{selected}} / {{total}} sélectionnés",
+    "select-all": "Tout sélectionner",
+    "clear-all": "Tout désélectionner",
+    "included": "Inclus",
+    "preview-group-core": "Données principales",
+    "preview-group-subscriptions": "Abonnements et filtres",
+    "preview-group-settings": "Interface et paramètres sensibles",
+    "discovery-data": "Données de découverte",
+    "subscription-data": "Données d'abonnement",
+    "release-subscriptions": "Abonnements aux versions",
+    "search-filters": "Filtres de recherche",
+    "ui-settings": "Interface et préférences",
+    "proxy-config": "Configuration du proxy",
+    "rpc-download-config": "Configuration de téléchargement RPC",
+    "backend-api-secret": "Secret d'API backend",
+    "sensitive-badge": "Sensible",
+    "empty-backup-notice": "Ce fichier de sauvegarde ne contient aucune donnée importable.",
+    "replace-confirm-title": "Écraser les données locales existantes ?",
+    "replace-confirm-desc": "L'import par remplacement écrasera vos données locales actuelles avec le contenu de la sauvegarde. Cette action est irréversible.",
+    "replace-confirm-desc-with-stats": "L'import par remplacement écrasera vos données locales actuelles ({{stats}}) avec le contenu de la sauvegarde. Cette action est irréversible.",
+    "back": "Retour",
+    "confirm-overwrite-existing-data": "Confirmer l'écrasement des données"
+  },
+  "forkCard": {
+    "check-status": "Vérifier l'état de synchronisation",
+    "last-checked": "Vérifié {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "Actualisez pour vérifier {{count}} fork non vérifié avant la synchronisation par lot",
+    "disabled-unchecked_other": "Actualisez pour vérifier {{count}} forks non vérifiés avant la synchronisation par lot",
+    "disabled-excluded_one": "{{count}} fork nécessite une vérification manuelle (divergent, à risque ou archivé)",
+    "disabled-excluded_other": "{{count}} forks nécessitent une vérification manuelle (divergents, à risque ou archivés)",
+    "disabled-up-to-date": "Tous les forks vérifiés sont à jour"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "La branche {{branch}} de {{repo}} est déjà à jour",
+    "branch-updated-from-upstream": "La branche {{branch}} de {{repo}} a été mise à jour depuis l'amont",
+    "non-default-branch-notice": "Le résumé des différences ci-dessus concerne la branche par défaut ({{defaultBranch}}). La synchronisation de {{branch}} n'écrasera pas l'état de la branche par défaut."
+  }
+}

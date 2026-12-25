@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "No se pudo copiar el comando de despliegue"
+  },
+  "dataManagementPanel": {
+    "selected-count": "{{selected}} / {{total}} seleccionados",
+    "select-all": "Seleccionar todo",
+    "clear-all": "Limpiar selección",
+    "included": "Incluido",
+    "preview-group-core": "Datos principales",
+    "preview-group-subscriptions": "Suscripciones y filtros",
+    "preview-group-settings": "Interfaz y ajustes sensibles",
+    "discovery-data": "Datos de descubrimiento",
+    "subscription-data": "Datos de suscripciones",
+    "release-subscriptions": "Suscripciones de lanzamientos",
+    "search-filters": "Filtros de búsqueda",
+    "ui-settings": "Interfaz y preferencias",
+    "proxy-config": "Configuración de proxy",
+    "rpc-download-config": "Configuración de descarga RPC",
+    "backend-api-secret": "Secreto de API del servidor",
+    "sensitive-badge": "Sensible",
+    "empty-backup-notice": "Este archivo de copia de seguridad no contiene datos importables.",
+    "replace-confirm-title": "¿Sobrescribir los datos locales existentes?",
+    "replace-confirm-desc": "La importación por reemplazo sobrescribirá tus datos locales actuales con el contenido de la copia de seguridad. Esta acción no se puede deshacer.",
+    "replace-confirm-desc-with-stats": "La importación por reemplazo sobrescribirá tus datos locales actuales ({{stats}}) con el contenido de la copia de seguridad. Esta acción no se puede deshacer.",
+    "back": "Volver",
+    "confirm-overwrite-existing-data": "Confirmar sobrescritura de datos"
+  },
+  "forkCard": {
+    "check-status": "Comprobar estado de sincronización",
+    "last-checked": "Comprobado {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "Actualiza para comprobar {{count}} fork sin verificar antes de la sincronización masiva",
+    "disabled-unchecked_other": "Actualiza para comprobar {{count}} forks sin verificar antes de la sincronización masiva",
+    "disabled-excluded_one": "{{count}} fork requiere revisión manual (divergente, con riesgo o archivado)",
+    "disabled-excluded_other": "{{count}} forks requieren revisión manual (divergentes, con riesgo o archivados)",
+    "disabled-up-to-date": "Todos los forks comprobados están al día"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "La rama {{branch}} de {{repo}} ya está actualizada",
+    "branch-updated-from-upstream": "La rama {{branch}} de {{repo}} se ha actualizado desde el repositorio original",
+    "non-default-branch-notice": "El resumen de diferencias anterior refleja la rama predeterminada ({{defaultBranch}}). Sincronizar {{branch}} no sobrescribirá el estado de la rama predeterminada."
+  }
+}

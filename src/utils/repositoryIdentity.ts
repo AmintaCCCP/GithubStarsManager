@@ -87,21 +87,26 @@ export const matchesDiscoveryRepoIdentity = (
   return Boolean(aName && bName && aName === bName);
 };
 
-interface RepositoryIdentityIndex {
-  byId: Map<number, Repository>;
-  legacyByLowerName: Map<string, Repository[]>;
+interface RepositoryIdentityIndex<T extends RepositoryIdentity = Repository> {
+  byId: Map<number, T>;
+  legacyByLowerName: Map<string, T[]>;
 }
 
-// 按 candidates 数组引用缓存索引：Zustand store 的 repositories 每次变更都产生新数组引用，
+// 按 candidates 数组引用缓存索引：Zustand store 的 repositories 或身份投影数组每次变更都产生新引用，
 // WeakMap 随旧数组 GC 自动回收，避免内存泄漏，并让同一次渲染周期内多张卡片的查找均摊 O(1)。
-const identityIndexCache = new WeakMap<readonly Repository[], RepositoryIdentityIndex>();
+const identityIndexCache = new WeakMap<
+  readonly RepositoryIdentity[],
+  RepositoryIdentityIndex<RepositoryIdentity>
+>();
 
-const getRepositoryIdentityIndex = (candidates: readonly Repository[]): RepositoryIdentityIndex => {
+const getRepositoryIdentityIndex = <T extends RepositoryIdentity>(
+  candidates: readonly T[],
+): RepositoryIdentityIndex<T> => {
   const cached = identityIndexCache.get(candidates);
-  if (cached) return cached;
+  if (cached) return cached as RepositoryIdentityIndex<T>;
 
-  const byId = new Map<number, Repository>();
-  const legacyByLowerName = new Map<string, Repository[]>();
+  const byId = new Map<number, T>();
+  const legacyByLowerName = new Map<string, T[]>();
 
   for (const candidate of candidates) {
     if (isValidGitHubRepositoryId(candidate.id) && !byId.has(candidate.id)) {
@@ -118,7 +123,7 @@ const getRepositoryIdentityIndex = (candidates: readonly Repository[]): Reposito
     }
   }
 
-  const index: RepositoryIdentityIndex = { byId, legacyByLowerName };
+  const index: RepositoryIdentityIndex<T> = { byId, legacyByLowerName };
   identityIndexCache.set(candidates, index);
   return index;
 };
@@ -128,10 +133,10 @@ const getRepositoryIdentityIndex = (candidates: readonly Repository[]): Reposito
  *
  * 选取顺序即不变量：**id 优先，合成 id 的名称兜底其次**。
  */
-export const findIdentityMatch = (
+export const findIdentityMatch = <T extends RepositoryIdentity>(
   incoming: RepositoryIdentity,
-  candidates: readonly Repository[],
-): Repository | undefined => {
+  candidates: readonly T[],
+): T | undefined => {
   if (candidates.length === 0) return undefined;
   const index = getRepositoryIdentityIndex(candidates);
   if (isValidGitHubRepositoryId(incoming.id)) {

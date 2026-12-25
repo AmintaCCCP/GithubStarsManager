@@ -74,6 +74,8 @@
     "initial-sync-scope-stars-only": "Только избранные репозитории",
     "initial-sync-scope-stars-and-lists": "Избранное и Lists",
     "initial-sync-scope-hint": "Вы можете подтвердить или изменить это в любое время в Настройках.",
-    "local-storage-short": "Хранится локально только на этом устройстве."
+    "local-storage-short": "Хранится локально только на этом устройстве.",
+    "keep-local-and-sign-in": "Сохранить локальные данные и войти",
+    "cancel": "Отмена"
   }
 }

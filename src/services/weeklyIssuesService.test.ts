@@ -7,6 +7,7 @@ import {
   refreshMaintenanceRepos,
   buildWeeklyDiscoveryRepos,
   syncWeeklyChannel,
+  abortWeeklySync,
   fetchWeeklyIssueBody,
   hasCollectedLabel,
 } from './weeklyIssuesService';
@@ -712,5 +713,49 @@ describe('fetchWeeklyIssueBody without token', () => {
     const hit = await fetchWeeklyIssueBody(api, 10);
     expect(hit?.body).toBe('cached body');
     expect(api.getRepositoryIssue).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('abortWeeklySync', () => {
+  beforeEach(() => {
+    storage.reset();
+  });
+
+  it('aborts an in-flight weekly sync and leaves lastSyncedAt unchanged', async () => {
+    let observedSignal: AbortSignal | undefined;
+    let releaseStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      releaseStarted = resolve;
+    });
+
+    const api = {
+      listRepositoryIssues: vi.fn(
+        async (_o: string, _r: string, opts?: { signal?: AbortSignal }) => {
+          observedSignal = opts?.signal;
+          releaseStarted();
+          return await new Promise<GitHubIssueListRead[]>((_resolve, reject) => {
+            opts?.signal?.addEventListener(
+              'abort',
+              () => {
+                reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+              },
+              { once: true },
+            );
+          });
+        },
+      ),
+      getRepositoryByFullName: vi.fn(),
+    } as unknown as GitHubApiService;
+
+    const syncPromise = syncWeeklyChannel(api, 1, false, () => {}).catch((err) => err);
+    await started;
+
+    await abortWeeklySync();
+    const outcome = await syncPromise;
+
+    expect(observedSignal?.aborted).toBe(true);
+    expect(outcome).toBeInstanceOf(Error);
+    expect((outcome as Error).name).toBe('AbortError');
+    expect(storage.metaRef.current.lastSyncedAt).toBeNull();
   });
 });

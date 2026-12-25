@@ -19,11 +19,11 @@
 | 4    | **`compression(...)`**                               | 阈值 `1024` 字节、压缩级别 `6`，通过 `shouldCompressResponse` 跳过三类请求：<br>1. 携带 `x-no-compression` 请求头；<br>2. 路径匹配 `/mcp`、`/sse`、`/messages` 及其子路径；<br>3. 响应 `Content-Type` 包含 `text/event-stream`（避免缓冲 SSE 流）。                                                                                                                                                                                                                 |
 | 5    | **`trust proxy`**                                    | 默认 `false`；通过环境变量 `TRUST_PROXY` 配置（支持 `true`/`false`/非负整数跳数/代理子网字符串；`docker-compose.yml` 分离模式下默认设为 `1`）。                                                                                                                                                                                                                                                                                                                     |
 | 6    | **全局限流 `express-rate-limit`**                    | 在 body 解析前生效：`15` 分钟窗口内单 IP 上限 `5000` 次请求，启用 `standardHeaders: true`，`NODE_ENV === 'test'` 时跳过。                                                                                                                                                                                                                                                                                                                                           |
-| 7    | **`express.json({ limit: '50mb' })`**                | 支持全量同步导出/导入与大批量仓库同步请求体。                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 7    | **`express.json({ limit: '50mb' })`**                | 支持大批量仓库、Release 与配置的同步请求体。                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 8    | **`/api` 认证 `authMiddleware`**                     | 除 `GET /api/health` 外，强制校验 `Authorization: Bearer <API_SECRET>`（使用 `crypto.timingSafeEqual` 常量时间比对）。                                                                                                                                                                                                                                                                                                                                              |
-| 9    | **`/api` Profile 上下文 `profileContextMiddleware`** | 解析并校验 `X-GSM-Profile` 请求头，通过 `AsyncLocalStorage` 将当前请求绑定到对应的隔离 SQLite 连接。                                                                                                                                                                                                                                                                                                                                                                |
-| 10   | **业务路由挂载**                                     | 按序挂载 `healthRouter`、`profilesRouter`、`repositoriesRouter`、`releasesRouter`、`categoriesRouter`、`configsRouter`、`syncRouter`、`authRestoreRouter`、`proxyRouter`、`xtweetRouter`、`telegramRouter`、`logsRouter`、`mcpAdminRouter`。                                                                                                                                                                                                                        |
-| 11   | **MCP 协议路由 `mountMcpRoutes(app)`**               | 挂载 `/mcp`（Streamable HTTP）、`/mcp/sse`、`/mcp/sse/messages` 及旧版别名 `/sse`、`/messages`。不受 `/api` 认证中间件管辖，使用独立的 `mcpProfileContextMiddleware` 与 `mcpAuthMiddleware`（读取 SQLite 实时 MCP 开关与 Token）。                                                                                                                                                                                                                                  |
+| 9    | **`/api` Profile 上下文 `profileContextMiddleware`** | 复用公共 `bindProfileDbToRequest`（`server/src/middleware/profileContext.ts`），解析并校验 `X-GSM-Profile` 请求头，通过 `AsyncLocalStorage` 将当前请求绑定到对应的隔离 SQLite 连接。                                                                                                                                                                                                                                                                                |
+| 10   | **业务路由挂载**                                     | 按序挂载 `healthRouter`、`profilesRouter`、`repositoriesRouter`、`releasesRouter`、`configsRouter`、`syncRouter`、`authRestoreRouter`、`proxyRouter`、`xtweetRouter`、`telegramRouter`、`logsRouter`、`mcpAdminRouter`（`xtweetRouter` 与 `telegramRouter` 共享 `server/src/services/publicHtmlProxy.ts`）。                                                                                                                                                        |
+| 11   | **MCP 协议路由 `mountMcpRoutes(app)`**               | 挂载 `/mcp`（Streamable HTTP）、`/mcp/sse`、`/mcp/sse/messages` 及旧版别名 `/sse`、`/messages`。不受 `/api` 认证中间件管辖，使用独立的 `mcpProfileContextMiddleware`（同样复用 `bindProfileDbToRequest`）与 `mcpAuthMiddleware`（读取 SQLite 实时 MCP 开关与 Token）。                                                                                                                                                                                              |
 | 12   | **静态前端 `mountStaticFrontend(app)`**              | 仅当环境变量 `STATIC_DIR` 存在时托管前端静态产物与 SPA 回退路由（全栈单容器模式）。                                                                                                                                                                                                                                                                                                                                                                                 |
 | 13   | **全局错误处理 `errorHandler`**                      | 统一捕获未处理异常并返回结构化错误 JSON。                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
@@ -33,6 +33,44 @@
 - **`ENCRYPTION_KEY`**：用于对 SQLite 中敏感字段（GitHub Token、AI/Embedding API Key、WebDAV 密码、Vector Search Auth Token）进行 AES-256 加密。未提供时自动生成并保存于 `data/.encryption-key`；非 64 位十六进制输入会经 SHA-256 派生为 32 字节密钥。
 
 ---
+
+### Sync / REST API 与多账号 SQLite 隔离架构
+
+```mermaid
+flowchart TB
+  Client["Web UI / 桌面端<br/>/api/* + Bearer API_SECRET"]
+  McpClient["AI Agent / MCP 客户端<br/>/mcp · /mcp/sse · /sse + Bearer mcp_token"]
+
+  subgraph Pipeline["Express 5 中间件管线（server/src/index.ts）"]
+    Common["helmet · cors · morgan · compression<br/>trust proxy · rateLimit · express.json(50mb)"]
+    ApiAuth["/api authMiddleware<br/>timingSafeEqual"]
+    McpAuth["/mcp mcpAuthMiddleware<br/>读取 SQLite 实时开关与 Token"]
+    Bind["共享 bindProfileDbToRequest<br/>server/src/middleware/profileContext.ts<br/>校验 X-GSM-Profile / ?profile"]
+  end
+
+  subgraph Isolation["多账号 SQLite 隔离与连接池"]
+    ALS["AsyncLocalStorage<br/>请求级 DB 上下文"]
+    Pool["16-Profile LRU 连接池<br/>profileRefCounts 引用计数防热淘汰"]
+    DefaultDB[("data/data.db<br/>默认主库")]
+    ProfileDB[("data/profiles/p_*.db<br/>隔离 Profile 库")]
+    Triggers["7 分片 sync_revisions 触发器<br/>repos · releases · ai · webdav<br/>embedding · vectorSearch · settings"]
+  end
+
+  subgraph CacheBranch["读接口缓存契约"]
+    NormalRead["普通脱敏读接口<br/>checkSliceNotModified + 弱 ETag<br/>Cache-Control: no-cache -> 304 短路"]
+    DecryptRead["?decrypt=true 配置读接口<br/>跳过 checkSliceNotModified · sendNoStoreJson<br/>移除 ETag · Cache-Control: no-store, no-cache, must-revalidate"]
+  end
+
+  Client --> Common --> ApiAuth --> Bind
+  McpClient --> Common --> McpAuth --> Bind
+  Bind --> ALS --> Pool
+  Pool --> DefaultDB
+  Pool --> ProfileDB
+  DefaultDB --> Triggers
+  ProfileDB --> Triggers
+  Triggers --> NormalRead
+  Pool --> DecryptRead
+```
 
 ## 2. 多账号 Profile 隔离与 LRU 连接池
 
@@ -56,9 +94,9 @@
 
 ---
 
-## 3. 同步修订检测（ETag）与全量导入导出
+## 3. 同步修订检测（ETag）与缓存契约
 
-### 3.1 `GET /api/sync/revisions` 与分片 ETag 契约（PR #668）
+### 3.1 `GET /api/sync/revisions` 与分片 ETag 契约（PR #668、PR #822）
 
 为避免客户端在无变更时重复拉取整表数据，SQLite 维护 `sync_revisions (slice TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0)` 表，并通过 `AFTER INSERT/UPDATE/DELETE` 触发器（`trg_sync_rev_<table>_<op>`）自动递增 7 个数据分片的修订号：
 
@@ -72,24 +110,24 @@
 | `vectorSearch`   | `vector_search_configs` |
 | `settings`       | `settings`              |
 
-协议约定（`server/src/routes/sync.ts`、`server/src/services/syncRevisions.ts`）：
+协议约定（`server/src/routes/sync.ts`、`server/src/services/syncRevisions.ts`、`server/src/routes/configs.ts`）：
 
 - **聚合修订检测**：`GET /api/sync/revisions` 返回 7 个分片的修订号 JSON 对象，并设置弱 ETag：
   `ETag: W/"revisions:<repos>-<releases>-<ai>-<webdav>-<embedding>-<vectorSearch>-<settings>"`
-- **单分片条件请求**：各读接口（如 `GET /api/repositories`、`GET /api/releases`、`GET /api/configs/*`、`GET /api/settings`）调用 `checkSliceNotModified`，生成 `W/"<slice>:<revision>"` 或带查询变体哈希的 `W/"<slice>:<revision>:<sha256-base64url-16>"`（例如区分 `?decrypt=true` 与脱敏视图）。
-- **缓存隔离头**：所有 ETag 响应均附带 `Vary: X-GSM-Profile, Authorization` 与 `Cache-Control: no-cache`，防止不同账号或不同认证上下文共享同一缓存条目。
-- **304 短路**：客户端携带 `If-None-Match` 匹配当前弱 ETag（或 `*`）时，直接返回 `304 Not Modified`（空响应体），跳过全表查询与 JSON 序列化。
+- **普通脱敏读接口（条件 ETag + 304 短路）**：各普通脱敏读接口（如 `GET /api/repositories`、`GET /api/releases`、未携带 `?decrypt=true` 的 `GET /api/configs/*`、`GET /api/settings`）调用 `checkSliceNotModified`，生成 `W/"<slice>:<revision>"` 或带查询变体哈希的 `W/"<slice>:<revision>:<sha256-base64url-16>"`，附带 `Vary: X-GSM-Profile, Authorization` 与 `Cache-Control: no-cache`。客户端携带 `If-None-Match` 匹配当前弱 ETag（或 `*`）时，直接返回 `304 Not Modified`（空响应体），跳过全表查询与 JSON 序列化。
+- **解密配置读接口（`?decrypt=true` 强制 `no-store`，PR #822）**：`GET /api/configs/ai`、`GET /api/configs/webdav`、`GET /api/configs/embedding` 与 `GET /api/configs/vector-search` 在传入 `?decrypt=true` 时**跳过 `checkSliceNotModified`**，统一经 `sendNoStoreJson`（`server/src/routes/configs.ts`）输出响应——显式移除 `ETag` 响应头，强制设置 `Cache-Control: no-store, no-cache, must-revalidate` 与 `Vary: X-GSM-Profile, Authorization`，防止含明文密钥的响应被浏览器或中间代理缓存或走 `304` 复用。
 
-### 3.2 全量导出与导入（脱敏与校验规则）
+### 3.2 代理安全、公共模块与 MCP 查询演进（PR #819/#820/#824/#837/#866/#873）
 
-- **`POST /api/sync/export`**：导出 `version: 1` 全量快照（包含 `repositories`、`releases`、`categories`、`asset_filters`、`ai_configs`、`webdav_configs`、`settings`）。**脱敏规则**：
-  - `ai_configs` 移除 `api_key_encrypted`，输出 `api_key_masked`（保留后 4 位如 `***abcd`，长度 ≤4 输出 `****`）。
-  - `webdav_configs` 移除 `password_encrypted`，输出 `password_masked`。
-  - `settings` 中的 `github_token` 解密后脱敏输出，绝不导出明文密钥。
-- **`POST /api/sync/import`**：在单事务内执行 `INSERT OR REPLACE` 全量恢复：
-  - 导入前前置校验 `releases` 数组每项必须具备正整数 `id`、`repo_id` 及非空 `repo_full_name` / `repo_name`，否则返回 `400` 避免事务中途因 `NOT NULL` 约束 500 失败。
-  - `repositories.license` 与 `vector_indexed_license` 统一规范化为 SPDX 字符串或 `null`（空白、`NOASSERTION`、`Other`、`none`、`no-license` 均落 `null`）。
-  - `custom_user_agent` 过滤非 Latin-1 / 控制字符（防止被 `undici` 拒绝）。
+- **代理与 aria2 凭据边界（PR #819、PR #820）**：
+  - `POST /api/proxy/github-raw` 仅允许 `https:` 协议；aria2 RPC 密钥复用通过 `isSameRpcTarget`（`server/src/routes/proxy.ts`）严格绑定到同一规范化 `host:port`，更换主机或端口后必须重新提供 RPC Secret。
+  - `server/src/services/proxyService.ts` 在跟踪跨源重定向或由 `https:` 降级至 `http:` 的重定向时，自动剥离 `x-api-key`、`api-key` 与 `x-goog-api-key` 等敏感凭据请求头（同时保留用户自由配置本地或局域网 HTTP 服务的纯本地/自托管定位）。
+- **公共模块复用（PR #873）**：
+  - `xtweet` 与 `telegram` 路由共享 `server/src/services/publicHtmlProxy.ts` 处理公共 HTML 抓取与代理转发。
+  - `/api` 与 `/mcp` 统一复用 `bindProfileDbToRequest`（`server/src/middleware/profileContext.ts`、`server/src/mcp/http.ts`）绑定多账号 Profile 数据库上下文。
+- **MCP 服务端查询与脱敏优化（PR #824、PR #837、PR #866）**：
+  - `server/src/mcp/provider.ts` 调用 Gemini Embedding 时改用 `x-goog-api-key` 请求头传递密钥，并对错误日志中的 URL 执行脱敏，避免查询串泄露凭据。
+  - 仓库标签（`tags`）与平台（`platforms`）过滤条件已下推至 SQLite `json_each` 查询，且 `getStats` 引入基于 `WeakMap` 与 `sync_revisions` 修订号的缓存，避免重复全表聚合。
 
 ---
 
@@ -103,7 +141,7 @@
 | ------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `POST /api/repositories/batch-delete` | `{ "ids": number[] }`（去重，每项必须为正安全整数）      | 单事务级联删除 `releases`（按 `repo_id`）与 `repositories`，返回 `{ deleted, releasesDeleted }`。                                                      |
 | `POST /api/releases/batch-read`       | `{ "updates": Array<{ id: number, is_read: boolean }> }` | 单事务条件更新 `is_read`（跳过状态未变行），返回 `{ updated, missingIds }`。                                                                           |
-| `POST /api/releases/mark-all-read`    | 无                                                       | 一键将所有 Release 标记为已读，返回 `{ updated }`。                                                                                                    |
+| `POST /api/releases/mark-all-read`    | 无                                                       | 仅更新当前未读行（`WHERE is_read = 0 OR is_read IS NULL`），避免无变更时误递增 `sync_revisions`，返回 `{ updated }`。                                  |
 | `PUT /api/configs/ai/bulk`            | `{ "configs": Array<AIConfig> }`                         | 单事务全量替换 `ai_configs`；若 `apiKey` 为空或以 `***` 开头则复用已有密文，显式空串 `""` 清空密钥；任一配置因缺密钥被跳过时**整笔回滚**并返回 `422`。 |
 | `PUT /api/configs/embedding/bulk`     | `{ "configs": Array<EmbeddingConfig> }`                  | 复用统一批量工厂（`requiresSecret: false`，允许 Ollama 等无密钥本地模型），返回 `{ synced, skipped, errors }`。                                        |
 | `PUT /api/configs/webdav/bulk`        | `{ "configs": Array<WebDAVConfig> }`                     | 复用既有加密密码，若全部配置均被跳过（`inserted === 0 && configs.length > 0`）则回滚并返回 `422`（`SYNC_WEBDAV_CONFIGS_ALL_SKIPPED`）。                |
@@ -115,9 +153,8 @@
 | **健康与 Profile** (`health.ts`, `profiles.ts`)         | `GET /api/health`、`GET /api/profiles`、`DELETE /api/profiles/:id`                                                                                                                                                                                                                                                                                                                    |
 | **仓库** (`repositories.ts`)                            | `GET /api/repositories`、`PUT /api/repositories`、`PATCH /api/repositories/:id`、`POST /api/repositories/batch-delete`、`DELETE /api/repositories/:id`                                                                                                                                                                                                                                |
 | **Release** (`releases.ts`)                             | `GET /api/releases`、`PUT /api/releases`、`PATCH /api/releases/:id`、`POST /api/releases/batch-read`、`POST /api/releases/mark-all-read`                                                                                                                                                                                                                                              |
-| **分类与资源过滤** (`categories.ts`)                    | `GET/POST /api/categories`、`PUT/DELETE /api/categories/:id`；`GET/POST /api/asset-filters`、`PUT/DELETE /api/asset-filters/:id`                                                                                                                                                                                                                                                      |
 | **配置与设置** (`configs.ts`)                           | `GET /api/configs/ai`、`PUT /api/configs/ai/bulk`；`GET /api/configs/webdav`、`PUT /api/configs/webdav/bulk`；`GET /api/configs/embedding`、`PUT /api/configs/embedding/bulk`；`GET/PUT /api/configs/vector-search`；`GET/PUT /api/settings`                                                                                                                                          |
-| **同步与认证恢复** (`sync.ts`, `authRestore.ts`)        | `GET /api/sync/revisions`、`POST /api/sync/export`、`POST /api/sync/import`、`POST /api/sync/auth`                                                                                                                                                                                                                                                                                    |
+| **同步与认证恢复** (`sync.ts`, `authRestore.ts`)        | `GET /api/sync/revisions`、`POST /api/sync/auth`                                                                                                                                                                                                                                                                                                                                      |
 | **代理与下载** (`proxy.ts`, `xtweet.ts`, `telegram.ts`) | `POST /api/proxy/github/*`、`POST /api/proxy/github-raw`、`POST /api/proxy/ai`、`POST /api/proxy/webdav`、`GET/PUT /api/settings/proxy`、`POST /api/settings/proxy/test`、`GET/PUT /api/settings/rpc-download`、`POST /api/settings/rpc-download/test`、`POST /api/download/rpc`、`GET /api/xtweet/profile/:handle`、`POST /api/xtweet/graphql`、`GET /api/telegram/channel/:channel` |
 | **日志与 MCP** (`logs.ts`, `mcp.ts`, `mcp/http.ts`)     | `GET/DELETE /api/logs`、`GET/POST /api/logs/debug`、`GET /api/mcp/status`、`PUT /api/mcp/config`；非 `/api` 路径：`POST/GET/DELETE /mcp`、`GET /mcp/sse`、`POST /mcp/sse/messages`、`GET /sse`、`POST /messages`                                                                                                                                                                      |
 
@@ -146,4 +183,4 @@
 - **版本号严格递增**：仅在 `migrations` 对象末尾追加 `targetVersion + 1`，严禁修改或重排已发布版本（v1–v5）的语义。
 - **幂等性要求**：新建库在 v1 阶段会执行完整 `initializeSchema(db)`，因此后续迁移必须保持幂等——加列使用 `addColumnIfMissing`，建表/索引/触发器统一使用 `IF NOT EXISTS`。
 - **事务兼容性**：所有迁移步骤运行在单个同步 `better-sqlite3` 事务中，不得在迁移函数内嵌套 `BEGIN`/`COMMIT` 或执行只能在事务外生效的 `PRAGMA`（如 `PRAGMA journal_mode`）。
-- **同步触发器与导出对齐**：若新增需要参与增量同步的表，应同步评估 `SYNC_REVISION_TABLE_MAPPINGS`、`syncRevisions.ts` 及 `/api/sync/export` & `/api/sync/import` 的覆盖范围，并在 `server/tests/` 补充升级测试。
+- **同步触发器对齐**：若新增需要参与增量同步的表，应同步评估 `SYNC_REVISION_TABLE_MAPPINGS` 与 `syncRevisions.ts` 的覆盖范围，并在 `server/tests/` 补充升级测试。

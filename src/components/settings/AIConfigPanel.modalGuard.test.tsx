@@ -27,18 +27,22 @@ vi.mock('../../services/discoveryAnalysisStorage', () => ({
   },
 }));
 
+const aiConfigActionsMock = vi.hoisted(() => ({
+  testingId: null as string | null,
+  testingForm: false,
+  testConfig: vi.fn(),
+  testDraft: vi.fn(),
+}));
+
 vi.mock('../../features/settings/hooks/useAIConfigActions', () => ({
-  useAIConfigActions: () => ({
-    testingId: null,
-    testingForm: false,
-    testConfig: vi.fn(),
-    testDraft: vi.fn(),
-  }),
+  useAIConfigActions: () => aiConfigActionsMock,
 }));
 
 describe('AIConfigPanel modal unsaved-changes guard', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    aiConfigActionsMock.testingId = null;
+    aiConfigActionsMock.testingForm = false;
     useAppStore.setState({
       language: 'en',
       aiConfigs: [],
@@ -165,5 +169,46 @@ describe('AIConfigPanel modal unsaved-changes guard', () => {
     expect(focusSpy).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().aiConfigs).toHaveLength(1);
     expect(useAppStore.getState().aiConfigs[0].name).toBe('Prod OpenAI');
+  });
+
+  it('locks dismissal and disables footer Cancel and Save buttons while testingForm is true', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPanel();
+
+    await user.click(screen.getByRole('button', { name: 'Add AI Config' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    aiConfigActionsMock.testingForm = true;
+    const t = i18n.getFixedT('en', 'app');
+    rerender(
+      <DialogProvider>
+        <AIConfigPanel t={(key, params) => t(key, params ?? {}) as string} />
+      </DialogProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Test Connection' })).toBeDisabled();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    aiConfigActionsMock.testingForm = false;
+    rerender(
+      <DialogProvider>
+        <AIConfigPanel t={(key, params) => t(key, params ?? {}) as string} />
+      </DialogProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });

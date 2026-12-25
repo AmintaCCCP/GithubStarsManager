@@ -250,7 +250,8 @@
     "menu-releases": "liberar",
     "menu-forks": "réplica",
     "menu-subscription": "Descobrir",
-    "menu-settings": "configurar"
+    "menu-settings": "configurar",
+    "settings-unsaved-changes": "Alterações não salvas em Configurações"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "Sincronize categorias com a lista do GitHub"
@@ -1693,7 +1694,8 @@
     "switch-account-failed": "Falha ao alternar conta. Tente novamente.",
     "remove-account-failed": "Falha ao remover conta. Tente novamente.",
     "reload-failed": "Falha ao recarregar o espaço de trabalho. Tente novamente.",
-    "remove-account-confirm-action": "Remover conta"
+    "remove-account-confirm-action": "Remover conta",
+    "danger-zone": "Zona de perigo"
   },
   "appShell": {
     "loading": "Carregando…",

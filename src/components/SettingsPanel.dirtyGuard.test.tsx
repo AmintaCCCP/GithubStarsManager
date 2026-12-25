@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPanel } from './SettingsPanel';
-import { useSettingsDirtyGuard } from './settings/SettingsDirtyContext';
+import {
+  _resetSettingsDirtyRegistryForTests,
+  getSettingsDirtySnapshot,
+  useSettingsDirtyGuard,
+} from './settings/SettingsDirtyContext';
 import { DialogProvider } from '../hooks/useDialog';
 import { useAppStore } from '../store/useAppStore';
 import { changeAppLanguage } from '../i18n';
@@ -123,6 +127,7 @@ describe('SettingsPanel dirty-state guards', () => {
     dirtyMockState.networkDirty = false;
     dirtyMockState.categoryDirty = false;
     dirtyMockState.backendDirty = false;
+    _resetSettingsDirtyRegistryForTests();
     window.history.replaceState(null, '', '/');
     sessionStorage.clear();
     useAppStore.setState({
@@ -311,5 +316,31 @@ describe('SettingsPanel dirty-state guards', () => {
 
     await user.keyboard(' ');
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('shows amber unsaved dot on the active sidebar section and syncs global dirty state', async () => {
+    const user = userEvent.setup();
+    dirtyMockState.vectorDirty = true;
+
+    const { unmount } = render(
+      <DialogProvider>
+        <SettingsPanel isOpen />
+      </DialogProvider>,
+    );
+
+    expect(screen.queryByTestId('settings-sidebar-dirty-dot')).not.toBeInTheDocument();
+    expect(getSettingsDirtySnapshot().isDirty).toBe(false);
+
+    const sidebar = document.querySelector('[data-context-sidebar="settings"]') as HTMLElement;
+    await user.click(within(sidebar).getByRole('tab', { name: /AI & Search/i }));
+    await user.click(screen.getByRole('tab', { name: /Vector Search/i }));
+    expect(await screen.findByTestId('VectorSearchSettings-content')).toBeInTheDocument();
+
+    expect(screen.getByTestId('settings-sidebar-dirty-dot')).toBeInTheDocument();
+    expect(getSettingsDirtySnapshot().isDirty).toBe(true);
+    expect(getSettingsDirtySnapshot().tabLabel).toBe('Vector Search');
+
+    unmount();
+    expect(getSettingsDirtySnapshot().isDirty).toBe(false);
   });
 });

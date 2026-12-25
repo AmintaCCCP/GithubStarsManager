@@ -2555,4 +2555,129 @@ describe('SearchBar', () => {
       expectLabelInAccessibleName(aiButton, 'AI分析');
     });
   });
+
+  describe('single source of truth search execution', () => {
+    it('commits search query via single pipeline without duplicate setSearchResults calls on Enter or same-query re-submit', () => {
+      const repos = [
+        createRepository({ id: 1, name: 'vite', full_name: 'vitejs/vite', stargazers_count: 100 }),
+        createRepository({
+          id: 2,
+          name: 'react',
+          full_name: 'facebook/react',
+          stargazers_count: 200,
+        }),
+      ];
+      let latestResults: Repository[] = [];
+      const storeState = createStoreState({
+        repositories: repos,
+        searchFilters: { ...defaultSearchFilters },
+      });
+      const setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+        storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+      });
+      const setSearchResults = vi.fn((results: Repository[]) => {
+        latestResults = results;
+      });
+      storeState.setSearchFilters = setSearchFilters;
+      storeState.setSearchResults = setSearchResults;
+      currentState = storeState;
+      mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+        selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
+
+      const { rerender } = render(<SearchBar />);
+      setSearchResults.mockClear();
+
+      const input = screen.getByRole('combobox');
+      fireEvent.change(input, { target: { value: 'vite' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(<SearchBar />);
+
+      expect(setSearchResults).toHaveBeenCalledTimes(1);
+      expect(latestResults.map((r) => r.name)).toEqual(['vite']);
+
+      // Re-submitting the exact same query still triggers exactly one search execution
+      setSearchResults.mockClear();
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(<SearchBar />);
+
+      expect(setSearchResults).toHaveBeenCalledTimes(1);
+      expect(latestResults.map((r) => r.name)).toEqual(['vite']);
+    });
+
+    it('runs a newly submitted text search immediately even when an AI search is still settling after abort', async () => {
+      const repos = [
+        createRepository({ id: 1, name: 'vite', full_name: 'vitejs/vite', stargazers_count: 100 }),
+        createRepository({
+          id: 2,
+          name: 'react',
+          full_name: 'facebook/react',
+          stargazers_count: 200,
+        }),
+      ];
+      let resolveVector!: (value: never) => void;
+      runVectorSearchPipeline.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveVector = resolve;
+          }),
+      );
+
+      let latestResults: Repository[] = [];
+      const storeState = createStoreState({
+        repositories: repos,
+        searchFilters: { ...defaultSearchFilters },
+        vectorSearchConfig: {
+          enabled: true,
+          workerUrl: 'https://vector.example.com',
+          authToken: 'token',
+          embeddingConfigId: 'emb-1',
+          indexMode: 'readme',
+          readmeMaxChars: 6000,
+        },
+        embeddingConfigs: [
+          {
+            id: 'emb-1',
+            name: 'Test Embedding',
+            apiType: 'openai-compatible',
+            baseUrl: 'https://api.example.com/v1',
+            apiKey: 'sk-test',
+            model: 'text-embedding-3-small',
+            dimensions: 2,
+            isActive: true,
+          } satisfies EmbeddingConfig,
+        ],
+      });
+      storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+        storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+      });
+      storeState.setSearchResults = vi.fn((results: Repository[]) => {
+        latestResults = results;
+      });
+      currentState = storeState;
+      mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+        selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
+
+      const { rerender } = render(<SearchBar />);
+      const input = screen.getByRole('combobox');
+
+      // Start an in-flight AI search (isSearching stays true while vector pipeline is pending)
+      fireEvent.change(input, { target: { value: 'semantic query' } });
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+      expect(runVectorSearchPipeline).toHaveBeenCalledTimes(1);
+
+      // Submit a plain text search with Enter while the aborted AI search promise hasn't settled yet
+      vi.mocked(storeState.setSearchResults).mockClear();
+      fireEvent.change(input, { target: { value: 'vite' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(<SearchBar />);
+
+      expect(storeState.setSearchResults).toHaveBeenCalledTimes(1);
+      expect(latestResults.map((r) => r.name)).toEqual(['vite']);
+
+      await act(async () => {
+        resolveVector({ results: [] } as never);
+        await Promise.resolve();
+      });
+    });
+  });
 });

@@ -1,4 +1,12 @@
-import type { CustomReleaseRepository, Release, Repository } from '../../types';
+import type {
+  CustomReleaseRepository,
+  ForkRepo,
+  ForkSyncCheckResult,
+  ForkSyncRiskSignals,
+  ForkSyncStatus,
+  Release,
+  Repository,
+} from '../../types';
 import { logger } from '../../services/logger';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
@@ -9,6 +17,229 @@ import {
 import type { AppStoreSlice } from '../types';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
 import { areRepositoryRecordsEqual } from '../helpers/repositoryRecords';
+
+export interface ForkSyncSnapshot extends ForkSyncCheckResult {
+  checkedAt: string;
+  checkedBranch: string;
+}
+
+export type ForkRepoWithSyncSnapshot = ForkRepo & {
+  syncSnapshot?: ForkSyncSnapshot;
+};
+
+const VALID_FORK_SYNC_STATUSES: ReadonlySet<ForkSyncStatus> = new Set([
+  'behind',
+  'diverged',
+  'ahead',
+  'identical',
+  'detached',
+  'check_failed',
+  'unchecked',
+]);
+
+const normalizeRiskSignals = (value: unknown): ForkSyncRiskSignals => {
+  const raw =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  const totalChangedFiles =
+    typeof raw.totalChangedFiles === 'number' &&
+    Number.isFinite(raw.totalChangedFiles) &&
+    raw.totalChangedFiles >= 0
+      ? raw.totalChangedFiles
+      : 0;
+  const removedFilesCount =
+    typeof raw.removedFilesCount === 'number' &&
+    Number.isFinite(raw.removedFilesCount) &&
+    raw.removedFilesCount >= 0
+      ? raw.removedFilesCount
+      : 0;
+  const removedFilesRatio =
+    typeof raw.removedFilesRatio === 'number' &&
+    Number.isFinite(raw.removedFilesRatio) &&
+    raw.removedFilesRatio >= 0
+      ? raw.removedFilesRatio
+      : 0;
+  const highDeletionRisk = Boolean(raw.highDeletionRisk);
+  const workflowFilesChanged = Boolean(raw.workflowFilesChanged);
+  const changedWorkflowPaths = Array.isArray(raw.changedWorkflowPaths)
+    ? raw.changedWorkflowPaths.filter((item): item is string => typeof item === 'string')
+    : [];
+  const hasActiveWorkflows = Boolean(raw.hasActiveWorkflows);
+  const forkArchived = Boolean(raw.forkArchived);
+  const parentArchived = Boolean(raw.parentArchived);
+  return {
+    totalChangedFiles,
+    removedFilesCount,
+    removedFilesRatio,
+    highDeletionRisk,
+    workflowFilesChanged,
+    changedWorkflowPaths,
+    hasActiveWorkflows,
+    forkArchived,
+    parentArchived,
+    hasAnyRisk:
+      highDeletionRisk ||
+      workflowFilesChanged ||
+      hasActiveWorkflows ||
+      forkArchived ||
+      parentArchived,
+  };
+};
+
+const areRiskSignalsEqual = (
+  left: ForkSyncRiskSignals | undefined,
+  right: ForkSyncRiskSignals,
+): boolean => {
+  if (!left) return false;
+  if (
+    left.totalChangedFiles !== right.totalChangedFiles ||
+    left.removedFilesCount !== right.removedFilesCount ||
+    left.removedFilesRatio !== right.removedFilesRatio ||
+    left.highDeletionRisk !== right.highDeletionRisk ||
+    left.workflowFilesChanged !== right.workflowFilesChanged ||
+    left.hasActiveWorkflows !== right.hasActiveWorkflows ||
+    left.forkArchived !== right.forkArchived ||
+    left.parentArchived !== right.parentArchived ||
+    left.hasAnyRisk !== right.hasAnyRisk
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(left.changedWorkflowPaths) ||
+    left.changedWorkflowPaths.length !== right.changedWorkflowPaths.length
+  ) {
+    return false;
+  }
+  return left.changedWorkflowPaths.every(
+    (path, index) => path === right.changedWorkflowPaths[index],
+  );
+};
+
+export const normalizeForkSyncSnapshot = (
+  value: unknown,
+  fallbackBranch = 'main',
+): ForkSyncSnapshot | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  if (
+    typeof raw.status !== 'string' ||
+    !VALID_FORK_SYNC_STATUSES.has(raw.status as ForkSyncStatus) ||
+    raw.status === 'unchecked'
+  ) {
+    return undefined;
+  }
+  const checkedAt =
+    typeof raw.checkedAt === 'string' &&
+    raw.checkedAt.trim() &&
+    !Number.isNaN(Date.parse(raw.checkedAt))
+      ? raw.checkedAt
+      : '';
+  if (!checkedAt) return undefined;
+  const checkedBranch =
+    typeof raw.checkedBranch === 'string' && raw.checkedBranch.trim()
+      ? raw.checkedBranch.trim()
+      : fallbackBranch || 'main';
+  const behindBy =
+    typeof raw.behindBy === 'number' && Number.isFinite(raw.behindBy) && raw.behindBy > 0
+      ? raw.behindBy
+      : 0;
+  const aheadBy =
+    typeof raw.aheadBy === 'number' && Number.isFinite(raw.aheadBy) && raw.aheadBy > 0
+      ? raw.aheadBy
+      : 0;
+
+  return {
+    status: raw.status as ForkSyncStatus,
+    behindBy,
+    aheadBy,
+    ...(typeof raw.compareUrl === 'string' ? { compareUrl: raw.compareUrl } : {}),
+    ...(typeof raw.parentFullName === 'string' ? { parentFullName: raw.parentFullName } : {}),
+    ...(typeof raw.parentHtmlUrl === 'string' ? { parentHtmlUrl: raw.parentHtmlUrl } : {}),
+    ...(typeof raw.parentArchived === 'boolean' ? { parentArchived: raw.parentArchived } : {}),
+    ...(typeof raw.errorReason === 'string' ? { errorReason: raw.errorReason } : {}),
+    riskSignals: normalizeRiskSignals(raw.riskSignals),
+    checkedAt,
+    checkedBranch,
+  };
+};
+
+export const getForkSyncSnapshot = (fork: ForkRepo): ForkSyncSnapshot | undefined =>
+  normalizeForkSyncSnapshot(
+    (fork as ForkRepoWithSyncSnapshot).syncSnapshot,
+    fork.default_branch || 'main',
+  );
+
+export const normalizePersistedForks = (forks: unknown): ForkRepo[] => {
+  if (!Array.isArray(forks)) return [];
+  let changed = false;
+  const next = forks.map((item) => {
+    if (!item || typeof item !== 'object') return item as ForkRepo;
+    const record = item as ForkRepoWithSyncSnapshot;
+    if (!('syncSnapshot' in record)) return record;
+    const normalized = normalizeForkSyncSnapshot(
+      record.syncSnapshot,
+      record.default_branch || 'main',
+    );
+    if (!normalized) {
+      changed = true;
+      const rest = { ...record };
+      delete rest.syncSnapshot;
+      return rest;
+    }
+    if (
+      record.syncSnapshot &&
+      record.syncSnapshot.status === normalized.status &&
+      record.syncSnapshot.behindBy === normalized.behindBy &&
+      record.syncSnapshot.aheadBy === normalized.aheadBy &&
+      record.syncSnapshot.checkedAt === normalized.checkedAt &&
+      record.syncSnapshot.checkedBranch === normalized.checkedBranch &&
+      record.syncSnapshot.compareUrl === normalized.compareUrl &&
+      record.syncSnapshot.parentFullName === normalized.parentFullName &&
+      record.syncSnapshot.parentHtmlUrl === normalized.parentHtmlUrl &&
+      record.syncSnapshot.parentArchived === normalized.parentArchived &&
+      record.syncSnapshot.errorReason === normalized.errorReason &&
+      areRiskSignalsEqual(record.syncSnapshot.riskSignals, normalized.riskSignals)
+    ) {
+      return record;
+    }
+    changed = true;
+    return { ...record, syncSnapshot: normalized };
+  });
+  return changed ? next : (forks as ForkRepo[]);
+};
+
+export const extractForkSyncMap = (forks: ForkRepo[]): Record<number, ForkSyncSnapshot> => {
+  const map: Record<number, ForkSyncSnapshot> = {};
+  for (const fork of forks) {
+    const snapshot = getForkSyncSnapshot(fork);
+    if (snapshot) {
+      map[fork.id] = snapshot;
+    }
+  }
+  return map;
+};
+
+export const applyForkSyncSnapshots = (
+  forks: ForkRepo[],
+  updates: Map<number, ForkSyncSnapshot> | Record<number, ForkSyncSnapshot>,
+): ForkRepo[] => {
+  const lookup =
+    updates instanceof Map
+      ? updates
+      : new Map<number, ForkSyncSnapshot>(
+          Object.entries(updates).map(([id, value]) => [Number(id), value]),
+        );
+  if (lookup.size === 0) return forks;
+  let changed = false;
+  const next = forks.map((fork) => {
+    const snapshot = lookup.get(fork.id);
+    if (!snapshot) return fork;
+    changed = true;
+    return { ...(fork as ForkRepoWithSyncSnapshot), syncSnapshot: snapshot };
+  });
+  return changed ? next : forks;
+};
 
 export interface ReleaseReadSnapshotItem {
   id: number;

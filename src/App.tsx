@@ -30,6 +30,12 @@ import { applyThemeTokens } from './utils/themeTokens';
 import { changeAppLanguage, ensureLanguageTierLoaded } from './i18n';
 import { useAutoUpdateCheck } from './hooks/useAutoUpdateCheck';
 import { useWebHashRouting } from './hooks/useWebHashRouting';
+import * as dialogHook from './hooks/useDialog';
+import {
+  requestLeaveSettingsIfDirty,
+  setGlobalSettingsDirtyEntry,
+  useSettingsDirtyState,
+} from './components/settings/SettingsDirtyContext';
 import { logger } from './services/logger';
 import { UpdateNotificationBanner } from './components/UpdateNotificationBanner';
 import { ProfileStatusBanners } from './components/ProfileStatusBanners';
@@ -567,8 +573,19 @@ SettingsView.displayName = 'SettingsView';
 const DiscoverySubscriptionView = React.memo(() => <LazyDiscoveryView />);
 DiscoverySubscriptionView.displayName = 'DiscoverySubscriptionView';
 
+const useNullDialog = () => null;
+
+function useSafeOptionalDialog() {
+  const useDialogContext = Object.hasOwn(dialogHook, 'useOptionalDialog')
+    ? dialogHook.useOptionalDialog
+    : useNullDialog;
+  return useDialogContext();
+}
+
 function App() {
   const t = useT('app');
+  const dialog = useSafeOptionalDialog();
+  const settingsDirty = useSettingsDirtyState();
   const {
     isAuthenticated,
     user,
@@ -586,6 +603,16 @@ function App() {
     setSettingsReturnView,
   } = useAppStore(useShallow(selectAppShellState));
 
+  const confirmLeaveSettings = useCallback(
+    (targetView?: AppState['currentView']) =>
+      requestLeaveSettingsIfDirty({
+        dialog,
+        t,
+        targetLabel: targetView ? t(`header.menu-${targetView}`) : undefined,
+      }),
+    [dialog, t],
+  );
+
   useAutoUpdateCheck();
   useBackendLifecycle(hasHydrated);
   useAICacheMaintenance(hasHydrated);
@@ -594,7 +621,27 @@ function App() {
     isAuthenticated,
     currentView,
     selectedCategory,
+    confirmLeaveSettings,
   });
+
+  useEffect(() => {
+    if (
+      !isAuthenticated ||
+      currentView !== 'settings' ||
+      !settingsDirty.isDirty ||
+      settingsDirty.bypassBeforeUnload
+    ) {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isAuthenticated, currentView, settingsDirty.isDirty, settingsDirty.bypassBeforeUnload]);
 
   const theme = resolveTheme(themeMode, systemTheme);
   useSystemThemeSync(themeMode);
@@ -689,6 +736,7 @@ function App() {
     aiAnalysisJobController.abortAllJobs();
     vectorIndexingJobController.abortSilentlyAndReset();
     githubStatusStore.resetSession();
+    setGlobalSettingsDirtyEntry(null);
     scrollOffsetsRef.current = {};
     setSettingsReturnView?.(null);
     setWorkspaceSessionKey((prev) => prev + 1);

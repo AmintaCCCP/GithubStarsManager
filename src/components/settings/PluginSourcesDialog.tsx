@@ -150,6 +150,7 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
       maxWidth="max-w-2xl"
       scrollable
       hasUnsavedChanges={hasUnsavedChanges}
+      closeDisabled={busy}
     >
       <p className="text-label text-secondary">{t('pluginSettingsPanel.sources-description')}</p>
 

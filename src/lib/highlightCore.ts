@@ -131,7 +131,7 @@ export function normalizeHighlightLanguage(language?: string | null): string {
 /** Check whether a language (or alias) has an on-demand grammar loader registered. */
 export function isSupportedHighlightLanguage(language?: string | null): boolean {
   const canonical = normalizeHighlightLanguage(language);
-  return Boolean(canonical && Object.prototype.hasOwnProperty.call(LANGUAGE_LOADERS, canonical));
+  return Boolean(canonical && Object.hasOwn(LANGUAGE_LOADERS, canonical));
 }
 
 /** Check whether a language grammar is already registered in highlight.js/lib/core. */

@@ -282,8 +282,8 @@ export const PluginPageViewer: React.FC<PluginPageViewerProps> = ({
           referrerPolicy="no-referrer"
           className={
             isModal
-              ? 'min-h-0 w-full flex-1 rounded-lg bg-white shadow-elev-0'
-              : 'h-[min(70vh,800px)] min-h-[480px] w-full rounded-lg bg-white shadow-elev-0'
+              ? 'min-h-0 w-full flex-1 rounded-lg bg-paper shadow-elev-0'
+              : 'h-[min(70vh,800px)] min-h-[480px] w-full rounded-lg bg-paper shadow-elev-0'
           }
           onLoad={() => {
             for (const controller of aiRequestsRef.current) controller.abort();

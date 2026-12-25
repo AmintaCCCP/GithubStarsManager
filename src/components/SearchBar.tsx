@@ -805,6 +805,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const realTimeDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasRealTimeResultsRef = useRef(false);
   const hasFilteredResultsRef = useRef(false);
+  const pendingCommittedQueryRef = useRef<string | null>(null);
+  const forceOverrideAiRef = useRef(false);
+  const [searchCommitNonce, setSearchCommitNonce] = useState(0);
 
   const clearRealTimeDebounce = () => {
     if (realTimeDebounceTimerRef.current !== null) {
@@ -813,17 +816,24 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     }
   };
 
-  const resetOrPerformBasicFilter = () => {
+  const resetOrPerformBasicFilter = (forceEmptyQuery = false) => {
     const latestState =
       typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
-    const currentSearchFilters = latestState?.searchFilters ?? searchFilters;
+    const baseFilters = latestState?.searchFilters ?? searchFilters;
+    const currentSearchFilters = forceEmptyQuery ? { ...baseFilters, query: '' } : baseFilters;
     if (hasActiveSearchFilters(currentSearchFilters)) {
       hasRealTimeResultsRef.current = false;
       hasFilteredResultsRef.current = true;
-      performBasicFilter();
+      const filtered = applyRepoFilters(repositories, currentSearchFilters, {
+        releaseSubscriptions: latestState?.releaseSubscriptions ?? releaseSubscriptions,
+        releaseSourceSettings: latestState?.releaseSourceSettings ?? releaseSourceSettings,
+        allCategories,
+      });
+      setSearchResults(filtered);
       return;
     }
     const needsStoreReset =
+      forceEmptyQuery ||
       hasRealTimeResultsRef.current ||
       hasFilteredResultsRef.current ||
       (Array.isArray(latestState?.searchResults) && latestState.searchResults !== repositories);
@@ -837,8 +847,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   useEffect(() => {
     clearRealTimeDebounce();
 
-    // Never overwrite displayed results while an AI search request is in flight
-    if (isSearching) {
+    const pendingQuery = pendingCommittedQueryRef.current;
+    const forceOverrideAi = forceOverrideAiRef.current;
+    pendingCommittedQueryRef.current = null;
+    forceOverrideAiRef.current = false;
+
+    // Never overwrite displayed results while an AI search request is in flight,
+    // except when the user explicitly cancelled it (clear or new text search commit).
+    if (isSearching && pendingQuery !== '' && !forceOverrideAi) {
       return;
     }
 
@@ -856,24 +872,22 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       vectorScoreMapRef.current = null;
     }
 
-    if (isRealTimeSearch && searchQuery.trim() && !isComposing) {
-      vectorScoreMapRef.current = null;
-      const filtered = performBasicTextSearch(repositories, searchQuery);
-      hasRealTimeResultsRef.current = true;
-      hasFilteredResultsRef.current = true;
-      setSearchResults(applyFilters(filtered));
-      return;
-    }
+    const effectiveQuery =
+      pendingQuery !== null
+        ? pendingQuery
+        : isRealTimeSearch && searchQuery.trim() && !isComposing
+          ? searchQuery.trim()
+          : searchFilters.query;
 
-    if (!searchFilters.query) {
+    if (!effectiveQuery) {
       vectorScoreMapRef.current = null;
-      resetOrPerformBasicFilter();
+      resetOrPerformBasicFilter(pendingQuery === '');
       return;
     }
 
     if (
       vectorScoreMapRef.current &&
-      vectorScoreMapRef.current.query === searchFilters.query &&
+      vectorScoreMapRef.current.query === effectiveQuery &&
       vsEnabled
     ) {
       // Vector results exist for this exact query and vector search is enabled — re-apply filters and re-sort by score
@@ -888,11 +902,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       return;
     }
 
-    // Query changed or vector search disabled — clear stale ref and do text search
+    // Single source of truth for text search, filtering, and sorting
     vectorScoreMapRef.current = null;
-    const textResults = performBasicTextSearch(repositories, searchFilters.query);
+    const textResults = performBasicTextSearch(repositories, effectiveQuery);
     const finalFiltered = applyFilters(textResults);
-    hasRealTimeResultsRef.current = false;
+    hasRealTimeResultsRef.current = isRealTimeSearch;
     hasFilteredResultsRef.current = true;
     setSearchResults(finalFiltered);
     // Search helpers are intentionally kept as local closures; the explicit deps below
@@ -916,6 +930,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     searchFilters.healthArchived,
     searchFilters.healthRecentActivity,
     searchFilters.healthHasLicense,
+    searchCommitNonce,
     repositories,
     releaseSubscriptions,
     releaseSourceSettings,
@@ -942,27 +957,28 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     const trimmed = query.trim();
 
     if (!trimmed) {
-      resetOrPerformBasicFilter();
+      const latestQuery =
+        (typeof useAppStore.getState === 'function'
+          ? useAppStore.getState()?.searchFilters.query
+          : undefined) ?? searchFilters.query;
+      pendingCommittedQueryRef.current = '';
+      if (latestQuery) {
+        setSearchFilters({ query: '' });
+      }
+      setSearchCommitNonce((prev) => prev + 1);
       return;
     }
 
     skipNextTextSearchRef.current = false;
     vectorScoreMapRef.current = null;
     setIsAiSearchActive(false);
-
-    // Commit query to searchFilters so App's isActive, RepositoryList empty states,
-    // and RepositoryCard match highlighting stay synchronized with debounced typing.
-    setSearchFilters({ query: trimmed });
-
-    // Unified 12-field text search across name, full_name, description, AI summary,
-    // AI tags, custom tags, topics, language, categories, notes, and platforms.
-    const filtered = performBasicTextSearch(repositories, trimmed);
-
-    // Apply other filters
-    const finalFiltered = applyFilters(filtered);
     hasRealTimeResultsRef.current = true;
-    hasFilteredResultsRef.current = true;
-    setSearchResults(finalFiltered);
+    pendingCommittedQueryRef.current = trimmed;
+
+    // Commit query to searchFilters so the single search effect runs once and
+    // App's isActive, RepositoryList empty states, and RepositoryCard highlighting stay in sync.
+    setSearchFilters({ query: trimmed });
+    setSearchCommitNonce((prev) => prev + 1);
   };
 
   const latestRealTimeSearchRef = useRef(performRealTimeSearch);
@@ -986,11 +1002,6 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery, isRealTimeSearch, isComposing]);
-
-  const performBasicFilter = () => {
-    const filtered = applyFilters(repositories);
-    setSearchResults(filtered);
-  };
 
   const performBasicTextSearch = (repos: typeof repositories, query: string) =>
     basicTextSearch(repos, query);
@@ -1059,13 +1070,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       localStorage.setItem(scopedKey('github-stars-search-history'), JSON.stringify(newHistory));
     }
 
-    setSearchFilters({ query: trimmed });
-
-    const textResults = performBasicTextSearch(repositories, trimmed);
-    const finalFiltered = applyFilters(textResults);
     hasRealTimeResultsRef.current = false;
-    hasFilteredResultsRef.current = true;
-    setSearchResults(finalFiltered);
+    pendingCommittedQueryRef.current = trimmed;
+    forceOverrideAiRef.current = true;
+    setSearchFilters({ query: trimmed });
+    setSearchCommitNonce((prev) => prev + 1);
   };
 
   // View-UI 部分（实时搜索开关/历史/建议下拉与搜索历史 localStorage）留在 View，
@@ -1124,38 +1133,20 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     );
   };
 
-  const restoreResultsAfterQueryClear = () => {
-    const latestState =
-      typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
-    const nextFilters = { ...(latestState?.searchFilters ?? searchFilters), query: '' };
-    if (hasActiveSearchFilters(nextFilters)) {
-      hasRealTimeResultsRef.current = false;
-      hasFilteredResultsRef.current = true;
-      const filtered = applyRepoFilters(repositories, nextFilters, {
-        releaseSubscriptions: latestState?.releaseSubscriptions ?? releaseSubscriptions,
-        releaseSourceSettings: latestState?.releaseSourceSettings ?? releaseSourceSettings,
-        allCategories,
-      });
-      setSearchResults(filtered);
-    } else {
-      hasRealTimeResultsRef.current = false;
-      hasFilteredResultsRef.current = false;
-      setSearchResults(repositories);
-    }
-  };
-
   const handleClearSearch = () => {
     cancelActiveAiSearch();
     clearRealTimeDebounce();
     vectorScoreMapRef.current = null;
     skipNextTextSearchRef.current = false;
     previousStoredQueryRef.current = '';
+    pendingCommittedQueryRef.current = '';
+    forceOverrideAiRef.current = true;
     setSearchQuery('');
     setIsRealTimeSearch(false);
     setIsAiSearchActive(false);
     clearSearchOutcome();
     setSearchFilters({ query: '' });
-    restoreResultsAfterQueryClear();
+    setSearchCommitNonce((prev) => prev + 1);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1172,11 +1163,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       clearRealTimeDebounce();
       vectorScoreMapRef.current = null;
       skipNextTextSearchRef.current = false;
+      pendingCommittedQueryRef.current = '';
+      forceOverrideAiRef.current = true;
       if (searchFilters.query) {
         previousStoredQueryRef.current = '';
         setSearchFilters({ query: '' });
       }
-      restoreResultsAfterQueryClear();
+      setSearchCommitNonce((prev) => prev + 1);
     }
 
     // Keep real-time search armed whenever the input has searchable text.
@@ -1417,7 +1410,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     <div
       id="search-history-dropdown"
       ref={searchDropdownRef}
-      className="popover-styled motion-popover absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto p-1"
+      className="popover-styled motion-popover absolute left-0 right-0 top-full z-dropdown mt-1 max-h-60 overflow-y-auto p-1"
     >
       <div className="flex items-center justify-between border-b border-subtle px-2 py-1.5">
         <span id="search-history-listbox-label" className="text-label-sm font-medium text-tertiary">
@@ -1468,7 +1461,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     <div
       id="search-suggestions-dropdown"
       ref={searchDropdownRef}
-      className="popover-styled motion-popover absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto p-1"
+      className="popover-styled motion-popover absolute left-0 right-0 top-full z-dropdown mt-1 max-h-60 overflow-y-auto p-1"
     >
       <div className="border-b border-subtle px-2 py-1.5">
         <span
@@ -1514,7 +1507,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const mobileToolbar = isMobile && (
     <div className="flex flex-col gap-1.5" data-testid="mobile-repositories-toolbar">
       {/* Row 1: Category/Filters Drawer Trigger + Full-Width Search Input */}
-      <div className="relative z-40 flex items-center gap-2">
+      <div className="relative z-toolbar flex items-center gap-2">
         <Button
           type="button"
           variant="outline"
@@ -1852,7 +1845,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         mobileToolbar
       ) : (
         <div
-          className="app-command-row relative z-40 flex flex-wrap items-center gap-2"
+          className="app-command-row relative z-toolbar flex flex-wrap items-center gap-2"
           data-testid="desktop-command-bar"
         >
           {/* Search Input + AI Search */}

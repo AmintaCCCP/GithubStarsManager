@@ -146,7 +146,8 @@
     "pause-analysis": "Pausar análise",
     "resume-analysis": "Retomar análise",
     "analysis-paused": "Pausado",
-    "grace-retained-badge": "Recém-favoritado · oculta ao fechar"
+    "grace-retained-badge": "Recém-favoritado · oculta ao fechar",
+    "stop-refresh": "Parar atualização"
   },
   "weeklyIssueModal": {
     "submission-v1": "Contribuição #{{v1}}",

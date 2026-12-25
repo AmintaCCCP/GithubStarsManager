@@ -56,7 +56,8 @@
     "the-old-token-will-stop-working-immediately-upda": "Después del reinicio, el token antiguo deja de ser válido inmediatamente y es necesario actualizar la configuración del agente. ¿Continuar?",
     "token-reset": "El token se ha restablecido",
     "reset-failed": "Error al restablecer",
-    "reset-token": "Restablecer token"
+    "reset-token": "Restablecer token",
+    "mcp-start-failed": "No se pudo iniciar el servidor MCP local"
   },
   "useNetworkActions": {
     "save-failed": "Error al guardar",
@@ -85,5 +86,32 @@
   "generalPanel": {
     "account-token-hint": "Cuenta corriente {{login}}. Después del vencimiento, puede reemplazar el token directamente aquí sin cerrar sesión.",
     "token-hint": "Después del vencimiento, puede reemplazar el token directamente aquí sin cerrar sesión."
+  },
+  "mcpSettingsPanel": {
+    "starting": "Iniciando",
+    "start-failed": "Error al iniciar",
+    "retry-start": "Reintentar inicio",
+    "url-unavailable": "URL no disponible",
+    "ready-hint-invalid-url": "No se pudo resolver una URL de servicio MCP válida; la copia de configuración está deshabilitada.",
+    "ready-hint-start-failed": "Error al iniciar el servidor MCP local. Comprueba el puerto e inténtalo de nuevo.",
+    "ready-hint-not-running": "Activa el servidor MCP antes de copiar la configuración de conexión.",
+    "ready-hint-no-token": "Aún no se ha generado un token de acceso. Activa el servicio o restablece el token."
+  },
+  "diagnosticLogsPanel": {
+    "tab-data": "Datos estructurados",
+    "no-structured-data": "No hay datos estructurados",
+    "copy-json": "Copiar JSON",
+    "copied-json": "JSON copiado",
+    "copy-failed": "Error al copiar",
+    "clear-search": "Limpiar búsqueda",
+    "reset-filters": "Restablecer filtros",
+    "clear-logs-desc-scoped": "Se eliminarán los registros de diagnóstico de: {{scopes}}. Esta acción no se puede deshacer.",
+    "clear-logs-success": "Registros de diagnóstico eliminados",
+    "clear-logs-partial-error": "No se pudieron eliminar algunos registros: {{error}}",
+    "export-success": "Registros exportados: {{fileName}}",
+    "export-failed": "Error al exportar los registros: {{error}}",
+    "export-bundle-success": "Paquete de diagnóstico exportado: {{fileName}}",
+    "export-bundle-failed": "Error al exportar el paquete de diagnóstico: {{error}}",
+    "view-log-details-v1-v2": "Ver detalles del registro: {{v1}} - {{v2}}"
   }
 }

@@ -4,6 +4,7 @@ import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
 import { InlineErrorState } from './ui/inline-error-state';
 import { isAbortError, toUserFacingError } from '../utils/userFacingError';
+import { mapPool } from '../utils/concurrencyPool';
 import {
   memo,
   useState,
@@ -57,6 +58,8 @@ interface BilingualMarkdownRendererProps {
   autoTranslate?: boolean;
   ref?: Ref<BilingualMarkdownRendererHandle>;
 }
+
+const SLICE_CONCURRENCY = 2;
 
 const BILINGUAL_MODE_CSS = `
 .bimd-mode-translated [${ATTR_ORIGINAL}] { display: none !important; }
@@ -200,28 +203,22 @@ const BilingualMarkdownRenderer = ({
       let completedCount = 0;
       const translatedTexts: string[] = new Array(segments.length).fill('');
 
+      interface TranslationSlice {
+        htmlIndices: number[];
+        htmlTexts: string[];
+        plainIndices: number[];
+        plainTexts: string[];
+      }
+
+      const slices: TranslationSlice[] = [];
       for (let i = 0; i < segments.length; i += batchSize) {
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-
-        const batchIndices: number[] = [];
-        const batchTexts: string[] = [];
-
-        for (let j = i; j < Math.min(i + batchSize, segments.length); j++) {
-          if (segments[j].text.trim()) {
-            batchTexts.push(segments[j].text);
-            batchIndices.push(j);
-          }
-        }
-
-        if (batchTexts.length === 0) continue;
-
         const htmlIndices: number[] = [];
         const htmlTexts: string[] = [];
         const plainIndices: number[] = [];
         const plainTexts: string[] = [];
 
-        for (let k = 0; k < batchIndices.length; k++) {
-          const j = batchIndices[k];
+        for (let j = i; j < Math.min(i + batchSize, segments.length); j++) {
+          if (!segments[j].text.trim()) continue;
           if (segments[j].hasInlineCode) {
             htmlIndices.push(j);
             htmlTexts.push(segments[j].text);
@@ -231,42 +228,63 @@ const BilingualMarkdownRenderer = ({
           }
         }
 
-        const processResults = (indices: number[], results: TranslateResult[]) => {
-          indices.forEach((segIndex, resultIndex) => {
-            translatedTexts[segIndex] = cleanTranslatedText(
-              results[resultIndex]?.translatedText || '',
-            );
-          });
-        };
-
-        if (htmlTexts.length > 0) {
-          const htmlResults = await translateBatch(
-            htmlTexts,
-            direction.to,
-            direction.from,
-            signal,
-            'html',
-          );
-          processResults(htmlIndices, htmlResults);
-          completedCount += htmlIndices.length;
-          setProgress({ current: completedCount, total: segments.length });
-          onProgressRef.current?.(completedCount, segments.length);
-        }
-
-        if (plainTexts.length > 0) {
-          const plainResults = await translateBatch(
-            plainTexts,
-            direction.to,
-            direction.from,
-            signal,
-            'plain',
-          );
-          processResults(plainIndices, plainResults);
-          completedCount += plainIndices.length;
-          setProgress({ current: completedCount, total: segments.length });
-          onProgressRef.current?.(completedCount, segments.length);
+        if (htmlTexts.length > 0 || plainTexts.length > 0) {
+          slices.push({ htmlIndices, htmlTexts, plainIndices, plainTexts });
         }
       }
+
+      const processResults = (indices: number[], results: TranslateResult[]) => {
+        indices.forEach((segIndex, resultIndex) => {
+          translatedTexts[segIndex] = cleanTranslatedText(
+            results[resultIndex]?.translatedText || '',
+          );
+        });
+      };
+
+      await mapPool(
+        slices,
+        async (slice, _sliceIndex, poolSignal) => {
+          const reportCompleted = (delta: number) => {
+            if (poolSignal.aborted) return;
+            completedCount += delta;
+            setProgress({ current: completedCount, total: segments.length });
+            onProgressRef.current?.(completedCount, segments.length);
+          };
+
+          const subTasks: Promise<void>[] = [];
+          if (slice.htmlTexts.length > 0) {
+            subTasks.push(
+              translateBatch(
+                slice.htmlTexts,
+                direction.to,
+                direction.from,
+                poolSignal,
+                'html',
+              ).then((htmlResults) => {
+                processResults(slice.htmlIndices, htmlResults);
+                reportCompleted(slice.htmlIndices.length);
+              }),
+            );
+          }
+          if (slice.plainTexts.length > 0) {
+            subTasks.push(
+              translateBatch(
+                slice.plainTexts,
+                direction.to,
+                direction.from,
+                poolSignal,
+                'plain',
+              ).then((plainResults) => {
+                processResults(slice.plainIndices, plainResults);
+                reportCompleted(slice.plainIndices.length);
+              }),
+            );
+          }
+          await Promise.all(subTasks);
+        },
+        SLICE_CONCURRENCY,
+        signal,
+      );
 
       const inlineContainerTags = new Set(['LI', 'TD', 'TH', 'DT', 'DD']);
 

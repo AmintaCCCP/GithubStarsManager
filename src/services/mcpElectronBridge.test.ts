@@ -50,9 +50,12 @@ vi.mock('./backendAdapter', () => ({ backend: mocks.backend }));
 vi.mock('./logger', () => ({ logger: { warn: vi.fn() } }));
 
 import {
+  getMcpRuntimeState,
   refreshMcpElectronBridge,
   startMcpElectronBridge,
   stopMcpElectronBridge,
+  subscribeMcpRuntimeState,
+  syncMcpElectronBridgeNow,
 } from './mcpElectronBridge';
 
 function makeRepo(id: number, overrides: Partial<Repository> = {}): Repository {
@@ -343,5 +346,83 @@ describe('mcpElectronBridge', () => {
     expect(mcpApi.setConfig).toHaveBeenCalledTimes(2);
     expect(mcpApi.pushSnapshot).toHaveBeenCalledTimes(2);
     expect(mcpApi.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses incremental patchSnapshot for single-repo edits and falls back to pushSnapshot on needsFullSync', async () => {
+    const patchSnapshot = vi
+      .fn()
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: false, needsFullSync: true });
+    (mcpApi as Record<string, unknown>).patchSnapshot = patchSnapshot;
+
+    const repo1 = makeRepo(1);
+    const repo2 = makeRepo(2);
+    mocks.resetState(
+      makeInitialState({
+        mcpConfig: { enabled: true, host: '127.0.0.1', port: 3927, token: 'tok-patch' },
+        repositories: [repo1, repo2],
+      }),
+    );
+
+    startMcpElectronBridge();
+    await flushBridge();
+
+    // Initial sync uses full pushSnapshot
+    expect(mcpApi.pushSnapshot).toHaveBeenCalledTimes(1);
+    expect(patchSnapshot).not.toHaveBeenCalled();
+
+    // Single repo edit uses incremental patchSnapshot with only the changed repo
+    mocks.setState({
+      repositories: [repo1, makeRepo(2, { ai_summary: 'Patched summary' })],
+    });
+    await flushBridge();
+
+    expect(patchSnapshot).toHaveBeenCalledTimes(1);
+    expect(patchSnapshot.mock.calls[0][0].upsertRepositories).toHaveLength(1);
+    expect(patchSnapshot.mock.calls[0][0].upsertRepositories[0].id).toBe(2);
+    expect(mcpApi.pushSnapshot).toHaveBeenCalledTimes(1);
+
+    // When main returns { success: false, needsFullSync: true }, bridge falls back to full pushSnapshot
+    mocks.setState({
+      repositories: [makeRepo(1, { ai_summary: 'Needs full sync' }), repo2],
+    });
+    await flushBridge();
+
+    expect(patchSnapshot).toHaveBeenCalledTimes(2);
+    expect(mcpApi.pushSnapshot).toHaveBeenCalledTimes(2);
+  });
+
+  it('tracks real local runtime status transitions and supports immediate syncMcpElectronBridgeNow', async () => {
+    const observedStatuses: string[] = [];
+    const unsubscribe = subscribeMcpRuntimeState(() => {
+      observedStatuses.push(getMcpRuntimeState().status);
+    });
+
+    try {
+      mcpApi.start
+        .mockResolvedValueOnce({ success: false, error: 'Port 3927 in use' })
+        .mockResolvedValueOnce({ success: true, url: 'http://127.0.0.1:3927/mcp' });
+
+      mocks.resetState(
+        makeInitialState({
+          mcpConfig: { enabled: true, host: '127.0.0.1', port: 3927, token: 'tok-rt' },
+        }),
+      );
+      startMcpElectronBridge();
+
+      const failedState = await syncMcpElectronBridgeNow();
+      expect(failedState.status).toBe('error');
+      expect(failedState.error).toBe('Port 3927 in use');
+      expect(observedStatuses).toContain('starting');
+      expect(observedStatuses).toContain('error');
+
+      // Retry via syncMcpElectronBridgeNow transitions to running with url
+      const runningState = await syncMcpElectronBridgeNow();
+      expect(runningState.status).toBe('running');
+      expect(runningState.url).toBe('http://127.0.0.1:3927/mcp');
+      expect(runningState.error).toBeNull();
+    } finally {
+      unsubscribe();
+    }
   });
 });

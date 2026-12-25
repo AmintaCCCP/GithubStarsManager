@@ -10,8 +10,8 @@ import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { isElectron } from '../../services/electronProxy';
 import { useDialog } from '../../hooks/useDialog';
-import { useMcpActions } from '../../features/settings/hooks/useMcpActions';
-import { MCP_DEFAULT_PORT, normalizeMcpHost } from '../../utils/mcpHost';
+import { resolveMcpBaseUrl, useMcpActions } from '../../features/settings/hooks/useMcpActions';
+import { MCP_DEFAULT_PORT } from '../../utils/mcpHost';
 import {
   SettingsCard,
   SettingsDisclosure,
@@ -40,10 +40,13 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     saving,
     error,
     backendMode,
+    backendUrl: activeBackendUrl,
     vectorAvailable,
     endpoints,
+    runtimeState,
     refresh: refreshFromBackend,
     toggle: handleToggle,
+    retryLocalStart: handleRetryStart,
     resetToken: handleResetToken,
   } = useMcpActions();
   const [showToken, setShowToken] = useState(false);
@@ -51,30 +54,68 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
   const [portInput, setPortInput] = useState(String(mcpConfig.port || MCP_DEFAULT_PORT));
 
   const isElectronApp = isElectron();
+  const isLocalElectronMode = isElectronApp && !backendMode;
 
   useEffect(() => {
     setPortInput(String(mcpConfig.port || MCP_DEFAULT_PORT));
   }, [mcpConfig.port]);
 
-  const baseUrl = useMemo(() => {
-    // Electron local MCP always listens on loopback (shared host normalizer)
-    if (isElectronApp && !backendMode) {
-      const host = normalizeMcpHost(mcpConfig.host);
-      return `http://${host}:${mcpConfig.port || MCP_DEFAULT_PORT}`;
-    }
-    // Backend / Docker: agents should hit the same origin nginx proxies (/mcp)
-    return window.location.origin;
-  }, [backendMode, isElectronApp, mcpConfig.host, mcpConfig.port]);
+  const locationOrigin = typeof window !== 'undefined' ? window.location.origin : '';
 
-  const mcpHttpUrl = `${baseUrl}${endpoints.streamableHttp}`;
-  const mcpSseUrl = `${baseUrl}${endpoints.sse}`;
+  const baseUrl = useMemo(
+    () =>
+      resolveMcpBaseUrl({
+        isElectronApp,
+        backendMode,
+        backendUrl: activeBackendUrl,
+        host: mcpConfig.host,
+        port: mcpConfig.port || MCP_DEFAULT_PORT,
+        runtimeUrl: isLocalElectronMode ? runtimeState.url : null,
+        locationOrigin,
+      }),
+    [
+      activeBackendUrl,
+      backendMode,
+      isElectronApp,
+      isLocalElectronMode,
+      locationOrigin,
+      mcpConfig.host,
+      mcpConfig.port,
+      runtimeState.url,
+    ],
+  );
+
+  const hasValidUrl = baseUrl !== null;
+  const mcpHttpUrl = hasValidUrl ? `${baseUrl}${endpoints.streamableHttp}` : null;
+  const mcpSseUrl = hasValidUrl ? `${baseUrl}${endpoints.sse}` : null;
+
+  const isServiceRunning = backendMode
+    ? mcpConfig.enabled
+    : isLocalElectronMode
+      ? runtimeState.status === 'running'
+      : false;
+  const isServiceStarting = isLocalElectronMode && runtimeState.status === 'starting';
+  const isLocalStartError = isLocalElectronMode && runtimeState.status === 'error';
+  const hasToken = Boolean(mcpConfig.token && mcpConfig.token.trim());
+  const canCopyConfig = isServiceRunning && hasValidUrl && hasToken;
+
+  const displayedError = error || (isLocalStartError ? runtimeState.error : null);
+
+  const readinessHint = useMemo(() => {
+    if (canCopyConfig) return null;
+    if (!hasValidUrl) return t('settings:mcpSettingsPanel.ready-hint-invalid-url');
+    if (isLocalStartError) return t('settings:mcpSettingsPanel.ready-hint-start-failed');
+    if (!isServiceRunning) return t('settings:mcpSettingsPanel.ready-hint-not-running');
+    if (!hasToken) return t('settings:mcpSettingsPanel.ready-hint-no-token');
+    return null;
+  }, [canCopyConfig, hasToken, hasValidUrl, isLocalStartError, isServiceRunning, t]);
 
   // Streamable HTTP is primary. Legacy SSE config is shown separately for clients that still need it.
   const agentConfigJson = useMemo(() => {
     const config = {
       mcpServers: {
         'github-stars-manager': {
-          url: mcpHttpUrl,
+          url: mcpHttpUrl ?? '<unavailable>',
           headers: {
             Authorization: `Bearer ${mcpConfig.token || '<token>'}`,
           },
@@ -89,7 +130,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
       mcpServers: {
         'github-stars-manager': {
           // Some older MCP clients expect the SSE GET URL (not Streamable HTTP)
-          url: mcpSseUrl,
+          url: mcpSseUrl ?? '<unavailable>',
           headers: {
             Authorization: `Bearer ${mcpConfig.token || '<token>'}`,
           },
@@ -116,9 +157,13 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     }
   };
 
-  const statusLabel = mcpConfig.enabled
-    ? t('mcpSettingsPanel.running')
-    : t('mcpSettingsPanel.stopped');
+  const statusLabel = isServiceStarting
+    ? t('settings:mcpSettingsPanel.starting')
+    : isLocalStartError
+      ? t('settings:mcpSettingsPanel.start-failed')
+      : isServiceRunning
+        ? t('mcpSettingsPanel.running')
+        : t('mcpSettingsPanel.stopped');
 
   return (
     <SettingsPageStack>
@@ -126,9 +171,9 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
         {t('mcpSettingsPanel.let-agents-claude-code-cursor-etc-read-your-star')}
       </p>
 
-      {error && (
+      {displayedError && (
         <SettingsNotice tone="destructive" icon={<CircleAlert />}>
-          {error}
+          {displayedError}
         </SettingsNotice>
       )}
 
@@ -155,9 +200,11 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
           <SettingsDivider />
           <SettingsRow
             icon={
-              loading ? (
+              loading || isServiceStarting ? (
                 <LoaderCircle className="animate-spin text-tertiary" />
-              ) : mcpConfig.enabled ? (
+              ) : isLocalStartError ? (
+                <CircleAlert className="text-destructive" />
+              ) : isServiceRunning ? (
                 <CircleCheckBig className="text-status-green" />
               ) : (
                 <CircleAlert className="text-tertiary" />
@@ -165,6 +212,17 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
             }
             title={t('mcpSettingsPanel.status-with-value', { status: statusLabel })}
           >
+            {isLocalStartError && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => void handleRetryStart()}
+              >
+                {t('settings:mcpSettingsPanel.retry-start')}
+              </Button>
+            )}
             {backendMode && (
               <Button
                 type="button"
@@ -191,7 +249,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
         )}
       </SettingsSection>
 
-      {isElectronApp && !backendMode && (
+      {isLocalElectronMode && (
         <SettingsSection
           title={t('mcpSettingsPanel.local-listen')}
           description={t('mcpSettingsPanel.binds-to-127-0-0-1-by-default-local-agents-only')}
@@ -268,7 +326,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
               variant="ghost"
               size="icon"
               onClick={() => void copyText('token', mcpConfig.token)}
-              disabled={!mcpConfig.token}
+              disabled={!hasToken}
               aria-label={t('mcpSettingsPanel.copy-token')}
             >
               {copiedKey === 'token' ? (
@@ -282,19 +340,27 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
       </SettingsSection>
 
       <SettingsSection title={t('mcpSettingsPanel.connection')}>
+        {readinessHint && (
+          <SettingsNotice tone="warning" live={false} icon={<CircleAlert />}>
+            {readinessHint}
+          </SettingsNotice>
+        )}
         <SettingsCard>
           <div className="flex items-center gap-3 px-3.5 py-2.5">
             <span className="w-36 shrink-0 text-label-sm font-medium text-secondary">
               Streamable HTTP {/* i18n-allow-literal */}
             </span>
             <code className="min-w-0 flex-1 truncate font-mono text-mono-ui text-foreground">
-              {mcpHttpUrl}
+              {mcpHttpUrl ?? t('settings:mcpSettingsPanel.url-unavailable')}
             </code>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={() => void copyText('http', mcpHttpUrl)}
+              disabled={!hasValidUrl}
+              onClick={() => {
+                if (mcpHttpUrl) void copyText('http', mcpHttpUrl);
+              }}
               aria-label={t('mcpSettingsPanel.copy-streamable-http-url')}
             >
               <Copy className="size-3.5 text-secondary" />
@@ -306,13 +372,16 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
               SSE ({t('mcpSettingsPanel.legacy')})
             </span>
             <code className="min-w-0 flex-1 truncate font-mono text-mono-ui text-foreground">
-              {mcpSseUrl}
+              {mcpSseUrl ?? t('settings:mcpSettingsPanel.url-unavailable')}
             </code>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={() => void copyText('sse', mcpSseUrl)}
+              disabled={!hasValidUrl}
+              onClick={() => {
+                if (mcpSseUrl) void copyText('sse', mcpSseUrl);
+              }}
               aria-label={t('mcpSettingsPanel.copy-sse-url')}
             >
               <Copy className="size-3.5 text-secondary" />
@@ -329,6 +398,8 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                   type="button"
                   variant="primary"
                   size="sm"
+                  disabled={!canCopyConfig}
+                  title={readinessHint ?? undefined}
                   onClick={() => void copyText('json', agentConfigJson)}
                 >
                   <Copy className="size-3.5" />
@@ -356,6 +427,8 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={!canCopyConfig}
+                  title={readinessHint ?? undefined}
                   onClick={() => void copyText('sse-json', agentSseConfigJson)}
                 >
                   <Copy className="size-3.5" />

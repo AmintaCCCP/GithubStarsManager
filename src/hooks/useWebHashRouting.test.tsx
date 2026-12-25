@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NAVIGATE_SETTINGS_TAB_EVENT,
@@ -6,6 +6,10 @@ import {
   syncSettingsTabHash,
   useWebHashRouting,
 } from './useWebHashRouting';
+import {
+  _resetSettingsDirtyRegistryForTests,
+  setGlobalSettingsDirtyEntry,
+} from '../components/settings/SettingsDirtyContext';
 import type { AppView } from '../utils/webHashRoute';
 
 const mocks = vi.hoisted(() => {
@@ -49,6 +53,7 @@ describe('useWebHashRouting', () => {
     mocks.storeState.setCurrentView.mockClear();
     mocks.storeState.setSelectedCategory.mockClear();
     mocks.storeState.exitSimilarView.mockClear();
+    _resetSettingsDirtyRegistryForTests();
     sessionStorage.clear();
     window.history.replaceState(null, '', '/');
   });
@@ -212,5 +217,87 @@ describe('useWebHashRouting', () => {
     });
 
     expect(mocks.storeState.exitSimilarView).toHaveBeenCalledTimes(2);
+  });
+
+  it('intercepts leaving dirty settings via hashchange and restores hash when cancelled', async () => {
+    mocks.storeState.currentView = 'settings';
+    window.history.replaceState(null, '', '/#/settings?tab=vectorSearch');
+    setGlobalSettingsDirtyEntry({ isDirty: true });
+
+    const confirmLeaveSettings = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+    renderHook(() =>
+      useWebHashRouting({
+        hasHydrated: true,
+        isAuthenticated: true,
+        currentView: 'settings',
+        selectedCategory: 'all',
+        confirmLeaveSettings,
+      }),
+    );
+
+    // 1. User hits browser Back to #/repos, then cancels in dialog -> hash rolled back, stays on settings
+    act(() => {
+      window.history.replaceState(null, '', '/#/repos');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    await waitFor(() => {
+      expect(confirmLeaveSettings).toHaveBeenCalledWith('repositories');
+    });
+    expect(mocks.storeState.setCurrentView).not.toHaveBeenCalledWith('repositories');
+    expect(window.location.hash).toBe('#/settings?tab=vectorSearch');
+
+    // 2. User navigates to #/forks and confirms leave -> view switches
+    act(() => {
+      window.history.replaceState(null, '', '/#/forks');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    await waitFor(() => {
+      expect(mocks.storeState.setCurrentView).toHaveBeenCalledWith('forks');
+    });
+  });
+
+  it('ignores duplicate popstate/hashchange events while a leave confirmation is pending and ignores late resolution after unmount', async () => {
+    mocks.storeState.currentView = 'settings';
+    window.history.replaceState(null, '', '/#/settings?tab=vectorSearch');
+    setGlobalSettingsDirtyEntry({ isDirty: true });
+
+    let resolveConfirm!: (allowed: boolean) => void;
+    const confirmLeaveSettings = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
+    );
+
+    const { unmount } = renderHook(() =>
+      useWebHashRouting({
+        hasHydrated: true,
+        isAuthenticated: true,
+        currentView: 'settings',
+        selectedCategory: 'all',
+        confirmLeaveSettings,
+      }),
+    );
+
+    act(() => {
+      window.history.replaceState(null, '', '/#/repos');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    expect(confirmLeaveSettings).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe('#/repos');
+
+    unmount();
+
+    await act(async () => {
+      resolveConfirm(true);
+      await Promise.resolve();
+    });
+
+    expect(mocks.storeState.setCurrentView).not.toHaveBeenCalledWith('repositories');
   });
 });

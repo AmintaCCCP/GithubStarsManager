@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "デプロイコマンドのコピーに失敗しました"
+  },
+  "dataManagementPanel": {
+    "selected-count": "{{selected}} / {{total}} 件選択中",
+    "select-all": "すべて選択",
+    "clear-all": "すべて解除",
+    "included": "含まれています",
+    "preview-group-core": "コアデータ",
+    "preview-group-subscriptions": "購読とフィルター",
+    "preview-group-settings": "インターフェースと機密設定",
+    "discovery-data": "ディスカバリーデータ",
+    "subscription-data": "購読データ",
+    "release-subscriptions": "リリース購読",
+    "search-filters": "検索フィルター",
+    "ui-settings": "インターフェースと環境設定",
+    "proxy-config": "プロキシ設定",
+    "rpc-download-config": "RPC ダウンロード設定",
+    "backend-api-secret": "バックエンド API シークレット",
+    "sensitive-badge": "機密",
+    "empty-backup-notice": "このバックアップファイルにはインポート可能なデータが含まれていません。",
+    "replace-confirm-title": "既存のローカルデータを上書きしますか？",
+    "replace-confirm-desc": "置換インポートを実行すると、現在のローカルデータがバックアップの内容で上書きされます。この操作は元に戻せません。",
+    "replace-confirm-desc-with-stats": "置換インポートを実行すると、現在のローカルデータ（{{stats}}）がバックアップの内容で上書きされます。この操作は元に戻せません。",
+    "back": "戻る",
+    "confirm-overwrite-existing-data": "既存データの上書きを確定"
+  },
+  "forkCard": {
+    "check-status": "同期状態を確認",
+    "last-checked": "確認: {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "一括同期の前に更新して未確認の {{count}} 件の Fork をチェックしてください",
+    "disabled-unchecked_other": "一括同期の前に更新して未確認の {{count}} 件の Fork をチェックしてください",
+    "disabled-excluded_one": "{{count}} 件の Fork は分岐・リスク・アーカイブのため手動確認が必要です",
+    "disabled-excluded_other": "{{count}} 件の Fork は分岐・リスク・アーカイブのため手動確認が必要です",
+    "disabled-up-to-date": "確認済みのすべての Fork は最新です"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "{{repo}} の {{branch}} ブランチはすでに最新です",
+    "branch-updated-from-upstream": "{{repo}} の {{branch}} ブランチを上流から更新しました",
+    "non-default-branch-notice": "上記の差分概要はデフォルトブランチ（{{defaultBranch}}）のものです。{{branch}} を同期してもデフォルトブランチの状態は上書きされません。"
+  }
+}

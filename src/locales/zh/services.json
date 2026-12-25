@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "复制部署命令失败"
+  },
+  "dataManagementPanel": {
+    "selected-count": "已选择 {{selected}} / {{total}} 项",
+    "select-all": "全选",
+    "clear-all": "清空",
+    "included": "已包含",
+    "preview-group-core": "核心数据",
+    "preview-group-subscriptions": "订阅与筛选",
+    "preview-group-settings": "界面与敏感设置",
+    "discovery-data": "发现缓存数据",
+    "subscription-data": "订阅数据",
+    "release-subscriptions": "发布订阅",
+    "search-filters": "搜索筛选条件",
+    "ui-settings": "界面与偏好设置",
+    "proxy-config": "代理配置",
+    "rpc-download-config": "RPC 下载配置",
+    "backend-api-secret": "后端 API 密钥",
+    "sensitive-badge": "敏感",
+    "empty-backup-notice": "此备份文件不包含任何可导入的数据。",
+    "replace-confirm-title": "确认覆盖现有本地数据？",
+    "replace-confirm-desc": "替换导入将使用备份内容覆盖当前本地数据，此操作无法撤销。",
+    "replace-confirm-desc-with-stats": "替换导入将使用备份内容覆盖当前本地数据（{{stats}}），此操作无法撤销。",
+    "back": "返回",
+    "confirm-overwrite-existing-data": "确认覆盖现有数据"
+  },
+  "forkCard": {
+    "check-status": "检查同步状态",
+    "last-checked": "检查于 {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "请先刷新以检查 {{count}} 个未检测的 Fork",
+    "disabled-unchecked_other": "请先刷新以检查 {{count}} 个未检测的 Fork",
+    "disabled-excluded_one": "{{count}} 个 Fork 存在分叉、风险或已归档，需手动处理",
+    "disabled-excluded_other": "{{count}} 个 Fork 存在分叉、风险或已归档，需手动处理",
+    "disabled-up-to-date": "所有已检查的 Fork 均已是最新状态"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "{{repo}} 的 {{branch}} 分支已是最新状态",
+    "branch-updated-from-upstream": "{{repo}} 的 {{branch}} 分支已从上游同步更新",
+    "non-default-branch-notice": "上方差异摘要基于默认分支（{{defaultBranch}}）。同步 {{branch}} 分支不会覆盖默认分支的状态。"
+  }
+}

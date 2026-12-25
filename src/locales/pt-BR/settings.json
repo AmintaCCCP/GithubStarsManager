@@ -56,7 +56,8 @@
     "the-old-token-will-stop-working-immediately-upda": "Após a redefinição, o Token antigo torna-se imediatamente inválido e a configuração do Agente precisa ser atualizada. Continuar?",
     "token-reset": "O token foi redefinido",
     "reset-failed": "Falha na redefinição",
-    "reset-token": "Redefinir token"
+    "reset-token": "Redefinir token",
+    "mcp-start-failed": "Falha ao iniciar o servidor MCP local"
   },
   "useNetworkActions": {
     "save-failed": "Falha ao salvar",
@@ -85,5 +86,32 @@
   "generalPanel": {
     "account-token-hint": "Conta corrente {{login}}. Após a expiração, você pode substituir o token diretamente aqui, sem sair.",
     "token-hint": "Após a expiração, você pode substituir o token diretamente aqui, sem sair."
+  },
+  "mcpSettingsPanel": {
+    "starting": "Iniciando",
+    "start-failed": "Falha ao iniciar",
+    "retry-start": "Tentar novamente",
+    "url-unavailable": "URL indisponível",
+    "ready-hint-invalid-url": "Não foi possível resolver uma URL de serviço MCP válida; a cópia de configuração está desativada.",
+    "ready-hint-start-failed": "Falha ao iniciar o servidor MCP local. Verifique a porta e tente novamente.",
+    "ready-hint-not-running": "Ative o servidor MCP antes de copiar a configuração de conexão.",
+    "ready-hint-no-token": "Token de acesso ainda não gerado. Ative o serviço ou redefina o token primeiro."
+  },
+  "diagnosticLogsPanel": {
+    "tab-data": "Dados estruturados",
+    "no-structured-data": "Nenhum dado estruturado disponível",
+    "copy-json": "Copiar JSON",
+    "copied-json": "JSON copiado",
+    "copy-failed": "Falha ao copiar",
+    "clear-search": "Limpar busca",
+    "reset-filters": "Redefinir filtros",
+    "clear-logs-desc-scoped": "Os logs de diagnóstico serão limpos para: {{scopes}}. Esta ação não pode ser desfeita.",
+    "clear-logs-success": "Logs de diagnóstico limpos",
+    "clear-logs-partial-error": "Falha ao limpar alguns escopos de log: {{error}}",
+    "export-success": "Logs exportados: {{fileName}}",
+    "export-failed": "Falha ao exportar logs: {{error}}",
+    "export-bundle-success": "Pacote de diagnóstico exportado: {{fileName}}",
+    "export-bundle-failed": "Falha ao exportar pacote de diagnóstico: {{error}}",
+    "view-log-details-v1-v2": "Ver detalhes do log: {{v1}} - {{v2}}"
   }
 }

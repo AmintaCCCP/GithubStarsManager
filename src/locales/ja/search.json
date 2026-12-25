@@ -1,1 +1,11 @@
-{}
+{
+  "codeSearchView": {
+    "active-filters": "適用中のフィルター",
+    "remove-filter": "{{category}}フィルター「{{value}}」を解除",
+    "clear-facet-filters": "ファセットフィルターをクリア",
+    "no-hits-with-facets_one": "{{count}} 件のファセットフィルター適用中で一致する結果がありません。フィルターをクリアするか別のキーワードをお試しください。",
+    "no-hits-with-facets_other": "{{count}} 件のファセットフィルター適用中で一致する結果がありません。フィルターをクリアするか別のキーワードをお試しください。",
+    "no-hits-with-starred-and-facets_one": "スター済みリポジトリと {{count}} 件のファセットフィルターでは一致しませんでした。ファセットをクリアするかスター済み限定をオフにしてください。",
+    "no-hits-with-starred-and-facets_other": "スター済みリポジトリと {{count}} 件のファセットフィルターでは一致しませんでした。ファセットをクリアするかスター済み限定をオフにしてください。"
+  }
+}

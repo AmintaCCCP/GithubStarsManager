@@ -1157,7 +1157,7 @@ export const normalizePluginIconKey = (value: string | undefined | null): string
 
 export const getPluginIcon = (iconKey?: string | null): LucideIcon => {
   const normalized = normalizePluginIconKey(iconKey);
-  if (normalized && Object.prototype.hasOwnProperty.call(PLUGIN_ICON_MAP, normalized)) {
+  if (normalized && Object.hasOwn(PLUGIN_ICON_MAP, normalized)) {
     return PLUGIN_ICON_MAP[normalized];
   }
   return Plug;

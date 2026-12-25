@@ -262,4 +262,191 @@ describe('DataManagementPanel modular sub-panels', () => {
     await user.click(storageButtons[0]);
     expect(onRequestDelete).toHaveBeenCalledWith('discoveryData');
   });
+
+  it('supports Select All / Clear All and disables Export Selected when nothing is selected', async () => {
+    const user = userEvent.setup();
+    const onToggleExportType = vi.fn();
+    const exportItems = [
+      { key: 'repositories', label: 'Repositories' },
+      { key: 'releases', label: 'Releases' },
+    ];
+    const baseProps = {
+      t,
+      dataStats: [],
+      exportItems,
+      onToggleExportType,
+      isExporting: false,
+      onExportSelected: vi.fn(),
+      onImportFile: vi.fn(),
+      onImportFileChange: vi.fn(),
+      importPreview: { data: null, isOpen: false, fileName: '' },
+      isImporting: false,
+      onCloseImportPreview: vi.fn(),
+      onImportMerge: vi.fn(),
+      onImportReplace: vi.fn(),
+      hasMaskedSecrets: () => false,
+      hideOverview: true,
+    };
+
+    const { rerender } = render(
+      <DataBackupSubPanel {...baseProps} selectedExportTypes={['repositories', 'releases']} />,
+    );
+    expect(screen.getByText('2 / 2 selected')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Export Selected/i })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(onToggleExportType).toHaveBeenCalledWith('repositories', false);
+    expect(onToggleExportType).toHaveBeenCalledWith('releases', false);
+
+    rerender(<DataBackupSubPanel {...baseProps} selectedExportTypes={[]} />);
+    expect(screen.getByText('0 / 2 selected')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Export Selected/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument();
+  });
+
+  it('shows all 3 grouped categories with sensitive badges, empty backup notice, inline replace confirmation, and mode-specific spinner', async () => {
+    const user = userEvent.setup();
+    const onImportMerge = vi.fn();
+    const onImportReplace = vi.fn();
+    const sampleStats: DataStatItem[] = [
+      {
+        key: 'repositories',
+        label: 'Starred Repositories',
+        description: 'Repositories desc',
+        count: 15,
+        icon: <span />,
+        category: 'core',
+      },
+    ];
+    const baseProps = {
+      t,
+      dataStats: sampleStats,
+      exportItems: [{ key: 'repositories', label: 'Repositories' }],
+      selectedExportTypes: ['repositories'],
+      onToggleExportType: vi.fn(),
+      isExporting: false,
+      onExportSelected: vi.fn(),
+      onImportFile: vi.fn(),
+      onImportFileChange: vi.fn(),
+      isImporting: false,
+      importingMode: null as 'merge' | 'replace' | null,
+      onCloseImportPreview: vi.fn(),
+      onImportMerge,
+      onImportReplace,
+      hasMaskedSecrets: () => false,
+      hideOverview: true,
+    };
+
+    // 1. Grouped preview with sensitive badges + inline replace confirmation
+    const { rerender } = render(
+      <DataBackupSubPanel
+        {...baseProps}
+        importPreview={{
+          isOpen: true,
+          fileName: 'backup.json',
+          data: {
+            version: '1.0',
+            exportDate: '2026-08-20T00:00:00.000Z',
+            appVersion: '0.9.5',
+            data: {
+              repositories: [],
+              discoveryRepos: { trending: [{ id: 1 } as never] },
+              releaseSubscriptions: [1, 2],
+              searchFilters: { query: 'react' } as never,
+              theme: 'dark',
+              proxyConfig: { enabled: true } as never,
+              rpcDownloadConfig: { enabled: true } as never,
+              backendApiSecret: 'secret-token',
+            },
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Core Data')).toBeInTheDocument();
+    expect(screen.getByText('Subscriptions & Filters')).toBeInTheDocument();
+    expect(screen.getByText('Interface & Sensitive Settings')).toBeInTheDocument();
+    expect(screen.getAllByText('Sensitive')).toHaveLength(3);
+
+    // First click on Replace opens inline confirmation without calling onImportReplace
+    await user.click(screen.getByRole('button', { name: 'Replace Import' }));
+    expect(onImportReplace).not.toHaveBeenCalled();
+    expect(screen.getByText('Overwrite existing local data?')).toBeInTheDocument();
+    expect(screen.getByText(/Starred Repositories: 15/)).toBeInTheDocument();
+
+    // Back returns to normal footer
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByText('Overwrite existing local data?')).not.toBeInTheDocument();
+
+    // Confirm triggers onImportReplace
+    await user.click(screen.getByRole('button', { name: 'Replace Import' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm overwrite existing data' }));
+    expect(onImportReplace).toHaveBeenCalledTimes(1);
+
+    // 2. Mode-specific spinner: only merge button shows Importing...
+    rerender(
+      <DataBackupSubPanel
+        {...baseProps}
+        isImporting={true}
+        importingMode="merge"
+        importPreview={{
+          isOpen: true,
+          fileName: 'backup-merge.json',
+          data: {
+            version: '1.0',
+            exportDate: '2026-08-20T00:00:00.000Z',
+            appVersion: '0.9.5',
+            data: { repositories: [] },
+          },
+        }}
+      />,
+    );
+    expect(screen.getAllByText('Importing…')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Replace Import' })).toBeDisabled();
+
+    // 3. Empty backup shows warning and disables Merge / Replace
+    rerender(
+      <DataBackupSubPanel
+        {...baseProps}
+        isImporting={false}
+        importingMode={null}
+        importPreview={{
+          isOpen: true,
+          fileName: 'empty.json',
+          data: {
+            version: '1.0',
+            exportDate: '2026-08-20T00:00:00.000Z',
+            appVersion: '0.9.5',
+            data: {},
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText('This backup file contains no importable data.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Merge Import' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Replace Import' })).toBeDisabled();
+
+    // 4. App-exported empty backup containing only includeKeysInBackup is still treated as empty
+    rerender(
+      <DataBackupSubPanel
+        {...baseProps}
+        isImporting={false}
+        importingMode={null}
+        importPreview={{
+          isOpen: true,
+          fileName: 'empty-exported.json',
+          data: {
+            version: '1.0',
+            exportDate: '2026-08-20T00:00:00.000Z',
+            appVersion: '0.9.5',
+            data: { includeKeysInBackup: false },
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText('This backup file contains no importable data.')).toBeInTheDocument();
+    expect(screen.queryByText('Interface & Sensitive Settings')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Merge Import' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Replace Import' })).toBeDisabled();
+  });
 });

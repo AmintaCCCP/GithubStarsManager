@@ -25,6 +25,11 @@ const migrations: Record<number, (db: Database.Database) => void> = {
     ensureSecondaryIndexes(db);
     db.exec('ANALYZE');
   },
+  6: (db) => {
+    ensureSyncRevisionsSchema(db);
+    ensureSecondaryIndexes(db);
+    db.exec('ANALYZE');
+  },
 };
 
 export function runMigrations(db: Database.Database): void {

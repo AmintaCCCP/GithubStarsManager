@@ -192,7 +192,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
     gist && activeFile ? `${gist.id}:${activeFile.filename}:${activeFile.raw_url ?? ''}` : null;
   const loadedActiveContent = loadedContentKey ? loadedContents[loadedContentKey] : undefined;
   const hasLoadedActiveContent = Boolean(
-    loadedContentKey && Object.prototype.hasOwnProperty.call(loadedContents, loadedContentKey),
+    loadedContentKey && Object.hasOwn(loadedContents, loadedContentKey),
   );
   const effectiveActiveFile =
     activeFile && hasLoadedActiveContent

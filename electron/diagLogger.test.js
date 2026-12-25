@@ -665,3 +665,168 @@ describe('diagLogger reverse-chunk readTail', () => {
     assert.deepEqual(fractionalLines, ['{"ok":true}']);
   });
 });
+
+describe('diagLogger.clear', () => {
+  it('waits for pending writes, clears memory ring and disk files, and allows subsequent writes', async () => {
+    const { logger, fsImpl } = createLogger();
+    logger.record({ level: 'error', module: 'main', message: 'before-clear-1' });
+    logger.record({ level: 'info', module: 'main', message: 'before-clear-agg' });
+    await logger.flush();
+
+    const beforeTail = await logger.readTail({});
+    assert.equal(beforeTail.length, 2);
+
+    // Enqueue another entry and clear immediately without explicit flush.
+    logger.record({ level: 'error', module: 'main', message: 'queued-before-clear' });
+    await logger.clear();
+
+    const afterClearTail = await logger.readTail({});
+    assert.deepEqual(afterClearTail, []);
+    const remainingJsonl = Array.from(fsImpl.files.keys()).filter((k) => k.endsWith('.jsonl'));
+    assert.deepEqual(remainingJsonl, []);
+
+    // Recording after clear works normally.
+    logger.record({ level: 'error', module: 'main', message: 'after-clear-1' });
+    await logger.flush();
+    const afterWriteTail = await logger.readTail({});
+    assert.deepEqual(
+      afterWriteTail.map((e) => e.message),
+      ['after-clear-1'],
+    );
+  });
+
+  it('skips directories matching FILENAME_RE instead of failing with EISDIR', async () => {
+    const { logger, fsImpl } = createLogger();
+    const removed = [];
+    const origLstat = fsImpl.promises.lstat;
+    const origRm = fsImpl.promises.rm;
+    const fakeDirPath = path.join(
+      '/tmp/user-data/logs/diagnostics',
+      'diagnostics-2026-08-25.jsonl',
+    );
+    fsImpl.files.set(fakeDirPath, '');
+    fsImpl.promises.lstat = async (targetPath) => {
+      if (String(targetPath) === fakeDirPath) {
+        return { isFile: () => false, isSymbolicLink: () => false };
+      }
+      return origLstat
+        ? origLstat.call(fsImpl.promises, targetPath)
+        : { isFile: () => true, isSymbolicLink: () => false };
+    };
+    fsImpl.promises.rm = async (targetPath, opts) => {
+      removed.push(String(targetPath));
+      if (origRm) return origRm.call(fsImpl.promises, targetPath, opts);
+      fsImpl.files.delete(targetPath);
+    };
+
+    await logger.clear();
+    assert.equal(
+      removed.some((p) => p === fakeDirPath),
+      false,
+    );
+  });
+});
+
+describe('fitBundleSize', () => {
+  const { fitBundleSize } = require('./diagBundle');
+
+  function makeBundle(counts, payloadSize = 200) {
+    const pad = 'x'.repeat(payloadSize);
+    const makeList = (prefix, count, offsetMs) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `${prefix}-${i}`,
+        timestamp: new Date(1_700_000_000_000 + offsetMs + i * 1000).toISOString(),
+        level: 'info',
+        module: prefix,
+        message: `${prefix}-msg-${i}-中文-${pad}`,
+      }));
+    return {
+      format: 'github-stars-manager-logs-v2',
+      exportDate: '2026-01-01T00:00:00.000Z',
+      appVersion: '0.9.5',
+      sessionId: 'sess-1',
+      environment: { os: 'linux' },
+      sanitizationNote: 'masked',
+      frontendLogs: makeList('fe', counts.fe, 0),
+      backendLogs: makeList('be', counts.be, 100),
+      sources: {
+        main: makeList('main', counts.main, 200),
+        network: makeList('net', counts.net, 300),
+        plugins: makeList('plug', counts.plug, 400),
+      },
+    };
+  }
+
+  it('returns the original bundle and serialized string on the under-budget fast path', () => {
+    const bundle = makeBundle({ fe: 2, be: 2, main: 2, net: 2, plug: 2 }, 20);
+    const result = fitBundleSize(bundle, 5 * 1024 * 1024);
+    assert.ok(result);
+    assert.equal(result.bundle.truncated, undefined);
+    assert.equal(result.serialized, JSON.stringify(bundle, null, 2));
+  });
+
+  it('truncates oldest entries across all 5 sources to fit budget with multi-byte UTF-8', () => {
+    const bundle = makeBundle({ fe: 15, be: 15, main: 15, net: 15, plug: 15 }, 300);
+    const maxBytes = 8 * 1024;
+    const result = fitBundleSize(bundle, maxBytes);
+    assert.ok(result);
+    assert.equal(result.bundle.truncated, true);
+    assert.ok(Buffer.byteLength(result.serialized, 'utf8') <= maxBytes);
+    assert.equal(result.serialized, JSON.stringify(result.bundle, null, 2));
+  });
+
+  it('returns null when even metadata-only shell exceeds maxBytes', () => {
+    const bundle = makeBundle({ fe: 1, be: 0, main: 0, net: 0, plug: 0 }, 20);
+    const result = fitBundleSize(bundle, 64);
+    assert.equal(result, null);
+  });
+
+  it('handles missing bundle.sources without throwing', () => {
+    const bundle = {
+      format: 'github-stars-manager-logs-v2',
+      frontendLogs: [{ id: 'f1', timestamp: '2026-01-01T00:00:00.000Z', message: 'x'.repeat(200) }],
+      backendLogs: [],
+    };
+    const result = fitBundleSize(bundle, 200);
+    assert.ok(result);
+    assert.equal(result.bundle.truncated, true);
+    assert.deepEqual(result.bundle.frontendLogs, []);
+    assert.deepEqual(result.bundle.sources, { main: [], network: [], plugins: [] });
+    assert.ok(Buffer.byteLength(result.serialized, 'utf8') <= 200);
+  });
+
+  it('handles 8,500-entry large bundle with at most 2 full serializations and fast execution', () => {
+    const bundle = makeBundle({ fe: 2000, be: 2000, main: 2000, net: 1000, plug: 1500 }, 1100);
+    const origStringify = JSON.stringify;
+    let fullBundleStringifies = 0;
+    JSON.stringify = function (value, ...rest) {
+      if (value && typeof value === 'object' && value.format === 'github-stars-manager-logs-v2') {
+        const total =
+          (value.frontendLogs?.length || 0) +
+          (value.backendLogs?.length || 0) +
+          (value.sources?.main?.length || 0) +
+          (value.sources?.network?.length || 0) +
+          (value.sources?.plugins?.length || 0);
+        if (total > 0) fullBundleStringifies += 1;
+      }
+      return origStringify.call(this, value, ...rest);
+    };
+    const startMs = Date.now();
+    let result;
+    try {
+      result = fitBundleSize(bundle, 5 * 1024 * 1024);
+    } finally {
+      JSON.stringify = origStringify;
+    }
+    const elapsedMs = Date.now() - startMs;
+
+    assert.ok(result);
+    assert.equal(result.bundle.truncated, true);
+    assert.ok(Buffer.byteLength(result.serialized, 'utf8') <= 5 * 1024 * 1024);
+    assert.ok(
+      fullBundleStringifies <= 2,
+      `expected <= 2 full bundle serializations, got ${fullBundleStringifies}`,
+    );
+    assert.ok(elapsedMs < 3000, `expected fast truncation, took ${elapsedMs}ms`);
+  });
+});

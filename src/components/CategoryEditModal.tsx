@@ -141,6 +141,8 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
 
   useEffect(() => {
     clearAllErrors();
+    setCustomIcon('');
+    setShowCustomInput(false);
     if (category && !isCreating) {
       setFormData({
         name: category.name,
@@ -260,7 +262,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      hasUnsavedChanges={Boolean(hasChanges)}
+      hasUnsavedChanges={Boolean(hasChanges) || customIcon.trim().length > 0}
       title={
         isCreating ? t('categoryEditModal.add-category') : t('categoryEditModal.edit-category')
       }
@@ -326,7 +328,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                     autoFocus
                   />
                   <Button
-                    variant="primary"
+                    variant="secondary"
                     size="md"
                     onClick={handleCustomIconSubmit}
                     disabled={!customIcon.trim()}

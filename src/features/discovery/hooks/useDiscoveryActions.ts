@@ -9,9 +9,9 @@ import {
 import { useAppStore } from '../../../store/useAppStore';
 import { selectDiscoveryViewState } from '../../../store/selectors';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
-import { syncWeeklyChannel } from '../../../services/weeklyIssuesService';
-import { syncXTweetChannel } from '../../../services/xTweetService';
-import { syncTelegramChannel } from '../../../services/telegramService';
+import { abortWeeklySync, syncWeeklyChannel } from '../../../services/weeklyIssuesService';
+import { abortXTweetSync, syncXTweetChannel } from '../../../services/xTweetService';
+import { abortTelegramSync, syncTelegramChannel } from '../../../services/telegramService';
 import { loadExternalDiscoveryFeed } from '../../../services/externalDiscoveryFeed';
 import { isExternalDiscoveryChannelId } from '../../../utils/discoveryFeeds';
 import { AIService, isAbortError } from '../../../services/aiService';
@@ -558,6 +558,8 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
     // cannot overwrite the current list with its empty fallback result.
     channelRequestVersionRef.current['search'] =
       (channelRequestVersionRef.current['search'] ?? 0) + 1;
+    delete channelLoadingVersionRef.current['search:initial'];
+    delete channelLoadingVersionRef.current['search:append'];
     channelRequestControllersRef.current['search']?.abort();
     delete channelRequestControllersRef.current['search'];
     const store = useAppStore.getState();
@@ -575,7 +577,39 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
     store.setDiscoverySearchPhase(null);
     store.setDiscoverySearchPhaseDetail(null);
     store.setDiscoveryLoading('search', false);
+    store.setDiscoveryLoadingMore('search', false);
   }, []);
+
+  const handleAbortChannel = useCallback(
+    (channelId: DiscoveryChannelId) => {
+      if (channelId === 'search') {
+        handleAbortSearch();
+        return;
+      }
+      // 先递增版本号并撤销加载态所有权，确保在途请求收到中止信号后的回调或异常被静默丢弃
+      channelRequestVersionRef.current[channelId] =
+        (channelRequestVersionRef.current[channelId] ?? 0) + 1;
+      delete channelLoadingVersionRef.current[`${channelId}:initial`];
+      delete channelLoadingVersionRef.current[`${channelId}:append`];
+      channelRequestControllersRef.current[channelId]?.abort();
+      delete channelRequestControllersRef.current[channelId];
+
+      const store = useAppStore.getState();
+      if (channelId === 'weekly') {
+        void abortWeeklySync();
+        store.setWeeklySyncStatus(null);
+      } else if (channelId === 'x-tweet') {
+        void abortXTweetSync();
+        store.setXTweetSyncStatus(null);
+      } else if (channelId === 'telegram') {
+        void abortTelegramSync();
+        store.setTelegramSyncStatus(null);
+      }
+      store.setDiscoveryLoading(channelId, false);
+      store.setDiscoveryLoadingMore(channelId, false);
+    },
+    [handleAbortSearch],
+  );
 
   const aiConfigStatus = useAIConfigStatus();
 
@@ -590,5 +624,6 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
     handleTogglePauseAnalysis,
     handleAbortAnalysis,
     handleAbortSearch,
+    handleAbortChannel,
   };
 };
