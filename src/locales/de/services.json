@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "Bereitstellungsbefehl konnte nicht kopiert werden"
+  },
+  "dataManagementPanel": {
+    "selected-count": "{{selected}} / {{total}} ausgewählt",
+    "select-all": "Alle auswählen",
+    "clear-all": "Auswahl aufheben",
+    "included": "Enthalten",
+    "preview-group-core": "Kerndaten",
+    "preview-group-subscriptions": "Abonnements & Filter",
+    "preview-group-settings": "Oberfläche & sensible Einstellungen",
+    "discovery-data": "Entdeckungsdaten",
+    "subscription-data": "Abonnementdaten",
+    "release-subscriptions": "Release-Abonnements",
+    "search-filters": "Suchfilter",
+    "ui-settings": "Oberfläche & Einstellungen",
+    "proxy-config": "Proxy-Konfiguration",
+    "rpc-download-config": "RPC-Download-Konfiguration",
+    "backend-api-secret": "Backend-API-Geheimnis",
+    "sensitive-badge": "Sensibel",
+    "empty-backup-notice": "Diese Sicherungsdatei enthält keine importierbaren Daten.",
+    "replace-confirm-title": "Vorhandene lokale Daten überschreiben?",
+    "replace-confirm-desc": "Der ersetzende Import überschreibt Ihre aktuellen lokalen Daten mit dem Inhalt der Sicherung. Dies kann nicht rückgängig gemacht werden.",
+    "replace-confirm-desc-with-stats": "Der ersetzende Import überschreibt Ihre aktuellen lokalen Daten ({{stats}}) mit dem Inhalt der Sicherung. Dies kann nicht rückgängig gemacht werden.",
+    "back": "Zurück",
+    "confirm-overwrite-existing-data": "Überschreiben bestehender Daten bestätigen"
+  },
+  "forkCard": {
+    "check-status": "Synchronisierungsstatus prüfen",
+    "last-checked": "Geprüft {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "Aktualisieren Sie, um {{count}} ungeprüften Fork vor der Stapelsynchronisierung zu prüfen",
+    "disabled-unchecked_other": "Aktualisieren Sie, um {{count}} ungeprüfte Forks vor der Stapelsynchronisierung zu prüfen",
+    "disabled-excluded_one": "{{count}} Fork erfordert eine manuelle Prüfung (abweichend, riskant oder archiviert)",
+    "disabled-excluded_other": "{{count}} Forks erfordern eine manuelle Prüfung (abweichend, riskant oder archiviert)",
+    "disabled-up-to-date": "Alle geprüften Forks sind auf dem neuesten Stand"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "Branch {{branch}} von {{repo}} ist bereits aktuell",
+    "branch-updated-from-upstream": "Branch {{branch}} von {{repo}} wurde vom Upstream aktualisiert",
+    "non-default-branch-notice": "Die obige Diff-Zusammenfassung bezieht sich auf den Standard-Branch ({{defaultBranch}}). Das Synchronisieren von {{branch}} überschreibt nicht den Status des Standard-Branches."
+  }
+}

@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "배포 명령어를 복사하지 못했습니다"
+  },
+  "dataManagementPanel": {
+    "selected-count": "{{selected}} / {{total}}개 선택됨",
+    "select-all": "모두 선택",
+    "clear-all": "모두 해제",
+    "included": "포함됨",
+    "preview-group-core": "핵심 데이터",
+    "preview-group-subscriptions": "구독 및 필터",
+    "preview-group-settings": "인터페이스 및 민감한 설정",
+    "discovery-data": "탐색 데이터",
+    "subscription-data": "구독 데이터",
+    "release-subscriptions": "릴리스 구독",
+    "search-filters": "검색 필터",
+    "ui-settings": "인터페이스 및 환경설정",
+    "proxy-config": "프록시 구성",
+    "rpc-download-config": "RPC 다운로드 구성",
+    "backend-api-secret": "백엔드 API 시크릿",
+    "sensitive-badge": "민감",
+    "empty-backup-notice": "이 백업 파일에는 가져올 수 있는 데이터가 없습니다.",
+    "replace-confirm-title": "기존 로컬 데이터를 덮어쓸까요?",
+    "replace-confirm-desc": "대체 가져오기는 현재 로컬 데이터를 백업 내용으로 덮어씁니다. 이 작업은 되돌릴 수 없습니다.",
+    "replace-confirm-desc-with-stats": "대체 가져오기는 현재 로컬 데이터({{stats}})를 백업 내용으로 덮어씁니다. 이 작업은 되돌릴 수 없습니다.",
+    "back": "뒤로",
+    "confirm-overwrite-existing-data": "기존 데이터 덮어쓰기 확인"
+  },
+  "forkCard": {
+    "check-status": "동기화 상태 확인",
+    "last-checked": "확인됨 {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "일괄 동기화 전에 새로고침하여 확인되지 않은 {{count}}개의 Fork를 검사하세요",
+    "disabled-unchecked_other": "일괄 동기화 전에 새로고침하여 확인되지 않은 {{count}}개의 Fork를 검사하세요",
+    "disabled-excluded_one": "{{count}}개의 Fork는 분기, 위험 또는 보관 상태로 인해 수동 검토가 필요합니다",
+    "disabled-excluded_other": "{{count}}개의 Fork는 분기, 위험 또는 보관 상태로 인해 수동 검토가 필요합니다",
+    "disabled-up-to-date": "확인된 모든 Fork가 최신 상태입니다"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "{{repo}}의 {{branch}} 브랜치가 이미 최신 상태입니다",
+    "branch-updated-from-upstream": "{{repo}}의 {{branch}} 브랜치를 업스트림에서 업데이트했습니다",
+    "non-default-branch-notice": "위의 변경 요약은 기본 브랜치({{defaultBranch}}) 기준입니다. {{branch}} 브랜치를 동기화해도 기본 브랜치 상태는 덮어쓰지 않습니다."
+  }
+}

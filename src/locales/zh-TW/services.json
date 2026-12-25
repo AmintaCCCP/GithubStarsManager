@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "複製部署指令失敗"
+  },
+  "dataManagementPanel": {
+    "selected-count": "已選取 {{selected}} / {{total}} 項",
+    "select-all": "全選",
+    "clear-all": "清除全部",
+    "included": "已納入",
+    "preview-group-core": "核心資料",
+    "preview-group-subscriptions": "訂閱與篩選",
+    "preview-group-settings": "介面與敏感設定",
+    "discovery-data": "探索快取資料",
+    "subscription-data": "訂閱資料",
+    "release-subscriptions": "發行訂閱",
+    "search-filters": "搜尋篩選條件",
+    "ui-settings": "介面與偏好設定",
+    "proxy-config": "代理設定",
+    "rpc-download-config": "RPC 下載設定",
+    "backend-api-secret": "後端 API 金鑰",
+    "sensitive-badge": "機敏",
+    "empty-backup-notice": "此備份檔案不包含任何可匯入的資料。",
+    "replace-confirm-title": "確定要覆寫現有的本機資料嗎？",
+    "replace-confirm-desc": "取代匯入將使用備份內容覆寫目前的本機資料，此操作無法復原。",
+    "replace-confirm-desc-with-stats": "取代匯入將使用備份內容覆寫目前的本機資料（{{stats}}），此操作無法復原。",
+    "back": "上一步",
+    "confirm-overwrite-existing-data": "確認覆寫現有資料"
+  },
+  "forkCard": {
+    "check-status": "檢查同步狀態",
+    "last-checked": "檢查於 {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "請先重新整理以檢查 {{count}} 個未檢測的 Fork",
+    "disabled-unchecked_other": "請先重新整理以檢查 {{count}} 個未檢測的 Fork",
+    "disabled-excluded_one": "{{count}} 個 Fork 存在分歧、風險或已封存，需手動檢視",
+    "disabled-excluded_other": "{{count}} 個 Fork 存在分歧、風險或已封存，需手動檢視",
+    "disabled-up-to-date": "所有已檢查的 Fork 均已是最新狀態"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "{{repo}} 的 {{branch}} 分支已是最新狀態",
+    "branch-updated-from-upstream": "{{repo}} 的 {{branch}} 分支已從上游同步更新",
+    "non-default-branch-notice": "上方差異摘要反映的是預設分支（{{defaultBranch}}）。同步 {{branch}} 分支不會覆寫預設分支的狀態。"
+  }
+}

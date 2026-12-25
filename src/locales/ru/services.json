@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "Не удалось скопировать команду развёртывания"
+  },
+  "dataManagementPanel": {
+    "selected-count": "Выбрано {{selected}} / {{total}}",
+    "select-all": "Выбрать все",
+    "clear-all": "Очистить все",
+    "included": "Включено",
+    "preview-group-core": "Основные данные",
+    "preview-group-subscriptions": "Подписки и фильтры",
+    "preview-group-settings": "Интерфейс и конфиденциальные настройки",
+    "discovery-data": "Данные обзора",
+    "subscription-data": "Данные подписок",
+    "release-subscriptions": "Подписки на релизы",
+    "search-filters": "Фильтры поиска",
+    "ui-settings": "Интерфейс и предпочтения",
+    "proxy-config": "Настройки прокси",
+    "rpc-download-config": "Настройки загрузки RPC",
+    "backend-api-secret": "Секрет API бэкенда",
+    "sensitive-badge": "Конфиденциально",
+    "empty-backup-notice": "Этот файл резервной копии не содержит данных для импорта.",
+    "replace-confirm-title": "Перезаписать существующие локальные данные?",
+    "replace-confirm-desc": "Импорт с заменой перезапишет текущие локальные данные содержимым резервной копии. Это действие нельзя отменить.",
+    "replace-confirm-desc-with-stats": "Импорт с заменой перезапишет текущие локальные данные ({{stats}}) содержимым резервной копии. Это действие нельзя отменить.",
+    "back": "Назад",
+    "confirm-overwrite-existing-data": "Подтвердить перезапись данных"
+  },
+  "forkCard": {
+    "check-status": "Проверить статус синхронизации",
+    "last-checked": "Проверено {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "Обновите список, чтобы проверить {{count}} непроверенный форк перед пакетной синхронизацией",
+    "disabled-unchecked_other": "Обновите список, чтобы проверить {{count}} непроверенных форков перед пакетной синхронизацией",
+    "disabled-excluded_one": "{{count}} форк требует ручной проверки (расходится, с риском или в архиве)",
+    "disabled-excluded_other": "{{count}} форков требуют ручной проверки (расходятся, с риском или в архиве)",
+    "disabled-up-to-date": "Все проверенные форки актуальны"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "Ветка {{branch}} репозитория {{repo}} уже актуальна",
+    "branch-updated-from-upstream": "Ветка {{branch}} репозитория {{repo}} обновлена из upstream",
+    "non-default-branch-notice": "Сводка изменений выше относится к ветке по умолчанию ({{defaultBranch}}). Синхронизация {{branch}} не перезапишет статус ветки по умолчанию."
+  }
+}
