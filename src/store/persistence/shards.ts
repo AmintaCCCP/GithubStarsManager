@@ -206,6 +206,7 @@ export const WORKSPACE_VALUE_FIELDS = [
   'selectedGistCategory',
   'releaseSourceSettings',
   'defaultCategoryOverrides',
+  'smartViews',
   'categoryListIdMap',
   'syncMode',
 ] as const;
