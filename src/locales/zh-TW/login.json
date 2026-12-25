@@ -76,6 +76,6 @@
     "initial-sync-scope-hint": "登入後可確認同步，也可隨時在設定中修改。",
     "local-storage-short": "僅儲存在目前裝置本機。",
     "keep-local-and-sign-in": "保留本機資料並登入",
-    "cancel": "取消"
+    "cancel": "取消登入"
   }
 }
