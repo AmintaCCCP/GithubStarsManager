@@ -500,7 +500,10 @@
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Anzeigen",
     "text": "ähnliche Lager",
-    "reset": "zurücksetzen"
+    "reset": "zurücksetzen",
+    "finding-similar-repositories": "Suche nach ähnlichen Repositories für {{repo}}…",
+    "failed-similar-repositories": "Suche nach ähnlichen Repositories für {{repo}} fehlgeschlagen",
+    "cancel-search": "Suche abbrechen"
   },
   "sortAlgorithmTooltip": {
     "trending-repositories": "Beliebtes Lager",

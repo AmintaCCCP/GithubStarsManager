@@ -101,7 +101,8 @@
     "retry-analysis": "分析を再試行",
     "ai-error-details": "AI 分析エラーの詳細を表示",
     "open-personal-notes": "個人メモを表示または編集",
-    "notes-badge": "メモ"
+    "notes-badge": "メモ",
+    "finding-similar-repositories": "類似リポジトリを検索中…"
   },
   "repositoryEditModal": {
     "edit-repository-info": "倉庫情報の編集",
@@ -201,7 +202,9 @@
     "paused-v1-v2": "一時停止 ({{v1}}/{{v2}})",
     "analysis-paused": "一時停止中",
     "paused-at-item": "{{item}} で一時停止中",
-    "paused-progress-preserved-hint": "進捗は保存されています。「再開」をクリックして分析を続行できます"
+    "paused-progress-preserved-hint": "進捗は保存されています。「再開」をクリックして分析を続行できます",
+    "finding-similar-repositories-hint": "リポジトリの特徴を分析して類似プロジェクトを検索しています…",
+    "similar-search-failed-title": "類似リポジトリの検索に失敗しました"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",

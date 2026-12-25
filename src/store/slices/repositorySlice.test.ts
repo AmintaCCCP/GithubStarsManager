@@ -219,6 +219,77 @@ describe('similar repository view sorting', () => {
       sortOrder: 'asc',
     });
   });
+
+  it('transitions loading -> ready/error and ignores stale requestId after reset or superseding search', () => {
+    const initialRepo = makeRepo({ id: 2, name: 'initial', full_name: 'owner/initial' });
+    const anchorA = makeRepo({ id: 10, name: 'anchor-a', full_name: 'owner/anchor-a' });
+    const anchorB = makeRepo({ id: 11, name: 'anchor-b', full_name: 'owner/anchor-b' });
+    const peerA = makeRepo({ id: 20, name: 'peer-a', full_name: 'owner/peer-a' });
+    const peerB = makeRepo({ id: 21, name: 'peer-b', full_name: 'owner/peer-b' });
+    const state: Record<string, unknown> = {
+      repositories: [initialRepo, anchorA, anchorB, peerA, peerB],
+      searchFilters: { ...initialSearchFilters, query: 'keep-me' },
+      searchResults: [initialRepo],
+      similarView: null,
+    };
+    const set = (partial: unknown) => {
+      const next =
+        typeof partial === 'function'
+          ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+          : (partial as Record<string, unknown>);
+      Object.assign(state, next);
+    };
+    const slice = createRepositorySlice(set as never, (() => state) as never);
+
+    // 1. startSimilarView immediately activates loading state with original snapshot
+    slice.startSimilarView(anchorA, 'req-1');
+    expect(state.similarView).toMatchObject({
+      active: true,
+      status: 'loading',
+      requestId: 'req-1',
+      anchorRepoFullName: 'owner/anchor-a',
+      similarResults: [],
+      error: null,
+      originalSearchResults: [initialRepo],
+    });
+
+    // 2. A newer search supersedes req-1 and preserves original snapshot
+    slice.startSimilarView(anchorB, 'req-2');
+    expect(state.similarView).toMatchObject({
+      status: 'loading',
+      requestId: 'req-2',
+      anchorRepoFullName: 'owner/anchor-b',
+      originalSearchResults: [initialRepo],
+    });
+
+    // 3. Stale req-1 completion & error are both ignored
+    slice.enterSimilarView([peerA], anchorA, 'req-1');
+    slice.failSimilarView('stale error', 'req-1');
+    expect(state.similarView).toMatchObject({
+      status: 'loading',
+      requestId: 'req-2',
+      similarResults: [],
+      error: null,
+    });
+
+    // 4. Matching req-2 failure transitions to error state
+    slice.failSimilarView('Worker unavailable', 'req-2');
+    expect(state.similarView).toMatchObject({
+      status: 'error',
+      requestId: 'req-2',
+      error: 'Worker unavailable',
+      similarResults: [],
+    });
+
+    // 5. Reset restores original search state and ignores any late completion
+    slice.resetSimilarView();
+    expect(state.similarView).toBeNull();
+    expect(state.searchResults).toEqual([initialRepo]);
+    expect((state.searchFilters as { query: string }).query).toBe('keep-me');
+
+    slice.enterSimilarView([peerB], anchorB, 'req-2');
+    expect(state.similarView).toBeNull();
+  });
 });
 
 describe('pushCategoriesToLists GitHub Lists 硬限制预校验', () => {

@@ -101,7 +101,8 @@
     "retry-analysis": "Повторить анализ",
     "ai-error-details": "Показать детали ошибки ИИ-анализа",
     "open-personal-notes": "Открыть или изменить личные заметки",
-    "notes-badge": "Заметки"
+    "notes-badge": "Заметки",
+    "finding-similar-repositories": "Поиск похожих репозиториев…"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Редактировать информацию о складе",
@@ -201,7 +202,9 @@
     "paused-v1-v2": "Приостановлено ({{v1}}/{{v2}})",
     "analysis-paused": "Приостановлено",
     "paused-at-item": "Приостановлено на {{item}}",
-    "paused-progress-preserved-hint": "Прогресс сохранён — нажмите «Продолжить», чтобы возобновить анализ"
+    "paused-progress-preserved-hint": "Прогресс сохранён — нажмите «Продолжить», чтобы возобновить анализ",
+    "finding-similar-repositories-hint": "Анализ характеристик репозитория и поиск похожих проектов…",
+    "similar-search-failed-title": "Не удалось найти похожие репозитории"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Отменить звездное подтверждение",

@@ -500,7 +500,10 @@
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看",
     "text": "的相似倉庫",
-    "reset": "重置"
+    "reset": "重置",
+    "finding-similar-repositories": "正在搜尋 {{repo}} 的相似儲存庫…",
+    "failed-similar-repositories": "搜尋 {{repo}} 的相似儲存庫失敗",
+    "cancel-search": "取消搜尋"
   },
   "sortAlgorithmTooltip": {
     "trending-repositories": "熱門倉庫",

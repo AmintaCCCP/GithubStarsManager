@@ -500,7 +500,10 @@
   "similarViewBanner": {
     "viewing-similar-repositories-of": "見る",
     "text": "同様の倉庫",
-    "reset": "リセット"
+    "reset": "リセット",
+    "finding-similar-repositories": "{{repo}} の類似リポジトリを検索中…",
+    "failed-similar-repositories": "{{repo}} の類似リポジトリの検索に失敗しました",
+    "cancel-search": "検索をキャンセル"
   },
   "sortAlgorithmTooltip": {
     "trending-repositories": "人気の倉庫",

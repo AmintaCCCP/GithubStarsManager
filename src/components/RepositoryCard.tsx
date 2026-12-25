@@ -850,11 +850,19 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
                   variant="ghost"
                   size="icon"
                   disabled={selectionMode}
+                  aria-busy={isFindingSimilar || undefined}
                   className={`size-control shrink-0 rounded-sm ${mutedIconButtonClass}`}
                   aria-label={t('repositoryCard.more-repository-actions')}
                   onClick={(event) => event.stopPropagation()}
                 >
-                  <Ellipsis className="size-3.5" />
+                  {isFindingSimilar ? (
+                    <LoaderCircle
+                      className="size-3.5 animate-spin text-accent-text"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Ellipsis className="size-3.5" />
+                  )}
                 </Button>
               </DropdownMenuTrigger>
             </span>
@@ -881,7 +889,9 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
               ) : (
                 <Search className="mr-2 h-3.5 w-3.5" />
               )}
-              {t('repositoryCard.find-similar-repositories')}
+              {isFindingSimilar
+                ? t('repositoryCard.finding-similar-repositories')
+                : t('repositoryCard.find-similar-repositories')}
             </DropdownMenuItem>
           ) : null}
           {hasActionsAboveUnstar ? <DropdownMenuSeparator /> : null}

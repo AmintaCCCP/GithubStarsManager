@@ -500,7 +500,10 @@
   "similarViewBanner": {
     "viewing-similar-repositories-of": "عرض مستودعات مشابهة لـ ",
     "text": "",
-    "reset": "إعادة التعيين"
+    "reset": "إعادة التعيين",
+    "finding-similar-repositories": "جارٍ البحث عن مستودعات مشابهة لـ {{repo}}…",
+    "failed-similar-repositories": "تعذر البحث عن مستودعات مشابهة لـ {{repo}}",
+    "cancel-search": "إلغاء البحث"
   },
   "sortAlgorithmTooltip": {
     "trending-repositories": "المستودعات الرائجة",

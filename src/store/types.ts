@@ -126,7 +126,9 @@ export interface AppActions {
   setMcpConfig: (config: Partial<McpServiceConfig>) => void;
 
   // Similar repositories view actions
-  enterSimilarView: (repos: Repository[], anchor: Repository) => void;
+  startSimilarView: (anchor: Repository, requestId: string) => void;
+  enterSimilarView: (repos: Repository[], anchor: Repository, requestId?: string) => void;
+  failSimilarView: (error: string, requestId?: string) => void;
   resetSimilarView: () => void;
   exitSimilarView: () => void;
 

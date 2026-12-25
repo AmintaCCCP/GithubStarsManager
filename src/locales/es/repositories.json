@@ -101,7 +101,8 @@
     "retry-analysis": "Reintentar análisis",
     "ai-error-details": "Ver detalles del error de IA",
     "open-personal-notes": "Ver o editar notas personales",
-    "notes-badge": "Notas"
+    "notes-badge": "Notas",
+    "finding-similar-repositories": "Buscando repositorios similares…"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Editar información del almacén",
@@ -201,7 +202,9 @@
     "paused-v1-v2": "En pausa ({{v1}}/{{v2}})",
     "analysis-paused": "En pausa",
     "paused-at-item": "En pausa en {{item}}",
-    "paused-progress-preserved-hint": "El progreso se ha guardado: haz clic en Reanudar para continuar"
+    "paused-progress-preserved-hint": "El progreso se ha guardado: haz clic en Reanudar para continuar",
+    "finding-similar-repositories-hint": "Analizando las características del repositorio y buscando proyectos similares…",
+    "similar-search-failed-title": "Error al buscar repositorios similares"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmación de estrella",

@@ -386,12 +386,22 @@ export interface McpServiceConfig {
   token: string;
 }
 
+export type SimilarViewStatus = 'loading' | 'ready' | 'error';
+
 // 相似仓库视图状态：进入"查找相似仓库"后保存当前上下文，重置时恢复
 export interface SimilarViewState {
   active: boolean;
+  /** 视图阶段：loading=查找中，ready=结果就绪（缺省兼容历史结构），error=查找失败 */
+  status?: SimilarViewStatus;
+  /** 本次查找请求标识，用于防竞态并忽略过期回调 */
+  requestId?: string;
+  /** 锚点仓库快照，用于失败态直接重试 */
+  anchorRepo?: Repository;
   anchorRepoFullName: string; // 当前锚点仓库 full_name（横幅展示）
   anchorRepoName: string; // 锚点仓库名
   similarResults: Repository[]; // 相似结果，渲染用
+  /** 查找失败时的错误信息 */
+  error?: string | null;
   originalSearchResults: Repository[]; // 进入前的 searchResults 快照，重置恢复用
   originalSearchFilters: SearchFilters; // 进入前的 searchFilters 快照，重置恢复用
 }

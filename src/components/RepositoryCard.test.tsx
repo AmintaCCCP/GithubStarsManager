@@ -729,6 +729,19 @@ describe('RepositoryCard view modes', () => {
     expect(actionMocks.actions.findSimilar).toHaveBeenCalledTimes(1);
   });
 
+  it('shows loading feedback on the trigger button and disables the menu item while finding similar repositories', async () => {
+    const user = userEvent.setup();
+    actionMocks.actions.isFindingSimilar = true;
+    renderRepositoryCard('grid', { onAskRepository: vi.fn() });
+
+    const moreActionsButton = screen.getByRole('button', { name: '更多仓库操作' });
+    expect(moreActionsButton).toHaveAttribute('aria-busy', 'true');
+
+    await user.click(moreActionsButton);
+    const loadingItem = screen.getByRole('menuitem', { name: '正在查找同类仓库…' });
+    expect(loadingItem).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('collapses trailing grid actions into a more-actions menu when the card is narrow', async () => {
     const user = userEvent.setup();
     renderRepositoryCard('grid', { onAskRepository: vi.fn() });

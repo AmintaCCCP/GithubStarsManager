@@ -101,7 +101,8 @@
     "retry-analysis": "Retry analysis",
     "ai-error-details": "View AI analysis error details",
     "open-personal-notes": "View or edit personal notes",
-    "notes-badge": "Notes"
+    "notes-badge": "Notes",
+    "finding-similar-repositories": "Finding similar repositories…"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Edit Repository Info",
@@ -201,7 +202,9 @@
     "paused-v1-v2": "Paused ({{v1}}/{{v2}})",
     "analysis-paused": "Paused",
     "paused-at-item": "Paused at {{item}}",
-    "paused-progress-preserved-hint": "Progress is saved — click Resume to continue"
+    "paused-progress-preserved-hint": "Progress is saved — click Resume to continue",
+    "finding-similar-repositories-hint": "Analyzing repository features and searching for similar projects…",
+    "similar-search-failed-title": "Failed to find similar repositories"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Unstar Confirmation",

@@ -101,7 +101,8 @@
     "retry-analysis": "重试分析",
     "ai-error-details": "查看 AI 分析错误详情",
     "open-personal-notes": "查看或编辑个人笔记",
-    "notes-badge": "笔记"
+    "notes-badge": "笔记",
+    "finding-similar-repositories": "正在查找同类仓库…"
   },
   "repositoryEditModal": {
     "edit-repository-info": "编辑仓库信息",
@@ -201,7 +202,9 @@
     "paused-v1-v2": "已暂停 ({{v1}}/{{v2}})",
     "analysis-paused": "已暂停",
     "paused-at-item": "已暂停于 {{item}}",
-    "paused-progress-preserved-hint": "当前进度已保留，点击「继续」恢复分析"
+    "paused-progress-preserved-hint": "当前进度已保留，点击「继续」恢复分析",
+    "finding-similar-repositories-hint": "正在分析仓库特征并检索相似项目，请稍候…",
+    "similar-search-failed-title": "查找同类仓库失败"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star确认",

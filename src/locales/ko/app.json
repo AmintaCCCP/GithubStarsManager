@@ -500,7 +500,10 @@
   "similarViewBanner": {
     "viewing-similar-repositories-of": "보기",
     "text": "유사한 창고",
-    "reset": "다시 놓기"
+    "reset": "다시 놓기",
+    "finding-similar-repositories": "{{repo}}의 유사 저장소를 찾는 중…",
+    "failed-similar-repositories": "{{repo}}의 유사 저장소 검색에 실패했습니다",
+    "cancel-search": "검색 취소"
   },
   "sortAlgorithmTooltip": {
     "trending-repositories": "인기있는 창고",

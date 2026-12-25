@@ -7,6 +7,8 @@ import type { Category, Repository, SearchFilters, SimilarViewState } from '../t
 
 const syncStarsMock = vi.fn().mockResolvedValue(undefined);
 const cancelActiveAiSearchMock = vi.fn();
+const findSimilarRepositoryMock = vi.fn().mockResolvedValue(undefined);
+const cancelActiveSimilarSearchMock = vi.fn();
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
@@ -18,6 +20,17 @@ vi.mock('../features/repositories/hooks/useSearchActions', () => ({
     syncStars: syncStarsMock,
   }),
   cancelActiveAiSearch: () => cancelActiveAiSearchMock(),
+}));
+
+vi.mock('../features/repositories/hooks/useSimilarRepositorySearch', () => ({
+  useSimilarRepositorySearch: () => ({
+    findSimilarRepository: findSimilarRepositoryMock,
+    cancelSimilarSearch: cancelActiveSimilarSearchMock,
+    vectorSearchAvailable: true,
+    isFindingSimilar: false,
+    findingSimilarRepoId: null,
+  }),
+  cancelActiveSimilarSearch: () => cancelActiveSimilarSearchMock(),
 }));
 
 vi.mock('./BatchStarImportDialog', () => ({
@@ -78,9 +91,22 @@ vi.mock('./RepositoryCard', () => ({
 }));
 
 vi.mock('./SimilarViewBanner', () => ({
-  SimilarViewBanner: ({ onReset }: { onReset: () => void }) => (
-    <button type="button" onClick={onReset}>
-      重置相似仓库
+  SimilarViewBanner: ({
+    status = 'ready',
+    onReset,
+    onCancel,
+  }: {
+    status?: string;
+    onReset: () => void;
+    onCancel?: () => void;
+  }) => (
+    <button
+      type="button"
+      data-testid="similar-view-banner"
+      data-status={status}
+      onClick={status === 'loading' ? (onCancel ?? onReset) : onReset}
+    >
+      {status === 'loading' ? '取消查找相似仓库' : '重置相似仓库'}
     </button>
   ),
 }));
@@ -458,7 +484,60 @@ describe('RepositoryList view mode controls', () => {
 
     expect(screen.getByText('未找到相似的仓库。')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '重置相似仓库' }));
+    expect(cancelActiveSimilarSearchMock).toHaveBeenCalledTimes(1);
     expect(storeState.resetSimilarView).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows immediate loading skeleton instead of empty state while similar repositories are loading and supports cancel', () => {
+    cancelActiveSimilarSearchMock.mockClear();
+    storeState.similarView = {
+      active: true,
+      status: 'loading',
+      requestId: 'similar-1-1',
+      anchorRepo: repository,
+      anchorRepoFullName: repository.full_name,
+      anchorRepoName: repository.name,
+      similarResults: [],
+      error: null,
+      originalSearchResults: [repository],
+      originalSearchFilters: searchFilters,
+    };
+
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    expect(screen.getByTestId('similar-view-banner')).toHaveAttribute('data-status', 'loading');
+    expect(screen.getByTestId('similar-view-loading-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('未找到相似的仓库。')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '取消查找相似仓库' }));
+    expect(cancelActiveSimilarSearchMock).toHaveBeenCalledTimes(1);
+    expect(storeState.resetSimilarView).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders inline error state with retry action when similar repository search fails', () => {
+    findSimilarRepositoryMock.mockClear();
+    storeState.similarView = {
+      active: true,
+      status: 'error',
+      requestId: 'similar-1-2',
+      anchorRepo: repository,
+      anchorRepoFullName: repository.full_name,
+      anchorRepoName: repository.name,
+      similarResults: [],
+      error: 'Embedding service unavailable',
+      originalSearchResults: [repository],
+      originalSearchFilters: searchFilters,
+    };
+
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    expect(screen.getByTestId('similar-view-banner')).toHaveAttribute('data-status', 'error');
+    const errorPanel = screen.getByTestId('similar-view-error-state');
+    expect(errorPanel).toHaveTextContent('查找同类仓库失败');
+    expect(errorPanel).toHaveTextContent('Embedding service unavailable');
+
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(findSimilarRepositoryMock).toHaveBeenCalledWith(repository);
   });
 
   it('keeps the established grid as default and renders cards in list mode when repositoryViewMode changes', () => {

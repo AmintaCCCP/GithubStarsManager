@@ -101,7 +101,8 @@
     "retry-analysis": "Réessayer l'analyse",
     "ai-error-details": "Voir les détails de l'erreur IA",
     "open-personal-notes": "Afficher ou modifier les notes personnelles",
-    "notes-badge": "Notes"
+    "notes-badge": "Notes",
+    "finding-similar-repositories": "Recherche de dépôts similaires…"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Modifier les informations de l'entrepôt",
@@ -201,7 +202,9 @@
     "paused-v1-v2": "En pause ({{v1}}/{{v2}})",
     "analysis-paused": "En pause",
     "paused-at-item": "En pause sur {{item}}",
-    "paused-progress-preserved-hint": "Progression enregistrée — cliquez sur Reprendre pour continuer"
+    "paused-progress-preserved-hint": "Progression enregistrée — cliquez sur Reprendre pour continuer",
+    "finding-similar-repositories-hint": "Analyse des caractéristiques du dépôt et recherche de projets similaires…",
+    "similar-search-failed-title": "Échec de la recherche de dépôts similaires"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Annuler la confirmation d'étoile",

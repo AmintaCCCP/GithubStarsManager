@@ -500,7 +500,10 @@
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Affichage",
     "text": "entrepôts similaires",
-    "reset": "réinitialiser"
+    "reset": "réinitialiser",
+    "finding-similar-repositories": "Recherche de dépôts similaires à {{repo}}…",
+    "failed-similar-repositories": "Échec de la recherche de dépôts similaires à {{repo}}",
+    "cancel-search": "Annuler la recherche"
   },
   "sortAlgorithmTooltip": {
     "trending-repositories": "Entrepôt populaire",

@@ -29,14 +29,20 @@ import {
   useSearchActions,
   cancelActiveAiSearch,
 } from '../features/repositories/hooks/useSearchActions';
+import {
+  useSimilarRepositorySearch,
+  cancelActiveSimilarSearch,
+} from '../features/repositories/hooks/useSimilarRepositorySearch';
 import { useDialog } from '../hooks/useDialog';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
 import { useViewportMetrics } from '../hooks/useViewportMetrics';
 import { Button } from './ui/button';
+import { InlineErrorState } from './ui/inline-error-state';
 import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 import { LiveStatusRegion, useProgressMilestoneAnnouncement } from './ui/live-status-region';
+import { SimilarRepositoriesSkeleton } from './ui/skeleton';
 
 const loadDeferredLocaleForActiveLanguage = () => {
   const activeLanguage =
@@ -186,7 +192,18 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   );
   const fallbackAIConfigStatus = useAIConfigStatus();
   const { syncStars } = useSearchActions();
+  const { findSimilarRepository } = useSimilarRepositorySearch();
   const [batchStarOpen, setBatchStarOpen] = useState(false);
+
+  const similarViewStatus = similarView?.active ? (similarView.status ?? 'ready') : null;
+  const handleResetSimilarView = useCallback(() => {
+    cancelActiveSimilarSearch();
+    resetSimilarView();
+  }, [resetSimilarView]);
+  const handleRetrySimilarView = useCallback(() => {
+    if (!similarView?.anchorRepo) return;
+    void findSimilarRepository(similarView.anchorRepo);
+  }, [findSimilarRepository, similarView?.anchorRepo]);
 
   // 空状态的"清除搜索和筛选"出口：与 SearchBar 共享同一套筛选判定与重置逻辑，
   // 清除查询词、所有健康标志及筛选条件，并通知 SearchBar 同步清空本地输入框。
@@ -1121,7 +1138,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       </>
     ) : null;
 
-  if (filteredRepositories.length === 0) {
+  if (
+    similarViewStatus === 'loading' ||
+    similarViewStatus === 'error' ||
+    filteredRepositories.length === 0
+  ) {
     const selectedCategoryObj = allCategories.find((cat) => cat.id === selectedCategory);
     const categoryName = selectedCategoryObj?.name || selectedCategory;
     const isZeroRepoUnfilteredEmptyState =
@@ -1140,12 +1161,30 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
           <div className="mb-3">
             <SimilarViewBanner
               anchorRepoName={similarView.anchorRepoName}
-              onReset={resetSimilarView}
+              status={similarViewStatus ?? 'ready'}
+              onReset={handleResetSimilarView}
+              onCancel={handleResetSimilarView}
               language={language}
             />
           </div>
         )}
-        {isZeroRepoUnfilteredEmptyState ? (
+        {similarViewStatus === 'loading' ? (
+          <SimilarRepositoriesSkeleton
+            label={t('repositoryList.finding-similar-repositories-hint')}
+            viewMode={repositoryViewMode}
+          />
+        ) : similarViewStatus === 'error' ? (
+          <InlineErrorState
+            variant="panel"
+            data-testid="similar-view-error-state"
+            title={t('repositoryList.similar-search-failed-title')}
+            message={
+              similarView?.error ||
+              t('useRepositoryCardActions.failed-to-find-similar-repositories-please-check')
+            }
+            onRetry={similarView?.anchorRepo ? handleRetrySimilarView : undefined}
+          />
+        ) : isZeroRepoUnfilteredEmptyState ? (
           <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl border border-subtle bg-paper px-6 py-12 text-center text-balance shadow-elev-1 sm:px-8 sm:py-14">
             <div className="mb-4 text-tertiary" aria-hidden="true">
               {isSyncingStars ? (
@@ -1332,7 +1371,9 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         <div className="mb-3">
           <SimilarViewBanner
             anchorRepoName={similarView.anchorRepoName}
-            onReset={resetSimilarView}
+            status={similarViewStatus ?? 'ready'}
+            onReset={handleResetSimilarView}
+            onCancel={handleResetSimilarView}
             language={language}
           />
         </div>

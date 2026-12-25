@@ -101,7 +101,8 @@
     "retry-analysis": "إعادة التحليل",
     "ai-error-details": "عرض تفاصيل خطأ تحليل الذكاء الاصطناعي",
     "open-personal-notes": "عرض أو تعديل الملاحظات الشخصية",
-    "notes-badge": "ملاحظات"
+    "notes-badge": "ملاحظات",
+    "finding-similar-repositories": "جارٍ البحث عن مستودعات مشابهة…"
   },
   "repositoryEditModal": {
     "edit-repository-info": "تعديل معلومات المستودع",
@@ -201,7 +202,9 @@
     "paused-v1-v2": "متوقف مؤقتًا ({{v1}}/{{v2}})",
     "analysis-paused": "متوقف مؤقتًا",
     "paused-at-item": "متوقف مؤقتًا عند {{item}}",
-    "paused-progress-preserved-hint": "تم حفظ التقدّم — انقر على استئناف لمواصلة التحليل"
+    "paused-progress-preserved-hint": "تم حفظ التقدّم — انقر على استئناف لمواصلة التحليل",
+    "finding-similar-repositories-hint": "جارٍ تحليل خصائص المستودع والبحث عن مشاريع مشابهة…",
+    "similar-search-failed-title": "فشل البحث عن مستودعات مشابهة"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "تأكيد إزالة النجمة",

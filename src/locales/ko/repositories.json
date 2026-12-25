@@ -101,7 +101,8 @@
     "retry-analysis": "분석 다시 시도",
     "ai-error-details": "AI 분석 오류 세부 정보 보기",
     "open-personal-notes": "개인 메모 보기 또는 편집",
-    "notes-badge": "메모"
+    "notes-badge": "메모",
+    "finding-similar-repositories": "유사 저장소 찾는 중…"
   },
   "repositoryEditModal": {
     "edit-repository-info": "창고 정보 편집",
@@ -201,7 +202,9 @@
     "paused-v1-v2": "일시 중지 ({{v1}}/{{v2}})",
     "analysis-paused": "일시 중지됨",
     "paused-at-item": "{{item}}에서 일시 중지됨",
-    "paused-progress-preserved-hint": "현재 진행 상황이 저장되었습니다. 계속하려면 재개를 클릭하세요"
+    "paused-progress-preserved-hint": "현재 진행 상황이 저장되었습니다. 계속하려면 재개를 클릭하세요",
+    "finding-similar-repositories-hint": "저장소 특징을 분석하고 유사한 프로젝트를 검색하고 있습니다…",
+    "similar-search-failed-title": "유사 저장소 검색 실패"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "별표 확인 취소",
