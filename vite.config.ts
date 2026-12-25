@@ -119,7 +119,7 @@ export default defineConfig({
         'Safari >= 12',
         'Edge >= 79',
       ],
-      modernPolyfills: true,
+      modernPolyfills: false,
     }),
   ],
   optimizeDeps: {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import crypto from 'node:crypto';
-import { encrypt, decrypt } from '../../src/services/crypto.js';
+import { encrypt, decrypt, maskSecret } from '../../src/services/crypto.js';
 
 // Generate a test key (32-byte hex = 64 hex chars)
 const testKey = crypto.randomBytes(32).toString('hex');
@@ -62,5 +62,26 @@ describe('Crypto Service', () => {
     const encrypted = encrypt(plaintext, testKey);
     const decrypted = decrypt(encrypted, testKey);
     expect(decrypted).toBe(plaintext);
+  });
+});
+
+describe('maskSecret', () => {
+  it('returns empty string for null, undefined, empty, or non-string values', () => {
+    expect(maskSecret(null)).toBe('');
+    expect(maskSecret(undefined)).toBe('');
+    expect(maskSecret('')).toBe('');
+    expect(maskSecret(12345 as unknown as string)).toBe('');
+  });
+
+  it('returns **** for short secrets of length <= 4', () => {
+    expect(maskSecret('a')).toBe('****');
+    expect(maskSecret('ab')).toBe('****');
+    expect(maskSecret('abc')).toBe('****');
+    expect(maskSecret('abcd')).toBe('****');
+  });
+
+  it('returns *** + last 4 chars for secrets longer than 4 characters', () => {
+    expect(maskSecret('abcde')).toBe('***bcde');
+    expect(maskSecret('test-value-9876')).toBe('***9876');
   });
 });

@@ -16,9 +16,13 @@ const BetterSqlite3 = await loadSqlite();
 const describeIfDb = BetterSqlite3 ? describe : describe.skip;
 
 const EXPECTED_REPO_INDEXES = [
-  'idx_repositories_stargazers_count',
+  'idx_repositories_stars_full_name_nocase',
+  'idx_repositories_category_stars_full_name_nocase',
+  'idx_repositories_language_stars_full_name_nocase',
   'idx_repositories_full_name_nocase',
 ] as const;
+
+const DROPPED_LEGACY_REPO_INDEXES = ['idx_repositories_stargazers_count'] as const;
 
 const EXPECTED_RELEASE_INDEXES = [
   'idx_releases_published_at',
@@ -128,9 +132,11 @@ function createLegacyV3Schema(db: DatabaseType.Database): void {
 }
 
 function seedSampleData(db: DatabaseType.Database, repoCount = 200, releasesPerRepo = 4): void {
+  const categories = ['frontend', 'backend', 'ai', 'devops', 'database', 'mobile', 'cli', 'infra'];
+  const languages = ['TypeScript', 'Rust', 'Go', 'Python', 'Java', 'C++', 'Swift', 'Zig'];
   const insertRepo = db.prepare(`
-    INSERT INTO repositories (id, name, full_name, html_url, stargazers_count, owner_login)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO repositories (id, name, full_name, html_url, stargazers_count, owner_login, custom_category, language)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertRelease = db.prepare(`
     INSERT INTO releases (id, tag_name, name, published_at, repo_id, repo_full_name, repo_name, is_read)
@@ -143,7 +149,16 @@ function seedSampleData(db: DatabaseType.Database, repoCount = 200, releasesPerR
       const owner = `owner${i % 25}`;
       const name = `repo-${i}`;
       const fullName = `${owner}/${name}`;
-      insertRepo.run(i, name, fullName, `https://github.com/${fullName}`, (i * 37) % 10000, owner);
+      insertRepo.run(
+        i,
+        name,
+        fullName,
+        `https://github.com/${fullName}`,
+        (i * 37) % 10000,
+        owner,
+        categories[i % categories.length],
+        languages[i % languages.length],
+      );
 
       for (let j = 0; j < releasesPerRepo; j++) {
         const day = String((j % 28) + 1).padStart(2, '0');
@@ -199,7 +214,7 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
       version: number;
     };
-    expect(versionRow.version).toBe(5);
+    expect(versionRow.version).toBe(6);
 
     const repoIndexes = getIndexList(db, 'repositories');
     const releaseIndexes = getIndexList(db, 'releases');
@@ -208,6 +223,10 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
       const found = repoIndexes.find((idx) => idx.name === indexName);
       expect(found, `Expected index ${indexName} on repositories`).toBeDefined();
       expect(found?.unique).toBe(0);
+    }
+
+    for (const legacyIndex of DROPPED_LEGACY_REPO_INDEXES) {
+      expect(repoIndexes.map((idx) => idx.name)).not.toContain(legacyIndex);
     }
 
     for (const indexName of EXPECTED_RELEASE_INDEXES) {
@@ -251,7 +270,7 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
       version: number;
     };
-    expect(versionRow.version).toBe(5);
+    expect(versionRow.version).toBe(6);
 
     const repoAfter = getIndexList(db, 'repositories');
     const releaseAfter = getIndexList(db, 'releases');
@@ -297,7 +316,7 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
       version: number;
     };
-    expect(versionRow.version).toBe(5);
+    expect(versionRow.version).toBe(6);
 
     const allIndexNames = [
       ...getIndexList(db, 'repositories').map((i) => i.name),
@@ -306,6 +325,55 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     for (const name of ALL_EXPECTED_INDEXES) {
       expect(allIndexNames).toContain(name);
     }
+    for (const legacyIndex of DROPPED_LEGACY_REPO_INDEXES) {
+      expect(allIndexNames).not.toContain(legacyIndex);
+    }
+  });
+
+  it('upgrades a v5 database by dropping legacy stargazers_count index and trg_sync_rev_* triggers', async () => {
+    const { runMigrations } = await import('../../src/db/migrations.js');
+
+    const db = openMemoryDb();
+    createLegacyV3Schema(db);
+    seedSampleData(db, 20, 2);
+    db.exec(`
+      CREATE TABLE sync_revisions (slice TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0);
+      INSERT INTO sync_revisions (slice, revision) VALUES ('repos', 7);
+      CREATE INDEX idx_repositories_stargazers_count ON repositories(stargazers_count DESC);
+      CREATE TRIGGER trg_sync_rev_repositories_insert AFTER INSERT ON repositories BEGIN
+        UPDATE sync_revisions SET revision = revision + 1 WHERE slice = 'repos';
+      END;
+      INSERT INTO schema_version (version) VALUES (4), (5);
+    `);
+
+    runMigrations(db);
+
+    const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
+      version: number;
+    };
+    expect(versionRow.version).toBe(6);
+
+    const repoIndexNames = getIndexList(db, 'repositories').map((i) => i.name);
+    expect(repoIndexNames).not.toContain('idx_repositories_stargazers_count');
+    for (const name of EXPECTED_REPO_INDEXES) {
+      expect(repoIndexNames).toContain(name);
+    }
+
+    const remainingTriggers = db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_sync_rev_%'",
+      )
+      .all();
+    expect(remainingTriggers).toHaveLength(0);
+
+    // Existing revision counter is preserved across migration and raw INSERT fires 0 triggers
+    db.prepare(
+      "INSERT INTO repositories (id, name, full_name, html_url, stargazers_count, owner_login) VALUES (9999, 'post', 'o/post', 'https://github.com/o/post', 1, 'o')",
+    ).run();
+    const reposRev = db
+      .prepare("SELECT revision FROM sync_revisions WHERE slice = 'repos'")
+      .get() as { revision: number };
+    expect(reposRev.revision).toBe(7);
   });
 
   it('uses index-backed query plans on all hot repository, release, and MCP queries', async () => {
@@ -318,14 +386,40 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     runMigrations(db);
     db.exec('ANALYZE');
 
-    // 1. GET /api/repositories (sorted by stargazers_count DESC)
+    // 1. GET /api/repositories & MCP default sort (stargazers_count DESC, full_name COLLATE NOCASE ASC)
     const reposPagePlan = getQueryPlanDetails(
       db,
-      'SELECT * FROM repositories ORDER BY stargazers_count DESC LIMIT ? OFFSET ?',
+      'SELECT * FROM repositories ORDER BY stargazers_count DESC, full_name COLLATE NOCASE ASC LIMIT ? OFFSET ?',
       [100, 0],
     );
-    expect(reposPagePlan.join('\n')).toContain('USING INDEX idx_repositories_stargazers_count');
-    expect(reposPagePlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
+    expect(reposPagePlan.join('\n')).toContain(
+      'USING INDEX idx_repositories_stars_full_name_nocase',
+    );
+    expect(reposPagePlan.join('\n')).not.toContain('USE TEMP B-TREE');
+
+    // 1b. MCP single-category filter with default sort
+    const reposByCategoryPlan = getQueryPlanDetails(
+      db,
+      'SELECT * FROM repositories WHERE custom_category = ? ORDER BY stargazers_count DESC, full_name COLLATE NOCASE ASC LIMIT ? OFFSET ?',
+      ['ai', 20, 0],
+    );
+    expect(reposByCategoryPlan.join('\n')).toContain(
+      'SEARCH repositories USING INDEX idx_repositories_category_stars_full_name_nocase',
+    );
+    expect(reposByCategoryPlan.join('\n')).not.toContain('SCAN repositories');
+    expect(reposByCategoryPlan.join('\n')).not.toContain('USE TEMP B-TREE');
+
+    // 1c. MCP single-language filter with default sort
+    const reposByLanguagePlan = getQueryPlanDetails(
+      db,
+      'SELECT * FROM repositories WHERE language IN (?) ORDER BY stargazers_count DESC, full_name COLLATE NOCASE ASC LIMIT ? OFFSET ?',
+      ['TypeScript', 20, 0],
+    );
+    expect(reposByLanguagePlan.join('\n')).toContain(
+      'SEARCH repositories USING INDEX idx_repositories_language_stars_full_name_nocase',
+    );
+    expect(reposByLanguagePlan.join('\n')).not.toContain('SCAN repositories');
+    expect(reposByLanguagePlan.join('\n')).not.toContain('USE TEMP B-TREE');
 
     // 2. MCP loadAllRepositories
     const mcpLoadAllPlan = getQueryPlanDetails(
@@ -333,8 +427,10 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
       'SELECT * FROM repositories ORDER BY stargazers_count DESC LIMIT ?',
       [50000],
     );
-    expect(mcpLoadAllPlan.join('\n')).toContain('USING INDEX idx_repositories_stargazers_count');
-    expect(mcpLoadAllPlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
+    expect(mcpLoadAllPlan.join('\n')).toContain(
+      'USING INDEX idx_repositories_stars_full_name_nocase',
+    );
+    expect(mcpLoadAllPlan.join('\n')).not.toContain('USE TEMP B-TREE');
 
     // 3. MCP getRepository (COLLATE NOCASE lookup)
     const mcpGetRepoPlan = getQueryPlanDetails(
