@@ -42,6 +42,7 @@ import type { ProfileEntry } from '../services/profileStorage';
 import { isElectron } from '../services/electronProxy';
 import { detectDevicePlatformSync } from '../utils/deviceTarget';
 import {
+  getSettingsDirtySnapshot,
   requestLeaveSettingsIfDirty,
   useSettingsDirtyState,
 } from './settings/SettingsDirtyContext';
@@ -243,7 +244,14 @@ export const Header: React.FC = () => {
   };
 
   const requestLogout = async () => {
-    if (currentView === 'settings' && settingsDirty.isDirty) {
+    const confirmed = await confirm(
+      t('header.logout-confirmation'),
+      t('header.logout-only-clears-credentials-repositories-ai-a'),
+      { type: 'warning' },
+    );
+    if (!confirmed) return;
+
+    if (currentView === 'settings' && getSettingsDirtySnapshot().isDirty) {
       const allowed = await requestLeaveSettingsIfDirty({
         dialog: { confirm },
         t,
@@ -251,14 +259,8 @@ export const Header: React.FC = () => {
       });
       if (!allowed) return;
     }
-    const confirmed = await confirm(
-      t('header.logout-confirmation'),
-      t('header.logout-only-clears-credentials-repositories-ai-a'),
-      { type: 'warning' },
-    );
-    if (confirmed) {
-      logout();
-    }
+
+    logout();
   };
 
   return (
