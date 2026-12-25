@@ -482,4 +482,101 @@ describe('RepositoryEditModal', () => {
     });
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
+
+  it('keeps footer Save as the sole primary button and downgrades inline Add Tag button to secondary', () => {
+    render(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={vi.fn()} repository={repository} />
+      </DialogProvider>,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const primaryButtons = dialog.querySelectorAll('button[data-ui-variant="primary"]');
+    expect(primaryButtons).toHaveLength(1);
+    expect(primaryButtons[0]).toBe(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByRole('button', { name: '添加标签' })).toHaveAttribute(
+      'data-ui-variant',
+      'secondary',
+    );
+  });
+
+  it('guards unsubmitted newTag draft on close while keeping Save disabled, and ignores whitespace', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+
+    // Whitespace-only tag draft does not trigger close guard
+    fireEvent.change(screen.getByLabelText('添加自定义标签'), { target: { value: '   ' } });
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    // Reopen cleanly to test non-empty unsubmitted tag draft
+    rerender(
+      <DialogProvider>
+        <RepositoryEditModal isOpen={false} onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+    rerender(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+
+    // Unsubmitted tag draft keeps Save disabled but prompts on close
+    fireEvent.change(screen.getByLabelText('添加自定义标签'), { target: { value: 'draft-tag' } });
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: '放弃更改' }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('clears stale newTag draft after saving so reopening does not falsely prompt', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText('自定义描述'), {
+      target: { value: 'Updated summary' },
+    });
+    fireEvent.change(screen.getByLabelText('添加自定义标签'), {
+      target: { value: 'leftover-draft' },
+    });
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    rerender(
+      <DialogProvider>
+        <RepositoryEditModal isOpen={false} onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+    rerender(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+
+    expect(screen.getByLabelText('添加自定义标签')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
 });

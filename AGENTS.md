@@ -2,6 +2,9 @@
 
 Repository guidelines and local CI quality gates for contributors and coding agents working on **GitHub Stars Manager**.
 
+- **Runtime requirement:** **Node.js 26 LTS** (`>=26 <27`, enforced in `package.json` and `server/package.json`).
+- **Architecture & CI docs:** [System Architecture](docs/architecture.md) · [CI/CD & Testing Guide](docs/ci-and-testing.md)
+
 ## Pre-Commit Hook Behavior
 
 This repository uses **Husky** (`.husky/pre-commit`) and **lint-staged** (configured in root `package.json`).
@@ -67,16 +70,18 @@ npx vitest run --shard=3/3
 npm run build
 ```
 
-### Dependency Audit (`audit` job)
+### Dependency Audit (`quality` job)
 
 ```bash
-npm audit --omit=dev --audit-level=high
+npm run audit:deps
 (cd server && npm audit --audit-level=high)
 (cd cloudflare-worker && npm audit --audit-level=high)
 (cd scripts/ui-preview && npm audit --audit-level=high)
 ```
 
-### Backend Server Checks (`server` job)
+### Subproject Checks (conditional `subprojects` job)
+
+**Backend Server (`server/`):**
 
 ```bash
 cd server
@@ -86,7 +91,7 @@ npm test
 npm run build
 ```
 
-### Cloudflare Worker Checks (`worker` job)
+**Cloudflare Worker (`cloudflare-worker/`):**
 
 ```bash
 cd cloudflare-worker

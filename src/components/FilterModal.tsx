@@ -633,7 +633,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, filte
                 />
                 <Button
                   type="button"
-                  variant="primary"
+                  variant="secondary"
                   size="lg"
                   onClick={addKeyword}
                   disabled={!newKeyword.trim()}
@@ -678,7 +678,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, filte
                 />
                 <Button
                   type="button"
-                  variant="primary"
+                  variant="secondary"
                   size="lg"
                   onClick={addExcludeKeyword}
                   disabled={!newExcludeKeyword.trim()}

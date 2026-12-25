@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "{{count}}개 저장소의 별표를 해제할까요?",
     "confirm-unstar-title_other": "{{count}}개 저장소의 별표를 해제할까요?",
     "confirm-unstar-action": "별표 해제 확인",
-    "cancel": "취소"
+    "cancel": "취소",
+    "pruned-selection-notice_one": "현재 보기에 없는 선택된 저장소 {{count}}개를 자동으로 해제했습니다",
+    "pruned-selection-notice_other": "현재 보기에 없는 선택된 저장소 {{count}}개를 자동으로 해제했습니다",
+    "dismiss-notice": "알림 닫기"
   },
   "deepLink": {
     "sign-in-required": "이 링크를 처리하려면 먼저 GitHub에 로그인하세요.",

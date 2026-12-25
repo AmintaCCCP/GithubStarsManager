@@ -10,6 +10,7 @@ import {
   clearSocksProxyAgents,
 } from '../services/proxyService.js';
 import { logger } from '../services/logger.js';
+import { bumpSyncRevisions, runInTransaction } from '../services/syncRevisions.js';
 
 function getProxyConfig(): ProxyConfig | null {
   try {
@@ -715,10 +716,14 @@ router.put('/api/settings/proxy', (req, res) => {
       }
     }
 
-    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
-      'proxy_config',
-      JSON.stringify(configToStore),
-    );
+    runInTransaction(db, () => {
+      const result = db
+        .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+        .run('proxy_config', JSON.stringify(configToStore));
+      if (result && result.changes > 0) {
+        bumpSyncRevisions(db, 'settings');
+      }
+    });
 
     clearSocksProxyAgents();
 
@@ -1035,10 +1040,14 @@ router.put('/api/settings/rpc-download', (req, res) => {
       }
     }
 
-    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
-      'rpc_download_config',
-      JSON.stringify(configToStore),
-    );
+    runInTransaction(db, () => {
+      const result = db
+        .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+        .run('rpc_download_config', JSON.stringify(configToStore));
+      if (result && result.changes > 0) {
+        bumpSyncRevisions(db, 'settings');
+      }
+    });
 
     res.json({ success: true });
   } catch (err) {

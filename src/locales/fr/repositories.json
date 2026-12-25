@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "Retirer l'étoile de {{count}} dépôt ?",
     "confirm-unstar-title_other": "Retirer l'étoile de {{count}} dépôts ?",
     "confirm-unstar-action": "Confirmer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "pruned-selection-notice_one": "{{count}} dépôt sélectionné hors de la vue actuelle a été retiré",
+    "pruned-selection-notice_other": "{{count}} dépôts sélectionnés hors de la vue actuelle ont été retirés",
+    "dismiss-notice": "Fermer la notification"
   },
   "deepLink": {
     "sign-in-required": "Veuillez d'abord vous connecter à GitHub pour traiter ce lien.",

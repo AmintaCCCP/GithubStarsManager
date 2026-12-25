@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "確定取消 {{count}} 個儲存庫的 Star 嗎？",
     "confirm-unstar-title_other": "確定取消 {{count}} 個儲存庫的 Star 嗎？",
     "confirm-unstar-action": "確認取消 Star",
-    "cancel": "取消操作"
+    "cancel": "取消操作",
+    "pruned-selection-notice_one": "已自動移除 {{count}} 個目前檢視外的已選儲存庫",
+    "pruned-selection-notice_other": "已自動移除 {{count}} 個目前檢視外的已選儲存庫",
+    "dismiss-notice": "關閉提示"
   },
   "deepLink": {
     "sign-in-required": "請先登入 GitHub 後再處理此連結。",
