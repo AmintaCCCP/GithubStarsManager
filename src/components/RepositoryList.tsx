@@ -201,6 +201,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const [showRestoreModal, setShowRestoreModal] = useState(false);
   const [isExitingSelection, setIsExitingSelection] = useState(false);
   const [prunedSelectionCount, setPrunedSelectionCount] = useState(0);
+  const [bulkExecutionSnapshot, setBulkExecutionSnapshot] = useState<Repository[] | null>(null);
   const selectionExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prunedNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isBulkActionRunningRef = useRef(false);
@@ -319,11 +320,13 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     () => filteredRepositories.filter((repo) => selectedRepoIds.has(repo.id)),
     [filteredRepositories, selectedRepoIds],
   );
+  const isBulkActionRunning = bulkExecutionSnapshot !== null;
+  const activeBulkRepositories = bulkExecutionSnapshot ?? selectedRepositories;
   const allSelectedArchived = useMemo(
     () =>
-      selectedRepositories.length > 0 &&
-      selectedRepositories.every((repo) => isArchivedRepository(repo) === true),
-    [selectedRepositories],
+      activeBulkRepositories.length > 0 &&
+      activeBulkRepositories.every((repo) => isArchivedRepository(repo) === true),
+    [activeBulkRepositories],
   );
 
   const dismissPrunedNotice = useCallback(() => {
@@ -336,7 +339,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   // 视图变化时自动裁剪不在当前可见列表中的选中项；若有效选中归零则同步关闭工具栏和弹窗
   useEffect(() => {
-    if (isBulkActionRunningRef.current || bulkActions.isUnstarring) {
+    if (isBulkActionRunningRef.current || isBulkActionRunning || bulkActions.isUnstarring) {
       return;
     }
 
@@ -406,6 +409,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     showCategorizeModal,
     showRestoreModal,
     isExitingSelection,
+    isBulkActionRunning,
     bulkActions.isUnstarring,
     dismissPrunedNotice,
   ]);
@@ -774,6 +778,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   }, []);
 
   const handleBulkAction = async (action: string, targetRepositories: Repository[]) => {
+    if (isBulkActionRunningRef.current) return;
     if (action === 'categorize') {
       if (selectedRepositories.length > 0) {
         setShowCategorizeModal(true);
@@ -791,6 +796,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     if (batchSnapshot.length === 0) return;
 
     isBulkActionRunningRef.current = true;
+    setBulkExecutionSnapshot(batchSnapshot);
     try {
       let completed = false;
       switch (action) {
@@ -829,32 +835,39 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       toast(t('repositoryList.bulk-action-failed'), 'error');
     } finally {
       isBulkActionRunningRef.current = false;
+      setBulkExecutionSnapshot(null);
     }
   };
 
   const handleBulkCategorize = async (categoryName: string) => {
+    if (isBulkActionRunningRef.current) return;
     const targetRepositories = [...selectedRepositories];
     if (targetRepositories.length === 0) return;
     isBulkActionRunningRef.current = true;
+    setBulkExecutionSnapshot(targetRepositories);
     try {
       if (await bulkActions.categorize(targetRepositories, categoryName)) {
         handleDeselectAll();
       }
     } finally {
       isBulkActionRunningRef.current = false;
+      setBulkExecutionSnapshot(null);
     }
   };
 
   const handleBulkRestore = async (config: RestoreConfig) => {
+    if (isBulkActionRunningRef.current) return;
     const targetRepositories = [...selectedRepositories];
     if (targetRepositories.length === 0) return;
     isBulkActionRunningRef.current = true;
+    setBulkExecutionSnapshot(targetRepositories);
     try {
       if (await bulkActions.restore(targetRepositories, config)) {
         handleDeselectAll();
       }
     } finally {
       isBulkActionRunningRef.current = false;
+      setBulkExecutionSnapshot(null);
     }
   };
 
@@ -922,6 +935,87 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       </React.Suspense>
     </ErrorBoundary>
   ) : null;
+
+  const bulkActionOverlays =
+    activeBulkRepositories.length > 0 ? (
+      <>
+        {/* Bulk Action Toolbar */}
+        {showBulkToolbar && (
+          <ErrorBoundary>
+            <React.Suspense
+              fallback={
+                <LazyOverlayFallback
+                  variant="toolbar"
+                  title={t('common:overlayLoading.loading-bulk-actions')}
+                  onClose={() => {
+                    dismissPrunedNotice();
+                    setShowBulkToolbar(false);
+                    setSelectedRepoIds(new Set());
+                  }}
+                />
+              }
+            >
+              <LazyBulkActionToolbar
+                selectedCount={activeBulkRepositories.length}
+                repositories={activeBulkRepositories}
+                allSelectedArchived={allSelectedArchived}
+                prunedSelectionCount={prunedSelectionCount}
+                onDismissPrunedNotice={dismissPrunedNotice}
+                unstarProgress={bulkActions.isUnstarring ? bulkActions.unstarProgress : null}
+                onStopUnstar={bulkActions.requestStopUnstar}
+                onSelectAll={handleSelectAll}
+                onDeselectAll={handleDeselectAll}
+                onBulkAction={handleBulkAction}
+                onClose={handleDeselectAll}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
+        )}
+
+        {/* Bulk Categorize Modal */}
+        {showCategorizeModal && (
+          <ErrorBoundary>
+            <React.Suspense
+              fallback={
+                <LazyOverlayFallback
+                  variant="dialog"
+                  title={t('common:overlayLoading.loading-bulk-categorize')}
+                  onClose={() => setShowCategorizeModal(false)}
+                />
+              }
+            >
+              <LazyBulkCategorizeModal
+                isOpen={showCategorizeModal}
+                onClose={() => setShowCategorizeModal(false)}
+                repositories={activeBulkRepositories}
+                onCategorize={handleBulkCategorize}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
+        )}
+
+        {showRestoreModal && (
+          <ErrorBoundary>
+            <React.Suspense
+              fallback={
+                <LazyOverlayFallback
+                  variant="dialog"
+                  title={t('common:overlayLoading.loading-bulk-restore')}
+                  onClose={() => setShowRestoreModal(false)}
+                />
+              }
+            >
+              <LazyBulkRestoreModal
+                isOpen={showRestoreModal}
+                onClose={() => setShowRestoreModal(false)}
+                repositories={activeBulkRepositories}
+                onRestore={handleBulkRestore}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
+        )}
+      </>
+    ) : null;
 
   if (filteredRepositories.length === 0) {
     const selectedCategoryObj = allCategories.find((cat) => cat.id === selectedCategory);
@@ -1118,6 +1212,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         {batchStarDialog}
         {chatPortal}
         {globalHistorySheet}
+        {isBulkActionRunning ? bulkActionOverlays : null}
       </>
     );
   }
@@ -1238,82 +1333,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         </div>
       </div>
 
-      {/* Bulk Action Toolbar */}
-      {showBulkToolbar && selectedRepositories.length > 0 && (
-        <ErrorBoundary>
-          <React.Suspense
-            fallback={
-              <LazyOverlayFallback
-                variant="toolbar"
-                title={t('common:overlayLoading.loading-bulk-actions')}
-                onClose={() => {
-                  dismissPrunedNotice();
-                  setShowBulkToolbar(false);
-                  setSelectedRepoIds(new Set());
-                }}
-              />
-            }
-          >
-            <LazyBulkActionToolbar
-              selectedCount={selectedRepositories.length}
-              repositories={selectedRepositories}
-              allSelectedArchived={allSelectedArchived}
-              prunedSelectionCount={prunedSelectionCount}
-              onDismissPrunedNotice={dismissPrunedNotice}
-              unstarProgress={bulkActions.isUnstarring ? bulkActions.unstarProgress : null}
-              onStopUnstar={bulkActions.requestStopUnstar}
-              onSelectAll={handleSelectAll}
-              onDeselectAll={handleDeselectAll}
-              onBulkAction={handleBulkAction}
-              onClose={handleDeselectAll}
-            />
-          </React.Suspense>
-        </ErrorBoundary>
-      )}
-
-      {/* Bulk Categorize Modal */}
-      {showCategorizeModal && selectedRepositories.length > 0 && (
-        <ErrorBoundary>
-          <React.Suspense
-            fallback={
-              <LazyOverlayFallback
-                variant="dialog"
-                title={t('common:overlayLoading.loading-bulk-categorize')}
-                onClose={() => setShowCategorizeModal(false)}
-              />
-            }
-          >
-            <LazyBulkCategorizeModal
-              isOpen={showCategorizeModal}
-              onClose={() => setShowCategorizeModal(false)}
-              repositories={selectedRepositories}
-              onCategorize={handleBulkCategorize}
-            />
-          </React.Suspense>
-        </ErrorBoundary>
-      )}
-
-      {showRestoreModal && selectedRepositories.length > 0 && (
-        <ErrorBoundary>
-          <React.Suspense
-            fallback={
-              <LazyOverlayFallback
-                variant="dialog"
-                title={t('common:overlayLoading.loading-bulk-restore')}
-                onClose={() => setShowRestoreModal(false)}
-              />
-            }
-          >
-            <LazyBulkRestoreModal
-              isOpen={showRestoreModal}
-              onClose={() => setShowRestoreModal(false)}
-              repositories={selectedRepositories}
-              onRestore={handleBulkRestore}
-            />
-          </React.Suspense>
-        </ErrorBoundary>
-      )}
-
+      {bulkActionOverlays}
       {liveStatusRegions}
       {batchStarDialog}
       {chatPortal}

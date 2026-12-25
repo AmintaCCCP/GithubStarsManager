@@ -112,13 +112,44 @@ vi.mock('./BulkActionToolbar', () => ({
       <button type="button" onClick={() => void onBulkAction?.('restore', repositories ?? [])}>
         Open bulk restore
       </button>
+      <button type="button" onClick={() => void onBulkAction?.('categorize', repositories ?? [])}>
+        Open bulk categorize
+      </button>
+      <button type="button" onClick={() => void onBulkAction?.('subscribe', repositories ?? [])}>
+        Trigger bulk subscribe
+      </button>
       <button type="button" onClick={onClose}>
         Close bulk toolbar
       </button>
     </div>
   ),
 }));
-vi.mock('./BulkCategorizeModal', () => ({ BulkCategorizeModal: () => null }));
+vi.mock('./BulkCategorizeModal', () => ({
+  BulkCategorizeModal: ({
+    isOpen,
+    repositories,
+    onCategorize,
+    onClose,
+  }: {
+    isOpen: boolean;
+    repositories: Repository[];
+    onCategorize: (categoryName: string) => Promise<void>;
+    onClose: () => void;
+  }) =>
+    isOpen ? (
+      <div
+        data-testid="bulk-categorize-modal"
+        data-repo-ids={repositories.map((repo) => repo.id).join(',')}
+      >
+        <button type="button" onClick={() => void onCategorize('后端架构')}>
+          Confirm bulk categorize
+        </button>
+        <button type="button" onClick={onClose}>
+          Close bulk categorize
+        </button>
+      </div>
+    ) : null,
+}));
 vi.mock('./BulkRestoreModal', () => ({
   BulkRestoreModal: ({
     isOpen,
@@ -956,5 +987,60 @@ describe('RepositoryList view-bound bulk selection and restore scope consistency
       expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
       expect(screen.queryByTestId('bulk-restore-modal')).not.toBeInTheDocument();
     });
+  });
+
+  it('keeps the bulk categorize modal mounted with its execution snapshot while syncing out-of-view changes, blocks re-entrant actions, and prunes afterward', async () => {
+    vi.mocked(getAllCategories).mockReturnValue([frontendCategory, backendCategory]);
+    let resolveSync!: () => void;
+    const pendingSync = new Promise<void>((resolve) => {
+      resolveSync = resolve;
+    });
+    const autoSync = await import('../services/autoSync');
+    const syncSpy = vi.spyOn(autoSync, 'forceSyncToBackend').mockReturnValueOnce(pendingSync);
+
+    const repo1 = makeCategorizedRepo(401, 'vite', '前端开发', 'Custom vite');
+    const repo2 = makeCategorizedRepo(402, 'fastify', '后端架构', 'Custom fastify');
+
+    try {
+      const { rerender } = render(
+        <RepositoryList repositories={[repo1, repo2]} selectedCategory="frontend" />,
+      );
+
+      fireEvent.click(screen.getByTestId('repository-card-401'));
+      expect(await screen.findByTestId('bulk-action-toolbar')).toHaveAttribute(
+        'data-selected-count',
+        '1',
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open bulk categorize' }));
+      const categorizeModal = await screen.findByTestId('bulk-categorize-modal');
+      expect(categorizeModal).toHaveAttribute('data-repo-ids', '401');
+
+      // Confirm categorize: store removes repo 401 from Frontend before forceSyncToBackend resolves
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm bulk categorize' }));
+      await waitFor(() => {
+        expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+      });
+
+      const movedRepo1 = { ...repo1, custom_category: '后端架构' };
+      rerender(<RepositoryList repositories={[movedRepo1, repo2]} selectedCategory="frontend" />);
+
+      // Modal and toolbar remain mounted with the snapshot repo while sync is still running
+      expect(screen.getByTestId('bulk-categorize-modal')).toHaveAttribute('data-repo-ids', '401');
+      expect(screen.getByTestId('bulk-action-toolbar')).toHaveAttribute('data-selected-count', '1');
+
+      // Re-entrant bulk action is ignored while categorize is in flight
+      fireEvent.click(screen.getByRole('button', { name: 'Trigger bulk subscribe' }));
+      expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+
+      // Once sync finishes, lock clears and out-of-view selection is pruned
+      resolveSync();
+      await waitFor(() => {
+        expect(screen.queryByTestId('bulk-categorize-modal')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+      });
+    } finally {
+      syncSpy.mockRestore();
+    }
   });
 });
