@@ -141,6 +141,38 @@ export const ForkTimeline: React.FC = () => {
     [sortedOwnerForks, forkSyncMap, workflowsMap],
   );
 
+  const batchSyncDisabledReason = useMemo(() => {
+    if (forkIsRefreshing || batchSyncPartition.candidates.length > 0 || ownerForks.length === 0) {
+      return null;
+    }
+    const manualOrExcludedCount =
+      forkSyncCounts.diverged +
+      forkSyncCounts.update +
+      forkSyncCounts.detached +
+      forkSyncCounts.failed;
+    if (forkSyncCounts.unchecked > 0 && manualOrExcludedCount === 0) {
+      return t('services:forkBatchSync.disabled-unchecked', {
+        count: forkSyncCounts.unchecked,
+      });
+    }
+    if (manualOrExcludedCount > 0) {
+      return t('services:forkBatchSync.disabled-excluded', {
+        count: manualOrExcludedCount,
+      });
+    }
+    return t('services:forkBatchSync.disabled-up-to-date');
+  }, [
+    batchSyncPartition.candidates.length,
+    forkIsRefreshing,
+    forkSyncCounts.detached,
+    forkSyncCounts.diverged,
+    forkSyncCounts.failed,
+    forkSyncCounts.unchecked,
+    forkSyncCounts.update,
+    ownerForks.length,
+    t,
+  ]);
+
   // Filter forks
   const filteredForks = useMemo(() => {
     let filtered = sortedOwnerForks;
@@ -203,6 +235,10 @@ export const ForkTimeline: React.FC = () => {
           )
         : undefined,
     [syncModalFork, forkSyncMap, workflowsMap],
+  );
+  const syncModalDefaultBranch = syncModalFork?.default_branch || 'main';
+  const isNonDefaultSyncBranch = Boolean(
+    syncModal.branch && syncModal.branch !== syncModalDefaultBranch,
   );
 
   const forkContextSidebar = (
@@ -443,8 +479,12 @@ export const ForkTimeline: React.FC = () => {
                   onClick={openBatchSync}
                   disabled={forkIsRefreshing || batchSyncPartition.candidates.length === 0}
                   className="shrink-0 gap-1.5"
-                  title={t('forkBatchSync.toolbar-button')}
-                  aria-label={t('forkBatchSync.toolbar-button')}
+                  title={batchSyncDisabledReason ?? t('forkBatchSync.toolbar-button')}
+                  aria-label={
+                    batchSyncDisabledReason
+                      ? `${t('forkBatchSync.toolbar-button')}: ${batchSyncDisabledReason}`
+                      : t('forkBatchSync.toolbar-button')
+                  }
                 >
                   <Layers className="size-3.5" />
                   <span>{t('forkBatchSync.toolbar-button')}</span>
@@ -500,6 +540,9 @@ export const ForkTimeline: React.FC = () => {
                   <span className="text-label-sm text-accent-text">
                     ({t('forkTimeline.filtered')})
                   </span>
+                )}
+                {batchSyncDisabledReason && (
+                  <span className="text-label-sm text-secondary">{batchSyncDisabledReason}</span>
                 )}
               </div>
 
@@ -745,6 +788,18 @@ export const ForkTimeline: React.FC = () => {
               </Select>
             )}
           </div>
+
+          {isNonDefaultSyncBranch && (
+            <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-tint px-3 py-2 text-label-sm text-foreground">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+              <span>
+                {t('services:forkTimeline.non-default-branch-notice', {
+                  defaultBranch: syncModalDefaultBranch,
+                  branch: syncModal.branch,
+                })}
+              </span>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 border-t border-subtle pt-3">
             <Button

@@ -598,6 +598,7 @@ Repository information:
         isOpen={showForm}
         onClose={handleClose}
         hasUnsavedChanges={hasUnsavedChanges}
+        closeDisabled={testingForm}
         onCloseAutoFocus={handleCloseAutoFocus}
         title={
           editingId
@@ -608,7 +609,13 @@ Repository information:
         scrollable
         footer={({ requestClose }) => (
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="md" onClick={requestClose}>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={requestClose}
+              disabled={testingForm}
+            >
               <X className="size-4" />
               <span>{t('aIConfigPanel.cancel')}</span>
             </Button>
@@ -626,7 +633,13 @@ Repository information:
               )}
               <span>{t('aIConfigPanel.test-connection')}</span>
             </Button>
-            <Button type="button" variant="primary" size="md" onClick={handleSave}>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={handleSave}
+              disabled={testingForm}
+            >
               <Save className="size-4" />
               <span>{t('aIConfigPanel.save')}</span>
             </Button>

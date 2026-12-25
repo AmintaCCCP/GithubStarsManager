@@ -831,4 +831,43 @@ describe('PluginPageViewer init context (V1.4 modal actions)', () => {
       }),
     );
   });
+
+  it('uses semantic bg-paper surface token on plugin iframe in both modal and panel modes', async () => {
+    getPage.mockResolvedValue({
+      success: true,
+      url: 'plugin-page://com.example.page/dashboard/index.html',
+    });
+    requestPageCapability.mockResolvedValue({ success: true, value: null });
+    getState.mockReturnValue({ language: 'zh', githubToken: null });
+
+    const { rerender } = render(
+      <PluginPageViewer
+        pluginId="com.example.page"
+        pluginName="Example"
+        pageId="dashboard"
+        pageTitle="Dashboard"
+        variant="modal"
+        onClose={() => {}}
+        t={t}
+      />,
+    );
+    const modalFrame = (await screen.findByTitle('Example: Dashboard')) as HTMLIFrameElement;
+    expect(modalFrame.className).toContain('bg-paper');
+    expect(modalFrame.className).not.toContain('bg-white');
+
+    rerender(
+      <PluginPageViewer
+        pluginId="com.example.page"
+        pluginName="Example"
+        pageId="dashboard"
+        pageTitle="Dashboard"
+        variant="panel"
+        onClose={() => {}}
+        t={t}
+      />,
+    );
+    const panelFrame = (await screen.findByTitle('Example: Dashboard')) as HTMLIFrameElement;
+    expect(panelFrame.className).toContain('bg-paper');
+    expect(panelFrame.className).not.toContain('bg-white');
+  });
 });

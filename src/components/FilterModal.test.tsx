@@ -344,4 +344,19 @@ describe('FilterModal repository pickers', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(screen.getByText('没有匹配的仓库')).toBeInTheDocument();
   });
+
+  it('keeps footer submit button as the sole primary button and downgrades inline keyword Add buttons to secondary', () => {
+    renderModal();
+
+    const dialog = screen.getByRole('dialog');
+    const primaryButtons = dialog.querySelectorAll('button[data-ui-variant="primary"]');
+    expect(primaryButtons).toHaveLength(1);
+    expect(primaryButtons[0]).toBe(screen.getByRole('button', { name: '创建' }));
+
+    const addButtons = screen.getAllByRole('button', { name: '添加' });
+    expect(addButtons).toHaveLength(2);
+    for (const btn of addButtons) {
+      expect(btn).toHaveAttribute('data-ui-variant', 'secondary');
+    }
+  });
 });

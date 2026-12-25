@@ -124,4 +124,92 @@ describe('CategoryEditModal unsaved-changes guard', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
   });
+
+  it('keeps footer Save as the sole primary button even when custom icon input is open', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <DialogProvider>
+        <CategoryEditModal isOpen onClose={vi.fn()} category={category} />
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Custom Emoji/i }));
+
+    const dialog = screen.getByRole('dialog');
+    const primaryButtons = dialog.querySelectorAll('button[data-ui-variant="primary"]');
+    expect(primaryButtons).toHaveLength(1);
+    expect(primaryButtons[0]).toBe(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'OK' })).toHaveAttribute(
+      'data-ui-variant',
+      'secondary',
+    );
+  });
+
+  it('guards unsubmitted custom icon draft, ignores whitespace, and resets it on reopen', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <DialogProvider>
+        <CategoryEditModal isOpen onClose={onClose} category={category} />
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Custom Emoji/i }));
+    const customIconInput = screen.getByLabelText(/Custom Icon/i);
+
+    const getFooterCancelButton = () => {
+      const cancelButtons = screen.getAllByRole('button', { name: 'Cancel' });
+      return cancelButtons[cancelButtons.length - 1];
+    };
+
+    // Whitespace-only custom icon draft closes without prompting
+    fireEvent.change(customIconInput, { target: { value: '   ' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(getFooterCancelButton());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    // Non-empty custom icon draft prompts on close while keeping Save disabled
+    rerender(
+      <DialogProvider>
+        <CategoryEditModal isOpen={false} onClose={onClose} category={category} />
+      </DialogProvider>,
+    );
+    rerender(
+      <DialogProvider>
+        <CategoryEditModal isOpen onClose={onClose} category={category} />
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Custom Emoji/i }));
+    fireEvent.change(screen.getByLabelText(/Custom Icon/i), { target: { value: '🚀' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(getFooterCancelButton());
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(2);
+    });
+
+    // Reopening resets custom icon state cleanly
+    rerender(
+      <DialogProvider>
+        <CategoryEditModal isOpen={false} onClose={onClose} category={category} />
+      </DialogProvider>,
+    );
+    rerender(
+      <DialogProvider>
+        <CategoryEditModal isOpen onClose={onClose} category={category} />
+      </DialogProvider>,
+    );
+
+    expect(screen.queryByLabelText(/Custom Icon/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
 });

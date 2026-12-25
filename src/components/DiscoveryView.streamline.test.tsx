@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   handleTogglePauseAnalysis: vi.fn(),
   handleAbortAnalysis: vi.fn(),
   handleAbortSearch: vi.fn(),
+  handleAbortChannel: vi.fn(),
   useDiscoveryActions: vi.fn(),
   starRepo: vi.fn(),
   executeUnstar: vi.fn(),
@@ -226,6 +227,7 @@ const createActionsState = (overrides: Record<string, unknown> = {}) => ({
   handleTogglePauseAnalysis: mocks.handleTogglePauseAnalysis,
   handleAbortAnalysis: mocks.handleAbortAnalysis,
   handleAbortSearch: mocks.handleAbortSearch,
+  handleAbortChannel: mocks.handleAbortChannel,
   ...overrides,
 });
 
@@ -623,5 +625,108 @@ describe('DiscoveryView streamlined UX', () => {
     expect(screen.queryByText('Just starred · hides on close')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Hide starred' }));
     expect(screen.queryByText('biomejs/biome')).not.toBeInTheDocument();
+  });
+
+  it('hides duplicate local language and keyword filters on the search channel and ignores prior local filter state', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderView(createActionsState());
+
+    // Set a local keyword on trending channel first
+    const localInput = screen.getByRole('textbox', { name: 'Filter loaded repositories' });
+    await user.type(localInput, 'biome');
+    expect(screen.queryByText('vercel/ai')).not.toBeInTheDocument();
+
+    // Switch to search channel with results
+    rerender(
+      <KeepAliveContext value={true}>
+        <ActionsContext
+          value={createActionsState({
+            selectedDiscoveryChannel: 'search',
+            discoveryRepos: {
+              trending: sampleRepos,
+              search: sampleRepos,
+            },
+            discoveryTotalCount: { trending: 3, search: 3 },
+          })}
+        >
+          <TooltipProvider>
+            <DiscoveryView />
+          </TooltipProvider>
+        </ActionsContext>
+      </KeepAliveContext>,
+    );
+
+    // Only one Programming language selector and one search textbox exist
+    expect(screen.getAllByRole('combobox', { name: 'Programming language' })).toHaveLength(1);
+    expect(
+      screen.queryByRole('textbox', { name: 'Filter loaded repositories' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Search repositories' })).toBeInTheDocument();
+    // Prior local keyword filter from trending does not hide search results
+    expect(screen.getByText('vercel/ai')).toBeInTheDocument();
+    expect(screen.getByText('biomejs/biome')).toBeInTheDocument();
+  });
+
+  it('switches the header refresh button to a clickable Stop refresh button during loading or loadingMore and invokes handleAbortChannel', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderView(
+      createActionsState({
+        selectedDiscoveryChannel: 'weekly',
+        discoveryChannels: [
+          ...fourDefaultChannels,
+          {
+            id: 'weekly',
+            name: '阮一峰周刊',
+            nameEn: 'Ruanyifeng Weekly',
+            icon: 'weekly',
+            description: '',
+            enabled: true,
+          },
+        ],
+        discoveryRepos: { weekly: sampleRepos },
+        discoveryIsLoading: { weekly: true },
+        discoveryIsLoadingMore: { weekly: false },
+      }),
+    );
+
+    const stopBtn = screen.getByRole('button', { name: 'Stop refresh' });
+    expect(stopBtn).toBeEnabled();
+    await user.click(stopBtn);
+    expect(mocks.handleAbortChannel).toHaveBeenCalledWith('weekly');
+
+    // Also shown during loadingMore
+    mocks.handleAbortChannel.mockClear();
+    rerender(
+      <KeepAliveContext value={true}>
+        <ActionsContext
+          value={createActionsState({
+            selectedDiscoveryChannel: 'weekly',
+            discoveryChannels: [
+              ...fourDefaultChannels,
+              {
+                id: 'weekly',
+                name: '阮一峰周刊',
+                nameEn: 'Ruanyifeng Weekly',
+                icon: 'weekly',
+                description: '',
+                enabled: true,
+              },
+            ],
+            discoveryRepos: { weekly: sampleRepos },
+            discoveryIsLoading: { weekly: false },
+            discoveryIsLoadingMore: { weekly: true },
+          })}
+        >
+          <TooltipProvider>
+            <DiscoveryView />
+          </TooltipProvider>
+        </ActionsContext>
+      </KeepAliveContext>,
+    );
+
+    const stopMoreBtn = screen.getByRole('button', { name: 'Stop refresh' });
+    expect(stopMoreBtn).toBeEnabled();
+    await user.click(stopMoreBtn);
+    expect(mocks.handleAbortChannel).toHaveBeenCalledWith('weekly');
   });
 });

@@ -1894,4 +1894,89 @@ describe('ForkTimeline workflow error recovery vs empty state', () => {
       screen.queryByRole('button', { name: /personal-fork.*标记为已读/ }),
     ).not.toBeInTheDocument();
   });
+
+  it('hydrates persisted fork sync snapshots, shows single-card check button for unchecked forks, and displays batch sync disabled reason', async () => {
+    const user = userEvent.setup();
+    const checkForkSyncNeeded = vi
+      .fn()
+      .mockResolvedValue(makeSyncResult('behind', { behindBy: 3 }));
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        checkForkSyncNeeded,
+      } as unknown as GitHubApiService;
+    });
+
+    // 1. Unchecked fork shows single-card check button and unchecked batch sync disabled reason
+    storeState = createStoreState({
+      forks: [personalFork],
+    });
+    render(<ForkTimeline />);
+
+    expect(screen.getByText(/请先刷新以检查 1 个未检测的 Fork/)).toBeInTheDocument();
+    const checkBtn = screen.getByRole('button', { name: '检查同步状态' });
+    await user.click(checkBtn);
+
+    await waitFor(() => {
+      expect(checkForkSyncNeeded).toHaveBeenCalledOnce();
+    });
+
+    // Persisted snapshot was written onto storeState.forks[0]
+    const persistedFork = storeState.forks[0] as ForkRepo & {
+      syncSnapshot?: { status: string; checkedAt: string; checkedBranch: string };
+    };
+    expect(persistedFork.syncSnapshot?.status).toBe('behind');
+    expect(persistedFork.syncSnapshot?.checkedBranch).toBe('main');
+    expect(persistedFork.syncSnapshot?.checkedAt).toBeTruthy();
+
+    // Relative last-checked time is shown on the card
+    expect(screen.getByText(/检查于/)).toBeInTheDocument();
+  });
+
+  it('isolates non-default branch sync from default-branch syncSnapshot and shows non-blocking notice', async () => {
+    const user = userEvent.setup();
+    const syncFork = vi.fn().mockResolvedValue({
+      mergeType: 'fast-forward',
+      sourceUpdatedAt: '2026-08-25T00:00:00.000Z',
+    });
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getBranches: vi.fn().mockResolvedValue(['main', 'dev']),
+        syncFork,
+      } as unknown as GitHubApiService;
+    });
+
+    const behindFork = {
+      ...personalFork,
+      syncSnapshot: {
+        ...makeSyncResult('behind', { behindBy: 4 }),
+        checkedAt: '2026-08-20T00:00:00.000Z',
+        checkedBranch: 'main',
+      },
+    };
+    storeState = createStoreState({
+      forks: [behindFork],
+    });
+
+    const { result } = renderHook(() => useForkTimelineActions());
+    await act(async () => {
+      await result.current.handleSyncUpstream(behindFork);
+    });
+
+    // Switch target branch to non-default 'dev'
+    act(() => {
+      result.current.setSyncModal((prev) => ({ ...prev, branch: 'dev' }));
+    });
+
+    await act(async () => {
+      await result.current.confirmSyncUpstream();
+    });
+
+    expect(syncFork).toHaveBeenCalledWith('tamina', 'personal-fork', 'dev');
+    // Default-branch syncSnapshot remains 'behind' (not overwritten as identical)
+    expect(result.current.forkSyncMap[personalFork.id]?.status).toBe('behind');
+    expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('dev'), 'success');
+    void user;
+  });
 });

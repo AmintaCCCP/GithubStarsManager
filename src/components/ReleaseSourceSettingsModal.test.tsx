@@ -216,4 +216,17 @@ describe('ReleaseSourceSettingsModal', () => {
       expect.objectContaining({ full_name: 'existing/repo' }),
     );
   });
+
+  it('keeps inline Add as the sole primary button and downgrades footer Done to secondary', () => {
+    render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
+
+    const dialog = screen.getByRole('dialog');
+    const primaryButtons = dialog.querySelectorAll('button[data-ui-variant="primary"]');
+    expect(primaryButtons).toHaveLength(1);
+    expect(primaryButtons[0]).toBe(screen.getByRole('button', { name: /add/i }));
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveAttribute(
+      'data-ui-variant',
+      'secondary',
+    );
+  });
 });

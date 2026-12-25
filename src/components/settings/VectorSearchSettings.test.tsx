@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   testEmbedding: vi.fn(),
   resetEmbeddingTest: vi.fn(),
   testWorker: vi.fn(),
+  resetWorkerTest: vi.fn(),
   rebuildIndex: vi.fn(),
   incrementalIndex: vi.fn(),
   abortIndexing: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock('../../features/settings/hooks/useVectorSearchActions', () => ({
     testEmbedding: mocks.testEmbedding,
     resetEmbeddingTest: mocks.resetEmbeddingTest,
     testWorker: mocks.testWorker,
+    resetWorkerTest: mocks.resetWorkerTest,
     rebuildIndex: mocks.rebuildIndex,
     incrementalIndex: mocks.incrementalIndex,
     abortIndexing: mocks.abortIndexing,
@@ -114,6 +116,7 @@ describe('VectorSearchSettings', () => {
     mocks.incrementalTargetCount = 3;
     mocks.findConflictingVectorProfile.mockReturnValue(null);
     mocks.testEmbedding.mockResolvedValue({ success: true, dimensions: 3072 });
+    mocks.testWorker.mockResolvedValue({ success: true, vectorCount: 42, dimensions: 1536 });
     resetStore(false);
   });
 
@@ -121,18 +124,22 @@ describe('VectorSearchSettings', () => {
     vi.useRealTimers();
   });
 
-  it('keeps Index Management at the top right after Vector Semantic Search and before Embedding Model Configuration', () => {
+  it('orders sections by configuration dependency: Enable -> Embedding -> Worker -> Index Management', () => {
     render(<VectorSearchSettings t={t} />);
 
     const enableHeading = screen.getByText('vectorSearchSettings.vector-semantic-search');
-    const indexHeading = screen.getByText('vectorSearchSettings.index-management');
     const embeddingHeading = screen.getByText('vectorSearchSettings.embedding-model-configuration');
+    const workerHeading = screen.getByText('vectorSearchSettings.cloudflare-vectorize-connection');
+    const indexHeading = screen.getByText('vectorSearchSettings.index-management');
 
     expect(
-      enableHeading.compareDocumentPosition(indexHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+      enableHeading.compareDocumentPosition(embeddingHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      indexHeading.compareDocumentPosition(embeddingHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+      embeddingHeading.compareDocumentPosition(workerHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      workerHeading.compareDocumentPosition(indexHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
@@ -473,5 +480,149 @@ describe('VectorSearchSettings', () => {
 
     const group = screen.getByRole('group', { name: 'vectorSearchSettings.index-content' });
     expect(group).toHaveAttribute('aria-labelledby', 'embedding-index-content-label');
+  });
+
+  it('includes the top Enable Vector Search switch in form draft/save/discard', async () => {
+    const user = userEvent.setup();
+    resetStore(true);
+    render(<VectorSearchSettings t={t} />);
+
+    const enableSwitch = screen.getByRole('switch', {
+      name: 'vectorSearchSettings.enable-vector-search',
+    });
+    expect(enableSwitch).toBeChecked();
+    expect(useAppStore.getState().vectorSearchConfig.enabled).toBe(true);
+
+    // Toggling updates draft only, marks dirty, does not mutate store yet
+    await user.click(enableSwitch);
+    expect(enableSwitch).not.toBeChecked();
+    expect(useAppStore.getState().vectorSearchConfig.enabled).toBe(true);
+    expect(screen.getByText('vectorSearchSettings.unsaved-changes')).toBeInTheDocument();
+
+    // Discard reverts the switch
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.discard-changes' }));
+    expect(enableSwitch).toBeChecked();
+
+    // Toggle again and save persists it
+    await user.click(enableSwitch);
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+    expect(useAppStore.getState().vectorSearchConfig.enabled).toBe(false);
+  });
+
+  it('keeps draft Worker test isolated from global status until Save Changes', async () => {
+    const user = userEvent.setup();
+    resetStore(true);
+    mocks.testWorker.mockResolvedValue({ success: true, vectorCount: 99, dimensions: 1536 });
+    render(<VectorSearchSettings t={t} />);
+
+    const workerInput = screen.getByLabelText('vectorSearchSettings.worker-url');
+    await user.clear(workerInput);
+    await user.type(workerInput, 'https://draft-worker.workers.dev');
+
+    const testWorkerButton = screen.getByRole('button', {
+      name: /vectorSearchSettings\.test-worker-connection/,
+    });
+    await user.click(testWorkerButton);
+
+    await waitFor(() => expect(mocks.testWorker).toHaveBeenCalled());
+    // Global status is NOT updated before Save
+    expect(useAppStore.getState().vectorSearchStatus).toBeUndefined();
+
+    // Saving syncs the verified draft connection status
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+    expect(useAppStore.getState().vectorSearchStatus).toEqual({
+      connected: true,
+      vectorCount: 99,
+      dimensions: 1536,
+    });
+  });
+
+  it('pre-validates Test Embedding and Test Worker buttons consistently', async () => {
+    const user = userEvent.setup();
+    render(<VectorSearchSettings t={t} />);
+
+    const testEmbeddingBtn = screen.getByRole('button', {
+      name: /vectorSearchSettings\.test-embedding-connection/,
+    });
+    const testWorkerBtn = screen.getByRole('button', {
+      name: /vectorSearchSettings\.test-worker-connection/,
+    });
+
+    // Both start disabled when required fields are missing
+    expect(testEmbeddingBtn).toBeDisabled();
+    expect(testWorkerBtn).toBeDisabled();
+
+    await user.type(
+      screen.getByLabelText('vectorSearchSettings.api-url'),
+      'https://api.openai.com',
+    );
+    await user.type(
+      screen.getByLabelText('vectorSearchSettings.model-name'),
+      'text-embedding-3-small',
+    );
+    // Still disabled without API key for OpenAI
+    expect(testEmbeddingBtn).toBeDisabled();
+
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-key'), 'sk-test');
+    expect(testEmbeddingBtn).toBeEnabled();
+
+    await user.type(
+      screen.getByLabelText('vectorSearchSettings.worker-url'),
+      'https://worker.example.workers.dev',
+    );
+    // Still disabled without auth token
+    expect(testWorkerBtn).toBeDisabled();
+
+    await user.type(screen.getByLabelText('vectorSearchSettings.auth-token'), 'secret');
+    expect(testWorkerBtn).toBeEnabled();
+  });
+
+  it('renders partial indexing failure with warning styling instead of default', () => {
+    resetStore(true);
+    useAppStore.setState({
+      vectorIndexingState: {
+        isIndexing: false,
+        phase: null,
+        phaseDone: 0,
+        phaseTotal: 0,
+        result: { indexed: 5, skipped: 1, errors: 2, error: '2 repos failed' },
+      },
+    });
+    render(<VectorSearchSettings t={t} />);
+
+    const alert = screen.getByRole('alert');
+    expect(alert.className).toContain('bg-warning-tint');
+  });
+
+  it('preserves lastSyncAt when saving after testing the unchanged Worker connection', async () => {
+    const user = userEvent.setup();
+    resetStore(true);
+    useAppStore.setState({
+      vectorSearchStatus: {
+        connected: true,
+        vectorCount: 10,
+        dimensions: 1536,
+        lastSyncAt: '2026-08-20T12:00:00.000Z',
+      },
+    });
+    mocks.testWorker.mockResolvedValue({ success: true, vectorCount: 42, dimensions: 1536 });
+    render(<VectorSearchSettings t={t} />);
+
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.test-worker-connection/ }),
+    );
+    await waitFor(() => expect(mocks.testWorker).toHaveBeenCalled());
+
+    // Change a non-Worker field so Save is enabled while workerUrl/authToken remain unchanged
+    await user.click(
+      screen.getByRole('switch', { name: 'vectorSearchSettings.enable-vector-search' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+    expect(useAppStore.getState().vectorSearchStatus).toEqual({
+      connected: true,
+      vectorCount: 42,
+      dimensions: 1536,
+      lastSyncAt: '2026-08-20T12:00:00.000Z',
+    });
   });
 });

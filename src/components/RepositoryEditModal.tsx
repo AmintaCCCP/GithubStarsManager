@@ -205,6 +205,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
   useEffect(() => {
     if (!repository || !isOpen) {
       initializedRepositoryIdRef.current = null;
+      setNewTag('');
       return;
     }
 
@@ -212,6 +213,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     // user's in-progress draft when that happens; initialize only once per open.
     if (initializedRepositoryIdRef.current === repository.id) return;
     initializedRepositoryIdRef.current = repository.id;
+    setNewTag('');
 
     const currentCategory = getCurrentCategory(repository);
     const { effectiveDescription, effectiveTags } = getEffectiveDisplayContent(
@@ -536,7 +538,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      hasUnsavedChanges={hasChanges}
+      hasUnsavedChanges={hasChanges || newTag.trim().length > 0}
       title={t('repositoryEditModal.edit-repository-info')}
       maxWidth="max-w-[600px]"
       scrollable
@@ -923,7 +925,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
             />
             <Button
               type="button"
-              variant="primary"
+              variant="secondary"
               size="lg"
               aria-label={t('repositoryEditModal.add-tag')}
               onClick={(e) => {

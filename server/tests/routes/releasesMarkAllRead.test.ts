@@ -134,7 +134,8 @@ describeIfDb('POST /api/releases/mark-all-read unread-only filtering', () => {
     const revAfterFirst = (
       await request(app).get('/api/sync/revisions').set('Authorization', AUTH_HEADER).expect(200)
     ).body.releases as number;
-    expect(revAfterFirst).toBe(revBeforeFirst + 3);
+    // Transaction-level revision bump: 3 rows updated in one transaction increments revision by 1
+    expect(revAfterFirst).toBe(revBeforeFirst + 1);
 
     // Fetch /api/releases to capture its ETag
     const releasesResp = await request(app)

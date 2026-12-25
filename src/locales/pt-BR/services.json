@@ -1,1 +1,45 @@
-{}
+{
+  "vectorSearchSettings": {
+    "failed-to-copy-deploy-command": "Falha ao copiar o comando de implantação"
+  },
+  "dataManagementPanel": {
+    "selected-count": "{{selected}} / {{total}} selecionados",
+    "select-all": "Selecionar tudo",
+    "clear-all": "Limpar seleção",
+    "included": "Incluído",
+    "preview-group-core": "Dados principais",
+    "preview-group-subscriptions": "Assinaturas e filtros",
+    "preview-group-settings": "Interface e configurações sensíveis",
+    "discovery-data": "Dados de descoberta",
+    "subscription-data": "Dados de assinaturas",
+    "release-subscriptions": "Assinaturas de lançamentos",
+    "search-filters": "Filtros de pesquisa",
+    "ui-settings": "Interface e preferências",
+    "proxy-config": "Configuração de proxy",
+    "rpc-download-config": "Configuração de download RPC",
+    "backend-api-secret": "Segredo da API do servidor",
+    "sensitive-badge": "Sensível",
+    "empty-backup-notice": "Este arquivo de backup não contém dados importáveis.",
+    "replace-confirm-title": "Sobrescrever os dados locais existentes?",
+    "replace-confirm-desc": "A importação por substituição sobrescreverá seus dados locais atuais com o conteúdo do backup. Esta ação não pode ser desfeita.",
+    "replace-confirm-desc-with-stats": "A importação por substituição sobrescreverá seus dados locais atuais ({{stats}}) com o conteúdo do backup. Esta ação não pode ser desfeita.",
+    "back": "Voltar",
+    "confirm-overwrite-existing-data": "Confirmar sobrescrita dos dados"
+  },
+  "forkCard": {
+    "check-status": "Verificar status de sincronização",
+    "last-checked": "Verificado {{time}}"
+  },
+  "forkBatchSync": {
+    "disabled-unchecked_one": "Atualize para verificar {{count}} fork não verificado antes da sincronização em lote",
+    "disabled-unchecked_other": "Atualize para verificar {{count}} forks não verificados antes da sincronização em lote",
+    "disabled-excluded_one": "{{count}} fork exige revisão manual (divergente, arriscado ou arquivado)",
+    "disabled-excluded_other": "{{count}} forks exigem revisão manual (divergentes, arriscados ou arquivados)",
+    "disabled-up-to-date": "Todos os forks verificados estão atualizados"
+  },
+  "forkTimeline": {
+    "branch-already-up-to-date": "A branch {{branch}} de {{repo}} já está atualizada",
+    "branch-updated-from-upstream": "A branch {{branch}} de {{repo}} foi atualizada a partir do upstream",
+    "non-default-branch-notice": "O resumo de diferenças acima reflete a branch padrão ({{defaultBranch}}). Sincronizar {{branch}} não sobrescreverá o status da branch padrão."
+  }
+}

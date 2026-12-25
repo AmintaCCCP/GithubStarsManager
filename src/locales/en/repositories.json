@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "Unstar {{count}} repository?",
     "confirm-unstar-title_other": "Unstar {{count}} repositories?",
     "confirm-unstar-action": "Confirm unstar",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "pruned-selection-notice_one": "Removed {{count}} selected repository outside the current view",
+    "pruned-selection-notice_other": "Removed {{count}} selected repositories outside the current view",
+    "dismiss-notice": "Dismiss notice"
   },
   "deepLink": {
     "sign-in-required": "Please sign in to GitHub first to handle this link.",

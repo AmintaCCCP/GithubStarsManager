@@ -339,7 +339,10 @@
     "confirm-unstar-title_one": "Stern von {{count}} Repository entfernen?",
     "confirm-unstar-title_other": "Stern von {{count}} Repositories entfernen?",
     "confirm-unstar-action": "Entfernen bestätigen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "pruned-selection-notice_one": "{{count}} ausgewähltes Repository außerhalb der aktuellen Ansicht wurde entfernt",
+    "pruned-selection-notice_other": "{{count}} ausgewählte Repositories außerhalb der aktuellen Ansicht wurden entfernt",
+    "dismiss-notice": "Hinweis schließen"
   },
   "deepLink": {
     "sign-in-required": "Bitte melden Sie sich zuerst bei GitHub an, um diesen Link zu verarbeiten.",

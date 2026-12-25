@@ -12,7 +12,9 @@ import {
   findConflictingWebdavProfile,
   scopedKey,
 } from '../../../services/profileStorage';
+import { version as APP_VERSION } from '../../../../package.json';
 import { normalizePluginCustomIcons } from '../../../store/normalizers/persistedState';
+import { createInitialDiscoveryRuntimeState } from '../../../store/helpers/discoveryChannelState';
 import { normalizeAICacheSettings } from '../../../store/schema';
 import { resolveKnownThemePresetId } from '../../../constants/themePresets';
 import { weeklyIssuesStorage } from '../../../services/weeklyIssuesStorage';
@@ -37,7 +39,6 @@ import type {
   ImportPreviewState,
   OperationLog,
 } from '../../../components/settings/data-management/types';
-import type { DiscoveryRepo } from '../../../types';
 
 const MASKED_SECRET = '***';
 
@@ -198,7 +199,8 @@ export function useDataManagementActions(t: TranslateFn) {
   const [, setSearchHistoryVersion] = useState(0);
   const [releaseSummaryCacheCount, setReleaseSummaryCacheCount] = useState(0);
   const [isExporting, setIsExporting] = useState(false);
-  const [isImporting, setIsImporting] = useState(false);
+  const [importingMode, setImportingMode] = useState<'merge' | 'replace' | null>(null);
+  const isImporting = importingMode !== null;
   const [importPreview, setImportPreview] = useState<ImportPreviewState>({
     data: null,
     isOpen: false,
@@ -432,108 +434,7 @@ export function useDataManagementActions(t: TranslateFn) {
       await weeklyIssuesStorage.clearAll();
       await xTweetStorage.clearAll();
       await telegramStorage.clearAll();
-      const emptyDiscoveryRepos = {
-        trending: [],
-        'hot-release': [],
-        'most-popular': [],
-        topic: [],
-        'x-tweet': [],
-        telegram: [],
-        weekly: [],
-        search: [],
-        'code-search': [],
-      } as Record<string, DiscoveryRepo[]>;
-      useAppStore.setState({
-        discoveryRepos: emptyDiscoveryRepos,
-        discoveryLastRefresh: {
-          trending: null,
-          'hot-release': null,
-          'most-popular': null,
-          topic: null,
-          'x-tweet': null,
-          telegram: null,
-          weekly: null,
-          search: null,
-          'code-search': null,
-        },
-        discoveryNextPage: {
-          trending: 1,
-          'hot-release': 1,
-          'most-popular': 1,
-          topic: 1,
-          'x-tweet': 1,
-          telegram: 1,
-          weekly: 1,
-          search: 1,
-          'code-search': 1,
-        },
-        discoveryTotalCount: {
-          trending: 0,
-          'hot-release': 0,
-          'most-popular': 0,
-          topic: 0,
-          'x-tweet': 0,
-          telegram: 0,
-          weekly: 0,
-          search: 0,
-          'code-search': 0,
-        },
-        discoveryHasMore: {
-          trending: false,
-          'hot-release': false,
-          'most-popular': false,
-          topic: false,
-          'x-tweet': false,
-          telegram: false,
-          weekly: false,
-          search: false,
-          'code-search': false,
-        },
-        discoveryIsLoadingMore: {
-          trending: false,
-          'hot-release': false,
-          'most-popular': false,
-          topic: false,
-          'x-tweet': false,
-          telegram: false,
-          weekly: false,
-          search: false,
-          'code-search': false,
-        },
-        discoveryError: {
-          trending: null,
-          'hot-release': null,
-          'most-popular': null,
-          topic: null,
-          'x-tweet': null,
-          telegram: null,
-          weekly: null,
-          search: null,
-          'code-search': null,
-        },
-        discoveryLoadMoreError: {
-          trending: null,
-          'hot-release': null,
-          'most-popular': null,
-          topic: null,
-          'x-tweet': null,
-          telegram: null,
-          weekly: null,
-          search: null,
-          'code-search': null,
-        },
-        discoveryHydrationState: {
-          trending: null,
-          'hot-release': null,
-          'most-popular': null,
-          topic: null,
-          'x-tweet': null,
-          telegram: null,
-          weekly: null,
-          search: null,
-          'code-search': null,
-        },
-      });
+      useAppStore.setState(createInitialDiscoveryRuntimeState({ includeLoading: false }));
       addLog(t('dataManagementPanel.delete-discovery-cache-data'), true);
       showSuccess(t('dataManagementPanel.discovery-cache-data-deleted'));
     } catch (error) {
@@ -649,7 +550,7 @@ export function useDataManagementActions(t: TranslateFn) {
         const exportDataObj: ExportData = {
           version: '1.0',
           exportDate: new Date().toISOString(),
-          appVersion: '0.4.0',
+          appVersion: APP_VERSION,
           data: { includeKeysInBackup: includeKeys },
         };
 
@@ -806,7 +707,7 @@ export function useDataManagementActions(t: TranslateFn) {
     async (selectedTypes: string[], mode: 'merge' | 'replace') => {
       if (!importPreview.data) return;
 
-      setIsImporting(true);
+      setImportingMode(mode);
       try {
         const store = useAppStore.getState();
         const importedData = importPreview.data.data;
@@ -1316,7 +1217,7 @@ export function useDataManagementActions(t: TranslateFn) {
         addLog(t('dataManagementPanel.import-data'), false, String(error));
         showError(t('dataManagementPanel.import-failed-please-try-again'));
       } finally {
-        setIsImporting(false);
+        setImportingMode(null);
       }
     },
     [importPreview, addLog, showSuccess, showError, t, setBackendApiSecret],
@@ -1700,6 +1601,7 @@ export function useDataManagementActions(t: TranslateFn) {
     operationLogs,
     isExporting,
     isImporting,
+    importingMode,
     importPreview,
     exportItems,
     selectedExportTypes,

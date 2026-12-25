@@ -1,4 +1,5 @@
 import type { Repository } from '../types';
+import { isLegacySyntheticIdRecord, type RepositoryIdentity } from '../utils/repositoryIdentity';
 import type { AppStoreState } from './types';
 
 export type ReleaseTimelineRepository = Pick<
@@ -69,6 +70,56 @@ export const selectSubscribedReleaseRepositories = (
   }
 
   cachedSubscribedRepositories = next;
+  return next;
+};
+
+export const EMPTY_STARRED_REPOSITORY_IDENTITIES: readonly RepositoryIdentity[] = Object.freeze([]);
+
+let cachedIdentityRepositoriesInput: Repository[] | null = null;
+let cachedStarredRepositoryIdentities: readonly RepositoryIdentity[] =
+  EMPTY_STARRED_REPOSITORY_IDENTITIES;
+
+const sameStarredRepositoryIdentity = (
+  left: RepositoryIdentity,
+  right: RepositoryIdentity,
+): boolean => left.id === right.id && left.full_name === right.full_name;
+
+/**
+ * 仅投影已收藏仓库中身份匹配（findIdentityMatch）实际读取的字段：
+ * 真实 GitHub 仓库仅保留 id，历史合成 id 记录保留 id 与 full_name。
+ * 在身份集合结构等价时返回同一数组引用，避免 AI 分析/标签编辑等非身份变更
+ * 触发 DiscoveryView 重渲染及 WeakMap 身份索引重建。
+ */
+export const selectStarredRepositoryIdentities = (
+  state: Pick<AppStoreState, 'repositories'>,
+): readonly RepositoryIdentity[] => {
+  const { repositories } = state;
+  if (!Array.isArray(repositories) || repositories.length === 0) {
+    cachedIdentityRepositoriesInput = Array.isArray(repositories) ? repositories : null;
+    cachedStarredRepositoryIdentities = EMPTY_STARRED_REPOSITORY_IDENTITIES;
+    return EMPTY_STARRED_REPOSITORY_IDENTITIES;
+  }
+  if (repositories === cachedIdentityRepositoriesInput) {
+    return cachedStarredRepositoryIdentities;
+  }
+
+  const next: RepositoryIdentity[] = repositories.map((repo) => ({
+    id: repo.id,
+    full_name: isLegacySyntheticIdRecord(repo) ? repo.full_name : '',
+  }));
+
+  const unchanged =
+    next.length === cachedStarredRepositoryIdentities.length &&
+    next.every((item, index) =>
+      sameStarredRepositoryIdentity(item, cachedStarredRepositoryIdentities[index]),
+    );
+
+  cachedIdentityRepositoriesInput = repositories;
+  if (unchanged) {
+    return cachedStarredRepositoryIdentities;
+  }
+
+  cachedStarredRepositoryIdentities = next;
   return next;
 };
 
