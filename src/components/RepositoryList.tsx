@@ -314,6 +314,8 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     () => new Set(filteredRepositories.map((repo) => repo.id)),
     [filteredRepositories],
   );
+  const visibleRepoIdSetRef = useRef(visibleRepoIdSet);
+  visibleRepoIdSetRef.current = visibleRepoIdSet;
 
   // 派生选中的仓库数组，统一用于计数与传递
   const selectedRepositories = useMemo(
@@ -379,19 +381,19 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       }
     }
 
-    setSelectedRepoIds(nextSelected);
-
-    if (nextSelected.size === 0) {
+    if (nextSelected.size === 0 || isExitingSelection) {
       if (selectionExitTimerRef.current !== null) {
         clearTimeout(selectionExitTimerRef.current);
         selectionExitTimerRef.current = null;
       }
+      setSelectedRepoIds(new Set());
       setShowBulkToolbar(false);
       setShowCategorizeModal(false);
       setShowRestoreModal(false);
       setIsExitingSelection(false);
       dismissPrunedNotice();
     } else {
+      setSelectedRepoIds(nextSelected);
       setPrunedSelectionCount(removedCount);
       if (prunedNoticeTimerRef.current !== null) {
         clearTimeout(prunedNoticeTimerRef.current);
@@ -670,6 +672,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     if (selectionExitTimerRef.current !== null) clearTimeout(selectionExitTimerRef.current);
     selectionExitTimerRef.current = setTimeout(() => {
       selectionExitTimerRef.current = null;
+      dismissPrunedNotice();
       setSelectedRepoIds(new Set());
       setShowBulkToolbar(false);
       setShowCategorizeModal(false);
@@ -849,6 +852,20 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       if (await bulkActions.categorize(targetRepositories, categoryName)) {
         handleDeselectAll();
       }
+    } catch (error) {
+      console.error('Bulk categorize failed:', error);
+      const hasRemainingVisible = targetRepositories.some((repo) =>
+        visibleRepoIdSetRef.current.has(repo.id),
+      );
+      if (!hasRemainingVisible) {
+        toast(
+          error instanceof Error && error.message
+            ? error.message
+            : t('repositoryList.bulk-action-failed'),
+          'error',
+        );
+      }
+      throw error;
     } finally {
       isBulkActionRunningRef.current = false;
       setBulkExecutionSnapshot(null);
@@ -865,6 +882,20 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       if (await bulkActions.restore(targetRepositories, config)) {
         handleDeselectAll();
       }
+    } catch (error) {
+      console.error('Bulk restore failed:', error);
+      const hasRemainingVisible = targetRepositories.some((repo) =>
+        visibleRepoIdSetRef.current.has(repo.id),
+      );
+      if (!hasRemainingVisible) {
+        toast(
+          error instanceof Error && error.message
+            ? error.message
+            : t('repositoryList.bulk-action-failed'),
+          'error',
+        );
+      }
+      throw error;
     } finally {
       isBulkActionRunningRef.current = false;
       setBulkExecutionSnapshot(null);

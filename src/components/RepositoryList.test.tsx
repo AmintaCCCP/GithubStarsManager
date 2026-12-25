@@ -45,8 +45,10 @@ vi.mock('../features/repositories/hooks/useRepositoryAnalysisJob', () => ({
   useRepositoryAnalysisJob: () => mockAnalysisJob,
 }));
 
+const toastMock = vi.fn();
+
 vi.mock('../hooks/useDialog', () => ({
-  useDialog: () => ({ toast: vi.fn(), confirm: vi.fn() }),
+  useDialog: () => ({ toast: toastMock, confirm: vi.fn() }),
 }));
 
 vi.mock('./RepositoryCard', () => ({
@@ -141,7 +143,12 @@ vi.mock('./BulkCategorizeModal', () => ({
         data-testid="bulk-categorize-modal"
         data-repo-ids={repositories.map((repo) => repo.id).join(',')}
       >
-        <button type="button" onClick={() => void onCategorize('后端架构')}>
+        <button
+          type="button"
+          onClick={() => {
+            void onCategorize('后端架构').catch(() => {});
+          }}
+        >
           Confirm bulk categorize
         </button>
         <button type="button" onClick={onClose}>
@@ -1035,6 +1042,100 @@ describe('RepositoryList view-bound bulk selection and restore scope consistency
 
       // Once sync finishes, lock clears and out-of-view selection is pruned
       resolveSync();
+      await waitFor(() => {
+        expect(screen.queryByTestId('bulk-categorize-modal')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+      });
+    } finally {
+      syncSpy.mockRestore();
+    }
+  });
+
+  it('does not flash a partial-prune notice when a bulk restore moves a subset of selected repos out of view', async () => {
+    vi.mocked(getAllCategories).mockReturnValue([frontendCategory, backendCategory]);
+    let resolveSync!: () => void;
+    const pendingSync = new Promise<void>((resolve) => {
+      resolveSync = resolve;
+    });
+    const autoSync = await import('../services/autoSync');
+    const syncSpy = vi.spyOn(autoSync, 'forceSyncToBackend').mockReturnValueOnce(pendingSync);
+
+    const repo1 = makeCategorizedRepo(501, 'vite', '前端开发', 'Custom vite');
+    const repo2 = makeCategorizedRepo(502, 'shadcn-ui', '前端开发', 'Custom shadcn');
+
+    try {
+      const { rerender } = render(
+        <RepositoryList repositories={[repo1, repo2]} selectedCategory="frontend" />,
+      );
+
+      fireEvent.click(screen.getByTestId('repository-card-501'));
+      fireEvent.click(screen.getByTestId('repository-card-502'));
+      expect(await screen.findByTestId('bulk-action-toolbar')).toHaveAttribute(
+        'data-selected-count',
+        '2',
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open bulk restore' }));
+      expect(await screen.findByTestId('bulk-restore-modal')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm bulk restore' }));
+      await waitFor(() => {
+        expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+      });
+
+      // Only repo1 leaves the Frontend category; repo2 remains visible
+      const movedRepo1 = { ...repo1, custom_category: '后端架构' };
+      rerender(<RepositoryList repositories={[movedRepo1, repo2]} selectedCategory="frontend" />);
+
+      resolveSync();
+      await waitFor(() => {
+        expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('bulk-restore-modal')).not.toBeInTheDocument();
+      });
+      expect(
+        screen.queryByRole('button', { name: 'Dismiss pruned notice' }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId('repository-card-502')).toHaveAttribute('data-selected', 'false');
+    } finally {
+      syncSpy.mockRestore();
+    }
+  });
+
+  it('toasts the error when bulk categorize rejects after all selected repos have left the current view', async () => {
+    vi.mocked(getAllCategories).mockReturnValue([frontendCategory, backendCategory]);
+    let rejectSync!: (reason: Error) => void;
+    const pendingSync = new Promise<void>((_, reject) => {
+      rejectSync = reject;
+    });
+    const autoSync = await import('../services/autoSync');
+    const syncSpy = vi.spyOn(autoSync, 'forceSyncToBackend').mockReturnValueOnce(pendingSync);
+
+    const repo1 = makeCategorizedRepo(601, 'vite', '前端开发', 'Custom vite');
+    const repo2 = makeCategorizedRepo(602, 'fastify', '后端架构', 'Custom fastify');
+
+    try {
+      const { rerender } = render(
+        <RepositoryList repositories={[repo1, repo2]} selectedCategory="frontend" />,
+      );
+
+      fireEvent.click(screen.getByTestId('repository-card-601'));
+      expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open bulk categorize' }));
+      expect(await screen.findByTestId('bulk-categorize-modal')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm bulk categorize' }));
+      await waitFor(() => {
+        expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+      });
+
+      const movedRepo1 = { ...repo1, custom_category: '后端架构' };
+      rerender(<RepositoryList repositories={[movedRepo1, repo2]} selectedCategory="frontend" />);
+
+      rejectSync(new Error('Sync failed after move'));
+      await waitFor(() => {
+        expect(toastMock).toHaveBeenCalledWith('Sync failed after move', 'error');
+      });
       await waitFor(() => {
         expect(screen.queryByTestId('bulk-categorize-modal')).not.toBeInTheDocument();
         expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
