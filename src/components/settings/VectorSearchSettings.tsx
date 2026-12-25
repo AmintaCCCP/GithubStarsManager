@@ -617,6 +617,137 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         </SettingsCard>
       </SettingsSection>
 
+      <SettingsSection title={t('vectorSearchSettings.index-management')}>
+        <SettingsCard>
+          <div className="flex flex-wrap items-center gap-2 px-3.5 py-3">
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={handleRebuildIndex}
+              disabled={isIndexing || !canIndex}
+            >
+              {isIndexing ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
+              <span>{t('vectorSearchSettings.rebuild-vector-index')}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={handleIncrementalIndex}
+              disabled={isIndexing || !canIndex || incrementalTargetCount === 0}
+            >
+              {isIndexing ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
+              <span>{t('vectorSearchSettings.incremental-index')}</span>
+              {incrementalTargetCount > 0 && (
+                <Badge variant="secondary" className="ml-0.5 tabular-nums">
+                  {incrementalTargetCount}
+                </Badge>
+              )}
+            </Button>
+            {isIndexing && (
+              <Button type="button" variant="danger-solid" size="md" onClick={handleAbortIndexing}>
+                <Square className="size-4" />
+                <span>{t('vectorSearchSettings.abort')}</span>
+              </Button>
+            )}
+          </div>
+
+          {!isIndexing && !canIndex && indexingPrerequisites.length > 0 && (
+            <>
+              <SettingsDivider />
+              <div className="px-3.5 py-3">
+                <SettingsNotice tone="neutral" className="flex-col gap-2">
+                  <p className="text-label font-medium text-foreground">
+                    {t('vectorSearchSettings.complete-setup-to-enable-indexing')}
+                  </p>
+                  <ul
+                    className="mt-2 space-y-1.5"
+                    aria-label={t('vectorSearchSettings.complete-setup-to-enable-indexing')}
+                  >
+                    {indexingPrerequisites.map((item) => (
+                      <li key={item.key} className="flex items-center gap-2 text-label-sm">
+                        {item.isConflict ? (
+                          <CircleX
+                            className="size-3.5 shrink-0 text-destructive"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <span
+                            className="flex size-3.5 shrink-0 items-center justify-center"
+                            aria-hidden="true"
+                          >
+                            <span
+                              className={`size-1.5 rounded-full ${
+                                item.key === 'unsaved' ? 'bg-warning' : 'bg-current text-tertiary'
+                              }`}
+                            />
+                          </span>
+                        )}
+                        <span className={item.isConflict ? 'text-destructive' : 'text-secondary'}>
+                          {item.label}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </SettingsNotice>
+              </div>
+            </>
+          )}
+
+          {isIndexing && phaseTotal > 0 && (
+            <>
+              <SettingsDivider />
+              <div className="space-y-2 px-3.5 py-3">
+                <div className="flex justify-between text-label-sm text-secondary">
+                  <span>{indexingPhaseLabel}</span>
+                  <span className="tabular-nums text-tertiary">
+                    {phaseDone}/{phaseTotal} ({indexingProgressPercent}%)
+                  </span>
+                </div>
+                <ProgressBar
+                  value={phaseDone}
+                  max={phaseTotal}
+                  mode="scale"
+                  ariaLabel={indexingPhaseLabel}
+                  ariaValueText={`${indexingPhaseLabel} ${phaseDone}/${phaseTotal} (${indexingProgressPercent}%)`}
+                />
+              </div>
+            </>
+          )}
+        </SettingsCard>
+
+        <LiveStatusRegion message={indexingProgressAnnouncement} />
+
+        {indexResult && (
+          <Alert
+            variant={
+              indexResult.errors > 0
+                ? indexResult.indexed === 0
+                  ? 'destructive'
+                  : 'warning'
+                : 'default'
+            }
+          >
+            <AlertDescription>
+              {t('vectorSearchSettings.indexing-complete')}: {indexResult.indexed}{' '}
+              {t('vectorSearchSettings.indexed')}, {indexResult.skipped}{' '}
+              {t('vectorSearchSettings.skipped')}, {indexResult.errors}{' '}
+              {t('vectorSearchSettings.errors')}
+              {indexResult.error && <div className="mt-1 text-label-sm">{indexResult.error}</div>}
+            </AlertDescription>
+          </Alert>
+        )}
+      </SettingsSection>
+
       <SettingsSection title={t('vectorSearchSettings.embedding-model-configuration')}>
         <SettingsCard className="space-y-4 p-3.5">
           <div>
@@ -923,137 +1054,6 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             </Alert>
           )}
         </SettingsCard>
-      </SettingsSection>
-
-      <SettingsSection title={t('vectorSearchSettings.index-management')}>
-        <SettingsCard>
-          <div className="flex flex-wrap items-center gap-2 px-3.5 py-3">
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={handleRebuildIndex}
-              disabled={isIndexing || !canIndex}
-            >
-              {isIndexing ? (
-                <LoaderCircle className="size-4 animate-spin" />
-              ) : (
-                <RefreshCw className="size-4" />
-              )}
-              <span>{t('vectorSearchSettings.rebuild-vector-index')}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={handleIncrementalIndex}
-              disabled={isIndexing || !canIndex || incrementalTargetCount === 0}
-            >
-              {isIndexing ? (
-                <LoaderCircle className="size-4 animate-spin" />
-              ) : (
-                <RefreshCw className="size-4" />
-              )}
-              <span>{t('vectorSearchSettings.incremental-index')}</span>
-              {incrementalTargetCount > 0 && (
-                <Badge variant="secondary" className="ml-0.5 tabular-nums">
-                  {incrementalTargetCount}
-                </Badge>
-              )}
-            </Button>
-            {isIndexing && (
-              <Button type="button" variant="danger-solid" size="md" onClick={handleAbortIndexing}>
-                <Square className="size-4" />
-                <span>{t('vectorSearchSettings.abort')}</span>
-              </Button>
-            )}
-          </div>
-
-          {!isIndexing && !canIndex && indexingPrerequisites.length > 0 && (
-            <>
-              <SettingsDivider />
-              <div className="px-3.5 py-3">
-                <SettingsNotice tone="neutral" className="flex-col gap-2">
-                  <p className="text-label font-medium text-foreground">
-                    {t('vectorSearchSettings.complete-setup-to-enable-indexing')}
-                  </p>
-                  <ul
-                    className="mt-2 space-y-1.5"
-                    aria-label={t('vectorSearchSettings.complete-setup-to-enable-indexing')}
-                  >
-                    {indexingPrerequisites.map((item) => (
-                      <li key={item.key} className="flex items-center gap-2 text-label-sm">
-                        {item.isConflict ? (
-                          <CircleX
-                            className="size-3.5 shrink-0 text-destructive"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <span
-                            className="flex size-3.5 shrink-0 items-center justify-center"
-                            aria-hidden="true"
-                          >
-                            <span
-                              className={`size-1.5 rounded-full ${
-                                item.key === 'unsaved' ? 'bg-warning' : 'bg-current text-tertiary'
-                              }`}
-                            />
-                          </span>
-                        )}
-                        <span className={item.isConflict ? 'text-destructive' : 'text-secondary'}>
-                          {item.label}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </SettingsNotice>
-              </div>
-            </>
-          )}
-
-          {isIndexing && phaseTotal > 0 && (
-            <>
-              <SettingsDivider />
-              <div className="space-y-2 px-3.5 py-3">
-                <div className="flex justify-between text-label-sm text-secondary">
-                  <span>{indexingPhaseLabel}</span>
-                  <span className="tabular-nums text-tertiary">
-                    {phaseDone}/{phaseTotal} ({indexingProgressPercent}%)
-                  </span>
-                </div>
-                <ProgressBar
-                  value={phaseDone}
-                  max={phaseTotal}
-                  mode="scale"
-                  ariaLabel={indexingPhaseLabel}
-                  ariaValueText={`${indexingPhaseLabel} ${phaseDone}/${phaseTotal} (${indexingProgressPercent}%)`}
-                />
-              </div>
-            </>
-          )}
-        </SettingsCard>
-
-        <LiveStatusRegion message={indexingProgressAnnouncement} />
-
-        {indexResult && (
-          <Alert
-            variant={
-              indexResult.errors > 0
-                ? indexResult.indexed === 0
-                  ? 'destructive'
-                  : 'warning'
-                : 'default'
-            }
-          >
-            <AlertDescription>
-              {t('vectorSearchSettings.indexing-complete')}: {indexResult.indexed}{' '}
-              {t('vectorSearchSettings.indexed')}, {indexResult.skipped}{' '}
-              {t('vectorSearchSettings.skipped')}, {indexResult.errors}{' '}
-              {t('vectorSearchSettings.errors')}
-              {indexResult.error && <div className="mt-1 text-label-sm">{indexResult.error}</div>}
-            </AlertDescription>
-          </Alert>
-        )}
       </SettingsSection>
 
       <SettingsSection title={t('vectorSearchSettings.status')}>
