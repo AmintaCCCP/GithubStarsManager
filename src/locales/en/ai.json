@@ -27,5 +27,13 @@
     "network-failed": "Network connection failed. Please check: 1. Network connection 2. API endpoint 3. Firewall or proxy settings",
     "failed": "Connection failed: {{error}}\nPlease check API endpoint, API key and model name",
     "unknown-error": "Unknown error"
+  },
+  "aiBatchReview": {
+    "undo-success_one": "Undid the last batch apply and restored {{count}} repository.",
+    "undo-success_other": "Undid the last batch apply and restored {{count}} repositories.",
+    "no-selected-items": "Select at least one draft before applying.",
+    "apply-success_one": "Applied AI classification draft to {{count}} repository.",
+    "apply-success_other": "Applied AI classification drafts to {{count}} repositories.",
+    "undo-action": "Undo"
   }
 }

@@ -8,9 +8,11 @@ import type {
   Release,
   ReleaseSourceSettings,
   Repository,
+  SmartView,
   SyncMode,
 } from '../../types';
 import { defaultReleaseSourceSettings } from '../../types';
+import { initialSearchFilters } from '../schema';
 import { normalizeReleaseSourceSettings } from '../../utils/releaseSources';
 
 export type { AccountWorkspace };
@@ -36,6 +38,7 @@ export interface AccountWorkspaceRuntime {
   hiddenDefaultCategoryIds: string[];
   categoryOrder: string[];
   defaultCategoryOverrides: Record<string, Partial<Category>>;
+  smartViews: SmartView[];
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
 }
@@ -56,6 +59,7 @@ export interface AccountWorkspaceSource {
   hiddenDefaultCategoryIds: string[];
   categoryOrder: string[];
   defaultCategoryOverrides: Record<string, Partial<Category>>;
+  smartViews: SmartView[];
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
 }
@@ -90,6 +94,74 @@ const filterPreservingRef = <T>(value: unknown, predicate: (item: unknown) => it
   if (!Array.isArray(value)) return [];
   const filtered = value.filter(predicate);
   return filtered.length === value.length ? (value as T[]) : filtered;
+};
+
+const isValidSmartView = (item: unknown): item is SmartView => {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  const record = item as Record<string, unknown>;
+  if (typeof record.id !== 'string' || !record.id.trim()) return false;
+  if (typeof record.name !== 'string' || !record.name.trim()) return false;
+  if (!record.filters || typeof record.filters !== 'object' || Array.isArray(record.filters)) {
+    return false;
+  }
+  return true;
+};
+
+/**
+ * Ref-preserving SmartView array normalizer so clean persisted arrays keep
+ * their identity across hydration (avoiding spurious shard dirty flags).
+ */
+export const normalizeSmartViews = (value: unknown): SmartView[] => {
+  if (!Array.isArray(value)) return [];
+  let changed = false;
+  const result: SmartView[] = [];
+  for (const item of value) {
+    if (!isValidSmartView(item)) {
+      changed = true;
+      continue;
+    }
+    const rawFilters = item.filters as unknown as Record<string, unknown>;
+    const needsFilterFix =
+      typeof rawFilters.query !== 'string' ||
+      !Array.isArray(rawFilters.tags) ||
+      !Array.isArray(rawFilters.languages) ||
+      !Array.isArray(rawFilters.platforms) ||
+      (rawFilters.licenses !== undefined && !Array.isArray(rawFilters.licenses)) ||
+      typeof item.icon !== 'string' ||
+      typeof item.categoryId !== 'string';
+    if (!needsFilterFix) {
+      result.push(item);
+      continue;
+    }
+    changed = true;
+    result.push({
+      ...item,
+      icon: typeof item.icon === 'string' && item.icon ? item.icon : 'sparkles',
+      categoryId: typeof item.categoryId === 'string' && item.categoryId ? item.categoryId : 'all',
+      createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
+      updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
+      filters: {
+        ...initialSearchFilters,
+        ...(rawFilters as Partial<SmartView['filters']>),
+        query: typeof rawFilters.query === 'string' ? rawFilters.query : '',
+        tags: Array.isArray(rawFilters.tags)
+          ? rawFilters.tags.filter((t): t is string => typeof t === 'string')
+          : [],
+        languages: Array.isArray(rawFilters.languages)
+          ? rawFilters.languages.filter((l): l is string => typeof l === 'string')
+          : [],
+        platforms: Array.isArray(rawFilters.platforms)
+          ? rawFilters.platforms.filter((p): p is string => typeof p === 'string')
+          : [],
+        licenses: Array.isArray(rawFilters.licenses)
+          ? rawFilters.licenses.filter((l): l is string => typeof l === 'string')
+          : [],
+        sortBy: (rawFilters.sortBy as SmartView['filters']['sortBy']) || 'stars',
+        sortOrder: rawFilters.sortOrder === 'asc' ? 'asc' : 'desc',
+      },
+    });
+  }
+  return changed ? result : (value as SmartView[]);
 };
 
 export const normalizeAccountWorkspaces = (value: unknown): Record<string, AccountWorkspace> => {
@@ -143,6 +215,7 @@ export const normalizeAccountWorkspaces = (value: unknown): Record<string, Accou
               !Array.isArray(record.defaultCategoryOverrides)
                 ? (record.defaultCategoryOverrides as AccountWorkspace['defaultCategoryOverrides'])
                 : {},
+            smartViews: normalizeSmartViews(record.smartViews),
             categoryListIdMap:
               record.categoryListIdMap &&
               typeof record.categoryListIdMap === 'object' &&
@@ -178,6 +251,7 @@ export const emptyAccountWorkspace = (): AccountWorkspace => ({
   hiddenDefaultCategoryIds: [],
   categoryOrder: [],
   defaultCategoryOverrides: {},
+  smartViews: [],
   categoryListIdMap: {},
   syncMode: 'stars',
 });
@@ -198,6 +272,7 @@ export const captureAccountWorkspace = (state: AccountWorkspaceSource): AccountW
   hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
   categoryOrder: state.categoryOrder,
   defaultCategoryOverrides: state.defaultCategoryOverrides,
+  smartViews: state.smartViews,
   categoryListIdMap: state.categoryListIdMap,
   syncMode: state.syncMode,
 });
@@ -227,6 +302,7 @@ export const applyAccountWorkspace = (
     hiddenDefaultCategoryIds: snapshot.hiddenDefaultCategoryIds,
     categoryOrder: snapshot.categoryOrder,
     defaultCategoryOverrides: snapshot.defaultCategoryOverrides,
+    smartViews: snapshot.smartViews,
     categoryListIdMap: snapshot.categoryListIdMap,
     syncMode: snapshot.syncMode,
   };
@@ -250,6 +326,7 @@ export const workspaceHasData = (workspace: WorkspaceDataCandidate | null | unde
     (workspace.customCategories?.length ?? 0) > 0 ||
     (workspace.categoryOrder?.length ?? 0) > 0 ||
     (workspace.hiddenDefaultCategoryIds?.length ?? 0) > 0 ||
+    (workspace.smartViews?.length ?? 0) > 0 ||
     Object.keys(workspace.defaultCategoryOverrides ?? {}).length > 0 ||
     Object.keys(workspace.categoryListIdMap ?? {}).length > 0
   );

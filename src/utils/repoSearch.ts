@@ -21,6 +21,8 @@ export function performBasicTextSearch<T extends Repository>(repos: T[], query: 
     const searchableText = [
       repo.name,
       repo.full_name,
+      repo.custom_alias || '',
+      repo.custom_notes || '',
       repo.description || '',
       repo.custom_description || '',
       repo.language || '',

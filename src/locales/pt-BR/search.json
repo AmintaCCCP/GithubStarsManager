@@ -7,5 +7,27 @@
     "no-hits-with-facets_other": "Nenhum resultado com {{count}} filtros de facetas ativos. Limpe os filtros de facetas ou tente outra palavra-chave.",
     "no-hits-with-starred-and-facets_one": "Nenhum resultado nos repositórios favoritos com {{count}} filtro de faceta ativo. Limpe os filtros de facetas ou desative Apenas favoritos.",
     "no-hits-with-starred-and-facets_other": "Nenhum resultado nos repositórios favoritos com {{count}} filtros de facetas ativos. Limpe os filtros de facetas ou desative Apenas favoritos."
+  },
+  "explanation": {
+    "mode-vector": "Busca semântica vetorial",
+    "mode-ai": "Reordenação inteligente com IA",
+    "mode-lexical": "Busca alternativa por palavras-chave",
+    "hide-reasons": "Ocultar motivos",
+    "show-reasons": "Mostrar motivos",
+    "expand": "Expandir",
+    "collapse": "Recolher"
+  },
+  "aiSearchReasons": {
+    "field-alias": "apelido",
+    "field-name": "nome",
+    "field-notes": "notas",
+    "field-summary": "resumo",
+    "field-tags": "tags",
+    "matched-fields": "Corresponde a {{fields}}",
+    "semantic-match": "Correspondência por relevância semântica",
+    "overview-with-languages_one": "Encontrado {{count}} repositório para \"{{query}}\", principalmente em {{languages}}.",
+    "overview-with-languages_other": "Encontrados {{count}} repositórios para \"{{query}}\", principalmente em {{languages}}.",
+    "overview-basic_one": "Encontrado {{count}} repositório relevante para \"{{query}}\".",
+    "overview-basic_other": "Encontrados {{count}} repositórios relevantes para \"{{query}}\"."
   }
 }

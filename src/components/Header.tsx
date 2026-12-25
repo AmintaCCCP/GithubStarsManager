@@ -19,6 +19,7 @@ import {
   Trash2,
   UserPlus,
   ArrowLeftRight,
+  Search,
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Avatar } from './ui/avatar';
@@ -47,6 +48,10 @@ import {
   useSettingsDirtyState,
 } from './settings/SettingsDirtyContext';
 import { HeaderMenuId, AppState } from '../types';
+import {
+  COMMAND_PALETTE_OPEN_ACCOUNT_SWITCHER_EVENT,
+  OPEN_COMMAND_PALETTE_EVENT,
+} from '../features/command-palette/hooks/useGlobalCommandPalette';
 
 const LazyAddAccountModal = React.lazy(() =>
   import('./AddAccountModal').then((module) => ({ default: module.AddAccountModal })),
@@ -128,6 +133,20 @@ export const Header: React.FC = () => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOpenAccountSwitcher = () => {
+      setAccountMenuOpen(true);
+    };
+    window.addEventListener(COMMAND_PALETTE_OPEN_ACCOUNT_SWITCHER_EVENT, handleOpenAccountSwitcher);
+    return () => {
+      window.removeEventListener(
+        COMMAND_PALETTE_OPEN_ACCOUNT_SWITCHER_EVENT,
+        handleOpenAccountSwitcher,
+      );
+    };
+  }, []);
   const [isLgViewport, setIsLgViewport] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia(LG_MEDIA_QUERY).matches
@@ -396,6 +415,26 @@ export const Header: React.FC = () => {
 
           {/* User Actions */}
           <div className="titlebar-no-drag hd-btns flex items-center gap-1">
+            {/* Command Palette Trigger */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT))}
+                  aria-label={t('commandPalette.open-trigger')}
+                  className="hidden h-7 items-center gap-1.5 rounded-md border border-subtle bg-sunken/80 px-2 text-caption text-secondary hover:bg-fill-hover hover:text-foreground md:inline-flex"
+                >
+                  <Search className="size-3" aria-hidden="true" />
+                  <kbd className="font-mono text-caption text-tertiary">
+                    {detectDevicePlatformSync() === 'macos' ? '⌘K' : 'Ctrl+K'}
+                  </kbd>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t('commandPalette.open-trigger')}</TooltipContent>
+            </Tooltip>
+
             {/* Theme Toggle */}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -415,7 +454,7 @@ export const Header: React.FC = () => {
 
             {/* User Profile */}
             {user && (
-              <DropdownMenu>
+              <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"

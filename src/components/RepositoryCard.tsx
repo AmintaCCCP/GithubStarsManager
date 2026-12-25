@@ -29,6 +29,7 @@ import {
   PackageOpen,
   MessageSquareText,
   RefreshCw,
+  StickyNote,
 } from 'lucide-react';
 import { Repository, Category, type ReleaseSourceId } from '../types';
 import { formatReleaseSourceLabels } from '../utils/releaseSources';
@@ -252,6 +253,7 @@ interface RepositoryCardProps {
   repository: Repository;
   showAISummary?: boolean;
   searchQuery?: string;
+  matchReason?: string;
   isSelected?: boolean;
   onSelect?: (id: number) => void;
   selectionMode?: boolean;
@@ -930,6 +932,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   repository,
   showAISummary = true,
   searchQuery = '',
+  matchReason,
   isSelected = false,
   onSelect,
   selectionMode = false,
@@ -987,6 +990,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   const isArchived = isArchivedFromActions ?? isArchivedRepository(repository) === true;
 
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editInitialSection, setEditInitialSection] = useState<'notes' | undefined>(undefined);
   const [readmeModalOpen, setReadmeModalOpen] = useState(false);
   const [releaseSheetOpen, setReleaseSheetOpen] = useState(false);
   const [showDragHint, setShowDragHint] = useState(false);
@@ -1515,7 +1519,10 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     aiConfigStatus,
     onAsk: onAskRepository ? () => onAskRepository(repository) : undefined,
     onToggleReleaseSubscription: toggleReleaseSubscription,
-    onEdit: () => setEditModalOpen(true),
+    onEdit: () => {
+      setEditInitialSection(undefined);
+      setEditModalOpen(true);
+    },
     editButtonTitle: displayContent.isCustomized
       ? t('repositoryCard.customized-edit-repository-info')
       : t('repositoryCard.edit-repository-info'),
@@ -1552,26 +1559,39 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           className="size-7 rounded-sm shadow-elev-0"
         />
         <div className="app-repository-card-identity min-w-0 flex-1">
-          <h2 id={headingId} className="text-label-lg font-medium text-foreground">
-            <button
-              ref={primaryActionRef}
-              type="button"
-              tabIndex={isModalOpen ? -1 : 0}
-              aria-pressed={selectionMode ? isSelected : undefined}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (isModalOpen) return;
-                if (selectionMode && onSelect) {
-                  onSelect(repository.id);
-                } else {
-                  setReadmeModalOpen(true);
-                }
-              }}
-              className="block w-full truncate rounded-xs text-left font-inherit text-inherit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-raised"
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h2
+              id={headingId}
+              className="min-w-0 truncate text-label-lg font-medium text-foreground"
             >
-              {highlightSearchTerm(repository.name, searchQuery)}
-            </button>
-          </h2>
+              <button
+                ref={primaryActionRef}
+                type="button"
+                tabIndex={isModalOpen ? -1 : 0}
+                aria-pressed={selectionMode ? isSelected : undefined}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (isModalOpen) return;
+                  if (selectionMode && onSelect) {
+                    onSelect(repository.id);
+                  } else {
+                    setReadmeModalOpen(true);
+                  }
+                }}
+                className="block w-full truncate rounded-xs text-left font-inherit text-inherit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-raised"
+              >
+                {highlightSearchTerm(repository.name, searchQuery)}
+              </button>
+            </h2>
+            {repository.custom_alias?.trim() && (
+              <span
+                className="inline-flex h-5 max-w-[10rem] shrink-0 items-center truncate rounded-xs bg-accent-tint/80 px-1.5 text-caption font-medium text-accent-text"
+                title={repository.custom_alias}
+              >
+                {highlightSearchTerm(repository.custom_alias.trim(), searchQuery)}
+              </span>
+            )}
+          </div>
           <p className="app-repository-card-owner font-mono text-label-sm text-tertiary truncate">
             {repository.owner.login}
           </p>
@@ -1580,6 +1600,28 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
         {/* 拖拽按钮 - 右上角 - 手机和平板端隐藏 */}
         {viewMode === 'list' && (
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1.5">
+            {repository.custom_notes?.trim() && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditInitialSection('notes');
+                      setEditModalOpen(true);
+                    }}
+                    className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text transition-colors hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    aria-label={t('repositoryCard.open-personal-notes')}
+                  >
+                    <StickyNote className="size-3" aria-hidden="true" />
+                    <span>{t('repositoryCard.notes-badge')}</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs whitespace-pre-wrap">
+                  {repository.custom_notes.trim().slice(0, 180)}
+                </TooltipContent>
+              </Tooltip>
+            )}
             {displayContent.isCustomized && (
               <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
                 <PenLine className="size-3" />
@@ -1692,10 +1734,12 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
       {/* Description with shared Tooltip. Keep analysis status visible independently. */}
       {(showDescription ||
+        Boolean(matchReason) ||
         (viewMode === 'grid' &&
           (displayContent.isCustomized ||
             displayContent.isAnalysisFailed ||
-            displayContent.isAnalyzed))) && (
+            displayContent.isAnalyzed ||
+            Boolean(repository.custom_notes?.trim())))) && (
         <div className={viewMode === 'list' ? 'mb-2' : 'mt-2 mb-2'}>
           {showDescription && (
             <Tooltip>
@@ -1717,12 +1761,52 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
             </Tooltip>
           )}
 
+          {matchReason && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div
+                  data-testid="repo-match-reason"
+                  className="mt-1.5 flex items-center gap-1.5 rounded-xs bg-accent-tint/50 px-2 py-0.5 text-caption text-accent-text"
+                >
+                  <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{matchReason}</span>
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side="top" align="start" className="max-w-sm whitespace-normal">
+                {matchReason}
+              </TooltipContent>
+            </Tooltip>
+          )}
+
           {/* Restrained Status Indicators */}
           {viewMode === 'grid' &&
             (displayContent.isCustomized ||
               displayContent.isAnalysisFailed ||
-              displayContent.isAnalyzed) && (
+              displayContent.isAnalyzed ||
+              Boolean(repository.custom_notes?.trim())) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {repository.custom_notes?.trim() && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditInitialSection('notes');
+                          setEditModalOpen(true);
+                        }}
+                        className="inline-flex h-5 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text transition-colors hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        aria-label={t('repositoryCard.open-personal-notes')}
+                      >
+                        <StickyNote className="size-3" aria-hidden="true" />
+                        <span>{t('repositoryCard.notes-badge')}</span>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="max-w-xs whitespace-pre-wrap">
+                      {repository.custom_notes.trim().slice(0, 180)}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
                 {displayContent.isCustomized && (
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -1947,17 +2031,24 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 <LazyOverlayFallback
                   variant="dialog"
                   title={t('common:overlayLoading.loading-editor')}
-                  onClose={() => setEditModalOpen(false)}
+                  onClose={() => {
+                    setEditModalOpen(false);
+                    setEditInitialSection(undefined);
+                  }}
                   onPointerDownOutside={() => handleEditModalOutsideDismiss()}
                 />
               }
             >
               <LazyRepositoryEditModal
                 isOpen={editModalOpen}
-                onClose={() => setEditModalOpen(false)}
+                onClose={() => {
+                  setEditModalOpen(false);
+                  setEditInitialSection(undefined);
+                }}
                 onOutsideDismiss={handleEditModalOutsideDismiss}
                 repository={repository}
                 showAISummary={showAISummary}
+                initialSection={editInitialSection}
               />
             </Suspense>
           </ErrorBoundary>,
@@ -2071,6 +2162,8 @@ export const RepositoryCard = React.memo(RepositoryCardComponent, (prevProps, ne
     prevProps.repository.ai_tags === nextProps.repository.ai_tags &&
     prevProps.repository.ai_platforms === nextProps.repository.ai_platforms &&
     prevProps.repository.custom_description === nextProps.repository.custom_description &&
+    prevProps.repository.custom_alias === nextProps.repository.custom_alias &&
+    prevProps.repository.custom_notes === nextProps.repository.custom_notes &&
     prevProps.repository.custom_tags === nextProps.repository.custom_tags &&
     prevProps.repository.description_display === nextProps.repository.description_display &&
     prevProps.repository.tags_display === nextProps.repository.tags_display &&
@@ -2086,6 +2179,7 @@ export const RepositoryCard = React.memo(RepositoryCardComponent, (prevProps, ne
     prevProps.repository.archived === nextProps.repository.archived &&
     prevProps.showAISummary === nextProps.showAISummary &&
     prevProps.searchQuery === nextProps.searchQuery &&
+    prevProps.matchReason === nextProps.matchReason &&
     prevProps.isSelected === nextProps.isSelected &&
     prevProps.selectionMode === nextProps.selectionMode &&
     prevProps.isExitingSelection === nextProps.isExitingSelection &&

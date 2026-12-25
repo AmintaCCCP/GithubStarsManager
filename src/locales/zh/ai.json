@@ -27,5 +27,13 @@
     "network-failed": "网络连接失败。请检查：1. 网络连接是否正常 2. API端点地址是否正确 3. 防火墙或代理设置",
     "failed": "连接失败：{{error}}\n请检查 API 端点、API 密钥和模型名称是否正确",
     "unknown-error": "未知错误"
+  },
+  "aiBatchReview": {
+    "undo-success_one": "已撤销上次批量应用，恢复了 {{count}} 个仓库的原始状态。",
+    "undo-success_other": "已撤销上次批量应用，恢复了 {{count}} 个仓库的原始状态。",
+    "no-selected-items": "请至少勾选一条草稿后再应用。",
+    "apply-success_one": "已应用 {{count}} 个仓库的 AI 分类草稿。",
+    "apply-success_other": "已应用 {{count}} 个仓库的 AI 分类草稿。",
+    "undo-action": "撤销"
   }
 }

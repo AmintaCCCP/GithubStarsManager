@@ -18,7 +18,7 @@ import { normalizeTelegramFollows } from '../../utils/telegramFollows';
 import { normalizeExternalDiscoveryChannels } from '../../utils/discoveryFeeds';
 import { isChannelScrapable, isScrapeSupportSettled } from '../../services/scrapeSupport';
 import type { AppStoreState } from '../types';
-import { normalizeAccountWorkspaces } from '../helpers/accountWorkspace';
+import { normalizeAccountWorkspaces, normalizeSmartViews } from '../helpers/accountWorkspace';
 import { createInitialDiscoveryRuntimeState } from '../helpers/discoveryChannelState';
 import { normalizePersistedForks } from '../slices/timelineSlice';
 import { readAuthMirror } from '../persistence/authStorage';
@@ -298,6 +298,7 @@ export const normalizePersistedState = (
         ? safePersisted.collapsedSidebarCategoryCount
         : 20,
     categoryMatchMode: safePersisted.categoryMatchMode === 'legacy' ? 'legacy' : 'effective',
+    smartViews: normalizeSmartViews((safePersisted as Record<string, unknown>).smartViews),
     assetFilters: normalizedAssetFilters.length > 0 ? normalizedAssetFilters : defaultPresetFilters,
     // Trending 快照（开发守则 §7）：逐份校验并裁剪，坏快照不进内存
     trendingSnapshots: normalizeTrendingSnapshots(

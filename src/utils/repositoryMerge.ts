@@ -11,6 +11,8 @@ const LOCAL_REPOSITORY_FIELDS: Array<keyof Repository> = [
   'analysis_failed',
   'subscribed_to_releases',
   'custom_description',
+  'custom_alias',
+  'custom_notes',
   'custom_tags',
   'custom_category',
   'category_locked',

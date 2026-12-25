@@ -7,5 +7,27 @@
     "no-hits-with-facets_other": "Aucun résultat avec {{count}} filtres de facettes actifs. Effacez les filtres de facettes ou essayez un autre mot-clé.",
     "no-hits-with-starred-and-facets_one": "Aucun résultat dans les dépôts favoris avec {{count}} filtre de facette actif. Effacez les filtres de facettes ou désactivez Favoris uniquement.",
     "no-hits-with-starred-and-facets_other": "Aucun résultat dans les dépôts favoris avec {{count}} filtres de facettes actifs. Effacez les filtres de facettes ou désactivez Favoris uniquement."
+  },
+  "explanation": {
+    "mode-vector": "Recherche sémantique vectorielle",
+    "mode-ai": "Reclassement intelligent IA",
+    "mode-lexical": "Recherche de repli par mots-clés",
+    "hide-reasons": "Masquer les raisons",
+    "show-reasons": "Afficher les raisons",
+    "expand": "Déplier",
+    "collapse": "Replier"
+  },
+  "aiSearchReasons": {
+    "field-alias": "alias",
+    "field-name": "nom",
+    "field-notes": "notes",
+    "field-summary": "résumé",
+    "field-tags": "tags",
+    "matched-fields": "Correspond à {{fields}}",
+    "semantic-match": "Correspondance sémantique",
+    "overview-with-languages_one": "{{count}} dépôt trouvé pour « {{query}} », principalement en {{languages}}.",
+    "overview-with-languages_other": "{{count}} dépôts trouvés pour « {{query}} », principalement en {{languages}}.",
+    "overview-basic_one": "{{count}} dépôt pertinent trouvé pour « {{query}} ».",
+    "overview-basic_other": "{{count}} dépôts pertinents trouvés pour « {{query}} »."
   }
 }

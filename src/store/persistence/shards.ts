@@ -76,6 +76,7 @@ export const PERSISTENCE_SHARD_FIELDS: Record<PersistenceShardName, readonly str
     'collapsedSidebarCategoryCount',
     'categoryMatchMode',
     'defaultCategoryOverrides',
+    'smartViews',
     'assetFilters',
     'repositoryCardFields',
     'repositoryCardActions',
@@ -205,6 +206,7 @@ export const WORKSPACE_VALUE_FIELDS = [
   'selectedGistCategory',
   'releaseSourceSettings',
   'defaultCategoryOverrides',
+  'smartViews',
   'categoryListIdMap',
   'syncMode',
 ] as const;

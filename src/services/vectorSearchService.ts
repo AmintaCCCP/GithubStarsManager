@@ -562,6 +562,9 @@ export function buildEmbeddingText(
 
   // 结构化字段标签，帮助 embedding 模型理解字段角色和权重
   if (repo.full_name) parts.push(`Repository: ${repo.full_name}`);
+  if (repo.custom_alias && repo.custom_alias.trim()) {
+    parts.push(`Alias: ${repo.custom_alias.trim()}`);
+  }
 
   // 去重：description 和 ai_summary 内容重叠时，跳过较短的 description
   const description = repo.description || '';
@@ -573,6 +576,19 @@ export function buildEmbeddingText(
   }
   if (customDesc) parts.push(`About: ${customDesc}`);
   if (aiSummary) parts.push(`Summary: ${aiSummary}`);
+  if (repo.custom_notes && repo.custom_notes.trim()) {
+    // Bound input before regex cleanup to prevent quadratic backtracking on pathological notes.
+    const cleanedNotes = repo.custom_notes
+      .slice(0, 4000)
+      .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 800);
+    if (cleanedNotes) parts.push(`Notes: ${cleanedNotes}`);
+  }
 
   // 合并 topics 和 tags，去重
   const allTopics = [

@@ -94,7 +94,7 @@ const buildState = (): Record<string, unknown> => ({
   starredGists: [],
   releases: [{ id: 101 }],
   forks: [],
-  // 规整化后的工作区包含全部 17 个字段：键数量不同的工作区会被判脏守卫拦下
+  // 规整化后的工作区包含全部 18 个字段：键数量不同的工作区会被判脏守卫拦下
   accountWorkspaces: {
     '1': {
       repositories: [{ id: 1, name: 'repo-one' }],
@@ -116,6 +116,7 @@ const buildState = (): Record<string, unknown> => ({
         customReleaseRepos: [],
       },
       defaultCategoryOverrides: {},
+      smartViews: [],
       categoryListIdMap: {},
       syncMode: 'stars',
     },

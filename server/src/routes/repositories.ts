@@ -58,6 +58,8 @@ function transformRepo(row: Record<string, unknown>) {
     analyzed_at: row.analyzed_at,
     analysis_failed: !!row.analysis_failed,
     custom_description: row.custom_description,
+    custom_alias: row.custom_alias ?? undefined,
+    custom_notes: row.custom_notes ?? undefined,
     // null 表示「未自定义」；空数组才是「明确清空」。二者语义不同，缺省时不能返回 []。
     custom_tags: row.custom_tags ? parseJsonColumn(row.custom_tags) : undefined,
     custom_category: row.custom_category ?? undefined,
@@ -92,9 +94,17 @@ router.get('/api/repositories', (req, res) => {
     if (search) {
       const escaped = search.replace(/[%_\\]/g, '\\$&');
       sql +=
-        " WHERE name LIKE ? ESCAPE '\\' OR full_name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR ai_summary LIKE ? ESCAPE '\\' OR ai_tags LIKE ? ESCAPE '\\'";
+        " WHERE name LIKE ? ESCAPE '\\' OR full_name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR ai_summary LIKE ? ESCAPE '\\' OR ai_tags LIKE ? ESCAPE '\\' OR custom_alias LIKE ? ESCAPE '\\' OR custom_notes LIKE ? ESCAPE '\\'";
       const searchPattern = `%${escaped}%`;
-      params.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
+      params.push(
+        searchPattern,
+        searchPattern,
+        searchPattern,
+        searchPattern,
+        searchPattern,
+        searchPattern,
+        searchPattern,
+      );
     }
 
     sql += ' ORDER BY stargazers_count DESC LIMIT ? OFFSET ?';
@@ -104,9 +114,9 @@ router.get('/api/repositories', (req, res) => {
     const repositories = rows.map(transformRepo);
 
     const countSql = search
-      ? 'SELECT COUNT(*) as total FROM repositories WHERE name LIKE ? OR full_name LIKE ? OR description LIKE ? OR ai_summary LIKE ? OR ai_tags LIKE ?'
+      ? "SELECT COUNT(*) as total FROM repositories WHERE name LIKE ? ESCAPE '\\' OR full_name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR ai_summary LIKE ? ESCAPE '\\' OR ai_tags LIKE ? ESCAPE '\\' OR custom_alias LIKE ? ESCAPE '\\' OR custom_notes LIKE ? ESCAPE '\\'"
       : 'SELECT COUNT(*) as total FROM repositories';
-    const countParams = search ? Array(5).fill(`%${search}%`) : [];
+    const countParams = search ? Array(7).fill(`%${search.replace(/[%_\\]/g, '\\$&')}%`) : [];
     const countRow = db.prepare(countSql).get(...countParams) as { total: number };
 
     res.json({ repositories, total: countRow.total, page, limit });
@@ -200,10 +210,10 @@ router.put('/api/repositories', (req, res) => {
         created_at, updated_at, pushed_at, starred_at,
         owner_login, owner_avatar_url, topics,
         ai_summary, ai_tags, ai_platforms, analyzed_at, analysis_failed,
-        custom_description, custom_tags, custom_category, category_locked, last_edited,
+        custom_description, custom_alias, custom_notes, custom_tags, custom_category, category_locked, last_edited,
         subscribed_to_releases, vector_indexed_at, license, vector_indexed_license,
         description_display, tags_display
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
         full_name = excluded.full_name,
@@ -226,6 +236,8 @@ router.put('/api/repositories', (req, res) => {
         -- 同步只接收整仓快照：字段缺省即表示客户端已无自定义内容，须照实覆盖，
         -- 否则「跟随列表设置/显示AI」保存后的清空无法同步到后端（#565）。
         custom_description = excluded.custom_description,
+        custom_alias = excluded.custom_alias,
+        custom_notes = excluded.custom_notes,
         custom_tags = excluded.custom_tags,
         custom_category = excluded.custom_category,
         category_locked = excluded.category_locked,
@@ -262,6 +274,8 @@ router.put('/api/repositories', (req, res) => {
         repositories.analyzed_at IS NOT (CASE WHEN excluded.analyzed_at IS NOT NULL AND excluded.analyzed_at != '' THEN excluded.analyzed_at ELSE repositories.analyzed_at END) OR
         repositories.analysis_failed IS NOT excluded.analysis_failed OR
         repositories.custom_description IS NOT excluded.custom_description OR
+        repositories.custom_alias IS NOT excluded.custom_alias OR
+        repositories.custom_notes IS NOT excluded.custom_notes OR
         repositories.custom_tags IS NOT excluded.custom_tags OR
         repositories.custom_category IS NOT excluded.custom_category OR
         repositories.category_locked IS NOT excluded.category_locked OR
@@ -347,6 +361,12 @@ router.put('/api/repositories', (req, res) => {
           repo.analyzed_at ?? null,
           repo.analysis_failed === true || repo.analysis_failed === 1 ? 1 : 0,
           repo.custom_description ?? null,
+          typeof repo.custom_alias === 'string' && repo.custom_alias.trim() !== ''
+            ? repo.custom_alias.trim()
+            : null,
+          typeof repo.custom_notes === 'string' && repo.custom_notes !== ''
+            ? repo.custom_notes
+            : null,
           JSON.stringify(Array.isArray(repo.custom_tags) ? repo.custom_tags : []),
           repo.custom_category ?? null,
           repo.category_locked === true || repo.category_locked === 1 ? 1 : 0,
@@ -399,6 +419,8 @@ router.patch('/api/repositories/:id', (req, res) => {
       analyzed_at: (v) => v,
       analysis_failed: (v) => (v === true || v === 1 ? 1 : 0),
       custom_description: (v) => v,
+      custom_alias: (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null),
+      custom_notes: (v) => (typeof v === 'string' && v !== '' ? v : null),
       custom_tags: (v) => JSON.stringify(Array.isArray(v) ? v : []),
       custom_category: (v) => v,
       category_locked: (v) => (v === true || v === 1 ? 1 : 0),

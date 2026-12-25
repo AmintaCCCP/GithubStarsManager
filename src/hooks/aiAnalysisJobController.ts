@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import {
   DEFAULT_AI_CACHE_SETTINGS,
   type AIConfig,
+  type AiBatchDraftItem,
   type Category,
   type DiscoveryChannelId,
   type DiscoveryPlatform,
@@ -24,6 +25,7 @@ import {
   applyAnalysisFailure,
   applyAnalysisSuccess,
 } from '../features/repositories/application/repositoryPatches';
+import { buildAiBatchDraftItem } from '../features/repositories/application/aiBatchReview';
 import { retainForegroundGuard } from './useForegroundTaskGuard';
 import { getCurrentAppLanguage } from '../i18n';
 import { makeT } from '../i18n/useT';
@@ -33,6 +35,7 @@ import type { AppLanguage } from '../i18n/languages';
 export type AIAnalysisJobKind = 'repositories' | 'discovery' | 'gists';
 export type AIAnalysisOriginView = 'repositories' | 'subscription' | 'gists';
 export type RepositoryAnalysisScope = 'all' | 'unanalyzed' | 'failed' | 'selected';
+export type RepositoryAnalysisApplyMode = 'direct' | 'review';
 
 export interface AIAnalysisJobSnapshot {
   kind: AIAnalysisJobKind;
@@ -60,6 +63,7 @@ export interface RunRepositoryJobParams {
   repositories: Repository[];
   scope: RepositoryAnalysisScope;
   syncOnComplete: boolean;
+  applyMode?: RepositoryAnalysisApplyMode;
   allCategories: Category[];
   githubToken: string | null;
   aiConfigs: AIConfig[];
@@ -408,6 +412,8 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
     currentItemLabel: repositories[0]?.full_name ?? null,
   }));
 
+  const isReviewMode = params.applyMode === 'review';
+  const drafts: AiBatchDraftItem[] = [];
   let successCount = 0;
   let failedCount = 0;
 
@@ -421,6 +427,46 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
 
     const onResult = (result: AnalysisResult) => {
       if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+
+      if (isReviewMode) {
+        const analyzedAt = new Date().toISOString();
+        if (result.success) {
+          const resolvedCategory = resolveCategoryAssignment(
+            { ...result.repo, ai_summary: result.summary },
+            result.tags || [],
+            allCategories,
+          );
+          drafts.push(
+            buildAiBatchDraftItem(
+              {
+                repo: result.repo,
+                success: true,
+                summary: result.summary,
+                tags: result.tags,
+                platforms: result.platforms,
+                resolvedCategory,
+                analyzedAt,
+              },
+              allCategories,
+            ),
+          );
+          successCount += 1;
+        } else {
+          drafts.push(
+            buildAiBatchDraftItem(
+              {
+                repo: result.repo,
+                success: false,
+                errorMessage: result.error?.message || undefined,
+                analyzedAt,
+              },
+              allCategories,
+            ),
+          );
+          failedCount += 1;
+        }
+        return;
+      }
 
       if (result.success) {
         const resolvedCategory = resolveCategoryAssignment(
@@ -487,6 +533,24 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
 
     const stats = optimizer.getStats();
     console.log('AI Analysis Stats:', stats);
+
+    if (isReviewMode) {
+      if (drafts.length > 0) {
+        const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
+        store?.setAiBatchDrafts?.(drafts);
+        store?.setAiBatchReviewOpen?.(true);
+        toast(
+          tRepo('aiBatchReview.drafts-ready-toast', {
+            count: drafts.length,
+            successCount,
+            failedCount,
+          }),
+          'info',
+        );
+      }
+      return true;
+    }
+
     if (syncOnComplete || runtime.unsyncedCompletedCount > 0) {
       runtime.unsyncedCompletedCount = 0;
       await forceSyncToBackend();

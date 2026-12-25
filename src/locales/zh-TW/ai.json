@@ -27,5 +27,13 @@
     "network-failed": "網路連線失敗。請檢查：1. 網路連線是否正常 2. API 端點位址是否正確 3. 防火牆或代理設定",
     "failed": "連線失敗：{{error}}\n請檢查 API 端點、API 金鑰與模型名稱是否正確",
     "unknown-error": "未知錯誤"
+  },
+  "aiBatchReview": {
+    "undo-success_one": "已復原上次批次套用，還原了 {{count}} 個儲存庫的原始狀態。",
+    "undo-success_other": "已復原上次批次套用，還原了 {{count}} 個儲存庫的原始狀態。",
+    "no-selected-items": "請至少勾選一筆草稿後再套用。",
+    "apply-success_one": "已套用 {{count}} 個儲存庫的 AI 分類草稿。",
+    "apply-success_other": "已套用 {{count}} 個儲存庫的 AI 分類草稿。",
+    "undo-action": "復原"
   }
 }

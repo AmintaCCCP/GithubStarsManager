@@ -7,5 +7,27 @@
     "no-hits-with-facets_other": "No hay coincidencias con {{count}} filtros de facetas activos. Limpia los filtros o prueba con otra palabra clave.",
     "no-hits-with-starred-and-facets_one": "No hay coincidencias en repositorios destacados con {{count}} filtro de faceta activo. Limpia los filtros de facetas o desactiva Solo destacados.",
     "no-hits-with-starred-and-facets_other": "No hay coincidencias en repositorios destacados con {{count}} filtros de facetas activos. Limpia los filtros de facetas o desactiva Solo destacados."
+  },
+  "explanation": {
+    "mode-vector": "Búsqueda semántica vectorial",
+    "mode-ai": "Reordenación inteligente con IA",
+    "mode-lexical": "Búsqueda alternativa por palabras clave",
+    "hide-reasons": "Ocultar motivos",
+    "show-reasons": "Mostrar motivos",
+    "expand": "Expandir",
+    "collapse": "Contraer"
+  },
+  "aiSearchReasons": {
+    "field-alias": "alias",
+    "field-name": "nombre",
+    "field-notes": "notas",
+    "field-summary": "resumen",
+    "field-tags": "etiquetas",
+    "matched-fields": "Coincide en {{fields}}",
+    "semantic-match": "Coincidencia por relevancia semántica",
+    "overview-with-languages_one": "Se encontró {{count}} repositorio para «{{query}}», principalmente en {{languages}}.",
+    "overview-with-languages_other": "Se encontraron {{count}} repositorios para «{{query}}», principalmente en {{languages}}.",
+    "overview-basic_one": "Se encontró {{count}} repositorio relevante para «{{query}}».",
+    "overview-basic_other": "Se encontraron {{count}} repositorios relevantes para «{{query}}»."
   }
 }

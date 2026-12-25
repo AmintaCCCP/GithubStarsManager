@@ -7,5 +7,27 @@
     "no-hits-with-facets_other": "활성 패싯 필터 {{count}}개가 적용된 상태에서 일치하는 결과가 없습니다. 패싯 필터를 지우거나 다른 검색어를 입력해 보세요.",
     "no-hits-with-starred-and-facets_one": "별표 저장소 및 활성 패싯 필터 {{count}}개 조건에 맞는 결과가 없습니다. 패싯 필터를 지우거나 별표 저장소만 보기를 꺼 보세요.",
     "no-hits-with-starred-and-facets_other": "별표 저장소 및 활성 패싯 필터 {{count}}개 조건에 맞는 결과가 없습니다. 패싯 필터를 지우거나 별표 저장소만 보기를 꺼 보세요."
+  },
+  "explanation": {
+    "mode-vector": "벡터 시맨틱 검색",
+    "mode-ai": "AI 스마트 재정렬",
+    "mode-lexical": "키워드 대체 검색",
+    "hide-reasons": "일치 이유 숨기기",
+    "show-reasons": "일치 이유 표시",
+    "expand": "펼치기",
+    "collapse": "접기"
+  },
+  "aiSearchReasons": {
+    "field-alias": "별칭",
+    "field-name": "이름",
+    "field-notes": "메모",
+    "field-summary": "요약",
+    "field-tags": "태그",
+    "matched-fields": "{{fields}} 일치",
+    "semantic-match": "의미적 연관성 일치",
+    "overview-with-languages_one": "\"{{query}}\" 관련 저장소 {{count}}개를 찾았습니다(주로 {{languages}}).",
+    "overview-with-languages_other": "\"{{query}}\" 관련 저장소 {{count}}개를 찾았습니다(주로 {{languages}}).",
+    "overview-basic_one": "\"{{query}}\"와 관련된 저장소 {{count}}개를 찾았습니다.",
+    "overview-basic_other": "\"{{query}}\"와 관련된 저장소 {{count}}개를 찾았습니다."
   }
 }

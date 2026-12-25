@@ -27,5 +27,13 @@
     "network-failed": "Netzwerkverbindung fehlgeschlagen. Bitte prüfen: 1. Netzwerkverbindung 2. API-Endpunkt 3. Firewall- oder Proxy-Einstellungen",
     "failed": "Verbindung fehlgeschlagen: {{error}}\nBitte prüfen Sie API-Endpunkt, API-Schlüssel und Modellnamen",
     "unknown-error": "Unbekannter Fehler"
+  },
+  "aiBatchReview": {
+    "undo-success_one": "Letzte Stapelübernahme rückgängig gemacht und {{count}} Repository wiederhergestellt.",
+    "undo-success_other": "Letzte Stapelübernahme rückgängig gemacht und {{count}} Repositories wiederhergestellt.",
+    "no-selected-items": "Wähle mindestens einen Entwurf zum Anwenden aus.",
+    "apply-success_one": "KI-Klassifizierungsentwurf auf {{count}} Repository angewendet.",
+    "apply-success_other": "KI-Klassifizierungsentwürfe auf {{count}} Repositories angewendet.",
+    "undo-action": "Rückgängig"
   }
 }

@@ -7,5 +7,27 @@
     "no-hits-with-facets_other": "Нет совпадений при {{count}} активных фасетных фильтрах. Сбросьте фасетные фильтры или попробуйте другой запрос.",
     "no-hits-with-starred-and-facets_one": "Нет совпадений в избранных репозиториях при {{count}} активном фасетном фильтре. Сбросьте фасетные фильтры или отключите фильтр избранного.",
     "no-hits-with-starred-and-facets_other": "Нет совпадений в избранных репозиториях при {{count}} активных фасетных фильтрах. Сбросьте фасетные фильтры или отключите фильтр избранного."
+  },
+  "explanation": {
+    "mode-vector": "Векторный семантический поиск",
+    "mode-ai": "ИИ-переранжирование",
+    "mode-lexical": "Резервный поиск по ключевым словам",
+    "hide-reasons": "Скрыть причины",
+    "show-reasons": "Показать причины",
+    "expand": "Развернуть",
+    "collapse": "Свернуть"
+  },
+  "aiSearchReasons": {
+    "field-alias": "псевдоним",
+    "field-name": "название",
+    "field-notes": "заметки",
+    "field-summary": "сводка",
+    "field-tags": "теги",
+    "matched-fields": "Совпадение: {{fields}}",
+    "semantic-match": "Семантическое совпадение",
+    "overview-with-languages_one": "Найден {{count}} репозиторий по запросу «{{query}}», в основном на {{languages}}.",
+    "overview-with-languages_other": "Найдено {{count}} репозиториев по запросу «{{query}}», в основном на {{languages}}.",
+    "overview-basic_one": "Найден {{count}} релевантный репозиторий по запросу «{{query}}».",
+    "overview-basic_other": "Найдено {{count}} релевантных репозиториев по запросу «{{query}}»."
   }
 }

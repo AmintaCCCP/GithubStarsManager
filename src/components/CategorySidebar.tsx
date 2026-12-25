@@ -12,13 +12,15 @@ import {
   CircleCheck,
   Layers3,
   Ellipsis,
+  RefreshCw,
 } from 'lucide-react';
-import { Category, Repository } from '../types';
+import { Category, Repository, type SmartView } from '../types';
 import { useAppStore, getAllCategories, sortCategoriesByOrder } from '../store/useAppStore';
 import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useCategoryMutationActions } from '../features/categories/hooks/useCategoryMutationActions';
 import { cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
+import { countSmartViewMatches } from '../features/repositories/application/smartViews';
 import {
   getAICategory,
   getDefaultCategory,
@@ -28,8 +30,18 @@ import {
 import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
 import { useDialog } from '../hooks/useDialog';
 import { CategoryGlyph } from './CategoryGlyph';
+import { SmartViewIcon } from './SmartViewIcon';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
+import { Input } from './ui/input';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -73,6 +85,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     setSearchFilters,
     lastSync,
     isSyncingStars,
+    smartViews,
+    activeSmartViewId,
+    setActiveSmartViewId,
+    updateSmartView,
+    deleteSmartView,
   } = useAppStore(
     useShallow((state) => ({
       customCategories: state.customCategories,
@@ -88,10 +105,15 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       setSearchFilters: state.setSearchFilters,
       lastSync: state.lastSync,
       isSyncingStars: state.isSyncingStars,
+      smartViews: state.smartViews ?? [],
+      activeSmartViewId: state.activeSmartViewId ?? null,
+      setActiveSmartViewId: state.setActiveSmartViewId,
+      updateSmartView: state.updateSmartView,
+      deleteSmartView: state.deleteSmartView,
     })),
   );
 
-  const { toast } = useDialog();
+  const { toast, confirm } = useDialog();
   const {
     isSyncingCategories,
     hasCategorySyncFailure,
@@ -200,6 +222,91 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     () => repositories.filter((repo) => !repo.analyzed_at).length,
     [repositories],
   );
+
+  const smartViewCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const view of smartViews) {
+      map.set(
+        view.id,
+        countSmartViewMatches(view, {
+          repositories,
+          allCategories,
+          categoryMatchMode,
+          releaseSubscriptions,
+          releaseSourceSettings,
+        }),
+      );
+    }
+    return map;
+  }, [
+    smartViews,
+    repositories,
+    allCategories,
+    categoryMatchMode,
+    releaseSubscriptions,
+    releaseSourceSettings,
+  ]);
+
+  const handleSelectSmartView = (view: SmartView) => {
+    cancelActiveAiSearch();
+    setActiveSmartViewId?.(view.id);
+    setSearchFilters?.({
+      ...view.filters,
+      tags: [...view.filters.tags],
+      languages: [...view.filters.languages],
+      platforms: [...view.filters.platforms],
+      licenses: [...(view.filters.licenses ?? [])],
+    });
+    onCategorySelect(view.categoryId || 'all');
+    if (isMobile) {
+      setMobileDrawerOpen(false);
+    }
+  };
+
+  const [renamingSmartView, setRenamingSmartView] = useState<SmartView | null>(null);
+  const [renameSmartViewDraft, setRenameSmartViewDraft] = useState('');
+
+  const handleRenameSmartView = (view: SmartView) => {
+    setRenamingSmartView(view);
+    setRenameSmartViewDraft(view.name);
+  };
+
+  const handleConfirmRenameSmartView = () => {
+    if (!renamingSmartView) return;
+    const trimmed = renameSmartViewDraft.trim();
+    if (!trimmed || trimmed === renamingSmartView.name) {
+      setRenamingSmartView(null);
+      return;
+    }
+    updateSmartView(renamingSmartView.id, { name: trimmed });
+    toast(t('smartViews.renamed-toast', { name: trimmed }), 'success');
+    setRenamingSmartView(null);
+  };
+
+  const handleUpdateSmartViewFilters = (view: SmartView) => {
+    updateSmartView(view.id, {
+      filters: {
+        ...searchFilters,
+        tags: [...searchFilters.tags],
+        languages: [...searchFilters.languages],
+        platforms: [...searchFilters.platforms],
+        licenses: [...(searchFilters.licenses ?? [])],
+      },
+      categoryId: selectedCategory,
+    });
+    toast(t('smartViews.updated-toast', { name: view.name }), 'success');
+  };
+
+  const handleDeleteSmartView = async (view: SmartView) => {
+    const confirmed = await confirm(
+      t('smartViews.delete-title'),
+      t('smartViews.delete-confirm', { name: view.name }),
+      { type: 'danger' },
+    );
+    if (!confirmed) return;
+    deleteSmartView(view.id);
+    toast(t('smartViews.deleted-toast', { name: view.name }), 'info');
+  };
 
   const navigableCategories = useMemo(
     () => allCategories.filter((category) => category.id !== 'all'),
@@ -351,6 +458,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     if (justDroppedRef.current) {
       return;
     }
+    setActiveSmartViewId?.(null);
     setSearchFilters?.({
       isSubscribed: undefined,
       isAnalyzed: undefined,
@@ -366,6 +474,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     // 快速访问会清空搜索条件：先中止在途 AI 搜索，
     // 防止旧搜索完成后写回过期结果并恢复旧查询词
     cancelActiveAiSearch();
+    setActiveSmartViewId?.(null);
     const resetFilters = {
       query: '',
       tags: [],
@@ -689,6 +798,94 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
 
             <div className="mx-2 my-1 h-px bg-separator" />
 
+            {/* Saved Smart Views Section */}
+            {smartViews.length > 0 && (
+              <>
+                <section
+                  className="app-side-section mt-1!"
+                  aria-label={t('smartViews.sidebar-heading')}
+                >
+                  <div className="app-collection-row">
+                    <div className="flex items-center gap-1.5">
+                      <span className="app-section-label text-label-sm font-medium text-tertiary">
+                        {t('smartViews.sidebar-heading')}
+                      </span>
+                      <span className="app-side-count shrink-0 tabular-nums">
+                        {smartViews.length}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="app-side-list">
+                    {smartViews.map((view) => {
+                      const count = smartViewCounts.get(view.id) ?? 0;
+                      const isActiveView = activeSmartViewId === view.id;
+                      return (
+                        <div
+                          key={view.id}
+                          className={`group flex h-row-sidebar items-center rounded-sm transition-colors duration-micro ease-out-subtle hover:duration-instant ${
+                            isActiveView
+                              ? 'bg-fill-selected text-foreground'
+                              : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                          }`}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleSelectSmartView(view)}
+                            aria-pressed={isActiveView}
+                            className={`app-side-item flex min-w-0 flex-1 h-row-sidebar! rounded-sm! bg-transparent! hover:bg-transparent! font-normal! items-center justify-between pr-1 text-left ${
+                              isActiveView ? 'text-foreground!' : 'text-inherit'
+                            }`}
+                            title={view.name}
+                          >
+                            <span className="app-side-item-label min-w-0 flex-1">
+                              <SmartViewIcon icon={view.icon} className="size-3.5 shrink-0" />
+                              <span className="truncate">{view.name}</span>
+                            </span>
+                            <span className="app-side-count ml-auto flex shrink-0 justify-center tabular-nums">
+                              {count}
+                            </span>
+                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => e.stopPropagation()}
+                                className="linear-icon-button app-side-action-button mr-0.5 shrink-0 text-tertiary hover:text-foreground"
+                                aria-label={t('smartViews.view-actions', { name: view.name })}
+                              >
+                                <Ellipsis className="size-3.5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenuItem onSelect={() => handleRenameSmartView(view)}>
+                                <PencilLine className="mr-2 size-3.5" aria-hidden="true" />
+                                <span>{t('smartViews.rename')}</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => handleUpdateSmartViewFilters(view)}>
+                                <RefreshCw className="mr-2 size-3.5" aria-hidden="true" />
+                                <span>{t('smartViews.update-with-current')}</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={() => void handleDeleteSmartView(view)}
+                                className="text-destructive focus:bg-destructive-tint focus:text-destructive"
+                              >
+                                <Trash2 className="mr-2 size-3.5" aria-hidden="true" />
+                                <span>{t('smartViews.delete')}</span>
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+                <div className="mx-2 my-1 h-px bg-separator" />
+              </>
+            )}
+
             <section
               className="app-side-section mt-1!"
               aria-label={t('categorySidebar.category-group')}
@@ -862,6 +1059,54 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
           />
         </Suspense>
       )}
+
+      <Dialog
+        open={Boolean(renamingSmartView)}
+        onOpenChange={(open) => {
+          if (!open) setRenamingSmartView(null);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('smartViews.rename-title')}</DialogTitle>
+            <DialogDescription>{t('smartViews.rename-message')}</DialogDescription>
+          </DialogHeader>
+          <Input
+            type="text"
+            autoFocus
+            value={renameSmartViewDraft}
+            onChange={(e) => setRenameSmartViewDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                handleConfirmRenameSmartView();
+              }
+            }}
+            aria-label={t('smartViews.rename-title')}
+            placeholder={t('smartViews.name-placeholder')}
+            maxLength={48}
+          />
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setRenamingSmartView(null)}
+            >
+              {t('smartViews.cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={!renameSmartViewDraft.trim()}
+              onClick={handleConfirmRenameSmartView}
+            >
+              {t('smartViews.rename')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </aside>
   );
 };

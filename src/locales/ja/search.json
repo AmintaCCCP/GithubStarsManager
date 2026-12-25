@@ -7,5 +7,27 @@
     "no-hits-with-facets_other": "{{count}} 件のファセットフィルター適用中で一致する結果がありません。フィルターをクリアするか別のキーワードをお試しください。",
     "no-hits-with-starred-and-facets_one": "スター済みリポジトリと {{count}} 件のファセットフィルターでは一致しませんでした。ファセットをクリアするかスター済み限定をオフにしてください。",
     "no-hits-with-starred-and-facets_other": "スター済みリポジトリと {{count}} 件のファセットフィルターでは一致しませんでした。ファセットをクリアするかスター済み限定をオフにしてください。"
+  },
+  "explanation": {
+    "mode-vector": "ベクトル意味検索",
+    "mode-ai": "AI スマート並び替え",
+    "mode-lexical": "キーワードフォールバック検索",
+    "hide-reasons": "一致理由を隠す",
+    "show-reasons": "一致理由を表示",
+    "expand": "展開",
+    "collapse": "折りたたむ"
+  },
+  "aiSearchReasons": {
+    "field-alias": "別名",
+    "field-name": "リポジトリ名",
+    "field-notes": "個人メモ",
+    "field-summary": "要約",
+    "field-tags": "タグ",
+    "matched-fields": "{{fields}} に一致",
+    "semantic-match": "意味的関連度で一致",
+    "overview-with-languages_one": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました（主に {{languages}}）。",
+    "overview-with-languages_other": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました（主に {{languages}}）。",
+    "overview-basic_one": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました。",
+    "overview-basic_other": "「{{query}}」に関連するリポジトリが {{count}} 件見つかりました。"
   }
 }

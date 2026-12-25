@@ -30,6 +30,10 @@ const migrations: Record<number, (db: Database.Database) => void> = {
     ensureSecondaryIndexes(db);
     db.exec('ANALYZE');
   },
+  7: (db) => {
+    addColumnIfMissing(db, 'repositories', 'custom_alias', 'TEXT');
+    addColumnIfMissing(db, 'repositories', 'custom_notes', 'TEXT');
+  },
 };
 
 export function runMigrations(db: Database.Database): void {

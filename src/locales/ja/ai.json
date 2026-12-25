@@ -27,5 +27,13 @@
     "network-failed": "ネットワーク接続に失敗しました。確認してください：1. ネットワーク接続 2. API エンドポイント 3. ファイアウォールやプロキシ設定",
     "failed": "接続に失敗しました：{{error}}\nAPI エンドポイント、API キー、モデル名を確認してください",
     "unknown-error": "不明なエラー"
+  },
+  "aiBatchReview": {
+    "undo-success_one": "前回の一括適用を取り消し、{{count}} 件のリポジトリを復元しました。",
+    "undo-success_other": "前回の一括適用を取り消し、{{count}} 件のリポジトリを復元しました。",
+    "no-selected-items": "適用するドラフトを少なくとも 1 件選択してください。",
+    "apply-success_one": "{{count}} 件のリポジトリに AI 分類ドラフトを適用しました。",
+    "apply-success_other": "{{count}} 件のリポジトリに AI 分類ドラフトを適用しました。",
+    "undo-action": "元に戻す"
   }
 }

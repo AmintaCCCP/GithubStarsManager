@@ -27,5 +27,13 @@
     "network-failed": "Échec de la connexion réseau. Vérifiez : 1. La connexion réseau 2. Le point de terminaison API 3. Le pare-feu ou le proxy",
     "failed": "Échec de la connexion : {{error}}\nVérifiez le point de terminaison API, la clé API et le nom du modèle",
     "unknown-error": "Erreur inconnue"
+  },
+  "aiBatchReview": {
+    "undo-success_one": "Dernier lot annulé et {{count}} dépôt restauré.",
+    "undo-success_other": "Dernier lot annulé et {{count}} dépôts restaurés.",
+    "no-selected-items": "Sélectionnez au moins un brouillon avant d’appliquer.",
+    "apply-success_one": "Brouillon de classification IA appliqué à {{count}} dépôt.",
+    "apply-success_other": "Brouillons de classification IA appliqués à {{count}} dépôts.",
+    "undo-action": "Annuler"
   }
 }

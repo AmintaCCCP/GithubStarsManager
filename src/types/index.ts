@@ -80,6 +80,8 @@ export interface Repository {
   analysis_error?: string;
   subscribed_to_releases?: boolean;
   custom_description?: string;
+  custom_alias?: string;
+  custom_notes?: string;
   custom_tags?: string[];
   custom_category?: string;
   category_locked?: boolean;
@@ -553,6 +555,7 @@ export interface AccountWorkspace {
   hiddenDefaultCategoryIds: string[];
   categoryOrder: string[];
   defaultCategoryOverrides: Record<string, Partial<Category>>;
+  smartViews: SmartView[];
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
 }
@@ -616,6 +619,15 @@ export interface AppState {
   // Search
   searchFilters: SearchFilters;
   searchResults: Repository[];
+  /** 运行时 AI 搜索命中解释（不持久化，随新查询或重置清空） */
+  searchMatchReasons: Record<number, string>;
+  /** 是否在仓库卡片中显示单行匹配理由（运行时态） */
+  showSearchMatchReasons: boolean;
+
+  // Batch AI review drafts & undo snapshots (runtime-only, cleared on account switch)
+  aiBatchDrafts: AiBatchDraftItem[];
+  aiBatchReviewOpen: boolean;
+  aiBatchUndoHistory: AiBatchUndoSnapshot[];
 
   // Releases
   releases: Release[];
@@ -630,6 +642,10 @@ export interface AppState {
   categoryOrder: string[]; // 新增：分类排序顺序
   collapsedSidebarCategoryCount: number; // 新增：折叠状态下显示的分类个数
   categoryMatchMode: CategoryMatchMode; // 分类匹配模式：按卡片展示标签（含自定义）或仅AI标签
+  /** 用户保存的侧边栏智能视图（归属 core 分片，多账号隔离） */
+  smartViews: SmartView[];
+  /** 当前激活的智能视图 ID（运行时态，不持久化） */
+  activeSmartViewId: string | null;
 
   // Asset Filters
   assetFilters: AssetFilter[]; // 新增：资源过滤器
@@ -763,6 +779,64 @@ export interface AppState {
   listsPush: ListsPushState;
   /** 分类 id → GitHub List id 的稳定映射（跨语言持久化，避免切换语言时重复建 list） */
   categoryListIdMap: Record<string, string>;
+}
+
+export interface SmartView {
+  id: string;
+  name: string;
+  icon: string;
+  categoryId: string;
+  filters: SearchFilters;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AiBatchConfidenceLevel = 'high' | 'medium' | 'low';
+
+export interface AiBatchDraftItem {
+  repoId: number;
+  repoFullName: string;
+  repoName: string;
+  oldSummary?: string;
+  oldTags: string[];
+  oldPlatforms: string[];
+  oldCategory?: string;
+  categoryLocked: boolean;
+  suggestedSummary?: string;
+  suggestedTags: string[];
+  suggestedPlatforms: string[];
+  suggestedCategory?: string;
+  /** 用户在审核抽屉中手动微调后的目标分类（未修改时等于 suggestedCategory） */
+  selectedCategory?: string;
+  categoryChanged: boolean;
+  confidence: AiBatchConfidenceLevel;
+  confidenceReasonKey?: string;
+  selected: boolean;
+  analyzedAt: string;
+  failed?: boolean;
+  errorMessage?: string;
+}
+
+export interface AiBatchUndoSnapshotEntry {
+  repoId: number;
+  before: Pick<
+    Repository,
+    | 'ai_summary'
+    | 'ai_tags'
+    | 'ai_platforms'
+    | 'custom_category'
+    | 'category_locked'
+    | 'analyzed_at'
+    | 'analysis_failed'
+    | 'analysis_error'
+  >;
+}
+
+export interface AiBatchUndoSnapshot {
+  id: string;
+  createdAt: string;
+  affectedCount: number;
+  entries: AiBatchUndoSnapshotEntry[];
 }
 
 export interface ListsPushState {

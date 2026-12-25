@@ -30,6 +30,14 @@ function areTagArraysEqual(a: string[], b: string[]): boolean {
  * 注意：分类锁定不算编辑
  */
 export function isRepoCustomized(repo: Repository, allCategories: Category[]): boolean {
+  // 自定义别名或个人笔记：任一非空即视为已编辑
+  if (typeof repo.custom_alias === 'string' && repo.custom_alias.trim() !== '') {
+    return true;
+  }
+  if (typeof repo.custom_notes === 'string' && repo.custom_notes.trim() !== '') {
+    return true;
+  }
+
   // 描述：有自定义描述标记（包括明确清空），且内容与AI/原始不同
   if (repo.custom_description !== undefined) {
     const customDesc = (repo.custom_description || '').trim();

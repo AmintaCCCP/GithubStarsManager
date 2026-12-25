@@ -7,5 +7,27 @@
     "no-hits-with-facets_other": "Keine Treffer bei {{count}} aktiven Facettenfiltern. Setze die Facettenfilter zurück oder versuche ein anderes Stichwort.",
     "no-hits-with-starred-and-facets_one": "Keine Treffer in markierten Repositories mit {{count}} aktivem Facettenfilter. Setze die Facettenfilter zurück oder deaktiviere Nur markierte.",
     "no-hits-with-starred-and-facets_other": "Keine Treffer in markierten Repositories mit {{count}} aktiven Facettenfiltern. Setze die Facettenfilter zurück oder deaktiviere Nur markierte."
+  },
+  "explanation": {
+    "mode-vector": "Semantische Vektorsuche",
+    "mode-ai": "KI-Neuordnung",
+    "mode-lexical": "Schlüsselwort-Fallback-Suche",
+    "hide-reasons": "Gründe ausblenden",
+    "show-reasons": "Gründe anzeigen",
+    "expand": "Aufklappen",
+    "collapse": "Zuklappen"
+  },
+  "aiSearchReasons": {
+    "field-alias": "Alias",
+    "field-name": "Name",
+    "field-notes": "Notizen",
+    "field-summary": "Zusammenfassung",
+    "field-tags": "Tags",
+    "matched-fields": "Treffer in {{fields}}",
+    "semantic-match": "Semantische Relevanz",
+    "overview-with-languages_one": "{{count}} Repository für „{{query}}“ gefunden, überwiegend in {{languages}}.",
+    "overview-with-languages_other": "{{count}} Repositories für „{{query}}“ gefunden, überwiegend in {{languages}}.",
+    "overview-basic_one": "{{count}} relevantes Repository für „{{query}}“ gefunden.",
+    "overview-basic_other": "{{count}} relevante Repositories für „{{query}}“ gefunden."
   }
 }

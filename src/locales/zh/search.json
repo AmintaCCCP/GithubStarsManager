@@ -7,5 +7,27 @@
     "no-hits-with-facets_other": "当前已生效 {{count}} 项分面筛选，没有匹配结果，可清空分面筛选或更换关键词重试",
     "no-hits-with-starred-and-facets_one": "收藏的仓库与当前 {{count}} 项分面筛选下没有匹配结果，可清空分面筛选或关闭收藏过滤",
     "no-hits-with-starred-and-facets_other": "收藏的仓库与当前 {{count}} 项分面筛选下没有匹配结果，可清空分面筛选或关闭收藏过滤"
+  },
+  "explanation": {
+    "mode-vector": "向量语义搜索",
+    "mode-ai": "AI 智能重排",
+    "mode-lexical": "关键词回退搜索",
+    "hide-reasons": "隐藏命中理由",
+    "show-reasons": "显示命中理由",
+    "expand": "展开",
+    "collapse": "收起"
+  },
+  "aiSearchReasons": {
+    "field-alias": "别名",
+    "field-name": "仓库名",
+    "field-notes": "个人笔记",
+    "field-summary": "摘要描述",
+    "field-tags": "标签",
+    "matched-fields": "命中 {{fields}}",
+    "semantic-match": "语义相关度匹配",
+    "overview-with-languages_one": "围绕「{{query}}」找到 {{count}} 个相关仓库，主要集中在 {{languages}} 生态。",
+    "overview-with-languages_other": "围绕「{{query}}」找到 {{count}} 个相关仓库，主要集中在 {{languages}} 生态。",
+    "overview-basic_one": "围绕「{{query}}」找到 {{count}} 个相关仓库。",
+    "overview-basic_other": "围绕「{{query}}」找到 {{count}} 个相关仓库。"
   }
 }

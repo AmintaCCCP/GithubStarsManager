@@ -143,11 +143,14 @@ describe('CodeSearchView', () => {
     expect(screen.getByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
   });
 
-  it('supports Ctrl+K, /, and scoped Escape search shortcuts', () => {
+  it('supports / and scoped Escape search shortcuts (leaving Ctrl+K for command palette)', () => {
     render(<CodeSearchView />);
     const input = screen.getByLabelText('代码搜索关键词') as HTMLInputElement;
 
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(document.activeElement).not.toBe(input);
+
+    fireEvent.keyDown(document, { key: '/' });
     expect(document.activeElement).toBe(input);
 
     fireEvent.change(input, { target: { value: 'hello' } });

@@ -50,13 +50,24 @@ export function buildCrossEncoderDocument(repo: Repository): string {
   const description = repo.description || '';
   const summary = repo.ai_summary || '';
   const customDescription = repo.custom_description || '';
+  const customAlias = repo.custom_alias?.trim() || '';
+  const customNotes = repo.custom_notes
+    ? repo.custom_notes
+        .slice(0, 2000)
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 300)
+    : '';
   const license = normalizeLicense(repo.license);
   const repoKind = deriveRepoKind(repo);
   const parts = [
     repo.full_name,
+    customAlias && `Alias: ${customAlias}`,
     description && `Description: ${description}`,
     summary && (!description || !summary.includes(description)) && `Summary: ${summary}`,
     customDescription && `About: ${customDescription}`,
+    customNotes && `Notes: ${customNotes}`,
     uniqueTags.length > 0 && `Tags: ${uniqueTags.join(', ')}`,
     repo.language && `Language: ${repo.language}`,
     license !== NO_LICENSE_SENTINEL && `License: ${license}`,

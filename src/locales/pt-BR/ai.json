@@ -27,5 +27,13 @@
     "network-failed": "Falha na conexão de rede. Verifique: 1. Conexão de rede 2. Endpoint da API 3. Firewall ou configurações de proxy",
     "failed": "Falha na conexão: {{error}}\nVerifique o endpoint da API, a chave de API e o nome do modelo",
     "unknown-error": "Erro desconhecido"
+  },
+  "aiBatchReview": {
+    "undo-success_one": "A última aplicação em lote foi desfeita e {{count}} repositório foi restaurado.",
+    "undo-success_other": "A última aplicação em lote foi desfeita e {{count}} repositórios foram restaurados.",
+    "no-selected-items": "Selecione pelo menos um rascunho antes de aplicar.",
+    "apply-success_one": "Rascunho de classificação de IA aplicado a {{count}} repositório.",
+    "apply-success_other": "Rascunhos de classificação de IA aplicados a {{count}} repositórios.",
+    "undo-action": "Desfazer"
   }
 }

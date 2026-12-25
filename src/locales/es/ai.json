@@ -27,5 +27,13 @@
     "network-failed": "Error de conexión de red. Comprueba: 1. Conexión de red 2. Punto de conexión de API 3. Cortafuegos o proxy",
     "failed": "Error de conexión: {{error}}\nComprueba el punto de conexión de API, la clave de API y el nombre del modelo",
     "unknown-error": "Error desconocido"
+  },
+  "aiBatchReview": {
+    "undo-success_one": "Se deshizo la última aplicación en lote y se restauró {{count}} repositorio.",
+    "undo-success_other": "Se deshizo la última aplicación en lote y se restauraron {{count}} repositorios.",
+    "no-selected-items": "Selecciona al menos un borrador antes de aplicar.",
+    "apply-success_one": "Se aplicó el borrador de clasificación de IA a {{count}} repositorio.",
+    "apply-success_other": "Se aplicaron los borradores de clasificación de IA a {{count}} repositorios.",
+    "undo-action": "Deshacer"
   }
 }

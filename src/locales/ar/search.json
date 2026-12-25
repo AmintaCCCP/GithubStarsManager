@@ -7,5 +7,27 @@
     "no-hits-with-facets_other": "لا توجد نتائج مطابقة مع {{count}} عوامل تصفية نشطة. امسح عوامل التصفية أو جرّب كلمة بحث أخرى.",
     "no-hits-with-starred-and-facets_one": "لا توجد نتائج في المستودعات المميّزة بنجمة مع {{count}} عامل تصفية نشط. امسح عوامل التصفية أو أوقف تصفية المفضلة.",
     "no-hits-with-starred-and-facets_other": "لا توجد نتائج في المستودعات المميّزة بنجمة مع {{count}} عوامل تصفية نشطة. امسح عوامل التصفية أو أوقف تصفية المفضلة."
+  },
+  "explanation": {
+    "mode-vector": "البحث الدلالي بالمتجهات",
+    "mode-ai": "إعادة الترتيب بالذكاء الاصطناعي",
+    "mode-lexical": "بحث احتياطي بالكلمات المفتاحية",
+    "hide-reasons": "إخفاء أسباب المطابقة",
+    "show-reasons": "إظهار أسباب المطابقة",
+    "expand": "توسيع",
+    "collapse": "طي"
+  },
+  "aiSearchReasons": {
+    "field-alias": "الاسم المستعار",
+    "field-name": "الاسم",
+    "field-notes": "الملاحظات",
+    "field-summary": "الملخص",
+    "field-tags": "الوسوم",
+    "matched-fields": "تطابق في {{fields}}",
+    "semantic-match": "تطابق دلالي ذو صلة",
+    "overview-with-languages_one": "تم العثور على مستودع واحد ({{count}}) لـ \"{{query}}\"، غالباً بلغة {{languages}}.",
+    "overview-with-languages_other": "تم العثور على {{count}} مستودعاً لـ \"{{query}}\"، معظمها بلغات {{languages}}.",
+    "overview-basic_one": "تم العثور على مستودع واحد ({{count}}) ذي صلة بـ \"{{query}}\".",
+    "overview-basic_other": "تم العثور على {{count}} مستودعاً ذا صلة بـ \"{{query}}\"."
   }
 }

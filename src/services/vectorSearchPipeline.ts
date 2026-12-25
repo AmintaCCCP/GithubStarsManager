@@ -1,6 +1,12 @@
 import type { EmbeddingConfig, Repository, VectorSearchConfig } from '../types';
 import { createAbortError } from '../utils/abortUtils';
-import { AIService, isAbortError } from './aiService';
+import { getCurrentAppLanguage } from '../i18n';
+import {
+  AIService,
+  buildDeterministicMatchReasonsMap,
+  buildDeterministicSearchOverview,
+  isAbortError,
+} from './aiService';
 import type {
   EmbeddingClient,
   VectorQueryResult,
@@ -69,6 +75,10 @@ export interface VectorSearchDegradation {
 export interface VectorSearchPipelineResult {
   repositories: Repository[];
   scoreMap: Map<string, number>;
+  /** 面向用户的一句话搜索结果总览（可选，向后兼容） */
+  overview?: string;
+  /** 按仓库 ID 索引的简短命中理由（≤30 字，可选） */
+  matchReasons?: Record<number, string>;
   diagnostics: {
     analysisUsed: boolean;
     rawDenseCount: number;
@@ -988,10 +998,22 @@ export async function runVectorSearchPipeline(
   timingsMs.llm = finished.diagnostics.timingsMs.llm;
   const finalCandidates = finished.candidates;
   const finalRepos = finalCandidates.map((item) => item.repo);
+  const explanationLanguage = getCurrentAppLanguage();
+  const overview = analysis?.intent?.trim()
+    ? analysis.intent.trim().slice(0, 60)
+    : buildDeterministicSearchOverview(query, finalRepos, explanationLanguage);
+  const matchReasons = buildDeterministicMatchReasonsMap(
+    finalRepos,
+    query,
+    explanationLanguage,
+    analysis?.keywords ?? [],
+  );
 
   return {
     repositories: finalRepos,
     scoreMap: toSyntheticScoreMap(finalRepos),
+    overview,
+    matchReasons,
     diagnostics: {
       analysisUsed: Boolean(analysis),
       rawDenseCount: rawMatches.length,

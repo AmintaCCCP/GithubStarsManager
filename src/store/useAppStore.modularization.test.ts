@@ -82,6 +82,7 @@ const currentPersistedKeys = [
   'collapsedSidebarCategoryCount',
   'categoryMatchMode',
   'defaultCategoryOverrides',
+  'smartViews',
   'assetFilters',
   'repositoryCardFields',
   'repositoryCardActions',
