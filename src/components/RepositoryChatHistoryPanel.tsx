@@ -161,7 +161,7 @@ export const RepositoryChatHistoryPanel: React.FC<RepositoryChatHistoryPanelProp
                           ) : (
                             <button
                               type="button"
-                              className={`motion-press flex min-h-row-sidebar min-w-0 flex-1 items-center justify-start rounded-sm px-2 py-1.5 text-left text-label font-normal outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 ${
+                              className={`motion-press flex min-h-row-sidebar min-w-0 flex-1 items-center justify-start rounded-sm px-2 py-1.5 text-left text-label font-normal outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
                                 session.id === activeSessionId
                                   ? 'bg-fill-selected text-foreground'
                                   : 'text-secondary hover:bg-fill-hover hover:text-foreground'

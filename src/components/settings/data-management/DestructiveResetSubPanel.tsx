@@ -58,7 +58,7 @@ export const DestructiveResetSubPanel: React.FC<DestructiveResetSubPanelProps> =
     {operationLogs.length > 0 && (
       <SettingsSection title={t('dataManagementPanel.operation-logs')}>
         <SettingsCard>
-          <div className="max-h-64 overflow-y-auto">
+          <div className="max-h-64 overflow-y-auto scroll-pt-10">
             <table className="w-full text-label-sm">
               <thead className="sticky top-0 border-b border-subtle bg-sunken">
                 <tr>

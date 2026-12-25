@@ -192,24 +192,35 @@ function ensureTextOnFill(fg, fill, req) {
   return { fg, fill: moved ? best : fill };
 }
 
+function compositeTripletOver(fg, bg, alpha) {
+  const [fr, fgCh, fb] = hslTripletToRgb(fg);
+  const [br, bgCh, bb] = hslTripletToRgb(bg);
+  const r = (fr * alpha + br * (1 - alpha)) / 255;
+  const g = (fgCh * alpha + bgCh * (1 - alpha)) / 255;
+  const b = (fb * alpha + bb * (1 - alpha)) / 255;
+  return srgbToHslTriplet(r, g, b);
+}
+
 function ensureTextOnSurfaces(token, surfaces, req) {
-  const worst = (t) => Math.min(...surfaces.map((s) => contrastTriplets(t, s)));
-  if (worst(token) >= req) return token;
+  const roundedSurfaces = surfaces.map(roundTriplet);
+  const worst = (t) => Math.min(...roundedSurfaces.map((s) => contrastTriplets(t, s)));
+  const start = roundTriplet(token);
+  if (worst(start) >= req) return start;
   let bestUp = null;
   let bestDown = null;
   for (let d = 0.5; d <= 60; d += 0.5) {
-    if (bestUp === null && worst(shiftL(token, d)) >= req) bestUp = d;
-    if (bestDown === null && worst(shiftL(token, -d)) >= req) bestDown = d;
+    const upCand = roundTriplet(shiftL(start, d));
+    const downCand = roundTriplet(shiftL(start, -d));
+    if (bestUp === null && worst(upCand) >= req) bestUp = { d, cand: upCand };
+    if (bestDown === null && worst(downCand) >= req) bestDown = { d, cand: downCand };
     if (bestUp !== null && bestDown !== null) break;
   }
-  const up = bestUp !== null ? shiftL(token, bestUp) : null;
-  const down = bestDown !== null ? shiftL(token, -bestDown) : null;
-  if (up && down) return bestUp <= bestDown ? up : down;
-  if (up || down) return up ?? down;
-  let best = token;
-  let bestScore = worst(token);
+  if (bestUp && bestDown) return bestUp.d <= bestDown.d ? bestUp.cand : bestDown.cand;
+  if (bestUp || bestDown) return (bestUp ?? bestDown).cand;
+  let best = start;
+  let bestScore = worst(start);
   for (let l = 0; l <= 100; l += 1) {
-    const cand = { ...token, l };
+    const cand = roundTriplet({ ...start, l });
     const score = worst(cand);
     if (score > bestScore) {
       bestScore = score;
@@ -407,12 +418,24 @@ function buildModePalette(spec, isLight) {
     t[fgKey] = pair.fg;
   }
 
-  t['muted-foreground'] = ensureTextOnSurfaces(
-    t['muted-foreground'],
-    [t.background, t.card, t.popover, t.muted],
-    4.6,
-  );
-  t.ring = ensureTextOnSurfaces(t.ring, [t.background, t.card, t.muted], 3.05);
+  const baseSurfaces = [t.background, t.card, t.popover, t.muted];
+  t['muted-foreground'] = ensureTextOnSurfaces(t['muted-foreground'], baseSurfaces, 4.6);
+  t.ring = ensureTextOnSurfaces(t.ring, baseSurfaces, 3.05);
+
+  const destructiveTintAlpha = isLight ? 0.1 : 0.14;
+  const accentTintAlpha = isLight ? 0.12 : 0.16;
+  const destructiveSurfaces = [
+    ...baseSurfaces,
+    ...baseSurfaces.map((surface) =>
+      compositeTripletOver(t.destructive, surface, destructiveTintAlpha),
+    ),
+  ];
+  const accentSurfaces = [
+    ...baseSurfaces,
+    ...baseSurfaces.map((surface) => compositeTripletOver(t.ring, surface, accentTintAlpha)),
+  ];
+  t['destructive-text-hsl'] = ensureTextOnSurfaces(t.destructive, destructiveSurfaces, 4.6);
+  t['primary-emphasis'] = ensureTextOnSurfaces(t.primary, accentSurfaces, 4.6);
 
   const borderStrong = deriveBorderStrong(t.border, isLight);
   const sel = deriveSelection(t);
@@ -427,6 +450,7 @@ function buildModePalette(spec, isLight) {
     'popover-foreground': fmtTriplet(t['popover-foreground']),
     primary: fmtTriplet(t.primary),
     'primary-foreground': fmtTriplet(t['primary-foreground']),
+    'primary-emphasis': fmtTriplet(t['primary-emphasis']),
     secondary: fmtTriplet(t.secondary),
     'secondary-foreground': fmtTriplet(t['secondary-foreground']),
     muted: fmtTriplet(t.muted),
@@ -435,6 +459,7 @@ function buildModePalette(spec, isLight) {
     'accent-foreground': fmtTriplet(t['accent-foreground']),
     destructive: fmtTriplet(t.destructive),
     'destructive-foreground': fmtTriplet(t['destructive-foreground']),
+    'destructive-text-hsl': fmtTriplet(t['destructive-text-hsl']),
     border: fmtTriplet(t.border),
     'border-strong': fmtTriplet(borderStrong),
     input: fmtTriplet(t.input),
@@ -711,6 +736,7 @@ export interface GeneratedThemePalette {
   'popover-foreground': string;
   primary: string;
   'primary-foreground': string;
+  'primary-emphasis': string;
   secondary: string;
   'secondary-foreground': string;
   muted: string;
@@ -719,6 +745,7 @@ export interface GeneratedThemePalette {
   'accent-foreground': string;
   destructive: string;
   'destructive-foreground': string;
+  'destructive-text-hsl': string;
   border: string;
   'border-strong': string;
   input: string;

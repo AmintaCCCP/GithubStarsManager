@@ -2,7 +2,7 @@ import { cva } from 'class-variance-authority';
 
 export const buttonVariants = cva(
   // Instant hover-in (0ms), 100ms hover-out & press physics (.motion-press) with crisp focus-visible ring.
-  'motion-press inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-label font-medium whitespace-nowrap select-none outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/30 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
+  'motion-press inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-label font-medium whitespace-nowrap select-none outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/30 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
   {
     variants: {
       variant: {
@@ -11,11 +11,11 @@ export const buttonVariants = cva(
         primary:
           'state-overlay bg-accent-solid text-on-accent disabled:opacity-100 disabled:bg-fill-selected disabled:text-tertiary disabled:shadow-elev-0',
         destructive:
-          'state-overlay bg-destructive text-destructive-foreground focus-visible:ring-destructive/40 disabled:opacity-100 disabled:bg-fill-selected disabled:text-tertiary disabled:shadow-elev-0',
+          'state-overlay bg-destructive text-destructive-foreground focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-100 disabled:bg-fill-selected disabled:text-tertiary disabled:shadow-elev-0',
         'danger-solid':
-          'state-overlay bg-destructive-solid text-on-destructive focus-visible:ring-destructive/40 disabled:opacity-100 disabled:bg-fill-selected disabled:text-tertiary disabled:shadow-elev-0',
+          'state-overlay bg-destructive-solid text-on-destructive focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-100 disabled:bg-fill-selected disabled:text-tertiary disabled:shadow-elev-0',
         danger:
-          'text-destructive hover:bg-destructive-tint active:bg-destructive-tint focus-visible:ring-destructive/40',
+          'text-destructive hover:bg-destructive-tint active:bg-destructive-tint focus-visible:ring-ring focus-visible:ring-offset-2',
         outline:
           'bg-raised text-foreground shadow-elev-1 hover:bg-fill-hover active:bg-fill-pressed',
         secondary:
