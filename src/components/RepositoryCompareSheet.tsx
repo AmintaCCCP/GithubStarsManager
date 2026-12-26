@@ -520,7 +520,7 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
                       onClick={() => setConfirmingRegenerate(false)}
                       className="h-7 px-2.5 text-label-sm"
                     >
-                      {t('chat:compareChat.cancel')}
+                      {t('chat:globalChatHistorySheet.cancel')}
                     </Button>
                     <Button
                       type="button"

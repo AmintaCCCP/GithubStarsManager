@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "重新產生對比總結將會清除目前的後續追問紀錄，確定繼續嗎？",
     "confirm-regenerate": "確認重新產生",
-    "cancel": "取消",
     "restore-to-input": "還原至輸入框"
   }
 }

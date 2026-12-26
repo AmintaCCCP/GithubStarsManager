@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "Повторная генерация сводки очистит текущие уточняющие вопросы. Продолжить?",
     "confirm-regenerate": "Сгенерировать заново",
-    "cancel": "Отмена",
     "restore-to-input": "Вернуть в поле ввода"
   }
 }

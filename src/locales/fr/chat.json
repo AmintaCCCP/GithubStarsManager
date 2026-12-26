@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "La régénération du résumé effacera les questions de suivi actuelles. Continuer ?",
     "confirm-regenerate": "Régénérer",
-    "cancel": "Annuler",
     "restore-to-input": "Restaurer dans la saisie"
   }
 }

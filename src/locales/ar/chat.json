@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "ستؤدي إعادة إنشاء الملخص إلى مسح أسئلة المتابعة الحالية. هل تريد المتابعة؟",
     "confirm-regenerate": "إعادة الإنشاء",
-    "cancel": "إلغاء",
     "restore-to-input": "استعادة إلى حقل الإدخال"
   }
 }

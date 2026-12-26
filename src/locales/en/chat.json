@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "Regenerating the summary will clear existing follow-up turns. Continue?",
     "confirm-regenerate": "Regenerate",
-    "cancel": "Cancel",
     "restore-to-input": "Restore to input"
   }
 }

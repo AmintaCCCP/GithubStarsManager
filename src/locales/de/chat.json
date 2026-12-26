@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "Beim erneuten Generieren der Zusammenfassung werden bestehende Rückfragen gelöscht. Fortfahren?",
     "confirm-regenerate": "Neu generieren",
-    "cancel": "Abbrechen",
     "restore-to-input": "In Eingabefeld übernehmen"
   }
 }

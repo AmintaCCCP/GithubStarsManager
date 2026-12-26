@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "比較サマリーを再生成すると、現在の追加質問履歴が消去されます。続行しますか？",
     "confirm-regenerate": "再生成する",
-    "cancel": "キャンセル",
     "restore-to-input": "入力欄に戻す"
   }
 }

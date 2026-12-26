@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "重新生成对比总结将清空当前后续追问记录，确认继续？",
     "confirm-regenerate": "确认重新生成",
-    "cancel": "取消",
     "restore-to-input": "回填到输入框"
   }
 }

@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "Regenerar o resumo limpará as perguntas de acompanhamento atuais. Continuar?",
     "confirm-regenerate": "Regenerar",
-    "cancel": "Cancelar",
     "restore-to-input": "Restaurar para o campo"
   }
 }

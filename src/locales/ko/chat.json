@@ -215,7 +215,6 @@
   "compareChat": {
     "regenerate-confirm-message": "비교 요약을 다시 생성하면 기존 후속 질문 기록이 지워집니다. 계속할까요?",
     "confirm-regenerate": "다시 생성",
-    "cancel": "취소",
     "restore-to-input": "입력창으로 복원"
   }
 }
