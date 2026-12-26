@@ -98,7 +98,8 @@
     "sync-gists": "مزامنة مقتطفات Gist",
     "create-new-gist": "إنشاء مقتطف Gist جديد",
     "clear-all-filters": "مسح جميع عوامل التصفية",
-    "ai-search-active": "تم تطبيق بحث الذكاء الاصطناعي"
+    "ai-search-active": "تم تطبيق بحث الذكاء الاصطناعي",
+    "cancel-ai-search": "إلغاء البحث"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "رمز الوصول GitHub غير موجود. يرجى تسجيل الدخول مرة أخرى.",
@@ -154,7 +155,8 @@
     "diff-unified": "موحد",
     "copy-revision": "نسخ الإصدار",
     "revision-copied": "تم نسخ محتوى الإصدار",
-    "diff-truncated": "يتجاوز الملف حد المقارنة المباشرة. استخدم \"نسخ الإصدار\" أعلاه لعرض المحتوى الكامل."
+    "diff-truncated": "يتجاوز الملف حد المقارنة المباشرة. استخدم \"نسخ الإصدار\" أعلاه لعرض المحتوى الكامل.",
+    "refresh-history": "تحديث السجل"
   },
   "gistTags": {
     "sidebar-title": "الوسوم",

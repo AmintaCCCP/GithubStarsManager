@@ -21,7 +21,7 @@ import type { AppStoreState } from '../types';
 import { normalizeAccountWorkspaces, normalizeSmartViews } from '../helpers/accountWorkspace';
 import { createInitialDiscoveryRuntimeState } from '../helpers/discoveryChannelState';
 import { normalizePersistedForks } from '../slices/timelineSlice';
-import { readAuthMirror } from '../persistence/authStorage';
+import { readAuthMirror, readPendingBackendSecret } from '../persistence/authStorage';
 import {
   defaultDiscoveryChannels,
   defaultPresetFilters,
@@ -129,9 +129,10 @@ export const normalizePersistedState = (
       ? safePersisted.githubToken
       : (authMirror?.githubToken ?? null);
   const resolvedBackendApiSecret =
-    typeof safePersisted.backendApiSecret === 'string'
+    readPendingBackendSecret() ??
+    (typeof safePersisted.backendApiSecret === 'string'
       ? safePersisted.backendApiSecret || null
-      : (authMirror?.backendApiSecret ?? currentState.backendApiSecret ?? null);
+      : (authMirror?.backendApiSecret ?? currentState.backendApiSecret ?? null));
 
   const repositories = Array.isArray(safePersisted.repositories) ? safePersisted.repositories : [];
   const gists = Array.isArray(safePersisted.gists) ? safePersisted.gists : [];
@@ -201,7 +202,9 @@ export const normalizePersistedState = (
     themeMode,
     themePresetLight,
     themePresetDark,
-    themeTokens: normalizeThemeTokens((safePersisted as Record<string, unknown>).themeTokens),
+    themeTokens: normalizeThemeTokens((safePersisted as Record<string, unknown>).themeTokens, {
+      legacyTargetMode: themeMode === 'system' ? currentState.systemTheme : themeMode,
+    }),
     repositories: migratedRepositories,
     gists,
     starredGists,

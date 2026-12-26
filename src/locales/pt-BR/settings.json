@@ -17,7 +17,8 @@
     "sync-and-overwrite": "Sincronizar e sobrescrever",
     "backend-unreachable": "Não foi possível alcançar o servidor backend. Verifique a URL e o status do servidor; sua configuração anterior foi mantida.",
     "api-secret-missing": "O servidor backend exige um segredo de API. Informe API_SECRET ou a chave em data/.api-secret; seu segredo anterior foi mantido.",
-    "api-secret-invalid": "Falha na verificação do segredo de API. Verifique API_SECRET ou data/.api-secret no servidor; seu segredo anterior foi mantido."
+    "api-secret-invalid": "Falha na verificação do segredo de API. Verifique API_SECRET ou data/.api-secret no servidor; seu segredo anterior foi mantido.",
+    "backend-settings-saved": "Configurações do backend salvas"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Configure e ative o serviço WebDAV primeiro.",
@@ -81,7 +82,8 @@
     "webdav-connection-successful": "Conexão WebDAV bem-sucedida!",
     "webdav-connection-failed-please-check-configurat": "A conexão WebDAV falhou, verifique a configuração.",
     "webdav-test-failed": "Falha no teste WebDAV",
-    "webdav-target-conflict": "Este caminho WebDAV já está em uso pela conta {{account}}. Use um subdiretório separado como {{suggestedPath}} para evitar sobrescrever backups."
+    "webdav-target-conflict": "Este caminho WebDAV já está em uso pela conta {{account}}. Use um subdiretório separado como {{suggestedPath}} para evitar sobrescrever backups.",
+    "name-is-required": "O nome da configuração é obrigatório"
   },
   "generalPanel": {
     "account-token-hint": "Conta corrente {{login}}. Após a expiração, você pode substituir o token diretamente aqui, sem sair.",

@@ -12,6 +12,7 @@ export const createPreferenceSlice: AppStoreSlice<
     | 'setThemePresetLight'
     | 'setThemePresetDark'
     | 'updateThemeTokens'
+    | 'setThemeModeColor'
     | 'setCurrentView'
     | 'setSettingsReturnView'
     | 'setSelectedCategory'
@@ -53,9 +54,39 @@ export const createPreferenceSlice: AppStoreSlice<
   // Theme token 只存声明式偏好；写 CSS 变量的副作用在 App 的 effect 里。
   // 合并当前值后再 normalize，调用方传局部即可，脏值也进不了根节点。
   updateThemeTokens: (patch) =>
-    set((state) => ({
-      themeTokens: normalizeThemeTokens({ ...state.themeTokens, ...patch }),
-    })),
+    set((state) => {
+      const current = normalizeThemeTokens(state.themeTokens);
+      const mergedColors = patch.colors
+        ? {
+            light: patch.colors.light
+              ? { ...current.colors.light, ...patch.colors.light }
+              : { ...current.colors.light },
+            dark: patch.colors.dark
+              ? { ...current.colors.dark, ...patch.colors.dark }
+              : { ...current.colors.dark },
+          }
+        : current.colors;
+      return {
+        themeTokens: normalizeThemeTokens({
+          ...current,
+          ...patch,
+          colors: mergedColors,
+        }),
+      };
+    }),
+  setThemeModeColor: (mode, key, color) =>
+    set((state) => {
+      const current = normalizeThemeTokens(state.themeTokens);
+      return {
+        themeTokens: normalizeThemeTokens({
+          ...current,
+          colors: {
+            ...current.colors,
+            [mode]: { ...current.colors[mode], [key]: color },
+          },
+        }),
+      };
+    }),
   setCurrentView: (currentView) =>
     set((state) => ({
       currentView,

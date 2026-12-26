@@ -27,6 +27,10 @@ const SENSITIVE_FIELD_NAMES = new Set([
   'ct0',
 ]);
 
+// Header names whose values are always dropped entirely (cookie and proxy-auth
+// values are full credentials; the sanitizer keeps key names but never payloads).
+const DROPPED_HEADER_VALUES = new Set(['cookie', 'set-cookie', 'proxy-authorization']);
+
 // URL query param keys to redact
 const SENSITIVE_URL_PARAMS = [
   'key',
@@ -41,8 +45,9 @@ const SENSITIVE_URL_PARAMS = [
 ];
 
 // Patterns for token/key detection
-const GITHUB_TOKEN_RE = /^ghp_[a-zA-Z0-9]{36}$/;
+const GITHUB_TOKEN_RE = /^(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$/;
 const GENERIC_SECRET_RE = /^[a-zA-Z0-9+/=_-]{20,}$/;
+const URL_SCHEME_RE = /^(?:https?|socks[45]?h?):\/\//i;
 
 /**
  * Mask a secret string: show only last 4 chars.
@@ -70,6 +75,10 @@ export function maskEmail(email: string): string {
 export function redactUrl(url: string): string {
   try {
     const parsed = new URL(url);
+    if (parsed.username || parsed.password) {
+      parsed.username = '';
+      parsed.password = '';
+    }
     for (const [key] of parsed.searchParams) {
       if (SENSITIVE_URL_PARAMS.includes(key.toLowerCase())) {
         parsed.searchParams.set(key, '***');
@@ -96,7 +105,7 @@ const EMAIL_RE = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
  */
 export function sanitizeForLog(input: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
   if (input === null || input === undefined) return input;
-  if (typeof input === 'string') return sanitizeString(input);
+  if (typeof input === 'string') return sanitizeLogString(input);
   if (typeof input === 'number' || typeof input === 'boolean') return input;
   if (typeof input === 'object') {
     if (seen.has(input as object)) return '[Circular]';
@@ -107,19 +116,40 @@ export function sanitizeForLog(input: unknown, seen: WeakSet<object> = new WeakS
     seen.delete(input as object);
     return result;
   }
-  return sanitizeString(String(input));
+  return sanitizeLogString(String(input));
 }
 
 function sanitizeString(value: string): string {
   if (isGitHubToken(value)) return maskSecret(value);
   if (value.startsWith('gsm_mcp_')) return maskSecret(value);
   if (looksLikeSecret(value)) return maskSecret(value);
+  if (URL_SCHEME_RE.test(value)) return redactUrl(value);
   if (EMAIL_RE.test(value)) return maskEmail(value);
-  if (value.startsWith('http://') || value.startsWith('https://')) return redactUrl(value);
   if (value.startsWith('Bearer ') || value.startsWith('bearer '))
     return value.slice(0, 7) + maskSecret(value.slice(7));
   if (value.startsWith('Basic ') || value.startsWith('basic ')) return value.slice(0, 6) + '***';
   return value;
+}
+
+/**
+ * Sanitize a log string: full-value patterns first (keeping the last-four mask
+ * for whole-string secrets), then the inline pass so credentials embedded in
+ * free-form text are redacted too.
+ */
+function sanitizeLogString(value: string): string {
+  return redactInline(sanitizeString(value));
+}
+
+function isSensitiveHeaderKey(lowerKey: string): boolean {
+  return (
+    lowerKey === 'authorization' ||
+    lowerKey === 'x-api-key' ||
+    lowerKey.includes('api-key') ||
+    lowerKey.includes('apikey') ||
+    lowerKey.includes('token') ||
+    lowerKey.includes('secret') ||
+    lowerKey.includes('password')
+  );
 }
 
 function sanitizeObject(
@@ -129,6 +159,10 @@ function sanitizeObject(
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
     const lowerKey = key.toLowerCase();
+    if (DROPPED_HEADER_VALUES.has(lowerKey)) {
+      result[key] = '***';
+      continue;
+    }
     if (SENSITIVE_FIELD_NAMES.has(key) || SENSITIVE_FIELD_NAMES.has(lowerKey)) {
       result[key] = typeof value === 'string' ? maskSecret(value) : '****';
       continue;
@@ -137,13 +171,20 @@ function sanitizeObject(
       result[key] = typeof value === 'string' ? maskSecret(value) : '****';
       continue;
     }
-    if (lowerKey.includes('token') || lowerKey.includes('secret') || lowerKey.includes('apikey')) {
+    if (
+      lowerKey.includes('token') ||
+      lowerKey.includes('secret') ||
+      lowerKey.includes('apikey') ||
+      lowerKey.includes('api-key') ||
+      lowerKey.includes('api_key')
+    ) {
       result[key] = typeof value === 'string' ? maskSecret(value) : '****';
       continue;
     }
     if (
       typeof value === 'object' &&
       value !== null &&
+      !Array.isArray(value) &&
       (lowerKey === 'headers' || lowerKey === 'header')
     ) {
       result[key] = sanitizeHeaders(value as Record<string, unknown>, seen);
@@ -161,8 +202,17 @@ function sanitizeHeaders(
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(headers)) {
     const lowerKey = key.toLowerCase();
-    if (lowerKey === 'authorization' || lowerKey === 'x-api-key') {
-      result[key] = typeof value === 'string' ? sanitizeString(value) : '****';
+    if (DROPPED_HEADER_VALUES.has(lowerKey)) {
+      result[key] = '***';
+      continue;
+    }
+    if (isSensitiveHeaderKey(lowerKey)) {
+      if (typeof value !== 'string') {
+        result[key] = '****';
+      } else {
+        const sanitized = sanitizeString(value);
+        result[key] = sanitized !== value ? sanitized : maskSecret(value);
+      }
     } else {
       result[key] = sanitizeForLog(value, seen);
     }
@@ -171,7 +221,8 @@ function sanitizeHeaders(
 }
 
 /**
- * Substring-level redaction for free-form error text (messages, stacks).
+ * Substring-level redaction for free-form text (log strings, error messages,
+ * stacks).
  * sanitizeString only recognizes values that match a pattern in full, so a
  * credential embedded inside prose would otherwise survive into the journal.
  * Order matters: URL first (it may contain tokens), then scheme-prefixed
@@ -181,12 +232,14 @@ function sanitizeHeaders(
  */
 function redactInline(text: string): string {
   return String(text)
-    .replace(/https?:\/\/[^\s"'<>]+/g, (url) => redactUrl(url))
+    .replace(/(?:https?|socks[45]?h?):\/\/[^\s"'<>]+/gi, (url) => redactUrl(url))
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 ***')
-    .replace(/\bghp_[A-Za-z0-9]{36}\b/g, (value) => maskSecret(value))
+    .replace(/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, (value) =>
+      maskSecret(value),
+    )
     .replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, (value) => maskSecret(value))
     .replace(/\bgsm_mcp_\S+/g, (value) => maskSecret(value))
-    .replace(/[^@\s"'<>]+@[^@\s"'<>]+\.[A-Za-z]{2,}/g, (value) => maskEmail(value));
+    .replace(/[^@\s"'<>]{1,64}@[^@\s"'<>]{1,255}\.[A-Za-z]{2,}/g, (value) => maskEmail(value));
 }
 
 /** Maximum sanitized stack length kept per error. */

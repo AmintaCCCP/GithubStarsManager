@@ -1,6 +1,6 @@
 import { TranslateFn } from '../../i18n/useT';
 import { Button } from '../ui/button';
-import React, { useState, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
   FolderGit2,
   FileCode2,
@@ -53,9 +53,23 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
       setHeaderMenuConfig: state.setHeaderMenuConfig,
     })),
   );
+  const [dragArmedId, setDragArmedId] = useState<HeaderMenuId | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const dragNodeRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (dragArmedId === null) return undefined;
+    const clearArmedIfIdle = () => {
+      if (dragIndex === null) setDragArmedId(null);
+    };
+    window.addEventListener('pointerup', clearArmedIfIdle, true);
+    window.addEventListener('blur', clearArmedIfIdle);
+    return () => {
+      window.removeEventListener('pointerup', clearArmedIfIdle, true);
+      window.removeEventListener('blur', clearArmedIfIdle);
+    };
+  }, [dragArmedId, dragIndex]);
 
   const sortedConfig = useMemo(
     () => [...headerMenuConfig].sort((a, b) => a.order - b.order),
@@ -94,18 +108,29 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
     if (index < sortedConfig.length - 1) reorder(index, index + 1);
   };
 
-  const handleDragStart = useCallback((e: React.DragEvent, index: number) => {
-    setDragIndex(index);
-    dragNodeRef.current = e.currentTarget as HTMLDivElement;
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', String(index));
-  }, []);
+  const handleDragStart = useCallback(
+    (e: React.DragEvent, index: number, id: HeaderMenuId) => {
+      if (dragArmedId !== id) {
+        e.preventDefault();
+        return;
+      }
+      setDragIndex(index);
+      dragNodeRef.current = e.currentTarget as HTMLDivElement;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(index));
+    },
+    [dragArmedId],
+  );
 
-  const handleDragOver = useCallback((e: React.DragEvent, index: number) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    setDragOverIndex(index);
-  }, []);
+  const handleDragOver = useCallback(
+    (e: React.DragEvent, index: number) => {
+      if (dragIndex === null) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setDragOverIndex(index);
+    },
+    [dragIndex],
+  );
 
   const handleDrop = useCallback(
     (e: React.DragEvent, toIndex: number) => {
@@ -113,6 +138,7 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
       if (dragIndex !== null && dragIndex !== toIndex) {
         reorder(dragIndex, toIndex);
       }
+      setDragArmedId(null);
       setDragIndex(null);
       setDragOverIndex(null);
       dragNodeRef.current = null;
@@ -121,6 +147,7 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
   );
 
   const handleDragEnd = useCallback(() => {
+    setDragArmedId(null);
     setDragIndex(null);
     setDragOverIndex(null);
     dragNodeRef.current = null;
@@ -145,18 +172,37 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
               <React.Fragment key={item.id}>
                 {index > 0 && <SettingsDivider />}
                 <div
-                  draggable
-                  onDragStart={(e) => handleDragStart(e, index)}
+                  draggable={dragArmedId === item.id}
+                  onDragStart={(e) => handleDragStart(e, index, item.id)}
                   onDragOver={(e) => handleDragOver(e, index)}
+                  onDragLeave={() => {
+                    if (dragOverIndex === index) setDragOverIndex(null);
+                  }}
+                  onPointerUp={() => {
+                    if (dragIndex === null) setDragArmedId(null);
+                  }}
                   onDrop={(e) => handleDrop(e, index)}
                   onDragEnd={handleDragEnd}
                   className={cn(
-                    'flex min-h-12 cursor-grab items-center gap-3 px-3.5 py-2 select-none transition-[background-color,opacity] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant active:cursor-grabbing',
+                    'flex min-h-12 items-center gap-3 px-3.5 py-2 select-none transition-[background-color,opacity] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant',
                     isDragging && 'bg-fill-selected opacity-50',
                     isDragOver && !isDragging && 'bg-accent-tint',
                   )}
                 >
-                  <GripVertical className="size-4 shrink-0 text-tertiary" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn(
+                      'shrink-0 text-tertiary hover:text-secondary',
+                      isDragging ? 'cursor-grabbing' : 'cursor-grab',
+                    )}
+                    aria-label={t('themeSettingsCard.drag-handle-v1', { v1: menuLabel })}
+                    title={t('themeSettingsCard.drag-handle-v1', { v1: menuLabel })}
+                    onPointerDown={() => setDragArmedId(item.id)}
+                  >
+                    <GripVertical className="size-3.5" />
+                  </Button>
                   <Icon className="size-4 shrink-0 text-tertiary" />
                   <span className="flex min-w-0 flex-1 items-center gap-1.5 text-label font-medium text-foreground">
                     <span className="truncate">{menuLabel}</span>

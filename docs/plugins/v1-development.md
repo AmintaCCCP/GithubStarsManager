@@ -235,7 +235,7 @@ return {
 }
 ```
 
-启用后可在 **设置 → 扩展 → 插件管理** 点击「打开页面：…」。宿主通过 `plugin-page:` 协议提供页面目录内的静态资源（禁止路径穿越、符号链接逃逸以及读取 `manifest.json` / `main`）。iframe 的 CSP 为 `default-src 'none'`，默认拒绝联网、嵌套页面、Worker、表单和内联脚本。React/Vue 等前端框架需预构建为静态文件并使用相对路径，不要引入 CDN 脚本。
+启用后可在 **设置 → 高级设置 → 扩展 → 插件管理** 点击「打开页面：…」。宿主通过 `plugin-page:` 协议提供页面目录内的静态资源（禁止路径穿越、符号链接逃逸以及读取 `manifest.json` / `main`）。iframe 的 CSP 为 `default-src 'none'`，默认拒绝联网、嵌套页面、Worker、表单和内联脚本。React/Vue 等前端框架需预构建为静态文件并使用相对路径，不要引入 CDN 脚本。
 
 > [!TIP]
 > CSP 的 `style-src` 同样不包含 `'unsafe-inline'`：动态插入 `<style>` 或内联 `style` 属性会被静默拦截。需要运行时生成样式时，请使用外链样式表或 Constructable Stylesheet（`new CSSStyleSheet()` + `replaceSync()` 后挂到 `root.adoptedStyleSheets`）。在 Shadow DOM 中 `:root` 无法匹配内部元素，CSS 自定义属性应挂在 `#card` 等实际根节点上（参考 `examples/plugins/repo-info-card`）。
@@ -299,7 +299,7 @@ args: { query: 'open source alternatives', limit: 5 } // query ≤ 200，limit 1
 ```
 
 - **AI 调用**：未配置 Provider 时失败，不会静默回退；请求正文不写入调试日志；关闭页面会中止进行中的请求。
-- **网页搜索**：默认关闭且无预设公共实例，需用户在 **设置 → 扩展 → 插件管理** 顶部填写启用 JSON 输出的公网 HTTPS SearXNG 地址。宿主拒绝非 HTTPS、带凭据、localhost/内网/原始 IP，不跟随重定向，超时 8 秒、响应上限 256 KiB。
+- **网页搜索**：默认关闭且无预设公共实例，需用户在 **设置 → 高级设置 → 扩展 → 插件管理** 顶部填写启用 JSON 输出的公网 HTTPS SearXNG 地址。宿主拒绝非 HTTPS、带凭据、localhost/内网/原始 IP，不跟随重定向，超时 8 秒、响应上限 256 KiB。
 
 ## V1.4 弹窗动作（`opensPage`）与页面输出能力
 

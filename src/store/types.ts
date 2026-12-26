@@ -334,6 +334,12 @@ export interface AppActions {
   // Theme tokens（开发守则 §14）
   /** 局部更新：内部与当前值合并，调用方不必自己展开（避免拿到过期的渲染值）。 */
   updateThemeTokens: (patch: Partial<ThemeTokens>) => void;
+  /** 单键更新某个模式的颜色覆写；只合并该键，避免整份快照互相覆盖。 */
+  setThemeModeColor: (
+    mode: 'light' | 'dark',
+    key: import('../types/themeTokens').ThemeColorTokenKey,
+    color: string | null,
+  ) => void;
   /** Trending 快照（开发守则 §7）：记一份榜单快照，去重与上限在 utils 里处理。 */
   recordTrendingSnapshot: (snapshot: TrendingSnapshot) => void;
   // 仓库卡片可见字段（开发守则 §14）

@@ -7,14 +7,22 @@ import { useAppStore } from '../../store/useAppStore';
 vi.mock('../../store/useAppStore', async (importOriginal) => importOriginal());
 
 const mockSave = vi.fn();
+const mockTestDraft = vi.fn();
 const mockToast = vi.fn();
+const mockActionsState = { testingForm: false };
 
 vi.mock('../../hooks/useDialog', () => ({
   useDialog: () => ({ toast: mockToast, confirm: vi.fn().mockResolvedValue(false) }),
 }));
 
 vi.mock('../../features/settings/hooks/useWebDAVActions', () => ({
-  useWebDAVActions: () => ({ testingId: null, save: mockSave, test: vi.fn() }),
+  useWebDAVActions: () => ({
+    testingId: null,
+    testingForm: mockActionsState.testingForm,
+    save: mockSave,
+    test: vi.fn(),
+    testDraft: mockTestDraft,
+  }),
 }));
 
 const t = (key: string) => key;
@@ -23,7 +31,9 @@ const t = (key: string) => key;
 describe('WebDAVPanel dialog focus and inline validation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockActionsState.testingForm = false;
     mockSave.mockReturnValue({ ok: false, fieldErrors: {} });
+    mockTestDraft.mockResolvedValue({ ok: true });
     useAppStore.setState({ webdavConfigs: [], activeWebDAVConfig: null });
   });
 
@@ -69,5 +79,28 @@ describe('WebDAVPanel dialog focus and inline validation', () => {
     expect(screen.queryByText('Name is required')).not.toBeInTheDocument();
     expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('URL is required')).toBeInTheDocument();
+  });
+
+  it('supports testing draft connection inside the modal and disables footer actions while testingForm is true', async () => {
+    const user = userEvent.setup();
+    mockTestDraft.mockResolvedValueOnce({
+      ok: false,
+      fieldErrors: { url: 'URL is required' },
+    });
+    const { rerender } = render(<WebDAVPanel t={t} />);
+
+    await user.click(screen.getByRole('button', { name: /webDAVPanel.add-webdav/ }));
+    const testButton = screen.getByRole('button', { name: 'webDAVPanel.test-connection' });
+    await user.click(testButton);
+
+    expect(mockTestDraft).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('URL is required')).toHaveAttribute('role', 'alert');
+
+    // While testingForm is true, Cancel / Test Connection / Save are disabled
+    mockActionsState.testingForm = true;
+    rerender(<WebDAVPanel t={t} />);
+    expect(screen.getByRole('button', { name: 'webDAVPanel.cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'webDAVPanel.test-connection' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'webDAVPanel.save' })).toBeDisabled();
   });
 });

@@ -234,7 +234,8 @@ describe('SettingsPanel dirty-state guards', () => {
     // 5. Clear search and Save and leave succeeds -> switches to Network
     fireEvent.change(desktopSearch, { target: { value: '' } });
     dirtyMockState.saveResult = true;
-    await user.click(within(tablist).getByRole('tab', { name: /Network/i }));
+    const restoredTablist = screen.getAllByRole('tablist', { name: 'Settings tabs' })[0];
+    await user.click(within(restoredTablist).getByRole('tab', { name: /Network/i }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save and leave' }));
     expect(await screen.findByTestId('NetworkPanel-content')).toBeInTheDocument();

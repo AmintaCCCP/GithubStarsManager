@@ -58,6 +58,8 @@ export const useGistActions = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const refreshControllerRef = useRef<AbortController | null>(null);
+  const aiSearchControllerRef = useRef<AbortController | null>(null);
+  const aiSearchSeqRef = useRef(0);
   const gistsJob = useAIAnalysisJobs().gists;
   const [isMutating, setIsMutating] = useState(false);
   const [bulkProgress, setBulkProgress] = useState<GistBulkOperationProgress | null>(null);
@@ -70,6 +72,10 @@ export const useGistActions = () => {
   );
 
   useEffect(() => {
+    aiSearchSeqRef.current += 1;
+    aiSearchControllerRef.current?.abort();
+    aiSearchControllerRef.current = null;
+    setIsSearching(false);
     bulkControllerRef.current?.abort();
     bulkControllerRef.current = null;
     setBulkProgress(null);
@@ -91,11 +97,23 @@ export const useGistActions = () => {
     () => () => {
       refreshControllerRef.current?.abort();
       refreshControllerRef.current = null;
+      aiSearchSeqRef.current += 1;
+      aiSearchControllerRef.current?.abort();
+      aiSearchControllerRef.current = null;
       bulkControllerRef.current?.abort();
       bulkControllerRef.current = null;
     },
     [],
   );
+
+  const cancelAiSearch = useCallback(() => {
+    aiSearchSeqRef.current += 1;
+    const controller = aiSearchControllerRef.current;
+    if (!controller) return;
+    aiSearchControllerRef.current = null;
+    controller.abort();
+    setIsSearching(false);
+  }, []);
 
   const cancelRefreshGists = useCallback(() => {
     const controller = refreshControllerRef.current;
@@ -168,6 +186,11 @@ export const useGistActions = () => {
         state.setGistSearchFilters({ query });
         return false;
       }
+      aiSearchControllerRef.current?.abort();
+      const controller = new AbortController();
+      aiSearchControllerRef.current = controller;
+      const requestSeq = ++aiSearchSeqRef.current;
+
       setIsSearching(true);
       try {
         const aiService = new AIService(activeConfig, state.language);
@@ -180,7 +203,15 @@ export const useGistActions = () => {
             isAnalyzed: undefined,
           }),
           query,
+          controller.signal,
         );
+        if (
+          controller.signal.aborted ||
+          aiSearchControllerRef.current !== controller ||
+          requestSeq !== aiSearchSeqRef.current
+        ) {
+          return false;
+        }
         const currentState = useAppStore.getState();
         const filteredRanked = applyGistAnalysisFilter(
           ranked,
@@ -191,12 +222,23 @@ export const useGistActions = () => {
         currentState.setGistSearchResults(filteredRanked);
         return true;
       } catch (error) {
+        if (
+          isAbortError(error) ||
+          controller.signal.aborted ||
+          aiSearchControllerRef.current !== controller ||
+          requestSeq !== aiSearchSeqRef.current
+        ) {
+          return false;
+        }
         console.error('Gist AI search failed, falling back to keyword filtering:', error);
         toast(t('useGistActions.ai-search-fallback-warning'), 'warning');
-        state.setGistSearchFilters({ query });
+        useAppStore.getState().setGistSearchFilters({ query });
         return false;
       } finally {
-        setIsSearching(false);
+        if (aiSearchControllerRef.current === controller && requestSeq === aiSearchSeqRef.current) {
+          aiSearchControllerRef.current = null;
+          setIsSearching(false);
+        }
       }
     },
     [state, t, toast],
@@ -296,6 +338,11 @@ export const useGistActions = () => {
             input as GistUpdateInput,
             editingGist,
           );
+          for (const key of Array.from(commitsCacheRef.current.keys())) {
+            if (key.startsWith(`${editingGist.id}:`)) {
+              commitsCacheRef.current.delete(key);
+            }
+          }
           state.updateGist({ ...updated, last_edited: new Date().toISOString() });
           toast(t('useGistActions.gist-updated'), 'success');
           return { ok: true };
@@ -464,6 +511,7 @@ export const useGistActions = () => {
       gistId: string,
       page: number = 1,
       signal?: AbortSignal,
+      forceRefresh: boolean = false,
     ): Promise<GistRevisionSummary[]> => {
       if (!state.githubToken) {
         const currentLanguage = useAppStore.getState().language;
@@ -473,8 +521,10 @@ export const useGistActions = () => {
       }
       const originAccountId = accountIdKey(useAppStore.getState().user);
       const cacheKey = `${gistId}:${page}`;
-      const cached = commitsCacheRef.current.get(cacheKey);
-      if (cached) return cached;
+      if (!forceRefresh) {
+        const cached = commitsCacheRef.current.get(cacheKey);
+        if (cached) return cached;
+      }
       const commits = await createGitHubApiService(state.githubToken).getGistCommits(
         gistId,
         page,
@@ -824,6 +874,7 @@ export const useGistActions = () => {
     refreshGists,
     cancelRefreshGists,
     aiSearch,
+    cancelAiSearch,
     analyzeVisibleGists,
     fetchGistDetail,
     fetchGistForEdit,

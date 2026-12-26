@@ -17,7 +17,8 @@
     "sync-and-overwrite": "Синхронизировать и перезаписать",
     "backend-unreachable": "Не удалось подключиться к серверу. Проверьте URL и состояние сервера; прежние настройки подключения сохранены.",
     "api-secret-missing": "Сервер требует API-секрет. Введите API_SECRET или ключ из data/.api-secret на сервере; прежний секрет сохранён.",
-    "api-secret-invalid": "Ошибка проверки API-секрета. Проверьте API_SECRET или data/.api-secret на сервере; прежний секрет сохранён."
+    "api-secret-invalid": "Ошибка проверки API-секрета. Проверьте API_SECRET или data/.api-secret на сервере; прежний секрет сохранён.",
+    "backend-settings-saved": "Настройки бэкенда сохранены"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Сначала настройте и активируйте службу WebDAV.",
@@ -81,7 +82,8 @@
     "webdav-connection-successful": "Соединение WebDAV успешно!",
     "webdav-connection-failed-please-check-configurat": "Не удалось подключиться к WebDAV. Проверьте конфигурацию.",
     "webdav-test-failed": "Тест WebDAV не пройден",
-    "webdav-target-conflict": "Этот путь WebDAV уже используется аккаунтом {{account}}. Укажите отдельный подкаталог, например {{suggestedPath}}, чтобы не перезаписать резервные копии."
+    "webdav-target-conflict": "Этот путь WebDAV уже используется аккаунтом {{account}}. Укажите отдельный подкаталог, например {{suggestedPath}}, чтобы не перезаписать резервные копии.",
+    "name-is-required": "Название конфигурации обязательно"
   },
   "generalPanel": {
     "account-token-hint": "Текущий счет {{login}}. По истечении срока действия вы можете напрямую заменить токен здесь, не выходя из системы.",

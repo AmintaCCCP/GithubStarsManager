@@ -17,7 +17,8 @@
     "sync-and-overwrite": "同步並覆寫",
     "backend-unreachable": "無法連線到後端伺服器，請檢查後端位址與服務狀態；已保留原有連線設定。",
     "api-secret-missing": "後端服務需要存取金鑰，請填寫環境變數 API_SECRET 或伺服器 data/.api-secret 中的金鑰；已自動保留原有可用金鑰。",
-    "api-secret-invalid": "API 金鑰驗證失敗，請核對環境變數 API_SECRET 或伺服器 data/.api-secret 檔案中的金鑰；已自動保留原有可用金鑰。"
+    "api-secret-invalid": "API 金鑰驗證失敗，請核對環境變數 API_SECRET 或伺服器 data/.api-secret 檔案中的金鑰；已自動保留原有可用金鑰。",
+    "backend-settings-saved": "後端設定已儲存"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "請先設定並啟動WebDAV服務。",
@@ -81,7 +82,8 @@
     "webdav-connection-successful": "WebDAV連線成功！",
     "webdav-connection-failed-please-check-configurat": "WebDAV連線失敗，請檢查設定。",
     "webdav-test-failed": "WebDAV測試失敗",
-    "webdav-target-conflict": "此 WebDAV 路徑已被帳號 {{account}} 使用。請改用獨立子目錄（例如 {{suggestedPath}}），避免備份互相覆蓋。"
+    "webdav-target-conflict": "此 WebDAV 路徑已被帳號 {{account}} 使用。請改用獨立子目錄（例如 {{suggestedPath}}），避免備份互相覆蓋。",
+    "name-is-required": "設定名稱為必填項目"
   },
   "generalPanel": {
     "account-token-hint": "當前帳號 {{login}}。過期後可在此直接更換 token，不必登出登入。",

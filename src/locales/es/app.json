@@ -251,7 +251,9 @@
     "menu-forks": "réplica",
     "menu-subscription": "Descubrir",
     "menu-settings": "configuración",
-    "settings-unsaved-changes": "Cambios sin guardar en Ajustes"
+    "settings-unsaved-changes": "Cambios sin guardar en Ajustes",
+    "discard-and-logout": "Descartar y cerrar sesión",
+    "save-and-logout": "Guardar y cerrar sesión"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "Sincronizar categorías con la lista de GitHub"
@@ -747,7 +749,7 @@
     "backend-url": "dirección de fondo",
     "api-secret": "clave API",
     "test-connection": "conexión de prueba",
-    "the-backend-url-is-shared-with-the-login-screen": "Compartida con la pantalla de inicio de sesión. Edita la URL y pulsa Probar conexión para guardarla, o déjala vacía para detección automática.",
+    "the-backend-url-is-shared-with-the-login-screen": "Compartido con la pantalla de inicio de sesión. Prueba antes de guardar o guarda sin conexión; guarda vacío para desvincular.",
     "sync-to-backend": "Sincronizar con el backend",
     "upload-local-data-to-backend": "Cargar datos locales al backend",
     "syncing": "Sincronizando...",
@@ -763,7 +765,9 @@
     "technical-details": "Detalles técnicos",
     "api-secret-env-note": "El servidor exige autenticación mediante secreto de API de forma predeterminada: introduce la variable de entorno API_SECRET o lee la clave generada automáticamente en data/.api-secret en el servidor. Solo se permiten conexiones sin clave en modo desarrollo con ALLOW_INSECURE_NO_AUTH habilitado explícitamente.",
     "enter-backend-api-secret": "Introduce API_SECRET del servidor o la clave de data/.api-secret",
-    "api-secret-helper": "El servidor exige autenticación mediante secreto de API de forma predeterminada. Si no se configuró API_SECRET, consulta la clave generada automáticamente en data/.api-secret en el servidor."
+    "api-secret-helper": "El servidor exige autenticación mediante secreto de API de forma predeterminada. Si no se configuró API_SECRET, consulta la clave generada automáticamente en data/.api-secret en el servidor.",
+    "save-settings": "Guardar configuración",
+    "saved-offline-notice": "Configuración guardada localmente. Se aplicará cuando el backend esté disponible y autenticado."
   },
   "backupPanel": {
     "backup-restore": "Copia de seguridad y recuperación",
@@ -1360,7 +1364,7 @@
     "system": "Seguir el sistema",
     "theme-color": "Combinación de colores del tema",
     "switch-the-interface-color-scheme-instantly-chan": "Cambie el color de la interfaz con un clic, surte efecto inmediatamente y se guarda automáticamente.",
-    "per-mode-hint": "Los modos claro y oscuro pueden usar temas diferentes.",
+    "per-mode-hint": "Los modos claro y oscuro pueden tener cada uno su propio tema preestablecido y colores personalizados.",
     "color-mode-target": "Modo a editar",
     "accent-color": "Color de acento",
     "color-blue": "Azul",
@@ -1465,7 +1469,13 @@
     "preset-color-stone-300": "Piedra 300",
     "preset-color-slate-400": "Pizarra 400",
     "preset-color-slate-600": "Pizarra 600",
-    "preset-color-zinc-700": "Cinc 700"
+    "preset-color-zinc-700": "Cinc 700",
+    "mode-color-overrides-badge": "{{mode}} · {{count}} pers.",
+    "preset-override-notice": "Cambiado a \"{{preset}}\". {{count}} color(es) personalizado(s) del modo {{mode}} siguen anulando el tema.",
+    "clear-mode-custom-colors": "Limpiar colores de {{mode}}",
+    "keep-custom-colors": "Mantener",
+    "group-colors-for-mode": "Colores · {{mode}}",
+    "reset-mode-colors": "Restablecer colores de {{mode}}"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "Búsqueda semántica vectorial",

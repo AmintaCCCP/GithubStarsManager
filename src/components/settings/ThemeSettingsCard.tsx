@@ -1,6 +1,6 @@
 import type { TranslateFn } from '../../i18n/useT';
 import React from 'react';
-import { Check, MonitorCog, Moon, Sun } from 'lucide-react';
+import { Check, Info, MonitorCog, Moon, Sun } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { resolveTheme } from '../../store/selectors';
@@ -18,16 +18,20 @@ import {
   BACKGROUND_PRESETS,
   BORDER_CONTRAST_OPTIONS,
   BORDER_PRESETS,
-  DEFAULT_THEME_TOKENS,
+  cloneDefaultThemeTokens,
+  countThemeModeColorOverrides,
   DENSITY_OPTIONS,
   FONT_FAMILY_OPTIONS,
   FONT_SCALE_OPTIONS,
+  getThemeModeColors,
   RADIUS_OPTIONS,
   SHADOW_STRENGTH_OPTIONS,
   SURFACE_PRESETS,
   TEXT_PRESETS,
+  THEME_COLOR_TOKEN_KEYS,
   hslTripletToHex,
   type ThemeBorderContrast,
+  type ThemeColorTokenKey,
   type ThemeDensity,
   type ThemeFontFamily,
   type ThemeRadius,
@@ -124,11 +128,8 @@ const FineTuneSubgroup: React.FC<FineTuneSubgroupProps> = ({ title, children }) 
   </div>
 );
 
-type ColorTokenKey =
-  'accentColor' | 'backgroundColor' | 'surfaceColor' | 'textColor' | 'borderColor';
-
 interface ColorTokenConfig {
-  key: ColorTokenKey;
+  key: ThemeColorTokenKey;
   labelKey: string;
   fallbackColor: string;
   presets: readonly { hex: string; label: string }[];
@@ -168,6 +169,7 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
     setThemePresetDark,
     themeTokens,
     updateThemeTokens,
+    setThemeModeColor,
     repositoryCardFields,
     setRepositoryCardField,
   } = useAppStore(
@@ -181,6 +183,7 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
       setThemePresetDark: state.setThemePresetDark,
       themeTokens: state.themeTokens,
       updateThemeTokens: state.updateThemeTokens,
+      setThemeModeColor: state.setThemeModeColor,
       repositoryCardFields: state.repositoryCardFields,
       setRepositoryCardField: state.setRepositoryCardField,
     })),
@@ -188,22 +191,62 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
 
   const theme = resolveTheme(themeMode, systemTheme);
   const [editMode, setEditMode] = React.useState<'light' | 'dark'>(theme);
+  const [presetSwitchNotice, setPresetSwitchNotice] = React.useState<{
+    mode: 'light' | 'dark';
+    presetId: ThemePresetId;
+  } | null>(null);
   const editPresetId = editMode === 'dark' ? themePresetDark : themePresetLight;
   const activePreset = getThemePreset(editPresetId);
+  const editModeColors = React.useMemo(
+    () => getThemeModeColors(themeTokens, editMode),
+    [themeTokens, editMode],
+  );
+  const editModeOverrideCount = countThemeModeColorOverrides(themeTokens, editMode);
+  const editModeLabel = t(
+    editMode === 'light' ? 'themeSettingsCard.light' : 'themeSettingsCard.dark',
+  );
+
+  const updateEditModeColor = React.useCallback(
+    (key: ThemeColorTokenKey, hex: string | null) => {
+      setThemeModeColor(editMode, key, hex);
+    },
+    [editMode, setThemeModeColor],
+  );
+
+  const resetEditModeColors = React.useCallback(() => {
+    for (const key of THEME_COLOR_TOKEN_KEYS) setThemeModeColor(editMode, key, null);
+    setPresetSwitchNotice(null);
+  }, [editMode, setThemeModeColor]);
+
   const setEditPreset = React.useCallback(
     (preset: ThemePresetId) => {
+      const changed = preset !== editPresetId;
       if (editMode === 'dark') {
         setThemePresetDark(preset);
       } else {
         setThemePresetLight(preset);
       }
+      if (changed && editModeOverrideCount > 0) {
+        setPresetSwitchNotice({ mode: editMode, presetId: preset });
+      } else if (!changed) {
+        setPresetSwitchNotice(null);
+      }
     },
-    [editMode, setThemePresetDark, setThemePresetLight],
+    [editMode, editModeOverrideCount, editPresetId, setThemePresetDark, setThemePresetLight],
   );
 
   React.useEffect(() => {
     if (themeMode === 'light' || themeMode === 'dark') setEditMode(themeMode);
   }, [themeMode]);
+
+  React.useEffect(() => {
+    if (
+      presetSwitchNotice &&
+      (presetSwitchNotice.mode !== editMode || editModeOverrideCount === 0)
+    ) {
+      setPresetSwitchNotice(null);
+    }
+  }, [editMode, editModeOverrideCount, presetSwitchNotice]);
 
   const activeColors = editMode === 'dark' ? activePreset.darkColors : activePreset.lightColors;
   const presetAccentColor = hslTripletToHex(activeColors.primary) ?? '#2563eb';
@@ -565,6 +608,40 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                 );
               })}
             </div>
+
+            {presetSwitchNotice && editModeOverrideCount > 0 && (
+              <div
+                role="status"
+                data-testid="theme-preset-override-notice"
+                className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5"
+              >
+                <div className="flex min-w-0 items-center gap-2 text-label-sm text-foreground">
+                  <Info className="size-4 shrink-0 text-warning" aria-hidden="true" />
+                  <span className="min-w-0">
+                    {t('themeSettingsCard.preset-override-notice', {
+                      preset: THEME_PRESET_LABEL_KEYS[presetSwitchNotice.presetId]
+                        ? t(THEME_PRESET_LABEL_KEYS[presetSwitchNotice.presetId]!)
+                        : getThemePreset(presetSwitchNotice.presetId).labelEn,
+                      mode: editModeLabel,
+                      count: editModeOverrideCount,
+                    })}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={resetEditModeColors}>
+                    {t('themeSettingsCard.clear-mode-custom-colors', { mode: editModeLabel })}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPresetSwitchNotice(null)}
+                  >
+                    {t('themeSettingsCard.keep-custom-colors')}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
 
           <SettingsDivider />
@@ -572,10 +649,25 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
           <Accordion type="single" collapsible className="px-3.5">
             <AccordionItem value="fine-tune" className="border-0">
               <AccordionTrigger className="py-3 text-label font-medium">
-                {t('themeSettingsCard.fine-tune-appearance')}
+                <span className="flex min-w-0 flex-1 items-center justify-between gap-2 pr-2">
+                  <span>{t('themeSettingsCard.fine-tune-appearance')}</span>
+                  {editModeOverrideCount > 0 && (
+                    <span
+                      data-testid="fine-tune-override-badge"
+                      className="inline-flex shrink-0 items-center rounded-full border border-subtle bg-sunken px-2 py-0.5 text-caption font-medium text-secondary"
+                    >
+                      {t('themeSettingsCard.mode-color-overrides-badge', {
+                        mode: editModeLabel,
+                        count: editModeOverrideCount,
+                      })}
+                    </span>
+                  )}
+                </span>
               </AccordionTrigger>
               <AccordionContent className="space-y-4 pb-3.5 pt-1">
-                <FineTuneSubgroup title={t('themeSettingsCard.group-colors')}>
+                <FineTuneSubgroup
+                  title={t('themeSettingsCard.group-colors-for-mode', { mode: editModeLabel })}
+                >
                   {colorTokenRows.map((config) => (
                     <div
                       key={config.key}
@@ -585,10 +677,10 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                         {t(config.labelKey)}
                       </span>
                       <ColorPicker
-                        value={themeTokens[config.key] ?? null}
+                        value={editModeColors[config.key] ?? null}
                         fallbackColor={config.fallbackColor}
-                        onChange={(hex) => updateThemeTokens({ [config.key]: hex })}
-                        onReset={() => updateThemeTokens({ [config.key]: null })}
+                        onChange={(hex) => updateEditModeColor(config.key, hex)}
+                        onReset={() => updateEditModeColor(config.key, null)}
                         presets={config.presets}
                         ariaLabel={t(config.labelKey)}
                         {...colorPickerLabels}
@@ -670,12 +762,24 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                   </div>
                 </FineTuneSubgroup>
 
-                <div className="pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={resetEditModeColors}
+                    disabled={editModeOverrideCount === 0}
+                  >
+                    {t('themeSettingsCard.reset-mode-colors', { mode: editModeLabel })}
+                  </Button>
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => updateThemeTokens({ ...DEFAULT_THEME_TOKENS })}
+                    onClick={() => {
+                      updateThemeTokens(cloneDefaultThemeTokens());
+                      setPresetSwitchNotice(null);
+                    }}
                   >
                     {t('themeSettingsCard.reset-appearance')}
                   </Button>

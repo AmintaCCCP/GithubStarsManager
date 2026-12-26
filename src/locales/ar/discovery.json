@@ -140,6 +140,7 @@
     "channel-load-error-title": "تعذر تحميل قناة {{channel}}",
     "local-filter-placeholder": "تصفية المستودعات المحمّلة…",
     "local-filter-label": "تصفية المستودعات المحمّلة",
+    "clear-local-filter": "مسح التصفية المحلية",
     "hide-starred": "إخفاء المميزة بنجمة",
     "no-filtered-repos": "لا توجد مستودعات محمّلة تطابق عوامل التصفية الحالية",
     "clear-filters": "مسح التصفية",
