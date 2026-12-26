@@ -1,17 +1,50 @@
-import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 
 vi.unmock('../store/useAppStore');
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { GlobalCommandPalette } from './GlobalCommandPalette';
 import { useAppStore } from '../store/useAppStore';
 import { DialogProvider } from '../hooks/useDialog';
+import {
+  INITIAL_VECTOR_INDEXING_STATE,
+  vectorIndexingJobController,
+} from '../hooks/vectorIndexingJobController';
+import {
+  NAVIGATE_SETTINGS_TAB_EVENT,
+  PENDING_SETTINGS_TAB_KEY,
+  type NavigateSettingsTabEventDetail,
+} from '../hooks/useWebHashRouting';
 
 describe('GlobalCommandPalette', () => {
   beforeEach(() => {
+    sessionStorage.clear();
+    vectorIndexingJobController._resetForTests();
     useAppStore.setState({
       currentView: 'repositories',
       themeMode: 'light',
       language: 'en',
+      user: {
+        id: 1,
+        login: 'octocat',
+        avatar_url: '',
+        name: 'Octocat',
+        email: 'octocat@example.com',
+      },
+      embeddingConfigs: [],
+      activeEmbeddingConfig: null,
+      vectorSearchConfig: {
+        enabled: false,
+        embeddingConfigId: '',
+        workerUrl: '',
+        authToken: '',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+        searchThreshold: 0.35,
+        searchTopK: 30,
+        enableHyDE: true,
+        enableReranking: true,
+      },
+      vectorIndexingState: { ...INITIAL_VECTOR_INDEXING_STATE },
       repositories: [
         {
           id: 42,
@@ -202,5 +235,423 @@ describe('GlobalCommandPalette', () => {
     expect(input).toHaveAttribute('aria-expanded', 'true');
     expect(input).toHaveAttribute('aria-controls', listbox.id);
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vectorIndexingJobController._resetForTests();
+  });
+
+  it('finds the incremental vector index command via English and Chinese keywords', () => {
+    render(
+      <DialogProvider>
+        <GlobalCommandPalette />
+      </DialogProvider>,
+    );
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const input = screen.getByRole('combobox');
+
+    fireEvent.change(input, { target: { value: 'incremental' } });
+    expect(
+      screen.getByRole('option', { name: /Incremental index repository vectors/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: '增量索引' } });
+    expect(
+      screen.getByRole('option', { name: /Incremental index repository vectors/i }),
+    ).toBeInTheDocument();
+
+    act(() => {
+      useAppStore.setState({ language: 'zh' });
+    });
+    fireEvent.change(input, { target: { value: '向量' } });
+    expect(screen.getByRole('option', { name: /增量索引仓库向量/ })).toBeInTheDocument();
+  });
+
+  it('triggers incremental vector indexing across views when configured and shows completion feedback', async () => {
+    useAppStore.setState({
+      currentView: 'subscription',
+      embeddingConfigs: [
+        {
+          id: 'embed-1',
+          name: 'OpenAI',
+          apiType: 'openai',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: 'sk-test',
+          model: 'text-embedding-3-small',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
+      activeEmbeddingConfig: 'embed-1',
+      vectorSearchConfig: {
+        enabled: true,
+        embeddingConfigId: 'embed-1',
+        workerUrl: 'https://vector.example.workers.dev',
+        authToken: 'worker-secret',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+        batchSize: 16,
+        embedConcurrency: 2,
+        searchThreshold: 0.35,
+        searchTopK: 30,
+        enableHyDE: true,
+        enableReranking: true,
+      },
+    });
+
+    const startIndexSpy = vi
+      .spyOn(vectorIndexingJobController, 'startIndex')
+      .mockImplementation(async () => {
+        useAppStore.setState({
+          vectorIndexingState: {
+            isIndexing: false,
+            phase: null,
+            phaseDone: 3,
+            phaseTotal: 3,
+            result: { indexed: 3, skipped: 1, errors: 0 },
+          },
+        });
+      });
+
+    render(
+      <DialogProvider>
+        <GlobalCommandPalette />
+      </DialogProvider>,
+    );
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'incremental' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(startIndexSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(startIndexSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        incremental: true,
+        draft: expect.objectContaining({
+          apiType: 'openai',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: 'sk-test',
+          model: 'text-embedding-3-small',
+          dimensions: 1536,
+          workerUrl: 'https://vector.example.workers.dev',
+          authToken: 'worker-secret',
+          indexMode: 'readme',
+          readmeMaxChars: 6000,
+          batchSize: 16,
+          embedConcurrency: 2,
+        }),
+      }),
+    );
+
+    // Stays on current view instead of forcing navigation away from Discovery
+    expect(useAppStore.getState().currentView).toBe('subscription');
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Incremental indexing complete: indexed 3 repositories'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('shows warning toast with one-click jump to Vector Search settings when disabled or unconfigured', async () => {
+    const startIndexSpy = vi.spyOn(vectorIndexingJobController, 'startIndex');
+    const navEvents: NavigateSettingsTabEventDetail[] = [];
+    const onNavEvent = (event: Event) => {
+      navEvents.push((event as CustomEvent<NavigateSettingsTabEventDetail>).detail);
+    };
+    window.addEventListener(NAVIGATE_SETTINGS_TAB_EVENT, onNavEvent);
+
+    try {
+      render(
+        <DialogProvider>
+          <GlobalCommandPalette />
+        </DialogProvider>,
+      );
+
+      // 1. Disabled state
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'incremental' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
+      expect(startIndexSpy).not.toHaveBeenCalled();
+      expect(
+        await screen.findByText(
+          'Vector search is not enabled yet. Enable and configure it in Settings first.',
+        ),
+      ).toBeInTheDocument();
+
+      const jumpButton = screen.getByRole('button', { name: 'Vector Search Settings' });
+      fireEvent.click(jumpButton);
+
+      expect(useAppStore.getState().currentView).toBe('settings');
+      expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('vectorSearch');
+      expect(navEvents).toEqual([{ tab: 'vectorSearch' }]);
+
+      // 2. Enabled but incomplete config (missing workerUrl & embedding config)
+      act(() => {
+        useAppStore.setState({
+          currentView: 'gists',
+          vectorSearchConfig: {
+            ...useAppStore.getState().vectorSearchConfig,
+            enabled: true,
+            embeddingConfigId: '',
+            workerUrl: '',
+            authToken: '',
+          },
+        });
+      });
+
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'incremental' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
+      expect(startIndexSpy).not.toHaveBeenCalled();
+      expect(
+        await screen.findByText(
+          'Vector search or embedding settings are incomplete. Please complete the configuration first.',
+        ),
+      ).toBeInTheDocument();
+    } finally {
+      window.removeEventListener(NAVIGATE_SETTINGS_TAB_EVENT, onNavEvent);
+    }
+  });
+
+  it('prevents re-entrant vector indexing and shows a friendly notice while a job is already running', async () => {
+    useAppStore.setState({
+      currentView: 'repositories',
+      embeddingConfigs: [
+        {
+          id: 'embed-1',
+          name: 'Ollama',
+          apiType: 'ollama',
+          baseUrl: 'http://127.0.0.1:11434',
+          apiKey: '',
+          model: 'nomic-embed-text',
+          dimensions: 768,
+          isActive: true,
+        },
+      ],
+      activeEmbeddingConfig: 'embed-1',
+      vectorSearchConfig: {
+        enabled: true,
+        embeddingConfigId: 'embed-1',
+        workerUrl: 'https://vector.example.workers.dev',
+        authToken: 'worker-secret',
+        indexMode: 'description',
+        readmeMaxChars: 6000,
+        searchThreshold: 0.35,
+        searchTopK: 30,
+        enableHyDE: true,
+        enableReranking: true,
+      },
+      vectorIndexingState: {
+        isIndexing: true,
+        phase: 'embedding',
+        phaseDone: 4,
+        phaseTotal: 10,
+        result: null,
+      },
+    });
+
+    const startIndexSpy = vi.spyOn(vectorIndexingJobController, 'startIndex');
+
+    render(
+      <DialogProvider>
+        <GlobalCommandPalette />
+      </DialogProvider>,
+    );
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'incremental' } });
+
+    const option = screen.getByRole('option', { name: /Incremental index repository vectors/i });
+    expect(option).toHaveTextContent('Indexing');
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(startIndexSpy).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(
+        'A vector indexing job is already running. Please wait for it to finish.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('catches startIndex rejection without unhandled rejection and shows error toast with settings shortcut', async () => {
+    useAppStore.setState({
+      currentView: 'subscription',
+      embeddingConfigs: [
+        {
+          id: 'embed-1',
+          name: 'OpenAI',
+          apiType: 'openai',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: 'sk-test',
+          model: 'text-embedding-3-small',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
+      activeEmbeddingConfig: 'embed-1',
+      vectorSearchConfig: {
+        enabled: true,
+        embeddingConfigId: 'embed-1',
+        workerUrl: 'https://vector.example.workers.dev',
+        authToken: 'worker-secret',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+        searchThreshold: 0.35,
+        searchTopK: 30,
+        enableHyDE: true,
+        enableReranking: true,
+      },
+    });
+
+    const unhandledRejections: unknown[] = [];
+    const onUnhandledRejection = (reason: unknown) => {
+      unhandledRejections.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandledRejection);
+
+    const startIndexSpy = vi
+      .spyOn(vectorIndexingJobController, 'startIndex')
+      .mockRejectedValueOnce(new Error('Embedding client init failed'))
+      .mockRejectedValueOnce(new Error(''));
+
+    try {
+      render(
+        <DialogProvider>
+          <GlobalCommandPalette />
+        </DialogProvider>,
+      );
+
+      // 1. Rejection with error message
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'incremental' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
+      expect(
+        await screen.findByText('Incremental vector indexing failed: Embedding client init failed'),
+      ).toBeInTheDocument();
+
+      const settingsButtons = screen.getAllByRole('button', { name: 'Vector Search Settings' });
+      expect(settingsButtons.length).toBeGreaterThanOrEqual(1);
+      fireEvent.click(settingsButtons[settingsButtons.length - 1]);
+      expect(useAppStore.getState().currentView).toBe('settings');
+      expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('vectorSearch');
+
+      // 2. Rejection without message falls back to generic failure copy
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'incremental' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
+      expect(
+        await screen.findByText(
+          'Incremental vector indexing failed. Check your vector search settings.',
+        ),
+      ).toBeInTheDocument();
+
+      expect(startIndexSpy).toHaveBeenCalledTimes(2);
+      expect(unhandledRejections).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection);
+    }
+  });
+
+  it('suppresses failure toast when startIndex rejects after switching accounts', async () => {
+    useAppStore.setState({
+      currentView: 'subscription',
+      embeddingConfigs: [
+        {
+          id: 'embed-1',
+          name: 'OpenAI',
+          apiType: 'openai',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: 'sk-test',
+          model: 'text-embedding-3-small',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
+      activeEmbeddingConfig: 'embed-1',
+      vectorSearchConfig: {
+        enabled: true,
+        embeddingConfigId: 'embed-1',
+        workerUrl: 'https://vector.example.workers.dev',
+        authToken: 'worker-secret',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+        searchThreshold: 0.35,
+        searchTopK: 30,
+        enableHyDE: true,
+        enableReranking: true,
+      },
+    });
+
+    const unhandledRejections: unknown[] = [];
+    const onUnhandledRejection = (reason: unknown) => {
+      unhandledRejections.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandledRejection);
+
+    let rejectStartIndex: ((reason?: unknown) => void) | undefined;
+    vi.spyOn(vectorIndexingJobController, 'startIndex').mockImplementation(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectStartIndex = reject;
+        }),
+    );
+
+    try {
+      render(
+        <DialogProvider>
+          <GlobalCommandPalette />
+        </DialogProvider>,
+      );
+
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'incremental' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
+      expect(
+        await screen.findByText('Started incremental repository vector indexing'),
+      ).toBeInTheDocument();
+
+      // Switch to a different account before the in-flight promise rejects
+      act(() => {
+        useAppStore.setState({
+          user: {
+            id: 2,
+            login: 'hubot',
+            avatar_url: '',
+            name: 'Hubot',
+            email: 'hubot@example.com',
+          },
+        });
+      });
+
+      await act(async () => {
+        rejectStartIndex?.(new Error('Stale account failure'));
+        await Promise.resolve();
+      });
+
+      expect(
+        screen.queryByText('Incremental vector indexing failed: Stale account failure'),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(
+          'Incremental vector indexing failed. Check your vector search settings.',
+        ),
+      ).not.toBeInTheDocument();
+      expect(unhandledRejections).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection);
+    }
   });
 });

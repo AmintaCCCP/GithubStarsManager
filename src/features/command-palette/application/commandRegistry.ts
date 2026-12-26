@@ -27,7 +27,7 @@ const GROUP_ORDER: readonly CommandPaletteGroupId[] = [
 ];
 
 const DEFAULT_GROUP_LIMITS: Record<CommandPaletteGroupId, number> = {
-  actions: 6,
+  actions: 8,
   'smart-views': 6,
   navigation: 8,
   repositories: 8,

@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import type { EmbeddingApiType } from '../types';
+import type {
+  EmbeddingApiType,
+  EmbeddingConfig,
+  VectorIndexingState,
+  VectorSearchConfig,
+} from '../types';
+import { DEFAULT_EMBEDDING_DIMENSIONS } from '../constants/embeddingApiTypes';
 import {
   EMBEDDING_FORMAT_VERSION,
   EmbeddingClient,
@@ -35,6 +41,79 @@ export interface VectorIndexRunDraft {
 export interface VectorIndexingControllerSnapshot {
   isRunning: boolean;
   isSettingsPanelMounted: boolean;
+}
+
+export type SavedVectorIndexReadiness =
+  | { status: 'already-running' }
+  | { status: 'disabled' }
+  | { status: 'incomplete' }
+  | { status: 'ready'; draft: VectorIndexRunDraft };
+
+export interface SavedVectorIndexStoreSlice {
+  embeddingConfigs: EmbeddingConfig[];
+  activeEmbeddingConfig: string | null;
+  vectorSearchConfig: VectorSearchConfig;
+  vectorIndexingState?: VectorIndexingState;
+}
+
+/**
+ * Evaluates whether the saved store configuration is ready to trigger
+ * background incremental vector indexing from outside the settings form.
+ */
+export function resolveSavedVectorIndexReadiness(
+  state: SavedVectorIndexStoreSlice,
+): SavedVectorIndexReadiness {
+  if (isRunning || state.vectorIndexingState?.isIndexing) {
+    return { status: 'already-running' };
+  }
+
+  const vectorConfig = state.vectorSearchConfig;
+  if (!vectorConfig?.enabled) {
+    return { status: 'disabled' };
+  }
+
+  const activeConfig = state.embeddingConfigs.find(
+    (config) => config.id === state.activeEmbeddingConfig,
+  );
+  if (!activeConfig) {
+    return { status: 'incomplete' };
+  }
+
+  const apiType: EmbeddingApiType = activeConfig.apiType || 'openai';
+  const baseUrl = activeConfig.baseUrl || '';
+  const apiKey = activeConfig.apiKey || '';
+  const model = activeConfig.model || '';
+  const workerUrl = vectorConfig.workerUrl || '';
+  const authToken = vectorConfig.authToken || '';
+
+  const hasRequiredFields = Boolean(
+    baseUrl.trim() &&
+    model.trim() &&
+    (apiType === 'ollama' || apiKey.trim()) &&
+    workerUrl.trim() &&
+    authToken.trim(),
+  );
+
+  if (!hasRequiredFields) {
+    return { status: 'incomplete' };
+  }
+
+  return {
+    status: 'ready',
+    draft: {
+      apiType,
+      baseUrl,
+      apiKey,
+      model,
+      dimensions: activeConfig.dimensions || DEFAULT_EMBEDDING_DIMENSIONS[apiType],
+      workerUrl,
+      authToken,
+      indexMode: vectorConfig.indexMode || 'readme',
+      readmeMaxChars: vectorConfig.readmeMaxChars || 6000,
+      batchSize: vectorConfig.batchSize ?? 32,
+      embedConcurrency: vectorConfig.embedConcurrency ?? 1,
+    },
+  };
 }
 
 export const INITIAL_VECTOR_INDEXING_STATE = {
@@ -173,44 +252,50 @@ async function startIndex(params: {
   );
   if (!activeConfig) return;
 
-  const embeddingClient = new EmbeddingClient({
-    ...activeConfig,
-    ...draft,
-    isActive: activeConfig.isActive,
-  });
-  const vectorService = new VectorSearchService({
-    workerUrl: draft.workerUrl,
-    authToken: draft.authToken,
-  });
-  const githubApi = initialStore.githubToken
-    ? createGitHubApiService(initialStore.githubToken)
-    : null;
-  const readmeFetcher = githubApi
-    ? (owner: string, repository: string, signal?: AbortSignal) =>
-        githubApi.getRepositoryReadme(owner, repository, signal)
-    : undefined;
-  const readmeBatchFetcher = githubApi
-    ? (fullNames: string[], signal?: AbortSignal) =>
-        githubApi.graphqlFetchRepositoryReadmes(fullNames, { signal })
-    : undefined;
-
   const runToken = ++activeRunToken;
   const controller = new AbortController();
   activeController = controller;
   isRunning = true;
   emitChange();
 
-  initialStore.setVectorIndexingState({
-    isIndexing: true,
-    phase: null,
-    phaseDone: 0,
-    phaseTotal: 0,
-    result: null,
-  });
-
   let currentFormatVersion = LEGACY_EMBEDDING_FORMAT_VERSION;
   try {
+    initialStore.setVectorIndexingState({
+      isIndexing: true,
+      phase: null,
+      phaseDone: 0,
+      phaseTotal: 0,
+      result: null,
+    });
+
     const currentState = useAppStore.getState();
+    currentFormatVersion = isKnownEmbeddingFormatVersion(
+      currentState.vectorSearchConfig.embeddingFormatVersion,
+    )
+      ? currentState.vectorSearchConfig.embeddingFormatVersion
+      : LEGACY_EMBEDDING_FORMAT_VERSION;
+
+    const embeddingClient = new EmbeddingClient({
+      ...activeConfig,
+      ...draft,
+      isActive: activeConfig.isActive,
+    });
+    const vectorService = new VectorSearchService({
+      workerUrl: draft.workerUrl,
+      authToken: draft.authToken,
+    });
+    const githubApi = initialStore.githubToken
+      ? createGitHubApiService(initialStore.githubToken)
+      : null;
+    const readmeFetcher = githubApi
+      ? (owner: string, repository: string, signal?: AbortSignal) =>
+          githubApi.getRepositoryReadme(owner, repository, signal)
+      : undefined;
+    const readmeBatchFetcher = githubApi
+      ? (fullNames: string[], signal?: AbortSignal) =>
+          githubApi.graphqlFetchRepositoryReadmes(fullNames, { signal })
+      : undefined;
+
     const repositories = currentState.repositories;
     const excludedVectorIds = repositories
       .filter(
@@ -220,11 +305,6 @@ async function startIndex(params: {
       )
       .map((repository) => String(repository.id));
     const excludedVectorIdSet = new Set(excludedVectorIds);
-    currentFormatVersion = isKnownEmbeddingFormatVersion(
-      currentState.vectorSearchConfig.embeddingFormatVersion,
-    )
-      ? currentState.vectorSearchConfig.embeddingFormatVersion
-      : LEGACY_EMBEDDING_FORMAT_VERSION;
     const now = new Date().toISOString();
     // 标记必须来自实际上传的副本：与 indexAllRepos 共用同一候选选择规则
     // （分析/增量过滤 + 按 id 首条去重），避免重复 id 时标记与向量元数据错位。

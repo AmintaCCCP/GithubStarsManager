@@ -12,6 +12,10 @@ import { initialSearchFilters } from '../../../store/schema';
 import { cancelActiveAiSearch } from '../../repositories/hooks/useSearchActions';
 import { cloneSearchFilters } from '../../repositories/application/smartViews';
 import {
+  resolveSavedVectorIndexReadiness,
+  vectorIndexingJobController,
+} from '../../../hooks/vectorIndexingJobController';
+import {
   buildCommandSessionIdentity,
   enqueuePendingCommandAction,
 } from '../application/pendingCommandQueue';
@@ -150,6 +154,7 @@ export function useGlobalCommandPalette(
     smartViews,
     currentView,
     themeMode,
+    isVectorIndexing,
     setCurrentView,
     setSettingsReturnView,
     setSelectedCategory,
@@ -165,6 +170,7 @@ export function useGlobalCommandPalette(
       smartViews: state.smartViews,
       currentView: state.currentView,
       themeMode: state.themeMode,
+      isVectorIndexing: Boolean(state.vectorIndexingState?.isIndexing),
       setCurrentView: state.setCurrentView,
       setSettingsReturnView: state.setSettingsReturnView,
       setSelectedCategory: state.setSelectedCategory,
@@ -252,6 +258,36 @@ export function useGlobalCommandPalette(
         subtitle: t('commandPalette.action-ai-analyze-desc'),
         icon: 'sparkles',
         keywords: ['ai', 'analyze', 'classify', '分析', '分类'],
+      },
+      {
+        id: 'action:vector-incremental-index',
+        group: 'actions',
+        title: t('commandPalette.action-vector-incremental-index'),
+        subtitle: t('commandPalette.action-vector-incremental-index-desc'),
+        badge: isVectorIndexing ? t('commandPalette.vector-index-running-badge') : undefined,
+        icon: 'zap',
+        keywords: [
+          'vector',
+          'vectors',
+          'embedding',
+          'semantic',
+          'index',
+          'incremental',
+          'vector index',
+          'incremental index',
+          '向量',
+          '增量',
+          '索引',
+          '增量索引',
+          '向量索引',
+          '增量向量索引',
+          '语义',
+          '嵌入',
+          'ベクトル',
+          'インデックス',
+          '벡터',
+          '인덱싱',
+        ],
       },
       {
         id: 'action:theme-light',
@@ -416,7 +452,17 @@ export function useGlobalCommandPalette(
     }
 
     return items;
-  }, [currentView, gists, isOpen, repositories, smartViews, starredGists, t, themeMode]);
+  }, [
+    currentView,
+    gists,
+    isOpen,
+    isVectorIndexing,
+    repositories,
+    smartViews,
+    starredGists,
+    t,
+    themeMode,
+  ]);
 
   const groups = useMemo(() => filterAndGroupCommands(allItems, query), [allItems, query]);
   const flatItems = useMemo(() => groups.flatMap((group) => group.items), [groups]);
@@ -473,6 +519,114 @@ export function useGlobalCommandPalette(
             enqueuePendingCommandAction('ai-analyze', sessionIdentity);
           }
         });
+        return;
+      }
+      if (item.id === 'action:vector-incremental-index') {
+        const openVectorSettingsAction = {
+          label: t('commandPalette.vector-index-open-settings'),
+          onClick: () => navigateToSettingsTab('vectorSearch'),
+        };
+        const storeState =
+          typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+        if (!storeState) {
+          navigateToSettingsTab('vectorSearch');
+          return;
+        }
+
+        const readiness = resolveSavedVectorIndexReadiness(storeState);
+        if (readiness.status === 'already-running') {
+          dialog?.toast(t('commandPalette.vector-index-already-running'), 'info', {
+            action: openVectorSettingsAction,
+          });
+          return;
+        }
+        if (readiness.status === 'disabled') {
+          if (dialog) {
+            dialog.toast(t('commandPalette.vector-index-disabled'), 'warning', {
+              action: openVectorSettingsAction,
+            });
+          } else {
+            navigateToSettingsTab('vectorSearch');
+          }
+          return;
+        }
+        if (readiness.status === 'incomplete') {
+          if (dialog) {
+            dialog.toast(t('commandPalette.vector-index-not-configured'), 'warning', {
+              action: openVectorSettingsAction,
+            });
+          } else {
+            navigateToSettingsTab('vectorSearch');
+          }
+          return;
+        }
+
+        const sessionIdentity = buildCommandSessionIdentity(storeState.user);
+        dialog?.toast(t('commandPalette.vector-index-started'), 'info', {
+          action: openVectorSettingsAction,
+        });
+
+        void vectorIndexingJobController
+          .startIndex({
+            draft: readiness.draft,
+            incremental: true,
+            t,
+          })
+          .then(() => {
+            const latestState =
+              typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+            if (!latestState) return;
+            if (buildCommandSessionIdentity(latestState.user) !== sessionIdentity) return;
+
+            const result = latestState.vectorIndexingState?.result;
+            if (!result) return;
+
+            if (result.errors > 0 || result.error) {
+              if (result.indexed > 0) {
+                dialog?.toast(
+                  t('commandPalette.vector-index-partial', {
+                    indexed: result.indexed,
+                    errors: result.errors,
+                  }),
+                  'warning',
+                  { action: openVectorSettingsAction },
+                );
+              } else {
+                const failureMessage = result.error
+                  ? t('commandPalette.vector-index-failed-with-reason', { error: result.error })
+                  : t('commandPalette.vector-index-failed');
+                dialog?.toast(failureMessage, 'error', { action: openVectorSettingsAction });
+              }
+              return;
+            }
+
+            if (result.indexed === 0) {
+              dialog?.toast(t('commandPalette.vector-index-up-to-date'), 'info');
+              return;
+            }
+
+            dialog?.toast(
+              t('commandPalette.vector-index-completed', { count: result.indexed }),
+              'success',
+            );
+          })
+          .catch((error: unknown) => {
+            const latestState =
+              typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+            if (!latestState) return;
+            if (buildCommandSessionIdentity(latestState.user) !== sessionIdentity) return;
+
+            const errorMessage =
+              error instanceof Error
+                ? error.message.trim()
+                : typeof error === 'string'
+                  ? error.trim()
+                  : '';
+            const failureMessage = errorMessage
+              ? t('commandPalette.vector-index-failed-with-reason', { error: errorMessage })
+              : t('commandPalette.vector-index-failed');
+            dialog?.toast(failureMessage, 'error', { action: openVectorSettingsAction });
+          });
         return;
       }
       if (item.id === 'action:theme-light') {
@@ -561,6 +715,7 @@ export function useGlobalCommandPalette(
       }
     },
     [
+      dialog,
       gists,
       navigateToView,
       repositories,
@@ -572,6 +727,7 @@ export function useGlobalCommandPalette(
       setThemeMode,
       smartViews,
       starredGists,
+      t,
     ],
   );
 
