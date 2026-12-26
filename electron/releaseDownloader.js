@@ -121,10 +121,12 @@ function createReleaseDownloader({
         ...getDownloadDir(),
       };
     }
+    const previousDir = customDownloadDir;
     customDownloadDir = resolved;
     try {
       writePersistedDownloadDir(configPath, customDownloadDir);
     } catch (error) {
+      customDownloadDir = previousDir;
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to save download directory',
@@ -135,10 +137,12 @@ function createReleaseDownloader({
   }
 
   function resetDownloadDir() {
+    const previousDir = customDownloadDir;
     customDownloadDir = '';
     try {
       writePersistedDownloadDir(configPath, '');
     } catch (error) {
+      customDownloadDir = previousDir;
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to reset download directory',
@@ -431,15 +435,15 @@ function createReleaseDownloader({
       return { success: true, task: serializeTask(task) };
     }
     const fallbackDir = resolveDownloadDir();
-    const targetDir =
-      task.filePath && isWritableDirectory(path.dirname(task.filePath))
-        ? path.dirname(task.filePath)
-        : fallbackDir;
+    const canReuseOriginalDir = Boolean(
+      task.filePath && isWritableDirectory(path.dirname(task.filePath)),
+    );
+    const targetDir = canReuseOriginalDir ? path.dirname(task.filePath) : fallbackDir;
     fs.mkdirSync(targetDir, { recursive: true });
     const destinationPath =
-      task.filePath && !fs.existsSync(task.filePath)
+      canReuseOriginalDir && !fs.existsSync(task.filePath)
         ? task.filePath
-        : resolveUniqueFilePath(targetDir, payload.fileName);
+        : resolveUniqueFilePath(targetDir, payload.fileName || task.fileName);
 
     const now = Date.now();
     task.status = 'downloading';
