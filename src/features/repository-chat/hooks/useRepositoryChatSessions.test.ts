@@ -325,4 +325,86 @@ describe('useRepositoryChatSessions global history notification', () => {
     expect(result.current.activeSession).toBeNull();
     expect(result.current.messages).toEqual([]);
   });
+
+  it('initialDraft 为 true 创建新会话后，切换语言或手动 refresh 仍保留新会话而非清空回草稿态', async () => {
+    const at = new Date(Date.now() - 60_000).toISOString();
+    await repositoryChatStorage.saveSession({
+      id: 'older-global',
+      repoId: 0,
+      scope: 'global',
+      accountId: '42',
+      accountLogin: 'test-user',
+      repoFullName: '__global_starred_library__',
+      sourceRefSha: 'global',
+      title: '较早的全库会话',
+      createdAt: at,
+      updatedAt: at,
+    });
+
+    const listSpy = vi.spyOn(repositoryChatStorage, 'listSessionsByRepository');
+    const globalRepo = { ...repository, id: 0 };
+    const { result, rerender } = renderHook(
+      ({ language }: { language: 'zh' | 'en' }) =>
+        useRepositoryChatSessions({
+          repository: globalRepo,
+          scope: 'global',
+          language,
+          initialDraft: true,
+        }),
+      { initialProps: { language: 'zh' as 'zh' | 'en' } },
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.activeSession).toBeNull();
+
+    let createdId = '';
+    await act(async () => {
+      createdId = (await result.current.createSession())?.id ?? '';
+    });
+    expect(createdId).toBeTruthy();
+    expect(result.current.activeSession?.id).toBe(createdId);
+
+    // 模拟用户切到设置页修改 language 后返回，触发 refresh
+    const callsBeforeLanguageChange = listSpy.mock.calls.length;
+    rerender({ language: 'en' });
+    await waitFor(() =>
+      expect(listSpy.mock.calls.length).toBeGreaterThan(callsBeforeLanguageChange),
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.activeSession?.id).toBe(createdId);
+
+    // 再次手动 refresh 也不应被重置回空白草稿态
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.activeSession?.id).toBe(createdId);
+  });
+
+  it('切换 initialDraft prop 不会触发多余的 listSessionsByRepository 调用', async () => {
+    const listSpy = vi.spyOn(repositoryChatStorage, 'listSessionsByRepository');
+    const globalRepo = { ...repository, id: 0 };
+
+    const { result, rerender } = renderHook(
+      ({ initialDraft }: { initialDraft: boolean }) =>
+        useRepositoryChatSessions({
+          repository: globalRepo,
+          scope: 'global',
+          language: 'zh',
+          initialDraft,
+        }),
+      { initialProps: { initialDraft: true } },
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const callsAfterMount = listSpy.mock.calls.length;
+    expect(callsAfterMount).toBeGreaterThan(0);
+
+    rerender({ initialDraft: false });
+    rerender({ initialDraft: true });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(listSpy).toHaveBeenCalledTimes(callsAfterMount);
+  });
 });

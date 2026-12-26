@@ -121,6 +121,21 @@ export const useRepositoryChatSessions = ({
   const [error, setError] = useState<string | null>(null);
   const operationIdRef = useRef(0);
   const mountedRef = useRef(true);
+  const initialDraftRef = useRef(initialDraft);
+  const pendingInitialDraftRef = useRef(initialDraft);
+  const previousTargetRef = useRef({ targetRepoId, scope });
+
+  useEffect(() => {
+    initialDraftRef.current = initialDraft;
+  }, [initialDraft]);
+
+  useEffect(() => {
+    const previous = previousTargetRef.current;
+    if (previous.targetRepoId !== targetRepoId || previous.scope !== scope) {
+      previousTargetRef.current = { targetRepoId, scope };
+      pendingInitialDraftRef.current = initialDraftRef.current;
+    }
+  }, [targetRepoId, scope]);
 
   const loadSessionMessages = useCallback(
     async (session: RepositoryChatSession | null, operationId: number) => {
@@ -172,8 +187,10 @@ export const useRepositoryChatSessions = ({
         console.warn('[repository-chat] unable to persist legacy session claim', persistenceError);
       }
       if (operationId !== operationIdRef.current) return;
+      const shouldStartInDraft = pendingInitialDraftRef.current;
+      pendingInitialDraftRef.current = false;
       setSessions(nextSessions);
-      const mostRecent = initialDraft ? null : (nextSessions[0] ?? null);
+      const mostRecent = shouldStartInDraft ? null : (nextSessions[0] ?? null);
       setActiveSession(mostRecent);
       await loadSessionMessages(mostRecent, operationId);
     } catch (unknownError) {
@@ -188,7 +205,7 @@ export const useRepositoryChatSessions = ({
     } finally {
       if (operationId === operationIdRef.current) setIsLoading(false);
     }
-  }, [initialDraft, language, loadSessionMessages, retainSessionDays, scope, t, targetRepoId]);
+  }, [language, loadSessionMessages, retainSessionDays, scope, t, targetRepoId]);
 
   useEffect(() => {
     void refresh();
@@ -225,6 +242,7 @@ export const useRepositoryChatSessions = ({
         };
         await repositoryChatStorage.saveSession(session);
         if (operationId !== operationIdRef.current) return null;
+        pendingInitialDraftRef.current = false;
         setSessions((previous) => [session, ...previous]);
         setActiveSession(session);
         setMessages([]);
@@ -265,6 +283,7 @@ export const useRepositoryChatSessions = ({
       };
       await repositoryChatStorage.saveSession(session);
       if (operationId !== operationIdRef.current) return null;
+      pendingInitialDraftRef.current = false;
       setSessions((previous) => [session, ...previous]);
       setActiveSession(session);
       setMessages([]);
@@ -314,6 +333,9 @@ export const useRepositoryChatSessions = ({
           // IndexedDB failures normally transition storage to the fallback path;
           // retry once immediately so a completed transition is not lost.
           await loadSessionMessages(session, operationId);
+        }
+        if (operationId === operationIdRef.current) {
+          pendingInitialDraftRef.current = false;
         }
         return true;
       } catch (unknownError) {
@@ -403,6 +425,9 @@ export const useRepositoryChatSessions = ({
         setError(null);
         setIsLoading(true);
         await loadSessionMessages(restored, operationId);
+        if (operationId === operationIdRef.current) {
+          pendingInitialDraftRef.current = false;
+        }
         return true;
       } catch (unknownError) {
         console.error('[repository-chat] failed to restore session:', unknownError);
