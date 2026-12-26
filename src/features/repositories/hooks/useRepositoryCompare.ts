@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../../../i18n/useT';
-import { getOutputLanguageDirective } from '../../../i18n/aiLanguage';
+import { getOutputLanguageDirective, resolvePromptTemplateLang } from '../../../i18n/aiLanguage';
 import { formatDate } from '../../../i18n/format';
 import type { Repository } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
@@ -184,33 +184,57 @@ export function useRepositoryCompare(
       setStreamingText('');
 
       const excludePersonalNotes = getExcludePersonalNotesFromRemoteAI();
+      const templateLang = resolvePromptTemplateLang(language);
       const langDirective = getOutputLanguageDirective(language);
       const repoContext = buildComparePromptContext(columns, { excludePersonalNotes });
-      const system = [
-        'You are a technical advisor helping a developer compare starred GitHub repositories side by side.',
-        langDirective,
-        excludePersonalNotes
-          ? 'Base your comparison strictly on the provided objective metrics, health facts, and AI summaries.'
-          : 'Base your comparison strictly on the provided objective metrics, health facts, AI summaries, and the user personal notes.',
-        'Do not invent subjective 0-100 scores. Structure your answer concisely with clear bullet points and trade-offs.',
-      ].join(' ');
+      const system =
+        templateLang === 'zh'
+          ? [
+              '你是一位资深技术选型顾问，正在帮助开发者并排对比多个星标 GitHub 仓库。',
+              '请全程使用简体中文回答（代码、仓库名、标识符和专有技术术语可保留原文）。',
+              excludePersonalNotes
+                ? '请严格基于所提供的客观指标、健康状态事实和 AI 总结进行对比分析。'
+                : '请严格基于所提供的客观指标、健康状态事实、AI 总结以及用户的个人笔记进行对比分析。',
+              '不要虚构 0-100 的主观打分。请使用简洁清晰的分点结构列出核心差异、权衡取舍与适用场景。',
+            ].join(' ')
+          : [
+              'You are a technical advisor helping a developer compare starred GitHub repositories side by side.',
+              langDirective ||
+                'IMPORTANT: Write ALL user-facing output in English. Keep code, identifiers, and technical terms in their original form.',
+              excludePersonalNotes
+                ? 'Base your comparison strictly on the provided objective metrics, health facts, and AI summaries.'
+                : 'Base your comparison strictly on the provided objective metrics, health facts, AI summaries, and the user personal notes.',
+              'Do not invent subjective 0-100 scores. Structure your answer concisely with clear bullet points and trade-offs.',
+            ]
+              .filter(Boolean)
+              .join(' ');
 
       const priorTurnsForPrompt = filterValidCompareHistoryTurns(
         activeUserTurnId ? nextTurns.filter((turn) => turn.id !== activeUserTurnId) : nextTurns,
       );
       const conversationHistory =
         priorTurnsForPrompt.length > 0
-          ? `\n\nPrevious conversation:\n${priorTurnsForPrompt
-              .map((item) => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.content}`)
-              .join('\n\n')}`
+          ? templateLang === 'zh'
+            ? `\n\n历史对话：\n${priorTurnsForPrompt
+                .map((item) => `${item.role === 'user' ? '用户' : '助手'}：${item.content}`)
+                .join('\n\n')}`
+            : `\n\nPrevious conversation:\n${priorTurnsForPrompt
+                .map((item) => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.content}`)
+                .join('\n\n')}`
           : '';
 
       const userPrompt =
-        kind === 'followup' && trimmedQuestion
-          ? `Repositories under comparison:\n\n${repoContext}${conversationHistory}\n\nFollow-up question: ${trimmedQuestion}`
-          : excludePersonalNotes
-            ? `Repositories under comparison:\n\n${repoContext}\n\nPlease synthesize a clear selection summary comparing these ${columns.length} repositories, highlighting key differences and best-fit scenarios.`
-            : `Repositories under comparison:\n\n${repoContext}\n\nPlease synthesize a clear selection summary comparing these ${columns.length} repositories, highlighting key differences, best-fit scenarios, and incorporating any user personal notes.`;
+        templateLang === 'zh'
+          ? kind === 'followup' && trimmedQuestion
+            ? `参与对比的仓库信息：\n\n${repoContext}${conversationHistory}\n\n追问问题：${trimmedQuestion}`
+            : excludePersonalNotes
+              ? `参与对比的仓库信息：\n\n${repoContext}\n\n请基于以上信息生成一份清晰的选型对比总结，对比这 ${columns.length} 个仓库的核心差异、优缺点权衡与最适用场景。`
+              : `参与对比的仓库信息：\n\n${repoContext}\n\n请基于以上信息生成一份清晰的选型对比总结，对比这 ${columns.length} 个仓库的核心差异、优缺点权衡与最适用场景，并结合用户的个人笔记给出建议。`
+          : kind === 'followup' && trimmedQuestion
+            ? `Repositories under comparison:\n\n${repoContext}${conversationHistory}\n\nFollow-up question: ${trimmedQuestion}`
+            : excludePersonalNotes
+              ? `Repositories under comparison:\n\n${repoContext}\n\nPlease synthesize a clear selection summary comparing these ${columns.length} repositories, highlighting key differences and best-fit scenarios.`
+              : `Repositories under comparison:\n\n${repoContext}\n\nPlease synthesize a clear selection summary comparing these ${columns.length} repositories, highlighting key differences, best-fit scenarios, and incorporating any user personal notes.`;
 
       try {
         const aiService = new AIService(activeConfig, language);

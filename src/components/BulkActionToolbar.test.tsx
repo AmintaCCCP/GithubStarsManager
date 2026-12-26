@@ -343,4 +343,22 @@ describe('BulkActionToolbar desktop sidebar offset layout', () => {
     await user.click(screen.getByRole('button', { name: 'Dismiss notice' }));
     expect(onDismissPrunedNotice).toHaveBeenCalledTimes(1);
   });
+
+  it('preserves 4-sided paint space and disables desktop overflow clipping on action buttons container', () => {
+    const repos = [makeRepo(1, { archived: false }), makeRepo(2, { archived: false })];
+    renderToolbar({
+      selectedCount: 2,
+      repositories: repos,
+      allSelectedArchived: false,
+      onSelectAll: vi.fn(),
+      onDeselectAll: vi.fn(),
+      onBulkAction: vi.fn().mockResolvedValue(undefined),
+      onClose: vi.fn(),
+    });
+
+    const buttonsContainer = screen.getByTestId('bulk-action-buttons');
+    expect(buttonsContainer).toHaveClass('-m-1', 'p-1', 'lg:overflow-visible');
+    expect(buttonsContainer).not.toHaveClass('sm:px-0');
+    expect(buttonsContainer).not.toHaveClass('sm:pb-0');
+  });
 });
