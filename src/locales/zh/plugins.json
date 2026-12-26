@@ -100,38 +100,12 @@
     "marketplace-show-zero-match-sources": "展开查看",
     "marketplace-hide-zero-match-sources": "收起"
   },
-  "vaultSync": {
-    "section-title": "知识库导出与本地 Vault 同步",
-    "title": "本地知识库同步（Obsidian Vault）",
-    "description": "将星标仓库、AI 摘要与个人笔记增量同步到本地 Markdown 知识库目录。",
-    "vault-directory": "目标 Vault 目录",
-    "vault-directory-placeholder": "请选择本地 Obsidian / Markdown 知识库目录…",
-    "choose-folder": "选择目录",
-    "web-fallback-notice": "本地目录直写同步仅在桌面端可用；网页端可直接下载包含完整目录结构的 ZIP 知识库压缩包。",
-    "organization-label": "目录组织方式",
-    "org-by-category": "按分类",
-    "org-by-language": "按语言",
-    "org-flat": "平铺",
-    "preserve-manual-notes": "保留 <!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END --> 之外的手写笔记",
-    "include-readmes": "附带离线 README 快照（如有缓存）",
-    "preview-sync": "预览变更",
-    "sync-now": "立即同步到 Vault",
-    "download-zip": "下载知识库 ZIP",
-    "select-folder-first": "请先选择本地 Vault 目标目录",
-    "no-repositories": "当前没有可导出的星标仓库",
-    "preview-done": "预览完成：新增 {{created}}、更新 {{updated}}、未变化 {{unchanged}}",
-    "sync-done": "同步完成：新增 {{created}}、更新 {{updated}}、未变化 {{unchanged}}",
-    "sync-failed": "本地 Vault 同步失败",
-    "zip-downloaded_one": "已下载知识库 ZIP 压缩包（共 {{count}} 个文件）",
-    "zip-downloaded_other": "已下载知识库 ZIP 压缩包（共 {{count}} 个文件）"
-  },
   "knowledgeBaseExport": {
     "protocol-title": "导出插件协议与权限",
-    "protocol-description": "展示内置及已安装的导出插件，支持按需授权读取个人笔记与多文件导出。",
-    "builtin-badge": "内置",
-    "multifile-badge": "多文件",
+    "protocol-description": "已安装的导出插件列表，支持按需授权读取个人笔记并导出为对应格式。",
     "run-export": "导出",
     "export-success": "已导出 {{fileName}}",
-    "export-failed": "插件导出失败"
+    "export-failed": "插件导出失败",
+    "no-repositories": "暂无可导出的仓库。"
   }
 }

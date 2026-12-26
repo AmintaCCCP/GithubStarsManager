@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "تحديد الكل كمقروء ({{count}})",
     "mark-read-scope-menu": "خيارات إضافية للتحديد كمقروء",
     "mark-filtered-read-hint": "يؤثر فقط على النتائج المصفّاة الحالية",
-    "mark-all-read-hint": "يمسح جميع المستودعات المشترَك بها"
+    "mark-all-read-hint": "يمسح جميع المستودعات المشترَك بها",
+    "refresh-progress-title": "جارٍ تحديث قائمة الإصدارات",
+    "refresh-stage-preflight": "جارٍ فحص تحديثات المستودعات المشترك بها…",
+    "refresh-stage-hydrating": "جارٍ جلب تفاصيل أحدث الإصدارات…",
+    "refresh-stage-finalizing": "جارٍ تجهيز بيانات الخط الزمني…",
+    "refresh-progress-count": "تم فحص {{completed}} / {{total}} مستودعات",
+    "refresh-current-repo": "المستودع الحالي: {{repo}}",
+    "refresh-found-updates_one": "تم العثور على تحديث واحد ({{count}})",
+    "refresh-found-updates_other": "تم العثور على {{count}} تحديثات"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "لا يحتوي هذا الإصدار على أصول قابلة للتنزيل.",

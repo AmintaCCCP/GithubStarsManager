@@ -100,38 +100,12 @@
     "marketplace-show-zero-match-sources": "Mostrar",
     "marketplace-hide-zero-match-sources": "Ocultar"
   },
-  "vaultSync": {
-    "section-title": "Exportação de Base de Conhecimento e Sincronização Vault",
-    "title": "Sincronização Local (Obsidian Vault)",
-    "description": "Sincronize incrementalmente repositórios favoritados, resumos de IA e notas pessoais para um Vault Markdown local.",
-    "vault-directory": "Pasta do Vault de destino",
-    "vault-directory-placeholder": "Escolha uma pasta local do Obsidian / Markdown…",
-    "choose-folder": "Escolher pasta",
-    "web-fallback-notice": "A sincronização direta com pastas locais está disponível no app desktop. Na Web, baixe um arquivo ZIP completo.",
-    "organization-label": "Organização das pastas",
-    "org-by-category": "Por categoria",
-    "org-by-language": "Por linguagem",
-    "org-flat": "Plana",
-    "preserve-manual-notes": "Preservar notas manuais fora de <!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END -->",
-    "include-readmes": "Incluir snapshots de README em cache",
-    "preview-sync": "Pré-visualizar",
-    "sync-now": "Sincronizar Vault",
-    "download-zip": "Baixar ZIP",
-    "select-folder-first": "Escolha primeiro uma pasta do Vault de destino",
-    "no-repositories": "Nenhum repositório favoritado disponível para exportar",
-    "preview-done": "Prévia: {{created}} novos, {{updated}} atualizados, {{unchanged}} inalterados",
-    "sync-done": "Sincronizado: {{created}} novos, {{updated}} atualizados, {{unchanged}} inalterados",
-    "sync-failed": "Falha ao sincronizar o Vault local",
-    "zip-downloaded_one": "ZIP da base de conhecimento baixado ({{count}} arquivo)",
-    "zip-downloaded_other": "ZIP da base de conhecimento baixado ({{count}} arquivos)"
-  },
   "knowledgeBaseExport": {
     "protocol-title": "Plugins de Exportação e Permissões",
     "protocol-description": "Plugins integrados e instalados que leem metadados e notas pessoais.",
-    "builtin-badge": "Integrado",
-    "multifile-badge": "Multiarquivo",
     "run-export": "Exportar",
     "export-success": "{{fileName}} exportado",
-    "export-failed": "Falha na exportação do plugin"
+    "export-failed": "Falha na exportação do plugin",
+    "no-repositories": "Nenhum repositório disponível para exportar."
   }
 }

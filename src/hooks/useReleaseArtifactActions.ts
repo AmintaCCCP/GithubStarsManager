@@ -58,6 +58,18 @@ export interface DesktopDownloadStartRequest {
   promptSaveDialog?: boolean;
 }
 
+export interface DesktopDownloadDirInfo {
+  downloadDir: string;
+  defaultDir: string;
+  isCustom: boolean;
+}
+
+export interface DesktopDownloadDirMutationResult extends DesktopDownloadDirInfo {
+  success: boolean;
+  canceled?: boolean;
+  error?: string;
+}
+
 interface ElectronDownloadsBridge {
   start: (
     request: DesktopDownloadStartRequest,
@@ -72,6 +84,9 @@ interface ElectronDownloadsBridge {
   list: () => Promise<DesktopDownloadTask[]>;
   clearCompleted: () => Promise<{ success: boolean; removed: number }>;
   revealInFolder: (taskId: string) => Promise<{ success: boolean; code?: string; error?: string }>;
+  getDownloadDir?: () => Promise<DesktopDownloadDirInfo>;
+  selectDownloadDir?: () => Promise<DesktopDownloadDirMutationResult>;
+  resetDownloadDir?: () => Promise<DesktopDownloadDirMutationResult>;
   onUpdated: (listener: (tasks: DesktopDownloadTask[]) => void) => () => void;
 }
 
@@ -83,6 +98,29 @@ function getElectronDownloadsBridge(): ElectronDownloadsBridge | undefined {
 
 export function isDesktopDownloaderAvailable(): boolean {
   return Boolean(getElectronDownloadsBridge());
+}
+
+export function isDesktopDownloadDirSupported(): boolean {
+  const bridge = getElectronDownloadsBridge();
+  return Boolean(bridge?.getDownloadDir && bridge?.selectDownloadDir && bridge?.resetDownloadDir);
+}
+
+export async function getDesktopDownloadDir(): Promise<DesktopDownloadDirInfo | null> {
+  const bridge = getElectronDownloadsBridge();
+  if (!bridge?.getDownloadDir) return null;
+  return bridge.getDownloadDir();
+}
+
+export async function selectDesktopDownloadDir(): Promise<DesktopDownloadDirMutationResult | null> {
+  const bridge = getElectronDownloadsBridge();
+  if (!bridge?.selectDownloadDir) return null;
+  return bridge.selectDownloadDir();
+}
+
+export async function resetDesktopDownloadDir(): Promise<DesktopDownloadDirMutationResult | null> {
+  const bridge = getElectronDownloadsBridge();
+  if (!bridge?.resetDownloadDir) return null;
+  return bridge.resetDownloadDir();
 }
 
 const EMPTY_DESKTOP_DOWNLOADS: DesktopDownloadTask[] = [];

@@ -7,7 +7,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Switch } from './ui/switch';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { TimelineCardSkeletonList } from './ui/skeleton';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -334,6 +333,7 @@ export const ReleaseTimeline: React.FC = () => {
     releaseSearchQuery,
     releaseExpandedRepositories,
     releaseIsRefreshing,
+    refreshProgress,
     setReleaseViewMode,
     toggleReleaseSelectedFilter,
     clearReleaseSelectedFilters,
@@ -1983,6 +1983,144 @@ export const ReleaseTimeline: React.FC = () => {
     </>
   );
 
+  const renderRefreshProgress = (variant: 'compact' | 'card') => {
+    const total = refreshProgress?.total ?? activeReleaseRepoCount;
+    const completed = Math.min(refreshProgress?.completed ?? 0, total);
+    const percent = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+    const foundCount = refreshProgress?.foundCount ?? 0;
+    const stage = refreshProgress?.stage ?? 'preflight';
+    const stageLabel =
+      stage === 'preflight'
+        ? t('releaseTimeline.refresh-stage-preflight')
+        : stage === 'finalizing'
+          ? t('releaseTimeline.refresh-stage-finalizing')
+          : t('releaseTimeline.refresh-stage-hydrating');
+    const barWidth = total > 0 ? Math.max(percent, completed > 0 ? 4 : 8) : 20;
+
+    if (variant === 'compact') {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="release-refresh-progress-bar"
+          className="mb-3 rounded-md border border-default bg-paper px-3.5 py-2.5 shadow-elev-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 text-label-sm">
+              <RefreshCw
+                className="size-3.5 shrink-0 animate-spin text-accent-text"
+                aria-hidden="true"
+              />
+              <span className="font-medium text-foreground">{stageLabel}</span>
+              {refreshProgress?.currentRepo && (
+                <span className="truncate font-mono text-caption text-secondary">
+                  {refreshProgress.currentRepo}
+                </span>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2.5 text-caption text-secondary tabular-nums">
+              {total > 0 && (
+                <span>
+                  {t('releaseTimeline.refresh-progress-count', { completed, total })} ({percent}%)
+                </span>
+              )}
+              {foundCount > 0 && (
+                <span className="rounded-xs bg-accent-tint px-1.5 py-0.5 font-medium text-accent-text">
+                  {t('releaseTimeline.refresh-found-updates', { count: foundCount })}
+                </span>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleCancelRefresh}
+                className="h-6 px-2 text-caption"
+                data-testid="release-refresh-progress-cancel"
+              >
+                <X className="size-3" aria-hidden="true" />
+                <span>{t('common:githubStatus.cancel')}</span>
+              </Button>
+            </div>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={stageLabel}
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sunken"
+          >
+            <div
+              className="h-full rounded-full bg-accent-solid transition-[width] duration-200 ease-out"
+              style={{ width: `${barWidth}%` }}
+            />
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="release-refresh-progress-card"
+        className="mx-auto my-6 flex max-w-md flex-col items-center rounded-lg border border-default bg-paper px-6 py-7 text-center shadow-elev-0"
+      >
+        <span className="mb-3 flex size-10 items-center justify-center rounded-full bg-accent-tint text-accent-text">
+          <RefreshCw className="size-5 animate-spin" aria-hidden="true" />
+        </span>
+        <h2 className="text-heading-sm font-semibold text-foreground">
+          {t('releaseTimeline.refresh-progress-title')}
+        </h2>
+        <p className="mt-1 text-label-sm text-secondary">{stageLabel}</p>
+        {refreshProgress?.currentRepo && (
+          <p className="mt-1 max-w-full truncate font-mono text-caption text-tertiary">
+            {t('releaseTimeline.refresh-current-repo', { repo: refreshProgress.currentRepo })}
+          </p>
+        )}
+        <div className="mt-4 w-full space-y-1.5">
+          <div
+            role="progressbar"
+            aria-label={stageLabel}
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 w-full overflow-hidden rounded-full bg-sunken"
+          >
+            <div
+              className="h-full rounded-full bg-accent-solid transition-[width] duration-200 ease-out"
+              style={{ width: `${barWidth}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-caption text-secondary tabular-nums">
+            <span>
+              {total > 0
+                ? t('releaseTimeline.refresh-progress-count', { completed, total })
+                : t('releaseTimeline.refreshing')}
+            </span>
+            <span>{total > 0 ? `${percent}%` : ''}</span>
+          </div>
+        </div>
+        {foundCount > 0 && (
+          <p className="mt-2 text-caption font-medium text-accent-text tabular-nums">
+            {t('releaseTimeline.refresh-found-updates', { count: foundCount })}
+          </p>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleCancelRefresh}
+          className="mt-4 gap-1.5"
+          data-testid="release-refresh-progress-cancel"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+          <span>{t('common:githubStatus.cancel')}</span>
+        </Button>
+      </div>
+    );
+  };
+
   if (subscribedReleases.length === 0) {
     const subscribedRepoCount = activeReleaseRepoCount;
 
@@ -2016,7 +2154,7 @@ export const ReleaseTimeline: React.FC = () => {
             )}
             <div className={isMobile ? 'px-3 pt-2.5 pb-4' : undefined}>
               {releaseIsRefreshing ? (
-                <TimelineCardSkeletonList label={t('releaseTimeline.refreshing')} />
+                renderRefreshProgress('card')
               ) : (
                 <div className="ui-empty-state app-empty-state border-0 bg-paper shadow-elev-0">
                   <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
@@ -2392,9 +2530,10 @@ export const ReleaseTimeline: React.FC = () => {
             )}
 
             {/* Releases List */}
+            {releaseIsRefreshing && visibleResultCount > 0 && renderRefreshProgress('compact')}
             <div className="app-flat-list app-release-list">
               {visibleResultCount === 0 && releaseIsRefreshing ? (
-                <TimelineCardSkeletonList label={t('releaseTimeline.refreshing')} />
+                renderRefreshProgress('card')
               ) : visibleResultCount === 0 ? (
                 <div className="ui-empty-state app-empty-state border-0">
                   <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />

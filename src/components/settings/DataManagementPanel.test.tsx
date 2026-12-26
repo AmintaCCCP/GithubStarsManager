@@ -255,4 +255,12 @@ describe('BackupPanel import dropzone', () => {
     expect(screen.getByText('selected-backup.json')).toBeInTheDocument();
     expect(input.value).toBe('');
   });
+
+  it('does not render hardcoded Obsidian Vault sync panel when no exporter plugins are installed', async () => {
+    await renderPanel();
+
+    expect(screen.queryByTestId('vault-sync-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('obsidian-vault-sync-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('plugin-exporters-card')).not.toBeInTheDocument();
+  });
 });

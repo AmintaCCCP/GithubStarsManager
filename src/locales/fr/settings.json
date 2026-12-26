@@ -115,5 +115,15 @@
     "export-bundle-success": "Archive de diagnostic exportée : {{fileName}}",
     "export-bundle-failed": "Échec de l’exportation de l’archive de diagnostic : {{error}}",
     "view-log-details-v1-v2": "Afficher les détails du journal : {{v1}} - {{v2}}"
+  },
+  "releaseDownloadDir": {
+    "section": "Dossier de téléchargement des Releases",
+    "title": "Emplacement de téléchargement par défaut",
+    "description": "Dossier cible où les fichiers de Release sont enregistrés sur le bureau. Utilise le dossier Téléchargements du système par défaut.",
+    "default-placeholder": "Dossier Téléchargements par défaut du système",
+    "choose": "Choisir un dossier",
+    "reset": "Réinitialiser",
+    "custom-hint": "Dossier personnalisé utilisé (par défaut du système : {{defaultDir}})",
+    "using-default": "Utilisation actuelle du dossier Téléchargements par défaut du système"
   }
 }

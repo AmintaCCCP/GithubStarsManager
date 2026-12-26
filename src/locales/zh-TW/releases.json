@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "全部標記為已讀 ({{count}})",
     "mark-read-scope-menu": "更多批次已讀選項",
     "mark-filtered-read-hint": "僅套用於目前篩選結果",
-    "mark-all-read-hint": "清空所有訂閱儲存庫"
+    "mark-all-read-hint": "清空所有訂閱儲存庫",
+    "refresh-progress-title": "正在重新整理 Release 清單",
+    "refresh-stage-preflight": "正在檢查訂閱儲存庫更新…",
+    "refresh-stage-hydrating": "正在擷取最新 Release 詳細資訊…",
+    "refresh-stage-finalizing": "正在彙整時間軸資料…",
+    "refresh-progress-count": "已檢查 {{completed}} / {{total}} 個儲存庫",
+    "refresh-current-repo": "目前儲存庫：{{repo}}",
+    "refresh-found-updates_one": "已發現 {{count}} 筆更新",
+    "refresh-found-updates_other": "已發現 {{count}} 筆更新"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "該 Release 沒有可下載的資產。",

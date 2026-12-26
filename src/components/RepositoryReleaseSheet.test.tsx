@@ -2,7 +2,11 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Release, Repository } from '../types';
-import type { ReleaseArtifactSummaryState } from '../hooks/useReleaseArtifactActions';
+import type {
+  DesktopDownloadTask,
+  ReleaseArtifactSummaryState,
+} from '../hooks/useReleaseArtifactActions';
+import { computeRpcDownloadKey } from '../hooks/useReleaseArtifactActions';
 import { RepositoryReleaseSheet } from './RepositoryReleaseSheet';
 
 const hookMocks = vi.hoisted(() => ({
@@ -11,6 +15,9 @@ const hookMocks = vi.hoisted(() => ({
   downloadAsset: vi.fn(),
   generateSummary: vi.fn(),
   cancelPendingRequests: vi.fn(),
+  revealDownload: vi.fn(),
+  retryDownload: vi.fn(),
+  cancelDownload: vi.fn(),
   state: {
     releases: [] as Release[],
     isLoading: false,
@@ -18,6 +25,14 @@ const hookMocks = vi.hoisted(() => ({
     summaries: {} as Record<number, ReleaseArtifactSummaryState>,
     downloadStates: {} as Record<string, 'idle' | 'sending' | 'sent'>,
     isRpcEnabled: false,
+    desktopDownloads: undefined as
+      | {
+          tasksByKey: Map<string, DesktopDownloadTask>;
+          cancelDownload: (taskId: string) => void;
+          retryDownload: (taskId: string) => void;
+          revealInFolder: (taskId: string) => void;
+        }
+      | undefined,
   },
 }));
 
@@ -102,6 +117,7 @@ describe('RepositoryReleaseSheet', () => {
     hookMocks.state.summaries = {};
     hookMocks.state.downloadStates = {};
     hookMocks.state.isRpcEnabled = false;
+    hookMocks.state.desktopDownloads = undefined;
   });
 
   it('paginates releases and assets while including source code ZIP/TAR downloads', async () => {
@@ -288,5 +304,148 @@ describe('RepositoryReleaseSheet', () => {
     expect(skeletonList).toHaveAttribute('aria-live', 'polite');
     expect(list.querySelectorAll('[data-slot="timeline-card-skeleton"]')).toHaveLength(3);
     expect(list.querySelector('svg.animate-spin')).toBeNull();
+  });
+
+  it('dispatches table row clicks per state without breaking native tr semantics', async () => {
+    const user = userEvent.setup();
+    const asset = {
+      id: 701,
+      name: 'release-mac.dmg',
+      size: 1024 * 1024,
+      download_count: 10,
+      browser_download_url: 'https://github.com/owner/repo/releases/download/v1/release-mac.dmg',
+      content_type: 'application/octet-stream',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+    const key = computeRpcDownloadKey({
+      url: asset.browser_download_url,
+      updatedAt: asset.updated_at,
+    });
+    hookMocks.state.releases = [
+      {
+        ...hookMocks.state.releases[0],
+        assets: [asset],
+      },
+    ];
+    const { rerender } = renderSheet();
+
+    await user.click(releaseList().getByText('v1').closest('button')!);
+    await user.click(screen.getByRole('tab', { name: /资产/ }));
+
+    const assetRow = screen.getByTestId('sheet-asset-row-asset-701');
+    const assetCell = within(assetRow).getByText('release-mac.dmg');
+    expect(assetRow).not.toHaveAttribute('role', 'button');
+    expect(assetRow).not.toHaveAttribute('tabindex');
+
+    // Idle state: clicking the filename cell inside the row triggers download once
+    await user.click(assetCell);
+    expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(1);
+
+    // Clicking the inner action button stops propagation and only triggers once
+    const downloadBtn = within(assetRow).getByRole('button', { name: '下载' });
+    await user.click(downloadBtn);
+    expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(2);
+
+    // Downloading state: row click is a no-op
+    hookMocks.state.desktopDownloads = {
+      tasksByKey: new Map([
+        [
+          key,
+          {
+            id: 'dl-active',
+            key,
+            url: asset.browser_download_url,
+            fileName: asset.name,
+            repoFullName: repository.full_name,
+            tagName: 'v1',
+            status: 'downloading',
+            receivedBytes: 256,
+            totalBytes: 1024,
+            speedBytesPerSec: 128,
+            filePath: '/tmp/release-mac.dmg',
+            sha256: null,
+            error: null,
+            startedAt: 1,
+            updatedAt: 2,
+          },
+        ],
+      ]),
+      cancelDownload: hookMocks.cancelDownload,
+      retryDownload: hookMocks.retryDownload,
+      revealInFolder: hookMocks.revealDownload,
+    };
+    rerender(<RepositoryReleaseSheet isOpen onClose={vi.fn()} repository={repository} />);
+    await user.click(within(assetRow).getByText('release-mac.dmg'));
+    expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(2);
+    expect(hookMocks.cancelDownload).not.toHaveBeenCalled();
+
+    // Completed state: row click reveals in folder instead of triggering duplicate download
+    hookMocks.state.desktopDownloads = {
+      ...hookMocks.state.desktopDownloads,
+      tasksByKey: new Map([
+        [
+          key,
+          {
+            id: 'dl-done',
+            key,
+            url: asset.browser_download_url,
+            fileName: asset.name,
+            repoFullName: repository.full_name,
+            tagName: 'v1',
+            status: 'completed',
+            receivedBytes: 1024,
+            totalBytes: 1024,
+            speedBytesPerSec: 0,
+            filePath: '/tmp/release-mac.dmg',
+            sha256: 'abc',
+            error: null,
+            startedAt: 1,
+            updatedAt: 2,
+          },
+        ],
+      ]),
+    };
+    rerender(<RepositoryReleaseSheet isOpen onClose={vi.fn()} repository={repository} />);
+    await user.click(within(assetRow).getByText('release-mac.dmg'));
+    expect(hookMocks.revealDownload).toHaveBeenCalledTimes(1);
+    expect(hookMocks.revealDownload).toHaveBeenCalledWith('dl-done');
+    expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(2);
+
+    // Clicking inner reveal button does not double-fire
+    await user.click(within(assetRow).getByRole('button', { name: '打开所在文件夹' }));
+    expect(hookMocks.revealDownload).toHaveBeenCalledTimes(2);
+
+    // Failed state: row click retries download instead of starting duplicate download
+    hookMocks.state.desktopDownloads = {
+      ...hookMocks.state.desktopDownloads,
+      tasksByKey: new Map([
+        [
+          key,
+          {
+            id: 'dl-failed',
+            key,
+            url: asset.browser_download_url,
+            fileName: asset.name,
+            repoFullName: repository.full_name,
+            tagName: 'v1',
+            status: 'failed',
+            receivedBytes: 0,
+            totalBytes: 1024,
+            speedBytesPerSec: 0,
+            filePath: '/tmp/release-mac.dmg',
+            sha256: null,
+            error: 'HTTP 500',
+            startedAt: 1,
+            updatedAt: 2,
+          },
+        ],
+      ]),
+    };
+    rerender(<RepositoryReleaseSheet isOpen onClose={vi.fn()} repository={repository} />);
+    await user.click(within(assetRow).getByText('release-mac.dmg'));
+    expect(hookMocks.retryDownload).toHaveBeenCalledTimes(1);
+    expect(hookMocks.retryDownload).toHaveBeenCalledWith('dl-failed');
+    expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,0 +1,39 @@
+{
+  "manifestVersion": 1,
+  "id": "com.githubstarsmanager.obsidian-exporter",
+  "name": "Obsidian Exporter",
+  "version": "1.0.0",
+  "description": "Export starred GitHub repositories as Obsidian-compatible Markdown notes with YAML frontmatter, tags, categories, and wikilinks.",
+  "author": "GitHub Stars Manager",
+  "apiVersion": "1",
+  "main": "worker.js",
+  "permissions": ["repositories:read", "repositories:personal-read", "clipboard:write"],
+  "contributes": {
+    "repositoryActions": [
+      {
+        "id": "copy-obsidian-note",
+        "title": "Copy as Obsidian Note",
+        "placement": "repository-card"
+      },
+      {
+        "id": "copy-selected-obsidian",
+        "title": "Copy selected as Obsidian Notes",
+        "placement": "bulk-toolbar"
+      }
+    ],
+    "exporters": [
+      {
+        "id": "obsidian-markdown",
+        "title": "Obsidian Markdown (.md)",
+        "fileExtension": ".md",
+        "mimeType": "text/markdown"
+      },
+      {
+        "id": "obsidian-by-category",
+        "title": "Obsidian Vault Notes (by Category)",
+        "fileExtension": ".md",
+        "mimeType": "text/markdown"
+      }
+    ]
+  }
+}

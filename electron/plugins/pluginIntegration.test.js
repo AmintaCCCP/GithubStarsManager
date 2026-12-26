@@ -262,3 +262,111 @@ test('installs the V1.4 modal-action example and serves its opensPage without a 
   assert.deepEqual(calls, [['write', { text: '<!doctype html>' }]]);
   await manager.disable(pluginId);
 });
+
+test('installs obsidian-exporter plugin from examples/plugins, runs action and multi-file exporters, and uninstalls cleanly', async (t) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-obsidian-plugin-e2e-'));
+  t.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const sampleRepo = {
+    id: 42,
+    full_name: 'facebook/react',
+    name: 'react',
+    owner: { login: 'facebook', avatar_url: 'https://example.com/avatar.png' },
+    description: 'The library for web and native user interfaces.',
+    html_url: 'https://github.com/facebook/react',
+    language: 'JavaScript',
+    stargazers_count: 230000,
+    forks_count: 47000,
+    topics: ['react', 'ui'],
+    ai_summary: 'Component-based UI library.',
+    ai_tags: ['frontend', 'declarative'],
+    custom_description: 'My personal React note.',
+    custom_category: 'Frontend',
+    created_at: '2025-01-01T00:00:00Z',
+    updated_at: '2026-02-01T00:00:00Z',
+    pushed_at: '2026-02-01T00:00:00Z',
+  };
+
+  const manager = createPluginManager({
+    pluginsRoot: path.join(workspace, 'plugins'),
+    statePath: path.join(workspace, 'plugins-state.json'),
+    dataRoot: path.join(workspace, 'plugin-data'),
+    logsRoot: path.join(workspace, 'plugin-logs'),
+    runtimeTimeoutMs: 2000,
+  });
+
+  const source = path.resolve(__dirname, '../../examples/plugins/obsidian-exporter');
+  const pluginId = 'com.githubstarsmanager.obsidian-exporter';
+  t.after(async () => {
+    await manager.disable(pluginId).catch(() => {});
+  });
+
+  assert.deepEqual(await manager.installFromDirectory(source), { success: true, pluginId });
+  assert.deepEqual(
+    await manager.enable(pluginId, [
+      'repositories:read',
+      'repositories:personal-read',
+      'clipboard:write',
+    ]),
+    { success: true },
+  );
+
+  // 1. Repository action: copy-obsidian-note
+  const actionResult = await manager.runAction({
+    pluginId,
+    actionId: 'copy-obsidian-note',
+    repositories: [sampleRepo],
+  });
+  assert.equal(actionResult.success, true);
+  assert.equal(actionResult.result.type, 'text');
+  assert.equal(actionResult.result.suggestedAction, 'copy');
+  assert.match(actionResult.result.content, /^---\n/);
+  assert.match(actionResult.result.content, /full_name: facebook\/react/);
+  assert.match(actionResult.result.content, /<!-- GSM:AUTO-START -->/);
+  assert.match(actionResult.result.content, /<!-- GSM:AUTO-END -->/);
+
+  // 2. Single/flat exporter: obsidian-markdown
+  const singleExport = await manager.runExporter({
+    pluginId,
+    exporterId: 'obsidian-markdown',
+    repositories: [sampleRepo],
+  });
+  assert.equal(singleExport.success, true);
+  assert.equal(singleExport.result.fileName, 'obsidian-stars.md');
+  assert.equal(singleExport.result.mimeType, 'text/markdown');
+  assert.match(singleExport.result.content, /facebook\/react/);
+  assert.ok(Array.isArray(singleExport.result.files));
+
+  // 3. Multi-file exporter: obsidian-by-category (including reserved/control/wikilink chars)
+  const edgeRepo = {
+    ...sampleRepo,
+    id: 43,
+    full_name: 'org/bad\x00#name^[v1]',
+    name: 'bad\x00#name^[v1]',
+    custom_category: 'CON',
+  };
+  const multiExport = await manager.runExporter({
+    pluginId,
+    exporterId: 'obsidian-by-category',
+    repositories: [sampleRepo, edgeRepo],
+  });
+  assert.equal(multiExport.success, true);
+  assert.equal(multiExport.result.fileName, 'obsidian-stars-by-category.md');
+  assert.ok(Array.isArray(multiExport.result.files));
+  const indexFile = multiExport.result.files.find((f) => f.relativePath === 'index.md');
+  assert.ok(indexFile, 'expected index.md in multi-file export');
+  assert.match(indexFile.content, /\[\[.*facebook--react\|facebook\/react\]\]/);
+  const noteFile = multiExport.result.files.find((f) =>
+    f.relativePath.endsWith('facebook--react.md'),
+  );
+  assert.ok(noteFile, 'expected facebook--react.md in multi-file export');
+  assert.match(noteFile.content, /<!-- GSM:AUTO-END -->/);
+  const edgeNote = multiExport.result.files.find((f) => f.relativePath.includes('CON_'));
+  assert.ok(edgeNote, 'expected Windows reserved category name to be sanitized');
+  assert.ok(!/[#^[\]]/.test(edgeNote.relativePath));
+  assert.ok(Array.from(edgeNote.relativePath).every((ch) => ch.charCodeAt(0) > 0x1f));
+
+  // 4. Disable & uninstall
+  assert.deepEqual(await manager.disable(pluginId), { success: true });
+  const uninstallResult = await manager.uninstall(pluginId);
+  assert.equal(uninstallResult.success, true);
+});

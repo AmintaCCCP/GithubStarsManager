@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "Marquer tout comme lu ({{count}})",
     "mark-read-scope-menu": "Plus d'options de marquage comme lu",
     "mark-filtered-read-hint": "Affecte uniquement les résultats filtrés actuels",
-    "mark-all-read-hint": "Efface tous les dépôts suivis"
+    "mark-all-read-hint": "Efface tous les dépôts suivis",
+    "refresh-progress-title": "Actualisation des Releases",
+    "refresh-stage-preflight": "Vérification des mises à jour des dépôts suivis…",
+    "refresh-stage-hydrating": "Récupération des détails des dernières Releases…",
+    "refresh-stage-finalizing": "Finalisation de la chronologie…",
+    "refresh-progress-count": "{{completed}} / {{total}} dépôts vérifiés",
+    "refresh-current-repo": "Dépôt en cours : {{repo}}",
+    "refresh-found-updates_one": "{{count}} mise à jour trouvée",
+    "refresh-found-updates_other": "{{count}} mises à jour trouvées"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Il n'existe aucune ressource téléchargeable pour cette version.",

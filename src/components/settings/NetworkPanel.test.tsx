@@ -12,6 +12,10 @@ vi.mock('../../features/settings/hooks/useNetworkActions', () => ({
 
 const baseActions = () => ({
   canUseProxy: true,
+  canConfigureDownloadDir: false,
+  downloadDirInfo: null as { downloadDir: string; defaultDir: string; isCustom: boolean } | null,
+  isUpdatingDownloadDir: false,
+  downloadDirError: null as string | null,
   form: {
     enabled: true,
     type: 'http' as const,
@@ -46,6 +50,8 @@ const baseActions = () => ({
   saveRpc: vi.fn().mockResolvedValue(true),
   testRpc: vi.fn(),
   toggleRpc: vi.fn(),
+  selectDownloadDir: vi.fn(),
+  resetDownloadDir: vi.fn(),
 });
 
 describe('NetworkPanel', () => {
@@ -127,5 +133,35 @@ describe('NetworkPanel', () => {
     const errorNotice = screen.getByRole('alert');
     expect(errorNotice).toHaveAttribute('aria-live', 'assertive');
     expect(errorNotice).toHaveTextContent('RPC refused');
+  });
+
+  it('renders Release Download Directory settings when supported and wires select/reset buttons', () => {
+    const actions = {
+      ...baseActions(),
+      canConfigureDownloadDir: true,
+      downloadDirInfo: {
+        downloadDir: '/Users/demo/CustomReleases',
+        defaultDir: '/Users/demo/Downloads',
+        isCustom: true,
+      },
+      downloadDirError: 'Directory is not writable',
+    };
+    mocks.useNetworkActions.mockReturnValue(actions);
+
+    render(<NetworkPanel t={makeT('en', 'app')} />);
+
+    expect(screen.getByTestId('release-download-dir-section')).toBeInTheDocument();
+    expect(screen.getByTestId('release-download-dir-input')).toHaveValue(
+      '/Users/demo/CustomReleases',
+    );
+    expect(screen.getByText('Directory is not writable')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('release-download-dir-select'));
+    expect(actions.selectDownloadDir).toHaveBeenCalledTimes(1);
+
+    const resetBtn = screen.getByTestId('release-download-dir-reset');
+    expect(resetBtn).toBeEnabled();
+    fireEvent.click(resetBtn);
+    expect(actions.resetDownloadDir).toHaveBeenCalledTimes(1);
   });
 });

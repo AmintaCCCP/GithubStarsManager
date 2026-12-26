@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "Отметить все как прочитанные ({{count}})",
     "mark-read-scope-menu": "Дополнительные параметры прочтения",
     "mark-filtered-read-hint": "Затронет только текущие результаты фильтра",
-    "mark-all-read-hint": "Очистит все отслеживаемые репозитории"
+    "mark-all-read-hint": "Очистит все отслеживаемые репозитории",
+    "refresh-progress-title": "Обновление списка Release",
+    "refresh-stage-preflight": "Проверка обновлений в отслеживаемых репозиториях…",
+    "refresh-stage-hydrating": "Загрузка подробностей последних Release…",
+    "refresh-stage-finalizing": "Подготовка ленты событий…",
+    "refresh-progress-count": "Проверено {{completed}} / {{total}} репозиториев",
+    "refresh-current-repo": "Текущий репозиторий: {{repo}}",
+    "refresh-found-updates_one": "Найдено обновлений: {{count}}",
+    "refresh-found-updates_other": "Найдено обновлений: {{count}}"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Для этого выпуска нет загружаемых ресурсов.",

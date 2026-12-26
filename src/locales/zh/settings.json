@@ -115,5 +115,15 @@
     "export-bundle-success": "诊断包已导出：{{fileName}}",
     "export-bundle-failed": "导出诊断包失败：{{error}}",
     "view-log-details-v1-v2": "查看日志详情：{{v1}} - {{v2}}"
+  },
+  "releaseDownloadDir": {
+    "section": "Release 下载目录",
+    "title": "默认下载位置",
+    "description": "桌面端下载 Release 附件时保存的目标文件夹。未设置时使用系统下载目录。",
+    "default-placeholder": "系统默认下载目录",
+    "choose": "选择目录",
+    "reset": "恢复默认",
+    "custom-hint": "已自定义下载目录（系统默认：{{defaultDir}}）",
+    "using-default": "当前使用系统默认下载目录"
   }
 }

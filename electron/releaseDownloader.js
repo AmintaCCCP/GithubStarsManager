@@ -31,6 +31,45 @@ function resolveUniqueFilePath(directory, fileName) {
   return candidate;
 }
 
+function readPersistedDownloadDir(configPath) {
+  if (typeof configPath !== 'string' || !configPath.trim()) return '';
+  try {
+    if (!fs.existsSync(configPath)) return '';
+    const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    if (parsed && typeof parsed.customDownloadDir === 'string') {
+      return parsed.customDownloadDir.trim();
+    }
+  } catch {
+    // Ignore corrupt config and fall back to default directory
+  }
+  return '';
+}
+
+function writePersistedDownloadDir(configPath, customDownloadDir) {
+  if (typeof configPath !== 'string' || !configPath.trim()) return;
+  fs.mkdirSync(path.dirname(configPath), { recursive: true });
+  fs.writeFileSync(configPath, JSON.stringify({ customDownloadDir }, null, 2), 'utf8');
+}
+
+function isExistingWritableDirectory(dirPath) {
+  try {
+    if (!fs.statSync(dirPath).isDirectory()) return false;
+    fs.accessSync(dirPath, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ensureWritableDirectory(dirPath) {
+  try {
+    fs.mkdirSync(dirPath, { recursive: true });
+    return isExistingWritableDirectory(dirPath);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 桌面端内置 Release 资产流式下载管理器。
  * 复用流式 pipeline + .part 临时文件原子重命名，避免渲染进程内存缓冲大文件。
@@ -38,6 +77,7 @@ function resolveUniqueFilePath(directory, fileName) {
 function createReleaseDownloader({
   fetchImpl,
   getDefaultDownloadDir,
+  configPath,
   showSaveDialog,
   revealItemInFolder,
   onUpdate,
@@ -50,8 +90,83 @@ function createReleaseDownloader({
   /** @type {Map<string, object>} */
   const startPayloads = new Map();
 
+  let customDownloadDir = readPersistedDownloadDir(configPath);
   let lastBroadcastAt = 0;
   let pendingTimer = null;
+
+  function resolveDefaultDir() {
+    return typeof getDefaultDownloadDir === 'function' ? getDefaultDownloadDir() : process.cwd();
+  }
+
+  function resolveDownloadDir() {
+    const defaultDir = resolveDefaultDir();
+    if (customDownloadDir && isExistingWritableDirectory(customDownloadDir)) {
+      return customDownloadDir;
+    }
+    fs.mkdirSync(defaultDir, { recursive: true });
+    return defaultDir;
+  }
+
+  function getDownloadDir() {
+    const defaultDir = resolveDefaultDir();
+    const isCustom = Boolean(customDownloadDir && isExistingWritableDirectory(customDownloadDir));
+    return {
+      downloadDir: isCustom ? customDownloadDir : defaultDir,
+      defaultDir,
+      isCustom,
+    };
+  }
+
+  function setDownloadDir(dirPath) {
+    if (typeof dirPath !== 'string' || !dirPath.trim()) {
+      return { success: false, error: 'Download directory path is required', ...getDownloadDir() };
+    }
+    const trimmed = dirPath.trim();
+    if (trimmed.includes('\0') || !path.isAbsolute(trimmed)) {
+      return {
+        success: false,
+        error: 'Download directory must be an absolute path without null bytes',
+        ...getDownloadDir(),
+      };
+    }
+    const resolved = path.resolve(trimmed);
+    if (!ensureWritableDirectory(resolved)) {
+      return {
+        success: false,
+        error: 'Selected directory is not writable or cannot be created',
+        ...getDownloadDir(),
+      };
+    }
+    const previousDir = customDownloadDir;
+    customDownloadDir = resolved;
+    try {
+      writePersistedDownloadDir(configPath, customDownloadDir);
+    } catch (error) {
+      customDownloadDir = previousDir;
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to save download directory',
+        ...getDownloadDir(),
+      };
+    }
+    return { success: true, ...getDownloadDir() };
+  }
+
+  function resetDownloadDir() {
+    const previousDir = customDownloadDir;
+    customDownloadDir = '';
+    try {
+      writePersistedDownloadDir(configPath, '');
+    } catch (error) {
+      customDownloadDir = previousDir;
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to reset download directory',
+        ...getDownloadDir(),
+      };
+    }
+    return { success: true, ...getDownloadDir() };
+  }
 
   function serializeTask(task) {
     return {
@@ -252,10 +367,9 @@ function createReleaseDownloader({
 
     let destinationPath;
     if (request.promptSaveDialog && typeof showSaveDialog === 'function') {
-      const defaultDir =
-        typeof getDefaultDownloadDir === 'function' ? getDefaultDownloadDir() : process.cwd();
+      const targetDir = resolveDownloadDir();
       const selection = await showSaveDialog(ownerWindow, {
-        defaultPath: path.join(defaultDir, fileName),
+        defaultPath: path.join(targetDir, fileName),
         properties: ['showOverwriteConfirmation', 'createDirectory'],
       });
       if (selection.canceled || !selection.filePath) {
@@ -263,10 +377,8 @@ function createReleaseDownloader({
       }
       destinationPath = selection.filePath;
     } else {
-      const defaultDir =
-        typeof getDefaultDownloadDir === 'function' ? getDefaultDownloadDir() : process.cwd();
-      fs.mkdirSync(defaultDir, { recursive: true });
-      destinationPath = resolveUniqueFilePath(defaultDir, fileName);
+      const targetDir = resolveDownloadDir();
+      destinationPath = resolveUniqueFilePath(targetDir, fileName);
     }
 
     const now = Date.now();
@@ -338,14 +450,16 @@ function createReleaseDownloader({
     if (task.status === 'downloading') {
       return { success: true, task: serializeTask(task) };
     }
-    const defaultDir =
-      typeof getDefaultDownloadDir === 'function' ? getDefaultDownloadDir() : process.cwd();
-    const targetDir = task.filePath ? path.dirname(task.filePath) : defaultDir;
+    const fallbackDir = resolveDownloadDir();
+    const canReuseOriginalDir = Boolean(
+      task.filePath && isExistingWritableDirectory(path.dirname(task.filePath)),
+    );
+    const targetDir = canReuseOriginalDir ? path.dirname(task.filePath) : fallbackDir;
     fs.mkdirSync(targetDir, { recursive: true });
     const destinationPath =
-      task.filePath && !fs.existsSync(task.filePath)
+      canReuseOriginalDir && !fs.existsSync(task.filePath)
         ? task.filePath
-        : resolveUniqueFilePath(targetDir, payload.fileName);
+        : resolveUniqueFilePath(targetDir, payload.fileName || task.fileName);
 
     const now = Date.now();
     task.status = 'downloading';
@@ -412,6 +526,9 @@ function createReleaseDownloader({
     list,
     clearCompleted,
     revealInFolder,
+    getDownloadDir,
+    setDownloadDir,
+    resetDownloadDir,
     dispose,
   };
 }

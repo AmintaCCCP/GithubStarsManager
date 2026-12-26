@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "すべてを既読にする ({{count}})",
     "mark-read-scope-menu": "一括既読のその他のオプション",
     "mark-filtered-read-hint": "現在の絞り込み結果のみ対象",
-    "mark-all-read-hint": "購読中の全リポジトリを既読化"
+    "mark-all-read-hint": "購読中の全リポジトリを既読化",
+    "refresh-progress-title": "Release 一覧を更新中",
+    "refresh-stage-preflight": "購読リポジトリの更新を確認しています…",
+    "refresh-stage-hydrating": "最新の Release 詳細を取得しています…",
+    "refresh-stage-finalizing": "タイムラインデータを整理しています…",
+    "refresh-progress-count": "{{completed}} / {{total}} 件のリポジトリを確認済み",
+    "refresh-current-repo": "現在のリポジトリ: {{repo}}",
+    "refresh-found-updates_one": "{{count}} 件の更新を検出",
+    "refresh-found-updates_other": "{{count}} 件の更新を検出"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "このリリースにはダウンロード可能なアセットはありません。",

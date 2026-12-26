@@ -7,6 +7,13 @@ import { backend } from '../../../services/backendAdapter';
 import { electronProxy, isElectron } from '../../../services/electronProxy';
 import { getProfileHeader } from '../../../services/profileStorage';
 import { testRpcDownload, type RpcTestResult } from '../../../services/rpcDownloadService';
+import {
+  getDesktopDownloadDir,
+  isDesktopDownloadDirSupported,
+  resetDesktopDownloadDir,
+  selectDesktopDownloadDir,
+  type DesktopDownloadDirInfo,
+} from '../../../hooks/useReleaseArtifactActions';
 
 type ConnectionResult = { success: boolean; error?: string };
 type RpcConnectionResult = RpcTestResult;
@@ -36,6 +43,10 @@ export type NetworkFieldErrors = Partial<Record<NetworkFormField, string>>;
 
 export interface NetworkActions {
   canUseProxy: boolean;
+  canConfigureDownloadDir: boolean;
+  downloadDirInfo: DesktopDownloadDirInfo | null;
+  isUpdatingDownloadDir: boolean;
+  downloadDirError: string | null;
   form: ProxyConfig;
   rpcForm: RpcDownloadConfig;
   testing: boolean;
@@ -63,6 +74,8 @@ export interface NetworkActions {
   saveRpc: () => Promise<boolean>;
   testRpc: () => Promise<void>;
   toggleRpc: (enabled: boolean) => Promise<void>;
+  selectDownloadDir: () => Promise<void>;
+  resetDownloadDir: () => Promise<void>;
 }
 
 /**
@@ -93,6 +106,25 @@ export const useNetworkActions = (): NetworkActions => {
   const [isRpcToggling, setIsRpcToggling] = useState(false);
   const [rpcTestResult, setRpcTestResult] = useState<RpcConnectionResult | null>(null);
   const [hasStoredSecret, setHasStoredSecret] = useState(() => !!rpcDownloadConfig.secret);
+  const canConfigureDownloadDir = isDesktopDownloadDirSupported();
+  const [downloadDirInfo, setDownloadDirInfo] = useState<DesktopDownloadDirInfo | null>(null);
+  const [isUpdatingDownloadDir, setIsUpdatingDownloadDir] = useState(false);
+  const [downloadDirError, setDownloadDirError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!canConfigureDownloadDir) return;
+    let cancelled = false;
+    void getDesktopDownloadDir()
+      .then((info) => {
+        if (!cancelled && info) setDownloadDirInfo(info);
+      })
+      .catch(() => {
+        // Ignore bridge errors when loading download directory
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canConfigureDownloadDir]);
 
   useEffect(() => {
     setForm((current) => ({ ...current, enabled: proxyConfig.enabled }));
@@ -382,8 +414,64 @@ export const useNetworkActions = (): NetworkActions => {
     setRpcForm(rpcDownloadConfig);
   }, [proxyConfig, rpcDownloadConfig]);
 
+  const selectDownloadDir = useCallback(async () => {
+    if (!canConfigureDownloadDir || isUpdatingDownloadDir) return;
+    setIsUpdatingDownloadDir(true);
+    setDownloadDirError(null);
+    try {
+      const result = await selectDesktopDownloadDir();
+      if (!result) return;
+      if (!result.canceled) {
+        if (result.success) {
+          setDownloadDirInfo({
+            downloadDir: result.downloadDir,
+            defaultDir: result.defaultDir,
+            isCustom: result.isCustom,
+          });
+        } else {
+          setDownloadDirError(result.error || t('useNetworkActions.save-failed'));
+        }
+      }
+    } catch (reason) {
+      setDownloadDirError(
+        reason instanceof Error ? reason.message : t('useNetworkActions.save-failed'),
+      );
+    } finally {
+      setIsUpdatingDownloadDir(false);
+    }
+  }, [canConfigureDownloadDir, isUpdatingDownloadDir, t]);
+
+  const resetDownloadDir = useCallback(async () => {
+    if (!canConfigureDownloadDir || isUpdatingDownloadDir) return;
+    setIsUpdatingDownloadDir(true);
+    setDownloadDirError(null);
+    try {
+      const result = await resetDesktopDownloadDir();
+      if (!result) return;
+      if (result.success) {
+        setDownloadDirInfo({
+          downloadDir: result.downloadDir,
+          defaultDir: result.defaultDir,
+          isCustom: result.isCustom,
+        });
+      } else {
+        setDownloadDirError(result.error || t('useNetworkActions.save-failed'));
+      }
+    } catch (reason) {
+      setDownloadDirError(
+        reason instanceof Error ? reason.message : t('useNetworkActions.save-failed'),
+      );
+    } finally {
+      setIsUpdatingDownloadDir(false);
+    }
+  }, [canConfigureDownloadDir, isUpdatingDownloadDir, t]);
+
   return {
     canUseProxy: isElectron() || backend.isAvailable,
+    canConfigureDownloadDir,
+    downloadDirInfo,
+    isUpdatingDownloadDir,
+    downloadDirError,
     form,
     rpcForm,
     testing,
@@ -411,5 +499,7 @@ export const useNetworkActions = (): NetworkActions => {
     saveRpc,
     testRpc,
     toggleRpc,
+    selectDownloadDir,
+    resetDownloadDir,
   };
 };

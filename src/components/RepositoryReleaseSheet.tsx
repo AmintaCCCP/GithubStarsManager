@@ -160,8 +160,35 @@ const ReleaseAssetsTable: React.FC<{
                     Math.round((desktopTask.receivedBytes / desktopTask.totalBytes) * 100),
                   )
                 : null;
+            const isRowInteractive =
+              desktopTask?.status === 'completed'
+                ? Boolean(onRevealDesktopDownload)
+                : desktopTask?.status === 'failed'
+                  ? Boolean(onRetryDesktopDownload)
+                  : desktopTask?.status !== 'downloading' && !isSending && !isSent;
+            const handleRowClick = (e: React.MouseEvent<HTMLTableRowElement>) => {
+              if (e.target instanceof Element && e.target.closest('button, a')) return;
+              if (desktopTask?.status === 'downloading') return;
+              if (desktopTask?.status === 'completed') {
+                onRevealDesktopDownload?.(desktopTask.id);
+                return;
+              }
+              if (desktopTask?.status === 'failed') {
+                onRetryDesktopDownload?.(desktopTask.id);
+                return;
+              }
+              if (isSending || isSent) return;
+              onDownload(link);
+            };
             return (
-              <TableRow key={link.id} className={link.isSourceCode ? 'bg-sunken/60' : undefined}>
+              <TableRow
+                key={link.id}
+                data-testid={`sheet-asset-row-${link.id}`}
+                className={`${link.isSourceCode ? 'bg-sunken/60 ' : ''}${
+                  isRowInteractive ? 'cursor-pointer hover:bg-fill-hover' : 'cursor-default'
+                }`}
+                onClick={handleRowClick}
+              >
                 <TableCell className="max-w-0">
                   <div className="flex min-w-0 items-center gap-2">
                     {link.isSourceCode ? (
@@ -184,7 +211,10 @@ const ReleaseAssetsTable: React.FC<{
                       variant="ghost"
                       size="sm"
                       className="h-control-sm rounded-sm px-2 text-label-sm"
-                      onClick={() => onCancelDesktopDownload?.(desktopTask.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onCancelDesktopDownload?.(desktopTask.id);
+                      }}
                     >
                       <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
                       {progressPct !== null
@@ -197,7 +227,10 @@ const ReleaseAssetsTable: React.FC<{
                       variant="outline"
                       size="sm"
                       className="h-control-sm rounded-sm px-2 text-label-sm"
-                      onClick={() => onRevealDesktopDownload?.(desktopTask.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRevealDesktopDownload?.(desktopTask.id);
+                      }}
                     >
                       <CircleCheck className="mr-1 size-3.5 text-status-green" aria-hidden="true" />
                       {t('releases:desktopDownloads.reveal-in-folder')}
@@ -208,7 +241,10 @@ const ReleaseAssetsTable: React.FC<{
                       variant="outline"
                       size="sm"
                       className="h-control-sm rounded-sm px-2 text-label-sm"
-                      onClick={() => onRetryDesktopDownload?.(desktopTask.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRetryDesktopDownload?.(desktopTask.id);
+                      }}
                     >
                       <RefreshCw className="mr-1 size-3.5" aria-hidden="true" />
                       {t('releases:desktopDownloads.retry')}
@@ -220,7 +256,10 @@ const ReleaseAssetsTable: React.FC<{
                       size="sm"
                       className="h-control-sm rounded-sm px-2 text-label-sm"
                       disabled={isSending || isSent}
-                      onClick={() => onDownload(link)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDownload(link);
+                      }}
                     >
                       {isSending ? (
                         <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
