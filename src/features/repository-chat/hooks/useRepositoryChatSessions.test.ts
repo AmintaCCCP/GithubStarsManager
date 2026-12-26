@@ -249,4 +249,80 @@ describe('useRepositoryChatSessions global history notification', () => {
     expect(result.current.sessions).toEqual([]);
     expect(result.current.messages).toEqual([]);
   });
+
+  it('refresh 进行中调用 startDraft 时立即解除加载态，不会因 operationId 错位导致 isLoading 永久卡死', async () => {
+    let resolveList!: (
+      sessions: Awaited<ReturnType<typeof repositoryChatStorage.listSessionsByRepository>>,
+    ) => void;
+    vi.spyOn(repositoryChatStorage, 'listSessionsByRepository').mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+
+    const { result } = renderHook(() =>
+      useRepositoryChatSessions({
+        repository: { ...repository, id: 0 },
+        scope: 'global',
+        language: 'zh',
+      }),
+    );
+
+    expect(result.current.isLoading).toBe(true);
+
+    act(() => {
+      result.current.startDraft();
+    });
+
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.activeSession).toBeNull();
+    expect(result.current.messages).toEqual([]);
+
+    await act(async () => {
+      resolveList([]);
+      await Promise.resolve();
+    });
+
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it('initialDraft 为 true 时加载历史全库会话列表但保持空白草稿态并正常结束加载', async () => {
+    const at = new Date().toISOString();
+    await repositoryChatStorage.saveSession({
+      id: 'existing-global',
+      repoId: 0,
+      scope: 'global',
+      accountId: '42',
+      accountLogin: 'test-user',
+      repoFullName: '__global_starred_library__',
+      sourceRefSha: 'global',
+      title: '历史全库会话',
+      createdAt: at,
+      updatedAt: at,
+    });
+    await repositoryChatStorage.saveMessage({
+      id: 'existing-global-msg',
+      sessionId: 'existing-global',
+      role: 'assistant',
+      content: '旧回答',
+      status: 'complete',
+      evidenceIds: [],
+      createdAt: at,
+    });
+
+    const { result } = renderHook(() =>
+      useRepositoryChatSessions({
+        repository: { ...repository, id: 0 },
+        scope: 'global',
+        language: 'zh',
+        initialDraft: true,
+      }),
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.sessions).toHaveLength(1);
+    expect(result.current.sessions[0]?.id).toBe('existing-global');
+    expect(result.current.activeSession).toBeNull();
+    expect(result.current.messages).toEqual([]);
+  });
 });

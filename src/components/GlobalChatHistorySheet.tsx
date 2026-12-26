@@ -358,62 +358,62 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
         }}
       >
         <SheetHeader>
-          <div className="flex items-center justify-between gap-2 pr-8">
-            <SheetTitle className="flex items-center gap-2 text-label-lg font-semibold">
-              <History className="size-4 shrink-0 text-tertiary" aria-hidden="true" />
-              {t('globalChatHistorySheet.chat-history')}
-              {!isLoading && !loadError && (
-                <span className="text-label font-normal text-tertiary tabular-nums">
-                  ({headerCountLabel})
-                </span>
-              )}
-            </SheetTitle>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="h-7 shrink-0 gap-1.5 px-2.5 text-label-sm"
-              onClick={() =>
-                onSelectSession(buildGlobalSentinelRepository(), GLOBAL_CHAT_NEW_SESSION_SENTINEL)
-              }
-            >
-              <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-              {t('globalChat.new-global-chat')}
-            </Button>
-          </div>
+          <SheetTitle className="flex items-center gap-2 text-label-lg font-semibold">
+            <History className="size-4 shrink-0 text-tertiary" aria-hidden="true" />
+            {t('globalChatHistorySheet.chat-history')}
+            {!isLoading && !loadError && (
+              <span className="text-label font-normal text-tertiary tabular-nums">
+                ({headerCountLabel})
+              </span>
+            )}
+          </SheetTitle>
           <SheetDescription>
             {t('globalChatHistorySheet.conversations-across-repositories-select-one-to')}
           </SheetDescription>
         </SheetHeader>
 
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary"
-            aria-hidden="true"
-          />
-          <Input
-            ref={searchInputRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="h-control-lg pl-8 pr-8 text-label"
-            placeholder={t('globalChatHistorySheet.search-title-or-repository')}
-            aria-label={t('globalChatHistorySheet.search-chat-history')}
-          />
-          {query && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => {
-                setQuery('');
-                searchInputRef.current?.focus();
-              }}
-              aria-label={t('globalChatHistorySheet.clear-search')}
-              className="absolute right-1 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-            </Button>
-          )}
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary"
+              aria-hidden="true"
+            />
+            <Input
+              ref={searchInputRef}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="h-control-lg pl-8 pr-8 text-label"
+              placeholder={t('globalChatHistorySheet.search-title-or-repository')}
+              aria-label={t('globalChatHistorySheet.search-chat-history')}
+            />
+            {query && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => {
+                  setQuery('');
+                  searchInputRef.current?.focus();
+                }}
+                aria-label={t('globalChatHistorySheet.clear-search')}
+                className="absolute right-1 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            className="shrink-0"
+            onClick={() =>
+              onSelectSession(buildGlobalSentinelRepository(), GLOBAL_CHAT_NEW_SESSION_SENTINEL)
+            }
+          >
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            {t('globalChat.new-global-chat')}
+          </Button>
         </div>
 
         <section

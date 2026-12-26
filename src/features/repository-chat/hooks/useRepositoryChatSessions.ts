@@ -93,6 +93,8 @@ export interface UseRepositoryChatSessionsOptions {
   repository: Repository | null;
   scope?: RepositoryChatScope;
   language: AppLanguage;
+  /** 初始加载完成后保持空白草稿态，不自动选中最近会话（用于「新建全库问答」入口）。 */
+  initialDraft?: boolean;
   resolveSourceRefSha?: (repository: Repository, signal?: AbortSignal) => Promise<string>;
 }
 
@@ -100,6 +102,7 @@ export const useRepositoryChatSessions = ({
   repository,
   scope: chatScope = 'repository',
   language,
+  initialDraft = false,
   resolveSourceRefSha,
 }: UseRepositoryChatSessionsOptions) => {
   const t = useT('chat');
@@ -109,10 +112,12 @@ export const useRepositoryChatSessions = ({
   const accountId = accountIdKey(user);
   const accountLogin = user?.login ?? null;
   const scope = useMemo(() => ({ accountId, accountLogin }), [accountId, accountLogin]);
+  const isGlobalScope = chatScope === 'global' || repository?.id === GLOBAL_CHAT_REPO_ID;
+  const targetRepoId = isGlobalScope ? GLOBAL_CHAT_REPO_ID : (repository?.id ?? null);
   const [sessions, setSessions] = useState<RepositoryChatSession[]>([]);
   const [activeSession, setActiveSession] = useState<RepositoryChatSession | null>(null);
   const [messages, setMessages] = useState<RepositoryChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(() => targetRepoId !== null && Boolean(accountId));
   const [error, setError] = useState<string | null>(null);
   const operationIdRef = useRef(0);
   const mountedRef = useRef(true);
@@ -128,9 +133,6 @@ export const useRepositoryChatSessions = ({
     },
     [scope],
   );
-
-  const isGlobalScope = chatScope === 'global' || repository?.id === GLOBAL_CHAT_REPO_ID;
-  const targetRepoId = isGlobalScope ? GLOBAL_CHAT_REPO_ID : (repository?.id ?? null);
 
   const refresh = useCallback(async () => {
     const operationId = ++operationIdRef.current;
@@ -171,7 +173,7 @@ export const useRepositoryChatSessions = ({
       }
       if (operationId !== operationIdRef.current) return;
       setSessions(nextSessions);
-      const mostRecent = nextSessions[0] ?? null;
+      const mostRecent = initialDraft ? null : (nextSessions[0] ?? null);
       setActiveSession(mostRecent);
       await loadSessionMessages(mostRecent, operationId);
     } catch (unknownError) {
@@ -186,7 +188,7 @@ export const useRepositoryChatSessions = ({
     } finally {
       if (operationId === operationIdRef.current) setIsLoading(false);
     }
-  }, [language, loadSessionMessages, retainSessionDays, scope, t, targetRepoId]);
+  }, [initialDraft, language, loadSessionMessages, retainSessionDays, scope, t, targetRepoId]);
 
   useEffect(() => {
     void refresh();
@@ -442,12 +444,12 @@ export const useRepositoryChatSessions = ({
   );
 
   const startDraft = useCallback(() => {
-    if (isLoading) return;
     operationIdRef.current += 1;
+    setIsLoading(false);
     setActiveSession(null);
     setMessages([]);
     setError(null);
-  }, [isLoading]);
+  }, []);
 
   const updateSession = useCallback(
     async (session: RepositoryChatSession, options?: { titleIfCurrent?: string }) => {
