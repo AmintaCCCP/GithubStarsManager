@@ -839,6 +839,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const [isRealTimeSearch, setIsRealTimeSearch] = useState(false);
   const [isAiSearchActive, setIsAiSearchActive] = useState(false);
   const [isComposing, setIsComposing] = useState(false);
+  const isComposingRef = useRef(false);
 
   // External actions such as Quick Access or RepositoryList's empty-state reset
   // clear the committed query without touching the local input. Always clear
@@ -1189,10 +1190,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   // Track composition separately so the debounce pauses for preedit text without
   // relying on composition events to re-arm real-time search after typing.
   const handleCompositionStart = () => {
+    isComposingRef.current = true;
     setIsComposing(true);
   };
 
   const handleCompositionEnd = (e: React.CompositionEvent<HTMLInputElement>) => {
+    isComposingRef.current = false;
     setIsComposing(false);
     updateRealTimeSearchState(e.currentTarget.value);
   };
@@ -1295,6 +1298,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   ) => {
     const trimmed = rawQuery.trim();
     if (!trimmed) {
+      if (options?.closeDropdowns) {
+        setShowSearchHistory(false);
+        setShowSuggestions(false);
+        setActiveOptionIndex(-1);
+      }
       handleClearSearch();
       return;
     }
@@ -1310,12 +1318,20 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     if (options?.closeDropdowns) {
       setShowSearchHistory(false);
       setShowSuggestions(false);
+      setActiveOptionIndex(-1);
     }
 
-    if (options?.addToHistory && !searchHistory.includes(trimmed)) {
-      const newHistory = [trimmed, ...searchHistory.slice(0, 9)];
+    if (options?.addToHistory) {
+      const newHistory = [trimmed, ...searchHistory.filter((item) => item !== trimmed)].slice(
+        0,
+        10,
+      );
       setSearchHistory(newHistory);
-      localStorage.setItem(scopedKey('github-stars-search-history'), JSON.stringify(newHistory));
+      try {
+        localStorage.setItem(scopedKey('github-stars-search-history'), JSON.stringify(newHistory));
+      } catch {
+        // Ignore storage write failures so search execution is never blocked.
+      }
     }
 
     hasRealTimeResultsRef.current = false;
@@ -1327,8 +1343,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   // View-UI 部分（实时搜索开关/历史/建议下拉与搜索历史 localStorage）留在 View，
   // 搜索编排（向量 → 关键词，含 HyDE/rerank 与降级路径）在 useSearchActions.aiSearch。
-  const handleAISearch = async () => {
-    if (!searchQuery.trim()) return;
+  const handleAISearch = async (rawQuery?: unknown) => {
+    const effectiveInput = typeof rawQuery === 'string' ? rawQuery : searchQuery;
+    const trimmedQuery = effectiveInput.trim();
+    if (!trimmedQuery) return;
     if (!canUseAiSearch) return;
 
     // Switch to AI search mode and trigger advanced search
@@ -1337,15 +1355,21 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     setIsAiSearchActive(true);
     setShowSearchHistory(false);
     setShowSuggestions(false);
+    setActiveOptionIndex(-1);
 
-    // Add to search history if not empty and not already in history
-    if (searchQuery.trim() && !searchHistory.includes(searchQuery.trim())) {
-      const newHistory = [searchQuery.trim(), ...searchHistory.slice(0, 9)];
-      setSearchHistory(newHistory);
+    // Add to search history if not empty and move to top
+    const newHistory = [
+      trimmedQuery,
+      ...searchHistory.filter((item) => item !== trimmedQuery),
+    ].slice(0, 10);
+    setSearchHistory(newHistory);
+    try {
       localStorage.setItem(scopedKey('github-stars-search-history'), JSON.stringify(newHistory));
+    } catch {
+      // Ignore storage write failures so AI search is never blocked.
     }
 
-    const ranAi = await aiSearch(searchQuery, applyFilters);
+    const ranAi = await aiSearch(effectiveInput, applyFilters);
     if (!ranAi) {
       setIsAiSearchActive(false);
     }
@@ -1445,6 +1469,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   };
 
   const handleInputBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+    // Reset IME composition state on blur so an interrupted composition never blocks future Enter presses.
+    isComposingRef.current = false;
+    setIsComposing(false);
+
     // Keyboard focus moving into the dropdown (relatedTarget) keeps it open;
     // only a genuine blur to elsewhere schedules the delayed hide that lets
     // pointer clicks on items land.
@@ -1478,7 +1506,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.nativeEvent.isComposing || isComposing) {
+    if (e.nativeEvent.isComposing || isComposingRef.current || e.nativeEvent.keyCode === 229) {
       return;
     }
 
@@ -1533,10 +1561,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     }
 
     if (e.key === 'Enter') {
+      e.preventDefault();
+      const currentValue =
+        e.currentTarget instanceof HTMLInputElement ? e.currentTarget.value : searchQuery;
+      if (currentValue !== searchQuery) {
+        setSearchQuery(currentValue);
+      }
       if (e.shiftKey) {
-        void handleAISearch();
+        void handleAISearch(currentValue);
       } else {
-        runUnifiedTextSearch(searchQuery, { addToHistory: true, closeDropdowns: true });
+        runUnifiedTextSearch(currentValue, { addToHistory: true, closeDropdowns: true });
       }
     }
   };
@@ -1722,6 +1756,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         id="search-history-listbox"
         role="listbox"
         aria-labelledby="search-history-listbox-label"
+        onMouseLeave={() => setActiveOptionIndex(-1)}
         className="pt-1"
       >
         {searchHistory.map((historyQuery, index) => {
@@ -1767,6 +1802,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         id="search-suggestions-listbox"
         role="listbox"
         aria-labelledby="search-suggestions-listbox-label"
+        onMouseLeave={() => setActiveOptionIndex(-1)}
         className="pt-1"
       >
         {filteredSuggestions.map((suggestion, index) => {

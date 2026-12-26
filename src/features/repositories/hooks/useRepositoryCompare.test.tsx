@@ -4,9 +4,10 @@ import { useRepositoryCompare } from './useRepositoryCompare';
 import { setExcludePersonalNotesFromRemoteAI } from '../../../services/aiPrivacySettings';
 import type { AIConfig, Repository } from '../../../types';
 
-const { generateChatTextStreamMock, toastMock } = vi.hoisted(() => ({
+const { generateChatTextStreamMock, toastMock, storeLanguageRef } = vi.hoisted(() => ({
   generateChatTextStreamMock: vi.fn(),
   toastMock: vi.fn(),
+  storeLanguageRef: { current: 'en' as string },
 }));
 
 const aiConfig: AIConfig = {
@@ -24,7 +25,7 @@ vi.mock('../../../store/useAppStore', () => ({
     selector: (state: {
       aiConfigs: AIConfig[];
       activeAIConfig: string;
-      language: 'en';
+      language: string;
       releases: never[];
       user: { id: number; login: string };
     }) => unknown,
@@ -32,7 +33,7 @@ vi.mock('../../../store/useAppStore', () => ({
     selector({
       aiConfigs: [aiConfig],
       activeAIConfig: aiConfig.id,
-      language: 'en',
+      language: storeLanguageRef.current,
       releases: [],
       user: { id: 1, login: 'tester' },
     }),
@@ -74,6 +75,7 @@ describe('useRepositoryCompare', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    storeLanguageRef.current = 'en';
     setExcludePersonalNotesFromRemoteAI(false);
     generateChatTextStreamMock.mockReset();
     toastMock.mockReset();
@@ -186,5 +188,58 @@ describe('useRepositoryCompare', () => {
     });
     expect(restored).toBe('Compare maintenance');
     expect(result.current.turns).toHaveLength(2);
+  });
+
+  it('uses Simplified Chinese system and user prompts for summary and follow-ups when UI language is zh', async () => {
+    storeLanguageRef.current = 'zh';
+    generateChatTextStreamMock
+      .mockResolvedValueOnce('中文对比总结')
+      .mockResolvedValueOnce('中文追问回答');
+
+    const { result } = renderHook(() => useRepositoryCompare(repos, true));
+
+    await act(async () => {
+      await result.current.generateSummary();
+    });
+
+    const summaryCall = generateChatTextStreamMock.mock.calls[0]?.[0];
+    expect(summaryCall?.system).toContain('简体中文');
+    expect(summaryCall?.user).toContain('参与对比的仓库信息');
+    expect(summaryCall?.user).toContain('选型对比总结');
+
+    await act(async () => {
+      await result.current.askFollowUp('哪个更适合生产环境？');
+    });
+
+    const followUpCall = generateChatTextStreamMock.mock.calls[1]?.[0];
+    expect(followUpCall?.system).toContain('简体中文');
+    expect(followUpCall?.user).toContain('历史对话');
+    expect(followUpCall?.user).toContain('助手：中文对比总结');
+    expect(followUpCall?.user).toContain('追问问题：哪个更适合生产环境？');
+  });
+
+  it('explicitly enforces English output when UI language is en and target language directive for other locales', async () => {
+    storeLanguageRef.current = 'en';
+    generateChatTextStreamMock.mockResolvedValueOnce('English summary');
+
+    const { result: enResult } = renderHook(() => useRepositoryCompare(repos, true));
+    await act(async () => {
+      await enResult.current.generateSummary();
+    });
+
+    const enCall = generateChatTextStreamMock.mock.calls[0]?.[0];
+    expect(enCall?.system).toContain('Write ALL user-facing output in English');
+    expect(enCall?.user).toContain('Repositories under comparison:');
+
+    storeLanguageRef.current = 'ja';
+    generateChatTextStreamMock.mockResolvedValueOnce('日本語サマリー');
+
+    const { result: jaResult } = renderHook(() => useRepositoryCompare(repos, true));
+    await act(async () => {
+      await jaResult.current.generateSummary();
+    });
+
+    const jaCall = generateChatTextStreamMock.mock.calls[1]?.[0];
+    expect(jaCall?.system).toContain('Japanese (日本語)');
   });
 });

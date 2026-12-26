@@ -365,7 +365,10 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               </Button>
             </div>
           ) : (
-            <div className="-mx-1 flex min-w-0 items-center justify-between gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:justify-end sm:px-0 sm:pb-0">
+            <div
+              data-testid="bulk-action-buttons"
+              className="-m-1 flex min-w-0 items-center justify-between gap-1.5 overflow-x-auto p-1 sm:justify-end lg:overflow-visible"
+            >
               {/* Primary Action 1: Categorize (single-click) */}
               <Button
                 type="button"
