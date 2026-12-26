@@ -263,21 +263,26 @@ export const Header: React.FC = () => {
   };
 
   const requestLogout = async () => {
+    if (currentView === 'settings' && getSettingsDirtySnapshot().isDirty) {
+      const allowed = await requestLeaveSettingsIfDirty({
+        dialog: { confirm },
+        t,
+        targetLabel: t('header.logout'),
+        messageOverride: `${t('settingsPanel.unsaved-changes-switch-message', { target: t('header.logout') })} ${t('header.logout-only-clears-credentials-repositories-ai-a')}`,
+        confirmTextOverride: t('header.discard-and-logout'),
+        extraActionTextOverride: t('header.save-and-logout'),
+      });
+      if (!allowed) return;
+      logout();
+      return;
+    }
+
     const confirmed = await confirm(
       t('header.logout-confirmation'),
       t('header.logout-only-clears-credentials-repositories-ai-a'),
       { type: 'warning' },
     );
     if (!confirmed) return;
-
-    if (currentView === 'settings' && getSettingsDirtySnapshot().isDirty) {
-      const allowed = await requestLeaveSettingsIfDirty({
-        dialog: { confirm },
-        t,
-        targetLabel: t('header.logout'),
-      });
-      if (!allowed) return;
-    }
 
     logout();
   };

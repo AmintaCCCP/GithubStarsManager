@@ -42,8 +42,10 @@ import { getThemePreset, THEME_PRESETS } from '../../constants/themePresets';
 import { DEFAULT_REPOSITORY_CARD_FIELDS } from '../../types/repositoryCardFields';
 import { DEFAULT_REPOSITORY_CARD_ACTIONS } from '../../types/repositoryCardActions';
 import { DEFAULT_THEME_TOKENS, hslTripletToHex } from '../../utils/themeTokens';
+import type { ThemeTokens } from '../../types/themeTokens';
 
 const t = makeT('zh', 'app');
+const getThemeTokens = () => mocks.state.themeTokens as ThemeTokens;
 
 async function selectRadixOption(
   user: ReturnType<typeof userEvent.setup>,
@@ -71,6 +73,20 @@ beforeEach(() => {
     updateThemeTokens: vi.fn((patch: Record<string, unknown>) =>
       mocks.setState({
         themeTokens: { ...(mocks.state.themeTokens as Record<string, unknown>), ...patch },
+      }),
+    ),
+    setThemeModeColor: vi.fn((mode: 'light' | 'dark', key: string, color: string | null) =>
+      mocks.setState((s: Record<string, unknown>) => {
+        const tokens = s.themeTokens as ThemeTokens;
+        return {
+          themeTokens: {
+            ...tokens,
+            colors: {
+              ...tokens.colors,
+              [mode]: { ...tokens.colors[mode], [key]: color },
+            },
+          },
+        };
       }),
     ),
     repositoryCardFields: { ...DEFAULT_REPOSITORY_CARD_FIELDS },
@@ -225,7 +241,9 @@ describe('ThemeSettingsCard', () => {
     await user.click(screen.getByRole('button', { name: /强调色$/ }));
     await user.click(await screen.findByRole('button', { name: '绿色 (#16a34a)' }));
     await user.keyboard('{Escape}');
-    expect(mocks.state.themeTokens).toMatchObject({ accentColor: '#16a34a', radius: 'default' });
+    expect(getThemeTokens().colors.dark.accentColor).toBe('#16a34a');
+    expect(getThemeTokens().colors.light.accentColor).toBeNull();
+    expect(mocks.state.themeTokens).toMatchObject({ radius: 'default' });
 
     const radiusTrigger = screen.getByRole('combobox', { name: '圆角' });
     expect(radiusTrigger).toHaveClass(
@@ -243,7 +261,8 @@ describe('ThemeSettingsCard', () => {
     expect(mocks.state.themeTokens).toMatchObject({ fontScale: 1.25 });
 
     await selectRadixOption(user, '圆角', '大');
-    expect(mocks.state.themeTokens).toMatchObject({ accentColor: '#16a34a', radius: 'large' });
+    expect(getThemeTokens().colors.dark.accentColor).toBe('#16a34a');
+    expect(mocks.state.themeTokens).toMatchObject({ radius: 'large' });
 
     await selectRadixOption(user, '界面密度', '紧凑');
     expect(mocks.state.themeTokens).toMatchObject({ density: 'compact' });
@@ -358,24 +377,37 @@ describe('ThemeSettingsCard', () => {
 
       await user.clear(hexInput);
       await user.type(hexInput, `${item.nextHex}{Enter}`);
-      expect(mocks.state.themeTokens).toMatchObject({ [item.tokenKey]: item.nextHex });
+      expect(getThemeTokens().colors.dark[item.tokenKey]).toBe(item.nextHex);
+      expect(getThemeTokens().colors.light[item.tokenKey]).toBeNull();
       expect(trigger).toHaveTextContent(item.nextHex);
 
       await user.click(screen.getByRole('button', { name: '跟随主题预设' }));
-      expect(mocks.state.themeTokens).toMatchObject({ [item.tokenKey]: null });
+      expect(getThemeTokens().colors.dark[item.tokenKey]).toBeNull();
 
       await user.keyboard('{Escape}');
     }
   });
 
-  it('resets every token back to DEFAULT_THEME_TOKENS', async () => {
+  it('resets every token back to DEFAULT_THEME_TOKENS and supports resetting current mode colors only', async () => {
     const user = userEvent.setup();
     mocks.state.themeTokens = {
-      accentColor: '#2563eb',
-      backgroundColor: '#0f172a',
-      surfaceColor: '#182132',
-      textColor: '#f8fafc',
-      borderColor: '#334155',
+      ...DEFAULT_THEME_TOKENS,
+      colors: {
+        light: {
+          accentColor: '#16a34a',
+          backgroundColor: '#f8fafc',
+          surfaceColor: null,
+          textColor: null,
+          borderColor: null,
+        },
+        dark: {
+          accentColor: '#2563eb',
+          backgroundColor: '#0f172a',
+          surfaceColor: '#182132',
+          textColor: '#f8fafc',
+          borderColor: '#334155',
+        },
+      },
       fontFamily: 'mono',
       fontScale: 1.25,
       radius: 'large',
@@ -384,12 +416,58 @@ describe('ThemeSettingsCard', () => {
       shadowStrength: 'strong',
       animation: 'reduced',
     };
-    render(<ThemeSettingsCard t={t} />);
-    await user.click(screen.getByRole('button', { name: '微调外观' }));
+    const { rerender } = render(<ThemeSettingsCard t={t} />);
 
+    // Collapsed Fine-Tune accordion shows override count badge for active dark mode (5 overrides)
+    expect(screen.getByText('深色已覆盖 5 项')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /微调外观/ }));
+
+    // Reset current mode (dark) colors only — light colors & shared tokens remain intact
+    await user.click(screen.getByRole('button', { name: '重置深色色彩' }));
+    rerender(<ThemeSettingsCard t={t} />);
+    expect(getThemeTokens().colors.dark).toEqual(DEFAULT_THEME_TOKENS.colors.dark);
+    expect(getThemeTokens().colors.light.accentColor).toBe('#16a34a');
+    expect(getThemeTokens().fontFamily).toBe('mono');
+
+    // Reset all appearance tokens back to DEFAULT_THEME_TOKENS
     await user.click(screen.getByRole('button', { name: '恢复默认外观' }));
-
     expect(mocks.state.themeTokens).toEqual(DEFAULT_THEME_TOKENS);
+  });
+
+  it('shows non-blocking inline notice when switching presets while active mode has color overrides', async () => {
+    const user = userEvent.setup();
+    mocks.state.themeTokens = {
+      ...DEFAULT_THEME_TOKENS,
+      colors: {
+        light: { ...DEFAULT_THEME_TOKENS.colors.light },
+        dark: {
+          ...DEFAULT_THEME_TOKENS.colors.dark,
+          accentColor: '#2563eb',
+          backgroundColor: '#0f172a',
+        },
+      },
+    };
+    const { rerender } = render(<ThemeSettingsCard t={t} />);
+
+    // Switching dark preset shows inline notice without silently clearing overrides
+    await user.click(screen.getByRole('radio', { name: /Tokyo Night/ }));
+    expect(mocks.state.themePresetDark).toBe('tokyo-night');
+    expect(getThemeTokens().colors.dark.accentColor).toBe('#2563eb');
+    expect(screen.getByRole('status')).toHaveTextContent(/2/);
+
+    // Clicking "Keep overrides" dismisses the notice while preserving custom colors
+    await user.click(screen.getByRole('button', { name: '保留自定义' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(getThemeTokens().colors.dark.accentColor).toBe('#2563eb');
+
+    // Switching preset again and clicking "Reset colors to follow preset" clears only dark overrides
+    await user.click(screen.getByRole('radio', { name: /Nord/ }));
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '清除深色自定义颜色' }));
+    rerender(<ThemeSettingsCard t={t} />);
+    expect(getThemeTokens().colors.dark).toEqual(DEFAULT_THEME_TOKENS.colors.dark);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('passes localized color preset labels to ColorPicker popovers', async () => {

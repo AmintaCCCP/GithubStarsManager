@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HeaderMenuItem } from '../../types';
 
@@ -38,10 +38,39 @@ describe('MenuManagementPanel', () => {
     render(<MenuManagementPanel t={t} />);
 
     const reposLabel = screen.getByText('Repositories');
-    const row = reposLabel.closest('[draggable="true"]');
+    const row = reposLabel.closest('[draggable]');
     expect(row).not.toBeNull();
+    expect(row).toHaveAttribute('draggable', 'false');
     expect(row?.querySelector('svg.lucide-folder-git-2')).toBeInTheDocument();
     expect(row?.querySelector('svg.lucide-search')).not.toBeInTheDocument();
+  });
+
+  it('arms dragging only via the drag handle and disarms on pointerup or blur', () => {
+    render(<MenuManagementPanel t={t} />);
+
+    const reposLabel = screen.getByText('Repositories');
+    const row = reposLabel.closest('[draggable]') as HTMLElement;
+    expect(row).toHaveAttribute('draggable', 'false');
+
+    // Drag start without arming handle is prevented
+    const unarmedDrag = new Event('dragstart', { bubbles: true, cancelable: true });
+    row.dispatchEvent(unarmedDrag);
+    expect(unarmedDrag.defaultPrevented).toBe(true);
+
+    // Pressing the drag handle arms draggable="true"
+    const handle = screen.getByRole('button', { name: 'Drag Repositories to reorder' });
+    fireEvent.pointerDown(handle);
+    expect(row).toHaveAttribute('draggable', 'true');
+
+    // Global pointerup disarms
+    fireEvent.pointerUp(window);
+    expect(row).toHaveAttribute('draggable', 'false');
+
+    // Re-arm and verify window blur also disarms
+    fireEvent.pointerDown(handle);
+    expect(row).toHaveAttribute('draggable', 'true');
+    fireEvent.blur(window);
+    expect(row).toHaveAttribute('draggable', 'false');
   });
 
   it('announces localized menu labels in ARIA attributes instead of hardcoded Chinese', () => {

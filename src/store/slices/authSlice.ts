@@ -9,6 +9,7 @@ import {
 } from '../helpers/accountWorkspace';
 import {
   clearAuthMirror,
+  clearPendingBackendSecret,
   writeAuthMirror,
   writeSessionBackendSecret,
 } from '../persistence/authStorage';
@@ -82,6 +83,7 @@ export const createAuthSlice: AppStoreSlice<
       ? { ...current.accountWorkspaces, [accountId]: captureAccountWorkspace(current) }
       : current.accountWorkspaces;
     clearAuthMirror();
+    clearPendingBackendSecret();
     writeSessionBackendSecret(null);
     // A logout must not leave a seed behind: a later boot would silently
     // re-authenticate the account the user just signed out of.

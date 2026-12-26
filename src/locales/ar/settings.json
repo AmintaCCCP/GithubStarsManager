@@ -17,7 +17,8 @@
     "sync-and-overwrite": "مزامنة واستبدال",
     "backend-unreachable": "تعذّر الوصول إلى الخادم الخلفي. يرجى التحقق من العنوان وحالة الخادم؛ تم الاحتفاظ بإعدادات الاتصال السابقة.",
     "api-secret-missing": "يتطلب الخادم الخلفي مفتاح API سريًا. أدخل API_SECRET أو المفتاح من data/.api-secret على الخادم؛ تم الاحتفاظ بالمفتاح السابق.",
-    "api-secret-invalid": "فشل التحقق من مفتاح API السري. يرجى مراجعة API_SECRET أو data/.api-secret على الخادم؛ تم الاحتفاظ بالمفتاح السابق."
+    "api-secret-invalid": "فشل التحقق من مفتاح API السري. يرجى مراجعة API_SECRET أو data/.api-secret على الخادم؛ تم الاحتفاظ بالمفتاح السابق.",
+    "backend-settings-saved": "تم حفظ إعدادات الخادم"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "يرجى تهيئة خدمة WebDAV وتفعيلها أولًا.",
@@ -81,7 +82,8 @@
     "webdav-connection-successful": "تم الاتصال بـ WebDAV بنجاح!",
     "webdav-connection-failed-please-check-configurat": "تعذّر الاتصال بـ WebDAV. يرجى التحقق من التهيئة.",
     "webdav-test-failed": "تعذّر اختبار WebDAV",
-    "webdav-target-conflict": "يستخدم الحساب {{account}} مسار WebDAV هذا بالفعل. استخدم مجلدًا فرعيًا منفصلًا، مثل {{suggestedPath}}، لتجنب الكتابة فوق النسخ الاحتياطية."
+    "webdav-target-conflict": "يستخدم الحساب {{account}} مسار WebDAV هذا بالفعل. استخدم مجلدًا فرعيًا منفصلًا، مثل {{suggestedPath}}، لتجنب الكتابة فوق النسخ الاحتياطية.",
+    "name-is-required": "اسم الإعداد مطلوب"
   },
   "generalPanel": {
     "account-token-hint": "تم تسجيل الدخول باسم {{login}}. حدّث رمز الوصول المنتهي الصلاحية هنا دون تسجيل الخروج.",

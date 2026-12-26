@@ -708,7 +708,7 @@ function App() {
   // Theme token（开发守则 §14）：内联 CSS 变量覆盖预设；恢复默认时删掉内联值，
   // 预设的 --radius / --primary 自然重新生效。排在预设 effect 之后即可。
   useEffect(() => {
-    applyThemeTokens(themeTokens);
+    applyThemeTokens(themeTokens, undefined, theme);
   }, [themeTokens, theme, activeThemePreset]);
 
   // 视图切换并发渲染：切换瞬间先保留旧视图画面，新视图在低优先级渲染完

@@ -251,7 +251,9 @@
     "menu-forks": "レプリカ",
     "menu-subscription": "発見する",
     "menu-settings": "設定",
-    "settings-unsaved-changes": "設定に未保存の変更があります"
+    "settings-unsaved-changes": "設定に未保存の変更があります",
+    "discard-and-logout": "破棄してログアウト",
+    "save-and-logout": "保存してログアウト"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "カテゴリを GitHub リストに同期する"
@@ -747,7 +749,7 @@
     "backend-url": "バックエンドアドレス",
     "api-secret": "APIキー",
     "test-connection": "テスト接続",
-    "the-backend-url-is-shared-with-the-login-screen": "ログイン画面と共有されます。URL を変更して「接続テスト」を押すと保存され、空欄にすると自動検出します。",
+    "the-backend-url-is-shared-with-the-login-screen": "ログイン画面と共通のバックエンドURLです。テスト後に保存するかオフライン保存できます。空で保存すると解除されます。",
     "sync-to-backend": "バックエンドと同期する",
     "upload-local-data-to-backend": "ローカル データをバックエンドにアップロードする",
     "syncing": "同期中...",
@@ -763,7 +765,9 @@
     "technical-details": "技術的な詳細",
     "api-secret-env-note": "サーバーはデフォルトで API シークレット認証を有効にしています。環境変数 API_SECRET を設定している場合はその値を、未設定の場合はサーバーの data/.api-secret に自動生成されたキーを入力してください。ALLOW_INSECURE_NO_AUTH を明示的に有効化した開発モードのみ未認証接続が可能です。",
     "enter-backend-api-secret": "サーバーの API_SECRET または data/.api-secret のキーを入力",
-    "api-secret-helper": "サーバーはデフォルトで API シークレット認証を有効にしています。API_SECRET が未設定の場合はサーバーの data/.api-secret で自動生成されたキーを確認してください。"
+    "api-secret-helper": "サーバーはデフォルトで API シークレット認証を有効にしています。API_SECRET が未設定の場合はサーバーの data/.api-secret で自動生成されたキーを確認してください。",
+    "save-settings": "設定を保存",
+    "saved-offline-notice": "設定をローカルに保存しました。バックエンドが接続・認証可能になると自動的に有効になります。"
   },
   "backupPanel": {
     "backup-restore": "バックアップとリカバリ",
@@ -1360,7 +1364,7 @@
     "system": "システムに従う",
     "theme-color": "テーマのカラーマッチング",
     "switch-the-interface-color-scheme-instantly-chan": "インターフェイスの色をワンクリックで切り替えると、すぐに有効になり、自動的に保存されます。",
-    "per-mode-hint": "ライトモードとダークモードに異なるテーマを設定できます。",
+    "per-mode-hint": "ライトモードとダークモードでそれぞれテーマプリセットとカスタムカラーを設定できます。",
     "color-mode-target": "編集対象モード",
     "accent-color": "アクセントカラー",
     "color-blue": "青",
@@ -1465,7 +1469,13 @@
     "preset-color-stone-300": "ストーン 300",
     "preset-color-slate-400": "スレート 400",
     "preset-color-slate-600": "スレート 600",
-    "preset-color-zinc-700": "ジンク 700"
+    "preset-color-zinc-700": "ジンク 700",
+    "mode-color-overrides-badge": "{{mode}} {{count}}件カスタム",
+    "preset-override-notice": "「{{preset}}」に切り替えました。{{mode}}モードに{{count}}件のカスタムカラー上書きが適用されています。",
+    "clear-mode-custom-colors": "{{mode}}のカスタムカラーをクリア",
+    "keep-custom-colors": "カスタムを維持",
+    "group-colors-for-mode": "カラー · {{mode}}",
+    "reset-mode-colors": "{{mode}}カラーをリセット"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "ベクトル意味検索",

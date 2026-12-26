@@ -251,7 +251,9 @@
     "menu-forks": "копия",
     "menu-subscription": "Обнаружить",
     "menu-settings": "настраивать",
-    "settings-unsaved-changes": "Несохранённые изменения в настройках"
+    "settings-unsaved-changes": "Несохранённые изменения в настройках",
+    "discard-and-logout": "Отменить и выйти",
+    "save-and-logout": "Сохранить и выйти"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "Синхронизировать категории со списком GitHub"
@@ -747,7 +749,7 @@
     "backend-url": "Внутренний адрес",
     "api-secret": "API-ключ",
     "test-connection": "тестовое соединение",
-    "the-backend-url-is-shared-with-the-login-screen": "Используется совместно с экраном входа. Измените URL и нажмите «Проверить подключение», чтобы сохранить его, или оставьте пустым для автоопределения.",
+    "the-backend-url-is-shared-with-the-login-screen": "Общий адрес с экраном входа. Проверьте перед сохранением или сохраните офлайн; пустое значение отвяжет бэкенд.",
     "sync-to-backend": "Синхронизировать с серверной частью",
     "upload-local-data-to-backend": "Загрузить локальные данные на серверную часть",
     "syncing": "Синхронизация...",
@@ -763,7 +765,9 @@
     "technical-details": "Технические подробности",
     "api-secret-env-note": "Сервер по умолчанию требует аутентификацию по API-секрету: введите значение переменной окружения API_SECRET или прочитайте автоматически созданный ключ из файла data/.api-secret на сервере. Подключение без ключа разрешено только в режиме разработки при явном ALLOW_INSECURE_NO_AUTH.",
     "enter-backend-api-secret": "Введите API_SECRET сервера или ключ из data/.api-secret",
-    "api-secret-helper": "Сервер по умолчанию требует аутентификацию по API-секрету. Если переменная API_SECRET не задана, посмотрите автоматически созданный ключ в файле data/.api-secret на сервере."
+    "api-secret-helper": "Сервер по умолчанию требует аутентификацию по API-секрету. Если переменная API_SECRET не задана, посмотрите автоматически созданный ключ в файле data/.api-secret на сервере.",
+    "save-settings": "Сохранить настройки",
+    "saved-offline-notice": "Настройки сохранены локально и вступят в силу, когда бэкенд станет доступен и пройдёт проверку."
   },
   "backupPanel": {
     "backup-restore": "Резервное копирование и восстановление",
@@ -1360,7 +1364,7 @@
     "system": "Как в системе",
     "theme-color": "Соответствие цветов темы",
     "switch-the-interface-color-scheme-instantly-chan": "Переключите цвет интерфейса одним щелчком мыши, он вступит в силу немедленно и автоматически сохранится.",
-    "per-mode-hint": "Светлая и тёмная темы могут использовать разные палитры.",
+    "per-mode-hint": "Светлый и тёмный режимы могут иметь отдельные пресеты темы и пользовательские цвета.",
     "color-mode-target": "Редактируемый режим",
     "accent-color": "Акцентный цвет",
     "color-blue": "Синий",
@@ -1465,7 +1469,13 @@
     "preset-color-stone-300": "Каменный 300",
     "preset-color-slate-400": "Сланцевый 400",
     "preset-color-slate-600": "Сланцевый 600",
-    "preset-color-zinc-700": "Цинковый 700"
+    "preset-color-zinc-700": "Цинковый 700",
+    "mode-color-overrides-badge": "{{mode}} · {{count}} изм.",
+    "preset-override-notice": "Переключено на «{{preset}}». В режиме {{mode}} всё ещё активны пользовательские цвета ({{count}}).",
+    "clear-mode-custom-colors": "Очистить пользовательские цвета ({{mode}})",
+    "keep-custom-colors": "Оставить",
+    "group-colors-for-mode": "Цвета · {{mode}}",
+    "reset-mode-colors": "Сбросить цвета ({{mode}})"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "Векторный семантический поиск",

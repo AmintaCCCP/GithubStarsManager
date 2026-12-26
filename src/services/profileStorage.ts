@@ -559,6 +559,7 @@ export const clearProfileLocalStorage = (profileId: string = ACTIVE_PROFILE_ID):
   const exactLocalKeys = new Set<string>([
     storeKey,
     scopedKey('github-stars-manager-auth', profileId),
+    scopedKey('github-stars-manager-pending-backend-secret', profileId),
     scopedKey('github-stars-search-history', profileId),
     scopedKey('lastSearchTime', profileId),
     scopedKey('gsm-repository-chat-fallback-v1', profileId),
