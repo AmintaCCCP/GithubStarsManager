@@ -69,13 +69,13 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
 
   const trimmedTokenInput = githubToken.tokenInput.trim();
   const currentStoredToken = (storedGitHubToken ?? '').trim();
-  const isTokenDirty = trimmedTokenInput.length > 0 && trimmedTokenInput !== currentStoredToken;
+  const isTokenDirty = trimmedTokenInput !== currentStoredToken;
 
   useSettingsDirtyGuard({
     isDirty: isTokenDirty,
     onSave: handleUpdateToken,
     onDiscard: () => {
-      githubToken.setTokenInput('');
+      githubToken.setTokenInput(currentStoredToken);
       tokenValidation.clearAllErrors();
     },
   });

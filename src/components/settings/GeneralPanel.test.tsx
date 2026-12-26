@@ -1,29 +1,69 @@
-import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useSyncExternalStore } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GeneralPanel } from './GeneralPanel';
 import { SettingsDirtyContext, type SettingsDirtyRegistration } from './SettingsDirtyContext';
 import { makeT } from '../../i18n/useT';
 
-const mocks = vi.hoisted(() => ({
-  updateToken: vi.fn(),
-  setAutoUpdateCheckEnabled: vi.fn(),
-  tokenInput: '',
-  storedGitHubToken: null as string | null,
-}));
+const mocks = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  let version = 0;
+  return {
+    getCurrentUser: vi.fn(),
+    setUser: vi.fn(),
+    setGitHubToken: vi.fn(),
+    setAutoUpdateCheckEnabled: vi.fn(),
+    toast: vi.fn(),
+    backend: { isAvailable: false, syncSettings: vi.fn() },
+    storedGitHubToken: null as string | null,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getVersion: () => version,
+    setStoredGitHubToken: (token: string | null) => {
+      mocks.storedGitHubToken = token;
+      version += 1;
+      for (const listener of listeners) listener();
+    },
+  };
+});
 
 vi.mock('../../store/useAppStore', () => ({
   useAppStore: (selector?: (state: unknown) => unknown) => {
+    useSyncExternalStore(mocks.subscribe, mocks.getVersion, mocks.getVersion);
     const state = {
       language: 'en',
-      user: { login: 'octocat', avatar_url: '', name: 'Octocat' },
+      user: { id: 1, login: 'octocat', avatar_url: '', name: 'Octocat' },
       githubToken: mocks.storedGitHubToken,
+      setUser: mocks.setUser,
+      setGitHubToken: mocks.setGitHubToken,
       autoUpdateCheckEnabled: true,
       setAutoUpdateCheckEnabled: mocks.setAutoUpdateCheckEnabled,
     };
     return selector ? selector(state) : state;
   },
 }));
+
+vi.mock('../../hooks/useDialog', () => ({
+  useDialog: () => ({ toast: mocks.toast }),
+}));
+
+vi.mock('../../services/githubApi', () => ({
+  GITHUB_TOKEN_INVALID_ERROR: 'GitHub token expired or invalid',
+  GitHubApiService: class {
+    private token: string;
+    constructor(token: string) {
+      this.token = token;
+    }
+    setReportAuthStatus() {}
+    getCurrentUser() {
+      return mocks.getCurrentUser(this.token);
+    }
+  },
+}));
+
+vi.mock('../../services/backendAdapter', () => ({ backend: mocks.backend }));
 
 vi.mock('../../features/settings/hooks/useDesktopActions', () => ({
   useDesktopActions: () => ({
@@ -33,24 +73,6 @@ vi.mock('../../features/settings/hooks/useDesktopActions', () => ({
     autoLaunch: false,
     setAutoLaunch: vi.fn(),
   }),
-}));
-
-vi.mock('../../features/settings/hooks/useGitHubTokenActions', () => ({
-  useGitHubTokenActions: () => {
-    const [tokenInput, setTokenInput] = useState(mocks.tokenInput);
-    return {
-      tokenInput,
-      setTokenInput,
-      isUpdating: false,
-      updateToken: async () => {
-        const result = await mocks.updateToken(tokenInput);
-        if (result?.ok) {
-          setTokenInput('');
-        }
-        return result;
-      },
-    };
-  },
 }));
 
 vi.mock('../UpdateChecker', () => ({
@@ -64,23 +86,130 @@ const t = makeT('en', 'app');
 describe('GeneralPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.tokenInput = '';
     mocks.storedGitHubToken = null;
-    mocks.updateToken.mockResolvedValue({ ok: true });
+    mocks.backend.isAvailable = false;
+    mocks.backend.syncSettings.mockResolvedValue(undefined);
+    mocks.setGitHubToken.mockImplementation((token: string | null) => {
+      mocks.setStoredGitHubToken(token);
+    });
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 1,
+      login: 'octocat',
+      avatar_url: '',
+      name: 'Octocat',
+    });
   });
 
-  it('provides a visibility toggle for the GitHub token PasswordInput', () => {
-    render(<GeneralPanel t={t} />);
+  it('displays the saved GitHub token masked by default and reveals it via the visibility toggle without marking dirty', () => {
+    mocks.storedGitHubToken = 'ghp_saved_display_token';
+    const holder: { current: SettingsDirtyRegistration | null } = { current: null };
+    const registerDirtyState = (entry: SettingsDirtyRegistration | null) => {
+      holder.current = entry;
+    };
+
+    render(
+      <SettingsDirtyContext value={{ registerDirtyState }}>
+        <GeneralPanel t={t} />
+      </SettingsDirtyContext>,
+    );
 
     const input = document.getElementById('settings-github-token') as HTMLInputElement;
     expect(input).not.toBeNull();
+    expect(input).toHaveValue('ghp_saved_display_token');
     expect(input).toHaveAttribute('type', 'password');
     expect(input).toHaveAttribute('autocomplete', 'new-password');
+    expect(holder.current?.isDirty).toBe(false);
 
     const toggle = screen.getByRole('button', { name: /Show|显示/ });
     fireEvent.click(toggle);
     expect(input).toHaveAttribute('type', 'text');
+    expect(input).toHaveValue('ghp_saved_display_token');
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(holder.current?.isDirty).toBe(false);
+  });
+
+  it('integrates with real useGitHubTokenActions for initial echo, async hydration, visibility toggle, dirty guard, and discard', async () => {
+    const holder: { current: SettingsDirtyRegistration | null } = { current: null };
+    const registerDirtyState = (entry: SettingsDirtyRegistration | null) => {
+      holder.current = entry;
+    };
+
+    // 1. Initial echo when a GitHub token is already saved in store
+    mocks.storedGitHubToken = 'ghp_real_initial_token';
+    const { unmount } = render(
+      <SettingsDirtyContext value={{ registerDirtyState }}>
+        <GeneralPanel t={t} />
+      </SettingsDirtyContext>,
+    );
+
+    const initialInput = document.getElementById('settings-github-token') as HTMLInputElement;
+    expect(initialInput).toHaveValue('ghp_real_initial_token');
+    expect(initialInput).toHaveAttribute('type', 'password');
+    expect(holder.current?.isDirty).toBe(false);
+
+    unmount();
+
+    // 2. Async hydration from null -> saved token syncs without marking dirty
+    mocks.storedGitHubToken = null;
+    render(
+      <SettingsDirtyContext value={{ registerDirtyState }}>
+        <GeneralPanel t={t} />
+      </SettingsDirtyContext>,
+    );
+
+    const input = document.getElementById('settings-github-token') as HTMLInputElement;
+    expect(input).toHaveValue('');
+    expect(input).toHaveAttribute('type', 'password');
+    expect(holder.current?.isDirty).toBe(false);
+
+    act(() => {
+      mocks.setStoredGitHubToken('ghp_real_hydrated_token');
+    });
+
+    await waitFor(() => {
+      expect(input).toHaveValue('ghp_real_hydrated_token');
+    });
+    expect(input).toHaveAttribute('type', 'password');
+    expect(holder.current?.isDirty).toBe(false);
+
+    // 3. Visibility toggle reveals full plaintext token without marking dirty
+    const toggle = screen.getByRole('button', { name: /Show|显示/ });
+    fireEvent.click(toggle);
+    expect(input).toHaveAttribute('type', 'text');
+    expect(input).toHaveValue('ghp_real_hydrated_token');
+    expect(holder.current?.isDirty).toBe(false);
+
+    // 4. Entering a new draft marks dirty; onDiscard restores saved token and clears dirty
+    fireEvent.change(input, { target: { value: 'ghp_unsaved_draft_token' } });
+    await waitFor(() => {
+      expect(input).toHaveValue('ghp_unsaved_draft_token');
+      expect(holder.current?.isDirty).toBe(true);
+    });
+
+    act(() => {
+      holder.current?.onDiscard?.();
+    });
+
+    await waitFor(() => {
+      expect(input).toHaveValue('ghp_real_hydrated_token');
+      expect(holder.current?.isDirty).toBe(false);
+    });
+
+    // 5. Clearing a saved token marks dirty; onDiscard restores saved token and clears dirty
+    fireEvent.change(input, { target: { value: '' } });
+    await waitFor(() => {
+      expect(input).toHaveValue('');
+      expect(holder.current?.isDirty).toBe(true);
+    });
+
+    act(() => {
+      holder.current?.onDiscard?.();
+    });
+
+    await waitFor(() => {
+      expect(input).toHaveValue('ghp_real_hydrated_token');
+      expect(holder.current?.isDirty).toBe(false);
+    });
   });
 
   it('registers with SettingsDirtyContext when a token draft is entered and supports save/discard', async () => {
@@ -104,11 +233,14 @@ describe('GeneralPanel', () => {
       expect(holder.current?.isDirty).toBe(true);
     });
 
-    await holder.current?.onSave?.();
-    expect(mocks.updateToken).toHaveBeenCalledWith('ghp_draft_token_123');
+    await act(async () => {
+      await holder.current?.onSave?.();
+    });
+    expect(mocks.getCurrentUser).toHaveBeenCalledWith('ghp_draft_token_123');
+    expect(mocks.setGitHubToken).toHaveBeenCalledWith('ghp_draft_token_123');
 
     await waitFor(() => {
-      expect(input).toHaveValue('');
+      expect(input).toHaveValue('ghp_draft_token_123');
       expect(holder.current?.isDirty).toBe(false);
     });
 
@@ -117,14 +249,16 @@ describe('GeneralPanel', () => {
       expect(holder.current?.isDirty).toBe(true);
     });
 
-    holder.current?.onDiscard?.();
+    act(() => {
+      holder.current?.onDiscard?.();
+    });
     await waitFor(() => {
-      expect(input).toHaveValue('');
+      expect(input).toHaveValue('ghp_draft_token_123');
       expect(holder.current?.isDirty).toBe(false);
     });
   });
 
-  it('Issue #900: does not mark GeneralPanel dirty when input matches the already-stored GitHub token or after save and remount', async () => {
+  it('Issue #900: displays stored token without marking dirty and stays clean after save and remount', async () => {
     mocks.storedGitHubToken = 'ghp_existing_docker_token';
     const holder: { current: SettingsDirtyRegistration | null } = { current: null };
     const registerDirtyState = (entry: SettingsDirtyRegistration | null) => {
@@ -141,8 +275,9 @@ describe('GeneralPanel', () => {
 
     const input = document.getElementById('settings-github-token') as HTMLInputElement;
     expect(input).toHaveAttribute('autocomplete', 'new-password');
+    expect(input).toHaveValue('ghp_existing_docker_token');
 
-    // Simulating password manager autofill or pasting the currently saved token
+    // Simulating password manager autofill or pasting the currently saved token with whitespace
     fireEvent.change(input, { target: { value: '  ghp_existing_docker_token  ' } });
     await waitFor(() => {
       expect(holder.current?.isDirty).toBe(false);
@@ -160,14 +295,17 @@ describe('GeneralPanel', () => {
       expect(holder.current?.isDirty).toBe(false);
     });
 
-    // Saving a new token and remounting GeneralPanel stays clean
+    // Saving a new token retains it in the input and remounting GeneralPanel displays it cleanly
     fireEvent.change(input, { target: { value: 'ghp_brand_new_token' } });
     await waitFor(() => {
       expect(holder.current?.isDirty).toBe(true);
     });
 
-    await holder.current?.onSave?.();
+    await act(async () => {
+      await holder.current?.onSave?.();
+    });
     await waitFor(() => {
+      expect(input).toHaveValue('ghp_brand_new_token');
       expect(holder.current?.isDirty).toBe(false);
     });
 
@@ -179,6 +317,8 @@ describe('GeneralPanel', () => {
         <GeneralPanel t={t} />
       </SettingsDirtyContext>,
     );
+    const remountedInput = document.getElementById('settings-github-token') as HTMLInputElement;
+    expect(remountedInput).toHaveValue('ghp_brand_new_token');
     expect(holder.current?.isDirty).toBe(false);
   });
 });

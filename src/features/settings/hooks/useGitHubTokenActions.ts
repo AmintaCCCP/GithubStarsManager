@@ -1,5 +1,5 @@
 import { useT } from '../../../i18n/useT';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { GITHUB_TOKEN_INVALID_ERROR } from '../../../services/githubApi';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
@@ -22,16 +22,30 @@ export interface GitHubTokenActions {
 
 export const useGitHubTokenActions = (): GitHubTokenActions => {
   const t = useT('settings');
-  const { user, setUser, setGitHubToken } = useAppStore(
+  const { user, githubToken, setUser, setGitHubToken } = useAppStore(
     useShallow((state) => ({
       user: state.user,
+      githubToken: state.githubToken,
       setUser: state.setUser,
       setGitHubToken: state.setGitHubToken,
     })),
   );
   const { toast } = useDialog();
-  const [tokenInput, setTokenInput] = useState('');
+  const storedToken = (githubToken ?? '').trim();
+  const [tokenInput, setTokenInput] = useState(storedToken);
+  const prevStoredTokenRef = useRef(storedToken);
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (prevStoredTokenRef.current !== storedToken) {
+      const previousStored = prevStoredTokenRef.current;
+      prevStoredTokenRef.current = storedToken;
+      setTokenInput((current) => {
+        const trimmedCurrent = current.trim();
+        return trimmedCurrent === previousStored || trimmedCurrent === '' ? storedToken : current;
+      });
+    }
+  }, [storedToken]);
 
   const updateToken = useCallback(async (): Promise<GitHubTokenUpdateResult> => {
     const token = tokenInput.trim();
@@ -76,14 +90,14 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
             t('useGitHubTokenActions.failed-to-save-the-new-token-to-the-backend-loca'),
             'error',
           );
-          setTokenInput('');
           return { ok: false };
         }
       }
+      prevStoredTokenRef.current = token;
       setGitHubToken(token);
       setUser(nextUser);
       githubStatusStore.clearTokenExpired();
-      setTokenInput('');
+      setTokenInput(token);
       toast(t('useGitHubTokenActions.github-token-updated'), 'success');
       return { ok: true };
     } catch (error) {
