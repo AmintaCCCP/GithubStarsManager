@@ -17,31 +17,31 @@
 
 各子系统的核心运行时与框架版本以仓库清单文件（`package.json`、`server/package.json`、`cloudflare-worker/package.json`）为准：
 
-| 子系统               | 核心技术栈                                                                                                                               | 关键实现入口                                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Web 前端（SPA）**  | React 19、TypeScript 5、Vite 8（含 `@vitejs/plugin-legacy`）、Tailwind CSS 4、Radix UI、Zustand 5、`i18next`                             | `src/main.tsx`、`src/App.tsx`、`src/store/useAppStore.ts`                                                 |
-| **前端状态持久化**   | Zustand `persist` v18 分片持久化（IndexedDB 分片 + 防抖/空闲写入 + 大分片节流）                                                          | `src/store/persistence/options.ts`、`src/store/persistence/storage.ts`、`src/store/persistence/shards.ts` |
-| **可选自托管后端**   | Node.js ESM、Express 5、`better-sqlite3`（WAL 模式）、`helmet`、`cors`、`compression`、`express-rate-limit`、`@modelcontextprotocol/sdk` | `server/src/index.ts`、`server/src/db/connection.ts`、`server/src/db/migrations.ts`                       |
-| **桌面端应用**       | Electron 45、`electron-builder`、npm `undici`、`safeStorage`、本地只读 MCP HTTP 服务、插件宿主                                           | `electron/main.js`、`electron/preload.js`、`electron/deepLink.js`                                         |
-| **语义搜索索引服务** | Cloudflare Worker + Cloudflare Vectorize（`wrangler`）                                                                                   | `cloudflare-worker/src/index.ts`、`cloudflare-worker/wrangler.toml`                                       |
+| 子系统               | 核心技术栈                                                                                                                                      | 关键实现入口                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Web 前端（SPA）**  | React 19、TypeScript 5、Vite 8（含 `@vitejs/plugin-legacy`，显式配置 `modernPolyfills: false`）、Tailwind CSS 4、Radix UI、Zustand 5、`i18next` | `src/main.tsx`、`src/App.tsx`、`src/store/useAppStore.ts`                                                 |
+| **前端状态持久化**   | Zustand `persist` v18 分片持久化（IndexedDB 分片 + 防抖/空闲写入 + 大分片节流）                                                                 | `src/store/persistence/options.ts`、`src/store/persistence/storage.ts`、`src/store/persistence/shards.ts` |
+| **可选自托管后端**   | Node.js ESM、Express 5、`better-sqlite3`（WAL 模式）、`helmet`、`cors`、`compression`、`express-rate-limit`、`@modelcontextprotocol/sdk`        | `server/src/index.ts`、`server/src/db/connection.ts`、`server/src/db/migrations.ts`                       |
+| **桌面端应用**       | Electron 45、`electron-builder`、npm `undici`、`safeStorage`、本地只读 MCP HTTP 服务、插件宿主                                                  | `electron/main.js`、`electron/preload.js`、`electron/deepLink.js`                                         |
+| **语义搜索索引服务** | Cloudflare Worker + Cloudflare Vectorize（`wrangler`）                                                                                          | `cloudflare-worker/src/index.ts`、`cloudflare-worker/wrangler.toml`                                       |
 
 ---
 
 ## 2. 顶层目录职责分工
 
-| 目录 / 文件                                                 | 职责说明                                                                                                                                                                                                                                   |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/`                                                      | React 前端源码，严格遵循 [ADR 0001](./adr/0001-frontend-layering.md) 的五层依赖方向（`components/`、`features/`、`hooks/`、`services/`、`store/`、`locales/`、`types/`、`utils/`）。                                                       |
-| `server/`                                                   | 可选的 Express 5 + SQLite 后端服务，提供多账号 Profile 隔离存储、ETag 同步修订检测、批量 REST API、出站代理、MCP 服务端以及全栈模式下的静态前端托管。详见 [后端同步与迁移文档](./backend-api-and-sync.md)。                                |
-| `electron/`                                                 | Electron 45 桌面端主进程与预加载脚本，提供窗口与托盘生命周期管理、多网络栈出站代理、`safeStorage` 加密凭据、滚动诊断日志、本地 MCP 服务、插件宿主及 `github-stars-manager://` 深链协议。详见 [桌面端架构文档](./desktop-architecture.md)。 |
-| `cloudflare-worker/`                                        | 部署在 Cloudflare Workers 上的语义向量检索服务，通过 `VECTORIZE` 绑定（索引名 `github-stars`）与 `AUTH_TOKEN` Secret 为前端和 MCP 提供向量索引与相似度检索。                                                                               |
-| `scripts/`                                                  | 工程质量门禁、版本同步、CI 变更范围识别（`ci-scope.cjs`）、动态 macOS Runner 选择（`select-macos-runner.cjs`）及打包体积检查脚本。详见 [CI/CD 与测试文档](./ci-and-testing.md)。                                                           |
-| `docs/`                                                     | 架构决策记录（`docs/adr/`）、子系统技术参考、发现源规范与插件开发文档。                                                                                                                                                                    |
-| `registry/`                                                 | 社区插件只读注册表清单，由 `scripts/check-plugin-registry.cjs` 校验其 Schema 与语义合法性。                                                                                                                                                |
-| `tests/`                                                    | 独立于 `src/` 的前端契约/集成测试目录，由 `tsconfig.tests.json` 覆盖类型检查。                                                                                                                                                             |
-| `versions/`                                                 | 应用版本更新元数据（如 `versions/version-info.xml`），由 `scripts/check-pr-release-files.cjs` 保护，仅限维护者在发布流程中更新。                                                                                                           |
-| `Dockerfile` / `docker-compose.yml` / `nginx.conf.template` | 前后端分离 Docker 部署方案（Nginx 托管静态资源并反向代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages` 到 `backend:3000`）。                                                                                                               |
-| `Dockerfile.fullstack` / `docker-compose.fullstack.yml`     | 单容器全栈 Docker 部署方案，由 Express 后端通过 `STATIC_DIR` 直接托管前端静态产物。                                                                                                                                                        |
+| 目录 / 文件                                                 | 职责说明                                                                                                                                                                                                                                            |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`                                                      | React 前端源码，严格遵循 [ADR 0001](./adr/0001-frontend-layering.md) 的五层依赖方向（`components/`、`features/` 含 `command-palette/` 等特性目录、`hooks/`、`services/`、`store/`、`locales/`、`types/` 含 `repositoryCardActions.ts`、`utils/`）。 |
+| `server/`                                                   | 可选的 Express 5 + SQLite 后端服务，提供多账号 Profile 隔离存储、ETag 同步修订检测、批量 REST API、出站代理、MCP 服务端以及全栈模式下的静态前端托管。详见 [后端同步与迁移文档](./backend-api-and-sync.md)。                                         |
+| `electron/`                                                 | Electron 45 桌面端主进程与预加载脚本，提供窗口与托盘生命周期管理、多网络栈出站代理、`safeStorage` 加密凭据、滚动诊断日志、本地 MCP 服务、插件宿主及 `github-stars-manager://` 深链协议。详见 [桌面端架构文档](./desktop-architecture.md)。          |
+| `cloudflare-worker/`                                        | 部署在 Cloudflare Workers 上的语义向量检索服务，通过 `VECTORIZE` 绑定（索引名 `github-stars`）与 `AUTH_TOKEN` Secret 为前端和 MCP 提供向量索引与相似度检索。                                                                                        |
+| `scripts/`                                                  | 工程质量门禁、版本同步、CI 变更范围识别（`ci-scope.cjs`）、动态 macOS Runner 选择（`select-macos-runner.cjs`）及打包体积检查脚本。详见 [CI/CD 与测试文档](./ci-and-testing.md)。                                                                    |
+| `docs/`                                                     | 架构决策记录（`docs/adr/`）、子系统技术参考、发现源规范与插件开发文档。                                                                                                                                                                             |
+| `registry/`                                                 | 社区插件只读注册表清单，由 `scripts/check-plugin-registry.cjs` 校验其 Schema 与语义合法性。                                                                                                                                                         |
+| `tests/`                                                    | 独立于 `src/` 的前端契约/集成测试目录，由 `tsconfig.tests.json` 覆盖类型检查。                                                                                                                                                                      |
+| `versions/`                                                 | 应用版本更新元数据（如 `versions/version-info.xml`），由 `scripts/check-pr-release-files.cjs` 保护，仅限维护者在发布流程中更新。                                                                                                                    |
+| `Dockerfile` / `docker-compose.yml` / `nginx.conf.template` | 前后端分离 Docker 部署方案（Nginx 托管静态资源并反向代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages` 到 `backend:3000`）。                                                                                                                        |
+| `Dockerfile.fullstack` / `docker-compose.fullstack.yml`     | 单容器全栈 Docker 部署方案，由 Express 后端通过 `STATIC_DIR` 直接托管前端静态产物。                                                                                                                                                                 |
 
 ---
 
@@ -51,22 +51,26 @@
 
 前端模块划分与单向依赖规则在 [ADR 0001 — Frontend layering and dependency direction](./adr/0001-frontend-layering.md) 中正式定义，并由 ESLint（`no-restricted-imports` / `no-restricted-syntax`）与 `scripts/check-boundaries.cjs` 双重门禁强制执行：
 
-```text
-View        (src/components/**, src/features/*/components/**)   仅负责渲染与事件转发，禁止导入业务 Service
-   ↓
-Hook / VM   (src/features/*/hooks/**, src/hooks/**)             编排业务流程、调用 Service 与 Store
-   ↓
-Application (src/features/*/application/**)                     纯状态转换函数，严禁依赖 React/DOM/Store/Service
-   ↓
-Service     (src/services/**)                                   GitHub API、AI、Vector、WebDAV、Backend Adapter 等
-   ↓
-Store       (src/store/**)                                      单一持久化 Zustand Store、Slice 与 Selector
+```mermaid
+flowchart TD
+  View["View<br/>src/components/** · src/features/*/components/**<br/>仅负责渲染与事件转发，禁止导入业务 Service"]
+  Hook["Hook / VM<br/>src/features/*/hooks/** · src/hooks/**<br/>编排业务流程、调用 Service 与 Store"]
+  App["Application<br/>src/features/*/application/**<br/>纯状态转换函数，严禁依赖 React / DOM / Store / Service"]
+  Service["Service<br/>src/services/**<br/>GitHub API · AI · Vector · WebDAV · Backend Adapter · releaseWebhookService"]
+  Store["Store<br/>src/store/**<br/>单一持久化 Zustand Store、Slice 与 Selector"]
+
+  View --> Hook
+  Hook --> App
+  Hook --> Service
+  Hook --> Store
+  View --> Store
+  Service --> Store
 ```
 
 关键约束要点：
 
-- **禁止横向穿透**：一个 Feature 的 `hooks/**` 不得直接导入另一 Feature 的 `hooks/**`，跨 Feature 协作应通过 `src/store/selectors.ts` 或 `src/hooks/**` 共享 Hook 完成。
-- **基础设施例外**：无远程调用且不直接变更 Store 的纯工具/本地存储模块（如 `logger`、`electronProxy`、`indexedDbStorage`、`mcpElectronBridge`、`aiRequestLimiter`、`discoveryAnalysisStorage` 及各 `src/services/*Storage.ts`）允许在任意层导入；业务服务（包括 `updateService`、`translateService`、`githubApi`、`backendAdapter` 等）则禁止在 View 层直接导入。
+- **禁止横向穿透**：一个 Feature 的 `hooks/**` 不得直接导入另一 Feature 的 `hooks/**`，跨 Feature 协作应通过 `src/store/selectors.ts` 或 `src/hooks/**` 共享 Hook 完成（例如全局命令面板模块位于 `src/features/command-palette/`，仓库卡片 9 项内置快捷操作在 `src/types/repositoryCardActions.ts` 中统一声明，含新增的 `copyLink` 与 `findSimilar`）。
+- **基础设施例外**：无远程调用且不直接变更 Store 的纯工具/本地存储模块（如 `logger`、`electronProxy`、`indexedDbStorage`、`mcpElectronBridge`、`aiRequestLimiter`、`discoveryAnalysisStorage`、`gistTagStorage`、`releaseMonitorStorage` 及各 `src/services/*Storage.ts`）允许在任意层导入；业务服务（包括 `updateService`、`translateService`、`githubApi`、`backendAdapter`、`releaseWebhookService` 等）则禁止在 View 层直接导入。
 - **页面级 ViewModel Selector**：`src/store/selectors.ts` 中的整页聚合 Selector 仅限对应页面的编排 Hook 订阅，局部组件应使用窄 Selector 以避免多余重渲染。
 
 ### 3.2 单一持久化 Store 与 v18 分片机制
@@ -75,7 +79,7 @@ Store       (src/store/**)                                      单一持久化 
 
 `src/store/persistence/storage.ts` 实现的 `debouncedPersistStorage` 采用**分片持久化**策略：
 
-- **判脏与局部写入**：通过 `buildShardViews` 与 `findDirtyShards` 仅序列化发生引用变更的分片，写入对应的分片键与元信息键，避免每次状态变更都全量序列化整个仓库集合。
+- **判脏与局部写入**：通过 `buildShardViews` 与 `findDirtyShards`（`src/store/persistence/shards.ts`）按分片与字段类型判脏——`core` 分片以及 `accountWorkspaces` 内的 `WORKSPACE_VALUE_FIELDS`（含 `smartViews` 等轻量值字段）采用 `smallValueEqual` 按内容相等判脏，避免每次 `partialize` 重建小对象导致误判脏；仅重数据分片与 `WORKSPACE_REFERENCE_FIELDS` 采用 `Object.is` 引用判脏，从而只序列化真正发生变化的分片并写入对应的分片键与元信息键。
 - **防抖与空闲调度**：默认写入防抖 `1000ms`、空闲回调超时 `3000ms`（`requestIdleCallback`），并在 `pagehide` / `visibilitychange` 时绕过节流立即冲刷（flush）。
 - **大分片节流**：单个分片体积超过 `5 MiB`（`SHARD_SIZE_WARN_BYTES`）时，空闲期写入受 `60s` 最小间隔限制，防止大仓库集合反复 `JSON.stringify` 阻塞主线程。
 - **水合安全保护**：若启动水合阶段发生 IndexedDB 读取异常（`hydratedIncomplete`），存储层拒绝后续落盘，避免默认值覆盖磁盘上完好的真实分片。
@@ -92,32 +96,36 @@ Store       (src/store/**)                                      单一持久化 
 
 项目支持四种主要运行与部署形态，核心差异体现在数据持久化位置、外部 API 出站通道以及 MCP 服务形态：
 
-```text
-[1. 纯前端 SPA]
-  PC 浏览器 ──(直连 HTTPS)──► GitHub API / AI API / Cloudflare Worker
-      │
-      └─► IndexedDB (v18 分片) + localStorage / sessionStorage
+```mermaid
+flowchart LR
+  subgraph M1["1. 纯前端 SPA"]
+    B1["PC 浏览器"] -->|"直连 HTTPS"| Ext1["GitHub API · AI API · Cloudflare Worker"]
+    B1 --> IDB1[("IndexedDB v18 分片<br/>localStorage · sessionStorage")]
+  end
 
-[2. Docker 前后端分离 (docker-compose.yml)]
-  PC 浏览器 ──► Nginx (:8080→:80) ──(静态 SPA)──► /usr/share/nginx/html
-                      │
-                      └──(/api/, /mcp, /mcp/, /sse, /messages)──► Express 后端 (backend:3000)
-                                                                      │
-                                                                      ├─► SQLite (data/data.db & profiles/*.db)
-                                                                      └─► 可选后端代理出站 (HTTP/SOCKS5)
+  subgraph M2["2. Docker 前后端分离（docker-compose.yml）"]
+    B2["PC 浏览器"] --> Nginx2["Nginx (:8080 -> :80)"]
+    Nginx2 -->|"静态 SPA"| Static2["/usr/share/nginx/html"]
+    Nginx2 -->|"/api/ · /mcp · /mcp/ · /sse · /messages"| BE2["Express 后端 (backend:3000)"]
+    BE2 --> DB2[("SQLite<br/>data/data.db · profiles/*.db")]
+    BE2 --> Proxy2["可选后端代理出站 (HTTP/SOCKS5)"]
+  end
 
-[3. Docker 单容器全栈 (docker-compose.fullstack.yml)]
-  PC 浏览器 ──► Express 后端 (:8080→:3000, STATIC_DIR)
-                      ├─► 托管构建后的前端静态产物（自动计算 CSP script-src SHA-256）
-                      ├─► /api/* 与 /mcp* 路由
-                      └─► SQLite (/app/data)
+  subgraph M3["3. Docker 单容器全栈（docker-compose.fullstack.yml）"]
+    B3["PC 浏览器"] --> BE3["Express 后端 (:8080 -> :3000, STATIC_DIR)"]
+    BE3 --> Static3["前端静态产物（自动计算 CSP script-src SHA-256）"]
+    BE3 --> Routes3["/api/* 与 /mcp* 路由"]
+    BE3 --> DB3[("SQLite (/app/data)")]
+  end
 
-[4. Electron 桌面端 (electron/main.js)]
-  渲染进程 (SPA) ◄──(contextBridge: window.electronAPI)──► Electron 主进程
-      │                                                         ├─► 多栈出站代理 (undici / Node fetch / net.fetch)
-      ├─► IndexedDB (v18 分片)                                  ├─► safeStorage (x-auth.enc) & 滚动诊断日志
-      └─► 可选连接远端/自托管后端                                ├─► 本地只读 MCP HTTP 服务 & 插件宿主
-                                                                └─► github-stars-manager:// 深链协议
+  subgraph M4["4. Electron 桌面端（electron/main.js）"]
+    Ren4["渲染进程 (SPA)"] <-->|"contextBridge: window.electronAPI"| Main4["Electron 主进程"]
+    Ren4 --> IDB4[("IndexedDB v18 分片")]
+    Ren4 -.->|"可选同步"| RemoteBE4["远端 / 自托管后端"]
+    Main4 --> Net4["多栈出站代理 (undici / Node fetch / net.fetch)"]
+    Main4 --> Sec4["safeStorage (x-auth.enc) · 滚动诊断日志"]
+    Main4 --> Cap4["本地只读 MCP · 插件宿主 · Release Monitor · 深链协议"]
+  end
 ```
 
 ### 形态特性对照

@@ -77,5 +77,13 @@
   },
   "cardActions": {
     "mark-as-read": "標記為已讀"
+  },
+  "categoryOrder": {
+    "sort-by-name": "依名稱排序"
+  },
+  "categoryCombobox": {
+    "search-placeholder": "搜尋分類...",
+    "clear-search": "清除分類搜尋",
+    "no-matching-categories": "找不到相符的分類"
   }
 }

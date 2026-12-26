@@ -34,7 +34,7 @@ export function useAiBatchReview() {
   );
 
   const t = useT('ai');
-  const { toast, toastUndo } = useDialog();
+  const { confirm, toast, toastUndo } = useDialog();
   const [isApplying, setIsApplying] = useState(false);
   const isApplyingRef = useRef(false);
   const isMountedRef = useRef(true);
@@ -138,11 +138,40 @@ export function useAiBatchReview() {
     undoLatestBatch,
   ]);
 
-  const discardDrafts = useCallback(() => {
-    if (isApplyingRef.current) return;
+  const discardDrafts = useCallback(async () => {
+    if (isApplyingRef.current) return false;
+    const totalCount = aiBatchDrafts.length;
+    if (totalCount === 0) {
+      setAiBatchReviewOpen(false);
+      return true;
+    }
+    const overriddenCount = aiBatchDrafts.filter(
+      (item) =>
+        !item.failed &&
+        !item.categoryLocked &&
+        (item.selectedCategory ?? null) !== (item.suggestedCategory ?? null),
+    ).length;
+
+    const confirmed = await confirm(
+      t('repositories:aiBatchReview.discard-confirm-title'),
+      overriddenCount > 0
+        ? t('repositories:aiBatchReview.discard-confirm-message-with-overrides', {
+            count: totalCount,
+            overrideCount: overriddenCount,
+          })
+        : t('repositories:aiBatchReview.discard-confirm-message', { count: totalCount }),
+      {
+        type: 'danger',
+        confirmText: t('repositories:aiBatchReview.discard-confirm-action'),
+        cancelText: t('repositories:aiBatchReview.discard-cancel-action'),
+      },
+    );
+    if (!confirmed) return false;
+
     setAiBatchDrafts([]);
     setAiBatchReviewOpen(false);
-  }, [setAiBatchDrafts, setAiBatchReviewOpen]);
+    return true;
+  }, [aiBatchDrafts, confirm, setAiBatchDrafts, setAiBatchReviewOpen, t]);
 
   return {
     drafts: aiBatchDrafts,

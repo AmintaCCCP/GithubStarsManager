@@ -1,7 +1,7 @@
 import { TranslateFn } from '../../i18n/useT';
 import { GitBranch, ListChecks, ListPlus, LoaderCircle } from 'lucide-react';
 import React, { useState } from 'react';
-import { useAppStore, getAllCategories } from '../../store/useAppStore';
+import { useAppStore, getOrderedCategories } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useStarSyncActions } from '../../features/settings/hooks/useStarSyncActions';
 import { cn } from '../../lib/utils';
@@ -30,6 +30,7 @@ export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
     setSyncMode,
     listsPush,
     customCategories,
+    categoryOrder,
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,
     language,
@@ -39,6 +40,7 @@ export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
       setSyncMode: state.setSyncMode,
       listsPush: state.listsPush,
       customCategories: state.customCategories,
+      categoryOrder: state.categoryOrder,
       hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
       defaultCategoryOverrides: state.defaultCategoryOverrides,
       language: state.language,
@@ -46,8 +48,9 @@ export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
   );
   const { pushCategoriesToLists: handlePushCategoriesToLists } = useStarSyncActions();
   const [isPushModalOpen, setIsPushModalOpen] = useState(false);
-  const categories = getAllCategories(
+  const categories = getOrderedCategories(
     customCategories,
+    categoryOrder,
     language,
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,

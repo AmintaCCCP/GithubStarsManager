@@ -77,5 +77,13 @@
   },
   "cardActions": {
     "mark-as-read": "읽음으로 표시"
+  },
+  "categoryOrder": {
+    "sort-by-name": "이름순 정렬"
+  },
+  "categoryCombobox": {
+    "search-placeholder": "카테고리 검색...",
+    "clear-search": "카테고리 검색 지우기",
+    "no-matching-categories": "일치하는 카테고리가 없습니다"
   }
 }

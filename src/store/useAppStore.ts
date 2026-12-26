@@ -14,7 +14,12 @@ import type { PersistedAppState } from './schema';
 import type { AppStoreGet, AppStoreSet, AppStoreState } from './types';
 
 export type { StarSyncProgress } from './slices/repositorySlice';
-export { getAllCategories, sortCategoriesByOrder } from './helpers/categoryHelpers';
+export {
+  getAllCategories,
+  getOrderedCategories,
+  sortCategoriesByName,
+  sortCategoriesByOrder,
+} from './helpers/categoryHelpers';
 export { normalizePersistedState } from './normalizers/persistedState';
 export {
   defaultCategories,
@@ -26,6 +31,7 @@ export {
 export type AppStoreWithSyncProgress = AppStoreState & {
   starSyncProgress: StarSyncProgress | null;
   setStarSyncProgress: (progress: StarSyncProgress | null) => void;
+  resetSearchFiltersAndSmartView: () => void;
 };
 
 /**
@@ -38,10 +44,15 @@ export const useAppStore = create<AppStoreWithSyncProgress>()(
     (set, get) => {
       const baseSet = set as unknown as AppStoreSet;
       const baseGet = get as unknown as AppStoreGet;
+      const repositorySlice = createRepositorySlice(baseSet, baseGet) as ReturnType<
+        typeof createRepositorySlice
+      > & {
+        resetSearchFiltersAndSmartView: () => void;
+      };
       return {
         ...createInitialState(),
         ...createAuthSlice(baseSet, baseGet),
-        ...createRepositorySlice(baseSet, baseGet),
+        ...repositorySlice,
         ...createGistSlice(baseSet, baseGet),
         ...createConfigurationSlice(baseSet, baseGet),
         ...createTimelineSlice(baseSet, baseGet),

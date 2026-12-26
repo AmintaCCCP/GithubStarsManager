@@ -140,6 +140,7 @@
     "channel-load-error-title": "Não foi possível carregar o canal {{channel}}",
     "local-filter-placeholder": "Filtrar repos carregados…",
     "local-filter-label": "Filtrar repositórios carregados",
+    "clear-local-filter": "Limpar filtro local",
     "hide-starred": "Ocultar favoritados",
     "no-filtered-repos": "Nenhum repositório carregado corresponde aos filtros atuais",
     "clear-filters": "Limpar filtros",

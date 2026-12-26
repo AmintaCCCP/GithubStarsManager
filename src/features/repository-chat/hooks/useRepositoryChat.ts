@@ -4,13 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import type { Repository } from '../../../types';
-import type {
-  RepositoryChatMessage,
-  RepositoryChatSession,
-  RepositoryChatToolEvent,
-  ToolEvidence,
+import {
+  GLOBAL_CHAT_REPO_ID,
+  type RepositoryChatMessage,
+  type RepositoryChatScope,
+  type RepositoryChatSession,
+  type RepositoryChatToolEvent,
+  type ToolEvidence,
 } from '../../../types/repositoryChat';
 import { runRepositoryChatTurn } from '../../../services/repositoryChatRunner';
+import { runGlobalChatTurn } from '../services/globalChatRunner';
+import { getExcludePersonalNotesFromRemoteAI } from '../../../services/aiPrivacySettings';
 import { AIService } from '../../../services/aiService';
 import { GITHUB_TOKEN_INVALID_ERROR } from '../../../services/githubApi';
 import { repositoryChatStorage } from '../../../services/repositoryChatStorage';
@@ -29,6 +33,9 @@ const createId = (prefix: string): string => createSecureId(prefix);
 
 export type RepositoryChatErrorKind =
   'github_auth' | 'github_rate_limit' | 'ai_transient' | 'ai_config';
+
+export type RepositoryChatUnavailableKind =
+  'disabled' | 'missing-github-token' | 'missing-ai-config' | null;
 
 const extractChatErrorFields = (
   unknownError: unknown,
@@ -116,6 +123,7 @@ export const repositoryChatErrorMessage = (
 
 interface UseRepositoryChatOptions {
   repository: Repository | null;
+  scope?: RepositoryChatScope;
   session: RepositoryChatSession | null;
   messages: RepositoryChatMessage[];
   onMessagesChange: (messages: RepositoryChatMessage[]) => void;
@@ -127,23 +135,40 @@ interface UseRepositoryChatOptions {
 
 export const useRepositoryChat = ({
   repository,
+  scope: chatScope = 'repository',
   session,
   messages,
   onMessagesChange,
   onSessionChange,
 }: UseRepositoryChatOptions) => {
   const t = useT('chat');
-  const { language, user, githubToken, aiConfigs, activeAIConfig, repositoryChatSettings } =
-    useAppStore(
-      useShallow((state) => ({
-        language: state.language,
-        user: state.user,
-        githubToken: state.githubToken,
-        aiConfigs: state.aiConfigs,
-        activeAIConfig: state.activeAIConfig,
-        repositoryChatSettings: state.repositoryChatSettings,
-      })),
-    );
+  const {
+    language,
+    user,
+    githubToken,
+    aiConfigs,
+    activeAIConfig,
+    repositoryChatSettings,
+    repositories,
+    vectorSearchConfig,
+    embeddingConfigs,
+    activeEmbeddingConfig,
+  } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      user: state.user,
+      githubToken: state.githubToken,
+      aiConfigs: state.aiConfigs,
+      activeAIConfig: state.activeAIConfig,
+      repositoryChatSettings: state.repositoryChatSettings,
+      repositories: state.repositories ?? [],
+      vectorSearchConfig: state.vectorSearchConfig,
+      embeddingConfigs: state.embeddingConfigs ?? [],
+      activeEmbeddingConfig: state.activeEmbeddingConfig,
+    })),
+  );
+  const isGlobalScope =
+    chatScope === 'global' || session?.scope === 'global' || repository?.id === GLOBAL_CHAT_REPO_ID;
   const abortControllerRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
   const sendingRef = useRef(false);
@@ -318,13 +343,23 @@ export const useRepositoryChat = ({
 
   const resolvedConfigId = repositoryChatSettings.chatConfigId ?? activeAIConfig;
   const aiConfig = aiConfigs.find((config) => config.id === resolvedConfigId) ?? null;
-  const unavailableReason = !repositoryChatSettings.enabled
-    ? t('useRepositoryChat.repository-chat-is-disabled-in-ai-settings')
-    : !githubToken
-      ? t('useRepositoryChat.configure-a-github-token-first')
+  const activeEmbedding =
+    embeddingConfigs.find((config) => config.id === activeEmbeddingConfig) ?? null;
+  const unavailableKind: RepositoryChatUnavailableKind = !repositoryChatSettings.enabled
+    ? 'disabled'
+    : !isGlobalScope && !githubToken
+      ? 'missing-github-token'
       : !aiConfig
-        ? t('useRepositoryChat.configure-an-active-ai-service-first')
+        ? 'missing-ai-config'
         : null;
+  const unavailableReason =
+    unavailableKind === 'disabled'
+      ? t('useRepositoryChat.repository-chat-is-disabled-in-ai-settings')
+      : unavailableKind === 'missing-github-token'
+        ? t('useRepositoryChat.configure-a-github-token-first')
+        : unavailableKind === 'missing-ai-config'
+          ? t('useRepositoryChat.configure-an-active-ai-service-first')
+          : null;
 
   const persistToolEvent = useCallback(
     async (
@@ -413,7 +448,7 @@ export const useRepositoryChat = ({
       const activeSession = sessionOverride ?? session;
       if (!mountedRef.current) return;
       if (
-        !repository ||
+        (!isGlobalScope && !repository) ||
         !activeSession ||
         !aiConfig ||
         unavailableReason ||
@@ -512,48 +547,87 @@ export const useRepositoryChat = ({
           }, 60);
         };
         try {
-          const result = await runRepositoryChatTurn({
-            repository,
-            session: activeSession,
-            messages: [...baseMessages, userMessage],
-            question: normalizedQuestion,
-            githubToken: githubToken ?? '',
-            aiConfig,
-            language,
-            maxToolsPerTurn: repositoryChatSettings.maxToolsPerTurn,
-            agentBudget: repositoryChatSettings.agentBudget,
-            enableAgentToolLoop: repositoryChatSettings.enableAgentToolLoop,
-            taskDepth: repositoryChatSettings.taskDepth,
-            fastPath: repositoryChatSettings.fastPath,
-            streaming: repositoryChatSettings.streamingMode !== 'off',
-            signal: controller.signal,
-            priorEvidence,
-            onToolEvent: (event) => {
-              void persistToolEvent(event, assistantMessage.id, activeSession);
-            },
-            onEvidence: (evidences) => {
-              const known = new Set(liveEvidence.map((evidence) => evidence.id));
-              const additions = evidences.filter((evidence) => !known.has(evidence.id));
-              if (additions.length === 0) return;
-              liveEvidence = [...liveEvidence, ...additions];
-              if (!mountedRef.current) return;
-              setEvidenceById((previous) => ({
-                ...previous,
-                ...Object.fromEntries(additions.map((evidence) => [evidence.id, evidence])),
-              }));
-              scheduleStreamedFlush();
-            },
-            onAnswerChunk: (fullText) => {
-              streamedContent = fullText;
-              if (!mountedRef.current) return;
-              if (fullText.length === 0) {
-                // 流式降级：立即清空已流出的无效内容。
-                flushStreamedContent('');
-                return;
-              }
-              scheduleStreamedFlush();
-            },
-          });
+          const runAsGlobal = isGlobalScope || activeSession.scope === 'global';
+          const result = runAsGlobal
+            ? await runGlobalChatTurn({
+                repositories,
+                messages: [...baseMessages, userMessage],
+                question: normalizedQuestion,
+                aiConfig,
+                vectorSearchConfig,
+                embeddingConfig: activeEmbedding,
+                language,
+                excludePersonalNotes: getExcludePersonalNotesFromRemoteAI(),
+                streaming: repositoryChatSettings.streamingMode !== 'off',
+                signal: controller.signal,
+                priorEvidence,
+                onToolEvent: (event) => {
+                  void persistToolEvent(event, assistantMessage.id, activeSession);
+                },
+                onEvidence: (evidences) => {
+                  const known = new Set(liveEvidence.map((evidence) => evidence.id));
+                  const additions = evidences.filter((evidence) => !known.has(evidence.id));
+                  if (additions.length === 0) return;
+                  liveEvidence = [...liveEvidence, ...additions];
+                  if (!mountedRef.current) return;
+                  setEvidenceById((previous) => ({
+                    ...previous,
+                    ...Object.fromEntries(additions.map((evidence) => [evidence.id, evidence])),
+                  }));
+                  scheduleStreamedFlush();
+                },
+                onAnswerChunk: (fullText) => {
+                  streamedContent = fullText;
+                  if (!mountedRef.current) return;
+                  if (fullText.length === 0) {
+                    flushStreamedContent('');
+                    return;
+                  }
+                  scheduleStreamedFlush();
+                },
+              })
+            : await runRepositoryChatTurn({
+                repository: repository!,
+                session: activeSession,
+                messages: [...baseMessages, userMessage],
+                question: normalizedQuestion,
+                githubToken: githubToken ?? '',
+                aiConfig,
+                language,
+                maxToolsPerTurn: repositoryChatSettings.maxToolsPerTurn,
+                agentBudget: repositoryChatSettings.agentBudget,
+                enableAgentToolLoop: repositoryChatSettings.enableAgentToolLoop,
+                taskDepth: repositoryChatSettings.taskDepth,
+                fastPath: repositoryChatSettings.fastPath,
+                streaming: repositoryChatSettings.streamingMode !== 'off',
+                signal: controller.signal,
+                priorEvidence,
+                onToolEvent: (event) => {
+                  void persistToolEvent(event, assistantMessage.id, activeSession);
+                },
+                onEvidence: (evidences) => {
+                  const known = new Set(liveEvidence.map((evidence) => evidence.id));
+                  const additions = evidences.filter((evidence) => !known.has(evidence.id));
+                  if (additions.length === 0) return;
+                  liveEvidence = [...liveEvidence, ...additions];
+                  if (!mountedRef.current) return;
+                  setEvidenceById((previous) => ({
+                    ...previous,
+                    ...Object.fromEntries(additions.map((evidence) => [evidence.id, evidence])),
+                  }));
+                  scheduleStreamedFlush();
+                },
+                onAnswerChunk: (fullText) => {
+                  streamedContent = fullText;
+                  if (!mountedRef.current) return;
+                  if (fullText.length === 0) {
+                    // 流式降级：立即清空已流出的无效内容。
+                    flushStreamedContent('');
+                    return;
+                  }
+                  scheduleStreamedFlush();
+                },
+              });
           if (controller.signal.aborted) {
             throw new DOMException('Aborted', 'AbortError');
           }
@@ -708,8 +782,10 @@ export const useRepositoryChat = ({
       }
     },
     [
+      activeEmbedding,
       aiConfig,
       githubToken,
+      isGlobalScope,
       isSending,
       language,
       loadPriorEvidence,
@@ -717,6 +793,7 @@ export const useRepositoryChat = ({
       onMessagesChange,
       onSessionChange,
       persistToolEvent,
+      repositories,
       repository,
       repositoryChatSettings.agentBudget,
       repositoryChatSettings.enableAgentToolLoop,
@@ -727,6 +804,7 @@ export const useRepositoryChat = ({
       retainNewestSession,
       session,
       unavailableReason,
+      vectorSearchConfig,
       t,
     ],
   );
@@ -859,6 +937,7 @@ export const useRepositoryChat = ({
 
   return {
     canChat: !unavailableReason,
+    unavailableKind,
     unavailableReason,
     isSending,
     error,

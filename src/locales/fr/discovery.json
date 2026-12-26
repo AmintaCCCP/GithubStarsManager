@@ -140,6 +140,7 @@
     "channel-load-error-title": "Impossible de charger le canal {{channel}}",
     "local-filter-placeholder": "Filtrer les dépôts chargés…",
     "local-filter-label": "Filtrer les dépôts chargés",
+    "clear-local-filter": "Effacer le filtre local",
     "hide-starred": "Masquer les favoris",
     "no-filtered-repos": "Aucun dépôt chargé ne correspond aux filtres actuels",
     "clear-filters": "Effacer les filtres",

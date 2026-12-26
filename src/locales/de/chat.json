@@ -24,7 +24,8 @@
     "group-yesterday": "Yesterday",
     "group-last-7-days": "Letzte 7 Tage",
     "group-last-30-days": "Letzte 30 Tage",
-    "group-earlier": "Earlier"
+    "group-earlier": "Earlier",
+    "failed-to-load-more-history-please-retry": "Weiterer Verlauf konnte nicht geladen werden. Bitte erneut versuchen."
   },
   "repositoryChatHistoryPanel": {
     "today": "Heute",
@@ -148,11 +149,15 @@
     "stopped": "Gestoppt",
     "activity-stopped": "Gestoppt · {{files}} Dateien · {{thoughts}} Schritte · {{duration}}",
     "stop-generation-first": "Zuerst die Generierung stoppen",
-    "update-token": "Token aktualisieren"
+    "update-token": "Token aktualisieren",
+    "configure-github-token": "GitHub-Token konfigurieren",
+    "cited-repositories": "Zitierte Repositories"
   },
   "citationBadge": {
     "open-source-path-linestart": "Quelle ansehen {{path}}:{{lineStart}}",
-    "click-to-open-the-source-on-github": "Klicken Sie, um den entsprechenden Speicherort von GitHub zu öffnen"
+    "click-to-open-the-source-on-github": "Klicken Sie, um den entsprechenden Speicherort von GitHub zu öffnen",
+    "open-repo-source": "Zitiertes Repository {{repo}} öffnen",
+    "open-repository": "Repository öffnen"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "Der KI-Dienst ist vorübergehend nicht verfügbar. Das Problem und die Read-Warehouse-Beweise wurden beibehalten. Bitte versuchen Sie es später noch einmal.",
@@ -189,5 +194,27 @@
     "answer-complete": "Antwort abgeschlossen.",
     "answer-generation-failed": "Antwort konnte nicht generiert werden.",
     "generation-stopped": "Generierung gestoppt."
+  },
+  "globalChat": {
+    "title": "Globaler Bibliotheks-KI-Chat",
+    "empty-description": "Stelle repositoryübergreifende Fragen über deine gesamte Favoriten-Bibliothek mit Quellenangaben.",
+    "new-global-chat": "Neuer globaler Chat",
+    "scope-switch-label": "Chat-Bereich umschalten",
+    "scope-global": "Gesamte Bibliothek",
+    "scope-repository": "Einzelnes Repo",
+    "privacy-pill-excluded": "Notizen ausgeschlossen",
+    "privacy-pill-included": "Notizen einbezogen",
+    "privacy-pill-tooltip": "Umschalten, ob persönliche Notizen von externen KI-Anfragen ausgeschlossen werden",
+    "ask-library-placeholder": "Frage deine gesamte Favoriten-Bibliothek…",
+    "local-recall-disclaimer": "Sucht Kandidaten in deiner lokalen Bibliothek und im Vektorindex ohne GitHub-API-Kontingent.",
+    "suggest-1": "Welche leichtgewichtigen Self-Hosting-Tools für Monitoring oder Logging habe ich gespeichert?",
+    "suggest-2": "Vergleiche die gespeicherten Frontend-State- oder UI-Komponentenbibliotheken.",
+    "suggest-3": "Fasse die wichtigsten KI-Agenten- oder RAG-Projekte in meiner Sammlung zusammen.",
+    "suggest-4": "Welche kürzlich aktiven CLI-Tools nutzen eine MIT- oder Apache-Lizenz?"
+  },
+  "compareChat": {
+    "regenerate-confirm-message": "Beim erneuten Generieren der Zusammenfassung werden bestehende Rückfragen gelöscht. Fortfahren?",
+    "confirm-regenerate": "Neu generieren",
+    "restore-to-input": "In Eingabefeld übernehmen"
   }
 }

@@ -789,9 +789,10 @@ describe('SettingsPanel desktop composite ARIA & keyboard navigation', () => {
     const combobox = within(sidebar).getByRole('combobox', { name: '搜索设置' });
     expect(combobox).toHaveAttribute('aria-expanded', 'false');
 
-    // Type query matching multiple entries
+    // Type query matching multiple entries: desktop search replaces sidebar tablist exclusively
     await user.type(combobox, 's');
     expect(combobox).toHaveAttribute('aria-expanded', 'true');
+    expect(within(sidebar).queryByRole('tablist', { name: '设置标签页' })).toBeNull();
 
     const listboxId = combobox.getAttribute('aria-controls');
     expect(listboxId).toBeTruthy();
@@ -810,16 +811,30 @@ describe('SettingsPanel desktop composite ARIA & keyboard navigation', () => {
     await user.keyboard('{ArrowUp}');
     expect(combobox).toHaveAttribute('aria-activedescendant', options[0].id);
 
-    // No-match query renders empty messages outside both role="listbox" and role="tablist"
+    // No-match query renders a single empty message outside both role="listbox" and role="tablist"
     await user.clear(combobox);
     await user.type(combobox, 'zzzz-no-match-xyz');
     expect(combobox).toHaveAttribute('aria-expanded', 'false');
     expect(within(sidebar).queryByRole('listbox')).toBeNull();
     expect(within(sidebar).queryByRole('tablist')).toBeNull();
-    expect(within(sidebar).getAllByText('未找到匹配的设置项').length).toBeGreaterThanOrEqual(2);
+    expect(within(sidebar).getAllByText('未找到匹配的设置项')).toHaveLength(1);
 
     await user.keyboard('{Escape}');
     expect(combobox).toHaveValue('');
     expect(within(sidebar).getByRole('tablist', { name: '设置标签页' })).toBeTruthy();
+  });
+
+  it('omits redundant subtitle when a search result title equals its section label', async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel isOpen />);
+
+    const sidebar = getSidebar() as HTMLElement;
+    const combobox = within(sidebar).getByRole('combobox', { name: '搜索设置' });
+    await user.type(combobox, '外观设置');
+
+    const listbox = within(sidebar).getByRole('listbox', { name: '搜索结果' });
+    const appearanceOption = within(listbox).getByRole('option', { name: '外观设置' });
+    // Title appears once (no duplicate subtitle with identical text)
+    expect(within(appearanceOption).getAllByText('外观设置')).toHaveLength(1);
   });
 });

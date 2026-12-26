@@ -54,7 +54,7 @@ flowchart LR
 ## 准备条件
 
 - 已安装 **Docker**
-- 推荐使用 **Docker Compose v2**（`docker compose`）；旧版 `docker-compose` 同样兼容 `docker-compose.yml`
+- 需要 **Docker Compose v2**（`docker compose`）或支持 Compose Spec 的版本（`docker-compose.yml` 已移除过时的顶层 `version` 字段，不再兼容旧版 `docker-compose` v1）
 
 如果 GHCR 镜像被设为私有，拉取前请先登录：
 
@@ -357,6 +357,15 @@ GithubStarsManager 支持在多个 GitHub 账号间切换，并在服务端提�
   - `GET /api/profiles` — 列出服务端已存在的附加账号及其 GitHub 用户元数据
   - `DELETE /api/profiles/:id` — 安全关闭并删除 `profiles/<id>.db`（及 `-wal`/`-shm`）；若有请求正在使用该库，返回 `409 PROFILE_IN_USE`
 - **连接池管理：** 后端通过 LRU 连接池（最多同时保持 16 个附加账号句柄）与引用计数回收空闲连接，确保并发请求安全不被中断。
+
+### 后台 Release 定时监控与本地优先 Webhook 推送
+
+无论使用前后端分离、全栈单容器还是独立后端部署，服务端均内置独立于浏览器的 `releaseMonitorScheduler` 定时轮询调度器，支持基于 `If-None-Match` / `ETag` 的条件轮询、单仓库规则过滤、免打扰时段，以及向本机、局域网或自托管 HTTP/HTTPS Webhook 端点推送告警（支持企业微信、钉钉、Telegram、ntfy、Bark 与通用 JSON 共 6 种模板）：
+
+- `GET /api/release-monitor/config` / `PUT /api/release-monitor/config` — 读取脱敏监控配置，或保存配置并自动重启调度器
+- `GET /api/release-monitor/status` — 查询后台调度器运行状态与最近检查摘要
+- `POST /api/release-monitor/run-now` — 手动立即触发一次 Release 检查
+- `POST /api/release-monitor/test-webhook` — 发送测试通知以验证目标 Webhook 通道连通性
 
 ### MCP 服务（AI Agent 接入）
 

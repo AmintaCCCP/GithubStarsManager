@@ -499,4 +499,41 @@ describe('GlobalChatHistorySheet', () => {
       repositoryChatStorage.getSession('empty', { accountId: '1', accountLogin: 'current-user' }),
     ).resolves.toBeNull();
   });
+
+  it('catches delete errors, preserves session list, and displays an error toast', async () => {
+    await saveSession(createSession('s-err', 1, 'owner/repo-one', '2026-08-26T00:00:00.000Z'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const softDeleteSpy = vi
+      .spyOn(repositoryChatStorage, 'softDeleteSession')
+      .mockRejectedValueOnce(new Error('IndexedDB write failed'));
+
+    try {
+      renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
+      await screen.findByTitle('进入 owner/repo-one 的会话');
+
+      fireEvent.click(screen.getByRole('button', { name: /删除.*title-s-err/ }));
+
+      await waitFor(() => expect(softDeleteSpy).toHaveBeenCalledTimes(1));
+      expect(await screen.findByText('无法删除该对话会话，请重试。')).toBeInTheDocument();
+      expect(screen.getByTitle('进入 owner/repo-one 的会话')).toBeInTheDocument();
+    } finally {
+      softDeleteSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('launches a new Global RAG Chat session when clicking New Global Chat', async () => {
+    const onSelectSession = vi.fn();
+    renderSheet(
+      <GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={onSelectSession} />,
+    );
+
+    const newGlobalButton = await screen.findByRole('button', { name: '新建全库问答' });
+    fireEvent.click(newGlobalButton);
+
+    expect(onSelectSession).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 0 }),
+      '__new_global_chat__',
+    );
+  });
 });

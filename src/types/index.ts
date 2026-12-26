@@ -97,6 +97,12 @@ export interface Repository {
   has_fetched_releases?: boolean; // whether this repo has been synced for releases
   /** SPDX id（如 'MIT'、'Apache-2.0'）；无许可证/未识别为 null。AI/搜索/过滤均以此为准。 */
   license?: string | null;
+  /** 本地星标状态：active=正常星标（默认），missing_remote=远端失联墓碑，local_archived_unstarred=取消星标后保留的本地归档 */
+  star_status?: 'active' | 'missing_remote' | 'local_archived_unstarred';
+  /** 转为墓碑或本地归档的时间（ISO 字符串） */
+  tombstoned_at?: string;
+  /** 墓碑化原因：remote_missing=远端消失/404/转私，manual_unstar=手动批量清理取消星标 */
+  tombstone_reason?: 'remote_missing' | 'manual_unstar';
 }
 
 export interface ReleaseAsset {
@@ -816,8 +822,8 @@ export interface AiBatchDraftItem {
   suggestedTags: string[];
   suggestedPlatforms: string[];
   suggestedCategory?: string;
-  /** 用户在审核抽屉中手动微调后的目标分类（未修改时等于 suggestedCategory） */
-  selectedCategory?: string;
+  /** 用户在审核抽屉中手动微调后的目标分类（null 显式表示「未分类」，未修改时等于 suggestedCategory ?? null） */
+  selectedCategory?: string | null;
   categoryChanged: boolean;
   confidence: AiBatchConfidenceLevel;
   confidenceReasonKey?: string;

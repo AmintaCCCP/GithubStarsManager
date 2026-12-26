@@ -279,4 +279,52 @@ describe('useModalOpenerFocus', () => {
 
     opener.remove();
   });
+
+  it('selects item when clicking anywhere on row content via label htmlFor, without right-side buttons triggering selection', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    const items: TestConfig[] = [
+      { id: 'cfg-1', name: 'Primary NAS' },
+      { id: 'cfg-2', name: 'Secondary NAS' },
+    ];
+
+    render(
+      <SettingsConfigList<TestConfig>
+        title="Active Configuration"
+        items={items}
+        activeId="cfg-1"
+        onSelect={onSelect}
+        radioIdPrefix="active-webdav"
+        getItemAriaLabel={(item) => item.name}
+        renderItemContent={(item) => <span>{item.name}</span>}
+        testingId={null}
+        showCancel={false}
+        labels={defaultLabels}
+        emptyState={defaultEmptyState}
+        onAdd={vi.fn()}
+        onCancel={vi.fn()}
+        onTest={vi.fn()}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />,
+    );
+
+    // Clicking item text inside the <label> selects cfg-2
+    await user.click(screen.getByText('Secondary NAS'));
+    expect(onSelect).toHaveBeenCalledWith('cfg-2');
+
+    // Clicking Edit or Delete buttons does not trigger onSelect
+    onSelect.mockClear();
+    const editButtons = screen.getAllByRole('button', { name: 'Edit' });
+    await user.click(editButtons[1]);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' });
+    await user.click(deleteButtons[1]);
+    expect(onDelete).toHaveBeenCalledWith(items[1]);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
 });

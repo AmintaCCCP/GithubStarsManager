@@ -35,5 +35,10 @@
     "apply-success_one": "Brouillon de classification IA appliqué à {{count}} dépôt.",
     "apply-success_other": "Brouillons de classification IA appliqués à {{count}} dépôts.",
     "undo-action": "Annuler"
+  },
+  "privacy": {
+    "exclude-personal-notes-title": "Exclure les notes personnelles des requêtes IA distantes",
+    "exclude-personal-notes-desc": "Une fois activé, les notes personnelles ne sont envoyées ni dans le chat global, ni dans la comparaison, ni lors de l’indexation vectorielle ou du reclassement sémantique.",
+    "exclude-personal-notes-rebuild-hint": "Des vecteurs existants ont été détectés : reconstruisez l’index dans Gestion de l’index ci-dessus pour retirer les notes déjà indexées."
   }
 }

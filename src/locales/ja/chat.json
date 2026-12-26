@@ -24,7 +24,8 @@
     "group-yesterday": "Yesterday",
     "group-last-7-days": "過去7日間",
     "group-last-30-days": "過去30日間",
-    "group-earlier": "Earlier"
+    "group-earlier": "Earlier",
+    "failed-to-load-more-history-please-retry": "履歴の追加読み込みに失敗しました。再試行してください。"
   },
   "repositoryChatHistoryPanel": {
     "today": "今日",
@@ -148,11 +149,15 @@
     "stopped": "停止済み",
     "activity-stopped": "停止済み · {{files}} ファイル · 思考 {{thoughts}} 回 · {{duration}}",
     "stop-generation-first": "先に生成を停止してください",
-    "update-token": "トークンを更新"
+    "update-token": "トークンを更新",
+    "configure-github-token": "GitHub トークンを設定",
+    "cited-repositories": "参照リポジトリ"
   },
   "citationBadge": {
     "open-source-path-linestart": "ソースを表示 {{path}}:{{lineStart}}",
-    "click-to-open-the-source-on-github": "クリックして GitHub の対応する場所を開きます"
+    "click-to-open-the-source-on-github": "クリックして GitHub の対応する場所を開きます",
+    "open-repo-source": "参照リポジトリ {{repo}} を開く",
+    "open-repository": "リポジトリを開く"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "AIサービスが一時的に利用できなくなりました。問題と読み取り倉庫の証拠は保持されています。後でもう一度試してください。",
@@ -189,5 +194,27 @@
     "answer-complete": "回答が完了しました。",
     "answer-generation-failed": "回答の生成に失敗しました。",
     "generation-stopped": "生成を停止しました。"
+  },
+  "globalChat": {
+    "title": "ライブラリ全体 AI チャット",
+    "empty-description": "スター済みリポジトリ全体を横断して検索・比較し、出典リンク付きで回答します。",
+    "new-global-chat": "新規全体チャット",
+    "scope-switch-label": "チャット範囲の切り替え",
+    "scope-global": "全体チャット",
+    "scope-repository": "単一リポジトリ",
+    "privacy-pill-excluded": "個人メモを送信しない",
+    "privacy-pill-included": "個人メモを含める",
+    "privacy-pill-tooltip": "リモート AI リクエストから個人メモを除外するかどうかを切り替えます",
+    "ask-library-placeholder": "スター済みライブラリ全体に質問（追加質問にも対応）…",
+    "local-recall-disclaimer": "ローカルのスター情報とベクトル検索から候補を取得するため、GitHub API クォータを消費しません。",
+    "suggest-1": "スター済みの軽量なセルフホスト監視・ログツールには何がありますか？",
+    "suggest-2": "保存済みのフロントエンド状態管理や UI ライブラリを比較してください。",
+    "suggest-3": "スター済みの AI エージェントや RAG 関連の注目プロジェクトをまとめてください。",
+    "suggest-4": "最近活発で MIT または Apache ライセンスの CLI ツールはどれですか？"
+  },
+  "compareChat": {
+    "regenerate-confirm-message": "比較サマリーを再生成すると、現在の追加質問履歴が消去されます。続行しますか？",
+    "confirm-regenerate": "再生成する",
+    "restore-to-input": "入力欄に戻す"
   }
 }

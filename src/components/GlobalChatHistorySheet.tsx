@@ -1,9 +1,14 @@
 import { getIntlLocale } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { History, Search, Trash2, X } from 'lucide-react';
+import { History, Search, Sparkles, Trash2, X } from 'lucide-react';
 import type { Repository } from '../types';
-import type { RepositoryChatSession } from '../types/repositoryChat';
+import {
+  GLOBAL_CHAT_NEW_SESSION_SENTINEL,
+  GLOBAL_CHAT_REPO_FULL_NAME,
+  GLOBAL_CHAT_REPO_ID,
+  type RepositoryChatSession,
+} from '../types/repositoryChat';
 import { useAppStore } from '../store/useAppStore';
 import { repositoryChatStorage } from '../services/repositoryChatStorage';
 import {
@@ -15,6 +20,7 @@ import { useDialog } from '../hooks/useDialog';
 import { accountIdKey } from '../store/helpers/accountWorkspace';
 import { Button } from './ui/button';
 import { Avatar } from './ui/avatar';
+import { InlineErrorState } from './ui/inline-error-state';
 import { Input } from './ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 
@@ -78,13 +84,14 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     [accountId, accountLogin],
   );
   const t = useT('chat');
-  const { toastUndo } = useDialog();
+  const { toast, toastUndo } = useDialog();
   const [sessions, setSessions] = useState<RepositoryChatSession[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [dateNow, setDateNow] = useState(() => Date.now());
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   // 重叠刷新只允许最新请求提交，避免旧结果覆盖新状态。
   const requestIdRef = useRef(0);
@@ -106,6 +113,29 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     allRepositories.forEach((repository) => map.set(repository.id, repository));
     return map;
   }, [allRepositories]);
+
+  const buildGlobalSentinelRepository = useCallback((): Repository => {
+    const nowIso = new Date().toISOString();
+    return {
+      id: GLOBAL_CHAT_REPO_ID,
+      name: 'global-starred-library',
+      full_name: GLOBAL_CHAT_REPO_FULL_NAME,
+      description: t('globalChat.empty-description'),
+      html_url: 'https://github.com',
+      stargazers_count: 0,
+      forks_count: 0,
+      forks: 0,
+      language: null,
+      topics: [],
+      created_at: nowIso,
+      updated_at: nowIso,
+      pushed_at: nowIso,
+      owner: {
+        login: 'global',
+        avatar_url: '',
+      },
+    };
+  }, [t]);
 
   const buildFallbackRepository = useCallback((session: RepositoryChatSession): Repository => {
     const [ownerLogin = 'github', repoName = session.repoFullName] =
@@ -136,6 +166,7 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     const requestId = ++requestIdRef.current;
     setIsLoading(true);
     setLoadError(null);
+    setLoadMoreError(null);
     setIsLoadingMore(false);
     setSessions([]);
     setHasMore(false);
@@ -162,6 +193,7 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     if (isLoadingMore || !hasMore) return;
     const generation = requestIdRef.current;
     setIsLoadingMore(true);
+    setLoadMoreError(null);
     try {
       const nextSessions = await repositoryChatStorage.listRecentSessions(
         scope,
@@ -173,7 +205,7 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
       setSessions((previous) => [...previous, ...nextSessions.slice(0, PAGE_SIZE)]);
     } catch {
       if (generation !== requestIdRef.current) return;
-      setLoadError(t('globalChatHistorySheet.failed-to-load-history-please-retry'));
+      setLoadMoreError(t('globalChatHistorySheet.failed-to-load-more-history-please-retry'));
     } finally {
       if (generation === requestIdRef.current) setIsLoadingMore(false);
     }
@@ -211,7 +243,7 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
 
   useEffect(() => {
     const node = sentinelRef.current;
-    if (!node || !hasMore) return;
+    if (!node || !hasMore || loadMoreError) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void loadMore();
@@ -220,11 +252,17 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, loadMore]);
+  }, [hasMore, loadMore, loadMoreError]);
 
   const handleDelete = useCallback(
     async (session: RepositoryChatSession) => {
-      await softDeleteChatSessionWithGrace(session.id, scope);
+      try {
+        await softDeleteChatSessionWithGrace(session.id, scope);
+      } catch (deleteError) {
+        console.warn('[repository-chat] failed to delete session', deleteError);
+        toast(t('useRepositoryChatSessions.delete-session-failed'), 'error');
+        return;
+      }
       if (mountedRef.current) {
         setSessions((previous) => previous.filter((item) => item.id !== session.id));
       }
@@ -252,18 +290,22 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
         },
       );
     },
-    [scope, t, toastUndo],
+    [scope, t, toast, toastUndo],
   );
 
   const visibleSessions = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     if (!normalizedQuery) return sessions;
-    return sessions.filter(
-      (session) =>
+    const globalTitle = t('globalChat.title').toLocaleLowerCase();
+    return sessions.filter((session) => {
+      const isGlobal = session.scope === 'global' || session.repoId === GLOBAL_CHAT_REPO_ID;
+      return (
         session.title.toLocaleLowerCase().includes(normalizedQuery) ||
-        session.repoFullName.toLocaleLowerCase().includes(normalizedQuery),
-    );
-  }, [query, sessions]);
+        session.repoFullName.toLocaleLowerCase().includes(normalizedQuery) ||
+        (isGlobal && globalTitle.includes(normalizedQuery))
+      );
+    });
+  }, [query, sessions, t]);
 
   const formatTime = useCallback(
     (value: string) => {
@@ -316,15 +358,29 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
         }}
       >
         <SheetHeader>
-          <SheetTitle className="flex items-center gap-2 text-label-lg font-semibold">
-            <History className="size-4 shrink-0 text-tertiary" aria-hidden="true" />
-            {t('globalChatHistorySheet.chat-history')}
-            {!isLoading && !loadError && (
-              <span className="text-label font-normal text-tertiary tabular-nums">
-                ({headerCountLabel})
-              </span>
-            )}
-          </SheetTitle>
+          <div className="flex items-center justify-between gap-2 pr-8">
+            <SheetTitle className="flex items-center gap-2 text-label-lg font-semibold">
+              <History className="size-4 shrink-0 text-tertiary" aria-hidden="true" />
+              {t('globalChatHistorySheet.chat-history')}
+              {!isLoading && !loadError && (
+                <span className="text-label font-normal text-tertiary tabular-nums">
+                  ({headerCountLabel})
+                </span>
+              )}
+            </SheetTitle>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="h-7 shrink-0 gap-1.5 px-2.5 text-label-sm"
+              onClick={() =>
+                onSelectSession(buildGlobalSentinelRepository(), GLOBAL_CHAT_NEW_SESSION_SENTINEL)
+              }
+            >
+              <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+              {t('globalChat.new-global-chat')}
+            </Button>
+          </div>
           <SheetDescription>
             {t('globalChatHistorySheet.conversations-across-repositories-select-one-to')}
           </SheetDescription>
@@ -391,13 +447,24 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
               </Button>
             </div>
           ) : visibleSessions.length === 0 && sessions.length > 0 && hasMore ? (
-            <div
-              ref={sentinelRef}
-              className="py-3 text-center text-label-sm text-tertiary"
-              role="status"
-            >
-              {isLoadingMore ? t('globalChatHistorySheet.loading-history') : ''}
-            </div>
+            loadMoreError ? (
+              <div className="py-3">
+                <InlineErrorState
+                  variant="compact"
+                  message={loadMoreError}
+                  retryLabel={t('globalChatHistorySheet.retry')}
+                  onRetry={() => void loadMore()}
+                />
+              </div>
+            ) : (
+              <div
+                ref={sentinelRef}
+                className="py-3 text-center text-label-sm text-tertiary"
+                role="status"
+              >
+                {isLoadingMore ? t('globalChatHistorySheet.loading-history') : ''}
+              </div>
+            )
           ) : visibleSessions.length === 0 ? (
             <div className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-lg bg-sunken px-4 text-center text-label-sm text-tertiary">
               <History className="size-6 stroke-[1.5]" aria-hidden="true" />
@@ -409,23 +476,6 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
             </div>
           ) : (
             <>
-              {loadError && (
-                <div
-                  className="mb-2 flex items-center justify-between gap-2 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive"
-                  role="alert"
-                >
-                  <span>{loadError}</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-control-sm"
-                    onClick={() => void refresh()}
-                  >
-                    {t('globalChatHistorySheet.retry')}
-                  </Button>
-                </div>
-              )}
               <ul className="space-y-4">
                 {groupedSessions.map((group) => (
                   <li key={group.key} className="list-none">
@@ -434,9 +484,18 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
                     </p>
                     <ul className="space-y-1.5">
                       {group.sessions.map((session) => {
-                        const repository = repositoryById.get(session.repoId);
-                        const isUnstarred = !repository;
-                        const targetRepository = repository ?? buildFallbackRepository(session);
+                        const isGlobalSession =
+                          session.scope === 'global' || session.repoId === GLOBAL_CHAT_REPO_ID;
+                        const repository = isGlobalSession
+                          ? undefined
+                          : repositoryById.get(session.repoId);
+                        const isUnstarred = !isGlobalSession && !repository;
+                        const targetRepository = isGlobalSession
+                          ? buildGlobalSentinelRepository()
+                          : (repository ?? buildFallbackRepository(session));
+                        const displayRepoName = isGlobalSession
+                          ? t('globalChat.title')
+                          : session.repoFullName;
                         const avatarUrl =
                           session.repoSnapshot?.ownerAvatarUrl ??
                           repository?.owner.avatar_url ??
@@ -451,26 +510,37 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
                               className="motion-press flex h-auto min-h-[56px] min-w-0 flex-1 items-center justify-start gap-2.5 rounded-md px-2.5 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               onClick={() => onSelectSession(targetRepository, session.id)}
                               title={t('globalChatHistorySheet.open-conversation-in-v1', {
-                                v1: session.repoFullName,
+                                v1: displayRepoName,
                               })}
                             >
-                              <Avatar
-                                src={avatarUrl}
-                                alt=""
-                                fallbackName={
-                                  session.repoFullName.split('/')[0] || session.repoFullName
-                                }
-                                className="size-7 rounded-sm shadow-elev-0"
-                              />
+                              {isGlobalSession ? (
+                                <span className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-primary/25 bg-primary/10 text-primary">
+                                  <Sparkles className="size-3.5" aria-hidden="true" />
+                                </span>
+                              ) : (
+                                <Avatar
+                                  src={avatarUrl}
+                                  alt=""
+                                  fallbackName={
+                                    session.repoFullName.split('/')[0] || session.repoFullName
+                                  }
+                                  className="size-7 rounded-sm shadow-elev-0"
+                                />
+                              )}
                               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                 <span className="block truncate text-label font-medium text-foreground">
                                   {session.title}
                                 </span>
                                 <span className="block truncate text-label-sm text-tertiary tabular-nums">
-                                  {session.repoFullName} · {formatTime(session.updatedAt)}
+                                  {displayRepoName} · {formatTime(session.updatedAt)}
                                 </span>
                               </span>
                             </button>
+                            {isGlobalSession && (
+                              <span className="inline-flex h-5 shrink-0 items-center rounded-xs bg-primary/10 px-1.5 text-caption font-medium text-primary">
+                                {t('globalChat.scope-global')}
+                              </span>
+                            )}
                             {isUnstarred && (
                               <span className="inline-flex h-5 shrink-0 items-center rounded-xs bg-fill-hover px-1.5 text-caption text-tertiary">
                                 {t('globalChatHistorySheet.unstarred-repository')}
@@ -495,15 +565,25 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
                   </li>
                 ))}
               </ul>
-              {hasMore && (
-                <div
-                  ref={sentinelRef}
-                  className="py-3 text-center text-label-sm text-tertiary"
-                  role="status"
-                >
-                  {isLoadingMore ? t('globalChatHistorySheet.loading-history') : ''}
-                </div>
-              )}
+              {hasMore &&
+                (loadMoreError ? (
+                  <div className="py-3">
+                    <InlineErrorState
+                      variant="compact"
+                      message={loadMoreError}
+                      retryLabel={t('globalChatHistorySheet.retry')}
+                      onRetry={() => void loadMore()}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    ref={sentinelRef}
+                    className="py-3 text-center text-label-sm text-tertiary"
+                    role="status"
+                  >
+                    {isLoadingMore ? t('globalChatHistorySheet.loading-history') : ''}
+                  </div>
+                ))}
             </>
           )}
         </section>

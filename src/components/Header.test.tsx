@@ -295,7 +295,7 @@ describe('Header', () => {
     });
     expect(mocks.accountProfiles.switchAccount).not.toHaveBeenCalled();
 
-    // 3. Logout while dirty -> cancel logout confirmation -> does not prompt settings guard, discard, or logout
+    // 3. Logout while dirty -> single combined confirmation -> cancel -> does not discard or logout
     mocks.dialog.confirm.mockResolvedValueOnce(false);
     await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
@@ -304,9 +304,9 @@ describe('Header', () => {
     });
     expect(mocks.dialog.confirm).toHaveBeenNthCalledWith(
       3,
-      'Logout Confirmation',
-      expect.any(String),
-      expect.objectContaining({ type: 'warning' }),
+      'Unsaved changes in Vector Search',
+      expect.stringContaining('Logout'),
+      expect.objectContaining({ type: 'danger', confirmText: 'Discard & log out' }),
     );
     expect(onDiscard).not.toHaveBeenCalled();
     expect(mocks.state.logout).not.toHaveBeenCalled();
@@ -320,7 +320,7 @@ describe('Header', () => {
     });
   });
 
-  it('asks for logout confirmation before settings leave guard so cancelling logout never saves or discards drafts', async () => {
+  it('merges unsaved settings warning and logout confirmation into a single dialog with save/discard/cancel paths', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(true);
     const onDiscard = vi.fn();
@@ -330,7 +330,7 @@ describe('Header', () => {
 
     renderHeader();
 
-    // 1. Cancel logout confirmation -> never invokes settings leave guard, onSave, onDiscard, or logout
+    // 1. Cancel combined dialog -> never invokes onSave, onDiscard, or logout
     mocks.dialog.confirm.mockResolvedValueOnce(false);
     await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
@@ -340,47 +340,81 @@ describe('Header', () => {
     });
     expect(mocks.dialog.confirm).toHaveBeenNthCalledWith(
       1,
-      'Logout Confirmation',
+      'Unsaved changes in Vector Search',
       expect.any(String),
-      expect.objectContaining({ type: 'warning' }),
+      expect.objectContaining({
+        type: 'danger',
+        confirmText: 'Discard & log out',
+        extraActionText: 'Save & log out',
+      }),
     );
     expect(onSave).not.toHaveBeenCalled();
     expect(onDiscard).not.toHaveBeenCalled();
     expect(mocks.state.logout).not.toHaveBeenCalled();
 
-    // 2. Confirm logout -> cancel settings leave guard -> still does not save, discard, or logout
-    mocks.dialog.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    // 2. Choose "Save & log out" when validation fails -> aborts logout
+    onSave.mockResolvedValueOnce(false);
+    mocks.dialog.confirm.mockImplementationOnce(
+      async (_title, _msg, options?: { onExtraAction?: () => Promise<boolean> }) => {
+        await options?.onExtraAction?.();
+        return false;
+      },
+    );
     await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
 
     await waitFor(() => {
-      expect(mocks.dialog.confirm).toHaveBeenCalledTimes(3);
+      expect(onSave).toHaveBeenCalledTimes(1);
     });
-    expect(mocks.dialog.confirm).toHaveBeenNthCalledWith(
-      2,
-      'Logout Confirmation',
-      expect.any(String),
-      expect.objectContaining({ type: 'warning' }),
-    );
-    expect(mocks.dialog.confirm).toHaveBeenNthCalledWith(
-      3,
-      expect.stringContaining('Vector Search'),
-      expect.any(String),
-      expect.objectContaining({ type: 'danger' }),
-    );
-    expect(onSave).not.toHaveBeenCalled();
-    expect(onDiscard).not.toHaveBeenCalled();
     expect(mocks.state.logout).not.toHaveBeenCalled();
 
-    // 3. Confirm logout -> discard settings draft -> discards and completes logout
-    mocks.dialog.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+    // 3. Choose "Save & log out" when save succeeds -> logs out in one dialog
+    onSave.mockResolvedValueOnce(true);
+    mocks.dialog.confirm.mockImplementationOnce(
+      async (_title, _msg, options?: { onExtraAction?: () => Promise<boolean> }) => {
+        await options?.onExtraAction?.();
+        return false;
+      },
+    );
+    await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(2);
+      expect(mocks.state.logout).toHaveBeenCalledTimes(1);
+    });
+    expect(onDiscard).not.toHaveBeenCalled();
+
+    // 4. Choose "Discard & log out" -> discards and completes logout in one dialog
+    setGlobalSettingsDirtyEntry({ isDirty: true, onSave, onDiscard });
+    mocks.dialog.confirm.mockResolvedValueOnce(true);
     await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
 
     await waitFor(() => {
       expect(onDiscard).toHaveBeenCalledTimes(1);
+      expect(mocks.state.logout).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('uses the standard single logout confirmation when settings are not dirty', async () => {
+    const user = userEvent.setup();
+    mocks.state.currentView = 'repositories';
+    mocks.dialog.confirm.mockResolvedValueOnce(true);
+
+    renderHeader();
+
+    await user.click(screen.getByRole('button', { name: 'Octocat, Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
+
+    await waitFor(() => {
+      expect(mocks.dialog.confirm).toHaveBeenCalledTimes(1);
       expect(mocks.state.logout).toHaveBeenCalledTimes(1);
     });
-    expect(onSave).not.toHaveBeenCalled();
+    expect(mocks.dialog.confirm).toHaveBeenCalledWith(
+      'Logout Confirmation',
+      expect.any(String),
+      expect.objectContaining({ type: 'warning' }),
+    );
   });
 });

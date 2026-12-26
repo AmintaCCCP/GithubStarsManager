@@ -41,6 +41,12 @@ export interface RequestLeaveSettingsOptions {
   signal?: AbortSignal;
   entryOverride?: SettingsDirtyRegistration | null;
   isStillValid?: () => boolean;
+  titleOverride?: string;
+  messageOverride?: string;
+  confirmTextOverride?: string;
+  cancelTextOverride?: string;
+  extraActionTextOverride?: string;
+  dialogType?: 'danger' | 'warning' | 'info';
 }
 
 export const SettingsDirtyContext = createContext<SettingsDirtyContextValue | null>(null);
@@ -155,20 +161,25 @@ export async function requestLeaveSettingsIfDirty(
 
   const resolvedTabLabel =
     options.tabLabel || activeMeta.tabLabel || options.t('settingsPanel.settings');
-  const title = options.t('settingsPanel.unsaved-changes-in', { tab: resolvedTabLabel });
-  const message = options.targetLabel
-    ? options.t('settingsPanel.unsaved-changes-switch-message', { target: options.targetLabel })
-    : options.t('modal.unsaved-changes-message');
+  const title =
+    options.titleOverride ??
+    options.t('settingsPanel.unsaved-changes-in', { tab: resolvedTabLabel });
+  const message =
+    options.messageOverride ??
+    (options.targetLabel
+      ? options.t('settingsPanel.unsaved-changes-switch-message', { target: options.targetLabel })
+      : options.t('modal.unsaved-changes-message'));
 
   try {
     const confirmed = await options.dialog.confirm(title, message, {
-      confirmText: options.t('modal.discard-changes'),
-      cancelText: options.t('modal.keep-editing'),
-      type: 'danger',
+      confirmText: options.confirmTextOverride ?? options.t('modal.discard-changes'),
+      cancelText: options.cancelTextOverride ?? options.t('modal.keep-editing'),
+      type: options.dialogType ?? 'danger',
       signal: options.signal,
       ...(entry.onSave
         ? {
-            extraActionText: options.t('settingsPanel.save-and-leave'),
+            extraActionText:
+              options.extraActionTextOverride ?? options.t('settingsPanel.save-and-leave'),
             onExtraAction: () => {
               chosen.action = 'save';
             },

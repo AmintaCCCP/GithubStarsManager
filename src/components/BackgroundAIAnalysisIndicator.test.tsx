@@ -41,6 +41,7 @@ vi.mock('../store/useAppStore', () => ({
     },
   ),
   getAllCategories: () => [],
+  getOrderedCategories: () => [],
 }));
 
 vi.mock('../hooks/useDialog', () => ({

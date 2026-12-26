@@ -115,7 +115,7 @@ export function buildAiBatchDraftItem(
     suggestedTags,
     suggestedPlatforms,
     suggestedCategory,
-    selectedCategory: suggestedCategory,
+    selectedCategory: suggestedCategory ?? null,
     categoryChanged,
     confidence: confidence.level,
     confidenceReasonKey: confidence.reasonKey,
@@ -213,7 +213,7 @@ export function buildAiBatchCommitPlan(
       summary: draft.suggestedSummary,
       tags: draft.suggestedTags,
       platforms: draft.suggestedPlatforms,
-      category: isLocked ? undefined : draft.selectedCategory,
+      category: isLocked ? undefined : (draft.selectedCategory ?? undefined),
       categoryLocked: isLocked,
       analyzedAt: draft.analyzedAt,
     });

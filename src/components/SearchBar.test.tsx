@@ -70,6 +70,7 @@ vi.mock('../utils/repoSearch', async (importOriginal) => {
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
   getAllCategories: vi.fn(() => []),
+  getOrderedCategories: vi.fn(() => []),
 }));
 
 vi.mock('../hooks/useDialog', () => ({

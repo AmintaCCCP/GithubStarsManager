@@ -24,7 +24,8 @@
     "group-yesterday": "Yesterday",
     "group-last-7-days": "Last 7 days",
     "group-last-30-days": "Last 30 days",
-    "group-earlier": "Earlier"
+    "group-earlier": "Earlier",
+    "failed-to-load-more-history-please-retry": "Failed to load more history. Please retry."
   },
   "repositoryChatHistoryPanel": {
     "today": "Today",
@@ -148,11 +149,15 @@
     "stopped": "Stopped",
     "activity-stopped": "Stopped · {{files}} files · {{thoughts}} thoughts · {{duration}}",
     "stop-generation-first": "Stop generation first",
-    "update-token": "Update token"
+    "update-token": "Update token",
+    "configure-github-token": "Configure GitHub Token",
+    "cited-repositories": "Cited repositories"
   },
   "citationBadge": {
     "open-source-path-linestart": "Open source {{path}}:{{lineStart}}",
-    "click-to-open-the-source-on-github": "Click to open the source on GitHub"
+    "click-to-open-the-source-on-github": "Click to open the source on GitHub",
+    "open-repo-source": "Open cited repository {{repo}}",
+    "open-repository": "Open repository"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "The AI service is temporarily unavailable. Your question and retrieved repository evidence have been preserved; please retry shortly.",
@@ -189,5 +194,27 @@
     "answer-complete": "Answer complete.",
     "answer-generation-failed": "Answer generation failed.",
     "generation-stopped": "Generation stopped."
+  },
+  "globalChat": {
+    "title": "Global Library AI Chat",
+    "empty-description": "Ask cross-repository questions across your entire starred library with grounded repository citations.",
+    "new-global-chat": "New Global Chat",
+    "scope-switch-label": "Chat scope switch",
+    "scope-global": "All Stars",
+    "scope-repository": "Single Repo",
+    "privacy-pill-excluded": "Notes excluded",
+    "privacy-pill-included": "Notes included",
+    "privacy-pill-tooltip": "Toggle whether personal notes are excluded from remote AI requests",
+    "ask-library-placeholder": "Ask your entire starred library, follow-ups supported…",
+    "local-recall-disclaimer": "Recalls candidate repositories from your local library and vector index without using GitHub API quota.",
+    "suggest-1": "Which lightweight self-hosted monitoring or logging tools are in my stars?",
+    "suggest-2": "Compare the frontend state management or UI component libraries I have starred.",
+    "suggest-3": "Summarize the top AI Agent or RAG repositories in my starred collection.",
+    "suggest-4": "Which recently active CLI productivity tools use MIT or Apache licenses?"
+  },
+  "compareChat": {
+    "regenerate-confirm-message": "Regenerating the summary will clear existing follow-up turns. Continue?",
+    "confirm-regenerate": "Regenerate",
+    "restore-to-input": "Restore to input"
   }
 }

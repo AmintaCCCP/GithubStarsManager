@@ -15,6 +15,7 @@ import {
   AlertCircle,
   Archive,
   Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import type { Repository } from '../types';
 import { useT } from '../i18n/useT';
@@ -63,14 +64,24 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
     generateSummary,
     askFollowUp,
     stopGeneration,
+    retryTurn,
+    restoreFailedTurn,
     resetConversation,
     copyMarkdownReport,
   } = useRepositoryCompare(liveRepositories, isOpen);
 
   const [question, setQuestion] = useState('');
   const [copied, setCopied] = useState(false);
+  const [confirmingRegenerate, setConfirmingRegenerate] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [editingNotesRepo, setEditingNotesRepo] = useState<Repository | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || isGenerating || turns.length === 0) {
+      setConfirmingRegenerate(false);
+    }
+  }, [isGenerating, isOpen, turns.length]);
 
   useEffect(() => {
     return () => {
@@ -168,6 +179,15 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
   };
 
   const hasConversation = turns.length > 0 || Boolean(streamingText);
+  const hasFollowUps = turns.some((turn) => turn.role === 'user' || turn.kind === 'followup');
+
+  const handleRequestRegenerate = () => {
+    if (hasFollowUps) {
+      setConfirmingRegenerate(true);
+      return;
+    }
+    void generateSummary();
+  };
 
   return (
     <>
@@ -460,7 +480,7 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
                       variant="primary"
                       size="sm"
                       disabled={columns.length < 2}
-                      onClick={() => void generateSummary()}
+                      onClick={handleRequestRegenerate}
                       className="h-control-sm gap-1.5 rounded-md px-3 text-label-sm"
                     >
                       <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -486,6 +506,38 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
                 </div>
               </div>
 
+              {confirmingRegenerate && !isGenerating && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning-tint px-3.5 py-2 text-label-sm text-foreground"
+                >
+                  <span>{t('chat:compareChat.regenerate-confirm-message')}</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setConfirmingRegenerate(false)}
+                      className="h-7 px-2.5 text-label-sm"
+                    >
+                      {t('chat:globalChatHistorySheet.cancel')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setConfirmingRegenerate(false);
+                        void generateSummary();
+                      }}
+                      className="h-7 px-2.5 text-label-sm"
+                    >
+                      {t('chat:compareChat.confirm-regenerate')}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               {error && (
                 <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive-tint px-3.5 py-2.5 text-label-sm text-destructive">
                   <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
@@ -501,22 +553,111 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
                   </p>
                 ) : (
                   <>
-                    {turns.map((turn) => (
-                      <div
-                        key={turn.id}
-                        className={
-                          turn.role === 'user'
-                            ? 'ml-auto max-w-[85%] rounded-lg bg-accent-tint px-3.5 py-2.5 text-label-sm text-foreground'
-                            : 'rounded-md border border-subtle bg-paper p-3.5'
-                        }
-                      >
-                        {turn.role === 'user' ? (
-                          <p className="whitespace-pre-wrap">{turn.content}</p>
-                        ) : (
+                    {turns.map((turn, index) => {
+                      if (turn.role === 'user') {
+                        return (
+                          <div
+                            key={turn.id}
+                            className="ml-auto max-w-[85%] rounded-lg bg-accent-tint px-3.5 py-2.5 text-label-sm text-foreground"
+                          >
+                            <p className="whitespace-pre-wrap">{turn.content}</p>
+                          </div>
+                        );
+                      }
+
+                      const hasPrecedingUser = index > 0 && turns[index - 1]?.role === 'user';
+
+                      if (turn.status === 'error') {
+                        return (
+                          <div
+                            key={turn.id}
+                            role="alert"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive-tint px-3.5 py-2.5 text-label-sm text-destructive"
+                          >
+                            <div className="flex min-w-0 flex-1 items-start gap-2">
+                              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                              <span className="min-w-0 flex-1 wrap-break-word">
+                                {turn.errorMessage || t('compareSheet.ai-failed')}
+                              </span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {hasPrecedingUser && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={isGenerating}
+                                  onClick={() => {
+                                    const restored = restoreFailedTurn(turn.id);
+                                    if (restored !== null) {
+                                      setQuestion(restored);
+                                      requestAnimationFrame(() => inputRef.current?.focus());
+                                    }
+                                  }}
+                                  className="h-7 gap-1 px-2 text-label-sm text-foreground"
+                                >
+                                  <RotateCcw className="size-3" aria-hidden="true" />
+                                  <span>{t('chat:compareChat.restore-to-input')}</span>
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isGenerating}
+                                onClick={() => void retryTurn(turn.id)}
+                                className="h-7 gap-1 px-2.5 text-label-sm text-foreground"
+                              >
+                                <RefreshCw className="size-3" aria-hidden="true" />
+                                <span>{t('chat:repositoryChatSheet.retry')}</span>
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      if (turn.status === 'stopped') {
+                        return (
+                          <div
+                            key={turn.id}
+                            className="space-y-2 rounded-md border border-subtle bg-paper p-3.5"
+                          >
+                            {turn.content ? (
+                              <MarkdownRenderer content={turn.content} fontSize="small" breaks />
+                            ) : (
+                              <p className="text-label-sm text-tertiary">
+                                {t('chat:useRepositoryChat.generation-stopped')}
+                              </p>
+                            )}
+                            <div className="flex items-center justify-between gap-2 border-t border-subtle pt-2">
+                              <span className="inline-flex items-center rounded-full border border-subtle bg-sunken px-2 py-0.5 text-caption font-medium text-tertiary">
+                                {t('chat:repositoryChatSheet.stopped')}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={isGenerating}
+                                onClick={() => void retryTurn(turn.id)}
+                                className="h-7 gap-1 px-2 text-label-sm text-secondary hover:text-foreground"
+                              >
+                                <RefreshCw className="size-3" aria-hidden="true" />
+                                <span>{t('chat:repositoryChatSheet.regenerate')}</span>
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={turn.id}
+                          className="rounded-md border border-subtle bg-paper p-3.5"
+                        >
                           <MarkdownRenderer content={turn.content} fontSize="small" breaks />
-                        )}
-                      </div>
-                    ))}
+                        </div>
+                      );
+                    })}
                     {isGenerating && (
                       <div className="rounded-md border border-subtle bg-paper p-3.5">
                         <MarkdownRenderer content={streamingText || '…'} fontSize="small" breaks />
@@ -529,6 +670,7 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
               {/* Follow-up Input */}
               <form onSubmit={handleSubmitQuestion} className="flex items-center gap-2 pt-1">
                 <Input
+                  ref={inputRef}
                   type="text"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}

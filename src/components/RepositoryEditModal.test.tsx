@@ -10,6 +10,7 @@ import { useAppStore } from '../store/useAppStore';
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
   getAllCategories: () => [],
+  getOrderedCategories: () => [],
 }));
 
 vi.mock('../services/autoSync', () => ({

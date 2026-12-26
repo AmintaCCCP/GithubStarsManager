@@ -7,6 +7,7 @@
 
 import type { EmbeddingConfig, VectorSearchConfig, Repository } from '../types';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
+import { getExcludePersonalNotesFromRemoteAI } from './aiPrivacySettings';
 
 // ============================================================
 // EmbeddingClient
@@ -557,8 +558,11 @@ export function buildEmbeddingText(
   repo: Repository,
   readmeContent?: string,
   maxChars = 6000,
+  options?: { excludePersonalNotes?: boolean },
 ): string {
   const parts: string[] = [];
+  const excludePersonalNotes =
+    options?.excludePersonalNotes ?? getExcludePersonalNotesFromRemoteAI();
 
   // 结构化字段标签，帮助 embedding 模型理解字段角色和权重
   if (repo.full_name) parts.push(`Repository: ${repo.full_name}`);
@@ -576,7 +580,7 @@ export function buildEmbeddingText(
   }
   if (customDesc) parts.push(`About: ${customDesc}`);
   if (aiSummary) parts.push(`Summary: ${aiSummary}`);
-  if (repo.custom_notes && repo.custom_notes.trim()) {
+  if (!excludePersonalNotes && repo.custom_notes && repo.custom_notes.trim()) {
     // Bound input before regex cleanup to prevent quadratic backtracking on pathological notes.
     const cleanedNotes = repo.custom_notes
       .slice(0, 4000)

@@ -4,7 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Repository } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { resolveRepositoryChatHeadSha } from '../../../services/repositoryChatService';
-import type { RepositoryChatMessage, RepositoryChatSession } from '../../../types/repositoryChat';
+import {
+  GLOBAL_CHAT_REPO_FULL_NAME,
+  GLOBAL_CHAT_REPO_ID,
+  type RepositoryChatMessage,
+  type RepositoryChatScope,
+  type RepositoryChatSession,
+} from '../../../types/repositoryChat';
 import { repositoryChatStorage } from '../../../services/repositoryChatStorage';
 import { createSecureId } from '../../../utils/cryptoRandom';
 import { accountIdKey } from '../../../store/helpers/accountWorkspace';
@@ -85,12 +91,14 @@ export const restoreSoftDeletedChatSession = async (
 
 export interface UseRepositoryChatSessionsOptions {
   repository: Repository | null;
+  scope?: RepositoryChatScope;
   language: AppLanguage;
   resolveSourceRefSha?: (repository: Repository, signal?: AbortSignal) => Promise<string>;
 }
 
 export const useRepositoryChatSessions = ({
   repository,
+  scope: chatScope = 'repository',
   language,
   resolveSourceRefSha,
 }: UseRepositoryChatSessionsOptions) => {
@@ -121,6 +129,9 @@ export const useRepositoryChatSessions = ({
     [scope],
   );
 
+  const isGlobalScope = chatScope === 'global' || repository?.id === GLOBAL_CHAT_REPO_ID;
+  const targetRepoId = isGlobalScope ? GLOBAL_CHAT_REPO_ID : (repository?.id ?? null);
+
   const refresh = useCallback(async () => {
     const operationId = ++operationIdRef.current;
     // Never leave a previous account's transcript mounted while a scoped read
@@ -129,7 +140,7 @@ export const useRepositoryChatSessions = ({
     setActiveSession(null);
     setMessages([]);
     setError(null);
-    if (!repository || !scope.accountId) {
+    if (targetRepoId === null || !scope.accountId) {
       setIsLoading(false);
       return;
     }
@@ -137,14 +148,14 @@ export const useRepositoryChatSessions = ({
     setIsLoading(true);
     try {
       try {
-        await repositoryChatStorage.purgeExpiredSessions(repository.id, retainSessionDays, scope);
+        await repositoryChatStorage.purgeExpiredSessions(targetRepoId, retainSessionDays, scope);
         await repositoryChatStorage.purgeDeletedSessions(scope);
         await repositoryChatStorage.purgeEmptySessions(scope);
       } catch (cleanupError) {
         console.warn('[repository-chat] session cleanup failed', cleanupError);
       }
       const nextSessions = await repositoryChatStorage.listSessionsByRepository(
-        repository.id,
+        targetRepoId,
         scope,
       );
       if (operationId !== operationIdRef.current) return;
@@ -175,7 +186,7 @@ export const useRepositoryChatSessions = ({
     } finally {
       if (operationId === operationIdRef.current) setIsLoading(false);
     }
-  }, [language, loadSessionMessages, repository, retainSessionDays, scope, t]);
+  }, [language, loadSessionMessages, retainSessionDays, scope, t, targetRepoId]);
 
   useEffect(() => {
     void refresh();
@@ -190,11 +201,34 @@ export const useRepositoryChatSessions = ({
 
   const createSession = useCallback(async () => {
     const operationId = ++operationIdRef.current;
-    if (!repository || !scope.accountId) return null;
+    if (!scope.accountId) return null;
+    if (!isGlobalScope && !repository) return null;
     setIsLoading(true);
     setError(null);
     try {
       const accountLogin = scope.accountLogin ?? undefined;
+      if (isGlobalScope) {
+        const now = new Date().toISOString();
+        const session: RepositoryChatSession = {
+          id: createId(),
+          repoId: GLOBAL_CHAT_REPO_ID,
+          scope: 'global',
+          accountId: scope.accountId,
+          accountLogin,
+          repoFullName: GLOBAL_CHAT_REPO_FULL_NAME,
+          sourceRefSha: 'global',
+          title: defaultTitle(language),
+          createdAt: now,
+          updatedAt: now,
+        };
+        await repositoryChatStorage.saveSession(session);
+        if (operationId !== operationIdRef.current) return null;
+        setSessions((previous) => [session, ...previous]);
+        setActiveSession(session);
+        setMessages([]);
+        notifyGlobalHistoryChanged();
+        return session;
+      }
       if (!resolveSourceRefSha && !githubToken) {
         if (operationId === operationIdRef.current) {
           setError(t('useRepositoryChatSessions.configure-a-github-token-before-starting-a-conve'));
@@ -205,25 +239,26 @@ export const useRepositoryChatSessions = ({
         resolveSourceRefSha ??
         ((targetRepository: Repository) =>
           resolveRepositoryChatHeadSha(targetRepository, githubToken!));
-      const sourceRefSha = await resolveSha(repository);
+      const sourceRefSha = await resolveSha(repository!);
       if (operationId !== operationIdRef.current) return null;
       const now = new Date().toISOString();
       const session: RepositoryChatSession = {
         id: createId(),
-        repoId: repository.id,
+        repoId: repository!.id,
+        scope: 'repository',
         accountId: scope.accountId,
         accountLogin,
-        repoFullName: repository.full_name,
+        repoFullName: repository!.full_name,
         sourceRefSha,
         title: defaultTitle(language),
         createdAt: now,
         updatedAt: now,
         repoSnapshot: {
-          ownerLogin: repository.owner.login,
-          ownerAvatarUrl: repository.owner.avatar_url,
-          htmlUrl: repository.html_url,
-          ...(repository.description ? { description: repository.description } : {}),
-          ...(repository.language ? { language: repository.language } : {}),
+          ownerLogin: repository!.owner.login,
+          ownerAvatarUrl: repository!.owner.avatar_url,
+          htmlUrl: repository!.html_url,
+          ...(repository!.description ? { description: repository!.description } : {}),
+          ...(repository!.language ? { language: repository!.language } : {}),
         },
       };
       await repositoryChatStorage.saveSession(session);
@@ -248,6 +283,7 @@ export const useRepositoryChatSessions = ({
     }
   }, [
     githubToken,
+    isGlobalScope,
     language,
     repository,
     resolveSourceRefSha,

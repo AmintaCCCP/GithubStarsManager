@@ -29,6 +29,9 @@ const LOCAL_REPOSITORY_FIELDS: Array<keyof Repository> = [
   'is_template',
   'open_issues_count',
   'default_branch',
+  'star_status',
+  'tombstoned_at',
+  'tombstone_reason',
 ];
 
 /**
@@ -50,6 +53,9 @@ export const CLIENT_ONLY_REPOSITORY_FIELDS: ReadonlySet<keyof Repository> = new 
   'is_template',
   'open_issues_count',
   'default_branch',
+  'star_status',
+  'tombstoned_at',
+  'tombstone_reason',
 ]);
 
 export function mergeRepositoriesPreservingLocalMetadata(

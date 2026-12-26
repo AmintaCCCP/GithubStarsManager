@@ -16,6 +16,7 @@ import { useNetworkActions } from '../features/settings/hooks/useNetworkActions'
 import { useStarSyncActions } from '../features/settings/hooks/useStarSyncActions';
 import { useVectorSearchActions } from '../features/settings/hooks/useVectorSearchActions';
 import { useWebDAVActions } from '../features/settings/hooks/useWebDAVActions';
+import { ACTIVE_PROFILE_ID, clearPendingSeed, writePendingSeed } from '../services/profileStorage';
 
 type ActualStoreModule = typeof import('./useAppStore');
 type AppStore = ActualStoreModule['useAppStore'];
@@ -292,11 +293,22 @@ describe('PR-07 Store modularization compatibility', () => {
     );
 
     expect(merged.themeTokens).toEqual({
-      accentColor: null,
-      backgroundColor: null,
-      surfaceColor: null,
-      textColor: null,
-      borderColor: null,
+      colors: {
+        light: {
+          accentColor: null,
+          backgroundColor: null,
+          surfaceColor: null,
+          textColor: null,
+          borderColor: null,
+        },
+        dark: {
+          accentColor: null,
+          backgroundColor: null,
+          surfaceColor: null,
+          textColor: null,
+          borderColor: null,
+        },
+      },
       fontFamily: 'default',
       fontScale: 1.5,
       radius: 'default',
@@ -305,6 +317,49 @@ describe('PR-07 Store modularization compatibility', () => {
       shadowStrength: 'default',
       animation: 'normal',
     });
+  });
+
+  it('migrates legacy theme colors into the resolved system theme mode', () => {
+    const currentState = {
+      ...actualStore.useAppStore.getInitialState(),
+      systemTheme: 'dark' as const,
+    };
+    const merged = persistenceOptions().merge(
+      buildPersistedSnapshot({
+        themeMode: 'system',
+        themeTokens: { accentColor: '#16a34a' },
+      }),
+      currentState,
+    );
+
+    expect(merged.themeMode).toBe('system');
+    expect(merged.themeTokens.colors.dark.accentColor).toBe('#16a34a');
+    expect(merged.themeTokens.colors.light.accentColor).toBeNull();
+  });
+
+  it('migrates pending-seed legacy theme colors into the resolved system theme mode', () => {
+    writePendingSeed({
+      profileId: ACTIVE_PROFILE_ID,
+      user: { login: 'seeded-user' } as never,
+      githubToken: 'seeded-token',
+      copiedSettings: {
+        themeMode: 'system',
+        themeTokens: { accentColor: '#2563eb' },
+      },
+    });
+    try {
+      const currentState = {
+        ...actualStore.useAppStore.getInitialState(),
+        systemTheme: 'dark' as const,
+      };
+      const merged = persistenceOptions().merge(buildPersistedSnapshot(), currentState);
+
+      expect(merged.themeMode).toBe('system');
+      expect(merged.themeTokens.colors.dark.accentColor).toBe('#2563eb');
+      expect(merged.themeTokens.colors.light.accentColor).toBeNull();
+    } finally {
+      clearPendingSeed();
+    }
   });
 
   it('retains a valid external discovery channel through migration and hydration', async () => {

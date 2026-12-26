@@ -77,5 +77,13 @@
   },
   "cardActions": {
     "mark-as-read": "既読にする"
+  },
+  "categoryOrder": {
+    "sort-by-name": "名前順に並べ替え"
+  },
+  "categoryCombobox": {
+    "search-placeholder": "カテゴリを検索...",
+    "clear-search": "カテゴリ検索をクリア",
+    "no-matching-categories": "一致するカテゴリがありません"
   }
 }

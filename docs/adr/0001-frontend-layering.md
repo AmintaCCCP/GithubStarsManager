@@ -87,8 +87,8 @@ placement rules close the gray zones that existed before they were written down:
   tier: the business-service import ban for `src/components/**` applies to them identically,
   in both ESLint and `check-boundaries.cjs`.
 - **Domain persistence modules** (IndexedDB/localStorage wrappers for one feature's data —
-  `repositoryChatStorage`, `discoveryAnalysisStorage`, `weeklyIssuesStorage`,
-  `indexedDbStorage`) live in `src/services/*Storage.ts`. By the rule of thumb below they are
+  `repositoryChatStorage`, `discoveryAnalysisStorage`, `weeklyIssuesStorage`, `gistTagStorage`,
+  `releaseMonitorStorage`, `indexedDbStorage`) live in `src/services/*Storage.ts`. By the rule of thumb below they are
   infrastructure (local persistence, no remote calls, no Store mutation), so any tier may
   import them. Do not invent new top-level directories inside a feature beyond `hooks/`,
   `components/`, `application/`, `__tests__/` without an ADR amendment. (History:
