@@ -1,0 +1,805 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Archive,
+  BarChart3,
+  CheckCircle2,
+  Clock,
+  Download,
+  ExternalLink,
+  LoaderCircle,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  TriangleAlert,
+  XCircle,
+} from 'lucide-react';
+import type { Category, Repository } from '../types';
+import { useT } from '../i18n/useT';
+import { Modal } from './Modal';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
+import { Button } from './ui/button';
+import { Badge } from './ui/badge';
+import { Checkbox } from './ui/checkbox';
+import {
+  computeStarAnalytics,
+  type StarHygieneCandidate,
+} from '../features/repositories/application/starAnalytics';
+import {
+  MAX_STAR_HYGIENE_BATCH_SIZE,
+  type StarHygieneCleanupRunState,
+} from '../features/repositories/hooks/useStarHygieneCleanup';
+
+export interface StarHygieneCleanupModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  candidates: StarHygieneCandidate[];
+  initialSelectedIds?: number[];
+  runState: StarHygieneCleanupRunState;
+  onStartCleanup: (repoIds: number[], preserveLocalNotes: boolean) => void;
+  onCancelCleanup: () => void;
+}
+
+export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = ({
+  isOpen,
+  onClose,
+  candidates,
+  initialSelectedIds,
+  runState,
+  onStartCleanup,
+  onCancelCleanup,
+}) => {
+  const t = useT('repositories');
+  const [preserveLocalNotes, setPreserveLocalNotes] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const wasOpenRef = useRef(false);
+
+  const phase: 'preview' | 'running' | 'summary' = runState.isRunning
+    ? 'running'
+    : runState.items.length > 0
+      ? 'summary'
+      : 'preview';
+
+  useEffect(() => {
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (phase !== 'preview' || wasOpenRef.current) return;
+    wasOpenRef.current = true;
+    setPreserveLocalNotes(true);
+    if (initialSelectedIds && initialSelectedIds.length > 0) {
+      setSelectedIds(new Set(initialSelectedIds.slice(0, MAX_STAR_HYGIENE_BATCH_SIZE)));
+    } else {
+      setSelectedIds(
+        new Set(
+          candidates
+            .filter((c) => c.preselected)
+            .slice(0, MAX_STAR_HYGIENE_BATCH_SIZE)
+            .map((c) => c.repo.id),
+        ),
+      );
+    }
+  }, [isOpen, phase, candidates, initialSelectedIds]);
+
+  const effectiveSelectedIds = useMemo(() => {
+    const valid = new Set(candidates.map((c) => c.repo.id));
+    return Array.from(selectedIds)
+      .filter((id) => valid.has(id))
+      .slice(0, MAX_STAR_HYGIENE_BATCH_SIZE);
+  }, [candidates, selectedIds]);
+
+  const toggleItem = (repoId: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(repoId)) next.delete(repoId);
+      else if (next.size < MAX_STAR_HYGIENE_BATCH_SIZE) next.add(repoId);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (effectiveSelectedIds.length === Math.min(candidates.length, MAX_STAR_HYGIENE_BATCH_SIZE)) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(
+        new Set(candidates.slice(0, MAX_STAR_HYGIENE_BATCH_SIZE).map((c) => c.repo.id)),
+      );
+    }
+  };
+
+  const successCount = runState.items.filter((i) => i.status === 'success').length;
+  const failedCount = runState.items.filter((i) => i.status === 'failed').length;
+  const cancelledCount = runState.items.filter((i) => i.status === 'cancelled').length;
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeDisabled={phase === 'running'}
+      title={t('starAnalytics.hygiene-modal-title')}
+      maxWidth="max-w-2xl"
+      scrollable
+      footer={() => (
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-caption text-tertiary tabular-nums">
+            {phase === 'preview' &&
+              t('starAnalytics.hygiene-selected-count', {
+                selected: effectiveSelectedIds.length,
+                total: candidates.length,
+              })}
+            {phase === 'running' &&
+              t('starAnalytics.hygiene-progress-count', {
+                completed: runState.completedCount,
+                total: runState.totalCount,
+              })}
+            {phase === 'summary' &&
+              t('starAnalytics.hygiene-summary-counts', {
+                success: successCount,
+                failed: failedCount,
+                cancelled: cancelledCount,
+              })}
+          </div>
+          <div className="flex items-center gap-2">
+            {phase === 'preview' && (
+              <>
+                <Button type="button" variant="outline" size="md" onClick={onClose}>
+                  {t('starAnalytics.cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  variant={preserveLocalNotes ? 'primary' : 'destructive'}
+                  size="md"
+                  disabled={effectiveSelectedIds.length === 0}
+                  onClick={() => onStartCleanup(effectiveSelectedIds, preserveLocalNotes)}
+                >
+                  {t('starAnalytics.hygiene-start-cleanup', {
+                    count: effectiveSelectedIds.length,
+                  })}
+                </Button>
+              </>
+            )}
+            {phase === 'running' && (
+              <Button type="button" variant="destructive" size="md" onClick={onCancelCleanup}>
+                {t('starAnalytics.hygiene-stop')}
+              </Button>
+            )}
+            {phase === 'summary' && (
+              <Button type="button" variant="primary" size="md" onClick={onClose}>
+                {t('starAnalytics.done')}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    >
+      {phase === 'preview' && (
+        <div className="space-y-4">
+          <p className="text-label-sm text-secondary">
+            {t('starAnalytics.hygiene-modal-description', {
+              limit: MAX_STAR_HYGIENE_BATCH_SIZE,
+            })}
+          </p>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-subtle bg-sunken/60 p-3">
+            <Checkbox
+              checked={preserveLocalNotes}
+              onCheckedChange={(checked) => setPreserveLocalNotes(checked === true)}
+              className="mt-0.5"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-label font-medium text-foreground">
+                {t('starAnalytics.preserve-local-notes-label')}
+              </div>
+              <p className="mt-0.5 text-caption text-secondary">
+                {t('starAnalytics.preserve-local-notes-hint')}
+              </p>
+            </div>
+          </label>
+
+          {!preserveLocalNotes && (
+            <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive-tint/40 p-2.5 text-caption text-destructive">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('starAnalytics.permanent-remove-warning')}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between">
+            <span className="text-label-sm font-medium text-foreground">
+              {t('starAnalytics.hygiene-candidates-heading')}
+            </span>
+            <Button type="button" variant="ghost" size="sm" onClick={toggleSelectAll}>
+              {effectiveSelectedIds.length ===
+              Math.min(candidates.length, MAX_STAR_HYGIENE_BATCH_SIZE)
+                ? t('starAnalytics.deselect-all')
+                : t('starAnalytics.select-all')}
+            </Button>
+          </div>
+
+          <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+            {candidates.map((candidate) => {
+              const checked = selectedIds.has(candidate.repo.id);
+              return (
+                <label
+                  key={candidate.repo.id}
+                  className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-subtle bg-raised p-2.5 transition-colors hover:bg-fill-hover"
+                >
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={() => toggleItem(candidate.repo.id)}
+                    aria-label={candidate.repo.full_name}
+                    className="mt-0.5"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate font-mono text-label-sm font-medium text-foreground">
+                        {candidate.repo.full_name}
+                      </span>
+                      {(candidate.reason === 'archived' || candidate.reason === 'both') && (
+                        <Badge
+                          variant="outline"
+                          className="border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber"
+                        >
+                          <Archive className="mr-1 size-3" aria-hidden="true" />
+                          {t('starAnalytics.badge-archived')}
+                        </Badge>
+                      )}
+                      {(candidate.reason === 'stale' || candidate.reason === 'both') && (
+                        <Badge variant="outline" className="text-caption">
+                          <Clock className="mr-1 size-3" aria-hidden="true" />
+                          {t('starAnalytics.badge-stale-months', {
+                            months: candidate.monthsSincePush,
+                          })}
+                        </Badge>
+                      )}
+                      {candidate.hasLocalAssets && (
+                        <Badge
+                          variant="secondary"
+                          className="bg-accent-tint text-caption text-accent-text"
+                        >
+                          {t('starAnalytics.badge-has-local-notes')}
+                        </Badge>
+                      )}
+                    </div>
+                    {candidate.repo.custom_notes && (
+                      <p className="mt-1 line-clamp-1 text-caption text-secondary">
+                        {candidate.repo.custom_notes}
+                      </p>
+                    )}
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {(phase === 'running' || phase === 'summary') && (
+        <div className="space-y-3">
+          {phase === 'summary' && (
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-lg border border-subtle bg-raised p-2.5 text-center">
+                <div className="text-title font-semibold text-status-green tabular-nums">
+                  {successCount}
+                </div>
+                <div className="text-caption text-secondary">
+                  {t('starAnalytics.summary-success')}
+                </div>
+              </div>
+              <div className="rounded-lg border border-subtle bg-raised p-2.5 text-center">
+                <div className="text-title font-semibold text-destructive tabular-nums">
+                  {failedCount}
+                </div>
+                <div className="text-caption text-secondary">
+                  {t('starAnalytics.summary-failed')}
+                </div>
+              </div>
+              <div className="rounded-lg border border-subtle bg-raised p-2.5 text-center">
+                <div className="text-title font-semibold text-tertiary tabular-nums">
+                  {cancelledCount}
+                </div>
+                <div className="text-caption text-secondary">
+                  {t('starAnalytics.summary-cancelled')}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
+            {runState.items.map((item) => (
+              <div
+                key={item.repoId}
+                className="flex items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-label-sm"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-mono text-foreground">{item.fullName}</div>
+                  {item.errorReason && (
+                    <div className="truncate text-caption text-destructive">{item.errorReason}</div>
+                  )}
+                </div>
+                <div className="shrink-0">
+                  {item.status === 'running' && (
+                    <LoaderCircle className="size-4 animate-spin text-accent-text" />
+                  )}
+                  {item.status === 'success' && (
+                    <CheckCircle2 className="size-4 text-status-green" />
+                  )}
+                  {item.status === 'failed' && <XCircle className="size-4 text-destructive" />}
+                  {item.status === 'cancelled' && <ShieldAlert className="size-4 text-tertiary" />}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+};
+
+export interface StarAnalyticsOverviewSheetProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  repositories: Repository[];
+  allCategories: Category[];
+  onFilterByLanguage: (language: string) => void;
+  onFilterByLicense: (license: string) => void;
+  onFilterByCategory: (categoryId: string) => void;
+  onFilterUnanalyzed: () => void;
+  onOpenCleanupModal: (selectedIds?: number[]) => void;
+  onExportTombstones: (tombstones: readonly Repository[]) => void;
+  onDeleteTombstone: (repoId: number) => void;
+}
+
+export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProps> = ({
+  isOpen,
+  onOpenChange,
+  repositories,
+  allCategories,
+  onFilterByLanguage,
+  onFilterByLicense,
+  onFilterByCategory,
+  onFilterUnanalyzed,
+  onOpenCleanupModal,
+  onExportTombstones,
+  onDeleteTombstone,
+}) => {
+  const t = useT('repositories');
+  const [activeTab, setActiveTab] = useState<'profile' | 'hygiene'>('profile');
+  const [selectedHygieneIds, setSelectedHygieneIds] = useState<Set<number>>(new Set());
+
+  const analytics = useMemo(
+    () => computeStarAnalytics(repositories, allCategories),
+    [repositories, allCategories],
+  );
+
+  const maxMonthlyCount = useMemo(
+    () => Math.max(1, ...analytics.monthlyGrowth.map((p) => p.count)),
+    [analytics.monthlyGrowth],
+  );
+
+  const toggleHygieneSelection = (repoId: number) => {
+    setSelectedHygieneIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(repoId)) next.delete(repoId);
+      else next.add(repoId);
+      return next;
+    });
+  };
+
+  return (
+    <Sheet open={isOpen} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-[min(90vw,680px)]"
+        data-testid="star-analytics-drawer"
+      >
+        <SheetHeader className="border-b border-subtle px-5 py-3.5 pr-12">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="size-4 text-accent-text" aria-hidden="true" />
+            <SheetTitle className="text-title font-semibold text-foreground">
+              {t('starAnalytics.drawer-title')}
+            </SheetTitle>
+          </div>
+          <SheetDescription className="text-label-sm text-secondary">
+            {t('starAnalytics.drawer-subtitle')}
+          </SheetDescription>
+        </SheetHeader>
+
+        {/* Tab Bar */}
+        <div className="flex items-center gap-1.5 border-b border-subtle bg-sunken/50 px-5 py-2">
+          <button
+            type="button"
+            aria-pressed={activeTab === 'profile'}
+            onClick={() => setActiveTab('profile')}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-label-sm font-medium transition-colors ${
+              activeTab === 'profile'
+                ? 'bg-accent-tint text-accent-text'
+                : 'bg-raised text-secondary hover:bg-fill-hover hover:text-foreground'
+            }`}
+          >
+            <BarChart3 className="size-3.5" aria-hidden="true" />
+            <span>{t('starAnalytics.tab-profile')}</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === 'hygiene'}
+            onClick={() => setActiveTab('hygiene')}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-label-sm font-medium transition-colors ${
+              activeTab === 'hygiene'
+                ? 'bg-accent-tint text-accent-text'
+                : 'bg-raised text-secondary hover:bg-fill-hover hover:text-foreground'
+            }`}
+          >
+            <ShieldAlert className="size-3.5" aria-hidden="true" />
+            <span>{t('starAnalytics.tab-hygiene')}</span>
+            {(analytics.tombstones.length > 0 || analytics.hygieneCandidates.length > 0) && (
+              <span className="rounded-full bg-warning-tint px-1.5 text-caption font-medium text-warning tabular-nums">
+                {analytics.tombstones.length + analytics.hygieneCandidates.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="min-h-0 flex-1 overflow-y-auto p-5 scrollbar-auto">
+          {activeTab === 'profile' ? (
+            <div className="space-y-5">
+              {/* Coverage Summary Cards */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-lg border border-subtle bg-raised p-3">
+                  <div className="text-caption text-tertiary">
+                    {t('starAnalytics.metric-active-stars')}
+                  </div>
+                  <div className="mt-1 text-title font-semibold text-foreground tabular-nums">
+                    {analytics.coverage.totalActive}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFilterUnanalyzed();
+                    onOpenChange(false);
+                  }}
+                  className="rounded-lg border border-subtle bg-raised p-3 text-left transition-colors hover:bg-fill-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                >
+                  <div className="flex items-center justify-between text-caption text-tertiary">
+                    <span>{t('starAnalytics.metric-ai-coverage')}</span>
+                    <Sparkles className="size-3 text-accent-text" aria-hidden="true" />
+                  </div>
+                  <div className="mt-1 text-title font-semibold text-foreground tabular-nums">
+                    {Math.round(analytics.coverage.aiCoverageRatio * 100)}%
+                  </div>
+                  <div className="text-caption text-secondary tabular-nums">
+                    {analytics.coverage.aiSummarizedCount} / {analytics.coverage.totalActive}
+                  </div>
+                </button>
+                <div className="rounded-lg border border-subtle bg-raised p-3">
+                  <div className="text-caption text-tertiary">
+                    {t('starAnalytics.metric-vector-coverage')}
+                  </div>
+                  <div className="mt-1 text-title font-semibold text-foreground tabular-nums">
+                    {Math.round(analytics.coverage.vectorCoverageRatio * 100)}%
+                  </div>
+                  <div className="text-caption text-secondary tabular-nums">
+                    {analytics.coverage.vectorIndexedCount} / {analytics.coverage.totalActive}
+                  </div>
+                </div>
+              </div>
+
+              {/* 12-Month Growth Sparkline */}
+              <div className="rounded-lg border border-subtle bg-raised p-3.5">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="text-label font-medium text-foreground">
+                    {t('starAnalytics.section-monthly-trend')}
+                  </span>
+                  <span className="text-caption text-tertiary">
+                    {t('starAnalytics.last-12-months')}
+                  </span>
+                </div>
+                <div className="flex h-20 items-end gap-1.5">
+                  {analytics.monthlyGrowth.map((point) => {
+                    const heightPct = Math.max(
+                      8,
+                      Math.round((point.count / maxMonthlyCount) * 100),
+                    );
+                    return (
+                      <div
+                        key={point.month}
+                        className="flex flex-1 flex-col items-center gap-1"
+                        title={`${point.month}: ${point.count}`}
+                      >
+                        <div className="flex h-14 w-full items-end">
+                          <div
+                            className="w-full rounded-t-xs bg-accent-solid/75 transition-all"
+                            style={{ height: `${heightPct}%` }}
+                          />
+                        </div>
+                        <span className="text-[10px] text-tertiary tabular-nums">
+                          {point.month.slice(5)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Language Distribution */}
+              {analytics.languages.length > 0 && (
+                <div className="space-y-2 rounded-lg border border-subtle bg-raised p-3.5">
+                  <div className="text-label font-medium text-foreground">
+                    {t('starAnalytics.section-languages')}
+                  </div>
+                  <div className="space-y-1.5">
+                    {analytics.languages.map((bucket) => (
+                      <button
+                        key={bucket.key}
+                        type="button"
+                        onClick={() => {
+                          onFilterByLanguage(bucket.key);
+                          onOpenChange(false);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-fill-hover"
+                      >
+                        <span className="w-28 truncate text-label-sm text-foreground">
+                          {bucket.label}
+                        </span>
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-sunken">
+                          <div
+                            className="h-full rounded-full bg-accent-solid"
+                            style={{ width: `${Math.max(4, Math.round(bucket.ratio * 100))}%` }}
+                          />
+                        </div>
+                        <span className="w-10 text-right text-caption text-secondary tabular-nums">
+                          {bucket.count}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Category Distribution */}
+              {analytics.categories.length > 0 && (
+                <div className="space-y-2 rounded-lg border border-subtle bg-raised p-3.5">
+                  <div className="text-label font-medium text-foreground">
+                    {t('starAnalytics.section-categories')}
+                  </div>
+                  <div className="space-y-1.5">
+                    {analytics.categories.map((bucket) => (
+                      <button
+                        key={bucket.key}
+                        type="button"
+                        onClick={() => {
+                          onFilterByCategory(bucket.key);
+                          onOpenChange(false);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-fill-hover"
+                      >
+                        <span className="w-32 truncate text-label-sm text-foreground">
+                          {bucket.label}
+                        </span>
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-sunken">
+                          <div
+                            className="h-full rounded-full bg-status-green"
+                            style={{ width: `${Math.max(4, Math.round(bucket.ratio * 100))}%` }}
+                          />
+                        </div>
+                        <span className="w-10 text-right text-caption text-secondary tabular-nums">
+                          {bucket.count}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Licenses & Topics */}
+              {analytics.licenses.length > 0 && (
+                <div className="space-y-2 rounded-lg border border-subtle bg-raised p-3.5">
+                  <div className="text-label font-medium text-foreground">
+                    {t('starAnalytics.section-licenses')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {analytics.licenses.map((bucket) => (
+                      <button
+                        key={bucket.key}
+                        type="button"
+                        onClick={() => {
+                          onFilterByLicense(bucket.key);
+                          onOpenChange(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-subtle bg-sunken px-2.5 py-1 text-caption text-foreground transition-colors hover:bg-fill-hover"
+                      >
+                        <span>{bucket.label}</span>
+                        <span className="text-tertiary tabular-nums">{bucket.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {analytics.topics.length > 0 && (
+                <div className="space-y-2 rounded-lg border border-subtle bg-raised p-3.5">
+                  <div className="text-label font-medium text-foreground">
+                    {t('starAnalytics.section-topics')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {analytics.topics.map((bucket) => (
+                      <span
+                        key={bucket.key}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-sunken px-2 py-0.5 text-caption text-secondary"
+                      >
+                        <span>#{bucket.label}</span>
+                        <span className="text-tertiary tabular-nums">{bucket.count}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {/* Tombstoned / Missing Remote Repositories */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-label font-medium text-foreground">
+                      {t('starAnalytics.tombstones-heading')} ({analytics.tombstones.length})
+                    </h3>
+                    <p className="text-caption text-secondary">
+                      {t('starAnalytics.tombstones-description')}
+                    </p>
+                  </div>
+                  {analytics.tombstones.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onExportTombstones(analytics.tombstones)}
+                      className="gap-1.5"
+                    >
+                      <Download className="size-3.5" aria-hidden="true" />
+                      <span>{t('starAnalytics.export-markdown')}</span>
+                    </Button>
+                  )}
+                </div>
+
+                {analytics.tombstones.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-subtle p-4 text-center text-label-sm text-tertiary">
+                    {t('starAnalytics.no-tombstones')}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {analytics.tombstones.map((repo) => (
+                      <div key={repo.id} className="rounded-lg border border-subtle bg-raised p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate font-mono text-label-sm font-medium text-foreground">
+                                {repo.full_name}
+                              </span>
+                              <Badge
+                                variant="outline"
+                                className={
+                                  repo.star_status === 'missing_remote'
+                                    ? 'border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber'
+                                    : 'text-caption'
+                                }
+                              >
+                                {repo.star_status === 'missing_remote'
+                                  ? t('starAnalytics.status-missing-remote')
+                                  : t('starAnalytics.status-local-archived')}
+                              </Badge>
+                            </div>
+                            {repo.custom_notes && (
+                              <p className="mt-1 line-clamp-2 text-caption text-secondary">
+                                {repo.custom_notes}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {repo.html_url && (
+                              <a
+                                href={repo.html_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex size-7 items-center justify-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
+                                aria-label={repo.full_name}
+                              >
+                                <ExternalLink className="size-3.5" aria-hidden="true" />
+                              </a>
+                            )}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => onDeleteTombstone(repo.id)}
+                              aria-label={t('starAnalytics.delete-tombstone')}
+                              className="size-7 text-tertiary hover:bg-destructive-tint hover:text-destructive"
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Hygiene Candidates */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-label font-medium text-foreground">
+                      {t('starAnalytics.hygiene-candidates-heading')} (
+                      {analytics.hygieneCandidates.length})
+                    </h3>
+                    <p className="text-caption text-secondary">
+                      {t('starAnalytics.hygiene-candidates-description')}
+                    </p>
+                  </div>
+                  {analytics.hygieneCandidates.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        const ids = Array.from(selectedHygieneIds);
+                        onOpenCleanupModal(ids.length > 0 ? ids : undefined);
+                      }}
+                    >
+                      {t('starAnalytics.open-safe-cleanup')}
+                    </Button>
+                  )}
+                </div>
+
+                {analytics.hygieneCandidates.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-subtle p-4 text-center text-label-sm text-tertiary">
+                    {t('starAnalytics.no-hygiene-candidates')}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {analytics.hygieneCandidates.slice(0, 40).map((candidate) => (
+                      <label
+                        key={candidate.repo.id}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-subtle bg-raised px-3 py-2 hover:bg-fill-hover"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Checkbox
+                            checked={selectedHygieneIds.has(candidate.repo.id)}
+                            onCheckedChange={() => toggleHygieneSelection(candidate.repo.id)}
+                            aria-label={candidate.repo.full_name}
+                          />
+                          <span className="truncate font-mono text-label-sm text-foreground">
+                            {candidate.repo.full_name}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {(candidate.reason === 'archived' || candidate.reason === 'both') && (
+                            <Badge
+                              variant="outline"
+                              className="border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber"
+                            >
+                              {t('starAnalytics.badge-archived')}
+                            </Badge>
+                          )}
+                          {(candidate.reason === 'stale' || candidate.reason === 'both') && (
+                            <Badge variant="outline" className="text-caption">
+                              {t('starAnalytics.badge-stale-months', {
+                                months: candidate.monthsSincePush,
+                              })}
+                            </Badge>
+                          )}
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+};

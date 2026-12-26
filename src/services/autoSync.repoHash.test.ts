@@ -764,6 +764,9 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
       is_template: true,
       open_issues_count: 42,
       default_branch: 'develop',
+      star_status: 'missing_remote',
+      tombstoned_at: '2026-08-01T00:00:00.000Z',
+      tombstone_reason: 'remote_missing',
     };
 
     expect(Object.keys(clientOnlyOverrides).sort()).toEqual(

@@ -16,13 +16,17 @@ const mocks = vi.hoisted(() => ({
   forceSyncToBackend: vi.fn(),
 }));
 
-vi.mock('../store/useAppStore', () => ({
-  useAppStore: vi.fn(),
-  getAllCategories: vi.fn(() => [
+vi.mock('../store/useAppStore', () => {
+  const getAllCategoriesMock = vi.fn(() => [
     { id: 'all', name: '全部分类', icon: 'folder', keywords: [] },
     { id: 'locked', name: '已锁定', icon: 'lock', keywords: [], isCustom: true },
-  ]),
-}));
+  ]);
+  return {
+    useAppStore: vi.fn(),
+    getAllCategories: getAllCategoriesMock,
+    getOrderedCategories: (...args: unknown[]) => getAllCategoriesMock(...(args as [])),
+  };
+});
 
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({ toast: mocks.toast, confirm: mocks.confirm }),

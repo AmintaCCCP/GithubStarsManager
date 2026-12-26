@@ -1036,12 +1036,23 @@ describe('useSearchActions pure helpers', () => {
 
     const merged = mergeStarredRepositories(newRepos, storeRepos);
 
-    expect(merged).toHaveLength(1);
-    expect(merged[0]).toMatchObject({ id: 777, full_name: 'owner/old' });
-    expect(merged[0].ai_summary).toBeUndefined();
-    expect(merged[0].custom_category).toBeUndefined();
-    expect(merged[0].category_locked).toBeUndefined();
-    expect(merged[0].subscribed_to_releases).toBeUndefined();
+    // 新仓库（id: 777）是唯一活跃星标，且绝不能继承旧仓库（id: 555）的任何本地分析或分类
+    const active = merged.filter((r) => !r.star_status || r.star_status === 'active');
+    const tombstones = merged.filter((r) => r.star_status === 'missing_remote');
+    expect(active).toHaveLength(1);
+    expect(active[0]).toMatchObject({ id: 777, full_name: 'owner/old' });
+    expect(active[0].ai_summary).toBeUndefined();
+    expect(active[0].custom_category).toBeUndefined();
+    expect(active[0].category_locked).toBeUndefined();
+    expect(active[0].subscribed_to_releases).toBeUndefined();
+    // 旧仓库（id: 555）因带有本地资产（AI 摘要/自定义分类），被安全保留为失联墓碑而非静默丢失
+    expect(tombstones).toHaveLength(1);
+    expect(tombstones[0]).toMatchObject({
+      id: 555,
+      full_name: 'owner/old',
+      star_status: 'missing_remote',
+      ai_summary: '机密分析',
+    });
     // 复用旧名的仓库是真正的新增
     expect(countNewStarredRepositories(newRepos, storeRepos)).toBe(1);
   });

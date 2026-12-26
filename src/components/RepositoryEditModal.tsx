@@ -4,13 +4,15 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Avatar } from './ui/avatar';
 import { Checkbox } from './ui/checkbox';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { IconTooltipButton } from './ui/icon-tooltip';
+import { CategoryCombobox } from './CategoryCombobox';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Save,
@@ -32,12 +34,11 @@ import {
 import { Modal } from './Modal';
 import MarkdownRenderer from './MarkdownRenderer';
 import { Repository } from '../types';
-import { useAppStore, getAllCategories } from '../store/useAppStore';
+import { useAppStore, getOrderedCategories } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useCategorySyncActions } from '../features/repositories/hooks/useCategorySyncActions';
 import { computeCustomCategory, getAICategory, getDefaultCategory } from '../utils/categoryUtils';
 import { deferOutsideDismiss } from './modalDismiss';
-import { CategoryGlyph } from './CategoryGlyph';
 
 interface RepositoryEditModalProps {
   isOpen: boolean;
@@ -76,6 +77,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     updateRepository,
     language,
     customCategories,
+    categoryOrder,
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,
   } = useAppStore(
@@ -83,6 +85,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       updateRepository: state.updateRepository,
       language: state.language,
       customCategories: state.customCategories,
+      categoryOrder: state.categoryOrder,
       hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
       defaultCategoryOverrides: state.defaultCategoryOverrides,
     })),
@@ -129,13 +132,14 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
 
   const allCategories = useMemo(
     () =>
-      getAllCategories(
+      getOrderedCategories(
         customCategories,
+        categoryOrder,
         language,
         hiddenDefaultCategoryIds,
         defaultCategoryOverrides,
       ),
-    [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
+    [customCategories, categoryOrder, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
   );
 
   const getCurrentCategory = useCallback(
@@ -765,17 +769,26 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
                   : t('repositoryEditModal.empty')}
               </span>
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-6 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
-                    aria-label={`${t('repositoryEditModal.description')} ${t('repositoryEditModal.more-options')}`}
-                  >
-                    <Ellipsis className="size-3.5" />
-                  </Button>
-                </DropdownMenuTrigger>
+                <TooltipProvider delayDuration={300}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-6 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                          aria-label={`${t('repositoryEditModal.description')} ${t('repositoryEditModal.more-options')}`}
+                        >
+                          <Ellipsis className="size-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      {`${t('repositoryEditModal.description')} ${t('repositoryEditModal.more-options')}`}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
                 <DropdownMenuContent align="end">
                   {modes.description !== 'hidden' ? (
                     <DropdownMenuItem
@@ -872,11 +885,16 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
             </div>
           </div>
 
-          <Select
-            value={formData.category || 'none'}
+          <CategoryCombobox
+            categories={allCategories}
+            value={formData.category}
+            ariaLabel={t('repositoryEditModal.category')}
+            placeholder={t('repositoryEditModal.select-category')}
+            emptyOptionLabel={t('repositoryEditModal.select-category')}
+            className={inputClass}
             onValueChange={(newCategory) => {
-              if (newCategory !== 'none' && newCategory.trim().toLowerCase() === 'none') return;
-              const nextCategory = newCategory === 'none' ? '' : newCategory;
+              if (newCategory !== '' && newCategory.trim().toLowerCase() === 'none') return;
+              const nextCategory = newCategory;
               const aiCat = getAICategory(repository, allCategories);
               const defaultCat = getDefaultCategory(repository, allCategories);
               const matchesAuto =
@@ -888,28 +906,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
               }));
               setModes((prev) => ({ ...prev, category: matchesAuto ? 'auto' : 'custom' }));
             }}
-          >
-            <SelectTrigger aria-label={t('repositoryEditModal.category')} className={inputClass}>
-              <SelectValue placeholder={t('repositoryEditModal.select-category')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">{t('repositoryEditModal.select-category')}</SelectItem>
-              {allCategories
-                .filter((cat) => cat.id !== 'all' && cat.name.trim().toLowerCase() !== 'none')
-                .map((category) => (
-                  <SelectItem key={category.id} value={category.name}>
-                    <span className="flex items-center gap-2">
-                      <CategoryGlyph
-                        icon={category.icon}
-                        name={category.name}
-                        categoryId={category.id}
-                      />
-                      <span>{category.name}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
+          />
 
           {/* Compact horizontal Category Lock row */}
           <label
@@ -969,17 +966,26 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
                   : t('repositoryEditModal.no-tags')}
               </span>
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-6 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
-                    aria-label={`${t('repositoryEditModal.tags')} ${t('repositoryEditModal.more-options')}`}
-                  >
-                    <Ellipsis className="size-3.5" />
-                  </Button>
-                </DropdownMenuTrigger>
+                <TooltipProvider delayDuration={300}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-6 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                          aria-label={`${t('repositoryEditModal.tags')} ${t('repositoryEditModal.more-options')}`}
+                        >
+                          <Ellipsis className="size-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      {`${t('repositoryEditModal.tags')} ${t('repositoryEditModal.more-options')}`}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
                 <DropdownMenuContent align="end">
                   {modes.tags !== 'hidden' ? (
                     <DropdownMenuItem
@@ -1063,11 +1069,11 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
               className={inputClass}
               placeholder={t('repositoryEditModal.add-custom-tag-2')}
             />
-            <Button
-              type="button"
+            <IconTooltipButton
+              label={t('repositoryEditModal.add-tag')}
+              side="top"
               variant="secondary"
               size="lg"
-              aria-label={t('repositoryEditModal.add-tag')}
               onClick={(e) => {
                 e.stopPropagation();
                 handleAddTag();
@@ -1075,7 +1081,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
               disabled={!newTag.trim()}
             >
               <Plus className="size-4" />
-            </Button>
+            </IconTooltipButton>
           </div>
         </section>
       </div>

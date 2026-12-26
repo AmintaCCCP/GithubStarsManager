@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('../../store/useAppStore', () => ({
   useAppStore: mocks.useAppStore,
   getAllCategories: mocks.getAllCategories,
+  getOrderedCategories: () => mocks.getAllCategories(),
 }));
 vi.mock('../../features/settings/hooks/useStarSyncActions', () => ({
   useStarSyncActions: () => ({ pushCategoriesToLists: mocks.pushCategoriesToLists }),

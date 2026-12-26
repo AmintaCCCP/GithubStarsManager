@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   Lock,
+  RotateCcw,
   Sparkles,
   Trash2,
   Undo2,
@@ -20,6 +21,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { IconTooltipButton } from './ui/icon-tooltip';
 import { CategoryGlyph } from './CategoryGlyph';
 
 interface AiBatchReviewSheetProps {
@@ -70,7 +72,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     if (visibleIds.length === 0) return;
     toggleAllDrafts(visibleIds, selected);
   };
-  const setCategoryOverride = (repoId: number, selectedCategory: string | undefined) => {
+  const setCategoryOverride = (repoId: number, selectedCategory: string | null) => {
     if (isApplying) return;
     updateDraft(repoId, { selectedCategory });
   };
@@ -168,7 +170,13 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
           ) : (
             <div className="space-y-2.5">
               {filteredDrafts.map((item) => {
-                const effectiveCategory = item.selectedCategory ?? item.suggestedCategory ?? '';
+                const effectiveCategory = item.selectedCategory ?? '';
+                const suggestedCategoryNormalized = item.suggestedCategory ?? null;
+                const selectedCategoryNormalized = item.selectedCategory ?? null;
+                const isOverridden =
+                  !item.failed &&
+                  !item.categoryLocked &&
+                  selectedCategoryNormalized !== suggestedCategoryNormalized;
                 return (
                   <div
                     key={item.repoId}
@@ -227,37 +235,62 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                                   {item.oldCategory || t('aiBatchReview.uncategorized')}
                                 </span>
                               ) : (
-                                <Select
-                                  disabled={isApplying}
-                                  value={effectiveCategory || '__none__'}
-                                  onValueChange={(val) =>
-                                    setCategoryOverride(
-                                      item.repoId,
-                                      val === '__none__' ? undefined : val,
-                                    )
-                                  }
-                                >
-                                  <SelectTrigger className="h-7 w-40 text-caption">
-                                    <SelectValue placeholder={t('aiBatchReview.select-category')} />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="__none__">
-                                      {t('aiBatchReview.uncategorized')}
-                                    </SelectItem>
-                                    {selectableCategories.map((cat) => (
-                                      <SelectItem key={cat.id} value={cat.name}>
-                                        <span className="flex items-center gap-1.5">
-                                          <CategoryGlyph
-                                            icon={cat.icon}
-                                            name={cat.name}
-                                            categoryId={cat.id}
-                                          />
-                                          <span>{cat.name}</span>
-                                        </span>
+                                <div className="flex items-center gap-1.5">
+                                  <Select
+                                    disabled={isApplying}
+                                    value={effectiveCategory || '__none__'}
+                                    onValueChange={(val) =>
+                                      setCategoryOverride(
+                                        item.repoId,
+                                        val === '__none__' ? null : val,
+                                      )
+                                    }
+                                  >
+                                    <SelectTrigger className="h-7 w-40 text-caption">
+                                      <SelectValue
+                                        placeholder={t('aiBatchReview.select-category')}
+                                      />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="__none__">
+                                        {t('aiBatchReview.uncategorized')}
                                       </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
+                                      {selectableCategories.map((cat) => (
+                                        <SelectItem key={cat.id} value={cat.name}>
+                                          <span className="flex items-center gap-1.5">
+                                            <CategoryGlyph
+                                              icon={cat.icon}
+                                              name={cat.name}
+                                              categoryId={cat.id}
+                                            />
+                                            <span>{cat.name}</span>
+                                          </span>
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                  {isOverridden && (
+                                    <>
+                                      <span className="inline-flex h-5 items-center rounded-xs bg-accent-tint px-1.5 text-caption font-medium text-accent-text">
+                                        {t('aiBatchReview.category-overridden')}
+                                      </span>
+                                      <IconTooltipButton
+                                        label={t('aiBatchReview.reset-to-ai-suggestion')}
+                                        side="top"
+                                        disabled={isApplying}
+                                        onClick={() =>
+                                          setCategoryOverride(
+                                            item.repoId,
+                                            suggestedCategoryNormalized,
+                                          )
+                                        }
+                                        className="size-6 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
+                                      >
+                                        <RotateCcw className="size-3" aria-hidden="true" />
+                                      </IconTooltipButton>
+                                    </>
+                                  )}
+                                </div>
                               )}
                             </div>
                           )}
@@ -307,7 +340,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
               variant="ghost"
               size="sm"
               disabled={isApplying}
-              onClick={discardDrafts}
+              onClick={() => void discardDrafts()}
               className="h-control-sm gap-1.5 text-label-sm text-destructive hover:bg-destructive-tint hover:text-destructive"
             >
               <Trash2 className="size-3.5" aria-hidden="true" />

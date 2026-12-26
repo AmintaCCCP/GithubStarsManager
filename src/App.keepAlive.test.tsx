@@ -64,6 +64,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('./store/useAppStore', () => ({
   useAppStore: mocks.useAppStore,
   getAllCategories: () => [{ id: 'all', name: 'All', icon: '📁', keywords: [] }],
+  getOrderedCategories: () => [{ id: 'all', name: 'All', icon: '📁', keywords: [] }],
   sortCategoriesByOrder: (items: unknown[]) => items,
 }));
 

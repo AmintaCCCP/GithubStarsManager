@@ -17,6 +17,11 @@ type ParsedWebHashRoute = NonNullable<ReturnType<typeof parseWebHashRoute>>;
 export const PENDING_SETTINGS_TAB_KEY = 'gsm:pending-settings-tab';
 export const NAVIGATE_SETTINGS_TAB_EVENT = 'gsm:navigate-to-settings-tab';
 
+export interface NavigateSettingsTabEventDetail {
+  tab: SettingsTabId;
+  fromHash?: boolean;
+}
+
 interface UseWebHashRoutingParams {
   hasHydrated: boolean;
   isAuthenticated: boolean;
@@ -112,7 +117,7 @@ export function useWebHashRouting({
           // 忽略受限环境下的 sessionStorage 异常
         }
         window.dispatchEvent(
-          new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, {
+          new CustomEvent<NavigateSettingsTabEventDetail>(NAVIGATE_SETTINGS_TAB_EVENT, {
             detail: { tab: parsed.settingsTab, fromHash: true },
           }),
         );
@@ -192,7 +197,7 @@ export function useWebHashRouting({
           // 忽略受限环境下的 sessionStorage 异常
         }
         window.dispatchEvent(
-          new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, {
+          new CustomEvent<NavigateSettingsTabEventDetail>(NAVIGATE_SETTINGS_TAB_EVENT, {
             detail: { tab: targetTab, fromHash: true },
           }),
         );

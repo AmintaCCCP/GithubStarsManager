@@ -13,9 +13,15 @@ import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { cn } from '../lib/utils';
 
 import { Repository } from '../types';
-import { useAppStore, getAllCategories } from '../store/useAppStore';
+import { useAppStore, getOrderedCategories } from '../store/useAppStore';
 import { filterRepositoriesByCategory } from '../utils/categoryUtils';
 import { isArchivedRepository } from '../utils/repositoryHealth';
+import { isActiveStarredRepository } from '../features/repositories/application/starAnalytics';
+import {
+  buildCommandSessionIdentity,
+  consumePendingCommandAction,
+  subscribePendingCommandAction,
+} from '../features/command-palette/application/pendingCommandQueue';
 import {
   createResetSearchFilters,
   hasActiveQueryOrFilters,
@@ -151,14 +157,18 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const isViewActive = useKeepAliveViewActive();
   const {
     storeRepositories = [],
+    user,
     language,
     customCategories,
+    categoryOrder,
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,
     categoryMatchMode,
     searchFilters,
     setSearchFilters,
     setSearchResults,
+    setActiveSmartViewId,
+    resetSearchFiltersAndSmartView,
     similarView,
     resetSimilarView,
     repositoryViewMode,
@@ -171,14 +181,18 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   } = useAppStore(
     useShallow((state) => ({
       storeRepositories: state.repositories,
+      user: state.user,
       language: state.language,
       customCategories: state.customCategories,
+      categoryOrder: state.categoryOrder,
       hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
       defaultCategoryOverrides: state.defaultCategoryOverrides,
       categoryMatchMode: state.categoryMatchMode,
       searchFilters: state.searchFilters,
       setSearchFilters: state.setSearchFilters,
       setSearchResults: state.setSearchResults,
+      setActiveSmartViewId: state.setActiveSmartViewId,
+      resetSearchFiltersAndSmartView: state.resetSearchFiltersAndSmartView,
       similarView: state.similarView,
       resetSimilarView: state.resetSimilarView,
       repositoryViewMode: state.repositoryViewMode,
@@ -206,13 +220,24 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   }, [findSimilarRepository, similarView?.anchorRepo]);
 
   // 空状态的"清除搜索和筛选"出口：与 SearchBar 共享同一套筛选判定与重置逻辑，
-  // 清除查询词、所有健康标志及筛选条件，并通知 SearchBar 同步清空本地输入框。
+  // 清除查询词、所有健康标志、筛选条件与智能视图选中态，并通知 SearchBar 同步清空本地输入框。
   const clearAllFilters = useCallback(() => {
     cancelActiveAiSearch();
-    setSearchFilters(createResetSearchFilters());
-    setSearchResults?.(storeRepositories);
+    if (typeof resetSearchFiltersAndSmartView === 'function') {
+      resetSearchFiltersAndSmartView();
+    } else {
+      setSearchFilters(createResetSearchFilters());
+      setActiveSmartViewId?.(null);
+      setSearchResults?.(storeRepositories);
+    }
     window.dispatchEvent(new CustomEvent(SEARCH_FILTERS_RESET_EVENT));
-  }, [setSearchFilters, setSearchResults, storeRepositories]);
+  }, [
+    resetSearchFiltersAndSmartView,
+    setActiveSmartViewId,
+    setSearchFilters,
+    setSearchResults,
+    storeRepositories,
+  ]);
 
   const hasActiveFiltersOrQuery = useMemo(
     () => hasActiveQueryOrFilters(searchFilters),
@@ -249,13 +274,14 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   const allCategories = useMemo(
     () =>
-      getAllCategories(
+      getOrderedCategories(
         customCategories,
+        categoryOrder,
         language,
         hiddenDefaultCategoryIds,
         defaultCategoryOverrides,
       ),
-    [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
+    [customCategories, categoryOrder, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
   );
   const analysisJob = useRepositoryAnalysisJob({ allCategories });
   const { repositories: repositoryAnalysisSnapshot } = useAIAnalysisJobs();
@@ -264,13 +290,14 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const { isPaused, progress: analysisProgress } = analysisJob;
 
   const filteredRepositories = useMemo(() => {
+    const activeRepos = repositories.filter(isActiveStarredRepository);
     const categoryRepositories =
       isCategoryFiltered || selectedCategory === 'all'
-        ? repositories
+        ? activeRepos
         : (() => {
             const selectedCategoryObj = allCategories.find((cat) => cat.id === selectedCategory);
             return selectedCategoryObj
-              ? filterRepositoriesByCategory(repositories, selectedCategoryObj, categoryMatchMode)
+              ? filterRepositoriesByCategory(activeRepos, selectedCategoryObj, categoryMatchMode)
               : [];
           })();
     // Similar results arrive pre-ranked by the vector worker's cosine score.
@@ -625,6 +652,38 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   const handleAIAnalyzeRef = useRef(handleAIAnalyze);
   handleAIAnalyzeRef.current = handleAIAnalyze;
+  const syncStarsRef = useRef(syncStars);
+  syncStarsRef.current = syncStars;
+  const storeRepositoriesRef = useRef(storeRepositories);
+  storeRepositoriesRef.current = storeRepositories;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  // 消费来自全局命令面板的跨视图待执行动作（支持首次空画布与冷启动懒挂载场景，并按账号会话隔离）。
+  useEffect(() => {
+    if (!isViewActive) return;
+    const sessionIdentity = buildCommandSessionIdentity(user);
+    const runPendingAction = () => {
+      const action = consumePendingCommandAction(sessionIdentity);
+      if (!action) return;
+      if (action === 'sync-stars') {
+        void syncStarsRef.current();
+        return;
+      }
+      if (action === 'ai-analyze') {
+        const activeCount = storeRepositoriesRef.current.filter(isActiveStarredRepository).length;
+        if (activeCount === 0) {
+          toastRef.current(tRef.current('aiBatchReview.empty-repos-for-analysis'), 'warning');
+          return;
+        }
+        void handleAIAnalyzeRef.current(true);
+      }
+    };
+    runPendingAction();
+    return subscribePendingCommandAction(runPendingAction);
+  }, [isViewActive, user]);
 
   const triggerMobileAIAnalyze = useCallback(
     (

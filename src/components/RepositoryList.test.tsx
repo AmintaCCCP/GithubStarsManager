@@ -10,10 +10,14 @@ const cancelActiveAiSearchMock = vi.fn();
 const findSimilarRepositoryMock = vi.fn().mockResolvedValue(undefined);
 const cancelActiveSimilarSearchMock = vi.fn();
 
-vi.mock('../store/useAppStore', () => ({
-  useAppStore: vi.fn(),
-  getAllCategories: vi.fn(() => []),
-}));
+vi.mock('../store/useAppStore', () => {
+  const getAllCategoriesMock = vi.fn(() => []);
+  return {
+    useAppStore: vi.fn(),
+    getAllCategories: getAllCategoriesMock,
+    getOrderedCategories: (...args: unknown[]) => getAllCategoriesMock(...(args as [])),
+  };
+});
 
 vi.mock('../features/repositories/hooks/useSearchActions', () => ({
   useSearchActions: () => ({

@@ -15,12 +15,13 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { Category, Repository, type SmartView } from '../types';
-import { useAppStore, getAllCategories, sortCategoriesByOrder } from '../store/useAppStore';
+import { useAppStore, getOrderedCategories } from '../store/useAppStore';
 import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useCategoryMutationActions } from '../features/categories/hooks/useCategoryMutationActions';
 import { cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
 import { countSmartViewMatches } from '../features/repositories/application/smartViews';
+import { isActiveStarredRepository } from '../features/repositories/application/starAnalytics';
 import {
   getAICategory,
   getDefaultCategory,
@@ -48,6 +49,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 
@@ -183,30 +185,31 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     };
   }, []);
 
-  const allCategories = useMemo(() => {
-    const categories = getAllCategories(
-      customCategories,
-      language,
-      hiddenDefaultCategoryIds,
-      defaultCategoryOverrides,
-    );
-    return sortCategoriesByOrder(categories, categoryOrder);
-  }, [
-    customCategories,
-    language,
-    hiddenDefaultCategoryIds,
-    defaultCategoryOverrides,
-    categoryOrder,
-  ]);
-
-  const repositoryMap = useMemo(
-    () => new Map(repositories.map((repo) => [String(repo.id), repo])),
+  const activeRepositories = useMemo(
+    () => repositories.filter(isActiveStarredRepository),
     [repositories],
   );
 
+  const allCategories = useMemo(
+    () =>
+      getOrderedCategories(
+        customCategories,
+        categoryOrder,
+        language,
+        hiddenDefaultCategoryIds,
+        defaultCategoryOverrides,
+      ),
+    [customCategories, categoryOrder, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
+  );
+
+  const repositoryMap = useMemo(
+    () => new Map(activeRepositories.map((repo) => [String(repo.id), repo])),
+    [activeRepositories],
+  );
+
   const categoryCounts = useMemo(
-    () => countRepositoriesByCategory(repositories, allCategories, categoryMatchMode),
-    [repositories, allCategories, categoryMatchMode],
+    () => countRepositoriesByCategory(activeRepositories, allCategories, categoryMatchMode),
+    [activeRepositories, allCategories, categoryMatchMode],
   );
 
   const subscribedRepoCount = useMemo(() => {
@@ -214,13 +217,13 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       releaseSubscriptions,
       releaseSourceSettings,
     });
-    return repositories.filter((repo) => isRepositoryTrackedInIndex(repo, releaseSourceIndex))
+    return activeRepositories.filter((repo) => isRepositoryTrackedInIndex(repo, releaseSourceIndex))
       .length;
-  }, [repositories, releaseSubscriptions, releaseSourceSettings]);
+  }, [activeRepositories, releaseSubscriptions, releaseSourceSettings]);
 
   const needsReviewCount = useMemo(
-    () => repositories.filter((repo) => !repo.analyzed_at).length,
-    [repositories],
+    () => activeRepositories.filter((repo) => !repo.analyzed_at).length,
+    [activeRepositories],
   );
 
   const smartViewCounts = useMemo(() => {
@@ -229,7 +232,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       map.set(
         view.id,
         countSmartViewMatches(view, {
-          repositories,
+          repositories: activeRepositories,
           allCategories,
           categoryMatchMode,
           releaseSubscriptions,
@@ -240,7 +243,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     return map;
   }, [
     smartViews,
-    repositories,
+    activeRepositories,
     allCategories,
     categoryMatchMode,
     releaseSubscriptions,
@@ -313,18 +316,35 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     [allCategories],
   );
 
-  const activeQuickAccess =
-    searchFilters?.isSubscribed === true
-      ? 'subscribed'
-      : searchFilters?.isAnalyzed === false
-        ? 'needs-review'
-        : selectedCategory === 'all' &&
-            !searchFilters?.query &&
-            !searchFilters?.isSubscribed &&
-            searchFilters?.isAnalyzed === undefined &&
-            searchFilters?.analysisFailed === undefined
-          ? 'all'
-          : null;
+  const hasFacetFilters = Boolean(
+    (searchFilters?.languages?.length ?? 0) > 0 ||
+    (searchFilters?.tags?.length ?? 0) > 0 ||
+    (searchFilters?.platforms?.length ?? 0) > 0 ||
+    (searchFilters?.licenses?.length ?? 0) > 0 ||
+    searchFilters?.minStars !== undefined ||
+    searchFilters?.maxStars !== undefined ||
+    searchFilters?.isEdited !== undefined ||
+    searchFilters?.isCategoryLocked !== undefined ||
+    searchFilters?.healthArchived !== undefined ||
+    searchFilters?.healthRecentActivity !== undefined ||
+    searchFilters?.healthHasLicense !== undefined,
+  );
+
+  const activeQuickAccess = activeSmartViewId
+    ? null
+    : hasFacetFilters
+      ? null
+      : searchFilters?.isSubscribed === true
+        ? 'subscribed'
+        : searchFilters?.isAnalyzed === false
+          ? 'needs-review'
+          : selectedCategory === 'all' &&
+              !searchFilters?.query &&
+              !searchFilters?.isSubscribed &&
+              searchFilters?.isAnalyzed === undefined &&
+              searchFilters?.analysisFailed === undefined
+            ? 'all'
+            : null;
 
   const getCategoryCount = useCallback(
     (category: Category) => {
@@ -389,8 +409,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     const repository = repositoryMap.get(repoId);
     if (!repository) return;
 
-    const allCategoriesList = getAllCategories(
+    const allCategoriesList = getOrderedCategories(
       customCategories,
+      categoryOrder,
       language,
       hiddenDefaultCategoryIds,
       defaultCategoryOverrides,
@@ -847,18 +868,27 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                             </span>
                           </Button>
                           <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={(e) => e.stopPropagation()}
-                                className="linear-icon-button app-side-action-button mr-0.5 shrink-0 text-tertiary hover:text-foreground"
-                                aria-label={t('smartViews.view-actions', { name: view.name })}
-                              >
-                                <Ellipsis className="size-3.5" />
-                              </Button>
-                            </DropdownMenuTrigger>
+                            <TooltipProvider delayDuration={300}>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="linear-icon-button app-side-action-button mr-0.5 shrink-0 text-tertiary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                                      aria-label={t('smartViews.view-actions', { name: view.name })}
+                                    >
+                                      <Ellipsis className="size-3.5" />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                </TooltipTrigger>
+                                <TooltipContent side="right">
+                                  {t('smartViews.view-actions', { name: view.name })}
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                             <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                               <DropdownMenuItem onSelect={() => handleRenameSmartView(view)}>
                                 <PencilLine className="mr-2 size-3.5" aria-hidden="true" />
@@ -921,7 +951,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                 <div className="app-side-list">
                   {navigableCategories.map((category) => {
                     const count = getCategoryCount(category);
-                    const isSelected = selectedCategory === category.id;
+                    const isSelected = !activeSmartViewId && selectedCategory === category.id;
                     const isDragTarget = dragOverCategoryId === category.id;
 
                     return (
