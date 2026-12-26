@@ -496,15 +496,18 @@
     "confidence-reason-no-category": "該当する分類が見つかりませんでした",
     "confidence-reason-sparse-metadata": "リポジトリのメタ情報が少ないため確認してください",
     "confidence-reason-category-changed": "分類が変更されます。内容を確認してください",
-    "drafts-ready-toast": "{{count}} 件の AI 分析下書きをレビュー待ちにしました",
     "category-overridden": "変更済み",
     "reset-to-ai-suggestion": "AI の提案に戻す",
     "discard-confirm-title": "すべてのレビュー下書きを破棄しますか？",
-    "discard-confirm-message": "{{count}} 件の未適用 AI 下書きを破棄します。保存済みのリポジトリには影響しません。",
-    "discard-confirm-message-with-overrides": "{{count}} 件の下書き（手動カテゴリ変更 {{overrideCount}} 件を含む）を破棄します。元に戻せません。",
     "discard-confirm-action": "下書きを破棄",
     "discard-cancel-action": "下書きを保持",
-    "empty-repos-for-analysis": "分析可能なリポジトリがありません。先に GitHub スターを同期してください。"
+    "empty-repos-for-analysis": "分析可能なリポジトリがありません。先に GitHub スターを同期してください。",
+    "drafts-ready-toast_one": "{{count}} 件の AI 分析下書きをレビュー待ちにしました",
+    "drafts-ready-toast_other": "{{count}} 件の AI 分析下書きをレビュー待ちにしました",
+    "discard-confirm-message_one": "{{count}} 件の未適用 AI 下書きを破棄します。保存済みのリポジトリには影響しません。",
+    "discard-confirm-message_other": "{{count}} 件の未適用 AI 下書きを破棄します。保存済みのリポジトリには影響しません。",
+    "discard-confirm-message-with-overrides_one": "{{count}} 件の下書き（手動カテゴリ変更 {{overrideCount}} 件を含む）を破棄します。元に戻せません。",
+    "discard-confirm-message-with-overrides_other": "{{count}} 件の下書き（手動カテゴリ変更 {{overrideCount}} 件を含む）を破棄します。元に戻せません。"
   },
   "smartViews": {
     "icon-sparkles": "きらめきアイコン",

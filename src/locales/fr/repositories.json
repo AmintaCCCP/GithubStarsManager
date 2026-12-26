@@ -496,15 +496,18 @@
     "confidence-reason-no-category": "Aucune catégorie trouvée ; choisissez-en une",
     "confidence-reason-sparse-metadata": "Métadonnées limitées ; veuillez vérifier",
     "confidence-reason-category-changed": "La catégorie va changer ; veuillez confirmer",
-    "drafts-ready-toast": "{{count}} brouillons d'analyse IA prêts à être révisés",
     "category-overridden": "Modifié",
     "reset-to-ai-suggestion": "Rétablir la suggestion IA",
     "discard-confirm-title": "Ignorer tous les brouillons ?",
-    "discard-confirm-message": "{{count}} brouillons IA en attente seront supprimés sans modifier les dépôts enregistrés.",
-    "discard-confirm-message-with-overrides": "{{count}} brouillons (dont {{overrideCount}} modifications manuelles de catégorie) seront supprimés. Action irréversible.",
     "discard-confirm-action": "Supprimer les brouillons",
     "discard-cancel-action": "Conserver les brouillons",
-    "empty-repos-for-analysis": "Aucun dépôt à analyser. Synchronisez d'abord vos étoiles GitHub."
+    "empty-repos-for-analysis": "Aucun dépôt à analyser. Synchronisez d'abord vos étoiles GitHub.",
+    "drafts-ready-toast_one": "{{count}} brouillon d'analyse IA prêt à être révisé",
+    "drafts-ready-toast_other": "{{count}} brouillons d'analyse IA prêts à être révisés",
+    "discard-confirm-message_one": "{{count}} brouillon IA en attente sera supprimé sans modifier les dépôts enregistrés.",
+    "discard-confirm-message_other": "{{count}} brouillons IA en attente seront supprimés sans modifier les dépôts enregistrés.",
+    "discard-confirm-message-with-overrides_one": "{{count}} brouillon (dont {{overrideCount}} modification manuelle de catégorie) sera supprimé. Action irréversible.",
+    "discard-confirm-message-with-overrides_other": "{{count}} brouillons (dont {{overrideCount}} modifications manuelles de catégorie) seront supprimés. Action irréversible."
   },
   "smartViews": {
     "icon-sparkles": "Icône étincelles",

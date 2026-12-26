@@ -496,15 +496,18 @@
     "confidence-reason-no-category": "일치하는 분류가 없어 직접 선택해야 합니다",
     "confidence-reason-sparse-metadata": "저장소 메타데이터가 적어 분류를 확인해 주세요",
     "confidence-reason-category-changed": "분류가 변경됩니다. 변경 사항을 확인하세요",
-    "drafts-ready-toast": "{{count}}개의 AI 분석 초안이 검토 준비되었습니다",
     "category-overridden": "수정됨",
     "reset-to-ai-suggestion": "AI 제안으로 복원",
     "discard-confirm-title": "모든 검토 초안을 삭제할까요?",
-    "discard-confirm-message": "대기 중인 AI 초안 {{count}}개를 삭제합니다. 저장된 저장소 데이터에는 영향을 주지 않습니다.",
-    "discard-confirm-message-with-overrides": "초안 {{count}}개(수동 카테고리 수정 {{overrideCount}}개 포함)를 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
     "discard-confirm-action": "초안 삭제",
     "discard-cancel-action": "초안 유지",
-    "empty-repos-for-analysis": "분석할 저장소가 없습니다. 먼저 GitHub 스타를 동기화하세요."
+    "empty-repos-for-analysis": "분석할 저장소가 없습니다. 먼저 GitHub 스타를 동기화하세요.",
+    "drafts-ready-toast_one": "{{count}}개의 AI 분석 초안이 검토 준비되었습니다",
+    "drafts-ready-toast_other": "{{count}}개의 AI 분석 초안이 검토 준비되었습니다",
+    "discard-confirm-message_one": "대기 중인 AI 초안 {{count}}개를 삭제합니다. 저장된 저장소 데이터에는 영향을 주지 않습니다.",
+    "discard-confirm-message_other": "대기 중인 AI 초안 {{count}}개를 삭제합니다. 저장된 저장소 데이터에는 영향을 주지 않습니다.",
+    "discard-confirm-message-with-overrides_one": "초안 {{count}}개(수동 카테고리 수정 {{overrideCount}}개 포함)를 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
+    "discard-confirm-message-with-overrides_other": "초안 {{count}}개(수동 카테고리 수정 {{overrideCount}}개 포함)를 삭제합니다. 이 작업은 되돌릴 수 없습니다."
   },
   "smartViews": {
     "icon-sparkles": "반짝임 아이콘",

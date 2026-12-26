@@ -496,15 +496,18 @@
     "confidence-reason-no-category": "No se encontró categoría; elige una manualmente",
     "confidence-reason-sparse-metadata": "Metadatos escasos; conviene verificar la clasificación",
     "confidence-reason-category-changed": "La categoría cambiará; confirma el cambio",
-    "drafts-ready-toast": "{{count}} borradores de análisis IA listos para revisar",
     "category-overridden": "Modificado",
     "reset-to-ai-suggestion": "Restaurar sugerencia de IA",
     "discard-confirm-title": "¿Descartar todos los borradores?",
-    "discard-confirm-message": "Se descartarán {{count}} borradores de IA pendientes sin afectar los repositorios guardados.",
-    "discard-confirm-message-with-overrides": "Se descartarán {{count}} borradores (incluidos {{overrideCount}} cambios manuales de categoría). No se puede deshacer.",
     "discard-confirm-action": "Descartar borradores",
     "discard-cancel-action": "Conservar borradores",
-    "empty-repos-for-analysis": "No hay repositorios para analizar. Sincroniza primero tus estrellas de GitHub."
+    "empty-repos-for-analysis": "No hay repositorios para analizar. Sincroniza primero tus estrellas de GitHub.",
+    "drafts-ready-toast_one": "{{count}} borrador de análisis IA listo para revisar",
+    "drafts-ready-toast_other": "{{count}} borradores de análisis IA listos para revisar",
+    "discard-confirm-message_one": "Se descartará {{count}} borrador de IA pendiente sin afectar los repositorios guardados.",
+    "discard-confirm-message_other": "Se descartarán {{count}} borradores de IA pendientes sin afectar los repositorios guardados.",
+    "discard-confirm-message-with-overrides_one": "Se descartará {{count}} borrador (incluido {{overrideCount}} cambio manual de categoría). No se puede deshacer.",
+    "discard-confirm-message-with-overrides_other": "Se descartarán {{count}} borradores (incluidos {{overrideCount}} cambios manuales de categoría). No se puede deshacer."
   },
   "smartViews": {
     "icon-sparkles": "Icono de destellos",

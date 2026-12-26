@@ -502,9 +502,12 @@
     "discard-confirm-action": "Discard drafts",
     "discard-cancel-action": "Keep drafts",
     "empty-repos-for-analysis": "No repositories available to analyze. Sync your GitHub stars first.",
-    "drafts-ready-toast": "{{count}} AI analysis draft(s) ready for review",
-    "discard-confirm-message": "This will discard {{count}} pending AI draft(s) without affecting saved repository data.",
-    "discard-confirm-message-with-overrides": "This will discard {{count}} pending draft(s) (including {{overrideCount}} manual category edit(s)). This cannot be undone."
+    "drafts-ready-toast_one": "{{count}} AI analysis draft ready for review",
+    "drafts-ready-toast_other": "{{count}} AI analysis drafts ready for review",
+    "discard-confirm-message_one": "This will discard {{count}} pending AI draft without affecting saved repository data.",
+    "discard-confirm-message_other": "This will discard {{count}} pending AI drafts without affecting saved repository data.",
+    "discard-confirm-message-with-overrides_one": "This will discard {{count}} pending draft (including {{overrideCount}} manual category edit). This cannot be undone.",
+    "discard-confirm-message-with-overrides_other": "This will discard {{count}} pending drafts (including {{overrideCount}} with manual category edits). This cannot be undone."
   },
   "smartViews": {
     "icon-sparkles": "Sparkles icon",

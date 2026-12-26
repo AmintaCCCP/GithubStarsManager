@@ -157,7 +157,7 @@ export function useAiBatchReview() {
       overriddenCount > 0
         ? t('repositories:aiBatchReview.discard-confirm-message-with-overrides', {
             count: totalCount,
-            overriddenCount,
+            overrideCount: overriddenCount,
           })
         : t('repositories:aiBatchReview.discard-confirm-message', { count: totalCount }),
       {

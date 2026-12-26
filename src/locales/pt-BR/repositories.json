@@ -496,15 +496,18 @@
     "confidence-reason-no-category": "Nenhuma categoria correspondente; escolha manualmente",
     "confidence-reason-sparse-metadata": "Metadados escassos; verifique a classificação",
     "confidence-reason-category-changed": "A categoria será alterada; confirme a mudança",
-    "drafts-ready-toast": "{{count}} rascunhos de análise de IA prontos para revisão",
     "category-overridden": "Modificado",
     "reset-to-ai-suggestion": "Restaurar sugestão da IA",
     "discard-confirm-title": "Descartar todos os rascunhos?",
-    "discard-confirm-message": "{{count}} rascunhos pendentes de IA serão descartados sem afetar os repositórios salvos.",
-    "discard-confirm-message-with-overrides": "{{count}} rascunhos (incluindo {{overrideCount}} edições manuais de categoria) serão descartados. Isso não pode ser desfeito.",
     "discard-confirm-action": "Descartar rascunhos",
     "discard-cancel-action": "Manter rascunhos",
-    "empty-repos-for-analysis": "Nenhum repositório disponível para análise. Sincronize suas estrelas do GitHub primeiro."
+    "empty-repos-for-analysis": "Nenhum repositório disponível para análise. Sincronize suas estrelas do GitHub primeiro.",
+    "drafts-ready-toast_one": "{{count}} rascunho de análise de IA pronto para revisão",
+    "drafts-ready-toast_other": "{{count}} rascunhos de análise de IA prontos para revisão",
+    "discard-confirm-message_one": "{{count}} rascunho pendente de IA será descartado sem afetar os repositórios salvos.",
+    "discard-confirm-message_other": "{{count}} rascunhos pendentes de IA serão descartados sem afetar os repositórios salvos.",
+    "discard-confirm-message-with-overrides_one": "{{count}} rascunho (incluindo {{overrideCount}} edição manual de categoria) será descartado. Isso não pode ser desfeito.",
+    "discard-confirm-message-with-overrides_other": "{{count}} rascunhos (incluindo {{overrideCount}} edições manuais de categoria) serão descartados. Isso não pode ser desfeito."
   },
   "smartViews": {
     "icon-sparkles": "Ícone de brilhos",

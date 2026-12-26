@@ -496,15 +496,18 @@
     "confidence-reason-no-category": "未能匹配到明确分类，请手动选择",
     "confidence-reason-sparse-metadata": "仓库原始描述和主题较少，请核对分类",
     "confidence-reason-category-changed": "分类将发生变更，请确认是否符合预期",
-    "drafts-ready-toast": "已生成 {{count}} 条 AI 分析草稿，待审阅应用",
     "category-overridden": "已修改",
     "reset-to-ai-suggestion": "恢复为 AI 建议",
     "discard-confirm-title": "确认丢弃全部审阅草稿？",
-    "discard-confirm-message": "将丢弃 {{count}} 条待审阅的 AI 分析草稿，不会影响已保存的仓库数据。",
-    "discard-confirm-message-with-overrides": "将丢弃 {{count}} 条草稿（其中 {{overrideCount}} 条包含你的手动分类修改），此操作无法恢复。",
     "discard-confirm-action": "丢弃草稿",
     "discard-cancel-action": "保留草稿",
-    "empty-repos-for-analysis": "暂无可分析的仓库，请先同步 GitHub 星标仓库"
+    "empty-repos-for-analysis": "暂无可分析的仓库，请先同步 GitHub 星标仓库",
+    "drafts-ready-toast_one": "已生成 {{count}} 条 AI 分析草稿，待审阅应用",
+    "drafts-ready-toast_other": "已生成 {{count}} 条 AI 分析草稿，待审阅应用",
+    "discard-confirm-message_one": "将丢弃 {{count}} 条待审阅的 AI 分析草稿，不会影响已保存的仓库数据。",
+    "discard-confirm-message_other": "将丢弃 {{count}} 条待审阅的 AI 分析草稿，不会影响已保存的仓库数据。",
+    "discard-confirm-message-with-overrides_one": "将丢弃 {{count}} 条草稿（其中 {{overrideCount}} 条包含你的手动分类修改），此操作无法恢复。",
+    "discard-confirm-message-with-overrides_other": "将丢弃 {{count}} 条草稿（其中 {{overrideCount}} 条包含你的手动分类修改），此操作无法恢复。"
   },
   "smartViews": {
     "icon-sparkles": "闪耀图标",

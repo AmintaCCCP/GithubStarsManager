@@ -496,15 +496,18 @@
     "confidence-reason-no-category": "Категория не определена, выберите вручную",
     "confidence-reason-sparse-metadata": "Мало метаданных репозитория, проверьте классификацию",
     "confidence-reason-category-changed": "Категория будет изменена, подтвердите",
-    "drafts-ready-toast": "Готово {{count}} черновиков ИИ-анализа для проверки",
     "category-overridden": "Изменено",
     "reset-to-ai-suggestion": "Вернуть предложение ИИ",
     "discard-confirm-title": "Отменить все черновики проверки?",
-    "discard-confirm-message": "Будет удалено {{count}} ожидающих черновиков ИИ без изменения сохранённых репозиториев.",
-    "discard-confirm-message-with-overrides": "Будет удалено {{count}} черновиков (включая {{overrideCount}} ручных правок категорий). Действие необратимо.",
     "discard-confirm-action": "Удалить черновики",
     "discard-cancel-action": "Оставить черновики",
-    "empty-repos-for-analysis": "Нет репозиториев для анализа. Сначала синхронизируйте звёзды GitHub."
+    "empty-repos-for-analysis": "Нет репозиториев для анализа. Сначала синхронизируйте звёзды GitHub.",
+    "drafts-ready-toast_one": "Готов {{count}} черновик ИИ-анализа для проверки",
+    "drafts-ready-toast_other": "Готово {{count}} черновиков ИИ-анализа для проверки",
+    "discard-confirm-message_one": "Будет удалён {{count}} ожидающий черновик ИИ без изменения сохранённых репозиториев.",
+    "discard-confirm-message_other": "Будет удалено {{count}} ожидающих черновиков ИИ без изменения сохранённых репозиториев.",
+    "discard-confirm-message-with-overrides_one": "Будет удалён {{count}} черновик (включая {{overrideCount}} ручную правку категории). Действие необратимо.",
+    "discard-confirm-message-with-overrides_other": "Будет удалено {{count}} черновиков (включая {{overrideCount}} ручных правок категорий). Действие необратимо."
   },
   "smartViews": {
     "icon-sparkles": "Значок искр",
