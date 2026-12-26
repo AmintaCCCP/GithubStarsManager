@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "{{repo}} 的 {{branch}} 分支已是最新状态",
     "branch-updated-from-upstream": "{{repo}} 的 {{branch}} 分支已从上游同步更新",
     "non-default-branch-notice": "上方差异摘要基于默认分支（{{defaultBranch}}）。同步 {{branch}} 分支不会覆盖默认分支的状态。"
+  },
+  "rpcDownloadError": {
+    "not-configured": "尚未配置 RPC 下载服务",
+    "not-configured-hint": "请先前往网络设置启用并填写 Aria2 / RPC 接口地址。",
+    "invalid-target": "RPC 接口地址格式无效",
+    "invalid-target-hint": "请输入有效的 http:// 或 https:// 地址（例如 http://127.0.0.1:6800/jsonrpc）。",
+    "invalid-url": "下载地址无效",
+    "invalid-url-hint": "当前 Release 资源链接缺失或格式异常。",
+    "auth-failed": "RPC 鉴权失败（Secret 令牌无效）",
+    "auth-failed-hint": "请检查 RPC Secret 是否与 Aria2 配置中的 rpc-secret 一致。",
+    "timeout": "连接 RPC 服务超时",
+    "timeout-target": "连接 {{target}} 超时",
+    "timeout-hint": "请确认 Aria2 已启动且当前设备可以访问该地址。",
+    "service-unreachable": "无法连接到 RPC 下载服务",
+    "service-unreachable-target": "无法连接到 {{target}}",
+    "service-unreachable-hint": "请确认 Aria2 已启动、监听端口正确且未被防火墙拦截。",
+    "http-error": "RPC 服务返回 HTTP 错误",
+    "http-error-status": "RPC 服务返回 HTTP {{status}} 错误",
+    "http-error-hint": "请检查接口路径（如 /jsonrpc）或反向代理配置是否正确。",
+    "rpc-error": "RPC 服务拒绝了本次请求",
+    "rpc-error-hint": "请展开下方技术详情或查看 Aria2 日志排查。",
+    "unknown": "RPC 下载请求失败",
+    "unknown-hint": "请前往网络设置检查 RPC 下载配置。",
+    "open-network-settings": "打开网络设置",
+    "technical-details": "技术详情"
   }
 }

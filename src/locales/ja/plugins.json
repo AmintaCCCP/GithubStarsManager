@@ -90,5 +90,48 @@
     "allow-plugin-web-search": "プラグインのネットワーク検索を許可しますか?",
     "search-query": "検索語:",
     "send-search-query": "検索語を送信する"
+  },
+  "pluginSettingsPanel": {
+    "sources-save-failed": "プラグインソースの保存に失敗しました",
+    "sources-remove-failed": "プラグインソースの削除に失敗しました",
+    "marketplace-busy-banner": "{{name}} をインストールまたは更新しています… 完了まで閉じないでください。",
+    "marketplace-hidden-zero-match-sources_one": "一致するプラグインがない {{count}} 件のソースを折りたたみました",
+    "marketplace-hidden-zero-match-sources_other": "一致するプラグインがない {{count}} 件のソースを折りたたみました",
+    "marketplace-show-zero-match-sources": "表示",
+    "marketplace-hide-zero-match-sources": "隠す"
+  },
+  "vaultSync": {
+    "section-title": "ナレッジベース出力とローカル Vault 同期",
+    "title": "ローカルナレッジベース同期（Obsidian Vault）",
+    "description": "スター済みリポジトリ、AI 要約、個人メモをローカルの Markdown Vault に差分同期します。",
+    "vault-directory": "同期先 Vault フォルダ",
+    "vault-directory-placeholder": "ローカルの Obsidian / Markdown フォルダを選択…",
+    "choose-folder": "フォルダを選択",
+    "web-fallback-notice": "ローカルフォルダへの直接同期はデスクトップ版で利用できます。Web 版では完全な ZIP アーカイブをダウンロードできます。",
+    "organization-label": "フォルダ構成",
+    "org-by-category": "カテゴリ別",
+    "org-by-language": "言語別",
+    "org-flat": "フラット",
+    "preserve-manual-notes": "<!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END --> 外の手書きメモを保持",
+    "include-readmes": "キャッシュ済みの README スナップショットを含める",
+    "preview-sync": "同期をプレビュー",
+    "sync-now": "Vault に同期",
+    "download-zip": "Vault ZIP をダウンロード",
+    "select-folder-first": "先に同期先の Vault フォルダを選択してください",
+    "no-repositories": "出力可能なスター済みリポジトリがありません",
+    "preview-done": "プレビュー: 新規 {{created}}、更新 {{updated}}、変更なし {{unchanged}}",
+    "sync-done": "同期完了: 新規 {{created}}、更新 {{updated}}、変更なし {{unchanged}}",
+    "sync-failed": "ローカル Vault の同期に失敗しました",
+    "zip-downloaded_one": "ナレッジベース ZIP をダウンロードしました（{{count}} ファイル）",
+    "zip-downloaded_other": "ナレッジベース ZIP をダウンロードしました（{{count}} ファイル）"
+  },
+  "knowledgeBaseExport": {
+    "protocol-title": "エクスポータープラグインと権限",
+    "protocol-description": "リポジトリ情報と個人メモを読み取る組み込み・インストール済みエクスポーター。",
+    "builtin-badge": "組み込み",
+    "multifile-badge": "複数ファイル",
+    "run-export": "エクスポート",
+    "export-success": "{{fileName}} をエクスポートしました",
+    "export-failed": "プラグインのエクスポートに失敗しました"
   }
 }

@@ -159,6 +159,8 @@ const builtinFetchTapped = diagTap.wrapFetch(fetch.bind(globalThis), {
 const { createPluginManager } = require('./plugins/pluginManager');
 const { createPluginMarketplace } = require('./plugins/pluginMarketplace');
 const { downloadReleaseAsset } = require('./plugins/releaseDownload');
+const { createReleaseDownloader } = require('./releaseDownloader');
+const vaultSync = require('./vaultSync');
 const { loadPluginRegistry } = require('./plugins/pluginRegistryFeed');
 const { PAGE_SCHEME, pageCsp } = require('./plugins/pluginPage');
 const { isOpenExternalUrlAllowed } = require('./plugins/pluginPageBridge');
@@ -2374,6 +2376,48 @@ handleTrustedIpc('plugins:marketplace:install', async (_event, request) =>
 handleTrustedIpc('plugins:runExporter', async (_event, request) =>
   getPluginManager().runExporter(request),
 );
+
+let releaseDownloader = null;
+function getReleaseDownloader() {
+  if (!releaseDownloader) {
+    releaseDownloader = createReleaseDownloader({
+      fetchImpl: (url, options) => net.fetch(url, options),
+      getDefaultDownloadDir: () => app.getPath('downloads'),
+      showSaveDialog: (ownerWindow, options) =>
+        ownerWindow && !ownerWindow.isDestroyed()
+          ? dialog.showSaveDialog(ownerWindow, options)
+          : dialog.showSaveDialog(options),
+      revealItemInFolder: (filePath) => shell.showItemInFolder(filePath),
+      onUpdate: (tasks) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('downloads:updated', tasks);
+        }
+      },
+    });
+  }
+  return releaseDownloader;
+}
+
+handleTrustedIpc('downloads:start', async (_event, request) =>
+  getReleaseDownloader().start(request, mainWindow),
+);
+handleTrustedIpc('downloads:cancel', async (_event, taskId) =>
+  getReleaseDownloader().cancel(taskId),
+);
+handleTrustedIpc('downloads:retry', async (_event, taskId) => getReleaseDownloader().retry(taskId));
+handleTrustedIpc('downloads:list', async () => getReleaseDownloader().list());
+handleTrustedIpc('downloads:clearCompleted', async () => getReleaseDownloader().clearCompleted());
+handleTrustedIpc('downloads:revealInFolder', async (_event, taskId) =>
+  getReleaseDownloader().revealInFolder(taskId),
+);
+
+handleTrustedIpc('vaultSync:selectDirectory', async (_event, defaultPath) =>
+  vaultSync.selectDirectory((...args) => dialog.showOpenDialog(...args), mainWindow, defaultPath),
+);
+handleTrustedIpc('vaultSync:checkDirectory', async (_event, targetDir) =>
+  vaultSync.checkDirectory(targetDir),
+);
+handleTrustedIpc('vaultSync:sync', async (_event, request) => vaultSync.syncVault(request || {}));
 function isMainPluginFrame(event) {
   return isTrustedIpcSender(event);
 }
@@ -2955,6 +2999,9 @@ app.on('before-quit', () => {
   // Allow the real quit path to bypass the close-to-tray interceptor.
   isQuitting = true;
   stopReleaseMonitorScheduler();
+  if (releaseDownloader) {
+    releaseDownloader.dispose();
+  }
 });
 
 let pluginShutdownStarted = false;

@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "الفرع {{branch}} في {{repo}} محدّث بالفعل",
     "branch-updated-from-upstream": "تم تحديث الفرع {{branch}} في {{repo}} من المستودع الأصلي",
     "non-default-branch-notice": "يعكس ملخص الاختلافات أعلاه الفرع الافتراضي ({{defaultBranch}}). لن تؤدي مزامنة {{branch}} إلى الكتابة فوق حالة الفرع الافتراضي."
+  },
+  "rpcDownloadError": {
+    "not-configured": "خدمة تنزيل RPC غير مهيأة",
+    "not-configured-hint": "قم بتفعيل وتهيئة نقطة نهاية Aria2 / RPC في إعدادات الشبكة.",
+    "invalid-target": "عنوان نقطة نهاية RPC غير صالح",
+    "invalid-target-hint": "أدخل عنوان http:// أو https:// صالحًا (مثل http://127.0.0.1:6800/jsonrpc).",
+    "invalid-url": "رابط تنزيل الملف غير صالح",
+    "invalid-url-hint": "رابط ملف الإصدار مفقود أو غير سليم.",
+    "auth-failed": "فشلت مصادقة RPC (رمز سري غير صالح)",
+    "auth-failed-hint": "تأكد من تطابق RPC Secret مع rpc-secret المحدد في Aria2.",
+    "timeout": "انتهت مهلة الاتصال بخدمة RPC",
+    "timeout-target": "انتهت مهلة الاتصال بالعنوان {{target}}",
+    "timeout-hint": "تأكد من تشغيل Aria2 وإمكانية الوصول إليه من هذا الجهاز.",
+    "service-unreachable": "تعذر الاتصال بخدمة RPC",
+    "service-unreachable-target": "تعذر الاتصال بالعنوان {{target}}",
+    "service-unreachable-hint": "تأكد من تشغيل Aria2 واستماعه على المنفذ الصحيح وعدم حظره بجدار الحماية.",
+    "http-error": "أرجعت خدمة RPC خطأ HTTP",
+    "http-error-status": "أرجعت خدمة RPC خطأ HTTP {{status}}",
+    "http-error-hint": "تحقق من مسار RPC (مثل /jsonrpc) وإعدادات الوكيل العكسي.",
+    "rpc-error": "رفضت خدمة RPC الطلب",
+    "rpc-error-hint": "راجع التفاصيل التقنية أدناه أو سجلات Aria2.",
+    "unknown": "فشل طلب التنزيل عبر RPC",
+    "unknown-hint": "تحقق من إعدادات تنزيل RPC في إعدادات الشبكة.",
+    "open-network-settings": "فتح إعدادات الشبكة",
+    "technical-details": "التفاصيل التقنية"
   }
 }

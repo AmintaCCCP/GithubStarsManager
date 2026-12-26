@@ -90,5 +90,48 @@
     "allow-plugin-web-search": "允許插件連網搜尋？",
     "search-query": "搜尋字詞：",
     "send-search-query": "傳送搜尋字詞"
+  },
+  "pluginSettingsPanel": {
+    "sources-save-failed": "儲存外掛來源失敗",
+    "sources-remove-failed": "移除外掛來源失敗",
+    "marketplace-busy-banner": "正在安裝或更新 {{name}}，完成前請勿關閉視窗…",
+    "marketplace-hidden-zero-match-sources_one": "已摺疊 {{count}} 個沒有符合項目的外掛來源",
+    "marketplace-hidden-zero-match-sources_other": "已摺疊 {{count}} 個沒有符合項目的外掛來源",
+    "marketplace-show-zero-match-sources": "展開檢視",
+    "marketplace-hide-zero-match-sources": "收合"
+  },
+  "vaultSync": {
+    "section-title": "知識庫匯出與本機 Vault 同步",
+    "title": "本機知識庫同步（Obsidian Vault）",
+    "description": "將星號儲存庫、AI 摘要與個人筆記增量同步至本機 Markdown 知識庫資料夾。",
+    "vault-directory": "目標 Vault 資料夾",
+    "vault-directory-placeholder": "請選擇本機 Obsidian / Markdown 知識庫資料夾…",
+    "choose-folder": "選擇資料夾",
+    "web-fallback-notice": "本機資料夾直接同步僅於桌面版提供；網頁版可下載包含完整目錄結構的可攜式 ZIP 封存檔。",
+    "organization-label": "資料夾分類方式",
+    "org-by-category": "依分類",
+    "org-by-language": "依語言",
+    "org-flat": "單層平鋪",
+    "preserve-manual-notes": "保留 <!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END --> 之外的手寫筆記",
+    "include-readmes": "附上離線 README 快照（若有快取）",
+    "preview-sync": "預覽同步",
+    "sync-now": "同步至 Vault",
+    "download-zip": "下載知識庫 ZIP",
+    "select-folder-first": "請先選擇本機 Vault 資料夾",
+    "no-repositories": "目前沒有可匯出的星號儲存庫",
+    "preview-done": "預覽結果：新增 {{created}}、更新 {{updated}}、未變更 {{unchanged}}",
+    "sync-done": "同步完成：新增 {{created}}、更新 {{updated}}、未變更 {{unchanged}}",
+    "sync-failed": "本機 Vault 同步失敗",
+    "zip-downloaded_one": "已下載知識庫 ZIP 封存檔（共 {{count}} 個檔案）",
+    "zip-downloaded_other": "已下載知識庫 ZIP 封存檔（共 {{count}} 個檔案）"
+  },
+  "knowledgeBaseExport": {
+    "protocol-title": "匯出外掛協定與權限",
+    "protocol-description": "列出內建與已安裝的匯出外掛，支援授權讀取個人筆記與多檔案匯出。",
+    "builtin-badge": "內建",
+    "multifile-badge": "多檔案",
+    "run-export": "匯出",
+    "export-success": "已匯出 {{fileName}}",
+    "export-failed": "外掛匯出失敗"
   }
 }

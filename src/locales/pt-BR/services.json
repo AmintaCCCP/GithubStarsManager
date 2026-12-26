@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "A branch {{branch}} de {{repo}} já está atualizada",
     "branch-updated-from-upstream": "A branch {{branch}} de {{repo}} foi atualizada a partir do upstream",
     "non-default-branch-notice": "O resumo de diferenças acima reflete a branch padrão ({{defaultBranch}}). Sincronizar {{branch}} não sobrescreverá o status da branch padrão."
+  },
+  "rpcDownloadError": {
+    "not-configured": "Serviço de download RPC não configurado",
+    "not-configured-hint": "Ative e configure seu endpoint Aria2 / RPC nas configurações de rede.",
+    "invalid-target": "URL de endpoint RPC inválida",
+    "invalid-target-hint": "Informe uma URL http:// ou https:// válida (ex.: http://127.0.0.1:6800/jsonrpc).",
+    "invalid-url": "URL de download inválida",
+    "invalid-url-hint": "O link do arquivo da release está ausente ou malformado.",
+    "auth-failed": "Falha na autenticação RPC (token secreto inválido)",
+    "auth-failed-hint": "Verifique se o RPC Secret corresponde ao rpc-secret configurado no Aria2.",
+    "timeout": "Tempo esgotado na conexão RPC",
+    "timeout-target": "Tempo esgotado ao conectar a {{target}}",
+    "timeout-hint": "Verifique se o Aria2 está em execução e acessível neste dispositivo.",
+    "service-unreachable": "Não foi possível conectar ao serviço RPC",
+    "service-unreachable-target": "Não foi possível conectar a {{target}}",
+    "service-unreachable-hint": "Confirme se o Aria2 está iniciado, escutando na porta configurada e liberado no firewall.",
+    "http-error": "O serviço RPC retornou um erro HTTP",
+    "http-error-status": "O serviço RPC retornou HTTP {{status}}",
+    "http-error-hint": "Verifique se o caminho RPC (ex.: /jsonrpc) e o proxy reverso estão corretos.",
+    "rpc-error": "O serviço RPC rejeitou a solicitação",
+    "rpc-error-hint": "Veja os detalhes técnicos abaixo ou consulte os logs do Aria2.",
+    "unknown": "Falha na solicitação de download RPC",
+    "unknown-hint": "Verifique sua configuração de download RPC nas configurações de rede.",
+    "open-network-settings": "Abrir configurações de rede",
+    "technical-details": "Detalhes técnicos"
   }
 }

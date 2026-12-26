@@ -13,6 +13,7 @@ import {
   useNetworkActions,
   type NetworkFormField,
 } from '../../features/settings/hooks/useNetworkActions';
+import { formatRpcDownloadError } from '../../utils/rpcDownloadError';
 import { useFormValidation } from '../../hooks/useFormValidation';
 import { cn } from '../../lib/utils';
 import {
@@ -451,16 +452,35 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                   </Button>
                 </div>
 
-                {rpcTestResult && (
-                  <SettingsNotice
-                    tone={rpcTestResult.success ? 'success' : 'destructive'}
-                    icon={rpcTestResult.success ? <CircleCheck /> : <CircleX />}
-                  >
-                    {rpcTestResult.success
-                      ? `${t('networkPanel.connection-successful')}${rpcTestResult.version ? ` (aria2 v${rpcTestResult.version})` : ''}`
-                      : rpcTestResult.error || t('networkPanel.connection-failed')}
-                  </SettingsNotice>
-                )}
+                {rpcTestResult &&
+                  (() => {
+                    if (rpcTestResult.success) {
+                      return (
+                        <SettingsNotice tone="success" icon={<CircleCheck />}>
+                          {`${t('networkPanel.connection-successful')}${rpcTestResult.version ? ` (aria2 v${rpcTestResult.version})` : ''}`}
+                        </SettingsNotice>
+                      );
+                    }
+                    const formatted = formatRpcDownloadError(rpcTestResult, t);
+                    return (
+                      <SettingsNotice tone="destructive" icon={<CircleX />}>
+                        <div className="space-y-1">
+                          <p className="font-medium">{formatted.message}</p>
+                          {formatted.hint && (
+                            <p className="text-label-sm opacity-90">{formatted.hint}</p>
+                          )}
+                          {formatted.detail && formatted.detail !== formatted.message && (
+                            <details className="pt-0.5 text-caption opacity-80">
+                              <summary className="cursor-pointer select-none">
+                                {t('services:rpcDownloadError.technical-details')}
+                              </summary>
+                              <p className="mt-1 break-all font-mono">{formatted.detail}</p>
+                            </details>
+                          )}
+                        </div>
+                      </SettingsNotice>
+                    );
+                  })()}
               </div>
             </>
           )}

@@ -23,8 +23,10 @@ import { useAppStore } from '../store/useAppStore';
 import { useRepositoryReleaseSheet } from '../features/repositories/hooks/useRepositoryReleaseSheet';
 import {
   computeRpcDownloadKey,
+  type DesktopDownloadTask,
   type ReleaseArtifactSummaryState,
 } from '../hooks/useReleaseArtifactActions';
+import { ReleaseSummaryErrorState } from './ReleaseSummaryErrorState';
 import { buildReleaseDownloadLinks, type ReleaseDownloadLink } from '../utils/releaseDownloadLinks';
 import { formatFileSize } from '../utils/formatBytes';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
@@ -97,8 +99,22 @@ const ReleaseAssetsTable: React.FC<{
   onAssetPageChange: (page: number) => void;
   downloadStates: Record<string, 'idle' | 'sending' | 'sent'>;
   onDownload: (link: ReleaseDownloadLink) => void;
+  desktopTasksByKey?: Map<string, DesktopDownloadTask>;
+  onCancelDesktopDownload?: (taskId: string) => void;
+  onRetryDesktopDownload?: (taskId: string) => void;
+  onRevealDesktopDownload?: (taskId: string) => void;
   language: AppLanguage;
-}> = ({ release, assetPage, onAssetPageChange, downloadStates, onDownload }) => {
+}> = ({
+  release,
+  assetPage,
+  onAssetPageChange,
+  downloadStates,
+  onDownload,
+  desktopTasksByKey,
+  onCancelDesktopDownload,
+  onRetryDesktopDownload,
+  onRevealDesktopDownload,
+}) => {
   const t = useT('releases');
   const links = useMemo(() => buildReleaseDownloadLinks(release), [release]);
   const totalPages = Math.max(1, Math.ceil(links.length / ASSETS_PER_PAGE));
@@ -132,9 +148,18 @@ const ReleaseAssetsTable: React.FC<{
         </TableHeader>
         <TableBody>
           {displayedLinks.map((link) => {
-            const downloadState = downloadStates[computeRpcDownloadKey(link)] ?? 'idle';
+            const key = computeRpcDownloadKey(link);
+            const downloadState = downloadStates[key] ?? 'idle';
+            const desktopTask = desktopTasksByKey?.get(key);
             const isSending = downloadState === 'sending';
             const isSent = downloadState === 'sent';
+            const progressPct =
+              desktopTask && desktopTask.totalBytes > 0
+                ? Math.min(
+                    100,
+                    Math.round((desktopTask.receivedBytes / desktopTask.totalBytes) * 100),
+                  )
+                : null;
             return (
               <TableRow key={link.id} className={link.isSourceCode ? 'bg-sunken/60' : undefined}>
                 <TableCell className="max-w-0">
@@ -153,25 +178,65 @@ const ReleaseAssetsTable: React.FC<{
                   {formatFileSize(link.size)}
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-control-sm rounded-sm px-2 text-label-sm"
-                    disabled={isSending || isSent}
-                    onClick={() => onDownload(link)}
-                  >
-                    {isSending ? (
+                  {desktopTask?.status === 'downloading' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-control-sm rounded-sm px-2 text-label-sm"
+                      onClick={() => onCancelDesktopDownload?.(desktopTask.id)}
+                    >
                       <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
-                    ) : isSent ? (
+                      {progressPct !== null
+                        ? `${progressPct}%`
+                        : t('releases:desktopDownloads.cancel')}
+                    </Button>
+                  ) : desktopTask?.status === 'completed' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-control-sm rounded-sm px-2 text-label-sm"
+                      onClick={() => onRevealDesktopDownload?.(desktopTask.id)}
+                    >
                       <CircleCheck className="mr-1 size-3.5 text-status-green" aria-hidden="true" />
-                    ) : (
-                      <Download className="mr-1 size-3.5" aria-hidden="true" />
-                    )}
-                    {isSent
-                      ? t('repositoryReleaseSheet.sent')
-                      : t('repositoryReleaseSheet.download')}
-                  </Button>
+                      {t('releases:desktopDownloads.reveal-in-folder')}
+                    </Button>
+                  ) : desktopTask?.status === 'failed' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-control-sm rounded-sm px-2 text-label-sm"
+                      onClick={() => onRetryDesktopDownload?.(desktopTask.id)}
+                    >
+                      <RefreshCw className="mr-1 size-3.5" aria-hidden="true" />
+                      {t('releases:desktopDownloads.retry')}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-control-sm rounded-sm px-2 text-label-sm"
+                      disabled={isSending || isSent}
+                      onClick={() => onDownload(link)}
+                    >
+                      {isSending ? (
+                        <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
+                      ) : isSent ? (
+                        <CircleCheck
+                          className="mr-1 size-3.5 text-status-green"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Download className="mr-1 size-3.5" aria-hidden="true" />
+                      )}
+                      {isSent
+                        ? t('repositoryReleaseSheet.sent')
+                        : t('repositoryReleaseSheet.download')}
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             );
@@ -194,6 +259,10 @@ const ReleaseContent: React.FC<{
   onAssetPageChange: (page: number) => void;
   downloadStates: Record<string, 'idle' | 'sending' | 'sent'>;
   onDownload: (link: ReleaseDownloadLink) => void;
+  desktopTasksByKey?: Map<string, DesktopDownloadTask>;
+  onCancelDesktopDownload?: (taskId: string) => void;
+  onRetryDesktopDownload?: (taskId: string) => void;
+  onRevealDesktopDownload?: (taskId: string) => void;
   summary: ReleaseArtifactSummaryState | undefined;
   onGenerateSummary: () => void;
   onRegenerateSummary: () => void;
@@ -205,6 +274,10 @@ const ReleaseContent: React.FC<{
   onAssetPageChange,
   downloadStates,
   onDownload,
+  desktopTasksByKey,
+  onCancelDesktopDownload,
+  onRetryDesktopDownload,
+  onRevealDesktopDownload,
   summary,
   onGenerateSummary,
   onRegenerateSummary,
@@ -237,6 +310,10 @@ const ReleaseContent: React.FC<{
           release={release}
           downloadStates={downloadStates}
           onDownload={onDownload}
+          desktopTasksByKey={desktopTasksByKey}
+          onCancelDesktopDownload={onCancelDesktopDownload}
+          onRetryDesktopDownload={onRetryDesktopDownload}
+          onRevealDesktopDownload={onRevealDesktopDownload}
         />
         <ReleaseAssetsTable
           release={release}
@@ -244,6 +321,10 @@ const ReleaseContent: React.FC<{
           onAssetPageChange={onAssetPageChange}
           downloadStates={downloadStates}
           onDownload={onDownload}
+          desktopTasksByKey={desktopTasksByKey}
+          onCancelDesktopDownload={onCancelDesktopDownload}
+          onRetryDesktopDownload={onRetryDesktopDownload}
+          onRevealDesktopDownload={onRevealDesktopDownload}
           language={language}
         />
       </TabsContent>
@@ -317,18 +398,20 @@ const ReleaseContent: React.FC<{
               />
             </div>
           </div>
+        ) : summary?.status === 'error' ? (
+          <ReleaseSummaryErrorState
+            error={summary.error}
+            errorInfo={summary.errorInfo}
+            onRetry={onGenerateSummary}
+          />
         ) : (
           <div className="flex flex-col items-center gap-3 py-5 text-center">
             <p className="text-label-sm text-secondary">
-              {summary?.status === 'error'
-                ? t('repositoryReleaseSheet.summary-generation-failed-please-try-again')
-                : t('repositoryReleaseSheet.this-tab-uses-the-current-ai-configuration-to-ge')}
+              {t('repositoryReleaseSheet.this-tab-uses-the-current-ai-configuration-to-ge')}
             </p>
             <Button type="button" variant="outline" size="sm" onClick={onGenerateSummary}>
               <Sparkles className="mr-1.5 size-3.5" aria-hidden="true" />
-              {summary?.status === 'error'
-                ? t('repositoryReleaseSheet.retry-summary')
-                : t('repositoryReleaseSheet.generate-summary')}
+              {t('repositoryReleaseSheet.generate-summary')}
             </Button>
           </div>
         )}
@@ -350,6 +433,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
     error,
     summaries,
     downloadStates,
+    desktopDownloads,
     loadReleases,
     downloadAsset,
     generateSummary,
@@ -508,6 +592,16 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                         }
                         downloadStates={downloadStates}
                         onDownload={(link) => void downloadAsset(link)}
+                        desktopTasksByKey={desktopDownloads?.tasksByKey}
+                        onCancelDesktopDownload={(taskId) =>
+                          void desktopDownloads?.cancelDownload(taskId)
+                        }
+                        onRetryDesktopDownload={(taskId) =>
+                          void desktopDownloads?.retryDownload(taskId)
+                        }
+                        onRevealDesktopDownload={(taskId) =>
+                          void desktopDownloads?.revealInFolder(taskId)
+                        }
                         summary={summaries[release.id]}
                         onGenerateSummary={() => void generateSummary(release)}
                         onRegenerateSummary={() => void generateSummary(release, { force: true })}

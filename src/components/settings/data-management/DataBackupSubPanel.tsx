@@ -1,8 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { TriangleAlert, Download, LoaderCircle, Upload } from 'lucide-react';
+import {
+  BookOpen,
+  FolderOpen,
+  Package,
+  RefreshCw,
+  ShieldCheck,
+  TriangleAlert,
+  Download,
+  LoaderCircle,
+  Upload,
+} from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { formatDate, parseValidDate } from '../../../i18n/format';
 import { useAppStore } from '../../../store/useAppStore';
+import { useOptionalDialog } from '../../../hooks/useDialog';
+import {
+  buildZipArchive,
+  runBuiltinKnowledgeBaseExporter,
+  type KnowledgeBaseOrganizationMode,
+} from '../../../plugins/builtinKnowledgeBaseExporter';
+import {
+  usePluginExporters,
+  type RegisteredPluginExporter,
+} from '../../../plugins/hooks/usePluginExporters';
+import { vaultSyncClient } from '../../../plugins/pluginClient';
+import type { VaultSyncResult } from '../../../plugins/types';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
@@ -88,6 +110,42 @@ const hasUiSettingsData = (data: ExportData['data']): boolean =>
   data.categoryOrder !== undefined ||
   data.readReleases !== undefined;
 
+const VAULT_SYNC_STORAGE_KEY = 'gsm.vaultSync.config.v1';
+
+interface VaultSyncConfigState {
+  vaultPath: string;
+  organization: KnowledgeBaseOrganizationMode;
+  preserveManualNotes: boolean;
+}
+
+const DEFAULT_VAULT_SYNC_CONFIG: VaultSyncConfigState = {
+  vaultPath: '',
+  organization: 'by-category',
+  preserveManualNotes: true,
+};
+
+function loadVaultSyncConfig(): VaultSyncConfigState {
+  try {
+    const raw = localStorage.getItem(VAULT_SYNC_STORAGE_KEY);
+    if (!raw) return DEFAULT_VAULT_SYNC_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<VaultSyncConfigState>;
+    const organization: KnowledgeBaseOrganizationMode =
+      parsed.organization === 'flat' ||
+      parsed.organization === 'by-language' ||
+      parsed.organization === 'by-category'
+        ? parsed.organization
+        : 'by-category';
+    return {
+      vaultPath: typeof parsed.vaultPath === 'string' ? parsed.vaultPath : '',
+      organization,
+      preserveManualNotes:
+        typeof parsed.preserveManualNotes === 'boolean' ? parsed.preserveManualNotes : true,
+    };
+  } catch {
+    return DEFAULT_VAULT_SYNC_CONFIG;
+  }
+}
+
 export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
   t,
   dataStats,
@@ -110,11 +168,150 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
   hideIncludeKeysToggle = false,
 }) => {
   const language = useAppStore((state) => state.language);
+  const repositories = useAppStore((state) => state.repositories);
+  const dialog = useOptionalDialog();
+  const toast = useCallback(
+    (message: string, type?: 'success' | 'error' | 'warning' | 'info') => {
+      dialog?.toast(message, type);
+    },
+    [dialog],
+  );
+  const { exporters: pluginExporters, runExporter } = usePluginExporters();
+  const isVaultSyncSupported = vaultSyncClient.isSupported();
+  const [vaultConfig, setVaultConfig] = useState<VaultSyncConfigState>(loadVaultSyncConfig);
+  const [isSyncingVault, setIsSyncingVault] = useState(false);
+  const [lastVaultResult, setLastVaultResult] = useState<VaultSyncResult | null>(null);
+  const [runningExporterKey, setRunningExporterKey] = useState<string | null>(null);
   const importPreviewExportDate = parseValidDate(importPreview.data?.exportDate);
   const [isDragOver, setIsDragOver] = useState(false);
   const [confirmingReplace, setConfirmingReplace] = useState(false);
   const [pendingImportMode, setPendingImportMode] = useState<'merge' | 'replace' | null>(null);
   const dragDepthRef = useRef(0);
+
+  const updateVaultConfig = useCallback((patch: Partial<VaultSyncConfigState>) => {
+    setVaultConfig((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(VAULT_SYNC_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSelectVaultDirectory = useCallback(async () => {
+    const result = await vaultSyncClient.selectDirectory();
+    if (!result.canceled && result.directoryPath) {
+      updateVaultConfig({ vaultPath: result.directoryPath });
+      setLastVaultResult(null);
+    }
+  }, [updateVaultConfig]);
+
+  const handleRunVaultSync = useCallback(
+    async (dryRun: boolean) => {
+      if (!vaultConfig.vaultPath.trim()) {
+        toast(t('plugins:vaultSync.select-folder-first'), 'warning');
+        return;
+      }
+      if (repositories.length === 0) {
+        toast(t('plugins:vaultSync.no-repositories'), 'warning');
+        return;
+      }
+      setIsSyncingVault(true);
+      try {
+        const exported = runBuiltinKnowledgeBaseExporter(repositories, {
+          organization: vaultConfig.organization,
+        });
+        const result = await vaultSyncClient.sync({
+          vaultPath: vaultConfig.vaultPath,
+          files: exported.files ?? [],
+          preserveManualNotes: vaultConfig.preserveManualNotes,
+          dryRun,
+        });
+        setLastVaultResult(result);
+        if (result.success) {
+          toast(
+            dryRun
+              ? t('plugins:vaultSync.preview-done', {
+                  created: result.created,
+                  updated: result.updated,
+                  unchanged: result.unchanged,
+                })
+              : t('plugins:vaultSync.sync-done', {
+                  created: result.created,
+                  updated: result.updated,
+                  unchanged: result.unchanged,
+                }),
+            'success',
+          );
+        } else {
+          toast(result.error || t('plugins:vaultSync.sync-failed'), 'error');
+        }
+      } catch {
+        toast(t('plugins:vaultSync.sync-failed'), 'error');
+      } finally {
+        setIsSyncingVault(false);
+      }
+    },
+    [repositories, t, toast, vaultConfig],
+  );
+
+  const handleDownloadKnowledgeBaseZip = useCallback(() => {
+    if (repositories.length === 0) {
+      toast(t('plugins:vaultSync.no-repositories'), 'warning');
+      return;
+    }
+    const exported = runBuiltinKnowledgeBaseExporter(repositories, {
+      organization: vaultConfig.organization,
+    });
+    const zipBytes = buildZipArchive(exported.files ?? []);
+    const blob = new Blob([zipBytes.buffer as ArrayBuffer], { type: 'application/zip' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'github-stars-knowledge-base.zip';
+    anchor.click();
+    URL.revokeObjectURL(url);
+    toast(
+      t('plugins:vaultSync.zip-downloaded', { count: (exported.files ?? []).length }),
+      'success',
+    );
+  }, [repositories, t, toast, vaultConfig.organization]);
+
+  const handleRunPluginExporter = useCallback(
+    async (exporter: RegisteredPluginExporter) => {
+      if (repositories.length === 0) {
+        toast(t('plugins:vaultSync.no-repositories'), 'warning');
+        return;
+      }
+      const key = `${exporter.pluginId}:${exporter.id}`;
+      setRunningExporterKey(key);
+      try {
+        const operation = await runExporter(exporter, repositories);
+        if (!operation.success) {
+          toast(operation.error.message || t('plugins:knowledgeBaseExport.export-failed'), 'error');
+          return;
+        }
+        const blob = new Blob([operation.result.content], { type: operation.result.mimeType });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = operation.result.fileName;
+        anchor.click();
+        URL.revokeObjectURL(url);
+        toast(
+          t('plugins:knowledgeBaseExport.export-success', { fileName: operation.result.fileName }),
+          'success',
+        );
+      } catch {
+        toast(t('plugins:knowledgeBaseExport.export-failed'), 'error');
+      } finally {
+        setRunningExporterKey(null);
+      }
+    },
+    [repositories, runExporter, t, toast],
+  );
 
   useEffect(() => {
     setConfirmingReplace(false);
@@ -472,6 +669,242 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
               >
                 {t('dataManagementPanel.select-file')}
               </label>
+            </div>
+          </SettingsCard>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title={t('plugins:vaultSync.section-title')}>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <SettingsCard className="flex flex-col p-3.5" data-testid="vault-sync-card">
+            <div className="mb-3 flex items-center gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary">
+                <BookOpen className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <h4 className="text-label font-medium text-foreground">
+                  {t('plugins:vaultSync.title')}
+                </h4>
+                <p className="text-label-sm text-secondary">{t('plugins:vaultSync.description')}</p>
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-3">
+              {isVaultSyncSupported ? (
+                <div className="space-y-1.5">
+                  <label className="block text-label-sm font-medium text-foreground">
+                    {t('plugins:vaultSync.vault-directory')}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="text"
+                      readOnly
+                      value={vaultConfig.vaultPath}
+                      placeholder={t('plugins:vaultSync.vault-directory-placeholder')}
+                      className="flex-1 font-mono text-mono-ui"
+                      data-testid="vault-sync-path-input"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isSyncingVault}
+                      onClick={() => void handleSelectVaultDirectory()}
+                      data-testid="vault-sync-select-dir"
+                    >
+                      <FolderOpen className="size-3.5" />
+                      <span>{t('plugins:vaultSync.choose-folder')}</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <SettingsNotice icon={<BookOpen />}>
+                  {t('plugins:vaultSync.web-fallback-notice')}
+                </SettingsNotice>
+              )}
+
+              <div className="space-y-1.5">
+                <span className="block text-label-sm font-medium text-foreground">
+                  {t('plugins:vaultSync.organization-label')}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['by-category', 'by-language', 'flat'] as const).map((mode) => {
+                    const label =
+                      mode === 'by-category'
+                        ? t('plugins:vaultSync.org-by-category')
+                        : mode === 'by-language'
+                          ? t('plugins:vaultSync.org-by-language')
+                          : t('plugins:vaultSync.org-flat');
+                    return (
+                      <Button
+                        key={mode}
+                        type="button"
+                        size="sm"
+                        variant={vaultConfig.organization === mode ? 'primary' : 'outline'}
+                        disabled={isSyncingVault}
+                        onClick={() => updateVaultConfig({ organization: mode })}
+                      >
+                        {label}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                {isVaultSyncSupported && (
+                  <div className="flex items-center gap-2 text-label-sm text-foreground">
+                    <Checkbox
+                      id="vault-preserve-manual-notes"
+                      checked={vaultConfig.preserveManualNotes}
+                      onCheckedChange={(checked) =>
+                        updateVaultConfig({ preserveManualNotes: checked === true })
+                      }
+                    />
+                    <label
+                      htmlFor="vault-preserve-manual-notes"
+                      className="cursor-pointer select-none"
+                    >
+                      {t('plugins:vaultSync.preserve-manual-notes')}
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {lastVaultResult && (
+                <div
+                  className="rounded-md bg-sunken px-3 py-2 text-label-sm text-secondary tabular-nums"
+                  data-testid="vault-sync-result"
+                >
+                  {lastVaultResult.success
+                    ? t(
+                        lastVaultResult.dryRun
+                          ? 'plugins:vaultSync.preview-done'
+                          : 'plugins:vaultSync.sync-done',
+                        {
+                          created: lastVaultResult.created,
+                          updated: lastVaultResult.updated,
+                          unchanged: lastVaultResult.unchanged,
+                        },
+                      )
+                    : lastVaultResult.error || t('plugins:vaultSync.sync-failed')}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {isVaultSyncSupported && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isSyncingVault || !vaultConfig.vaultPath}
+                    onClick={() => void handleRunVaultSync(true)}
+                    data-testid="vault-sync-preview"
+                  >
+                    <span>{t('plugins:vaultSync.preview-sync')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    disabled={isSyncingVault || !vaultConfig.vaultPath}
+                    onClick={() => void handleRunVaultSync(false)}
+                    data-testid="vault-sync-now"
+                  >
+                    {isSyncingVault ? (
+                      <LoaderCircle className="size-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="size-3.5" />
+                    )}
+                    <span>{t('plugins:vaultSync.sync-now')}</span>
+                  </Button>
+                </>
+              )}
+              <Button
+                type="button"
+                variant={isVaultSyncSupported ? 'outline' : 'primary'}
+                size="sm"
+                disabled={isSyncingVault}
+                onClick={handleDownloadKnowledgeBaseZip}
+                data-testid="vault-download-zip"
+              >
+                <Download className="size-3.5" />
+                <span>{t('plugins:vaultSync.download-zip')}</span>
+              </Button>
+            </div>
+          </SettingsCard>
+
+          <SettingsCard className="flex flex-col p-3.5" data-testid="plugin-exporters-card">
+            <div className="mb-3 flex items-center gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary">
+                <Package className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <h4 className="text-label font-medium text-foreground">
+                  {t('plugins:knowledgeBaseExport.protocol-title')}
+                </h4>
+                <p className="text-label-sm text-secondary">
+                  {t('plugins:knowledgeBaseExport.protocol-description')}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-2">
+              {pluginExporters.map((exporter) => {
+                const exporterKey = `${exporter.pluginId}:${exporter.id}`;
+                const isRunning = runningExporterKey === exporterKey;
+                const hasPersonalRead = exporter.permissions.includes('repositories:personal-read');
+                return (
+                  <div
+                    key={exporterKey}
+                    className="flex items-start justify-between gap-2.5 rounded-md border border-subtle bg-sunken/40 p-2.5"
+                    data-testid={`plugin-exporter-${exporter.id}`}
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-label-sm font-medium text-foreground">
+                          {exporter.title}
+                        </span>
+                        {exporter.isBuiltin && (
+                          <Badge variant="outline" className="px-1.5 py-0 text-caption">
+                            {t('plugins:knowledgeBaseExport.builtin-badge')}
+                          </Badge>
+                        )}
+                        {exporter.supportsMultiFile && (
+                          <Badge variant="outline" className="px-1.5 py-0 text-caption">
+                            {t('plugins:knowledgeBaseExport.multifile-badge')}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-caption text-secondary">
+                        <span>{exporter.pluginName}</span>
+                        {hasPersonalRead && (
+                          <span className="inline-flex items-center gap-0.5 rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-caption text-secondary">
+                            <ShieldCheck className="size-3 text-tertiary" />
+                            repositories:personal-read
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isRunning || runningExporterKey !== null}
+                      onClick={() => void handleRunPluginExporter(exporter)}
+                    >
+                      {isRunning ? (
+                        <LoaderCircle className="size-3.5 animate-spin" />
+                      ) : (
+                        <Download className="size-3.5" />
+                      )}
+                      <span>{t('plugins:knowledgeBaseExport.run-export')}</span>
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           </SettingsCard>
         </div>

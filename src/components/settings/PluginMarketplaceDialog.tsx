@@ -73,7 +73,13 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  const [busyInstallKey, setBusyInstallKey] = useState<string | null>(null);
+  const [busyInstallTarget, setBusyInstallTarget] = useState<{
+    key: string;
+    pluginId: string;
+    pluginName: string;
+    replace: boolean;
+  } | null>(null);
+  const [showZeroMatchSources, setShowZeroMatchSources] = useState(false);
   const [officialRegistry, setOfficialRegistry] = useState<PluginRegistry | null>(null);
   /** 并发刷新计数：归零才清除 loading/initializing。 */
   const pendingRefreshCount = useRef(0);
@@ -121,6 +127,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
     let disposed = false;
     setSearch('');
     setSourcesOpen(false);
+    setShowZeroMatchSources(false);
     setInitializing(true);
     pluginMarketplaceService
       .getState()
@@ -204,7 +211,12 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
 
   const install = async (sourceId: string, plugin: MarketplacePluginEntry, replace: boolean) => {
     const key = `${sourceId}:${plugin.directoryName}`;
-    setBusyInstallKey(key);
+    setBusyInstallTarget({
+      key,
+      pluginId: plugin.manifest.id,
+      pluginName: plugin.manifest.name,
+      replace,
+    });
     try {
       const result = await pluginMarketplaceService.install({
         sourceId,
@@ -255,16 +267,20 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         'error',
       );
     } finally {
-      setBusyInstallKey(null);
+      setBusyInstallTarget(null);
     }
   };
+
+  const isInstalling = busyInstallTarget !== null;
 
   const renderRow = (entry: MarketplaceSourceEntry, plugin: MarketplacePluginEntry) => {
     const manifest = plugin.manifest;
     const installed = installedByPluginId.get(manifest.id);
     const key = `${entry.source.id}:${plugin.directoryName}`;
-    const busyInstall = busyInstallKey === key;
+    const busyInstall = busyInstallTarget?.key === key;
+    const busyPluginInstall = busyInstallTarget?.pluginId === manifest.id;
     const busyLifecycle = busyPluginId === manifest.id;
+    const rowBusy = busyInstall || busyPluginInstall || busyLifecycle;
     // 防御纵深：目录遍历阶段的 manifest 校验本就会拒绝不支持的 apiVersion，
     // 这里再拦一次，保证未来放宽校验时安装按钮不会放行不兼容版本。
     const apiSupported = SUPPORTED_API_VERSIONS.has(manifest.apiVersion);
@@ -366,7 +382,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
             <>
               <Switch
                 checked={installed.enabled}
-                disabled={busyLifecycle}
+                disabled={rowBusy}
                 aria-label={t('pluginSettingsPanel.enable-v1', { v1: manifest.name })}
                 onCheckedChange={(checked) =>
                   void (checked ? enable(installed) : disable(manifest.id))
@@ -377,6 +393,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                   type="button"
                   variant="danger-solid"
                   size="sm"
+                  disabled={rowBusy}
                   onClick={() => void disable(manifest.id)}
                 >
                   {t('pluginSettingsPanel.disable-now')}
@@ -387,7 +404,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={busyInstall || busyLifecycle}
+                  disabled={rowBusy || isInstalling}
                   onClick={() => void install(entry.source.id, plugin, true)}
                 >
                   {busyInstall && <LoaderCircle className="size-3.5 animate-spin" />}
@@ -398,7 +415,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                 type="button"
                 variant="ghost"
                 size="icon"
-                disabled={busyLifecycle}
+                disabled={rowBusy}
                 aria-label={t('pluginSettingsPanel.uninstall-v1', { v1: manifest.name })}
                 onClick={() => setUninstallTarget(installed)}
                 className="text-destructive hover:bg-destructive-tint hover:text-destructive"
@@ -411,7 +428,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
               type="button"
               variant="primary"
               size="sm"
-              disabled={!apiSupported || installBlocked || busyInstall}
+              disabled={!apiSupported || installBlocked || rowBusy || isInstalling}
               onClick={() => void install(entry.source.id, plugin, false)}
             >
               {busyInstall && <LoaderCircle className="size-3.5 animate-spin" />}
@@ -444,7 +461,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
             type="button"
             variant="ghost"
             size="icon-sm"
-            disabled={loading}
+            disabled={loading || isInstalling}
             aria-label={t('pluginSettingsPanel.marketplace-refresh-source-v1', { v1: sourceLabel })}
             onClick={() => void refresh(entry.source.id)}
           >
@@ -461,7 +478,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
               type="button"
               variant="outline"
               size="sm"
-              disabled={loading}
+              disabled={loading || isInstalling}
               onClick={() => void refresh(entry.source.id)}
             >
               {t('pluginSettingsPanel.marketplace-retry')}
@@ -509,10 +526,20 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
   };
 
   const hasSources = (state?.sources.length ?? 0) > 0;
+  const matchingGroups = useMemo(
+    () => (query ? groups.filter((entry) => entry.plugins.some(filterPlugin)) : groups),
+    [filterPlugin, groups, query],
+  );
+  const zeroMatchGroups = useMemo(
+    () => (query ? groups.filter((entry) => !entry.plugins.some(filterPlugin)) : []),
+    [filterPlugin, groups, query],
+  );
   // 没有搜索词时始终渲染源分组：出错或为空的源也要展示各自的错误与空状态。
-  const anyVisible = query
-    ? groups.some((entry) => entry.plugins.some(filterPlugin))
-    : groups.length > 0;
+  const anyVisible = query ? matchingGroups.length > 0 : groups.length > 0;
+
+  useEffect(() => {
+    setShowZeroMatchSources(false);
+  }, [query]);
 
   return (
     <>
@@ -522,10 +549,26 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         title={t('pluginSettingsPanel.community-registry')}
         fullscreen
         scrollable
+        closeDisabled={isInstalling}
       >
         <p className="text-label text-secondary">
           {t('pluginSettingsPanel.marketplace-description')}
         </p>
+
+        {busyInstallTarget && (
+          <div
+            role="status"
+            data-testid="marketplace-busy-banner"
+            className="mt-3 flex items-center gap-2 rounded-md border border-primary/25 bg-accent-tint px-3 py-2 text-label-sm text-foreground"
+          >
+            <LoaderCircle className="size-3.5 shrink-0 animate-spin text-primary" />
+            <span>
+              {t('pluginSettingsPanel.marketplace-busy-banner', {
+                name: busyInstallTarget.pluginName,
+              })}
+            </span>
+          </div>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1">
@@ -544,7 +587,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
             type="button"
             variant="outline"
             size="md"
-            disabled={loading || !hasSources}
+            disabled={loading || isInstalling || !hasSources}
             onClick={() => void refresh()}
             data-testid="marketplace-refresh"
           >
@@ -555,6 +598,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
             type="button"
             variant="outline"
             size="md"
+            disabled={isInstalling}
             onClick={() => setSourcesOpen(true)}
             data-testid="marketplace-manage-sources"
           >
@@ -592,7 +636,33 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                 : t('pluginSettingsPanel.marketplace-empty')}
             </SettingsCard>
           ) : (
-            groups.map(renderGroup)
+            <>
+              {matchingGroups.map(renderGroup)}
+              {query && zeroMatchGroups.length > 0 && (
+                <div className="space-y-3" data-testid="marketplace-zero-match-summary">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-sunken/70 px-3.5 py-2 text-label-sm text-secondary">
+                    <span>
+                      {t('pluginSettingsPanel.marketplace-hidden-zero-match-sources', {
+                        count: zeroMatchGroups.length,
+                      })}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-label-sm"
+                      onClick={() => setShowZeroMatchSources((prev) => !prev)}
+                      data-testid="marketplace-toggle-zero-match"
+                    >
+                      {showZeroMatchSources
+                        ? t('pluginSettingsPanel.marketplace-hide-zero-match-sources')
+                        : t('pluginSettingsPanel.marketplace-show-zero-match-sources')}
+                    </Button>
+                  </div>
+                  {showZeroMatchSources && zeroMatchGroups.map(renderGroup)}
+                </div>
+              )}
+            </>
           )}
 
           {orphanRevoked.length > 0 && (
@@ -630,7 +700,10 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                           type="button"
                           variant="danger-solid"
                           size="sm"
-                          disabled={busyPluginId === installed.manifest.id}
+                          disabled={
+                            busyPluginId === installed.manifest.id ||
+                            busyInstallTarget?.pluginId === installed.manifest.id
+                          }
                           onClick={() => void disable(installed.manifest.id)}
                         >
                           {t('pluginSettingsPanel.disable-now')}

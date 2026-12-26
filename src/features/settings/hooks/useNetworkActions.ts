@@ -6,10 +6,10 @@ import { useAppStore } from '../../../store/useAppStore';
 import { backend } from '../../../services/backendAdapter';
 import { electronProxy, isElectron } from '../../../services/electronProxy';
 import { getProfileHeader } from '../../../services/profileStorage';
-import { testRpcDownload } from '../../../services/rpcDownloadService';
+import { testRpcDownload, type RpcTestResult } from '../../../services/rpcDownloadService';
 
 type ConnectionResult = { success: boolean; error?: string };
-type RpcConnectionResult = ConnectionResult & { version?: string };
+type RpcConnectionResult = RpcTestResult;
 
 function isProxyConfigEqual(a: ProxyConfig, b: ProxyConfig): boolean {
   return (
@@ -345,7 +345,8 @@ export const useNetworkActions = (): NetworkActions => {
     } catch (reason) {
       setRpcTestResult({
         success: false,
-        error: reason instanceof Error ? reason.message : 'Unknown error',
+        errorCode: 'unknown',
+        errorDetail: reason instanceof Error ? reason.message : undefined,
       });
     } finally {
       setRpcTesting(false);

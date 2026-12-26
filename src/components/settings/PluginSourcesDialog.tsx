@@ -4,6 +4,7 @@ import { TranslateFn } from '../../i18n/useT';
 import { useDialog } from '../../hooks/useDialog';
 import { useFormValidation } from '../../hooks/useFormValidation';
 import { pluginMarketplaceService } from '../../services/pluginMarketplaceService';
+import { useUserFacingError } from '../../utils/userFacingError';
 import type { MarketplaceSourceEntry, MarketplaceState } from '../../plugins/types';
 import { Button } from '../ui/button';
 import { FormField } from '../ui/form-field';
@@ -41,6 +42,7 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
   onChanged,
 }) => {
   const { confirm, toast } = useDialog();
+  const resolveError = useUserFacingError();
   const [editing, setEditing] = useState<EditingSource | null>(null);
   const [busy, setBusy] = useState(false);
   const validation = useFormValidation<'url'>();
@@ -95,7 +97,13 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
             ...(name ? { name } : {}),
           });
       if (!result.success) {
-        validation.setFieldError('url', result.error.message);
+        validation.setFieldError(
+          'url',
+          resolveError(result.error, {
+            domain: 'plugin',
+            fallback: t('pluginSettingsPanel.sources-save-failed'),
+          }),
+        );
         return;
       }
       onChanged(result.state);
@@ -104,9 +112,10 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
     } catch (error) {
       validation.setFieldError(
         'url',
-        error instanceof Error
-          ? error.message
-          : t('pluginSettingsPanel.marketplace-install-failed'),
+        resolveError(error, {
+          domain: 'plugin',
+          fallback: t('pluginSettingsPanel.sources-save-failed'),
+        }),
       );
     } finally {
       setBusy(false);
@@ -128,13 +137,20 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
         onChanged(result.state);
         toast(t('pluginSettingsPanel.sources-removed'), 'success');
       } else {
-        toast(result.error.message, 'error');
+        toast(
+          resolveError(result.error, {
+            domain: 'plugin',
+            fallback: t('pluginSettingsPanel.sources-remove-failed'),
+          }),
+          'error',
+        );
       }
     } catch (error) {
       toast(
-        error instanceof Error
-          ? error.message
-          : t('pluginSettingsPanel.marketplace-install-failed'),
+        resolveError(error, {
+          domain: 'plugin',
+          fallback: t('pluginSettingsPanel.sources-remove-failed'),
+        }),
         'error',
       );
     } finally {

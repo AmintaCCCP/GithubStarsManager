@@ -20,6 +20,7 @@ import {
   CircleCheck,
   Sparkles,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { Release } from '../types';
 import { formatDistanceToNow } from 'date-fns';
@@ -30,10 +31,12 @@ import { useShallow } from 'zustand/react/shallow';
 import {
   ReleaseArtifactActionsContext,
   computeRpcDownloadKey,
+  useDesktopReleaseDownloads,
   useReleaseArtifactActions,
 } from '../hooks/useReleaseArtifactActions';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
+import { ReleaseSummaryErrorState } from './ReleaseSummaryErrorState';
 import { effectiveReleaseTime, shouldShowAssetsUpdatedIndicator } from '../utils/releaseAssets';
 import { Button } from './ui/button';
 import { CardPrimaryTrigger } from './ui/card';
@@ -191,6 +194,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
     } = sharedArtifactActions ?? ownArtifactActions;
     const fallbackAIConfigStatus = useAIConfigStatus();
     const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
+    const desktopDownloads = useDesktopReleaseDownloads();
     // AI 总结状态内聚在 hook（展开态留在卡片内，不持久化）。
     const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
     const summary = useMemo(
@@ -635,6 +639,172 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                         );
                       }
 
+                      if (desktopDownloads.supported) {
+                        const desktopTask = desktopDownloads.tasksByKey.get(rpcKey);
+                        const progressPct =
+                          desktopTask && desktopTask.totalBytes > 0
+                            ? Math.min(
+                                100,
+                                Math.round(
+                                  (desktopTask.receivedBytes / desktopTask.totalBytes) * 100,
+                                ),
+                              )
+                            : null;
+
+                        return (
+                          <div
+                            key={index}
+                            className={`min-h-[42px] px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover ${
+                              link.isSourceCode ? 'bg-sunken/60' : ''
+                            }`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
+                                {desktopTask?.status === 'completed' ? (
+                                  <CircleCheck className="size-3.5 shrink-0 text-success" />
+                                ) : desktopTask?.status === 'downloading' ? (
+                                  <LoaderCircle className="size-3.5 shrink-0 animate-spin text-accent-text" />
+                                ) : (
+                                  leadingIcon
+                                )}
+                                <span
+                                  className={`truncate text-label ${link.isSourceCode ? 'font-medium text-secondary' : 'text-foreground'}`}
+                                >
+                                  {link.name}
+                                </span>
+                                {assetBadges?.get(link.url) && (
+                                  <AssetCompatibilityBadge
+                                    kind={assetBadges.get(link.url)!}
+                                    platform={currentPlatform}
+                                  />
+                                )}
+                              </div>
+                              <div className="flex shrink-0 items-center gap-2 text-label-sm text-tertiary tabular-nums">
+                                {isAssetUpdated && (
+                                  <span className="whitespace-nowrap rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text">
+                                    {t('releaseCard.asset-updated')}
+                                  </span>
+                                )}
+                                {desktopTask?.status === 'downloading' ? (
+                                  <>
+                                    <span className="text-secondary">
+                                      {progressPct !== null
+                                        ? `${progressPct}%`
+                                        : formatFileSize(desktopTask.receivedBytes)}
+                                      {desktopTask.speedBytesPerSec > 0
+                                        ? ` · ${formatFileSize(desktopTask.speedBytesPerSec)}/s`
+                                        : ''}
+                                    </span>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 px-2 text-label-sm"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void desktopDownloads.cancelDownload(desktopTask.id);
+                                      }}
+                                    >
+                                      <X className="size-3" aria-hidden="true" />
+                                      <span>{t('desktopDownloads.cancel')}</span>
+                                    </Button>
+                                  </>
+                                ) : desktopTask?.status === 'completed' ? (
+                                  <>
+                                    <span className="text-success">
+                                      {t('desktopDownloads.completed')}
+                                    </span>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-6 px-2 text-label-sm"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void desktopDownloads.revealInFolder(desktopTask.id);
+                                      }}
+                                    >
+                                      <FolderOpen className="size-3" aria-hidden="true" />
+                                      <span>{t('desktopDownloads.reveal-in-folder')}</span>
+                                    </Button>
+                                  </>
+                                ) : desktopTask?.status === 'failed' ? (
+                                  <>
+                                    <span
+                                      className="max-w-[160px] truncate text-destructive"
+                                      title={desktopTask.error || undefined}
+                                    >
+                                      {desktopTask.error || t('desktopDownloads.failed')}
+                                    </span>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-6 px-2 text-label-sm"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void desktopDownloads.retryDownload(desktopTask.id);
+                                      }}
+                                    >
+                                      <RefreshCw className="size-3" aria-hidden="true" />
+                                      <span>{t('desktopDownloads.retry')}</span>
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <AssetUpdatedTime
+                                      updatedAt={link.updatedAt}
+                                      language={language}
+                                    />
+                                    {link.size > 0 && <span>{formatFileSize(link.size)}</span>}
+                                    {link.downloadCount > 0 && (
+                                      <span>
+                                        {t('releaseCard.download-count', {
+                                          count: link.downloadCount,
+                                        })}
+                                      </span>
+                                    )}
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 px-2 text-label-sm text-secondary hover:text-foreground"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (link.assetId !== undefined)
+                                          onMarkAssetAsRead(link.assetId);
+                                        void desktopDownloads.startDownload({
+                                          url: link.url,
+                                          fileName: link.name,
+                                          key: rpcKey,
+                                          size: link.size,
+                                          repoFullName: release.repository.full_name,
+                                          tagName: release.tag_name,
+                                        });
+                                      }}
+                                      aria-label={t('desktopDownloads.download-asset', {
+                                        name: link.name,
+                                      })}
+                                    >
+                                      <Download className="size-3.5" aria-hidden="true" />
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            {desktopTask?.status === 'downloading' && (
+                              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-sunken">
+                                <div
+                                  className="h-full rounded-full bg-accent-solid transition-[width] duration-150"
+                                  style={{ width: `${progressPct ?? 15}%` }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+
                       return (
                         <a
                           key={index}
@@ -782,9 +952,13 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                       />
                     )}
                     {summary.status === 'error' && (
-                      <div className="py-2 text-label-sm text-destructive">
-                        {t('releaseCard.failed-to-generate-summary-please-try-again')}
-                      </div>
+                      <ReleaseSummaryErrorState
+                        error={summary.error}
+                        errorInfo={summary.errorInfo}
+                        onRetry={() => void generateSummary(release)}
+                        isRetrying={isSummaryLoading}
+                        stopPropagation
+                      />
                     )}
                   </div>
                 </div>

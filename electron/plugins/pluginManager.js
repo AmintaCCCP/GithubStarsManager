@@ -1438,11 +1438,22 @@ function createPluginManager({
           error: { code: 'PLUGIN_EXPORTER_NOT_FOUND', message: 'Plugin exporter was not found' },
         };
       }
-      if (!stateFor(validated.pluginId).enabled || !runtimes.has(validated.pluginId)) {
+      const pluginState = stateFor(validated.pluginId);
+      if (!pluginState.enabled || !runtimes.has(validated.pluginId)) {
         return {
           success: false,
           error: { code: 'PLUGIN_NOT_ACTIVE', message: 'Plugin is not active' },
         };
+      }
+      const includePersonalFields =
+        plugin.manifest.permissions.includes('repositories:personal-read') &&
+        pluginState.grantedPermissions.includes('repositories:personal-read');
+      if (includePersonalFields) {
+        try {
+          validated = validateRunExporterRequest(request, { includePersonalFields: true });
+        } catch (error) {
+          return { success: false, error: safeError(error) };
+        }
       }
       try {
         const result = await runtimes.get(validated.pluginId).runExporter({
@@ -1457,7 +1468,12 @@ function createPluginManager({
           : `${result.fileName || defaultName}${result.fileName ? contribution.fileExtension : ''}`;
         return {
           success: true,
-          result: { content: result.content, fileName, mimeType: contribution.mimeType },
+          result: {
+            content: result.content,
+            ...(Array.isArray(result.files) ? { files: result.files } : {}),
+            fileName,
+            mimeType: contribution.mimeType,
+          },
         };
       } catch (error) {
         await failRuntime(validated.pluginId, error);
