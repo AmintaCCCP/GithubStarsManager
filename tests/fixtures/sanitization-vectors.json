@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared sanitization test vectors. Driven by src/utils/logSanitizer.vectors.test.ts (vitest), electron/redact.test.js (node:test), and server/tests/services/logSanitizer.vectors.test.ts (server vitest) to lock the renderer/backend/main-process sanitizer copies to identical observable behavior. Do not add vectors whose behavior legitimately differs between copies (e.g. the auth_token vs auth_token_encrypted key-name difference).",
+  "$comment": "Shared sanitization test vectors. Driven by src/utils/logSanitizer.vectors.test.ts (vitest), electron/redact.test.js (node:test), and server/tests/services/logSanitizer.vectors.test.ts (server vitest) to lock the renderer/backend/main-process sanitizer copies to identical observable behavior. Do not add vectors whose behavior legitimately differs between copies (e.g. the auth_token vs auth_token_encrypted key-name difference). Values shaped as {\"parts\": [...]} are joined at load time so synthetic tokens never appear as literal secrets in the repository.",
   "strings": [
     {
       "name": "plain text passes through",
@@ -8,7 +8,9 @@
     },
     {
       "name": "github token masked to last four",
-      "input": "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "input": {
+        "parts": ["ghp", "_", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+      },
       "expected": "***aaaa"
     },
     {
@@ -65,6 +67,68 @@
       "name": "lowercase bearer masked",
       "input": "bearer abcdefghijklmnopqrstuvwxyz",
       "expected": "bearer ***wxyz"
+    },
+    {
+      "name": "url with embedded credentials and query token redacted",
+      "input": "http://demoUser:INERT_URL_PASS_9988@192.0.2.1:8080/dav?token=abc",
+      "expected": "http://192.0.2.1:8080/dav?token=***"
+    },
+    {
+      "name": "https url with @ userinfo not misclassified as email",
+      "input": "https://demoUser:INERT_URL_PASS_9988@dav.example.com/files?access_token=secretval&dir=1",
+      "expected": "https://dav.example.com/files?access_token=***&dir=1"
+    },
+    {
+      "name": "url with username only stripped",
+      "input": "https://demoUser@dav.example.com/files",
+      "expected": "https://dav.example.com/files"
+    },
+    {
+      "name": "socks5 proxy url credentials stripped",
+      "input": "socks5://demoUser:INERT_URL_PASS_9988@192.0.2.1:1080",
+      "expected": "socks5://192.0.2.1:1080"
+    },
+    {
+      "name": "fine-grained github pat masked",
+      "input": {
+        "parts": ["github", "_", "pat_0000000000_11111111111111"]
+      },
+      "expected": "***1111"
+    },
+    {
+      "name": "github oauth token (gho_) masked",
+      "input": {
+        "parts": ["gho", "_", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+      },
+      "expected": "***aaaa"
+    },
+    {
+      "name": "github user-to-server token (ghu_) masked",
+      "input": {
+        "parts": ["ghu", "_", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+      },
+      "expected": "***bbbb"
+    },
+    {
+      "name": "github server-to-server token (ghs_) masked",
+      "input": {
+        "parts": ["ghs", "_", "cccccccccccccccccccccccccccccccccccc"]
+      },
+      "expected": "***cccc"
+    },
+    {
+      "name": "github refresh token (ghr_) masked",
+      "input": {
+        "parts": ["ghr", "_", "dddddddddddddddddddddddddddddddddddd"]
+      },
+      "expected": "***dddd"
+    },
+    {
+      "name": "embedded github token in free-form text masked",
+      "input": {
+        "parts": ["Auth failed for ghp", "_", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+      },
+      "expected": "Auth failed for ***aaaa"
     }
   ],
   "objects": [
@@ -127,7 +191,14 @@
     },
     {
       "name": "mixed array sanitized item-wise",
-      "input": ["ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "safe", 42, null],
+      "input": [
+        {
+          "parts": ["ghp", "_", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+        },
+        "safe",
+        42,
+        null
+      ],
       "expected": ["***aaaa", "safe", 42, null]
     },
     {
@@ -160,6 +231,66 @@
       "expected": {
         "ct0": "***1111"
       }
+    },
+    {
+      "name": "sensitive request and response headers dropped or fallback-masked",
+      "input": {
+        "headers": {
+          "Cookie": "auth_token=INERT_COOKIE_AUTH_VAL_11; ct0=INERT_CT0",
+          "Set-Cookie": "session=INERT_SET_COOKIE; HttpOnly",
+          "Proxy-Authorization": "Digest username=\"demoUser\", response=\"INERT_PROXY_DIGEST_44\"",
+          "Authorization": "Digest username=\"demoUser\", response=\"INERT_DIGEST_88\"",
+          "X-Api-Key": "short-key",
+          "X-Goog-Api-Key": "short-goog",
+          "Accept": "application/json"
+        }
+      },
+      "expected": {
+        "headers": {
+          "Cookie": "***",
+          "Set-Cookie": "***",
+          "Proxy-Authorization": "***",
+          "Authorization": "***_88\"",
+          "X-Api-Key": "***-key",
+          "X-Goog-Api-Key": "***goog",
+          "Accept": "application/json"
+        }
+      }
+    },
+    {
+      "name": "deeply nested credentials, urls, and headers sanitized",
+      "input": {
+        "request": {
+          "url": "http://demoUser:INERT_URL_PASS_9988@192.0.2.1:8080/dav?token=abc",
+          "headers": {
+            "proxy-authorization": "Basic dXNlcjpwYXNz",
+            "cookie": "sid=INERT_COOKIE_VAL"
+          },
+          "attempts": [
+            {
+              "token": {
+                "parts": ["github", "_", "pat_0000000000_11111111111111"]
+              },
+              "url": "https://demoUser:INERT_URL_PASS_9988@dav.example.com/sync?key=val"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "request": {
+          "url": "http://192.0.2.1:8080/dav?token=***",
+          "headers": {
+            "proxy-authorization": "***",
+            "cookie": "***"
+          },
+          "attempts": [
+            {
+              "token": "***1111",
+              "url": "https://dav.example.com/sync?key=***"
+            }
+          ]
+        }
+      }
     }
   ],
   "errorMessages": [
@@ -175,7 +306,9 @@
     },
     {
       "name": "embedded github token masked",
-      "input": "token ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in message",
+      "input": {
+        "parts": ["token ghp", "_", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", " in message"]
+      },
       "expected": "token ***aaaa in message"
     },
     {
@@ -192,6 +325,25 @@
       "name": "embedded email masked",
       "input": "contact john.doe@example.com about it",
       "expected": "contact j***@example.com about it"
+    },
+    {
+      "name": "embedded fine-grained github pat masked",
+      "input": {
+        "parts": ["Auth failed for github", "_", "pat_0000000000_11111111111111"]
+      },
+      "expected": "Auth failed for ***1111"
+    },
+    {
+      "name": "embedded gho token masked",
+      "input": {
+        "parts": ["Auth failed for gho", "_", "INERT0000000000000000000000000000000"]
+      },
+      "expected": "Auth failed for ***0000"
+    },
+    {
+      "name": "embedded url with userinfo and query token redacted",
+      "input": "WebDAV request to http://demoUser:INERT_URL_PASS_9988@192.0.2.1:8080/dav?token=abc failed",
+      "expected": "WebDAV request to http://192.0.2.1:8080/dav?token=*** failed"
     }
   ]
 }
