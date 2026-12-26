@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TrendingHistoryPanel } from './TrendingHistoryPanel';
 import type { TrendingSnapshot } from '../../../types/trendingSnapshot';
@@ -58,9 +58,41 @@ describe('TrendingHistoryPanel', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('surfaces risers, fallers and new entries with their rank change', () => {
+  it('starts collapsed by default and toggles expanded details on click', () => {
     mocks.snapshots = twoDays();
     render(<TrendingHistoryPanel period="daily" platform="All" />);
+
+    const section = screen.getByTestId('trending-history');
+    expect(section).toBeInTheDocument();
+
+    const toggle = screen.getByRole('button', { name: /榜单变化/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const controlsId = toggle.getAttribute('aria-controls');
+    expect(controlsId).toBeTruthy();
+    expect(toggle).toHaveTextContent('3 项变化');
+    expect(toggle).toHaveTextContent('展开');
+    expect(screen.queryByTestId('trending-highlight-rising')).not.toBeInTheDocument();
+    expect(document.getElementById(controlsId!)).toBeNull();
+
+    // Expand
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveTextContent('收起');
+    expect(document.getElementById(controlsId!)).toBeInTheDocument();
+    expect(screen.getByTestId('trending-highlight-rising')).toBeInTheDocument();
+
+    // Collapse again
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveTextContent('展开');
+    expect(screen.queryByTestId('trending-highlight-rising')).not.toBeInTheDocument();
+  });
+
+  it('surfaces risers, fallers and new entries with their rank change when expanded', () => {
+    mocks.snapshots = twoDays();
+    render(<TrendingHistoryPanel period="daily" platform="All" />);
+
+    fireEvent.click(screen.getByRole('button', { name: /榜单变化/ }));
 
     expect(screen.getByTestId('trending-history')).toBeInTheDocument();
     expect(screen.getByTestId('trending-highlight-rising')).toHaveTextContent('owner/up');
@@ -75,6 +107,7 @@ describe('TrendingHistoryPanel', () => {
     render(<TrendingHistoryPanel period="daily" platform="All" />);
 
     expect(screen.getByTestId('trending-history')).toHaveTextContent('与上一天的本地记录相比');
+    fireEvent.click(screen.getByRole('button', { name: /榜单变化/ }));
     // "新增 stars" 明确写成"自首次记录"，不是 GitHub 本周新增
     expect(screen.getByTestId('trending-history')).toHaveTextContent('自首次记录新增');
     expect(screen.getByTestId('trending-history')).toHaveTextContent('连续 2 天');

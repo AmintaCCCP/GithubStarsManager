@@ -220,7 +220,11 @@
     "falling": "Gefallen",
     "streak-days": "{{v1}} Tage in Folge",
     "stars-gained": "+{{v1}} stars seit dem ersten Eintrag",
-    "first-seen": "Erster Eintrag des Spitzenreiters {{v1}}"
+    "first-seen": "Erster Eintrag des Spitzenreiters {{v1}}",
+    "expand": "Aufklappen",
+    "collapse": "Einklappen",
+    "summary_one": "{{count}} Änderung",
+    "summary_other": "{{count}} Änderungen"
   },
   "starTriage": {
     "title": "Neuen Stern einordnen",

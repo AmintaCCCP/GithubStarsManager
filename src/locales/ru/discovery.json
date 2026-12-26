@@ -220,7 +220,11 @@
     "falling": "Падение",
     "streak-days": "{{v1}} дней подряд",
     "stars-gained": "+{{v1}} stars с первого наблюдения",
-    "first-seen": "Первая запись о лидере: {{v1}}"
+    "first-seen": "Первая запись о лидере: {{v1}}",
+    "expand": "Развернуть",
+    "collapse": "Свернуть",
+    "summary_one": "{{count}} изменение",
+    "summary_other": "{{count}} изменений"
   },
   "starTriage": {
     "title": "Организовать новую звезду",

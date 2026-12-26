@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { ArrowDownRight, ArrowUpRight, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Sparkles, TrendingUp } from 'lucide-react';
 import type { TrendingTimeRange } from '../../../types';
 import { useT } from '../../../i18n/useT';
 import { getDateFnsLocale } from '../../../i18n/format';
@@ -24,6 +24,8 @@ interface TrendingHistoryPanelProps {
  */
 export const TrendingHistoryPanel: React.FC<TrendingHistoryPanelProps> = ({ period, platform }) => {
   const t = useT('discovery');
+  const [isExpanded, setIsExpanded] = useState(false);
+  const contentId = useId();
   const { snapshots, appLanguage } = useAppStore(
     useShallow((state) => ({
       snapshots: state.trendingSnapshots,
@@ -67,57 +69,85 @@ export const TrendingHistoryPanel: React.FC<TrendingHistoryPanelProps> = ({ peri
       aria-label={t('trendingHistoryPanel.title')}
       data-testid="trending-history"
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        aria-controls={contentId}
+        onClick={() => setIsExpanded((prev) => !prev)}
+        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-solid"
+      >
         <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-          {t('trendingHistoryPanel.title')}
+          <ChevronRight
+            className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+              isExpanded ? 'rotate-90' : ''
+            }`}
+            aria-hidden="true"
+          />
+          <TrendingUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{t('trendingHistoryPanel.title')}</span>
+          <span className="rounded-xs bg-fill-hover px-1.5 py-0.5 text-[11px] font-normal tabular-nums text-muted-foreground">
+            {t('trendingHistoryPanel.summary', { count: highlights.length })}
+          </span>
         </span>
-        <span className="text-[11px] text-muted-foreground">{t('trendingHistoryPanel.hint')}</span>
-      </div>
+        <span className="flex items-center gap-2 text-[11px] text-muted-foreground">
+          <span>{t('trendingHistoryPanel.hint')}</span>
+          <span className="font-medium text-secondary">
+            {isExpanded ? t('trendingHistoryPanel.collapse') : t('trendingHistoryPanel.expand')}
+          </span>
+        </span>
+      </button>
 
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {highlights.map((highlight) => {
-          const row = rows.find(
-            (candidate) => candidate.repositoryFullName === highlight.repositoryFullName,
-          );
-          return (
-            <li
-              key={`${highlight.kind}-${highlight.repositoryFullName}`}
-              className="flex items-center gap-2 rounded-md border border-border bg-background/60 px-2 py-1.5"
-              data-testid={`trending-highlight-${highlight.kind}`}
-            >
-              {iconFor(highlight.kind)}
-              <span className="min-w-0 flex-1">
-                <span
-                  className="block truncate text-xs font-medium text-foreground"
-                  title={highlight.repositoryFullName}
+      {isExpanded && (
+        <div id={contentId} className="mt-2">
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {highlights.map((highlight) => {
+              const row = rows.find(
+                (candidate) => candidate.repositoryFullName === highlight.repositoryFullName,
+              );
+              return (
+                <li
+                  key={`${highlight.kind}-${highlight.repositoryFullName}`}
+                  className="flex items-center gap-2 rounded-md border border-border bg-background/60 px-2 py-1.5"
+                  data-testid={`trending-highlight-${highlight.kind}`}
                 >
-                  {highlight.repositoryFullName}
-                </span>
-                <span className="block truncate text-[11px] text-muted-foreground">
-                  {labelFor(highlight.kind)}
-                  {highlight.rankChange !== null ? ` ${Math.abs(highlight.rankChange)}` : ''}
-                  {row ? ` · ${t('trendingHistoryPanel.streak-days', { v1: row.streakDays })}` : ''}
-                </span>
-              </span>
-              <span className="shrink-0 text-[11px] text-muted-foreground">#{highlight.rank}</span>
-            </li>
-          );
-        })}
-      </ul>
+                  {iconFor(highlight.kind)}
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className="block truncate text-xs font-medium text-foreground"
+                      title={highlight.repositoryFullName}
+                    >
+                      {highlight.repositoryFullName}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {labelFor(highlight.kind)}
+                      {highlight.rankChange !== null ? ` ${Math.abs(highlight.rankChange)}` : ''}
+                      {row
+                        ? ` · ${t('trendingHistoryPanel.streak-days', { v1: row.streakDays })}`
+                        : ''}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">
+                    #{highlight.rank}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
 
-      {rows[0] && (
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          {t('trendingHistoryPanel.first-seen', {
-            v1: formatDistanceToNow(new Date(rows[0].firstSeenAt), {
-              addSuffix: true,
-              locale: getDateFnsLocale(appLanguage),
-            }),
-          })}
-          {rows[0].starsGained !== null
-            ? ` · ${t('trendingHistoryPanel.stars-gained', { v1: rows[0].starsGained })}`
-            : ''}
-        </p>
+          {rows[0] && (
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              {t('trendingHistoryPanel.first-seen', {
+                v1: formatDistanceToNow(new Date(rows[0].firstSeenAt), {
+                  addSuffix: true,
+                  locale: getDateFnsLocale(appLanguage),
+                }),
+              })}
+              {rows[0].starsGained !== null
+                ? ` · ${t('trendingHistoryPanel.stars-gained', { v1: rows[0].starsGained })}`
+                : ''}
+            </p>
+          )}
+        </div>
       )}
     </section>
   );

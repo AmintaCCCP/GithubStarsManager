@@ -220,7 +220,11 @@
     "falling": "Down",
     "streak-days": "{{v1}} days in a row",
     "stars-gained": "+{{v1}} stars since we first recorded it",
-    "first-seen": "Top entry first recorded {{v1}}"
+    "first-seen": "Top entry first recorded {{v1}}",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "summary_one": "{{count}} change",
+    "summary_other": "{{count}} changes"
   },
   "starTriage": {
     "title": "Organize new star",

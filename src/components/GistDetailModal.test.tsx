@@ -284,4 +284,58 @@ describe('GistDetailModal', () => {
       true,
     );
   });
+
+  it('applies automatic line-wrapping classes to gist preview container and diff views', async () => {
+    const longLine = 'const payload = "' + 'a'.repeat(300) + '";';
+    const gistWithLongLine: Gist = {
+      ...rawGist,
+      files: {
+        'notes.ts': {
+          ...rawGist.files['notes.ts'],
+          content: longLine,
+        },
+      },
+    };
+    const commit1 = {
+      version: 'sha-wrap-1',
+      committed_at: '2026-01-02T00:00:00.000Z',
+      user: { login: 'owner', avatar_url: '' },
+      change_status: { total: 1, additions: 1, deletions: 0 },
+    };
+    mocks.fetchGistCommits.mockResolvedValue([commit1]);
+    mocks.fetchGistRevision.mockResolvedValue({
+      version: commit1.version,
+      committed_at: commit1.committed_at,
+      files: {
+        'notes.ts': {
+          filename: 'notes.ts',
+          type: 'text/plain',
+          language: 'TypeScript',
+          size: longLine.length,
+          content: longLine,
+        },
+      },
+    });
+
+    const { container } = render(
+      <GistDetailModal gist={gistWithLongLine} isOpen onClose={vi.fn()} />,
+    );
+
+    const pre = container.querySelector('pre');
+    const code = container.querySelector('pre > code');
+    expect(pre).not.toBeNull();
+    expect(code).not.toBeNull();
+    expect(pre).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere');
+    expect(code).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere');
+
+    // Also verify history diff views (split and unified) wrap long lines
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+    const splitCell = await screen.findByText(longLine);
+    expect(splitCell).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unified' }));
+    const unifiedCell = await screen.findByText(longLine);
+    expect(unifiedCell).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere');
+    expect(unifiedCell.closest('table')).toHaveClass('table-fixed');
+  });
 });
