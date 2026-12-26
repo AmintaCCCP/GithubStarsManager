@@ -3,6 +3,7 @@ import {
   Search,
   RefreshCw,
   Bot,
+  Zap,
   Sun,
   Moon,
   MonitorCog,
@@ -35,6 +36,7 @@ import type {
 const ACCENT_ICON_KEYS = new Set([
   'sync',
   'sparkles',
+  'zap',
   'bookmark',
   'filter',
   'star',
@@ -56,6 +58,8 @@ function renderItemGlyph(item: CommandPaletteItem, isActive: boolean): React.Rea
       return <RefreshCw className={glyphClass} aria-hidden="true" />;
     case 'sparkles':
       return <Bot className={glyphClass} aria-hidden="true" />;
+    case 'zap':
+      return <Zap className={glyphClass} aria-hidden="true" />;
     case 'sun':
       return <Sun className={glyphClass} aria-hidden="true" />;
     case 'moon':
