@@ -95,7 +95,8 @@
     "sources-save-failed": "تعذر حفظ مصدر الإضافات",
     "sources-remove-failed": "تعذر إزالة مصدر الإضافات",
     "marketplace-busy-banner": "جارٍ تثبيت أو تحديث {{name}}… يرجى الانتظار قبل الإغلاق.",
-    "marketplace-hidden-zero-match-sources": "تم إخفاء {{count}} من المصادر دون نتائج مطابقة",
+    "marketplace-hidden-zero-match-sources_one": "تم إخفاء مصدر واحد ({{count}}) دون نتائج مطابقة",
+    "marketplace-hidden-zero-match-sources_other": "تم إخفاء {{count}} من المصادر دون نتائج مطابقة",
     "marketplace-show-zero-match-sources": "إظهار",
     "marketplace-hide-zero-match-sources": "إخفاء"
   },
@@ -121,7 +122,8 @@
     "preview-done": "معاينة: {{created}} جديد، {{updated}} محدّث، {{unchanged}} دون تغيير",
     "sync-done": "تمت المزامنة: {{created}} جديد، {{updated}} محدّث، {{unchanged}} دون تغيير",
     "sync-failed": "فشلت مزامنة المخزن المحلي",
-    "zip-downloaded": "تم تنزيل أرشيف قاعدة المعرفة ZIP ({{count}} ملفات)"
+    "zip-downloaded_one": "تم تنزيل أرشيف قاعدة المعرفة ZIP (ملف واحد: {{count}})",
+    "zip-downloaded_other": "تم تنزيل أرشيف قاعدة المعرفة ZIP ({{count}} ملفات)"
   },
   "knowledgeBaseExport": {
     "protocol-title": "إضافات التصدير والأذونات",

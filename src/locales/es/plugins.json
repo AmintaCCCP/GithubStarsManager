@@ -95,7 +95,8 @@
     "sources-save-failed": "No se pudo guardar la fuente de complementos",
     "sources-remove-failed": "No se pudo eliminar la fuente de complementos",
     "marketplace-busy-banner": "Instalando o actualizando {{name}}… Espere antes de cerrar.",
-    "marketplace-hidden-zero-match-sources": "{{count}} fuentes sin resultados ocultas",
+    "marketplace-hidden-zero-match-sources_one": "{{count}} fuente sin resultados oculta",
+    "marketplace-hidden-zero-match-sources_other": "{{count}} fuentes sin resultados ocultas",
     "marketplace-show-zero-match-sources": "Mostrar",
     "marketplace-hide-zero-match-sources": "Ocultar"
   },
@@ -121,7 +122,8 @@
     "preview-done": "Vista previa: {{created}} nuevos, {{updated}} actualizados, {{unchanged}} sin cambios",
     "sync-done": "Sincronizado: {{created}} nuevos, {{updated}} actualizados, {{unchanged}} sin cambios",
     "sync-failed": "Error al sincronizar el Vault local",
-    "zip-downloaded": "ZIP de base de conocimiento descargado ({{count}} archivos)"
+    "zip-downloaded_one": "ZIP de base de conocimiento descargado ({{count}} archivo)",
+    "zip-downloaded_other": "ZIP de base de conocimiento descargado ({{count}} archivos)"
   },
   "knowledgeBaseExport": {
     "protocol-title": "Complementos de exportación y permisos",

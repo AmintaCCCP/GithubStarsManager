@@ -95,7 +95,8 @@
     "sources-save-failed": "儲存外掛來源失敗",
     "sources-remove-failed": "移除外掛來源失敗",
     "marketplace-busy-banner": "正在安裝或更新 {{name}}，完成前請勿關閉視窗…",
-    "marketplace-hidden-zero-match-sources": "已摺疊 {{count}} 個沒有符合項目的外掛來源",
+    "marketplace-hidden-zero-match-sources_one": "已摺疊 {{count}} 個沒有符合項目的外掛來源",
+    "marketplace-hidden-zero-match-sources_other": "已摺疊 {{count}} 個沒有符合項目的外掛來源",
     "marketplace-show-zero-match-sources": "展開檢視",
     "marketplace-hide-zero-match-sources": "收合"
   },
@@ -121,7 +122,8 @@
     "preview-done": "預覽結果：新增 {{created}}、更新 {{updated}}、未變更 {{unchanged}}",
     "sync-done": "同步完成：新增 {{created}}、更新 {{updated}}、未變更 {{unchanged}}",
     "sync-failed": "本機 Vault 同步失敗",
-    "zip-downloaded": "已下載知識庫 ZIP 封存檔（共 {{count}} 個檔案）"
+    "zip-downloaded_one": "已下載知識庫 ZIP 封存檔（共 {{count}} 個檔案）",
+    "zip-downloaded_other": "已下載知識庫 ZIP 封存檔（共 {{count}} 個檔案）"
   },
   "knowledgeBaseExport": {
     "protocol-title": "匯出外掛協定與權限",

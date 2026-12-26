@@ -95,7 +95,8 @@
     "sources-save-failed": "Не удалось сохранить источник плагинов",
     "sources-remove-failed": "Не удалось удалить источник плагинов",
     "marketplace-busy-banner": "Установка или обновление {{name}}… Подождите перед закрытием.",
-    "marketplace-hidden-zero-match-sources": "Скрыто источников без совпадений: {{count}}",
+    "marketplace-hidden-zero-match-sources_one": "Скрыт {{count}} источник без совпадений",
+    "marketplace-hidden-zero-match-sources_other": "Скрыто источников без совпадений: {{count}}",
     "marketplace-show-zero-match-sources": "Показать",
     "marketplace-hide-zero-match-sources": "Скрыть"
   },
@@ -121,7 +122,8 @@
     "preview-done": "Предпросмотр: {{created}} новых, {{updated}} обновлено, {{unchanged}} без изменений",
     "sync-done": "Синхронизировано: {{created}} новых, {{updated}} обновлено, {{unchanged}} без изменений",
     "sync-failed": "Ошибка синхронизации локального Vault",
-    "zip-downloaded": "ZIP-архив базы знаний скачан (файлов: {{count}})"
+    "zip-downloaded_one": "ZIP-архив базы знаний скачан ({{count}} файл)",
+    "zip-downloaded_other": "ZIP-архив базы знаний скачан (файлов: {{count}})"
   },
   "knowledgeBaseExport": {
     "protocol-title": "Плагины экспорта и разрешения",

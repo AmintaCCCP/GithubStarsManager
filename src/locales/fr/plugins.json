@@ -95,7 +95,8 @@
     "sources-save-failed": "Échec de l’enregistrement de la source de plugins",
     "sources-remove-failed": "Échec de la suppression de la source de plugins",
     "marketplace-busy-banner": "Installation ou mise à jour de {{name}}… Veuillez patienter.",
-    "marketplace-hidden-zero-match-sources": "{{count}} sources sans résultat masquées",
+    "marketplace-hidden-zero-match-sources_one": "{{count}} source sans résultat masquée",
+    "marketplace-hidden-zero-match-sources_other": "{{count}} sources sans résultat masquées",
     "marketplace-show-zero-match-sources": "Afficher",
     "marketplace-hide-zero-match-sources": "Masquer"
   },
@@ -121,7 +122,8 @@
     "preview-done": "Aperçu : {{created}} nouveaux, {{updated}} mis à jour, {{unchanged}} inchangés",
     "sync-done": "Synchronisé : {{created}} nouveaux, {{updated}} mis à jour, {{unchanged}} inchangés",
     "sync-failed": "Échec de la synchronisation du Vault local",
-    "zip-downloaded": "Archive ZIP téléchargée ({{count}} fichiers)"
+    "zip-downloaded_one": "Archive ZIP téléchargée ({{count}} fichier)",
+    "zip-downloaded_other": "Archive ZIP téléchargée ({{count}} fichiers)"
   },
   "knowledgeBaseExport": {
     "protocol-title": "Plugins d’exportation et permissions",

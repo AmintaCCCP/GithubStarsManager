@@ -95,7 +95,8 @@
     "sources-save-failed": "Failed to save plugin source",
     "sources-remove-failed": "Failed to remove plugin source",
     "marketplace-busy-banner": "Installing or updating {{name}}… Please wait before closing.",
-    "marketplace-hidden-zero-match-sources": "{{count}} source(s) have no matching plugins",
+    "marketplace-hidden-zero-match-sources_one": "{{count}} source has no matching plugins",
+    "marketplace-hidden-zero-match-sources_other": "{{count}} sources have no matching plugins",
     "marketplace-show-zero-match-sources": "Show",
     "marketplace-hide-zero-match-sources": "Hide"
   },
@@ -121,7 +122,8 @@
     "preview-done": "Preview: {{created}} new, {{updated}} updated, {{unchanged}} unchanged",
     "sync-done": "Synced: {{created}} new, {{updated}} updated, {{unchanged}} unchanged",
     "sync-failed": "Failed to sync local vault",
-    "zip-downloaded": "Downloaded knowledge base ZIP ({{count}} file(s))"
+    "zip-downloaded_one": "Downloaded knowledge base ZIP ({{count}} file)",
+    "zip-downloaded_other": "Downloaded knowledge base ZIP ({{count}} files)"
   },
   "knowledgeBaseExport": {
     "protocol-title": "Exporter Plugins & Permissions",

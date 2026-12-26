@@ -95,7 +95,8 @@
     "sources-save-failed": "Plugin-Quelle konnte nicht gespeichert werden",
     "sources-remove-failed": "Plugin-Quelle konnte nicht entfernt werden",
     "marketplace-busy-banner": "{{name}} wird installiert oder aktualisiert… Bitte warten.",
-    "marketplace-hidden-zero-match-sources": "{{count}} Quellen ohne passende Plugins ausgeblendet",
+    "marketplace-hidden-zero-match-sources_one": "{{count}} Quelle ohne passende Plugins ausgeblendet",
+    "marketplace-hidden-zero-match-sources_other": "{{count}} Quellen ohne passende Plugins ausgeblendet",
     "marketplace-show-zero-match-sources": "Anzeigen",
     "marketplace-hide-zero-match-sources": "Ausblenden"
   },
@@ -121,7 +122,8 @@
     "preview-done": "Vorschau: {{created}} neu, {{updated}} aktualisiert, {{unchanged}} unverändert",
     "sync-done": "Synchronisiert: {{created}} neu, {{updated}} aktualisiert, {{unchanged}} unverändert",
     "sync-failed": "Lokale Vault-Synchronisierung fehlgeschlagen",
-    "zip-downloaded": "Wissensdatenbank-ZIP heruntergeladen ({{count}} Dateien)"
+    "zip-downloaded_one": "Wissensdatenbank-ZIP heruntergeladen ({{count}} Datei)",
+    "zip-downloaded_other": "Wissensdatenbank-ZIP heruntergeladen ({{count}} Dateien)"
   },
   "knowledgeBaseExport": {
     "protocol-title": "Export-Plugins & Berechtigungen",

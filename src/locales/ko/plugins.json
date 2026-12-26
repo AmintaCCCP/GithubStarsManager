@@ -95,7 +95,8 @@
     "sources-save-failed": "플러그인 소스를 저장하지 못했습니다",
     "sources-remove-failed": "플러그인 소스를 삭제하지 못했습니다",
     "marketplace-busy-banner": "{{name}} 설치 또는 업데이트 중… 완료될 때까지 창을 닫지 마세요.",
-    "marketplace-hidden-zero-match-sources": "일치하는 플러그인이 없는 소스 {{count}}개 숨김",
+    "marketplace-hidden-zero-match-sources_one": "일치하는 플러그인이 없는 소스 {{count}}개 숨김",
+    "marketplace-hidden-zero-match-sources_other": "일치하는 플러그인이 없는 소스 {{count}}개 숨김",
     "marketplace-show-zero-match-sources": "표시",
     "marketplace-hide-zero-match-sources": "숨기기"
   },
@@ -121,7 +122,8 @@
     "preview-done": "미리보기: 신규 {{created}}, 업데이트 {{updated}}, 변경 없음 {{unchanged}}",
     "sync-done": "동기화 완료: 신규 {{created}}, 업데이트 {{updated}}, 변경 없음 {{unchanged}}",
     "sync-failed": "로컬 Vault 동기화에 실패했습니다",
-    "zip-downloaded": "지식 베이스 ZIP 다운로드 완료 ({{count}}개 파일)"
+    "zip-downloaded_one": "지식 베이스 ZIP 다운로드 완료 ({{count}}개 파일)",
+    "zip-downloaded_other": "지식 베이스 ZIP 다운로드 완료 ({{count}}개 파일)"
   },
   "knowledgeBaseExport": {
     "protocol-title": "내보내기 플러그인 및 권한",

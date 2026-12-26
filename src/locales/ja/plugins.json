@@ -95,7 +95,8 @@
     "sources-save-failed": "プラグインソースの保存に失敗しました",
     "sources-remove-failed": "プラグインソースの削除に失敗しました",
     "marketplace-busy-banner": "{{name}} をインストールまたは更新しています… 完了まで閉じないでください。",
-    "marketplace-hidden-zero-match-sources": "一致するプラグインがない {{count}} 件のソースを折りたたみました",
+    "marketplace-hidden-zero-match-sources_one": "一致するプラグインがない {{count}} 件のソースを折りたたみました",
+    "marketplace-hidden-zero-match-sources_other": "一致するプラグインがない {{count}} 件のソースを折りたたみました",
     "marketplace-show-zero-match-sources": "表示",
     "marketplace-hide-zero-match-sources": "隠す"
   },
@@ -121,7 +122,8 @@
     "preview-done": "プレビュー: 新規 {{created}}、更新 {{updated}}、変更なし {{unchanged}}",
     "sync-done": "同期完了: 新規 {{created}}、更新 {{updated}}、変更なし {{unchanged}}",
     "sync-failed": "ローカル Vault の同期に失敗しました",
-    "zip-downloaded": "ナレッジベース ZIP をダウンロードしました（{{count}} ファイル）"
+    "zip-downloaded_one": "ナレッジベース ZIP をダウンロードしました（{{count}} ファイル）",
+    "zip-downloaded_other": "ナレッジベース ZIP をダウンロードしました（{{count}} ファイル）"
   },
   "knowledgeBaseExport": {
     "protocol-title": "エクスポータープラグインと権限",
