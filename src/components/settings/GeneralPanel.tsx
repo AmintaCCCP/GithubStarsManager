@@ -75,7 +75,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
     isDirty: isTokenDirty,
     onSave: handleUpdateToken,
     onDiscard: () => {
-      githubToken.setTokenInput('');
+      githubToken.setTokenInput(currentStoredToken);
       tokenValidation.clearAllErrors();
     },
   });
