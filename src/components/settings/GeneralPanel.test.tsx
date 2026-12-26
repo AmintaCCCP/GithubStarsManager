@@ -194,6 +194,22 @@ describe('GeneralPanel', () => {
       expect(input).toHaveValue('ghp_real_hydrated_token');
       expect(holder.current?.isDirty).toBe(false);
     });
+
+    // 5. Clearing a saved token marks dirty; onDiscard restores saved token and clears dirty
+    fireEvent.change(input, { target: { value: '' } });
+    await waitFor(() => {
+      expect(input).toHaveValue('');
+      expect(holder.current?.isDirty).toBe(true);
+    });
+
+    act(() => {
+      holder.current?.onDiscard?.();
+    });
+
+    await waitFor(() => {
+      expect(input).toHaveValue('ghp_real_hydrated_token');
+      expect(holder.current?.isDirty).toBe(false);
+    });
   });
 
   it('registers with SettingsDirtyContext when a token draft is entered and supports save/discard', async () => {

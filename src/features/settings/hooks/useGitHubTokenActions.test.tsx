@@ -104,7 +104,7 @@ describe('useGitHubTokenActions', () => {
     expect(result.current.tokenInput).toBe('ghp_new');
   });
 
-  it('restores the previously stored token when backend sync fails', async () => {
+  it('preserves the user draft for retry when backend sync fails', async () => {
     mocks.githubToken = 'ghp_existing';
     mocks.backend.isAvailable = true;
     mocks.backend.syncSettings.mockRejectedValue(new Error('network error'));
@@ -121,7 +121,7 @@ describe('useGitHubTokenActions', () => {
 
     expect(res.ok).toBe(false);
     expect(mocks.setGitHubToken).not.toHaveBeenCalled();
-    expect(result.current.tokenInput).toBe('ghp_existing');
+    expect(result.current.tokenInput).toBe('ghp_failed_update');
   });
 
   it('returns an inline field error when token input is empty', async () => {

@@ -90,14 +90,13 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
             t('useGitHubTokenActions.failed-to-save-the-new-token-to-the-backend-loca'),
             'error',
           );
-          setTokenInput(storedToken);
           return { ok: false };
         }
       }
+      prevStoredTokenRef.current = token;
       setGitHubToken(token);
       setUser(nextUser);
       githubStatusStore.clearTokenExpired();
-      prevStoredTokenRef.current = token;
       setTokenInput(token);
       toast(t('useGitHubTokenActions.github-token-updated'), 'success');
       return { ok: true };
@@ -113,7 +112,7 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
     } finally {
       setIsSaving(false);
     }
-  }, [setGitHubToken, setUser, storedToken, t, toast, tokenInput, user]);
+  }, [setGitHubToken, setUser, t, toast, tokenInput, user]);
 
   return { tokenInput, isSaving, setTokenInput, updateToken };
 };
