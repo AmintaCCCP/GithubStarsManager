@@ -609,6 +609,23 @@ export function useGlobalCommandPalette(
               t('commandPalette.vector-index-completed', { count: result.indexed }),
               'success',
             );
+          })
+          .catch((error: unknown) => {
+            const latestState =
+              typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+            if (!latestState) return;
+            if (buildCommandSessionIdentity(latestState.user) !== sessionIdentity) return;
+
+            const errorMessage =
+              error instanceof Error
+                ? error.message.trim()
+                : typeof error === 'string'
+                  ? error.trim()
+                  : '';
+            const failureMessage = errorMessage
+              ? t('commandPalette.vector-index-failed-with-reason', { error: errorMessage })
+              : t('commandPalette.vector-index-failed');
+            dialog?.toast(failureMessage, 'error', { action: openVectorSettingsAction });
           });
         return;
       }

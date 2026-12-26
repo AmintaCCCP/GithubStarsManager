@@ -252,44 +252,50 @@ async function startIndex(params: {
   );
   if (!activeConfig) return;
 
-  const embeddingClient = new EmbeddingClient({
-    ...activeConfig,
-    ...draft,
-    isActive: activeConfig.isActive,
-  });
-  const vectorService = new VectorSearchService({
-    workerUrl: draft.workerUrl,
-    authToken: draft.authToken,
-  });
-  const githubApi = initialStore.githubToken
-    ? createGitHubApiService(initialStore.githubToken)
-    : null;
-  const readmeFetcher = githubApi
-    ? (owner: string, repository: string, signal?: AbortSignal) =>
-        githubApi.getRepositoryReadme(owner, repository, signal)
-    : undefined;
-  const readmeBatchFetcher = githubApi
-    ? (fullNames: string[], signal?: AbortSignal) =>
-        githubApi.graphqlFetchRepositoryReadmes(fullNames, { signal })
-    : undefined;
-
   const runToken = ++activeRunToken;
   const controller = new AbortController();
   activeController = controller;
   isRunning = true;
   emitChange();
 
-  initialStore.setVectorIndexingState({
-    isIndexing: true,
-    phase: null,
-    phaseDone: 0,
-    phaseTotal: 0,
-    result: null,
-  });
-
   let currentFormatVersion = LEGACY_EMBEDDING_FORMAT_VERSION;
   try {
+    initialStore.setVectorIndexingState({
+      isIndexing: true,
+      phase: null,
+      phaseDone: 0,
+      phaseTotal: 0,
+      result: null,
+    });
+
     const currentState = useAppStore.getState();
+    currentFormatVersion = isKnownEmbeddingFormatVersion(
+      currentState.vectorSearchConfig.embeddingFormatVersion,
+    )
+      ? currentState.vectorSearchConfig.embeddingFormatVersion
+      : LEGACY_EMBEDDING_FORMAT_VERSION;
+
+    const embeddingClient = new EmbeddingClient({
+      ...activeConfig,
+      ...draft,
+      isActive: activeConfig.isActive,
+    });
+    const vectorService = new VectorSearchService({
+      workerUrl: draft.workerUrl,
+      authToken: draft.authToken,
+    });
+    const githubApi = initialStore.githubToken
+      ? createGitHubApiService(initialStore.githubToken)
+      : null;
+    const readmeFetcher = githubApi
+      ? (owner: string, repository: string, signal?: AbortSignal) =>
+          githubApi.getRepositoryReadme(owner, repository, signal)
+      : undefined;
+    const readmeBatchFetcher = githubApi
+      ? (fullNames: string[], signal?: AbortSignal) =>
+          githubApi.graphqlFetchRepositoryReadmes(fullNames, { signal })
+      : undefined;
+
     const repositories = currentState.repositories;
     const excludedVectorIds = repositories
       .filter(
@@ -299,11 +305,6 @@ async function startIndex(params: {
       )
       .map((repository) => String(repository.id));
     const excludedVectorIdSet = new Set(excludedVectorIds);
-    currentFormatVersion = isKnownEmbeddingFormatVersion(
-      currentState.vectorSearchConfig.embeddingFormatVersion,
-    )
-      ? currentState.vectorSearchConfig.embeddingFormatVersion
-      : LEGACY_EMBEDDING_FORMAT_VERSION;
     const now = new Date().toISOString();
     // 标记必须来自实际上传的副本：与 indexAllRepos 共用同一候选选择规则
     // （分析/增量过滤 + 按 id 首条去重），避免重复 id 时标记与向量元数据错位。

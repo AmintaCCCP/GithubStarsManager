@@ -482,4 +482,176 @@ describe('GlobalCommandPalette', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('catches startIndex rejection without unhandled rejection and shows error toast with settings shortcut', async () => {
+    useAppStore.setState({
+      currentView: 'subscription',
+      embeddingConfigs: [
+        {
+          id: 'embed-1',
+          name: 'OpenAI',
+          apiType: 'openai',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: 'sk-test',
+          model: 'text-embedding-3-small',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
+      activeEmbeddingConfig: 'embed-1',
+      vectorSearchConfig: {
+        enabled: true,
+        embeddingConfigId: 'embed-1',
+        workerUrl: 'https://vector.example.workers.dev',
+        authToken: 'worker-secret',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+        searchThreshold: 0.35,
+        searchTopK: 30,
+        enableHyDE: true,
+        enableReranking: true,
+      },
+    });
+
+    const unhandledRejections: unknown[] = [];
+    const onUnhandledRejection = (reason: unknown) => {
+      unhandledRejections.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandledRejection);
+
+    const startIndexSpy = vi
+      .spyOn(vectorIndexingJobController, 'startIndex')
+      .mockRejectedValueOnce(new Error('Embedding client init failed'))
+      .mockRejectedValueOnce(new Error(''));
+
+    try {
+      render(
+        <DialogProvider>
+          <GlobalCommandPalette />
+        </DialogProvider>,
+      );
+
+      // 1. Rejection with error message
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'incremental' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
+      expect(
+        await screen.findByText('Incremental vector indexing failed: Embedding client init failed'),
+      ).toBeInTheDocument();
+
+      const settingsButtons = screen.getAllByRole('button', { name: 'Vector Search Settings' });
+      expect(settingsButtons.length).toBeGreaterThanOrEqual(1);
+      fireEvent.click(settingsButtons[settingsButtons.length - 1]);
+      expect(useAppStore.getState().currentView).toBe('settings');
+      expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('vectorSearch');
+
+      // 2. Rejection without message falls back to generic failure copy
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'incremental' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
+      expect(
+        await screen.findByText(
+          'Incremental vector indexing failed. Check your vector search settings.',
+        ),
+      ).toBeInTheDocument();
+
+      expect(startIndexSpy).toHaveBeenCalledTimes(2);
+      expect(unhandledRejections).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection);
+    }
+  });
+
+  it('suppresses failure toast when startIndex rejects after switching accounts', async () => {
+    useAppStore.setState({
+      currentView: 'subscription',
+      embeddingConfigs: [
+        {
+          id: 'embed-1',
+          name: 'OpenAI',
+          apiType: 'openai',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: 'sk-test',
+          model: 'text-embedding-3-small',
+          dimensions: 1536,
+          isActive: true,
+        },
+      ],
+      activeEmbeddingConfig: 'embed-1',
+      vectorSearchConfig: {
+        enabled: true,
+        embeddingConfigId: 'embed-1',
+        workerUrl: 'https://vector.example.workers.dev',
+        authToken: 'worker-secret',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+        searchThreshold: 0.35,
+        searchTopK: 30,
+        enableHyDE: true,
+        enableReranking: true,
+      },
+    });
+
+    const unhandledRejections: unknown[] = [];
+    const onUnhandledRejection = (reason: unknown) => {
+      unhandledRejections.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandledRejection);
+
+    let rejectStartIndex: ((reason?: unknown) => void) | undefined;
+    vi.spyOn(vectorIndexingJobController, 'startIndex').mockImplementation(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectStartIndex = reject;
+        }),
+    );
+
+    try {
+      render(
+        <DialogProvider>
+          <GlobalCommandPalette />
+        </DialogProvider>,
+      );
+
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'incremental' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
+      expect(
+        await screen.findByText('Started incremental repository vector indexing'),
+      ).toBeInTheDocument();
+
+      // Switch to a different account before the in-flight promise rejects
+      act(() => {
+        useAppStore.setState({
+          user: {
+            id: 2,
+            login: 'hubot',
+            avatar_url: '',
+            name: 'Hubot',
+            email: 'hubot@example.com',
+          },
+        });
+      });
+
+      await act(async () => {
+        rejectStartIndex?.(new Error('Stale account failure'));
+        await Promise.resolve();
+      });
+
+      expect(
+        screen.queryByText('Incremental vector indexing failed: Stale account failure'),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(
+          'Incremental vector indexing failed. Check your vector search settings.',
+        ),
+      ).not.toBeInTheDocument();
+      expect(unhandledRejections).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection);
+    }
+  });
 });
