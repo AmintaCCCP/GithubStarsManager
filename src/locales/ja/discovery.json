@@ -140,6 +140,7 @@
     "channel-load-error-title": "{{channel}} チャンネルを読み込めませんでした",
     "local-filter-placeholder": "読み込み済みリポジトリを絞り込み…",
     "local-filter-label": "読み込み済みリポジトリを絞り込む",
+    "clear-local-filter": "ローカル絞り込みをクリア",
     "hide-starred": "スター済みを非表示",
     "no-filtered-repos": "現在の条件に一致する読み込み済みリポジトリはありません",
     "clear-filters": "絞り込みを解除",
