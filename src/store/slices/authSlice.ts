@@ -9,6 +9,8 @@ import {
 } from '../helpers/accountWorkspace';
 import {
   clearAuthMirror,
+  clearPendingBackendSecret,
+  readPendingBackendSecret,
   writeAuthMirror,
   writeSessionBackendSecret,
 } from '../persistence/authStorage';
@@ -56,7 +58,13 @@ export const createAuthSlice: AppStoreSlice<
       set({ user, isAuthenticated: !!user });
     }
     const { githubToken, backendApiSecret } = get();
-    writeAuthMirror({ user, githubToken, backendApiSecret });
+    const pendingBackendApiSecret = readPendingBackendSecret();
+    writeAuthMirror({
+      user,
+      githubToken,
+      backendApiSecret,
+      ...(pendingBackendApiSecret ? { pendingBackendApiSecret } : {}),
+    });
     if (user) {
       syncActiveProfileMetadata({ user });
     }
@@ -65,7 +73,13 @@ export const createAuthSlice: AppStoreSlice<
     logger.info('store.setGitHubToken', 'Setting GitHub token', { hasToken: !!token });
     set({ githubToken: token });
     const { user, backendApiSecret } = get();
-    writeAuthMirror({ user, githubToken: token, backendApiSecret });
+    const pendingBackendApiSecret = readPendingBackendSecret();
+    writeAuthMirror({
+      user,
+      githubToken: token,
+      backendApiSecret,
+      ...(pendingBackendApiSecret ? { pendingBackendApiSecret } : {}),
+    });
   },
   setBackendApiSecret: (backendApiSecret) => {
     writeSessionBackendSecret(backendApiSecret);
@@ -82,6 +96,7 @@ export const createAuthSlice: AppStoreSlice<
       ? { ...current.accountWorkspaces, [accountId]: captureAccountWorkspace(current) }
       : current.accountWorkspaces;
     clearAuthMirror();
+    clearPendingBackendSecret();
     writeSessionBackendSecret(null);
     // A logout must not leave a seed behind: a later boot would silently
     // re-authenticate the account the user just signed out of.

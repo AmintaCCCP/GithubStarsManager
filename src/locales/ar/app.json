@@ -251,7 +251,9 @@
     "menu-forks": "النسخ المتفرعة",
     "menu-subscription": "الاستكشاف",
     "menu-settings": "الإعدادات",
-    "settings-unsaved-changes": "تغييرات غير محفوظة في الإعدادات"
+    "settings-unsaved-changes": "تغييرات غير محفوظة في الإعدادات",
+    "discard-and-logout": "تجاهل وتسجيل الخروج",
+    "save-and-logout": "حفظ وتسجيل الخروج"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "جارٍ دفع الفئات إلى القوائم"
@@ -747,7 +749,7 @@
     "backend-url": "رابط الخادم الخلفي",
     "api-secret": "المفتاح السري لـ API",
     "test-connection": "اختبار الاتصال",
-    "the-backend-url-is-shared-with-the-login-screen": "مشترك مع شاشة تسجيل الدخول. عدّل الرابط واضغط على اختبار الاتصال لحفظه، أو اتركه فارغاً للاكتشاف التلقائي.",
+    "the-backend-url-is-shared-with-the-login-screen": "مشترك مع شاشة تسجيل الدخول. اختبر الاتصال قبل الحفظ أو احفظ دون اتصال؛ الحفظ فارغاً يفصل الخادم.",
     "sync-to-backend": "المزامنة إلى الخادم الخلفي",
     "upload-local-data-to-backend": "رفع البيانات المحلية إلى الخادم الخلفي",
     "syncing": "جارٍ المزامنة…",
@@ -763,7 +765,9 @@
     "technical-details": "التفاصيل التقنية",
     "api-secret-env-note": "يفرض الخادم المصادقة بمفتاح API افتراضيًا: أدخل قيمة متغير البيئة API_SECRET أو اقرأ المفتاح المُولَّد تلقائيًا من data/.api-secret على الخادم. يُسمح بالاتصال دون مفتاح فقط في وضع التطوير عند تفعيل ALLOW_INSECURE_NO_AUTH صراحةً.",
     "enter-backend-api-secret": "أدخل API_SECRET للخادم أو المفتاح من data/.api-secret",
-    "api-secret-helper": "يفرض الخادم المصادقة بمفتاح API افتراضيًا. إذا لم يتم تعيين API_SECRET، اقرأ المفتاح المُولَّد تلقائيًا من ملف data/.api-secret على الخادم."
+    "api-secret-helper": "يفرض الخادم المصادقة بمفتاح API افتراضيًا. إذا لم يتم تعيين API_SECRET، اقرأ المفتاح المُولَّد تلقائيًا من ملف data/.api-secret على الخادم.",
+    "save-settings": "حفظ الإعدادات",
+    "saved-offline-notice": "تم حفظ الإعدادات محلياً. ستصبح فعالة بمجرد توفر الخادم والتحقق منه."
   },
   "backupPanel": {
     "backup-restore": "نسخة احتياطية واستعادة",
@@ -1360,7 +1364,7 @@
     "system": "حسب النظام",
     "theme-color": "لون السمة",
     "switch-the-interface-color-scheme-instantly-chan": "تبديل نظام ألوان الواجهة فورًا؛ تُطبَّق التغييرات وتُحفظ تلقائيًا.",
-    "per-mode-hint": "يمكن أن يستخدم الوضع الفاتح والوضع الداكن سمات مختلفة.",
+    "per-mode-hint": "يمكن لكل من الوضع الفاتح والداكن استخدام سمة مسبقة وألوان مخصصة مستقلة.",
     "color-mode-target": "الوضع المراد تعديله",
     "accent-color": "لون التمييز",
     "color-blue": "أزرق",
@@ -1465,7 +1469,13 @@
     "preset-color-stone-300": "حجري 300",
     "preset-color-slate-400": "أردوازي 400",
     "preset-color-slate-600": "أردوازي 600",
-    "preset-color-zinc-700": "زنك 700"
+    "preset-color-zinc-700": "زنك 700",
+    "mode-color-overrides-badge": "{{mode}} · {{count}} مخصص",
+    "preset-override-notice": "تم التبديل إلى \"{{preset}}\". لا تزال هناك {{count}} ألوان مخصصة في الوضع {{mode}} تتجاوز السمة.",
+    "clear-mode-custom-colors": "مسح ألوان {{mode}} المخصصة",
+    "keep-custom-colors": "الاحتفاظ بالمخصص",
+    "group-colors-for-mode": "الألوان · {{mode}}",
+    "reset-mode-colors": "إعادة تعيين ألوان {{mode}}"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "البحث الدلالي المتجهي",

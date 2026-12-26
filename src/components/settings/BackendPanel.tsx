@@ -14,8 +14,10 @@ import {
   Download,
   CircleCheckBig,
   CircleAlert,
+  Info,
   Route,
   Key,
+  Save,
 } from 'lucide-react';
 import {
   useBackendSettingsActions,
@@ -48,11 +50,16 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
     secretInput,
     hasUnsavedChanges,
     backendAvailable,
+    isTesting,
+    isSaving,
+    savedOfflineNotice,
+    authError,
     isSyncingToBackend,
     isSyncingFromBackend,
     setUrlInput,
     setSecretInput,
     discardDrafts,
+    saveSettings,
     testConnection,
     syncToBackend: handleSyncToBackend,
     syncFromBackend: handleSyncFromBackend,
@@ -60,6 +67,16 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
   const validation = useFormValidation<BackendSettingsField>();
   const routeMode = useAppStore((state) => state.routeMode);
   const setRouteMode = useAppStore((state) => state.setRouteMode);
+
+  const handleSaveSettings = async (): Promise<boolean> => {
+    validation.clearAllErrors();
+    const result = await saveSettings();
+    if (result && !result.ok && result.fieldErrors) {
+      validation.setFieldErrors(result.fieldErrors, { fieldOrder: ['url', 'secret'] });
+      return false;
+    }
+    return Boolean(result?.ok);
+  };
 
   const handleTestConnection = async () => {
     validation.clearAllErrors();
@@ -71,6 +88,7 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
 
   useSettingsDirtyGuard({
     isDirty: hasUnsavedChanges,
+    onSave: handleSaveSettings,
     onDiscard: () => {
       discardDrafts();
       validation.clearAllErrors();
@@ -172,37 +190,62 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
               hint={t('backendPanel.api-secret-helper')}
             >
               {(fieldProps) => (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <PasswordInput
-                    {...fieldProps}
-                    ref={validation.registerField('secret')}
-                    autoComplete="new-password"
-                    leadingIcon={<Key className="size-4" aria-hidden="true" />}
-                    value={secretInput}
-                    onChange={(e) => {
-                      validation.clearError('secret');
-                      setSecretInput(e.target.value);
-                    }}
-                    containerClassName="flex-1"
-                    placeholder={t('backendPanel.enter-backend-api-secret')}
-                  />
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="lg"
-                    onClick={handleTestConnection}
-                    disabled={status === 'checking'}
-                  >
-                    {status === 'checking' ? (
-                      <RefreshCw className="size-4 animate-spin" />
-                    ) : (
-                      <Plug className="size-4" />
-                    )}
-                    <span>{t('backendPanel.test-connection')}</span>
-                  </Button>
-                </div>
+                <PasswordInput
+                  {...fieldProps}
+                  ref={validation.registerField('secret')}
+                  autoComplete="new-password"
+                  leadingIcon={<Key className="size-4" aria-hidden="true" />}
+                  value={secretInput}
+                  onChange={(e) => {
+                    validation.clearError('secret');
+                    setSecretInput(e.target.value);
+                  }}
+                  placeholder={t('backendPanel.enter-backend-api-secret')}
+                />
               )}
             </FormField>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={() => void handleTestConnection()}
+                disabled={isTesting || isSaving}
+              >
+                {isTesting ? (
+                  <RefreshCw className="size-4 animate-spin" />
+                ) : (
+                  <Plug className="size-4" />
+                )}
+                <span>{t('backendPanel.test-connection')}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={() => void handleSaveSettings()}
+                disabled={!hasUnsavedChanges || isSaving || isTesting}
+              >
+                {isSaving ? (
+                  <RefreshCw className="size-4 animate-spin" />
+                ) : (
+                  <Save className="size-4" />
+                )}
+                <span>{t('backendPanel.save-settings')}</span>
+              </Button>
+            </div>
+
+            {savedOfflineNotice && (
+              <SettingsNotice tone="neutral" icon={<Info />}>
+                {t('backendPanel.saved-offline-notice')}
+              </SettingsNotice>
+            )}
+            {authError && (
+              <SettingsNotice tone="destructive" icon={<CircleAlert />}>
+                {authError}
+              </SettingsNotice>
+            )}
           </div>
         </SettingsCard>
       </SettingsSection>

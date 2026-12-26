@@ -4,7 +4,7 @@ import { PasswordInput } from '../ui/password-input';
 import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import React, { useState } from 'react';
-import { Check, Cloud, X } from 'lucide-react';
+import { Check, Cloud, Plug, RefreshCw, X } from 'lucide-react';
 import { WebDAVConfig } from '../../types';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -40,7 +40,8 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
     );
 
   const { confirm } = useDialog();
-  const { testingId, save, test } = useWebDAVActions();
+  const { testingId, testingForm, save, test, testDraft } = useWebDAVActions();
+  const isTestingModal = testingId !== null || testingForm;
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -80,6 +81,14 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
       markClosing(false);
       resetForm();
     } else {
+      validation.setFieldErrors(result.fieldErrors, { fieldOrder: WEBDAV_FIELD_ORDER });
+    }
+  };
+
+  const handleTestDraft = async () => {
+    validation.clearAllErrors();
+    const result = await testDraft(form);
+    if (!result.ok) {
       validation.setFieldErrors(result.fieldErrors, { fieldOrder: WEBDAV_FIELD_ORDER });
     }
   };
@@ -195,7 +204,7 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
         maxWidth="max-w-2xl"
         scrollable
         hasUnsavedChanges={isFormDirty}
-        closeDisabled={testingId !== null}
+        closeDisabled={isTestingModal}
         footer={({ requestClose }) => (
           <div className="flex justify-end gap-2">
             <Button
@@ -203,17 +212,31 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
               variant="outline"
               size="md"
               onClick={requestClose}
-              disabled={testingId !== null}
+              disabled={isTestingModal}
             >
               <X className="size-4" />
               <span>{t('webDAVPanel.cancel')}</span>
             </Button>
             <Button
               type="button"
+              variant="outline"
+              size="md"
+              onClick={() => void handleTestDraft()}
+              disabled={isTestingModal}
+            >
+              {testingForm ? (
+                <RefreshCw className="size-4 animate-spin" />
+              ) : (
+                <Plug className="size-4" />
+              )}
+              <span>{t('webDAVPanel.test-connection')}</span>
+            </Button>
+            <Button
+              type="button"
               variant="primary"
               size="md"
               onClick={handleSave}
-              disabled={testingId !== null}
+              disabled={isTestingModal}
             >
               <Check className="size-4" />
               <span>{t('webDAVPanel.save')}</span>

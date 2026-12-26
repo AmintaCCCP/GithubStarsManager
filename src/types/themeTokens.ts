@@ -18,7 +18,12 @@ export type ThemeShadowStrength = 'default' | 'none' | 'subtle' | 'strong';
 /** reduced = 减弱动效；enhanced 目前没有可增强的对象，先不做。 */
 export type ThemeAnimation = 'normal' | 'reduced';
 
-export interface ThemeTokens {
+export type ThemeColorMode = 'light' | 'dark';
+
+export type ThemeColorTokenKey =
+  'accentColor' | 'backgroundColor' | 'surfaceColor' | 'textColor' | 'borderColor';
+
+export interface ThemeModeColorTokens {
   /** `#rrggbb`；null 表示跟随主题预设的 primary。 */
   accentColor: string | null;
   /** `#rrggbb`；null 表示跟随主题预设的 background。 */
@@ -29,6 +34,11 @@ export interface ThemeTokens {
   textColor: string | null;
   /** `#rrggbb`；null 表示跟随主题预设的 border / input。 */
   borderColor: string | null;
+}
+
+export interface ThemeTokens {
+  /** 按浅色 / 深色模式分别隔离的 5 项自定义颜色覆盖。 */
+  colors: Record<ThemeColorMode, ThemeModeColorTokens>;
   /** default 表示跟随主题预设的 --font-sans。 */
   fontFamily: ThemeFontFamily;
   /** 根字号缩放，1 表示不覆盖。 */

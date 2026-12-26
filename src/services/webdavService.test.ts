@@ -1057,3 +1057,30 @@ describe('WebDAVService.listFileEntries', () => {
     }
   });
 });
+
+describe('WebDAVService.validateConfig', () => {
+  it('requires a non-empty trimmed configuration name by default', () => {
+    const errors = WebDAVService.validateConfig({
+      name: '   ',
+      url: 'https://dav.example.com',
+      username: 'alice',
+      password: 'secret',
+      path: '/backup',
+    });
+    expect(errors).toEqual(['配置名称是必需的']);
+  });
+
+  it('allows omitting configuration name when requireName is false for draft connection tests', () => {
+    const errors = WebDAVService.validateConfig(
+      {
+        name: '',
+        url: 'https://dav.example.com',
+        username: 'alice',
+        password: 'secret',
+        path: '/backup',
+      },
+      { requireName: false },
+    );
+    expect(errors).toEqual([]);
+  });
+});

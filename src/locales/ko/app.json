@@ -251,7 +251,9 @@
     "menu-forks": "레플리카",
     "menu-subscription": "발견하다",
     "menu-settings": "설정",
-    "settings-unsaved-changes": "설정에 저장되지 않은 변경 사항이 있습니다"
+    "settings-unsaved-changes": "설정에 저장되지 않은 변경 사항이 있습니다",
+    "discard-and-logout": "변경 취소 후 로그아웃",
+    "save-and-logout": "저장 후 로그아웃"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "카테고리를 GitHub 목록에 동기화"
@@ -747,7 +749,7 @@
     "backend-url": "백엔드 주소",
     "api-secret": "API 키",
     "test-connection": "테스트 연결",
-    "the-backend-url-is-shared-with-the-login-screen": "로그인 화면과 공유됩니다. URL을 수정한 뒤 연결 테스트를 클릭해 저장하거나 비워 두어 자동 감지할 수 있습니다.",
+    "the-backend-url-is-shared-with-the-login-screen": "로그인 화면과 동일한 백엔드 URL을 공유합니다. 테스트 후 저장하거나 오프라인으로 저장할 수 있으며, 비워서 저장하면 연결이 해제됩니다.",
     "sync-to-backend": "백엔드와 동기화",
     "upload-local-data-to-backend": "백엔드에 로컬 데이터 업로드",
     "syncing": "동기화 중...",
@@ -763,7 +765,9 @@
     "technical-details": "기술 세부 정보",
     "api-secret-env-note": "서버는 기본적으로 API 비밀 키 인증을 적용합니다. API_SECRET 환경 변수를 설정한 경우 해당 값을 입력하고, 설정하지 않은 경우 서버의 data/.api-secret에서 자동 생성된 키를 확인하세요. ALLOW_INSECURE_NO_AUTH를 명시적으로 활성화한 개발 모드에서만 키 없이 연결할 수 있습니다.",
     "enter-backend-api-secret": "서버 API_SECRET 또는 data/.api-secret 키 입력",
-    "api-secret-helper": "서버는 기본적으로 API 비밀 키 인증을 적용합니다. API_SECRET을 설정하지 않은 경우 서버의 data/.api-secret 파일에서 자동 생성된 키를 확인하세요."
+    "api-secret-helper": "서버는 기본적으로 API 비밀 키 인증을 적용합니다. API_SECRET을 설정하지 않은 경우 서버의 data/.api-secret 파일에서 자동 생성된 키를 확인하세요.",
+    "save-settings": "설정 저장",
+    "saved-offline-notice": "설정이 로컬에 저장되었습니다. 백엔드가 온라인 상태이고 인증이 완료되면 자동으로 적용됩니다."
   },
   "backupPanel": {
     "backup-restore": "백업 및 복구",
@@ -1360,7 +1364,7 @@
     "system": "시스템 따라가기",
     "theme-color": "테마 색상 매칭",
     "switch-the-interface-color-scheme-instantly-chan": "한 번의 클릭으로 인터페이스 색상을 전환하면 즉시 적용되며 자동으로 저장됩니다.",
-    "per-mode-hint": "라이트 모드와 다크 모드에 서로 다른 테마를 설정할 수 있습니다.",
+    "per-mode-hint": "라이트 모드와 다크 모드 각각에 테마 프리셋과 사용자 지정 색상을 설정할 수 있습니다.",
     "color-mode-target": "편집할 모드",
     "accent-color": "강조 색상",
     "color-blue": "파랑",
@@ -1465,7 +1469,13 @@
     "preset-color-stone-300": "스톤 300",
     "preset-color-slate-400": "슬레이트 400",
     "preset-color-slate-600": "슬레이트 600",
-    "preset-color-zinc-700": "징크 700"
+    "preset-color-zinc-700": "징크 700",
+    "mode-color-overrides-badge": "{{mode}} {{count}}개 사용자 지정",
+    "preset-override-notice": "\"{{preset}}\"(으)로 전환했습니다. {{mode}} 모드에 {{count}}개의 사용자 지정 색상이 여전히 적용 중입니다.",
+    "clear-mode-custom-colors": "{{mode}} 사용자 지정 색상 지우기",
+    "keep-custom-colors": "사용자 지정 유지",
+    "group-colors-for-mode": "색상 · {{mode}}",
+    "reset-mode-colors": "{{mode}} 색상 초기화"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "벡터 의미 검색",

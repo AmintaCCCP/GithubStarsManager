@@ -251,7 +251,9 @@
     "menu-forks": "復刻",
     "menu-subscription": "發現",
     "menu-settings": "設定",
-    "settings-unsaved-changes": "設定中有未儲存的變更"
+    "settings-unsaved-changes": "設定中有未儲存的變更",
+    "discard-and-logout": "放棄並登出",
+    "save-and-logout": "儲存並登出"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "同步分類到 GitHub list"
@@ -747,7 +749,7 @@
     "backend-url": "後端地址",
     "api-secret": "API 金鑰",
     "test-connection": "測試連接",
-    "the-backend-url-is-shared-with-the-login-screen": "與登入畫面共用相同的後端網址。修改後點擊「測試連線」即可儲存；留空則自動偵測。",
+    "the-backend-url-is-shared-with-the-login-screen": "與登入頁面共用同一後端位址。可先測試連線再儲存，也支援離線儲存；留空儲存將解除綁定。",
     "sync-to-backend": "同步到後端",
     "upload-local-data-to-backend": "將本機資料上傳到後端",
     "syncing": "同步中…",
@@ -763,7 +765,9 @@
     "technical-details": "技術細節與說明",
     "api-secret-env-note": "伺服器預設啟用存取金鑰驗證：若已設定環境變數 API_SECRET 請填寫對應值，未設定時可從伺服器 data/.api-secret 讀取自動產生的金鑰。僅在明確啟用 ALLOW_INSECURE_NO_AUTH 的開發模式下允許無金鑰連線。",
     "enter-backend-api-secret": "輸入伺服器 API_SECRET 或 data/.api-secret 中的金鑰",
-    "api-secret-helper": "伺服器預設啟用存取金鑰驗證，未設定 API_SECRET 時可在伺服器 data/.api-secret 中檢視自動產生的金鑰。"
+    "api-secret-helper": "伺服器預設啟用存取金鑰驗證，未設定 API_SECRET 時可在伺服器 data/.api-secret 中檢視自動產生的金鑰。",
+    "save-settings": "儲存設定",
+    "saved-offline-notice": "設定已儲存在本機，待後端服務上線並驗證通過後自動生效。"
   },
   "backupPanel": {
     "backup-restore": "備份與復原",
@@ -1360,7 +1364,7 @@
     "system": "跟隨系統",
     "theme-color": "主題配色",
     "switch-the-interface-color-scheme-instantly-chan": "一鍵切換介面配色，立即生效並自動儲存。",
-    "per-mode-hint": "淺色與深色模式可分別設定不同的主題配色。",
+    "per-mode-hint": "淺色與深色模式可分別設定主題配色與自訂色彩。",
     "color-mode-target": "配色適用模式",
     "accent-color": "強調色",
     "color-blue": "藍色",
@@ -1465,7 +1469,13 @@
     "preset-color-stone-300": "石岩灰 300",
     "preset-color-slate-400": "岩灰 400",
     "preset-color-slate-600": "岩灰 600",
-    "preset-color-zinc-700": "鋅灰 700"
+    "preset-color-zinc-700": "鋅灰 700",
+    "mode-color-overrides-badge": "{{mode}}已覆蓋 {{count}} 項",
+    "preset-override-notice": "已切換至「{{preset}}」，目前{{mode}}模式有 {{count}} 項自訂顏色正在覆蓋預設。",
+    "clear-mode-custom-colors": "清除{{mode}}自訂顏色",
+    "keep-custom-colors": "保留自訂",
+    "group-colors-for-mode": "顏色 · {{mode}}",
+    "reset-mode-colors": "重設{{mode}}色彩"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "向量語義搜尋",

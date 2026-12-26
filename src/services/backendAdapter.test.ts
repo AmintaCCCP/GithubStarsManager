@@ -599,3 +599,58 @@ describe('backendAdapter encrypted config bulk sync & fetch', () => {
     await expect(backend.fetchEmbeddingConfigs()).rejects.toThrow('Backend not available');
   });
 });
+
+describe('backendAdapter saveConfiguredUrl & read-only probeConnection', () => {
+  const adapter = backend as unknown as BackendAdapterLike;
+
+  afterEach(() => {
+    vi.mocked(window.fetch).mockReset();
+    localStorage.removeItem('github-stars-manager-backend-url');
+    adapter._backendUrl = null;
+  });
+
+  it('persists and clears backend_url in localStorage via saveConfiguredUrl', () => {
+    const saved = backend.saveConfiguredUrl('https://nas.example.com:3000/');
+    expect(saved).toBe('https://nas.example.com:3000/api');
+    expect(localStorage.getItem('github-stars-manager-backend-url')).toBe(
+      'https://nas.example.com:3000/api',
+    );
+    expect(backend.configuredUrl).toBe('https://nas.example.com:3000/api');
+
+    backend.saveConfiguredUrl(null);
+    expect(localStorage.getItem('github-stars-manager-backend-url')).toBeNull();
+    expect(backend.configuredUrl).toBeNull();
+  });
+
+  it('probeConnection verifies health and auth read-only without mutating backendUrl or configuredUrl', async () => {
+    adapter._backendUrl = 'https://existing.example.com:3000/api';
+    backend.saveConfiguredUrl('https://existing.example.com:3000');
+
+    vi.mocked(window.fetch)
+      .mockResolvedValueOnce(
+        makeJsonResponse({
+          status: 'ok',
+          version: '1.2.3',
+          timestamp: '2026-08-19T00:00:00Z',
+          authRequired: true,
+        }),
+      )
+      .mockResolvedValueOnce(makeJsonResponse({ ok: true }));
+
+    const result = await backend.probeConnection('https://probe.example.com:4000', 'draft-secret');
+
+    expect(result).toEqual({
+      ok: true,
+      url: 'https://probe.example.com:4000/api',
+      health: { status: 'ok', version: '1.2.3', timestamp: '2026-08-19T00:00:00Z' },
+    });
+    // Runtime URL and persisted configuredUrl remain untouched
+    expect(backend.backendUrl).toBe('https://existing.example.com:3000/api');
+    expect(backend.configuredUrl).toBe('https://existing.example.com:3000/api');
+    // Auth header used the draft secret
+    const authCallInit = vi.mocked(window.fetch).mock.calls[1][1] as RequestInit;
+    expect((authCallInit.headers as Record<string, string>).Authorization).toBe(
+      'Bearer draft-secret',
+    );
+  });
+});

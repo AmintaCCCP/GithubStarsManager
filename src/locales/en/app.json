@@ -251,7 +251,9 @@
     "menu-forks": "Forks",
     "menu-subscription": "Discover",
     "menu-settings": "Settings",
-    "settings-unsaved-changes": "Unsaved changes in Settings"
+    "settings-unsaved-changes": "Unsaved changes in Settings",
+    "discard-and-logout": "Discard & log out",
+    "save-and-logout": "Save & log out"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "Pushing categories to lists"
@@ -747,7 +749,7 @@
     "backend-url": "Backend URL",
     "api-secret": "API Secret",
     "test-connection": "Test Connection",
-    "the-backend-url-is-shared-with-the-login-screen": "Shared with the login screen. Edit the URL and click Test Connection to save it, or leave it blank to detect automatically.",
+    "the-backend-url-is-shared-with-the-login-screen": "Shared with the login screen. Test before saving or save offline; save empty to unbind.",
     "sync-to-backend": "Sync to Backend",
     "upload-local-data-to-backend": "Upload local data to backend",
     "syncing": "Syncing…",
@@ -763,7 +765,9 @@
     "technical-details": "Technical details",
     "api-secret-env-note": "The server enforces API secret authentication by default: enter the configured API_SECRET environment variable, or read the auto-generated key from data/.api-secret on the server. Unauthenticated connections are only allowed in dev mode when ALLOW_INSECURE_NO_AUTH is explicitly enabled.",
     "enter-backend-api-secret": "Enter server API_SECRET or data/.api-secret key",
-    "api-secret-helper": "The server enforces API secret authentication by default. If API_SECRET is not set, read the auto-generated key from data/.api-secret on the server."
+    "api-secret-helper": "The server enforces API secret authentication by default. If API_SECRET is not set, read the auto-generated key from data/.api-secret on the server.",
+    "save-settings": "Save settings",
+    "saved-offline-notice": "Settings saved locally. They will take effect once the backend is reachable and authenticated."
   },
   "backupPanel": {
     "backup-restore": "Backup & Restore",
@@ -1360,7 +1364,7 @@
     "system": "Follow system",
     "theme-color": "Theme Color",
     "switch-the-interface-color-scheme-instantly-chan": "Switch the interface color scheme instantly; changes apply and persist automatically.",
-    "per-mode-hint": "Light and dark modes can use different theme presets.",
+    "per-mode-hint": "Light and dark modes can each have their own theme preset and custom colors.",
     "color-mode-target": "Mode to edit",
     "accent-color": "Accent color",
     "color-blue": "Blue",
@@ -1465,7 +1469,13 @@
     "preset-color-stone-300": "Stone 300",
     "preset-color-slate-400": "Slate 400",
     "preset-color-slate-600": "Slate 600",
-    "preset-color-zinc-700": "Zinc 700"
+    "preset-color-zinc-700": "Zinc 700",
+    "mode-color-overrides-badge": "{{mode}} · {{count}} custom",
+    "preset-override-notice": "Switched to \"{{preset}}\". {{count}} custom {{mode}} color override(s) are still active.",
+    "clear-mode-custom-colors": "Clear {{mode}} custom colors",
+    "keep-custom-colors": "Keep custom",
+    "group-colors-for-mode": "Colors · {{mode}}",
+    "reset-mode-colors": "Reset {{mode}} colors"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "Vector Semantic Search",
