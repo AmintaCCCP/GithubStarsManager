@@ -2680,5 +2680,120 @@ describe('SearchBar', () => {
         await Promise.resolve();
       });
     });
+
+    it('triggers Enter search immediately after Chinese IME compositionEnd and recovers after interrupted composition blur', () => {
+      const repos = [
+        createRepository({
+          id: 1,
+          name: 'zh-tool',
+          full_name: 'owner/zh-tool',
+          description: '中文工具库',
+        }),
+        createRepository({
+          id: 2,
+          name: 'other-lib',
+          full_name: 'owner/other-lib',
+          description: 'Other library',
+        }),
+      ];
+      let latestResults: Repository[] = [];
+      const storeState = createStoreState({
+        repositories: repos,
+        searchFilters: { ...defaultSearchFilters },
+      });
+      storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+        storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+      });
+      storeState.setSearchResults = vi.fn((results: Repository[]) => {
+        latestResults = results;
+      });
+      currentState = storeState;
+      mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+        selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
+
+      const { rerender } = render(<SearchBar />);
+      const input = screen.getByRole('combobox');
+      vi.mocked(storeState.setSearchResults).mockClear();
+
+      // Enter during active composition is ignored, but Enter immediately after compositionEnd executes search.
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: '中文' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(storeState.setSearchFilters).not.toHaveBeenCalled();
+
+      fireEvent.compositionEnd(input);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(<SearchBar />);
+
+      expect(storeState.setSearchFilters).toHaveBeenCalledWith({ query: '中文' });
+      expect(latestResults.map((r) => r.name)).toEqual(['zh-tool']);
+      expect(JSON.parse(localStorage.getItem('github-stars-search-history') || '[]')).toContain(
+        '中文',
+      );
+
+      // Interrupted composition followed by blur must not leave Enter permanently blocked.
+      vi.mocked(storeState.setSearchFilters).mockClear();
+      vi.mocked(storeState.setSearchResults).mockClear();
+      fireEvent.compositionStart(input);
+      fireEvent.blur(input);
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: 'other' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(<SearchBar />);
+
+      expect(storeState.setSearchFilters).toHaveBeenCalledWith({ query: 'other' });
+      expect(latestResults.map((r) => r.name)).toEqual(['other-lib']);
+    });
+
+    it('closes suggestions dropdown, records history, and ignores stale hover after mouseLeave when pressing Enter', () => {
+      const repos = [
+        createRepository({
+          id: 1,
+          name: 'type-helper',
+          full_name: 'owner/type-helper',
+          language: 'TypeScript',
+        }),
+        createRepository({
+          id: 2,
+          name: 'rust-cli',
+          full_name: 'owner/rust-cli',
+          language: 'Rust',
+        }),
+      ];
+      let latestResults: Repository[] = [];
+      const storeState = createStoreState({
+        repositories: repos,
+        searchFilters: { ...defaultSearchFilters },
+      });
+      storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+        storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+      });
+      storeState.setSearchResults = vi.fn((results: Repository[]) => {
+        latestResults = results;
+      });
+      currentState = storeState;
+      mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+        selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
+
+      const { rerender } = render(<SearchBar />);
+      const input = screen.getByRole('combobox');
+
+      fireEvent.change(input, { target: { value: 'type' } });
+      const listbox = screen.getByRole('listbox');
+      const suggestionOption = screen.getByRole('option', { name: 'TypeScript' });
+
+      // Hover over suggestion then leave the listbox: Enter should search typed query ('type'), not 'TypeScript'.
+      fireEvent.mouseEnter(suggestionOption);
+      fireEvent.mouseLeave(listbox);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(<SearchBar />);
+
+      expect(storeState.setSearchFilters).toHaveBeenCalledWith({ query: 'type' });
+      expect(latestResults.map((r) => r.name)).toEqual(['type-helper']);
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(JSON.parse(localStorage.getItem('github-stars-search-history') || '[]')[0]).toBe(
+        'type',
+      );
+    });
   });
 });

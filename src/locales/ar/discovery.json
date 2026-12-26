@@ -220,7 +220,11 @@
     "falling": "هبوط",
     "streak-days": "الأيام المتتالية: {{v1}}",
     "stars-gained": "النجوم المكتسبة منذ أول تسجيل: +{{v1}}",
-    "first-seen": "أول تسجيل للمدخل الأعلى: {{v1}}"
+    "first-seen": "أول تسجيل للمدخل الأعلى: {{v1}}",
+    "expand": "توسيع",
+    "collapse": "طي",
+    "summary_one": "تغيير واحد ({{count}})",
+    "summary_other": "{{count}} تغييرات"
   },
   "starTriage": {
     "title": "تنظيم النجمة الجديدة",
