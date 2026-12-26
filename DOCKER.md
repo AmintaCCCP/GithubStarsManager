@@ -54,7 +54,7 @@ flowchart LR
 ## Prerequisites
 
 - **Docker** installed on your host
-- **Docker Compose v2** (`docker compose`) recommended — legacy `docker-compose` also works with `docker-compose.yml`
+- **Docker Compose v2** (`docker compose`) or a Compose Spec-compatible version — required (`docker-compose.yml` has removed the deprecated top-level `version` field, so legacy `docker-compose` v1 is no longer supported)
 
 If the GHCR package is private, authenticate before pulling:
 
@@ -357,6 +357,15 @@ GithubStarsManager supports switching between multiple GitHub accounts with full
   - `GET /api/profiles` — lists secondary profile databases and stored GitHub user metadata
   - `DELETE /api/profiles/:id` — safely closes and removes `profiles/<id>.db` (plus `-wal`/`-shm`); returns `409 PROFILE_IN_USE` if requests are active
 - **Connection pool:** The server manages secondary profile DBs in an LRU pool (up to 16 open handles) with reference-counted idle eviction so active requests are never interrupted.
+
+### Background Release Monitor & Local-First Webhooks
+
+When running the backend (Split Compose, Full-Stack, or Standalone Backend), an integrated `releaseMonitorScheduler` runs independently of the browser to perform conditional `If-None-Match` / `ETag` Release polling, apply per-repository rules and quiet hours, and push notifications to local, LAN, or self-hosted HTTP/HTTPS Webhook endpoints (WeCom, DingTalk, Telegram, ntfy, Bark, and Generic JSON):
+
+- `GET /api/release-monitor/config` / `PUT /api/release-monitor/config` — read redacted monitor config or save config and restart the scheduler
+- `GET /api/release-monitor/status` — inspect scheduler status and last check summary
+- `POST /api/release-monitor/run-now` — trigger an immediate manual Release check
+- `POST /api/release-monitor/test-webhook` — send a test notification to verify a configured Webhook channel
 
 ### MCP Server (AI Agent Access)
 
