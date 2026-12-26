@@ -220,7 +220,11 @@
     "falling": "下滑",
     "streak-days": "連續 {{v1}} 天",
     "stars-gained": "自首次記錄新增 {{v1}} stars",
-    "first-seen": "榜首首次記錄於{{v1}}"
+    "first-seen": "榜首首次記錄於{{v1}}",
+    "expand": "展開",
+    "collapse": "摺疊",
+    "summary_one": "{{count}} 項變化",
+    "summary_other": "{{count}} 項變化"
   },
   "starTriage": {
     "title": "歸類新收藏",

@@ -167,9 +167,9 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
   }
 
   return (
-    <pre className="max-h-[60vh] overflow-auto rounded-md border border-subtle bg-sunken p-4 text-mono-ui leading-6">
+    <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border border-subtle bg-sunken p-4 text-mono-ui leading-6">
       <code
-        className={`language-${language} hljs font-mono text-foreground`}
+        className={`language-${language} hljs whitespace-pre-wrap wrap-anywhere font-mono text-foreground`}
         dangerouslySetInnerHTML={highlightedHtml ? { __html: highlightedHtml } : undefined}
       >
         {highlightedHtml ? undefined : content || ''}
@@ -961,7 +961,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                         </div>
                       ) : diffComputation && diffMode === 'unified' ? (
                         <div className="max-h-[52vh] overflow-auto rounded-md border border-subtle bg-sunken font-mono text-caption leading-5">
-                          <table className="w-full border-collapse">
+                          <table className="w-full table-fixed border-collapse">
                             <tbody>
                               {diffComputation.unified.map((line, idx) => (
                                 <tr
@@ -987,7 +987,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                                         ? '-'
                                         : ' '}
                                   </td>
-                                  <td className="whitespace-pre px-2 text-foreground">
+                                  <td className="whitespace-pre-wrap wrap-anywhere px-2 text-foreground">
                                     {line.content}
                                   </td>
                                 </tr>
@@ -1009,7 +1009,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                                     {row.left.lineNumber ?? ''}
                                   </td>
                                   <td
-                                    className={`w-1/2 overflow-x-auto whitespace-pre border-r border-subtle px-2 text-foreground ${
+                                    className={`w-1/2 whitespace-pre-wrap wrap-anywhere border-r border-subtle px-2 text-foreground ${
                                       row.left.type === 'removed' ? 'bg-destructive-tint/40' : ''
                                     }`}
                                   >
@@ -1023,7 +1023,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                                     {row.right.lineNumber ?? ''}
                                   </td>
                                   <td
-                                    className={`w-1/2 overflow-x-auto whitespace-pre px-2 text-foreground ${
+                                    className={`w-1/2 whitespace-pre-wrap wrap-anywhere px-2 text-foreground ${
                                       row.right.type === 'added' ? 'bg-success-tint/40' : ''
                                     }`}
                                   >

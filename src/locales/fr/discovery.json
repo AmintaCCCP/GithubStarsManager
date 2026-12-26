@@ -220,7 +220,11 @@
     "falling": "En baisse",
     "streak-days": "{{v1}} jours d’affilée",
     "stars-gained": "+{{v1}} stars depuis le premier relevé",
-    "first-seen": "Premier relevé du leader {{v1}}"
+    "first-seen": "Premier relevé du leader {{v1}}",
+    "expand": "Déplier",
+    "collapse": "Replier",
+    "summary_one": "{{count}} changement",
+    "summary_other": "{{count}} changements"
   },
   "starTriage": {
     "title": "Classer le nouveau favori",

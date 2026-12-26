@@ -529,6 +529,12 @@ describe('GlobalChatHistorySheet', () => {
     );
 
     const newGlobalButton = await screen.findByRole('button', { name: '新建全库问答' });
+    const heading = screen.getByRole('heading', { name: /问答历史/ });
+    const searchInput = screen.getByLabelText('搜索问答历史');
+    // 按钮位于搜索工具行中，与标题/关闭按钮分离，避免右上角布局拥挤。
+    expect(heading.parentElement?.contains(newGlobalButton)).toBe(false);
+    expect(newGlobalButton.parentElement?.contains(searchInput)).toBe(true);
+
     fireEvent.click(newGlobalButton);
 
     expect(onSelectSession).toHaveBeenCalledWith(

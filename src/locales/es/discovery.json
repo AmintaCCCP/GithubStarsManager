@@ -220,7 +220,11 @@
     "falling": "Baja",
     "streak-days": "{{v1}} días seguidos",
     "stars-gained": "+{{v1}} stars desde la primera vez",
-    "first-seen": "El primero se registró {{v1}}"
+    "first-seen": "El primero se registró {{v1}}",
+    "expand": "Expandir",
+    "collapse": "Contraer",
+    "summary_one": "{{count}} cambio",
+    "summary_other": "{{count}} cambios"
   },
   "starTriage": {
     "title": "Organizar nueva estrella",
