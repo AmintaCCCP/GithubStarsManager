@@ -35,5 +35,10 @@
     "apply-success_one": "KI-Klassifizierungsentwurf auf {{count}} Repository angewendet.",
     "apply-success_other": "KI-Klassifizierungsentwürfe auf {{count}} Repositories angewendet.",
     "undo-action": "Rückgängig"
+  },
+  "privacy": {
+    "exclude-personal-notes-title": "Persönliche Notizen von externen KI-Anfragen ausschließen",
+    "exclude-personal-notes-desc": "Wenn aktiviert, werden persönliche Notizen im globalen Chat, im Repository-Vergleich, bei der Vektorindexierung und beim semantischen Reranking ausgelassen.",
+    "exclude-personal-notes-rebuild-hint": "Vorhandene Vektoren erkannt: Erstelle den Index oben in der Indexverwaltung neu, um bereits indexierte Notizen zu entfernen."
   }
 }

@@ -89,6 +89,7 @@ const mockHooks = () => {
   });
   vi.mocked(useRepositoryChat).mockReturnValue({
     canChat: true,
+    unavailableKind: null,
     unavailableReason: '',
     isSending,
     error: chatError,
@@ -371,5 +372,50 @@ describe('RepositoryChatSheet', () => {
     expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('general');
     expect(setCurrentViewMock).toHaveBeenCalledWith('settings');
     expect(dispatched).toEqual([{ tab: 'general' }]);
+  });
+
+  it('routes missing-github-token unavailable state to general settings with Configure GitHub Token button', () => {
+    vi.mocked(useRepositoryChatSessions).mockReturnValue({
+      sessions: [],
+      activeSession: null,
+      messages: [],
+      isLoading: false,
+      error: null,
+      refresh: vi.fn(),
+      createSession: vi.fn(),
+      selectSession: vi.fn(),
+      deleteSession: vi.fn(),
+      finalizeDeletedSession: vi.fn(),
+      restoreSession: vi.fn(),
+      renameSession: vi.fn(),
+      startDraft: vi.fn(),
+      updateSession: vi.fn(),
+      setMessages: vi.fn(),
+    });
+    vi.mocked(useRepositoryChat).mockReturnValue({
+      canChat: false,
+      unavailableKind: 'missing-github-token',
+      unavailableReason: '需要有效的 GitHub Token。',
+      isSending: false,
+      error: null,
+      errorKind: null,
+      toolEvents: [],
+      evidenceById: {},
+      feedbackById: {},
+      loadEvidence,
+      send: vi.fn(),
+      stop,
+      retry: vi.fn(),
+      regenerate: vi.fn(),
+      editAndResend: vi.fn(),
+      submitFeedback: vi.fn(),
+    });
+    renderSheet();
+
+    const button = screen.getByRole('button', { name: '配置 GitHub Token' });
+    fireEvent.click(button);
+
+    expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('general');
+    expect(setCurrentViewMock).toHaveBeenCalledWith('settings');
   });
 });

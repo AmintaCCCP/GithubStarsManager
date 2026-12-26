@@ -35,5 +35,10 @@
     "apply-success_one": "已套用 {{count}} 個儲存庫的 AI 分類草稿。",
     "apply-success_other": "已套用 {{count}} 個儲存庫的 AI 分類草稿。",
     "undo-action": "復原"
+  },
+  "privacy": {
+    "exclude-personal-notes-title": "不將個人備註傳送至遠端 AI 服務",
+    "exclude-personal-notes-desc": "開啟後，全庫問答、儲存庫對比、向量索引建立與語意重排皆不會向外部 AI/Embedding 介面傳送你的個人備註。",
+    "exclude-personal-notes-rebuild-hint": "已偵測到歷史向量索引：若要從既有向量中徹底移除個人備註，請在上方「索引管理」重新建立索引。"
   }
 }

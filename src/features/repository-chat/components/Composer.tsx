@@ -31,6 +31,7 @@ export const Composer: React.FC<{
   onDepthChange: (depth: RepositoryChatTaskDepth) => void;
   language: AppLanguage;
   sourceSha?: string;
+  isGlobalScope?: boolean;
 }> = ({
   value,
   onChange,
@@ -45,6 +46,7 @@ export const Composer: React.FC<{
   onDepthChange,
   language,
   sourceSha,
+  isGlobalScope = false,
 }) => {
   const t = useT('chat');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -129,50 +131,58 @@ export const Composer: React.FC<{
               }
             }
           }}
-          placeholder={t('repositoryChatSheet.ask-follow-up')}
+          placeholder={
+            isGlobalScope
+              ? t('globalChat.ask-library-placeholder')
+              : t('repositoryChatSheet.ask-follow-up')
+          }
           className="block max-h-48 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-sm leading-6 outline-none placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50"
           rows={1}
           disabled={!canChat}
         />
         <div className="flex items-center gap-2 px-1 pb-0.5">
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 rounded-full px-2.5 text-xs text-muted-foreground"
-                disabled={isSending}
-              >
-                <Gauge className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                {t(`repositoryChatSheet.${depth.key}`)}
-                <ChevronDown className="ml-1 h-3 w-3" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side="top" className="w-64">
-              {DEPTHS.map((option) => (
-                <DropdownMenuItem
-                  key={option.value}
-                  className="flex-col items-start gap-0.5 py-2"
-                  onSelect={() => onDepthChange(option.value)}
+          {!isGlobalScope ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 rounded-full px-2.5 text-xs text-muted-foreground"
+                  disabled={isSending}
                 >
-                  <span className="flex w-full items-center justify-between text-sm font-medium">
-                    {t(`repositoryChatSheet.${option.key}`)}
-                    {taskDepth === option.value ? (
-                      <span className="text-xs text-primary">✓</span>
-                    ) : null}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {t(`repositoryChatSheet.${option.key}-desc`)}
-                  </span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
-            {sourceSha
-              ? t('repositoryChatSheet.snapshot-disclaimer', { sha: sourceSha.slice(0, 7) })
-              : t('repositoryChatSheet.snapshot-on-send', { language })}
+                  <Gauge className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  {t(`repositoryChatSheet.${depth.key}`)}
+                  <ChevronDown className="ml-1 h-3 w-3" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top" className="w-64">
+                {DEPTHS.map((option) => (
+                  <DropdownMenuItem
+                    key={option.value}
+                    className="flex-col items-start gap-0.5 py-2"
+                    onSelect={() => onDepthChange(option.value)}
+                  >
+                    <span className="flex w-full items-center justify-between text-sm font-medium">
+                      {t(`repositoryChatSheet.${option.key}`)}
+                      {taskDepth === option.value ? (
+                        <span className="text-xs text-primary">✓</span>
+                      ) : null}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {t(`repositoryChatSheet.${option.key}-desc`)}
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+          <span className="min-w-0 flex-1 truncate px-1 text-[11px] text-muted-foreground">
+            {isGlobalScope
+              ? t('globalChat.local-recall-disclaimer')
+              : sourceSha
+                ? t('repositoryChatSheet.snapshot-disclaimer', { sha: sourceSha.slice(0, 7) })
+                : t('repositoryChatSheet.snapshot-on-send', { language })}
           </span>
           {isSending ? (
             <Button

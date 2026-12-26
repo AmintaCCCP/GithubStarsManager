@@ -23,6 +23,7 @@ import {
   CircleAlert,
   Languages,
   Database,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   AIConfig,
@@ -44,6 +45,11 @@ import { useFormValidation } from '../../hooks/useFormValidation';
 import { isToolCallCapableApiType } from '../../constants/aiCapabilities';
 import { Modal } from '../Modal';
 import type { RepositoryChatTaskDepth } from '../../types/repositoryChat';
+import {
+  getExcludePersonalNotesFromRemoteAI,
+  setExcludePersonalNotesFromRemoteAI,
+  subscribeAIPrivacySettings,
+} from '../../services/aiPrivacySettings';
 
 import {
   SettingsCard,
@@ -187,6 +193,15 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
 
   const { toast, confirm } = useDialog();
   const tChat = i18n.getFixedT(language, 'chat');
+  const [excludePersonalNotes, setExcludePersonalNotes] = useState<boolean>(() =>
+    getExcludePersonalNotesFromRemoteAI(),
+  );
+  useEffect(() => {
+    setExcludePersonalNotes(getExcludePersonalNotesFromRemoteAI());
+    return subscribeAIPrivacySettings((settings) => {
+      setExcludePersonalNotes(settings.excludePersonalNotesFromRemoteAI);
+    });
+  }, []);
   const { testingId, testingForm, testConfig, testDraft } = useAIConfigActions();
   const {
     aiCacheSettings,
@@ -1167,6 +1182,26 @@ Repository information:
               </p>
             </div>
           </div>
+          <SettingsDivider />
+          <SettingsRow
+            icon={<ShieldCheck aria-hidden="true" />}
+            title={
+              <label htmlFor="ai-privacy-exclude-personal-notes" className="cursor-pointer">
+                {t('ai:privacy.exclude-personal-notes-title')}
+              </label>
+            }
+            description={t('ai:privacy.exclude-personal-notes-desc')}
+          >
+            <Switch
+              id="ai-privacy-exclude-personal-notes"
+              aria-label={t('ai:privacy.exclude-personal-notes-title')}
+              checked={excludePersonalNotes}
+              onCheckedChange={(checked) => {
+                setExcludePersonalNotesFromRemoteAI(checked);
+                setExcludePersonalNotes(checked);
+              }}
+            />
+          </SettingsRow>
         </SettingsCard>
         <SettingsDisclosure
           title={t('aIConfigPanel.advanced-settings')}
