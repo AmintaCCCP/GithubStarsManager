@@ -23,6 +23,7 @@ import {
   buildTransientDiscoverySnapshot,
   type PersistedSnapshot,
 } from './__fixtures__/persistedSnapshots';
+import { readPendingBackendSecret, writePendingBackendSecret } from './persistence/authStorage';
 
 let useAppStore: typeof import('./useAppStore').useAppStore;
 let normalizePersistedState: typeof import('./useAppStore').normalizePersistedState;
@@ -1493,13 +1494,12 @@ describe('useAppStore backend API secret three-store contract', () => {
 
   beforeEach(() => {
     window.localStorage.removeItem('github-stars-manager-auth');
-    window.localStorage.removeItem('github-stars-manager-pending-backend-secret');
     window.sessionStorage.removeItem('github-stars-manager-backend-secret');
   });
 
   it('pending candidate secret wins hydration over the persisted old secret and is cleared after merge', () => {
     backendSecretMirror('mirror-secret');
-    window.localStorage.setItem('github-stars-manager-pending-backend-secret', 'pending-secret');
+    writePendingBackendSecret('pending-secret');
     const merged = persistenceOptions().merge(
       buildPersistedSnapshot({ backendApiSecret: 'old-persisted-secret' }),
       sessionState('session-secret'),
@@ -1511,7 +1511,7 @@ describe('useAppStore backend API secret three-store contract', () => {
     ).toMatchObject({
       backendApiSecret: 'pending-secret',
     });
-    expect(window.localStorage.getItem('github-stars-manager-pending-backend-secret')).toBeNull();
+    expect(readPendingBackendSecret()).toBeNull();
   });
 
   it('uses the IndexedDB snapshot first and realigns the auth mirror after hydration', () => {

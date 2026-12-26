@@ -3,12 +3,12 @@ import { scopedKey } from '../../services/profileStorage';
 
 const BACKEND_SECRET_SESSION_BASE_KEY = 'github-stars-manager-backend-secret';
 const AUTH_MIRROR_KEY = scopedKey('github-stars-manager-auth');
-const PENDING_BACKEND_SECRET_KEY = 'github-stars-manager-pending-backend-secret';
 
 interface AuthMirror {
   user: GitHubUser | null;
   githubToken: string | null;
   backendApiSecret: string | null;
+  pendingBackendApiSecret?: string | null;
 }
 
 export const readAuthMirror = (): AuthMirror | null => {
@@ -22,6 +22,9 @@ export const readAuthMirror = (): AuthMirror | null => {
       githubToken: typeof parsed.githubToken === 'string' ? parsed.githubToken : null,
       backendApiSecret:
         typeof parsed.backendApiSecret === 'string' ? parsed.backendApiSecret : null,
+      ...(typeof parsed.pendingBackendApiSecret === 'string' && parsed.pendingBackendApiSecret
+        ? { pendingBackendApiSecret: parsed.pendingBackendApiSecret }
+        : {}),
     };
   } catch {
     return null;
@@ -57,35 +60,33 @@ export const readSessionBackendSecret = (profileId?: string): string | null => {
   }
 };
 
-export const readPendingBackendSecret = (profileId?: string): string | null => {
-  if (typeof window === 'undefined') return null;
-  try {
-    const value = window.localStorage.getItem(scopedKey(PENDING_BACKEND_SECRET_KEY, profileId));
-    return value || null;
-  } catch {
-    return null;
-  }
+export const readPendingBackendSecret = (): string | null => {
+  const mirror = readAuthMirror();
+  return mirror?.pendingBackendApiSecret || null;
 };
 
-export const writePendingBackendSecret = (secret: string | null, profileId?: string): void => {
+export const writePendingBackendSecret = (secret: string | null): void => {
   if (typeof window === 'undefined') return;
-  try {
-    const key = scopedKey(PENDING_BACKEND_SECRET_KEY, profileId);
-    if (secret) {
-      // codeql[js/clear-text-storage-of-sensitive-data] Durable pending slot: an
-      // offline-saved candidate must survive reloads and win hydration, without
-      // mutating the live store secret until a probe succeeds.
-      window.localStorage.setItem(key, secret);
-    } else {
-      window.localStorage.removeItem(key);
-    }
-  } catch {
-    // Storage may be blocked or unavailable.
+  const existing = readAuthMirror();
+  if (!secret) {
+    if (!existing?.pendingBackendApiSecret) return;
+    writeAuthMirror({
+      user: existing.user,
+      githubToken: existing.githubToken,
+      backendApiSecret: existing.backendApiSecret,
+    });
+    return;
   }
+  writeAuthMirror({
+    user: existing?.user ?? null,
+    githubToken: existing?.githubToken ?? null,
+    backendApiSecret: existing?.backendApiSecret ?? null,
+    pendingBackendApiSecret: secret,
+  });
 };
 
-export const clearPendingBackendSecret = (profileId?: string): void => {
-  writePendingBackendSecret(null, profileId);
+export const clearPendingBackendSecret = (): void => {
+  writePendingBackendSecret(null);
 };
 
 export const writeSessionBackendSecret = (secret: string | null, profileId?: string): void => {
