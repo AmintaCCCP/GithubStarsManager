@@ -77,5 +77,13 @@
   },
   "cardActions": {
     "mark-as-read": "تحديد كمقروء"
+  },
+  "categoryOrder": {
+    "sort-by-name": "ترتيب حسب الاسم"
+  },
+  "categoryCombobox": {
+    "search-placeholder": "البحث في الفئات...",
+    "clear-search": "مسح بحث الفئات",
+    "no-matching-categories": "لا توجد فئات مطابقة"
   }
 }

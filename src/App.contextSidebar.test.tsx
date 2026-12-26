@@ -142,15 +142,19 @@ Object.assign(mocks.useAppStore, {
   getState: vi.fn(() => mocks.storeState),
 });
 
-vi.mock('./store/useAppStore', () => ({
-  useAppStore: mocks.useAppStore,
-  getAllCategories: () => [
+vi.mock('./store/useAppStore', () => {
+  const categories = [
     { id: 'all', name: '全部分类', icon: '📁', keywords: [] },
     { id: 'cat-ai', name: 'AI 工具', icon: '🤖', keywords: [], isCustom: true },
     { id: 'cat-dev', name: '开发工具', icon: '🛠️', keywords: [], isCustom: true },
-  ],
-  sortCategoriesByOrder: (categories: unknown[]) => categories,
-}));
+  ];
+  return {
+    useAppStore: mocks.useAppStore,
+    getAllCategories: () => categories,
+    getOrderedCategories: () => categories,
+    sortCategoriesByOrder: (cats: unknown[]) => cats,
+  };
+});
 vi.mock('./services/backendAdapter', () => ({
   backend: { init: vi.fn(), isAvailable: true, syncSettings: vi.fn() },
 }));

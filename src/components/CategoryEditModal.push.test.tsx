@@ -8,6 +8,7 @@ import type { Category } from '../types';
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
   getAllCategories: () => [],
+  getOrderedCategories: () => [],
 }));
 
 vi.mock('../i18n/useT', () => ({

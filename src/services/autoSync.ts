@@ -1062,9 +1062,22 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
           markAllSlicesDirty();
           _hasPendingPush = true;
         } else {
-          const merged = options.force
+          const mergedBase = options.force
             ? backendRepos
             : mergeRepositoriesPreservingLocalMetadata(backendRepos, localRepos);
+          const mergedIds = new Set(mergedBase.map((repo) => repo.id));
+          const preservedLocalTombstones = options.force
+            ? []
+            : localRepos.filter(
+                (repo) =>
+                  !mergedIds.has(repo.id) &&
+                  (repo.star_status === 'missing_remote' ||
+                    repo.star_status === 'local_archived_unstarred'),
+              );
+          const merged =
+            preservedLocalTombstones.length > 0
+              ? [...mergedBase, ...preservedLocalTombstones]
+              : mergedBase;
           state.setRepositories(merged, options.force ? { allowEmpty: true } : undefined);
           const reconciledSubscriptions = reconcileReleaseSubscriptionsFromRepositories(
             merged,
@@ -1532,8 +1545,19 @@ async function pushToBackend(): Promise<boolean> {
         tasks.push({ slice: 'repos', promise: backend.syncRepositories(alignedRepositories) });
       } else {
         const currentRepoIds = new Set(alignedRepositories.map((repo) => repo.id));
+        const protectedTombstoneIds = new Set(
+          alignedRepositories
+            .filter(
+              (repo) =>
+                repo.star_status === 'missing_remote' ||
+                repo.star_status === 'local_archived_unstarred',
+            )
+            .map((repo) => repo.id),
+        );
         const dirtyRepos = alignedRepositories.filter((repo) => snapshotDirtyRepoIds.has(repo.id));
-        const deletedIds = [...snapshotDeletedRepoIds].filter((id) => !currentRepoIds.has(id));
+        const deletedIds = [...snapshotDeletedRepoIds].filter(
+          (id) => !currentRepoIds.has(id) && !protectedTombstoneIds.has(id),
+        );
 
         if (dirtyRepos.length > 0 || deletedIds.length > 0) {
           const pushRepoDelta = async (): Promise<void> => {

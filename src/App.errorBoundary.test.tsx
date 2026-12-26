@@ -51,6 +51,7 @@ Object.assign(mocks.useAppStore, {
 vi.mock('./store/useAppStore', () => ({
   useAppStore: mocks.useAppStore,
   getAllCategories: () => [],
+  getOrderedCategories: () => [],
 }));
 
 vi.mock('./services/logger', () => ({

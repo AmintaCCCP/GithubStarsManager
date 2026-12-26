@@ -2,11 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../../../i18n/useT';
 import { useAppStore } from '../../../store/useAppStore';
-import {
-  NAVIGATE_SETTINGS_TAB_EVENT,
-  PENDING_SETTINGS_TAB_KEY,
-} from '../../../hooks/useWebHashRouting';
 import type { SettingsTabId } from '../../../utils/webHashRoute';
+import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
 import * as dialogHook from '../../../hooks/useDialog';
 import { requestLeaveSettingsIfDirty } from '../../../components/settings/SettingsDirtyContext';
 import { SEARCH_FILTERS_RESET_EVENT } from '../../../utils/repoSearch';
@@ -14,6 +11,10 @@ import { formatNumber } from '../../../utils/repositoryDisplay';
 import { initialSearchFilters } from '../../../store/schema';
 import { cancelActiveAiSearch } from '../../repositories/hooks/useSearchActions';
 import { cloneSearchFilters } from '../../repositories/application/smartViews';
+import {
+  buildCommandSessionIdentity,
+  enqueuePendingCommandAction,
+} from '../application/pendingCommandQueue';
 import {
   filterAndGroupCommands,
   type CommandPaletteGroup,
@@ -55,7 +56,7 @@ const SETTINGS_TAB_ITEMS: ReadonlyArray<{
     keywords: ['ai', 'llm', 'model', 'openai', '模型', '人工智能'],
   },
   {
-    id: 'aiSearch',
+    id: 'vectorSearch',
     labelKey: 'commandPalette.settings-vector',
     keywords: ['vector', 'embedding', 'semantic', '向量', '语义'],
   },
@@ -453,17 +454,23 @@ export function useGlobalCommandPalette(
       setIsOpen(false);
 
       if (item.id === 'action:sync-stars') {
+        const sessionIdentity = buildCommandSessionIdentity(
+          typeof useAppStore.getState === 'function' ? useAppStore.getState().user : null,
+        );
         void navigateToView('repositories').then((allowed) => {
           if (allowed) {
-            window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_TRIGGER_SYNC_EVENT));
+            enqueuePendingCommandAction('sync-stars', sessionIdentity);
           }
         });
         return;
       }
       if (item.id === 'action:ai-analyze') {
+        const sessionIdentity = buildCommandSessionIdentity(
+          typeof useAppStore.getState === 'function' ? useAppStore.getState().user : null,
+        );
         void navigateToView('repositories').then((allowed) => {
           if (allowed) {
-            window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_TRIGGER_AI_EVENT));
+            enqueuePendingCommandAction('ai-analyze', sessionIdentity);
           }
         });
         return;
@@ -508,16 +515,7 @@ export function useGlobalCommandPalette(
 
       if (item.id.startsWith('settings-tab:')) {
         const tabId = item.id.slice('settings-tab:'.length) as SettingsTabId;
-        try {
-          sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, tabId);
-        } catch {
-          // Ignore storage restrictions
-        }
-        if (currentView !== 'settings') {
-          setSettingsReturnView(currentView);
-          setCurrentView('settings');
-        }
-        window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: tabId }));
+        navigateToSettingsTab(tabId);
         return;
       }
 
@@ -563,17 +561,14 @@ export function useGlobalCommandPalette(
       }
     },
     [
-      currentView,
       gists,
       navigateToView,
       repositories,
       setActiveSmartViewId,
-      setCurrentView,
       setGistSearchFilters,
       setIsOpen,
       setSearchFilters,
       setSelectedCategory,
-      setSettingsReturnView,
       setThemeMode,
       smartViews,
       starredGists,

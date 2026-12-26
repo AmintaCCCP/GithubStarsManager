@@ -14,8 +14,14 @@ import {
   ArrowUpToLine,
   ArrowDownToLine,
   ArrowUpRight,
+  ArrowDownAZ,
 } from 'lucide-react';
-import { useAppStore, getAllCategories, sortCategoriesByOrder } from '../../store/useAppStore';
+import {
+  useAppStore,
+  getAllCategories,
+  getOrderedCategories,
+  sortCategoriesByName,
+} from '../../store/useAppStore';
 import { useDialog } from '../../hooks/useDialog';
 import { useCategoryMutationActions } from '../../features/categories/hooks/useCategoryMutationActions';
 import { navigateToSettingsTab } from '../../utils/settingsNavigation';
@@ -72,21 +78,17 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     return categoryId in defaultCategoryOverrides;
   };
 
-  const allVisibleCategories = useMemo(() => {
-    const categories = getAllCategories(
-      customCategories,
-      language,
-      hiddenDefaultCategoryIds,
-      defaultCategoryOverrides,
-    );
-    return sortCategoriesByOrder(categories, categoryOrder);
-  }, [
-    customCategories,
-    language,
-    hiddenDefaultCategoryIds,
-    defaultCategoryOverrides,
-    categoryOrder,
-  ]);
+  const allVisibleCategories = useMemo(
+    () =>
+      getOrderedCategories(
+        customCategories,
+        categoryOrder,
+        language,
+        hiddenDefaultCategoryIds,
+        defaultCategoryOverrides,
+      ),
+    [customCategories, categoryOrder, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
+  );
 
   const handleOpenAddModal = () => {
     setIsCreatingCategory(true);
@@ -146,6 +148,13 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     }
   };
 
+  const handleSortByName = () => {
+    const visibleIds = allVisibleCategories.map((c) => c.id);
+    const sortedVisibleIds = sortCategoriesByName(allVisibleCategories, language).map((c) => c.id);
+    const hiddenIds = categoryOrder.filter((id) => !visibleIds.includes(id));
+    setCategoryOrder([...sortedVisibleIds, ...hiddenIds]);
+  };
+
   const handleDragStart = useCallback((e: React.DragEvent, index: number, categoryId: string) => {
     dragItemIndex.current = index;
     setDraggingId(categoryId);
@@ -183,13 +192,13 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
       if (dragItemIndex.current === null || dragItemIndex.current === dropIndex) return;
 
       const state = useAppStore.getState();
-      const currentCategories = getAllCategories(
+      const currentVisible = getOrderedCategories(
         state.customCategories,
+        state.categoryOrder,
         state.language,
         state.hiddenDefaultCategoryIds,
         state.defaultCategoryOverrides,
       );
-      const currentVisible = sortCategoriesByOrder(currentCategories, state.categoryOrder);
       const visibleIds = currentVisible.map((c) => c.id);
       const [movedId] = visibleIds.splice(dragItemIndex.current, 1);
       visibleIds.splice(dropIndex, 0, movedId);
@@ -288,6 +297,17 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
             >
               <span>{t('categoryPanel.push-to-github-lists-link')}</span>
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleSortByName}
+              disabled={allVisibleCategories.length <= 1}
+              className="gap-1.5"
+            >
+              <ArrowDownAZ className="size-3.5" aria-hidden="true" />
+              <span>{t('common:categoryOrder.sort-by-name')}</span>
             </Button>
             <Button
               type="button"

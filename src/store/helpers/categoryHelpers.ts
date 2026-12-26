@@ -1,4 +1,4 @@
-import type { AppLanguage } from '../../i18n/languages';
+import { languageDefinition, type AppLanguage } from '../../i18n/languages';
 import type { Category } from '../../types';
 import {
   builtinCategoryNameVariants,
@@ -34,6 +34,29 @@ export const sortCategoriesByOrder = (
   });
 };
 
+/**
+ * 按当前界面语言规则对分类名称排序（中文按拼音、英文按字母并开启数字自然排序），
+ * 始终将 `id === 'all'` 固定在首位。
+ */
+export const sortCategoriesByName = (
+  categories: Category[],
+  language: AppLanguage = 'zh',
+): Category[] => {
+  const intlLocale = languageDefinition(language).intlLocale;
+  const collator = new Intl.Collator(intlLocale, {
+    numeric: true,
+    sensitivity: 'base',
+  });
+
+  return [...categories].sort((a, b) => {
+    if (a.id === 'all' && b.id !== 'all') return -1;
+    if (b.id === 'all' && a.id !== 'all') return 1;
+    const byName = collator.compare(a.name, b.name);
+    if (byName !== 0) return byName;
+    return collator.compare(a.id, b.id);
+  });
+};
+
 // Helper function to get all categories (default + custom)
 export const getAllCategories = (
   customCategories: Category[],
@@ -62,6 +85,25 @@ export const getAllCategories = (
     });
 
   return [...translatedDefaults, ...customCategories];
+};
+
+/**
+ * 统一获取遵循工作区自定义排序（categoryOrder）的完整分类列表。
+ */
+export const getOrderedCategories = (
+  customCategories: Category[],
+  categoryOrder: string[] = [],
+  language: AppLanguage = 'zh',
+  hiddenDefaultCategoryIds: string[] = [],
+  defaultCategoryOverrides: Record<string, Partial<Category>> = {},
+): Category[] => {
+  const categories = getAllCategories(
+    customCategories,
+    language,
+    hiddenDefaultCategoryIds,
+    defaultCategoryOverrides,
+  );
+  return sortCategoriesByOrder(categories, categoryOrder);
 };
 
 // Helper function to get all possible name variants for a category (original + translated)

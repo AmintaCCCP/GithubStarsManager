@@ -77,5 +77,13 @@
   },
   "cardActions": {
     "mark-as-read": "Marcar como leído"
+  },
+  "categoryOrder": {
+    "sort-by-name": "Ordenar por nombre"
+  },
+  "categoryCombobox": {
+    "search-placeholder": "Buscar categorías...",
+    "clear-search": "Limpiar búsqueda de categorías",
+    "no-matching-categories": "No hay categorías coincidentes"
   }
 }

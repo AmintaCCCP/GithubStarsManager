@@ -1,4 +1,8 @@
-import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
+import {
+  NAVIGATE_SETTINGS_TAB_EVENT,
+  PENDING_SETTINGS_TAB_KEY,
+  type NavigateSettingsTabEventDetail,
+} from '../hooks/useWebHashRouting';
 import { useAppStore } from '../store/useAppStore';
 import type { SettingsTabId } from './webHashRoute';
 
@@ -23,6 +27,10 @@ export function navigateToSettingsTab(tab: SettingsTabId): void {
   store?.setCurrentView?.('settings');
 
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab } }));
+    window.dispatchEvent(
+      new CustomEvent<NavigateSettingsTabEventDetail>(NAVIGATE_SETTINGS_TAB_EVENT, {
+        detail: { tab },
+      }),
+    );
   }
 }

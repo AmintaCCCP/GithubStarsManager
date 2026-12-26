@@ -27,15 +27,19 @@ const modalSpy = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('../store/useAppStore', () => ({
-  useAppStore: vi.fn(),
-  getAllCategories: () => [
+vi.mock('../store/useAppStore', () => {
+  const categories = [
     { id: 'all', name: '全部分类', icon: '📁', keywords: [] },
     { id: 'cat-b', name: '分类B', icon: '📦', keywords: [], isCustom: true },
     { id: 'cat-c', name: '分类C', icon: '🧪', keywords: [], isCustom: true },
-  ],
-  sortCategoriesByOrder: (categories: { id: string }[]) => categories,
-}));
+  ];
+  return {
+    useAppStore: vi.fn(),
+    getAllCategories: () => categories,
+    getOrderedCategories: () => categories,
+    sortCategoriesByOrder: (cats: { id: string }[]) => cats,
+  };
+});
 
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({ toast: vi.fn(), confirm: vi.fn().mockResolvedValue(true) }),

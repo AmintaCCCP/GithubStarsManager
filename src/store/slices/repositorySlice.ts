@@ -989,6 +989,18 @@ export const createRepositorySlice: AppStoreSlice<
   setSearchResults: (searchResults) => set({ searchResults }),
   setSearchMatchReasons: (searchMatchReasons) => set({ searchMatchReasons }),
   setShowSearchMatchReasons: (showSearchMatchReasons) => set({ showSearchMatchReasons }),
+  resetSearchFiltersAndSmartView: () =>
+    set((state) => ({
+      searchFilters: {
+        ...initialSearchFilters,
+        tags: [],
+        languages: [],
+        platforms: [],
+        licenses: [],
+      },
+      activeSmartViewId: null,
+      searchResults: state.repositories,
+    })),
 
   // Batch AI review & undo actions (runtime-only, max 3 undo batches)
   setAiBatchDrafts: (aiBatchDrafts) => set({ aiBatchDrafts }),
@@ -1003,7 +1015,7 @@ export const createRepositorySlice: AppStoreSlice<
               categoryChanged:
                 'selectedCategory' in updates
                   ? !item.categoryLocked &&
-                    (updates.selectedCategory || '') !== (item.oldCategory || '')
+                    (updates.selectedCategory ?? '') !== (item.oldCategory ?? '')
                   : item.categoryChanged,
             }
           : item,
@@ -1024,16 +1036,33 @@ export const createRepositorySlice: AppStoreSlice<
         return { aiBatchDrafts: [], aiBatchReviewOpen: false };
       }
       const patchMap = new Map(patches.map((entry) => [entry.id, entry.patch]));
-      const applyPatch = (list: Repository[]): Repository[] =>
-        list.map((repo) => {
+      const applyPatchWithChangeFlag = (
+        list: Repository[],
+      ): { list: Repository[]; changed: boolean } => {
+        let changed = false;
+        const next = list.map((repo) => {
           const patch = patchMap.get(repo.id);
-          return patch ? { ...repo, ...patch } : repo;
+          if (!patch) return repo;
+          changed = true;
+          return { ...repo, ...patch };
         });
+        return { list: changed ? next : list, changed };
+      };
+
+      const nextRepos = applyPatchWithChangeFlag(state.repositories).list;
+      const nextSearchResults = applyPatchWithChangeFlag(state.searchResults).list;
+      const nextSimilar = state.similarView
+        ? applyPatchWithChangeFlag(state.similarView.similarResults)
+        : null;
 
       const nextUndoHistory = [snapshot, ...state.aiBatchUndoHistory].slice(0, 3);
       return {
-        repositories: applyPatch(state.repositories),
-        searchResults: applyPatch(state.searchResults),
+        repositories: nextRepos,
+        searchResults: nextSearchResults,
+        similarView:
+          state.similarView && nextSimilar?.changed
+            ? { ...state.similarView, similarResults: nextSimilar.list }
+            : state.similarView,
         aiBatchDrafts: [],
         aiBatchReviewOpen: false,
         aiBatchUndoHistory: nextUndoHistory,
@@ -1045,10 +1074,14 @@ export const createRepositorySlice: AppStoreSlice<
     if (!latest) return null;
 
     const beforeMap = new Map(latest.entries.map((entry) => [entry.repoId, entry.before]));
-    const restoreList = (list: Repository[]): Repository[] =>
-      list.map((repo) => {
+    const restoreListWithChangeFlag = (
+      list: Repository[],
+    ): { list: Repository[]; changed: boolean } => {
+      let changed = false;
+      const next = list.map((repo) => {
         const before = beforeMap.get(repo.id);
         if (!before) return repo;
+        changed = true;
         return {
           ...repo,
           ai_summary: before.ai_summary,
@@ -1061,12 +1094,23 @@ export const createRepositorySlice: AppStoreSlice<
           analysis_error: before.analysis_error,
         };
       });
+      return { list: changed ? next : list, changed };
+    };
 
-    set((state) => ({
-      repositories: restoreList(state.repositories),
-      searchResults: restoreList(state.searchResults),
-      aiBatchUndoHistory: state.aiBatchUndoHistory.slice(1),
-    }));
+    set((state) => {
+      const nextSimilar = state.similarView
+        ? restoreListWithChangeFlag(state.similarView.similarResults)
+        : null;
+      return {
+        repositories: restoreListWithChangeFlag(state.repositories).list,
+        searchResults: restoreListWithChangeFlag(state.searchResults).list,
+        similarView:
+          state.similarView && nextSimilar?.changed
+            ? { ...state.similarView, similarResults: nextSimilar.list }
+            : state.similarView,
+        aiBatchUndoHistory: state.aiBatchUndoHistory.slice(1),
+      };
+    });
     return latest;
   },
   clearAiBatchUndoHistory: () => set({ aiBatchUndoHistory: [] }),

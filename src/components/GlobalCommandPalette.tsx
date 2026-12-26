@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
+import { IconTooltipButton } from './ui/icon-tooltip';
 import { useT } from '../i18n/useT';
 import {
   useGlobalCommandPalette,
@@ -144,21 +145,37 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
     inputRef.current?.focus();
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (flatItems.length === 0) return;
       setActiveIndex((activeIndex + 1) % flatItems.length);
+      if (document.activeElement !== inputRef.current) {
+        inputRef.current?.focus();
+      }
       return;
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault();
       if (flatItems.length === 0) return;
       setActiveIndex((activeIndex - 1 + flatItems.length) % flatItems.length);
+      if (document.activeElement !== inputRef.current) {
+        inputRef.current?.focus();
+      }
       return;
     }
     if (event.key === 'Enter') {
+      const activeEl = document.activeElement as HTMLElement | null;
+      // When focus is on an independent button (e.g., Clear Query), let Enter trigger that button.
+      if (
+        activeEl &&
+        activeEl !== inputRef.current &&
+        activeEl.tagName === 'BUTTON' &&
+        activeEl.getAttribute('role') !== 'option'
+      ) {
+        return;
+      }
       const target = flatItems[activeIndex];
       if (!target) return;
       event.preventDefault();
@@ -179,6 +196,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
       <DialogContent
         data-command-palette="true"
         showClose={false}
+        onKeyDown={handleKeyDown}
         className="top-[16vh] flex max-h-[min(560px,70vh)] w-[640px] max-w-[calc(100vw-2rem)] translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border border-default bg-floating p-0 shadow-elev-3"
       >
         <DialogTitle className="sr-only">{t('commandPalette.title')}</DialogTitle>
@@ -200,20 +218,19 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
             spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
             placeholder={t('commandPalette.placeholder')}
             aria-label={t('commandPalette.placeholder')}
             className="h-7 min-w-0 flex-1 border-0 bg-transparent text-copy text-foreground shadow-none outline-none ring-0 placeholder:text-tertiary focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
           />
           {hasQuery && (
-            <button
-              type="button"
+            <IconTooltipButton
+              label={t('commandPalette.clear-query')}
+              side="bottom"
               onClick={handleClearQuery}
-              aria-label={t('commandPalette.clear-query')}
-              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-fill-hover hover:text-foreground"
+              className="size-6 shrink-0 rounded-md text-tertiary hover:bg-fill-hover hover:text-foreground"
             >
               <X className="size-3.5" aria-hidden="true" />
-            </button>
+            </IconTooltipButton>
           )}
           <kbd className="keycap shrink-0 font-mono">ESC</kbd>
         </div>
@@ -317,7 +334,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
               <button
                 type="button"
                 onClick={handleClearQuery}
-                className="mt-3 inline-flex h-7 items-center gap-1.5 rounded-md border border-default bg-raised px-2.5 text-caption font-medium text-secondary transition-colors hover:bg-fill-hover hover:text-foreground"
+                className="mt-3 inline-flex h-7 items-center gap-1.5 rounded-md border border-default bg-raised px-2.5 text-caption font-medium text-secondary transition-colors hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
               >
                 <X className="size-3" aria-hidden="true" />
                 <span>{t('commandPalette.clear-query')}</span>

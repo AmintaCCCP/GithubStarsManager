@@ -33,6 +33,7 @@ import type { GitHubList } from '../../../services/githubListsApi';
 import { isReservedCategoryName } from '../../../utils/categoryUtils';
 import { performBasicTextSearch } from '../../../utils/repoSearch';
 import { assignIdentityMatches } from '../../../utils/repositoryIdentity';
+import { hasLocalRepositoryAssets } from '../application/starAnalytics';
 
 let cachedVectorSearchPipeline: typeof import('../../../services/vectorSearchPipeline') | null =
   null;
@@ -82,17 +83,22 @@ export const countNewStarredRepositories = (
   assignStarredRepositories(newRepos, storeRepos).filter((assignment) => assignment === undefined)
     .length;
 
-// SearchBar 725-750：星标同步结果与本地仓库逐字段合并（license `?? null` 回填）。
+// SearchBar 725-750：星标同步结果与本地仓库逐字段合并（license `?? null` 回填，
+// 并为远端失联但含本地知识资产的仓库保留 `missing_remote` 墓碑）。
 export const mergeStarredRepositories = (
   newRepos: Repository[],
   storeRepos: Repository[],
+  nowIso: string = new Date().toISOString(),
 ): Repository[] => {
   // 与 countNewStarredRepositories 共用同一套分配结果，保证「合并」与
   // 「新增计数」口径一致，且名称兜底不会把同一份本地记录重复用掉。
   const assignments = assignStarredRepositories(newRepos, storeRepos);
-  return newRepos.map((newRepo, index) => {
+  const matchedLocalIds = new Set<number>();
+
+  const mergedActive = newRepos.map((newRepo, index) => {
     const existing = assignments[index];
     if (existing) {
+      matchedLocalIds.add(existing.id);
       return {
         ...existing,
         name: newRepo.name,
@@ -118,10 +124,38 @@ export const mergeStarredRepositories = (
         is_template: newRepo.is_template ?? existing.is_template,
         open_issues_count: newRepo.open_issues_count ?? existing.open_issues_count,
         default_branch: newRepo.default_branch ?? existing.default_branch,
+        // 若该仓库此前被标为失联墓碑或本地归档，重新出现在远端星标中时自动恢复为活跃态
+        star_status: 'active' as const,
+        tombstoned_at: undefined,
+        tombstone_reason: undefined,
       };
     }
-    return newRepo;
+    return {
+      ...newRepo,
+      star_status: 'active' as const,
+    };
   });
+
+  // 保护远端消失但包含本地资产（笔记、别名、标签、自定义描述或 AI 总结）的仓库，
+  // 以及用户此前显式转为本地归档的仓库，避免静默丢失知识资产。
+  const preservedTombstones: Repository[] = [];
+  for (const localRepo of storeRepos) {
+    if (matchedLocalIds.has(localRepo.id)) continue;
+    if (localRepo.star_status === 'local_archived_unstarred') {
+      preservedTombstones.push(localRepo);
+      continue;
+    }
+    if (hasLocalRepositoryAssets(localRepo)) {
+      preservedTombstones.push({
+        ...localRepo,
+        star_status: 'missing_remote',
+        tombstoned_at: localRepo.tombstoned_at ?? nowIso,
+        tombstone_reason: localRepo.tombstone_reason ?? 'remote_missing',
+      });
+    }
+  }
+
+  return [...mergedActive, ...preservedTombstones];
 };
 
 // SearchBar 774-799：构造"list 名(小写) → 本地分类"映射并为云端 list 规划缺失的自定义分类。

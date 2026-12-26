@@ -1,11 +1,13 @@
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
-import React, { useId, useState, useEffect } from 'react';
-import { Check } from 'lucide-react';
+import { Input } from './ui/input';
+import React, { useId, useState, useEffect, useMemo } from 'react';
+import { Check, Search, X } from 'lucide-react';
 import { Modal } from './Modal';
 import { Repository } from '../types';
-import { useAppStore, getAllCategories } from '../store/useAppStore';
+import { useAppStore, getOrderedCategories } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
+import { CategoryGlyph } from './CategoryGlyph';
 
 interface BulkCategorizeModalProps {
   isOpen: boolean;
@@ -20,30 +22,53 @@ export const BulkCategorizeModal: React.FC<BulkCategorizeModalProps> = ({
   repositories,
   onCategorize,
 }) => {
-  const { customCategories, hiddenDefaultCategoryIds, defaultCategoryOverrides, language } =
-    useAppStore(
-      useShallow((state) => ({
-        customCategories: state.customCategories,
-        hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
-        defaultCategoryOverrides: state.defaultCategoryOverrides,
-        language: state.language,
-      })),
-    );
+  const {
+    customCategories,
+    categoryOrder,
+    hiddenDefaultCategoryIds,
+    defaultCategoryOverrides,
+    language,
+  } = useAppStore(
+    useShallow((state) => ({
+      customCategories: state.customCategories,
+      categoryOrder: state.categoryOrder,
+      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+      defaultCategoryOverrides: state.defaultCategoryOverrides,
+      language: state.language,
+    })),
+  );
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const categorySelectionLabelId = useId();
 
-  const allCategories = getAllCategories(
-    customCategories,
-    language,
-    hiddenDefaultCategoryIds,
-    defaultCategoryOverrides,
+  const allCategories = useMemo(
+    () =>
+      getOrderedCategories(
+        customCategories,
+        categoryOrder,
+        language,
+        hiddenDefaultCategoryIds,
+        defaultCategoryOverrides,
+      ),
+    [customCategories, categoryOrder, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
   );
+
+  const visibleCategories = useMemo(() => {
+    const base = allCategories.filter((cat) => cat.id !== 'all');
+    const normalized = searchQuery.trim().toLowerCase();
+    if (!normalized) return base;
+    return base.filter((cat) => {
+      if (cat.name.toLowerCase().includes(normalized)) return true;
+      return (cat.keywords ?? []).some((kw) => kw.toLowerCase().includes(normalized));
+    });
+  }, [allCategories, searchQuery]);
 
   useEffect(() => {
     if (isOpen) {
       setSelectedCategory(null);
+      setSearchQuery('');
       setError(null);
     }
   }, [isOpen]);
@@ -90,14 +115,42 @@ export const BulkCategorizeModal: React.FC<BulkCategorizeModalProps> = ({
             {t('bulkCategorizeModal.select-category')}
           </h3>
 
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary"
+              aria-hidden="true"
+            />
+            <Input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('common:categoryCombobox.search-placeholder')}
+              aria-label={t('common:categoryCombobox.search-placeholder')}
+              className="h-control pl-8 pr-7 text-label-sm"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label={t('common:categoryCombobox.clear-search')}
+                className="absolute right-1.5 top-1/2 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-tertiary transition-colors hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              >
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
           <div
             role="group"
             aria-labelledby={categorySelectionLabelId}
             className="max-h-64 space-y-1 overflow-y-auto rounded-lg bg-sunken p-1.5"
           >
-            {allCategories
-              .filter((cat) => cat.id !== 'all')
-              .map((category) => (
+            {visibleCategories.length === 0 ? (
+              <div className="px-3 py-6 text-center text-label-sm text-tertiary">
+                {t('common:categoryCombobox.no-matching-categories')}
+              </div>
+            ) : (
+              visibleCategories.map((category) => (
                 <Button
                   key={category.id}
                   type="button"
@@ -110,12 +163,20 @@ export const BulkCategorizeModal: React.FC<BulkCategorizeModalProps> = ({
                       : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                   }`}
                 >
-                  <span className="truncate">{category.name}</span>
+                  <span className="flex min-w-0 items-center gap-2 truncate">
+                    <CategoryGlyph
+                      icon={category.icon}
+                      name={category.name}
+                      categoryId={category.id}
+                    />
+                    <span className="truncate">{category.name}</span>
+                  </span>
                   {selectedCategory === category.id && (
                     <Check className="size-4 shrink-0 text-accent-text" />
                   )}
                 </Button>
-              ))}
+              ))
+            )}
           </div>
         </div>
 
