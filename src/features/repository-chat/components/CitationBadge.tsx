@@ -1,6 +1,7 @@
 import { useT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, FolderGit2 } from 'lucide-react';
 import {
   highlightCode,
   highlightCodeSync,
@@ -9,13 +10,18 @@ import {
 } from '../../../lib/highlightCore';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../../../components/ui/hover-card';
 import type { ToolEvidence } from '../../../types/repositoryChat';
-import { citationAnchorUrl, citationExcerptPreview } from '../utils/citationUtils';
+import {
+  citationAnchorUrl,
+  citationExcerptPreview,
+  isCrossRepoEvidence,
+} from '../utils/citationUtils';
 
 export interface CitationTarget {
   evidence: ToolEvidence;
   path: string;
   lineStart: number;
   lineEnd: number;
+  isRepoCitation?: boolean;
 }
 
 interface CitationBadgeProps {
@@ -65,15 +71,20 @@ const languageFromPath = (path: string): string => {
  */
 export const CitationBadge = ({ target, index }: CitationBadgeProps) => {
   const t = useT('chat');
-  const { evidence, path, lineStart, lineEnd } = target;
-  const href = citationAnchorUrl(evidence, lineStart, lineEnd);
+  const { evidence, path, lineStart, lineEnd, isRepoCitation } = target;
+  const crossRepo = Boolean(isRepoCitation || isCrossRepoEvidence(evidence));
+  const href = crossRepo ? evidence.url : citationAnchorUrl(evidence, lineStart, lineEnd);
   const previewText = useMemo(() => citationExcerptPreview(evidence.excerpt), [evidence.excerpt]);
-  const languageId = useMemo(() => languageFromPath(path), [path]);
-  const [highlightedHtml, setHighlightedHtml] = useState<string | null>(
-    () => highlightCodeSync(previewText, languageId)?.html ?? null,
+  const languageId = useMemo(() => (crossRepo ? '' : languageFromPath(path)), [crossRepo, path]);
+  const [highlightedHtml, setHighlightedHtml] = useState<string | null>(() =>
+    crossRepo ? null : (highlightCodeSync(previewText, languageId)?.html ?? null),
   );
 
   useEffect(() => {
+    if (crossRepo) {
+      setHighlightedHtml(null);
+      return;
+    }
     const syncResult = highlightCodeSync(previewText, languageId);
     if (syncResult) {
       setHighlightedHtml(syncResult.html);
@@ -89,7 +100,59 @@ export const CitationBadge = ({ target, index }: CitationBadgeProps) => {
     return () => {
       cancelled = true;
     };
-  }, [previewText, languageId]);
+  }, [crossRepo, previewText, languageId]);
+
+  if (crossRepo) {
+    return (
+      <HoverCard openDelay={150} closeDelay={120}>
+        <HoverCardTrigger asChild>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => event.stopPropagation()}
+            className="mx-0.5 inline-flex h-5 min-w-5 translate-y-[-1px] items-center justify-center rounded bg-accent-tint px-1.5 align-baseline font-mono text-[11px] font-medium leading-4 text-accent-text no-underline transition-colors hover:bg-accent-tint/80"
+            aria-label={t('citationBadge.open-repo-source', {
+              repo: evidence.repoFullName,
+            })}
+          >
+            [{index}]
+          </a>
+        </HoverCardTrigger>
+        <HoverCardContent className="w-96 p-3.5">
+          <div className="flex items-center justify-between gap-2 border-b border-subtle pb-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <FolderGit2 className="size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+              <span
+                className="min-w-0 truncate font-mono text-xs font-semibold text-foreground"
+                title={evidence.repoFullName}
+              >
+                {evidence.repoFullName}
+              </span>
+            </div>
+            <span className="shrink-0 rounded bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-secondary">
+              {evidence.path || evidence.sourceLabel || 'README.md'}
+            </span>
+          </div>
+          <p className="mt-2.5 max-h-40 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md border border-subtle bg-sunken/70 p-2.5 text-xs leading-relaxed text-secondary">
+            {previewText}
+          </p>
+          <div className="mt-2.5 flex justify-end">
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => event.stopPropagation()}
+              className="inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline"
+            >
+              <span>{t('citationBadge.open-repository')}</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        </HoverCardContent>
+      </HoverCard>
+    );
+  }
 
   return (
     <HoverCard openDelay={150} closeDelay={120}>

@@ -24,7 +24,8 @@
     "group-yesterday": "Yesterday",
     "group-last-7-days": "Последние 7 дней",
     "group-last-30-days": "Последние 30 дней",
-    "group-earlier": "Earlier"
+    "group-earlier": "Earlier",
+    "failed-to-load-more-history-please-retry": "Не удалось загрузить ещё историю. Повторите попытку."
   },
   "repositoryChatHistoryPanel": {
     "today": "сегодня",
@@ -148,11 +149,15 @@
     "stopped": "Остановлено",
     "activity-stopped": "Остановлено · {{files}} файлов · {{thoughts}} шагов · {{duration}}",
     "stop-generation-first": "Сначала остановите генерацию",
-    "update-token": "Обновить токен"
+    "update-token": "Обновить токен",
+    "configure-github-token": "Настроить токен GitHub",
+    "cited-repositories": "Упомянутые репозитории"
   },
   "citationBadge": {
     "open-source-path-linestart": "Посмотреть источник {{path}}:{{lineStart}}",
-    "click-to-open-the-source-on-github": "Нажмите, чтобы открыть соответствующее местоположение GitHub."
+    "click-to-open-the-source-on-github": "Нажмите, чтобы открыть соответствующее местоположение GitHub.",
+    "open-repo-source": "Открыть упомянутый репозиторий {{repo}}",
+    "open-repository": "Открыть репозиторий"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "Сервис AI временно недоступен. Проблема и прочитанные данные склада сохранены. Повторите попытку позже.",
@@ -189,5 +194,27 @@
     "answer-complete": "Ответ готов.",
     "answer-generation-failed": "Не удалось сгенерировать ответ.",
     "generation-stopped": "Генерация остановлена."
+  },
+  "globalChat": {
+    "title": "ИИ-чат по всей библиотеке",
+    "empty-description": "Задавайте вопросы по всем избранным репозиториям со ссылками на источники.",
+    "new-global-chat": "Новый общий чат",
+    "scope-switch-label": "Переключение области чата",
+    "scope-global": "Вся библиотека",
+    "scope-repository": "Один репозиторий",
+    "privacy-pill-excluded": "Заметки не отправляются",
+    "privacy-pill-included": "С личными заметками",
+    "privacy-pill-tooltip": "Исключать ли личные заметки из удалённых ИИ-запросов",
+    "ask-library-placeholder": "Спросите обо всей библиотеке избранного…",
+    "local-recall-disclaimer": "Подбирает кандидатов из локальной библиотеки и векторного индекса без расхода лимита GitHub API.",
+    "suggest-1": "Какие лёгкие инструменты мониторинга или логов для self-hosting есть в моём избранном?",
+    "suggest-2": "Сравни сохранённые библиотеки управления состоянием или UI-компонентов.",
+    "suggest-3": "Подведи итог по лучшим проектам ИИ-агентов и RAG в моей коллекции.",
+    "suggest-4": "Какие активно развивающиеся CLI-утилиты используют лицензию MIT или Apache?"
+  },
+  "compareChat": {
+    "regenerate-confirm-message": "Повторная генерация сводки очистит текущие уточняющие вопросы. Продолжить?",
+    "confirm-regenerate": "Сгенерировать заново",
+    "restore-to-input": "Вернуть в поле ввода"
   }
 }

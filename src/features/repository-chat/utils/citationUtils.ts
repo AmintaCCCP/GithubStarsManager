@@ -107,6 +107,7 @@ export interface ResolvedCitation {
   path: string;
   lineStart: number;
   lineEnd: number;
+  isRepoCitation?: boolean;
 }
 
 export interface CitationSource extends ResolvedCitation {
@@ -114,17 +115,50 @@ export interface CitationSource extends ResolvedCitation {
   number: number;
 }
 
-export const citationSourceKey = (
-  target: Pick<ResolvedCitation, 'path' | 'lineStart' | 'lineEnd'>,
-): string => `${normalizeEvidencePath(target.path)}:${target.lineStart}-${target.lineEnd}`;
+export const isCrossRepoEvidence = (evidence: ToolEvidence): boolean =>
+  evidence.source === 'local-library' || evidence.source === 'existing-vector';
 
-/** 把行内引用匹配到本轮证据：路径精确 + 行区间重叠优先（取最精确区间），其次路径相同，再次路径后缀匹配。 */
+export const citationSourceKey = (
+  target: Pick<ResolvedCitation, 'path' | 'lineStart' | 'lineEnd'> & {
+    evidence?: ToolEvidence;
+    isRepoCitation?: boolean;
+  },
+): string => {
+  if (target.isRepoCitation && target.evidence) {
+    return `repo:${target.evidence.repoFullName.toLowerCase()}`;
+  }
+  return `${normalizeEvidencePath(target.path)}:${target.lineStart}-${target.lineEnd}`;
+};
+
+/** 把行内引用匹配到本轮证据：路径精确 + 行区间重叠优先（取最精确区间），其次路径相同，再次路径后缀匹配；全库问答中支持 `owner/repo` 跨仓库引用。 */
 export const resolveCitation = (
   raw: string,
   evidences: ToolEvidence[],
 ): ResolvedCitation | null => {
+  if (evidences.length === 0) return null;
   const parsed = parseCitationToken(raw);
-  if (!parsed || evidences.length === 0) return null;
+  if (!parsed) {
+    const normalizedRepoToken = raw
+      .trim()
+      .replace(/^repo:/i, '')
+      .replace(/^\/+/, '')
+      .replace(/\/+$/, '')
+      .toLowerCase();
+    if (!normalizedRepoToken || !normalizedRepoToken.includes('/')) return null;
+    const repoEvidence = evidences.find(
+      (evidence) =>
+        isCrossRepoEvidence(evidence) &&
+        evidence.repoFullName.toLowerCase() === normalizedRepoToken,
+    );
+    if (!repoEvidence) return null;
+    return {
+      evidence: repoEvidence,
+      path: repoEvidence.path || 'metadata',
+      lineStart: 0,
+      lineEnd: 0,
+      isRepoCitation: true,
+    };
+  }
   const path = normalizeEvidencePath(parsed.path);
   const withPath = evidences.filter((evidence): evidence is ToolEvidence & { path: string } =>
     Boolean(evidence.path),
@@ -287,9 +321,10 @@ export const formatAnswerForCopy = (
     .replace(/[ \t]+$/gm, '')
     .trim();
   const footer = sources
-    .map(
-      (source) =>
-        `${source.number}. ${source.path}:L${source.lineStart}${source.lineEnd > source.lineStart ? `-L${source.lineEnd}` : ''} - ${citationAnchorUrl(source.evidence, source.lineStart, source.lineEnd)}`,
+    .map((source) =>
+      source.isRepoCitation
+        ? `${source.number}. ${source.evidence.repoFullName} - ${source.evidence.url}`
+        : `${source.number}. ${source.path}:L${source.lineStart}${source.lineEnd > source.lineStart ? `-L${source.lineEnd}` : ''} - ${citationAnchorUrl(source.evidence, source.lineStart, source.lineEnd)}`,
     )
     .join('\n');
   return `${body}\n\n${sourcesHeading}\n${footer}`;

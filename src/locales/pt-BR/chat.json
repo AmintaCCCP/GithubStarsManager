@@ -24,7 +24,8 @@
     "group-yesterday": "Yesterday",
     "group-last-7-days": "Últimos 7 dias",
     "group-last-30-days": "Últimos 30 dias",
-    "group-earlier": "Earlier"
+    "group-earlier": "Earlier",
+    "failed-to-load-more-history-please-retry": "Falha ao carregar mais histórico. Tente novamente."
   },
   "repositoryChatHistoryPanel": {
     "today": "hoje",
@@ -148,11 +149,15 @@
     "stopped": "Interrompido",
     "activity-stopped": "Interrompido · {{files}} arquivos · {{thoughts}} etapas · {{duration}}",
     "stop-generation-first": "Interrompa a geração primeiro",
-    "update-token": "Atualizar token"
+    "update-token": "Atualizar token",
+    "configure-github-token": "Configurar token do GitHub",
+    "cited-repositories": "Repositórios citados"
   },
   "citationBadge": {
     "open-source-path-linestart": "Ver fonte {{path}}:{{lineStart}}",
-    "click-to-open-the-source-on-github": "Clique para abrir o local correspondente do GitHub"
+    "click-to-open-the-source-on-github": "Clique para abrir o local correspondente do GitHub",
+    "open-repo-source": "Abrir repositório citado {{repo}}",
+    "open-repository": "Abrir repositório"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "O serviço AI está temporariamente indisponível. O problema e as evidências de leitura do warehouse foram retidas. Tente novamente mais tarde.",
@@ -189,5 +194,27 @@
     "answer-complete": "Resposta concluída.",
     "answer-generation-failed": "Falha ao gerar a resposta.",
     "generation-stopped": "Geração interrompida."
+  },
+  "globalChat": {
+    "title": "Chat de IA da Biblioteca",
+    "empty-description": "Faça perguntas em toda a sua biblioteca de favoritos com citações de repositórios.",
+    "new-global-chat": "Novo chat global",
+    "scope-switch-label": "Alternar escopo do chat",
+    "scope-global": "Biblioteca",
+    "scope-repository": "Repositório",
+    "privacy-pill-excluded": "Notas excluídas",
+    "privacy-pill-included": "Notas incluídas",
+    "privacy-pill-tooltip": "Alternar se notas pessoais são excluídas das solicitações remotas de IA",
+    "ask-library-placeholder": "Pergunte à sua biblioteca inteira de favoritos…",
+    "local-recall-disclaimer": "Busca candidatos na sua biblioteca local e índice vetorial sem consumir cota da API do GitHub.",
+    "suggest-1": "Quais ferramentas leves de monitoramento ou logs auto-hospedadas tenho nos favoritos?",
+    "suggest-2": "Compare as bibliotecas de estado ou componentes de UI que favoritei.",
+    "suggest-3": "Resuma os principais projetos de agentes de IA ou RAG na minha coleção.",
+    "suggest-4": "Quais ferramentas CLI ativas recentemente usam licença MIT ou Apache?"
+  },
+  "compareChat": {
+    "regenerate-confirm-message": "Regenerar o resumo limpará as perguntas de acompanhamento atuais. Continuar?",
+    "confirm-regenerate": "Regenerar",
+    "restore-to-input": "Restaurar para o campo"
   }
 }

@@ -23,6 +23,7 @@ import {
   Database,
   Clock,
   SlidersHorizontal,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   SettingsCard,
@@ -47,6 +48,11 @@ import { useDialog } from '../../hooks/useDialog';
 import { useFormValidation } from '../../hooks/useFormValidation';
 import { useVectorSearchActions } from '../../features/settings/hooks/useVectorSearchActions';
 import { findConflictingVectorProfile } from '../../services/profileStorage';
+import {
+  getExcludePersonalNotesFromRemoteAI,
+  setExcludePersonalNotesFromRemoteAI,
+  subscribeAIPrivacySettings,
+} from '../../services/aiPrivacySettings';
 
 interface VectorSearchSettingsProps {
   t: TranslateFn;
@@ -142,6 +148,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const [formSearchTopKInput, setFormSearchTopKInput] = useState(String(savedSearchTopK));
   const [formEnableHyDE, setFormEnableHyDE] = useState(savedEnableHyDE);
   const [formEnableReranking, setFormEnableReranking] = useState(savedEnableReranking);
+  const [excludePersonalNotes, setExcludePersonalNotes] = useState<boolean>(() =>
+    getExcludePersonalNotesFromRemoteAI(),
+  );
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [detectingDimensions, setDetectingDimensions] = useState(false);
   const [detectError, setDetectError] = useState<string | null>(null);
@@ -188,6 +197,13 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
+  }, []);
+
+  React.useEffect(() => {
+    setExcludePersonalNotes(getExcludePersonalNotesFromRemoteAI());
+    return subscribeAIPrivacySettings((settings) => {
+      setExcludePersonalNotes(settings.excludePersonalNotesFromRemoteAI);
+    });
   }, []);
 
   React.useEffect(() => {
@@ -1246,6 +1262,31 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               aria-label={t('vectorSearchSettings.llm-semantic-reranking')}
             />
           </SettingsRow>
+          <SettingsDivider />
+          <SettingsRow
+            icon={<ShieldCheck aria-hidden="true" />}
+            title={
+              <label htmlFor="vector-privacy-exclude-personal-notes" className="cursor-pointer">
+                {t('ai:privacy.exclude-personal-notes-title')}
+              </label>
+            }
+            description={t('ai:privacy.exclude-personal-notes-desc')}
+          >
+            <Switch
+              id="vector-privacy-exclude-personal-notes"
+              aria-label={t('ai:privacy.exclude-personal-notes-title')}
+              checked={excludePersonalNotes}
+              onCheckedChange={(checked) => {
+                setExcludePersonalNotesFromRemoteAI(checked);
+                setExcludePersonalNotes(checked);
+              }}
+            />
+          </SettingsRow>
+          {excludePersonalNotes && (vectorSearchStatus?.vectorCount ?? 0) > 0 && (
+            <div className="px-3.5 pb-3 text-label-sm text-secondary">
+              {t('ai:privacy.exclude-personal-notes-rebuild-hint')}
+            </div>
+          )}
         </SettingsCard>
 
         <SettingsDisclosure title={t('vectorSearchSettings.advanced-indexing-and-search')}>

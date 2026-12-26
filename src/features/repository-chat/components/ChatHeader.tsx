@@ -9,11 +9,12 @@ import {
   PanelLeft,
   Plus,
   Settings2,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
 import type { Repository } from '../../../types';
-import type { RepositoryChatSession } from '../../../types/repositoryChat';
+import type { RepositoryChatScope, RepositoryChatSession } from '../../../types/repositoryChat';
 import { Button } from '../../../components/ui/button';
 import { Avatar } from '../../../components/ui/avatar';
 import {
@@ -27,6 +28,11 @@ import {
 export const ChatHeader: React.FC<{
   repository: Repository;
   session: RepositoryChatSession | null;
+  chatScope?: RepositoryChatScope;
+  canToggleScope?: boolean;
+  onScopeChange?: (scope: RepositoryChatScope) => void;
+  excludePersonalNotes?: boolean;
+  onToggleExcludePersonalNotes?: () => void;
   fullscreen: boolean;
   historyOpen: boolean;
   isSending?: boolean;
@@ -42,6 +48,11 @@ export const ChatHeader: React.FC<{
 }> = ({
   repository,
   session,
+  chatScope = 'repository',
+  canToggleScope = false,
+  onScopeChange,
+  excludePersonalNotes = false,
+  onToggleExcludePersonalNotes,
   fullscreen,
   historyOpen,
   isSending = false,
@@ -57,6 +68,7 @@ export const ChatHeader: React.FC<{
 }) => {
   const t = useT('chat');
   const isBusy = isSending || isLoading;
+  const isGlobal = chatScope === 'global';
   const stopFirstTooltip = isSending ? t('repositoryChatSheet.stop-generation-first') : undefined;
   return (
     <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-border/70">
@@ -83,16 +95,83 @@ export const ChatHeader: React.FC<{
       >
         <PanelLeft className="h-4 w-4" aria-hidden="true" />
       </Button>
-      <Avatar
-        src={repository.owner.avatar_url}
-        alt=""
-        fallbackName={repository.owner.login || repository.full_name}
-        className="ml-0.5 h-6 w-6 rounded-md border border-border"
-      />
+      {isGlobal ? (
+        <span className="ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-primary/25 bg-primary/10 text-primary">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+      ) : (
+        <Avatar
+          src={repository.owner.avatar_url}
+          alt=""
+          fallbackName={repository.owner.login || repository.full_name}
+          className="ml-0.5 h-6 w-6 rounded-md border border-border"
+        />
+      )}
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-sm font-semibold">{repository.full_name}</h2>
+        <h2 className="truncate text-sm font-semibold">
+          {isGlobal ? t('globalChat.title') : repository.full_name}
+        </h2>
       </div>
-      {session?.sourceRefSha ? (
+      {canToggleScope && onScopeChange ? (
+        <div
+          className="hidden items-center rounded-full border border-border/80 bg-muted/50 p-0.5 sm:inline-flex"
+          role="group"
+          aria-label={t('globalChat.scope-switch-label')}
+        >
+          <button
+            type="button"
+            disabled={isBusy}
+            aria-pressed={isGlobal}
+            onClick={() => onScopeChange('global')}
+            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+              isGlobal
+                ? 'bg-background text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t('globalChat.scope-global')}
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            aria-pressed={!isGlobal}
+            onClick={() => onScopeChange('repository')}
+            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+              !isGlobal
+                ? 'bg-background text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t('globalChat.scope-repository')}
+          </button>
+        </div>
+      ) : null}
+      {onToggleExcludePersonalNotes ? (
+        <button
+          type="button"
+          onClick={onToggleExcludePersonalNotes}
+          aria-pressed={excludePersonalNotes}
+          title={t('globalChat.privacy-pill-tooltip')}
+          className={`hidden items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors md:inline-flex ${
+            excludePersonalNotes
+              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : 'border-border/80 bg-muted/40 text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              excludePersonalNotes ? 'bg-emerald-500' : 'bg-muted-foreground/50'
+            }`}
+            aria-hidden="true"
+          />
+          <span>
+            {excludePersonalNotes
+              ? t('globalChat.privacy-pill-excluded')
+              : t('globalChat.privacy-pill-included')}
+          </span>
+        </button>
+      ) : null}
+      {!isGlobal && session?.sourceRefSha ? (
         <a
           href={`${repository.html_url}/tree/${session.sourceRefSha}`}
           target="_blank"
@@ -148,10 +227,12 @@ export const ChatHeader: React.FC<{
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onOpenGithub}>
-            <ExternalLink className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
-            {t('repositoryChatSheet.open-on-github')}
-          </DropdownMenuItem>
+          {!isGlobal ? (
+            <DropdownMenuItem onSelect={onOpenGithub}>
+              <ExternalLink className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+              {t('repositoryChatSheet.open-on-github')}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onSelect={onExport} disabled={!session}>
             <Download className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
             {t('repositoryChatSheet.export-markdown')}

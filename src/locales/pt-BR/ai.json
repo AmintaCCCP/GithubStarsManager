@@ -35,5 +35,10 @@
     "apply-success_one": "Rascunho de classificação de IA aplicado a {{count}} repositório.",
     "apply-success_other": "Rascunhos de classificação de IA aplicados a {{count}} repositórios.",
     "undo-action": "Desfazer"
+  },
+  "privacy": {
+    "exclude-personal-notes-title": "Excluir notas pessoais de solicitações remotas de IA",
+    "exclude-personal-notes-desc": "Quando ativado, notas pessoais são omitidas do chat global, comparação de repositórios, indexação vetorial e reordenação semântica.",
+    "exclude-personal-notes-rebuild-hint": "Vetores existentes detectados: reconstrua o índice em Gerenciamento de Índice acima para remover notas pessoais já indexadas."
   }
 }

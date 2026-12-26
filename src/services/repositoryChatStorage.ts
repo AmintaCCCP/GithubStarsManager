@@ -1,10 +1,11 @@
-import type {
-  RepositoryChatAccountScope,
-  RepositoryChatFeedback,
-  RepositoryChatMessage,
-  RepositoryChatSession,
-  RepositoryChatToolEvent,
-  ToolEvidence,
+import {
+  GLOBAL_CHAT_REPO_ID,
+  type RepositoryChatAccountScope,
+  type RepositoryChatFeedback,
+  type RepositoryChatMessage,
+  type RepositoryChatSession,
+  type RepositoryChatToolEvent,
+  type ToolEvidence,
 } from '../types/repositoryChat';
 
 import { scopedKey } from './profileStorage';
@@ -261,14 +262,17 @@ export const repositoryChatStorage = {
     scope: RepositoryChatAccountScope,
   ): Promise<RepositoryChatSession[]> {
     if (!scope.accountId) return [];
+    const matchesTarget = (session: RepositoryChatSession): boolean => {
+      if (session.deletedAt) return false;
+      if (repoId === GLOBAL_CHAT_REPO_ID) {
+        return session.scope === 'global' || session.repoId === GLOBAL_CHAT_REPO_ID;
+      }
+      return session.repoId === repoId && session.scope !== 'global';
+    };
     const fallback = () =>
-      scopedSessions(
-        fallbackList<RepositoryChatSession>(
-          'sessions',
-          (session) => session.repoId === repoId && !session.deletedAt,
-        ),
-        scope,
-      ).sort(byUpdatedAtDescending);
+      scopedSessions(fallbackList<RepositoryChatSession>('sessions', matchesTarget), scope).sort(
+        byUpdatedAtDescending,
+      );
     if (useFallbackStorage || !canUseIndexedDb()) {
       enableFallbackStorage();
       return fallback();
@@ -276,11 +280,13 @@ export const repositoryChatStorage = {
     try {
       return await withTimeout(
         runTransaction('sessions', 'readonly', async (stores) => {
-          const records = await requestValue(stores.sessions.index('repoId').getAll(repoId));
-          return scopedSessions(
-            (records as RepositoryChatSession[]).filter((session) => !session.deletedAt),
-            scope,
-          ).sort(byUpdatedAtDescending);
+          const records =
+            repoId === GLOBAL_CHAT_REPO_ID
+              ? ((await requestValue(stores.sessions.getAll())) as RepositoryChatSession[])
+              : ((await requestValue(
+                  stores.sessions.index('repoId').getAll(repoId),
+                )) as RepositoryChatSession[]);
+          return scopedSessions(records.filter(matchesTarget), scope).sort(byUpdatedAtDescending);
         }),
       );
     } catch (error) {
@@ -288,6 +294,10 @@ export const repositoryChatStorage = {
       if (!(await transitionToFallbackStorage())) throw error;
       return fallback();
     }
+  },
+
+  async listGlobalSessions(scope: RepositoryChatAccountScope): Promise<RepositoryChatSession[]> {
+    return this.listSessionsByRepository(GLOBAL_CHAT_REPO_ID, scope);
   },
 
   async listRecentSessions(

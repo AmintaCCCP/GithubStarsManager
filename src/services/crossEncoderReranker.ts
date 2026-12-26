@@ -1,4 +1,5 @@
 import type { EmbeddingConfig, Repository } from '../types';
+import { getExcludePersonalNotesFromRemoteAI } from './aiPrivacySettings';
 import { logger } from './logger';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { isAbortError } from '../utils/abortUtils';
@@ -39,7 +40,12 @@ export function deriveRepoKind(repo: Repository): string {
   return '';
 }
 
-export function buildCrossEncoderDocument(repo: Repository): string {
+export function buildCrossEncoderDocument(
+  repo: Repository,
+  options?: { excludePersonalNotes?: boolean },
+): string {
+  const excludePersonalNotes =
+    options?.excludePersonalNotes ?? getExcludePersonalNotesFromRemoteAI();
   const tags = [
     ...(repo.topics || []),
     ...(repo.ai_tags || []),
@@ -51,14 +57,15 @@ export function buildCrossEncoderDocument(repo: Repository): string {
   const summary = repo.ai_summary || '';
   const customDescription = repo.custom_description || '';
   const customAlias = repo.custom_alias?.trim() || '';
-  const customNotes = repo.custom_notes
-    ? repo.custom_notes
-        .slice(0, 2000)
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 300)
-    : '';
+  const customNotes =
+    !excludePersonalNotes && repo.custom_notes
+      ? repo.custom_notes
+          .slice(0, 2000)
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 300)
+      : '';
   const license = normalizeLicense(repo.license);
   const repoKind = deriveRepoKind(repo);
   const parts = [

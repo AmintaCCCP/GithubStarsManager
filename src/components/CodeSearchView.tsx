@@ -11,6 +11,7 @@ import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Label } from './ui/label';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { CodeSearchSkeletonList } from './ui/skeleton';
+import { InlineErrorState } from './ui/inline-error-state';
 import { useUserFacingError } from '../utils/userFacingError';
 import {
   filterStarredHits,
@@ -193,6 +194,7 @@ export const CodeSearchView: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -215,6 +217,7 @@ export const CodeSearchView: React.FC = () => {
         if (debounceRef.current) clearTimeout(debounceRef.current);
         setResult(null);
         setError(null);
+        setLoadMoreError(null);
         setLoading(false);
         setPage(1);
         return;
@@ -223,9 +226,14 @@ export const CodeSearchView: React.FC = () => {
       const controller = new AbortController();
       abortRef.current = controller;
       const requestId = (requestIdRef.current += 1);
-      if (append) setLoadingMore(true);
-      else setLoading(true);
-      setError(null);
+      if (append) {
+        setLoadingMore(true);
+        setLoadMoreError(null);
+      } else {
+        setLoading(true);
+        setError(null);
+        setLoadMoreError(null);
+      }
       try {
         const data = await searchGrepApp(
           {
@@ -247,13 +255,13 @@ export const CodeSearchView: React.FC = () => {
       } catch (err) {
         if (controller.signal.aborted || requestIdRef.current !== requestId) return;
         console.error('Code search failed:', err);
-        setError(
-          isGrepRateLimitError(err)
-            ? tRef.current('codeSearchView.rate-limited')
-            : resolveErrorRef.current(err, {
-                fallback: tRef.current('codeSearchView.search-failed'),
-              }),
-        );
+        const errorMessage = isGrepRateLimitError(err)
+          ? tRef.current('codeSearchView.rate-limited')
+          : resolveErrorRef.current(err, {
+              fallback: tRef.current('codeSearchView.search-failed'),
+            });
+        if (append) setLoadMoreError(errorMessage);
+        else setError(errorMessage);
       } finally {
         if (requestIdRef.current === requestId) {
           setLoading(false);
@@ -271,6 +279,7 @@ export const CodeSearchView: React.FC = () => {
       abortRef.current?.abort();
       setResult(null);
       setError(null);
+      setLoadMoreError(null);
       setLoading(false);
       return;
     }
@@ -641,7 +650,17 @@ export const CodeSearchView: React.FC = () => {
               {t('codeSearchView.loading-more')}
             </div>
           )}
-          {!loadingMore && hasMore && (visibleHits.length > 0 || starredOnly) && (
+          {!loadingMore && loadMoreError && hasMore && (
+            <div className="pt-1">
+              <InlineErrorState
+                variant="compact"
+                message={loadMoreError}
+                retryLabel={t('codeSearchView.retry')}
+                onRetry={() => void runSearch(page + 1, true)}
+              />
+            </div>
+          )}
+          {!loadingMore && !loadMoreError && hasMore && (visibleHits.length > 0 || starredOnly) && (
             <div className="flex justify-center pt-1">
               <Button
                 variant="secondary"

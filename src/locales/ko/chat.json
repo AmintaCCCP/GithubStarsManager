@@ -24,7 +24,8 @@
     "group-yesterday": "Yesterday",
     "group-last-7-days": "최근 7일",
     "group-last-30-days": "최근 30일",
-    "group-earlier": "Earlier"
+    "group-earlier": "Earlier",
+    "failed-to-load-more-history-please-retry": "이전 기록을 더 불러오지 못했습니다. 다시 시도해 주세요."
   },
   "repositoryChatHistoryPanel": {
     "today": "오늘",
@@ -148,11 +149,15 @@
     "stopped": "중지됨",
     "activity-stopped": "중지됨 · 파일 {{files}}개 · 추론 {{thoughts}}회 · {{duration}}",
     "stop-generation-first": "먼저 생성을 중지하세요",
-    "update-token": "토큰 업데이트"
+    "update-token": "토큰 업데이트",
+    "configure-github-token": "GitHub 토큰 설정",
+    "cited-repositories": "인용된 저장소"
   },
   "citationBadge": {
     "open-source-path-linestart": "소스 보기 {{path}}:{{lineStart}}",
-    "click-to-open-the-source-on-github": "GitHub의 해당 위치를 열려면 클릭하세요."
+    "click-to-open-the-source-on-github": "GitHub의 해당 위치를 열려면 클릭하세요.",
+    "open-repo-source": "인용된 저장소 {{repo}} 열기",
+    "open-repository": "저장소 열기"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "AI 서비스를 일시적으로 이용할 수 없습니다. 문제 및 읽은 창고 증거가 보관되었습니다. 나중에 다시 시도해 주세요.",
@@ -189,5 +194,27 @@
     "answer-complete": "답변이 완료되었습니다.",
     "answer-generation-failed": "답변 생성에 실패했습니다.",
     "generation-stopped": "생성이 중지되었습니다."
+  },
+  "globalChat": {
+    "title": "전체 라이브러리 AI 채팅",
+    "empty-description": "스타한 모든 저장소를 대상으로 출처 인용과 함께 질문하고 비교해 보세요.",
+    "new-global-chat": "새 전체 채팅",
+    "scope-switch-label": "채팅 범위 전환",
+    "scope-global": "전체 라이브러리",
+    "scope-repository": "단일 저장소",
+    "privacy-pill-excluded": "개인 메모 제외",
+    "privacy-pill-included": "개인 메모 포함",
+    "privacy-pill-tooltip": "원격 AI 요청에서 개인 메모를 제외할지 전환합니다",
+    "ask-library-placeholder": "스타한 전체 라이브러리에 질문하세요…",
+    "local-recall-disclaimer": "GitHub API 할당량을 사용하지 않고 로컬 라이브러리와 벡터 인덱스에서 후보를 검색합니다.",
+    "suggest-1": "내 스타 목록에서 셀프 호스팅에 적합한 경량 모니터링 또는 로깅 도구는 무엇인가요?",
+    "suggest-2": "저장해 둔 프론트엔드 상태 관리 또는 UI 컴포넌트 라이브러리를 비교해 주세요.",
+    "suggest-3": "내 컬렉션에서 AI 에이전트나 RAG 관련 주요 프로젝트를 요약해 주세요.",
+    "suggest-4": "최근 활발하고 MIT 또는 Apache 라이선스를 사용하는 CLI 도구는 무엇인가요?"
+  },
+  "compareChat": {
+    "regenerate-confirm-message": "비교 요약을 다시 생성하면 기존 후속 질문 기록이 지워집니다. 계속할까요?",
+    "confirm-regenerate": "다시 생성",
+    "restore-to-input": "입력창으로 복원"
   }
 }

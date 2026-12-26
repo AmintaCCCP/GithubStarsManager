@@ -35,5 +35,10 @@
     "apply-success_one": "Applied AI classification draft to {{count}} repository.",
     "apply-success_other": "Applied AI classification drafts to {{count}} repositories.",
     "undo-action": "Undo"
+  },
+  "privacy": {
+    "exclude-personal-notes-title": "Exclude personal notes from remote AI requests",
+    "exclude-personal-notes-desc": "When enabled, personal notes are omitted from global chat, repository compare, vector indexing, and semantic reranking requests.",
+    "exclude-personal-notes-rebuild-hint": "Existing vectors detected: rebuild the index in Index Management above to remove personal notes from previously indexed vectors."
   }
 }

@@ -29,11 +29,45 @@ export interface RepositoryCompareColumn {
   notes: string | null;
 }
 
+export type CompareChatTurnKind = 'summary' | 'followup';
+export type CompareChatTurnStatus = 'completed' | 'stopped' | 'error';
+
 export interface CompareChatTurn {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   createdAt: string;
+  kind?: CompareChatTurnKind;
+  status?: CompareChatTurnStatus;
+  errorMessage?: string;
+}
+
+/**
+ * Filters out failed assistant turns (and their immediately preceding user question)
+ * as well as empty assistant turns so subsequent prompts and Markdown exports remain clean.
+ */
+export function filterValidCompareHistoryTurns(
+  turns: readonly CompareChatTurn[],
+): CompareChatTurn[] {
+  const excludedIndexes = new Set<number>();
+  for (let i = 0; i < turns.length; i += 1) {
+    const turn = turns[i];
+    if (!turn) continue;
+    if (turn.role === 'assistant') {
+      const isFailed = turn.status === 'error';
+      const isEmpty = turn.content.trim().length === 0;
+      if (isFailed || isEmpty) {
+        excludedIndexes.add(i);
+        const prev = i > 0 ? turns[i - 1] : undefined;
+        if (prev?.role === 'user') {
+          excludedIndexes.add(i - 1);
+        }
+      }
+    }
+  }
+  return turns.filter(
+    (turn, index) => !excludedIndexes.has(index) && turn.content.trim().length > 0,
+  );
 }
 
 export function isCompareCountValid(count: number): boolean {
@@ -88,7 +122,11 @@ export function buildRepositoryCompareColumns(
 /**
  * Builds structured context describing the compared repositories for AI selection summary & follow-up Q&A.
  */
-export function buildComparePromptContext(columns: readonly RepositoryCompareColumn[]): string {
+export function buildComparePromptContext(
+  columns: readonly RepositoryCompareColumn[],
+  options?: { excludePersonalNotes?: boolean },
+): string {
+  const excludePersonalNotes = options?.excludePersonalNotes ?? false;
   return columns
     .map((col, idx) => {
       const lines = [
@@ -101,7 +139,9 @@ export function buildComparePromptContext(columns: readonly RepositoryCompareCol
         `- Objective Health Facts: activity=${col.healthFacts.activity}, license=${col.healthFacts.license}, archive=${col.healthFacts.archive}`,
         col.aiSummary ? `- AI Summary: ${col.aiSummary}` : null,
         col.description ? `- GitHub Description: ${col.description}` : null,
-        col.notes ? `- User Personal Notes:\n${col.notes.slice(0, 1000)}` : null,
+        !excludePersonalNotes && col.notes
+          ? `- User Personal Notes:\n${col.notes.slice(0, 1000)}`
+          : null,
       ].filter((line): line is string => Boolean(line));
       return lines.join('\n');
     })
@@ -173,10 +213,10 @@ export function buildCompareMarkdownReport(
     ...rows.map((row) => `| ${row.join(' | ')} |`),
   ];
 
-  const assistantTurns = turns.filter((turn) => turn.content.trim().length > 0);
-  if (assistantTurns.length > 0) {
+  const validTurns = filterValidCompareHistoryTurns(turns);
+  if (validTurns.length > 0) {
     lines.push('', `## ${labels.aiConclusion}`, '');
-    for (const turn of assistantTurns) {
+    for (const turn of validTurns) {
       if (turn.role === 'user') {
         lines.push(`**Q:** ${turn.content.trim()}`, '');
       } else {

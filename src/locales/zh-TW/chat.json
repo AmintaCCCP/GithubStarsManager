@@ -24,7 +24,8 @@
     "group-yesterday": "昨日",
     "group-last-7-days": "過去 7 天",
     "group-last-30-days": "過去 30 天",
-    "group-earlier": "更早之前"
+    "group-earlier": "更早之前",
+    "failed-to-load-more-history-please-retry": "載入更多歷史紀錄失敗，請重試"
   },
   "repositoryChatHistoryPanel": {
     "today": "今天",
@@ -148,11 +149,15 @@
     "stopped": "已中止",
     "activity-stopped": "已中止 · {{files}} 個檔案 · 思考 {{thoughts}} 次 · {{duration}}",
     "stop-generation-first": "請先停止產生",
-    "update-token": "更新權杖"
+    "update-token": "更新權杖",
+    "configure-github-token": "設定 GitHub 權杖",
+    "cited-repositories": "引用儲存庫"
   },
   "citationBadge": {
     "open-source-path-linestart": "看來源 {{path}}:{{lineStart}}",
-    "click-to-open-the-source-on-github": "點選開啟 GitHub 對應位置"
+    "click-to-open-the-source-on-github": "點選開啟 GitHub 對應位置",
+    "open-repo-source": "開啟引用儲存庫 {{repo}}",
+    "open-repository": "開啟儲存庫"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "AI 服務暫時無法使用。問題與已讀取的倉庫證據已保留，請稍後重試。",
@@ -189,5 +194,27 @@
     "answer-complete": "回覆已完成。",
     "answer-generation-failed": "回覆產生失敗。",
     "generation-stopped": "已停止產生。"
+  },
+  "globalChat": {
+    "title": "全庫 AI 問答",
+    "empty-description": "基於你的整個星標儲存庫進行跨庫語意檢索與對比問答，所有回覆均附帶來源引用。",
+    "new-global-chat": "新增全庫問答",
+    "scope-switch-label": "問答範圍切換",
+    "scope-global": "全庫問答",
+    "scope-repository": "單庫問答",
+    "privacy-pill-excluded": "個人備註不外傳",
+    "privacy-pill-included": "包含個人備註",
+    "privacy-pill-tooltip": "切換是否將個人備註排除在遠端 AI 請求之外",
+    "ask-library-placeholder": "向整個星標庫提問，支援多輪追問…",
+    "local-recall-disclaimer": "透過本機星標庫與向量檢索召回候選儲存庫，不消耗 GitHub API 配額。",
+    "suggest-1": "我的星標庫裡有哪些適合自架的輕量級監控或日誌工具？",
+    "suggest-2": "對比我收藏的幾個前端狀態管理或 UI 元件庫，各有什麼優缺點？",
+    "suggest-3": "幫我整理星標庫中與 AI 代理或 RAG 相關的熱門專案",
+    "suggest-4": "有哪些近期活躍且採用 MIT/Apache 授權的命令列效率工具？"
+  },
+  "compareChat": {
+    "regenerate-confirm-message": "重新產生對比總結將會清除目前的後續追問紀錄，確定繼續嗎？",
+    "confirm-regenerate": "確認重新產生",
+    "restore-to-input": "還原至輸入框"
   }
 }

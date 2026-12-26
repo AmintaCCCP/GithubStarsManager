@@ -24,7 +24,8 @@
     "group-yesterday": "أمس",
     "group-last-7-days": "آخر 7 أيام",
     "group-last-30-days": "آخر 30 يومًا",
-    "group-earlier": "أقدم"
+    "group-earlier": "أقدم",
+    "failed-to-load-more-history-please-retry": "فشل تحميل المزيد من السجل. يرجى إعادة المحاولة."
   },
   "repositoryChatHistoryPanel": {
     "today": "اليوم",
@@ -148,11 +149,15 @@
     "stopped": "متوقف",
     "activity-stopped": "متوقف · {{files}} ملفات · {{thoughts}} خطوات تفكير · {{duration}}",
     "stop-generation-first": "أوقف التوليد أولاً",
-    "update-token": "تحديث الرمز"
+    "update-token": "تحديث الرمز",
+    "configure-github-token": "إعداد رمز GitHub",
+    "cited-repositories": "المستودعات المُشار إليها"
   },
   "citationBadge": {
     "open-source-path-linestart": "فتح المصدر {{path}}:{{lineStart}}",
-    "click-to-open-the-source-on-github": "انقر لفتح المصدر على GitHub"
+    "click-to-open-the-source-on-github": "انقر لفتح المصدر على GitHub",
+    "open-repo-source": "فتح المستودع المُشار إليه {{repo}}",
+    "open-repository": "فتح المستودع"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "خدمة الذكاء الاصطناعي غير متاحة مؤقتًا. تم الاحتفاظ بسؤالك وأدلة المستودع المسترجعة؛ يرجى إعادة المحاولة بعد قليل.",
@@ -189,5 +194,27 @@
     "answer-complete": "اكتملت الإجابة.",
     "answer-generation-failed": "فشل إنشاء الإجابة.",
     "generation-stopped": "تم إيقاف الإنشاء."
+  },
+  "globalChat": {
+    "title": "دردشة الذكاء الاصطناعي للمكتبة الكاملة",
+    "empty-description": "اطرح أسئلة عبر جميع مستودعاتك المميزة بنجمة مع استشهادات موثقة بالمصادر.",
+    "new-global-chat": "دردشة شاملة جديدة",
+    "scope-switch-label": "تبديل نطاق الدردشة",
+    "scope-global": "كامل المكتبة",
+    "scope-repository": "مستودع واحد",
+    "privacy-pill-excluded": "استبعاد الملاحظات الشخصية",
+    "privacy-pill-included": "تضمين الملاحظات الشخصية",
+    "privacy-pill-tooltip": "تبديل استبعاد الملاحظات الشخصية من طلبات الذكاء الاصطناعي البعيدة",
+    "ask-library-placeholder": "اسأل مكتبة النجوم بالكامل مع دعم أسئلة المتابعة…",
+    "local-recall-disclaimer": "يسترجع المستودعات المرشحة من مكتبتك المحلية وفهرس المتجهات دون استهلاك حصة GitHub API.",
+    "suggest-1": "ما هي أدوات المراقبة أو السجلات الخفيفة القابلة للاستضافة الذاتية في مفضلتي؟",
+    "suggest-2": "قارن بين مكتبات إدارة الحالة أو مكونات الواجهة التي أضفتها إلى المفضلة.",
+    "suggest-3": "لخّص أبرز مشاريع وكلاء الذكاء الاصطناعي أو RAG في مجموعتي.",
+    "suggest-4": "ما هي أدوات سطر الأوامر النشطة مؤخراً برخصة MIT أو Apache؟"
+  },
+  "compareChat": {
+    "regenerate-confirm-message": "ستؤدي إعادة إنشاء الملخص إلى مسح أسئلة المتابعة الحالية. هل تريد المتابعة؟",
+    "confirm-regenerate": "إعادة الإنشاء",
+    "restore-to-input": "استعادة إلى حقل الإدخال"
   }
 }
