@@ -25,6 +25,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Square,
   Star,
   Tag,
   User,
@@ -103,6 +104,7 @@ export const GistView: React.FC = () => {
     refreshGists,
     cancelRefreshGists,
     aiSearch: runAiSearch,
+    cancelAiSearch,
     analyzeVisibleGists,
     fetchGistDetail,
     fetchGistForEdit,
@@ -146,6 +148,20 @@ export const GistView: React.FC = () => {
   const [editingGist, setEditingGist] = useState<Gist | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const detailRequestSeqRef = useRef(0);
+  const aiSearchSeqRef = useRef(0);
+  const prevGistCategoryRef = useRef(selectedGistCategory);
+
+  const cancelActiveAiSearch = useCallback(() => {
+    aiSearchSeqRef.current += 1;
+    cancelAiSearch?.();
+  }, [cancelAiSearch]);
+
+  useEffect(() => {
+    if (prevGistCategoryRef.current !== selectedGistCategory) {
+      prevGistCategoryRef.current = selectedGistCategory;
+      cancelActiveAiSearch();
+    }
+  }, [selectedGistCategory, cancelActiveAiSearch]);
 
   const clearSearchDebounce = useCallback(() => {
     if (searchDebounceTimerRef.current !== null) {
@@ -163,6 +179,7 @@ export const GistView: React.FC = () => {
     },
     onClearSearch: () => {
       clearSearchDebounce();
+      cancelActiveAiSearch();
       aiSearchSnapshotRef.current = null;
       setIsAiSearchActive(false);
       setQuery('');
@@ -202,6 +219,7 @@ export const GistView: React.FC = () => {
     selectedLanguage !== null;
   const clearGistFilters = () => {
     clearSearchDebounce();
+    cancelActiveAiSearch();
     aiSearchSnapshotRef.current = null;
     setIsAiSearchActive(false);
     setQuery('');
@@ -343,6 +361,7 @@ export const GistView: React.FC = () => {
     if (isComposing) return;
     if (query === gistSearchFilters.query) return;
     if (!query.trim()) {
+      cancelActiveAiSearch();
       aiSearchSnapshotRef.current = null;
       setIsAiSearchActive(false);
       setGistSearchFilters({ query: '' });
@@ -350,15 +369,24 @@ export const GistView: React.FC = () => {
     }
     searchDebounceTimerRef.current = setTimeout(() => {
       searchDebounceTimerRef.current = null;
+      cancelActiveAiSearch();
       aiSearchSnapshotRef.current = null;
       setIsAiSearchActive(false);
       setGistSearchFilters({ query });
     }, 300);
     return clearSearchDebounce;
-  }, [query, isComposing, gistSearchFilters.query, setGistSearchFilters, clearSearchDebounce]);
+  }, [
+    query,
+    isComposing,
+    gistSearchFilters.query,
+    setGistSearchFilters,
+    clearSearchDebounce,
+    cancelActiveAiSearch,
+  ]);
 
   const basicSearch = () => {
     clearSearchDebounce();
+    cancelActiveAiSearch();
     aiSearchSnapshotRef.current = null;
     setIsAiSearchActive(false);
     setGistSearchFilters({ query });
@@ -368,12 +396,18 @@ export const GistView: React.FC = () => {
     clearSearchDebounce();
     aiSearchSnapshotRef.current = null;
     setIsAiSearchActive(false);
-    void runAiSearch(query, currentCategoryItems, (results) => {
+    const requestSeq = ++aiSearchSeqRef.current;
+    const requestedQuery = query;
+    const requestedCategory = selectedGistCategory;
+    const requestedSortBy = gistSearchFilters.sortBy;
+    const requestedSortOrder = gistSearchFilters.sortOrder;
+    void runAiSearch(requestedQuery, currentCategoryItems, (results) => {
+      if (requestSeq !== aiSearchSeqRef.current) return;
       aiSearchSnapshotRef.current = {
-        query,
-        category: selectedGistCategory,
-        sortBy: gistSearchFilters.sortBy,
-        sortOrder: gistSearchFilters.sortOrder,
+        query: requestedQuery,
+        category: requestedCategory,
+        sortBy: requestedSortBy,
+        sortOrder: requestedSortOrder,
         results,
       };
       setIsAiSearchActive(true);
@@ -522,7 +556,12 @@ export const GistView: React.FC = () => {
                     key={categoryId}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSelectedGistCategory(categoryId)}
+                    onClick={() => {
+                      if (categoryId !== selectedGistCategory) {
+                        cancelActiveAiSearch();
+                      }
+                      setSelectedGistCategory(categoryId);
+                    }}
                     variant="ghost"
                     className="app-side-item justify-between"
                   >
@@ -588,22 +627,24 @@ export const GistView: React.FC = () => {
             <section className="app-side-section" aria-label={t('gistTags.sidebar-title')}>
               <button
                 type="button"
+                aria-expanded={isTagsExpanded}
+                aria-controls="gist-sidebar-tags-list"
                 onClick={() => setIsTagsExpanded((prev) => !prev)}
-                className="app-section-label app-side-group-label flex w-full items-center justify-between text-left"
+                className="app-section-label app-side-group-label flex min-w-0 items-center justify-between gap-2 rounded-xs text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span>{t('gistTags.sidebar-title')}</span>
+                <span className="min-w-0 truncate">{t('gistTags.sidebar-title')}</span>
                 {isTagsExpanded ? (
-                  <ChevronDown className="size-3.5 text-tertiary" aria-hidden="true" />
+                  <ChevronDown className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="size-3.5 text-tertiary" aria-hidden="true" />
+                  <ChevronRight className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
                 )}
               </button>
               {isTagsExpanded && (
-                <div className="app-side-list">
+                <div id="gist-sidebar-tags-list" className="app-side-list">
                   {tagSummaries.map((item) => {
                     const active = selectedTag?.toLowerCase() === item.tag.toLowerCase();
                     return (
-                      <div key={item.tag} className="group/tag flex items-center gap-0.5">
+                      <div key={item.tag} className="group/tag relative w-full">
                         <Button
                           type="button"
                           aria-pressed={active}
@@ -613,13 +654,21 @@ export const GistView: React.FC = () => {
                             )
                           }
                           variant="ghost"
-                          className="app-side-item min-w-0 flex-1 justify-between"
+                          className="app-side-item w-full min-w-0 justify-between group-hover/tag:pe-9! group-focus-within/tag:pe-9! aria-[pressed=false]:group-hover/tag:bg-fill-hover aria-[pressed=false]:group-focus-within/tag:bg-fill-hover"
                         >
                           <span className="app-side-item-label min-w-0">
                             <Tag className="size-3.5 shrink-0" aria-hidden="true" />
                             <span className="truncate">#{item.tag}</span>
+                            {item.pinned && (
+                              <Pin
+                                className="size-3! shrink-0 text-accent-text!"
+                                aria-hidden="true"
+                              />
+                            )}
                           </span>
-                          <span className="app-side-count">{item.count}</span>
+                          <span className="app-side-count transition-opacity group-hover/tag:opacity-0 group-focus-within/tag:opacity-0">
+                            {item.count}
+                          </span>
                         </Button>
                         <Button
                           type="button"
@@ -628,10 +677,10 @@ export const GistView: React.FC = () => {
                           onClick={() => togglePinnedGistTag(item.tag)}
                           aria-label={item.pinned ? t('gistTags.unpin-tag') : t('gistTags.pin-tag')}
                           title={item.pinned ? t('gistTags.unpin-tag') : t('gistTags.pin-tag')}
-                          className={`size-6 shrink-0 ${
+                          className={`pointer-events-none absolute top-1/2 right-1.5 size-6 -translate-y-1/2 rounded-xs opacity-0 transition-opacity group-hover/tag:pointer-events-auto group-hover/tag:opacity-100 group-focus-within/tag:pointer-events-auto group-focus-within/tag:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                             item.pinned
-                              ? 'text-accent-text'
-                              : 'opacity-0 text-tertiary transition-opacity group-hover/tag:opacity-100 hover:text-foreground'
+                              ? 'text-accent-text hover:bg-accent-tint'
+                              : 'text-tertiary hover:bg-fill-hover hover:text-foreground'
                           }`}
                         >
                           <Pin className="size-3" aria-hidden="true" />
@@ -648,18 +697,20 @@ export const GistView: React.FC = () => {
             <section className="app-side-section" aria-label={t('gistTags.languages-title')}>
               <button
                 type="button"
+                aria-expanded={isLanguagesExpanded}
+                aria-controls="gist-sidebar-languages-list"
                 onClick={() => setIsLanguagesExpanded((prev) => !prev)}
-                className="app-section-label app-side-group-label flex w-full items-center justify-between text-left"
+                className="app-section-label app-side-group-label flex min-w-0 items-center justify-between gap-2 rounded-xs text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span>{t('gistTags.languages-title')}</span>
+                <span className="min-w-0 truncate">{t('gistTags.languages-title')}</span>
                 {isLanguagesExpanded ? (
-                  <ChevronDown className="size-3.5 text-tertiary" aria-hidden="true" />
+                  <ChevronDown className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="size-3.5 text-tertiary" aria-hidden="true" />
+                  <ChevronRight className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
                 )}
               </button>
               {isLanguagesExpanded && (
-                <div className="app-side-list">
+                <div id="gist-sidebar-languages-list" className="app-side-list">
                   {languageSummaries.map((item) => {
                     const active = selectedLanguage?.toLowerCase() === item.language.toLowerCase();
                     return (
@@ -732,9 +783,13 @@ export const GistView: React.FC = () => {
                   value={query}
                   onChange={(event) => {
                     const nextValue = event.target.value;
+                    if (isSearching && nextValue !== query) {
+                      cancelActiveAiSearch();
+                    }
                     setQuery(nextValue);
                     if (!nextValue.trim()) {
                       clearSearchDebounce();
+                      cancelActiveAiSearch();
                       aiSearchSnapshotRef.current = null;
                       setIsAiSearchActive(false);
                       setGistSearchFilters({ query: '' });
@@ -763,6 +818,7 @@ export const GistView: React.FC = () => {
                     size="icon-sm"
                     onClick={() => {
                       clearSearchDebounce();
+                      cancelActiveAiSearch();
                       aiSearchSnapshotRef.current = null;
                       setIsAiSearchActive(false);
                       setQuery('');
@@ -777,25 +833,34 @@ export const GistView: React.FC = () => {
                 )}
               </div>
               {aiConfigStatus.isConfigured ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="lg"
-                  onClick={aiSearch}
-                  disabled={isSearching || !query.trim()}
-                  className={`gap-1.5 ${
-                    isAiSearchActive || isSearching
-                      ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
-                      : ''
-                  }`}
-                >
-                  {isSearching ? (
-                    <LoaderCircle className="size-3.5 animate-spin" />
-                  ) : (
-                    <Bot className="size-3.5" />
-                  )}
-                  {t('gistView.ai-search')}
-                </Button>
+                isSearching ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={cancelActiveAiSearch}
+                    className="gap-1.5 border-destructive/40 bg-destructive-tint/40 text-destructive hover:bg-destructive-tint hover:text-destructive"
+                  >
+                    <Square className="size-3 fill-current" aria-hidden="true" />
+                    {t('gistView.cancel-ai-search')}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="lg"
+                    onClick={aiSearch}
+                    disabled={!query.trim()}
+                    className={`gap-1.5 ${
+                      isAiSearchActive
+                        ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
+                        : ''
+                    }`}
+                  >
+                    <Bot className="size-3.5" aria-hidden="true" />
+                    {t('gistView.ai-search')}
+                  </Button>
+                )
               ) : (
                 <AISetupPopover reason={aiConfigStatus.reason} align="end">
                   <Button type="button" variant="secondary" size="lg" className="gap-1.5">

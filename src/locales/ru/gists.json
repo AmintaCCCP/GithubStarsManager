@@ -98,7 +98,8 @@
     "sync-gists": "Синхронизировать Gist",
     "create-new-gist": "Создать новый Gist",
     "clear-all-filters": "Сбросить все фильтры",
-    "ai-search-active": "Применён ИИ-поиск"
+    "ai-search-active": "Применён ИИ-поиск",
+    "cancel-ai-search": "Отменить поиск"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Токен GitHub не найден. Войдите снова.",
@@ -154,7 +155,8 @@
     "diff-unified": "Единый",
     "copy-revision": "Копировать версию",
     "revision-copied": "Содержимое версии скопировано",
-    "diff-truncated": "Файл превышает лимит встроенного diff. Используйте «Копировать версию» для полного текста."
+    "diff-truncated": "Файл превышает лимит встроенного diff. Используйте «Копировать версию» для полного текста.",
+    "refresh-history": "Обновить историю"
   },
   "gistTags": {
     "sidebar-title": "Теги",
