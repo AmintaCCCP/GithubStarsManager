@@ -325,20 +325,17 @@ describe('GistDetailModal', () => {
     const code = container.querySelector('pre > code');
     expect(pre).not.toBeNull();
     expect(code).not.toBeNull();
-    expect(pre).toHaveClass('whitespace-pre-wrap', 'break-words', '[overflow-wrap:anywhere]');
-    expect(code).toHaveClass('whitespace-pre-wrap', 'break-words', '[overflow-wrap:anywhere]');
+    expect(pre).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere');
+    expect(code).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere');
 
     // Also verify history diff views (split and unified) wrap long lines
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
     const splitCell = await screen.findByText(longLine);
-    expect(splitCell).toHaveClass('whitespace-pre-wrap', 'break-words', '[overflow-wrap:anywhere]');
+    expect(splitCell).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere');
 
     fireEvent.click(screen.getByRole('button', { name: 'Unified' }));
     const unifiedCell = await screen.findByText(longLine);
-    expect(unifiedCell).toHaveClass(
-      'whitespace-pre-wrap',
-      'break-words',
-      '[overflow-wrap:anywhere]',
-    );
+    expect(unifiedCell).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere');
+    expect(unifiedCell.closest('table')).toHaveClass('table-fixed');
   });
 });
