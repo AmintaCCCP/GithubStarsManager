@@ -140,6 +140,7 @@
     "channel-load-error-title": "Не удалось загрузить канал «{{channel}}»",
     "local-filter-placeholder": "Фильтр загруженных репо…",
     "local-filter-label": "Фильтр загруженных репозиториев",
+    "clear-local-filter": "Очистить локальный фильтр",
     "hide-starred": "Скрыть отмеченные",
     "no-filtered-repos": "Среди загруженных репозиториев нет совпадений с фильтрами",
     "clear-filters": "Сбросить фильтры",

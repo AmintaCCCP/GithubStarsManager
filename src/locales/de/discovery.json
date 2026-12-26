@@ -140,6 +140,7 @@
     "channel-load-error-title": "Kanal {{channel}} konnte nicht geladen werden",
     "local-filter-placeholder": "Geladene Repos filtern…",
     "local-filter-label": "Geladene Repositories filtern",
+    "clear-local-filter": "Lokalen Filter zurücksetzen",
     "hide-starred": "Mit Stern ausblenden",
     "no-filtered-repos": "Keine geladenen Repositories entsprechen den aktuellen Filtern",
     "clear-filters": "Filter zurücksetzen",
