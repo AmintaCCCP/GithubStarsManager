@@ -90,5 +90,46 @@
     "allow-plugin-web-search": "Plug-in-Netzwerksuche zulassen?",
     "search-query": "Suchbegriffe:",
     "send-search-query": "Suchbegriffe senden"
+  },
+  "pluginSettingsPanel": {
+    "sources-save-failed": "Plugin-Quelle konnte nicht gespeichert werden",
+    "sources-remove-failed": "Plugin-Quelle konnte nicht entfernt werden",
+    "marketplace-busy-banner": "{{name}} wird installiert oder aktualisiert… Bitte warten.",
+    "marketplace-hidden-zero-match-sources": "{{count}} Quellen ohne passende Plugins ausgeblendet",
+    "marketplace-show-zero-match-sources": "Anzeigen",
+    "marketplace-hide-zero-match-sources": "Ausblenden"
+  },
+  "vaultSync": {
+    "section-title": "Wissensdatenbank-Export & Lokale Vault-Synchronisierung",
+    "title": "Lokale Wissensdatenbank-Synchronisierung (Obsidian Vault)",
+    "description": "Synchronisiert markierte Repositories, KI-Zusammenfassungen und persönliche Notizen inkrementell in einen lokalen Markdown-Vault.",
+    "vault-directory": "Ziel-Vault-Ordner",
+    "vault-directory-placeholder": "Lokalen Obsidian- / Markdown-Vault-Ordner wählen…",
+    "choose-folder": "Ordner wählen",
+    "web-fallback-notice": "Direkte Ordnersynchronisierung ist nur in der Desktop-App verfügbar. Im Web können Sie ein vollständiges ZIP-Archiv herunterladen.",
+    "organization-label": "Ordnerstruktur",
+    "org-by-category": "Nach Kategorie",
+    "org-by-language": "Nach Sprache",
+    "org-flat": "Flach",
+    "preserve-manual-notes": "Eigene Notizen außerhalb von <!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END --> erhalten",
+    "include-readmes": "Zwischengespeicherte README-Snapshots einschließen",
+    "preview-sync": "Vorschau",
+    "sync-now": "Mit Vault synchronisieren",
+    "download-zip": "Vault-ZIP herunterladen",
+    "select-folder-first": "Bitte wählen Sie zuerst einen Ziel-Vault-Ordner",
+    "no-repositories": "Keine markierten Repositories zum Exportieren vorhanden",
+    "preview-done": "Vorschau: {{created}} neu, {{updated}} aktualisiert, {{unchanged}} unverändert",
+    "sync-done": "Synchronisiert: {{created}} neu, {{updated}} aktualisiert, {{unchanged}} unverändert",
+    "sync-failed": "Lokale Vault-Synchronisierung fehlgeschlagen",
+    "zip-downloaded": "Wissensdatenbank-ZIP heruntergeladen ({{count}} Dateien)"
+  },
+  "knowledgeBaseExport": {
+    "protocol-title": "Export-Plugins & Berechtigungen",
+    "protocol-description": "Integrierte und installierte Export-Plugins für Repository-Metadaten und persönliche Notizen.",
+    "builtin-badge": "Integriert",
+    "multifile-badge": "Mehrere Dateien",
+    "run-export": "Exportieren",
+    "export-success": "{{fileName}} exportiert",
+    "export-failed": "Plugin-Export fehlgeschlagen"
   }
 }

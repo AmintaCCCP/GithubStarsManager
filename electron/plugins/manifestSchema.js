@@ -38,6 +38,7 @@ const EXPORTER_FIELDS = new Set(['id', 'title', 'fileExtension', 'mimeType']);
 const PAGE_FIELDS = new Set(['id', 'title', 'entry']);
 const BASE_PERMISSIONS = new Set([
   'repositories:read',
+  'repositories:personal-read',
   'repositories:write',
   'privateRepositories:read',
   'releases:read',

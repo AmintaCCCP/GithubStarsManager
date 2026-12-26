@@ -90,5 +90,46 @@
     "allow-plugin-web-search": "Разрешить поиск сети подключаемым модулем?",
     "search-query": "Условия поиска:",
     "send-search-query": "Отправить условия поиска"
+  },
+  "pluginSettingsPanel": {
+    "sources-save-failed": "Не удалось сохранить источник плагинов",
+    "sources-remove-failed": "Не удалось удалить источник плагинов",
+    "marketplace-busy-banner": "Установка или обновление {{name}}… Подождите перед закрытием.",
+    "marketplace-hidden-zero-match-sources": "Скрыто источников без совпадений: {{count}}",
+    "marketplace-show-zero-match-sources": "Показать",
+    "marketplace-hide-zero-match-sources": "Скрыть"
+  },
+  "vaultSync": {
+    "section-title": "Экспорт базы знаний и синхронизация Vault",
+    "title": "Синхронизация локального хранилища (Obsidian Vault)",
+    "description": "Инкрементально синхронизирует избранные репозитории, сводки ИИ и личные заметки в локальный Markdown Vault.",
+    "vault-directory": "Целевая папка Vault",
+    "vault-directory-placeholder": "Выберите локальную папку Obsidian / Markdown…",
+    "choose-folder": "Выбрать папку",
+    "web-fallback-notice": "Прямая синхронизация папок доступна в настольном приложении. В веб-версии можно скачать полный ZIP-архив.",
+    "organization-label": "Структура папок",
+    "org-by-category": "По категориям",
+    "org-by-language": "По языкам",
+    "org-flat": "Плоская",
+    "preserve-manual-notes": "Сохранять ручные заметки вне <!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END -->",
+    "include-readmes": "Включать кэшированные снимки README",
+    "preview-sync": "Предпросмотр",
+    "sync-now": "Синхронизировать",
+    "download-zip": "Скачать ZIP",
+    "select-folder-first": "Сначала выберите целевую папку Vault",
+    "no-repositories": "Нет избранных репозиториев для экспорта",
+    "preview-done": "Предпросмотр: {{created}} новых, {{updated}} обновлено, {{unchanged}} без изменений",
+    "sync-done": "Синхронизировано: {{created}} новых, {{updated}} обновлено, {{unchanged}} без изменений",
+    "sync-failed": "Ошибка синхронизации локального Vault",
+    "zip-downloaded": "ZIP-архив базы знаний скачан (файлов: {{count}})"
+  },
+  "knowledgeBaseExport": {
+    "protocol-title": "Плагины экспорта и разрешения",
+    "protocol-description": "Встроенные и установленные плагины экспорта для метаданных и личных заметок.",
+    "builtin-badge": "Встроенный",
+    "multifile-badge": "Многофайловый",
+    "run-export": "Экспорт",
+    "export-success": "Экспортировано: {{fileName}}",
+    "export-failed": "Ошибка экспорта плагина"
   }
 }

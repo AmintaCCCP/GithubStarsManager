@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "La branche {{branch}} de {{repo}} est déjà à jour",
     "branch-updated-from-upstream": "La branche {{branch}} de {{repo}} a été mise à jour depuis l'amont",
     "non-default-branch-notice": "Le résumé des différences ci-dessus concerne la branche par défaut ({{defaultBranch}}). La synchronisation de {{branch}} n'écrasera pas l'état de la branche par défaut."
+  },
+  "rpcDownloadError": {
+    "not-configured": "Le service de téléchargement RPC n’est pas configuré",
+    "not-configured-hint": "Activez et configurez votre point de terminaison Aria2 / RPC dans les paramètres réseau.",
+    "invalid-target": "URL du point de terminaison RPC invalide",
+    "invalid-target-hint": "Saisissez une URL http:// ou https:// valide (ex. http://127.0.0.1:6800/jsonrpc).",
+    "invalid-url": "URL de téléchargement invalide",
+    "invalid-url-hint": "Le lien du fichier de release est manquant ou mal formé.",
+    "auth-failed": "Échec de l’authentification RPC (jeton secret invalide)",
+    "auth-failed-hint": "Vérifiez que votre secret RPC correspond au rpc-secret configuré dans Aria2.",
+    "timeout": "Délai de connexion RPC dépassé",
+    "timeout-target": "Délai de connexion à {{target}} dépassé",
+    "timeout-hint": "Assurez-vous qu’Aria2 est démarré et accessible depuis cet appareil.",
+    "service-unreachable": "Impossible de joindre le service RPC",
+    "service-unreachable-target": "Impossible de se connecter à {{target}}",
+    "service-unreachable-hint": "Vérifiez qu’Aria2 est lancé, écoute sur le bon port et est autorisé par le pare-feu.",
+    "http-error": "Le service RPC a renvoyé une erreur HTTP",
+    "http-error-status": "Le service RPC a renvoyé HTTP {{status}}",
+    "http-error-hint": "Vérifiez le chemin RPC (ex. /jsonrpc) et la configuration du proxy inverse.",
+    "rpc-error": "Le service RPC a rejeté la requête",
+    "rpc-error-hint": "Consultez les détails techniques ci-dessous ou les journaux Aria2.",
+    "unknown": "Échec de la requête de téléchargement RPC",
+    "unknown-hint": "Vérifiez votre configuration RPC dans les paramètres réseau.",
+    "open-network-settings": "Ouvrir les paramètres réseau",
+    "technical-details": "Détails techniques"
   }
 }

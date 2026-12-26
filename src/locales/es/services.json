@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "La rama {{branch}} de {{repo}} ya está actualizada",
     "branch-updated-from-upstream": "La rama {{branch}} de {{repo}} se ha actualizado desde el repositorio original",
     "non-default-branch-notice": "El resumen de diferencias anterior refleja la rama predeterminada ({{defaultBranch}}). Sincronizar {{branch}} no sobrescribirá el estado de la rama predeterminada."
+  },
+  "rpcDownloadError": {
+    "not-configured": "El servicio de descarga RPC no está configurado",
+    "not-configured-hint": "Active y configure su punto de conexión Aria2 / RPC en los ajustes de red.",
+    "invalid-target": "URL de punto de conexión RPC no válida",
+    "invalid-target-hint": "Introduzca una URL http:// o https:// válida (p. ej. http://127.0.0.1:6800/jsonrpc).",
+    "invalid-url": "URL de descarga no válida",
+    "invalid-url-hint": "El enlace del archivo de la versión falta o es incorrecto.",
+    "auth-failed": "Error de autenticación RPC (token secreto no válido)",
+    "auth-failed-hint": "Compruebe que su RPC Secret coincida con el rpc-secret de Aria2.",
+    "timeout": "Tiempo de espera agotado en la conexión RPC",
+    "timeout-target": "Tiempo de espera agotado al conectar con {{target}}",
+    "timeout-hint": "Asegúrese de que Aria2 esté ejecutándose y sea accesible desde este dispositivo.",
+    "service-unreachable": "No se puede conectar con el servicio RPC",
+    "service-unreachable-target": "No se puede conectar con {{target}}",
+    "service-unreachable-hint": "Compruebe que Aria2 esté iniciado, escuche en el puerto configurado y no lo bloquee el cortafuegos.",
+    "http-error": "El servicio RPC devolvió un error HTTP",
+    "http-error-status": "El servicio RPC devolvió HTTP {{status}}",
+    "http-error-hint": "Verifique la ruta RPC (p. ej. /jsonrpc) y la configuración del proxy inverso.",
+    "rpc-error": "El servicio RPC rechazó la solicitud",
+    "rpc-error-hint": "Revise los detalles técnicos o los registros de Aria2.",
+    "unknown": "Error en la solicitud de descarga RPC",
+    "unknown-hint": "Revise su configuración de descarga RPC en los ajustes de red.",
+    "open-network-settings": "Abrir ajustes de red",
+    "technical-details": "Detalles técnicos"
   }
 }

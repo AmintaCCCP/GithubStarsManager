@@ -1,5 +1,13 @@
 import { useT } from '../i18n/useT';
-import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { DEFAULT_AI_CACHE_SETTINGS, type Release } from '../types';
 import { sendToRpcDownload } from '../services/rpcDownloadService';
@@ -12,11 +20,214 @@ import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { requireActiveAIConfig, type AIConfigStatus } from '../utils/configGuards';
+import {
+  classifyReleaseSummaryError,
+  type ReleaseSummaryErrorInfo,
+} from '../utils/releaseSummaryError';
+import { formatRpcDownloadError } from '../utils/rpcDownloadError';
+import { navigateToSettingsTab } from '../utils/settingsNavigation';
+
+export type DesktopDownloadStatus = 'downloading' | 'completed' | 'failed' | 'canceled';
+
+export interface DesktopDownloadTask {
+  id: string;
+  key: string;
+  url: string;
+  fileName: string;
+  repoFullName: string;
+  tagName: string;
+  status: DesktopDownloadStatus;
+  receivedBytes: number;
+  totalBytes: number;
+  speedBytesPerSec: number;
+  filePath: string;
+  sha256: string | null;
+  error: string | null;
+  startedAt: number;
+  updatedAt: number;
+}
+
+export interface DesktopDownloadStartRequest {
+  url: string;
+  fileName: string;
+  key: string;
+  size?: number;
+  repoFullName?: string;
+  tagName?: string;
+  authToken?: string;
+  promptSaveDialog?: boolean;
+}
+
+interface ElectronDownloadsBridge {
+  start: (
+    request: DesktopDownloadStartRequest,
+  ) => Promise<
+    | { success: true; task: DesktopDownloadTask }
+    | { success: false; canceled?: boolean; error?: string }
+  >;
+  cancel: (taskId: string) => Promise<{ success: boolean; error?: string }>;
+  retry: (
+    taskId: string,
+  ) => Promise<{ success: true; task: DesktopDownloadTask } | { success: false; error?: string }>;
+  list: () => Promise<DesktopDownloadTask[]>;
+  clearCompleted: () => Promise<{ success: boolean; removed: number }>;
+  revealInFolder: (taskId: string) => Promise<{ success: boolean; code?: string; error?: string }>;
+  onUpdated: (listener: (tasks: DesktopDownloadTask[]) => void) => () => void;
+}
+
+function getElectronDownloadsBridge(): ElectronDownloadsBridge | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (window as unknown as { electronAPI?: { downloads?: ElectronDownloadsBridge } })
+    .electronAPI?.downloads;
+}
+
+export function isDesktopDownloaderAvailable(): boolean {
+  return Boolean(getElectronDownloadsBridge());
+}
+
+const EMPTY_DESKTOP_DOWNLOADS: DesktopDownloadTask[] = [];
+let desktopDownloadTasks: DesktopDownloadTask[] = EMPTY_DESKTOP_DOWNLOADS;
+const desktopDownloadListeners = new Set<() => void>();
+let desktopDownloadUnsubscribe: (() => void) | null = null;
+let desktopDownloadHydratedBridge: ElectronDownloadsBridge | null = null;
+
+function emitDesktopDownloads(next: DesktopDownloadTask[]) {
+  desktopDownloadTasks = next;
+  for (const listener of desktopDownloadListeners) listener();
+}
+
+function ensureDesktopDownloadsSubscribed() {
+  const bridge = getElectronDownloadsBridge();
+  if (!bridge) return;
+  if (desktopDownloadHydratedBridge === bridge) return;
+  desktopDownloadUnsubscribe?.();
+  desktopDownloadHydratedBridge = bridge;
+  desktopDownloadUnsubscribe = bridge.onUpdated((tasks) => {
+    if (Array.isArray(tasks)) emitDesktopDownloads(tasks);
+  });
+  void bridge
+    .list()
+    .then((tasks) => {
+      if (Array.isArray(tasks) && desktopDownloadHydratedBridge === bridge) {
+        emitDesktopDownloads(tasks);
+      }
+    })
+    .catch(() => {});
+}
+
+export function resetDesktopDownloadsForTests() {
+  desktopDownloadUnsubscribe?.();
+  desktopDownloadUnsubscribe = null;
+  desktopDownloadHydratedBridge = null;
+  desktopDownloadTasks = EMPTY_DESKTOP_DOWNLOADS;
+  for (const listener of desktopDownloadListeners) listener();
+}
+
+export function useDesktopReleaseDownloads() {
+  const { toast } = useDialog();
+  const t = useT('releases');
+  const supported = isDesktopDownloaderAvailable();
+
+  useEffect(() => {
+    ensureDesktopDownloadsSubscribed();
+  }, [supported]);
+
+  const tasks = useSyncExternalStore(
+    (listener) => {
+      desktopDownloadListeners.add(listener);
+      return () => desktopDownloadListeners.delete(listener);
+    },
+    () => desktopDownloadTasks,
+    () => EMPTY_DESKTOP_DOWNLOADS,
+  );
+
+  const tasksByKey = useMemo(() => {
+    const map = new Map<string, DesktopDownloadTask>();
+    // Tasks are ordered newest-first; keep the most recent task per asset key
+    for (const task of tasks) {
+      if (!map.has(task.key)) map.set(task.key, task);
+    }
+    return map;
+  }, [tasks]);
+
+  const activeCount = useMemo(
+    () => tasks.filter((task) => task.status === 'downloading').length,
+    [tasks],
+  );
+
+  const startDownload = useCallback(
+    async (request: DesktopDownloadStartRequest) => {
+      const bridge = getElectronDownloadsBridge();
+      if (!bridge) return { success: false as const };
+      ensureDesktopDownloadsSubscribed();
+      const result = await bridge.start(request);
+      if (!result.success && !result.canceled) {
+        toast(result.error || t('desktopDownloads.start-failed'), 'error');
+      }
+      return result;
+    },
+    [t, toast],
+  );
+
+  const cancelDownload = useCallback(async (taskId: string) => {
+    const bridge = getElectronDownloadsBridge();
+    if (!bridge) return;
+    await bridge.cancel(taskId);
+  }, []);
+
+  const retryDownload = useCallback(
+    async (taskId: string) => {
+      const bridge = getElectronDownloadsBridge();
+      if (!bridge) return;
+      const result = await bridge.retry(taskId);
+      if (!result.success) {
+        toast(result.error || t('desktopDownloads.retry-failed'), 'error');
+      }
+    },
+    [t, toast],
+  );
+
+  const clearCompleted = useCallback(async () => {
+    const bridge = getElectronDownloadsBridge();
+    if (!bridge) return;
+    await bridge.clearCompleted();
+  }, []);
+
+  const revealInFolder = useCallback(
+    async (taskId: string) => {
+      const bridge = getElectronDownloadsBridge();
+      if (!bridge) return;
+      const result = await bridge.revealInFolder(taskId);
+      if (!result.success) {
+        toast(
+          result.code === 'FILE_NOT_FOUND'
+            ? t('desktopDownloads.file-not-found')
+            : result.error || t('desktopDownloads.reveal-failed'),
+          'error',
+        );
+      }
+    },
+    [t, toast],
+  );
+
+  return {
+    supported,
+    tasks,
+    tasksByKey,
+    activeCount,
+    startDownload,
+    cancelDownload,
+    retryDownload,
+    clearCompleted,
+    revealInFolder,
+  };
+}
 
 export type ReleaseArtifactSummaryState = {
   status: 'idle' | 'loading' | 'done' | 'error';
   content?: string;
   error?: string;
+  errorInfo?: ReleaseSummaryErrorInfo;
   fromCache?: boolean;
   cachedAt?: number;
   model?: string;
@@ -141,19 +352,35 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
           toast(t('useReleaseArtifactActions.sent-to-remote-downloader'), 'success');
         } else {
           applyRpcDownloadState(key, 'idle');
+          const formatted = formatRpcDownloadError(result, t);
           toast(
-            result.error === 'RPC service not running'
-              ? t('useReleaseArtifactActions.remote-download-service-not-running-please-check')
-              : result.error || t('useReleaseArtifactActions.send-failed'),
+            formatted.message,
             'error',
+            formatted.suggestOpenNetworkSettings
+              ? {
+                  action: {
+                    label: t('services:rpcDownloadError.open-network-settings'),
+                    onClick: () => navigateToSettingsTab('network'),
+                  },
+                }
+              : undefined,
           );
         }
-      } catch {
+      } catch (err) {
         applyRpcDownloadState(key, 'idle');
-        toast(
-          t('useReleaseArtifactActions.remote-download-service-not-running-please-check'),
-          'error',
+        const formatted = formatRpcDownloadError(
+          {
+            error: err instanceof Error ? err.message : undefined,
+            errorCode: 'service_unreachable',
+          },
+          t,
         );
+        toast(formatted.message, 'error', {
+          action: {
+            label: t('services:rpcDownloadError.open-network-settings'),
+            onClick: () => navigateToSettingsTab('network'),
+          },
+        });
       }
     },
     [applyRpcDownloadState, backendApiSecret, t, toast],
@@ -287,11 +514,13 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
           return;
         }
         const message = error instanceof Error ? error.message : String(error);
+        const errorInfo = classifyReleaseSummaryError(error);
         setSummaries((previous) => ({
           ...previous,
           [release.id]: {
             status: 'error',
             error: message,
+            errorInfo,
             ...(shouldBypassCache ? { retryForce: true } : {}),
           },
         }));

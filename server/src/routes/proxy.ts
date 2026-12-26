@@ -954,7 +954,32 @@ function buildRpcUrl(host: string, port: number | string): string {
 }
 
 function invalidRpcTarget(res: import('express').Response): void {
-  res.status(400).json({ error: 'Invalid RPC host or port', code: 'INVALID_RPC_TARGET' });
+  res.status(400).json({
+    success: false,
+    error: 'Invalid RPC host or port',
+    code: 'INVALID_RPC_TARGET',
+    errorCode: 'invalid_target',
+  });
+}
+
+function classifyAria2RpcError(
+  message: string | undefined,
+  httpStatus?: number,
+): { errorCode: string; errorDetail?: string } {
+  const normalized = (message || '').toLowerCase();
+  if (
+    httpStatus === 401 ||
+    httpStatus === 403 ||
+    normalized.includes('unauthorized') ||
+    normalized.includes('invalid secret') ||
+    normalized.includes('auth')
+  ) {
+    return { errorCode: 'auth_failed', ...(message ? { errorDetail: message } : {}) };
+  }
+  if (httpStatus && httpStatus >= 400) {
+    return { errorCode: 'aria2_http_error', ...(message ? { errorDetail: message } : {}) };
+  }
+  return { errorCode: 'aria2_rpc_error', ...(message ? { errorDetail: message } : {}) };
 }
 
 function getRpcDownloadConfig(): { host: string; port: number; secret: string } | null {
@@ -1085,7 +1110,11 @@ async function fetchWithTimeout(
 router.post('/api/settings/rpc-download/test', async (req, res) => {
   const { host, port, secret: requestSecret } = req.body;
   if (!host || !port) {
-    res.json({ success: false, error: 'Host and port are required' });
+    res.json({
+      success: false,
+      error: 'Host and port are required',
+      errorCode: 'not_configured',
+    });
     return;
   }
   // host/port 直接拼进 jsonrpc URL，先挡掉能改变 URL 解析结构的字符
@@ -1104,11 +1133,13 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
     }
   }
 
+  const target = `${host}:${port}`;
+
   try {
     const rpcUrl = buildRpcUrl(host, port);
     const params = secret ? [`token:${secret}`] : [];
 
-    logger.info('rpc.test', `Testing connection to ${host}:${port}`);
+    logger.info('rpc.test', `Testing connection to ${target}`);
 
     const response = await fetchWithTimeout(rpcUrl, {
       method: 'POST',
@@ -1123,16 +1154,38 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
     });
 
     if (!response.ok) {
+      let rpcErrMsg: string | undefined;
+      try {
+        const errBody = (await response.json()) as { error?: { message?: string } };
+        rpcErrMsg = errBody?.error?.message;
+      } catch {
+        /* ignore non-JSON body */
+      }
+      const classified = classifyAria2RpcError(rpcErrMsg, response.status);
       logger.warn('rpc.test', `aria2 returned HTTP ${response.status}`);
-      res.json({ success: false, error: `aria2 returned HTTP ${response.status}` });
+      res.json({
+        success: false,
+        error: rpcErrMsg || `aria2 returned HTTP ${response.status}`,
+        errorCode: classified.errorCode,
+        ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
+        target,
+        httpStatus: response.status,
+      });
       return;
     }
 
     const data = (await response.json()) as Record<string, unknown>;
     if (data.error) {
       const error = data.error as { message?: string };
+      const classified = classifyAria2RpcError(error.message);
       logger.warn('rpc.test', 'aria2 RPC error', error);
-      res.json({ success: false, error: error.message || 'RPC error' });
+      res.json({
+        success: false,
+        error: error.message || 'RPC error',
+        errorCode: classified.errorCode,
+        ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
+        target,
+      });
       return;
     }
     const result = data.result as Record<string, unknown> | undefined;
@@ -1144,14 +1197,25 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Connection failed';
     const isAbort = err instanceof Error && err.name === 'AbortError';
-    const isConnRefused = message.includes('ECONNREFUSED') || message.includes('fetch failed');
+    const isConnRefused =
+      message.includes('ECONNREFUSED') ||
+      message.includes('fetch failed') ||
+      message.includes('ENOTFOUND') ||
+      message.includes('EHOSTUNREACH');
+    const errorCode = isAbort ? 'timeout' : isConnRefused ? 'service_unreachable' : 'unknown';
     const errorMsg = isAbort
-      ? `Connection timeout (${host}:${port})`
+      ? `Connection timeout (${target})`
       : isConnRefused
         ? 'RPC service not running'
         : message;
     logger.errorFromError('rpc.test', `Test connection failed: ${errorMsg}`, err, { host, port });
-    res.json({ success: false, error: errorMsg });
+    res.json({
+      success: false,
+      error: errorMsg,
+      errorCode,
+      errorDetail: message,
+      target,
+    });
   }
 });
 
@@ -1159,14 +1223,24 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
 router.post('/api/download/rpc', async (req, res) => {
   const rpcConfig = getRpcDownloadConfig();
   if (!rpcConfig) {
-    res.status(400).json({ success: false, error: 'RPC download not configured or disabled' });
+    res.status(400).json({
+      success: false,
+      error: 'RPC download not configured or disabled',
+      errorCode: 'not_configured',
+    });
     return;
   }
+
+  const target = `${rpcConfig.host}:${rpcConfig.port}`;
 
   try {
     const { url, filename } = req.body;
     if (!url) {
-      res.status(400).json({ success: false, error: 'URL is required' });
+      res.status(400).json({
+        success: false,
+        error: 'URL is required',
+        errorCode: 'invalid_url',
+      });
       return;
     }
 
@@ -1174,9 +1248,13 @@ router.post('/api/download/rpc', async (req, res) => {
     try {
       validateUrl(url, { allowPrivate: true });
     } catch (e) {
-      res
-        .status(400)
-        .json({ success: false, error: e instanceof Error ? e.message : 'Invalid URL' });
+      const detail = e instanceof Error ? e.message : 'Invalid URL';
+      res.status(400).json({
+        success: false,
+        error: detail,
+        errorCode: 'invalid_url',
+        errorDetail: detail,
+      });
       return;
     }
 
@@ -1201,16 +1279,38 @@ router.post('/api/download/rpc', async (req, res) => {
     });
 
     if (!response.ok) {
+      let rpcErrMsg: string | undefined;
+      try {
+        const errBody = (await response.json()) as { error?: { message?: string } };
+        rpcErrMsg = errBody?.error?.message;
+      } catch {
+        /* ignore non-JSON body */
+      }
+      const classified = classifyAria2RpcError(rpcErrMsg, response.status);
       logger.warn('rpc.download', `aria2 returned HTTP ${response.status}`);
-      res.json({ success: false, error: `aria2 returned HTTP ${response.status}` });
+      res.json({
+        success: false,
+        error: rpcErrMsg || `aria2 returned HTTP ${response.status}`,
+        errorCode: classified.errorCode,
+        ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
+        target,
+        httpStatus: response.status,
+      });
       return;
     }
 
     const data = (await response.json()) as Record<string, unknown>;
     if (data.error) {
       const error = data.error as { message?: string };
+      const classified = classifyAria2RpcError(error.message);
       logger.warn('rpc.download', 'aria2 RPC error', error);
-      res.json({ success: false, error: error.message || 'RPC error' });
+      res.json({
+        success: false,
+        error: error.message || 'RPC error',
+        errorCode: classified.errorCode,
+        ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
+        target,
+      });
       return;
     }
     logger.info('rpc.download', `Download queued, GID: ${data.result}`);
@@ -1218,14 +1318,25 @@ router.post('/api/download/rpc', async (req, res) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Connection failed';
     const isAbort = err instanceof Error && err.name === 'AbortError';
-    const isConnRefused = message.includes('ECONNREFUSED') || message.includes('fetch failed');
+    const isConnRefused =
+      message.includes('ECONNREFUSED') ||
+      message.includes('fetch failed') ||
+      message.includes('ENOTFOUND') ||
+      message.includes('EHOSTUNREACH');
+    const errorCode = isAbort ? 'timeout' : isConnRefused ? 'service_unreachable' : 'unknown';
     const errorMsg = isAbort
-      ? `Connection timeout (${rpcConfig?.host}:${rpcConfig?.port})`
+      ? `Connection timeout (${target})`
       : isConnRefused
         ? 'RPC service not running'
         : message;
     logger.errorFromError('rpc.download', `Download failed: ${errorMsg}`, err);
-    res.json({ success: false, error: errorMsg });
+    res.json({
+      success: false,
+      error: errorMsg,
+      errorCode,
+      errorDetail: message,
+      target,
+    });
   }
 });
 

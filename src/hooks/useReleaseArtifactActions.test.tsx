@@ -129,32 +129,56 @@ describe('useReleaseArtifactActions.sendRpcDownload', () => {
     await act(async () => {
       await result.current.sendRpcDownload({ url: 'https://x/a.zip', name: 'a.zip' });
     });
-    expect(mocks.toast).toHaveBeenCalledWith('远程下载服务未运行，请检查配置', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '无法连接到 RPC 下载服务',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: '打开网络设置' }),
+      }),
+    );
     expect(result.current.rpcDownloadStates['https://x/a.zip@']).toBe('idle');
   });
 
-  it('falls back to the raw error or a generic message on other failures', async () => {
+  it('shows localized fallback toast with Network settings shortcut on other failures', async () => {
     mocks.sendToRpcDownload.mockResolvedValue({ success: false, error: 'quota exceeded' });
     const { result } = renderHook(() => useReleaseArtifactActions());
     await act(async () => {
       await result.current.sendRpcDownload({ url: 'https://x/a.zip', name: 'a.zip' });
     });
-    expect(mocks.toast).toHaveBeenCalledWith('quota exceeded', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'RPC 下载请求失败',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: '打开网络设置' }),
+      }),
+    );
 
     mocks.sendToRpcDownload.mockResolvedValue({ success: false });
     await act(async () => {
       await result.current.sendRpcDownload({ url: 'https://x/b.zip', name: 'b.zip' });
     });
-    expect(mocks.toast).toHaveBeenLastCalledWith('发送失败', 'error');
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      'RPC 下载请求失败',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: '打开网络设置' }),
+      }),
+    );
   });
 
-  it('toasts the not-running message on a thrown error', async () => {
+  it('toasts the unreachable message on a thrown error', async () => {
     mocks.sendToRpcDownload.mockRejectedValue(new Error('socket hang up'));
     const { result } = renderHook(() => useReleaseArtifactActions());
     await act(async () => {
       await result.current.sendRpcDownload({ url: 'https://x/a.zip', name: 'a.zip' });
     });
-    expect(mocks.toast).toHaveBeenCalledWith('远程下载服务未运行，请检查配置', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '无法连接到 RPC 下载服务',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: '打开网络设置' }),
+      }),
+    );
     expect(result.current.rpcDownloadStates['https://x/a.zip@']).toBe('idle');
   });
 
@@ -355,7 +379,11 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     await act(async () => {
       await result.current.generateSummary(release);
     });
-    expect(result.current.summaries[100]).toEqual({ status: 'error', error: 'model offline' });
+    expect(result.current.summaries[100]).toMatchObject({
+      status: 'error',
+      error: 'model offline',
+      errorInfo: { kind: 'unknown', detail: 'model offline' },
+    });
     expect(mocks.toast).toHaveBeenCalledWith('总结生成失败：model offline', 'error');
   });
 
@@ -628,10 +656,11 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     await act(async () => {
       await firstMount.result.current.generateSummary(release, { force: true });
     });
-    expect(firstMount.result.current.summaries[100]).toEqual({
+    expect(firstMount.result.current.summaries[100]).toMatchObject({
       status: 'error',
       error: 'upstream timeout',
       retryForce: true,
+      errorInfo: { kind: 'timeout', detail: 'upstream timeout' },
     });
     expect(mocks.toast).toHaveBeenCalledWith('总结生成失败：upstream timeout', 'error');
 

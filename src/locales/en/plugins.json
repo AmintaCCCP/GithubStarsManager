@@ -90,5 +90,46 @@
     "allow-plugin-web-search": "Allow plugin web search?",
     "search-query": "Search query:",
     "send-search-query": "Send search query"
+  },
+  "pluginSettingsPanel": {
+    "sources-save-failed": "Failed to save plugin source",
+    "sources-remove-failed": "Failed to remove plugin source",
+    "marketplace-busy-banner": "Installing or updating {{name}}… Please wait before closing.",
+    "marketplace-hidden-zero-match-sources": "{{count}} source(s) have no matching plugins",
+    "marketplace-show-zero-match-sources": "Show",
+    "marketplace-hide-zero-match-sources": "Hide"
+  },
+  "vaultSync": {
+    "section-title": "Knowledge Base Export & Local Vault Sync",
+    "title": "Local Knowledge Base Sync (Obsidian Vault)",
+    "description": "Incrementally sync starred repositories, AI summaries, and personal notes into a local Markdown vault.",
+    "vault-directory": "Target Vault Folder",
+    "vault-directory-placeholder": "Choose a local Obsidian / Markdown vault folder…",
+    "choose-folder": "Choose Folder",
+    "web-fallback-notice": "Direct local folder sync is available in the Desktop app. In Web mode, download a portable ZIP archive of the complete Markdown vault.",
+    "organization-label": "Folder Organization",
+    "org-by-category": "By Category",
+    "org-by-language": "By Language",
+    "org-flat": "Flat",
+    "preserve-manual-notes": "Preserve manual notes outside <!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END -->",
+    "include-readmes": "Include cached README snapshots when available",
+    "preview-sync": "Preview Sync",
+    "sync-now": "Sync to Vault",
+    "download-zip": "Download Vault ZIP",
+    "select-folder-first": "Please choose a target Vault folder first",
+    "no-repositories": "No starred repositories available to export",
+    "preview-done": "Preview: {{created}} new, {{updated}} updated, {{unchanged}} unchanged",
+    "sync-done": "Synced: {{created}} new, {{updated}} updated, {{unchanged}} unchanged",
+    "sync-failed": "Failed to sync local vault",
+    "zip-downloaded": "Downloaded knowledge base ZIP ({{count}} file(s))"
+  },
+  "knowledgeBaseExport": {
+    "protocol-title": "Exporter Plugins & Permissions",
+    "protocol-description": "Built-in and installed exporter plugins that read repository metadata and personal notes.",
+    "builtin-badge": "Built-in",
+    "multifile-badge": "Multi-file",
+    "run-export": "Export",
+    "export-success": "Exported {{fileName}}",
+    "export-failed": "Plugin export failed"
   }
 }

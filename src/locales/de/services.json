@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "Branch {{branch}} von {{repo}} ist bereits aktuell",
     "branch-updated-from-upstream": "Branch {{branch}} von {{repo}} wurde vom Upstream aktualisiert",
     "non-default-branch-notice": "Die obige Diff-Zusammenfassung bezieht sich auf den Standard-Branch ({{defaultBranch}}). Das Synchronisieren von {{branch}} überschreibt nicht den Status des Standard-Branches."
+  },
+  "rpcDownloadError": {
+    "not-configured": "RPC-Downloaddienst ist nicht konfiguriert",
+    "not-configured-hint": "Aktivieren und konfigurieren Sie Ihren Aria2-/RPC-Endpunkt in den Netzwerkeinstellungen.",
+    "invalid-target": "Ungültige RPC-Endpunkt-URL",
+    "invalid-target-hint": "Geben Sie eine gültige http://- oder https://-URL ein (z. B. http://127.0.0.1:6800/jsonrpc).",
+    "invalid-url": "Ungültige Download-URL",
+    "invalid-url-hint": "Der Link zur Release-Datei fehlt oder ist ungültig.",
+    "auth-failed": "RPC-Authentifizierung fehlgeschlagen (ungültiges Secret)",
+    "auth-failed-hint": "Prüfen Sie, ob das RPC-Secret mit dem rpc-secret in Aria2 übereinstimmt.",
+    "timeout": "Zeitüberschreitung bei der RPC-Verbindung",
+    "timeout-target": "Verbindung zu {{target}} hat das Zeitlimit überschritten",
+    "timeout-hint": "Stellen Sie sicher, dass Aria2 läuft und von diesem Gerät erreichbar ist.",
+    "service-unreachable": "RPC-Dienst nicht erreichbar",
+    "service-unreachable-target": "Verbindung zu {{target}} nicht möglich",
+    "service-unreachable-hint": "Prüfen Sie, ob Aria2 gestartet ist, auf dem Port lauscht und nicht von der Firewall blockiert wird.",
+    "http-error": "RPC-Dienst meldete einen HTTP-Fehler",
+    "http-error-status": "RPC-Dienst meldete HTTP {{status}}",
+    "http-error-hint": "Prüfen Sie den RPC-Pfad (z. B. /jsonrpc) und die Reverse-Proxy-Konfiguration.",
+    "rpc-error": "RPC-Dienst hat die Anfrage abgelehnt",
+    "rpc-error-hint": "Prüfen Sie die technischen Details unten oder die Aria2-Protokolle.",
+    "unknown": "RPC-Downloadanfrage fehlgeschlagen",
+    "unknown-hint": "Prüfen Sie Ihre RPC-Download-Konfiguration in den Netzwerkeinstellungen.",
+    "open-network-settings": "Netzwerkeinstellungen öffnen",
+    "technical-details": "Technische Details"
   }
 }

@@ -167,8 +167,7 @@ export interface ElectronPluginAPI {
     exporterId: string;
     repositories: Repository[];
   }) => Promise<
-    | { success: true; result: { content: string; fileName: string; mimeType: string } }
-    | { success: false; error: PluginError }
+    { success: true; result: PluginExporterResult } | { success: false; error: PluginError }
   >;
   getPage: (
     pluginId: string,
@@ -226,4 +225,47 @@ export interface RegisteredReleaseProcessor {
   pluginId: string;
   pluginName: string;
   canDownload: boolean;
+}
+
+export interface PluginExporterFile {
+  relativePath: string;
+  content: string;
+}
+
+export interface PluginExporterResult {
+  content: string;
+  fileName: string;
+  mimeType: string;
+  files?: PluginExporterFile[];
+}
+
+export interface VaultSyncDirectoryCheck {
+  exists: boolean;
+  writable: boolean;
+  isDirectory: boolean;
+  error?: string;
+}
+
+export interface VaultSyncResult {
+  success: boolean;
+  vaultPath?: string;
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  failed: number;
+  errors: Array<{ relativePath: string; message: string }>;
+  dryRun?: boolean;
+  error?: string;
+}
+
+export interface ElectronVaultSyncAPI {
+  selectDirectory: () => Promise<{ canceled: boolean; directoryPath: string | null }>;
+  checkDirectory: (directoryPath: string) => Promise<VaultSyncDirectoryCheck>;
+  sync: (payload: {
+    vaultPath: string;
+    files: PluginExporterFile[];
+    preserveManualNotes?: boolean;
+    dryRun?: boolean;
+  }) => Promise<VaultSyncResult>;
 }

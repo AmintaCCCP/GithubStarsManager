@@ -90,5 +90,46 @@
     "allow-plugin-web-search": "السماح بالبحث على الويب للإضافة؟",
     "search-query": "استعلام البحث:",
     "send-search-query": "إرسال استعلام البحث"
+  },
+  "pluginSettingsPanel": {
+    "sources-save-failed": "تعذر حفظ مصدر الإضافات",
+    "sources-remove-failed": "تعذر إزالة مصدر الإضافات",
+    "marketplace-busy-banner": "جارٍ تثبيت أو تحديث {{name}}… يرجى الانتظار قبل الإغلاق.",
+    "marketplace-hidden-zero-match-sources": "تم إخفاء {{count}} من المصادر دون نتائج مطابقة",
+    "marketplace-show-zero-match-sources": "إظهار",
+    "marketplace-hide-zero-match-sources": "إخفاء"
+  },
+  "vaultSync": {
+    "section-title": "تصدير قاعدة المعرفة ومزامنة المخزن المحلي",
+    "title": "مزامنة قاعدة المعرفة المحلية (Obsidian Vault)",
+    "description": "مزامنة المستودعات المميزة بنجمة وملخصات الذكاء الاصطناعي والملاحظات الشخصية تدريجيًا إلى مخزن Markdown محلي.",
+    "vault-directory": "مجلد Vault الهدف",
+    "vault-directory-placeholder": "اختر مجلد Obsidian / Markdown محليًا…",
+    "choose-folder": "اختيار مجلد",
+    "web-fallback-notice": "المزامنة المباشرة مع المجلدات متوفرة في تطبيق سطح المكتب. في الويب يمكنك تنزيل أرشيف ZIP كامل.",
+    "organization-label": "تنظيم المجلدات",
+    "org-by-category": "حسب الفئة",
+    "org-by-language": "حسب اللغة",
+    "org-flat": "مسطح",
+    "preserve-manual-notes": "الاحتفاظ بالملاحظات اليدوية خارج <!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END -->",
+    "include-readmes": "تضمين لقطات README المخزنة مؤقتًا عند توفرها",
+    "preview-sync": "معاينة المزامنة",
+    "sync-now": "مزامنة الآن",
+    "download-zip": "تنزيل أرشيف ZIP",
+    "select-folder-first": "يرجى اختيار مجلد Vault الهدف أولًا",
+    "no-repositories": "لا توجد مستودعات مميزة بنجمة للتصدير",
+    "preview-done": "معاينة: {{created}} جديد، {{updated}} محدّث، {{unchanged}} دون تغيير",
+    "sync-done": "تمت المزامنة: {{created}} جديد، {{updated}} محدّث، {{unchanged}} دون تغيير",
+    "sync-failed": "فشلت مزامنة المخزن المحلي",
+    "zip-downloaded": "تم تنزيل أرشيف قاعدة المعرفة ZIP ({{count}} ملفات)"
+  },
+  "knowledgeBaseExport": {
+    "protocol-title": "إضافات التصدير والأذونات",
+    "protocol-description": "إضافات التصدير المدمجة والمثبتة التي تقرأ بيانات المستودع والملاحظات الشخصية.",
+    "builtin-badge": "مدمج",
+    "multifile-badge": "متعدد الملفات",
+    "run-export": "تصدير",
+    "export-success": "تم تصدير {{fileName}}",
+    "export-failed": "فشل تصدير الإضافة"
   }
 }

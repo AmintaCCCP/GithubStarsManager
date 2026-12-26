@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "Branch {{branch}} of {{repo}} is already up to date",
     "branch-updated-from-upstream": "Branch {{branch}} of {{repo}} has been updated from upstream",
     "non-default-branch-notice": "The diff summary above reflects the default branch ({{defaultBranch}}). Syncing {{branch}} will not overwrite the default branch status."
+  },
+  "rpcDownloadError": {
+    "not-configured": "RPC download service is not configured",
+    "not-configured-hint": "Enable and configure your Aria2 / RPC endpoint in Network settings.",
+    "invalid-target": "Invalid RPC endpoint URL",
+    "invalid-target-hint": "Enter a valid http:// or https:// RPC URL (for example http://127.0.0.1:6800/jsonrpc).",
+    "invalid-url": "Invalid download asset URL",
+    "invalid-url-hint": "The release asset link is missing or malformed.",
+    "auth-failed": "RPC authentication failed (invalid secret token)",
+    "auth-failed-hint": "Verify that your RPC Secret matches the rpc-secret configured in Aria2.",
+    "timeout": "RPC connection timed out",
+    "timeout-target": "Connection to {{target}} timed out",
+    "timeout-hint": "Make sure Aria2 is running and reachable from this device.",
+    "service-unreachable": "Unable to connect to RPC service",
+    "service-unreachable-target": "Unable to connect to {{target}}",
+    "service-unreachable-hint": "Ensure Aria2 is started, listening on the configured port, and allowed by your firewall.",
+    "http-error": "RPC service returned an HTTP error",
+    "http-error-status": "RPC service returned HTTP {{status}}",
+    "http-error-hint": "Check that the RPC path (e.g. /jsonrpc) and reverse proxy configuration are correct.",
+    "rpc-error": "RPC service rejected the request",
+    "rpc-error-hint": "Inspect the technical details below or check Aria2 logs.",
+    "unknown": "RPC download request failed",
+    "unknown-hint": "Check your RPC download configuration in Network settings.",
+    "open-network-settings": "Open Network settings",
+    "technical-details": "Technical details"
   }
 }

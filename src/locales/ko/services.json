@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "{{repo}}의 {{branch}} 브랜치가 이미 최신 상태입니다",
     "branch-updated-from-upstream": "{{repo}}의 {{branch}} 브랜치를 업스트림에서 업데이트했습니다",
     "non-default-branch-notice": "위의 변경 요약은 기본 브랜치({{defaultBranch}}) 기준입니다. {{branch}} 브랜치를 동기화해도 기본 브랜치 상태는 덮어쓰지 않습니다."
+  },
+  "rpcDownloadError": {
+    "not-configured": "RPC 다운로드 서비스가 구성되지 않았습니다",
+    "not-configured-hint": "네트워크 설정에서 Aria2 / RPC 엔드포인트를 활성화하고 구성하세요.",
+    "invalid-target": "잘못된 RPC 엔드포인트 URL입니다",
+    "invalid-target-hint": "유효한 http:// 또는 https:// RPC URL을 입력하세요 (예: http://127.0.0.1:6800/jsonrpc).",
+    "invalid-url": "잘못된 다운로드 파일 URL입니다",
+    "invalid-url-hint": "릴리스 에셋 링크가 없거나 형식이 올바르지 않습니다.",
+    "auth-failed": "RPC 인증 실패 (잘못된 시크릿 토큰)",
+    "auth-failed-hint": "RPC Secret이 Aria2에 설정된 rpc-secret과 일치하는지 확인하세요.",
+    "timeout": "RPC 연결 시간이 초과되었습니다",
+    "timeout-target": "{{target}} 연결 시간이 초과되었습니다",
+    "timeout-hint": "Aria2가 실행 중이며 이 기기에서 접근 가능한지 확인하세요.",
+    "service-unreachable": "RPC 서비스에 연결할 수 없습니다",
+    "service-unreachable-target": "{{target}}에 연결할 수 없습니다",
+    "service-unreachable-hint": "Aria2가 시작되었고 설정된 포트에서 수신 대기 중이며 방화벽에서 허용되는지 확인하세요.",
+    "http-error": "RPC 서비스가 HTTP 오류를 반환했습니다",
+    "http-error-status": "RPC 서비스가 HTTP {{status}} 오류를 반환했습니다",
+    "http-error-hint": "RPC 경로(예: /jsonrpc)와 리버스 프록시 구성을 확인하세요.",
+    "rpc-error": "RPC 서비스가 요청을 거부했습니다",
+    "rpc-error-hint": "아래 기술 세부 정보 또는 Aria2 로그를 확인하세요.",
+    "unknown": "RPC 다운로드 요청에 실패했습니다",
+    "unknown-hint": "네트워크 설정에서 RPC 다운로드 구성을 확인하세요.",
+    "open-network-settings": "네트워크 설정 열기",
+    "technical-details": "기술 세부 정보"
   }
 }

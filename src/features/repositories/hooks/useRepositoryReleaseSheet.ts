@@ -9,6 +9,8 @@ import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import {
   computeRpcDownloadKey,
+  isDesktopDownloaderAvailable,
+  useDesktopReleaseDownloads,
   useReleaseArtifactActions,
 } from '../../../hooks/useReleaseArtifactActions';
 import type { ReleaseDownloadLink } from '../../../utils/releaseDownloadLinks';
@@ -117,6 +119,7 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
   // RPC 发送与 AI 总结动作委托共享 hook（避免第三份拷贝）；summaries/downloadStates
   // 的对外形状由 hook 供给，downloadStates 的 key 已版本化为 computeRpcDownloadKey(link)。
   const artifactActions = useReleaseArtifactActions();
+  const desktopDownloads = useDesktopReleaseDownloads();
   // 共享 hook 返回的 artifactActions 对象随 summaries/RPC 状态更新换引用——依赖只能
   // 挂它解构出的引用稳定成员（useCallback 零依赖或仅依赖 store 值），否则每次状态
   // 更新都会连带换 cancel effect / loadReleases / sendAssetToRpc 的身份。
@@ -254,6 +257,19 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
       }
 
       const downloadKey = computeRpcDownloadKey(link);
+      if (isDesktopDownloaderAvailable()) {
+        const useAuthUrl = Boolean(githubToken && link.authenticatedUrl);
+        await desktopDownloads.startDownload({
+          url: useAuthUrl && link.authenticatedUrl ? link.authenticatedUrl : link.url,
+          fileName: link.name,
+          key: downloadKey,
+          size: link.size ?? undefined,
+          repoFullName: repository.full_name,
+          ...(useAuthUrl && githubToken ? { authToken: githubToken } : {}),
+        });
+        return;
+      }
+
       if (browserDownloadStates[downloadKey] === 'sending') return;
       setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'sending' }));
 
@@ -289,7 +305,16 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
         );
       }
     },
-    [browserDownloadStates, githubToken, rpcDownloadConfig.enabled, sendAssetToRpc, t, toast],
+    [
+      browserDownloadStates,
+      desktopDownloads,
+      githubToken,
+      repository.full_name,
+      rpcDownloadConfig.enabled,
+      sendAssetToRpc,
+      t,
+      toast,
+    ],
   );
 
   const generateSummary = artifactActions.generateSummary;
@@ -304,6 +329,7 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
       [browserDownloadStates, artifactActions.rpcDownloadStates],
     ),
     isRpcEnabled: rpcDownloadConfig.enabled,
+    desktopDownloads,
     loadReleases,
     sendAssetToRpc,
     downloadAsset,

@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "{{repo}} 的 {{branch}} 分支已是最新狀態",
     "branch-updated-from-upstream": "{{repo}} 的 {{branch}} 分支已從上游同步更新",
     "non-default-branch-notice": "上方差異摘要反映的是預設分支（{{defaultBranch}}）。同步 {{branch}} 分支不會覆寫預設分支的狀態。"
+  },
+  "rpcDownloadError": {
+    "not-configured": "尚未設定 RPC 下載服務",
+    "not-configured-hint": "請先前往網路設定啟用並填寫 Aria2 / RPC 端點網址。",
+    "invalid-target": "RPC 端點網址格式無效",
+    "invalid-target-hint": "請輸入有效的 http:// 或 https:// 網址（例如 http://127.0.0.1:6800/jsonrpc）。",
+    "invalid-url": "下載網址無效",
+    "invalid-url-hint": "此 Release 檔案連結缺失或格式不正確。",
+    "auth-failed": "RPC 驗證失敗（Secret 權杖無效）",
+    "auth-failed-hint": "請確認 RPC Secret 與 Aria2 設定中的 rpc-secret 一致。",
+    "timeout": "連線至 RPC 服務逾時",
+    "timeout-target": "連線至 {{target}} 逾時",
+    "timeout-hint": "請確認 Aria2 正在執行且可從此裝置存取。",
+    "service-unreachable": "無法連線至 RPC 下載服務",
+    "service-unreachable-target": "無法連線至 {{target}}",
+    "service-unreachable-hint": "請確認 Aria2 已啟動、連接埠正確且未被防火牆封鎖。",
+    "http-error": "RPC 服務回傳 HTTP 錯誤",
+    "http-error-status": "RPC 服務回傳 HTTP {{status}} 錯誤",
+    "http-error-hint": "請確認端點路徑（例如 /jsonrpc）與反向代理設定是否正確。",
+    "rpc-error": "RPC 服務拒絕了此次請求",
+    "rpc-error-hint": "請檢視下方技術詳細資訊或查看 Aria2 日誌。",
+    "unknown": "RPC 下載請求失敗",
+    "unknown-hint": "請前往網路設定檢查 RPC 下載設定。",
+    "open-network-settings": "開啟網路設定",
+    "technical-details": "技術詳細資訊"
   }
 }

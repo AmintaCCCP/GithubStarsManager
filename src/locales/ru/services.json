@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "Ветка {{branch}} репозитория {{repo}} уже актуальна",
     "branch-updated-from-upstream": "Ветка {{branch}} репозитория {{repo}} обновлена из upstream",
     "non-default-branch-notice": "Сводка изменений выше относится к ветке по умолчанию ({{defaultBranch}}). Синхронизация {{branch}} не перезапишет статус ветки по умолчанию."
+  },
+  "rpcDownloadError": {
+    "not-configured": "Служба загрузки RPC не настроена",
+    "not-configured-hint": "Включите и настройте адрес Aria2 / RPC в настройках сети.",
+    "invalid-target": "Некорректный URL-адрес RPC",
+    "invalid-target-hint": "Укажите корректный URL http:// или https:// (например, http://127.0.0.1:6800/jsonrpc).",
+    "invalid-url": "Некорректный URL файла для загрузки",
+    "invalid-url-hint": "Ссылка на файл релиза отсутствует или повреждена.",
+    "auth-failed": "Ошибка аутентификации RPC (неверный секретный токен)",
+    "auth-failed-hint": "Убедитесь, что RPC Secret совпадает с rpc-secret в конфигурации Aria2.",
+    "timeout": "Превышено время ожидания подключения к RPC",
+    "timeout-target": "Превышено время ожидания подключения к {{target}}",
+    "timeout-hint": "Убедитесь, что Aria2 запущен и доступен с этого устройства.",
+    "service-unreachable": "Не удаётся подключиться к службе RPC",
+    "service-unreachable-target": "Не удаётся подключиться к {{target}}",
+    "service-unreachable-hint": "Убедитесь, что Aria2 запущен, слушает нужный порт и не заблокирован брандмауэром.",
+    "http-error": "Служба RPC вернула ошибку HTTP",
+    "http-error-status": "Служба RPC вернула ошибку HTTP {{status}}",
+    "http-error-hint": "Проверьте путь RPC (например, /jsonrpc) и настройки обратного прокси.",
+    "rpc-error": "Служба RPC отклонила запрос",
+    "rpc-error-hint": "Проверьте технические подробности ниже или журналы Aria2.",
+    "unknown": "Ошибка запроса загрузки RPC",
+    "unknown-hint": "Проверьте настройки загрузки RPC в разделе «Сеть».",
+    "open-network-settings": "Открыть настройки сети",
+    "technical-details": "Технические подробности"
   }
 }

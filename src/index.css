@@ -2210,19 +2210,34 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
 
 .app-side-source-row:hover > .app-side-item:not(:disabled),
 .app-side-source-row:focus-within > .app-side-item:not(:disabled) {
-  padding-inline-end: 2.25rem;
+  padding-inline-end: calc(var(--h-control-sm) * 2 + 1rem);
+}
+
+.app-side-source-row.has-custom-rule > .app-side-item:not(:disabled) {
+  padding-inline-end: calc(var(--h-control-sm) + 0.75rem);
+}
+
+.app-side-source-row.has-custom-rule:hover > .app-side-item:not(:disabled),
+.app-side-source-row.has-custom-rule:focus-within > .app-side-item:not(:disabled) {
+  padding-inline-end: calc(var(--h-control-sm) * 2 + 1rem);
 }
 
 .app-side-source-count {
   transition: opacity var(--dur-fast) var(--ease-out-subtle);
 }
 
-.app-side-source-delete {
+.app-side-source-actions {
   position: absolute;
-  inset-block-start: 50%;
+  inset-block: 0;
   inset-inline-start: auto;
   inset-inline-end: 0.375rem;
-  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  pointer-events: none;
+}
+
+.app-side-source-action {
   width: var(--h-control-sm);
   height: var(--h-control-sm);
   border-radius: var(--radius-xs);
@@ -2235,10 +2250,34 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
     color var(--dur-micro) var(--ease-out-subtle);
 }
 
-.app-side-source-delete svg {
+.app-side-source-action svg {
   width: 0.875rem;
   height: 0.875rem;
   stroke-width: 1.75;
+}
+
+.app-side-source-action:hover,
+.app-side-source-action:focus-visible {
+  background: var(--fill-hover);
+  color: var(--text);
+}
+
+.app-side-source-action-active {
+  color: var(--accent-text);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.app-side-source-action-active:hover,
+.app-side-source-action-active:focus-visible {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+/* At rest with a custom rule, hide the delete button from layout width so the
+   persistent rule button sits flush at the trailing edge without overlapping count. */
+.app-side-source-row.has-custom-rule:not(:hover):not(:focus-within) .app-side-source-action-danger {
+  display: none;
 }
 
 .app-side-source-row:hover .app-side-source-count,
@@ -2247,20 +2286,26 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
   pointer-events: none;
 }
 
-.app-side-source-row:hover .app-side-source-delete,
-.app-side-source-row:focus-within .app-side-source-delete {
+.app-side-source-row:hover .app-side-source-actions,
+.app-side-source-row:focus-within .app-side-source-actions {
+  pointer-events: auto;
+}
+
+.app-side-source-row:hover .app-side-source-action,
+.app-side-source-row:focus-within .app-side-source-action {
   opacity: 1;
   pointer-events: auto;
 }
 
-.app-side-source-delete:hover {
+.app-side-source-action-danger:hover,
+.app-side-source-action-danger:focus-visible {
   background: var(--destructive-tint);
   color: var(--destructive-text);
 }
 
 @media (hover: none) {
   .app-side-source-row > .app-side-item:not(:disabled) {
-    padding-inline-end: 2.25rem;
+    padding-inline-end: calc(var(--h-control-sm) * 2 + 1rem);
   }
 
   .app-side-source-count {
@@ -2268,7 +2313,11 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
     pointer-events: none;
   }
 
-  .app-side-source-delete {
+  .app-side-source-actions {
+    pointer-events: auto;
+  }
+
+  .app-side-source-action {
     opacity: 1;
     pointer-events: auto;
   }

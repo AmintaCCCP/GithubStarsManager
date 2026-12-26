@@ -90,5 +90,46 @@
     "allow-plugin-web-search": "Autoriser la recherche de réseaux de plug-ins ?",
     "search-query": "Termes de recherche :",
     "send-search-query": "Envoyer des termes de recherche"
+  },
+  "pluginSettingsPanel": {
+    "sources-save-failed": "Échec de l’enregistrement de la source de plugins",
+    "sources-remove-failed": "Échec de la suppression de la source de plugins",
+    "marketplace-busy-banner": "Installation ou mise à jour de {{name}}… Veuillez patienter.",
+    "marketplace-hidden-zero-match-sources": "{{count}} sources sans résultat masquées",
+    "marketplace-show-zero-match-sources": "Afficher",
+    "marketplace-hide-zero-match-sources": "Masquer"
+  },
+  "vaultSync": {
+    "section-title": "Export de base de connaissances et synchronisation Vault",
+    "title": "Synchronisation locale (Obsidian Vault)",
+    "description": "Synchronise de manière incrémentielle vos dépôts favoris, résumés IA et notes personnelles vers un coffre Markdown local.",
+    "vault-directory": "Dossier Vault cible",
+    "vault-directory-placeholder": "Choisissez un dossier Obsidian / Markdown local…",
+    "choose-folder": "Choisir un dossier",
+    "web-fallback-notice": "La synchronisation directe est disponible dans l’application de bureau. Sur le Web, téléchargez une archive ZIP complète.",
+    "organization-label": "Organisation des dossiers",
+    "org-by-category": "Par catégorie",
+    "org-by-language": "Par langage",
+    "org-flat": "À plat",
+    "preserve-manual-notes": "Conserver les notes manuelles hors <!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END -->",
+    "include-readmes": "Inclure les instantanés README en cache",
+    "preview-sync": "Aperçu",
+    "sync-now": "Synchroniser le Vault",
+    "download-zip": "Télécharger le ZIP",
+    "select-folder-first": "Veuillez d’abord choisir un dossier Vault cible",
+    "no-repositories": "Aucun dépôt favori à exporter",
+    "preview-done": "Aperçu : {{created}} nouveaux, {{updated}} mis à jour, {{unchanged}} inchangés",
+    "sync-done": "Synchronisé : {{created}} nouveaux, {{updated}} mis à jour, {{unchanged}} inchangés",
+    "sync-failed": "Échec de la synchronisation du Vault local",
+    "zip-downloaded": "Archive ZIP téléchargée ({{count}} fichiers)"
+  },
+  "knowledgeBaseExport": {
+    "protocol-title": "Plugins d’exportation et permissions",
+    "protocol-description": "Plugins d’exportation intégrés et installés accédant aux métadonnées et notes personnelles.",
+    "builtin-badge": "Intégré",
+    "multifile-badge": "Multi-fichiers",
+    "run-export": "Exporter",
+    "export-success": "{{fileName}} exporté",
+    "export-failed": "Échec de l’exportation du plugin"
   }
 }

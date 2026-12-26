@@ -41,5 +41,30 @@
     "branch-already-up-to-date": "{{repo}} の {{branch}} ブランチはすでに最新です",
     "branch-updated-from-upstream": "{{repo}} の {{branch}} ブランチを上流から更新しました",
     "non-default-branch-notice": "上記の差分概要はデフォルトブランチ（{{defaultBranch}}）のものです。{{branch}} を同期してもデフォルトブランチの状態は上書きされません。"
+  },
+  "rpcDownloadError": {
+    "not-configured": "RPC ダウンロードサービスが設定されていません",
+    "not-configured-hint": "ネットワーク設定で Aria2 / RPC エンドポイントを有効にして設定してください。",
+    "invalid-target": "RPC エンドポイント URL が無効です",
+    "invalid-target-hint": "有効な http:// または https:// URL を入力してください（例: http://127.0.0.1:6800/jsonrpc）。",
+    "invalid-url": "ダウンロード URL が無効です",
+    "invalid-url-hint": "リリースアセットのリンクが不足しているか不正です。",
+    "auth-failed": "RPC 認証に失敗しました（シークレットが無効です）",
+    "auth-failed-hint": "RPC Secret が Aria2 の rpc-secret 設定と一致しているか確認してください。",
+    "timeout": "RPC 接続がタイムアウトしました",
+    "timeout-target": "{{target}} への接続がタイムアウトしました",
+    "timeout-hint": "Aria2 が起動しており、この端末から到達可能か確認してください。",
+    "service-unreachable": "RPC サービスに接続できません",
+    "service-unreachable-target": "{{target}} に接続できません",
+    "service-unreachable-hint": "Aria2 が起動し、指定ポートで待機していてファイアウォールで許可されているか確認してください。",
+    "http-error": "RPC サービスが HTTP エラーを返しました",
+    "http-error-status": "RPC サービスが HTTP {{status}} を返しました",
+    "http-error-hint": "RPC パス（例: /jsonrpc）やリバースプロキシ設定を確認してください。",
+    "rpc-error": "RPC サービスがリクエストを拒否しました",
+    "rpc-error-hint": "下の技術詳細または Aria2 のログを確認してください。",
+    "unknown": "RPC ダウンロードリクエストに失敗しました",
+    "unknown-hint": "ネットワーク設定で RPC ダウンロード設定を確認してください。",
+    "open-network-settings": "ネットワーク設定を開く",
+    "technical-details": "技術詳細"
   }
 }

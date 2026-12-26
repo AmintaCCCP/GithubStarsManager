@@ -6,6 +6,7 @@ import { PaginationBar } from './ui/PaginationBar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Switch } from './ui/switch';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { TimelineCardSkeletonList } from './ui/skeleton';
 import {
   DropdownMenu,
@@ -45,6 +46,8 @@ import {
   AlertTriangle,
   Radio,
   Filter,
+  Download,
+  FolderOpen,
 } from 'lucide-react';
 import { AssetFilter, Release, ReleaseSourceId } from '../types';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
@@ -62,6 +65,7 @@ import { PRESET_FILTERS } from '../constants/presetFilters';
 import ReleaseCard from './ReleaseCard';
 import {
   ReleaseArtifactActionsContext,
+  useDesktopReleaseDownloads,
   useReleaseArtifactActions,
 } from '../hooks/useReleaseArtifactActions';
 import { ReleaseSourceSettingsModal } from './ReleaseSourceSettingsModal';
@@ -1106,6 +1110,8 @@ export const ReleaseTimeline: React.FC = () => {
     getTruncatedBody,
   ]);
 
+  const desktopDownloads = useDesktopReleaseDownloads();
+
   const releaseHeaderActions = (
     <div className="app-release-header-actions">
       {lastRefreshTime && activeReleaseRepoCount > 0 && (
@@ -1117,6 +1123,156 @@ export const ReleaseTimeline: React.FC = () => {
             }),
           })}
         </span>
+      )}
+      {desktopDownloads.supported && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant={desktopDownloads.activeCount > 0 ? 'primary' : 'outline'}
+              size="sm"
+              className="gap-1.5"
+              data-testid="desktop-downloads-trigger"
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+              <span>{t('desktopDownloads.title')}</span>
+              {desktopDownloads.activeCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-paper/20 px-1 text-[10px] font-semibold tabular-nums">
+                  {desktopDownloads.activeCount}
+                </span>
+              )}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="w-[340px] p-0"
+            data-testid="desktop-downloads-popover"
+          >
+            <div className="flex items-center justify-between border-b border-subtle px-3.5 py-2.5">
+              <span className="text-label font-semibold text-foreground">
+                {t('desktopDownloads.title')}
+              </span>
+              {desktopDownloads.tasks.some((task) => task.status !== 'downloading') && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-2 text-label-sm text-accent-text hover:text-accent-text"
+                  onClick={() => void desktopDownloads.clearCompleted()}
+                >
+                  {t('desktopDownloads.clear-completed')}
+                </Button>
+              )}
+            </div>
+            {desktopDownloads.tasks.length === 0 ? (
+              <p className="px-3.5 py-6 text-center text-label-sm text-tertiary">
+                {t('desktopDownloads.empty')}
+              </p>
+            ) : (
+              <ul className="max-h-80 divide-y divide-subtle overflow-y-auto">
+                {desktopDownloads.tasks.map((task) => {
+                  const pct =
+                    task.totalBytes > 0
+                      ? Math.min(100, Math.round((task.receivedBytes / task.totalBytes) * 100))
+                      : null;
+                  return (
+                    <li key={task.id} className="px-3.5 py-2.5">
+                      {task.status === 'downloading' ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className="min-w-0 flex-1 truncate text-label font-medium text-foreground"
+                              title={task.fileName}
+                            >
+                              {task.fileName}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="size-6 shrink-0"
+                              aria-label={t('desktopDownloads.cancel')}
+                              onClick={() => void desktopDownloads.cancelDownload(task.id)}
+                            >
+                              <X className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-sunken">
+                            <div
+                              className="h-full rounded-full bg-accent-solid transition-[width] duration-150"
+                              style={{ width: `${pct ?? 15}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-caption text-tertiary tabular-nums">
+                            <span>
+                              {pct !== null ? `${pct}%` : formatFileSize(task.receivedBytes)}
+                            </span>
+                            <span>
+                              {task.speedBytesPerSec > 0
+                                ? `${formatFileSize(task.speedBytesPerSec)}/s`
+                                : ''}
+                            </span>
+                          </div>
+                        </div>
+                      ) : task.status === 'completed' ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                            <CircleCheck
+                              className="size-3.5 shrink-0 text-success"
+                              aria-hidden="true"
+                            />
+                            <span
+                              className="truncate text-label-sm text-foreground"
+                              title={task.fileName}
+                            >
+                              {task.fileName}
+                            </span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-6 shrink-0 px-2 text-caption"
+                            onClick={() => void desktopDownloads.revealInFolder(task.id)}
+                          >
+                            <FolderOpen className="size-3" aria-hidden="true" />
+                            <span>{t('desktopDownloads.reveal-in-folder')}</span>
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className="truncate text-label-sm text-foreground"
+                              title={task.fileName}
+                            >
+                              {task.fileName}
+                            </p>
+                            <p className="truncate text-caption text-destructive">
+                              {task.status === 'canceled'
+                                ? t('desktopDownloads.canceled')
+                                : task.error || t('desktopDownloads.failed')}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-6 shrink-0 px-2 text-caption"
+                            onClick={() => void desktopDownloads.retryDownload(task.id)}
+                          >
+                            <RefreshCw className="size-3" aria-hidden="true" />
+                            <span>{t('desktopDownloads.retry')}</span>
+                          </Button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </PopoverContent>
+        </Popover>
       )}
     </div>
   );
@@ -1631,7 +1787,7 @@ export const ReleaseTimeline: React.FC = () => {
                 return (
                   <div
                     key={repoName}
-                    className="app-side-source-row relative flex w-full items-center"
+                    className={`app-side-source-row relative flex w-full items-center${hasCustomRule ? ' has-custom-rule' : ''}`}
                   >
                     <Button
                       variant="ghost"
@@ -1683,32 +1839,34 @@ export const ReleaseTimeline: React.FC = () => {
                       </span>
                       <span className="app-side-count app-side-source-count">{count}</span>
                     </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setRuleModalRepo(repoName)}
-                      className={`linear-icon-button app-side-source-delete right-7! ${hasCustomRule ? 'text-accent-text opacity-100!' : ''}`}
-                      title={t('releaseMonitor.configure-repo-rule')}
-                      aria-label={t('releaseMonitor.configure-repo-rule')}
-                    >
-                      <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={(event) => {
-                        unsubscribeTriggerRef.current = event.currentTarget;
-                        if (isMobile) setMobileFiltersOpen(false);
-                        setUnsubscribeTarget(entry);
-                      }}
-                      className="linear-icon-button app-side-source-delete hover:text-destructive"
-                      title={t('releaseTimeline.unsubscribe-source', { repo: repoName })}
-                      aria-label={t('releaseTimeline.unsubscribe-source', { repo: repoName })}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                    <div className="app-side-source-actions">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setRuleModalRepo(repoName)}
+                        className={`linear-icon-button app-side-source-action${hasCustomRule ? ' app-side-source-action-active' : ''}`}
+                        title={t('releaseMonitor.configure-repo-rule')}
+                        aria-label={t('releaseMonitor.configure-repo-rule')}
+                      >
+                        <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={(event) => {
+                          unsubscribeTriggerRef.current = event.currentTarget;
+                          if (isMobile) setMobileFiltersOpen(false);
+                          setUnsubscribeTarget(entry);
+                        }}
+                        className="linear-icon-button app-side-source-action app-side-source-action-danger"
+                        title={t('releaseTimeline.unsubscribe-source', { repo: repoName })}
+                        aria-label={t('releaseTimeline.unsubscribe-source', { repo: repoName })}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
                   </div>
                 );
               })
@@ -1877,7 +2035,7 @@ export const ReleaseTimeline: React.FC = () => {
                     </p>
                   </div>
 
-                  {subscribedRepoCount === 0 && (
+                  {subscribedRepoCount === 0 ? (
                     <>
                       <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
                         <Button
@@ -1905,6 +2063,47 @@ export const ReleaseTimeline: React.FC = () => {
                         {t('releaseTimeline.you-can-also-use-watch-repository-sync-or-a-cust')}
                       </p>
                     </>
+                  ) : (
+                    <div
+                      className="mt-2 flex flex-wrap items-center justify-center gap-2.5"
+                      data-testid="subscribed-empty-recovery-actions"
+                    >
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="lg"
+                        onClick={() => void handleRefresh()}
+                        disabled={releaseIsRefreshing}
+                        className="gap-1.5"
+                      >
+                        <RefreshCw
+                          className={`size-3.5 ${releaseIsRefreshing ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                        {t('releaseTimeline.refresh-releases')}
+                      </Button>
+                      {!includePreRelease && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="lg"
+                          onClick={() => setIncludePreRelease(true)}
+                          className="gap-1.5"
+                        >
+                          {t('releaseTimeline.include-pre-release')}
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        onClick={() => setIsReleaseSourceSettingsOpen(true)}
+                        className="gap-1.5"
+                      >
+                        <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                        {t('releaseTimeline.configure-release-sources')}
+                      </Button>
+                    </div>
                   )}
                 </div>
               )}
@@ -2217,45 +2416,53 @@ export const ReleaseTimeline: React.FC = () => {
                             : t('releaseTimeline.no-matching-releases-found')}
                     </p>
                   </div>
-                  {releaseShowMode === 'unread' && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => handleShowModeChange('all')}
-                      className="mt-2"
-                    >
-                      {t('releaseTimeline.show-all-2')}
-                    </Button>
-                  )}
-                  {deviceEmptyState && releaseShowMode !== 'unread' && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => handleFilterToggle(BUILTIN_CURRENT_SYSTEM_FILTER_ID)}
-                      className="mt-2"
-                    >
-                      {t('releaseTimeline.disable-current-system-filter')}
-                    </Button>
-                  )}
-                  {effectiveFilterIds.length > 0 &&
-                    !deviceEmptyState &&
-                    releaseShowMode !== 'unread' && (
-                      <Button variant="secondary" onClick={handleClearFilters} className="mt-2">
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                    {deviceEmptyState && (
+                      <Button
+                        type="button"
+                        variant={
+                          releaseShowMode === 'unread' && unreadCount > 0 ? 'primary' : 'secondary'
+                        }
+                        onClick={() => handleFilterToggle(BUILTIN_CURRENT_SYSTEM_FILTER_ID)}
+                      >
+                        {t('releaseTimeline.disable-current-system-filter')}
+                      </Button>
+                    )}
+                    {effectiveFilterIds.length > 0 && !deviceEmptyState && (
+                      <Button
+                        type="button"
+                        variant={
+                          releaseShowMode === 'unread' && unreadCount > 0 ? 'primary' : 'secondary'
+                        }
+                        onClick={handleClearFilters}
+                      >
                         {t('releaseTimeline.clear-filters')}
                       </Button>
                     )}
-                  {effectiveFilterIds.length === 0 &&
-                    !deviceEmptyState &&
-                    (Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)) &&
-                    (releaseShowMode !== 'unread' || unreadCount > 0) && (
+                    {effectiveFilterIds.length === 0 &&
+                      !deviceEmptyState &&
+                      (Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)) &&
+                      (releaseShowMode !== 'unread' || unreadCount > 0) && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={handleClearSearchOrRepoFilter}
+                        >
+                          {releaseSourceRepoFilter
+                            ? t('releaseTimeline.clear-filters')
+                            : t('releaseTimeline.clear-search')}
+                        </Button>
+                      )}
+                    {releaseShowMode === 'unread' && (
                       <Button
+                        type="button"
                         variant="secondary"
-                        onClick={handleClearSearchOrRepoFilter}
-                        className="mt-2"
+                        onClick={() => handleShowModeChange('all')}
                       >
-                        {releaseSourceRepoFilter
-                          ? t('releaseTimeline.clear-filters')
-                          : t('releaseTimeline.clear-search')}
+                        {t('releaseTimeline.show-all-2')}
                       </Button>
                     )}
+                  </div>
                 </div>
               ) : viewMode === 'timeline' ? (
                 // 按日期排序视图

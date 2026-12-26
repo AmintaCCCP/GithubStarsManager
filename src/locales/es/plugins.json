@@ -90,5 +90,46 @@
     "allow-plugin-web-search": "¿Permitir la búsqueda de red de complementos?",
     "search-query": "Términos de búsqueda:",
     "send-search-query": "Enviar términos de búsqueda"
+  },
+  "pluginSettingsPanel": {
+    "sources-save-failed": "No se pudo guardar la fuente de complementos",
+    "sources-remove-failed": "No se pudo eliminar la fuente de complementos",
+    "marketplace-busy-banner": "Instalando o actualizando {{name}}… Espere antes de cerrar.",
+    "marketplace-hidden-zero-match-sources": "{{count}} fuentes sin resultados ocultas",
+    "marketplace-show-zero-match-sources": "Mostrar",
+    "marketplace-hide-zero-match-sources": "Ocultar"
+  },
+  "vaultSync": {
+    "section-title": "Exportación de base de conocimiento y sincronización Vault",
+    "title": "Sincronización local (Obsidian Vault)",
+    "description": "Sincroniza incrementalmente repositorios destacados, resúmenes de IA y notas personales en un Vault Markdown local.",
+    "vault-directory": "Carpeta Vault de destino",
+    "vault-directory-placeholder": "Elija una carpeta local de Obsidian / Markdown…",
+    "choose-folder": "Elegir carpeta",
+    "web-fallback-notice": "La sincronización directa de carpetas está disponible en la app de escritorio. En la web puede descargar un archivo ZIP completo.",
+    "organization-label": "Organización de carpetas",
+    "org-by-category": "Por categoría",
+    "org-by-language": "Por lenguaje",
+    "org-flat": "Plana",
+    "preserve-manual-notes": "Conservar notas manuales fuera de <!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END -->",
+    "include-readmes": "Incluir instantáneas de README en caché",
+    "preview-sync": "Vista previa",
+    "sync-now": "Sincronizar Vault",
+    "download-zip": "Descargar ZIP",
+    "select-folder-first": "Seleccione primero una carpeta Vault de destino",
+    "no-repositories": "No hay repositorios destacados para exportar",
+    "preview-done": "Vista previa: {{created}} nuevos, {{updated}} actualizados, {{unchanged}} sin cambios",
+    "sync-done": "Sincronizado: {{created}} nuevos, {{updated}} actualizados, {{unchanged}} sin cambios",
+    "sync-failed": "Error al sincronizar el Vault local",
+    "zip-downloaded": "ZIP de base de conocimiento descargado ({{count}} archivos)"
+  },
+  "knowledgeBaseExport": {
+    "protocol-title": "Complementos de exportación y permisos",
+    "protocol-description": "Complementos integrados e instalados que leen metadatos y notas personales.",
+    "builtin-badge": "Integrado",
+    "multifile-badge": "Multiarchivo",
+    "run-export": "Exportar",
+    "export-success": "{{fileName}} exportado",
+    "export-failed": "Error en la exportación del complemento"
   }
 }

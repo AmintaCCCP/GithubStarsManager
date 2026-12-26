@@ -1,6 +1,14 @@
 import { useT } from '../i18n/useT';
 import React, { useMemo } from 'react';
-import { Download, Info, ShieldQuestionMark } from 'lucide-react';
+import {
+  CircleCheck,
+  Download,
+  FolderOpen,
+  Info,
+  RefreshCw,
+  ShieldQuestionMark,
+  X,
+} from 'lucide-react';
 import type { Release } from '../types';
 import type { InstallableArchitecture } from '../types/installableAsset';
 import { Badge } from './ui/badge';
@@ -9,7 +17,10 @@ import { getPlatformDisplayName, getPlatformIcon } from './platformMeta';
 import { buildReleaseDownloadLinks, type ReleaseDownloadLink } from '../utils/releaseDownloadLinks';
 import { detectInstallableAssets } from '../utils/installableAssets';
 import { formatFileSize } from '../utils/formatBytes';
-import { computeRpcDownloadKey } from '../hooks/useReleaseArtifactActions';
+import {
+  computeRpcDownloadKey,
+  type DesktopDownloadTask,
+} from '../hooks/useReleaseArtifactActions';
 import { useDeviceTarget } from '../hooks/useDeviceTarget';
 
 /**
@@ -27,8 +38,12 @@ import { useDeviceTarget } from '../hooks/useDeviceTarget';
 interface InstallableAssetRecommendationProps {
   release: Release;
   downloadStates?: Record<string, 'idle' | 'sending' | 'sent'>;
-  /** 复用 Release 资产表同一条下载链路（RPC / 认证下载 / 后端代理）。 */
+  /** 复用 Release 资产表同一条下载链路（RPC / 认证下载 / 后端代理 / 桌面内置下载）。 */
   onDownload: (link: ReleaseDownloadLink) => void;
+  desktopTasksByKey?: Map<string, DesktopDownloadTask>;
+  onCancelDesktopDownload?: (taskId: string) => void;
+  onRetryDesktopDownload?: (taskId: string) => void;
+  onRevealDesktopDownload?: (taskId: string) => void;
 }
 
 const ARCHITECTURE_LABELS: Record<InstallableArchitecture, string> = {
@@ -43,6 +58,10 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
   release,
   downloadStates = {},
   onDownload,
+  desktopTasksByKey,
+  onCancelDesktopDownload,
+  onRetryDesktopDownload,
+  onRevealDesktopDownload,
 }) => {
   const t = useT('app');
 
@@ -71,9 +90,16 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
 
   const [best, ...alternatives] = detection.matches;
   const bestLink = linksByAssetId.get(best.assetId);
-  const bestDownloadState = bestLink
-    ? (downloadStates[computeRpcDownloadKey(bestLink)] ?? 'idle')
-    : 'idle';
+  const bestKey = bestLink ? computeRpcDownloadKey(bestLink) : null;
+  const bestDownloadState = bestKey ? (downloadStates[bestKey] ?? 'idle') : 'idle';
+  const bestDesktopTask = bestKey ? desktopTasksByKey?.get(bestKey) : undefined;
+  const bestProgressPct =
+    bestDesktopTask && bestDesktopTask.totalBytes > 0
+      ? Math.min(
+          100,
+          Math.round((bestDesktopTask.receivedBytes / bestDesktopTask.totalBytes) * 100),
+        )
+      : null;
   const PlatformIcon = getPlatformIcon(best.platform);
   // 平台未知时不要声称「适配当前设备」：此时候选是并列的全部平台，不是设备匹配结果。
   const platformKnown = platform !== null;
@@ -134,17 +160,80 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
             </p>
           </div>
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={!bestLink || !downloadEnabled || bestDownloadState !== 'idle'}
-          onClick={() => bestLink && onDownload(bestLink)}
-        >
-          <Download className="size-3.5" aria-hidden="true" />
-          {t('installableAssetRecommendation.download-this-build')}
-        </Button>
+        {bestDesktopTask?.status === 'downloading' ? (
+          <div className="flex items-center gap-2">
+            <span className="text-label-sm text-secondary tabular-nums">
+              {bestProgressPct !== null
+                ? `${bestProgressPct}%`
+                : formatFileSize(bestDesktopTask.receivedBytes)}
+              {bestDesktopTask.speedBytesPerSec > 0
+                ? ` · ${formatFileSize(bestDesktopTask.speedBytesPerSec)}/s`
+                : ''}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onCancelDesktopDownload?.(bestDesktopTask.id)}
+              aria-label={t('releases:desktopDownloads.cancel')}
+            >
+              <X className="size-3.5" aria-hidden="true" />
+              {t('releases:desktopDownloads.cancel')}
+            </Button>
+          </div>
+        ) : bestDesktopTask?.status === 'completed' ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onRevealDesktopDownload?.(bestDesktopTask.id)}
+          >
+            <FolderOpen className="size-3.5" aria-hidden="true" />
+            {t('releases:desktopDownloads.reveal-in-folder')}
+          </Button>
+        ) : bestDesktopTask?.status === 'failed' ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onRetryDesktopDownload?.(bestDesktopTask.id)}
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            {t('releases:desktopDownloads.retry')}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={!bestLink || !downloadEnabled || bestDownloadState !== 'idle'}
+            onClick={() => bestLink && onDownload(bestLink)}
+          >
+            <Download className="size-3.5" aria-hidden="true" />
+            {t('installableAssetRecommendation.download-this-build')}
+          </Button>
+        )}
       </div>
+
+      {bestDesktopTask?.status === 'downloading' && (
+        <div className="mt-2 space-y-1">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-sunken">
+            <div
+              className="h-full rounded-full bg-accent-solid transition-[width] duration-150"
+              style={{ width: `${bestProgressPct ?? 15}%` }}
+            />
+          </div>
+        </div>
+      )}
+      {bestDesktopTask?.status === 'failed' && bestDesktopTask.error && (
+        <p className="mt-1.5 text-caption text-destructive">{bestDesktopTask.error}</p>
+      )}
+      {bestDesktopTask?.status === 'completed' && (
+        <p className="mt-1.5 flex items-center gap-1 text-caption text-success">
+          <CircleCheck className="size-3.5" aria-hidden="true" />
+          <span>{t('releases:desktopDownloads.completed')}</span>
+        </p>
+      )}
 
       {alternatives.length > 0 && (
         <div className="mt-2.5 border-t border-subtle pt-2.5">

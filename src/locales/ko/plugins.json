@@ -90,5 +90,46 @@
     "allow-plugin-web-search": "플러그인 네트워크 검색을 허용하시겠습니까?",
     "search-query": "검색어:",
     "send-search-query": "검색어 보내기"
+  },
+  "pluginSettingsPanel": {
+    "sources-save-failed": "플러그인 소스를 저장하지 못했습니다",
+    "sources-remove-failed": "플러그인 소스를 삭제하지 못했습니다",
+    "marketplace-busy-banner": "{{name}} 설치 또는 업데이트 중… 완료될 때까지 창을 닫지 마세요.",
+    "marketplace-hidden-zero-match-sources": "일치하는 플러그인이 없는 소스 {{count}}개 숨김",
+    "marketplace-show-zero-match-sources": "표시",
+    "marketplace-hide-zero-match-sources": "숨기기"
+  },
+  "vaultSync": {
+    "section-title": "지식 베이스 내보내기 및 로컬 Vault 동기화",
+    "title": "로컬 지식 베이스 동기화 (Obsidian Vault)",
+    "description": "별표 저장소, AI 요약 및 개인 메모를 로컬 Markdown Vault로 증분 동기화합니다.",
+    "vault-directory": "대상 Vault 폴더",
+    "vault-directory-placeholder": "로컬 Obsidian / Markdown Vault 폴더 선택…",
+    "choose-folder": "폴더 선택",
+    "web-fallback-notice": "로컬 폴더 직접 동기화는 데스크톱 앱에서 사용할 수 있습니다. 웹에서는 전체 Vault ZIP을 다운로드할 수 있습니다.",
+    "organization-label": "폴더 구성",
+    "org-by-category": "카테고리별",
+    "org-by-language": "언어별",
+    "org-flat": "단일 폴더",
+    "preserve-manual-notes": "<!-- GSM:AUTO-START --> / <!-- GSM:AUTO-END --> 외부의 수동 메모 유지",
+    "include-readmes": "캐시된 README 스냅샷 포함",
+    "preview-sync": "동기화 미리보기",
+    "sync-now": "Vault에 동기화",
+    "download-zip": "Vault ZIP 다운로드",
+    "select-folder-first": "먼저 대상 Vault 폴더를 선택하세요",
+    "no-repositories": "내보낼 별표 저장소가 없습니다",
+    "preview-done": "미리보기: 신규 {{created}}, 업데이트 {{updated}}, 변경 없음 {{unchanged}}",
+    "sync-done": "동기화 완료: 신규 {{created}}, 업데이트 {{updated}}, 변경 없음 {{unchanged}}",
+    "sync-failed": "로컬 Vault 동기화에 실패했습니다",
+    "zip-downloaded": "지식 베이스 ZIP 다운로드 완료 ({{count}}개 파일)"
+  },
+  "knowledgeBaseExport": {
+    "protocol-title": "내보내기 플러그인 및 권한",
+    "protocol-description": "저장소 메타데이터와 개인 메모를 읽는 내장 및 설치된 내보내기 플러그인입니다.",
+    "builtin-badge": "내장",
+    "multifile-badge": "다중 파일",
+    "run-export": "내보내기",
+    "export-success": "{{fileName}} 내보내기 완료",
+    "export-failed": "플러그인 내보내기에 실패했습니다"
   }
 }
