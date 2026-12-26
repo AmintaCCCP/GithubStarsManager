@@ -116,14 +116,12 @@ interface VaultSyncConfigState {
   vaultPath: string;
   organization: KnowledgeBaseOrganizationMode;
   preserveManualNotes: boolean;
-  includeReadmes: boolean;
 }
 
 const DEFAULT_VAULT_SYNC_CONFIG: VaultSyncConfigState = {
   vaultPath: '',
   organization: 'by-category',
   preserveManualNotes: true,
-  includeReadmes: false,
 };
 
 function loadVaultSyncConfig(): VaultSyncConfigState {
@@ -142,7 +140,6 @@ function loadVaultSyncConfig(): VaultSyncConfigState {
       organization,
       preserveManualNotes:
         typeof parsed.preserveManualNotes === 'boolean' ? parsed.preserveManualNotes : true,
-      includeReadmes: typeof parsed.includeReadmes === 'boolean' ? parsed.includeReadmes : false,
     };
   } catch {
     return DEFAULT_VAULT_SYNC_CONFIG;
@@ -225,7 +222,6 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
       try {
         const exported = runBuiltinKnowledgeBaseExporter(repositories, {
           organization: vaultConfig.organization,
-          includeReadmes: vaultConfig.includeReadmes,
         });
         const result = await vaultSyncClient.sync({
           vaultPath: vaultConfig.vaultPath,
@@ -268,7 +264,6 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
     }
     const exported = runBuiltinKnowledgeBaseExporter(repositories, {
       organization: vaultConfig.organization,
-      includeReadmes: vaultConfig.includeReadmes,
     });
     const zipBytes = buildZipArchive(exported.files ?? []);
     const blob = new Blob([zipBytes.buffer as ArrayBuffer], { type: 'application/zip' });
@@ -282,7 +277,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
       t('plugins:vaultSync.zip-downloaded', { count: (exported.files ?? []).length }),
       'success',
     );
-  }, [repositories, t, toast, vaultConfig.includeReadmes, vaultConfig.organization]);
+  }, [repositories, t, toast, vaultConfig.organization]);
 
   const handleRunPluginExporter = useCallback(
     async (exporter: RegisteredPluginExporter) => {
@@ -774,18 +769,6 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                     </label>
                   </div>
                 )}
-                <div className="flex items-center gap-2 text-label-sm text-foreground">
-                  <Checkbox
-                    id="vault-include-readmes"
-                    checked={vaultConfig.includeReadmes}
-                    onCheckedChange={(checked) =>
-                      updateVaultConfig({ includeReadmes: checked === true })
-                    }
-                  />
-                  <label htmlFor="vault-include-readmes" className="cursor-pointer select-none">
-                    {t('plugins:vaultSync.include-readmes')}
-                  </label>
-                </div>
               </div>
 
               {lastVaultResult && (

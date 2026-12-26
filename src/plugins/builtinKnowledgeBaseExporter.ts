@@ -138,9 +138,20 @@ export function generateKnowledgeBaseFiles(
 
   const files: PluginExporterFile[] = [];
   const grouped = new Map<string, Array<{ repo: Repository; relativePath: string }>>();
+  const usedSlugs = new Set<string>();
 
   for (const repo of repositories) {
-    const slug = toRepoSlug(repo);
+    const baseSlug = toRepoSlug(repo);
+    let slug = baseSlug;
+    if (usedSlugs.has(slug)) {
+      slug = `${baseSlug}-${repo.id}`;
+      let suffix = 2;
+      while (usedSlugs.has(slug)) {
+        slug = `${baseSlug}-${repo.id}-${suffix}`;
+        suffix += 1;
+      }
+    }
+    usedSlugs.add(slug);
     const folder = resolveRepoFolder(repo, organization);
     const relativePath = `${folder}/${slug}.md`;
     let readmeRelativePath: string | undefined;

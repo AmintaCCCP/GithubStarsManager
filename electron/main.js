@@ -2383,7 +2383,10 @@ function getReleaseDownloader() {
     releaseDownloader = createReleaseDownloader({
       fetchImpl: (url, options) => net.fetch(url, options),
       getDefaultDownloadDir: () => app.getPath('downloads'),
-      showSaveDialog: (...args) => dialog.showSaveDialog(...args),
+      showSaveDialog: (ownerWindow, options) =>
+        ownerWindow && !ownerWindow.isDestroyed()
+          ? dialog.showSaveDialog(ownerWindow, options)
+          : dialog.showSaveDialog(options),
       revealItemInFolder: (filePath) => shell.showItemInFolder(filePath),
       onUpdate: (tasks) => {
         if (mainWindow && !mainWindow.isDestroyed()) {

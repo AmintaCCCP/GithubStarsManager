@@ -234,6 +234,10 @@ function createReleaseDownloader({
     if (!isSafeHttpDownloadUrl(url)) {
       return { success: false, error: 'Invalid download URL' };
     }
+    const hasAuthToken = typeof request.authToken === 'string' && request.authToken.length > 0;
+    if (hasAuthToken && new URL(url).protocol !== 'https:') {
+      return { success: false, error: 'Authenticated downloads require an HTTPS URL' };
+    }
     const fileName = safeAssetName(request.fileName || path.basename(new URL(url).pathname));
     const key = typeof request.key === 'string' && request.key ? request.key : url;
     const totalBytes =
