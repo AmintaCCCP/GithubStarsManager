@@ -12,6 +12,7 @@ import { normalizeReleaseSourceSettings } from '../../utils/releaseSources';
 import { normalizeXTweetFollows } from '../../utils/xTweetFollows';
 import { normalizeTelegramFollows } from '../../utils/telegramFollows';
 import { normalizeExternalDiscoveryChannels } from '../../utils/discoveryFeeds';
+import { normalizeThemeTokens } from '../../utils/themeTokens';
 import type { AppStoreState } from '../types';
 import {
   defaultDiscoveryChannels,
@@ -32,7 +33,7 @@ import {
   scopedKey,
   syncActiveProfileMetadata,
 } from '../../services/profileStorage';
-import { writeAuthMirror } from './authStorage';
+import { clearPendingBackendSecret, writeAuthMirror } from './authStorage';
 import { debouncedPersistStorage, flushPendingPersistSnapshot } from './storage';
 
 let pendingSeedAppliedOnBoot = false;
@@ -514,9 +515,19 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
     const pendingSeed = readPendingSeed(ACTIVE_PROFILE_ID);
     if (pendingSeed) {
       pendingSeedAppliedOnBoot = true;
+      const copiedSettings = pendingSeed.copiedSettings as Partial<AppStoreState> | undefined;
+      const seededThemeMode = copiedSettings?.themeMode ?? merged.themeMode;
       merged = {
         ...merged,
-        ...(pendingSeed.copiedSettings as Partial<AppStoreState> | undefined),
+        ...copiedSettings,
+        ...(copiedSettings && 'themeTokens' in copiedSettings
+          ? {
+              themeTokens: normalizeThemeTokens(copiedSettings.themeTokens, {
+                legacyTargetMode:
+                  seededThemeMode === 'system' ? merged.systemTheme : seededThemeMode,
+              }),
+            }
+          : {}),
         user: pendingSeed.user,
         githubToken: pendingSeed.githubToken,
         isAuthenticated: true,
@@ -530,6 +541,9 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
       backendApiSecret:
         typeof merged.backendApiSecret === 'string' ? merged.backendApiSecret : null,
     });
+    // The pending candidate has now been merged into durable auth state and the
+    // mirror; drop the slot so it cannot override later secret changes on boot.
+    clearPendingBackendSecret();
 
     return merged;
   },

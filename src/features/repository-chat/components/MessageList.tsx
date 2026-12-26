@@ -98,10 +98,19 @@ const AssistantBody: React.FC<AssistantBodyProps> = ({
 
 export const EmptyState: React.FC<{
   repository: Repository;
+  isGlobalScope?: boolean;
   onAsk: (question: string) => void;
-}> = ({ repository, onAsk }) => {
+}> = ({ repository, isGlobalScope = false, onAsk }) => {
   const t = useT('chat');
   const suggestions = useMemo(() => {
+    if (isGlobalScope) {
+      return [
+        t('globalChat.suggest-1'),
+        t('globalChat.suggest-2'),
+        t('globalChat.suggest-3'),
+        t('globalChat.suggest-4'),
+      ];
+    }
     const values = [
       t('repositoryChatSheet.what-does-this-repository-do'),
       t('repositoryChatSheet.how-do-i-install-and-get-started-with-this-proje'),
@@ -113,19 +122,29 @@ export const EmptyState: React.FC<{
         : t('repositoryChatSheet.suggest-recent-changes'),
     ];
     return [...new Set(values)].slice(0, 4);
-  }, [repository.language, repository.topics, t]);
+  }, [isGlobalScope, repository.language, repository.topics, t]);
   return (
     <div className="flex min-h-full flex-col items-center justify-center px-4 py-12 text-center">
-      <Avatar
-        src={repository.owner.avatar_url}
-        alt=""
-        fallbackName={repository.owner.login || repository.full_name}
-        className="h-14 w-14 rounded-2xl border border-border shadow-sm"
-        fallbackClassName="text-title"
-      />
-      <h2 className="mt-4 text-lg font-semibold tracking-tight">{repository.full_name}</h2>
+      {isGlobalScope ? (
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary shadow-sm">
+          <Sparkles className="h-7 w-7" aria-hidden="true" />
+        </span>
+      ) : (
+        <Avatar
+          src={repository.owner.avatar_url}
+          alt=""
+          fallbackName={repository.owner.login || repository.full_name}
+          className="h-14 w-14 rounded-2xl border border-border shadow-sm"
+          fallbackClassName="text-title"
+        />
+      )}
+      <h2 className="mt-4 text-lg font-semibold tracking-tight">
+        {isGlobalScope ? t('globalChat.title') : repository.full_name}
+      </h2>
       <p className="mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">
-        {repository.description || t('repositoryChatSheet.empty-description')}
+        {isGlobalScope
+          ? t('globalChat.empty-description')
+          : repository.description || t('repositoryChatSheet.empty-description')}
       </p>
       <div className="mt-7 grid w-full max-w-2xl gap-2 sm:grid-cols-2">
         {suggestions.map((question, index) => (

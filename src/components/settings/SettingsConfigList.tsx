@@ -160,20 +160,23 @@ export function SettingsConfigList<T extends { id: string }>({
                   {index > 0 && <SettingsDivider />}
                   <div
                     className={cn(
-                      'flex min-h-14 items-center justify-between gap-4 px-3.5 py-2.5 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant',
+                      'flex min-h-14 items-center justify-between gap-4 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant',
                       isSelected && 'bg-fill-selected/50',
                     )}
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <label
+                      htmlFor={`${radioIdPrefix}-${item.id}`}
+                      className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3.5 py-2.5"
+                    >
                       <RadioGroupItem
                         value={item.id}
                         id={`${radioIdPrefix}-${item.id}`}
                         aria-label={getItemAriaLabel(item)}
                       />
                       <div className="min-w-0 flex-1">{renderItemContent(item)}</div>
-                    </div>
+                    </label>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-1 py-2.5 pr-3.5">
                       <Button
                         type="button"
                         variant="ghost"

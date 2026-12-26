@@ -1030,8 +1030,15 @@ export class WebDAVService {
   }
 
   // 新增：验证配置的静态方法
-  static validateConfig(config: Partial<WebDAVConfig>): string[] {
+  static validateConfig(
+    config: Partial<WebDAVConfig>,
+    options?: { requireName?: boolean },
+  ): string[] {
     const errors: string[] = [];
+
+    if (options?.requireName !== false && !config.name?.trim()) {
+      errors.push('配置名称是必需的');
+    }
 
     if (!config.url) {
       errors.push('WebDAV URL是必需的');

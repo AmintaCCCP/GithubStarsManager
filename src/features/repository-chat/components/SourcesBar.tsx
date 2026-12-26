@@ -10,6 +10,30 @@ const sourceLabel = (source: CitationSource): string =>
 export const SourcesBar: React.FC<{ sources: CitationSource[] }> = ({ sources }) => {
   const t = useT('chat');
   if (sources.length === 0) return null;
+  const hasCrossRepo = sources.some((source) => source.isRepoCitation);
+  if (hasCrossRepo) {
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+        <span className="text-[11px] font-medium text-muted-foreground">
+          {t('repositoryChatSheet.cited-repositories')}
+        </span>
+        {sources.map((source) => (
+          <a
+            key={source.key}
+            href={source.evidence.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex min-w-0 items-center gap-1 rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 font-mono text-[11px] text-foreground no-underline transition-colors hover:bg-muted"
+            title={source.evidence.repoFullName}
+          >
+            <span className="text-muted-foreground">[{source.number}]</span>
+            <span className="max-w-52 truncate">{source.evidence.repoFullName}</span>
+          </a>
+        ))}
+      </div>
+    );
+  }
   const visible = sources.slice(0, 3);
   return (
     <details className="group/sources mt-3 text-xs">

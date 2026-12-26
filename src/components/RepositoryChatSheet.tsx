@@ -3,11 +3,19 @@ import { MessageSquareText, Settings2 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../i18n/useT';
 import type { Repository } from '../types';
-import type {
-  RepositoryChatMessage,
-  RepositoryChatSession,
-  ToolEvidence,
+import {
+  GLOBAL_CHAT_NEW_SESSION_SENTINEL,
+  GLOBAL_CHAT_REPO_ID,
+  type RepositoryChatMessage,
+  type RepositoryChatScope,
+  type RepositoryChatSession,
+  type ToolEvidence,
 } from '../types/repositoryChat';
+import {
+  getExcludePersonalNotesFromRemoteAI,
+  setExcludePersonalNotesFromRemoteAI,
+  subscribeAIPrivacySettings,
+} from '../services/aiPrivacySettings';
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
 import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
@@ -40,13 +48,13 @@ interface RepositoryChatSheetProps {
 }
 
 const markdownForSession = (
-  repository: Repository,
+  title: string,
   session: RepositoryChatSession,
   messages: RepositoryChatMessage[],
   evidenceById: Record<string, ToolEvidence>,
   sourcesHeading: string,
 ): string => {
-  const header = `# ${repository.full_name}\n\n- Source: \`${session.sourceRefSha}\`\n- Exported: ${new Date().toISOString()}\n`;
+  const header = `# ${title}\n\n- Source: \`${session.sourceRefSha}\`\n- Exported: ${new Date().toISOString()}\n`;
   const body = messages
     .map((message) => {
       if (message.role === 'user') return `## User\n\n${message.content}`;
@@ -97,6 +105,15 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
   const effectiveOpen = isOpen && isRepositoriesViewActive;
   const t = useT('chat');
   const { toast, toastUndo } = useDialog();
+  const isGlobalOnlyRepo = repository.id === GLOBAL_CHAT_REPO_ID;
+  const [chatScope, setChatScope] = useState<RepositoryChatScope>(() =>
+    isGlobalOnlyRepo || initialSessionId === GLOBAL_CHAT_NEW_SESSION_SENTINEL
+      ? 'global'
+      : 'repository',
+  );
+  const [excludePersonalNotes, setExcludePersonalNotes] = useState<boolean>(() =>
+    getExcludePersonalNotesFromRemoteAI(),
+  );
   const [draft, setDraft] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -104,6 +121,23 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
   const messageRegionRef = useRef<HTMLDivElement>(null);
   const shouldAnchorToUserRef = useRef(false);
   const previousActiveSessionIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setChatScope(
+      repository.id === GLOBAL_CHAT_REPO_ID || initialSessionId === GLOBAL_CHAT_NEW_SESSION_SENTINEL
+        ? 'global'
+        : 'repository',
+    );
+  }, [initialSessionId, repository.id]);
+
+  useEffect(() => {
+    setExcludePersonalNotes(getExcludePersonalNotesFromRemoteAI());
+    return subscribeAIPrivacySettings((settings) => {
+      setExcludePersonalNotes(settings.excludePersonalNotesFromRemoteAI);
+    });
+  }, []);
+
+  const isGlobalScope = chatScope === 'global';
 
   const {
     sessions,
@@ -121,10 +155,11 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     startDraft,
     updateSession,
     setMessages,
-  } = useRepositoryChatSessions({ repository, language });
+  } = useRepositoryChatSessions({ repository, language, scope: chatScope });
   const {
     canChat,
     unavailableReason,
+    unavailableKind,
     isSending,
     error: chatError,
     errorKind: chatErrorKind,
@@ -144,6 +179,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     messages,
     onMessagesChange: setMessages,
     onSessionChange: updateSession,
+    scope: chatScope,
   });
 
   const fullscreen = repositoryChatSettings.layout === 'fullscreen';
@@ -216,6 +252,11 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
       isLoading
     )
       return;
+    if (initialSessionId === GLOBAL_CHAT_NEW_SESSION_SENTINEL) {
+      initialSessionAppliedRef.current = initialSessionId;
+      startDraft();
+      return;
+    }
     if (!sessions.some((session) => session.id === initialSessionId)) return;
     if (activeSession?.id === initialSessionId && !error) {
       initialSessionAppliedRef.current = initialSessionId;
@@ -225,7 +266,16 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     void selectSession(initialSessionId).then((selected) => {
       if (selected) initialSessionAppliedRef.current = initialSessionId;
     });
-  }, [activeSession?.id, error, initialSessionId, isOpen, isLoading, selectSession, sessions]);
+  }, [
+    activeSession?.id,
+    error,
+    initialSessionId,
+    isOpen,
+    isLoading,
+    selectSession,
+    sessions,
+    startDraft,
+  ]);
 
   const submit = useCallback(
     async (question: string) => {
@@ -349,15 +399,35 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     if (lastUser) handleEdit(lastUser);
   };
 
+  const handleScopeChange = useCallback(
+    (nextScope: RepositoryChatScope) => {
+      if (isSending || isLoading || nextScope === chatScope) return;
+      setDraft('');
+      setEditingMessageId(null);
+      setChatScope(nextScope);
+    },
+    [chatScope, isLoading, isSending],
+  );
+
+  const handleToggleExcludePersonalNotes = useCallback(() => {
+    const next = !excludePersonalNotes;
+    setExcludePersonalNotesFromRemoteAI(next);
+    setExcludePersonalNotes(next);
+  }, [excludePersonalNotes]);
+
   const exportCurrent = async () => {
     if (!activeSession) return;
     try {
       const evidenceIds = Array.from(new Set(messages.flatMap((message) => message.evidenceIds)));
       const exportEvidence = await loadEvidence(evidenceIds);
+      const exportTitle = isGlobalScope ? t('globalChat.title') : repository.full_name;
+      const filePrefix = isGlobalScope
+        ? 'global-starred-library'
+        : repository.full_name.replace('/', '-');
       downloadMarkdown(
-        `${repository.full_name.replace('/', '-')}-${activeSession.id}.md`,
+        `${filePrefix}-${activeSession.id}.md`,
         markdownForSession(
-          repository,
+          exportTitle,
           activeSession,
           messages,
           exportEvidence,
@@ -428,14 +498,23 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
           }
         }}
       >
-        <SheetTitle className="sr-only">{repository.full_name}</SheetTitle>
+        <SheetTitle className="sr-only">
+          {isGlobalScope ? t('globalChat.title') : repository.full_name}
+        </SheetTitle>
         <SheetDescription className="sr-only">
-          {t('repositoryChatSheet.ask-this-repository')}
+          {isGlobalScope
+            ? t('globalChat.empty-description')
+            : t('repositoryChatSheet.ask-this-repository')}
         </SheetDescription>
         <div className="shrink-0 border-b border-subtle px-3 pr-12 [&_header]:border-b-0">
           <ChatHeader
             repository={repository}
             session={activeSession}
+            chatScope={chatScope}
+            canToggleScope={!isGlobalOnlyRepo}
+            onScopeChange={handleScopeChange}
+            excludePersonalNotes={excludePersonalNotes}
+            onToggleExcludePersonalNotes={handleToggleExcludePersonalNotes}
             fullscreen={fullscreen}
             historyOpen={showHistory}
             isSending={isSending}
@@ -521,14 +600,24 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
                       type="button"
                       variant="primary"
                       size="md"
-                      onClick={navigateToAiSettings}
+                      onClick={
+                        unavailableKind === 'missing-github-token'
+                          ? navigateToGeneralSettings
+                          : navigateToAiSettings
+                      }
                     >
                       <Settings2 className="mr-1.5 size-3.5" aria-hidden="true" />
-                      {t('repositoryChatSheet.configure-ai-service')}
+                      {unavailableKind === 'missing-github-token'
+                        ? t('repositoryChatSheet.configure-github-token')
+                        : t('repositoryChatSheet.configure-ai-service')}
                     </Button>
                   </div>
                 ) : messages.length === 0 ? (
-                  <EmptyState repository={repository} onAsk={(question) => void submit(question)} />
+                  <EmptyState
+                    repository={repository}
+                    isGlobalScope={isGlobalScope}
+                    onAsk={(question) => void submit(question)}
+                  />
                 ) : (
                   <MessageList
                     repository={repository}
@@ -592,6 +681,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
                 onDepthChange={(taskDepth) => setRepositoryChatSettings({ taskDepth })}
                 language={language}
                 sourceSha={activeSession?.sourceRefSha}
+                isGlobalScope={isGlobalScope}
               />
             </div>
           </div>

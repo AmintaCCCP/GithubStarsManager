@@ -4,6 +4,7 @@ import {
   BACKGROUND_PRESETS,
   BORDER_CONTRAST_OPTIONS,
   BORDER_PRESETS,
+  DEFAULT_THEME_MODE_COLORS,
   DEFAULT_THEME_TOKENS,
   DENSITY_OPTIONS,
   FONT_FAMILY_OPTIONS,
@@ -12,6 +13,7 @@ import {
   SURFACE_PRESETS,
   TEXT_PRESETS,
   applyThemeTokens,
+  countThemeModeColorOverrides,
   hexToHslTriplet,
   hslTripletToHex,
   normalizeThemeTokens,
@@ -19,6 +21,20 @@ import {
   pickPrimaryForeground,
   themeTokenStyle,
 } from './themeTokens';
+import type { ThemeModeColorTokens, ThemeTokens } from '../types/themeTokens';
+
+const withModeColors = (
+  mode: 'light' | 'dark',
+  patch: Partial<ThemeModeColorTokens>,
+  extra: Partial<Omit<ThemeTokens, 'colors'>> = {},
+): ThemeTokens => ({
+  ...DEFAULT_THEME_TOKENS,
+  ...extra,
+  colors: {
+    light: { ...DEFAULT_THEME_MODE_COLORS, ...(mode === 'light' ? patch : {}) },
+    dark: { ...DEFAULT_THEME_MODE_COLORS, ...(mode === 'dark' ? patch : {}) },
+  },
+});
 
 const hslTripletToRelativeLuminance = (triplet: string): number => {
   const match = /^(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/.exec(triplet.trim());
@@ -79,45 +95,34 @@ describe('normalizeThemeTokens', () => {
     ).toEqual(DEFAULT_THEME_TOKENS);
   });
 
-  it('remains backward-compatible with old persisted snapshots and normalizes hex casing', () => {
+  it('remains backward-compatible with old persisted snapshots and migrates flat colors to the target mode', () => {
     expect(
-      normalizeThemeTokens({
-        accentColor: '  #2563EB  ',
-        fontScale: 1.1,
-        radius: 'large',
-        animation: 'reduced',
-      }),
-    ).toEqual({
-      ...DEFAULT_THEME_TOKENS,
-      accentColor: '#2563eb',
-      fontScale: 1.1,
-      radius: 'large',
-      animation: 'reduced',
-    });
+      normalizeThemeTokens(
+        {
+          accentColor: '  #2563EB  ',
+          fontScale: 1.1,
+          radius: 'large',
+          animation: 'reduced',
+        },
+        { legacyTargetMode: 'dark' },
+      ),
+    ).toEqual(
+      withModeColors(
+        'dark',
+        { accentColor: '#2563eb' },
+        { fontScale: 1.1, radius: 'large', animation: 'reduced' },
+      ),
+    );
   });
 
-  it('accepts and normalizes all extended design tokens', () => {
-    expect(
-      normalizeThemeTokens({
-        accentColor: ' #7C3AED ',
-        backgroundColor: ' #0F172A ',
-        surfaceColor: ' #1E293B ',
-        textColor: ' #F8FAFC ',
-        borderColor: ' #334155 ',
-        fontFamily: 'mono',
-        fontScale: 1.25,
-        radius: 'small',
-        density: 'compact',
-        borderContrast: 'strong',
-        shadowStrength: 'none',
-        animation: 'reduced',
-      }),
-    ).toEqual({
-      accentColor: '#7c3aed',
-      backgroundColor: '#0f172a',
-      surfaceColor: '#1e293b',
-      textColor: '#f8fafc',
-      borderColor: '#334155',
+  it('infers light vs dark mode when migrating legacy flat background/surface colors', () => {
+    // Dark background migrates to dark mode only, leaving light untouched
+    const migratedDark = normalizeThemeTokens({
+      accentColor: ' #7C3AED ',
+      backgroundColor: ' #0F172A ',
+      surfaceColor: ' #1E293B ',
+      textColor: ' #F8FAFC ',
+      borderColor: ' #334155 ',
       fontFamily: 'mono',
       fontScale: 1.25,
       radius: 'small',
@@ -126,6 +131,63 @@ describe('normalizeThemeTokens', () => {
       shadowStrength: 'none',
       animation: 'reduced',
     });
+    expect(migratedDark).toEqual(
+      withModeColors(
+        'dark',
+        {
+          accentColor: '#7c3aed',
+          backgroundColor: '#0f172a',
+          surfaceColor: '#1e293b',
+          textColor: '#f8fafc',
+          borderColor: '#334155',
+        },
+        {
+          fontFamily: 'mono',
+          fontScale: 1.25,
+          radius: 'small',
+          density: 'compact',
+          borderContrast: 'strong',
+          shadowStrength: 'none',
+          animation: 'reduced',
+        },
+      ),
+    );
+    expect(migratedDark.colors.light).toEqual(DEFAULT_THEME_MODE_COLORS);
+
+    // Light background migrates to light mode only, leaving dark untouched
+    const migratedLight = normalizeThemeTokens({
+      backgroundColor: '#F8FAFC',
+      textColor: '#0F172A',
+    });
+    expect(migratedLight.colors.light).toEqual({
+      ...DEFAULT_THEME_MODE_COLORS,
+      backgroundColor: '#f8fafc',
+      textColor: '#0f172a',
+    });
+    expect(migratedLight.colors.dark).toEqual(DEFAULT_THEME_MODE_COLORS);
+  });
+
+  it('accepts and normalizes per-mode colors independently', () => {
+    const normalized = normalizeThemeTokens({
+      colors: {
+        light: { accentColor: ' #2563EB ', backgroundColor: ' #F8FAFC ' },
+        dark: { accentColor: ' #7C3AED ', backgroundColor: ' #0F172A ' },
+      },
+      fontFamily: 'mono',
+      fontScale: 1.25,
+    });
+    expect(normalized.colors.light).toEqual({
+      ...DEFAULT_THEME_MODE_COLORS,
+      accentColor: '#2563eb',
+      backgroundColor: '#f8fafc',
+    });
+    expect(normalized.colors.dark).toEqual({
+      ...DEFAULT_THEME_MODE_COLORS,
+      accentColor: '#7c3aed',
+      backgroundColor: '#0f172a',
+    });
+    expect(countThemeModeColorOverrides(normalized, 'light')).toBe(2);
+    expect(countThemeModeColorOverrides(normalized, 'dark')).toBe(2);
   });
 
   it('clamps the font scale instead of accepting extremes', () => {
@@ -239,7 +301,13 @@ describe('themeTokenStyle', () => {
   });
 
   it('maps the accent to primary, ring and a readable foreground', () => {
-    const style = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, accentColor: '#2563eb' });
+    const style = themeTokenStyle(
+      withModeColors('light', { accentColor: '#2563eb' }),
+      '0 0% 100%',
+      undefined,
+      undefined,
+      'light',
+    );
     expect(style.variables['--primary']).toBe('221.2 83.2% 53.3%');
     expect(style.variables['--primary-emphasis']).toBe('221.2 83.2% 53.3%');
     expect(style.variables['--ring']).toBe('221.2 83.2% 53.3%');
@@ -247,19 +315,27 @@ describe('themeTokenStyle', () => {
   });
 
   it('uses separate contrast thresholds for accent text and focus rings', () => {
-    const style = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, accentColor: '#16a34a' });
+    const style = themeTokenStyle(
+      withModeColors('light', { accentColor: '#16a34a' }),
+      '0 0% 100%',
+      undefined,
+      undefined,
+      'light',
+    );
     expect(style.variables['--primary-emphasis']).toMatch(/^142\.1 76\.2% (?!0%)\d+(?:\.\d+)?%$/);
     expect(style.variables['--ring']).toBe('142.1 76.2% 36.3%');
   });
 
   it('maps backgroundColor and surfaceColor and keeps accent emphasis readable on custom surfaces', () => {
     const bgOnly = themeTokenStyle(
-      {
-        ...DEFAULT_THEME_TOKENS,
+      withModeColors('light', {
         accentColor: '#1e3a8a',
         backgroundColor: '#000000',
-      },
+      }),
       '0 0% 100%',
+      undefined,
+      undefined,
+      'light',
     );
     expect(bgOnly.variables['--background']).toBe('0 0% 0%');
     expect(bgOnly.variables['--card']).toBeNull();
@@ -268,13 +344,15 @@ describe('themeTokenStyle', () => {
     expect(bgOnly.variables['--primary-emphasis']).not.toBe(bgOnly.variables['--primary']);
 
     const both = themeTokenStyle(
-      {
-        ...DEFAULT_THEME_TOKENS,
+      withModeColors('dark', {
         accentColor: '#1e3a8a',
         backgroundColor: '#000000',
         surfaceColor: '#ffffff',
-      },
+      }),
       '220 10.7% 5.5%',
+      undefined,
+      undefined,
+      'dark',
     );
     expect(both.variables['--background']).toBe('0 0% 0%');
     expect(both.variables['--card']).toBe('0 0% 100%');
@@ -291,14 +369,15 @@ describe('themeTokenStyle', () => {
     // --primary-emphasis locates the narrow feasible dual-surface lightness interval so both surfaces stay readable.
     const lightCardTriplet = '210 33.3% 99.2%';
     const darkBgLightCard = themeTokenStyle(
-      {
-        ...DEFAULT_THEME_TOKENS,
+      withModeColors('light', {
         accentColor: '#ffff00',
         backgroundColor: '#000000',
         surfaceColor: null,
-      },
+      }),
       '0 0% 100%',
       lightCardTriplet,
+      undefined,
+      'light',
     );
     expect(darkBgLightCard.variables['--background']).toBe('0 0% 0%');
     expect(darkBgLightCard.variables['--card']).toBeNull();
@@ -325,14 +404,14 @@ describe('themeTokenStyle', () => {
 
   it('recomputes --destructive-text-hsl at >= 4.5:1 when backgroundColor or surfaceColor is customized', () => {
     const darkCustom = themeTokenStyle(
-      {
-        ...DEFAULT_THEME_TOKENS,
+      withModeColors('dark', {
         backgroundColor: '#0f172a',
         surfaceColor: '#1e293b',
-      },
+      }),
       '210 10% 95.3%',
       '210 33.3% 99.2%',
       '0 63% 44%',
+      'dark',
     );
     const destructiveText = darkCustom.variables['--destructive-text-hsl'];
     expect(destructiveText).not.toBeNull();
@@ -344,13 +423,13 @@ describe('themeTokenStyle', () => {
     );
 
     const lightCustom = themeTokenStyle(
-      {
-        ...DEFAULT_THEME_TOKENS,
+      withModeColors('light', {
         surfaceColor: '#ffffff',
-      },
+      }),
       '210 10% 95.3%',
       '210 33.3% 99.2%',
       '0 72% 51%',
+      'light',
     );
     const lightDestructiveText = lightCustom.variables['--destructive-text-hsl'];
     expect(lightDestructiveText).not.toBeNull();
@@ -362,14 +441,15 @@ describe('themeTokenStyle', () => {
     const primarySurface = '210 33.3% 99.2%';
     const secondarySurface = '0 0% 0%';
     const style = themeTokenStyle(
-      {
-        ...DEFAULT_THEME_TOKENS,
+      withModeColors('light', {
         accentColor: '#ffff00',
         backgroundColor: '#000000',
         surfaceColor: null,
-      },
+      }),
       secondarySurface,
       primarySurface,
+      undefined,
+      'light',
     );
 
     const emphasis = style.variables['--primary-emphasis'];
@@ -382,12 +462,13 @@ describe('themeTokenStyle', () => {
     const cardSurface = '0 0% 50.2%';
     const backgroundSurface = '0 0% 100%';
     const style = themeTokenStyle(
-      {
-        ...DEFAULT_THEME_TOKENS,
+      withModeColors('light', {
         accentColor: '#808000',
-      },
+      }),
       backgroundSurface,
       cardSurface,
+      undefined,
+      'light',
     );
 
     const ring = style.variables['--ring'];
@@ -406,8 +487,11 @@ describe('themeTokenStyle', () => {
 
   it('maps textColor to all foreground variables and derives readable --muted-foreground', () => {
     const lightStyle = themeTokenStyle(
-      { ...DEFAULT_THEME_TOKENS, textColor: '#1e293b' },
+      withModeColors('light', { textColor: '#1e293b' }),
       '0 0% 100%',
+      undefined,
+      undefined,
+      'light',
     );
     const expected = hexToHslTriplet('#1e293b');
     expect(lightStyle.variables['--foreground']).toBe(expected);
@@ -420,11 +504,16 @@ describe('themeTokenStyle', () => {
     );
     expect(lightStyle.variables['--muted-foreground']).not.toBe(expected);
 
-    const darkStyle = themeTokenStyle({
-      ...DEFAULT_THEME_TOKENS,
-      surfaceColor: '#182132',
-      textColor: '#f8fafc',
-    });
+    const darkStyle = themeTokenStyle(
+      withModeColors('dark', {
+        surfaceColor: '#182132',
+        textColor: '#f8fafc',
+      }),
+      '220 10.7% 5.5%',
+      undefined,
+      undefined,
+      'dark',
+    );
     expect(darkStyle.variables['--muted-foreground']).toMatch(
       /^\d+(\.\d+)? \d+(\.\d+)?% \d+(\.\d+)?%$/,
     );
@@ -435,7 +524,13 @@ describe('themeTokenStyle', () => {
   });
 
   it('maps borderColor and borderContrast independently and together', () => {
-    const customBorder = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, borderColor: '#3b82f6' });
+    const customBorder = themeTokenStyle(
+      withModeColors('light', { borderColor: '#3b82f6' }),
+      '0 0% 100%',
+      undefined,
+      undefined,
+      'light',
+    );
     const expectedBorder = hexToHslTriplet('#3b82f6');
     expect(customBorder.variables['--border']).toBe(expectedBorder);
     expect(customBorder.variables['--input']).toBe(expectedBorder);
@@ -531,15 +626,18 @@ describe('themeTokenStyle', () => {
 describe('applyThemeTokens', () => {
   const root = () => document.createElement('div');
 
-  it('writes inline variables, the root font size and the animation attribute', () => {
+  it('writes inline variables, the root font size and the animation attribute for the active mode only', () => {
     const element = root();
-    applyThemeTokens(
+    const tokens = withModeColors(
+      'dark',
       {
         accentColor: '#2563eb',
         backgroundColor: '#0f172a',
         surfaceColor: '#1e293b',
         textColor: '#f8fafc',
         borderColor: '#334155',
+      },
+      {
         fontFamily: 'mono',
         fontScale: 1.25,
         radius: 'large',
@@ -548,8 +646,9 @@ describe('applyThemeTokens', () => {
         shadowStrength: 'none',
         animation: 'reduced',
       },
-      element,
     );
+
+    applyThemeTokens(tokens, element, 'dark');
 
     expect(element.style.getPropertyValue('--primary')).toBe('221.2 83.2% 53.3%');
     expect(element.style.getPropertyValue('--background')).toBe(hexToHslTriplet('#0f172a'));
@@ -563,28 +662,44 @@ describe('applyThemeTokens', () => {
     expect(element.style.getPropertyValue('--elev-1')).toBe('0 0 0 1px var(--border-default)');
     expect(element.style.fontSize).toBe('125%');
     expect(element.dataset.animation).toBe('reduced');
+
+    // Switching to light mode must clear dark-only color overrides while keeping shared tokens
+    applyThemeTokens(tokens, element, 'light');
+    expect(element.style.getPropertyValue('--primary')).toBe('');
+    expect(element.style.getPropertyValue('--background')).toBe('');
+    expect(element.style.getPropertyValue('--card')).toBe('');
+    expect(element.style.getPropertyValue('--foreground')).toBe('');
+    expect(element.style.getPropertyValue('--border')).toBe('');
+    expect(element.style.getPropertyValue('--font-sans')).toContain('JetBrains Mono');
+    expect(element.style.fontSize).toBe('125%');
   });
 
   it('removes the inline overrides so the theme preset takes over again', () => {
     const element = root();
     applyThemeTokens(
-      {
-        accentColor: '#2563eb',
-        backgroundColor: '#0f172a',
-        surfaceColor: '#1e293b',
-        textColor: '#f8fafc',
-        borderColor: '#334155',
-        fontFamily: 'serif',
-        fontScale: 1.25,
-        radius: 'large',
-        density: 'comfortable',
-        borderContrast: 'strong',
-        shadowStrength: 'strong',
-        animation: 'reduced',
-      },
+      withModeColors(
+        'dark',
+        {
+          accentColor: '#2563eb',
+          backgroundColor: '#0f172a',
+          surfaceColor: '#1e293b',
+          textColor: '#f8fafc',
+          borderColor: '#334155',
+        },
+        {
+          fontFamily: 'serif',
+          fontScale: 1.25,
+          radius: 'large',
+          density: 'comfortable',
+          borderContrast: 'strong',
+          shadowStrength: 'strong',
+          animation: 'reduced',
+        },
+      ),
       element,
+      'dark',
     );
-    applyThemeTokens(DEFAULT_THEME_TOKENS, element);
+    applyThemeTokens(DEFAULT_THEME_TOKENS, element, 'dark');
 
     for (const variable of [
       '--primary',
@@ -633,13 +748,13 @@ describe('applyThemeTokens', () => {
   it('uses both background and card surfaces when surfaceColor is null and backgroundColor is set', () => {
     const element = root();
     applyThemeTokens(
-      {
-        ...DEFAULT_THEME_TOKENS,
+      withModeColors('light', {
         accentColor: '#ffff00',
         backgroundColor: '#000000',
         surfaceColor: null,
-      },
+      }),
       element,
+      'light',
     );
 
     const emphasis = element.style.getPropertyValue('--primary-emphasis');

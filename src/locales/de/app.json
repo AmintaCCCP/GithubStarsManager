@@ -251,7 +251,9 @@
     "menu-forks": "Replik",
     "menu-subscription": "Entdecken",
     "menu-settings": "aufstellen",
-    "settings-unsaved-changes": "Ungespeicherte Änderungen in den Einstellungen"
+    "settings-unsaved-changes": "Ungespeicherte Änderungen in den Einstellungen",
+    "discard-and-logout": "Verwerfen & abmelden",
+    "save-and-logout": "Speichern & abmelden"
   },
   "listsPushIndicator": {
     "pushing-categories-to-lists": "Kategorien mit der GitHub-Liste synchronisieren"
@@ -746,7 +748,7 @@
     "backend-url": "Backend-Adresse",
     "api-secret": "API-Schlüssel",
     "test-connection": "Testverbindung",
-    "the-backend-url-is-shared-with-the-login-screen": "Wird mit dem Anmeldebildschirm geteilt. Bearbeiten Sie die URL und klicken Sie auf „Verbindung testen“, um sie zu speichern, oder lassen Sie das Feld zur automatischen Erkennung leer.",
+    "the-backend-url-is-shared-with-the-login-screen": "Wird mit der Anmeldeseite geteilt. Vor dem Speichern testen oder offline speichern; leer speichern trennt das Backend.",
     "sync-to-backend": "Mit Backend synchronisieren",
     "upload-local-data-to-backend": "Laden Sie lokale Daten in das Backend hoch",
     "syncing": "Synchronisierung...",
@@ -763,7 +765,9 @@
     "technical-details": "Technische Details",
     "api-secret-env-note": "Der Server erzwingt standardmäßig die API-Secret-Authentifizierung: Geben Sie die Umgebungsvariable API_SECRET ein oder lesen Sie den automatisch erzeugten Schlüssel aus data/.api-secret auf dem Server. Verbindungen ohne Schlüssel sind nur im Entwicklungsmodus mit explizitem ALLOW_INSECURE_NO_AUTH erlaubt.",
     "enter-backend-api-secret": "Server-API_SECRET oder Schlüssel aus data/.api-secret eingeben",
-    "api-secret-helper": "Der Server erzwingt standardmäßig die API-Secret-Authentifizierung. Wenn API_SECRET nicht gesetzt ist, lesen Sie den automatisch erzeugten Schlüssel aus data/.api-secret auf dem Server."
+    "api-secret-helper": "Der Server erzwingt standardmäßig die API-Secret-Authentifizierung. Wenn API_SECRET nicht gesetzt ist, lesen Sie den automatisch erzeugten Schlüssel aus data/.api-secret auf dem Server.",
+    "save-settings": "Einstellungen speichern",
+    "saved-offline-notice": "Einstellungen lokal gespeichert. Sie greifen, sobald das Backend erreichbar und authentifiziert ist."
   },
   "backupPanel": {
     "backup-restore": "Sicherung und Wiederherstellung",
@@ -1360,7 +1364,7 @@
     "system": "System folgen",
     "theme-color": "Farbanpassung des Themas",
     "switch-the-interface-color-scheme-instantly-chan": "Ändern Sie die Farbe der Benutzeroberfläche mit einem Klick. Sie wird sofort wirksam und automatisch gespeichert.",
-    "per-mode-hint": "Helle und dunkle Modi können unterschiedliche Farbschemata verwenden.",
+    "per-mode-hint": "Heller und dunkler Modus können jeweils eigene Theme-Presets und benutzerdefinierte Farben haben.",
     "color-mode-target": "Zu bearbeitender Modus",
     "accent-color": "Akzentfarbe",
     "color-blue": "Blau",
@@ -1465,7 +1469,13 @@
     "preset-color-stone-300": "Stein 300",
     "preset-color-slate-400": "Schiefer 400",
     "preset-color-slate-600": "Schiefer 600",
-    "preset-color-zinc-700": "Zink 700"
+    "preset-color-zinc-700": "Zink 700",
+    "mode-color-overrides-badge": "{{mode}} · {{count}} angepasst",
+    "preset-override-notice": "Zu „{{preset}}“ gewechselt. {{count}} benutzerdefinierte {{mode}}-Farbe(n) überschreiben noch das Preset.",
+    "clear-mode-custom-colors": "Benutzerdefinierte {{mode}}-Farben löschen",
+    "keep-custom-colors": "Beibehalten",
+    "group-colors-for-mode": "Farben · {{mode}}",
+    "reset-mode-colors": "{{mode}}-Farben zurücksetzen"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "Vektorsemantische Suche",

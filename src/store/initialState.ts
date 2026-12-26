@@ -7,7 +7,7 @@ import {
 } from '../types';
 import { defaultRepositoryChatSettings } from '../types/repositoryChat';
 import { DEFAULT_THEME_PRESET_ID } from '../constants/themePresets';
-import { DEFAULT_THEME_TOKENS } from '../utils/themeTokens';
+import { cloneDefaultThemeTokens } from '../utils/themeTokens';
 import { DEFAULT_REPOSITORY_CARD_FIELDS } from '../types/repositoryCardFields';
 import { DEFAULT_REPOSITORY_CARD_ACTIONS } from '../types/repositoryCardActions';
 import { DEFAULT_XTWEET_FOLLOWS } from '../utils/xTweetFollows';
@@ -33,7 +33,7 @@ export const createInitialState = (): AppState => ({
   accountWorkspaces: {},
   repositories: [],
   // Theme token 默认全部"跟随预设"（开发守则 §14）
-  themeTokens: { ...DEFAULT_THEME_TOKENS },
+  themeTokens: cloneDefaultThemeTokens(),
   // Trending 快照（开发守则 §7）：本地榜单历史，默认空
   trendingSnapshots: [],
   gists: [],

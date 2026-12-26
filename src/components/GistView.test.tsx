@@ -17,6 +17,7 @@ const dialogMocks = vi.hoisted(() => ({
   getGistForAnalysis: vi.fn(),
   getGistContentPreview: vi.fn().mockReturnValue('preview'),
   analyzeGist: vi.fn(),
+  searchGistsWithReranking: vi.fn(),
 }));
 
 vi.mock('../hooks/useDialog', () => ({
@@ -42,6 +43,7 @@ vi.mock('../services/githubApiFactory', () => ({
 vi.mock('../services/aiService', () => ({
   AIService: class {
     analyzeGist = dialogMocks.analyzeGist;
+    searchGistsWithReranking = dialogMocks.searchGistsWithReranking;
   },
 }));
 
@@ -568,5 +570,129 @@ describe('GistView loading skeletons and sync guards', () => {
 
     await user.click(aiSearchButton);
     expect(await screen.findByText('AI provider not configured')).toBeInTheDocument();
+  });
+
+  it('exposes aria-expanded/aria-controls without w-full on collapsible sidebar headers and keeps tag pin buttons keyboard-visible', async () => {
+    const user = userEvent.setup();
+    storeState.language = 'zh';
+    const taggedGist: Gist = {
+      ...sampleGist,
+      id: 'gist-tagged',
+      description: 'Utility helpers #utils #snippet',
+    };
+    storeState.gists = [taggedGist];
+    storeState.gistSearchResults = [taggedGist];
+
+    const { container } = render(<GistView />);
+
+    const tagsHeader = screen.getByRole('button', { name: '标签' });
+    expect(tagsHeader).toHaveAttribute('aria-expanded', 'true');
+    expect(tagsHeader).toHaveAttribute('aria-controls', 'gist-sidebar-tags-list');
+    expect(tagsHeader).not.toHaveClass('w-full');
+    expect(tagsHeader).toHaveClass('focus-visible:ring-2');
+    expect(container.querySelector('#gist-sidebar-tags-list')).not.toBeNull();
+
+    await user.click(tagsHeader);
+    expect(tagsHeader).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('#gist-sidebar-tags-list')).toBeNull();
+
+    await user.click(tagsHeader);
+    expect(tagsHeader).toHaveAttribute('aria-expanded', 'true');
+
+    const languagesHeader = screen.getByRole('button', { name: '编程语言' });
+    expect(languagesHeader).toHaveAttribute('aria-expanded', 'true');
+    expect(languagesHeader).toHaveAttribute('aria-controls', 'gist-sidebar-languages-list');
+    expect(languagesHeader).not.toHaveClass('w-full');
+    expect(languagesHeader).toHaveClass('focus-visible:ring-2');
+
+    await user.click(languagesHeader);
+    expect(languagesHeader).toHaveAttribute('aria-expanded', 'false');
+
+    const pinButtons = screen.getAllByRole('button', { name: '置顶标签' });
+    expect(pinButtons.length).toBeGreaterThanOrEqual(2);
+    for (const pinButton of pinButtons) {
+      expect(pinButton).toHaveClass(
+        'group-focus-within/tag:opacity-100',
+        'focus-visible:opacity-100',
+        'focus-visible:ring-2',
+      );
+    }
+
+    await user.click(pinButtons[0]);
+    expect(screen.getByRole('button', { name: '取消置顶' })).toBeInTheDocument();
+  });
+
+  it('switches AI search button inline to Cancel search while pending and aborts cleanly on click or category switch', async () => {
+    const user = userEvent.setup();
+    storeState.aiConfigs = [
+      {
+        id: 'ai-1',
+        name: 'OpenAI',
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'test-key',
+        model: 'gpt-4o-mini',
+      },
+    ] as unknown as never[];
+    storeState.activeAIConfig = 'ai-1' as unknown as null;
+
+    let capturedSignal: AbortSignal | undefined;
+    let resolveRerank!: (value: Gist[]) => void;
+    dialogMocks.searchGistsWithReranking.mockImplementation(
+      (_gists: Gist[], _query: string, signal?: AbortSignal) => {
+        capturedSignal = signal;
+        return new Promise<Gist[]>((resolve, reject) => {
+          resolveRerank = resolve;
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        });
+      },
+    );
+
+    render(<GistView />);
+
+    const input = screen.getByRole('textbox');
+    await user.type(input, 'typescript');
+
+    const aiSearchButton = screen.getByRole('button', { name: 'AI search' });
+    await user.click(aiSearchButton);
+
+    const cancelButton = await screen.findByRole('button', { name: 'Cancel search' });
+    expect(cancelButton).not.toBeDisabled();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    await user.click(cancelButton);
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(await screen.findByRole('button', { name: 'AI search' })).toBeInTheDocument();
+    expect(dialogMocks.toast).not.toHaveBeenCalled();
+
+    // Start a second AI search and switch category while in-flight
+    let secondSignal: AbortSignal | undefined;
+    dialogMocks.searchGistsWithReranking.mockImplementationOnce(
+      (_gists: Gist[], _query: string, signal?: AbortSignal) => {
+        secondSignal = signal;
+        return new Promise<Gist[]>((resolve) => {
+          resolveRerank = resolve;
+        });
+      },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'AI search' }));
+    await screen.findByRole('button', { name: 'Cancel search' });
+    expect(secondSignal?.aborted).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: /My gists/ }));
+    expect(secondSignal?.aborted).toBe(true);
+    expect(storeState.setSelectedGistCategory).toHaveBeenCalledWith('mine');
+
+    // Late resolution from the cancelled request must not activate AI search badge
+    await act(async () => {
+      resolveRerank([sampleGist]);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('AI search applied')).not.toBeInTheDocument();
+    expect(dialogMocks.toast).not.toHaveBeenCalled();
   });
 });

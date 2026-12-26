@@ -98,7 +98,8 @@
     "sync-gists": "Sincronizar Gists",
     "create-new-gist": "Crear nuevo Gist",
     "clear-all-filters": "Borrar todos los filtros",
-    "ai-search-active": "Búsqueda IA aplicada"
+    "ai-search-active": "Búsqueda IA aplicada",
+    "cancel-ai-search": "Cancelar búsqueda"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "No se encontró el token de GitHub. Inicie sesión nuevamente.",
@@ -154,7 +155,8 @@
     "diff-unified": "Unificado",
     "copy-revision": "Copiar revisión",
     "revision-copied": "Contenido de la revisión copiado",
-    "diff-truncated": "El archivo supera el límite de diff en línea. Usa «Copiar revisión» para ver el contenido completo."
+    "diff-truncated": "El archivo supera el límite de diff en línea. Usa «Copiar revisión» para ver el contenido completo.",
+    "refresh-history": "Actualizar historial"
   },
   "gistTags": {
     "sidebar-title": "Etiquetas",

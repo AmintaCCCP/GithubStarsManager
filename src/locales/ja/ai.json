@@ -35,5 +35,10 @@
     "apply-success_one": "{{count}} 件のリポジトリに AI 分類ドラフトを適用しました。",
     "apply-success_other": "{{count}} 件のリポジトリに AI 分類ドラフトを適用しました。",
     "undo-action": "元に戻す"
+  },
+  "privacy": {
+    "exclude-personal-notes-title": "個人メモをリモート AI リクエストから除外",
+    "exclude-personal-notes-desc": "有効にすると、全体チャット・リポジトリ比較・ベクトル索引作成・セマンティック再ランクで個人メモを外部 API に送信しません。",
+    "exclude-personal-notes-rebuild-hint": "既存のベクトル索引があります。過去の索引から個人メモを除去するには、上部の「インデックス管理」から再構築してください。"
   }
 }

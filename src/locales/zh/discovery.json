@@ -140,6 +140,7 @@
     "channel-load-error-title": "无法加载 {{channel}} 频道",
     "local-filter-placeholder": "筛选已加载仓库…",
     "local-filter-label": "筛选当前已加载仓库",
+    "clear-local-filter": "清除本地筛选",
     "hide-starred": "隐藏已收藏",
     "no-filtered-repos": "当前已加载仓库中没有符合筛选条件的项目",
     "clear-filters": "清除筛选",

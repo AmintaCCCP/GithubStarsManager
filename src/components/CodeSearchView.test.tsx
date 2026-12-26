@@ -327,4 +327,47 @@ describe('CodeSearchView', () => {
     expect(await screen.findByRole('link', { name: 'other/repo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '移除语言筛选：TypeScript' })).toBeInTheDocument();
   });
+
+  it('preserves loaded hits on load-more failure and retries only the next page in place', async () => {
+    const page1Result: GrepSearchResult = {
+      ...mockResult,
+      total: 4,
+    };
+    const page2Result: GrepSearchResult = {
+      ...mockResult,
+      total: 4,
+      hits: [
+        {
+          repo: 'vercel/next.js',
+          branch: 'canary',
+          path: 'packages/next/index.ts',
+          language: 'TypeScript',
+          totalMatches: '2',
+          snippetHtml: '<pre><mark>hello</mark> next</pre>',
+        },
+      ],
+    };
+
+    mockedSearch
+      .mockResolvedValueOnce(page1Result)
+      .mockRejectedValueOnce(new Error('Next page failed'))
+      .mockResolvedValueOnce(page2Result);
+
+    render(<CodeSearchView />);
+    fireEvent.change(screen.getByLabelText('代码搜索关键词'), { target: { value: 'hello' } });
+    await screen.findByRole('link', { name: 'facebook/react' });
+
+    fireEvent.click(screen.getByRole('button', { name: /加载更多/ }));
+
+    // Compact retry error renders in place while page 1 hits remain intact
+    const retryButton = await screen.findByRole('button', { name: '重试' });
+    expect(screen.getByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
+
+    fireEvent.click(retryButton);
+    expect(await screen.findByRole('link', { name: 'vercel/next.js' })).toBeInTheDocument();
+    expect(mockedSearch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2 }),
+      expect.anything(),
+    );
+  });
 });

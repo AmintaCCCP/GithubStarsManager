@@ -148,6 +148,7 @@ describe('Settings sub-panel dirty-state registration', () => {
       target: { value: 'https://backend.example.com' },
     });
     expect(tracker.latest?.isDirty).toBe(true);
+    expect(typeof tracker.latest?.onSave).toBe('function');
     expect(typeof tracker.latest?.onDiscard).toBe('function');
   });
 

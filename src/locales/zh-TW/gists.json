@@ -98,7 +98,8 @@
     "sync-gists": "同步 Gist 列表",
     "create-new-gist": "建立新 Gist",
     "clear-all-filters": "清除所有篩選",
-    "ai-search-active": "已套用 AI 搜尋"
+    "ai-search-active": "已套用 AI 搜尋",
+    "cancel-ai-search": "取消搜尋"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub token 找不到，請重新登入。",
@@ -154,7 +155,8 @@
     "diff-unified": "單欄統一",
     "copy-revision": "複製此版本",
     "revision-copied": "已複製此歷史版本內容",
-    "diff-truncated": "此檔案大小或行數超出前端 Diff 上限，請點擊右上角「複製此版本」檢視完整內容"
+    "diff-truncated": "此檔案大小或行數超出前端 Diff 上限，請點擊右上角「複製此版本」檢視完整內容",
+    "refresh-history": "重新整理歷史"
   },
   "gistTags": {
     "sidebar-title": "標籤",

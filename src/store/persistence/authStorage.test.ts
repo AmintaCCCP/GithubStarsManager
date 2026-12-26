@@ -1,11 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSessionBackendSecret, writeSessionBackendSecret } from './authStorage';
+import {
+  clearPendingBackendSecret,
+  readAuthMirror,
+  readPendingBackendSecret,
+  readSessionBackendSecret,
+  writeAuthMirror,
+  writePendingBackendSecret,
+  writeSessionBackendSecret,
+} from './authStorage';
 
 const BACKEND_SECRET_SESSION_KEY = 'github-stars-manager-backend-secret';
+const AUTH_MIRROR_KEY = 'github-stars-manager-auth';
 
 describe('session backend-secret storage', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    window.localStorage.removeItem(AUTH_MIRROR_KEY);
   });
 
   afterEach(() => {
@@ -28,5 +38,29 @@ describe('session backend-secret storage', () => {
     expect(readSessionBackendSecret()).toBeNull();
     expect(() => writeSessionBackendSecret('session-secret')).not.toThrow();
     expect(() => writeSessionBackendSecret(null)).not.toThrow();
+  });
+
+  it('persists and clears pending backend secret inside the auth mirror without clobbering existing fields', () => {
+    writeAuthMirror({
+      user: null,
+      githubToken: 'ghp_existing',
+      backendApiSecret: 'live-secret',
+    });
+
+    writePendingBackendSecret('offline-candidate');
+    expect(readPendingBackendSecret()).toBe('offline-candidate');
+    expect(readAuthMirror()).toMatchObject({
+      githubToken: 'ghp_existing',
+      backendApiSecret: 'live-secret',
+      pendingBackendApiSecret: 'offline-candidate',
+    });
+
+    clearPendingBackendSecret();
+    expect(readPendingBackendSecret()).toBeNull();
+    expect(readAuthMirror()).toEqual({
+      user: null,
+      githubToken: 'ghp_existing',
+      backendApiSecret: 'live-secret',
+    });
   });
 });

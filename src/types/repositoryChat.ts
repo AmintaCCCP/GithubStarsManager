@@ -1,3 +1,9 @@
+export type RepositoryChatScope = 'repository' | 'global';
+
+export const GLOBAL_CHAT_REPO_ID = 0;
+export const GLOBAL_CHAT_REPO_FULL_NAME = '__global_starred_library__';
+export const GLOBAL_CHAT_NEW_SESSION_SENTINEL = '__new_global_chat__';
+
 export interface RepositoryChatRepoSnapshot {
   ownerLogin: string;
   ownerAvatarUrl: string;
@@ -9,6 +15,8 @@ export interface RepositoryChatRepoSnapshot {
 export interface RepositoryChatSession {
   id: string;
   repoId: number;
+  /** Session scope: single repository (default) or global across all starred repositories. */
+  scope?: RepositoryChatScope;
   /** Stable GitHub numeric account id. Legacy sessions may only have accountLogin. */
   accountId?: string;
   accountLogin?: string;
@@ -76,8 +84,10 @@ export interface RepositoryChatAccountScope {
 
 export interface ToolEvidence {
   id: string;
-  source: 'github' | 'existing-vector' | 'web';
+  source: 'github' | 'existing-vector' | 'web' | 'local-library';
+  repoId?: number;
   repoFullName: string;
+  sourceLabel?: string;
   refSha?: string;
   path?: string;
   lineStart?: number;
@@ -195,6 +205,11 @@ export interface RepositoryChatSettings {
    * 编排式循环。默认关闭。
    */
   enableAgentToolLoop: boolean;
+  /**
+   * Exclude personal notes (custom_notes) from remote AI / embedding / reranking requests.
+   * Persisted via aiPrivacySettings for cross-panel sync.
+   */
+  excludePersonalNotesFromRemoteAI?: boolean;
   /** Thread presentation preference; defaults to the resizable right sheet. */
   layout: 'sheet' | 'fullscreen';
   /**

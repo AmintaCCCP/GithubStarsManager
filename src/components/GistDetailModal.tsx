@@ -216,6 +216,8 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
   const [diffMode, setDiffMode] = useState<'split' | 'unified'>('split');
   const [loadedContents, setLoadedContents] = useState<Record<string, string>>({});
   const previousGistIdRef = useRef<Gist['id'] | null>(null);
+  const previousGistUpdatedAtRef = useRef<Gist['updated_at'] | null>(null);
+  const forceRefreshCommitsRef = useRef(false);
   const t = useT('gists');
 
   const files = useMemo(() => Object.values(gist?.files || {}), [gist]);
@@ -264,7 +266,12 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
 
   useEffect(() => {
     const gistChanged = previousGistIdRef.current !== gist?.id;
+    const updatedAtChanged =
+      !gistChanged &&
+      previousGistIdRef.current !== null &&
+      previousGistUpdatedAtRef.current !== (gist?.updated_at ?? null);
     previousGistIdRef.current = gist?.id ?? null;
+    previousGistUpdatedAtRef.current = gist?.updated_at ?? null;
     setActiveFilename((currentFilename) => {
       if (gistChanged) return files[0]?.filename || '';
       return currentFilename && files.some((file) => file.filename === currentFilename)
@@ -274,6 +281,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
     if (gistChanged) {
       commitsAbortRef.current?.abort();
       commitsAbortRef.current = null;
+      forceRefreshCommitsRef.current = false;
       setLoadedContents({});
       setActiveTab('files');
       setTagInput('');
@@ -285,8 +293,18 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
       setDiffLoading(false);
       setDiffError(null);
       setHistoryFilename('');
+    } else if (updatedAtChanged) {
+      commitsAbortRef.current?.abort();
+      commitsAbortRef.current = null;
+      forceRefreshCommitsRef.current = true;
+      setCommits([]);
+      setCommitsLoading(false);
+      setCommitsError(null);
+      setSelectedCommitSha(null);
+      setDiffLoading(false);
+      setDiffError(null);
     }
-  }, [gist?.id, files]);
+  }, [gist?.id, gist?.updated_at, files]);
 
   const commitsAbortRef = useRef<AbortController | null>(null);
 
@@ -297,35 +315,42 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
     };
   }, []);
 
-  const loadCommits = useCallback(async () => {
-    if (!gist) return;
-    commitsAbortRef.current?.abort();
-    const controller = new AbortController();
-    commitsAbortRef.current = controller;
-    setCommitsLoading(true);
-    setCommitsError(null);
-    try {
-      const list = await fetchGistCommits(gist.id, 1, controller.signal);
-      if (controller.signal.aborted || commitsAbortRef.current !== controller) return;
-      setCommits(list);
-      setSelectedCommitSha((prev) =>
-        prev && list.some((item) => item.version === prev) ? prev : (list[0]?.version ?? null),
-      );
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      setCommitsError(resolveError(error, { fallback: t('gistHistory.load-commits-failed') }));
-    } finally {
-      if (commitsAbortRef.current === controller) {
-        commitsAbortRef.current = null;
-        setCommitsLoading(false);
+  const loadCommits = useCallback(
+    async (forceRefresh = false) => {
+      if (!gist) return;
+      commitsAbortRef.current?.abort();
+      const controller = new AbortController();
+      commitsAbortRef.current = controller;
+      setCommitsLoading(true);
+      setCommitsError(null);
+      try {
+        const list = await fetchGistCommits(gist.id, 1, controller.signal, forceRefresh);
+        if (controller.signal.aborted || commitsAbortRef.current !== controller) return;
+        setCommits(list);
+        setSelectedCommitSha((prev) =>
+          !forceRefresh && prev && list.some((item) => item.version === prev)
+            ? prev
+            : (list[0]?.version ?? null),
+        );
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setCommitsError(resolveError(error, { fallback: t('gistHistory.load-commits-failed') }));
+      } finally {
+        if (commitsAbortRef.current === controller) {
+          commitsAbortRef.current = null;
+          setCommitsLoading(false);
+        }
       }
-    }
-  }, [gist, fetchGistCommits, resolveError, t]);
+    },
+    [gist, fetchGistCommits, resolveError, t],
+  );
 
   useEffect(() => {
     if (!isOpen || !gist || activeTab !== 'history') return;
     if (commits.length > 0 || commitsLoading || commitsError) return;
-    void loadCommits();
+    const shouldForce = forceRefreshCommitsRef.current;
+    forceRefreshCommitsRef.current = false;
+    void loadCommits(shouldForce);
   }, [isOpen, gist, activeTab, commits.length, commitsLoading, commitsError, loadCommits]);
 
   const selectedCommitIndex = useMemo(
@@ -346,6 +371,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
     if (!revisionSnapshots[selectedCommitSha]) neededShas.push(selectedCommitSha);
     if (parentCommitSha && !revisionSnapshots[parentCommitSha]) neededShas.push(parentCommitSha);
     if (neededShas.length === 0) {
+      setDiffError(null);
       setDiffLoading(false);
       return;
     }
@@ -733,7 +759,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => void loadCommits()}
+                  onClick={() => void loadCommits(true)}
                   className="gap-1.5"
                 >
                   <RefreshCw className="size-3.5" />
@@ -741,12 +767,44 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                 </Button>
               </div>
             ) : commits.length === 0 ? (
-              <div className="rounded-md border border-subtle bg-sunken py-10 text-center text-label text-tertiary">
-                {t('gistHistory.no-commits')}
+              <div className="flex flex-col items-center justify-center gap-3 rounded-md border border-subtle bg-sunken py-10 text-center text-label text-tertiary">
+                <span>{t('gistHistory.no-commits')}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={commitsLoading}
+                  onClick={() => void loadCommits(true)}
+                  className="h-7 gap-1.5 px-2.5 text-caption"
+                >
+                  <RefreshCw className="size-3" aria-hidden="true" />
+                  {t('gistHistory.refresh-history')}
+                </Button>
               </div>
             ) : (
               <div className="flex flex-col gap-4 lg:flex-row">
                 <div className="w-full shrink-0 space-y-1.5 lg:max-h-[58vh] lg:w-64 lg:overflow-y-auto lg:pr-1">
+                  <div className="flex items-center justify-between gap-2 pb-1">
+                    <span className="text-caption font-medium text-tertiary">
+                      {t('gistHistory.tab-history')}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={commitsLoading}
+                      onClick={() => void loadCommits(true)}
+                      aria-label={t('gistHistory.refresh-history')}
+                      title={t('gistHistory.refresh-history')}
+                      className="h-6 gap-1 px-2 text-caption text-secondary hover:text-foreground"
+                    >
+                      <RefreshCw
+                        className={`size-3 ${commitsLoading ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{t('gistHistory.refresh-history')}</span>
+                    </Button>
+                  </div>
                   {commits.map((commit, index) => {
                     const isSelected = commit.version === selectedCommitSha;
                     const commitDate = parseValidDate(commit.committed_at);

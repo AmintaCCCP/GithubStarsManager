@@ -17,7 +17,8 @@
     "sync-and-overwrite": "동기화 및 덮어쓰기",
     "backend-unreachable": "백엔드 서버에 연결할 수 없습니다. 주소와 서버 상태를 확인하세요. 기존 연결 설정은 유지되었습니다.",
     "api-secret-missing": "백엔드 서버에 API 비밀 키가 필요합니다. API_SECRET 또는 서버의 data/.api-secret 키를 입력하세요. 기존 키는 유지되었습니다.",
-    "api-secret-invalid": "API 비밀 키 인증에 실패했습니다. API_SECRET 또는 서버의 data/.api-secret을 확인하세요. 기존 키는 유지되었습니다."
+    "api-secret-invalid": "API 비밀 키 인증에 실패했습니다. API_SECRET 또는 서버의 data/.api-secret을 확인하세요. 기존 키는 유지되었습니다.",
+    "backend-settings-saved": "백엔드 설정이 저장되었습니다"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "먼저 WebDAV 서비스를 구성하고 활성화하십시오.",
@@ -81,7 +82,8 @@
     "webdav-connection-successful": "WebDAV 연결이 성공했습니다!",
     "webdav-connection-failed-please-check-configurat": "WebDAV 연결에 실패했습니다. 구성을 확인하십시오.",
     "webdav-test-failed": "WebDAV 테스트 실패",
-    "webdav-target-conflict": "이 WebDAV 경로는 이미 {{account}} 계정에서 사용 중입니다. 백업 덮어쓰기를 방지하려면 {{suggestedPath}} 같은 별도의 하위 디렉터리를 사용하세요."
+    "webdav-target-conflict": "이 WebDAV 경로는 이미 {{account}} 계정에서 사용 중입니다. 백업 덮어쓰기를 방지하려면 {{suggestedPath}} 같은 별도의 하위 디렉터리를 사용하세요.",
+    "name-is-required": "구성 이름은 필수입니다"
   },
   "generalPanel": {
     "account-token-hint": "현재 계정 {{login}}. 만료 후에는 로그아웃하지 않고도 여기에서 토큰을 직접 교체할 수 있습니다.",

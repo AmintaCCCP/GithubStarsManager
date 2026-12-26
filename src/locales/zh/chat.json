@@ -24,7 +24,8 @@
     "group-yesterday": "昨天",
     "group-last-7-days": "过去 7 天",
     "group-last-30-days": "过去 30 天",
-    "group-earlier": "更早"
+    "group-earlier": "更早",
+    "failed-to-load-more-history-please-retry": "加载更多历史记录失败，请重试"
   },
   "repositoryChatHistoryPanel": {
     "today": "今天",
@@ -148,11 +149,15 @@
     "stopped": "已停止",
     "activity-stopped": "已停止 · {{files}} 个文件 · 思考 {{thoughts}} 次 · {{duration}}",
     "stop-generation-first": "请先停止生成",
-    "update-token": "更新 Token"
+    "update-token": "更新 Token",
+    "configure-github-token": "配置 GitHub Token",
+    "cited-repositories": "引用仓库"
   },
   "citationBadge": {
     "open-source-path-linestart": "查看来源 {{path}}:{{lineStart}}",
-    "click-to-open-the-source-on-github": "点击打开 GitHub 对应位置"
+    "click-to-open-the-source-on-github": "点击打开 GitHub 对应位置",
+    "open-repo-source": "打开引用仓库 {{repo}}",
+    "open-repository": "打开仓库"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "AI 服务暂时不可用。问题和已读取的仓库证据已保留，请稍后重试。",
@@ -189,5 +194,27 @@
     "answer-complete": "回答已完成。",
     "answer-generation-failed": "回答生成失败。",
     "generation-stopped": "已停止生成。"
+  },
+  "globalChat": {
+    "title": "全库 AI 问答",
+    "empty-description": "基于你的整个星标仓库库进行跨仓库语义检索与对比问答，所有回答均附带来源引用。",
+    "new-global-chat": "新建全库问答",
+    "scope-switch-label": "问答范围切换",
+    "scope-global": "全库问答",
+    "scope-repository": "单仓库问答",
+    "privacy-pill-excluded": "个人备注不外发",
+    "privacy-pill-included": "包含个人备注",
+    "privacy-pill-tooltip": "切换是否将个人备注排除在远程 AI 请求之外",
+    "ask-library-placeholder": "向整个星标库提问，支持多轮追问…",
+    "local-recall-disclaimer": "基于本地星标库与向量检索召回候选仓库，不消耗 GitHub API 额度。",
+    "suggest-1": "我的星标库里有哪些适合自部署的轻量级监控或日志工具？",
+    "suggest-2": "对比我收藏的几个前端状态管理或 UI 组件库，各有什么优缺点？",
+    "suggest-3": "帮我梳理星标库中与 AI Agent 或 RAG 相关的热门项目",
+    "suggest-4": "有哪些最近活跃且采用 MIT/Apache 协议的 CLI 效率工具？"
+  },
+  "compareChat": {
+    "regenerate-confirm-message": "重新生成对比总结将清空当前后续追问记录，确认继续？",
+    "confirm-regenerate": "确认重新生成",
+    "restore-to-input": "回填到输入框"
   }
 }

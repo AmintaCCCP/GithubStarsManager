@@ -140,6 +140,7 @@
     "channel-load-error-title": "無法載入 {{channel}} 頻道",
     "local-filter-placeholder": "篩選已載入倉庫…",
     "local-filter-label": "篩選目前載入的倉庫",
+    "clear-local-filter": "清除本機篩選",
     "hide-starred": "隱藏已收藏",
     "no-filtered-repos": "目前已載入的倉庫中沒有符合篩選條件的項目",
     "clear-filters": "清除篩選",

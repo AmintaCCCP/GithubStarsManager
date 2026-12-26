@@ -8,8 +8,11 @@
 import type {
   ThemeAnimation,
   ThemeBorderContrast,
+  ThemeColorMode,
+  ThemeColorTokenKey,
   ThemeDensity,
   ThemeFontFamily,
+  ThemeModeColorTokens,
   ThemeRadius,
   ThemeShadowStrength,
   ThemeTokens,
@@ -18,19 +21,41 @@ import type {
 export type {
   ThemeAnimation,
   ThemeBorderContrast,
+  ThemeColorMode,
+  ThemeColorTokenKey,
   ThemeDensity,
   ThemeFontFamily,
+  ThemeModeColorTokens,
   ThemeRadius,
   ThemeShadowStrength,
   ThemeTokens,
 } from '../types/themeTokens';
 
-export const DEFAULT_THEME_TOKENS: ThemeTokens = {
+export const THEME_COLOR_TOKEN_KEYS: readonly ThemeColorTokenKey[] = [
+  'accentColor',
+  'backgroundColor',
+  'surfaceColor',
+  'textColor',
+  'borderColor',
+] as const;
+
+export const DEFAULT_THEME_MODE_COLORS: ThemeModeColorTokens = {
   accentColor: null,
   backgroundColor: null,
   surfaceColor: null,
   textColor: null,
   borderColor: null,
+};
+
+export const createEmptyThemeModeColors = (): ThemeModeColorTokens => ({
+  ...DEFAULT_THEME_MODE_COLORS,
+});
+
+export const DEFAULT_THEME_TOKENS: ThemeTokens = {
+  colors: {
+    light: createEmptyThemeModeColors(),
+    dark: createEmptyThemeModeColors(),
+  },
   fontFamily: 'default',
   fontScale: 1,
   radius: 'default',
@@ -39,6 +64,14 @@ export const DEFAULT_THEME_TOKENS: ThemeTokens = {
   shadowStrength: 'default',
   animation: 'normal',
 };
+
+export const cloneDefaultThemeTokens = (): ThemeTokens => ({
+  ...DEFAULT_THEME_TOKENS,
+  colors: {
+    light: createEmptyThemeModeColors(),
+    dark: createEmptyThemeModeColors(),
+  },
+});
 
 export interface ThemeColorPreset {
   hex: string;
@@ -269,10 +302,67 @@ const normalizeHexColor = (value: unknown): string | null =>
 const normalizeEnum = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 
+export interface NormalizeThemeTokensOptions {
+  legacyTargetMode?: ThemeColorMode;
+}
+
+const normalizeModeColorTokens = (value: unknown): ThemeModeColorTokens => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return createEmptyThemeModeColors();
+  }
+  const record = value as Record<string, unknown>;
+  return {
+    accentColor: normalizeHexColor(record.accentColor),
+    backgroundColor: normalizeHexColor(record.backgroundColor),
+    surfaceColor: normalizeHexColor(record.surfaceColor),
+    textColor: normalizeHexColor(record.textColor),
+    borderColor: normalizeHexColor(record.borderColor),
+  };
+};
+
+const hasAnyColorOverride = (colors: ThemeModeColorTokens): boolean =>
+  THEME_COLOR_TOKEN_KEYS.some((key) => colors[key] !== null);
+
+const inferLegacyColorMode = (
+  legacyColors: ThemeModeColorTokens,
+  fallbackMode: ThemeColorMode,
+): ThemeColorMode => {
+  const surfaceHex = legacyColors.backgroundColor ?? legacyColors.surfaceColor;
+  if (surfaceHex) {
+    const rgb = parseHex(surfaceHex);
+    if (rgb) return relativeLuminance(rgb) < 0.25 ? 'dark' : 'light';
+  }
+  if (legacyColors.textColor) {
+    const rgb = parseHex(legacyColors.textColor);
+    if (rgb) return relativeLuminance(rgb) > 0.5 ? 'dark' : 'light';
+  }
+  return fallbackMode;
+};
+
+export const getThemeModeColors = (
+  tokens: ThemeTokens | null | undefined,
+  mode: ThemeColorMode,
+): ThemeModeColorTokens => {
+  const modeColors = tokens?.colors?.[mode];
+  return modeColors ? normalizeModeColorTokens(modeColors) : createEmptyThemeModeColors();
+};
+
+export const countThemeModeColorOverrides = (
+  tokens: ThemeTokens | null | undefined,
+  mode: ThemeColorMode,
+): number => {
+  const modeColors = getThemeModeColors(tokens, mode);
+  return THEME_COLOR_TOKEN_KEYS.reduce((count, key) => count + (modeColors[key] ? 1 : 0), 0);
+};
+
 /** 把偏好收敛到合法范围；任何脏值（旧快照、手改的 localStorage）都回落到默认。 */
-export const normalizeThemeTokens = (value: unknown): ThemeTokens => {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    return { ...DEFAULT_THEME_TOKENS };
+export const normalizeThemeTokens = (
+  value: unknown,
+  options?: NormalizeThemeTokensOptions,
+): ThemeTokens => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return cloneDefaultThemeTokens();
+  }
   const record = value as Record<string, unknown>;
 
   const rawScale =
@@ -280,12 +370,30 @@ export const normalizeThemeTokens = (value: unknown): ThemeTokens => {
       ? record.fontScale
       : DEFAULT_THEME_TOKENS.fontScale;
 
+  let lightColors = createEmptyThemeModeColors();
+  let darkColors = createEmptyThemeModeColors();
+
+  if (record.colors && typeof record.colors === 'object' && !Array.isArray(record.colors)) {
+    const colorsRecord = record.colors as Record<string, unknown>;
+    lightColors = normalizeModeColorTokens(colorsRecord.light);
+    darkColors = normalizeModeColorTokens(colorsRecord.dark);
+  } else {
+    const legacyColors = normalizeModeColorTokens(record);
+    if (hasAnyColorOverride(legacyColors)) {
+      const targetMode = inferLegacyColorMode(legacyColors, options?.legacyTargetMode ?? 'light');
+      if (targetMode === 'dark') {
+        darkColors = legacyColors;
+      } else {
+        lightColors = legacyColors;
+      }
+    }
+  }
+
   return {
-    accentColor: normalizeHexColor(record.accentColor),
-    backgroundColor: normalizeHexColor(record.backgroundColor),
-    surfaceColor: normalizeHexColor(record.surfaceColor),
-    textColor: normalizeHexColor(record.textColor),
-    borderColor: normalizeHexColor(record.borderColor),
+    colors: {
+      light: lightColors,
+      dark: darkColors,
+    },
     fontFamily: normalizeEnum(
       record.fontFamily,
       FONT_FAMILY_OPTIONS,
@@ -654,15 +762,22 @@ export const themeTokenStyle = (
   surfaceTriplet = '0 0% 100%',
   cardSurfaceTriplet?: string,
   destructiveTriplet?: string,
+  mode?: ThemeColorMode,
 ): TokenStyle => {
-  const normalized = normalizeThemeTokens(tokens);
+  const inferredMode: ThemeColorMode = (() => {
+    if (mode) return mode;
+    const rgb = parseHslTriplet(surfaceTriplet);
+    return rgb && relativeLuminance(rgb) < 0.2 ? 'dark' : 'light';
+  })();
+  const normalized = normalizeThemeTokens(tokens, { legacyTargetMode: inferredMode });
+  const modeColors = normalized.colors[inferredMode];
   const variables: Record<string, string | null> = {};
 
-  const backgroundTriplet = normalized.backgroundColor
-    ? hexToHslTriplet(normalized.backgroundColor)
+  const backgroundTriplet = modeColors.backgroundColor
+    ? hexToHslTriplet(modeColors.backgroundColor)
     : null;
-  const surfaceTripletCustom = normalized.surfaceColor
-    ? hexToHslTriplet(normalized.surfaceColor)
+  const surfaceTripletCustom = modeColors.surfaceColor
+    ? hexToHslTriplet(modeColors.surfaceColor)
     : null;
   const effectiveBackgroundSurface = backgroundTriplet ?? surfaceTriplet;
   const effectiveCardSurface = surfaceTripletCustom ?? cardSurfaceTriplet ?? surfaceTriplet;
@@ -688,18 +803,18 @@ export const themeTokenStyle = (
       )
     : null;
 
-  const triplet = normalized.accentColor ? hexToHslTriplet(normalized.accentColor) : null;
-  const emphasis = normalized.accentColor
+  const triplet = modeColors.accentColor ? hexToHslTriplet(modeColors.accentColor) : null;
+  const emphasis = modeColors.accentColor
     ? pickAccentEmphasisForSurfaces(
-        normalized.accentColor,
+        modeColors.accentColor,
         effectiveCardSurface,
         effectiveBackgroundSurface,
         4.5,
       )
     : null;
-  const ring = normalized.accentColor
+  const ring = modeColors.accentColor
     ? pickAccentEmphasisForSurfaces(
-        normalized.accentColor,
+        modeColors.accentColor,
         effectiveCardSurface,
         effectiveBackgroundSurface,
         3,
@@ -709,19 +824,19 @@ export const themeTokenStyle = (
   variables['--primary-emphasis'] = emphasis;
   variables['--ring'] = ring;
   variables['--primary-foreground'] =
-    normalized.accentColor && triplet ? pickPrimaryForeground(normalized.accentColor) : null;
+    modeColors.accentColor && triplet ? pickPrimaryForeground(modeColors.accentColor) : null;
 
-  const textTriplet = normalized.textColor ? hexToHslTriplet(normalized.textColor) : null;
+  const textTriplet = modeColors.textColor ? hexToHslTriplet(modeColors.textColor) : null;
   variables['--foreground'] = textTriplet;
   variables['--card-foreground'] = textTriplet;
   variables['--popover-foreground'] = textTriplet;
   variables['--secondary-foreground'] = textTriplet;
   variables['--accent-foreground'] = textTriplet;
-  variables['--muted-foreground'] = normalized.textColor
-    ? deriveMutedForeground(normalized.textColor, effectiveCardSurface)
+  variables['--muted-foreground'] = modeColors.textColor
+    ? deriveMutedForeground(modeColors.textColor, effectiveCardSurface)
     : null;
 
-  const borderTriplet = normalized.borderColor ? hexToHslTriplet(normalized.borderColor) : null;
+  const borderTriplet = modeColors.borderColor ? hexToHslTriplet(modeColors.borderColor) : null;
   variables['--border'] = borderTriplet;
   variables['--input'] = borderTriplet;
   Object.assign(variables, resolveBorderTokens(borderTriplet, normalized.borderContrast));
@@ -764,13 +879,20 @@ export const themeTokenStyle = (
 };
 
 /** 把 token 应用到根节点；恢复默认 = 删除内联属性，让预设与基础样式表接管。 */
-export const applyThemeTokens = (tokens: ThemeTokens, root?: HTMLElement): void => {
+export const applyThemeTokens = (
+  tokens: ThemeTokens,
+  root?: HTMLElement,
+  mode?: ThemeColorMode,
+): void => {
   const target = root ?? (typeof document !== 'undefined' ? document.documentElement : undefined);
   if (!target) return;
 
-  const normalized = normalizeThemeTokens(tokens);
-  if (!normalized.backgroundColor) target.style.removeProperty('--background');
-  if (!normalized.surfaceColor) {
+  const isDark = mode ? mode === 'dark' : target.classList.contains('dark');
+  const effectiveMode: ThemeColorMode = isDark ? 'dark' : 'light';
+  const normalized = normalizeThemeTokens(tokens, { legacyTargetMode: effectiveMode });
+  const modeColors = normalized.colors[effectiveMode];
+  if (!modeColors.backgroundColor) target.style.removeProperty('--background');
+  if (!modeColors.surfaceColor) {
     target.style.removeProperty('--card');
     target.style.removeProperty('--popover');
   }
@@ -782,7 +904,6 @@ export const applyThemeTokens = (tokens: ThemeTokens, root?: HTMLElement): void 
   const computedDestructive = computedStyles
     ? computedStyles.getPropertyValue('--destructive').trim()
     : '';
-  const isDark = target.classList.contains('dark');
   const bgFallback = isDark ? '220 10.7% 5.5%' : '210 10% 95.3%';
   const cardFallback = isDark ? '220 10.7% 8%' : '210 33.3% 99.2%';
   const destructiveFallback = isDark ? '0 63% 44%' : '0 72% 51%';
@@ -791,6 +912,7 @@ export const applyThemeTokens = (tokens: ThemeTokens, root?: HTMLElement): void 
     computedBackground || bgFallback,
     computedCard || cardFallback,
     computedDestructive || destructiveFallback,
+    effectiveMode,
   );
 
   for (const [name, value] of Object.entries(style.variables)) {

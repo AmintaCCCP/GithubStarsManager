@@ -287,6 +287,14 @@ const PlatformFilter: React.FC<PlatformFilterProps> = ({
   ];
 
   const selectedPlatform = platforms.find((p) => p.id === platform);
+  const isPlatformActive = Boolean(selectedPlatform && selectedPlatform.id !== 'All');
+  const platformLabel = discoveryPlatformName(
+    selectedPlatform ?? { id: 'All', name: '全部平台', nameEn: 'All Platforms' },
+    language,
+  );
+  const platformFilterLabel = t('discoveryView.platform-filter-v1', {
+    v1: platformLabel,
+  });
 
   return (
     <DropdownMenu>
@@ -294,19 +302,24 @@ const PlatformFilter: React.FC<PlatformFilterProps> = ({
         <Button
           type="button"
           variant="outline"
-          aria-label={t('discoveryView.platform-filter-v1', {
-            v1: discoveryPlatformName(
-              selectedPlatform ?? { id: 'All', name: '全部平台', nameEn: 'All Platforms' },
-              language,
-            ),
-          })}
-          className="gap-1.5"
+          aria-label={platformFilterLabel}
+          title={platformFilterLabel}
+          data-active={isPlatformActive ? 'true' : undefined}
+          className={`gap-1.5 ${
+            isPlatformActive
+              ? 'border border-(--accent-tint-strong) bg-accent-tint text-accent-text shadow-none hover:bg-accent-tint-strong hover:text-accent-text'
+              : ''
+          }`}
         >
-          <Funnel className="size-3.5 text-tertiary" />
-          <span className="hidden xl:inline">
-            {selectedPlatform ? discoveryPlatformName(selectedPlatform, language) : ''}
-          </span>
-          <ChevronDown className="size-3.5 text-tertiary" />
+          {isPlatformActive && selectedPlatform ? (
+            selectedPlatform.icon
+          ) : (
+            <Funnel className="size-3.5 text-tertiary" />
+          )}
+          <span>{platformLabel}</span>
+          <ChevronDown
+            className={`size-3.5 ${isPlatformActive ? 'text-accent-text' : 'text-tertiary'}`}
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
@@ -1342,7 +1355,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                         type="button"
                         onClick={() => setWeeklyOnlyCollected(!weeklyOnlyCollected)}
                         aria-pressed={weeklyOnlyCollected}
-                        className={`inline-flex h-control items-center gap-1.5 rounded-full border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant ${
+                        className={`inline-flex h-control items-center gap-1.5 rounded-full border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           weeklyOnlyCollected
                             ? 'border-(--accent-tint-strong) bg-accent-tint text-accent-text'
                             : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
@@ -1446,8 +1459,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
                             <button
                               type="button"
                               onClick={() => setLocalKeyword('')}
-                              aria-label={t('externalFeeds.close')}
-                              className="absolute right-2 text-tertiary hover:text-foreground"
+                              aria-label={t('discoveryView.clear-local-filter')}
+                              title={t('discoveryView.clear-local-filter')}
+                              className="absolute right-2 rounded-xs text-tertiary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <X className="size-3.5" />
                             </button>
@@ -1462,7 +1476,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                         setHideStarred((prev) => !prev);
                       }}
                       aria-pressed={hideStarred}
-                      className={`inline-flex h-control items-center gap-1.5 rounded-md border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant ${
+                      className={`inline-flex h-control items-center gap-1.5 rounded-md border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         hideStarred
                           ? 'border-(--accent-tint-strong) bg-fill-selected text-foreground'
                           : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'

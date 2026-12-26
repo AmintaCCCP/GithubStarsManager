@@ -17,7 +17,8 @@
     "sync-and-overwrite": "Synchronisieren und überschreiben",
     "backend-unreachable": "Backend-Server nicht erreichbar. Bitte prüfen Sie URL und Serverstatus; die bisherigen Verbindungseinstellungen wurden beibehalten.",
     "api-secret-missing": "Der Backend-Server erfordert ein API-Secret. Geben Sie API_SECRET oder den Schlüssel aus data/.api-secret ein; Ihr bisheriges Secret wurde beibehalten.",
-    "api-secret-invalid": "Überprüfung des API-Secrets fehlgeschlagen. Bitte prüfen Sie API_SECRET oder data/.api-secret auf dem Server; Ihr bisheriges Secret wurde beibehalten."
+    "api-secret-invalid": "Überprüfung des API-Secrets fehlgeschlagen. Bitte prüfen Sie API_SECRET oder data/.api-secret auf dem Server; Ihr bisheriges Secret wurde beibehalten.",
+    "backend-settings-saved": "Backend-Einstellungen gespeichert"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Bitte konfigurieren und aktivieren Sie zunächst den WebDAV-Dienst.",
@@ -81,7 +82,8 @@
     "webdav-connection-successful": "WebDAV-Verbindung erfolgreich!",
     "webdav-connection-failed-please-check-configurat": "WebDAV-Verbindung fehlgeschlagen, bitte überprüfen Sie die Konfiguration.",
     "webdav-test-failed": "Der WebDAV-Test ist fehlgeschlagen",
-    "webdav-target-conflict": "Dieser WebDAV-Pfad wird bereits vom Konto {{account}} verwendet. Verwenden Sie ein eigenes Unterverzeichnis wie {{suggestedPath}}, um das Überschreiben von Backups zu vermeiden."
+    "webdav-target-conflict": "Dieser WebDAV-Pfad wird bereits vom Konto {{account}} verwendet. Verwenden Sie ein eigenes Unterverzeichnis wie {{suggestedPath}}, um das Überschreiben von Backups zu vermeiden.",
+    "name-is-required": "Konfigurationsname ist erforderlich"
   },
   "generalPanel": {
     "account-token-hint": "Girokonto {{login}}. Nach Ablauf können Sie den Token hier direkt ersetzen, ohne sich abzumelden.",

@@ -35,5 +35,10 @@
     "apply-success_one": "Se aplicó el borrador de clasificación de IA a {{count}} repositorio.",
     "apply-success_other": "Se aplicaron los borradores de clasificación de IA a {{count}} repositorios.",
     "undo-action": "Deshacer"
+  },
+  "privacy": {
+    "exclude-personal-notes-title": "Excluir notas personales de solicitudes de IA remotas",
+    "exclude-personal-notes-desc": "Al activarlo, las notas personales se omiten del chat global, la comparación de repositorios, la indexación vectorial y el reordenamiento semántico.",
+    "exclude-personal-notes-rebuild-hint": "Se detectaron vectores existentes: reconstruye el índice en Gestión de índices arriba para eliminar notas personales ya indexadas."
   }
 }

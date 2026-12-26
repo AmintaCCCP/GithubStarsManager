@@ -301,6 +301,150 @@ class BackendAdapter {
     }
   }
 
+  /**
+   * Explicitly persist a configured backend URL (even when currently offline),
+   * or pass `null` / empty string to unbind and clear the stored URL.
+   */
+  saveConfiguredUrl(url: string | null): string | null {
+    const trimmed = typeof url === 'string' ? url.trim() : '';
+    if (!trimmed) {
+      try {
+        localStorage.removeItem(BACKEND_URL_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors in restricted environments.
+      }
+      this._authRequired = true;
+      this._profilesSupported = false;
+      this._profilesUnsupportedWarning = false;
+      this.commitBackendUrl(null);
+      for (const listener of this._availabilityListeners) listener();
+      return null;
+    }
+
+    const normalized = normalizeBackendUrl(trimmed);
+    if (!normalized) return null;
+    try {
+      localStorage.setItem(BACKEND_URL_STORAGE_KEY, normalized);
+    } catch {
+      // Ignore storage errors in restricted environments.
+    }
+    return normalized;
+  }
+
+  /**
+   * Side-effect-free connection & auth probe for settings form testing.
+   * Never mutates `_backendUrl`, `localStorage`, or global store auth state,
+   * so concurrent sync requests are unaffected during probing.
+   */
+  async probeConnection(
+    candidateUrl: string | undefined,
+    candidateSecret: string,
+    options?: BackendInitOptions,
+  ): Promise<
+    | { ok: true; url: string; health: { status: string; version: string; timestamp: string } }
+    | {
+        ok: false;
+        code: 'BACKEND_UNAVAILABLE' | 'AUTH_NOT_CONFIGURED' | 'UNAUTHORIZED';
+      }
+  > {
+    const trimmed = candidateUrl?.trim();
+    const configuredUrl = trimmed ? normalizeBackendUrl(trimmed) : readStoredBackendUrl();
+    const shouldAutoDetect = options?.allowAutoDetect === true || isBackendAutoDetectEnabled();
+    const sameOriginApiUrl = (() => {
+      const { protocol, origin } = window.location;
+      return protocol === 'http:' || protocol === 'https:' ? `${origin}/api` : null;
+    })();
+
+    const urls: string[] = [];
+    if (trimmed) {
+      if (configuredUrl) urls.push(configuredUrl);
+    } else if (configuredUrl) {
+      urls.push(configuredUrl);
+    } else if (shouldAutoDetect) {
+      if (sameOriginApiUrl) urls.push(sameOriginApiUrl);
+      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        const localhostApiUrl = 'http://localhost:3000/api';
+        if (!urls.includes(localhostApiUrl)) {
+          urls.push(localhostApiUrl);
+        }
+      }
+    }
+
+    let matchedUrl: string | null = null;
+    let matchedHealth: { status: string; version: string; timestamp: string } | null = null;
+
+    for (const baseUrl of urls) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3000);
+      try {
+        const res = await fetch(`${baseUrl}/health`, {
+          signal: controller.signal,
+          redirect: 'error',
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            status?: string;
+            version?: string;
+            timestamp?: string;
+            profilesSupported?: boolean;
+          };
+          if (data.status === 'ok') {
+            const supportsProfiles = data.profilesSupported === true;
+            if (!isDefaultProfile() && !supportsProfiles) {
+              return { ok: false, code: 'BACKEND_UNAVAILABLE' };
+            }
+            matchedUrl = baseUrl;
+            matchedHealth = {
+              status: data.status,
+              version: data.version || '',
+              timestamp: data.timestamp || '',
+            };
+            break;
+          }
+        }
+      } catch {
+        // Try next URL
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    if (!matchedUrl || !matchedHealth) {
+      return { ok: false, code: 'BACKEND_UNAVAILABLE' };
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...getProfileHeader(),
+    };
+    if (candidateSecret) {
+      headers.Authorization = `Bearer ${candidateSecret}`;
+    }
+
+    try {
+      const res = await this.fetchWithTimeout(`${matchedUrl}/settings`, { headers }, 5000);
+      if (res.ok) {
+        return { ok: true, url: matchedUrl, health: matchedHealth };
+      }
+      if (res.status === 401 || res.status === 403) {
+        let code: string | undefined;
+        try {
+          const body = (await res.json()) as { code?: unknown } | null;
+          if (typeof body?.code === 'string') code = body.code;
+        } catch {
+          // Non-JSON auth response still counts as credential failure.
+        }
+        return {
+          ok: false,
+          code: code === 'AUTH_NOT_CONFIGURED' ? 'AUTH_NOT_CONFIGURED' : 'UNAUTHORIZED',
+        };
+      }
+      return { ok: false, code: 'BACKEND_UNAVAILABLE' };
+    } catch {
+      return { ok: false, code: 'BACKEND_UNAVAILABLE' };
+    }
+  }
+
   private getAuthHeaders(): Record<string, string> {
     return getBackendAuthHeaders();
   }
