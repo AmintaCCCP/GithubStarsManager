@@ -220,7 +220,11 @@
     "falling": "Caiu",
     "streak-days": "{{v1}} dias seguidos",
     "stars-gained": "+{{v1}} stars desde o primeiro registro",
-    "first-seen": "O primeiro foi registrado {{v1}}"
+    "first-seen": "O primeiro foi registrado {{v1}}",
+    "expand": "Expandir",
+    "collapse": "Recolher",
+    "summary_one": "{{count}} mudança",
+    "summary_other": "{{count}} mudanças"
   },
   "starTriage": {
     "title": "Organizar novo favorito",

@@ -220,7 +220,11 @@
     "falling": "下降",
     "streak-days": "{{v1}} 日連続",
     "stars-gained": "初回記録から +{{v1}} stars",
-    "first-seen": "首位は{{v1}}に初記録"
+    "first-seen": "首位は{{v1}}に初記録",
+    "expand": "展開",
+    "collapse": "折りたたむ",
+    "summary_one": "{{count}} 件の変化",
+    "summary_other": "{{count}} 件の変化"
   },
   "starTriage": {
     "title": "新しいスターを整理",
