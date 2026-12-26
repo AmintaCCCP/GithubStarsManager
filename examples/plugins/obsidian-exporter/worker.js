@@ -5,14 +5,23 @@ const GSM_AUTO_END = '<!-- GSM:AUTO-END -->';
 
 let context;
 
+const WINDOWS_RESERVED_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+
 function sanitizeSegment(raw, fallback) {
-  const cleaned = String(raw || '')
+  let withoutControls = '';
+  const input = String(raw || '');
+  for (let i = 0; i < input.length; i += 1) {
+    withoutControls += input.charCodeAt(i) <= 0x1f ? '-' : input[i];
+  }
+  const cleaned = withoutControls
     .trim()
-    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/[\\/:*?"<>|#^[\]]+/g, '-')
     .replace(/\.\.+/g, '-')
     .replace(/\s+/g, ' ')
     .replace(/^[.\-\s]+|[.\-\s]+$/g, '');
-  return cleaned.length > 0 ? cleaned.slice(0, 80) : fallback;
+  if (cleaned.length === 0) return fallback;
+  const bounded = cleaned.slice(0, 80);
+  return WINDOWS_RESERVED_NAME_RE.test(bounded) ? `${bounded.slice(0, 79)}_` : bounded;
 }
 
 function yamlEscape(value) {

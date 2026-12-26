@@ -664,32 +664,31 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                             tagName: release.tag_name,
                           });
                         };
+                        const handleDesktopRowClick = (e: React.MouseEvent<HTMLDivElement>) => {
+                          e.stopPropagation();
+                          if (e.target instanceof Element && e.target.closest('button, a')) return;
+                          if (desktopTask?.status === 'downloading') return;
+                          if (desktopTask?.status === 'completed') {
+                            void desktopDownloads.revealInFolder(desktopTask.id);
+                            return;
+                          }
+                          if (desktopTask?.status === 'failed') {
+                            void desktopDownloads.retryDownload(desktopTask.id);
+                            return;
+                          }
+                          triggerDesktopDownload();
+                        };
 
                         return (
                           <div
                             key={index}
-                            role="button"
-                            tabIndex={isDesktopDownloading ? -1 : 0}
-                            aria-disabled={isDesktopDownloading}
-                            aria-label={t('desktopDownloads.download-asset', { name: link.name })}
                             data-testid={`release-asset-row-${index}`}
-                            className={`min-h-[42px] px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                            className={`min-h-[42px] px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle ${
                               isDesktopDownloading
                                 ? 'cursor-default'
                                 : 'cursor-pointer hover:bg-fill-hover hover:duration-instant'
                             } ${link.isSourceCode ? 'bg-sunken/60' : ''}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              triggerDesktopDownload();
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.target !== e.currentTarget) return;
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                triggerDesktopDownload();
-                              }
-                            }}
+                            onClick={handleDesktopRowClick}
                           >
                             <div className="flex items-center justify-between gap-3">
                               <div className="flex min-w-0 flex-1 items-center gap-2">

@@ -336,11 +336,18 @@ test('installs obsidian-exporter plugin from examples/plugins, runs action and m
   assert.match(singleExport.result.content, /facebook\/react/);
   assert.ok(Array.isArray(singleExport.result.files));
 
-  // 3. Multi-file exporter: obsidian-by-category
+  // 3. Multi-file exporter: obsidian-by-category (including reserved/control/wikilink chars)
+  const edgeRepo = {
+    ...sampleRepo,
+    id: 43,
+    full_name: 'org/bad\x00#name^[v1]',
+    name: 'bad\x00#name^[v1]',
+    custom_category: 'CON',
+  };
   const multiExport = await manager.runExporter({
     pluginId,
     exporterId: 'obsidian-by-category',
-    repositories: [sampleRepo],
+    repositories: [sampleRepo, edgeRepo],
   });
   assert.equal(multiExport.success, true);
   assert.equal(multiExport.result.fileName, 'obsidian-stars-by-category.md');
@@ -353,6 +360,10 @@ test('installs obsidian-exporter plugin from examples/plugins, runs action and m
   );
   assert.ok(noteFile, 'expected facebook--react.md in multi-file export');
   assert.match(noteFile.content, /<!-- GSM:AUTO-END -->/);
+  const edgeNote = multiExport.result.files.find((f) => f.relativePath.includes('CON_'));
+  assert.ok(edgeNote, 'expected Windows reserved category name to be sanitized');
+  assert.ok(!/[#^[\]]/.test(edgeNote.relativePath));
+  assert.ok(Array.from(edgeNote.relativePath).every((ch) => ch.charCodeAt(0) > 0x1f));
 
   // 4. Disable & uninstall
   assert.deepEqual(await manager.disable(pluginId), { success: true });

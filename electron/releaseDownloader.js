@@ -51,12 +51,20 @@ function writePersistedDownloadDir(configPath, customDownloadDir) {
   fs.writeFileSync(configPath, JSON.stringify({ customDownloadDir }, null, 2), 'utf8');
 }
 
-function isWritableDirectory(dirPath) {
+function isExistingWritableDirectory(dirPath) {
   try {
-    fs.mkdirSync(dirPath, { recursive: true });
     if (!fs.statSync(dirPath).isDirectory()) return false;
     fs.accessSync(dirPath, fs.constants.W_OK);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+function ensureWritableDirectory(dirPath) {
+  try {
+    fs.mkdirSync(dirPath, { recursive: true });
+    return isExistingWritableDirectory(dirPath);
   } catch {
     return false;
   }
@@ -92,7 +100,7 @@ function createReleaseDownloader({
 
   function resolveDownloadDir() {
     const defaultDir = resolveDefaultDir();
-    if (customDownloadDir && isWritableDirectory(customDownloadDir)) {
+    if (customDownloadDir && isExistingWritableDirectory(customDownloadDir)) {
       return customDownloadDir;
     }
     fs.mkdirSync(defaultDir, { recursive: true });
@@ -101,7 +109,7 @@ function createReleaseDownloader({
 
   function getDownloadDir() {
     const defaultDir = resolveDefaultDir();
-    const isCustom = Boolean(customDownloadDir && isWritableDirectory(customDownloadDir));
+    const isCustom = Boolean(customDownloadDir && isExistingWritableDirectory(customDownloadDir));
     return {
       downloadDir: isCustom ? customDownloadDir : defaultDir,
       defaultDir,
@@ -113,8 +121,16 @@ function createReleaseDownloader({
     if (typeof dirPath !== 'string' || !dirPath.trim()) {
       return { success: false, error: 'Download directory path is required', ...getDownloadDir() };
     }
-    const resolved = path.resolve(dirPath.trim());
-    if (!isWritableDirectory(resolved)) {
+    const trimmed = dirPath.trim();
+    if (trimmed.includes('\0') || !path.isAbsolute(trimmed)) {
+      return {
+        success: false,
+        error: 'Download directory must be an absolute path without null bytes',
+        ...getDownloadDir(),
+      };
+    }
+    const resolved = path.resolve(trimmed);
+    if (!ensureWritableDirectory(resolved)) {
       return {
         success: false,
         error: 'Selected directory is not writable or cannot be created',
@@ -436,7 +452,7 @@ function createReleaseDownloader({
     }
     const fallbackDir = resolveDownloadDir();
     const canReuseOriginalDir = Boolean(
-      task.filePath && isWritableDirectory(path.dirname(task.filePath)),
+      task.filePath && isExistingWritableDirectory(path.dirname(task.filePath)),
     );
     const targetDir = canReuseOriginalDir ? path.dirname(task.filePath) : fallbackDir;
     fs.mkdirSync(targetDir, { recursive: true });

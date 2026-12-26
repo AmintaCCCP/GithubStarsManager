@@ -160,30 +160,34 @@ const ReleaseAssetsTable: React.FC<{
                     Math.round((desktopTask.receivedBytes / desktopTask.totalBytes) * 100),
                   )
                 : null;
-            const isRowDisabled = desktopTask?.status === 'downloading' || isSending || isSent;
+            const isRowInteractive =
+              desktopTask?.status === 'completed'
+                ? Boolean(onRevealDesktopDownload)
+                : desktopTask?.status === 'failed'
+                  ? Boolean(onRetryDesktopDownload)
+                  : desktopTask?.status !== 'downloading' && !isSending && !isSent;
+            const handleRowClick = (e: React.MouseEvent<HTMLTableRowElement>) => {
+              if (e.target instanceof Element && e.target.closest('button, a')) return;
+              if (desktopTask?.status === 'downloading') return;
+              if (desktopTask?.status === 'completed') {
+                onRevealDesktopDownload?.(desktopTask.id);
+                return;
+              }
+              if (desktopTask?.status === 'failed') {
+                onRetryDesktopDownload?.(desktopTask.id);
+                return;
+              }
+              if (isSending || isSent) return;
+              onDownload(link);
+            };
             return (
               <TableRow
                 key={link.id}
-                role="button"
-                tabIndex={isRowDisabled ? -1 : 0}
-                aria-disabled={isRowDisabled}
-                aria-label={t('releases:desktopDownloads.download-asset', { name: link.name })}
                 data-testid={`sheet-asset-row-${link.id}`}
                 className={`${link.isSourceCode ? 'bg-sunken/60 ' : ''}${
-                  isRowDisabled
-                    ? 'cursor-default'
-                    : 'cursor-pointer hover:bg-fill-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+                  isRowInteractive ? 'cursor-pointer hover:bg-fill-hover' : 'cursor-default'
                 }`}
-                onClick={() => {
-                  if (!isRowDisabled) onDownload(link);
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    if (!isRowDisabled) onDownload(link);
-                  }
-                }}
+                onClick={handleRowClick}
               >
                 <TableCell className="max-w-0">
                   <div className="flex min-w-0 items-center gap-2">

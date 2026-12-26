@@ -363,3 +363,51 @@ test('rolls back in-memory customDownloadDir when config persistence fails', () 
     fs.rmSync(workspace, { recursive: true, force: true });
   }
 });
+
+test('getDownloadDir does not recreate a deleted custom directory and setDownloadDir rejects relative or null-byte paths', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-readonly-'));
+  const defaultDir = path.join(workspace, 'default-downloads');
+  const customDir = path.join(workspace, 'custom-downloads');
+  const configPath = path.join(workspace, 'release-downloader-config.json');
+  fs.mkdirSync(defaultDir, { recursive: true });
+  fs.mkdirSync(customDir, { recursive: true });
+
+  try {
+    const payload = Buffer.from('fallback-payload');
+    const downloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => defaultDir,
+      configPath,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-length': String(payload.length) }),
+        body: makeReadableStream([payload]),
+      }),
+    });
+
+    assert.equal(downloader.setDownloadDir('relative/path').success, false);
+    assert.equal(downloader.setDownloadDir(`${customDir}\0bad`).success, false);
+
+    assert.equal(downloader.setDownloadDir(customDir).success, true);
+    fs.rmSync(customDir, { recursive: true, force: true });
+
+    assert.deepEqual(downloader.getDownloadDir(), {
+      downloadDir: defaultDir,
+      defaultDir,
+      isCustom: false,
+    });
+    assert.equal(fs.existsSync(customDir), false);
+
+    const started = await downloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v3.0.0/app.zip',
+      fileName: 'app.zip',
+      key: 'asset-deleted-custom-dir',
+    });
+    assert.equal(started.success, true);
+    assert.equal(path.dirname(started.task.filePath), defaultDir);
+    assert.equal(fs.existsSync(customDir), false);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  } finally {
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
+});
