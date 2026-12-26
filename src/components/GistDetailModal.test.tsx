@@ -5,6 +5,8 @@ import type { Gist } from '../types';
 
 const mocks = vi.hoisted(() => ({
   fetchGistFileRaw: vi.fn(),
+  fetchGistCommits: vi.fn(),
+  fetchGistRevision: vi.fn(),
   updateGist: vi.fn(),
   toast: vi.fn(),
 }));
@@ -25,6 +27,8 @@ vi.mock('../store/useAppStore', () => {
 vi.mock('../features/gists/hooks/useGistActions', () => ({
   useGistActions: () => ({
     fetchGistFileRaw: mocks.fetchGistFileRaw,
+    fetchGistCommits: mocks.fetchGistCommits,
+    fetchGistRevision: mocks.fetchGistRevision,
   }),
 }));
 
@@ -149,5 +153,135 @@ describe('GistDetailModal', () => {
 
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('clears sticky diffError when switching back to a cached commit, refetches on updated_at change, and supports manual Refresh history', async () => {
+    const gistWithContent: Gist = {
+      ...rawGist,
+      files: {
+        'notes.ts': {
+          ...rawGist.files['notes.ts'],
+          content: 'export const x = 2;',
+        },
+      },
+    };
+    const commit1 = {
+      version: 'sha-1111111',
+      committed_at: '2026-01-02T00:00:00.000Z',
+      user: { login: 'owner', avatar_url: '' },
+      change_status: { total: 2, additions: 1, deletions: 1 },
+    };
+    const commit2 = {
+      version: 'sha-2222222',
+      committed_at: '2026-01-01T12:00:00.000Z',
+      user: { login: 'owner', avatar_url: '' },
+      change_status: { total: 1, additions: 1, deletions: 0 },
+    };
+    const commit3 = {
+      version: 'sha-3333333',
+      committed_at: '2026-01-01T00:00:00.000Z',
+      user: { login: 'owner', avatar_url: '' },
+      change_status: { total: 1, additions: 1, deletions: 0 },
+    };
+
+    mocks.fetchGistCommits.mockResolvedValue([commit1, commit2, commit3]);
+    mocks.fetchGistRevision.mockImplementation(async (_gistId: string, sha: string) => {
+      if (sha === commit3.version) {
+        throw new Error('Unexpected revision failure');
+      }
+      return {
+        version: sha,
+        committed_at: '2026-01-02T00:00:00.000Z',
+        files: {
+          'notes.ts': {
+            filename: 'notes.ts',
+            type: 'text/plain',
+            language: 'TypeScript',
+            size: 20,
+            content: sha === commit1.version ? 'const v = 2;' : 'const v = 1;',
+          },
+        },
+      };
+    });
+
+    const { rerender } = render(
+      <GistDetailModal gist={gistWithContent} isOpen onClose={vi.fn()} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+
+    // Initial commit (sha-1111111) and its parent (sha-2222222) load and render diff
+    await waitFor(() => {
+      expect(screen.getByText('const v = 2;')).toBeInTheDocument();
+    });
+    expect(mocks.fetchGistCommits).toHaveBeenCalledWith(
+      gistWithContent.id,
+      1,
+      expect.any(AbortSignal),
+      false,
+    );
+
+    // Click commit2 whose parent is commit3 (which fails to fetch) -> diffError shown
+    fireEvent.click(screen.getByRole('button', { name: /sha-222/ }));
+    expect(await screen.findByText('Failed to load revision snapshot')).toBeInTheDocument();
+
+    // Switch back to commit1 (both commit1 and commit2 are already cached -> neededShas.length === 0)
+    fireEvent.click(screen.getByRole('button', { name: /sha-111/ }));
+    await waitFor(() => {
+      expect(screen.queryByText('Failed to load revision snapshot')).not.toBeInTheDocument();
+      expect(screen.getByText('const v = 2;')).toBeInTheDocument();
+    });
+
+    // Click Refresh history -> calls fetchGistCommits with forceRefresh = true
+    const refreshButton = screen.getByRole('button', { name: 'Refresh history' });
+    fireEvent.click(refreshButton);
+    await waitFor(() => {
+      expect(mocks.fetchGistCommits).toHaveBeenLastCalledWith(
+        gistWithContent.id,
+        1,
+        expect.any(AbortSignal),
+        true,
+      );
+    });
+
+    // Updating gist.updated_at for the same gist.id resets and force-refetches commits
+    const updatedCommit = {
+      version: 'sha-4444444',
+      committed_at: '2026-01-03T00:00:00.000Z',
+      user: { login: 'owner', avatar_url: '' },
+      change_status: { total: 1, additions: 1, deletions: 0 },
+    };
+    mocks.fetchGistCommits.mockResolvedValueOnce([updatedCommit, commit1]);
+    mocks.fetchGistRevision.mockResolvedValueOnce({
+      version: updatedCommit.version,
+      committed_at: updatedCommit.committed_at,
+      files: {
+        'notes.ts': {
+          filename: 'notes.ts',
+          type: 'text/plain',
+          language: 'TypeScript',
+          size: 20,
+          content: 'const v = 3;',
+        },
+      },
+    });
+
+    rerender(
+      <GistDetailModal
+        gist={{ ...gistWithContent, updated_at: '2026-01-03T00:00:00.000Z' }}
+        isOpen
+        onClose={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('sha-444')).toBeInTheDocument();
+    });
+    expect(mocks.fetchGistCommits).toHaveBeenLastCalledWith(
+      gistWithContent.id,
+      1,
+      expect.any(AbortSignal),
+      true,
+    );
   });
 });

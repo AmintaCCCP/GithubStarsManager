@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   unstarGist: vi.fn(),
   deleteGist: vi.fn(),
   getGistFileRaw: vi.fn(),
+  getGistCommits: vi.fn(),
   createGist: vi.fn(),
   updateGist: vi.fn(),
   analyzeGist: vi.fn(),
@@ -59,6 +60,7 @@ vi.mock('../../../services/githubApiFactory', () => ({
     unstarGist: mocks.unstarGist,
     deleteGist: mocks.deleteGist,
     getGistFileRaw: mocks.getGistFileRaw,
+    getGistCommits: mocks.getGistCommits,
     createGist: mocks.createGist,
     updateGist: mocks.updateGist,
   }),
@@ -593,6 +595,174 @@ describe('useGistActions AI search', () => {
     expect(onReranked).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith('请先在设置中配置AI服务。', 'info');
     expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: 'docker' });
+  });
+
+  it('aborts in-flight AI search cleanly via cancelAiSearch without fallback toast or state overwrite', async () => {
+    let receivedSignal: AbortSignal | undefined;
+    mocks.searchGistsWithReranking.mockImplementation(
+      (_gists: Gist[], _query: string, signal?: AbortSignal) => {
+        receivedSignal = signal;
+        return new Promise<Gist[]>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        });
+      },
+    );
+
+    const { result } = renderHook(() => useGistActions());
+    const onReranked = vi.fn();
+
+    let searchPromise!: Promise<boolean>;
+    await act(async () => {
+      searchPromise = result.current.aiSearch('docker', [gist], onReranked);
+      await Promise.resolve();
+    });
+
+    expect(result.current.isSearching).toBe(true);
+    expect(receivedSignal?.aborted).toBe(false);
+
+    let searchOutcome = true;
+    await act(async () => {
+      result.current.cancelAiSearch();
+      searchOutcome = await searchPromise;
+    });
+
+    expect(searchOutcome).toBe(false);
+    expect(receivedSignal?.aborted).toBe(true);
+    expect(result.current.isSearching).toBe(false);
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(onReranked).not.toHaveBeenCalled();
+    expect(storeState.setGistSearchFilters).not.toHaveBeenCalled();
+    expect(storeState.setGistSearchResults).not.toHaveBeenCalled();
+  });
+
+  it('discards stale AI search responses and errors when superseded by a newer search', async () => {
+    const firstGist: Gist = { ...gist, id: 'first' };
+    const secondGist: Gist = { ...gist, id: 'second' };
+    let resolveFirst!: (value: Gist[]) => void;
+    let resolveSecond!: (value: Gist[]) => void;
+    let firstSignal: AbortSignal | undefined;
+
+    mocks.searchGistsWithReranking
+      .mockImplementationOnce((_gists: Gist[], _query: string, signal?: AbortSignal) => {
+        firstSignal = signal;
+        return new Promise<Gist[]>((resolve) => {
+          resolveFirst = resolve;
+        });
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise<Gist[]>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+
+    const { result } = renderHook(() => useGistActions());
+    const onFirstReranked = vi.fn();
+    const onSecondReranked = vi.fn();
+
+    let firstPromise!: Promise<boolean>;
+    let secondPromise!: Promise<boolean>;
+    await act(async () => {
+      firstPromise = result.current.aiSearch('first-query', [firstGist], onFirstReranked);
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      secondPromise = result.current.aiSearch('second-query', [secondGist], onSecondReranked);
+      await Promise.resolve();
+    });
+
+    expect(firstSignal?.aborted).toBe(true);
+    expect(result.current.isSearching).toBe(true);
+
+    // Late resolution of first request must be ignored and must not clear isSearching
+    let firstOutcome = true;
+    await act(async () => {
+      resolveFirst([firstGist]);
+      firstOutcome = await firstPromise;
+    });
+    expect(firstOutcome).toBe(false);
+    expect(result.current.isSearching).toBe(true);
+    expect(onFirstReranked).not.toHaveBeenCalled();
+
+    let secondOutcome = false;
+    await act(async () => {
+      resolveSecond([secondGist]);
+      secondOutcome = await secondPromise;
+    });
+    expect(secondOutcome).toBe(true);
+    expect(result.current.isSearching).toBe(false);
+    expect(onSecondReranked).toHaveBeenCalledWith([secondGist]);
+    expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: 'second-query' });
+    expect(storeState.setGistSearchResults).toHaveBeenCalledWith([secondGist]);
+  });
+
+  it('invalidates commits cache after submitGist updates a gist and supports forceRefresh in fetchGistCommits', async () => {
+    const initialCommits = [
+      {
+        version: 'sha-1',
+        committed_at: '2026-01-01T00:00:00.000Z',
+        user: { login: 'me', avatar_url: '' },
+        change_status: { total: 1, additions: 1, deletions: 0 },
+      },
+    ];
+    const updatedCommits = [
+      {
+        version: 'sha-2',
+        committed_at: '2026-01-02T00:00:00.000Z',
+        user: { login: 'me', avatar_url: '' },
+        change_status: { total: 2, additions: 1, deletions: 1 },
+      },
+      ...initialCommits,
+    ];
+    const forcedCommits = [
+      {
+        version: 'sha-3',
+        committed_at: '2026-01-03T00:00:00.000Z',
+        user: { login: 'me', avatar_url: '' },
+        change_status: { total: 1, additions: 1, deletions: 0 },
+      },
+      ...updatedCommits,
+    ];
+
+    mocks.getGistCommits
+      .mockResolvedValueOnce(initialCommits)
+      .mockResolvedValueOnce(updatedCommits)
+      .mockResolvedValueOnce(forcedCommits);
+    mocks.updateGist.mockResolvedValue({ ...gist, updated_at: '2026-01-02T00:00:00.000Z' });
+
+    const { result } = renderHook(() => useGistActions());
+
+    // First fetch populates cache; second fetch hits cache
+    const first = await result.current.fetchGistCommits(gist.id);
+    const cached = await result.current.fetchGistCommits(gist.id);
+    expect(first).toEqual(initialCommits);
+    expect(cached).toEqual(initialCommits);
+    expect(mocks.getGistCommits).toHaveBeenCalledTimes(1);
+
+    // Updating the gist invalidates commits cache for that gist
+    await act(async () => {
+      await result.current.submitGist(
+        {
+          description: 'Updated',
+          files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: 'const a = 2;' }],
+        },
+        gist,
+      );
+    });
+
+    const afterUpdate = await result.current.fetchGistCommits(gist.id);
+    expect(afterUpdate).toEqual(updatedCommits);
+    expect(mocks.getGistCommits).toHaveBeenCalledTimes(2);
+
+    // Passing forceRefresh = true bypasses cache
+    const afterForce = await result.current.fetchGistCommits(gist.id, 1, undefined, true);
+    expect(afterForce).toEqual(forcedCommits);
+    expect(mocks.getGistCommits).toHaveBeenCalledTimes(3);
   });
 });
 

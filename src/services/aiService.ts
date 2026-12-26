@@ -2079,7 +2079,11 @@ ${body}
       .trim();
   }
 
-  async searchGistsWithReranking(gists: Gist[], query: string): Promise<Gist[]> {
+  async searchGistsWithReranking(
+    gists: Gist[],
+    query: string,
+    signal?: AbortSignal,
+  ): Promise<Gist[]> {
     if (gists.length === 0) return [];
 
     const gistSummaries = gists
@@ -2106,6 +2110,7 @@ AI Summary: ${gist.ai_summary || 'None'}`;
       user: `Query: ${query}\n\nGists:\n${this.sanitizeForPrompt(gistSummaries)}`,
       temperature: 0.1,
       maxTokens: AIService.RERANKING_MAX_TOKENS,
+      signal,
     });
 
     try {
