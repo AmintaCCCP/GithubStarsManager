@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "Mark all as read ({{count}})",
     "mark-read-scope-menu": "More mark-as-read options",
     "mark-filtered-read-hint": "Only affects current filtered results",
-    "mark-all-read-hint": "Clears all subscribed repositories"
+    "mark-all-read-hint": "Clears all subscribed repositories",
+    "refresh-progress-title": "Refreshing Releases",
+    "refresh-stage-preflight": "Checking subscribed repositories for updates…",
+    "refresh-stage-hydrating": "Fetching latest release details…",
+    "refresh-stage-finalizing": "Finalizing timeline data…",
+    "refresh-progress-count": "Checked {{completed}} / {{total}} repositories",
+    "refresh-current-repo": "Current repository: {{repo}}",
+    "refresh-found-updates_one": "{{count}} update found",
+    "refresh-found-updates_other": "{{count}} updates found"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "This release has no downloadable assets.",

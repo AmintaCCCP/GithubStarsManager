@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Release, Repository } from '../types';
@@ -288,5 +288,48 @@ describe('RepositoryReleaseSheet', () => {
     expect(skeletonList).toHaveAttribute('aria-live', 'polite');
     expect(list.querySelectorAll('[data-slot="timeline-card-skeleton"]')).toHaveLength(3);
     expect(list.querySelector('svg.animate-spin')).toBeNull();
+  });
+
+  it('triggers asset download when clicking the entire asset row and prevents double-trigger on inner button', async () => {
+    const user = userEvent.setup();
+    hookMocks.state.releases = [
+      {
+        ...hookMocks.state.releases[0],
+        assets: [
+          {
+            id: 701,
+            name: 'release-mac.dmg',
+            size: 1024 * 1024,
+            download_count: 10,
+            browser_download_url:
+              'https://github.com/owner/repo/releases/download/v1/release-mac.dmg',
+            content_type: 'application/octet-stream',
+            created_at: '2026-01-01T00:00:00Z',
+            updated_at: '2026-01-01T00:00:00Z',
+          },
+        ],
+      },
+    ];
+    renderSheet();
+
+    await user.click(releaseList().getByText('v1').closest('button')!);
+    await user.click(screen.getByRole('tab', { name: /资产/ }));
+
+    const assetCell = screen.getByText('release-mac.dmg');
+    const assetRow = assetCell.closest('tr') as HTMLElement;
+    expect(assetRow).toHaveAttribute('role', 'button');
+
+    // Clicking the filename cell inside the row triggers download once
+    await user.click(assetCell);
+    expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(1);
+
+    // Keyboard Enter on the row triggers download
+    fireEvent.keyDown(assetRow, { key: 'Enter' });
+    expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(2);
+
+    // Clicking the inner action button stops propagation and only triggers once
+    const downloadBtn = within(assetRow).getByRole('button', { name: '下载' });
+    await user.click(downloadBtn);
+    expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(3);
   });
 });

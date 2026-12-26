@@ -1197,4 +1197,37 @@ describe('plugin marketplace', () => {
     assert.equal(state.entries[0].status, 'ok');
     assert.equal(calls.length, before, 'getState must not trigger network requests');
   });
+
+  it('discovers and validates the official examples/plugins/obsidian-exporter manifest', async () => {
+    const obsidianManifestRaw = fs.readFileSync(
+      path.resolve(__dirname, '../../examples/plugins/obsidian-exporter/manifest.json'),
+      'utf8',
+    );
+    const { fetchImpl } = makeFetch([
+      commitRoute(),
+      [
+        'api.github.com/repos/owner/repo/contents/examples/plugins',
+        contentsResponse(['obsidian-exporter']),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/examples/plugins/obsidian-exporter/manifest.json`,
+        rawResponse(obsidianManifestRaw),
+      ],
+    ]);
+    const marketplace = makeMarketplace(fetchImpl);
+    const result = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/examples/plugins',
+    });
+    assert.equal(result.success, true);
+    const [entry] = result.state.entries;
+    assert.equal(entry.status, 'ok');
+    assert.equal(entry.plugins.length, 1);
+    assert.equal(entry.plugins[0].manifest.id, 'com.githubstarsmanager.obsidian-exporter');
+    assert.equal(entry.plugins[0].directoryName, 'obsidian-exporter');
+    assert.deepEqual(entry.plugins[0].manifest.permissions, [
+      'repositories:read',
+      'repositories:personal-read',
+      'clipboard:write',
+    ]);
+  });
 });

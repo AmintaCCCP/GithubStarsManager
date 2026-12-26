@@ -115,5 +115,15 @@
     "export-bundle-success": "Diagnostics bundle exported: {{fileName}}",
     "export-bundle-failed": "Failed to export diagnostics bundle: {{error}}",
     "view-log-details-v1-v2": "View log details: {{v1}} - {{v2}}"
+  },
+  "releaseDownloadDir": {
+    "section": "Release Download Directory",
+    "title": "Default Download Location",
+    "description": "Target folder where desktop Release assets are saved. Uses the system Downloads folder when not configured.",
+    "default-placeholder": "System default Downloads folder",
+    "choose": "Choose Folder",
+    "reset": "Reset to Default",
+    "custom-hint": "Using custom download directory (system default: {{defaultDir}})",
+    "using-default": "Currently using the system default Downloads folder"
   }
 }

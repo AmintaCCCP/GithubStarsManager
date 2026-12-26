@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "全部标为已读 ({{count}})",
     "mark-read-scope-menu": "更多批量已读选项",
     "mark-filtered-read-hint": "仅影响当前筛选结果",
-    "mark-all-read-hint": "清空全部订阅仓库"
+    "mark-all-read-hint": "清空全部订阅仓库",
+    "refresh-progress-title": "正在刷新 Release 列表",
+    "refresh-stage-preflight": "正在检查订阅仓库更新…",
+    "refresh-stage-hydrating": "正在拉取最新 Release 详情…",
+    "refresh-stage-finalizing": "正在整理时间线数据…",
+    "refresh-progress-count": "已检查 {{completed}} / {{total}} 个仓库",
+    "refresh-current-repo": "当前仓库：{{repo}}",
+    "refresh-found-updates_one": "已发现 {{count}} 条更新",
+    "refresh-found-updates_other": "已发现 {{count}} 条更新"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "该 Release 没有可下载的资产。",

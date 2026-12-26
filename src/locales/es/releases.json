@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "Marcar todo como leído ({{count}})",
     "mark-read-scope-menu": "Más opciones de marcar como leído",
     "mark-filtered-read-hint": "Solo afecta a los resultados filtrados actuales",
-    "mark-all-read-hint": "Limpia todos los repositorios suscritos"
+    "mark-all-read-hint": "Limpia todos los repositorios suscritos",
+    "refresh-progress-title": "Actualizando Releases",
+    "refresh-stage-preflight": "Comprobando actualizaciones en repositorios suscritos…",
+    "refresh-stage-hydrating": "Obteniendo los detalles más recientes de cada Release…",
+    "refresh-stage-finalizing": "Finalizando los datos de la línea de tiempo…",
+    "refresh-progress-count": "{{completed}} / {{total}} repositorios comprobados",
+    "refresh-current-repo": "Repositorio actual: {{repo}}",
+    "refresh-found-updates_one": "{{count}} actualización encontrada",
+    "refresh-found-updates_other": "{{count}} actualizaciones encontradas"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "No hay recursos descargables para esta versión.",

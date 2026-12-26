@@ -75,18 +75,15 @@ if (process.isMainFrame && isTrustedPreloadLocation(window.location))
       list: () => ipcRenderer.invoke('downloads:list'),
       clearCompleted: () => ipcRenderer.invoke('downloads:clearCompleted'),
       revealInFolder: (taskId) => ipcRenderer.invoke('downloads:revealInFolder', taskId),
+      getDownloadDir: () => ipcRenderer.invoke('downloads:getDownloadDir'),
+      selectDownloadDir: () => ipcRenderer.invoke('downloads:selectDownloadDir'),
+      resetDownloadDir: () => ipcRenderer.invoke('downloads:resetDownloadDir'),
       onUpdated: (listener) => {
         if (typeof listener !== 'function') return () => {};
         const handler = (_event, payload) => listener(payload);
         ipcRenderer.on('downloads:updated', handler);
         return () => ipcRenderer.removeListener('downloads:updated', handler);
       },
-    },
-    vaultSync: {
-      selectDirectory: (defaultPath) =>
-        ipcRenderer.invoke('vaultSync:selectDirectory', defaultPath),
-      checkDirectory: (targetDir) => ipcRenderer.invoke('vaultSync:checkDirectory', targetDir),
-      sync: (request) => ipcRenderer.invoke('vaultSync:sync', request),
     },
     // 诊断日志桥：批量追加（invoke）与卸载前冲刷（send 单向，不 await）
     diagnostics: {

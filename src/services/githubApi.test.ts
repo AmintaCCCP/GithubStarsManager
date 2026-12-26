@@ -2031,6 +2031,77 @@ describe('GitHubApiService GraphQL release pre-filter & bounded pagination', () 
     expect(result.latestReleases?.map((r) => r.id)).toEqual([601]);
     expect(result.failedRepos).toEqual([]);
   });
+
+  it('reports real-time preflight, hydrating, and finalizing progress via onProgress', async () => {
+    const repoA = {
+      id: 701,
+      name: 'alpha',
+      full_name: 'owner/alpha',
+      owner: { login: 'owner', avatar_url: '' },
+    } as Repository;
+    const repoB = {
+      id: 702,
+      name: 'beta',
+      full_name: 'owner/beta',
+      owner: { login: 'owner', avatar_url: '' },
+    } as Repository;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL) => {
+        const url = new URL(typeof input === 'string' ? input : input.toString());
+        if (url.pathname === '/repos/owner/alpha/releases') {
+          return new Response(
+            JSON.stringify([
+              {
+                id: 7001,
+                tag_name: 'v1.0.0',
+                name: 'Alpha v1',
+                body: '',
+                published_at: '2026-01-10T00:00:00Z',
+                html_url: 'https://github.com/owner/alpha/releases/tag/v1.0.0',
+                prerelease: false,
+                draft: false,
+                assets: [],
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (url.pathname === '/repos/owner/beta/releases') {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        throw new Error(`Unexpected path: ${url.pathname}`);
+      }),
+    );
+
+    const progressEvents: Array<{
+      stage: string;
+      completed: number;
+      total: number;
+      currentRepo?: string;
+      foundCount: number;
+    }> = [];
+    const service = new GitHubApiService('');
+    await service.getMultipleRepositoryReleases([repoA, repoB], {
+      onProgress: (progress) => {
+        progressEvents.push({ ...progress });
+      },
+    });
+
+    expect(progressEvents.length).toBeGreaterThanOrEqual(3);
+    expect(
+      progressEvents.some((e) => e.stage === 'hydrating' && e.currentRepo === 'owner/alpha'),
+    ).toBe(true);
+    const lastEvent = progressEvents[progressEvents.length - 1];
+    expect(lastEvent.stage).toBe('finalizing');
+    expect(lastEvent.completed).toBe(2);
+    expect(lastEvent.total).toBe(2);
+    expect(lastEvent.foundCount).toBe(1);
+  });
 });
 
 describe('GitHubApiService write methods AbortSignal support', () => {

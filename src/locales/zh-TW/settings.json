@@ -115,5 +115,15 @@
     "export-bundle-success": "診斷包已匯出：{{fileName}}",
     "export-bundle-failed": "匯出診斷包失敗：{{error}}",
     "view-log-details-v1-v2": "檢視日誌詳情：{{v1}} - {{v2}}"
+  },
+  "releaseDownloadDir": {
+    "section": "Release 下載目錄",
+    "title": "預設下載位置",
+    "description": "桌面版下載 Release 附件時儲存的目標資料夾。未設定時使用系統下載目錄。",
+    "default-placeholder": "系統預設下載目錄",
+    "choose": "選擇資料夾",
+    "reset": "重設為預設值",
+    "custom-hint": "已自訂下載目錄（系統預設：{{defaultDir}}）",
+    "using-default": "目前使用系統預設下載目錄"
   }
 }

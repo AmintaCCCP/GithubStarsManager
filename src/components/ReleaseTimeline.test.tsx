@@ -2087,7 +2087,7 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     });
   });
 
-  it('renders TimelineCardSkeletonList instead of empty state while initial release sync is active', () => {
+  it('renders refresh progress card instead of empty state while initial release sync is active', () => {
     storeState = createStoreState({
       repositories: [repository],
       releases: [],
@@ -2095,12 +2095,13 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
       releaseIsRefreshing: true,
     });
 
-    const { container, rerender } = render(<ReleaseTimeline />);
+    const { rerender } = render(<ReleaseTimeline />);
 
-    const skeletonList = container.querySelector('[data-slot="timeline-card-skeleton-list"]');
-    expect(skeletonList).not.toBeNull();
-    expect(skeletonList).toHaveAttribute('role', 'status');
-    expect(skeletonList).toHaveAttribute('aria-live', 'polite');
+    const progressCard = screen.getByTestId('release-refresh-progress-card');
+    expect(progressCard).toBeInTheDocument();
+    expect(progressCard).toHaveAttribute('role', 'status');
+    expect(progressCard).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByTestId('release-refresh-progress-cancel')).toBeInTheDocument();
     expect(screen.queryByText('没有最近的Release')).not.toBeInTheDocument();
 
     storeState = createStoreState({
@@ -2111,11 +2112,11 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     });
     rerender(<ReleaseTimeline />);
 
-    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
+    expect(screen.queryByTestId('release-refresh-progress-card')).not.toBeInTheDocument();
     expect(screen.getByText('没有最近的Release')).toBeInTheDocument();
   });
 
-  it('renders TimelineCardSkeletonList when filtered visibleResultCount is 0 during refresh, and keeps cached releases visible when results exist', () => {
+  it('renders refresh progress card when filtered visibleResultCount is 0 during refresh, and renders compact progress bar while keeping cached releases visible when results exist', () => {
     const release = createRelease();
     storeState = createStoreState({
       repositories: [repository],
@@ -2125,12 +2126,12 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
       releaseIsRefreshing: true,
     });
 
-    const { container, rerender } = render(<ReleaseTimeline />);
+    const { rerender } = render(<ReleaseTimeline />);
 
-    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).not.toBeNull();
+    expect(screen.getByTestId('release-refresh-progress-card')).toBeInTheDocument();
     expect(screen.queryByText('没有匹配的结果')).not.toBeInTheDocument();
 
-    // With visible cached releases during background refresh, keep cards visible
+    // With visible cached releases during background refresh, show compact top bar and keep cards visible
     storeState = createStoreState({
       repositories: [repository],
       releases: [release],
@@ -2140,7 +2141,8 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     });
     rerender(<ReleaseTimeline />);
 
-    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
+    expect(screen.queryByTestId('release-refresh-progress-card')).not.toBeInTheDocument();
+    expect(screen.getByTestId('release-refresh-progress-bar')).toBeInTheDocument();
     expect(screen.getByText('v1.0.0')).toBeInTheDocument();
   });
 });

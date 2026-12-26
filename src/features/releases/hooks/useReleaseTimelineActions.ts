@@ -9,7 +9,7 @@ import {
   captureReleaseReadSnapshot,
 } from '../../../store/slices/timelineSlice';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
-import type { LocalReleaseSnapshot } from '../../../services/githubApi';
+import type { LocalReleaseSnapshot, ReleaseRefreshProgress } from '../../../services/githubApi';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { backend } from '../../../services/backendAdapter';
 import { useDialog } from '../../../hooks/useDialog';
@@ -515,11 +515,14 @@ export const useReleaseTimelineActions = ({
     [],
   );
 
+  const [refreshProgress, setRefreshProgress] = useState<ReleaseRefreshProgress | null>(null);
+
   const handleCancelRefresh = useCallback(() => {
     const controller = refreshControllerRef.current;
     if (!controller) return;
     refreshControllerRef.current = null;
     controller.abort();
+    setRefreshProgress(null);
     state.setReleaseIsRefreshing(false);
   }, [state]);
 
@@ -575,6 +578,13 @@ export const useReleaseTimelineActions = ({
       refreshControllerRef.current = controller;
 
       setReleaseIsRefreshing(true);
+      setRefreshProgress({
+        stage: 'preflight',
+        completed: 0,
+        total: subscribedRepos.length,
+        foundCount: 0,
+        failedCount: 0,
+      });
       try {
         const githubApi = createGitHubApiService(githubToken);
         const latestSnapshot = loadReleaseMonitorSnapshot(originAccountId);
@@ -601,6 +611,12 @@ export const useReleaseTimelineActions = ({
           repoEtags,
           repoRules: latestSnapshot.repoRules,
           signal: controller.signal,
+          onProgress: (progress) => {
+            if (controller.signal.aborted || refreshControllerRef.current !== controller) {
+              return;
+            }
+            setRefreshProgress(progress);
+          },
         });
         if (controller.signal.aborted || refreshControllerRef.current !== controller) {
           return;
@@ -812,6 +828,7 @@ export const useReleaseTimelineActions = ({
       } finally {
         if (refreshControllerRef.current === controller) {
           refreshControllerRef.current = null;
+          setRefreshProgress(null);
           setReleaseIsRefreshing(false);
         }
       }
@@ -1299,6 +1316,7 @@ export const useReleaseTimelineActions = ({
 
   return {
     ...state,
+    refreshProgress,
     lastRefreshTime,
     isMarkingAllRead,
     monitorConfig: monitorSnapshot.config,

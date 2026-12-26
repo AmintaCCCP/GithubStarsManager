@@ -651,13 +651,45 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                               )
                             : null;
 
+                        const isDesktopDownloading = desktopTask?.status === 'downloading';
+                        const triggerDesktopDownload = () => {
+                          if (isDesktopDownloading) return;
+                          if (link.assetId !== undefined) onMarkAssetAsRead(link.assetId);
+                          void desktopDownloads.startDownload({
+                            url: link.url,
+                            fileName: link.name,
+                            key: rpcKey,
+                            size: link.size,
+                            repoFullName: release.repository.full_name,
+                            tagName: release.tag_name,
+                          });
+                        };
+
                         return (
                           <div
                             key={index}
-                            className={`min-h-[42px] px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover ${
-                              link.isSourceCode ? 'bg-sunken/60' : ''
-                            }`}
-                            onClick={(e) => e.stopPropagation()}
+                            role="button"
+                            tabIndex={isDesktopDownloading ? -1 : 0}
+                            aria-disabled={isDesktopDownloading}
+                            aria-label={t('desktopDownloads.download-asset', { name: link.name })}
+                            data-testid={`release-asset-row-${index}`}
+                            className={`min-h-[42px] px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                              isDesktopDownloading
+                                ? 'cursor-default'
+                                : 'cursor-pointer hover:bg-fill-hover hover:duration-instant'
+                            } ${link.isSourceCode ? 'bg-sunken/60' : ''}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerDesktopDownload();
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.target !== e.currentTarget) return;
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                triggerDesktopDownload();
+                              }
+                            }}
                           >
                             <div className="flex items-center justify-between gap-3">
                               <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -772,16 +804,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                       className="h-6 px-2 text-label-sm text-secondary hover:text-foreground"
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        if (link.assetId !== undefined)
-                                          onMarkAssetAsRead(link.assetId);
-                                        void desktopDownloads.startDownload({
-                                          url: link.url,
-                                          fileName: link.name,
-                                          key: rpcKey,
-                                          size: link.size,
-                                          repoFullName: release.repository.full_name,
-                                          tagName: release.tag_name,
-                                        });
+                                        triggerDesktopDownload();
                                       }}
                                       aria-label={t('desktopDownloads.download-asset', {
                                         name: link.name,

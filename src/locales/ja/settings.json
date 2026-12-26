@@ -115,5 +115,15 @@
     "export-bundle-success": "診断バンドルをエクスポートしました：{{fileName}}",
     "export-bundle-failed": "診断バンドルのエクスポートに失敗しました：{{error}}",
     "view-log-details-v1-v2": "ログの詳細を表示：{{v1}} - {{v2}}"
+  },
+  "releaseDownloadDir": {
+    "section": "Release ダウンロード先",
+    "title": "デフォルトの保存先フォルダ",
+    "description": "デスクトップ版で Release アセットを保存するフォルダです。未設定の場合はシステムのダウンロードフォルダを使用します。",
+    "default-placeholder": "システムのデフォルトダウンロードフォルダ",
+    "choose": "フォルダを選択",
+    "reset": "デフォルトに戻す",
+    "custom-hint": "カスタム保存先を使用中（システム既定: {{defaultDir}}）",
+    "using-default": "現在システムのデフォルトダウンロードフォルダを使用しています"
   }
 }

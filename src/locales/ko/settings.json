@@ -115,5 +115,15 @@
     "export-bundle-success": "진단 번들을 내보냈습니다: {{fileName}}",
     "export-bundle-failed": "진단 번들 내보내기 실패: {{error}}",
     "view-log-details-v1-v2": "로그 세부 정보 보기: {{v1}} - {{v2}}"
+  },
+  "releaseDownloadDir": {
+    "section": "Release 다운로드 디렉터리",
+    "title": "기본 다운로드 위치",
+    "description": "데스크톱에서 Release 첨부 파일을 저장할 폴더입니다. 설정하지 않으면 시스템 다운로드 폴더를 사용합니다.",
+    "default-placeholder": "시스템 기본 다운로드 폴더",
+    "choose": "폴더 선택",
+    "reset": "기본값으로 재설정",
+    "custom-hint": "사용자 지정 다운로드 디렉터리 사용 중 (시스템 기본값: {{defaultDir}})",
+    "using-default": "현재 시스템 기본 다운로드 폴더를 사용 중입니다"
   }
 }

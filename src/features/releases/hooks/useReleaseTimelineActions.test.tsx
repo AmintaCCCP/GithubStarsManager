@@ -1495,4 +1495,75 @@ describe('useReleaseTimelineActions scoped batch mark-read and undo', () => {
     expect(backendMocks.updateReleasesReadStatus).not.toHaveBeenCalled();
     expect(useAppStore.getState().readReleases).toEqual(new Set([101, 102]));
   });
+
+  it('tracks refreshProgress during handleRefresh and clears it on completion or cancel', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha');
+    useAppStore.setState({
+      repositories: [alpha],
+      releaseSubscriptions: new Set([1]),
+      releases: [],
+    });
+
+    let resolveFetch!: (val: {
+      releases: Release[];
+      latestReleases: Release[];
+      failedRepos: string[];
+      unmodifiedRepos: string[];
+    }) => void;
+    githubApiMocks.getMultipleRepositoryReleases.mockImplementationOnce(
+      async (
+        _repos: Repository[],
+        options?: {
+          onProgress?: (p: {
+            stage: 'preflight' | 'hydrating' | 'finalizing';
+            completed: number;
+            total: number;
+            currentRepo?: string;
+            foundCount: number;
+          }) => void;
+        },
+      ) => {
+        options?.onProgress?.({
+          stage: 'hydrating',
+          completed: 0,
+          total: 1,
+          currentRepo: 'owner/alpha',
+          foundCount: 0,
+        });
+        return new Promise((resolve) => {
+          resolveFetch = resolve;
+        });
+      },
+    );
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    expect(result.current.refreshProgress).toBeNull();
+
+    let refreshPromise!: Promise<void>;
+    act(() => {
+      refreshPromise = result.current.handleRefresh();
+    });
+
+    await waitFor(() => {
+      expect(result.current.refreshProgress).toEqual({
+        stage: 'hydrating',
+        completed: 0,
+        total: 1,
+        currentRepo: 'owner/alpha',
+        foundCount: 0,
+      });
+    });
+
+    await act(async () => {
+      resolveFetch({
+        releases: [makeRelease(201, alpha)],
+        latestReleases: [makeRelease(201, alpha)],
+        failedRepos: [],
+        unmodifiedRepos: [],
+      });
+      await refreshPromise;
+    });
+
+    expect(result.current.refreshProgress).toBeNull();
+  });
 });

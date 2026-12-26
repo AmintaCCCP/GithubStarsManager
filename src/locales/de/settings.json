@@ -115,5 +115,15 @@
     "export-bundle-success": "Diagnosepaket exportiert: {{fileName}}",
     "export-bundle-failed": "Export des Diagnosepakets fehlgeschlagen: {{error}}",
     "view-log-details-v1-v2": "Protokolldetails anzeigen: {{v1}} - {{v2}}"
+  },
+  "releaseDownloadDir": {
+    "section": "Release-Downloadverzeichnis",
+    "title": "Standard-Downloadordner",
+    "description": "Zielordner zum Speichern von Release-Dateien auf dem Desktop. Ohne Konfiguration wird der System-Downloadordner verwendet.",
+    "default-placeholder": "System-Standard-Downloadordner",
+    "choose": "Ordner wählen",
+    "reset": "Zurücksetzen",
+    "custom-hint": "Benutzerdefiniertes Downloadverzeichnis aktiv (Systemstandard: {{defaultDir}})",
+    "using-default": "Derzeit wird der System-Standard-Downloadordner verwendet"
   }
 }

@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "Alle als gelesen markieren ({{count}})",
     "mark-read-scope-menu": "Weitere Optionen zum Als-gelesen-Markieren",
     "mark-filtered-read-hint": "Betrifft nur die aktuellen Filterergebnisse",
-    "mark-all-read-hint": "Leert alle abonnierten Repositories"
+    "mark-all-read-hint": "Leert alle abonnierten Repositories",
+    "refresh-progress-title": "Releases werden aktualisiert",
+    "refresh-stage-preflight": "Abonnierte Repositories werden auf Updates geprüft…",
+    "refresh-stage-hydrating": "Neueste Release-Details werden abgerufen…",
+    "refresh-stage-finalizing": "Zeitleistendaten werden abgeschlossen…",
+    "refresh-progress-count": "{{completed}} / {{total}} Repositories geprüft",
+    "refresh-current-repo": "Aktuelles Repository: {{repo}}",
+    "refresh-found-updates_one": "{{count}} Update gefunden",
+    "refresh-found-updates_other": "{{count}} Updates gefunden"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Für diese Version gibt es keine herunterladbaren Assets.",

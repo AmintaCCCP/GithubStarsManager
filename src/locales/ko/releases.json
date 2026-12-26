@@ -256,7 +256,15 @@
     "mark-all-read-menu-item": "모두 읽음으로 표시 ({{count}})",
     "mark-read-scope-menu": "일괄 읽음 추가 옵션",
     "mark-filtered-read-hint": "현재 필터 결과에만 적용됩니다",
-    "mark-all-read-hint": "구독한 모든 저장소를 읽음 처리합니다"
+    "mark-all-read-hint": "구독한 모든 저장소를 읽음 처리합니다",
+    "refresh-progress-title": "Release 목록 새로고침 중",
+    "refresh-stage-preflight": "구독한 리포지토리의 업데이트를 확인하는 중…",
+    "refresh-stage-hydrating": "최신 Release 세부 정보를 가져오는 중…",
+    "refresh-stage-finalizing": "타임라인 데이터를 정리하는 중…",
+    "refresh-progress-count": "{{completed}} / {{total}}개 리포지토리 확인됨",
+    "refresh-current-repo": "현재 리포지토리: {{repo}}",
+    "refresh-found-updates_one": "업데이트 {{count}}건 발견",
+    "refresh-found-updates_other": "업데이트 {{count}}건 발견"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "이 릴리스에는 다운로드 가능한 자산이 없습니다.",

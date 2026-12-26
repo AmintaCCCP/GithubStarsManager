@@ -115,5 +115,15 @@
     "export-bundle-success": "Pacote de diagnóstico exportado: {{fileName}}",
     "export-bundle-failed": "Falha ao exportar pacote de diagnóstico: {{error}}",
     "view-log-details-v1-v2": "Ver detalhes do log: {{v1}} - {{v2}}"
+  },
+  "releaseDownloadDir": {
+    "section": "Diretório de downloads de Release",
+    "title": "Local de download padrão",
+    "description": "Pasta de destino onde os arquivos de Release são salvos no desktop. Usa a pasta Downloads do sistema quando não configurado.",
+    "default-placeholder": "Pasta Downloads padrão do sistema",
+    "choose": "Escolher pasta",
+    "reset": "Restaurar padrão",
+    "custom-hint": "Usando diretório personalizado (padrão do sistema: {{defaultDir}})",
+    "using-default": "Usando atualmente a pasta Downloads padrão do sistema"
   }
 }

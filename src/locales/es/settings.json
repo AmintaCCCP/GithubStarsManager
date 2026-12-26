@@ -115,5 +115,15 @@
     "export-bundle-success": "Paquete de diagnóstico exportado: {{fileName}}",
     "export-bundle-failed": "Error al exportar el paquete de diagnóstico: {{error}}",
     "view-log-details-v1-v2": "Ver detalles del registro: {{v1}} - {{v2}}"
+  },
+  "releaseDownloadDir": {
+    "section": "Directorio de descargas de Release",
+    "title": "Ubicación de descarga predeterminada",
+    "description": "Carpeta de destino donde se guardan los archivos de Release en escritorio. Si no se configura, se usa la carpeta de Descargas del sistema.",
+    "default-placeholder": "Carpeta de Descargas predeterminada del sistema",
+    "choose": "Elegir carpeta",
+    "reset": "Restablecer",
+    "custom-hint": "Usando directorio personalizado (predeterminado del sistema: {{defaultDir}})",
+    "using-default": "Usando actualmente la carpeta de Descargas predeterminada del sistema"
   }
 }

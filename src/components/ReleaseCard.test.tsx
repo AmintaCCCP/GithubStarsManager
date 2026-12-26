@@ -15,6 +15,25 @@ const storeState: Record<string, unknown> = {
   language: 'zh',
 };
 
+const desktopDownloadMock = vi.hoisted(() => ({
+  supported: false,
+  tasks: [] as Array<Record<string, unknown>>,
+  tasksByKey: new Map<string, Record<string, unknown>>(),
+  startDownload: vi.fn(),
+  cancelDownload: vi.fn(),
+  retryDownload: vi.fn(),
+  revealInFolder: vi.fn(),
+  clearCompleted: vi.fn(),
+}));
+
+vi.mock('../hooks/useReleaseArtifactActions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useReleaseArtifactActions')>();
+  return {
+    ...actual,
+    useDesktopReleaseDownloads: () => desktopDownloadMock,
+  };
+});
+
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn((selector?: (state: Record<string, unknown>) => unknown) =>
     selector ? selector(storeState) : storeState,
@@ -645,6 +664,88 @@ describe('ReleaseCard asset updated indicator', () => {
       rerender(<ReleaseCard {...buildCardProps({ isUnread: false, headingLevel: 'h3' })} />);
       expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('repo');
       expect(screen.queryByRole('button', { name: 'repo, 标记为已读' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('ReleaseCard desktop full-row asset click', () => {
+    it('triggers download when clicking the full desktop asset row container and supports Enter/Space', () => {
+      const prevRpc = storeState.rpcDownloadConfig;
+      storeState.rpcDownloadConfig = { enabled: false, host: '', port: 6800 };
+      desktopDownloadMock.supported = true;
+      desktopDownloadMock.tasks = [];
+      desktopDownloadMock.tasksByKey = new Map();
+      desktopDownloadMock.startDownload.mockReset();
+      try {
+        const onMarkAssetAsRead = vi.fn();
+        renderCard({ onMarkAssetAsRead });
+
+        const assetName = screen.getByText('app.dmg');
+        const assetRow = assetName.closest('[role="button"]') as HTMLElement;
+        expect(assetRow).not.toBeNull();
+
+        // Clicking the row container (e.g. filename area) triggers download once
+        fireEvent.click(assetName);
+        expect(desktopDownloadMock.startDownload).toHaveBeenCalledTimes(1);
+        expect(onMarkAssetAsRead).toHaveBeenCalledWith(101);
+
+        // Keyboard Enter and Space on the row container also trigger download
+        fireEvent.keyDown(assetRow, { key: 'Enter' });
+        fireEvent.keyDown(assetRow, { key: ' ' });
+        expect(desktopDownloadMock.startDownload).toHaveBeenCalledTimes(3);
+      } finally {
+        storeState.rpcDownloadConfig = prevRpc;
+        desktopDownloadMock.supported = false;
+        desktopDownloadMock.tasks = [];
+        desktopDownloadMock.tasksByKey = new Map();
+      }
+    });
+
+    it('prevents double-trigger when clicking inner download button and ignores row clicks while downloading', () => {
+      const prevRpc = storeState.rpcDownloadConfig;
+      storeState.rpcDownloadConfig = { enabled: false, host: '', port: 6800 };
+      desktopDownloadMock.supported = true;
+      desktopDownloadMock.tasks = [];
+      desktopDownloadMock.tasksByKey = new Map();
+      desktopDownloadMock.startDownload.mockReset();
+      desktopDownloadMock.cancelDownload.mockReset();
+      try {
+        const { rerender } = renderCard();
+
+        // Clicking the inner download button should only call startDownload once (stopPropagation)
+        const assetRow = screen.getByText('app.dmg').closest('[role="button"]') as HTMLElement;
+        const downloadBtn = within(assetRow).getByRole('button', { name: /app\.dmg/ });
+        fireEvent.click(downloadBtn);
+        expect(desktopDownloadMock.startDownload).toHaveBeenCalledTimes(1);
+
+        // While task is downloading, clicking the row container must NOT start a duplicate download
+        const rpcKey = (desktopDownloadMock.startDownload.mock.calls[0]?.[0] as { key: string })
+          .key;
+        const activeTask = {
+          id: 'dl-1',
+          key: rpcKey,
+          fileName: 'app.dmg',
+          url: 'https://github.com/owner/repo/releases/download/v1/app.dmg',
+          status: 'downloading',
+          receivedBytes: 128,
+          totalBytes: 1024,
+        };
+        desktopDownloadMock.tasks = [activeTask];
+        desktopDownloadMock.tasksByKey = new Map([[rpcKey, activeTask]]);
+        rerender(<ReleaseCard {...buildCardProps()} />);
+
+        fireEvent.click(screen.getByText('app.dmg'));
+        expect(desktopDownloadMock.startDownload).toHaveBeenCalledTimes(1);
+
+        // Clicking inner cancel button invokes cancelDownload without triggering startDownload
+        fireEvent.click(screen.getByRole('button', { name: '取消' }));
+        expect(desktopDownloadMock.cancelDownload).toHaveBeenCalledWith('dl-1');
+        expect(desktopDownloadMock.startDownload).toHaveBeenCalledTimes(1);
+      } finally {
+        storeState.rpcDownloadConfig = prevRpc;
+        desktopDownloadMock.supported = false;
+        desktopDownloadMock.tasks = [];
+        desktopDownloadMock.tasksByKey = new Map();
+      }
     });
   });
 });

@@ -7,7 +7,16 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Switch } from '../ui/switch';
 import { NumberInput } from '../ui/NumberInput';
 import React, { useEffect, useState } from 'react';
-import { Wifi, Download, LoaderCircle, CircleCheck, CircleX, Plug } from 'lucide-react';
+import {
+  Wifi,
+  Download,
+  FolderOpen,
+  RotateCcw,
+  LoaderCircle,
+  CircleCheck,
+  CircleX,
+  Plug,
+} from 'lucide-react';
 import type { ProxyType } from '../../types';
 import {
   useNetworkActions,
@@ -33,6 +42,10 @@ interface NetworkPanelProps {
 export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
   const {
     canUseProxy,
+    canConfigureDownloadDir,
+    downloadDirInfo,
+    isUpdatingDownloadDir,
+    downloadDirError,
     form,
     rpcForm,
     testing,
@@ -58,6 +71,8 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
     saveRpc,
     testRpc: handleRpcTest,
     toggleRpc: handleRpcToggle,
+    selectDownloadDir,
+    resetDownloadDir,
   } = useNetworkActions();
   const [showAuth, setShowAuth] = useState(false);
   const validation = useFormValidation<NetworkFormField>();
@@ -486,6 +501,81 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
           )}
         </SettingsCard>
       </SettingsSection>
+      {canConfigureDownloadDir && (
+        <SettingsSection title={t('settings:releaseDownloadDir.section')}>
+          <SettingsCard>
+            <div className="space-y-3 px-3.5 py-3.5" data-testid="release-download-dir-section">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary">
+                  <FolderOpen className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h4 className="text-label font-medium text-foreground">
+                    {t('settings:releaseDownloadDir.title')}
+                  </h4>
+                  <p className="text-label-sm text-secondary">
+                    {t('settings:releaseDownloadDir.description')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  type="text"
+                  readOnly
+                  value={downloadDirInfo?.downloadDir ?? ''}
+                  placeholder={t('settings:releaseDownloadDir.default-placeholder')}
+                  aria-label={t('settings:releaseDownloadDir.title')}
+                  className="min-w-[240px] flex-1 font-mono text-mono-ui"
+                  data-testid="release-download-dir-input"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isUpdatingDownloadDir}
+                  onClick={() => void selectDownloadDir()}
+                  data-testid="release-download-dir-select"
+                >
+                  {isUpdatingDownloadDir ? (
+                    <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FolderOpen className="size-3.5" aria-hidden="true" />
+                  )}
+                  <span>{t('settings:releaseDownloadDir.choose')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isUpdatingDownloadDir || !downloadDirInfo?.isCustom}
+                  onClick={() => void resetDownloadDir()}
+                  data-testid="release-download-dir-reset"
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  <span>{t('settings:releaseDownloadDir.reset')}</span>
+                </Button>
+              </div>
+
+              {downloadDirInfo && (
+                <p className="text-caption text-tertiary">
+                  {downloadDirInfo.isCustom
+                    ? t('settings:releaseDownloadDir.custom-hint', {
+                        defaultDir: downloadDirInfo.defaultDir,
+                      })
+                    : t('settings:releaseDownloadDir.using-default')}
+                </p>
+              )}
+
+              {downloadDirError && (
+                <SettingsNotice tone="destructive" icon={<CircleX />}>
+                  {downloadDirError}
+                </SettingsNotice>
+              )}
+            </div>
+          </SettingsCard>
+        </SettingsSection>
+      )}
     </SettingsPageStack>
   );
 };

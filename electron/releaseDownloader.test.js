@@ -167,3 +167,86 @@ test('retries failed download and reveals completed file in folder', async () =>
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('persists custom download directory, downloads into it, falls back when invalid, and resets to default', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-dir-'));
+  const defaultDir = path.join(workspace, 'default-downloads');
+  const customDir = path.join(workspace, 'custom-downloads');
+  const configPath = path.join(workspace, 'release-downloader-config.json');
+  fs.mkdirSync(defaultDir, { recursive: true });
+  fs.mkdirSync(customDir, { recursive: true });
+
+  try {
+    const payload = Buffer.from('custom-dir-release-binary');
+    const makeDownloader = () =>
+      createReleaseDownloader({
+        getDefaultDownloadDir: () => defaultDir,
+        configPath,
+        fetchImpl: async () => ({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-length': String(payload.length) }),
+          body: makeReadableStream([payload]),
+        }),
+      });
+
+    const downloader1 = makeDownloader();
+    assert.deepEqual(downloader1.getDownloadDir(), {
+      downloadDir: defaultDir,
+      defaultDir,
+      isCustom: false,
+    });
+
+    // Set custom directory and verify persistence
+    const setRes = downloader1.setDownloadDir(customDir);
+    assert.equal(setRes.success, true);
+    assert.equal(setRes.downloadDir, customDir);
+    assert.equal(setRes.isCustom, true);
+    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).customDownloadDir, customDir);
+
+    // New instance reads persisted custom directory and downloads into it
+    const downloader2 = makeDownloader();
+    assert.equal(downloader2.getDownloadDir().downloadDir, customDir);
+    assert.equal(downloader2.getDownloadDir().isCustom, true);
+
+    const started = await downloader2.start({
+      url: 'https://github.com/owner/repo/releases/download/v2.0.0/custom.zip',
+      fileName: 'custom.zip',
+      key: 'asset-custom-dir',
+    });
+    assert.equal(started.success, true);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const [task] = downloader2.list();
+    assert.equal(task.status, 'completed');
+    assert.equal(path.dirname(task.filePath), customDir);
+    assert.deepEqual(fs.readFileSync(task.filePath), payload);
+
+    // Fallback when persisted config points to a non-directory (regular file)
+    const blockingFile = path.join(workspace, 'not-a-directory');
+    fs.writeFileSync(blockingFile, 'file-content');
+    fs.writeFileSync(configPath, JSON.stringify({ customDownloadDir: blockingFile }), 'utf8');
+
+    const downloader3 = makeDownloader();
+    assert.deepEqual(downloader3.getDownloadDir(), {
+      downloadDir: defaultDir,
+      defaultDir,
+      isCustom: false,
+    });
+
+    // Rejects setting a non-directory path
+    const invalidRes = downloader3.setDownloadDir(blockingFile);
+    assert.equal(invalidRes.success, false);
+    assert.match(invalidRes.error, /not writable|cannot be created/i);
+
+    // Reset clears custom directory
+    downloader3.setDownloadDir(customDir);
+    const resetRes = downloader3.resetDownloadDir();
+    assert.equal(resetRes.success, true);
+    assert.equal(resetRes.downloadDir, defaultDir);
+    assert.equal(resetRes.isCustom, false);
+    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).customDownloadDir, '');
+  } finally {
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
+});

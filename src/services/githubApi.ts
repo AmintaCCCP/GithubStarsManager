@@ -696,6 +696,17 @@ export interface GraphQLRepositoryReleaseSnapshot {
   latestRelease: GraphQLReleaseNodeSnapshot | null;
 }
 
+export type ReleaseRefreshStage = 'preflight' | 'hydrating' | 'finalizing';
+
+export interface ReleaseRefreshProgress {
+  stage: ReleaseRefreshStage;
+  completed: number;
+  total: number;
+  currentRepo?: string;
+  foundCount: number;
+  failedCount: number;
+}
+
 export interface ReleaseFetchOptions {
   includePreRelease?: boolean;
   /**
@@ -722,6 +733,8 @@ export interface ReleaseFetchOptions {
   repoRules?: Record<string, RepoReleaseRule | undefined>;
   /** Optional AbortSignal to cancel the release refresh mid-flight. */
   signal?: AbortSignal;
+  /** Optional progress callback reporting stage, completed/total repos, and discovered releases. */
+  onProgress?: (progress: ReleaseRefreshProgress) => void;
 }
 
 function normalizeReleaseTimestamp(value: string | null | undefined): string {
@@ -2972,10 +2985,20 @@ export class GitHubApiService {
       repoEtags,
       repoRules,
       signal,
+      onProgress,
     } = options;
     if (signal?.aborted) {
       throw new Error('Aborted');
     }
+    const totalRepos = repositories.length;
+    const reportProgress = (progress: ReleaseRefreshProgress) => {
+      if (typeof onProgress !== 'function' || signal?.aborted) return;
+      try {
+        onProgress(progress);
+      } catch {
+        // Never let UI progress listener errors interrupt release fetching
+      }
+    };
     const localLatestKnown = localLatestReleasesByRepo !== undefined;
     const allReleases: Release[] = [];
     const latestReleases: Release[] = [];
@@ -2985,6 +3008,13 @@ export class GitHubApiService {
 
     let graphqlSnapshots: Map<string, GraphQLRepositoryReleaseSnapshot | null> | null = null;
     if (repositories.length > 0 && this.canUseGraphQL()) {
+      reportProgress({
+        stage: 'preflight',
+        completed: 0,
+        total: totalRepos,
+        foundCount: 0,
+        failedCount: 0,
+      });
       try {
         graphqlSnapshots = await this.graphqlFetchReleaseSnapshots(
           repositories.map((repo) => repo.full_name),
@@ -3014,6 +3044,18 @@ export class GitHubApiService {
         })
       : repositories;
 
+    let completedRepos = Math.max(0, totalRepos - reposToHydrate.length);
+    if (totalRepos > 0) {
+      reportProgress({
+        stage: reposToHydrate.length > 0 ? 'hydrating' : 'finalizing',
+        completed: completedRepos,
+        total: totalRepos,
+        currentRepo: reposToHydrate[0]?.full_name,
+        foundCount: 0,
+        failedCount: 0,
+      });
+    }
+
     // Controlled concurrency: process 3 repos at a time
     const concurrency = 3;
     let index = 0;
@@ -3028,11 +3070,28 @@ export class GitHubApiService {
           if (currentIndex >= reposToHydrate.length) break;
 
           const repo = reposToHydrate[currentIndex];
+          reportProgress({
+            stage: 'hydrating',
+            completed: completedRepos,
+            total: totalRepos,
+            currentRepo: repo.full_name,
+            foundCount: allReleases.length,
+            failedCount: failedRepos.length,
+          });
           if (performance.now() >= batchDeadline) {
             failedRepos.push({
               repoId: repo.id,
               full_name: repo.full_name,
               error: `刷新批次超过 ${REFRESH_BATCH_BUDGET_MS / 60_000} 分钟上限，已跳过以保留已完成结果`,
+            });
+            completedRepos += 1;
+            reportProgress({
+              stage: 'hydrating',
+              completed: completedRepos,
+              total: totalRepos,
+              currentRepo: repo.full_name,
+              foundCount: allReleases.length,
+              failedCount: failedRepos.length,
             });
             continue;
           }
@@ -3198,6 +3257,15 @@ export class GitHubApiService {
                   last_checked_at: checkedAtIso,
                   last_error_message: `刷新批次超过 ${REFRESH_BATCH_BUDGET_MS / 60_000} 分钟上限`,
                 };
+                completedRepos += 1;
+                reportProgress({
+                  stage: 'hydrating',
+                  completed: completedRepos,
+                  total: totalRepos,
+                  currentRepo: repo.full_name,
+                  foundCount: allReleases.length,
+                  failedCount: failedRepos.length,
+                });
                 continue;
               }
             }
@@ -3246,6 +3314,16 @@ export class GitHubApiService {
             };
           }
 
+          completedRepos += 1;
+          reportProgress({
+            stage: 'hydrating',
+            completed: completedRepos,
+            total: totalRepos,
+            currentRepo: repo.full_name,
+            foundCount: allReleases.length,
+            failedCount: failedRepos.length,
+          });
+
           // Rate limiting protection between repos
           try {
             await delayWithAbort(150, signal);
@@ -3258,6 +3336,15 @@ export class GitHubApiService {
     );
 
     await Promise.all(workers);
+    if (!fatalError && !signal?.aborted && totalRepos > 0) {
+      reportProgress({
+        stage: 'finalizing',
+        completed: totalRepos,
+        total: totalRepos,
+        foundCount: allReleases.length,
+        failedCount: failedRepos.length,
+      });
+    }
 
     if (fatalError) {
       throw fatalError;
