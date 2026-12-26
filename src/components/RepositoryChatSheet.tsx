@@ -138,6 +138,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
   }, []);
 
   const isGlobalScope = chatScope === 'global';
+  const startInDraft = initialSessionId === GLOBAL_CHAT_NEW_SESSION_SENTINEL;
 
   const {
     sessions,
@@ -155,7 +156,12 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     startDraft,
     updateSession,
     setMessages,
-  } = useRepositoryChatSessions({ repository, language, scope: chatScope });
+  } = useRepositoryChatSessions({
+    repository,
+    language,
+    scope: chatScope,
+    initialDraft: startInDraft,
+  });
   const {
     canChat,
     unavailableReason,
