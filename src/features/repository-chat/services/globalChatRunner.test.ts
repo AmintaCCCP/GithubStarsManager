@@ -118,7 +118,7 @@ describe('globalChatRunner', () => {
     );
   });
 
-  it('runs a global chat turn and returns cross-repo evidence', async () => {
+  it('runs a global chat turn, emits turn_metrics, and returns cross-repo evidence without README.md path', async () => {
     generateChatTextStreamMock.mockImplementationOnce(
       async ({ onChunk }: { onChunk?: (delta: string) => void }) => {
         onChunk?.('Try [1]');
@@ -127,21 +127,58 @@ describe('globalChatRunner', () => {
     );
 
     const onAnswerChunk = vi.fn();
+    const onToolEvent = vi.fn();
     const result = await runGlobalChatTurn({
       question: 'monitoring tools',
-      repositories: [makeRepo({})],
+      repositories: [
+        makeRepo({}),
+        makeRepo({
+          id: 2,
+          name: 'bare-monitor',
+          full_name: 'ops/bare-monitor',
+          description: null,
+          ai_summary: undefined,
+          custom_description: undefined,
+          topics: ['monitoring'],
+        }),
+      ],
       messages: [],
       aiConfig,
       language: 'en',
       excludePersonalNotes: true,
       signal: new AbortController().signal,
       onAnswerChunk,
+      onToolEvent,
     });
 
     expect(result.content).toContain('`ops/prometheus-lite`');
-    expect(result.evidences).toHaveLength(1);
+    expect(result.evidences).toHaveLength(2);
     expect(result.evidences[0]?.repoFullName).toBe('ops/prometheus-lite');
     expect(result.evidences[0]?.source).toBe('local-library');
+    expect(result.evidences[0]?.path).toBeUndefined();
+    expect(result.evidences[0]?.sourceLabel).toBe('local-summary');
+    expect(result.evidences[1]?.path).toBeUndefined();
+    expect(result.evidences[1]?.sourceLabel).toBe('local-metadata');
     expect(onAnswerChunk).toHaveBeenCalled();
+
+    const metricsEvent = onToolEvent.mock.calls
+      .map((call) => call[0] as { toolName: string; detail?: string; resultSize?: number })
+      .find((event) => event.toolName === 'turn_metrics');
+    expect(metricsEvent).toBeDefined();
+    expect(metricsEvent?.resultSize).toBe(2);
+    const parsedMetrics = JSON.parse(metricsEvent?.detail ?? '{}') as {
+      llmCalls: number;
+      toolCalls: number;
+      rounds: number;
+      ttftMs?: number;
+      totalMs: number;
+      endReason: string;
+    };
+    expect(parsedMetrics.llmCalls).toBe(1);
+    expect(parsedMetrics.toolCalls).toBe(1);
+    expect(parsedMetrics.rounds).toBe(1);
+    expect(typeof parsedMetrics.ttftMs).toBe('number');
+    expect(parsedMetrics.totalMs).toBeGreaterThanOrEqual(0);
+    expect(parsedMetrics.endReason).toBe('global_recall_complete');
   });
 });

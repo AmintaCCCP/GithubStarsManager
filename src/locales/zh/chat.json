@@ -151,13 +151,26 @@
     "stop-generation-first": "请先停止生成",
     "update-token": "更新 Token",
     "configure-github-token": "配置 GitHub Token",
-    "cited-repositories": "引用仓库"
+    "cited-repositories": "引用仓库",
+    "global-recall-mode-vector": "向量检索",
+    "global-recall-mode-local": "本地检索",
+    "global-activity-finished_one": "已完成 · 召回 {{count}} 个仓库 · {{mode}} · {{duration}}",
+    "global-activity-finished_other": "已完成 · 召回 {{count}} 个仓库 · {{mode}} · {{duration}}",
+    "global-activity-stopped_one": "已停止 · 召回 {{count}} 个仓库 · {{mode}} · {{duration}}",
+    "global-activity-stopped_other": "已停止 · 召回 {{count}} 个仓库 · {{mode}} · {{duration}}",
+    "global-recall-step-running": "正在从星标库召回相关仓库…",
+    "global-recall-step-detail_one": "召回 {{count}} 个星标仓库 · {{mode}}",
+    "global-recall-step-detail_other": "召回 {{count}} 个星标仓库 · {{mode}}"
   },
   "citationBadge": {
     "open-source-path-linestart": "查看来源 {{path}}:{{lineStart}}",
     "click-to-open-the-source-on-github": "点击打开 GitHub 对应位置",
     "open-repo-source": "打开引用仓库 {{repo}}",
-    "open-repository": "打开仓库"
+    "open-repository": "打开仓库",
+    "source-vector-summary": "向量检索 · 本地摘要",
+    "source-vector-metadata": "向量检索 · 本地元数据",
+    "source-local-summary": "本地检索 · 本地摘要",
+    "source-local-metadata": "本地元数据"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "AI 服务暂时不可用。问题和已读取的仓库证据已保留，请稍后重试。",

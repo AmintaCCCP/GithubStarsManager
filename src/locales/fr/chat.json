@@ -151,13 +151,26 @@
     "stop-generation-first": "Arrêtez d’abord la génération",
     "update-token": "Mettre à jour le jeton",
     "configure-github-token": "Configurer le jeton GitHub",
-    "cited-repositories": "Dépôts cités"
+    "cited-repositories": "Dépôts cités",
+    "global-recall-mode-vector": "Recherche vectorielle",
+    "global-recall-mode-local": "Recherche locale",
+    "global-activity-finished_one": "Terminé · {{count}} dépôt rappelé · {{mode}} · {{duration}}",
+    "global-activity-finished_other": "Terminé · {{count}} dépôts rappelés · {{mode}} · {{duration}}",
+    "global-activity-stopped_one": "Arrêté · {{count}} dépôt rappelé · {{mode}} · {{duration}}",
+    "global-activity-stopped_other": "Arrêté · {{count}} dépôts rappelés · {{mode}} · {{duration}}",
+    "global-recall-step-running": "Récupération des dépôts pertinents depuis votre bibliothèque…",
+    "global-recall-step-detail_one": "{{count}} dépôt favori rappelé · {{mode}}",
+    "global-recall-step-detail_other": "{{count}} dépôts favoris rappelés · {{mode}}"
   },
   "citationBadge": {
     "open-source-path-linestart": "Afficher la source {{path}} :{{lineStart}}",
     "click-to-open-the-source-on-github": "Cliquez pour ouvrir l'emplacement correspondant de GitHub",
     "open-repo-source": "Ouvrir le dépôt cité {{repo}}",
-    "open-repository": "Ouvrir le dépôt"
+    "open-repository": "Ouvrir le dépôt",
+    "source-vector-summary": "Recherche vectorielle · Résumé local",
+    "source-vector-metadata": "Recherche vectorielle · Métadonnées locales",
+    "source-local-summary": "Recherche locale · Résumé local",
+    "source-local-metadata": "Métadonnées locales"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "Le service AI est temporairement indisponible. Le problème et les preuves de lecture de l'entrepôt ont été conservés, veuillez réessayer plus tard.",
