@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   setCloseToTray: vi.fn(),
   setMinimizeToTray: vi.fn(),
   setLanguage: vi.fn(),
+  getGlobalQuickSearchStatus: vi.fn(),
+  setGlobalQuickSearch: vi.fn(),
 }));
 
 vi.mock('../../../services/electronProxy', () => ({
@@ -25,12 +27,20 @@ vi.mock('../../../services/electronProxy', () => ({
     setCloseToTray: mocks.setCloseToTray,
     setMinimizeToTray: mocks.setMinimizeToTray,
     setLanguage: mocks.setLanguage,
+    getGlobalQuickSearchStatus: mocks.getGlobalQuickSearchStatus,
+    setGlobalQuickSearch: mocks.setGlobalQuickSearch,
   },
 }));
 
 describe('useDesktopActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getGlobalQuickSearchStatus.mockResolvedValue({
+      enabled: true,
+      shortcut: 'CommandOrControl+Shift+K',
+      registered: true,
+      errorCode: null,
+    });
   });
 
   it('reports unsupported on web and skips IPC', () => {
@@ -136,5 +146,59 @@ describe('useDesktopActions', () => {
       await second;
     });
     expect(result.current.prefs.autoLaunch).toBe(true);
+  });
+
+  it('interpolates the attempted shortcut into a shortcut_conflict error', async () => {
+    mocks.isSupported.mockReturnValue(true);
+    const prefs = {
+      autoLaunch: false,
+      closeToTray: true,
+      minimizeToTray: true,
+      language: 'zh',
+      globalQuickSearchEnabled: true,
+      globalQuickSearchShortcut: 'CommandOrControl+Shift+K',
+    };
+    mocks.getPrefs.mockResolvedValue(prefs);
+    mocks.setGlobalQuickSearch.mockResolvedValue({
+      success: false,
+      code: 'shortcut_conflict',
+      error: 'Shortcut CommandOrControl+Shift+P is already in use by another application',
+      prefs,
+      status: {
+        enabled: true,
+        shortcut: 'CommandOrControl+Shift+K',
+        registered: true,
+        errorCode: null,
+      },
+    });
+    const { result } = renderHook(() => useDesktopActions());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      await result.current.setGlobalQuickSearchShortcut('CommandOrControl+Shift+P');
+    });
+    expect(result.current.error).toContain('CommandOrControl+Shift+P');
+    expect(result.current.error).not.toContain('{{shortcut}}');
+  });
+
+  it('interpolates the persisted shortcut for a startup conflict status', async () => {
+    mocks.isSupported.mockReturnValue(true);
+    mocks.getPrefs.mockResolvedValue({
+      autoLaunch: false,
+      closeToTray: true,
+      minimizeToTray: true,
+      language: 'zh',
+      globalQuickSearchEnabled: true,
+      globalQuickSearchShortcut: 'CommandOrControl+Shift+K',
+    });
+    mocks.getGlobalQuickSearchStatus.mockResolvedValue({
+      enabled: true,
+      shortcut: 'CommandOrControl+Shift+K',
+      registered: false,
+      errorCode: 'shortcut_conflict',
+    });
+    const { result } = renderHook(() => useDesktopActions());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toContain('CommandOrControl+Shift+K');
+    expect(result.current.error).not.toContain('{{shortcut}}');
   });
 });

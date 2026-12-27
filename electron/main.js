@@ -159,7 +159,10 @@ const builtinFetchTapped = diagTap.wrapFetch(fetch.bind(globalThis), {
 const { createPluginManager } = require('./plugins/pluginManager');
 const { createPluginMarketplace } = require('./plugins/pluginMarketplace');
 const { downloadReleaseAsset } = require('./plugins/releaseDownload');
-const { writeExporterBundleToDirectory } = require('./plugins/exporterBundleWriter');
+const {
+  validateExporterBundleFiles,
+  writeExporterBundleToDirectory,
+} = require('./plugins/exporterBundleWriter');
 const { createReleaseDownloader } = require('./releaseDownloader');
 const { loadPluginRegistry } = require('./plugins/pluginRegistryFeed');
 const { PAGE_SCHEME, pageCsp } = require('./plugins/pluginPage');
@@ -1370,6 +1373,7 @@ function applyGlobalQuickSearchShortcut(enabled, shortcut) {
   }
 
   if (!isValidGlobalShortcutAccelerator(normalizedShortcut)) {
+    globalQuickSearchErrorCode = globalQuickSearchRegistered ? null : 'invalid_accelerator';
     return {
       success: false,
       code: 'invalid_accelerator',
@@ -1401,6 +1405,7 @@ function applyGlobalQuickSearchShortcut(enabled, shortcut) {
 
   if (!registered) {
     // Roll back to previous active shortcut if there was one.
+    let restoredPrevious = false;
     if (previousShortcut) {
       try {
         const restored = globalShortcut.register(previousShortcut, () => {
@@ -1409,11 +1414,13 @@ function applyGlobalQuickSearchShortcut(enabled, shortcut) {
         if (restored) {
           activeGlobalQuickSearchShortcut = previousShortcut;
           globalQuickSearchRegistered = true;
+          restoredPrevious = true;
         }
       } catch {
         /* ignore rollback failure */
       }
     }
+    globalQuickSearchErrorCode = restoredPrevious ? null : 'shortcut_conflict';
     return {
       success: false,
       code: 'shortcut_conflict',
@@ -2566,26 +2573,42 @@ handleTrustedIpc('plugins:runExporter', async (_event, request) =>
 const approvedExportDirectories = new Set();
 
 handleTrustedIpc('plugins:saveExporterBundle', async (_event, request) => {
-  const files = request?.files;
-  if (!Array.isArray(files) || files.length === 0) {
+  let validatedFiles;
+  try {
+    validatedFiles = validateExporterBundleFiles(request?.files);
+  } catch (error) {
     return {
       success: false,
-      error: { code: 'PLUGIN_EXPORT_BUNDLE_EMPTY', message: 'Exporter bundle files are empty' },
+      error: {
+        code: typeof error?.code === 'string' ? error.code : 'PLUGIN_EXPORT_WRITE_FAILED',
+        message: error instanceof Error ? error.message : String(error),
+      },
     };
   }
   const dialogOptions = {
     properties: ['openDirectory', 'createDirectory'],
   };
-  const selection =
-    mainWindow && !mainWindow.isDestroyed()
-      ? await dialog.showOpenDialog(mainWindow, dialogOptions)
-      : await dialog.showOpenDialog(dialogOptions);
+  let selection;
+  try {
+    selection =
+      mainWindow && !mainWindow.isDestroyed()
+        ? await dialog.showOpenDialog(mainWindow, dialogOptions)
+        : await dialog.showOpenDialog(dialogOptions);
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        code: 'PLUGIN_EXPORT_WRITE_FAILED',
+        message: error instanceof Error ? error.message : String(error),
+      },
+    };
+  }
   if (selection.canceled || !selection.filePaths || selection.filePaths.length === 0) {
     return { success: false, canceled: true };
   }
   const targetDir = selection.filePaths[0];
   try {
-    const written = writeExporterBundleToDirectory({ targetDir, files });
+    const written = writeExporterBundleToDirectory({ targetDir, files: validatedFiles });
     approvedExportDirectories.add(written.targetDir);
     return {
       success: true,
@@ -3217,7 +3240,6 @@ app.whenReady().then(() => {
       desktopPrefs.globalQuickSearchShortcut,
     );
     if (!quickSearchInit.success) {
-      globalQuickSearchErrorCode = quickSearchInit.code || 'shortcut_conflict';
       console.warn('Failed to register global quick search shortcut:', quickSearchInit.error);
     }
   }

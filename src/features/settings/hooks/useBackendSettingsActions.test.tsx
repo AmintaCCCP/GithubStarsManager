@@ -818,5 +818,40 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     });
     expect(result.current.authError).toBeNull();
     expect(result.current.status).toBe('connected');
+    expect(mocks.backendInit).toHaveBeenLastCalledWith('https://stored.example');
+  });
+
+  it('挂载时的连接检查滞后返回时不会覆盖鉴权失败状态', async () => {
+    storeState.backendApiSecret = 'existing-secret';
+    let resolveHealth!: (value: { version: string; timestamp: string }) => void;
+    mocks.backendCheckHealth.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveHealth = resolve;
+        }),
+    );
+    mocks.backendProbeConnection = vi.fn().mockResolvedValue({ ok: false, code: 'UNAUTHORIZED' });
+    const { result } = render();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe('checking');
+
+    act(() => {
+      result.current.setUrlInput('https://bad.example.com');
+      result.current.setSecretInput('wrong-secret');
+    });
+    await act(async () => {
+      await result.current.saveSettings();
+    });
+    expect(result.current.status).toBe('auth_failed');
+
+    await act(async () => {
+      resolveHealth({ version: '1.0.0', timestamp: '2026-09-05T00:00:00Z' });
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe('auth_failed');
+    expect(result.current.health).toBeNull();
+    expect(result.current.authError).toContain('API 密钥校验失败');
   });
 });

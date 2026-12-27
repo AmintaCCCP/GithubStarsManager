@@ -59,6 +59,12 @@ vi.mock('../../../services/electronProxy', () => ({
     if (code === 'PLUGIN_EXPORT_TOO_MANY_REPOSITORIES') {
       return 'plugins:knowledgeBaseExport.error-too-many-repositories';
     }
+    if (code === 'PLUGIN_EXPORT_OPEN_FAILED') {
+      return 'plugins:knowledgeBaseExport.error-open-directory';
+    }
+    if (code === 'PLUGIN_EXPORT_OVERWRITE_BLOCKED') {
+      return 'plugins:knowledgeBaseExport.error-overwrite-blocked';
+    }
     return 'plugins:knowledgeBaseExport.export-failed';
   },
 }));
@@ -151,7 +157,7 @@ describe('DataBackupSubPanel knowledge-base plugin export', () => {
       targetDir: '/tmp/my-vault',
       fileCount: 1,
     });
-    mocks.openExportDirectory.mockResolvedValue({ ok: true });
+    mocks.openExportDirectory.mockResolvedValue(true);
 
     render(<DataBackupSubPanel {...makeProps()} />);
 
@@ -209,6 +215,46 @@ describe('DataBackupSubPanel knowledge-base plugin export', () => {
     await waitFor(() => {
       expect(mocks.toast).toHaveBeenCalledWith(
         t('plugins:knowledgeBaseExport.error-too-many-repositories'),
+        'error',
+      );
+    });
+  });
+
+  it('toasts when opening the last export directory fails', async () => {
+    mocks.exporters = [
+      {
+        pluginId: 'com.example.obsidian',
+        pluginName: 'Obsidian Exporter',
+        id: 'obsidian-vault',
+        title: 'Obsidian Multi-file Vault',
+        format: 'multi-file',
+        permissions: [],
+      },
+    ];
+    mocks.runExporter.mockResolvedValue({
+      success: true,
+      result: { files: [{ relativePath: 'index.md', content: '# Index' }] },
+    });
+    mocks.deliverPluginExporterResult.mockResolvedValue({
+      status: 'saved-directory',
+      targetDir: '/tmp/my-vault',
+      fileCount: 1,
+    });
+    mocks.openExportDirectory.mockResolvedValue(false);
+
+    render(<DataBackupSubPanel {...makeProps()} />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: t('plugins:knowledgeBaseExport.write-vault-dir') }),
+    );
+    const openDirBtn = await screen.findByRole('button', {
+      name: t('plugins:knowledgeBaseExport.open-directory'),
+    });
+    fireEvent.click(openDirBtn);
+
+    await waitFor(() => {
+      expect(mocks.toast).toHaveBeenCalledWith(
+        t('plugins:knowledgeBaseExport.error-open-directory'),
         'error',
       );
     });

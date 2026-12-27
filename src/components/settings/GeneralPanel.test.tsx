@@ -26,6 +26,19 @@ const mocks = vi.hoisted(() => {
       version += 1;
       for (const listener of listeners) listener();
     },
+    desktopState: {
+      supported: false,
+      loading: false,
+      saving: false,
+      error: null as string | null,
+      prefs: {
+        autoLaunch: false,
+        closeToTray: false,
+        minimizeToTray: true,
+        globalQuickSearchEnabled: true,
+        globalQuickSearchShortcut: 'CommandOrControl+Shift+K',
+      },
+    },
   };
 });
 
@@ -67,11 +80,14 @@ vi.mock('../../services/backendAdapter', () => ({ backend: mocks.backend }));
 
 vi.mock('../../features/settings/hooks/useDesktopActions', () => ({
   useDesktopActions: () => ({
-    isDesktop: false,
-    closeToTray: false,
+    ...mocks.desktopState,
+    toggleAutoLaunch: vi.fn(),
     setCloseToTray: vi.fn(),
-    autoLaunch: false,
-    setAutoLaunch: vi.fn(),
+    toggleCloseToTray: vi.fn(),
+    toggleMinimizeToTray: vi.fn(),
+    toggleGlobalQuickSearch: vi.fn(),
+    setGlobalQuickSearchShortcut: vi.fn(),
+    resetGlobalQuickSearchShortcut: vi.fn(),
   }),
 }));
 
@@ -86,6 +102,9 @@ const t = makeT('en', 'app');
 describe('GeneralPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.desktopState.supported = false;
+    mocks.desktopState.prefs.globalQuickSearchEnabled = true;
+    mocks.desktopState.prefs.globalQuickSearchShortcut = 'CommandOrControl+Shift+K';
     mocks.storedGitHubToken = null;
     mocks.backend.isAvailable = false;
     mocks.backend.syncSettings.mockResolvedValue(undefined);
@@ -126,6 +145,19 @@ describe('GeneralPanel', () => {
     expect(input).toHaveValue('ghp_saved_display_token');
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(holder.current?.isDirty).toBe(false);
+  });
+
+  it('keeps the global quick search shortcut recorder editable while quick search is disabled', () => {
+    mocks.desktopState.supported = true;
+    mocks.desktopState.prefs.globalQuickSearchEnabled = false;
+    mocks.desktopState.prefs.globalQuickSearchShortcut = 'CommandOrControl+Shift+P';
+
+    render(<GeneralPanel t={t} />);
+
+    expect(screen.getByTestId('global-quick-search-recorder')).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: t('generalPanel.quick-search-reset-default') }),
+    ).toBeEnabled();
   });
 
   it('integrates with real useGitHubTokenActions for initial echo, async hydration, visibility toggle, dirty guard, and discard', async () => {

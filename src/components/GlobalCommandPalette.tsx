@@ -296,17 +296,16 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                     const currentIndex = flatIndex;
                     const isActive = currentIndex === activeIndex;
                     return (
-                      <button
+                      <div
                         key={item.id}
                         id={`global-command-palette-option-${currentIndex}`}
-                        type="button"
                         tabIndex={-1}
                         role="option"
                         aria-selected={isActive}
                         data-command-index={currentIndex}
                         onMouseEnter={() => setActiveIndex(currentIndex)}
                         onClick={() => executeItem(item)}
-                        className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start transition-colors ${
+                        className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-start transition-colors ${
                           isActive
                             ? 'bg-fill-selected text-foreground shadow-[inset_0_0_0_1px_var(--border-subtle)]'
                             : 'text-secondary hover:bg-fill-hover hover:text-foreground'
@@ -348,9 +347,9 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                           {item.shortcut && <kbd className="keycap font-mono">{item.shortcut}</kbd>}
                           {isActive && item.copyAction && (
                             <span className="inline-flex items-center gap-1.5">
-                              <span
-                                role="button"
-                                tabIndex={-1}
+                              <button
+                                type="button"
+                                tabIndex={isActive ? 0 : -1}
                                 data-command-copy-btn="true"
                                 aria-label={t(item.copyAction.labelKey)}
                                 onClick={(event) => {
@@ -368,7 +367,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                                   <Copy className="size-3" aria-hidden="true" />
                                 )}
                                 <span>{t(item.copyAction.labelKey)}</span>
-                              </span>
+                              </button>
                               <kbd className="keycap font-mono">{copyShortcutLabel}</kbd>
                             </span>
                           )}
@@ -381,7 +380,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                             </span>
                           )}
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>

@@ -114,6 +114,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
 
   const checkConnection = useCallback(
     async (syncToken: boolean, preferredUrl?: string, allowAutoDetect = false) => {
+      const refreshId = refreshCounterRef.current;
       setStatus('checking');
       try {
         if (allowAutoDetect) {
@@ -122,6 +123,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
           await backend.init(preferredUrl);
         }
         const healthData = await backend.checkHealth();
+        if (refreshCounterRef.current !== refreshId) return false;
         if (healthData) {
           setStatus('connected');
           setHealth({ version: healthData.version, timestamp: healthData.timestamp });
@@ -131,6 +133,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       } catch {
         // A disconnected backend must leave the settings screen usable.
       }
+      if (refreshCounterRef.current !== refreshId) return false;
       setStatus('disconnected');
       setHealth(null);
       return false;
@@ -237,16 +240,15 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
           return { ok: false, fieldErrors: { secret: message } };
         }
 
-        // Probe passed: atomically commit URL, secret, and runtime connection.
-        if (typeof backend.saveConfiguredUrl === 'function') {
-          backend.saveConfiguredUrl(trimmedUrl);
-        }
+        // Probe passed: commit runtime auth first so init listeners see the new secret.
         state.setBackendApiSecret(nextSecret);
         prevStoredSecretRef.current = secretInput;
         const initTarget = trimmedUrl || probeResult.url;
         const expectedUrl = normalizeBackendUrl(initTarget) ?? initTarget;
         await backend.init(initTarget);
         if (refreshCounterRef.current !== refreshId) {
+          restorePreviousSecret();
+          if (previousUrl) await backend.init(previousUrl);
           return { ok: false };
         }
         if (!backend.backendUrl || backend.backendUrl !== expectedUrl) {
@@ -255,6 +257,9 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
           if (previousUrl) await backend.init(previousUrl);
           if (refreshCounterRef.current !== refreshId) {
             return { ok: false };
+          }
+          if (typeof backend.saveConfiguredUrl === 'function') {
+            backend.saveConfiguredUrl(trimmedUrl);
           }
           persistPendingCandidate();
           setSavedUrl(trimmedUrl);
@@ -266,6 +271,9 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
           return { ok: true };
         }
 
+        if (typeof backend.saveConfiguredUrl === 'function') {
+          backend.saveConfiguredUrl(trimmedUrl);
+        }
         clearPendingBackendSecret();
         setSavedUrl(trimmedUrl);
         setSavedSecret(secretInput);
@@ -621,7 +629,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     setSecretInput(savedSecret);
     setAuthError(null);
     if (status === 'auth_failed') {
-      void checkConnection(false);
+      void checkConnection(false, savedUrl || undefined);
     }
   }, [checkConnection, savedSecret, savedUrl, status]);
 

@@ -116,7 +116,7 @@
     "write-vault-dir": "In Vault-Ordner schreiben",
     "export-zip": "Als ZIP exportieren",
     "open-directory": "Ordner öffnen",
-    "bulk-write-directory": "In Ordner schreiben",
+    "bulk-write-directory": "{{title}} in Ordner schreiben",
     "export-directory-success_one": "{{count}} Datei in {{targetDir}} geschrieben",
     "export-directory-success_other": "{{count}} Dateien in {{targetDir}} geschrieben",
     "export-zip-success_one": "{{fileName}} exportiert ({{count}} Datei)",
@@ -130,6 +130,8 @@
     "error-unsafe-path": "Export abgebrochen: unsicherer relativer Pfad oder Symlink-Ausbruch erkannt.",
     "error-invalid-directory": "Zielordner ist ungültig oder nicht beschreibbar.",
     "error-write-failed": "Schreiben der Exportdateien fehlgeschlagen. Ordnerberechtigungen prüfen.",
-    "error-invalid-payload": "Export-Plugin hat ungültige Dateidaten zurückgegeben."
+    "error-invalid-payload": "Export-Plugin hat ungültige Dateidaten zurückgegeben.",
+    "error-overwrite-blocked": "Export abgebrochen: Der Zielordner enthält bereits Dateien, die nicht von diesem Exporter erstellt wurden. Wählen Sie einen leeren Ordner oder entfernen Sie die konfliktverursachenden Dateien.",
+    "error-open-directory": "Der Exportordner konnte nicht geöffnet werden. Öffnen Sie ihn manuell in Ihrem Dateimanager."
   }
 }

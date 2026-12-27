@@ -116,7 +116,7 @@
     "write-vault-dir": "Vault フォルダへ書き込み",
     "export-zip": "ZIP アーカイブ出力",
     "open-directory": "フォルダを開く",
-    "bulk-write-directory": "フォルダへ書き込み",
+    "bulk-write-directory": "{{title}} をフォルダへ書き込み",
     "export-directory-success_one": "{{count}} ファイルを {{targetDir}} に書き込みました",
     "export-directory-success_other": "{{count}} ファイルを {{targetDir}} に書き込みました",
     "export-zip-success_one": "{{fileName}} を出力しました（{{count}} ファイル）",
@@ -130,6 +130,8 @@
     "error-unsafe-path": "安全でない相対パスまたはシンボリックリンクが検出されたため中止しました。",
     "error-invalid-directory": "出力先フォルダが無効または書き込み不可です。",
     "error-write-failed": "ディスクへのファイル書き込みに失敗しました。権限を確認してください。",
-    "error-invalid-payload": "出力プラグインが無効なデータを返しました。"
+    "error-invalid-payload": "出力プラグインが無効なデータを返しました。",
+    "error-overwrite-blocked": "エクスポートを中止しました：対象フォルダにこのエクスポーターが作成していないファイルが既に存在します。空のフォルダを選ぶか、競合するファイルを削除してください。",
+    "error-open-directory": "エクスポートフォルダを開けませんでした。ファイルマネージャーから手動で開いてください。"
   }
 }

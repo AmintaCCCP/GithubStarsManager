@@ -123,3 +123,141 @@ test('rejects missing/non-directory targetDir and empty or duplicate bundles', (
     );
   });
 });
+
+test('blocks overwriting unmanaged files and leaves no partial output', () => {
+  withTempDir((targetDir) => {
+    fs.writeFileSync(path.join(targetDir, 'notes.md'), 'my personal notes', 'utf8');
+
+    assert.throws(
+      () =>
+        writeExporterBundleToDirectory({
+          targetDir,
+          files: [
+            { relativePath: 'safe.md', content: 'ok' },
+            { relativePath: 'notes.md', content: 'generated' },
+          ],
+        }),
+      { code: 'PLUGIN_EXPORT_OVERWRITE_BLOCKED' },
+    );
+
+    assert.equal(fs.readFileSync(path.join(targetDir, 'notes.md'), 'utf8'), 'my personal notes');
+    assert.equal(fs.existsSync(path.join(targetDir, 'safe.md')), false);
+  });
+});
+
+test('preserves manual notes after GSM:AUTO-END when overwriting managed files', () => {
+  withTempDir((targetDir) => {
+    const existing = [
+      '---',
+      'gsm_managed: true',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# Old',
+      '<!-- GSM:AUTO-END -->',
+      '',
+      '## My Manual Notes',
+      'keep me',
+      '',
+    ].join('\n');
+    fs.writeFileSync(path.join(targetDir, 'index.md'), existing, 'utf8');
+
+    const next = [
+      '---',
+      'gsm_managed: true',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# New',
+      '<!-- GSM:AUTO-END -->',
+      '',
+    ].join('\n');
+    writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'index.md', content: next }],
+    });
+
+    const written = fs.readFileSync(path.join(targetDir, 'index.md'), 'utf8');
+    assert.match(written, /# New/);
+    assert.doesNotMatch(written, /# Old/);
+    assert.match(written, /## My Manual Notes\nkeep me/);
+  });
+});
+
+test('accepts gsm_managed frontmatter without auto markers as managed', () => {
+  withTempDir((targetDir) => {
+    fs.writeFileSync(
+      path.join(targetDir, 'managed.md'),
+      '---\ngsm_managed: true\n---\nold body\n',
+      'utf8',
+    );
+
+    writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'managed.md', content: '---\ngsm_managed: true\n---\nnew body\n' }],
+    });
+
+    assert.equal(
+      fs.readFileSync(path.join(targetDir, 'managed.md'), 'utf8'),
+      '---\ngsm_managed: true\n---\nnew body\n',
+    );
+  });
+});
+
+test('keeps the original managed file and removes temp files when atomic rename fails', () => {
+  withTempDir((targetDir) => {
+    const original = '---\ngsm_managed: true\n---\nold\n';
+    fs.writeFileSync(path.join(targetDir, 'index.md'), original, 'utf8');
+    const failingFs = Object.create(fs);
+    failingFs.renameSync = () => {
+      throw new Error('simulated rename failure');
+    };
+
+    assert.throws(
+      () =>
+        writeExporterBundleToDirectory({
+          targetDir,
+          files: [{ relativePath: 'index.md', content: '---\ngsm_managed: true\n---\nnew\n' }],
+          fsModule: failingFs,
+        }),
+      /simulated rename failure/,
+    );
+
+    assert.equal(fs.readFileSync(path.join(targetDir, 'index.md'), 'utf8'), original);
+    const leftoverTempFiles = fs
+      .readdirSync(targetDir)
+      .filter((name) => name.startsWith('.gsm-export-'));
+    assert.deepEqual(leftoverTempFiles, []);
+  });
+});
+
+test('rejects final symlink targets and file/directory conflicts', () => {
+  withTempDir((baseDir) => {
+    const vaultDir = path.join(baseDir, 'vault');
+    const outsideFile = path.join(baseDir, 'outside.md');
+    fs.mkdirSync(vaultDir);
+    fs.writeFileSync(outsideFile, 'outside', 'utf8');
+    fs.symlinkSync(outsideFile, path.join(vaultDir, 'linked.md'));
+
+    assert.throws(
+      () =>
+        writeExporterBundleToDirectory({
+          targetDir: vaultDir,
+          files: [{ relativePath: 'linked.md', content: 'overwrite attempt' }],
+        }),
+      { code: 'PLUGIN_EXPORT_UNSAFE_PATH' },
+    );
+    assert.equal(fs.readFileSync(outsideFile, 'utf8'), 'outside');
+
+    assert.throws(
+      () =>
+        writeExporterBundleToDirectory({
+          targetDir: vaultDir,
+          files: [
+            { relativePath: 'foo', content: 'file' },
+            { relativePath: 'foo/bar.md', content: 'nested' },
+          ],
+        }),
+      { code: 'PLUGIN_RESULT_INVALID' },
+    );
+    assert.equal(fs.existsSync(path.join(vaultDir, 'foo')), false);
+  });
+});

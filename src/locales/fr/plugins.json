@@ -116,7 +116,7 @@
     "write-vault-dir": "Écrire dans le dossier Vault",
     "export-zip": "Exporter en archive ZIP",
     "open-directory": "Ouvrir le dossier",
-    "bulk-write-directory": "Écrire dans un dossier",
+    "bulk-write-directory": "Écrire {{title}} dans un dossier",
     "export-directory-success_one": "{{count}} fichier écrit dans {{targetDir}}",
     "export-directory-success_other": "{{count}} fichiers écrits dans {{targetDir}}",
     "export-zip-success_one": "{{fileName}} exporté ({{count}} fichier)",
@@ -130,6 +130,8 @@
     "error-unsafe-path": "Export annulé : chemin relatif non sécurisé ou lien symbolique hors dossier.",
     "error-invalid-directory": "Le dossier cible est invalide ou inaccessible en écriture.",
     "error-write-failed": "Échec de l’écriture des fichiers sur le disque. Vérifiez les permissions.",
-    "error-invalid-payload": "Le plugin d’exportation a renvoyé des données de fichier invalides."
+    "error-invalid-payload": "Le plugin d’exportation a renvoyé des données de fichier invalides.",
+    "error-overwrite-blocked": "Export annulé : le dossier cible contient déjà des fichiers non créés par cet exportateur. Choisissez un dossier vide ou supprimez les fichiers en conflit.",
+    "error-open-directory": "Impossible d’ouvrir le dossier d’export. Ouvrez-le manuellement depuis votre gestionnaire de fichiers."
   }
 }

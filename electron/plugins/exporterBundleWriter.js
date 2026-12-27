@@ -1,13 +1,16 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  MAX_EXPORTER_FILES,
   MAX_EXPORTER_BUNDLE_BYTES,
   protocolError,
-  validateExporterRelativePath,
+  validateExporterFiles,
 } = require('./pluginProtocol');
+
+const GSM_AUTO_START = '<!-- GSM:AUTO-START -->';
+const GSM_AUTO_END = '<!-- GSM:AUTO-END -->';
 
 function isPathInsideRoot(rootDir, candidatePath, pathModule = path) {
   const relative = pathModule.relative(rootDir, candidatePath);
@@ -16,46 +19,52 @@ function isPathInsideRoot(rootDir, candidatePath, pathModule = path) {
 }
 
 /**
+ * A file may only be overwritten when a managed exporter created it: either it
+ * carries both auto-section markers or `gsm_managed: true` frontmatter.
+ */
+function isManagedExportContent(content) {
+  if (content.includes(GSM_AUTO_START) && content.includes(GSM_AUTO_END)) {
+    return true;
+  }
+  const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  return Boolean(frontmatter && /^\s*gsm_managed:\s*['"]?true['"]?\s*$/m.test(frontmatter[1]));
+}
+
+/**
+ * Preserve manual notes appended after the previous auto-managed block.
+ */
+function preserveManualSuffix(existingContent, nextContent) {
+  const nextEndIndex = nextContent.indexOf(GSM_AUTO_END);
+  if (nextEndIndex === -1) return nextContent;
+  const existingEndIndex = existingContent.indexOf(GSM_AUTO_END);
+  if (existingEndIndex === -1) return nextContent;
+  const suffix = existingContent.slice(existingEndIndex + GSM_AUTO_END.length);
+  if (!suffix) return nextContent;
+  const insertAt = nextEndIndex + GSM_AUTO_END.length;
+  return `${nextContent.slice(0, insertAt)}${suffix}${nextContent.slice(insertAt)}`;
+}
+
+function assertSafeFinalPath(fsModule, finalPath, relativePath) {
+  if (!fsModule.existsSync(finalPath)) return null;
+  const lstat = fsModule.lstatSync(finalPath);
+  if (lstat.isSymbolicLink() || !lstat.isFile()) {
+    throw protocolError(
+      'PLUGIN_EXPORT_UNSAFE_PATH',
+      `Refusing to overwrite symbolic link or non-regular file: ${relativePath}`,
+    );
+  }
+  return lstat;
+}
+
+/**
  * Validate an exporter multi-file payload before touching disk.
  * @param {unknown} files
  * @returns {Array<{ relativePath: string, content: string }>}
  */
 function validateExporterBundleFiles(files) {
-  if (!Array.isArray(files) || files.length === 0) {
-    throw protocolError('PLUGIN_EXPORT_BUNDLE_EMPTY', 'Exporter bundle files must not be empty');
-  }
-  if (files.length > MAX_EXPORTER_FILES) {
-    throw protocolError(
-      'PLUGIN_RESULT_TOO_LARGE',
-      `Exporter files exceed the maximum count (${MAX_EXPORTER_FILES})`,
-    );
-  }
-
-  const seen = new Set();
-  let totalBytes = 0;
-  return files.map((item) => {
-    if (!item || typeof item !== 'object' || typeof item.content !== 'string') {
-      throw protocolError(
-        'PLUGIN_RESULT_INVALID',
-        'Each exporter file must include relativePath and string content',
-      );
-    }
-    const relativePath = validateExporterRelativePath(item.relativePath);
-    if (seen.has(relativePath)) {
-      throw protocolError(
-        'PLUGIN_RESULT_INVALID',
-        `Duplicate exporter relativePath '${relativePath}'`,
-      );
-    }
-    seen.add(relativePath);
-    totalBytes += Buffer.byteLength(item.content, 'utf8');
-    if (totalBytes > MAX_EXPORTER_BUNDLE_BYTES) {
-      throw protocolError(
-        'PLUGIN_RESULT_TOO_LARGE',
-        'Exporter multi-file bundle exceeds the size limit',
-      );
-    }
-    return { relativePath, content: item.content };
+  return validateExporterFiles(files, {
+    emptyCode: 'PLUGIN_EXPORT_BUNDLE_EMPTY',
+    emptyMessage: 'Exporter bundle files must not be empty',
   });
 }
 
@@ -85,7 +94,8 @@ function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathM
     throw protocolError('PLUGIN_EXPORT_INVALID_DIR', 'Target path is not a directory');
   }
 
-  // First pass: validate every destination path & parent segment before writing any file.
+  // First pass: validate every destination path, parent segment, and overwrite
+  // eligibility before writing any file so conflicts never leave partial output.
   const writePlan = [];
   for (const file of validatedFiles) {
     const segments = file.relativePath.split('/');
@@ -120,25 +130,38 @@ function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathM
         `Unsafe export file path outside target directory: ${file.relativePath}`,
       );
     }
-    if (fsModule.existsSync(finalPath)) {
-      const lstat = fsModule.lstatSync(finalPath);
-      if (lstat.isSymbolicLink() || lstat.isDirectory()) {
+
+    let nextContent = file.content;
+    let existingMode = null;
+    const existingStat = assertSafeFinalPath(fsModule, finalPath, file.relativePath);
+    if (existingStat) {
+      if (existingStat.size > MAX_EXPORTER_BUNDLE_BYTES) {
         throw protocolError(
-          'PLUGIN_EXPORT_UNSAFE_PATH',
-          `Refusing to overwrite symbolic link or directory: ${file.relativePath}`,
+          'PLUGIN_EXPORT_OVERWRITE_BLOCKED',
+          `Refusing to overwrite existing unmanaged file: ${file.relativePath}`,
         );
       }
+      const existingContent = fsModule.readFileSync(finalPath, 'utf8');
+      if (!isManagedExportContent(existingContent)) {
+        throw protocolError(
+          'PLUGIN_EXPORT_OVERWRITE_BLOCKED',
+          `Refusing to overwrite existing unmanaged file: ${file.relativePath}`,
+        );
+      }
+      nextContent = preserveManualSuffix(existingContent, file.content);
+      existingMode = existingStat.mode & 0o777;
     }
 
     writePlan.push({
       parentSegments,
       finalPath,
       relativePath: file.relativePath,
-      content: file.content,
+      content: nextContent,
+      existingMode,
     });
   }
 
-  // Second pass: create directories and write files.
+  // Second pass: create directories and atomically replace files via same-dir temp files.
   let totalBytes = 0;
   for (const entry of writePlan) {
     let cursorDir = realTargetDir;
@@ -166,7 +189,34 @@ function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathM
       );
     }
 
-    fsModule.writeFileSync(entry.finalPath, entry.content, 'utf8');
+    // Re-check right before writing to narrow the symlink-swap window.
+    assertSafeFinalPath(fsModule, entry.finalPath, entry.relativePath);
+
+    const tempPath = pathModule.join(cursorDir, `.gsm-export-${randomUUID()}.tmp`);
+    try {
+      fsModule.writeFileSync(tempPath, entry.content, {
+        encoding: 'utf8',
+        flag: 'wx',
+        ...(entry.existingMode !== null ? { mode: entry.existingMode } : {}),
+      });
+      const verifiedParent = fsModule.realpathSync(cursorDir);
+      if (!isPathInsideRoot(realTargetDir, verifiedParent, pathModule)) {
+        throw protocolError(
+          'PLUGIN_EXPORT_UNSAFE_PATH',
+          `Resolved parent directory escapes target root: ${entry.relativePath}`,
+        );
+      }
+      assertSafeFinalPath(fsModule, entry.finalPath, entry.relativePath);
+      fsModule.renameSync(tempPath, entry.finalPath);
+    } catch (error) {
+      try {
+        if (fsModule.existsSync(tempPath)) fsModule.unlinkSync(tempPath);
+      } catch {
+        /* best-effort temp cleanup */
+      }
+      throw error;
+    }
+
     totalBytes += Buffer.byteLength(entry.content, 'utf8');
   }
 

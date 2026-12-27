@@ -648,8 +648,12 @@ export function createZipBlob(files: readonly PluginExporterBundleFile[]): Blob 
   const centralParts: Uint8Array[] = [];
   let offset = 0;
 
-  for (const file of files) {
-    const normalizedPath = file.relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+  for (const [index, file] of files.entries()) {
+    const safeSegments = file.relativePath
+      .replace(/\\/g, '/')
+      .split('/')
+      .filter((segment) => segment && segment !== '.' && segment !== '..');
+    const normalizedPath = safeSegments.length > 0 ? safeSegments.join('/') : `file-${index + 1}`;
     const nameBytes = encoder.encode(normalizedPath);
     const dataBytes = encoder.encode(file.content);
     const crc = computeCrc32(dataBytes);
@@ -789,8 +793,11 @@ function triggerBlobDownload(blob: Blob, fileName: string): void {
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = fileName;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function toZipFileName(fileName: string): string {
@@ -873,6 +880,11 @@ export function resolvePluginExportErrorKey(code?: string): string {
       return 'plugins:knowledgeBaseExport.error-invalid-directory';
     case 'PLUGIN_EXPORT_WRITE_FAILED':
       return 'plugins:knowledgeBaseExport.error-write-failed';
+    case 'PLUGIN_EXPORT_OVERWRITE_BLOCKED':
+      return 'plugins:knowledgeBaseExport.error-overwrite-blocked';
+    case 'PLUGIN_EXPORT_OPEN_FAILED':
+      return 'plugins:knowledgeBaseExport.error-open-directory';
+    case 'PLUGIN_EXPORT_BUNDLE_EMPTY':
     case 'PLUGIN_RESULT_INVALID':
     case 'PLUGIN_REQUEST_INVALID':
       return 'plugins:knowledgeBaseExport.error-invalid-payload';

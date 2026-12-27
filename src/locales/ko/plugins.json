@@ -116,7 +116,7 @@
     "write-vault-dir": "Vault 폴더에 쓰기",
     "export-zip": "ZIP 아카이브 내보내기",
     "open-directory": "폴더 열기",
-    "bulk-write-directory": "폴더에 쓰기",
+    "bulk-write-directory": "{{title}}을(를) 폴더에 쓰기",
     "export-directory-success_one": "파일 {{count}}개를 {{targetDir}}에 저장했습니다",
     "export-directory-success_other": "파일 {{count}}개를 {{targetDir}}에 저장했습니다",
     "export-zip-success_one": "{{fileName}} 내보내기 완료 (파일 {{count}}개)",
@@ -130,6 +130,8 @@
     "error-unsafe-path": "안전하지 않은 상대 경로 또는 심볼릭 링크가 감지되어 내보내기를 중단했습니다.",
     "error-invalid-directory": "대상 폴더가 유효하지 않거나 쓰기 권한이 없습니다.",
     "error-write-failed": "디스크에 내보내기 파일을 쓰지 못했습니다. 폴더 권한을 확인하세요.",
-    "error-invalid-payload": "내보내기 플러그인이 잘못된 파일 데이터를 반환했습니다."
+    "error-invalid-payload": "내보내기 플러그인이 잘못된 파일 데이터를 반환했습니다.",
+    "error-overwrite-blocked": "내보내기가 중단되었습니다: 대상 폴더에 이 내보내기 도구가 만들지 않은 파일이 이미 있습니다. 빈 폴더를 선택하거나 충돌하는 파일을 제거하세요.",
+    "error-open-directory": "내보내기 폴더를 열 수 없습니다. 파일 관리자에서 직접 열어 주세요."
   }
 }

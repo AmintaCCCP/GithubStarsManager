@@ -719,7 +719,16 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                     variant="ghost"
                     size="sm"
                     onClick={() => {
-                      void pluginExporterBridge.openExportDirectory(lastDirectoryExport.targetDir);
+                      void pluginExporterBridge
+                        .openExportDirectory(lastDirectoryExport.targetDir)
+                        .then((opened) => {
+                          if (!opened) {
+                            toast(
+                              t(resolvePluginExportErrorKey('PLUGIN_EXPORT_OPEN_FAILED')),
+                              'error',
+                            );
+                          }
+                        });
                     }}
                   >
                     <FolderOpen className="size-3.5" />

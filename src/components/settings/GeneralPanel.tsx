@@ -73,6 +73,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
 
   const handleShortcutKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (!isRecordingShortcut) return;
+    if (event.key === 'Tab') return;
     event.preventDefault();
     event.stopPropagation();
 
@@ -298,7 +299,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 <button
                   type="button"
                   data-testid="global-quick-search-recorder"
-                  disabled={desktop.loading || desktop.saving || !quickSearchEnabled}
+                  disabled={desktop.loading || desktop.saving}
                   onClick={() => {
                     setShortcutHintError(null);
                     setIsRecordingShortcut((prev) => !prev);
@@ -322,7 +323,6 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                   disabled={
                     desktop.loading ||
                     desktop.saving ||
-                    !quickSearchEnabled ||
                     activeShortcut === DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT
                   }
                   onClick={() => {

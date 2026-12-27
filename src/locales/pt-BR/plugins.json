@@ -116,7 +116,7 @@
     "write-vault-dir": "Gravar na pasta Vault",
     "export-zip": "Exportar arquivo ZIP",
     "open-directory": "Abrir pasta",
-    "bulk-write-directory": "Gravar na pasta",
+    "bulk-write-directory": "Gravar {{title}} na pasta",
     "export-directory-success_one": "{{count}} arquivo gravado em {{targetDir}}",
     "export-directory-success_other": "{{count}} arquivos gravados em {{targetDir}}",
     "export-zip-success_one": "{{fileName}} exportado ({{count}} arquivo)",
@@ -130,6 +130,8 @@
     "error-unsafe-path": "Exportação cancelada: caminho relativo inseguro ou link simbólico fora da pasta.",
     "error-invalid-directory": "A pasta de destino é inválida ou não gravável.",
     "error-write-failed": "Falha ao gravar arquivos no disco. Verifique as permissões da pasta.",
-    "error-invalid-payload": "O plugin exportador retornou dados de arquivo inválidos."
+    "error-invalid-payload": "O plugin exportador retornou dados de arquivo inválidos.",
+    "error-overwrite-blocked": "Exportação abortada: a pasta de destino já contém arquivos que não foram criados por este exportador. Escolha uma pasta vazia ou remova os arquivos conflitantes.",
+    "error-open-directory": "Não foi possível abrir a pasta de exportação. Abra-a manualmente pelo gerenciador de arquivos."
   }
 }

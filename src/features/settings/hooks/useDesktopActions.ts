@@ -52,9 +52,11 @@ export const useDesktopActions = (): DesktopActions => {
   const [error, setError] = useState<string | null>(null);
 
   const resolveQuickSearchError = useCallback(
-    (code?: string, fallback?: string): string => {
+    (code?: string, fallback?: string, shortcut?: string): string => {
       if (code === 'shortcut_conflict') {
-        return t('useDesktopActions.quick-search-shortcut-conflict');
+        return t('useDesktopActions.quick-search-shortcut-conflict', {
+          shortcut: shortcut || DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+        });
       }
       if (code === 'invalid_accelerator') {
         return t('useDesktopActions.quick-search-shortcut-invalid');
@@ -79,7 +81,7 @@ export const useDesktopActions = (): DesktopActions => {
           setPrefs(loaded);
           setQuickSearchStatus(status);
           if (status.errorCode) {
-            setError(resolveQuickSearchError(status.errorCode));
+            setError(resolveQuickSearchError(status.errorCode, undefined, status.shortcut));
           }
         }
       })
@@ -152,7 +154,13 @@ export const useDesktopActions = (): DesktopActions => {
         }
         setPrefs(result.prefs ? { ...DEFAULT_DESKTOP_PREFS, ...result.prefs } : previous);
         if (result.status) setQuickSearchStatus(result.status);
-        setError(resolveQuickSearchError(result.code, result.error));
+        setError(
+          resolveQuickSearchError(
+            result.code,
+            result.error,
+            payload.shortcut ?? result.status?.shortcut ?? prefs.globalQuickSearchShortcut,
+          ),
+        );
         return false;
       } catch (reason: unknown) {
         setPrefs(previous);

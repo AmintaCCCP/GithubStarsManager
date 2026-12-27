@@ -140,12 +140,26 @@ test('supports high repository export limits with structured error code and safe
   assert.equal(MAX_EXPORTER_BUNDLE_BYTES, 100 * 1024 * 1024);
 
   assert.equal(validateExporterRelativePath('repos/owner/app.md'), 'repos/owner/app.md');
+  assert.equal(validateExporterRelativePath('CON_/notes.md'), 'CON_/notes.md');
+  assert.equal(validateExporterRelativePath('repos/con-notes.md'), 'repos/con-notes.md');
   assert.throws(() => validateExporterRelativePath('../escape.md'), {
     code: 'PLUGIN_RESULT_INVALID',
   });
   assert.throws(() => validateExporterRelativePath('/abs/path.md'), {
     code: 'PLUGIN_RESULT_INVALID',
   });
+  for (const unsafePath of [
+    'CON',
+    'dir/NUL.md',
+    'COM1.txt',
+    'LPT9',
+    'trailing./note.md',
+    'trailing-space /note.md',
+  ]) {
+    assert.throws(() => validateExporterRelativePath(unsafePath), {
+      code: 'PLUGIN_RESULT_INVALID',
+    });
+  }
 
   const multi = validatePluginExporterResult({
     files: [
@@ -155,6 +169,16 @@ test('supports high repository export limits with structured error code and safe
   });
   assert.equal(multi.files.length, 2);
   assert.equal(multi.files[0].relativePath, 'index.md');
+  assert.throws(
+    () =>
+      validatePluginExporterResult({
+        files: [
+          { relativePath: 'foo', content: 'file' },
+          { relativePath: 'foo/bar.md', content: 'nested' },
+        ],
+      }),
+    { code: 'PLUGIN_RESULT_INVALID' },
+  );
 
   // Exceeding MAX_REPOSITORIES_PER_EXPORT throws PLUGIN_EXPORT_TOO_MANY_REPOSITORIES
   const oversized = new Array(MAX_REPOSITORIES_PER_EXPORT + 1);

@@ -116,7 +116,7 @@
     "write-vault-dir": "الكتابة إلى مجلد Vault",
     "export-zip": "تصدير أرشيف ZIP",
     "open-directory": "فتح المجلد",
-    "bulk-write-directory": "الكتابة إلى مجلد",
+    "bulk-write-directory": "الكتابة إلى مجلد {{title}}",
     "export-directory-success_one": "تمت كتابة ملف {{count}} إلى {{targetDir}}",
     "export-directory-success_other": "تمت كتابة {{count}} ملفات إلى {{targetDir}}",
     "export-zip-success_one": "تم تصدير {{fileName}} (ملف {{count}})",
@@ -130,6 +130,8 @@
     "error-unsafe-path": "تم إلغاء التصدير: اكتشاف مسار غير آمن أو رابط رمزي خارج المجلد.",
     "error-invalid-directory": "مجلد التصدير المستهدف غير صالح أو غير قابل للكتابة.",
     "error-write-failed": "فشلت كتابة الملفات المصدرة إلى القرص. تحقق من صلاحيات المجلد.",
-    "error-invalid-payload": "أرجعت إضافة التصدير بيانات ملفات غير صالحة."
+    "error-invalid-payload": "أرجعت إضافة التصدير بيانات ملفات غير صالحة.",
+    "error-overwrite-blocked": "تم إيقاف التصدير: يحتوي المجلد الهدف بالفعل على ملفات لم يُنشئها هذا المُصدِّر. اختر مجلدًا فارغًا أو أزل الملفات المتعارضة.",
+    "error-open-directory": "تعذّر فتح مجلد التصدير. افتحه يدويًا من مدير الملفات."
   }
 }
