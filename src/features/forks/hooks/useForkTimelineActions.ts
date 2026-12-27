@@ -33,6 +33,7 @@ import {
   createSyncedForkResult,
   isSafeBatchSyncCandidate,
 } from '../application/forkSyncClassification';
+import { getWorkflowRunKey, parseWorkflowTriggerError } from '../application/forkWorkflowStatus';
 import {
   applyForkSyncSnapshots,
   extractForkSyncMap,
@@ -70,6 +71,13 @@ export interface ForkHygieneItemResult {
   status: 'pending' | 'running' | 'success' | 'failed' | 'cancelled';
   error?: string;
   permissionMissing?: boolean;
+}
+
+export interface WorkflowTriggerErrorState {
+  workflowName: string;
+  workflowPath: string;
+  message: string;
+  status?: number;
 }
 
 export interface HygieneCleanupRunState {
@@ -139,7 +147,11 @@ export const useForkTimelineActions = () => {
   const branchRequestIdRef = useRef(0);
   const [syncingForks, setSyncingForks] = useState<Set<number>>(new Set());
   const [retryingForks, setRetryingForks] = useState<Set<number>>(new Set());
-  const [runningWorkflows, setRunningWorkflows] = useState<Set<number>>(new Set());
+  const [runningWorkflows, setRunningWorkflows] = useState<Set<string>>(new Set());
+  const runningWorkflowsRef = useRef<Set<string>>(new Set());
+  const [workflowTriggerErrors, setWorkflowTriggerErrors] = useState<
+    Record<number, WorkflowTriggerErrorState>
+  >({});
   const [forkSyncMap, setForkSyncMap] = useState<Record<number, ForkSyncSnapshot>>(() =>
     extractForkSyncMap(state.forks),
   );
@@ -245,8 +257,11 @@ export const useForkTimelineActions = () => {
     batchSyncInFlightIdRef.current = null;
     setSyncingForks(new Set());
     setRetryingForks(new Set());
+    runningWorkflowsRef.current = new Set();
+    setRunningWorkflows(new Set());
     setWorkflowsMap({});
     setWorkflowErrors({});
+    setWorkflowTriggerErrors({});
     setLoadingWorkflows(new Set());
     workflowLoadInFlightRef.current.clear();
     setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
@@ -1265,6 +1280,26 @@ export const useForkTimelineActions = () => {
     [captureSession, isCurrentSession, t, toast],
   );
 
+  const dismissWorkflowTriggerError = useCallback((forkId: number) => {
+    setWorkflowTriggerErrors((previous) => {
+      if (!(forkId in previous)) return previous;
+      const next = { ...previous };
+      delete next[forkId];
+      return next;
+    });
+  }, []);
+
+  const applyExternalSyncSnapshots = useCallback((updates: Map<number, ForkSyncSnapshot>) => {
+    if (updates.size === 0) return;
+    setForkSyncMap((previous) => {
+      const next = { ...previous };
+      updates.forEach((snapshot, id) => {
+        next[id] = snapshot;
+      });
+      return next;
+    });
+  }, []);
+
   const handleRunWorkflow = useCallback(
     async (forkId: number, workflowPath: string, workflowName: string) => {
       const current = useAppStore.getState();
@@ -1274,9 +1309,20 @@ export const useForkTimelineActions = () => {
       }
       const fork = current.forks.find((item) => item.id === forkId);
       if (!fork) return;
+      const runKey = getWorkflowRunKey(forkId, workflowPath);
+      if (runningWorkflowsRef.current.has(runKey)) return;
+
+      const requestSession = captureSession();
       const branch = fork.default_branch || 'main';
       const startTime = Date.now();
-      setRunningWorkflows((previous) => new Set(previous).add(forkId));
+      runningWorkflowsRef.current.add(runKey);
+      setRunningWorkflows((previous) => new Set(previous).add(runKey));
+      setWorkflowTriggerErrors((previous) => {
+        if (!(forkId in previous)) return previous;
+        const next = { ...previous };
+        delete next[forkId];
+        return next;
+      });
       try {
         const [owner, repo] = fork.full_name.split('/');
         await createGitHubApiService(current.githubToken).triggerWorkflowRun(
@@ -1285,6 +1331,7 @@ export const useForkTimelineActions = () => {
           workflowPath,
           branch,
         );
+        if (!isCurrentSession(requestSession)) return;
         logger.info('githubApi', 'Trigger workflow completed', {
           repo: fork.full_name,
           workflow: workflowName,
@@ -1300,6 +1347,7 @@ export const useForkTimelineActions = () => {
         );
         await loadWorkflows(forkId);
       } catch (error) {
+        if (!isCurrentSession(requestSession)) return;
         console.error('Failed to run workflow:', error);
         logger.error('githubApi', 'Trigger workflow failed', {
           repo: fork.full_name,
@@ -1307,16 +1355,50 @@ export const useForkTimelineActions = () => {
           error: error instanceof Error ? error.message : String(error),
           durationMs: Date.now() - startTime,
         });
-        toast(t('useForkTimelineActions.failed-to-run-workflow'), 'error');
+        const parsed = parseWorkflowTriggerError(error);
+        let userMessage: string;
+        switch (parsed.kind) {
+          case '403':
+            userMessage = t('services:forkWorkflow.error-403');
+            break;
+          case '404':
+            userMessage = t('services:forkWorkflow.error-404');
+            break;
+          case '422':
+            userMessage = t('services:forkWorkflow.error-422');
+            break;
+          case '429':
+            userMessage = t('services:forkWorkflow.error-429');
+            break;
+          default:
+            userMessage = formatUserFacingError(error, {
+              fallback: t('useForkTimelineActions.failed-to-run-workflow'),
+            });
+            break;
+        }
+        toast(userMessage, 'error');
+        setWorkflowTriggerErrors((previous) => ({
+          ...previous,
+          [forkId]: {
+            workflowName,
+            workflowPath,
+            message: userMessage,
+            ...(parsed.status !== undefined ? { status: parsed.status } : {}),
+          },
+        }));
       } finally {
-        setRunningWorkflows((previous) => {
-          const next = new Set(previous);
-          next.delete(forkId);
-          return next;
-        });
+        if (isCurrentSession(requestSession)) {
+          runningWorkflowsRef.current.delete(runKey);
+          setRunningWorkflows((previous) => {
+            if (!previous.has(runKey)) return previous;
+            const next = new Set(previous);
+            next.delete(runKey);
+            return next;
+          });
+        }
       }
     },
-    [loadWorkflows, t, toast],
+    [captureSession, formatUserFacingError, isCurrentSession, loadWorkflows, t, toast],
   );
 
   const createSyncPr = useCallback(
@@ -1552,11 +1634,14 @@ export const useForkTimelineActions = () => {
     expandedWorkflows,
     workflowsMap,
     workflowErrors,
+    workflowTriggerErrors,
     loadingWorkflows,
     syncingForks,
     retryingForks,
     runningWorkflows,
     forkSyncMap,
+    applyExternalSyncSnapshots,
+    dismissWorkflowTriggerError,
     syncModal,
     setSyncModal,
     syncModalBranches,

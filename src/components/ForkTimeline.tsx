@@ -29,8 +29,11 @@ import { formatDistanceToNow } from 'date-fns';
 import ForkCard from './ForkCard';
 import { ForkBatchSyncModal } from './ForkBatchSyncModal';
 import { ForkHygieneCleanupModal } from './ForkHygieneCleanupModal';
+import { ForkDiffPreviewPanel } from '../features/forks/components/ForkDiffPreviewPanel';
+import { ForkMonitorSettingsModal } from '../features/forks/components/ForkMonitorSettingsModal';
 import { Textarea } from './ui/textarea';
 import { useForkTimelineActions } from '../features/forks/hooks/useForkTimelineActions';
+import { useForkMonitor } from '../features/forks/hooks/useForkMonitor';
 import {
   enrichForkSyncResult,
   getForkSidebarBucket,
@@ -70,11 +73,14 @@ export const ForkTimeline: React.FC = () => {
     expandedWorkflows,
     workflowsMap,
     workflowErrors,
+    workflowTriggerErrors,
     loadingWorkflows,
     syncingForks,
     retryingForks,
     runningWorkflows,
     forkSyncMap,
+    applyExternalSyncSnapshots,
+    dismissWorkflowTriggerError,
     syncModal,
     setSyncModal,
     syncModalBranches,
@@ -112,8 +118,42 @@ export const ForkTimeline: React.FC = () => {
   const [forkSyncFilter, setForkSyncFilter] = useState<ForkSyncFilter>('all');
   const [syncPrTitle, setSyncPrTitle] = useState('');
   const [syncPrBody, setSyncPrBody] = useState('');
+  const [isMonitorModalOpen, setIsMonitorModalOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchQuery = forkSearchQuery;
+
+  const {
+    monitorConfig,
+    monitorLastSummary,
+    monitorNextRunAt,
+    isMonitoringNow,
+    updateMonitorConfig,
+    runMonitorNow,
+  } = useForkMonitor({
+    accountKey: activeForkOwner || personalOwnerLogin || 'default',
+    ownerForks,
+    forkSyncMap,
+    forkIsRefreshing,
+    onSnapshotsUpdated: applyExternalSyncSnapshots,
+  });
+
+  const runningWorkflowPathsByFork = useMemo(() => {
+    const map = new Map<number, Set<string>>();
+    runningWorkflows.forEach((key) => {
+      const separatorIndex = key.indexOf(':');
+      if (separatorIndex <= 0) return;
+      const forkId = Number(key.slice(0, separatorIndex));
+      const workflowPath = key.slice(separatorIndex + 1);
+      if (!Number.isFinite(forkId) || !workflowPath) return;
+      let paths = map.get(forkId);
+      if (!paths) {
+        paths = new Set<string>();
+        map.set(forkId, paths);
+      }
+      paths.add(workflowPath);
+    });
+    return map;
+  }, [runningWorkflows]);
 
   useSearchShortcuts({
     inputRef: searchInputRef,
@@ -476,11 +516,28 @@ export const ForkTimeline: React.FC = () => {
         <div className="app-side-foot-status">
           <span className="app-status-dot" aria-hidden="true" />
           <span>
-            {lastRefreshTime
-              ? `${t('forkTimeline.last-refresh')} ${formatDistanceToNow(new Date(lastRefreshTime), { addSuffix: true, locale: getDateFnsLocale(language) })}`
-              : t('forkTimeline.status')}
+            {monitorLastSummary?.checkedAt
+              ? t('services:forkMonitor.sidebar-last-check', {
+                  time: formatDistanceToNow(new Date(monitorLastSummary.checkedAt), {
+                    addSuffix: true,
+                    locale: getDateFnsLocale(language),
+                  }),
+                })
+              : lastRefreshTime
+                ? `${t('forkTimeline.last-refresh')} ${formatDistanceToNow(new Date(lastRefreshTime), { addSuffix: true, locale: getDateFnsLocale(language) })}`
+                : t('forkTimeline.status')}
           </span>
         </div>
+        {monitorConfig.enabled && monitorNextRunAt && (
+          <div className="text-caption text-tertiary truncate">
+            {t('services:forkMonitor.sidebar-next-check', {
+              time: formatDistanceToNow(new Date(monitorNextRunAt), {
+                addSuffix: true,
+                locale: getDateFnsLocale(language),
+              }),
+            })}
+          </div>
+        )}
         <div className="app-side-foot-meta">
           <span>{t('forkTimeline.fork-count', { count: ownerForks.length })}</span>
           <span>{t('forkTimeline.update-count', { count: forkSyncCounts.update })}</span>
@@ -576,6 +633,22 @@ export const ForkTimeline: React.FC = () => {
                     </Button>
                   )}
                 </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsMonitorModalOpen(true)}
+                  className="shrink-0 gap-1.5"
+                  title={t('services:forkMonitor.toolbar-button')}
+                >
+                  <Clock className="size-3.5" aria-hidden="true" />
+                  <span className="tabular-nums">
+                    {monitorConfig.enabled
+                      ? t('services:forkMonitor.toolbar-enabled', {
+                          minutes: monitorConfig.intervalMinutes,
+                        })
+                      : t('services:forkMonitor.toolbar-button')}
+                  </span>
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -740,7 +813,7 @@ export const ForkTimeline: React.FC = () => {
                   const isLoadingWf = loadingWorkflows.has(fork.id);
                   const isSyncing = syncingForks.has(fork.id);
                   const isRetrying = retryingForks.has(fork.id);
-                  const isRunningWf = runningWorkflows.has(fork.id);
+                  const runningWorkflowPaths = runningWorkflowPathsByFork.get(fork.id);
                   const enrichedSyncResult = enrichForkSyncResult(
                     forkSyncMap[fork.id],
                     fork,
@@ -761,11 +834,13 @@ export const ForkTimeline: React.FC = () => {
                       }
                       workflows={workflows}
                       workflowError={workflowErrors[fork.id]}
+                      workflowTriggerError={workflowTriggerErrors[fork.id]}
+                      onDismissWorkflowTriggerError={() => dismissWorkflowTriggerError(fork.id)}
                       onRetryWorkflows={() => void retryLoadWorkflows(fork.id)}
                       isLoadingWorkflows={isLoadingWf}
                       isSyncing={isSyncing}
                       isRetryingCheck={isRetrying}
-                      isRunningWorkflow={isRunningWf}
+                      runningWorkflowPaths={runningWorkflowPaths}
                       syncResult={enrichedSyncResult}
                       language={language}
                     />
@@ -872,6 +947,17 @@ export const ForkTimeline: React.FC = () => {
                 </a>
               )}
             </div>
+          )}
+
+          {syncModalResult && (
+            <ForkDiffPreviewPanel
+              diffPreview={syncModalResult.diffPreview}
+              language={language}
+              onRetryCheck={
+                syncModalFork ? () => void retryForkSyncCheck(syncModalFork) : undefined
+              }
+              isRetryingCheck={syncModalFork ? retryingForks.has(syncModalFork.id) : false}
+            />
           )}
 
           <div className="flex flex-col gap-1.5">
@@ -1067,6 +1153,18 @@ export const ForkTimeline: React.FC = () => {
         runState={hygieneRunState}
         onStartCleanup={(forkIds, mode) => void runHygieneCleanup(forkIds, mode)}
         onCancelCleanup={cancelHygieneCleanup}
+      />
+
+      {/* Fork Scheduled Monitor Settings Modal */}
+      <ForkMonitorSettingsModal
+        isOpen={isMonitorModalOpen}
+        onClose={() => setIsMonitorModalOpen(false)}
+        config={monitorConfig}
+        lastSummary={monitorLastSummary}
+        isMonitoringNow={isMonitoringNow}
+        language={language}
+        onSave={updateMonitorConfig}
+        onRunNow={runMonitorNow}
       />
     </>
   );

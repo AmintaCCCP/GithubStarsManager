@@ -29,7 +29,9 @@ import telegramRouter from './routes/telegram.js';
 import logsRouter from './routes/logs.js';
 import mcpAdminRouter from './routes/mcp.js';
 import releaseMonitorRouter from './routes/releaseMonitor.js';
+import forkMonitorRouter from './routes/forkMonitor.js';
 import { releaseMonitorScheduler } from './services/releaseMonitorScheduler.js';
+import { forkMonitorScheduler } from './services/forkMonitorScheduler.js';
 import { mountMcpRoutes } from './mcp/http.js';
 
 // Origins the SPA is allowed to call directly from the browser. 'self' covers
@@ -272,6 +274,7 @@ export function createApp(): express.Express {
   // MCP admin API (protected by API_SECRET via /api middleware above)
   app.use(mcpAdminRouter);
   app.use(releaseMonitorRouter);
+  app.use(forkMonitorRouter);
 
   // MCP Streamable HTTP + legacy SSE (own token auth; not under /api)
   // Mount always; each request is gated on live SQLite settings (no write on mount).
@@ -298,6 +301,7 @@ function startServer(): void {
   const server = app.listen(config.port, () => {
     logger.info('server.start', `Server running on port ${config.port}`);
     releaseMonitorScheduler.start();
+    forkMonitorScheduler.start();
     if (!config.apiSecret) {
       logger.warn(
         'server.auth',
@@ -310,6 +314,7 @@ function startServer(): void {
   const shutdown = () => {
     logger.info('server.shutdown', 'Shutting down...');
     releaseMonitorScheduler.stop();
+    forkMonitorScheduler.stop();
     server.close(() => {
       destroyProxyAgents();
       closeDb();

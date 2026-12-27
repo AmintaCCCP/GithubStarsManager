@@ -2,6 +2,9 @@ import type {
   CustomReleaseRepository,
   ForkRepo,
   ForkSyncCheckResult,
+  ForkSyncCommitPreview,
+  ForkSyncDiffPreview,
+  ForkSyncFilePreview,
   ForkSyncRiskSignals,
   ForkSyncStatus,
   Release,
@@ -116,6 +119,153 @@ const areRiskSignalsEqual = (
   );
 };
 
+const MAX_PERSISTED_DIFF_COMMITS = 15;
+const MAX_PERSISTED_DIFF_FILES = 30;
+const MAX_PERSISTED_COMMIT_MESSAGE_LENGTH = 200;
+
+const normalizeDiffPreview = (value: unknown): ForkSyncDiffPreview | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const rawCommits = Array.isArray(raw.commits) ? raw.commits : [];
+  const rawFiles = Array.isArray(raw.files) ? raw.files : [];
+
+  const commits: ForkSyncCommitPreview[] = [];
+  for (const item of rawCommits) {
+    if (commits.length >= MAX_PERSISTED_DIFF_COMMITS) break;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const sha = typeof rec.sha === 'string' ? rec.sha.trim() : '';
+    if (!sha) continue;
+    const shortSha =
+      typeof rec.shortSha === 'string' && rec.shortSha.trim()
+        ? rec.shortSha.trim().slice(0, 12)
+        : sha.slice(0, 7);
+    const rawMsg = typeof rec.message === 'string' ? rec.message.split(/\r?\n/, 1)[0].trim() : '';
+    const message =
+      rawMsg.length > MAX_PERSISTED_COMMIT_MESSAGE_LENGTH
+        ? `${rawMsg.slice(0, MAX_PERSISTED_COMMIT_MESSAGE_LENGTH - 1)}…`
+        : rawMsg;
+    const author =
+      typeof rec.author === 'string' && rec.author.trim() ? rec.author.trim() : undefined;
+    const date = typeof rec.date === 'string' && rec.date.trim() ? rec.date.trim() : undefined;
+    const htmlUrl =
+      typeof rec.htmlUrl === 'string' && rec.htmlUrl.trim() ? rec.htmlUrl.trim() : undefined;
+    commits.push({
+      sha,
+      shortSha,
+      message,
+      ...(author ? { author } : {}),
+      ...(date ? { date } : {}),
+      ...(htmlUrl ? { htmlUrl } : {}),
+    });
+  }
+
+  const files: ForkSyncFilePreview[] = [];
+  for (const item of rawFiles) {
+    if (files.length >= MAX_PERSISTED_DIFF_FILES) break;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const filename = typeof rec.filename === 'string' ? rec.filename.trim() : '';
+    if (!filename) continue;
+    const status =
+      typeof rec.status === 'string' && rec.status.trim() ? rec.status.trim() : 'modified';
+    const additions =
+      typeof rec.additions === 'number' && Number.isFinite(rec.additions) && rec.additions >= 0
+        ? Math.floor(rec.additions)
+        : 0;
+    const deletions =
+      typeof rec.deletions === 'number' && Number.isFinite(rec.deletions) && rec.deletions >= 0
+        ? Math.floor(rec.deletions)
+        : 0;
+    const changes =
+      typeof rec.changes === 'number' && Number.isFinite(rec.changes) && rec.changes >= 0
+        ? Math.floor(rec.changes)
+        : additions + deletions;
+    const isWorkflow = Boolean(rec.isWorkflow || filename.startsWith('.github/workflows/'));
+    files.push({
+      filename,
+      status,
+      additions,
+      deletions,
+      changes,
+      ...(isWorkflow ? { isWorkflow: true } : {}),
+    });
+  }
+
+  if (commits.length === 0 && files.length === 0) return undefined;
+
+  const totalCommits = Math.max(
+    commits.length,
+    typeof raw.totalCommits === 'number' &&
+      Number.isFinite(raw.totalCommits) &&
+      raw.totalCommits >= 0
+      ? Math.floor(raw.totalCommits)
+      : commits.length,
+  );
+  const totalFiles = Math.max(
+    files.length,
+    typeof raw.totalFiles === 'number' && Number.isFinite(raw.totalFiles) && raw.totalFiles >= 0
+      ? Math.floor(raw.totalFiles)
+      : files.length,
+  );
+
+  return {
+    commits,
+    totalCommits,
+    commitsTruncated: Boolean(raw.commitsTruncated) || totalCommits > commits.length,
+    files,
+    totalFiles,
+    filesTruncated: Boolean(raw.filesTruncated) || totalFiles > files.length,
+  };
+};
+
+const areDiffPreviewsEqual = (
+  left: ForkSyncDiffPreview | undefined,
+  right: ForkSyncDiffPreview | undefined,
+): boolean => {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  if (
+    left.totalCommits !== right.totalCommits ||
+    left.commitsTruncated !== right.commitsTruncated ||
+    left.totalFiles !== right.totalFiles ||
+    left.filesTruncated !== right.filesTruncated ||
+    left.commits.length !== right.commits.length ||
+    left.files.length !== right.files.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < left.commits.length; i += 1) {
+    const a = left.commits[i];
+    const b = right.commits[i];
+    if (
+      a.sha !== b.sha ||
+      a.shortSha !== b.shortSha ||
+      a.message !== b.message ||
+      a.author !== b.author ||
+      a.date !== b.date ||
+      a.htmlUrl !== b.htmlUrl
+    ) {
+      return false;
+    }
+  }
+  for (let i = 0; i < left.files.length; i += 1) {
+    const a = left.files[i];
+    const b = right.files[i];
+    if (
+      a.filename !== b.filename ||
+      a.status !== b.status ||
+      a.additions !== b.additions ||
+      a.deletions !== b.deletions ||
+      a.changes !== b.changes ||
+      Boolean(a.isWorkflow) !== Boolean(b.isWorkflow)
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export const normalizeForkSyncSnapshot = (
   value: unknown,
   fallbackBranch = 'main',
@@ -148,6 +298,7 @@ export const normalizeForkSyncSnapshot = (
     typeof raw.aheadBy === 'number' && Number.isFinite(raw.aheadBy) && raw.aheadBy > 0
       ? raw.aheadBy
       : 0;
+  const diffPreview = normalizeDiffPreview(raw.diffPreview);
 
   return {
     status: raw.status as ForkSyncStatus,
@@ -158,6 +309,7 @@ export const normalizeForkSyncSnapshot = (
     ...(typeof raw.parentHtmlUrl === 'string' ? { parentHtmlUrl: raw.parentHtmlUrl } : {}),
     ...(typeof raw.parentArchived === 'boolean' ? { parentArchived: raw.parentArchived } : {}),
     ...(typeof raw.errorReason === 'string' ? { errorReason: raw.errorReason } : {}),
+    ...(diffPreview ? { diffPreview } : {}),
     riskSignals: normalizeRiskSignals(raw.riskSignals),
     checkedAt,
     checkedBranch,
@@ -199,7 +351,8 @@ export const normalizePersistedForks = (forks: unknown): ForkRepo[] => {
       record.syncSnapshot.parentHtmlUrl === normalized.parentHtmlUrl &&
       record.syncSnapshot.parentArchived === normalized.parentArchived &&
       record.syncSnapshot.errorReason === normalized.errorReason &&
-      areRiskSignalsEqual(record.syncSnapshot.riskSignals, normalized.riskSignals)
+      areRiskSignalsEqual(record.syncSnapshot.riskSignals, normalized.riskSignals) &&
+      areDiffPreviewsEqual(record.syncSnapshot.diffPreview, normalized.diffPreview)
     ) {
       return record;
     }
