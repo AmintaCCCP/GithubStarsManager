@@ -118,6 +118,7 @@
     "loading-more": "더 로드 중…",
     "retry": "다시 시도해 보세요",
     "platform-filter-v1": "플랫폼 필터: {{v1}}",
+    "platform-filter-semantic-disabled": "AI 시맨틱 검색은 기본적으로 모든 플랫폼을 대상으로 하며 플랫폼 필터링을 지원하지 않습니다",
     "items-count": "{{currentCount}}개 항목",
     "items-count-with-total": "{{currentCount}}개 항목(총 {{totalCount}}개 항목)",
     "search-mode": "검색 모드",
