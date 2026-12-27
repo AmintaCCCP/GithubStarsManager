@@ -297,7 +297,24 @@
     "summary-cached": "Em cache",
     "summary-cached-at": "Em cache {{time}}",
     "pagination-previous-page": "{{label}}: página anterior",
-    "pagination-next-page": "{{label}}: próxima página"
+    "pagination-next-page": "{{label}}: próxima página",
+    "view-mode-switch": "Alternar modo de visualização de versões",
+    "mode-list": "Versões",
+    "mode-compare": "Comparar versões",
+    "compare-from": "De",
+    "compare-to": "Até",
+    "compare-version-span_one": "Abrange {{count}} versão",
+    "compare-version-span_other": "Abrange {{count}} versões",
+    "compare-breaking-title_one": "{{count}} alteração incompatível detectada",
+    "compare-breaking-title_other": "{{count}} alterações incompatíveis detectadas",
+    "compare-ai-title": "Resumo de atualização com IA",
+    "compare-ai-generate": "Gerar resumo com IA",
+    "compare-ai-idle-hint": "Clique para gerar sob demanda um resumo de atualização com as mudanças de {{from}} até {{to}}.",
+    "compare-target-assets": "Arquivos e verificação da versão de destino ({{tag}})",
+    "compare-assets-count_one": "{{count}} artefato",
+    "compare-assets-count_other": "{{count}} artefatos",
+    "compare-intermediate-versions": "Alterações das versões intermediárias",
+    "compare-newest-first": "Mais recentes primeiro"
   },
   "subscriptionRepoCard": {
     "no-description": "Ainda não há descrição",
@@ -535,7 +552,16 @@
     "start-failed": "Não foi possível iniciar o download",
     "retry-failed": "Não foi possível repetir o download",
     "reveal-failed": "Não foi possível abrir a pasta de downloads",
-    "file-not-found": "O arquivo baixado não existe mais no disco"
+    "file-not-found": "O arquivo baixado não existe mais no disco",
+    "redownload": "Baixar novamente",
+    "checksum-verified": "SHA-256 verificado",
+    "checksum-unverified": "Não verificado",
+    "checksum-mismatch": "Soma de verificação divergente",
+    "checksum-expected": "Esperado",
+    "checksum-actual": "Obtido",
+    "checksum-diff": "Esperado {{expected}} ≠ Obtido {{actual}}",
+    "copy-sha256": "Copiar SHA-256 completo",
+    "checksum-copied": "SHA-256 copiado"
   },
   "releaseSummaryError": {
     "auth-title": "Falha na autenticação de IA",

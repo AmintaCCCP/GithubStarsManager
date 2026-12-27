@@ -2079,6 +2079,87 @@ ${body}
       .trim();
   }
 
+  /**
+   * 分析跨多个版本的 Release 更新日志，生成单次升级简报（核心亮点、破坏性变更与升级建议）。
+   */
+  async analyzeReleaseRangeSummary(
+    combinedChangelog: string,
+    meta: {
+      repoName: string;
+      fromTag: string;
+      toTag: string;
+      versionCount: number;
+      breakingChanges?: string[];
+    },
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const body = this.sanitizeForPrompt(combinedChangelog || '').slice(0, 16000);
+    if (!body.trim()) {
+      throw new Error(
+        this.language === 'zh'
+          ? '所选版本区间内没有可供分析的更新说明。'
+          : 'No release notes available in the selected version range.',
+      );
+    }
+
+    const outputLanguageDirective = getOutputLanguageDirective(this.language);
+    const system =
+      this.language === 'zh'
+        ? '你是一个专业的软件版本升级评估助手。请用简体中文，结合多个版本的更新日志生成简洁、实用的跨版本升级简报。直接输出 Markdown，不要输出任何额外解释、代码块标记或开场白。重点突出破坏性变更与迁移步骤、核心新特性以及重要修复。'
+        : this.language === 'en'
+          ? 'You are a professional software upgrade briefing assistant. Summarize the multi-version changelog into a concise, actionable upgrade briefing in plain English. Output Markdown directly without code fences or preamble. Highlight breaking changes and migration steps, key new features, and important fixes.'
+          : 'You are a professional software upgrade briefing assistant. Summarize the multi-version changelog into a concise, actionable upgrade briefing. Output Markdown directly without code fences or preamble. Highlight breaking changes and migration steps, key new features, and important fixes.' +
+            (outputLanguageDirective ? `\n\n${outputLanguageDirective}` : '');
+
+    const repoName = this.sanitizeForPrompt(meta.repoName);
+    const fromTag = this.sanitizeForPrompt(meta.fromTag);
+    const toTag = this.sanitizeForPrompt(meta.toTag);
+    const breakingList = (meta.breakingChanges ?? [])
+      .slice(0, 15)
+      .map((item) => `- ${this.sanitizeForPrompt(item)}`)
+      .join('\n');
+
+    const user =
+      this.language === 'zh'
+        ? `
+以下是 GitHub 仓库 "${repoName}" 从 ${fromTag} 升级到 ${toTag}（跨越 ${meta.versionCount} 个版本）的汇总更新说明。
+${breakingList ? `\n已初步检测到的潜在破坏性变更线索：\n${breakingList}\n` : ''}
+请按以下结构输出升级简报（只输出 Markdown）：
+1. 简短概述从 ${fromTag} 升级到 ${toTag} 的核心变化。
+2. 「破坏性变更与迁移提示」（若无则简要说明未发现明显破坏性变更）。
+3. 「核心亮点与新特性」（按重要程度排序）。
+4. 「重要修复与性能改进」。
+
+汇总更新说明：
+${body}
+        `.trim()
+        : `
+Below is the combined changelog for GitHub repository "${repoName}" upgrading from ${fromTag} to ${toTag} (${meta.versionCount} versions).
+${breakingList ? `\nPreliminary breaking change hints detected:\n${breakingList}\n` : ''}
+Please produce a structured upgrade briefing (Markdown only):
+1. Brief overview of upgrading from ${fromTag} to ${toTag}.
+2. "Breaking Changes & Migration Notes" (state briefly if none were found).
+3. "Key Highlights & New Features" (ordered by impact).
+4. "Important Fixes & Performance Improvements".
+
+Combined changelog:
+${body}
+        `.trim();
+
+    const response = await this.requestText({
+      system,
+      user,
+      temperature: 0.3,
+      maxTokens: 4096,
+      signal,
+    });
+
+    return response
+      .replace(/^```(?:markdown)?[ \t]*\n?/i, '')
+      .replace(/\n?[ \t]*```\s*$/i, '')
+      .trim();
+  }
+
   async searchGistsWithReranking(
     gists: Gist[],
     query: string,

@@ -26,8 +26,18 @@ import {
 } from '../utils/releaseSummaryError';
 import { formatRpcDownloadError } from '../utils/rpcDownloadError';
 import { navigateToSettingsTab } from '../utils/settingsNavigation';
+import { isTrustedGitHubAuthUrl, type ReleaseAssetWithDigest } from '../utils/releaseDownloadLinks';
+import {
+  findChecksumManifestCandidates,
+  lookupSha256InChecksumText,
+  resolveSyncExpectedSha256,
+} from '../features/releases/application/releaseChecksumParser';
 
 export type DesktopDownloadStatus = 'downloading' | 'completed' | 'failed' | 'canceled';
+export type DesktopChecksumStatus = 'verified' | 'mismatch' | 'unverified';
+
+const CHECKSUM_FILE_MAX_BYTES = 512 * 1024;
+const CHECKSUM_FETCH_TIMEOUT_MS = 5000;
 
 export interface DesktopDownloadTask {
   id: string;
@@ -42,6 +52,8 @@ export interface DesktopDownloadTask {
   speedBytesPerSec: number;
   filePath: string;
   sha256: string | null;
+  expectedSha256?: string | null;
+  checksumStatus?: DesktopChecksumStatus;
   error: string | null;
   startedAt: number;
   updatedAt: number;
@@ -55,7 +67,103 @@ export interface DesktopDownloadStartRequest {
   repoFullName?: string;
   tagName?: string;
   authToken?: string;
+  expectedSha256?: string;
   promptSaveDialog?: boolean;
+}
+
+/**
+ * 按优先级自动解析 Release 资产的期望 SHA-256：
+ * 1. GitHub 资产原生 `digest` 字段；
+ * 2. Release `body` 正文中的内联哈希；
+ * 3. 同版本 `.sha256` / `SHA256SUMS` / `checksums.txt` 校验文件（限 <= 512 KB 与 5 秒超时，失败静默降级）。
+ */
+export async function resolveExpectedSha256ForAsset(
+  release: Release | undefined,
+  target: { name: string; assetId?: number; digest?: string | null },
+  options?: { authToken?: string | null },
+): Promise<string | undefined> {
+  if (!release) {
+    const syncOnly = resolveSyncExpectedSha256(
+      { name: target.name, digest: target.digest },
+      undefined,
+    );
+    return syncOnly?.sha256;
+  }
+
+  const matchedAsset =
+    target.assetId !== undefined
+      ? (release.assets.find((a) => a.id === target.assetId) as ReleaseAssetWithDigest | undefined)
+      : (release.assets.find((a) => a.name === target.name) as ReleaseAssetWithDigest | undefined);
+
+  const syncMatch = resolveSyncExpectedSha256(
+    { name: target.name, digest: target.digest ?? matchedAsset?.digest ?? null },
+    release.body,
+  );
+  if (syncMatch) return syncMatch.sha256;
+
+  const candidates = findChecksumManifestCandidates(release.assets, target.name);
+  if (candidates.length === 0) return undefined;
+
+  for (const candidate of candidates) {
+    if (candidate.asset.size > CHECKSUM_FILE_MAX_BYTES) continue;
+    const downloadUrl = candidate.asset.browser_download_url;
+    if (!downloadUrl) continue;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), CHECKSUM_FETCH_TIMEOUT_MS);
+    try {
+      const headers: Record<string, string> = {};
+      if (options?.authToken && isTrustedGitHubAuthUrl(downloadUrl)) {
+        headers.Authorization = `Bearer ${options.authToken}`;
+      }
+      const response = await fetch(downloadUrl, {
+        signal: controller.signal,
+        headers,
+      });
+      if (!response.ok) continue;
+
+      const contentLength = Number(response.headers.get('content-length') ?? '0');
+      if (Number.isFinite(contentLength) && contentLength > CHECKSUM_FILE_MAX_BYTES) continue;
+
+      const text = await response.text();
+      if (text.length > CHECKSUM_FILE_MAX_BYTES) continue;
+
+      const found = lookupSha256InChecksumText(text, target.name, candidate.isDedicatedFile);
+      if (found) return found;
+    } catch {
+      // 拉取校验文件失败时安全降级为 unverified，绝不阻塞主下载链路
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  return undefined;
+}
+
+export function getSyncExpectedSha256ForAsset(
+  release: Release | undefined,
+  target: { name: string; assetId?: number; digest?: string | null },
+): string | null {
+  const matchedAsset =
+    release && target.assetId !== undefined
+      ? (release.assets.find((a) => a.id === target.assetId) as ReleaseAssetWithDigest | undefined)
+      : release
+        ? (release.assets.find((a) => a.name === target.name) as ReleaseAssetWithDigest | undefined)
+        : undefined;
+  return (
+    resolveSyncExpectedSha256(
+      { name: target.name, digest: target.digest ?? matchedAsset?.digest ?? null },
+      release?.body,
+    )?.sha256 ?? null
+  );
+}
+
+export function hasAsyncChecksumManifestForAsset(
+  release: Release | undefined,
+  assetName: string,
+): boolean {
+  if (!release || !Array.isArray(release.assets) || release.assets.length === 0) return false;
+  return findChecksumManifestCandidates(release.assets, assetName).length > 0;
 }
 
 export interface DesktopDownloadDirInfo {
@@ -285,11 +393,31 @@ export interface RpcDownloadLink {
 export const computeRpcDownloadKey = (link: { url: string; updatedAt?: string }): string =>
   `${link.url}@${link.updatedAt ?? ''}`;
 
+export interface ReleaseRangeSummaryRequest {
+  repoFullName: string;
+  fromTag: string;
+  toTag: string;
+  versionCount: number;
+  combinedChangelog: string;
+  breakingChanges: string[];
+}
+
+export const computeReleaseRangeSummaryKey = (
+  repoFullName: string,
+  fromTag: string,
+  toTag: string,
+): string => `${repoFullName}:${fromTag}->${toTag}`;
+
 export interface ReleaseArtifactActions {
   summaries: Record<number, ReleaseArtifactSummaryState>;
+  rangeSummaries: Record<string, ReleaseArtifactSummaryState>;
   rpcDownloadStates: Record<string, RpcDownloadState>;
   sendRpcDownload: (link: RpcDownloadLink) => Promise<void>;
   generateSummary: (release: Release, options?: { force?: boolean }) => Promise<void>;
+  generateRangeSummary: (
+    request: ReleaseRangeSummaryRequest,
+    options?: { force?: boolean },
+  ) => Promise<void>;
   cancelSummaryRequests: () => void;
   /** 清空 summaries 与 RPC 发送状态（sheet 在 loadReleases 时重置，原为其本地 state 置空）。 */
   reset: () => void;
@@ -320,6 +448,9 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
   const t = useT('app');
 
   const [summaries, setSummaries] = useState<Record<number, ReleaseArtifactSummaryState>>({});
+  const [rangeSummaries, setRangeSummaries] = useState<Record<string, ReleaseArtifactSummaryState>>(
+    {},
+  );
   // 渲染态用 useState Record 取代原 ReleaseCard 的 refs + forceUpdate（渲染等价）；
   // 同步镜像 ref 保留原 ref 的同步短路语义：同一事件循环内的快速连点不会被
   // setState 的异步批处理放过，避免重复发送。
@@ -331,10 +462,16 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
   }, []);
 
   const summaryAbortRefs = useRef<Record<number, AbortController | undefined>>({});
+  const rangeSummaryAbortRefs = useRef<Record<string, AbortController | undefined>>({});
+  const rangeSummaryCacheRef = useRef<
+    Map<string, { content: string; cachedAt: number; model: string }>
+  >(new Map());
 
   const cancelSummaryRequests = useCallback(() => {
     Object.values(summaryAbortRefs.current).forEach((controller) => controller?.abort());
     summaryAbortRefs.current = {};
+    Object.values(rangeSummaryAbortRefs.current).forEach((controller) => controller?.abort());
+    rangeSummaryAbortRefs.current = {};
   }, []);
 
   useEffect(() => cancelSummaryRequests, [cancelSummaryRequests]);
@@ -363,6 +500,7 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
     previousLanguageRef.current = language;
     cancelSummaryRequests();
     setSummaries({});
+    setRangeSummaries({});
   }, [language, cancelSummaryRequests]);
 
   const reset = useCallback(() => {
@@ -370,6 +508,7 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
     // 迟到的完成会回写旧结果到刚清空的状态里。
     cancelSummaryRequests();
     setSummaries({});
+    setRangeSummaries({});
     rpcDownloadStatesRef.current = {};
     setRpcDownloadStates({});
   }, [cancelSummaryRequests]);
@@ -572,14 +711,118 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
     [activeAIConfig, aiCacheSettings, aiConfigs, language, summaries, toast, t],
   );
 
+  const generateRangeSummary = useCallback(
+    async (request: ReleaseRangeSummaryRequest, options?: { force?: boolean }) => {
+      const force = options?.force === true;
+      const rangeKey = computeReleaseRangeSummaryKey(
+        request.repoFullName,
+        request.fromTag,
+        request.toTag,
+      );
+      const cacheKey = `${rangeKey}:${language}`;
+      const existing = rangeSummaries[rangeKey];
+      if (existing?.status === 'loading') return;
+      if (!force && existing?.status === 'done' && existing.content) return;
+
+      const shouldBypassCache =
+        force || (existing?.status === 'error' && existing.retryForce === true);
+      if (rangeSummaryAbortRefs.current[rangeKey]) return;
+
+      if (!shouldBypassCache) {
+        const cached = rangeSummaryCacheRef.current.get(cacheKey);
+        if (cached) {
+          setRangeSummaries((previous) => ({
+            ...previous,
+            [rangeKey]: {
+              status: 'done',
+              content: cached.content,
+              fromCache: true,
+              cachedAt: cached.cachedAt,
+              model: cached.model,
+            },
+          }));
+          return;
+        }
+      }
+
+      const activeConfig = requireActiveAIConfig({
+        aiConfigs,
+        activeAIConfig,
+        toast,
+        language,
+      });
+      if (!activeConfig) return;
+
+      const controller = new AbortController();
+      rangeSummaryAbortRefs.current[rangeKey] = controller;
+      setRangeSummaries((previous) => ({ ...previous, [rangeKey]: { status: 'loading' } }));
+
+      try {
+        const aiService = new AIService(activeConfig, language);
+        const content = await aiService.analyzeReleaseRangeSummary(
+          request.combinedChangelog,
+          {
+            repoName: request.repoFullName,
+            fromTag: request.fromTag,
+            toTag: request.toTag,
+            versionCount: request.versionCount,
+            breakingChanges: request.breakingChanges,
+          },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+
+        const cachedAt = Date.now();
+        rangeSummaryCacheRef.current.set(cacheKey, {
+          content,
+          cachedAt,
+          model: activeConfig.model,
+        });
+        setRangeSummaries((previous) => ({
+          ...previous,
+          [rangeKey]: {
+            status: 'done',
+            content,
+            fromCache: false,
+            cachedAt,
+            model: activeConfig.model,
+          },
+        }));
+      } catch (error) {
+        if ((error instanceof Error && error.name === 'AbortError') || controller.signal.aborted) {
+          return;
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        const errorInfo = classifyReleaseSummaryError(error);
+        setRangeSummaries((previous) => ({
+          ...previous,
+          [rangeKey]: {
+            status: 'error',
+            error: message,
+            errorInfo,
+            ...(shouldBypassCache ? { retryForce: true } : {}),
+          },
+        }));
+        toast(t('useReleaseArtifactActions.summary-failed-message', { message }), 'error');
+      } finally {
+        if (rangeSummaryAbortRefs.current[rangeKey] === controller) {
+          delete rangeSummaryAbortRefs.current[rangeKey];
+        }
+      }
+    },
+    [activeAIConfig, aiConfigs, language, rangeSummaries, toast, t],
+  );
+
   const aiConfigStatus = useAIConfigStatus();
 
   return useMemo(
     () => ({
       summaries,
+      rangeSummaries,
       rpcDownloadStates,
       sendRpcDownload,
       generateSummary,
+      generateRangeSummary,
       cancelSummaryRequests,
       reset,
       aiConfigStatus,
@@ -587,9 +830,11 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
     [
       aiConfigStatus,
       summaries,
+      rangeSummaries,
       rpcDownloadStates,
       sendRpcDownload,
       generateSummary,
+      generateRangeSummary,
       cancelSummaryRequests,
       reset,
     ],

@@ -1,14 +1,6 @@
 import { useT } from '../i18n/useT';
 import React, { useMemo } from 'react';
-import {
-  CircleCheck,
-  Download,
-  FolderOpen,
-  Info,
-  RefreshCw,
-  ShieldQuestionMark,
-  X,
-} from 'lucide-react';
+import { CircleCheck, Download, Info, ShieldQuestionMark } from 'lucide-react';
 import type { Release } from '../types';
 import type { InstallableArchitecture } from '../types/installableAsset';
 import { Badge } from './ui/badge';
@@ -19,9 +11,14 @@ import { detectInstallableAssets } from '../utils/installableAssets';
 import { formatFileSize } from '../utils/formatBytes';
 import {
   computeRpcDownloadKey,
+  getSyncExpectedSha256ForAsset,
   type DesktopDownloadTask,
 } from '../hooks/useReleaseArtifactActions';
 import { useDeviceTarget } from '../hooks/useDeviceTarget';
+import {
+  DesktopAssetChecksumBadge,
+  DesktopAssetDownloadControl,
+} from './DesktopAssetDownloadControl';
 
 /**
  * 「这台设备能装哪个资产」的内置推荐块。
@@ -160,60 +157,41 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
             </p>
           </div>
         </div>
-        {bestDesktopTask?.status === 'downloading' ? (
-          <div className="flex items-center gap-2">
-            <span className="text-label-sm text-secondary tabular-nums">
-              {bestProgressPct !== null
-                ? `${bestProgressPct}%`
-                : formatFileSize(bestDesktopTask.receivedBytes)}
-              {bestDesktopTask.speedBytesPerSec > 0
-                ? ` · ${formatFileSize(bestDesktopTask.speedBytesPerSec)}/s`
-                : ''}
-            </span>
+        <DesktopAssetDownloadControl
+          task={bestDesktopTask}
+          showSpeed
+          showInlineError={false}
+          onCancel={onCancelDesktopDownload}
+          onRetry={onRetryDesktopDownload}
+          onReveal={onRevealDesktopDownload}
+          onRedownload={bestLink && downloadEnabled ? () => onDownload(bestLink) : undefined}
+          idleSlot={
             <Button
               type="button"
-              variant="ghost"
+              variant="secondary"
               size="sm"
-              onClick={() => onCancelDesktopDownload?.(bestDesktopTask.id)}
-              aria-label={t('releases:desktopDownloads.cancel')}
+              disabled={!bestLink || !downloadEnabled || bestDownloadState !== 'idle'}
+              onClick={() => bestLink && onDownload(bestLink)}
             >
-              <X className="size-3.5" aria-hidden="true" />
-              {t('releases:desktopDownloads.cancel')}
+              <Download className="size-3.5" aria-hidden="true" />
+              {t('installableAssetRecommendation.download-this-build')}
             </Button>
-          </div>
-        ) : bestDesktopTask?.status === 'completed' ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onRevealDesktopDownload?.(bestDesktopTask.id)}
-          >
-            <FolderOpen className="size-3.5" aria-hidden="true" />
-            {t('releases:desktopDownloads.reveal-in-folder')}
-          </Button>
-        ) : bestDesktopTask?.status === 'failed' ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onRetryDesktopDownload?.(bestDesktopTask.id)}
-          >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            {t('releases:desktopDownloads.retry')}
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={!bestLink || !downloadEnabled || bestDownloadState !== 'idle'}
-            onClick={() => bestLink && onDownload(bestLink)}
-          >
-            <Download className="size-3.5" aria-hidden="true" />
-            {t('installableAssetRecommendation.download-this-build')}
-          </Button>
-        )}
+          }
+        />
       </div>
+
+      <DesktopAssetChecksumBadge
+        task={bestDesktopTask}
+        knownExpectedSha256={
+          bestLink
+            ? getSyncExpectedSha256ForAsset(release, {
+                name: bestLink.name,
+                assetId: bestLink.assetId,
+                digest: bestLink.digest,
+              })
+            : null
+        }
+      />
 
       {bestDesktopTask?.status === 'downloading' && (
         <div className="mt-2 space-y-1">
@@ -240,35 +218,72 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
           <p className="mb-1.5 text-label-sm text-tertiary tabular-nums">
             {t('installableAssetRecommendation.other-candidates-v1', { v1: alternatives.length })}
           </p>
-          <ul className="space-y-1">
+          <ul className="space-y-1.5">
             {alternatives.map((match) => {
               const link = linksByAssetId.get(match.assetId);
-              const downloadState = link
-                ? (downloadStates[computeRpcDownloadKey(link)] ?? 'idle')
-                : 'idle';
+              const altKey = link ? computeRpcDownloadKey(link) : null;
+              const downloadState = altKey ? (downloadStates[altKey] ?? 'idle') : 'idle';
+              const altDesktopTask = altKey ? desktopTasksByKey?.get(altKey) : undefined;
+              const altProgressPct =
+                altDesktopTask && altDesktopTask.totalBytes > 0
+                  ? Math.min(
+                      100,
+                      Math.round((altDesktopTask.receivedBytes / altDesktopTask.totalBytes) * 100),
+                    )
+                  : null;
               return (
-                <li
-                  key={match.assetId}
-                  className="flex flex-wrap items-center justify-between gap-2"
-                >
-                  <span
-                    className="min-w-0 truncate text-label-sm text-foreground"
-                    title={match.fileName}
-                  >
-                    {match.fileName}
-                    <span className="ml-1.5 text-tertiary tabular-nums">
-                      {describe(match)} · {formatFileSize(match.size)}
+                <li key={match.assetId} className="space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className="min-w-0 truncate text-label-sm text-foreground"
+                      title={match.fileName}
+                    >
+                      {match.fileName}
+                      <span className="ml-1.5 text-tertiary tabular-nums">
+                        {describe(match)} · {formatFileSize(match.size)}
+                      </span>
                     </span>
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={!link || !downloadEnabled || downloadState !== 'idle'}
-                    onClick={() => link && onDownload(link)}
-                  >
-                    {t('installableAssetRecommendation.download')}
-                  </Button>
+                    <DesktopAssetDownloadControl
+                      task={altDesktopTask}
+                      compact
+                      showSpeed
+                      onCancel={onCancelDesktopDownload}
+                      onRetry={onRetryDesktopDownload}
+                      onReveal={onRevealDesktopDownload}
+                      onRedownload={link && downloadEnabled ? () => onDownload(link) : undefined}
+                      idleSlot={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={!link || !downloadEnabled || downloadState !== 'idle'}
+                          onClick={() => link && onDownload(link)}
+                        >
+                          {t('installableAssetRecommendation.download')}
+                        </Button>
+                      }
+                    />
+                  </div>
+                  <DesktopAssetChecksumBadge
+                    task={altDesktopTask}
+                    knownExpectedSha256={
+                      link
+                        ? getSyncExpectedSha256ForAsset(release, {
+                            name: link.name,
+                            assetId: link.assetId,
+                            digest: link.digest,
+                          })
+                        : null
+                    }
+                  />
+                  {altDesktopTask?.status === 'downloading' && (
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-sunken">
+                      <div
+                        className="h-full rounded-full bg-accent-solid transition-[width] duration-150"
+                        style={{ width: `${altProgressPct ?? 15}%` }}
+                      />
+                    </div>
+                  )}
                 </li>
               );
             })}

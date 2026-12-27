@@ -411,3 +411,186 @@ test('getDownloadDir does not recreate a deleted custom directory and setDownloa
     fs.rmSync(workspace, { recursive: true, force: true });
   }
 });
+
+test('strips Authorization header on cross-origin 302 redirect and blocks non-GitHub auth host or HTTPS->HTTP downgrade', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-auth-'));
+  try {
+    const payload = Buffer.from('private-release-binary');
+    const seenCalls = [];
+
+    const downloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      fetchImpl: async (url, init) => {
+        seenCalls.push({ url, headers: { ...(init?.headers || {}) }, redirect: init?.redirect });
+        if (seenCalls.length === 1) {
+          return {
+            ok: false,
+            status: 302,
+            headers: new Headers({
+              location: 'https://objects.githubusercontent.com/private/app.dmg?sig=abc',
+            }),
+            body: { cancel: async () => {} },
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-length': String(payload.length) }),
+          body: makeReadableStream([payload]),
+        };
+      },
+    });
+
+    // 1. Non-GitHub host with authToken must be rejected before fetch is called
+    const rejected = await downloader.start({
+      url: 'https://evil.example.com/steal-token.zip',
+      fileName: 'steal-token.zip',
+      key: 'asset-evil',
+      authToken: 'ghp_super_secret_token',
+    });
+    assert.equal(rejected.success, false);
+    assert.equal(seenCalls.length, 0);
+
+    // 2. Trusted GitHub host redirects to objects.githubusercontent.com -> Authorization stripped on hop 2
+    const started = await downloader.start({
+      url: 'https://api.github.com/repos/owner/repo/releases/assets/99',
+      fileName: 'app.dmg',
+      key: 'asset-private',
+      authToken: 'ghp_super_secret_token',
+    });
+    assert.equal(started.success, true);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    assert.equal(seenCalls.length, 2);
+    assert.equal(seenCalls[0].redirect, 'manual');
+    assert.equal(seenCalls[0].headers.Authorization, 'Bearer ghp_super_secret_token');
+    assert.equal(seenCalls[1].headers.Authorization, undefined);
+    assert.equal(downloader.list()[0].status, 'completed');
+
+    // 3. Authenticated redirect to http:// must be blocked
+    const downgradeDownloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      fetchImpl: async () => ({
+        ok: false,
+        status: 302,
+        headers: new Headers({ location: 'http://objects.githubusercontent.com/plain.dmg' }),
+        body: { cancel: async () => {} },
+      }),
+    });
+    const downgradeStart = await downgradeDownloader.start({
+      url: 'https://api.github.com/repos/owner/repo/releases/assets/100',
+      fileName: 'plain.dmg',
+      key: 'asset-downgrade',
+      authToken: 'ghp_super_secret_token',
+    });
+    assert.equal(downgradeStart.success, true);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const [downgradeTask] = downgradeDownloader.list();
+    assert.equal(downgradeTask.status, 'failed');
+    assert.match(downgradeTask.error || '', /HTTPS/i);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('verifies expectedSha256 and marks verified, mismatch, or unverified appropriately', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-sha-'));
+  try {
+    const payload = Buffer.from('checksum-verified-binary-content');
+    const actualSha = crypto.createHash('sha256').update(payload).digest('hex');
+    const wrongSha = '0'.repeat(64);
+
+    const downloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-length': String(payload.length) }),
+        body: makeReadableStream([payload]),
+      }),
+    });
+
+    // Verified
+    await downloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v1/ok.bin',
+      fileName: 'ok.bin',
+      key: 'k-ok',
+      expectedSha256: `sha256:${actualSha.toUpperCase()}`,
+    });
+    // Mismatch
+    await downloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v1/bad.bin',
+      fileName: 'bad.bin',
+      key: 'k-bad',
+      expectedSha256: wrongSha,
+    });
+    // Unverified
+    await downloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v1/none.bin',
+      fileName: 'none.bin',
+      key: 'k-none',
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    const byKey = new Map(downloader.list().map((t) => [t.key, t]));
+    const okTask = byKey.get('k-ok');
+    assert.equal(okTask.status, 'completed');
+    assert.equal(okTask.checksumStatus, 'verified');
+    assert.equal(okTask.sha256, actualSha);
+    assert.equal(okTask.expectedSha256, actualSha);
+    assert.equal(fs.existsSync(okTask.filePath), true);
+
+    const badTask = byKey.get('k-bad');
+    assert.equal(badTask.status, 'failed');
+    assert.equal(badTask.checksumStatus, 'mismatch');
+    assert.equal(badTask.sha256, actualSha);
+    assert.equal(badTask.expectedSha256, wrongSha);
+    assert.equal(fs.existsSync(badTask.filePath), false);
+    assert.equal(fs.existsSync(`${badTask.filePath}.part`), false);
+
+    const noneTask = byKey.get('k-none');
+    assert.equal(noneTask.status, 'completed');
+    assert.equal(noneTask.checksumStatus, 'unverified');
+    assert.equal(noneTask.expectedSha256, null);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('revealInFolder self-heals stale task when downloaded file is deleted from disk', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-heal-'));
+  try {
+    const payload = Buffer.from('will-be-deleted');
+    const broadcasts = [];
+    const downloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      onUpdate: (list) => broadcasts.push(list),
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-length': String(payload.length) }),
+        body: makeReadableStream([payload]),
+      }),
+    });
+
+    await downloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v1/stale.zip',
+      fileName: 'stale.zip',
+      key: 'k-stale',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const [task] = downloader.list();
+    assert.equal(task.status, 'completed');
+    fs.unlinkSync(task.filePath);
+
+    const res = downloader.revealInFolder(task.id);
+    assert.equal(res.success, false);
+    assert.equal(res.code, 'FILE_NOT_FOUND');
+    assert.equal(downloader.list().length, 0);
+    assert.deepEqual(broadcasts[broadcasts.length - 1], []);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

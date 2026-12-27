@@ -297,7 +297,24 @@
     "summary-cached": "캐시됨",
     "summary-cached-at": "{{time}} 캐시됨",
     "pagination-previous-page": "{{label}} 이전 페이지",
-    "pagination-next-page": "{{label}} 다음 페이지"
+    "pagination-next-page": "{{label}} 다음 페이지",
+    "view-mode-switch": "보기 모드 전환",
+    "mode-list": "릴리스 목록",
+    "mode-compare": "버전 비교",
+    "compare-from": "시작",
+    "compare-to": "대상",
+    "compare-version-span_one": "{{count}}개 버전 범위",
+    "compare-version-span_other": "{{count}}개 버전 범위",
+    "compare-breaking-title_one": "주요 호환성 변경 {{count}}건 감지됨",
+    "compare-breaking-title_other": "주요 호환성 변경 {{count}}건 감지됨",
+    "compare-ai-title": "AI 업그레이드 브리핑",
+    "compare-ai-generate": "AI 브리핑 생성",
+    "compare-ai-idle-hint": "오른쪽 버튼을 눌러 {{from}} → {{to}} 변경 로그를 요약한 업그레이드 브리핑을 생성합니다.",
+    "compare-target-assets": "대상 버전 에셋 및 검증 ({{tag}})",
+    "compare-assets-count_one": "빌드 산출물 {{count}}개",
+    "compare-assets-count_other": "빌드 산출물 {{count}}개",
+    "compare-intermediate-versions": "중간 버전 변경 내역",
+    "compare-newest-first": "최신순"
   },
   "subscriptionRepoCard": {
     "no-description": "아직 설명이 없습니다",
@@ -535,7 +552,16 @@
     "start-failed": "다운로드를 시작할 수 없습니다",
     "retry-failed": "다운로드 다시 시도에 실패했습니다",
     "reveal-failed": "다운로드 폴더를 열 수 없습니다",
-    "file-not-found": "다운로드한 파일이 디스크에 더 이상 존재하지 않습니다"
+    "file-not-found": "다운로드한 파일이 디스크에 더 이상 존재하지 않습니다",
+    "redownload": "다시 다운로드",
+    "checksum-verified": "SHA-256 검증됨",
+    "checksum-unverified": "검증 소스 없음",
+    "checksum-mismatch": "체크섬 불일치",
+    "checksum-expected": "예상값",
+    "checksum-actual": "실제값",
+    "checksum-diff": "예상 {{expected}} ≠ 실제 {{actual}}",
+    "copy-sha256": "전체 SHA-256 복사",
+    "checksum-copied": "SHA-256 복사됨"
   },
   "releaseSummaryError": {
     "auth-title": "AI 인증 실패",
