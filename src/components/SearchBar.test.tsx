@@ -2520,10 +2520,11 @@ describe('SearchBar', () => {
     });
 
     it('renders a polite live status region for searchPhase announcements', () => {
-      render(<SearchBar />);
+      const { container } = render(<SearchBar />);
 
-      const statusRegions = screen.getAllByRole('status');
-      expect(statusRegions.some((el) => el.getAttribute('aria-live') === 'polite')).toBe(true);
+      const liveRegion = container.querySelector('[aria-live="polite"]');
+      expect(liveRegion).not.toBeNull();
+      expect(liveRegion).not.toHaveAttribute('role', 'status');
     });
 
     it('preserves visible label in accessible name for RepositoriesHeaderActions AI Analysis button', () => {

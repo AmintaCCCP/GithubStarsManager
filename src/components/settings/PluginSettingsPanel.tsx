@@ -265,7 +265,7 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
           </div>
         }
       >
-        <SettingsNotice tone="warning" icon={<ShieldAlert />}>
+        <SettingsNotice tone="warning" live={false} icon={<ShieldAlert />}>
           {t('pluginSettingsPanel.local-plugins-with-worker-js-are-trusted-code-pa')}
         </SettingsNotice>
 
