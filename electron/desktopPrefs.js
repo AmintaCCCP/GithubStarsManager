@@ -12,12 +12,121 @@ const APP_SLUG = 'github-stars-manager';
 const PREFS_FILENAME = 'desktop-prefs.json';
 const LINUX_DESKTOP_FILENAME = `${APP_SLUG}.desktop`;
 
+const DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT = 'CommandOrControl+Shift+K';
+
+const VALID_MODIFIERS = new Set([
+  'CommandOrControl',
+  'CmdOrCtrl',
+  'Command',
+  'Cmd',
+  'Control',
+  'Ctrl',
+  'Alt',
+  'Option',
+  'AltGr',
+  'Shift',
+  'Super',
+  'Meta',
+]);
+
+const PRIMARY_MODIFIERS = new Set([
+  'CommandOrControl',
+  'CmdOrCtrl',
+  'Command',
+  'Cmd',
+  'Control',
+  'Ctrl',
+  'Alt',
+  'Option',
+  'AltGr',
+  'Super',
+  'Meta',
+]);
+
+const VALID_NON_MODIFIER_KEYS = new Set([
+  'Space',
+  'Tab',
+  'Capslock',
+  'Numlock',
+  'Scrolllock',
+  'Backspace',
+  'Delete',
+  'Insert',
+  'Return',
+  'Enter',
+  'Up',
+  'Down',
+  'Left',
+  'Right',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Escape',
+  'Esc',
+  'Plus',
+  'Minus',
+  'Equal',
+  'BracketLeft',
+  'BracketRight',
+  'Backslash',
+  'Semicolon',
+  'Quote',
+  'Comma',
+  'Period',
+  'Slash',
+  'Backquote',
+]);
+
+/**
+ * Validate an Electron globalShortcut accelerator string.
+ * Requires at least one primary modifier (Ctrl/Cmd/Alt/Super) OR Shift + Function key/Space,
+ * so normal typing (single keys or Shift+Letter) is never hijacked.
+ * @param {unknown} accelerator
+ * @returns {boolean}
+ */
+function isValidGlobalShortcutAccelerator(accelerator) {
+  if (typeof accelerator !== 'string') return false;
+  const trimmed = accelerator.trim();
+  if (!trimmed || trimmed.length > 80) return false;
+  const parts = trimmed.split('+').map((part) => part.trim());
+  if (parts.length < 2 || parts.some((part) => !part)) return false;
+
+  const key = parts[parts.length - 1];
+  const modifiers = parts.slice(0, -1);
+
+  const seenModifiers = new Set();
+  let hasPrimaryModifier = false;
+  let hasShift = false;
+
+  for (const mod of modifiers) {
+    if (!VALID_MODIFIERS.has(mod) || seenModifiers.has(mod)) return false;
+    seenModifiers.add(mod);
+    if (PRIMARY_MODIFIERS.has(mod)) hasPrimaryModifier = true;
+    if (mod === 'Shift') hasShift = true;
+  }
+
+  if (VALID_MODIFIERS.has(key)) return false;
+
+  const isSingleAlphaNum = /^[A-Z0-9]$/.test(key);
+  const isFunctionKey = /^F(?:[1-9]|1[0-9]|2[0-4])$/.test(key);
+  const isKnownKey = VALID_NON_MODIFIER_KEYS.has(key);
+
+  if (!isSingleAlphaNum && !isFunctionKey && !isKnownKey) return false;
+  if (!hasPrimaryModifier && !(hasShift && (isFunctionKey || key === 'Space'))) {
+    return false;
+  }
+  return true;
+}
+
 const DEFAULT_DESKTOP_PREFS = Object.freeze({
   // #345 decisions: auto-launch OFF by default, close-to-tray ON by default.
   autoLaunch: false,
   closeToTray: true,
   minimizeToTray: true,
   language: DEFAULT_LANGUAGE,
+  globalQuickSearchEnabled: true,
+  globalQuickSearchShortcut: DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
 });
 
 /**
@@ -25,10 +134,14 @@ const DEFAULT_DESKTOP_PREFS = Object.freeze({
  * Unknown/missing keys fall back to defaults; never throws.
  * @param {unknown} raw
  * @param {string} [fallbackLanguage]
- * @returns {{ autoLaunch: boolean, closeToTray: boolean, minimizeToTray: boolean, language: string }}
+ * @returns {{ autoLaunch: boolean, closeToTray: boolean, minimizeToTray: boolean, language: string, globalQuickSearchEnabled: boolean, globalQuickSearchShortcut: string }}
  */
 function normalizeDesktopPrefs(raw, fallbackLanguage = DEFAULT_DESKTOP_PREFS.language) {
   const source = raw && typeof raw === 'object' ? raw : {};
+  const rawShortcut =
+    typeof source.globalQuickSearchShortcut === 'string'
+      ? source.globalQuickSearchShortcut.trim()
+      : '';
   return {
     autoLaunch:
       typeof source.autoLaunch === 'boolean' ? source.autoLaunch : DEFAULT_DESKTOP_PREFS.autoLaunch,
@@ -44,6 +157,13 @@ function normalizeDesktopPrefs(raw, fallbackLanguage = DEFAULT_DESKTOP_PREFS.lan
       typeof source.language === 'string'
         ? normalizeLanguage(source.language)
         : normalizeLanguage(fallbackLanguage),
+    globalQuickSearchEnabled:
+      typeof source.globalQuickSearchEnabled === 'boolean'
+        ? source.globalQuickSearchEnabled
+        : DEFAULT_DESKTOP_PREFS.globalQuickSearchEnabled,
+    globalQuickSearchShortcut: isValidGlobalShortcutAccelerator(rawShortcut)
+      ? rawShortcut
+      : DEFAULT_DESKTOP_PREFS.globalQuickSearchShortcut,
   };
 }
 
@@ -110,7 +230,9 @@ module.exports = {
   APP_SLUG,
   PREFS_FILENAME,
   LINUX_DESKTOP_FILENAME,
+  DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
   DEFAULT_DESKTOP_PREFS,
+  isValidGlobalShortcutAccelerator,
   normalizeDesktopPrefs,
   getPrefsPath,
   loadDesktopPrefs,

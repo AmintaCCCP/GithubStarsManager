@@ -1,9 +1,10 @@
 'use strict';
 
 const MAX_REPOSITORIES_PER_ACTION = 1000;
+const MAX_REPOSITORIES_PER_EXPORT = 20000;
 const MAX_RESULT_BYTES = 1024 * 1024;
-const MAX_EXPORTER_FILES = 2000;
-const MAX_EXPORTER_BUNDLE_BYTES = 20 * 1024 * 1024;
+const MAX_EXPORTER_FILES = 25000;
+const MAX_EXPORTER_BUNDLE_BYTES = 100 * 1024 * 1024;
 const PLUGIN_ID_RE = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
 const ACTION_ID_RE = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 const MAX_RELEASE_ASSETS = 500;
@@ -50,13 +51,18 @@ function validateRepositoryRequest(input, contributionField, options = {}) {
   ) {
     throw protocolError('PLUGIN_REQUEST_INVALID', `Plugin ${contributionField} is invalid`);
   }
-  if (
-    !Array.isArray(input.repositories) ||
-    input.repositories.length > MAX_REPOSITORIES_PER_ACTION
-  ) {
+  const maxRepositories = options.maxRepositories ?? MAX_REPOSITORIES_PER_ACTION;
+  const overflowErrorCode = options.overflowErrorCode ?? 'PLUGIN_REQUEST_INVALID';
+  if (!Array.isArray(input.repositories)) {
     throw protocolError(
       'PLUGIN_REQUEST_INVALID',
-      `Plugin action repositories must be an array with at most ${MAX_REPOSITORIES_PER_ACTION} items`,
+      `Plugin action repositories must be an array with at most ${maxRepositories} items`,
+    );
+  }
+  if (input.repositories.length > maxRepositories) {
+    throw protocolError(
+      overflowErrorCode,
+      `Plugin action repositories must be an array with at most ${maxRepositories} items`,
     );
   }
 
@@ -304,7 +310,11 @@ function validateRunProcessorRequest(input) {
 }
 
 function validateRunExporterRequest(input, options = {}) {
-  return validateRepositoryRequest(input, 'exporterId', options);
+  return validateRepositoryRequest(input, 'exporterId', {
+    ...options,
+    maxRepositories: options.maxRepositories ?? MAX_REPOSITORIES_PER_EXPORT,
+    overflowErrorCode: options.overflowErrorCode ?? 'PLUGIN_EXPORT_TOO_MANY_REPOSITORIES',
+  });
 }
 
 function validatePluginActionResult(input) {
@@ -526,11 +536,13 @@ function validatePluginExporterResult(input) {
 
 module.exports = {
   MAX_REPOSITORIES_PER_ACTION,
+  MAX_REPOSITORIES_PER_EXPORT,
   MAX_RELEASE_ASSETS,
   MAX_RESULT_BYTES,
   MAX_EXPORTER_FILES,
   MAX_EXPORTER_BUNDLE_BYTES,
   protocolError,
+  validateExporterRelativePath,
   validateRunActionRequest,
   validateRunProcessorRequest,
   validateRunExporterRequest,

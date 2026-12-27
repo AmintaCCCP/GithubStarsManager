@@ -767,7 +767,9 @@
     "enter-backend-api-secret": "서버 API_SECRET 또는 data/.api-secret 키 입력",
     "api-secret-helper": "서버는 기본적으로 API 비밀 키 인증을 적용합니다. API_SECRET을 설정하지 않은 경우 서버의 data/.api-secret 파일에서 자동 생성된 키를 확인하세요.",
     "save-settings": "설정 저장",
-    "saved-offline-notice": "설정이 로컬에 저장되었습니다. 백엔드가 온라인 상태이고 인증이 완료되면 자동으로 적용됩니다."
+    "saved-offline-notice": "설정이 로컬에 저장되었습니다. 백엔드가 온라인 상태이고 인증이 완료되면 자동으로 적용됩니다.",
+    "auth-failed": "인증 실패",
+    "auth-failed-kept-previous": "API Secret 검증에 실패하여 이전 연결 설정을 유지했습니다. API Secret을 수정한 뒤 다시 저장해 주세요."
   },
   "backupPanel": {
     "backup-restore": "백업 및 복구",
@@ -1126,7 +1128,12 @@
     "github": "GitHub",
     "account-token-hint": "{{login}}(으)로 로그인했습니다. 만료된 토큰은 로그아웃하지 않고 여기서 갱신할 수 있습니다.",
     "token-hint": "만료된 토큰은 로그아웃하지 않고 여기서 갱신할 수 있습니다.",
-    "token-permission-guide": "토큰 설정 가이드"
+    "token-permission-guide": "토큰 설정 가이드",
+    "global-quick-search-shortcut": "전역 빠른 검색 단축키",
+    "global-quick-search-shortcut-hint": "어느 앱에서나 이 단축키를 누르면 창을 앞으로 가져오고 명령 팔레트를 열어 저장소와 Gist를 검색합니다.",
+    "quick-search-press-keys": "키를 입력하세요…",
+    "quick-search-reset-default": "기본값 복원",
+    "quick-search-shortcut-invalid-hint": "단축키에는 최소 하나의 보조 키(Ctrl/Cmd/Alt/Shift)와 일반 키가 포함되어야 합니다."
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "백업/내보내기 시 키 포함",
@@ -1810,6 +1817,14 @@
     "settings-vector": "벡터 검색 설정",
     "settings-sync": "동기화 및 백업",
     "settings-network": "네트워크 및 프록시",
-    "settings-plugins": "플러그인"
+    "settings-plugins": "플러그인",
+    "copy-repo-url": "URL 복사",
+    "copy-gist-code": "코드 복사",
+    "copied-repo-url": "{{name}} URL을 복사했습니다",
+    "copied-gist-code": "코드를 복사했습니다: {{file}}",
+    "copy-failed": "복사에 실패했습니다. 다시 시도해 주세요",
+    "gist-no-content": "이 Gist에 복사할 코드가 없습니다",
+    "gist-file-count_one": "파일 {{count}}개",
+    "gist-file-count_other": "파일 {{count}}개"
   }
 }

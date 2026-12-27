@@ -767,7 +767,9 @@
     "enter-backend-api-secret": "أدخل API_SECRET للخادم أو المفتاح من data/.api-secret",
     "api-secret-helper": "يفرض الخادم المصادقة بمفتاح API افتراضيًا. إذا لم يتم تعيين API_SECRET، اقرأ المفتاح المُولَّد تلقائيًا من ملف data/.api-secret على الخادم.",
     "save-settings": "حفظ الإعدادات",
-    "saved-offline-notice": "تم حفظ الإعدادات محلياً. ستصبح فعالة بمجرد توفر الخادم والتحقق منه."
+    "saved-offline-notice": "تم حفظ الإعدادات محلياً. ستصبح فعالة بمجرد توفر الخادم والتحقق منه.",
+    "auth-failed": "فشل المصادقة",
+    "auth-failed-kept-previous": "فشل التحقق من API Secret وتم الإبقاء على الإعدادات السابقة. يرجى تصحيح API Secret وإعادة الحفظ."
   },
   "backupPanel": {
     "backup-restore": "نسخة احتياطية واستعادة",
@@ -1126,7 +1128,12 @@
     "github": "GitHub",
     "account-token-hint": "تم تسجيل الدخول باسم {{login}}. حدّث رمز الوصول المنتهي الصلاحية هنا دون تسجيل الخروج.",
     "token-hint": "حدّث رمز الوصول المنتهي الصلاحية هنا دون تسجيل الخروج.",
-    "token-permission-guide": "دليل إعداد رمز الوصول"
+    "token-permission-guide": "دليل إعداد رمز الوصول",
+    "global-quick-search-shortcut": "اختصار البحث السريع العام",
+    "global-quick-search-shortcut-hint": "اضغط هذا الاختصار من أي تطبيق لإظهار النافذة وفتح لوحة الأوامر للبحث في المستودعات ومقتطفات Gist.",
+    "quick-search-press-keys": "اضغط المفاتيح…",
+    "quick-search-reset-default": "استعادة الافتراضي",
+    "quick-search-shortcut-invalid-hint": "يجب أن يتضمن الاختصار مفتاح تعديل واحدًا على الأقل (Ctrl/Cmd/Alt/Shift) ومفتاحًا أساسيًا."
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "تضمين المفاتيح في النسخة الاحتياطية/التصدير",
@@ -1810,6 +1817,14 @@
     "settings-vector": "البحث بالمتجهات",
     "settings-sync": "المزامنة والنسخ الاحتياطي",
     "settings-network": "الشبكة والوكيل",
-    "settings-plugins": "الإضافات"
+    "settings-plugins": "الإضافات",
+    "copy-repo-url": "نسخ الرابط",
+    "copy-gist-code": "نسخ الشيفرة",
+    "copied-repo-url": "تم نسخ رابط {{name}}",
+    "copied-gist-code": "تم نسخ الشيفرة: {{file}}",
+    "copy-failed": "فشل النسخ، يرجى المحاولة مرة أخرى",
+    "gist-no-content": "لا يحتوي هذا Gist على محتوى شيفرة للنسخ",
+    "gist-file-count_one": "ملف {{count}}",
+    "gist-file-count_other": "{{count}} ملفات"
   }
 }

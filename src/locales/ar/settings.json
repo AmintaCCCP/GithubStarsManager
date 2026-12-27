@@ -36,7 +36,9 @@
   },
   "useDesktopActions": {
     "load-failed": "تعذّر التحميل",
-    "save-failed": "تعذّر الحفظ"
+    "save-failed": "تعذّر الحفظ",
+    "quick-search-shortcut-conflict": "الاختصار العام {{shortcut}} مستخدم بالفعل بواسطة تطبيق آخر؛ تمت استعادة الإعداد السابق.",
+    "quick-search-shortcut-invalid": "تنسيق الاختصار غير صالح. يرجى استخدام تركيبة تحتوي على مفتاح تعديل (Ctrl/Cmd/Alt/Shift)."
   },
   "useGitHubTokenActions": {
     "please-enter-a-valid-github-access-token": "يرجى إدخال رمز وصول GitHub صالح",

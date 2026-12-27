@@ -767,7 +767,9 @@
     "enter-backend-api-secret": "Digite o API_SECRET do servidor ou a chave de data/.api-secret",
     "api-secret-helper": "O servidor exige autenticação por segredo de API por padrão. Se API_SECRET não estiver definido, leia a chave gerada automaticamente em data/.api-secret no servidor.",
     "save-settings": "Salvar configurações",
-    "saved-offline-notice": "Configurações salvas localmente. Elas entrarão em vigor quando o backend estiver acessível e autenticado."
+    "saved-offline-notice": "Configurações salvas localmente. Elas entrarão em vigor quando o backend estiver acessível e autenticado.",
+    "auth-failed": "Falha na autenticação",
+    "auth-failed-kept-previous": "A verificação do API Secret falhou; as configurações anteriores foram preservadas. Corrija o API Secret e salve novamente."
   },
   "backupPanel": {
     "backup-restore": "Backup e recuperação",
@@ -1126,7 +1128,12 @@
     "github": "GitHub",
     "account-token-hint": "Conectado como {{login}}. Renove um token expirado aqui sem encerrar a sessão.",
     "token-hint": "Renove um token expirado aqui sem encerrar a sessão.",
-    "token-permission-guide": "Guia de configuração do token"
+    "token-permission-guide": "Guia de configuração do token",
+    "global-quick-search-shortcut": "Atalho global de busca rápida",
+    "global-quick-search-shortcut-hint": "Pressione este atalho global em qualquer aplicativo para trazer a janela para frente e abrir a paleta de comandos.",
+    "quick-search-press-keys": "Pressione as teclas…",
+    "quick-search-reset-default": "Restaurar padrão",
+    "quick-search-shortcut-invalid-hint": "O atalho deve incluir pelo menos uma tecla modificadora (Ctrl/Cmd/Alt/Shift) e uma tecla principal."
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Incluir chaves ao fazer backup/exportar",
@@ -1810,6 +1817,14 @@
     "settings-vector": "Busca vetorial",
     "settings-sync": "Sincronização e backup",
     "settings-network": "Rede e proxy",
-    "settings-plugins": "Extensões"
+    "settings-plugins": "Extensões",
+    "copy-repo-url": "Copiar URL",
+    "copy-gist-code": "Copiar código",
+    "copied-repo-url": "URL de {{name}} copiada",
+    "copied-gist-code": "Código copiado: {{file}}",
+    "copy-failed": "Falha ao copiar, tente novamente",
+    "gist-no-content": "Este Gist não possui conteúdo de código para copiar",
+    "gist-file-count_one": "{{count}} arquivo",
+    "gist-file-count_other": "{{count}} arquivos"
   }
 }

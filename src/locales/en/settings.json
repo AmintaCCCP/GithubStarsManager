@@ -36,7 +36,9 @@
   },
   "useDesktopActions": {
     "load-failed": "Load failed",
-    "save-failed": "Save failed"
+    "save-failed": "Save failed",
+    "quick-search-shortcut-conflict": "Global shortcut {{shortcut}} is already in use by another app; reverted to previous setting. Please choose another combination.",
+    "quick-search-shortcut-invalid": "Invalid shortcut format. Please use a combination that includes a modifier key (Ctrl/Cmd/Alt/Shift)."
   },
   "useGitHubTokenActions": {
     "please-enter-a-valid-github-access-token": "Please enter a valid GitHub access token",

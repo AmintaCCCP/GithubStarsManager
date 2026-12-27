@@ -36,7 +36,9 @@
   },
   "useDesktopActions": {
     "load-failed": "Error al cargar",
-    "save-failed": "Error al guardar"
+    "save-failed": "Error al guardar",
+    "quick-search-shortcut-conflict": "El atajo global {{shortcut}} ya está en uso por otra aplicación; se restauró la configuración anterior.",
+    "quick-search-shortcut-invalid": "Formato de atajo no válido. Usa una combinación con una tecla modificadora (Ctrl/Cmd/Alt/Shift)."
   },
   "useGitHubTokenActions": {
     "please-enter-a-valid-github-access-token": "Ingrese un token de acceso de GitHub válido",

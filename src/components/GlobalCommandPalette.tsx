@@ -19,6 +19,8 @@ import {
   ArrowDown,
   Star,
   X,
+  Copy,
+  LoaderCircle,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { IconTooltipButton } from './ui/icon-tooltip';
@@ -123,8 +125,20 @@ const GROUP_LABEL_KEY: Record<CommandPaletteGroupId, string> = {
 
 const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const t = useT('app');
-  const { query, setQuery, groups, flatItems, activeIndex, setActiveIndex, executeItem } =
-    useGlobalCommandPalette(true, onClose);
+  const {
+    query,
+    setQuery,
+    groups,
+    flatItems,
+    activeIndex,
+    setActiveIndex,
+    executeItem,
+    copyItemPrimaryPayload,
+    copyingItemId,
+  } = useGlobalCommandPalette(true, onClose);
+  const isMac =
+    typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || '');
+  const copyShortcutLabel = isMac ? '⌘C' : 'Ctrl+C';
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -167,6 +181,29 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
       if (document.activeElement !== inputRef.current) {
         inputRef.current?.focus();
       }
+      return;
+    }
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'c'
+    ) {
+      const inputEl = inputRef.current;
+      const hasInputSelection =
+        document.activeElement === inputEl &&
+        inputEl !== null &&
+        inputEl.selectionStart !== null &&
+        inputEl.selectionEnd !== null &&
+        inputEl.selectionStart !== inputEl.selectionEnd;
+      const hasWindowSelection = Boolean(window.getSelection?.()?.toString());
+      if (hasInputSelection || hasWindowSelection) {
+        return;
+      }
+      const target = flatItems[activeIndex];
+      if (!target?.copyAction) return;
+      event.preventDefault();
+      void copyItemPrimaryPayload(target);
       return;
     }
     if (event.key === 'Enter') {
@@ -309,6 +346,32 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                             </span>
                           )}
                           {item.shortcut && <kbd className="keycap font-mono">{item.shortcut}</kbd>}
+                          {isActive && item.copyAction && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                role="button"
+                                tabIndex={-1}
+                                data-command-copy-btn="true"
+                                aria-label={t(item.copyAction.labelKey)}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void copyItemPrimaryPayload(item);
+                                }}
+                                className="inline-flex h-6 items-center gap-1 rounded-md border border-default bg-raised px-2 text-caption font-medium text-foreground transition-colors hover:bg-fill-hover"
+                              >
+                                {copyingItemId === item.id ? (
+                                  <LoaderCircle
+                                    className="size-3 animate-spin"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Copy className="size-3" aria-hidden="true" />
+                                )}
+                                <span>{t(item.copyAction.labelKey)}</span>
+                              </span>
+                              <kbd className="keycap font-mono">{copyShortcutLabel}</kbd>
+                            </span>
+                          )}
                           {isActive && (
                             <span
                               className="inline-flex size-5 items-center justify-center rounded-xs border border-subtle bg-raised text-secondary"
@@ -382,6 +445,12 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
               </kbd>
               <span>{t('commandPalette.hint-select')}</span>
             </span>
+            {activeItem?.copyAction && (
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="keycap font-mono">{copyShortcutLabel}</kbd>
+                <span>{t(activeItem.copyAction.labelKey)}</span>
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5">
               <kbd className="keycap font-mono">ESC</kbd>
               <span>{t('commandPalette.hint-close')}</span>

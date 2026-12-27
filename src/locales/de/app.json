@@ -767,7 +767,9 @@
     "enter-backend-api-secret": "Server-API_SECRET oder Schlüssel aus data/.api-secret eingeben",
     "api-secret-helper": "Der Server erzwingt standardmäßig die API-Secret-Authentifizierung. Wenn API_SECRET nicht gesetzt ist, lesen Sie den automatisch erzeugten Schlüssel aus data/.api-secret auf dem Server.",
     "save-settings": "Einstellungen speichern",
-    "saved-offline-notice": "Einstellungen lokal gespeichert. Sie greifen, sobald das Backend erreichbar und authentifiziert ist."
+    "saved-offline-notice": "Einstellungen lokal gespeichert. Sie greifen, sobald das Backend erreichbar und authentifiziert ist.",
+    "auth-failed": "Auth fehlgeschlagen",
+    "auth-failed-kept-previous": "Die Prüfung des API Secret ist fehlgeschlagen; die vorherige Verbindung wurde beibehalten. Bitte API Secret korrigieren und erneut speichern."
   },
   "backupPanel": {
     "backup-restore": "Sicherung und Wiederherstellung",
@@ -1126,7 +1128,12 @@
     "github": "GitHub",
     "account-token-hint": "Angemeldet als {{login}}. Ein abgelaufenes Token lässt sich hier ohne Abmeldung erneuern.",
     "token-hint": "Ein abgelaufenes Token lässt sich hier ohne Abmeldung erneuern.",
-    "token-permission-guide": "Token-Einrichtungshinweise"
+    "token-permission-guide": "Token-Einrichtungshinweise",
+    "global-quick-search-shortcut": "Globaler Schnellsuche-Kurzbefehl",
+    "global-quick-search-shortcut-hint": "Drücken Sie diesen globalen Kurzbefehl in beliebigen Apps, um das Fenster nach vorn zu holen und die Befehlspalette zu öffnen.",
+    "quick-search-press-keys": "Tasten drücken…",
+    "quick-search-reset-default": "Standard",
+    "quick-search-shortcut-invalid-hint": "Der Kurzbefehl muss mindestens eine Modifikatortaste (Ctrl/Cmd/Alt/Shift) und eine Haupttaste enthalten."
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Beziehen Sie beim Sichern/Exportieren Schlüssel mit ein",
@@ -1810,6 +1817,14 @@
     "settings-vector": "Vektorsuche",
     "settings-sync": "Synchronisierung & Backup",
     "settings-network": "Netzwerk & Proxy",
-    "settings-plugins": "Erweiterungen"
+    "settings-plugins": "Erweiterungen",
+    "copy-repo-url": "URL kopieren",
+    "copy-gist-code": "Code kopieren",
+    "copied-repo-url": "URL für {{name}} kopiert",
+    "copied-gist-code": "Code kopiert: {{file}}",
+    "copy-failed": "Kopieren fehlgeschlagen, bitte erneut versuchen",
+    "gist-no-content": "Dieses Gist enthält keinen kopierbaren Code",
+    "gist-file-count_one": "{{count}} Datei",
+    "gist-file-count_other": "{{count}} Dateien"
   }
 }

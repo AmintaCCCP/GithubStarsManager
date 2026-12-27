@@ -130,9 +130,21 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
         return t('backendPanel.connected');
       case 'checking':
         return t('backendPanel.checking');
+      case 'auth_failed':
+        return t('backendPanel.auth-failed');
       default:
         return t('backendPanel.not-connected');
     }
+  };
+
+  const getStatusDescription = () => {
+    if (status === 'auth_failed') {
+      return t('backendPanel.auth-failed-kept-previous');
+    }
+    if (status === 'connected' && health) {
+      return `${t('backendPanel.connection-ok')} · ${t('backendPanel.version')}: ${health.version}`;
+    }
+    return t('backendPanel.the-backend-url-is-shared-with-the-login-screen');
   };
 
   return (
@@ -142,11 +154,7 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
           <SettingsRow
             icon={<Server />}
             title={t('backendPanel.backend-server')}
-            description={
-              health
-                ? `${t('backendPanel.connection-ok')} · ${t('backendPanel.version')}: ${health.version}`
-                : t('backendPanel.the-backend-url-is-shared-with-the-login-screen')
-            }
+            description={getStatusDescription()}
           >
             <Badge
               variant={

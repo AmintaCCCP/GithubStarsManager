@@ -18,7 +18,7 @@ import {
   tryRestoreAuthFromBackend,
 } from '../../../services/autoSync';
 
-type BackendStatus = 'connected' | 'disconnected' | 'checking';
+type BackendStatus = 'connected' | 'disconnected' | 'checking' | 'auth_failed';
 
 export type BackendSettingsField = 'url' | 'secret';
 export type BackendSettingsFieldErrors = Partial<Record<BackendSettingsField, string>>;
@@ -154,8 +154,6 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     }
 
     const previousUrl = backend.backendUrl ?? undefined;
-    const previousStatus = status;
-    const previousHealth = health;
     const previousSecret = state.backendApiSecret;
     const nextSecret = secretInput || null;
     const hadSessionAtStart = Boolean(state.user && state.githubToken);
@@ -174,16 +172,16 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     };
 
     setAuthError(null);
-
+    setSavedOfflineNotice(false);
     setIsSaving(true);
     const refreshId = ++refreshCounterRef.current;
-    try {
-      if (typeof backend.saveConfiguredUrl === 'function') {
-        backend.saveConfiguredUrl(trimmedUrl || null);
-      }
 
+    try {
       if (!trimmedUrl) {
-        // Unbinding the backend URL also unbinds its API secret.
+        // Unbinding the backend URL also unbinds its API secret atomically.
+        if (typeof backend.saveConfiguredUrl === 'function') {
+          backend.saveConfiguredUrl(null);
+        }
         state.setBackendApiSecret(null);
         clearPendingBackendSecret();
         prevStoredSecretRef.current = '';
@@ -198,128 +196,185 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
         return { ok: true };
       }
 
-      setSavedUrl(trimmedUrl);
+      // Immediately enter checking state and clear stale server health to prevent
+      // contradictory green badge + red auth alert while probing.
+      setStatus('checking');
+      setHealth(null);
 
-      // Refresh connection status asynchronously without blocking save or
-      // rolling back the saved configuration if the backend is offline.
-      void (async () => {
-        try {
-          if (typeof backend.probeConnection === 'function') {
-            // Probe health and candidate credentials before committing runtime
-            // state, so a rejected auth never attaches the adapter to a bad URL
-            // or commits a candidate secret into live auth headers.
-            const probeResult = await backend.probeConnection(
-              trimmedUrl || undefined,
-              secretInput,
-              { allowAutoDetect: !trimmedUrl },
-            );
-            if (refreshCounterRef.current !== refreshId) return;
-            if (!probeResult.ok) {
-              if (probeResult.code === 'BACKEND_UNAVAILABLE') {
-                // Offline save: keep live auth on the previous secret, persist
-                // the candidate durably as pending for the next boot's reconnect.
-                persistPendingCandidate();
-                setSavedOfflineNotice(true);
-                setAuthError(null);
-              } else {
-                restorePreviousSecret();
-                setSavedOfflineNotice(false);
-                setAuthError(authFailureMessage(probeResult.code, secretInput));
-              }
-              return;
-            }
-            state.setBackendApiSecret(nextSecret);
-            prevStoredSecretRef.current = secretInput;
-            const initTarget = trimmedUrl || probeResult.url;
-            const expectedUrl = normalizeBackendUrl(initTarget) ?? initTarget;
-            await backend.init(initTarget);
-            if (refreshCounterRef.current !== refreshId) return;
-            if (!backend.backendUrl || backend.backendUrl !== expectedUrl) {
-              // init() swallows probe failures and leaves backendUrl null; never
-              // report a candidate as connected unless the adapter committed it.
-              restorePreviousSecret();
-              if (previousUrl) await backend.init(previousUrl);
-              if (refreshCounterRef.current !== refreshId) return;
-              setStatus(previousStatus);
-              setHealth(previousHealth);
-              setSavedOfflineNotice(true);
-              persistPendingCandidate();
-              return;
-            }
-            clearPendingBackendSecret();
-            setSavedSecret(secretInput);
-            setSavedOfflineNotice(false);
-            setAuthError(null);
-            setStatus('connected');
-            setHealth({
-              version: probeResult.health.version,
-              timestamp: probeResult.health.timestamp,
-            });
-            toast(t('useBackendSettingsActions.backend-settings-saved'), 'success');
-            if (!hadSessionAtStart) void tryRestoreAuthFromBackend();
-            void syncLocalGitHubTokenToBackend();
-            return;
-          }
-
-          // Fallback for environments without probeConnection.
-          const connected = await checkConnection(false, trimmedUrl, false);
-          if (refreshCounterRef.current !== refreshId) return;
-          if (!connected) {
-            restorePreviousSecret();
-            if (previousUrl) await backend.init(previousUrl);
-            if (refreshCounterRef.current !== refreshId) return;
-            setStatus(previousStatus);
-            setHealth(previousHealth);
-            persistPendingCandidate();
-            setSavedOfflineNotice(true);
-            setAuthError(null);
-            return;
-          }
-          // verifyAuthDetails reads the store, so stage the candidate for the
-          // check only; keep it on success and restore the previous one on failure.
-          state.setBackendApiSecret(nextSecret);
-          prevStoredSecretRef.current = secretInput;
-          const authResult: {
-            ok: boolean;
-            code?: 'AUTH_NOT_CONFIGURED' | 'UNAUTHORIZED' | 'BACKEND_UNAVAILABLE';
-          } =
-            typeof backend.verifyAuthDetails === 'function'
-              ? await backend.verifyAuthDetails()
-              : { ok: await backend.verifyAuth() };
-          if (refreshCounterRef.current !== refreshId) return;
-          if (authResult.ok) {
-            clearPendingBackendSecret();
-            setSavedSecret(secretInput);
-            setSavedOfflineNotice(false);
-            setAuthError(null);
-            toast(t('useBackendSettingsActions.backend-settings-saved'), 'success');
-            if (!hadSessionAtStart) void tryRestoreAuthFromBackend();
-            void syncLocalGitHubTokenToBackend();
-          } else {
-            restorePreviousSecret();
-            if (previousUrl) await backend.init(previousUrl);
-            setStatus(previousStatus);
-            setHealth(previousHealth);
-            setSavedOfflineNotice(false);
-            setAuthError(authFailureMessage(authResult.code, secretInput));
-          }
-        } catch {
-          if (refreshCounterRef.current === refreshId) {
-            restorePreviousSecret();
-            if (previousUrl) await backend.init(previousUrl);
-            setStatus(previousStatus);
-            setHealth(previousHealth);
-            persistPendingCandidate();
-            setSavedOfflineNotice(true);
-          }
+      if (typeof backend.probeConnection === 'function') {
+        const probeResult = await backend.probeConnection(trimmedUrl, secretInput, {
+          allowAutoDetect: false,
+        });
+        if (refreshCounterRef.current !== refreshId) {
+          return { ok: false };
         }
-      })();
 
-      return { ok: true };
+        if (!probeResult.ok) {
+          if (probeResult.code === 'BACKEND_UNAVAILABLE') {
+            // Offline atomic save: commit URL + pending secret, reset status to disconnected.
+            if (typeof backend.saveConfiguredUrl === 'function') {
+              backend.saveConfiguredUrl(trimmedUrl);
+            }
+            persistPendingCandidate();
+            setSavedUrl(trimmedUrl);
+            setStatus('disconnected');
+            setHealth(null);
+            setSavedOfflineNotice(true);
+            setAuthError(null);
+            toast(t('app:backendPanel.saved-offline-notice'), 'info');
+            return { ok: true };
+          }
+
+          // Auth failure (UNAUTHORIZED / AUTH_NOT_CONFIGURED): abort transaction,
+          // keep previously persisted URL and live secret intact.
+          restorePreviousSecret();
+          const message = authFailureMessage(probeResult.code, secretInput);
+          setStatus('auth_failed');
+          setHealth(null);
+          setSavedOfflineNotice(false);
+          setAuthError(message);
+          toast(message, 'error');
+          return { ok: false, fieldErrors: { secret: message } };
+        }
+
+        // Probe passed: atomically commit URL, secret, and runtime connection.
+        if (typeof backend.saveConfiguredUrl === 'function') {
+          backend.saveConfiguredUrl(trimmedUrl);
+        }
+        state.setBackendApiSecret(nextSecret);
+        prevStoredSecretRef.current = secretInput;
+        const initTarget = trimmedUrl || probeResult.url;
+        const expectedUrl = normalizeBackendUrl(initTarget) ?? initTarget;
+        await backend.init(initTarget);
+        if (refreshCounterRef.current !== refreshId) {
+          return { ok: false };
+        }
+        if (!backend.backendUrl || backend.backendUrl !== expectedUrl) {
+          // init() failed to attach: keep URL + pending secret saved offline.
+          restorePreviousSecret();
+          if (previousUrl) await backend.init(previousUrl);
+          if (refreshCounterRef.current !== refreshId) {
+            return { ok: false };
+          }
+          persistPendingCandidate();
+          setSavedUrl(trimmedUrl);
+          setStatus('disconnected');
+          setHealth(null);
+          setSavedOfflineNotice(true);
+          setAuthError(null);
+          toast(t('app:backendPanel.saved-offline-notice'), 'info');
+          return { ok: true };
+        }
+
+        clearPendingBackendSecret();
+        setSavedUrl(trimmedUrl);
+        setSavedSecret(secretInput);
+        setSavedOfflineNotice(false);
+        setAuthError(null);
+        setStatus('connected');
+        setHealth({
+          version: probeResult.health.version,
+          timestamp: probeResult.health.timestamp,
+        });
+        toast(t('useBackendSettingsActions.backend-settings-saved'), 'success');
+        if (!hadSessionAtStart) void tryRestoreAuthFromBackend();
+        void syncLocalGitHubTokenToBackend();
+        return { ok: true };
+      }
+
+      // Fallback for environments without probeConnection: synchronously await check + auth.
+      const connected = await checkConnection(false, trimmedUrl, false);
+      if (refreshCounterRef.current !== refreshId) {
+        return { ok: false };
+      }
+      if (!connected) {
+        restorePreviousSecret();
+        if (previousUrl) await backend.init(previousUrl);
+        if (refreshCounterRef.current !== refreshId) {
+          return { ok: false };
+        }
+        if (typeof backend.saveConfiguredUrl === 'function') {
+          backend.saveConfiguredUrl(trimmedUrl);
+        }
+        persistPendingCandidate();
+        setSavedUrl(trimmedUrl);
+        setStatus('disconnected');
+        setHealth(null);
+        setSavedOfflineNotice(true);
+        setAuthError(null);
+        toast(t('app:backendPanel.saved-offline-notice'), 'info');
+        return { ok: true };
+      }
+
+      isVerifyingAuthRef.current = true;
+      state.setBackendApiSecret(nextSecret);
+      prevStoredSecretRef.current = secretInput;
+      let authResult: {
+        ok: boolean;
+        code?: 'AUTH_NOT_CONFIGURED' | 'UNAUTHORIZED' | 'BACKEND_UNAVAILABLE';
+      };
+      try {
+        authResult =
+          typeof backend.verifyAuthDetails === 'function'
+            ? await backend.verifyAuthDetails()
+            : { ok: await backend.verifyAuth() };
+      } finally {
+        isVerifyingAuthRef.current = false;
+      }
+
+      if (refreshCounterRef.current !== refreshId) {
+        restorePreviousSecret();
+        return { ok: false };
+      }
+
+      if (authResult.ok) {
+        if (typeof backend.saveConfiguredUrl === 'function') {
+          backend.saveConfiguredUrl(trimmedUrl);
+        }
+        clearPendingBackendSecret();
+        setSavedUrl(trimmedUrl);
+        setSavedSecret(secretInput);
+        setSavedOfflineNotice(false);
+        setAuthError(null);
+        toast(t('useBackendSettingsActions.backend-settings-saved'), 'success');
+        if (!hadSessionAtStart) void tryRestoreAuthFromBackend();
+        void syncLocalGitHubTokenToBackend();
+        return { ok: true };
+      }
+
+      restorePreviousSecret();
+      if (previousUrl) await backend.init(previousUrl);
+      if (refreshCounterRef.current !== refreshId) {
+        return { ok: false };
+      }
+      const message = authFailureMessage(authResult.code, secretInput);
+      setStatus('auth_failed');
+      setHealth(null);
+      setSavedOfflineNotice(false);
+      setAuthError(message);
+      toast(message, 'error');
+      return { ok: false, fieldErrors: { secret: message } };
+    } catch {
+      if (refreshCounterRef.current === refreshId) {
+        restorePreviousSecret();
+        if (previousUrl) await backend.init(previousUrl);
+        if (typeof backend.saveConfiguredUrl === 'function') {
+          backend.saveConfiguredUrl(trimmedUrl);
+        }
+        persistPendingCandidate();
+        setSavedUrl(trimmedUrl);
+        setStatus('disconnected');
+        setHealth(null);
+        setSavedOfflineNotice(true);
+        setAuthError(null);
+        toast(t('app:backendPanel.saved-offline-notice'), 'info');
+        return { ok: true };
+      }
+      return { ok: false };
     } finally {
       setIsSaving(false);
     }
-  }, [checkConnection, health, secretInput, state, status, t, toast, urlInput]);
+  }, [checkConnection, secretInput, state, t, toast, urlInput]);
 
   const testConnection = useCallback(async (): Promise<BackendTestResult> => {
     const trimmedUrl = urlInput.trim();
@@ -565,7 +620,10 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     setUrlInput(savedUrl);
     setSecretInput(savedSecret);
     setAuthError(null);
-  }, [savedSecret, savedUrl]);
+    if (status === 'auth_failed') {
+      void checkConnection(false);
+    }
+  }, [checkConnection, savedSecret, savedUrl, status]);
 
   return {
     status,

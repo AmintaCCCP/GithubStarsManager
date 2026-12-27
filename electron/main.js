@@ -159,12 +159,15 @@ const builtinFetchTapped = diagTap.wrapFetch(fetch.bind(globalThis), {
 const { createPluginManager } = require('./plugins/pluginManager');
 const { createPluginMarketplace } = require('./plugins/pluginMarketplace');
 const { downloadReleaseAsset } = require('./plugins/releaseDownload');
+const { writeExporterBundleToDirectory } = require('./plugins/exporterBundleWriter');
 const { createReleaseDownloader } = require('./releaseDownloader');
 const { loadPluginRegistry } = require('./plugins/pluginRegistryFeed');
 const { PAGE_SCHEME, pageCsp } = require('./plugins/pluginPage');
 const { isOpenExternalUrlAllowed } = require('./plugins/pluginPageBridge');
 const {
+  DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
   DEFAULT_DESKTOP_PREFS,
+  isValidGlobalShortcutAccelerator,
   normalizeDesktopPrefs,
   loadDesktopPrefs,
   saveDesktopPrefs,
@@ -1315,6 +1318,177 @@ function restoreMainWindow() {
   scheduleWindowPaintProbe('restore-main-window');
 }
 
+let activeGlobalQuickSearchShortcut = null;
+let globalQuickSearchRegistered = false;
+let globalQuickSearchErrorCode = null;
+
+function dispatchOpenCommandPalette(source = 'shortcut') {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const payload = { source, triggeredAt: Date.now() };
+  if (mainWindow.webContents.isLoadingMainFrame()) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('desktop:openCommandPalette', payload);
+      }
+    });
+    return;
+  }
+  mainWindow.webContents.send('desktop:openCommandPalette', payload);
+}
+
+function triggerGlobalQuickSearch(source = 'shortcut') {
+  restoreMainWindow();
+  dispatchOpenCommandPalette(source);
+}
+
+function unregisterActiveGlobalQuickSearchShortcut() {
+  if (!activeGlobalQuickSearchShortcut) return;
+  try {
+    globalShortcut.unregister(activeGlobalQuickSearchShortcut);
+  } catch {
+    /* ignore unregister failures */
+  }
+  activeGlobalQuickSearchShortcut = null;
+  globalQuickSearchRegistered = false;
+}
+
+function applyGlobalQuickSearchShortcut(enabled, shortcut) {
+  const normalizedShortcut =
+    typeof shortcut === 'string' && shortcut.trim()
+      ? shortcut.trim()
+      : DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT;
+
+  if (!enabled) {
+    unregisterActiveGlobalQuickSearchShortcut();
+    globalQuickSearchErrorCode = null;
+    return {
+      success: true,
+      registered: false,
+      enabled: false,
+      shortcut: normalizedShortcut,
+    };
+  }
+
+  if (!isValidGlobalShortcutAccelerator(normalizedShortcut)) {
+    return {
+      success: false,
+      code: 'invalid_accelerator',
+      error: 'Invalid global shortcut accelerator',
+    };
+  }
+
+  const previousShortcut = activeGlobalQuickSearchShortcut;
+  if (previousShortcut === normalizedShortcut && globalQuickSearchRegistered) {
+    globalQuickSearchErrorCode = null;
+    return {
+      success: true,
+      registered: true,
+      enabled: true,
+      shortcut: normalizedShortcut,
+    };
+  }
+
+  unregisterActiveGlobalQuickSearchShortcut();
+
+  let registered;
+  try {
+    registered = globalShortcut.register(normalizedShortcut, () => {
+      triggerGlobalQuickSearch('shortcut');
+    });
+  } catch {
+    registered = false;
+  }
+
+  if (!registered) {
+    // Roll back to previous active shortcut if there was one.
+    if (previousShortcut) {
+      try {
+        const restored = globalShortcut.register(previousShortcut, () => {
+          triggerGlobalQuickSearch('shortcut');
+        });
+        if (restored) {
+          activeGlobalQuickSearchShortcut = previousShortcut;
+          globalQuickSearchRegistered = true;
+        }
+      } catch {
+        /* ignore rollback failure */
+      }
+    }
+    return {
+      success: false,
+      code: 'shortcut_conflict',
+      error: `Shortcut ${normalizedShortcut} is already in use by another application`,
+    };
+  }
+
+  activeGlobalQuickSearchShortcut = normalizedShortcut;
+  globalQuickSearchRegistered = true;
+  globalQuickSearchErrorCode = null;
+  return {
+    success: true,
+    registered: true,
+    enabled: true,
+    shortcut: normalizedShortcut,
+  };
+}
+
+function getGlobalQuickSearchStatus() {
+  return {
+    enabled: Boolean(desktopPrefs.globalQuickSearchEnabled),
+    shortcut: desktopPrefs.globalQuickSearchShortcut || DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+    registered: globalQuickSearchRegistered,
+    errorCode: globalQuickSearchErrorCode,
+  };
+}
+
+function setGlobalQuickSearchWithRollback(payload) {
+  const input = payload && typeof payload === 'object' ? payload : {};
+  const previous = { ...desktopPrefs };
+  const nextEnabled =
+    typeof input.enabled === 'boolean' ? input.enabled : previous.globalQuickSearchEnabled;
+  const nextShortcut =
+    typeof input.shortcut === 'string' ? input.shortcut.trim() : previous.globalQuickSearchShortcut;
+
+  const applied = applyGlobalQuickSearchShortcut(nextEnabled, nextShortcut);
+  if (!applied.success) {
+    return {
+      success: false,
+      code: applied.code,
+      error: applied.error,
+      prefs: { ...desktopPrefs },
+      status: getGlobalQuickSearchStatus(),
+    };
+  }
+
+  try {
+    persistDesktopPrefs({
+      globalQuickSearchEnabled: nextEnabled,
+      globalQuickSearchShortcut: nextShortcut || DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+    });
+  } catch (err) {
+    // Roll back OS shortcut registration on disk persistence error.
+    applyGlobalQuickSearchShortcut(
+      previous.globalQuickSearchEnabled,
+      previous.globalQuickSearchShortcut,
+    );
+    desktopPrefs = previous;
+    return {
+      success: false,
+      code: 'persist_failed',
+      error: err instanceof Error ? err.message : String(err),
+      prefs: { ...desktopPrefs },
+      status: getGlobalQuickSearchStatus(),
+    };
+  }
+
+  refreshTrayMenu();
+  return {
+    success: true,
+    prefs: { ...desktopPrefs },
+    status: getGlobalQuickSearchStatus(),
+  };
+}
+
 let paintProbeTimer = null;
 
 function getMainWindowRendererCpuPercent(contents) {
@@ -1352,6 +1526,13 @@ function refreshTrayMenu() {
   if (!tray || tray.isDestroyed()) return;
   const labels = getTrayMenuLabels(desktopPrefs.language);
   const template = [
+    {
+      label: labels.quickSearch,
+      ...(desktopPrefs.globalQuickSearchEnabled && desktopPrefs.globalQuickSearchShortcut
+        ? { accelerator: desktopPrefs.globalQuickSearchShortcut }
+        : {}),
+      click: () => triggerGlobalQuickSearch('tray'),
+    },
     {
       label: labels.showMainWindow,
       click: () => restoreMainWindow(),
@@ -1480,6 +1661,12 @@ handleTrustedIpc('desktop:setLanguage', (_e, language) => {
   refreshTrayMenu();
   return { success: true, prefs: { ...prefs } };
 });
+
+handleTrustedIpc('desktop:setGlobalQuickSearch', (_e, payload) =>
+  setGlobalQuickSearchWithRollback(payload),
+);
+
+handleTrustedIpc('desktop:getGlobalQuickSearchStatus', () => getGlobalQuickSearchStatus());
 
 handleTrustedIpc('desktop:readLocaleBundle', (_e, language, tier) => {
   if (isDev) {
@@ -2376,6 +2563,64 @@ handleTrustedIpc('plugins:runExporter', async (_event, request) =>
   getPluginManager().runExporter(request),
 );
 
+const approvedExportDirectories = new Set();
+
+handleTrustedIpc('plugins:saveExporterBundle', async (_event, request) => {
+  const files = request?.files;
+  if (!Array.isArray(files) || files.length === 0) {
+    return {
+      success: false,
+      error: { code: 'PLUGIN_EXPORT_BUNDLE_EMPTY', message: 'Exporter bundle files are empty' },
+    };
+  }
+  const dialogOptions = {
+    properties: ['openDirectory', 'createDirectory'],
+  };
+  const selection =
+    mainWindow && !mainWindow.isDestroyed()
+      ? await dialog.showOpenDialog(mainWindow, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions);
+  if (selection.canceled || !selection.filePaths || selection.filePaths.length === 0) {
+    return { success: false, canceled: true };
+  }
+  const targetDir = selection.filePaths[0];
+  try {
+    const written = writeExporterBundleToDirectory({ targetDir, files });
+    approvedExportDirectories.add(written.targetDir);
+    return {
+      success: true,
+      targetDir: written.targetDir,
+      fileCount: written.fileCount,
+      totalBytes: written.totalBytes,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        code: typeof error?.code === 'string' ? error.code : 'PLUGIN_EXPORT_WRITE_FAILED',
+        message: error instanceof Error ? error.message : String(error),
+      },
+    };
+  }
+});
+
+handleTrustedIpc('plugins:openExportDirectory', async (_event, targetDir) => {
+  if (typeof targetDir !== 'string' || !approvedExportDirectories.has(targetDir)) {
+    return {
+      success: false,
+      error: { code: 'PLUGIN_EXPORT_INVALID_DIR', message: 'Export directory is not approved' },
+    };
+  }
+  const openError = await shell.openPath(targetDir);
+  if (openError) {
+    return {
+      success: false,
+      error: { code: 'PLUGIN_EXPORT_OPEN_FAILED', message: openError },
+    };
+  }
+  return { success: true };
+});
+
 let releaseDownloader = null;
 function getReleaseDownloader() {
   if (!releaseDownloader) {
@@ -2964,6 +3209,17 @@ app.whenReady().then(() => {
   const savedProxy = loadProxyConfig();
   if (savedProxy.enabled && savedProxy.host && savedProxy.port) {
     applyProxy(savedProxy);
+  }
+  // Register global quick search shortcut based on persisted desktop prefs.
+  if (desktopPrefs.globalQuickSearchEnabled) {
+    const quickSearchInit = applyGlobalQuickSearchShortcut(
+      true,
+      desktopPrefs.globalQuickSearchShortcut,
+    );
+    if (!quickSearchInit.success) {
+      globalQuickSearchErrorCode = quickSearchInit.code || 'shortcut_conflict';
+      console.warn('Failed to register global quick search shortcut:', quickSearchInit.error);
+    }
   }
   // DevTools shortcut only in development
   if (isDev) {

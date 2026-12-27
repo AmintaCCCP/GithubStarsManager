@@ -11,7 +11,14 @@ const {
 } = require('./trayMenuI18n');
 
 describe('trayMenuI18n', () => {
-  const REQUIRED_KEYS = ['showMainWindow', 'autoLaunch', 'closeToTray', 'restartApp', 'quit'];
+  const REQUIRED_KEYS = [
+    'showMainWindow',
+    'quickSearch',
+    'autoLaunch',
+    'closeToTray',
+    'restartApp',
+    'quit',
+  ];
 
   it('defines valid translations for all supported languages', () => {
     for (const lang of SUPPORTED_LANGUAGES) {

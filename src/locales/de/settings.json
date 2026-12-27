@@ -36,7 +36,9 @@
   },
   "useDesktopActions": {
     "load-failed": "Das Laden ist fehlgeschlagen",
-    "save-failed": "Speichern fehlgeschlagen"
+    "save-failed": "Speichern fehlgeschlagen",
+    "quick-search-shortcut-conflict": "Der globale Kurzbefehl {{shortcut}} wird bereits von einer anderen App verwendet; vorherige Einstellung wiederhergestellt.",
+    "quick-search-shortcut-invalid": "Ungültiges Kurzbefehlformat. Bitte eine Kombination mit Modifikatortaste (Ctrl/Cmd/Alt/Shift) verwenden."
   },
   "useGitHubTokenActions": {
     "please-enter-a-valid-github-access-token": "Bitte geben Sie ein gültiges GitHub-Zugriffstoken ein",
