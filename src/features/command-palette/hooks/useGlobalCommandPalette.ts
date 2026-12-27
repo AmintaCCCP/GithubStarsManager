@@ -582,21 +582,18 @@ export function useGlobalCommandPalette(
         return;
       }
       if (item.id === 'action:refresh-releases') {
-        const storeState =
-          typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
-        const sessionIdentity = buildCommandSessionIdentity(storeState?.user ?? null);
-        if (storeState?.releaseIsRefreshing) {
-          void navigateToView('releases').then((allowed) => {
-            if (allowed) {
-              dialog?.toast(t('commandPalette.refresh-releases-already-running'), 'info');
-            }
-          });
-          return;
-        }
+        const sessionIdentity = buildCommandSessionIdentity(
+          typeof useAppStore.getState === 'function' ? useAppStore.getState().user : null,
+        );
         void navigateToView('releases').then((allowed) => {
-          if (allowed) {
-            enqueuePendingCommandAction('refresh-releases', sessionIdentity);
+          if (!allowed) return;
+          const storeState =
+            typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+          if (storeState?.releaseIsRefreshing) {
+            dialog?.toast(t('commandPalette.refresh-releases-already-running'), 'info');
+            return;
           }
+          enqueuePendingCommandAction('refresh-releases', sessionIdentity);
         });
         return;
       }

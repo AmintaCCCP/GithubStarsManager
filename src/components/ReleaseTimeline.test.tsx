@@ -7,6 +7,13 @@ import { ReleaseTimeline } from './ReleaseTimeline';
 import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { useAppStore } from '../store/useAppStore';
 import { forceSyncToBackend } from '../services/autoSync';
+import { GitHubApiService } from '../services/githubApi';
+import {
+  buildCommandSessionIdentity,
+  clearPendingCommandAction,
+  enqueuePendingCommandAction,
+  peekPendingCommandAction,
+} from '../features/command-palette/application/pendingCommandQueue';
 import { defaultReleaseSourceSettings } from '../types';
 import type {
   AssetFilter,
@@ -164,6 +171,7 @@ const baseStoreState = () => ({
   releaseSourceSettings: defaultReleaseSourceSettings,
   readReleases: new Set<number>(),
   githubToken: 'token',
+  user: null as { id?: number; login?: string } | null,
   language: 'zh' as const,
   assetFilters: [] as AssetFilter[],
   addReleases: vi.fn(),
@@ -269,6 +277,7 @@ const wireStoreMocks = () => {
 };
 
 beforeEach(() => {
+  clearPendingCommandAction();
   deviceState.current = {
     platform: null,
     architecture: undefined,
@@ -2171,6 +2180,50 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     expect(screen.queryByTestId('release-refresh-progress-card')).not.toBeInTheDocument();
     expect(screen.getByTestId('release-refresh-progress-bar')).toBeInTheDocument();
     expect(screen.getByText('v1.0.0')).toBeInTheDocument();
+  });
+});
+
+describe('ReleaseTimeline command palette refresh action', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    wireStoreMocks();
+  });
+
+  it('consumes a pending refresh-releases command and starts a refresh once', async () => {
+    const user = { id: 77, login: 'tester' };
+    const getMultipleRepositoryReleases = vi.fn().mockResolvedValue({
+      releases: [],
+      latestReleases: [],
+      failedRepos: [],
+      repoHealthUpdates: {},
+    });
+    vi.mocked(GitHubApiService).mockImplementationOnce(function MockGitHubApiService() {
+      return { getMultipleRepositoryReleases } as unknown as GitHubApiService;
+    });
+    storeState = createStoreState({ user, releaseIsRefreshing: false });
+    enqueuePendingCommandAction('refresh-releases', buildCommandSessionIdentity(user));
+
+    render(<ReleaseTimeline />);
+
+    await waitFor(() => expect(getMultipleRepositoryReleases).toHaveBeenCalledTimes(1));
+    expect(peekPendingCommandAction()).toBeNull();
+    expect(storeState.setReleaseIsRefreshing).toHaveBeenCalledWith(true);
+  });
+
+  it('does not restart an in-flight refresh when a pending refresh-releases command is consumed', async () => {
+    const user = { id: 77, login: 'tester' };
+    const getMultipleRepositoryReleases = vi.fn();
+    vi.mocked(GitHubApiService).mockImplementationOnce(function MockGitHubApiService() {
+      return { getMultipleRepositoryReleases } as unknown as GitHubApiService;
+    });
+    storeState = createStoreState({ user, releaseIsRefreshing: true });
+    enqueuePendingCommandAction('refresh-releases', buildCommandSessionIdentity(user));
+
+    render(<ReleaseTimeline />);
+
+    await waitFor(() => expect(peekPendingCommandAction()).toBeNull());
+    expect(getMultipleRepositoryReleases).not.toHaveBeenCalled();
+    expect(storeState.setReleaseIsRefreshing).not.toHaveBeenCalled();
   });
 });
 

@@ -265,6 +265,8 @@ function createChromiumManualRedirectFetch(netRequestImpl) {
 
     return new Promise((resolve, reject) => {
       let settled = false;
+      let failResponseStream = null;
+      let closeResponseStream = null;
       const req = netRequestImpl({
         method: options?.method || 'GET',
         url,
@@ -278,15 +280,22 @@ function createChromiumManualRedirectFetch(netRequestImpl) {
       };
 
       const onAbort = () => {
-        try {
-          req.abort();
-        } catch {
-          /* ignore abort errors */
-        }
         if (!settled) {
           settled = true;
           removeAbortListener();
           reject(createAbortError(signal));
+          try {
+            req.abort();
+          } catch {
+            /* ignore abort errors */
+          }
+          return;
+        }
+        failResponseStream?.(createAbortError(signal));
+        try {
+          req.abort();
+        } catch {
+          /* ignore abort errors */
         }
       };
 
@@ -343,53 +352,57 @@ function createChromiumManualRedirectFetch(netRequestImpl) {
               incomingMessage.removeListener('end', onEnd);
               incomingMessage.removeListener('error', onError);
               incomingMessage.removeListener('aborted', onAborted);
+              incomingMessage.removeListener('close', onClose);
             };
-            const onData = (chunk) => {
-              if (streamClosed) return;
-              try {
-                controller.enqueue(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-              } catch {
-                streamClosed = true;
-                cleanup();
-              }
-            };
-            const onEnd = () => {
-              if (streamClosed) return;
+            const closeStream = () => {
               streamClosed = true;
               cleanup();
-              try {
-                controller.close();
-              } catch {
-                /* already closed */
-              }
             };
-            const onError = (err) => {
+            const failStream = (err) => {
               if (streamClosed) return;
-              streamClosed = true;
-              cleanup();
+              closeStream();
               try {
                 controller.error(err);
               } catch {
                 /* already errored */
               }
             };
-            const onAborted = () => {
+            failResponseStream = failStream;
+            closeResponseStream = closeStream;
+            const onData = (chunk) => {
               if (streamClosed) return;
-              streamClosed = true;
-              cleanup();
               try {
-                controller.error(createAbortError(signal));
+                controller.enqueue(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
               } catch {
-                /* already errored */
+                closeStream();
               }
             };
+            const onEnd = () => {
+              if (streamClosed) return;
+              closeStream();
+              try {
+                controller.close();
+              } catch {
+                /* already closed */
+              }
+            };
+            const onError = (err) => failStream(err);
+            const onAborted = () => failStream(createAbortError(signal));
+            const onClose = () =>
+              failStream(
+                signal?.aborted
+                  ? createAbortError(signal)
+                  : new Error('Response stream closed prematurely'),
+              );
             incomingMessage.on('data', onData);
             incomingMessage.on('end', onEnd);
             incomingMessage.on('error', onError);
             incomingMessage.on('aborted', onAborted);
+            // Electron 45 在响应开始后 abort() 只触发 response 'close'，不触发 'aborted'
+            incomingMessage.on('close', onClose);
           },
           cancel() {
-            removeAbortListener();
+            closeResponseStream?.();
             try {
               req.abort();
             } catch {

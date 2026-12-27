@@ -387,7 +387,7 @@ export const ReleaseTimeline: React.FC = () => {
     const sessionIdentity = buildCommandSessionIdentity(currentUser);
     const runPendingAction = () => {
       const action = consumePendingCommandAction(sessionIdentity, 'refresh-releases');
-      if (action === 'refresh-releases') {
+      if (action === 'refresh-releases' && !useAppStore.getState().releaseIsRefreshing) {
         void handleRefreshRef.current();
       }
     };

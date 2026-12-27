@@ -28,6 +28,7 @@ describe('GlobalCommandPalette', () => {
       currentView: 'repositories',
       themeMode: 'light',
       language: 'en',
+      releaseIsRefreshing: false,
       user: {
         id: 1,
         login: 'octocat',
