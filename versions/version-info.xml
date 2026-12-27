@@ -870,4 +870,23 @@
     </changelog>
     <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.5</downloadUrl>
   </version>
+  <version>
+    <number>0.9.6</number>
+    <releaseDate>2026-12-27</releaseDate>
+    <changelog>
+      <item>feat: 重设计 Raycast 风格 Cmd/Ctrl+K 全局命令面板并新增「增量索引仓库向量」「刷新 Release」快捷命令，桌面端新增可配置全局快捷搜索与一键复制选中项。(PR #902, #909, #916, #923, #931, #932)</item>
+      <item>feat: 新增全库 RAG AI 问答与独立「不将个人备注发送至远程 AI 服务」三向同步隐私开关，完善对话历史搜索清空与计数、数值草稿提交及真实召回来源指标。(PR #894, #915, #918, #925)</item>
+      <item>feat: 新增仓库别名与独立个人 Markdown 笔记、2-5 仓并排对比抽屉、AI 搜索匹配解释与批量分类审阅、名称命中优先排序、同类仓库加载取消重试、星标总览仪表盘与卫生治理。(PR #902, #904, #907, #915, #916, #920, #926)</item>
+      <item>feat: 桌面端新增内置 Release 流式下载器（自定义目录、进度气泡、失效自愈）、端到端 SHA-256 校验、跨版本 Changelog 对比及 ETag 后台轮询与多通道 Webhook 推送。(PR #901, #917, #921, #929, #932)</item>
+      <item>feat: Fork 新增一键创建/复用 Sync PR、陈旧与上游归档清理向导、同步内联差异预览、前后端只读定时巡检与工作流独立运行锁。(PR #896, #901, #927)</item>
+      <item>feat: Gist 新增版本历史行级 Diff、侧栏标签置顶与批量工具栏、模板占位符实时填充、Markdown/Mermaid/沙箱 SVG 预览及批量导出按需补拉正文。(PR #901, #911, #919, #930)</item>
+      <item>feat: 将 Obsidian 导出与 Vault 同步迁移为官方可选 V1 插件并支持多文件直写，优化发现页频道停止刷新、趋势榜单默认收起及设置中心未保存守卫与备份导入预览。(PR #893, #896, #897, #914, #917, #919, #921, #931)</item>
+      <item>feat: 全面完成 WCAG 2.2 AA 无障碍升级（15 套主题对比度与焦点环、Radix Tabs 与共享 Listbox、SearchBar Combobox ARIA、双跳转链接与地标、图片灯箱键盘操作与多语言 ARIA）。(PR #882-#886)</item>
+      <item>security: 加固 Electron/后端/前端三层日志脱敏器防凭据与请求头泄露（CWE-532），阻断下载重定向 PAT 外泄并防护 aria2 路径穿越，补齐 Webhook SSRF 拦截、SVG 严格 CSP 沙箱与插件导出路径校验。(PR #901, #912, #929-#931)</item>
+      <item>perf: 服务端改为事务级 sync_revisions 并新增复合索引（迁移 v6），前端统一并发分页与 GraphQL 批量预览，引入有界并发翻译调度，关闭现代入口冗余 modernPolyfills 并异步化插件管理器与诊断包裁剪。(PR #887, #888, #891, #895, #898)</item>
+      <item>fix: 修复通用设置 GitHub Token 未回显与自动填充误报脏状态（#900）、向量搜索索引管理顺序回归、弹窗主按钮层级、批量选择残留与工具栏裁切、Release 重定向取消与 Toast 遮挡、全库问答无限加载、发现页筛选器与 Gist 侧栏/换行问题。(PR #890, #892, #899, #903, #906, #910, #911, #914, #915, #917-#920, #922, #925, #928, #932)</item>
+      <item>docs: 全量同步双语 README、Docker 指南、架构与后端 API 文档（迁移 v1-v7）、V1 插件文档及桌面端 2x 截图，清理 docker-compose 废弃字段并完善 CI 门禁测试与死代码清理。(PR #887-#889, #891, #894, #895, #897, #899, #913, #924)</item>
+    </changelog>
+    <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.6</downloadUrl>
+  </version>
 </versions>
