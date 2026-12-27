@@ -421,6 +421,28 @@ describe('GistDetailModal', () => {
     expect(screen.queryByRole('button', { name: 'Preview' })).not.toBeInTheDocument();
   });
 
+  it('renders a single-line input for variables whose names collide with Object prototype keys', () => {
+    const protoGist: Gist = {
+      ...rawGist,
+      id: 'gist-proto-1',
+      files: {
+        'template.txt': {
+          filename: 'template.txt',
+          type: 'text/plain',
+          language: 'Text',
+          size: 24,
+          content: 'value={{toString:default}}',
+        },
+      },
+    };
+
+    render(<GistDetailModal gist={protoGist} isOpen onClose={vi.fn()} />);
+
+    const field = screen.getByLabelText('toString');
+    expect(field.tagName).toBe('INPUT');
+    expect(field).toHaveValue('default');
+  });
+
   it('switches between Source and Preview for Markdown, Mermaid, and sandboxed SVG files', () => {
     const multiFormatGist: Gist = {
       ...rawGist,

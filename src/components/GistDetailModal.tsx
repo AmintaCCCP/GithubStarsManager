@@ -847,9 +847,9 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                     {templatePreview.isVariableBarExpanded && (
                       <div className="mt-2.5 grid grid-cols-3 gap-2.5">
                         {templatePreview.variables.map((variable) => {
-                          const isMultiline = Boolean(
-                            templatePreview.multilineFields[variable.name],
-                          );
+                          const isMultiline =
+                            Object.hasOwn(templatePreview.multilineFields, variable.name) &&
+                            templatePreview.multilineFields[variable.name];
                           const currentValue = templatePreview.values[variable.name] ?? '';
                           const fieldId = `gist-tpl-var-${variable.name}`;
                           return (

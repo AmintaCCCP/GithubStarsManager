@@ -817,10 +817,8 @@ export const useGistActions = () => {
       let contentToCopy = primaryFile.content;
       if (isGistFileContentMissing(primaryFile)) {
         if (!primaryFile.raw_url) {
-          if (contentToCopy === undefined) {
-            toast(t('gistCard.content-copy-failed'), 'error');
-            return false;
-          }
+          toast(t('gistCard.content-copy-failed'), 'error');
+          return false;
         } else {
           try {
             const rawText = await fetchGistFileRaw(primaryFile.raw_url);

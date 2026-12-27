@@ -86,6 +86,57 @@ describe('gistExport', () => {
     );
   });
 
+  it('keeps partial content and marks truncated files in Markdown even without a failure map entry', () => {
+    const truncatedGist = makeGist({
+      id: 'g-truncated',
+      files: {
+        'large.txt': {
+          filename: 'large.txt',
+          type: 'text/plain',
+          language: 'Text',
+          raw_url: 'https://gist.githubusercontent.com/me/g-truncated/raw/large.txt',
+          size: 2000000,
+          content: 'partial content',
+          truncated: true,
+        },
+      },
+    });
+
+    const payload = buildGistsExportPayload([truncatedGist], 'markdown', {
+      customTagsMap: {},
+      formatMissingNotice: (rawUrl) => `// MISSING: ${rawUrl}`,
+      timestamp: '2026-12-26',
+    });
+
+    expect(payload.content).toContain(
+      'partial content\n\n// MISSING: https://gist.githubusercontent.com/me/g-truncated/raw/large.txt',
+    );
+  });
+
+  it('handles content with a very large number of backtick runs without argument spread overflow', () => {
+    const content = '`a'.repeat(130_000);
+    const gistWithManyRuns = makeGist({
+      id: 'g-many-runs',
+      files: {
+        'many.txt': {
+          filename: 'many.txt',
+          type: 'text/plain',
+          language: 'Text',
+          size: content.length,
+          content,
+        },
+      },
+    });
+
+    const payload = buildGistsExportPayload([gistWithManyRuns], 'markdown', {
+      customTagsMap: {},
+      formatMissingNotice: (rawUrl) => rawUrl,
+      timestamp: '2026-12-26',
+    });
+
+    expect(payload.content).toContain(content);
+  });
+
   it('builds JSON with explicit content_missing and content_fetch_failed metadata', () => {
     const missingGist = makeGist({
       id: 'g-miss',
@@ -112,5 +163,33 @@ describe('gistExport', () => {
     expect(parsed[0].content_fetch_failed_files).toEqual(['missing.ts']);
     expect(parsed[0].files['missing.ts'].content_missing).toBe(true);
     expect(parsed[0].files['missing.ts'].content_fetch_failed).toBe(true);
+  });
+
+  it('keeps a file named __proto__ as an own JSON entry', () => {
+    const protoGist = makeGist({
+      id: 'g-proto',
+      files: Object.fromEntries([
+        [
+          '__proto__',
+          {
+            filename: '__proto__',
+            type: 'text/plain',
+            language: 'Text',
+            size: 4,
+            content: 'safe',
+          },
+        ],
+      ]),
+    });
+
+    const payload = buildGistsExportPayload([protoGist], 'json', {
+      customTagsMap: {},
+      formatMissingNotice: (rawUrl) => rawUrl,
+      timestamp: '2026-12-26',
+    });
+
+    const parsed = JSON.parse(payload.content);
+    expect(Object.hasOwn(parsed[0].files, '__proto__')).toBe(true);
+    expect(parsed[0].files['__proto__'].content).toBe('safe');
   });
 });

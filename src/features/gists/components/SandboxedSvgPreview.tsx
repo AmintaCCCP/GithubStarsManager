@@ -10,7 +10,8 @@ export interface SandboxedSvgPreviewProps {
 
 type SvgBackdrop = 'light' | 'dark';
 
-const SVG_SANDBOX_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline';";
+const SVG_SANDBOX_CSP =
+  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';";
 
 function buildSandboxedSvgDocument(svgContent: string, backdrop: SvgBackdrop): string {
   const lightChecker =
@@ -19,8 +20,8 @@ function buildSandboxedSvgDocument(svgContent: string, backdrop: SvgBackdrop): s
     'background-color:#0f172a;background-image:linear-gradient(45deg,#1e293b 25%,transparent 25%),linear-gradient(-45deg,#1e293b 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#1e293b 75%),linear-gradient(-45deg,transparent 75%,#1e293b 75%);';
   const backgroundCss = backdrop === 'dark' ? darkChecker : lightChecker;
 
-  // Strip any closing body/html tags just in case malformed SVG tries to break structure.
-  // The empty sandbox="" attribute + strict CSP guarantees scripts can never execute.
+  // The empty sandbox="" attribute + strict CSP keep untrusted SVG/HTML
+  // isolated: scripts, forms, popups, and parent/same-origin access stay blocked.
   return `<!DOCTYPE html>
 <html>
 <head>

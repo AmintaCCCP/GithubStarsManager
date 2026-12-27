@@ -37,7 +37,10 @@ export function gistNeedsContentHydration(gist: Gist): boolean {
  */
 function buildCodeFence(body: string): string {
   const matches = body.match(/`+/g);
-  const longest = matches ? Math.max(...matches.map((run) => run.length)) : 0;
+  let longest = 0;
+  for (const run of matches ?? []) {
+    if (run.length > longest) longest = run.length;
+  }
   return '`'.repeat(Math.max(3, longest + 1));
 }
 
@@ -59,20 +62,27 @@ export function buildGistsExportPayload(
       const filesWithStatus: Record<
         string,
         GistFile & { content_missing?: boolean; content_fetch_failed?: boolean }
-      > = {};
-
-      for (const [key, file] of Object.entries(g.files || {})) {
-        const missing = isGistFileContentMissing(file);
-        const failed = failedSet.has(file.filename) || failedSet.has(key);
-        filesWithStatus[key] =
-          missing || failed
-            ? {
-                ...file,
-                content_missing: missing,
-                ...(failed ? { content_fetch_failed: true } : {}),
-              }
-            : file;
-      }
+      > = Object.fromEntries(
+        Object.entries(g.files || {}).map(
+          ([key, file]): [
+            string,
+            GistFile & { content_missing?: boolean; content_fetch_failed?: boolean },
+          ] => {
+            const missing = isGistFileContentMissing(file);
+            const failed = failedSet.has(file.filename) || failedSet.has(key);
+            return [
+              key,
+              missing || failed
+                ? {
+                    ...file,
+                    content_missing: missing,
+                    ...(failed ? { content_fetch_failed: true } : {}),
+                  }
+                : file,
+            ];
+          },
+        ),
+      );
 
       return {
         id: g.id,
@@ -99,17 +109,20 @@ export function buildGistsExportPayload(
   const blocks = targets.map((g) => {
     const title = getGistTitle(g);
     const failedSet = new Set(failedMap[g.id] ?? []);
-    const filesMd = Object.values(g.files || {})
-      .map((file) => {
+    const filesMd = Object.entries(g.files || {})
+      .map(([key, file]) => {
         const lang = (file.language || '').toLowerCase();
-        const isMissing = file.content === undefined;
-        const isFailed = failedSet.has(file.filename);
+        const isIncomplete = isGistFileContentMissing(file);
+        const isFailed = failedSet.has(file.filename) || failedSet.has(key);
         const fallbackUrl = file.raw_url ?? g.html_url;
-        const body = isMissing
-          ? options.formatMissingNotice(fallbackUrl)
-          : isFailed && file.truncated
-            ? `${file.content}\n\n${options.formatMissingNotice(fallbackUrl)}`
-            : file.content!;
+        const notice = isIncomplete || isFailed ? options.formatMissingNotice(fallbackUrl) : '';
+        const body = isIncomplete
+          ? file.content
+            ? `${file.content}\n\n${notice}`
+            : notice
+          : isFailed
+            ? `${file.content ?? ''}\n\n${notice}`
+            : (file.content ?? '');
         const fence = buildCodeFence(body);
         return `### ${file.filename}\n\n${fence}${lang}\n${body}\n${fence}`;
       })

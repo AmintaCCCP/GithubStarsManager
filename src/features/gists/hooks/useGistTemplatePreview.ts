@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   extractTemplateVariables,
   renderTemplate,
@@ -34,10 +34,60 @@ export interface UseGistTemplatePreviewResult {
   setViewMode: (mode: GistFileViewMode) => void;
 }
 
+interface TemplatePreviewState {
+  fileKey: string | null;
+  values: Record<string, string>;
+  multilineFields: Record<string, boolean>;
+  isVariableBarExpanded: boolean;
+  viewMode: GistFileViewMode;
+}
+
 function buildDefaultValues(variables: GistTemplateVariable[]): Record<string, string> {
-  const next: Record<string, string> = {};
-  for (const variable of variables) {
-    next[variable.name] = variable.defaultValue;
+  return Object.fromEntries(variables.map((variable) => [variable.name, variable.defaultValue]));
+}
+
+function createTemplatePreviewState(
+  fileKey: string | null,
+  variables: GistTemplateVariable[],
+): TemplatePreviewState {
+  return {
+    fileKey,
+    values: buildDefaultValues(variables),
+    multilineFields: {},
+    isVariableBarExpanded: true,
+    viewMode: 'source',
+  };
+}
+
+function reconcileTemplatePreviewState(
+  previous: TemplatePreviewState,
+  fileKey: string | null,
+  variables: GistTemplateVariable[],
+  previewKind: GistPreviewKind | null,
+): TemplatePreviewState {
+  if (previous.fileKey !== fileKey) {
+    return createTemplatePreviewState(fileKey, variables);
+  }
+
+  let next = previous;
+  const hasAllVariables =
+    Object.keys(previous.values).length === variables.length &&
+    variables.every((variable) => Object.hasOwn(previous.values, variable.name));
+  if (!hasAllVariables) {
+    next = {
+      ...next,
+      values: Object.fromEntries(
+        variables.map((variable): [string, string] => [
+          variable.name,
+          Object.hasOwn(previous.values, variable.name)
+            ? previous.values[variable.name]
+            : variable.defaultValue,
+        ]),
+      ),
+    };
+  }
+  if (!previewKind && next.viewMode !== 'source') {
+    next = { ...next, viewMode: 'source' };
   }
   return next;
 }
@@ -61,66 +111,47 @@ export function useGistTemplatePreview({
     [filename, language, isContentReady],
   );
 
-  const variablesSignature = useMemo(
-    () => variables.map((v) => `${v.name}=${v.defaultValue}`).join('\0'),
-    [variables],
+  const [storedState, setStoredState] = useState<TemplatePreviewState>(() =>
+    createTemplatePreviewState(fileKey, variables),
   );
-
-  const [values, setValues] = useState<Record<string, string>>(() => buildDefaultValues(variables));
-  const [multilineFields, setMultilineFields] = useState<Record<string, boolean>>({});
-  const [isVariableBarExpanded, setIsVariableBarExpanded] = useState<boolean>(true);
-  const [viewMode, setViewModeState] = useState<GistFileViewMode>('source');
-
-  // Reset variable values, multiline flags, and view mode whenever switching files.
-  useEffect(() => {
-    setValues(buildDefaultValues(variables));
-    setMultilineFields({});
-    setIsVariableBarExpanded(true);
-    setViewModeState('source');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fileKey]);
-
-  // Sync defaults when async raw content finishes loading for the same fileKey.
-  useEffect(() => {
-    setValues((previous) => {
-      const next: Record<string, string> = {};
-      for (const variable of variables) {
-        next[variable.name] = Object.hasOwn(previous, variable.name)
-          ? previous[variable.name]
-          : variable.defaultValue;
-      }
-      return next;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [variablesSignature]);
-
-  // Fall back to source mode if preview becomes unavailable.
-  useEffect(() => {
-    if (!previewKind) {
-      setViewModeState('source');
-    }
-  }, [previewKind]);
+  const currentState = reconcileTemplatePreviewState(storedState, fileKey, variables, previewKind);
+  if (currentState !== storedState) {
+    setStoredState(currentState);
+  }
+  const { values, multilineFields, isVariableBarExpanded, viewMode } = currentState;
 
   const setVariableValue = useCallback((name: string, value: string) => {
-    setValues((previous) => ({ ...previous, [name]: value }));
+    setStoredState((previous) => ({
+      ...previous,
+      values: { ...previous.values, [name]: value },
+    }));
   }, []);
 
   const toggleMultiline = useCallback((name: string) => {
-    setMultilineFields((previous) => ({ ...previous, [name]: !previous[name] }));
+    setStoredState((previous) => ({
+      ...previous,
+      multilineFields: {
+        ...previous.multilineFields,
+        [name]: !(Object.hasOwn(previous.multilineFields, name) && previous.multilineFields[name]),
+      },
+    }));
   }, []);
 
   const resetVariables = useCallback(() => {
-    setValues(buildDefaultValues(variables));
+    setStoredState((previous) => ({ ...previous, values: buildDefaultValues(variables) }));
   }, [variables]);
 
   const toggleVariableBar = useCallback(() => {
-    setIsVariableBarExpanded((previous) => !previous);
+    setStoredState((previous) => ({
+      ...previous,
+      isVariableBarExpanded: !previous.isVariableBarExpanded,
+    }));
   }, []);
 
   const setViewMode = useCallback(
     (mode: GistFileViewMode) => {
       if (mode === 'preview' && !previewKind) return;
-      setViewModeState(mode);
+      setStoredState((previous) => ({ ...previous, viewMode: mode }));
     },
     [previewKind],
   );

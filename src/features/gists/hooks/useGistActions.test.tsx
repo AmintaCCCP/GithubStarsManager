@@ -1092,6 +1092,31 @@ describe('copyGistPrimaryContent and async bulk exportGists', () => {
     );
   });
 
+  it('copyGistPrimaryContent refuses to copy truncated content without a raw_url', async () => {
+    const truncatedGist: Gist = {
+      ...gist,
+      files: {
+        'large.txt': {
+          filename: 'large.txt',
+          type: 'text/plain',
+          language: 'Text',
+          size: 2000000,
+          content: 'partial content',
+          truncated: true,
+        },
+      },
+    };
+
+    const { result } = renderHook(() => useGistActions());
+    await act(async () => {
+      await result.current.copyGistPrimaryContent(truncatedGist);
+    });
+
+    expect(mocks.getGistFileRaw).not.toHaveBeenCalled();
+    expect(mocks.safeWriteText).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith('拉取正文失败，无法复制', 'error');
+  });
+
   it('exportGists hydrates missing and truncated files, caches them, and skips network for already-cached gists', async () => {
     const exportSpies = createExportMocks();
     try {

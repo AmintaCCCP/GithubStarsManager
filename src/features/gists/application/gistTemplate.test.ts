@@ -40,6 +40,19 @@ describe('gistTemplate', () => {
     );
   });
 
+  it('substitutes replacement-pattern characters literally and supports prototype-colliding names', () => {
+    const values = Object.fromEntries([
+      ['value', "$& $' $$ $1"],
+      ['__proto__', 'custom'],
+    ]);
+    expect(renderTemplate('{{value}} / {{__proto__:fallback}}', values)).toBe(
+      "$& $' $$ $1 / custom",
+    );
+    expect(extractTemplateVariables('{{__proto__:fallback}}')).toEqual([
+      { name: '__proto__', defaultValue: 'fallback' },
+    ]);
+  });
+
   it('skips parsing for content exceeding MAX_TEMPLATE_CONTENT_LENGTH', () => {
     const huge = `{{host:localhost}}` + 'x'.repeat(MAX_TEMPLATE_CONTENT_LENGTH);
     expect(extractTemplateVariables(huge)).toEqual([]);
