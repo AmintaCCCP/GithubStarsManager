@@ -3,7 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FloatingOverlayDock } from './FloatingOverlayDock';
 import { BackToTop } from './BackToTop';
 import { DialogProvider } from '../hooks/useDialog';
-import { clearToastBottomObstacles, setBulkToolbarOffset } from '../hooks/useToastViewportOffset';
+import {
+  clearToastBottomObstacles,
+  setBulkToolbarOffset,
+  useToastBottomOffset,
+} from '../hooks/useToastViewportOffset';
+
+const ObstacleOffsetProbe: React.FC = () => {
+  const offset = useToastBottomOffset();
+  return <div data-testid="obstacle-offset">{offset}</div>;
+};
 
 const storeMocks = vi.hoisted(() => ({
   state: {
@@ -57,8 +66,8 @@ describe('FloatingOverlayDock', () => {
     expect(screen.getByTestId('debug-pill')).toBeInTheDocument();
   });
 
-  it('synchronizes --app-bulk-toolbar-offset on documentElement and reports dock clearance to DialogProvider with shared right inset', async () => {
-    const { rerender } = render(
+  it('synchronizes --app-bulk-toolbar-offset on documentElement while keeping DialogProvider toast viewport anchored at top-center', async () => {
+    render(
       <DialogProvider>
         <FloatingOverlayDock>
           <div data-testid="dock-child">Active overlay</div>
@@ -68,8 +77,9 @@ describe('FloatingOverlayDock', () => {
 
     const viewport = document.querySelector('ol') as HTMLElement;
     expect(viewport.className).toContain('z-toast');
-    expect(viewport.className).toContain('sm:right-(--app-overlay-right-inset)');
-    expect(viewport.style.bottom).not.toBe('');
+    expect(viewport.className).toContain('left-1/2');
+    expect(viewport.className).toContain('-translate-x-1/2');
+    expect(viewport.style.bottom).toBe('');
 
     act(() => {
       setBulkToolbarOffset(72);
@@ -82,20 +92,12 @@ describe('FloatingOverlayDock', () => {
       setBulkToolbarOffset(null);
     });
     expect(document.documentElement.style.getPropertyValue('--app-bulk-toolbar-offset')).toBe('');
-
-    rerender(
-      <DialogProvider>
-        <FloatingOverlayDock>{null}</FloatingOverlayDock>
-      </DialogProvider>,
-    );
-    await waitFor(() => {
-      expect(viewport.style.bottom).toBe('');
-    });
   });
 
   it('recomputes unified clearance after the bottom transition settles without writing deprecated --app-overlay-dock-height', () => {
     render(
       <DialogProvider>
+        <ObstacleOffsetProbe />
         <FloatingOverlayDock>
           <div data-testid="dock-child">Active overlay</div>
         </FloatingOverlayDock>
@@ -103,28 +105,33 @@ describe('FloatingOverlayDock', () => {
     );
 
     const dock = document.querySelector('[data-floating-overlay-dock="true"]') as HTMLElement;
-    const viewport = document.querySelector('ol') as HTMLElement;
+    const probe = screen.getByTestId('obstacle-offset');
     Object.defineProperty(dock, 'offsetHeight', { value: 40, configurable: true });
     const computedStyleSpy = vi
       .spyOn(window, 'getComputedStyle')
       .mockReturnValue({ bottom: '88px' } as CSSStyleDeclaration);
 
     try {
-      fireEvent.transitionEnd(dock, { propertyName: 'bottom' });
-      expect(viewport.style.bottom).toBe('140px');
+      act(() => {
+        fireEvent.transitionEnd(dock, { propertyName: 'bottom' });
+      });
+      expect(probe.textContent).toBe('140');
       expect(document.documentElement.style.getPropertyValue('--app-overlay-dock-height')).toBe('');
 
       computedStyleSpy.mockReturnValue({ bottom: '16px' } as CSSStyleDeclaration);
-      fireEvent.transitionEnd(dock, { propertyName: 'bottom' });
-      expect(viewport.style.bottom).toBe('68px');
+      act(() => {
+        fireEvent.transitionEnd(dock, { propertyName: 'bottom' });
+      });
+      expect(probe.textContent).toBe('68');
     } finally {
       computedStyleSpy.mockRestore();
     }
   });
 
-  it('excludes hidden or readme-modal BackToTop from dock obstacle measurement and clears toast offset when empty', async () => {
+  it('excludes hidden or readme-modal BackToTop from dock obstacle measurement and clears offset when empty', async () => {
     const { rerender } = render(
       <DialogProvider>
+        <ObstacleOffsetProbe />
         <FloatingOverlayDock>
           <BackToTop />
         </FloatingOverlayDock>
@@ -132,11 +139,11 @@ describe('FloatingOverlayDock', () => {
     );
 
     const dock = document.querySelector('[data-floating-overlay-dock="true"]') as HTMLElement;
-    const viewport = document.querySelector('ol') as HTMLElement;
+    const probe = screen.getByTestId('obstacle-offset');
 
     // At scrollY = 0, BackToTop returns null so dock has no children and clears obstacle
     expect(dock.children).toHaveLength(0);
-    expect(viewport.style.bottom).toBe('');
+    expect(probe.textContent).toBe('0');
 
     // Scroll past 300px: BackToTop mounts inside the dock and registers unified obstacle
     Object.defineProperty(window, 'scrollY', { value: 600, configurable: true });
@@ -144,13 +151,14 @@ describe('FloatingOverlayDock', () => {
 
     await waitFor(() => {
       expect(dock.children).toHaveLength(1);
-      expect(viewport.style.bottom).not.toBe('');
+      expect(Number(probe.textContent)).toBeGreaterThan(0);
     });
 
     // Opening ReadmeModal hides BackToTop and clears obstacle
     storeMocks.state.readmeModalOpen = true;
     rerender(
       <DialogProvider>
+        <ObstacleOffsetProbe />
         <FloatingOverlayDock>
           <BackToTop />
         </FloatingOverlayDock>
@@ -159,7 +167,7 @@ describe('FloatingOverlayDock', () => {
 
     await waitFor(() => {
       expect(dock.children).toHaveLength(0);
-      expect(viewport.style.bottom).toBe('');
+      expect(probe.textContent).toBe('0');
     });
   });
 });

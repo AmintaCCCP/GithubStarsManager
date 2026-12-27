@@ -13,7 +13,6 @@ import { Toast, type ToastOptions, type ToastType } from '../components/ui/Toast
 import { enqueueToast, TOAST_DURATIONS, type ToastItem } from '../components/ui/toast-queue';
 import * as ToastPrimitive from '@radix-ui/react-toast';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { useToastBottomOffset } from './useToastViewportOffset';
 
 export type { ToastItem };
 
@@ -80,7 +79,6 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextToastIdRef = useRef(1);
   const toastDismissCallbacksRef = useRef<Map<number, () => void>>(new Map());
-  const bottomOffset = useToastBottomOffset();
   const [confirmState, setConfirmState] = useState<ConfirmState>({
     isOpen: false,
     title: '',
@@ -273,7 +271,7 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
   const orderedToasts = useMemo(() => [...toasts].reverse(), [toasts]);
 
   return (
-    <ToastPrimitive.Provider swipeDirection="right">
+    <ToastPrimitive.Provider swipeDirection="up">
       <DialogContext value={value}>
         {children}
         {orderedToasts.map((item) => (
@@ -301,10 +299,7 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
           onExtraAction={handleExtraAction}
         />
       </DialogContext>
-      <ToastPrimitive.Viewport
-        style={bottomOffset > 0 ? { bottom: `${bottomOffset}px` } : undefined}
-        className="pointer-events-none fixed right-4 bottom-4 z-toast flex max-h-[calc(100dvh_-_var(--app-header-offset)_-_1.5rem)] max-w-[calc(100vw_-_2rem)] flex-col-reverse items-end gap-2.5 outline-none transition-[bottom] duration-base ease-out-snappy sm:right-(--app-overlay-right-inset) sm:bottom-5"
-      />
+      <ToastPrimitive.Viewport className="pointer-events-none fixed top-[calc(var(--app-header-offset)_+_0.75rem)] left-1/2 z-toast flex max-h-[calc(100dvh_-_var(--app-header-offset)_-_1.5rem)] w-full max-w-[min(420px,calc(100vw_-_2rem))] -translate-x-1/2 flex-col items-center gap-2.5 outline-none" />
     </ToastPrimitive.Provider>
   );
 };

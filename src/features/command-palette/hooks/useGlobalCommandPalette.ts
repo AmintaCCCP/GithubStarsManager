@@ -168,6 +168,7 @@ export function useGlobalCommandPalette(
     currentView,
     themeMode,
     isVectorIndexing,
+    releaseIsRefreshing,
     setCurrentView,
     setSettingsReturnView,
     setSelectedCategory,
@@ -186,6 +187,7 @@ export function useGlobalCommandPalette(
       currentView: state.currentView,
       themeMode: state.themeMode,
       isVectorIndexing: Boolean(state.vectorIndexingState?.isIndexing),
+      releaseIsRefreshing: Boolean(state.releaseIsRefreshing),
       setCurrentView: state.setCurrentView,
       setSettingsReturnView: state.setSettingsReturnView,
       setSelectedCategory: state.setSelectedCategory,
@@ -273,6 +275,33 @@ export function useGlobalCommandPalette(
         subtitle: t('commandPalette.action-sync-stars-desc'),
         icon: 'sync',
         keywords: ['sync', 'stars', 'github', 'refresh', '同步', '星标'],
+      },
+      {
+        id: 'action:refresh-releases',
+        group: 'actions',
+        title: t('commandPalette.action-refresh-releases'),
+        subtitle: t('commandPalette.action-refresh-releases-desc'),
+        badge: releaseIsRefreshing ? t('commandPalette.refresh-releases-running-badge') : undefined,
+        icon: 'sync',
+        keywords: [
+          'refresh',
+          'release',
+          'releases',
+          'refresh release',
+          'refresh releases',
+          'sync releases',
+          'changelog',
+          'version',
+          'update',
+          '刷新',
+          '刷新 release',
+          '刷新版本',
+          '版本动态',
+          '发布',
+          '更新',
+          'リリース',
+          '릴리스',
+        ],
       },
       {
         id: 'action:ai-analyze',
@@ -498,6 +527,7 @@ export function useGlobalCommandPalette(
     gists,
     isOpen,
     isVectorIndexing,
+    releaseIsRefreshing,
     repositories,
     smartViews,
     starredGists,
@@ -548,6 +578,22 @@ export function useGlobalCommandPalette(
           if (allowed) {
             enqueuePendingCommandAction('sync-stars', sessionIdentity);
           }
+        });
+        return;
+      }
+      if (item.id === 'action:refresh-releases') {
+        const sessionIdentity = buildCommandSessionIdentity(
+          typeof useAppStore.getState === 'function' ? useAppStore.getState().user : null,
+        );
+        void navigateToView('releases').then((allowed) => {
+          if (!allowed) return;
+          const storeState =
+            typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+          if (storeState?.releaseIsRefreshing) {
+            dialog?.toast(t('commandPalette.refresh-releases-already-running'), 'info');
+            return;
+          }
+          enqueuePendingCommandAction('refresh-releases', sessionIdentity);
         });
         return;
       }

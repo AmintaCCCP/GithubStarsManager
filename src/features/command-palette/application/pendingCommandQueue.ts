@@ -1,4 +1,4 @@
-export type PendingCommandActionType = 'sync-stars' | 'ai-analyze';
+export type PendingCommandActionType = 'sync-stars' | 'ai-analyze' | 'refresh-releases';
 
 export interface PendingCommandAction {
   action: PendingCommandActionType;
@@ -51,7 +51,7 @@ const PENDING_COMMAND_TTL_MS = 30_000;
 
 export function consumePendingCommandAction(
   currentSessionIdentity: string,
-  expectedAction?: PendingCommandActionType,
+  expectedAction?: PendingCommandActionType | readonly PendingCommandActionType[],
 ): PendingCommandActionType | null {
   if (!pendingAction) return null;
 
@@ -64,8 +64,13 @@ export function consumePendingCommandAction(
     return null;
   }
 
-  if (expectedAction && pendingAction.action !== expectedAction) {
-    return null;
+  if (expectedAction) {
+    const matches = Array.isArray(expectedAction)
+      ? expectedAction.includes(pendingAction.action)
+      : pendingAction.action === expectedAction;
+    if (!matches) {
+      return null;
+    }
   }
 
   const action = pendingAction.action;

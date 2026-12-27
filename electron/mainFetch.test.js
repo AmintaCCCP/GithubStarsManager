@@ -1,5 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
 
 const {
   extractCauseChain,
@@ -7,6 +8,7 @@ const {
   fetchAcrossStacks,
   timeoutSignalFromBudget,
   followRedirectsManually,
+  createChromiumManualRedirectFetch,
   toFailureResult,
 } = require('./mainFetch');
 
@@ -524,5 +526,174 @@ describe('toFailureResult: IPC 失败返回体归一', () => {
       combined = err;
     }
     assert.equal(toFailureResult(combined).timedOut, true);
+  });
+});
+
+describe('createChromiumManualRedirectFetch: Electron net.request 手动重定向适配', () => {
+  function createMockNetRequest(handler) {
+    const requests = [];
+    const netRequestImpl = (opts) => {
+      const req = new EventEmitter();
+      req.opts = opts;
+      req.headers = {};
+      req.aborted = false;
+      req.setHeader = (k, v) => {
+        req.headers[k] = v;
+      };
+      req.abort = () => {
+        req.aborted = true;
+      };
+      req.end = (body) => {
+        req.body = body;
+        requests.push(req);
+        queueMicrotask(() => handler(req, requests.length - 1));
+      };
+      return req;
+    };
+    return { requests, netRequestImpl };
+  }
+
+  it('收到 redirect 事件时返回含 Location 的 3xx 响应并配合 followRedirectsManually 跨源剥离 Authorization', async () => {
+    const { requests, netRequestImpl } = createMockNetRequest((req, index) => {
+      if (index === 0) {
+        req.emit(
+          'redirect',
+          302,
+          'GET',
+          'https://objects.githubusercontent.com/assets/app.dmg?sig=1',
+          { 'x-hop': ['1'] },
+        );
+        // 模拟 req.abort() 后底层可能触发的延迟 error，不应干扰已完成的 redirect 响应
+        req.emit('error', new Error('net::ERR_ABORTED'));
+        return;
+      }
+      const incoming = new EventEmitter();
+      incoming.statusCode = 200;
+      incoming.statusMessage = 'OK';
+      incoming.headers = { 'content-length': '11' };
+      req.emit('response', incoming);
+      queueMicrotask(() => {
+        incoming.emit('data', Buffer.from('hello '));
+        incoming.emit('data', Buffer.from('world'));
+        incoming.emit('end');
+      });
+    });
+
+    const chromiumFetch = createChromiumManualRedirectFetch(netRequestImpl);
+    const response = await followRedirectsManually(
+      chromiumFetch,
+      'https://github.com/owner/repo/releases/download/v1.0/app.dmg',
+      {
+        headers: {
+          Authorization: 'Bearer secret-token',
+          Accept: 'application/octet-stream',
+        },
+      },
+    );
+
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0].opts.redirect, 'manual');
+    assert.equal(requests[0].aborted, true);
+    assert.equal(requests[0].headers.Authorization, 'Bearer secret-token');
+    assert.equal(
+      requests[1].opts.url,
+      'https://objects.githubusercontent.com/assets/app.dmg?sig=1',
+    );
+    assert.equal(requests[1].headers.Authorization, undefined);
+    assert.equal(requests[1].headers.Accept, 'application/octet-stream');
+
+    assert.equal(response.ok, true);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-length'), '11');
+
+    const reader = response.body.getReader();
+    const chunks = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(Buffer.from(value));
+    }
+    assert.equal(Buffer.concat(chunks).toString('utf8'), 'hello world');
+  });
+
+  it('支持 AbortSignal 主动取消并中止底层请求', async () => {
+    const controller = new AbortController();
+    const { requests, netRequestImpl } = createMockNetRequest(() => {
+      controller.abort();
+    });
+    const chromiumFetch = createChromiumManualRedirectFetch(netRequestImpl);
+    await assert.rejects(
+      chromiumFetch('https://github.com/owner/repo/releases/download/v1.0/app.dmg', {
+        signal: controller.signal,
+      }),
+      (err) => err.name === 'AbortError',
+    );
+    assert.equal(requests[0].aborted, true);
+  });
+
+  it('响应已开始后触发 AbortSignal 会中断底层请求并使响应流报 AbortError', async () => {
+    const controller = new AbortController();
+    let incoming;
+    const { requests, netRequestImpl } = createMockNetRequest((req) => {
+      incoming = new EventEmitter();
+      incoming.statusCode = 200;
+      incoming.statusMessage = 'OK';
+      incoming.headers = { 'content-type': 'application/octet-stream' };
+      req.emit('response', incoming);
+      incoming.emit('data', Buffer.from('partial'));
+    });
+
+    const chromiumFetch = createChromiumManualRedirectFetch(netRequestImpl);
+    const response = await chromiumFetch('https://example.com/assets/app.dmg', {
+      signal: controller.signal,
+    });
+    const reader = response.body.getReader();
+    const first = await reader.read();
+    assert.equal(Buffer.from(first.value).toString('utf8'), 'partial');
+
+    controller.abort();
+    await assert.rejects(reader.read(), (err) => err.name === 'AbortError');
+    assert.equal(requests[0].aborted, true);
+    assert.equal(incoming.listenerCount('data'), 0);
+  });
+
+  it('底层响应在 end 前 close 时使响应流报错而不是永久挂起', async () => {
+    let incoming;
+    const { netRequestImpl } = createMockNetRequest((req) => {
+      incoming = new EventEmitter();
+      incoming.statusCode = 200;
+      incoming.statusMessage = 'OK';
+      incoming.headers = {};
+      req.emit('response', incoming);
+      incoming.emit('data', Buffer.from('partial'));
+    });
+
+    const chromiumFetch = createChromiumManualRedirectFetch(netRequestImpl);
+    const response = await chromiumFetch('https://example.com/assets/app.dmg');
+    const reader = response.body.getReader();
+    await reader.read();
+
+    incoming.emit('close');
+    await assert.rejects(reader.read(), /Response stream closed prematurely/);
+  });
+
+  it('取消响应体时清理监听并中止底层请求', async () => {
+    let incoming;
+    const { requests, netRequestImpl } = createMockNetRequest((req) => {
+      incoming = new EventEmitter();
+      incoming.statusCode = 200;
+      incoming.statusMessage = 'OK';
+      incoming.headers = {};
+      req.emit('response', incoming);
+      incoming.emit('data', Buffer.from('partial'));
+    });
+
+    const chromiumFetch = createChromiumManualRedirectFetch(netRequestImpl);
+    const response = await chromiumFetch('https://example.com/assets/app.dmg');
+    await response.body.cancel();
+
+    assert.equal(requests[0].aborted, true);
+    assert.equal(incoming.listenerCount('data'), 0);
+    assert.equal(incoming.listenerCount('close'), 0);
   });
 });

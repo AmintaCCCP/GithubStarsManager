@@ -666,7 +666,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     if (!isViewActive) return;
     const sessionIdentity = buildCommandSessionIdentity(user);
     const runPendingAction = () => {
-      const action = consumePendingCommandAction(sessionIdentity);
+      const action = consumePendingCommandAction(sessionIdentity, ['sync-stars', 'ai-analyze']);
       if (!action) return;
       if (action === 'sync-stars') {
         void syncStarsRef.current();

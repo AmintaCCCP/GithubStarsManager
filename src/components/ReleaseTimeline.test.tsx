@@ -7,6 +7,13 @@ import { ReleaseTimeline } from './ReleaseTimeline';
 import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { useAppStore } from '../store/useAppStore';
 import { forceSyncToBackend } from '../services/autoSync';
+import { GitHubApiService } from '../services/githubApi';
+import {
+  buildCommandSessionIdentity,
+  clearPendingCommandAction,
+  enqueuePendingCommandAction,
+  peekPendingCommandAction,
+} from '../features/command-palette/application/pendingCommandQueue';
 import { defaultReleaseSourceSettings } from '../types';
 import type {
   AssetFilter,
@@ -164,6 +171,7 @@ const baseStoreState = () => ({
   releaseSourceSettings: defaultReleaseSourceSettings,
   readReleases: new Set<number>(),
   githubToken: 'token',
+  user: null as { id?: number; login?: string } | null,
   language: 'zh' as const,
   assetFilters: [] as AssetFilter[],
   addReleases: vi.fn(),
@@ -269,6 +277,7 @@ const wireStoreMocks = () => {
 };
 
 beforeEach(() => {
+  clearPendingCommandAction();
   deviceState.current = {
     platform: null,
     architecture: undefined,
@@ -2112,7 +2121,7 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     });
   });
 
-  it('renders refresh progress card instead of empty state while initial release sync is active', () => {
+  it('renders unified refresh progress banner instead of empty state while initial release sync is active', () => {
     storeState = createStoreState({
       repositories: [repository],
       releases: [],
@@ -2122,11 +2131,12 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
 
     const { rerender } = render(<ReleaseTimeline />);
 
-    const progressCard = screen.getByTestId('release-refresh-progress-card');
-    expect(progressCard).toBeInTheDocument();
-    expect(progressCard).toHaveAttribute('role', 'status');
-    expect(progressCard).toHaveAttribute('aria-live', 'polite');
+    const progressBar = screen.getByTestId('release-refresh-progress-bar');
+    expect(progressBar).toBeInTheDocument();
+    expect(progressBar).toHaveAttribute('role', 'status');
+    expect(progressBar).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByTestId('release-refresh-progress-cancel')).toBeInTheDocument();
+    expect(screen.queryByTestId('release-refresh-progress-card')).not.toBeInTheDocument();
     expect(screen.queryByText('没有最近的Release')).not.toBeInTheDocument();
 
     storeState = createStoreState({
@@ -2137,11 +2147,11 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     });
     rerender(<ReleaseTimeline />);
 
-    expect(screen.queryByTestId('release-refresh-progress-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('release-refresh-progress-bar')).not.toBeInTheDocument();
     expect(screen.getByText('没有最近的Release')).toBeInTheDocument();
   });
 
-  it('renders refresh progress card when filtered visibleResultCount is 0 during refresh, and renders compact progress bar while keeping cached releases visible when results exist', () => {
+  it('renders unified refresh progress banner both when filtered visibleResultCount is 0 and when cached releases are visible during refresh', () => {
     const release = createRelease();
     storeState = createStoreState({
       repositories: [repository],
@@ -2153,10 +2163,11 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
 
     const { rerender } = render(<ReleaseTimeline />);
 
-    expect(screen.getByTestId('release-refresh-progress-card')).toBeInTheDocument();
+    expect(screen.getByTestId('release-refresh-progress-bar')).toBeInTheDocument();
+    expect(screen.queryByTestId('release-refresh-progress-card')).not.toBeInTheDocument();
     expect(screen.queryByText('没有匹配的结果')).not.toBeInTheDocument();
 
-    // With visible cached releases during background refresh, show compact top bar and keep cards visible
+    // With visible cached releases during background refresh, keep the same unified banner and cards visible
     storeState = createStoreState({
       repositories: [repository],
       releases: [release],
@@ -2169,6 +2180,50 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     expect(screen.queryByTestId('release-refresh-progress-card')).not.toBeInTheDocument();
     expect(screen.getByTestId('release-refresh-progress-bar')).toBeInTheDocument();
     expect(screen.getByText('v1.0.0')).toBeInTheDocument();
+  });
+});
+
+describe('ReleaseTimeline command palette refresh action', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    wireStoreMocks();
+  });
+
+  it('consumes a pending refresh-releases command and starts a refresh once', async () => {
+    const user = { id: 77, login: 'tester' };
+    const getMultipleRepositoryReleases = vi.fn().mockResolvedValue({
+      releases: [],
+      latestReleases: [],
+      failedRepos: [],
+      repoHealthUpdates: {},
+    });
+    vi.mocked(GitHubApiService).mockImplementationOnce(function MockGitHubApiService() {
+      return { getMultipleRepositoryReleases } as unknown as GitHubApiService;
+    });
+    storeState = createStoreState({ user, releaseIsRefreshing: false });
+    enqueuePendingCommandAction('refresh-releases', buildCommandSessionIdentity(user));
+
+    render(<ReleaseTimeline />);
+
+    await waitFor(() => expect(getMultipleRepositoryReleases).toHaveBeenCalledTimes(1));
+    expect(peekPendingCommandAction()).toBeNull();
+    expect(storeState.setReleaseIsRefreshing).toHaveBeenCalledWith(true);
+  });
+
+  it('does not restart an in-flight refresh when a pending refresh-releases command is consumed', async () => {
+    const user = { id: 77, login: 'tester' };
+    const getMultipleRepositoryReleases = vi.fn();
+    vi.mocked(GitHubApiService).mockImplementationOnce(function MockGitHubApiService() {
+      return { getMultipleRepositoryReleases } as unknown as GitHubApiService;
+    });
+    storeState = createStoreState({ user, releaseIsRefreshing: true });
+    enqueuePendingCommandAction('refresh-releases', buildCommandSessionIdentity(user));
+
+    render(<ReleaseTimeline />);
+
+    await waitFor(() => expect(peekPendingCommandAction()).toBeNull());
+    expect(getMultipleRepositoryReleases).not.toHaveBeenCalled();
+    expect(storeState.setReleaseIsRefreshing).not.toHaveBeenCalled();
   });
 });
 
