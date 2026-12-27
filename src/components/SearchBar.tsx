@@ -350,6 +350,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     setSelectedCategory,
     setActiveSmartViewId,
     exitSimilarView,
+    restoreSimilarView,
   } = useAppStore(
     useShallow((state) => ({
       language: state.language,
@@ -372,6 +373,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
       setSelectedCategory: state.setSelectedCategory,
       setActiveSmartViewId: state.setActiveSmartViewId,
       exitSimilarView: state.exitSimilarView,
+      restoreSimilarView: state.restoreSimilarView,
     })),
   );
   const { confirm, toast, toastUndo } = useDialog();
@@ -423,6 +425,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     const resetActions = {
       cancelActiveAiSearch,
       exitSimilarView,
+      restoreSimilarView,
       setSelectedCategory,
       setActiveSmartViewId,
       setSearchFilters,

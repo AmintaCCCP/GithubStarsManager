@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import type { Category, Repository } from '../types';
 import { useT } from '../i18n/useT';
+import { formatList } from '../i18n/format';
 import { useOptionalDialog } from '../hooks/useDialog';
+import { useAppStore } from '../store/useAppStore';
 import { Modal } from './Modal';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import { Button } from './ui/button';
@@ -434,6 +436,7 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
   onDeleteTombstone,
 }) => {
   const t = useT('repositories');
+  const language = useAppStore((state) => state.language);
   const dialog = useOptionalDialog();
   const [activeTab, setActiveTab] = useState<'profile' | 'hygiene'>('profile');
   const [selectedHygieneIds, setSelectedHygieneIds] = useState<Set<number>>(new Set());
@@ -486,7 +489,7 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
       assets.length > 0
         ? t('starAnalytics.delete-tombstone-confirm-message-with-assets', {
             repo: repo.full_name,
-            assets: assets.join('、'),
+            assets: formatList(assets, language),
           })
         : t('starAnalytics.delete-tombstone-confirm-message', {
             repo: repo.full_name,

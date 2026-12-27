@@ -75,6 +75,18 @@ export const getIntlLocale = (language: AppLanguage): string =>
 export const formatNumber = (value: number, language: AppLanguage): string =>
   value.toLocaleString(getIntlLocale(language));
 
+/** 按当前语言格式化字符串列表（如确认框中的本地资产清单）。 */
+export const formatList = (items: readonly string[], language: AppLanguage): string => {
+  if (items.length === 0) return '';
+  if (typeof Intl.ListFormat === 'function') {
+    return new Intl.ListFormat(getIntlLocale(language), {
+      style: 'long',
+      type: 'conjunction',
+    }).format(items);
+  }
+  return items.join(', ');
+};
+
 /** 将日期输入解析为有效 Date，缺失、空串或非法值时返回 null，避免 Intl.DateTimeFormat 抛出 RangeError。 */
 export const parseValidDate = (value: Date | number | string | null | undefined): Date | null => {
   if (value === null || value === undefined || value === '') return null;

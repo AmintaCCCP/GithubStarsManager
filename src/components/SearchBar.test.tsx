@@ -2828,9 +2828,19 @@ describe('SearchBar', () => {
       ];
 
       const exitSimilarView = vi.fn();
+      const restoreSimilarView = vi.fn();
       const setSelectedCategory = vi.fn();
       const setActiveSmartViewId = vi.fn();
       const setSearchFilters = vi.fn();
+      const similarView = {
+        active: true,
+        status: 'ready' as const,
+        anchorRepoFullName: 'org/anchor',
+        anchorRepoName: 'anchor',
+        similarResults: [],
+        originalSearchResults: [],
+        originalSearchFilters: { ...defaultSearchFilters },
+      };
 
       const baseState = createStoreState({
         repositories: repos,
@@ -2844,8 +2854,9 @@ describe('SearchBar', () => {
         ...baseState,
         selectedCategory: 'dev',
         activeSmartViewId: 'smart-1',
-        similarView: { active: true },
+        similarView,
         exitSimilarView,
+        restoreSimilarView,
         setSelectedCategory,
         setActiveSmartViewId,
         setSearchFilters,
@@ -2885,6 +2896,7 @@ describe('SearchBar', () => {
         setSelectedCategory.mockClear();
         setActiveSmartViewId.mockClear();
         setSearchFilters.mockClear();
+        restoreSimilarView.mockClear();
 
         act(() => {
           undoCallback();
@@ -2892,6 +2904,7 @@ describe('SearchBar', () => {
 
         expect(setSelectedCategory).toHaveBeenCalledWith('dev');
         expect(setActiveSmartViewId).toHaveBeenCalledWith('smart-1');
+        expect(restoreSimilarView).toHaveBeenCalledWith(similarView);
         expect(setSearchFilters).toHaveBeenCalledWith(
           expect.objectContaining({
             query: 'old-query',

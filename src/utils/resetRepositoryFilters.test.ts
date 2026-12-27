@@ -7,6 +7,18 @@ import {
   restoreRepositoryFilterSnapshot,
 } from './resetRepositoryFilters';
 import { createResetSearchFilters, SEARCH_FILTERS_RESET_EVENT } from './repoSearch';
+import type { SimilarViewState } from '../types';
+
+const makeSimilarView = (overrides: Partial<SimilarViewState> = {}): SimilarViewState => ({
+  active: true,
+  status: 'ready',
+  anchorRepoFullName: 'org/anchor',
+  anchorRepoName: 'anchor',
+  similarResults: [],
+  originalSearchResults: [],
+  originalSearchFilters: createResetSearchFilters(),
+  ...overrides,
+});
 
 describe('resetRepositoryFilters', () => {
   it('runs reset actions in the deterministic order and applies drilldown overrides', () => {
@@ -108,7 +120,16 @@ describe('resetRepositoryFilters', () => {
         captureRepositoryFilterSnapshot({
           searchFilters: createResetSearchFilters(),
           selectedCategory: 'all',
-          similarView: { active: true },
+          similarView: makeSimilarView(),
+        }),
+      ),
+    ).toBe(true);
+
+    expect(
+      hasActiveRepositoryViewFilters(
+        captureRepositoryFilterSnapshot({
+          searchFilters: { ...createResetSearchFilters(), sortBy: 'updated' },
+          selectedCategory: 'all',
         }),
       ),
     ).toBe(true);
@@ -123,16 +144,26 @@ describe('resetRepositoryFilters', () => {
       tags: ['cli'],
       platforms: ['linux'],
     };
+    const similarOriginalFilters = {
+      ...createResetSearchFilters(),
+      languages: ['Go'],
+    };
+    const similarView = makeSimilarView({
+      similarResults: [],
+      originalSearchFilters: similarOriginalFilters,
+    });
     const snapshot = captureRepositoryFilterSnapshot({
       searchFilters: originalFilters,
       selectedCategory: 'systems',
       activeSmartViewId: 'sv-rust',
-      similarView: null,
+      similarView,
     });
 
     // Mutate source arrays to ensure snapshot isolation
     originalFilters.languages.push('Go');
     expect(snapshot.searchFilters.languages).toEqual(['Rust']);
+    similarOriginalFilters.languages.push('Rust');
+    expect(snapshot.similarView?.originalSearchFilters.languages).toEqual(['Go']);
 
     const callOrder: string[] = [];
     const actions = {
@@ -142,6 +173,7 @@ describe('resetRepositoryFilters', () => {
       setSelectedCategory: vi.fn(() => callOrder.push('setSelectedCategory')),
       setSearchFilters: vi.fn(() => callOrder.push('setSearchFilters')),
       setActiveSmartViewId: vi.fn(() => callOrder.push('setActiveSmartViewId')),
+      restoreSimilarView: vi.fn(() => callOrder.push('restoreSimilarView')),
     };
 
     restoreRepositoryFilterSnapshot(snapshot, actions);
@@ -153,11 +185,34 @@ describe('resetRepositoryFilters', () => {
       'setSelectedCategory',
       'setSearchFilters',
       'setActiveSmartViewId',
+      'restoreSimilarView',
     ]);
     expect(actions.setSelectedCategory).toHaveBeenCalledWith('systems');
     expect(actions.setActiveSmartViewId).toHaveBeenCalledWith('sv-rust');
     expect(actions.setSearchFilters).toHaveBeenCalledWith(
       cloneRepositorySearchFilters(snapshot.searchFilters),
     );
+    expect(actions.restoreSimilarView).toHaveBeenCalledWith(
+      expect.objectContaining({
+        active: true,
+        originalSearchFilters: expect.objectContaining({ languages: ['Go'] }),
+      }),
+    );
+  });
+
+  it('does not invoke restoreSimilarView when no similar view was active before drilldown', () => {
+    const restoreSimilarView = vi.fn();
+    const snapshot = captureRepositoryFilterSnapshot({
+      searchFilters: createResetSearchFilters(),
+      selectedCategory: 'all',
+      similarView: null,
+    });
+
+    restoreRepositoryFilterSnapshot(snapshot, {
+      dispatchResetEvent: vi.fn(),
+      restoreSimilarView,
+    });
+
+    expect(restoreSimilarView).not.toHaveBeenCalled();
   });
 });

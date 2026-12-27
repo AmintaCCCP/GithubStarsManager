@@ -1,4 +1,4 @@
-import type { SearchFilters } from '../types';
+import type { SearchFilters, SimilarViewState } from '../types';
 import {
   createResetSearchFilters,
   hasActiveQueryOrFilters,
@@ -9,19 +9,20 @@ export interface RepositoryFilterSnapshot {
   searchFilters: SearchFilters;
   selectedCategory: string;
   activeSmartViewId: string | null;
-  hadSimilarView: boolean;
+  similarView: SimilarViewState | null;
 }
 
 export interface RepositoryViewFilterState {
   searchFilters?: Partial<SearchFilters> | null;
   selectedCategory?: string | null;
   activeSmartViewId?: string | null;
-  similarView?: { active?: boolean } | null;
+  similarView?: SimilarViewState | null;
 }
 
 export interface ResetRepositoryFiltersActions {
   cancelActiveAiSearch?: () => void;
   exitSimilarView?: () => void;
+  restoreSimilarView?: (view: SimilarViewState | null) => void;
   setSelectedCategory?: (category: string) => void;
   setActiveSmartViewId?: (id: string | null) => void;
   setSearchFilters?: (filters: Partial<SearchFilters>) => void;
@@ -31,6 +32,16 @@ export interface ResetRepositoryFiltersActions {
 export interface ResetRepositoryFiltersOverrides {
   selectedCategory?: string;
   searchFilters?: Partial<SearchFilters>;
+}
+
+function cloneSimilarView(view: SimilarViewState): SimilarViewState {
+  return {
+    ...view,
+    anchorRepo: view.anchorRepo ? { ...view.anchorRepo } : undefined,
+    similarResults: [...view.similarResults],
+    originalSearchResults: [...view.originalSearchResults],
+    originalSearchFilters: cloneRepositorySearchFilters(view.originalSearchFilters),
+  };
 }
 
 export function cloneRepositorySearchFilters(
@@ -57,7 +68,7 @@ export function captureRepositoryFilterSnapshot(
     searchFilters: cloneRepositorySearchFilters(state.searchFilters),
     selectedCategory: state.selectedCategory || 'all',
     activeSmartViewId: state.activeSmartViewId ?? null,
-    hadSimilarView: Boolean(state.similarView?.active),
+    similarView: state.similarView?.active ? cloneSimilarView(state.similarView) : null,
   };
 }
 
@@ -65,7 +76,9 @@ export function hasActiveRepositoryViewFilters(snapshot: RepositoryFilterSnapsho
   return (
     snapshot.selectedCategory !== 'all' ||
     Boolean(snapshot.activeSmartViewId) ||
-    snapshot.hadSimilarView ||
+    Boolean(snapshot.similarView?.active) ||
+    snapshot.searchFilters.sortBy !== 'stars' ||
+    snapshot.searchFilters.sortOrder !== 'desc' ||
     hasActiveQueryOrFilters(snapshot.searchFilters)
   );
 }
@@ -113,4 +126,7 @@ export function restoreRepositoryFilterSnapshot(
   actions.setSelectedCategory?.(snapshot.selectedCategory || 'all');
   actions.setSearchFilters?.(cloneRepositorySearchFilters(snapshot.searchFilters));
   actions.setActiveSmartViewId?.(snapshot.activeSmartViewId);
+  if (snapshot.similarView) {
+    actions.restoreSimilarView?.(cloneSimilarView(snapshot.similarView));
+  }
 }
