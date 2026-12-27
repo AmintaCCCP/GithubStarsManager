@@ -43,6 +43,15 @@ if (process.isMainFrame && isTrustedPreloadLocation(window.location))
       setCloseToTray: (enabled) => ipcRenderer.invoke('desktop:setCloseToTray', enabled),
       setMinimizeToTray: (enabled) => ipcRenderer.invoke('desktop:setMinimizeToTray', enabled),
       setLanguage: (language) => ipcRenderer.invoke('desktop:setLanguage', language),
+      setGlobalQuickSearch: (payload) =>
+        ipcRenderer.invoke('desktop:setGlobalQuickSearch', payload),
+      getGlobalQuickSearchStatus: () => ipcRenderer.invoke('desktop:getGlobalQuickSearchStatus'),
+      onOpenCommandPalette: (listener) => {
+        if (typeof listener !== 'function') return () => {};
+        const handler = (_event, payload) => listener(payload);
+        ipcRenderer.on('desktop:openCommandPalette', handler);
+        return () => ipcRenderer.removeListener('desktop:openCommandPalette', handler);
+      },
       readLocaleBundle: (language, tier) =>
         ipcRenderer.invoke('desktop:readLocaleBundle', language, tier),
       show: () => ipcRenderer.invoke('desktop:show'),
@@ -115,6 +124,9 @@ if (process.isMainFrame && isTrustedPreloadLocation(window.location))
       downloadReleaseAsset: (request) =>
         ipcRenderer.invoke('plugins:downloadReleaseAsset', request),
       runExporter: (request) => ipcRenderer.invoke('plugins:runExporter', request),
+      saveExporterBundle: (request) => ipcRenderer.invoke('plugins:saveExporterBundle', request),
+      openExportDirectory: (targetDir) =>
+        ipcRenderer.invoke('plugins:openExportDirectory', targetDir),
       getPage: (pluginId, pageId) => ipcRenderer.invoke('plugins:getPage', pluginId, pageId),
       requestPageCapability: (request) =>
         ipcRenderer.invoke('plugins:requestPageCapability', request),

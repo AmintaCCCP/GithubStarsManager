@@ -654,4 +654,89 @@ describe('GlobalCommandPalette', () => {
       process.off('unhandledRejection', onUnhandledRejection);
     }
   });
+
+  it('copies Gist code body directly via Cmd/Ctrl+C and copies repo URL via inline button while preserving text selection copy', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(window, 'isSecureContext', {
+      value: true,
+      configurable: true,
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    useAppStore.setState({
+      repositories: [
+        {
+          id: 9001,
+          name: 'quick-copy-repo',
+          full_name: 'demo/quick-copy-repo',
+          description: 'Quick copy test repository',
+          html_url: 'https://github.com/demo/quick-copy-repo',
+          stargazers_count: 42,
+          forks_count: 3,
+          forks: 3,
+          language: 'TypeScript',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-02T00:00:00Z',
+          pushed_at: '2026-01-03T00:00:00Z',
+          owner: { login: 'demo', avatar_url: '' },
+          topics: [],
+        },
+      ],
+      gists: [
+        {
+          id: 'gist-copy-1',
+          description: 'Debounce helper snippet',
+          html_url: 'https://gist.github.com/demo/gist-copy-1',
+          public: true,
+          comments: 0,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-02T00:00:00Z',
+          files: {
+            'debounce.ts': {
+              filename: 'debounce.ts',
+              type: 'application/typescript',
+              language: 'TypeScript',
+              raw_url: 'https://gist.githubusercontent.com/demo/debounce.ts',
+              size: 48,
+              content: 'export const debounce = (fn: () => void) => fn();',
+            },
+          },
+          owner: { login: 'demo', avatar_url: '' },
+        },
+      ],
+    });
+
+    render(
+      <DialogProvider>
+        <GlobalCommandPalette />
+      </DialogProvider>,
+    );
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const combobox = screen.getByRole('combobox');
+
+    // Search for the Gist and press Ctrl+C with no text selection
+    fireEvent.change(combobox, { target: { value: 'debounce' } });
+    await screen.findByText('Debounce helper snippet');
+
+    fireEvent.keyDown(combobox, { key: 'c', ctrlKey: true });
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('export const debounce = (fn: () => void) => fn();');
+    });
+
+    // Re-open, search for repo, and click inline copy button
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const combobox2 = screen.getByRole('combobox');
+    fireEvent.change(combobox2, { target: { value: 'quick-copy-repo' } });
+    await screen.findByText('demo/quick-copy-repo');
+
+    const copyBtn = screen.getByRole('button', { name: /Copy URL/i });
+    fireEvent.click(copyBtn);
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('https://github.com/demo/quick-copy-repo');
+    });
+  });
 });

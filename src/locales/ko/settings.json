@@ -36,7 +36,9 @@
   },
   "useDesktopActions": {
     "load-failed": "로드 실패",
-    "save-failed": "저장 실패"
+    "save-failed": "저장 실패",
+    "quick-search-shortcut-conflict": "전역 단축키 {{shortcut}}이(가) 다른 앱에서 사용 중이므로 이전 설정으로 복원했습니다. 다른 조합을 선택하세요.",
+    "quick-search-shortcut-invalid": "단축키 형식이 올바르지 않습니다. 보조 키(Ctrl/Cmd/Alt/Shift)가 포함된 조합을 사용해 주세요."
   },
   "useGitHubTokenActions": {
     "please-enter-a-valid-github-access-token": "유효한 GitHub 액세스 토큰을 입력하세요.",

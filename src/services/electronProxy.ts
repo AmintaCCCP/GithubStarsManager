@@ -159,15 +159,42 @@ export interface McpElectronAPI {
   stop: () => Promise<{ success: boolean }>;
 }
 
-/** Desktop client prefs: auto-launch + tray behavior (#345). Electron only. */
+export const DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT = 'CommandOrControl+Shift+K';
+
+/** Desktop client prefs: auto-launch + tray behavior (#345) + global quick search. Electron only. */
 export interface DesktopPrefs {
   autoLaunch: boolean;
   closeToTray: boolean;
   minimizeToTray: boolean;
   language?: string;
+  globalQuickSearchEnabled?: boolean;
+  globalQuickSearchShortcut?: string;
 }
 
-export type DesktopPrefsResult = { success: boolean; prefs?: DesktopPrefs; error?: string };
+export interface GlobalQuickSearchStatus {
+  enabled: boolean;
+  shortcut: string;
+  registered: boolean;
+  errorCode: string | null;
+}
+
+export interface GlobalQuickSearchUpdatePayload {
+  enabled?: boolean;
+  shortcut?: string;
+}
+
+export type DesktopPrefsResult = {
+  success: boolean;
+  prefs?: DesktopPrefs;
+  status?: GlobalQuickSearchStatus;
+  code?: string;
+  error?: string;
+};
+
+export interface OpenCommandPaletteEvent {
+  source?: 'shortcut' | 'tray' | string;
+  triggeredAt?: number;
+}
 
 export type LocaleBundleTier = 'core' | 'deferred';
 
@@ -231,9 +258,30 @@ export interface DesktopElectronAPI {
   setCloseToTray: (enabled: boolean) => Promise<DesktopPrefsResult>;
   setMinimizeToTray: (enabled: boolean) => Promise<DesktopPrefsResult>;
   setLanguage: (language: string) => Promise<DesktopPrefsResult>;
+  setGlobalQuickSearch?: (payload: GlobalQuickSearchUpdatePayload) => Promise<DesktopPrefsResult>;
+  getGlobalQuickSearchStatus?: () => Promise<GlobalQuickSearchStatus>;
+  onOpenCommandPalette?: (listener: (payload?: OpenCommandPaletteEvent) => void) => () => void;
   readLocaleBundle?: (language: string, tier: LocaleBundleTier) => Promise<LocaleBundleReadResult>;
   show: () => Promise<{ success: boolean }>;
 }
+
+export interface PluginExporterBundleFile {
+  relativePath: string;
+  content: string;
+}
+
+export type PluginExporterBundleSaveResult =
+  | {
+      success: true;
+      targetDir: string;
+      fileCount: number;
+      totalBytes: number;
+    }
+  | {
+      success: false;
+      canceled?: boolean;
+      error?: { code: string; message: string };
+    };
 
 interface ElectronAPI {
   setProxy: (config: ProxyConfig) => Promise<{ success: boolean }>;
@@ -290,6 +338,12 @@ interface ElectronAPI {
   /** Diagnostics bridge (desktop only; absent in web builds). */
   diagnostics?: DiagnosticsElectronAPI;
   plugins?: ElectronPluginAPI & {
+    saveExporterBundle?: (request: {
+      files: PluginExporterBundleFile[];
+    }) => Promise<PluginExporterBundleSaveResult>;
+    openExportDirectory?: (
+      targetDir: string,
+    ) => Promise<{ success: boolean; error?: { code: string; message: string } }>;
     registry?: { load: () => Promise<import('./pluginRegistryService').PluginRegistryLoadResult> };
     marketplace?: import('./pluginMarketplaceService').MarketplaceElectronAPI;
   };
@@ -415,9 +469,11 @@ export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = {
   closeToTray: true,
   minimizeToTray: true,
   language: 'zh',
+  globalQuickSearchEnabled: true,
+  globalQuickSearchShortcut: DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
 };
 
-/** Desktop (auto-launch + tray) bridge. No-op when not in the Electron client. */
+/** Desktop (auto-launch + tray + global quick search) bridge. No-op when not in the Electron client. */
 export const desktopBridge = {
   isSupported(): boolean {
     return isElectron() && !!window.electronAPI?.desktop;
@@ -426,7 +482,8 @@ export const desktopBridge = {
   async getPrefs(): Promise<DesktopPrefs> {
     if (!window.electronAPI?.desktop) return { ...DEFAULT_DESKTOP_PREFS };
     try {
-      return await window.electronAPI.desktop.getPrefs();
+      const loaded = await window.electronAPI.desktop.getPrefs();
+      return { ...DEFAULT_DESKTOP_PREFS, ...loaded };
     } catch {
       return { ...DEFAULT_DESKTOP_PREFS };
     }
@@ -462,6 +519,45 @@ export const desktopBridge = {
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : String(err) };
     }
+  },
+
+  async setGlobalQuickSearch(payload: GlobalQuickSearchUpdatePayload): Promise<DesktopPrefsResult> {
+    if (!window.electronAPI?.desktop?.setGlobalQuickSearch) {
+      return { success: false, error: 'Not running in Electron' };
+    }
+    try {
+      return await window.electronAPI.desktop.setGlobalQuickSearch(payload);
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  },
+
+  async getGlobalQuickSearchStatus(): Promise<GlobalQuickSearchStatus> {
+    if (!window.electronAPI?.desktop?.getGlobalQuickSearchStatus) {
+      return {
+        enabled: false,
+        shortcut: DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+        registered: false,
+        errorCode: null,
+      };
+    }
+    try {
+      return await window.electronAPI.desktop.getGlobalQuickSearchStatus();
+    } catch {
+      return {
+        enabled: false,
+        shortcut: DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+        registered: false,
+        errorCode: null,
+      };
+    }
+  },
+
+  onOpenCommandPalette(listener: (payload?: OpenCommandPaletteEvent) => void): () => void {
+    if (!window.electronAPI?.desktop?.onOpenCommandPalette) {
+      return () => {};
+    }
+    return window.electronAPI.desktop.onOpenCommandPalette(listener);
   },
 
   async readLocaleBundle(
@@ -522,3 +618,277 @@ export const deepLinkBridge = {
     }
   },
 };
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i += 1) {
+    let c = i;
+    for (let j = 0; j < 8; j += 1) {
+      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function computeCrc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) {
+    crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * Pure zero-dependency PKZIP (STORE, UTF-8 flag 0x0800) archive builder for multi-file exporter bundles.
+ */
+export function createZipBlob(files: readonly PluginExporterBundleFile[]): Blob {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let offset = 0;
+
+  for (const [index, file] of files.entries()) {
+    const safeSegments = file.relativePath
+      .replace(/\\/g, '/')
+      .split('/')
+      .filter((segment) => segment && segment !== '.' && segment !== '..');
+    const normalizedPath = safeSegments.length > 0 ? safeSegments.join('/') : `file-${index + 1}`;
+    const nameBytes = encoder.encode(normalizedPath);
+    const dataBytes = encoder.encode(file.content);
+    const crc = computeCrc32(dataBytes);
+
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const localView = new DataView(localHeader.buffer);
+    localView.setUint32(0, 0x04034b50, true); // Local file header signature
+    localView.setUint16(4, 20, true); // Version needed to extract (2.0)
+    localView.setUint16(6, 0x0800, true); // UTF-8 filename flag
+    localView.setUint16(8, 0, true); // Compression method: STORE
+    localView.setUint16(10, 0, true); // Mod time
+    localView.setUint16(12, 0, true); // Mod date
+    localView.setUint32(14, crc, true);
+    localView.setUint32(18, dataBytes.length, true);
+    localView.setUint32(22, dataBytes.length, true);
+    localView.setUint16(26, nameBytes.length, true);
+    localView.setUint16(28, 0, true); // Extra field length
+    localHeader.set(nameBytes, 30);
+
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const centralView = new DataView(centralHeader.buffer);
+    centralView.setUint32(0, 0x02014b50, true); // Central directory file header
+    centralView.setUint16(4, 20, true); // Version made by
+    centralView.setUint16(6, 20, true); // Version needed
+    centralView.setUint16(8, 0x0800, true); // UTF-8 flag
+    centralView.setUint16(10, 0, true); // STORE
+    centralView.setUint16(12, 0, true);
+    centralView.setUint16(14, 0, true);
+    centralView.setUint32(16, crc, true);
+    centralView.setUint32(20, dataBytes.length, true);
+    centralView.setUint32(24, dataBytes.length, true);
+    centralView.setUint16(28, nameBytes.length, true);
+    centralView.setUint16(30, 0, true);
+    centralView.setUint16(32, 0, true);
+    centralView.setUint16(34, 0, true);
+    centralView.setUint16(36, 0, true);
+    centralView.setUint32(38, 0, true);
+    centralView.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+
+    localParts.push(localHeader, dataBytes);
+    centralParts.push(centralHeader);
+    offset += localHeader.length + dataBytes.length;
+  }
+
+  let centralSize = 0;
+  for (const part of centralParts) {
+    centralSize += part.length;
+  }
+
+  const eocd = new Uint8Array(22);
+  const eocdView = new DataView(eocd.buffer);
+  eocdView.setUint32(0, 0x06054b50, true);
+  eocdView.setUint16(4, 0, true);
+  eocdView.setUint16(6, 0, true);
+  eocdView.setUint16(8, files.length, true);
+  eocdView.setUint16(10, files.length, true);
+  eocdView.setUint32(12, centralSize, true);
+  eocdView.setUint32(16, offset, true);
+  eocdView.setUint16(20, 0, true);
+
+  const blobParts: BlobPart[] = [
+    ...localParts.map((part) => new Uint8Array(part)),
+    ...centralParts.map((part) => new Uint8Array(part)),
+    new Uint8Array(eocd),
+  ];
+  return new Blob(blobParts, { type: 'application/zip' });
+}
+
+export type PluginExportDeliveryMode = 'directory' | 'zip';
+
+export type PluginExportDeliveryOutcome =
+  | {
+      status: 'saved-directory';
+      targetDir: string;
+      fileCount: number;
+      totalBytes: number;
+    }
+  | {
+      status: 'downloaded-zip';
+      fileName: string;
+      fileCount: number;
+    }
+  | {
+      status: 'downloaded-file';
+      fileName: string;
+    }
+  | {
+      status: 'canceled';
+    }
+  | {
+      status: 'error';
+      errorCode?: string;
+      errorMessage?: string;
+    };
+
+export const pluginExporterBridge = {
+  canWriteDirectory(): boolean {
+    return isElectron() && typeof window.electronAPI?.plugins?.saveExporterBundle === 'function';
+  },
+
+  async saveExporterBundle(
+    files: PluginExporterBundleFile[],
+  ): Promise<PluginExporterBundleSaveResult> {
+    if (!window.electronAPI?.plugins?.saveExporterBundle) {
+      return {
+        success: false,
+        error: { code: 'PLUGIN_DESKTOP_ONLY', message: 'Directory export requires desktop client' },
+      };
+    }
+    try {
+      return await window.electronAPI.plugins.saveExporterBundle({ files });
+    } catch (error) {
+      return {
+        success: false,
+        error: {
+          code: 'PLUGIN_EXPORT_WRITE_FAILED',
+          message: error instanceof Error ? error.message : String(error),
+        },
+      };
+    }
+  },
+
+  async openExportDirectory(targetDir: string): Promise<boolean> {
+    if (!window.electronAPI?.plugins?.openExportDirectory) return false;
+    try {
+      const result = await window.electronAPI.plugins.openExportDirectory(targetDir);
+      return Boolean(result?.success);
+    } catch {
+      return false;
+    }
+  },
+};
+
+function triggerBlobDownload(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function toZipFileName(fileName: string): string {
+  const trimmed = fileName.trim();
+  if (!trimmed) return 'export-bundle.zip';
+  if (trimmed.toLowerCase().endsWith('.zip')) return trimmed;
+  const stripped = trimmed.replace(/\.[a-z0-9]{1,10}$/i, '');
+  return `${stripped || trimmed}.zip`;
+}
+
+/**
+ * Unified delivery engine for plugin exporter results:
+ * - Multi-file (`result.files` non-empty): supports desktop Vault directory write or ZIP archive download.
+ * - Single-file (legacy plugins): falls back to standard single-file download.
+ */
+export async function deliverPluginExporterResult(
+  result: {
+    content: string;
+    fileName: string;
+    mimeType: string;
+    files?: PluginExporterBundleFile[];
+  },
+  mode: PluginExportDeliveryMode = 'zip',
+): Promise<PluginExportDeliveryOutcome> {
+  const hasMultiFiles = Array.isArray(result.files) && result.files.length > 0;
+
+  if (hasMultiFiles && result.files) {
+    if (mode === 'directory' && pluginExporterBridge.canWriteDirectory()) {
+      const saved = await pluginExporterBridge.saveExporterBundle(result.files);
+      if (saved.success) {
+        return {
+          status: 'saved-directory',
+          targetDir: saved.targetDir,
+          fileCount: saved.fileCount,
+          totalBytes: saved.totalBytes,
+        };
+      }
+      if (saved.canceled) {
+        return { status: 'canceled' };
+      }
+      return {
+        status: 'error',
+        errorCode: saved.error?.code,
+        errorMessage: saved.error?.message,
+      };
+    }
+
+    const zipName = toZipFileName(result.fileName);
+    const zipBlob = createZipBlob(result.files);
+    triggerBlobDownload(zipBlob, zipName);
+    return {
+      status: 'downloaded-zip',
+      fileName: zipName,
+      fileCount: result.files.length,
+    };
+  }
+
+  const blob = new Blob([result.content], { type: result.mimeType });
+  triggerBlobDownload(blob, result.fileName);
+  return {
+    status: 'downloaded-file',
+    fileName: result.fileName,
+  };
+}
+
+/** Map structured plugin exporter error codes to localized i18n keys in `plugins` namespace. */
+export function resolvePluginExportErrorKey(code?: string): string {
+  switch (code) {
+    case 'PLUGIN_EXPORT_TOO_MANY_REPOSITORIES':
+      return 'plugins:knowledgeBaseExport.error-too-many-repositories';
+    case 'PLUGIN_RESULT_TOO_LARGE':
+      return 'plugins:knowledgeBaseExport.error-bundle-too-large';
+    case 'PLUGIN_NOT_ACTIVE':
+      return 'plugins:knowledgeBaseExport.error-plugin-not-active';
+    case 'PLUGIN_EXPORTER_NOT_FOUND':
+      return 'plugins:knowledgeBaseExport.error-exporter-not-found';
+    case 'PLUGIN_EXPORT_UNSAFE_PATH':
+      return 'plugins:knowledgeBaseExport.error-unsafe-path';
+    case 'PLUGIN_EXPORT_INVALID_DIR':
+      return 'plugins:knowledgeBaseExport.error-invalid-directory';
+    case 'PLUGIN_EXPORT_WRITE_FAILED':
+      return 'plugins:knowledgeBaseExport.error-write-failed';
+    case 'PLUGIN_EXPORT_OVERWRITE_BLOCKED':
+      return 'plugins:knowledgeBaseExport.error-overwrite-blocked';
+    case 'PLUGIN_EXPORT_OPEN_FAILED':
+      return 'plugins:knowledgeBaseExport.error-open-directory';
+    case 'PLUGIN_EXPORT_BUNDLE_EMPTY':
+    case 'PLUGIN_RESULT_INVALID':
+    case 'PLUGIN_REQUEST_INVALID':
+      return 'plugins:knowledgeBaseExport.error-invalid-payload';
+    default:
+      return 'plugins:knowledgeBaseExport.export-failed';
+  }
+}

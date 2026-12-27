@@ -24,6 +24,9 @@ import {
   type CommandPaletteGroup,
   type CommandPaletteItem,
 } from '../application/commandRegistry';
+import { desktopBridge } from '../../../services/electronProxy';
+import { createGitHubApiService } from '../../../services/githubApiFactory';
+import { safeWriteText } from '../../../utils/clipboardUtils';
 
 export const OPEN_COMMAND_PALETTE_EVENT = 'gsm:open-command-palette';
 export const COMMAND_PALETTE_TRIGGER_SYNC_EVENT = 'gsm:command-palette-trigger-sync';
@@ -91,6 +94,8 @@ export interface UseGlobalCommandPaletteResult {
   activeIndex: number;
   setActiveIndex: (index: number) => void;
   executeItem: (item: CommandPaletteItem) => void;
+  copyItemPrimaryPayload: (item: CommandPaletteItem) => Promise<void>;
+  copyingItemId: string | null;
 }
 
 const useNullDialog = () => null;
@@ -132,9 +137,17 @@ export function useGlobalCommandPaletteTrigger(): {
 
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpenEvent);
+    const unsubscribeDesktop =
+      typeof desktopBridge?.onOpenCommandPalette === 'function'
+        ? desktopBridge.onOpenCommandPalette(() => {
+            if (hasOtherBlockingDialog()) return;
+            setIsOpen(true);
+          })
+        : () => {};
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpenEvent);
+      unsubscribeDesktop();
     };
   }, [isOpen]);
 
@@ -162,6 +175,8 @@ export function useGlobalCommandPalette(
     setActiveSmartViewId,
     setThemeMode,
     setGistSearchFilters,
+    updateGist,
+    githubToken,
   } = useAppStore(
     useShallow((state) => ({
       repositories: state.repositories,
@@ -178,6 +193,8 @@ export function useGlobalCommandPalette(
       setActiveSmartViewId: state.setActiveSmartViewId,
       setThemeMode: state.setThemeMode,
       setGistSearchFilters: state.setGistSearchFilters,
+      updateGist: state.updateGist,
+      githubToken: state.githubToken,
     })),
   );
 
@@ -198,6 +215,7 @@ export function useGlobalCommandPalette(
   );
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [copyingItemId, setCopyingItemId] = useState<string | null>(null);
 
   // Global Ctrl/Cmd+K listener + custom open event (only when used standalone/uncontrolled)
   useEffect(() => {
@@ -224,9 +242,14 @@ export function useGlobalCommandPalette(
 
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpenEvent);
+    const unsubscribeDesktop = desktopBridge.onOpenCommandPalette(() => {
+      if (hasOtherBlockingDialog()) return;
+      setInternalOpen(true);
+    });
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpenEvent);
+      unsubscribeDesktop();
     };
   }, [isControlled, isOpen]);
 
@@ -417,6 +440,10 @@ export function useGlobalCommandPalette(
         badge: repo.custom_alias?.trim() || repo.language || undefined,
         meta: repo.stargazers_count > 0 ? formatNumber(repo.stargazers_count) : undefined,
         icon: 'repo',
+        copyAction: {
+          kind: 'repo-url',
+          labelKey: 'commandPalette.copy-repo-url',
+        },
         keywords: [
           repo.name,
           repo.full_name,
@@ -436,17 +463,31 @@ export function useGlobalCommandPalette(
     for (const gist of allGists) {
       if (seenGistIds.has(gist.id)) continue;
       seenGistIds.add(gist.id);
-      const firstFile = Object.keys(gist.files || {})[0] || gist.id;
+      const fileEntries = Object.entries(gist.files || {});
+      const firstFileName = fileEntries[0]?.[0] || gist.id;
+      const firstFile = fileEntries[0]?.[1];
+      const subtitleParts = [firstFileName];
+      if (firstFile?.language) {
+        subtitleParts.push(firstFile.language);
+      }
+      if (fileEntries.length > 1) {
+        subtitleParts.push(t('commandPalette.gist-file-count', { count: fileEntries.length }));
+      }
       items.push({
         id: `gist:${gist.id}`,
         group: 'gists',
-        title: gist.description?.trim() || firstFile,
-        subtitle: firstFile,
+        title: gist.description?.trim() || firstFileName,
+        subtitle: subtitleParts.join(' · '),
         icon: 'code',
+        copyAction: {
+          kind: 'gist-code',
+          labelKey: 'commandPalette.copy-gist-code',
+        },
         keywords: [
-          firstFile,
+          firstFileName,
+          ...fileEntries.map(([name]) => name),
           gist.description || '',
-          ...Object.values(gist.files || {}).map((f) => f.language || ''),
+          ...fileEntries.map(([, f]) => f.language || ''),
         ],
       });
     }
@@ -731,6 +772,110 @@ export function useGlobalCommandPalette(
     ],
   );
 
+  const copyItemPrimaryPayload = useCallback(
+    async (item: CommandPaletteItem): Promise<void> => {
+      if (!item.copyAction || copyingItemId) return;
+
+      if (item.id.startsWith('repo:')) {
+        const repoId = Number(item.id.slice('repo:'.length));
+        const repo = repositories.find((r) => r.id === repoId);
+        if (!repo?.html_url) return;
+        const result = await safeWriteText(repo.html_url);
+        if (result.success) {
+          dialog?.toast(t('commandPalette.copied-repo-url', { name: repo.full_name }), 'success');
+          setIsOpen(false);
+        } else {
+          dialog?.toast(result.error || t('commandPalette.copy-failed'), 'error');
+        }
+        return;
+      }
+
+      if (item.id.startsWith('gist:')) {
+        const gistId = item.id.slice('gist:'.length);
+        const gist = [...gists, ...starredGists].find((g) => g.id === gistId);
+        if (!gist) return;
+
+        const firstEntry = Object.entries(gist.files || {})[0];
+        if (!firstEntry) {
+          dialog?.toast(t('commandPalette.gist-no-content'), 'warning');
+          return;
+        }
+
+        const [firstFileName, firstFile] = firstEntry;
+        let codeContent =
+          typeof firstFile?.content === 'string' && !firstFile.truncated ? firstFile.content : null;
+
+        setCopyingItemId(item.id);
+        try {
+          if (codeContent === null) {
+            const api = createGitHubApiService(githubToken || '');
+            let hydratedGist = gist;
+            try {
+              hydratedGist = await api.getGist(gist.id, gist);
+            } catch {
+              // Fall back to raw_url if detail endpoint fails.
+            }
+            const hydratedFile =
+              hydratedGist.files?.[firstFileName] ?? Object.values(hydratedGist.files || {})[0];
+            if (typeof hydratedFile?.content === 'string' && !hydratedFile.truncated) {
+              codeContent = hydratedFile.content;
+            } else if (hydratedFile?.raw_url) {
+              const rawContent = await api.getGistFileRaw(hydratedFile.raw_url);
+              codeContent = rawContent;
+              const targetKey = hydratedGist.files?.[firstFileName]
+                ? firstFileName
+                : Object.keys(hydratedGist.files || {})[0];
+              if (targetKey) {
+                hydratedGist = {
+                  ...hydratedGist,
+                  files: {
+                    ...hydratedGist.files,
+                    [targetKey]: {
+                      ...hydratedGist.files[targetKey],
+                      content: rawContent,
+                      truncated: false,
+                    },
+                  },
+                };
+              }
+            }
+            if (hydratedGist !== gist && typeof updateGist === 'function') {
+              updateGist(hydratedGist);
+            }
+          }
+
+          if (codeContent === null) {
+            dialog?.toast(t('commandPalette.gist-no-content'), 'warning');
+            return;
+          }
+
+          const writeResult = await safeWriteText(codeContent);
+          if (writeResult.success) {
+            dialog?.toast(t('commandPalette.copied-gist-code', { file: firstFileName }), 'success');
+            setIsOpen(false);
+          } else {
+            dialog?.toast(writeResult.error || t('commandPalette.copy-failed'), 'error');
+          }
+        } catch {
+          dialog?.toast(t('commandPalette.copy-failed'), 'error');
+        } finally {
+          setCopyingItemId(null);
+        }
+      }
+    },
+    [
+      copyingItemId,
+      dialog,
+      gists,
+      githubToken,
+      repositories,
+      setIsOpen,
+      starredGists,
+      t,
+      updateGist,
+    ],
+  );
+
   return {
     isOpen,
     setIsOpen,
@@ -741,5 +886,7 @@ export function useGlobalCommandPalette(
     activeIndex: safeActiveIndex,
     setActiveIndex,
     executeItem,
+    copyItemPrimaryPayload,
+    copyingItemId,
   };
 }

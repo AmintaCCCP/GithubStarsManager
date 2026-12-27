@@ -36,7 +36,9 @@
   },
   "useDesktopActions": {
     "load-failed": "読み込みに失敗しました",
-    "save-failed": "保存に失敗しました"
+    "save-failed": "保存に失敗しました",
+    "quick-search-shortcut-conflict": "グローバルショートカット {{shortcut}} は他のアプリで使用中のため、以前の設定に戻しました。別のキーを設定してください。",
+    "quick-search-shortcut-invalid": "ショートカット形式が無効です。修飾キー（Ctrl/Cmd/Alt/Shift）を含む組み合わせを指定してください。"
   },
   "useGitHubTokenActions": {
     "please-enter-a-valid-github-access-token": "有効な GitHub アクセス トークンを入力してください",

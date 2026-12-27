@@ -36,7 +36,9 @@
   },
   "useDesktopActions": {
     "load-failed": "Le chargement a échoué",
-    "save-failed": "Échec de l'enregistrement"
+    "save-failed": "Échec de l'enregistrement",
+    "quick-search-shortcut-conflict": "Le raccourci global {{shortcut}} est déjà utilisé par une autre application ; le réglage précédent a été restauré.",
+    "quick-search-shortcut-invalid": "Format de raccourci invalide. Utilisez une combinaison incluant une touche de modification (Ctrl/Cmd/Alt/Shift)."
   },
   "useGitHubTokenActions": {
     "please-enter-a-valid-github-access-token": "Veuillez saisir un jeton d'accès GitHub valide",

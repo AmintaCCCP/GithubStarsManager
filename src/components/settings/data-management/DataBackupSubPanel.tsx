@@ -1,5 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Package, ShieldCheck, TriangleAlert, Download, LoaderCircle, Upload } from 'lucide-react';
+import {
+  Package,
+  ShieldCheck,
+  TriangleAlert,
+  Download,
+  LoaderCircle,
+  Upload,
+  FolderOutput,
+  FileArchive,
+  FolderOpen,
+  ArrowRight,
+  Layers,
+} from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { formatDate, parseValidDate } from '../../../i18n/format';
 import { useAppStore } from '../../../store/useAppStore';
@@ -8,6 +20,13 @@ import {
   usePluginExporters,
   type RegisteredPluginExporter,
 } from '../../../plugins/hooks/usePluginExporters';
+import {
+  deliverPluginExporterResult,
+  pluginExporterBridge,
+  resolvePluginExportErrorKey,
+  type PluginExportDeliveryMode,
+} from '../../../services/electronProxy';
+import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
@@ -125,6 +144,12 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
   );
   const { exporters: pluginExporters, runExporter } = usePluginExporters();
   const [runningExporterKey, setRunningExporterKey] = useState<string | null>(null);
+  const [lastDirectoryExport, setLastDirectoryExport] = useState<{
+    targetDir: string;
+    fileCount: number;
+    exporterTitle: string;
+  } | null>(null);
+  const canWriteDirectory = pluginExporterBridge.canWriteDirectory();
   const importPreviewExportDate = parseValidDate(importPreview.data?.exportDate);
   const [isDragOver, setIsDragOver] = useState(false);
   const [confirmingReplace, setConfirmingReplace] = useState(false);
@@ -132,28 +157,54 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
   const dragDepthRef = useRef(0);
 
   const handleRunPluginExporter = useCallback(
-    async (exporter: RegisteredPluginExporter) => {
+    async (exporter: RegisteredPluginExporter, mode: PluginExportDeliveryMode = 'zip') => {
       if (repositories.length === 0) {
         toast(t('plugins:knowledgeBaseExport.no-repositories'), 'warning');
         return;
       }
-      const key = `${exporter.pluginId}:${exporter.id}`;
+      const key = `${exporter.pluginId}:${exporter.id}:${mode}`;
       setRunningExporterKey(key);
       try {
         const operation = await runExporter(exporter, repositories);
         if (!operation.success) {
-          toast(operation.error.message || t('plugins:knowledgeBaseExport.export-failed'), 'error');
+          toast(t(resolvePluginExportErrorKey(operation.error.code)), 'error');
           return;
         }
-        const blob = new Blob([operation.result.content], { type: operation.result.mimeType });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = operation.result.fileName;
-        anchor.click();
-        URL.revokeObjectURL(url);
+        const delivery = await deliverPluginExporterResult(operation.result, mode);
+        if (delivery.status === 'canceled') {
+          return;
+        }
+        if (delivery.status === 'error') {
+          toast(t(resolvePluginExportErrorKey(delivery.errorCode)), 'error');
+          return;
+        }
+        if (delivery.status === 'saved-directory') {
+          setLastDirectoryExport({
+            targetDir: delivery.targetDir,
+            fileCount: delivery.fileCount,
+            exporterTitle: exporter.title,
+          });
+          toast(
+            t('plugins:knowledgeBaseExport.export-directory-success', {
+              count: delivery.fileCount,
+              targetDir: delivery.targetDir,
+            }),
+            'success',
+          );
+          return;
+        }
+        if (delivery.status === 'downloaded-zip') {
+          toast(
+            t('plugins:knowledgeBaseExport.export-zip-success', {
+              fileName: delivery.fileName,
+              count: delivery.fileCount,
+            }),
+            'success',
+          );
+          return;
+        }
         toast(
-          t('plugins:knowledgeBaseExport.export-success', { fileName: operation.result.fileName }),
+          t('plugins:knowledgeBaseExport.export-success', { fileName: delivery.fileName }),
           'success',
         );
       } catch {
@@ -526,32 +577,73 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
         </div>
       </SettingsSection>
 
-      {pluginExporters.length > 0 && (
-        <SettingsSection title={t('plugins:knowledgeBaseExport.protocol-title')}>
-          <SettingsCard className="flex flex-col p-3.5" data-testid="plugin-exporters-card">
-            <div className="mb-3 flex items-center gap-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary">
-                <Package className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <h4 className="text-label font-medium text-foreground">
-                  {t('plugins:knowledgeBaseExport.protocol-title')}
-                </h4>
-                <p className="text-label-sm text-secondary">
-                  {t('plugins:knowledgeBaseExport.protocol-description')}
+      <SettingsSection
+        title={t('plugins:knowledgeBaseExport.protocol-title')}
+        actions={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => navigateToSettingsTab('plugins')}
+            className="text-secondary hover:text-foreground"
+          >
+            <span>{t('plugins:knowledgeBaseExport.manage-plugins')}</span>
+            <ArrowRight className="size-3.5" />
+          </Button>
+        }
+      >
+        <SettingsCard className="flex flex-col p-3.5" data-testid="plugin-exporters-card">
+          <div className="mb-3 flex items-center gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary">
+              <Package className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <h4 className="text-label font-medium text-foreground">
+                {t('plugins:knowledgeBaseExport.protocol-title')}
+              </h4>
+              <p className="text-label-sm text-secondary">
+                {t('plugins:knowledgeBaseExport.protocol-description')}
+              </p>
+            </div>
+          </div>
+
+          {pluginExporters.length === 0 ? (
+            <div
+              className="flex flex-col items-start justify-between gap-3 rounded-md border border-dashed border-default bg-sunken/40 p-3.5 sm:flex-row sm:items-center"
+              data-testid="plugin-exporters-empty"
+            >
+              <div className="min-w-0 space-y-1">
+                <p className="text-label-sm font-medium text-foreground">
+                  {t('plugins:knowledgeBaseExport.empty-title')}
+                </p>
+                <p className="text-caption text-secondary">
+                  {t('plugins:knowledgeBaseExport.empty-description')}
                 </p>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => navigateToSettingsTab('plugins')}
+              >
+                <span>{t('plugins:knowledgeBaseExport.go-to-marketplace')}</span>
+                <ArrowRight className="size-3.5" />
+              </Button>
             </div>
-
+          ) : (
             <div className="flex-1 space-y-2">
               {pluginExporters.map((exporter) => {
                 const exporterKey = `${exporter.pluginId}:${exporter.id}`;
-                const isRunning = runningExporterKey === exporterKey;
-                const hasPersonalRead = exporter.permissions.includes('repositories:personal-read');
+                const isRunningDir = runningExporterKey === `${exporterKey}:directory`;
+                const isRunningZip = runningExporterKey === `${exporterKey}:zip`;
+                const hasPersonalRead = Array.isArray(exporter.permissions)
+                  ? exporter.permissions.includes('repositories:personal-read')
+                  : false;
                 return (
                   <div
                     key={exporterKey}
-                    className="flex items-start justify-between gap-2.5 rounded-md border border-subtle bg-sunken/40 p-2.5"
+                    className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-subtle bg-sunken/40 p-2.5"
                     data-testid={`plugin-exporter-${exporter.id}`}
                   >
                     <div className="min-w-0 space-y-1">
@@ -559,38 +651,95 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                         <span className="truncate text-label-sm font-medium text-foreground">
                           {exporter.title}
                         </span>
+                        <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-caption">
+                          <Layers className="size-3" aria-hidden="true" />
+                          <span>{t('plugins:knowledgeBaseExport.multi-file-badge')}</span>
+                        </Badge>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 text-caption text-secondary">
                         <span>{exporter.pluginName}</span>
                         {hasPersonalRead && (
-                          <span className="inline-flex items-center gap-0.5 rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-caption text-secondary">
-                            <ShieldCheck className="size-3 text-tertiary" />
-                            repositories:personal-read
+                          <span className="inline-flex items-center gap-1 rounded-xs bg-fill-hover px-1.5 py-0.5 text-caption text-secondary">
+                            <ShieldCheck className="size-3 text-tertiary" aria-hidden="true" />
+                            <span>{t('plugins:knowledgeBaseExport.permission-personal-read')}</span>
                           </span>
                         )}
                       </div>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isRunning || runningExporterKey !== null}
-                      onClick={() => void handleRunPluginExporter(exporter)}
-                    >
-                      {isRunning ? (
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      ) : (
-                        <Download className="size-3.5" />
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      {canWriteDirectory && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          disabled={runningExporterKey !== null}
+                          onClick={() => void handleRunPluginExporter(exporter, 'directory')}
+                        >
+                          {isRunningDir ? (
+                            <LoaderCircle className="size-3.5 animate-spin" />
+                          ) : (
+                            <FolderOutput className="size-3.5" />
+                          )}
+                          <span>{t('plugins:knowledgeBaseExport.write-vault-dir')}</span>
+                        </Button>
                       )}
-                      <span>{t('plugins:knowledgeBaseExport.run-export')}</span>
-                    </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={runningExporterKey !== null}
+                        onClick={() => void handleRunPluginExporter(exporter, 'zip')}
+                      >
+                        {isRunningZip ? (
+                          <LoaderCircle className="size-3.5 animate-spin" />
+                        ) : (
+                          <FileArchive className="size-3.5" />
+                        )}
+                        <span>{t('plugins:knowledgeBaseExport.export-zip')}</span>
+                      </Button>
+                    </div>
                   </div>
                 );
               })}
+
+              {lastDirectoryExport && (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-caption text-secondary"
+                  data-testid="plugin-export-last-status"
+                >
+                  <span className="min-w-0 truncate">
+                    {t('plugins:knowledgeBaseExport.last-export-summary', {
+                      exporter: lastDirectoryExport.exporterTitle,
+                      count: lastDirectoryExport.fileCount,
+                      targetDir: lastDirectoryExport.targetDir,
+                    })}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      void pluginExporterBridge
+                        .openExportDirectory(lastDirectoryExport.targetDir)
+                        .then((opened) => {
+                          if (!opened) {
+                            toast(
+                              t(resolvePluginExportErrorKey('PLUGIN_EXPORT_OPEN_FAILED')),
+                              'error',
+                            );
+                          }
+                        });
+                    }}
+                  >
+                    <FolderOpen className="size-3.5" />
+                    <span>{t('plugins:knowledgeBaseExport.open-directory')}</span>
+                  </Button>
+                </div>
+              )}
             </div>
-          </SettingsCard>
-        </SettingsSection>
-      )}
+          )}
+        </SettingsCard>
+      </SettingsSection>
 
       {importPreview.isOpen && importPreview.data && (
         <Dialog

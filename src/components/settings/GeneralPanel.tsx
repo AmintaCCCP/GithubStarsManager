@@ -5,6 +5,7 @@ import {
   ExternalLink,
   EyeOff,
   Key,
+  Keyboard,
   Mail,
   Monitor,
   Package,
@@ -23,6 +24,11 @@ import { FormField } from '../ui/form-field';
 import { PasswordInput } from '../ui/password-input';
 import { Switch } from '../ui/switch';
 import { useDesktopActions } from '../../features/settings/hooks/useDesktopActions';
+import {
+  DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+  formatAcceleratorForDisplay,
+  keyboardEventToAccelerator,
+} from '../../features/command-palette/application/shortcutUtils';
 import {
   useGitHubTokenActions,
   type GitHubTokenField,
@@ -57,6 +63,48 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
   const githubToken = useGitHubTokenActions();
   const tokenValidation = useFormValidation<GitHubTokenField>();
   const [guideOpen, setGuideOpen] = useState(false);
+  const [isRecordingShortcut, setIsRecordingShortcut] = useState(false);
+  const [shortcutHintError, setShortcutHintError] = useState<string | null>(null);
+  const isMac =
+    typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || '');
+  const activeShortcut =
+    desktop.prefs?.globalQuickSearchShortcut || DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT;
+  const quickSearchEnabled = desktop.prefs?.globalQuickSearchEnabled !== false;
+
+  const handleShortcutKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (!isRecordingShortcut) return;
+    if (event.key === 'Tab') return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (event.key === 'Escape') {
+      setIsRecordingShortcut(false);
+      setShortcutHintError(null);
+      return;
+    }
+
+    if (['Control', 'Shift', 'Alt', 'Meta', 'OS'].includes(event.key)) {
+      return;
+    }
+
+    const accelerator = keyboardEventToAccelerator({
+      key: event.key,
+      code: event.code,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey,
+      shiftKey: event.shiftKey,
+    });
+
+    if (!accelerator) {
+      setShortcutHintError(t('generalPanel.quick-search-shortcut-invalid-hint'));
+      return;
+    }
+
+    setShortcutHintError(null);
+    setIsRecordingShortcut(false);
+    void desktop.setGlobalQuickSearchShortcut(accelerator);
+  };
 
   const handleUpdateToken = async (): Promise<boolean> => {
     tokenValidation.clearAllErrors();
@@ -241,10 +289,66 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 }}
               />
             </SettingsRow>
+            <SettingsDivider />
+            <SettingsRow
+              icon={<Keyboard />}
+              title={t('generalPanel.global-quick-search-shortcut')}
+              description={t('generalPanel.global-quick-search-shortcut-hint')}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="global-quick-search-recorder"
+                  disabled={desktop.loading || desktop.saving}
+                  onClick={() => {
+                    setShortcutHintError(null);
+                    setIsRecordingShortcut((prev) => !prev);
+                  }}
+                  onBlur={() => setIsRecordingShortcut(false)}
+                  onKeyDown={handleShortcutKeyDown}
+                  className={`inline-flex h-control min-w-[148px] items-center justify-center rounded-md border px-3 font-mono text-label-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    isRecordingShortcut
+                      ? 'border-primary bg-accent-tint text-foreground'
+                      : 'border-default bg-sunken text-foreground hover:bg-fill-hover'
+                  } disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                  {isRecordingShortcut
+                    ? t('generalPanel.quick-search-press-keys')
+                    : formatAcceleratorForDisplay(activeShortcut, isMac)}
+                </button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={
+                    desktop.loading ||
+                    desktop.saving ||
+                    activeShortcut === DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT
+                  }
+                  onClick={() => {
+                    setShortcutHintError(null);
+                    setIsRecordingShortcut(false);
+                    void desktop.resetGlobalQuickSearchShortcut();
+                  }}
+                >
+                  {t('generalPanel.quick-search-reset-default')}
+                </Button>
+                <Switch
+                  aria-label={t('generalPanel.global-quick-search-shortcut')}
+                  checked={quickSearchEnabled}
+                  disabled={desktop.loading || desktop.saving}
+                  onCheckedChange={(checked) => {
+                    setShortcutHintError(null);
+                    setIsRecordingShortcut(false);
+                    void desktop.toggleGlobalQuickSearch(checked);
+                  }}
+                />
+              </div>
+            </SettingsRow>
           </SettingsCard>
-          {desktop.error && (
+          {(shortcutHintError || desktop.error) && (
             <SettingsNotice tone="destructive" role="alert">
-              {desktop.error}
+              {shortcutHintError || desktop.error}
             </SettingsNotice>
           )}
         </SettingsSection>

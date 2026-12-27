@@ -767,7 +767,9 @@
     "enter-backend-api-secret": "Saisir API_SECRET du serveur ou la clé de data/.api-secret",
     "api-secret-helper": "Le serveur impose par défaut l'authentification par secret API. Si API_SECRET n'est pas défini, lisez la clé générée automatiquement dans data/.api-secret sur le serveur.",
     "save-settings": "Enregistrer",
-    "saved-offline-notice": "Paramètres enregistrés localement. Ils prendront effet dès que le serveur sera joignable et authentifié."
+    "saved-offline-notice": "Paramètres enregistrés localement. Ils prendront effet dès que le serveur sera joignable et authentifié.",
+    "auth-failed": "Échec d’authentification",
+    "auth-failed-kept-previous": "La vérification de l’API Secret a échoué ; la configuration précédente a été conservée. Corrigez l’API Secret et réessayez."
   },
   "backupPanel": {
     "backup-restore": "Sauvegarde et récupération",
@@ -1126,7 +1128,12 @@
     "github": "GitHub",
     "account-token-hint": "Connecté en tant que {{login}}. Renouvelez ici un token expiré sans vous déconnecter.",
     "token-hint": "Renouvelez ici un token expiré sans vous déconnecter.",
-    "token-permission-guide": "Guide de configuration du token"
+    "token-permission-guide": "Guide de configuration du token",
+    "global-quick-search-shortcut": "Raccourci global de recherche rapide",
+    "global-quick-search-shortcut-hint": "Appuyez sur ce raccourci depuis n’importe quelle application pour afficher la fenêtre et ouvrir la palette de commandes.",
+    "quick-search-press-keys": "Appuyez sur les touches…",
+    "quick-search-reset-default": "Réinitialiser",
+    "quick-search-shortcut-invalid-hint": "Le raccourci doit inclure au moins une touche de modification (Ctrl/Cmd/Alt/Shift) et une touche principale."
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Inclure les clés lors de la sauvegarde/exportation",
@@ -1810,6 +1817,14 @@
     "settings-vector": "Recherche vectorielle",
     "settings-sync": "Synchronisation et sauvegarde",
     "settings-network": "Réseau et proxy",
-    "settings-plugins": "Extensions"
+    "settings-plugins": "Extensions",
+    "copy-repo-url": "Copier l’URL",
+    "copy-gist-code": "Copier le code",
+    "copied-repo-url": "URL de {{name}} copiée",
+    "copied-gist-code": "Code copié : {{file}}",
+    "copy-failed": "Échec de la copie, veuillez réessayer",
+    "gist-no-content": "Ce Gist ne contient aucun code à copier",
+    "gist-file-count_one": "{{count}} fichier",
+    "gist-file-count_other": "{{count}} fichiers"
   }
 }

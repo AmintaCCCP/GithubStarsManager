@@ -5,6 +5,8 @@ const path = require('node:path');
 
 const {
   DEFAULT_DESKTOP_PREFS,
+  DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+  isValidGlobalShortcutAccelerator,
   normalizeDesktopPrefs,
   getPrefsPath,
   loadDesktopPrefs,
@@ -20,6 +22,22 @@ describe('desktopPrefs defaults (#345)', () => {
     assert.equal(DEFAULT_DESKTOP_PREFS.closeToTray, true);
     assert.equal(DEFAULT_DESKTOP_PREFS.minimizeToTray, true);
     assert.equal(DEFAULT_DESKTOP_PREFS.language, 'zh');
+    assert.equal(DEFAULT_DESKTOP_PREFS.globalQuickSearchEnabled, true);
+    assert.equal(
+      DEFAULT_DESKTOP_PREFS.globalQuickSearchShortcut,
+      DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+    );
+  });
+
+  it('isValidGlobalShortcutAccelerator requires at least one modifier and one primary key', () => {
+    assert.equal(isValidGlobalShortcutAccelerator('CommandOrControl+Shift+K'), true);
+    assert.equal(isValidGlobalShortcutAccelerator('Alt+Space'), true);
+    assert.equal(isValidGlobalShortcutAccelerator('Ctrl+F12'), true);
+    assert.equal(isValidGlobalShortcutAccelerator('K'), false);
+    assert.equal(isValidGlobalShortcutAccelerator('Control+Shift'), false);
+    assert.equal(isValidGlobalShortcutAccelerator(''), false);
+    assert.equal(isValidGlobalShortcutAccelerator(null), false);
+    assert.equal(isValidGlobalShortcutAccelerator('Ctrl+BadKey!'), false);
   });
 
   it('normalizeDesktopPrefs falls back per-key on garbage input', () => {
@@ -27,10 +45,8 @@ describe('desktopPrefs defaults (#345)', () => {
     assert.deepEqual(normalizeDesktopPrefs(undefined), { ...DEFAULT_DESKTOP_PREFS });
     assert.deepEqual(normalizeDesktopPrefs('nope'), { ...DEFAULT_DESKTOP_PREFS });
     assert.deepEqual(normalizeDesktopPrefs({ autoLaunch: true }), {
+      ...DEFAULT_DESKTOP_PREFS,
       autoLaunch: true,
-      closeToTray: true,
-      minimizeToTray: true,
-      language: 'zh',
     });
     assert.deepEqual(
       normalizeDesktopPrefs({
@@ -38,15 +54,33 @@ describe('desktopPrefs defaults (#345)', () => {
         closeToTray: 0,
         minimizeToTray: false,
         language: 'en-US',
+        globalQuickSearchEnabled: 'nope',
+        globalQuickSearchShortcut: 'invalid-only-key',
       }),
-      { autoLaunch: false, closeToTray: true, minimizeToTray: false, language: 'en' },
+      {
+        autoLaunch: false,
+        closeToTray: true,
+        minimizeToTray: false,
+        language: 'en',
+        globalQuickSearchEnabled: true,
+        globalQuickSearchShortcut: DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+      },
     );
-    assert.deepEqual(normalizeDesktopPrefs({ language: 'ja' }), {
-      autoLaunch: false,
-      closeToTray: true,
-      minimizeToTray: true,
-      language: 'ja',
-    });
+    assert.deepEqual(
+      normalizeDesktopPrefs({
+        language: 'ja',
+        globalQuickSearchEnabled: false,
+        globalQuickSearchShortcut: 'Alt+Shift+P',
+      }),
+      {
+        autoLaunch: false,
+        closeToTray: true,
+        minimizeToTray: true,
+        language: 'ja',
+        globalQuickSearchEnabled: false,
+        globalQuickSearchShortcut: 'Alt+Shift+P',
+      },
+    );
   });
 
   it('getPrefsPath nests under userData', () => {
@@ -87,7 +121,13 @@ describe('desktopPrefs persistence', () => {
     };
     assert.deepEqual(
       loadDesktopPrefs({ fs, pathModule: path, userDataPath: '/nope', fallbackLanguage: 'ja' }),
-      { autoLaunch: true, closeToTray: false, minimizeToTray: true, language: 'ja' },
+      {
+        ...DEFAULT_DESKTOP_PREFS,
+        autoLaunch: true,
+        closeToTray: false,
+        minimizeToTray: true,
+        language: 'ja',
+      },
     );
   });
 
@@ -103,6 +143,7 @@ describe('desktopPrefs persistence', () => {
       { autoLaunch: true, closeToTray: 'bad', language: 'fr' },
     );
     assert.deepEqual(saved, {
+      ...DEFAULT_DESKTOP_PREFS,
       autoLaunch: true,
       closeToTray: true,
       minimizeToTray: true,

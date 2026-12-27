@@ -1,12 +1,14 @@
 'use strict';
 
 const MAX_REPOSITORIES_PER_ACTION = 1000;
+const MAX_REPOSITORIES_PER_EXPORT = 20000;
 const MAX_RESULT_BYTES = 1024 * 1024;
-const MAX_EXPORTER_FILES = 2000;
-const MAX_EXPORTER_BUNDLE_BYTES = 20 * 1024 * 1024;
+const MAX_EXPORTER_FILES = 25000;
+const MAX_EXPORTER_BUNDLE_BYTES = 100 * 1024 * 1024;
 const PLUGIN_ID_RE = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
 const ACTION_ID_RE = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 const MAX_RELEASE_ASSETS = 500;
+const WINDOWS_RESERVED_SEGMENT_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 
 function protocolError(code, message) {
   const error = new Error(message);
@@ -50,13 +52,18 @@ function validateRepositoryRequest(input, contributionField, options = {}) {
   ) {
     throw protocolError('PLUGIN_REQUEST_INVALID', `Plugin ${contributionField} is invalid`);
   }
-  if (
-    !Array.isArray(input.repositories) ||
-    input.repositories.length > MAX_REPOSITORIES_PER_ACTION
-  ) {
+  const maxRepositories = options.maxRepositories ?? MAX_REPOSITORIES_PER_ACTION;
+  const overflowErrorCode = options.overflowErrorCode ?? 'PLUGIN_REQUEST_INVALID';
+  if (!Array.isArray(input.repositories)) {
     throw protocolError(
       'PLUGIN_REQUEST_INVALID',
-      `Plugin action repositories must be an array with at most ${MAX_REPOSITORIES_PER_ACTION} items`,
+      `Plugin action repositories must be an array with at most ${maxRepositories} items`,
+    );
+  }
+  if (input.repositories.length > maxRepositories) {
+    throw protocolError(
+      overflowErrorCode,
+      `Plugin action repositories must be an array with at most ${maxRepositories} items`,
     );
   }
 
@@ -304,7 +311,11 @@ function validateRunProcessorRequest(input) {
 }
 
 function validateRunExporterRequest(input, options = {}) {
-  return validateRepositoryRequest(input, 'exporterId', options);
+  return validateRepositoryRequest(input, 'exporterId', {
+    ...options,
+    maxRepositories: options.maxRepositories ?? MAX_REPOSITORIES_PER_EXPORT,
+    overflowErrorCode: options.overflowErrorCode ?? 'PLUGIN_EXPORT_TOO_MANY_REPOSITORIES',
+  });
 }
 
 function validatePluginActionResult(input) {
@@ -445,8 +456,85 @@ function validateExporterRelativePath(relativePath) {
         'Exporter file relativePath must not contain empty or traversal segments',
       );
     }
+    if (/[. ]$/.test(segment)) {
+      throw protocolError(
+        'PLUGIN_RESULT_INVALID',
+        'Exporter file relativePath segments must not end with a dot or space',
+      );
+    }
+    if (WINDOWS_RESERVED_SEGMENT_RE.test(segment)) {
+      throw protocolError(
+        'PLUGIN_RESULT_INVALID',
+        `Exporter file relativePath contains a reserved Windows device name '${segment}'`,
+      );
+    }
   }
   return segments.join('/');
+}
+
+/**
+ * Validate a multi-file exporter bundle and detect duplicate or file/directory
+ * path conflicts before any caller touches disk.
+ * @param {unknown} files
+ * @param {{ emptyCode?: string, emptyMessage?: string }} [options]
+ * @returns {Array<{ relativePath: string, content: string }>}
+ */
+function validateExporterFiles(files, options = {}) {
+  if (!Array.isArray(files) || files.length === 0) {
+    throw protocolError(
+      options.emptyCode ?? 'PLUGIN_RESULT_INVALID',
+      options.emptyMessage ?? 'Exporter files must not be empty',
+    );
+  }
+  if (files.length > MAX_EXPORTER_FILES) {
+    throw protocolError(
+      'PLUGIN_RESULT_TOO_LARGE',
+      `Exporter files exceed the maximum count (${MAX_EXPORTER_FILES})`,
+    );
+  }
+
+  const seen = new Set();
+  const directoryPaths = new Set();
+  let totalBytes = 0;
+  const validated = files.map((item) => {
+    if (!isRecord(item) || typeof item.content !== 'string') {
+      throw protocolError(
+        'PLUGIN_RESULT_INVALID',
+        'Each exporter file must include relativePath and string content',
+      );
+    }
+    const relativePath = validateExporterRelativePath(item.relativePath);
+    if (seen.has(relativePath)) {
+      throw protocolError(
+        'PLUGIN_RESULT_INVALID',
+        `Duplicate exporter relativePath '${relativePath}'`,
+      );
+    }
+    seen.add(relativePath);
+    const segments = relativePath.split('/');
+    for (let index = 1; index < segments.length; index += 1) {
+      directoryPaths.add(segments.slice(0, index).join('/'));
+    }
+    totalBytes += Buffer.byteLength(item.content, 'utf8');
+    if (totalBytes > MAX_EXPORTER_BUNDLE_BYTES) {
+      throw protocolError(
+        'PLUGIN_RESULT_TOO_LARGE',
+        'Exporter multi-file bundle exceeds the size limit',
+      );
+    }
+    return { relativePath, content: item.content };
+  });
+
+  for (const relativePath of seen) {
+    if (directoryPaths.has(relativePath)) {
+      throw protocolError(
+        'PLUGIN_RESULT_INVALID',
+        `Exporter path '${relativePath}' conflicts with a directory of the same name`,
+      );
+    }
+  }
+
+  return validated;
 }
 
 function validatePluginExporterResult(input) {
@@ -463,41 +551,7 @@ function validatePluginExporterResult(input) {
   }
 
   if (Array.isArray(input.files)) {
-    if (input.files.length === 0) {
-      throw protocolError('PLUGIN_RESULT_INVALID', 'Exporter files must not be empty');
-    }
-    if (input.files.length > MAX_EXPORTER_FILES) {
-      throw protocolError(
-        'PLUGIN_RESULT_TOO_LARGE',
-        `Exporter files exceed the maximum count (${MAX_EXPORTER_FILES})`,
-      );
-    }
-    const seen = new Set();
-    let totalBytes = 0;
-    const files = input.files.map((item) => {
-      if (!isRecord(item) || typeof item.content !== 'string') {
-        throw protocolError(
-          'PLUGIN_RESULT_INVALID',
-          'Each exporter file must include relativePath and string content',
-        );
-      }
-      const relativePath = validateExporterRelativePath(item.relativePath);
-      if (seen.has(relativePath)) {
-        throw protocolError(
-          'PLUGIN_RESULT_INVALID',
-          `Duplicate exporter relativePath '${relativePath}'`,
-        );
-      }
-      seen.add(relativePath);
-      totalBytes += Buffer.byteLength(item.content, 'utf8');
-      if (totalBytes > MAX_EXPORTER_BUNDLE_BYTES) {
-        throw protocolError(
-          'PLUGIN_RESULT_TOO_LARGE',
-          'Exporter multi-file bundle exceeds the size limit',
-        );
-      }
-      return { relativePath, content: item.content };
-    });
+    const files = validateExporterFiles(input.files);
     const content =
       typeof input.content === 'string'
         ? input.content
@@ -526,11 +580,14 @@ function validatePluginExporterResult(input) {
 
 module.exports = {
   MAX_REPOSITORIES_PER_ACTION,
+  MAX_REPOSITORIES_PER_EXPORT,
   MAX_RELEASE_ASSETS,
   MAX_RESULT_BYTES,
   MAX_EXPORTER_FILES,
   MAX_EXPORTER_BUNDLE_BYTES,
   protocolError,
+  validateExporterRelativePath,
+  validateExporterFiles,
   validateRunActionRequest,
   validateRunProcessorRequest,
   validateRunExporterRequest,

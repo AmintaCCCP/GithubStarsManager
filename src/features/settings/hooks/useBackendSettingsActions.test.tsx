@@ -474,21 +474,26 @@ describe('useBackendSettingsActions 后端地址配置', () => {
       await Promise.resolve();
     });
 
-    expect(res).toEqual({ ok: true });
-    expect(mocks.backendSaveConfiguredUrl).toHaveBeenCalledWith('https://bad.example.com');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.fieldErrors?.secret).toContain('API 密钥校验失败');
+    }
+    expect(mocks.backendSaveConfiguredUrl).not.toHaveBeenCalled();
     expect(mocks.backendInit).not.toHaveBeenCalled();
     expect(mocks.backendVerifyAuth).not.toHaveBeenCalled();
     expect(mocks.setBackendApiSecret).not.toHaveBeenCalledWith('wrong');
     expect(mocks.setBackendApiSecret).toHaveBeenLastCalledWith('existing-secret');
-    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('API 密钥校验失败'), 'error');
     expect(mocks.tryRestoreAuthFromBackend).not.toHaveBeenCalled();
     expect(mocks.syncLocalGitHubTokenToBackend).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('auth_failed');
+    expect(result.current.health).toBeNull();
     expect(result.current.savedOfflineNotice).toBe(false);
     expect(result.current.authError).toContain('API 密钥校验失败');
     expect(readPendingBackendSecret()).toBeNull();
   });
 
-  it('saveSettings 探测 AUTH_NOT_CONFIGURED 时恢复原密钥且不提示已保存', async () => {
+  it('saveSettings 探测 AUTH_NOT_CONFIGURED 时中止事务、恢复原密钥并提示错误', async () => {
     storeState.backendApiSecret = 'existing-secret';
     mocks.backendCheckHealth.mockResolvedValueOnce(null);
     mocks.backendProbeConnection = vi.fn().mockResolvedValue({
@@ -506,22 +511,30 @@ describe('useBackendSettingsActions 后端地址配置', () => {
       result.current.setSecretInput('wrong');
     });
 
+    let res!: Awaited<ReturnType<typeof result.current.saveSettings>>;
     await act(async () => {
-      await result.current.saveSettings();
+      res = await result.current.saveSettings();
     });
     await act(async () => {
       await Promise.resolve();
     });
 
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.fieldErrors?.secret).toContain('访问密钥');
+    }
+    expect(mocks.backendSaveConfiguredUrl).not.toHaveBeenCalled();
     expect(mocks.backendInit).not.toHaveBeenCalled();
     expect(mocks.setBackendApiSecret).not.toHaveBeenCalledWith('wrong');
     expect(mocks.setBackendApiSecret).toHaveBeenLastCalledWith('existing-secret');
-    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('访问密钥'), 'error');
+    expect(result.current.status).toBe('auth_failed');
+    expect(result.current.health).toBeNull();
     expect(result.current.savedOfflineNotice).toBe(false);
     expect(result.current.authError).toContain('访问密钥');
   });
 
-  it('saveSettings 离线保存时只把候选密钥写入会话存储与待生效槽，不改运行时密钥与提示已保存', async () => {
+  it('saveSettings 离线保存时把候选密钥写入会话存储与待生效槽、置为 disconnected 并提示离线保存', async () => {
     storeState.backendApiSecret = 'existing-secret';
     mocks.backendCheckHealth.mockResolvedValueOnce(null);
     mocks.backendProbeConnection = vi.fn().mockResolvedValue({
@@ -550,13 +563,15 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     expect(mocks.setBackendApiSecret).not.toHaveBeenCalled();
     expect(readSessionBackendSecret()).toBe('offline-secret');
     expect(readPendingBackendSecret()).toBe('offline-secret');
-    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(expect.any(String), 'info');
+    expect(result.current.status).toBe('disconnected');
+    expect(result.current.health).toBeNull();
     expect(result.current.savedOfflineNotice).toBe(true);
     expect(result.current.authError).toBeNull();
     expect(result.current.hasUnsavedChanges).toBe(false);
   });
 
-  it('saveSettings 无 probeConnection 的兜底路径鉴权失败时恢复原密钥与运行时地址', async () => {
+  it('saveSettings 无 probeConnection 的兜底路径鉴权失败时中止提交、恢复原密钥与运行时地址', async () => {
     storeState.backendApiSecret = 'existing-secret';
     mocks.backendCheckHealth.mockResolvedValueOnce(null);
     mocks.backendVerifyAuth.mockResolvedValueOnce(false);
@@ -571,8 +586,9 @@ describe('useBackendSettingsActions 后端地址配置', () => {
       result.current.setSecretInput('wrong');
     });
 
+    let res!: Awaited<ReturnType<typeof result.current.saveSettings>>;
     await act(async () => {
-      await result.current.saveSettings();
+      res = await result.current.saveSettings();
     });
     await act(async () => {
       await Promise.resolve();
@@ -581,15 +597,18 @@ describe('useBackendSettingsActions 后端地址配置', () => {
       await Promise.resolve();
     });
 
+    expect(res.ok).toBe(false);
+    expect(mocks.backendSaveConfiguredUrl).not.toHaveBeenCalled();
     expect(mocks.backendInit).toHaveBeenLastCalledWith('https://stored.example/api');
     expect(mocks.setBackendApiSecret).toHaveBeenCalledWith('wrong');
     expect(mocks.setBackendApiSecret).toHaveBeenLastCalledWith('existing-secret');
-    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('API 密钥校验失败'), 'error');
+    expect(result.current.status).toBe('auth_failed');
     expect(result.current.savedOfflineNotice).toBe(false);
     expect(result.current.authError).toContain('API 密钥校验失败');
   });
 
-  it('saveSettings 探测异常时恢复原密钥与原地址', async () => {
+  it('saveSettings 探测异常时恢复原密钥与原地址并提示离线保存', async () => {
     storeState.backendApiSecret = 'existing-secret';
     mocks.backendCheckHealth.mockResolvedValueOnce(null);
     mocks.backendProbeConnection = vi.fn().mockRejectedValue(new Error('boom'));
@@ -615,7 +634,8 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     expect(mocks.backendInit).toHaveBeenLastCalledWith('https://stored.example/api');
     expect(mocks.setBackendApiSecret).not.toHaveBeenCalledWith('wrong');
     expect(mocks.setBackendApiSecret).toHaveBeenLastCalledWith('existing-secret');
-    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(expect.any(String), 'info');
+    expect(result.current.status).toBe('disconnected');
     expect(result.current.savedOfflineNotice).toBe(true);
   });
 
@@ -705,7 +725,6 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const previousHealth = result.current.health;
     expect(result.current.status).toBe('connected');
     mocks.backendCheckHealth.mockResolvedValueOnce(null);
     mocks.backendInit.mockClear();
@@ -727,14 +746,14 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     expect(mocks.backendUrl).toBe('https://stored.example/api');
     expect(mocks.setBackendApiSecret).not.toHaveBeenCalledWith('pending-secret');
     expect(mocks.setBackendApiSecret).toHaveBeenLastCalledWith('existing-secret');
-    expect(result.current.status).toBe('connected');
-    expect(result.current.health).toEqual(previousHealth);
+    expect(result.current.status).toBe('disconnected');
+    expect(result.current.health).toBeNull();
     expect(readPendingBackendSecret()).toBe('pending-secret');
     expect(result.current.savedOfflineNotice).toBe(true);
-    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(expect.any(String), 'info');
   });
 
-  it('saveSettings 探测成功但 backend.init 未提交地址时恢复旧状态并把候选保留为待生效', async () => {
+  it('saveSettings 探测成功但 backend.init 未提交地址时置为 disconnected 并把候选保留为待生效', async () => {
     storeState.backendApiSecret = 'existing-secret';
     mocks.backendProbeConnection = vi.fn().mockResolvedValue({
       ok: true,
@@ -745,7 +764,6 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const previousHealth = result.current.health;
     mocks.backendInit.mockClear();
     mocks.syncLocalGitHubTokenToBackend.mockClear();
     mocks.tryRestoreAuthFromBackend.mockClear();
@@ -769,11 +787,71 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     expect(mocks.backendInit).toHaveBeenCalledWith('https://new.example.com');
     expect(mocks.backendInit).toHaveBeenLastCalledWith('https://stored.example/api');
     expect(mocks.setBackendApiSecret).toHaveBeenLastCalledWith('existing-secret');
-    expect(result.current.status).toBe('connected');
-    expect(result.current.health).toEqual(previousHealth);
-    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('disconnected');
+    expect(result.current.health).toBeNull();
+    expect(mocks.toast).toHaveBeenCalledWith(expect.any(String), 'info');
     expect(mocks.syncLocalGitHubTokenToBackend).not.toHaveBeenCalled();
     expect(readPendingBackendSecret()).toBe('fresh-secret');
     expect(result.current.savedOfflineNotice).toBe(true);
+  });
+
+  it('discardDrafts 在 auth_failed 状态下放弃草稿后会重新探测已保存服务端状态', async () => {
+    storeState.backendApiSecret = 'existing-secret';
+    mocks.backendProbeConnection = vi.fn().mockResolvedValue({ ok: false, code: 'UNAUTHORIZED' });
+    const { result } = render();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe('connected');
+
+    act(() => {
+      result.current.setSecretInput('wrong-secret');
+    });
+    await act(async () => {
+      await result.current.saveSettings();
+    });
+    expect(result.current.status).toBe('auth_failed');
+
+    await act(async () => {
+      result.current.discardDrafts();
+      await Promise.resolve();
+    });
+    expect(result.current.authError).toBeNull();
+    expect(result.current.status).toBe('connected');
+    expect(mocks.backendInit).toHaveBeenLastCalledWith('https://stored.example');
+  });
+
+  it('挂载时的连接检查滞后返回时不会覆盖鉴权失败状态', async () => {
+    storeState.backendApiSecret = 'existing-secret';
+    let resolveHealth!: (value: { version: string; timestamp: string }) => void;
+    mocks.backendCheckHealth.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveHealth = resolve;
+        }),
+    );
+    mocks.backendProbeConnection = vi.fn().mockResolvedValue({ ok: false, code: 'UNAUTHORIZED' });
+    const { result } = render();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe('checking');
+
+    act(() => {
+      result.current.setUrlInput('https://bad.example.com');
+      result.current.setSecretInput('wrong-secret');
+    });
+    await act(async () => {
+      await result.current.saveSettings();
+    });
+    expect(result.current.status).toBe('auth_failed');
+
+    await act(async () => {
+      resolveHealth({ version: '1.0.0', timestamp: '2026-09-05T00:00:00Z' });
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe('auth_failed');
+    expect(result.current.health).toBeNull();
+    expect(result.current.authError).toContain('API 密钥校验失败');
   });
 });

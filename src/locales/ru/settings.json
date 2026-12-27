@@ -36,7 +36,9 @@
   },
   "useDesktopActions": {
     "load-failed": "Загрузка не удалась",
-    "save-failed": "Сохранить не удалось"
+    "save-failed": "Сохранить не удалось",
+    "quick-search-shortcut-conflict": "Глобальное сочетание {{shortcut}} уже занято другим приложением; восстановлена прежняя настройка.",
+    "quick-search-shortcut-invalid": "Неверный формат сочетания. Используйте комбинацию с клавишей-модификатором (Ctrl/Cmd/Alt/Shift)."
   },
   "useGitHubTokenActions": {
     "please-enter-a-valid-github-access-token": "Введите действительный токен доступа GitHub.",

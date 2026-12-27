@@ -767,7 +767,9 @@
     "enter-backend-api-secret": "Введите API_SECRET сервера или ключ из data/.api-secret",
     "api-secret-helper": "Сервер по умолчанию требует аутентификацию по API-секрету. Если переменная API_SECRET не задана, посмотрите автоматически созданный ключ в файле data/.api-secret на сервере.",
     "save-settings": "Сохранить настройки",
-    "saved-offline-notice": "Настройки сохранены локально и вступят в силу, когда бэкенд станет доступен и пройдёт проверку."
+    "saved-offline-notice": "Настройки сохранены локально и вступят в силу, когда бэкенд станет доступен и пройдёт проверку.",
+    "auth-failed": "Ошибка авторизации",
+    "auth-failed-kept-previous": "Проверка API Secret не удалась; прежние настройки подключения сохранены. Исправьте API Secret и сохраните снова."
   },
   "backupPanel": {
     "backup-restore": "Резервное копирование и восстановление",
@@ -1126,7 +1128,12 @@
     "github": "GitHub",
     "account-token-hint": "Вы вошли как {{login}}. Просроченный токен можно обновить здесь без выхода из аккаунта.",
     "token-hint": "Просроченный токен можно обновить здесь без выхода из аккаунта.",
-    "token-permission-guide": "Руководство по настройке токена"
+    "token-permission-guide": "Руководство по настройке токена",
+    "global-quick-search-shortcut": "Глобальная клавиша быстрого поиска",
+    "global-quick-search-shortcut-hint": "Нажмите это сочетание клавиш в любом приложении, чтобы вывести окно на передний план и открыть палитру команд.",
+    "quick-search-press-keys": "Нажмите клавиши…",
+    "quick-search-reset-default": "Сбросить",
+    "quick-search-shortcut-invalid-hint": "Сочетание должно содержать хотя бы один модификатор (Ctrl/Cmd/Alt/Shift) и основную клавишу."
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Включить ключи при резервном копировании/экспорте",
@@ -1810,6 +1817,14 @@
     "settings-vector": "Векторный поиск",
     "settings-sync": "Синхронизация и бэкап",
     "settings-network": "Сеть и прокси",
-    "settings-plugins": "Плагины"
+    "settings-plugins": "Плагины",
+    "copy-repo-url": "Копировать URL",
+    "copy-gist-code": "Копировать код",
+    "copied-repo-url": "URL репозитория {{name}} скопирован",
+    "copied-gist-code": "Код скопирован: {{file}}",
+    "copy-failed": "Не удалось скопировать, попробуйте снова",
+    "gist-no-content": "В этом Gist нет кода для копирования",
+    "gist-file-count_one": "{{count}} файл",
+    "gist-file-count_other": "{{count}} файлов"
   }
 }

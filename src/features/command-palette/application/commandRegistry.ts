@@ -1,6 +1,11 @@
 export type CommandPaletteGroupId =
   'actions' | 'smart-views' | 'navigation' | 'repositories' | 'gists';
 
+export interface CommandPaletteCopyAction {
+  kind: 'gist-code' | 'repo-url';
+  labelKey: string;
+}
+
 export interface CommandPaletteItem {
   id: string;
   group: CommandPaletteGroupId;
@@ -11,6 +16,7 @@ export interface CommandPaletteItem {
   keywords?: string[];
   icon: string;
   shortcut?: string;
+  copyAction?: CommandPaletteCopyAction;
 }
 
 export interface CommandPaletteGroup {

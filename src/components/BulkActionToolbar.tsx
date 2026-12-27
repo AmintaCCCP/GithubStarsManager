@@ -41,6 +41,12 @@ import { pluginClient } from '../plugins/pluginClient';
 import { PluginIcon } from '../plugins/pluginIcons';
 import type { RegisteredPluginAction } from '../plugins/types';
 import { isArchivedRepository } from '../utils/repositoryHealth';
+import {
+  deliverPluginExporterResult,
+  pluginExporterBridge,
+  resolvePluginExportErrorKey,
+  type PluginExportDeliveryMode,
+} from '../services/electronProxy';
 
 interface BulkActionToolbarProps {
   selectedCount: number;
@@ -183,7 +189,12 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
     }
   };
 
-  const runPluginExporter = async (exporter: RegisteredExporter) => {
+  const canWriteDirectory = pluginExporterBridge.canWriteDirectory();
+
+  const runPluginExporter = async (
+    exporter: RegisteredExporter,
+    mode: PluginExportDeliveryMode = 'zip',
+  ) => {
     setIsProcessing(true);
     try {
       const operation = await pluginClient.runExporter({
@@ -191,15 +202,36 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
         exporterId: exporter.id,
         repositories,
       });
-      if (!operation.success) return toast(operation.error.message, 'error');
-      const url = URL.createObjectURL(
-        new Blob([operation.result.content], { type: operation.result.mimeType }),
-      );
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = operation.result.fileName;
-      anchor.click();
-      URL.revokeObjectURL(url);
+      if (!operation.success) {
+        toast(t(resolvePluginExportErrorKey(operation.error.code)), 'error');
+        return;
+      }
+      const delivery = await deliverPluginExporterResult(operation.result, mode);
+      if (delivery.status === 'canceled') return;
+      if (delivery.status === 'error') {
+        toast(t(resolvePluginExportErrorKey(delivery.errorCode)), 'error');
+        return;
+      }
+      if (delivery.status === 'saved-directory') {
+        toast(
+          t('plugins:knowledgeBaseExport.export-directory-success', {
+            count: delivery.fileCount,
+            targetDir: delivery.targetDir,
+          }),
+          'success',
+        );
+        return;
+      }
+      if (delivery.status === 'downloaded-zip') {
+        toast(
+          t('plugins:knowledgeBaseExport.export-zip-success', {
+            fileName: delivery.fileName,
+            count: delivery.fileCount,
+          }),
+          'success',
+        );
+        return;
+      }
       toast(t('bulkActionToolbar.export-complete'), 'success');
     } catch {
       toast(t('bulkActionToolbar.plugin-export-failed'), 'error');
@@ -541,14 +573,28 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                         </DropdownMenuItem>
                       ))}
                       {pluginExporters.exporters.map((exporter) => (
-                        <DropdownMenuItem
-                          key={`${exporter.pluginId}:export:${exporter.id}`}
-                          disabled={isBusy}
-                          onSelect={() => void runPluginExporter(exporter)}
-                        >
-                          <FolderOpen className="mr-2 size-4" aria-hidden="true" />
-                          <span>{exporter.title}</span>
-                        </DropdownMenuItem>
+                        <React.Fragment key={`${exporter.pluginId}:export:${exporter.id}`}>
+                          <DropdownMenuItem
+                            disabled={isBusy}
+                            onSelect={() => void runPluginExporter(exporter, 'zip')}
+                          >
+                            <FolderOpen className="mr-2 size-4" aria-hidden="true" />
+                            <span>{exporter.title}</span>
+                          </DropdownMenuItem>
+                          {canWriteDirectory && (
+                            <DropdownMenuItem
+                              disabled={isBusy}
+                              onSelect={() => void runPluginExporter(exporter, 'directory')}
+                            >
+                              <FolderOpen className="mr-2 size-4" aria-hidden="true" />
+                              <span>
+                                {t('plugins:knowledgeBaseExport.bulk-write-directory', {
+                                  title: exporter.title,
+                                })}
+                              </span>
+                            </DropdownMenuItem>
+                          )}
+                        </React.Fragment>
                       ))}
                     </>
                   )}

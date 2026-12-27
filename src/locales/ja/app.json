@@ -767,7 +767,9 @@
     "enter-backend-api-secret": "サーバーの API_SECRET または data/.api-secret のキーを入力",
     "api-secret-helper": "サーバーはデフォルトで API シークレット認証を有効にしています。API_SECRET が未設定の場合はサーバーの data/.api-secret で自動生成されたキーを確認してください。",
     "save-settings": "設定を保存",
-    "saved-offline-notice": "設定をローカルに保存しました。バックエンドが接続・認証可能になると自動的に有効になります。"
+    "saved-offline-notice": "設定をローカルに保存しました。バックエンドが接続・認証可能になると自動的に有効になります。",
+    "auth-failed": "認証失敗",
+    "auth-failed-kept-previous": "API シークレットの検証に失敗したため、以前の接続設定を保持しました。API Secret を修正して再保存してください。"
   },
   "backupPanel": {
     "backup-restore": "バックアップとリカバリ",
@@ -1126,7 +1128,12 @@
     "github": "GitHub",
     "account-token-hint": "{{login}} としてサインイン中です。期限切れのトークンはログアウトせずにここで更新できます。",
     "token-hint": "期限切れのトークンはログアウトせずにここで更新できます。",
-    "token-permission-guide": "トークン設定ガイド"
+    "token-permission-guide": "トークン設定ガイド",
+    "global-quick-search-shortcut": "グローバルクイック検索ショートカット",
+    "global-quick-search-shortcut-hint": "どのアプリからでもこのショートカットを押すとウィンドウを前面に表示し、コマンドパレットでリポジトリや Gist を検索できます。",
+    "quick-search-press-keys": "キーを押してください…",
+    "quick-search-reset-default": "既定に戻す",
+    "quick-search-shortcut-invalid-hint": "ショートカットには修飾キー（Ctrl/Cmd/Alt/Shift）1つ以上と通常キー1つが必要です。"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "バックアップ/エクスポート時にキーを含める",
@@ -1810,6 +1817,14 @@
     "settings-vector": "ベクトル検索設定",
     "settings-sync": "同期とバックアップ",
     "settings-network": "ネットワークとプロキシ",
-    "settings-plugins": "プラグイン"
+    "settings-plugins": "プラグイン",
+    "copy-repo-url": "URL をコピー",
+    "copy-gist-code": "コードをコピー",
+    "copied-repo-url": "{{name}} の URL をコピーしました",
+    "copied-gist-code": "コードをコピーしました: {{file}}",
+    "copy-failed": "コピーに失敗しました。もう一度お試しください",
+    "gist-no-content": "この Gist にはコピーできるコードがありません",
+    "gist-file-count_one": "{{count}} ファイル",
+    "gist-file-count_other": "{{count}} ファイル"
   }
 }

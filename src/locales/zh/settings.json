@@ -36,7 +36,9 @@
   },
   "useDesktopActions": {
     "load-failed": "加载失败",
-    "save-failed": "保存失败"
+    "save-failed": "保存失败",
+    "quick-search-shortcut-conflict": "全局快捷键 {{shortcut}} 已被其他应用占用，已自动回滚到先前设置。请更换组合键。",
+    "quick-search-shortcut-invalid": "快捷键格式无效，请使用包含修饰键（如 Ctrl/Cmd/Alt/Shift）的组合键。"
   },
   "useGitHubTokenActions": {
     "please-enter-a-valid-github-access-token": "请输入有效的 GitHub Access Token",

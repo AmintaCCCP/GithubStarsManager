@@ -206,7 +206,7 @@ return {
 // 1) 单文件模式（上限 5 MiB）
 return { content: '# Repositories', fileName: 'stars.md' };
 
-// 2) 多文件包模式（最多 2000 个文件、总计 20 MiB）
+// 2) 多文件包模式（最多 25000 个文件、总计 100 MiB）
 return {
   files: [
     { relativePath: 'README.md', content: '# Index' },
@@ -225,7 +225,10 @@ return {
 - 禁止包含 Windows 盘符前缀（如 `C:`）或反斜杠 `\`；
 - 禁止包含 ASCII 控制字符或跨平台非法文件名字符 `<>:"|?*`；
 - 禁止空路径段、`.` 或 `..` 路径穿越段；
-- 同一导出结果中禁止出现重复的 `relativePath`。
+- 禁止路径段以 `.` 或空格结尾，禁止 Windows 保留设备名（如 `CON`、`NUL`、`COM1`、`LPT1`，含带扩展名形式）；
+- 同一导出结果中禁止出现重复的 `relativePath`，也禁止文件与目录同名冲突（例如同时出现 `foo` 与 `foo/bar.md`）。
+
+写入目标目录时，宿主只允许覆盖由受管导出器生成的文件（同时包含 `<!-- GSM:AUTO-START -->` / `<!-- GSM:AUTO-END -->` 标记，或 YAML frontmatter 中声明 `gsm_managed: true`）。若目标目录中已存在同名但未受管的文件，导出会以 `PLUGIN_EXPORT_OVERWRITE_BLOCKED` 中止且不写入任何文件，避免覆盖用户笔记。覆盖受管文件时，旧文件 `<!-- GSM:AUTO-END -->` 之后的手动内容会保留到新文件对应标记之后；每个文件均通过同目录临时文件 + 原子替换写入。
 
 - **Release Processor**：返回当前 Release 内的一个 Asset ID、置信度 `[0, 1]` 和简短原因（≤ 2000 字符）：
 
@@ -422,7 +425,7 @@ args: {
 | ------------------------------------------- | ---------------------------------------------------------------- |
 | Manifest / 安装包                           | 256 KiB / 2000 文件 / 50 MiB（禁止符号链接）                     |
 | 单次仓库列表 / 快照上限                     | 1000 仓库/次；快照 10000 仓库 / 20000 Release（合计 64 MiB）     |
-| Action / Processor / Exporter 输出          | 1 MiB / 1 MiB / 单文件 5 MiB；多文件包 2000 文件 / 20 MiB        |
+| Action / Processor / Exporter 输出          | 1 MiB / 1 MiB / 单文件 5 MiB；多文件包 25000 文件 / 100 MiB      |
 | Storage 键 / 单值 / 插件总配额              | 128 字符 / 64 KiB / 1 MiB                                        |
 | 日志单条 / 文件                             | 4000 字符 / 1 MiB（轮转 `.log.1`）                               |
 | Worker 调用超时                             | 5 秒                                                             |

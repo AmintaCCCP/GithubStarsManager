@@ -767,7 +767,9 @@
     "enter-backend-api-secret": "Enter server API_SECRET or data/.api-secret key",
     "api-secret-helper": "The server enforces API secret authentication by default. If API_SECRET is not set, read the auto-generated key from data/.api-secret on the server.",
     "save-settings": "Save settings",
-    "saved-offline-notice": "Settings saved locally. They will take effect once the backend is reachable and authenticated."
+    "saved-offline-notice": "Settings saved locally. They will take effect once the backend is reachable and authenticated.",
+    "auth-failed": "Auth Failed",
+    "auth-failed-kept-previous": "API secret verification failed; previous connection settings were preserved. Update the API Secret and save again."
   },
   "backupPanel": {
     "backup-restore": "Backup & Restore",
@@ -1126,7 +1128,12 @@
     "github": "GitHub",
     "account-token-hint": "Signed in as {{login}}. Update an expired token here without logging out.",
     "token-hint": "Update an expired token here without logging out.",
-    "token-permission-guide": "Token setup guide"
+    "token-permission-guide": "Token setup guide",
+    "global-quick-search-shortcut": "Global Quick Search Hotkey",
+    "global-quick-search-shortcut-hint": "Press this system-wide shortcut from any app to bring the window to front and open the command palette for repositories and Gist snippets.",
+    "quick-search-press-keys": "Press keys…",
+    "quick-search-reset-default": "Reset default",
+    "quick-search-shortcut-invalid-hint": "Shortcut must include at least one modifier key (Ctrl/Cmd/Alt/Shift) and a primary key."
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Include keys in backup/export",
@@ -1810,6 +1817,14 @@
     "settings-vector": "Vector Search",
     "settings-sync": "Sync & Backup",
     "settings-network": "Network & Proxy",
-    "settings-plugins": "Plugins"
+    "settings-plugins": "Plugins",
+    "copy-repo-url": "Copy URL",
+    "copy-gist-code": "Copy code",
+    "copied-repo-url": "Copied URL for {{name}}",
+    "copied-gist-code": "Copied code: {{file}}",
+    "copy-failed": "Copy failed, please try again",
+    "gist-no-content": "This Gist has no code content to copy",
+    "gist-file-count_one": "{{count}} file",
+    "gist-file-count_other": "{{count}} files"
   }
 }

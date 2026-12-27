@@ -3,11 +3,16 @@ const test = require('node:test');
 
 const {
   MAX_RESULT_BYTES,
+  MAX_REPOSITORIES_PER_EXPORT,
+  MAX_EXPORTER_FILES,
+  MAX_EXPORTER_BUNDLE_BYTES,
   validateRunActionRequest,
   validatePluginActionResult,
   validateRunProcessorRequest,
   validatePluginProcessorResult,
+  validateRunExporterRequest,
   validatePluginExporterResult,
+  validateExporterRelativePath,
   validateRunReleaseProcessorRequest,
   validatePluginReleaseProcessorResult,
 } = require('./pluginProtocol');
@@ -127,6 +132,65 @@ test('validates text exporter output and rejects file paths', () => {
   assert.throws(() => validatePluginExporterResult({ content: 'x', fileName: '../escape.md' }), {
     code: 'PLUGIN_RESULT_INVALID',
   });
+});
+
+test('supports high repository export limits with structured error code and safe multi-file paths', () => {
+  assert.equal(MAX_REPOSITORIES_PER_EXPORT, 20000);
+  assert.equal(MAX_EXPORTER_FILES, 25000);
+  assert.equal(MAX_EXPORTER_BUNDLE_BYTES, 100 * 1024 * 1024);
+
+  assert.equal(validateExporterRelativePath('repos/owner/app.md'), 'repos/owner/app.md');
+  assert.equal(validateExporterRelativePath('CON_/notes.md'), 'CON_/notes.md');
+  assert.equal(validateExporterRelativePath('repos/con-notes.md'), 'repos/con-notes.md');
+  assert.throws(() => validateExporterRelativePath('../escape.md'), {
+    code: 'PLUGIN_RESULT_INVALID',
+  });
+  assert.throws(() => validateExporterRelativePath('/abs/path.md'), {
+    code: 'PLUGIN_RESULT_INVALID',
+  });
+  for (const unsafePath of [
+    'CON',
+    'dir/NUL.md',
+    'COM1.txt',
+    'LPT9',
+    'trailing./note.md',
+    'trailing-space /note.md',
+  ]) {
+    assert.throws(() => validateExporterRelativePath(unsafePath), {
+      code: 'PLUGIN_RESULT_INVALID',
+    });
+  }
+
+  const multi = validatePluginExporterResult({
+    files: [
+      { relativePath: 'index.md', content: '# Index' },
+      { relativePath: 'repos/a.md', content: 'content' },
+    ],
+  });
+  assert.equal(multi.files.length, 2);
+  assert.equal(multi.files[0].relativePath, 'index.md');
+  assert.throws(
+    () =>
+      validatePluginExporterResult({
+        files: [
+          { relativePath: 'foo', content: 'file' },
+          { relativePath: 'foo/bar.md', content: 'nested' },
+        ],
+      }),
+    { code: 'PLUGIN_RESULT_INVALID' },
+  );
+
+  // Exceeding MAX_REPOSITORIES_PER_EXPORT throws PLUGIN_EXPORT_TOO_MANY_REPOSITORIES
+  const oversized = new Array(MAX_REPOSITORIES_PER_EXPORT + 1);
+  assert.throws(
+    () =>
+      validateRunExporterRequest({
+        pluginId: 'com.example.obsidian',
+        exporterId: 'obsidian-vault',
+        repositories: oversized,
+      }),
+    { code: 'PLUGIN_EXPORT_TOO_MANY_REPOSITORIES' },
+  );
 });
 
 test('sanitizes release inputs and accepts only recommendations for its assets', () => {

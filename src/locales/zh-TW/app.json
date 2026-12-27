@@ -767,7 +767,9 @@
     "enter-backend-api-secret": "輸入伺服器 API_SECRET 或 data/.api-secret 中的金鑰",
     "api-secret-helper": "伺服器預設啟用存取金鑰驗證，未設定 API_SECRET 時可在伺服器 data/.api-secret 中檢視自動產生的金鑰。",
     "save-settings": "儲存設定",
-    "saved-offline-notice": "設定已儲存在本機，待後端服務上線並驗證通過後自動生效。"
+    "saved-offline-notice": "設定已儲存在本機，待後端服務上線並驗證通過後自動生效。",
+    "auth-failed": "驗證失敗",
+    "auth-failed-kept-previous": "後端金鑰驗證失敗，已保留先前的連線設定。請修正 API Secret 後重新儲存。"
   },
   "backupPanel": {
     "backup-restore": "備份與復原",
@@ -1126,7 +1128,12 @@
     "github": "GitHub",
     "account-token-hint": "目前帳號 {{login}}。Token 過期後可直接在此更換，不必登出。",
     "token-hint": "Token 過期後可直接在此更換，不必登出。",
-    "token-permission-guide": "查看 Token 設定指引"
+    "token-permission-guide": "查看 Token 設定指引",
+    "global-quick-search-shortcut": "全域快捷搜尋熱鍵",
+    "global-quick-search-shortcut-hint": "在任意應用程式中按下快速鍵，立即喚起主視窗並開啟命令面板檢索儲存庫與 Gist 片段。",
+    "quick-search-press-keys": "請按下組合鍵…",
+    "quick-search-reset-default": "重設為預設值",
+    "quick-search-shortcut-invalid-hint": "快速鍵必須包含至少一個修飾鍵（Ctrl/Cmd/Alt/Shift）與一個主要按鍵。"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "備份/匯出時包含金鑰",
@@ -1810,6 +1817,14 @@
     "settings-vector": "向量語意搜尋設定",
     "settings-sync": "同步與備份",
     "settings-network": "網路與代理",
-    "settings-plugins": "外掛與擴充"
+    "settings-plugins": "外掛與擴充",
+    "copy-repo-url": "複製連結",
+    "copy-gist-code": "複製程式碼",
+    "copied-repo-url": "已複製 {{name}} 連結",
+    "copied-gist-code": "已複製程式碼：{{file}}",
+    "copy-failed": "複製失敗，請重試",
+    "gist-no-content": "此 Gist 沒有可複製的程式碼內容",
+    "gist-file-count_one": "{{count}} 個檔案",
+    "gist-file-count_other": "{{count}} 個檔案"
   }
 }
