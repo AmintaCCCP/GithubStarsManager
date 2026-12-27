@@ -1,4 +1,4 @@
-import { useT } from '../../../i18n/useT';
+import { useT, type TranslateFn } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, FolderGit2 } from 'lucide-react';
@@ -63,6 +63,29 @@ const languageFromPath = (path: string): string => {
   const mapped = EXTENSION_LANGUAGE_MAP[extension] ?? extension;
   const canonical = normalizeHighlightLanguage(mapped);
   return isSupportedHighlightLanguage(canonical) ? canonical : '';
+};
+
+const resolveCrossRepoSourceLabel = (evidence: ToolEvidence, t: TranslateFn): string => {
+  const raw = evidence.sourceLabel?.trim();
+  switch (raw) {
+    case 'vector-summary':
+      return t('citationBadge.source-vector-summary');
+    case 'vector-metadata':
+    case 'Vector + Metadata':
+      return t('citationBadge.source-vector-metadata');
+    case 'local-summary':
+      return t('citationBadge.source-local-summary');
+    case 'local-metadata':
+    case 'Metadata':
+      return t('citationBadge.source-local-metadata');
+    default:
+      if (raw && raw.toLowerCase() !== 'readme.md') {
+        return raw;
+      }
+      return evidence.source === 'existing-vector'
+        ? t('citationBadge.source-vector-metadata')
+        : t('citationBadge.source-local-metadata');
+  }
 };
 
 /**
@@ -130,8 +153,8 @@ export const CitationBadge = ({ target, index }: CitationBadgeProps) => {
                 {evidence.repoFullName}
               </span>
             </div>
-            <span className="shrink-0 rounded bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-secondary">
-              {evidence.path || evidence.sourceLabel || 'README.md'}
+            <span className="shrink-0 rounded bg-sunken px-1.5 py-0.5 text-[11px] font-medium text-secondary">
+              {resolveCrossRepoSourceLabel(evidence, t)}
             </span>
           </div>
           <p className="mt-2.5 max-h-40 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md border border-subtle bg-sunken/70 p-2.5 text-xs leading-relaxed text-secondary">

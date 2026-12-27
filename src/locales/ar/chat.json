@@ -151,13 +151,26 @@
     "stop-generation-first": "أوقف التوليد أولاً",
     "update-token": "تحديث الرمز",
     "configure-github-token": "إعداد رمز GitHub",
-    "cited-repositories": "المستودعات المُشار إليها"
+    "cited-repositories": "المستودعات المُشار إليها",
+    "global-recall-mode-vector": "البحث المتجهي",
+    "global-recall-mode-local": "البحث المحلي",
+    "global-activity-finished_one": "مكتمل · استرجاع مستودع واحد ({{count}}) · {{mode}} · {{duration}}",
+    "global-activity-finished_other": "مكتمل · استرجاع {{count}} مستودعات · {{mode}} · {{duration}}",
+    "global-activity-stopped_one": "متوقف · استرجاع مستودع واحد ({{count}}) · {{mode}} · {{duration}}",
+    "global-activity-stopped_other": "متوقف · استرجاع {{count}} مستودعات · {{mode}} · {{duration}}",
+    "global-recall-step-running": "جارٍ استرجاع المستودعات ذات الصلة من مكتبة النجوم…",
+    "global-recall-step-detail_one": "تم استرجاع مستودع مميز واحد ({{count}}) · {{mode}}",
+    "global-recall-step-detail_other": "تم استرجاع {{count}} مستودعات مميزة · {{mode}}"
   },
   "citationBadge": {
     "open-source-path-linestart": "فتح المصدر {{path}}:{{lineStart}}",
     "click-to-open-the-source-on-github": "انقر لفتح المصدر على GitHub",
     "open-repo-source": "فتح المستودع المُشار إليه {{repo}}",
-    "open-repository": "فتح المستودع"
+    "open-repository": "فتح المستودع",
+    "source-vector-summary": "البحث المتجهي · ملخص محلي",
+    "source-vector-metadata": "البحث المتجهي · بيانات وصفية محلية",
+    "source-local-summary": "البحث المحلي · ملخص محلي",
+    "source-local-metadata": "بيانات وصفية محلية"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "خدمة الذكاء الاصطناعي غير متاحة مؤقتًا. تم الاحتفاظ بسؤالك وأدلة المستودع المسترجعة؛ يرجى إعادة المحاولة بعد قليل.",

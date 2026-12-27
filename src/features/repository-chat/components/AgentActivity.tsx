@@ -29,17 +29,40 @@ const parseTurnMetrics = (detail: string | undefined): RepositoryChatTurnMetrics
   }
 };
 
+const parseGlobalRecallCount = (event: RepositoryChatToolEvent | undefined): number => {
+  if (!event) return 0;
+  if (typeof event.resultSize === 'number' && Number.isFinite(event.resultSize)) {
+    return Math.max(0, Math.trunc(event.resultSize));
+  }
+  const match = /^\s*(\d+)\s+repositor/i.exec(event.detail ?? '');
+  return match ? Number(match[1]) : 0;
+};
+
+const parseGlobalRecallMode = (event: RepositoryChatToolEvent | undefined): 'vector' | 'local' =>
+  /\(\s*vector\s*\)/i.test(event?.detail ?? '') ? 'vector' : 'local';
+
 export const AgentActivity: React.FC<{
   events: RepositoryChatToolEvent[];
   isRunning: boolean;
   failed?: boolean;
   aborted?: boolean;
-}> = ({ events, isRunning, failed = false, aborted = false }) => {
+  isGlobalScope?: boolean;
+}> = ({ events, isRunning, failed = false, aborted = false, isGlobalScope = false }) => {
   const t = useT('chat');
   const timelineEvents = events.filter((event) => event.toolName !== 'turn_metrics');
   const metrics = parseTurnMetrics(
     events.filter((event) => event.toolName === 'turn_metrics').at(-1)?.detail,
   );
+  const recallEvent = [...timelineEvents]
+    .reverse()
+    .find((event) => event.toolName === 'recall_starred_repositories');
+  const isGlobal = Boolean(isGlobalScope || recallEvent);
+  const recalledCount = parseGlobalRecallCount(recallEvent);
+  const recallMode = parseGlobalRecallMode(recallEvent);
+  const recallModeLabel =
+    recallMode === 'vector'
+      ? t('repositoryChatSheet.global-recall-mode-vector')
+      : t('repositoryChatSheet.global-recall-mode-local');
   const runningEvent = [...timelineEvents]
     .reverse()
     .find((event) => event.status === 'running' || event.status === 'pending');
@@ -58,7 +81,6 @@ export const AgentActivity: React.FC<{
     firstCreatedAt && lastCreatedAt
       ? Math.max(0, Date.parse(lastCreatedAt) - Date.parse(firstCreatedAt))
       : 0;
-  const durationMs = metrics?.totalMs ?? wallClockMs;
   const groups = useMemo(() => {
     const map = new Map<string, { events: RepositoryChatToolEvent[]; label: string }>();
     timelineEvents.forEach((event) => {
@@ -74,10 +96,49 @@ export const AgentActivity: React.FC<{
     });
     return [...map.values()];
   }, [timelineEvents]);
+  const eventDurationSumMs = groups.reduce((sum, group) => {
+    const latestDuration = group.events.at(-1)?.durationMs;
+    return sum + (typeof latestDuration === 'number' && latestDuration > 0 ? latestDuration : 0);
+  }, 0);
+  const fallbackDurationMs = isGlobal
+    ? Math.max(wallClockMs, eventDurationSumMs)
+    : wallClockMs > 0
+      ? wallClockMs
+      : eventDurationSumMs;
+  const durationMs = metrics?.totalMs ?? fallbackDurationMs;
 
-  const runningLabel = runningEvent
-    ? `${runningEvent.paramSummary}${runningEvent.detail ? ` · ${runningEvent.detail}` : ''}`
-    : t('repositoryChatSheet.activity-thinking');
+  const runningLabel =
+    runningEvent?.toolName === 'recall_starred_repositories'
+      ? t('repositoryChatSheet.global-recall-step-running')
+      : runningEvent
+        ? `${runningEvent.paramSummary}${runningEvent.detail ? ` · ${runningEvent.detail}` : ''}`
+        : t('repositoryChatSheet.activity-thinking');
+
+  const summaryText = isRunning
+    ? runningLabel
+    : isGlobal
+      ? aborted
+        ? t('repositoryChatSheet.global-activity-stopped', {
+            count: recalledCount,
+            mode: recallModeLabel,
+            duration: formatDuration(durationMs),
+          })
+        : t('repositoryChatSheet.global-activity-finished', {
+            count: recalledCount,
+            mode: recallModeLabel,
+            duration: formatDuration(durationMs),
+          })
+      : aborted
+        ? t('repositoryChatSheet.activity-stopped', {
+            files: fileCount,
+            thoughts: thoughtCount,
+            duration: formatDuration(durationMs),
+          })
+        : t('repositoryChatSheet.activity-finished', {
+            files: fileCount,
+            thoughts: thoughtCount,
+            duration: formatDuration(durationMs),
+          });
 
   return (
     <details
@@ -97,21 +158,7 @@ export const AgentActivity: React.FC<{
         ) : (
           <Check className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
         )}
-        <span className="min-w-0 flex-1 truncate">
-          {isRunning
-            ? runningLabel
-            : aborted
-              ? t('repositoryChatSheet.activity-stopped', {
-                  files: fileCount,
-                  thoughts: thoughtCount,
-                  duration: formatDuration(durationMs),
-                })
-              : t('repositoryChatSheet.activity-finished', {
-                  files: fileCount,
-                  thoughts: thoughtCount,
-                  duration: formatDuration(durationMs),
-                })}
-        </span>
+        <span className="min-w-0 flex-1 truncate">{summaryText}</span>
         <ChevronRight
           className="h-3.5 w-3.5 shrink-0 transition-transform group-open/activity:rotate-90"
           aria-hidden="true"
@@ -123,6 +170,20 @@ export const AgentActivity: React.FC<{
           const itemFailed = latest.status === 'error';
           const running = isRunning && (latest.status === 'running' || latest.status === 'pending');
           const count = group.events.length > 1 ? ` ×${group.events.length}` : '';
+          const isRecallStep = latest.toolName === 'recall_starred_repositories';
+          const stepText = isRecallStep
+            ? running
+              ? t('repositoryChatSheet.global-recall-step-running')
+              : t('repositoryChatSheet.global-recall-step-detail', {
+                  count: parseGlobalRecallCount(latest),
+                  mode:
+                    parseGlobalRecallMode(latest) === 'vector'
+                      ? t('repositoryChatSheet.global-recall-mode-vector')
+                      : t('repositoryChatSheet.global-recall-mode-local'),
+                })
+            : latest.detail && latest.detail !== group.label
+              ? `${group.label}${count} · ${latest.detail}`
+              : `${group.label}${count}`;
           return (
             <div
               key={`${latest.id}-${index}`}
@@ -138,9 +199,8 @@ export const AgentActivity: React.FC<{
               ) : (
                 <Search className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span className="min-w-0 flex-1 truncate">
-                {group.label}
-                {count}
+              <span className="min-w-0 flex-1 truncate" title={stepText}>
+                {stepText}
               </span>
               {latest.durationMs ? (
                 <span className="shrink-0 tabular-nums">{formatDuration(latest.durationMs)}</span>
