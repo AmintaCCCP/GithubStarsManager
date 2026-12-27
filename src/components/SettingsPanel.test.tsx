@@ -173,6 +173,28 @@ describe('SettingsPanel consolidated navigation and ownership', () => {
     expect(screen.queryByText('仓库分类')).toBeNull();
   });
 
+  it('为侧边栏标签、子标签和面板保留稳定 DOM ID 以兼容 UI 预览就绪检查', async () => {
+    window.history.replaceState(null, '', '/#/settings?tab=starSync');
+    render(<SettingsPanel isOpen />);
+
+    expect(await screen.findByTestId('StarSyncPanel-content')).toBeTruthy();
+    const sidebar = getSidebar() as HTMLElement;
+    const syncTab = within(sidebar).getByRole('tab', { name: '同步与备份' });
+    expect(syncTab).toHaveAttribute('id', 'settings-tab-syncData');
+    expect(syncTab).toHaveAttribute('aria-controls', 'settings-tabpanel-syncData');
+
+    const panel = document.querySelector<HTMLElement>('[data-settings-sections]');
+    expect(panel).not.toBeNull();
+    expect(panel).toHaveAttribute('id', 'settings-tabpanel-syncData');
+    expect(panel).toHaveAttribute('aria-labelledby', 'settings-tab-syncData');
+
+    const subTab = screen.getByRole('tab', { name: 'GitHub 同步' });
+    expect(subTab).toHaveAttribute('id', 'settings-subtab-starSync');
+    expect(subTab).toHaveAttribute('aria-selected', 'true');
+    expect(subTab).toHaveAttribute('aria-controls', 'settings-subtabpanel-starSync');
+    expect(document.querySelector('#settings-subtabpanel-starSync')).not.toBeNull();
+  });
+
   it('切到工作区后分类管理与菜单管理子标签可正常切换', async () => {
     const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<SettingsPanel isOpen />);

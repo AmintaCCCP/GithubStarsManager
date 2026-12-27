@@ -3,6 +3,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../../store/useAppStore';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { forceSyncToBackend } from '../../../services/autoSync';
+import { useOptionalDialog } from '../../../hooks/useDialog';
+import { useT } from '../../../i18n/useT';
 import { formatTombstoneNotesMarkdown } from '../application/starAnalytics';
 import type { Repository } from '../../../types';
 
@@ -43,6 +45,8 @@ export function useStarHygieneCleanup() {
       deleteRepositories: state.deleteRepositories,
     })),
   );
+  const dialog = useOptionalDialog();
+  const t = useT('repositories');
 
   const [runState, setRunState] = useState<StarHygieneCleanupRunState>(INITIAL_RUN_STATE);
   const cancelRequestedRef = useRef(false);
@@ -58,14 +62,23 @@ export function useStarHygieneCleanup() {
 
   const startCleanup = useCallback(
     async (repoIds: number[], preserveLocalNotes: boolean) => {
-      if (!githubToken) return;
+      if (!githubToken) {
+        dialog?.toast(
+          t('useBulkRepositoryActions.github-token-not-found-please-login-again'),
+          'error',
+        );
+        return;
+      }
       const cappedIds = repoIds.slice(0, MAX_STAR_HYGIENE_BATCH_SIZE);
       const repoMap = new Map(repositories.map((repo) => [repo.id, repo]));
       const targets = cappedIds
         .map((id) => repoMap.get(id))
         .filter((repo): repo is Repository => Boolean(repo));
 
-      if (targets.length === 0) return;
+      if (targets.length === 0) {
+        dialog?.toast(t('starAnalytics.hygiene-no-valid-targets'), 'warning');
+        return;
+      }
 
       cancelRequestedRef.current = false;
       const initialItems: StarHygieneRunItem[] = targets.map((repo) => ({
@@ -158,11 +171,12 @@ export function useStarHygieneCleanup() {
       if (deleteIds.length > 0) {
         deleteRepositories(deleteIds);
       }
+      let syncFailed = false;
       if (archivedRepos.length > 0 || deleteIds.length > 0) {
         try {
           await forceSyncToBackend();
         } catch {
-          // Best-effort backend sync; local state already reflects the cleanup.
+          syncFailed = true;
         }
       }
 
@@ -173,8 +187,34 @@ export function useStarHygieneCleanup() {
         totalCount: targets.length,
         items: [...results],
       });
+
+      const successCount = results.filter((item) => item.status === 'success').length;
+      const failedCount = results.filter((item) => item.status === 'failed').length;
+      const cancelledCount = results.filter((item) => item.status === 'cancelled').length;
+
+      if (failedCount > 0 && successCount === 0) {
+        dialog?.toast(
+          t('starAnalytics.hygiene-cleanup-all-failed', { failed: failedCount }),
+          'error',
+        );
+      } else if (failedCount > 0) {
+        dialog?.toast(
+          t('starAnalytics.hygiene-cleanup-partial-failed', {
+            success: successCount,
+            failed: failedCount,
+          }),
+          'warning',
+        );
+      } else if (syncFailed) {
+        dialog?.toast(t('starAnalytics.hygiene-sync-failed'), 'warning');
+      } else if (successCount > 0 && cancelledCount === 0) {
+        dialog?.toast(
+          t('starAnalytics.hygiene-cleanup-completed', { count: successCount }),
+          'success',
+        );
+      }
     },
-    [deleteRepositories, githubToken, repositories, updateRepository],
+    [deleteRepositories, dialog, githubToken, repositories, t, updateRepository],
   );
 
   const removeTombstonesPermanently = useCallback(
@@ -183,26 +223,40 @@ export function useStarHygieneCleanup() {
       deleteRepositories(repoIds);
       try {
         await forceSyncToBackend();
+        dialog?.toast(
+          t('starAnalytics.delete-tombstone-success', { count: repoIds.length }),
+          'success',
+        );
       } catch {
-        // Best-effort backend sync.
+        dialog?.toast(t('starAnalytics.delete-tombstone-sync-failed'), 'warning');
       }
     },
-    [deleteRepositories],
+    [deleteRepositories, dialog, t],
   );
 
-  const exportTombstonesMarkdown = useCallback((tombstones: readonly Repository[]) => {
-    if (tombstones.length === 0) return;
-    const markdown = formatTombstoneNotesMarkdown(tombstones);
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `archived-stars-notes-${new Date().toISOString().slice(0, 10)}.md`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, []);
+  const exportTombstonesMarkdown = useCallback(
+    (tombstones: readonly Repository[]) => {
+      if (tombstones.length === 0) {
+        dialog?.toast(t('starAnalytics.export-tombstones-empty'), 'info');
+        return;
+      }
+      const markdown = formatTombstoneNotesMarkdown(tombstones);
+      const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `archived-stars-notes-${new Date().toISOString().slice(0, 10)}.md`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      dialog?.toast(
+        t('starAnalytics.export-tombstones-success', { count: tombstones.length }),
+        'success',
+      );
+    },
+    [dialog, t],
+  );
 
   return {
     runState,

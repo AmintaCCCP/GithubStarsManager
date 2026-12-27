@@ -30,6 +30,8 @@ import {
 const runVectorSearchPipeline = vi.hoisted(() => vi.fn());
 const mockSyncStars = vi.hoisted(() => vi.fn());
 const mockConfirm = vi.hoisted(() => vi.fn());
+const mockToast = vi.hoisted(() => vi.fn());
+const mockToastUndo = vi.hoisted(() => vi.fn());
 
 vi.mock('../services/vectorSearchPipeline', () => ({
   runVectorSearchPipeline,
@@ -75,7 +77,13 @@ vi.mock('../store/useAppStore', () => ({
 
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({
-    toast: vi.fn(),
+    toast: mockToast,
+    toastUndo: mockToastUndo,
+    confirm: mockConfirm,
+  }),
+  useOptionalDialog: () => ({
+    toast: mockToast,
+    toastUndo: mockToastUndo,
     confirm: mockConfirm,
   }),
 }));
@@ -2512,10 +2520,11 @@ describe('SearchBar', () => {
     });
 
     it('renders a polite live status region for searchPhase announcements', () => {
-      render(<SearchBar />);
+      const { container } = render(<SearchBar />);
 
-      const statusRegions = screen.getAllByRole('status');
-      expect(statusRegions.some((el) => el.getAttribute('aria-live') === 'polite')).toBe(true);
+      const liveRegion = container.querySelector('[aria-live="polite"]');
+      expect(liveRegion).not.toBeNull();
+      expect(liveRegion).not.toHaveAttribute('role', 'status');
     });
 
     it('preserves visible label in accessible name for RepositoriesHeaderActions AI Analysis button', () => {
@@ -2794,6 +2803,118 @@ describe('SearchBar', () => {
       expect(JSON.parse(localStorage.getItem('github-stars-search-history') || '[]')[0]).toBe(
         'type',
       );
+    });
+  });
+
+  describe('RepositoriesHeaderActions star analytics drilldown reset & undo', () => {
+    it('resets conflicting category, query, smart view, and similar view before drilldown and restores via undo', () => {
+      mockToastUndo.mockClear();
+      const repos = [
+        createRepository({
+          id: 1,
+          name: 'ts-app',
+          full_name: 'org/ts-app',
+          language: 'TypeScript',
+          license: 'MIT',
+          analyzed_at: undefined,
+        }),
+        createRepository({
+          id: 2,
+          name: 'py-tool',
+          full_name: 'org/py-tool',
+          language: 'Python',
+          license: 'Apache-2.0',
+          analyzed_at: '2025-01-01T00:00:00Z',
+        }),
+      ];
+
+      const exitSimilarView = vi.fn();
+      const restoreSimilarView = vi.fn();
+      const setSelectedCategory = vi.fn();
+      const setActiveSmartViewId = vi.fn();
+      const setSearchFilters = vi.fn();
+      const similarView = {
+        active: true,
+        status: 'ready' as const,
+        anchorRepoFullName: 'org/anchor',
+        anchorRepoName: 'anchor',
+        similarResults: [],
+        originalSearchResults: [],
+        originalSearchFilters: { ...defaultSearchFilters },
+      };
+
+      const baseState = createStoreState({
+        repositories: repos,
+        searchFilters: {
+          ...defaultSearchFilters,
+          query: 'old-query',
+          languages: ['Python'],
+        },
+      });
+      const storeState = {
+        ...baseState,
+        selectedCategory: 'dev',
+        activeSmartViewId: 'smart-1',
+        similarView,
+        exitSimilarView,
+        restoreSimilarView,
+        setSelectedCategory,
+        setActiveSmartViewId,
+        setSearchFilters,
+      };
+      currentState = baseState;
+      mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+        selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
+
+      const resetEventListener = vi.fn();
+      window.addEventListener('gsm:reset-search-filters', resetEventListener);
+
+      try {
+        render(<RepositoriesHeaderActions />);
+
+        // Open Star Analytics Overview drawer
+        const analyticsBtn = screen.getByRole('button', { name: /星标总览|Star Overview/i });
+        fireEvent.click(analyticsBtn);
+
+        // Drill down on TypeScript language
+        fireEvent.click(screen.getByText('TypeScript'));
+
+        expect(exitSimilarView).toHaveBeenCalledTimes(1);
+        expect(setSelectedCategory).toHaveBeenCalledWith('all');
+        expect(setActiveSmartViewId).toHaveBeenCalledWith(null);
+        expect(resetEventListener).toHaveBeenCalledTimes(1);
+        expect(setSearchFilters).toHaveBeenCalledWith(
+          expect.objectContaining({
+            query: '',
+            languages: ['TypeScript'],
+            licenses: [],
+          }),
+        );
+        expect(mockToastUndo).toHaveBeenCalledTimes(1);
+
+        // Invoke Undo callback from toastUndo and verify previous view is restored
+        const undoCallback = mockToastUndo.mock.calls[0][1] as () => void;
+        setSelectedCategory.mockClear();
+        setActiveSmartViewId.mockClear();
+        setSearchFilters.mockClear();
+        restoreSimilarView.mockClear();
+
+        act(() => {
+          undoCallback();
+        });
+
+        expect(setSelectedCategory).toHaveBeenCalledWith('dev');
+        expect(setActiveSmartViewId).toHaveBeenCalledWith('smart-1');
+        expect(restoreSimilarView).toHaveBeenCalledWith(similarView);
+        expect(setSearchFilters).toHaveBeenCalledWith(
+          expect.objectContaining({
+            query: 'old-query',
+            languages: ['Python'],
+          }),
+        );
+      } finally {
+        window.removeEventListener('gsm:reset-search-filters', resetEventListener);
+      }
     });
   });
 });

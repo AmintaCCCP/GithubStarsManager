@@ -1034,6 +1034,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <TabsTrigger
                   key={section.id}
                   value={section.id}
+                  id={`settings-tab-${section.id}`}
+                  aria-controls={`settings-tabpanel-${section.id}`}
                   onClick={() => {
                     if (!isActive) {
                       handleSelectSection(section.id);
@@ -1116,6 +1118,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               <TabsTrigger
                 key={subTab.id}
                 value={subTab.id}
+                id={`settings-subtab-${subTab.id}`}
+                aria-controls={`settings-subtabpanel-${subTab.id}`}
                 onClick={() => {
                   if (!isSelected) {
                     handleSelectSubTab(subTab.id);
@@ -1154,7 +1158,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             );
           })}
         </TabsList>
-        <TabsContent value={activeSubTab} className="mt-0 focus-visible:ring-0">
+        <TabsContent
+          value={activeSubTab}
+          id={`settings-subtabpanel-${activeSubTab}`}
+          aria-labelledby={`settings-subtab-${activeSubTab}`}
+          className="mt-0 focus-visible:ring-0"
+        >
           {panelContent}
         </TabsContent>
       </Tabs>
@@ -1220,6 +1229,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       <SettingsDirtyContext value={dirtyContextValue}>
         <TabsContent
           value={resolvedActiveSection}
+          id={`settings-tabpanel-${resolvedActiveSection}`}
+          aria-labelledby={`settings-tab-${resolvedActiveSection}`}
           data-settings-sections
           className="mt-0 focus-visible:ring-0"
         >

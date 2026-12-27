@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveStatusRegion, useProgressMilestoneAnnouncement } from './live-status-region';
 
@@ -24,11 +24,12 @@ describe('LiveStatusRegion', () => {
     vi.useRealTimers();
   });
 
-  it('stays mounted with sr-only polite status semantics even when empty', () => {
-    const { rerender } = render(<LiveStatusRegion message="" />);
-    const region = screen.getByRole('status');
+  it('stays mounted with sr-only polite live-region semantics without role="status" even when empty', () => {
+    const { container, rerender } = render(<LiveStatusRegion message="" />);
+    const region = container.querySelector<HTMLElement>('[aria-live="polite"]')!;
     expect(region).toHaveAttribute('aria-live', 'polite');
     expect(region).toHaveAttribute('aria-atomic', 'true');
+    expect(region).not.toHaveAttribute('role');
     expect(region).toHaveClass('sr-only');
     expect(region).toHaveTextContent('');
 
@@ -38,8 +39,10 @@ describe('LiveStatusRegion', () => {
 
   it('debounces rapid status updates when debounceMs is provided', () => {
     vi.useFakeTimers();
-    const { rerender } = render(<LiveStatusRegion message="10 repositories" debounceMs={300} />);
-    const region = screen.getByRole('status');
+    const { container, rerender } = render(
+      <LiveStatusRegion message="10 repositories" debounceMs={300} />,
+    );
+    const region = container.querySelector<HTMLElement>('[aria-live="polite"]')!;
     expect(region).toHaveTextContent('');
 
     act(() => {
@@ -60,10 +63,10 @@ describe('LiveStatusRegion', () => {
   });
 
   it('throttles progress announcements to phase transitions and 25% milestones', () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <MilestoneHarness active={false} current={0} total={100} phase="readme" />,
     );
-    const region = screen.getByRole('status');
+    const region = container.querySelector<HTMLElement>('[aria-live="polite"]')!;
     expect(region).toHaveTextContent('');
 
     // Start phase announces initial state
@@ -99,10 +102,10 @@ describe('LiveStatusRegion', () => {
   });
 
   it('does not announce 100% before completion when the rounded percent reaches 100', () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <MilestoneHarness active current={150} total={200} phase="embedding" />,
     );
-    const region = screen.getByRole('status');
+    const region = container.querySelector<HTMLElement>('[aria-live="polite"]')!;
     expect(region).toHaveTextContent('embedding: 150/200 (75%)');
 
     rerender(<MilestoneHarness active current={199} total={200} phase="embedding" />);

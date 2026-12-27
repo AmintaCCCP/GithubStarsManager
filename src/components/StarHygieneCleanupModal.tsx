@@ -15,6 +15,9 @@ import {
 } from 'lucide-react';
 import type { Category, Repository } from '../types';
 import { useT } from '../i18n/useT';
+import { formatList } from '../i18n/format';
+import { useOptionalDialog } from '../hooks/useDialog';
+import { useAppStore } from '../store/useAppStore';
 import { Modal } from './Modal';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import { Button } from './ui/button';
@@ -29,11 +32,14 @@ import {
   type StarHygieneCleanupRunState,
 } from '../features/repositories/hooks/useStarHygieneCleanup';
 
+const HYGIENE_PAGE_SIZE = 40;
+
 export interface StarHygieneCleanupModalProps {
   isOpen: boolean;
   onClose: () => void;
   candidates: StarHygieneCandidate[];
   initialSelectedIds?: number[];
+  hasGithubToken?: boolean;
   runState: StarHygieneCleanupRunState;
   onStartCleanup: (repoIds: number[], preserveLocalNotes: boolean) => void;
   onCancelCleanup: () => void;
@@ -44,11 +50,13 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
   onClose,
   candidates,
   initialSelectedIds,
+  hasGithubToken = true,
   runState,
   onStartCleanup,
   onCancelCleanup,
 }) => {
   const t = useT('repositories');
+  const dialog = useOptionalDialog();
   const [preserveLocalNotes, setPreserveLocalNotes] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const wasOpenRef = useRef(false);
@@ -67,8 +75,10 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
     if (phase !== 'preview' || wasOpenRef.current) return;
     wasOpenRef.current = true;
     setPreserveLocalNotes(true);
-    if (initialSelectedIds && initialSelectedIds.length > 0) {
-      setSelectedIds(new Set(initialSelectedIds.slice(0, MAX_STAR_HYGIENE_BATCH_SIZE)));
+    const validCandidateIds = new Set(candidates.map((c) => c.repo.id));
+    const validInitialIds = (initialSelectedIds ?? []).filter((id) => validCandidateIds.has(id));
+    if (validInitialIds.length > 0) {
+      setSelectedIds(new Set(validInitialIds.slice(0, MAX_STAR_HYGIENE_BATCH_SIZE)));
     } else {
       setSelectedIds(
         new Set(
@@ -88,13 +98,37 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
       .slice(0, MAX_STAR_HYGIENE_BATCH_SIZE);
   }, [candidates, selectedIds]);
 
+  const isAtBatchLimit = effectiveSelectedIds.length >= MAX_STAR_HYGIENE_BATCH_SIZE;
+
   const toggleItem = (repoId: number) => {
+    const validIds = new Set(candidates.map((c) => c.repo.id));
     setSelectedIds((prev) => {
-      const next = new Set(prev);
+      const next = new Set(Array.from(prev).filter((id) => validIds.has(id)));
       if (next.has(repoId)) next.delete(repoId);
       else if (next.size < MAX_STAR_HYGIENE_BATCH_SIZE) next.add(repoId);
       return next;
     });
+  };
+
+  const handleConfirmAndStartCleanup = async () => {
+    if (!hasGithubToken || effectiveSelectedIds.length === 0) return;
+    if (!preserveLocalNotes && dialog) {
+      const confirmed = await dialog.confirm(
+        t('starAnalytics.permanent-cleanup-confirm-title', {
+          count: effectiveSelectedIds.length,
+        }),
+        t('starAnalytics.permanent-cleanup-confirm-message', {
+          count: effectiveSelectedIds.length,
+        }),
+        {
+          type: 'danger',
+          confirmText: t('starAnalytics.permanent-cleanup-confirm-action'),
+          cancelText: t('starAnalytics.cancel'),
+        },
+      );
+      if (!confirmed) return;
+    }
+    onStartCleanup(effectiveSelectedIds, preserveLocalNotes);
   };
 
   const toggleSelectAll = () => {
@@ -149,8 +183,8 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
                   type="button"
                   variant={preserveLocalNotes ? 'primary' : 'destructive'}
                   size="md"
-                  disabled={effectiveSelectedIds.length === 0}
-                  onClick={() => onStartCleanup(effectiveSelectedIds, preserveLocalNotes)}
+                  disabled={!hasGithubToken || effectiveSelectedIds.length === 0}
+                  onClick={() => void handleConfirmAndStartCleanup()}
                 >
                   {t('starAnalytics.hygiene-start-cleanup', {
                     count: effectiveSelectedIds.length,
@@ -174,6 +208,17 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
     >
       {phase === 'preview' && (
         <div className="space-y-4">
+          {!hasGithubToken && (
+            <div
+              role="alert"
+              data-testid="hygiene-missing-token-banner"
+              className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive-tint/50 p-3 text-caption text-destructive"
+            >
+              <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{t('starAnalytics.missing-github-token-banner')}</span>
+            </div>
+          )}
+
           <p className="text-label-sm text-secondary">
             {t('starAnalytics.hygiene-modal-description', {
               limit: MAX_STAR_HYGIENE_BATCH_SIZE,
@@ -215,16 +260,44 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
             </Button>
           </div>
 
+          {isAtBatchLimit && (
+            <div
+              role="status"
+              data-testid="hygiene-batch-limit-banner"
+              className="flex items-start gap-2 rounded-md border border-status-amber/40 bg-warning-tint/60 p-2.5 text-caption text-status-amber"
+            >
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {t('starAnalytics.batch-limit-reached', {
+                  limit: MAX_STAR_HYGIENE_BATCH_SIZE,
+                })}
+              </span>
+            </div>
+          )}
+
           <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
             {candidates.map((candidate) => {
               const checked = selectedIds.has(candidate.repo.id);
+              const disabled = !checked && isAtBatchLimit;
               return (
                 <label
                   key={candidate.repo.id}
-                  className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-subtle bg-raised p-2.5 transition-colors hover:bg-fill-hover"
+                  title={
+                    disabled
+                      ? t('starAnalytics.batch-limit-item-disabled', {
+                          limit: MAX_STAR_HYGIENE_BATCH_SIZE,
+                        })
+                      : undefined
+                  }
+                  className={`flex items-start gap-2.5 rounded-lg border border-subtle bg-raised p-2.5 transition-colors ${
+                    disabled
+                      ? 'cursor-not-allowed opacity-60'
+                      : 'cursor-pointer hover:bg-fill-hover'
+                  }`}
                 >
                   <Checkbox
                     checked={checked}
+                    disabled={disabled}
                     onCheckedChange={() => toggleItem(candidate.repo.id)}
                     aria-label={candidate.repo.full_name}
                     className="mt-0.5"
@@ -363,13 +436,80 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
   onDeleteTombstone,
 }) => {
   const t = useT('repositories');
+  const language = useAppStore((state) => state.language);
+  const dialog = useOptionalDialog();
   const [activeTab, setActiveTab] = useState<'profile' | 'hygiene'>('profile');
   const [selectedHygieneIds, setSelectedHygieneIds] = useState<Set<number>>(new Set());
+  const [visibleHygieneCount, setVisibleHygieneCount] = useState<number>(HYGIENE_PAGE_SIZE);
 
   const analytics = useMemo(
     () => computeStarAnalytics(repositories, allCategories),
     [repositories, allCategories],
   );
+
+  useEffect(() => {
+    if (!isOpen) {
+      setVisibleHygieneCount(HYGIENE_PAGE_SIZE);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    const validIds = new Set(analytics.hygieneCandidates.map((c) => c.repo.id));
+    setSelectedHygieneIds((prev) => {
+      let changed = false;
+      const next = new Set<number>();
+      for (const id of prev) {
+        if (validIds.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [analytics.hygieneCandidates]);
+
+  const handleRequestDeleteTombstone = async (repo: Repository) => {
+    if (!dialog) return;
+    const assets: string[] = [];
+    if ((repo.custom_notes || '').trim().length > 0) {
+      assets.push(t('starAnalytics.asset-custom-notes'));
+    }
+    if ((repo.custom_alias || '').trim().length > 0) {
+      assets.push(t('starAnalytics.asset-custom-alias'));
+    }
+    if ((repo.custom_description || '').trim().length > 0) {
+      assets.push(t('starAnalytics.asset-custom-description'));
+    }
+    if ((repo.custom_tags?.length ?? 0) > 0) {
+      assets.push(t('starAnalytics.asset-custom-tags'));
+    }
+    if ((repo.ai_summary || '').trim().length > 0) {
+      assets.push(t('starAnalytics.asset-ai-summary'));
+    }
+
+    const message =
+      assets.length > 0
+        ? t('starAnalytics.delete-tombstone-confirm-message-with-assets', {
+            repo: repo.full_name,
+            assets: formatList(assets, language),
+          })
+        : t('starAnalytics.delete-tombstone-confirm-message', {
+            repo: repo.full_name,
+          });
+
+    const confirmed = await dialog.confirm(
+      t('starAnalytics.delete-tombstone-confirm-title'),
+      message,
+      {
+        type: 'danger',
+        confirmText: t('starAnalytics.delete-tombstone-confirm-action'),
+        cancelText: t('starAnalytics.cancel'),
+        extraActionText: t('starAnalytics.export-markdown-backup'),
+        onExtraAction: () => onExportTombstones([repo]),
+      },
+    );
+    if (confirmed) {
+      onDeleteTombstone(repo.id);
+    }
+  };
 
   const maxMonthlyCount = useMemo(
     () => Math.max(1, ...analytics.monthlyGrowth.map((p) => p.count)),
@@ -696,23 +836,30 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                               </p>
                             )}
                           </div>
-                          <div className="flex shrink-0 items-center gap-1">
+                          <div className="flex shrink-0 items-center gap-2.5">
                             {repo.html_url && (
-                              <a
-                                href={repo.html_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex size-7 items-center justify-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
-                                aria-label={repo.full_name}
-                              >
-                                <ExternalLink className="size-3.5" aria-hidden="true" />
-                              </a>
+                              <>
+                                <a
+                                  href={repo.html_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex size-7 items-center justify-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
+                                  aria-label={repo.full_name}
+                                >
+                                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                                </a>
+                                <span
+                                  className="h-4 w-px bg-subtle"
+                                  aria-hidden="true"
+                                  data-testid="tombstone-action-divider"
+                                />
+                              </>
                             )}
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              onClick={() => onDeleteTombstone(repo.id)}
+                              onClick={() => void handleRequestDeleteTombstone(repo)}
                               aria-label={t('starAnalytics.delete-tombstone')}
                               className="size-7 text-tertiary hover:bg-destructive-tint hover:text-destructive"
                             >
@@ -759,7 +906,7 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    {analytics.hygieneCandidates.slice(0, 40).map((candidate) => (
+                    {analytics.hygieneCandidates.slice(0, visibleHygieneCount).map((candidate) => (
                       <label
                         key={candidate.repo.id}
                         className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-subtle bg-raised px-3 py-2 hover:bg-fill-hover"
@@ -793,6 +940,25 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                         </div>
                       </label>
                     ))}
+
+                    <div className="flex items-center justify-between pt-2 text-caption text-secondary tabular-nums">
+                      <span data-testid="hygiene-shown-count">
+                        {t('starAnalytics.hygiene-shown-count', {
+                          shown: Math.min(visibleHygieneCount, analytics.hygieneCandidates.length),
+                          total: analytics.hygieneCandidates.length,
+                        })}
+                      </span>
+                      {visibleHygieneCount < analytics.hygieneCandidates.length && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setVisibleHygieneCount((prev) => prev + HYGIENE_PAGE_SIZE)}
+                        >
+                          {t('starAnalytics.hygiene-load-more')}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
