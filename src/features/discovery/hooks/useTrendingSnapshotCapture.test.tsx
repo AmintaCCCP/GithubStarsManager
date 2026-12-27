@@ -120,4 +120,37 @@ describe('useTrendingSnapshotCapture', () => {
       expect.objectContaining({ period: 'weekly' }),
     );
   });
+
+  it('skips capturing while loading or when repository platform mismatches current platform', () => {
+    let repos = [repo({ id: 1, full_name: 'owner/all-repo', platform: 'All' })];
+    const platform = 'Macos';
+    let lastRefresh: string | null = '2026-09-21T12:00:00.000Z';
+    let isLoading = true;
+
+    const { rerender } = renderHook(() =>
+      useTrendingSnapshotCapture(repos, true, 'daily', platform, lastRefresh, isLoading),
+    );
+
+    // Even if lastRefresh changes while loading or with stale 'All' repos, do not pollute 'Macos' bucket
+    lastRefresh = '2026-09-21T12:01:00.000Z';
+    rerender();
+    expect(mocks.recordTrendingSnapshot).not.toHaveBeenCalled();
+
+    isLoading = false;
+    rerender();
+    expect(mocks.recordTrendingSnapshot).not.toHaveBeenCalled();
+
+    // Once matching 'Macos' repos arrive, capture cleanly into the 'Macos' bucket
+    repos = [repo({ id: 2, full_name: 'owner/macos-repo', platform: 'Macos' })];
+    lastRefresh = '2026-09-21T12:02:00.000Z';
+    rerender();
+    expect(mocks.recordTrendingSnapshot).toHaveBeenCalledOnce();
+    expect(mocks.recordTrendingSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        period: 'daily',
+        platform: 'Macos',
+        entries: [{ repositoryFullName: 'owner/macos-repo', rank: 1, stars: 100 }],
+      }),
+    );
+  });
 });
