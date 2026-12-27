@@ -2,6 +2,7 @@ import type { AIConfig, EmbeddingConfig, Repository, VectorSearchConfig } from '
 import type {
   RepositoryChatMessage,
   RepositoryChatToolEvent,
+  RepositoryChatTurnMetrics,
   ToolEvidence,
 } from '../../../types/repositoryChat';
 import type { AppLanguage } from '../../../i18n/languages';
@@ -401,14 +402,23 @@ export async function runGlobalChatTurn(
   const retrievedAt = new Date().toISOString();
   const evidences: ToolEvidence[] = candidates.map((candidate) => {
     const repo = candidate.repository;
-    const hasSummary = Boolean(repo.ai_summary?.trim() || repo.description?.trim());
+    const hasSummary = Boolean(
+      repo.ai_summary?.trim() || repo.description?.trim() || repo.custom_description?.trim(),
+    );
+    const isVector = candidate.source === 'existing-vector' || usedVectorSearch;
+    const sourceLabel = isVector
+      ? hasSummary
+        ? 'vector-summary'
+        : 'vector-metadata'
+      : hasSummary
+        ? 'local-summary'
+        : 'local-metadata';
     return {
       id: createSecureId('evidence'),
       source: candidate.source,
       repoId: repo.id,
       repoFullName: repo.full_name,
-      path: hasSummary ? 'README.md' : 'metadata',
-      sourceLabel: usedVectorSearch ? 'Vector + Metadata' : 'Metadata',
+      sourceLabel,
       url: repo.html_url,
       excerpt: candidate.excerpt,
       retrievedAt,
@@ -442,8 +452,11 @@ export async function runGlobalChatTurn(
 
   const aiService = new AIService(aiConfig, language);
   let accumulated = '';
+  let llmCalls = 0;
+  let firstTokenMs: number | undefined;
 
   const runNonStreaming = async () => {
+    llmCalls += 1;
     const full = await aiService.generateChatText({
       system,
       user,
@@ -457,6 +470,7 @@ export async function runGlobalChatTurn(
 
   if (streaming) {
     try {
+      llmCalls += 1;
       accumulated = await aiService.generateChatTextStream({
         system,
         user,
@@ -465,6 +479,9 @@ export async function runGlobalChatTurn(
         signal,
         onChunk: (delta) => {
           if (signal.aborted) return;
+          if (firstTokenMs === undefined && delta) {
+            firstTokenMs = Math.max(0, Date.now() - startedAt);
+          }
           accumulated += delta;
           onAnswerChunk?.(normalizeGlobalCitations(accumulated, candidates));
         },
@@ -483,6 +500,27 @@ export async function runGlobalChatTurn(
   if (signal.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
+
+  const totalMs = Math.max(0, Date.now() - startedAt);
+  const metrics: RepositoryChatTurnMetrics = {
+    llmCalls,
+    toolCalls: 1,
+    rounds: 1,
+    ...(firstTokenMs !== undefined ? { ttftMs: firstTokenMs } : {}),
+    totalMs,
+    fastPath: false,
+    endReason: 'global_recall_complete',
+  };
+  onToolEvent?.({
+    toolName: 'turn_metrics',
+    status: 'success',
+    stage: 'answer',
+    round: 1,
+    paramSummary: `${candidates.length} repositories (${usedVectorSearch ? 'vector' : 'local'})`,
+    detail: JSON.stringify(metrics),
+    durationMs: totalMs,
+    resultSize: candidates.length,
+  });
 
   const content = normalizeGlobalCitations(accumulated.trim(), candidates);
   return { content, evidences };

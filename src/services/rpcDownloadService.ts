@@ -268,6 +268,17 @@ export async function testRpcDownload(
   }
 }
 
+export function sanitizeRpcDownloadFilename(filename: unknown): string | undefined {
+  if (typeof filename !== 'string') return undefined;
+  const sanitized = filename
+    // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters
+    .replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g, '_')
+    .replace(/\.{2,}/g, '_')
+    .trim();
+  if (!sanitized || /^[_.\s]+$/.test(sanitized)) return undefined;
+  return sanitized;
+}
+
 export async function sendToRpcDownload(
   url: string,
   filename: string,
@@ -275,6 +286,7 @@ export async function sendToRpcDownload(
 ): Promise<RpcDownloadResult> {
   let target: string | undefined;
   try {
+    const safeFilename = sanitizeRpcDownloadFilename(filename);
     // Client-only mode: call aria2 directly
     if (!backend.isAvailable) {
       const { rpcDownloadConfig } = useAppStore.getState();
@@ -296,7 +308,7 @@ export async function sendToRpcDownload(
       const params: unknown[] = rpcDownloadConfig.secret
         ? [`token:${rpcDownloadConfig.secret}`, [url]]
         : [[url]];
-      if (filename) params.push({ out: filename });
+      if (safeFilename) params.push({ out: safeFilename });
       const direct = await callAria2Direct(rpcDownloadConfig, 'aria2.addUri', params);
       const rpcErr = direct.data?.error as { message?: string } | undefined;
       if (!direct.ok || rpcErr) {
@@ -321,7 +333,7 @@ export async function sendToRpcDownload(
     const resp = await fetch(`${base}/download/rpc`, {
       method: 'POST',
       headers: getAuthHeaders(apiSecret),
-      body: JSON.stringify({ url, filename }),
+      body: JSON.stringify({ url, ...(safeFilename ? { filename: safeFilename } : {}) }),
     });
     if (!resp.ok) {
       return {

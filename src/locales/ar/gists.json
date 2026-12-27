@@ -14,7 +14,11 @@
     "edit": "تعديل",
     "delete": "حذف",
     "no-description": "لا يوجد وصف",
-    "ai-analysis-failed": "تعذّر تحليل الذكاء الاصطناعي"
+    "ai-analysis-failed": "تعذّر تحليل الذكاء الاصطناعي",
+    "copy-content": "نسخ المحتوى",
+    "content-copied": "تم نسخ المحتوى",
+    "content-copy-failed": "تعذر جلب محتوى الملف",
+    "no-file-to-copy": "لا يوجد ملف متاح للنسخ"
   },
   "gistDetailModal": {
     "loading-cancelled": "تم إلغاء التحميل",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "سيتم حذف {{count}} من Gists المملوكة لك نهائياً دون إمكانية الاستعادة. هل تريد المتابعة؟",
     "delete-confirm-desc_other": "سيتم حذف {{count}} من Gists المملوكة لك نهائياً دون إمكانية الاستعادة. هل تريد المتابعة؟",
     "delete-confirm-desc-with-skip": "حذف {{count}} من Gists المملوكة لك (مع تخطي {{skipped}} لغيرك) نهائياً؟",
-    "delete-summary-toast": "اكتمل الحذف: نجح {{succeeded}}، فشل {{failed}}، تم تخطي {{skipped}}"
+    "delete-summary-toast": "اكتمل الحذف: نجح {{succeeded}}، فشل {{failed}}، تم تخطي {{skipped}}",
+    "export-progress-label": "جاري جلب المحتوى {{completed}}/{{total}}",
+    "export-cancelled": "تم إلغاء التصدير الجماعي",
+    "exported-partial-toast": "تم تصدير {{count}} ({{format}})، فشل جلب {{failed}} (تم الاحتفاظ بروابط Raw)",
+    "export-content-missing-notice": "// فشل جلب المحتوى. اعرض الملف الخام عبر: {{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "متغيرات القالب ({{count}})",
+    "reset-defaults": "استعادة الافتراضي",
+    "copy-filled": "نسخ النتيجة",
+    "filled-copied": "تم نسخ المحتوى بعد التعبئة",
+    "toggle-multiline": "تبديل الإدخال متعدد الأسطر للمتغير {{name}}",
+    "input-placeholder": "أدخل {{name}}"
+  },
+  "gistPreview": {
+    "view-mode-label": "وضع العرض",
+    "mode-source": "المصدر",
+    "mode-preview": "معاينة",
+    "svg-sandbox-notice": "معاينة SVG معزولة (تم تعطيل البرامج النصية)",
+    "svg-backdrop-label": "خلفية SVG الشطرنجية",
+    "backdrop-light": "فاتح",
+    "backdrop-dark": "داكن",
+    "svg-frame-title": "معاينة SVG معزولة للملف {{filename}}"
   }
 }

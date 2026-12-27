@@ -118,6 +118,7 @@
     "loading-more": "Загрузка еще…",
     "retry": "Попробуйте еще раз",
     "platform-filter-v1": "Фильтр платформы: {{v1}}",
+    "platform-filter-semantic-disabled": "Семантический ИИ-поиск по умолчанию выполняется по всем платформам и не поддерживает фильтрацию по платформе",
     "items-count": "{{currentCount}} элементов",
     "items-count-with-total": "{{currentCount}} элементов (всего {{totalCount}} элементов)",
     "search-mode": "Режим поиска",

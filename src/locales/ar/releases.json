@@ -297,7 +297,24 @@
     "summary-cached": "مخزَّن مؤقتًا",
     "summary-cached-at": "مخزَّن مؤقتًا في {{time}}",
     "pagination-previous-page": "{{label}} الصفحة السابقة",
-    "pagination-next-page": "{{label}} الصفحة التالية"
+    "pagination-next-page": "{{label}} الصفحة التالية",
+    "view-mode-switch": "تبديل وضع عرض الإصدارات",
+    "mode-list": "قائمة الإصدارات",
+    "mode-compare": "مقارنة الإصدارات",
+    "compare-from": "من",
+    "compare-to": "إلى",
+    "compare-version-span_one": "يشمل {{count}} إصدارًا",
+    "compare-version-span_other": "يشمل {{count}} إصدارات",
+    "compare-breaking-title_one": "تم اكتشاف {{count}} تغيير جذري غير متوافق",
+    "compare-breaking-title_other": "تم اكتشاف {{count}} تغييرات جذرية غير متوافقة",
+    "compare-ai-title": "ملخص الترقية بالذكاء الاصطناعي",
+    "compare-ai-generate": "إنشاء ملخص بالذكاء الاصطناعي",
+    "compare-ai-idle-hint": "انقر لإنشاء ملخص ترقية عند الطلب يجمع التغييرات من {{from}} إلى {{to}}.",
+    "compare-target-assets": "ملفات الإصدار المستهدف والتحقق ({{tag}})",
+    "compare-assets-count_one": "{{count}} ملف بناء",
+    "compare-assets-count_other": "{{count}} ملفات بناء",
+    "compare-intermediate-versions": "سجل تغييرات الإصدارات الوسيطة",
+    "compare-newest-first": "الأحدث أولاً"
   },
   "subscriptionRepoCard": {
     "no-description": "لا يوجد وصف متاح",
@@ -535,7 +552,16 @@
     "start-failed": "تعذر بدء التنزيل",
     "retry-failed": "تعذرت إعادة محاولة التنزيل",
     "reveal-failed": "تعذر فتح مجلد التنزيلات",
-    "file-not-found": "الملف الذي تم تنزيله لم يعد موجودًا على القرص"
+    "file-not-found": "الملف الذي تم تنزيله لم يعد موجودًا على القرص",
+    "redownload": "إعادة التنزيل",
+    "checksum-verified": "تم التحقق من SHA-256",
+    "checksum-unverified": "غير متحقق منه",
+    "checksum-mismatch": "عدم تطابق المجموع الاختباري",
+    "checksum-expected": "المتوقع",
+    "checksum-actual": "الفعلي",
+    "checksum-diff": "المتوقع {{expected}} ≠ الفعلي {{actual}}",
+    "copy-sha256": "نسخ SHA-256 بالكامل",
+    "checksum-copied": "تم نسخ SHA-256"
   },
   "releaseSummaryError": {
     "auth-title": "فشلت مصادقة الذكاء الاصطناعي",

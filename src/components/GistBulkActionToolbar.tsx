@@ -24,7 +24,7 @@ export interface GistBulkActionToolbarProps {
   onSelectAll: () => void;
   onClearSelection: () => void;
   onBulkAddTag: (tag: string) => void;
-  onBulkExport: (format: 'markdown' | 'json') => void;
+  onBulkExport: (format: 'markdown' | 'json') => void | Promise<void>;
   onBulkUnstar: () => Promise<void>;
   onBulkDelete: () => Promise<void>;
   onCancelBulk: () => void;
@@ -104,11 +104,16 @@ export const GistBulkActionToolbar: React.FC<GistBulkActionToolbarProps> = ({
         {bulkProgress ? (
           <div className="flex items-center gap-2.5">
             <LoaderCircle className="size-4 animate-spin text-accent-text" aria-hidden="true" />
-            <span className="max-w-[240px] truncate text-label-sm text-foreground tabular-nums">
-              {t('gistBulk.progress-label', {
-                completed: bulkProgress.completed,
-                total: bulkProgress.total,
-              })}
+            <span className="max-w-[300px] truncate text-label-sm text-foreground tabular-nums">
+              {bulkProgress.action === 'export'
+                ? t('gistBulk.export-progress-label', {
+                    completed: bulkProgress.completed,
+                    total: bulkProgress.total,
+                  })
+                : t('gistBulk.progress-label', {
+                    completed: bulkProgress.completed,
+                    total: bulkProgress.total,
+                  })}
               {bulkProgress.currentGistTitle ? ` · ${bulkProgress.currentGistTitle}` : ''}
             </span>
             <Button
@@ -184,10 +189,10 @@ export const GistBulkActionToolbar: React.FC<GistBulkActionToolbarProps> = ({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="center">
-                <DropdownMenuItem onClick={() => onBulkExport('markdown')}>
+                <DropdownMenuItem onClick={() => void onBulkExport('markdown')}>
                   {t('gistBulk.export-markdown')}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onBulkExport('json')}>
+                <DropdownMenuItem onClick={() => void onBulkExport('json')}>
                   {t('gistBulk.export-json')}
                 </DropdownMenuItem>
               </DropdownMenuContent>

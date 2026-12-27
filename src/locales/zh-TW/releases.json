@@ -297,7 +297,24 @@
     "summary-cached": "已快取",
     "summary-cached-at": "快取於 {{time}}",
     "pagination-previous-page": "{{label}} 上一頁",
-    "pagination-next-page": "{{label}} 下一頁"
+    "pagination-next-page": "{{label}} 下一頁",
+    "view-mode-switch": "切換檢視模式",
+    "mode-list": "版本清單",
+    "mode-compare": "跨版本比較",
+    "compare-from": "從",
+    "compare-to": "至",
+    "compare-version-span_one": "跨越 {{count}} 個版本",
+    "compare-version-span_other": "跨越 {{count}} 個版本",
+    "compare-breaking-title_one": "偵測到 {{count}} 項破壞性變更 (Breaking Changes)",
+    "compare-breaking-title_other": "偵測到 {{count}} 項破壞性變更 (Breaking Changes)",
+    "compare-ai-title": "AI 升級簡報",
+    "compare-ai-generate": "產生 AI 升級簡報",
+    "compare-ai-idle-hint": "點擊右側按鈕，結合 {{from}} → {{to}} 的彙總更新日誌按需產生單次升級簡報。",
+    "compare-target-assets": "目標版本資產與校驗 ({{tag}})",
+    "compare-assets-count_one": "{{count}} 個建置產物",
+    "compare-assets-count_other": "{{count}} 個建置產物",
+    "compare-intermediate-versions": "中間版本變更記錄",
+    "compare-newest-first": "依時間倒序"
   },
   "subscriptionRepoCard": {
     "no-description": "暫無描述",
@@ -535,7 +552,16 @@
     "start-failed": "無法開始下載",
     "retry-failed": "重試下載失敗",
     "reveal-failed": "無法開啟檔案所在資料夾",
-    "file-not-found": "已下載的檔案已不在磁碟中"
+    "file-not-found": "已下載的檔案已不在磁碟中",
+    "redownload": "重新下載",
+    "checksum-verified": "已驗證 SHA-256",
+    "checksum-unverified": "無校驗來源",
+    "checksum-mismatch": "校驗失敗",
+    "checksum-expected": "預期",
+    "checksum-actual": "實際",
+    "checksum-diff": "預期 {{expected}} ≠ 實際 {{actual}}",
+    "copy-sha256": "複製完整 SHA-256",
+    "checksum-copied": "已複製 SHA-256"
   },
   "releaseSummaryError": {
     "auth-title": "AI 驗證失敗",

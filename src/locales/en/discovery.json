@@ -118,6 +118,7 @@
     "loading-more": "Loading more…",
     "retry": "Retry",
     "platform-filter-v1": "Platform filter: {{v1}}",
+    "platform-filter-semantic-disabled": "AI semantic search searches across all platforms by default and does not support platform filtering",
     "items-count": "{{currentCount}} items",
     "items-count-with-total": "{{currentCount}} of {{totalCount}} items",
     "search-mode": "Search mode",

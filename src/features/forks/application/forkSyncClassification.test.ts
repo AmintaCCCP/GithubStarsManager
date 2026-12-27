@@ -271,4 +271,66 @@ describe('forkSyncClassification', () => {
     expect(partition.candidates[1].hasActiveWorkflows).toBe(true);
     expect(partition.candidates[1].preselected).toBe(false);
   });
+
+  it('builds bounded diffPreview from Compare payload prioritizing workflow and removed files', () => {
+    const rawCommits = Array.from({ length: 20 }, (_, i) => ({
+      sha: `${String(i + 1).padStart(7, '0')}abcdef1234567890`,
+      html_url: `https://github.com/upstream/repo/commit/${i + 1}`,
+      commit: {
+        message: `commit #${i + 1}\n\nDetailed body line`,
+        author: { name: `Author ${i + 1}`, date: '2026-08-01T00:00:00Z' },
+      },
+      author: { login: `dev${i + 1}` },
+    }));
+    const rawFiles = [
+      ...Array.from({ length: 32 }, (_, i) => ({
+        filename: `src/file-${i}.ts`,
+        status: 'modified',
+        additions: 5,
+        deletions: 1,
+        changes: 6,
+      })),
+      {
+        filename: 'src/deleted.ts',
+        status: 'removed',
+        additions: 0,
+        deletions: 50,
+        changes: 50,
+      },
+      {
+        filename: '.github/workflows/release.yml',
+        status: 'modified',
+        additions: 12,
+        deletions: 3,
+        changes: 15,
+      },
+    ];
+
+    const result = classifyCompareResponse({
+      status: 'behind',
+      behind_by: 20,
+      ahead_by: 0,
+      total_commits: 20,
+      commits: rawCommits,
+      files: rawFiles,
+    });
+
+    expect(result.diffPreview).toBeDefined();
+    expect(result.diffPreview!.commits).toHaveLength(15);
+    expect(result.diffPreview!.commitsTruncated).toBe(true);
+    expect(result.diffPreview!.totalCommits).toBe(20);
+    // Most recent commit first, first-line message only
+    expect(result.diffPreview!.commits[0].message).toBe('commit #20');
+    expect(result.diffPreview!.commits[0].author).toBe('dev20');
+    expect(result.diffPreview!.commits[0].shortSha).toBe('0000020');
+
+    expect(result.diffPreview!.files).toHaveLength(30);
+    expect(result.diffPreview!.filesTruncated).toBe(true);
+    expect(result.diffPreview!.totalFiles).toBe(34);
+    // Workflow file first, removed file second
+    expect(result.diffPreview!.files[0].filename).toBe('.github/workflows/release.yml');
+    expect(result.diffPreview!.files[0].isWorkflow).toBe(true);
+    expect(result.diffPreview!.files[1].filename).toBe('src/deleted.ts');
+    expect(result.diffPreview!.files[1].status).toBe('removed');
+  });
 });

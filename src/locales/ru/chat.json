@@ -151,13 +151,26 @@
     "stop-generation-first": "Сначала остановите генерацию",
     "update-token": "Обновить токен",
     "configure-github-token": "Настроить токен GitHub",
-    "cited-repositories": "Упомянутые репозитории"
+    "cited-repositories": "Упомянутые репозитории",
+    "global-recall-mode-vector": "Векторный поиск",
+    "global-recall-mode-local": "Локальный поиск",
+    "global-activity-finished_one": "Завершено · Найден {{count}} репозиторий · {{mode}} · {{duration}}",
+    "global-activity-finished_other": "Завершено · Найдено репозиториев: {{count}} · {{mode}} · {{duration}}",
+    "global-activity-stopped_one": "Остановлено · Найден {{count}} репозиторий · {{mode}} · {{duration}}",
+    "global-activity-stopped_other": "Остановлено · Найдено репозиториев: {{count}} · {{mode}} · {{duration}}",
+    "global-recall-step-running": "Поиск подходящих репозиториев в вашей библиотеке…",
+    "global-recall-step-detail_one": "Найден {{count}} избранный репозиторий · {{mode}}",
+    "global-recall-step-detail_other": "Найдено избранных репозиториев: {{count}} · {{mode}}"
   },
   "citationBadge": {
     "open-source-path-linestart": "Посмотреть источник {{path}}:{{lineStart}}",
     "click-to-open-the-source-on-github": "Нажмите, чтобы открыть соответствующее местоположение GitHub.",
     "open-repo-source": "Открыть упомянутый репозиторий {{repo}}",
-    "open-repository": "Открыть репозиторий"
+    "open-repository": "Открыть репозиторий",
+    "source-vector-summary": "Векторный поиск · Локальная сводка",
+    "source-vector-metadata": "Векторный поиск · Локальные метаданные",
+    "source-local-summary": "Локальный поиск · Локальная сводка",
+    "source-local-metadata": "Локальные метаданные"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "Сервис AI временно недоступен. Проблема и прочитанные данные склада сохранены. Повторите попытку позже.",

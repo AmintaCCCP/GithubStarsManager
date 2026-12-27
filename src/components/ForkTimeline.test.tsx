@@ -1986,4 +1986,261 @@ describe('ForkTimeline workflow error recovery vs empty state', () => {
     expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('dev'), 'success');
     void user;
   });
+
+  it('normalizes legacy snapshots without diffPreview and renders inline diffPreview in sync modal', async () => {
+    const { normalizeForkSyncSnapshot } = await import('../store/slices/timelineSlice');
+    const legacy = normalizeForkSyncSnapshot({
+      status: 'behind',
+      behindBy: 2,
+      aheadBy: 0,
+      checkedAt: '2026-08-20T00:00:00.000Z',
+      checkedBranch: 'main',
+      riskSignals: createEmptyRiskSignals(),
+    });
+    expect(legacy).toBeDefined();
+    expect(legacy?.diffPreview).toBeUndefined();
+
+    const user = userEvent.setup();
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getBranches: vi.fn().mockResolvedValue(['main']),
+      } as unknown as GitHubApiService;
+    });
+
+    const behindForkWithPreview = {
+      ...personalFork,
+      syncSnapshot: {
+        ...makeSyncResult('behind', {
+          behindBy: 2,
+          diffPreview: {
+            commits: [
+              {
+                sha: 'abcdef1234567890',
+                shortSha: 'abcdef1',
+                message: 'feat: add workflow check',
+                author: 'upstream-dev',
+              },
+            ],
+            totalCommits: 2,
+            commitsTruncated: true,
+            files: [
+              {
+                filename: '.github/workflows/ci.yml',
+                status: 'modified',
+                additions: 10,
+                deletions: 2,
+                changes: 12,
+                isWorkflow: true,
+              },
+            ],
+            totalFiles: 1,
+            filesTruncated: false,
+          },
+        }),
+        checkedAt: '2026-08-20T00:00:00.000Z',
+        checkedBranch: 'main',
+      },
+    };
+    storeState = createStoreState({ forks: [behindForkWithPreview] });
+    render(<ForkTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '更新分支' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByText('差异预览')).toBeInTheDocument();
+    });
+    expect(within(dialog).getByText('.github/workflows/ci.yml')).toBeInTheDocument();
+    expect(within(dialog).getByText('工作流')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('tab', { name: '上游提交 (2)' }));
+    expect(within(dialog).getByText('feat: add workflow check')).toBeInTheDocument();
+  });
+
+  it('recognizes all disabled/deleted workflow states, isolates per-workflow run lock, shows graded HTTP errors, and clears lock on session switch', async () => {
+    const user = userEvent.setup();
+    let resolveWfA: (() => void) | null = null;
+    const triggerWorkflowRun = vi.fn().mockImplementation((_owner, _repo, path: string) => {
+      if (path === '.github/workflows/ci.yml') {
+        return new Promise<void>((resolve) => {
+          resolveWfA = resolve;
+        });
+      }
+      if (path === '.github/workflows/deploy.yml') {
+        const err = Object.assign(new Error('GitHub API error: 422 Unprocessable Entity'), {
+          status: 422,
+          githubMessage: 'Workflow does not have workflow_dispatch trigger',
+        });
+        return Promise.reject(err);
+      }
+      return Promise.resolve();
+    });
+
+    const sampleWorkflows = [
+      {
+        id: 101,
+        name: 'CI Build',
+        path: '.github/workflows/ci.yml',
+        state: 'active',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        url: '',
+        html_url: '',
+        badge_url: '',
+      },
+      {
+        id: 102,
+        name: 'Deploy',
+        path: '.github/workflows/deploy.yml',
+        state: 'active',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        url: '',
+        html_url: '',
+        badge_url: '',
+      },
+      {
+        id: 103,
+        name: 'Fork Disabled WF',
+        path: '.github/workflows/fork.yml',
+        state: 'disabled_fork',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        url: '',
+        html_url: '',
+        badge_url: '',
+      },
+      {
+        id: 104,
+        name: 'Manual Disabled WF',
+        path: '.github/workflows/manual.yml',
+        state: 'disabled_manually',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        url: '',
+        html_url: '',
+        badge_url: '',
+      },
+      {
+        id: 105,
+        name: 'Inactive Disabled WF',
+        path: '.github/workflows/inactive.yml',
+        state: 'disabled_inactivity',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        url: '',
+        html_url: '',
+        badge_url: '',
+      },
+      {
+        id: 106,
+        name: 'Deleted WF',
+        path: '.github/workflows/deleted.yml',
+        state: 'deleted',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        url: '',
+        html_url: '',
+        badge_url: '',
+      },
+    ];
+
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getRepositoryWorkflows: vi.fn().mockResolvedValue(sampleWorkflows),
+        triggerWorkflowRun,
+      } as unknown as GitHubApiService;
+    });
+
+    storeState = createStoreState({ forks: [personalFork] });
+    render(<ForkTimeline />);
+
+    // Expand workflows
+    await user.click(screen.getByRole('button', { name: /展开工作流|工作流/ }));
+    await waitFor(() => {
+      expect(screen.getByText('CI Build')).toBeInTheDocument();
+    });
+
+    // Verify all disabled/deleted badges are shown
+    expect(screen.getByText('Fork 未启用')).toBeInTheDocument();
+    expect(screen.getByText('已手动禁用')).toBeInTheDocument();
+    expect(screen.getByText('不活跃已禁用')).toBeInTheDocument();
+    expect(screen.getByText('已删除')).toBeInTheDocument();
+
+    // Trigger Workflow A (stays pending)
+    const runBtnA = screen.getByRole('button', { name: /运行.*CI Build/ });
+    const runBtnB = screen.getByRole('button', { name: /运行.*Deploy/ });
+    await user.click(runBtnA);
+
+    // Only Workflow A is disabled while running; Workflow B stays clickable!
+    expect(runBtnA).toBeDisabled();
+    expect(runBtnB).not.toBeDisabled();
+
+    // Trigger Workflow B -> 422 graded error in both toast and inline banner
+    await user.click(runBtnB);
+    await waitFor(() => {
+      expect(screen.getByText(/workflow_dispatch/)).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: /前往 GitHub 查看/ })).toHaveAttribute(
+      'href',
+      `${personalFork.html_url}/actions`,
+    );
+
+    // Resolve Workflow A
+    await act(async () => {
+      resolveWfA?.();
+    });
+    await waitFor(() => {
+      expect(runBtnA).not.toBeDisabled();
+    });
+  });
+
+  it('clears runningWorkflows and ignores stale trigger callbacks when authSessionIdentity changes', async () => {
+    let rejectTrigger: ((err: Error) => void) | null = null;
+    const triggerWorkflowRun = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectTrigger = reject;
+        }),
+    );
+
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        triggerWorkflowRun,
+      } as unknown as GitHubApiService;
+    });
+
+    storeState = createStoreState({ forks: [personalFork], githubToken: 'token-a' });
+    const { result, rerender } = renderHook(() => useForkTimelineActions());
+
+    let runPromise: Promise<void> | undefined;
+    act(() => {
+      runPromise = result.current.handleRunWorkflow(
+        personalFork.id,
+        '.github/workflows/ci.yml',
+        'CI',
+      );
+    });
+    expect(result.current.runningWorkflows.has(`${personalFork.id}:.github/workflows/ci.yml`)).toBe(
+      true,
+    );
+
+    // Switch token -> session changes
+    storeState = createStoreState({ forks: [personalFork], githubToken: 'token-b' });
+    rerender();
+
+    expect(result.current.runningWorkflows.size).toBe(0);
+    toastMock.mockClear();
+
+    await act(async () => {
+      rejectTrigger?.(Object.assign(new Error('GitHub API error: 403 Forbidden'), { status: 403 }));
+      await runPromise;
+    });
+
+    // Stale error must be ignored after session switch
+    expect(toastMock).not.toHaveBeenCalled();
+    expect(result.current.workflowTriggerErrors[personalFork.id]).toBeUndefined();
+  });
 });

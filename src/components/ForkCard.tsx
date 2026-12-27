@@ -16,9 +16,15 @@ import {
   GitCompare,
   GitPullRequest,
   RotateCcw,
+  X,
 } from 'lucide-react';
 import type { ForkRepo, ForkSyncCheckResult, WorkflowDefinition } from '../types';
 import type { ForkSyncSnapshot } from '../store/slices/timelineSlice';
+import type { WorkflowTriggerErrorState } from '../features/forks/hooks/useForkTimelineActions';
+import {
+  normalizeWorkflowState,
+  type WorkflowDisabledReason,
+} from '../features/forks/application/forkWorkflowStatus';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from './ui/button';
 import { CardPrimaryTrigger } from './ui/card';
@@ -35,11 +41,14 @@ interface ForkCardProps {
   onRunWorkflow: (workflowPath: string, workflowName: string) => void;
   workflows: WorkflowDefinition[];
   workflowError?: string;
+  workflowTriggerError?: WorkflowTriggerErrorState;
+  onDismissWorkflowTriggerError?: () => void;
   onRetryWorkflows?: () => void;
   isLoadingWorkflows: boolean;
   isSyncing: boolean;
   isRetryingCheck?: boolean;
-  isRunningWorkflow: boolean;
+  isRunningWorkflow?: boolean;
+  runningWorkflowPaths?: ReadonlySet<string>;
   syncResult?: ForkSyncCheckResult | ForkSyncSnapshot;
   language: AppLanguage;
 }
@@ -56,11 +65,14 @@ const ForkCard: React.FC<ForkCardProps> = memo(
     onRunWorkflow,
     workflows,
     workflowError,
+    workflowTriggerError,
+    onDismissWorkflowTriggerError,
     onRetryWorkflows,
     isLoadingWorkflows,
     isSyncing,
     isRetryingCheck = false,
-    isRunningWorkflow,
+    isRunningWorkflow = false,
+    runningWorkflowPaths,
     syncResult,
     language,
   }) => {
@@ -463,59 +475,157 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                     </span>
                   </div>
 
-                  <div className="ui-inset-surface max-h-72 overflow-y-auto divide-y divide-subtle">
-                    {workflows.map((workflow) => (
-                      <div
-                        key={workflow.id}
-                        className="flex items-center justify-between px-3.5 py-2.5 hover:bg-fill-hover transition-[background-color] duration-micro ease-out-subtle hover:duration-instant"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <span
-                            className={`size-2 rounded-full shrink-0 ${
-                              workflow.state === 'active'
-                                ? 'bg-status-green'
-                                : workflow.state === 'disabled'
-                                  ? 'bg-fill-pressed'
-                                  : 'bg-status-amber'
-                            }`}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-label truncate text-foreground">{workflow.name}</p>
-                            <p className="text-label-sm text-tertiary font-mono truncate">
-                              {workflow.path}
-                            </p>
-                          </div>
+                  {workflowTriggerError && (
+                    <div
+                      role="alert"
+                      className="mb-2.5 flex flex-wrap items-start justify-between gap-2.5 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-label-sm"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        <TriangleAlert
+                          className="size-4 shrink-0 text-destructive mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-destructive">
+                            {t('services:forkWorkflow.trigger-failed-title', {
+                              name: workflowTriggerError.workflowName,
+                            })}
+                          </p>
+                          <p className="text-secondary mt-0.5 break-words">
+                            {workflowTriggerError.message}
+                          </p>
                         </div>
-                        <Button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onRunWorkflow(workflow.path, workflow.name);
-                            onMarkAsRead();
-                          }}
-                          disabled={workflow.state === 'disabled' || isRunningWorkflow}
-                          variant="secondary"
-                          size="icon-sm"
-                          className="ml-2 shrink-0"
-                          aria-label={
-                            workflow.state === 'disabled'
-                              ? t('forkCard.workflow-disabled')
-                              : t('app:forkCard.run-workflow-named', { name: workflow.name })
-                          }
-                          title={
-                            workflow.state === 'disabled'
-                              ? t('forkCard.workflow-disabled')
-                              : t('forkCard.run-workflow')
-                          }
-                        >
-                          {isRunningWorkflow ? (
-                            <LoaderCircle className="size-3.5 animate-spin" />
-                          ) : (
-                            <Play className="size-3.5" />
-                          )}
-                        </Button>
                       </div>
-                    ))}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <a
+                          href={`${fork.html_url}/actions`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-label-sm font-medium text-accent-text hover:underline"
+                        >
+                          <span>{t('services:forkWorkflow.open-github-actions')}</span>
+                          <ExternalLink className="size-3" aria-hidden="true" />
+                        </a>
+                        {onDismissWorkflowTriggerError && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDismissWorkflowTriggerError();
+                            }}
+                            aria-label={t('common:overlayLoading.close')}
+                            title={t('common:overlayLoading.close')}
+                          >
+                            <X className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="ui-inset-surface max-h-72 overflow-y-auto divide-y divide-subtle">
+                    {workflows.map((workflow) => {
+                      const normalizedState = normalizeWorkflowState(workflow.state);
+                      const isThisRunning = Boolean(
+                        runningWorkflowPaths?.has(workflow.path) || isRunningWorkflow,
+                      );
+                      const getDisabledLabel = (reason?: WorkflowDisabledReason) => {
+                        switch (reason) {
+                          case 'disabled_fork':
+                            return t('services:forkWorkflow.state-disabled-fork');
+                          case 'disabled_manually':
+                            return t('services:forkWorkflow.state-disabled-manually');
+                          case 'disabled_inactivity':
+                            return t('services:forkWorkflow.state-disabled-inactivity');
+                          case 'deleted':
+                            return t('services:forkWorkflow.state-deleted');
+                          case 'disabled':
+                            return t('forkCard.workflow-disabled');
+                          default:
+                            return t('services:forkWorkflow.state-inactive');
+                        }
+                      };
+                      const getDisabledHint = (reason?: WorkflowDisabledReason) => {
+                        switch (reason) {
+                          case 'disabled_fork':
+                            return t('services:forkWorkflow.hint-disabled-fork');
+                          case 'disabled_manually':
+                            return t('services:forkWorkflow.hint-disabled-manually');
+                          case 'disabled_inactivity':
+                            return t('services:forkWorkflow.hint-disabled-inactivity');
+                          case 'deleted':
+                            return t('services:forkWorkflow.hint-deleted');
+                          default:
+                            return t('forkCard.workflow-disabled');
+                        }
+                      };
+                      const disabledLabel = !normalizedState.canRun
+                        ? getDisabledLabel(normalizedState.reason)
+                        : null;
+                      const disabledHint = !normalizedState.canRun
+                        ? getDisabledHint(normalizedState.reason)
+                        : null;
+
+                      return (
+                        <div
+                          key={workflow.id}
+                          className="flex items-center justify-between px-3.5 py-2.5 hover:bg-fill-hover transition-[background-color] duration-micro ease-out-subtle hover:duration-instant"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span
+                              className={`size-2 rounded-full shrink-0 ${
+                                normalizedState.isActive
+                                  ? 'bg-status-green'
+                                  : normalizedState.reason === 'unknown_inactive'
+                                    ? 'bg-status-amber'
+                                    : 'bg-fill-pressed'
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <p className="text-label truncate text-foreground">
+                                  {workflow.name}
+                                </p>
+                                {disabledLabel && (
+                                  <Badge variant="outline" className="shrink-0 text-caption">
+                                    {disabledLabel}
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-label-sm text-tertiary font-mono truncate">
+                                {workflow.path}
+                              </p>
+                            </div>
+                          </div>
+                          <Button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRunWorkflow(workflow.path, workflow.name);
+                              onMarkAsRead();
+                            }}
+                            disabled={!normalizedState.canRun || isThisRunning}
+                            variant="secondary"
+                            size="icon-sm"
+                            className="ml-2 shrink-0"
+                            aria-label={
+                              disabledHint ??
+                              t('app:forkCard.run-workflow-named', { name: workflow.name })
+                            }
+                            title={disabledHint ?? t('forkCard.run-workflow')}
+                          >
+                            {isThisRunning ? (
+                              <LoaderCircle className="size-3.5 animate-spin" />
+                            ) : (
+                              <Play className="size-3.5" />
+                            )}
+                          </Button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}

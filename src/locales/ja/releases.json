@@ -297,7 +297,24 @@
     "summary-cached": "キャッシュ済み",
     "summary-cached-at": "{{time}} にキャッシュ",
     "pagination-previous-page": "{{label}} 前のページ",
-    "pagination-next-page": "{{label}} 次のページ"
+    "pagination-next-page": "{{label}} 次のページ",
+    "view-mode-switch": "表示モードを切り替え",
+    "mode-list": "リリース一覧",
+    "mode-compare": "バージョン比較",
+    "compare-from": "開始",
+    "compare-to": "終了",
+    "compare-version-span_one": "{{count}} バージョン間",
+    "compare-version-span_other": "{{count}} バージョン間",
+    "compare-breaking-title_one": "{{count}} 件の破壊的変更を検出しました",
+    "compare-breaking-title_other": "{{count}} 件の破壊的変更を検出しました",
+    "compare-ai-title": "AI アップグレード要約",
+    "compare-ai-generate": "AI 要約を生成",
+    "compare-ai-idle-hint": "ボタンをクリックして {{from}} → {{to}} の変更点をまとめたアップグレード要約を生成します。",
+    "compare-target-assets": "対象バージョンのアセットと検証 ({{tag}})",
+    "compare-assets-count_one": "{{count}} 件の成果物",
+    "compare-assets-count_other": "{{count}} 件の成果物",
+    "compare-intermediate-versions": "中間バージョンの変更履歴",
+    "compare-newest-first": "新しい順"
   },
   "subscriptionRepoCard": {
     "no-description": "まだ説明がありません",
@@ -535,7 +552,16 @@
     "start-failed": "ダウンロードを開始できませんでした",
     "retry-failed": "ダウンロードの再試行に失敗しました",
     "reveal-failed": "フォルダを開けませんでした",
-    "file-not-found": "ダウンロードしたファイルが見つかりません"
+    "file-not-found": "ダウンロードしたファイルが見つかりません",
+    "redownload": "再ダウンロード",
+    "checksum-verified": "SHA-256 検証済み",
+    "checksum-unverified": "未検証",
+    "checksum-mismatch": "チェックサム不一致",
+    "checksum-expected": "期待値",
+    "checksum-actual": "実際値",
+    "checksum-diff": "期待値 {{expected}} ≠ 実際値 {{actual}}",
+    "copy-sha256": "SHA-256 をコピー",
+    "checksum-copied": "SHA-256 をコピーしました"
   },
   "releaseSummaryError": {
     "auth-title": "AI 認証に失敗しました",

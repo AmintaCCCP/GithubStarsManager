@@ -1219,6 +1219,28 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
   }
 });
 
+function sanitizeRpcFilename(
+  raw: unknown,
+): { ok: true; value: string | undefined } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw === '') {
+    return { ok: true, value: undefined };
+  }
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'Invalid filename: must be a string' };
+  }
+  if (/(?:^|[/\\])\.\.(?:[/\\]|$)/.test(raw) || raw.includes('..')) {
+    return { ok: false, error: 'Invalid filename: path traversal is not allowed' };
+  }
+  const sanitized = raw
+    // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters
+    .replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g, '_')
+    .trim();
+  if (!sanitized || sanitized === '.' || sanitized === '..') {
+    return { ok: true, value: undefined };
+  }
+  return { ok: true, value: sanitized };
+}
+
 // POST /api/download/rpc
 router.post('/api/download/rpc', async (req, res) => {
   const rpcConfig = getRpcDownloadConfig();
@@ -1244,6 +1266,17 @@ router.post('/api/download/rpc', async (req, res) => {
       return;
     }
 
+    const sanitizedFilenameResult = sanitizeRpcFilename(filename);
+    if (!sanitizedFilenameResult.ok) {
+      res.status(400).json({
+        success: false,
+        error: sanitizedFilenameResult.error,
+        errorCode: 'invalid_filename',
+      });
+      return;
+    }
+    const safeFilename = sanitizedFilenameResult.value;
+
     // SSRF protection: validate the download URL (allow user-owned private/loopback targets)
     try {
       validateUrl(url, { allowPrivate: true });
@@ -1260,11 +1293,11 @@ router.post('/api/download/rpc', async (req, res) => {
 
     const rpcUrl = buildRpcUrl(rpcConfig.host, rpcConfig.port);
     const params: unknown[] = rpcConfig.secret ? [`token:${rpcConfig.secret}`, [url]] : [[url]];
-    if (filename) {
-      params.push({ out: filename });
+    if (safeFilename) {
+      params.push({ out: safeFilename });
     }
 
-    logger.info('rpc.download', `Sending to aria2: ${filename || url}`);
+    logger.info('rpc.download', `Sending to aria2: ${safeFilename || url}`);
 
     const response = await fetchWithTimeout(rpcUrl, {
       method: 'POST',

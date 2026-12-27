@@ -42,6 +42,12 @@ import {
   getLastSettledSearchKey,
   useDiscoveryActions,
 } from '../features/discovery/hooks/useDiscoveryActions';
+import {
+  buildChannelFilterSignature,
+  doCachedReposMatchPlatform,
+  isPlatformFilteredDiscoveryChannel,
+  type PlatformFilteredDiscoveryChannelId,
+} from '../features/discovery/application/channelFilterSignature';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useWebScrapeSupport } from '../hooks/useWebScrapeSupport';
@@ -265,12 +271,16 @@ interface PlatformFilterProps {
   platform: DiscoveryPlatform;
   onPlatformChange: (platform: DiscoveryPlatform) => void;
   language: AppLanguage;
+  disabled?: boolean;
+  disabledTooltip?: string;
 }
 
 const PlatformFilter: React.FC<PlatformFilterProps> = ({
   platform,
   onPlatformChange,
   language,
+  disabled = false,
+  disabledTooltip,
 }) => {
   const t = useT('discovery');
   const platforms: {
@@ -295,6 +305,42 @@ const PlatformFilter: React.FC<PlatformFilterProps> = ({
   const platformFilterLabel = t('discoveryView.platform-filter-v1', {
     v1: platformLabel,
   });
+
+  if (disabled) {
+    const disabledButton = (
+      <Button
+        type="button"
+        variant="outline"
+        disabled
+        aria-disabled="true"
+        aria-label={platformFilterLabel}
+        className="gap-1.5"
+      >
+        <Funnel className="size-3.5 text-tertiary" />
+        <span>{platformLabel}</span>
+        <ChevronDown className="size-3.5 text-tertiary" />
+      </Button>
+    );
+
+    if (!disabledTooltip) {
+      return disabledButton;
+    }
+
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">{disabledButton}</span>
+        </TooltipTrigger>
+        <TooltipContent
+          side="top"
+          align="start"
+          className="pointer-events-none max-w-64 whitespace-normal text-left leading-snug"
+        >
+          <span>{disabledTooltip}</span>
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
 
   return (
     <DropdownMenu>
@@ -724,11 +770,24 @@ export const DiscoveryView: React.FC = React.memo(() => {
   // 用于在频道切换时直接读取最新滚动位置，避免订阅整个 map 导致 effect 重跑
   const discoveryScrollPositionsRef = useRef<Record<string, number>>({});
   const lastRestoredChannelRef = useRef<DiscoveryChannelId | null>(null);
-  // 用于记录最近一次自动拉取的频道，防止空频道无限循环拉取
+  // 用于记录最近一次自动拉取的非榜单频道，防止空频道无限循环拉取
   const autoFetchChannelRef = useRef<string | null>(null);
-  const appliedTopicRef = useRef<{ topic: string | null; platform: DiscoveryPlatform } | null>(
-    null,
-  );
+  // 统一记录各榜单频道（trending / hot-release / most-popular / topic）上次生效的筛选签名
+  const appliedChannelSignaturesRef = useRef<
+    Partial<Record<PlatformFilteredDiscoveryChannelId, string>>
+  >({});
+  const latestChannelSnapshotRef = useRef({
+    discoveryRepos,
+    discoveryIsLoading,
+    discoveryError,
+  });
+  useEffect(() => {
+    latestChannelSnapshotRef.current = {
+      discoveryRepos,
+      discoveryIsLoading,
+      discoveryError,
+    };
+  }, [discoveryRepos, discoveryIsLoading, discoveryError]);
 
   const isAnalyzingThisChannel = isAnalyzing && analysisProgress.total > 0;
   const isDesktopSafeMode = useMemo(() => {
@@ -854,6 +913,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
     trendingTimeRange,
     discoveryPlatform,
     discoveryLastRefresh?.trending ?? null,
+    Boolean(discoveryIsLoading?.trending),
   );
 
   // 从 store 获取当前频道的总数量
@@ -911,13 +971,13 @@ export const DiscoveryView: React.FC = React.memo(() => {
     setLocalLanguage('All');
     setHideStarred(false);
 
-    // 取消持久化后，首次打开或切换到空频道时自动加载（代码搜索走本地实时请求，不参与自动拉取）
+    // 取消持久化后，首次打开或切换到空频道时自动加载（榜单频道由统一筛选签名 effect 管理，代码搜索与搜索不参与空态自动拉取）
     const storeState = useAppStore.getState();
     const hasRepos = (storeState.discoveryRepos?.[selectedDiscoveryChannel]?.length ?? 0) > 0;
     const isLoading = Boolean(storeState.discoveryIsLoading?.[selectedDiscoveryChannel]);
     const hasError = Boolean(storeState.discoveryError?.[selectedDiscoveryChannel]);
     if (
-      selectedDiscoveryChannel !== 'topic' &&
+      !isPlatformFilteredDiscoveryChannel(selectedDiscoveryChannel) &&
       selectedDiscoveryChannel !== 'code-search' &&
       selectedDiscoveryChannel !== 'search' &&
       !hasRepos &&
@@ -944,15 +1004,16 @@ export const DiscoveryView: React.FC = React.memo(() => {
     window.scrollTo({ top: savedPosition, behavior: 'auto' });
   }, [isViewActive, selectedDiscoveryChannel]);
 
-  // 只在查询/模式真正变化时触发搜索。组件重新挂载（切到别的页面再切回发现页）
-  // 时，同一查询已完成或已取消则复用现有结果，不重跑整条语义搜索。
+  // 只在查询/模式/有效筛选条件真正变化时触发搜索。语义模式下排除平台维度，
+  // 避免平台状态变更中断在途语义搜索或触发冗余重跑。
+  const effectiveSearchPlatform = discoverySearchMode === 'semantic' ? '' : discoveryPlatform;
   const lastAutoSearchKeyRef = useRef<string | null>(getLastSettledSearchKey());
   useEffect(() => {
     if (selectedDiscoveryChannel !== 'search') return;
     if (!discoverySearchQuery.trim()) return;
     const key = buildDiscoverySearchKey(discoverySearchQuery, discoverySearchMode, {
       owner: githubToken,
-      platform: discoveryPlatform,
+      platform: effectiveSearchPlatform,
       language: discoveryLanguage,
       sortBy: discoverySortBy,
       sortOrder: discoverySortOrder,
@@ -970,19 +1031,70 @@ export const DiscoveryView: React.FC = React.memo(() => {
     discoverySearchQuery,
     discoverySearchMode,
     githubToken,
-    discoveryPlatform,
+    effectiveSearchPlatform,
     discoveryLanguage,
     discoverySortBy,
     discoverySortOrder,
     refreshChannel,
   ]);
 
-  // 趋势时间范围改变时刷新数据
+  // 统一驱动 trending / hot-release / most-popular / topic 频道的筛选签名刷新与跨频道缓存失效
   useEffect(() => {
-    if (selectedDiscoveryChannel === 'trending' && trendingTimeRange) {
-      refreshChannel('trending', 1, false);
+    if (!isPlatformFilteredDiscoveryChannel(selectedDiscoveryChannel)) return;
+    if (!githubToken) return;
+
+    const channelId = selectedDiscoveryChannel;
+    const nextSignature = buildChannelFilterSignature(channelId, {
+      discoveryPlatform,
+      trendingTimeRange,
+      discoverySelectedTopic,
+    });
+
+    const storeState = useAppStore.getState();
+    const latestSnapshot = latestChannelSnapshotRef.current;
+    const storeRepos = storeState.discoveryRepos?.[channelId];
+    const cachedRepos =
+      storeRepos && storeRepos.length > 0
+        ? storeRepos
+        : (latestSnapshot.discoveryRepos?.[channelId] ?? []);
+    const hasRepos = cachedRepos.length > 0;
+    const isLoading = Boolean(
+      storeState.discoveryIsLoading?.[channelId] || latestSnapshot.discoveryIsLoading?.[channelId],
+    );
+    const hasError = Boolean(
+      storeState.discoveryError?.[channelId] || latestSnapshot.discoveryError?.[channelId],
+    );
+
+    const appliedSignature = appliedChannelSignaturesRef.current[channelId];
+
+    // 已有缓存且尚未记录组件内签名时：仅当缓存仓库与当前平台一致时视为已生效，否则跳过旧缓存并刷新
+    if (!appliedSignature && hasRepos) {
+      if (doCachedReposMatchPlatform(cachedRepos, discoveryPlatform)) {
+        appliedChannelSignaturesRef.current[channelId] = nextSignature;
+        return;
+      }
     }
-  }, [trendingTimeRange, selectedDiscoveryChannel, refreshChannel]);
+
+    // 签名一致时，有缓存、正在加载或已有错误均不重复触发
+    if (appliedSignature === nextSignature && (hasRepos || isLoading || hasError)) {
+      return;
+    }
+
+    // 首次进入空频道但已有错误或正在加载时不自动重拉
+    if (!appliedSignature && !hasRepos && (isLoading || hasError)) {
+      return;
+    }
+
+    appliedChannelSignaturesRef.current[channelId] = nextSignature;
+    refreshChannel(channelId, 1, false);
+  }, [
+    selectedDiscoveryChannel,
+    githubToken,
+    discoveryPlatform,
+    trendingTimeRange,
+    discoverySelectedTopic,
+    refreshChannel,
+  ]);
 
   // 周刊收录过滤器切换时重建列表：只在偏好值真正变化时触发（挂载/切频道不触发，
   // 避免与空频道自动加载 effect 双重调用导致增量同步被中止重启）
@@ -1025,21 +1137,6 @@ export const DiscoveryView: React.FC = React.memo(() => {
       refreshChannel('telegram', 1, false);
     }
   }, [telegramFollowsSignature, selectedDiscoveryChannel, refreshChannel]);
-
-  // 主题改变时刷新数据
-  useEffect(() => {
-    if (selectedDiscoveryChannel !== 'topic' || !githubToken) return;
-    const applied = appliedTopicRef.current;
-    if (applied?.topic === discoverySelectedTopic && applied.platform === discoveryPlatform) return;
-    appliedTopicRef.current = { topic: discoverySelectedTopic, platform: discoveryPlatform };
-    refreshChannel('topic', 1, false);
-  }, [
-    githubToken,
-    discoverySelectedTopic,
-    discoveryPlatform,
-    selectedDiscoveryChannel,
-    refreshChannel,
-  ]);
 
   const formatLastRefresh = useCallback(
     (timestamp: string | null) => {
@@ -1109,6 +1206,15 @@ export const DiscoveryView: React.FC = React.memo(() => {
       (ch) => ch.enabled && ch.id !== 'code-search',
     );
     if (enabledChannels.length === 0) return;
+    const filterContext = { discoveryPlatform, trendingTimeRange, discoverySelectedTopic };
+    for (const channel of enabledChannels) {
+      if (isPlatformFilteredDiscoveryChannel(channel.id)) {
+        appliedChannelSignaturesRef.current[channel.id] = buildChannelFilterSignature(
+          channel.id,
+          filterContext,
+        );
+      }
+    }
     let nextIndex = 0;
     const workerCount = Math.min(REFRESH_ALL_CONCURRENCY, enabledChannels.length);
     await Promise.all(
@@ -1120,7 +1226,13 @@ export const DiscoveryView: React.FC = React.memo(() => {
         }
       }),
     );
-  }, [safeDiscoveryChannels, refreshChannel]);
+  }, [
+    safeDiscoveryChannels,
+    refreshChannel,
+    discoveryPlatform,
+    trendingTimeRange,
+    discoverySelectedTopic,
+  ]);
 
   const mobileChannels = useMemo(() => {
     return safeDiscoveryChannels
@@ -1425,6 +1537,11 @@ export const DiscoveryView: React.FC = React.memo(() => {
                           platform={discoveryPlatform}
                           onPlatformChange={setDiscoveryPlatform}
                           language={language}
+                          disabled={
+                            selectedDiscoveryChannel === 'search' &&
+                            discoverySearchMode === 'semantic'
+                          }
+                          disabledTooltip={t('discoveryView.platform-filter-semantic-disabled')}
                         />
                       )}
                     {selectedDiscoveryChannel !== 'search' && (
@@ -1968,8 +2085,25 @@ export const DiscoveryView: React.FC = React.memo(() => {
                   </div>
                 )}
 
+                {currentIsLoading && allRepos.length > 0 && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    data-testid="discovery-list-refreshing"
+                    className="flex items-center gap-2 px-1 text-label-sm text-secondary"
+                  >
+                    <LoaderCircle className="size-3.5 animate-spin text-accent-text" />
+                    <span>{t('discoveryView.fetching-data')}</span>
+                  </div>
+                )}
+
                 {filteredRepos.length > 0 && (
-                  <div className="app-flat-list app-discovery-list">
+                  <div
+                    aria-busy={currentIsLoading || undefined}
+                    className={`app-flat-list app-discovery-list transition-opacity duration-base ${
+                      currentIsLoading ? 'opacity-60 pointer-events-none' : ''
+                    }`}
+                  >
                     {filteredRepos.map((repo, index) => {
                       const graceKey = getDiscoveryRepoGraceKey(repo);
                       const isGraceRetained = hideStarred && graceRetainedKeys.has(graceKey);

@@ -24,6 +24,15 @@ import {
   createFailedForkResult,
   type CompareApiPayload,
 } from '../features/forks/application/forkSyncClassification';
+export {
+  normalizeWorkflowState,
+  isWorkflowRunnable,
+  parseWorkflowTriggerError,
+  type NormalizedWorkflowState,
+  type WorkflowDisabledReason,
+  type ParsedWorkflowTriggerError,
+  type WorkflowTriggerErrorKind,
+} from '../features/forks/application/forkWorkflowStatus';
 import { logger } from './logger';
 import { getProfileHeader } from './profileStorage';
 import { redactInline } from '../utils/logSanitizer';
@@ -1357,18 +1366,33 @@ export class GitHubApiService {
       // 5xx 视为可重试的瞬时故障；其余 4xx 直接抛出（重试无意义）。
       const isRetryable = response.status >= 500 && response.status <= 599;
       if (!isRetryable || attempt === maxRetries) {
+        let errorBody: { message?: string } | null = body403;
+        if (!errorBody && response.status >= 400 && response.status < 500) {
+          errorBody = (await response
+            .clone()
+            .json()
+            .catch(() => null)) as { message?: string } | null;
+        }
+        const githubMessage =
+          typeof errorBody?.message === 'string' && errorBody.message.trim()
+            ? errorBody.message.trim()
+            : undefined;
         const failureMeta = { method, endpoint, status: response.status, durationMs };
         if (response.status === 403) {
           // 与 log403Failure 的键约定一致：失败原因取响应体 message，不同成因各自 warn 一次。
-          const failureMessage =
-            typeof body403?.message === 'string' && body403.message
-              ? body403.message
-              : 'API request failed';
+          const failureMessage = githubMessage || 'API request failed';
           this.log403Failure(failureMessage, failureMeta);
         } else {
           logger.warn('githubApi', 'API request failed', failureMeta);
         }
-        throw new Error(`GitHub API error: ${response.status} ${response.statusText}`);
+        const apiError = new Error(
+          `GitHub API error: ${response.status} ${response.statusText}`,
+        ) as Error & { status?: number; githubMessage?: string };
+        apiError.status = response.status;
+        if (githubMessage) {
+          apiError.githubMessage = githubMessage;
+        }
+        throw apiError;
       }
 
       // 重试前若请求已被取消，则不再等待，直接以当前失败状态抛出。

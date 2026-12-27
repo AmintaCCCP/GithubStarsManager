@@ -14,7 +14,11 @@
     "edit": "bearbeiten",
     "delete": "löschen",
     "no-description": "Noch keine Beschreibung",
-    "ai-analysis-failed": "Die KI-Analyse ist fehlgeschlagen"
+    "ai-analysis-failed": "Die KI-Analyse ist fehlgeschlagen",
+    "copy-content": "Inhalt kopieren",
+    "content-copied": "Inhalt kopiert",
+    "content-copy-failed": "Dateiinhalt konnte nicht geladen werden",
+    "no-file-to-copy": "Keine Datei zum Kopieren vorhanden"
   },
   "gistDetailModal": {
     "loading-cancelled": "Laden abgebrochen",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "{{count}} eigene Gists dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.",
     "delete-confirm-desc_other": "{{count}} eigene Gists dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.",
     "delete-confirm-desc-with-skip": "{{count}} eigene Gists löschen ({{skipped}} fremde übersprungen)? Unumkehrbar.",
-    "delete-summary-toast": "Löschung abgeschlossen: {{succeeded}} ok, {{failed}} Fehler, {{skipped}} übersprungen"
+    "delete-summary-toast": "Löschung abgeschlossen: {{succeeded}} ok, {{failed}} Fehler, {{skipped}} übersprungen",
+    "export-progress-label": "Lade Inhalte {{completed}}/{{total}}",
+    "export-cancelled": "Massenexport abgebrochen",
+    "exported-partial-toast": "{{count}} exportiert ({{format}}), bei {{failed}} fehlgeschlagen (Raw-URLs beibehalten)",
+    "export-content-missing-notice": "// Inhalt konnte nicht geladen werden. Raw-Datei ansehen: {{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "Vorlagenvariablen ({{count}})",
+    "reset-defaults": "Zurücksetzen",
+    "copy-filled": "Ausgefüllt kopieren",
+    "filled-copied": "Ausgefüllter Inhalt kopiert",
+    "toggle-multiline": "Mehrzeilige Eingabe für {{name}} umschalten",
+    "input-placeholder": "{{name}} eingeben"
+  },
+  "gistPreview": {
+    "view-mode-label": "Ansichtsmodus",
+    "mode-source": "Quelltext",
+    "mode-preview": "Vorschau",
+    "svg-sandbox-notice": "Isolierte SVG-Vorschau (Skripte deaktiviert)",
+    "svg-backdrop-label": "SVG-Schachbrett-Hintergrund",
+    "backdrop-light": "Hell",
+    "backdrop-dark": "Dunkel",
+    "svg-frame-title": "Isolierte SVG-Vorschau für {{filename}}"
   }
 }
