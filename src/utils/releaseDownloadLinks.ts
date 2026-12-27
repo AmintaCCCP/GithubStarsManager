@@ -21,7 +21,7 @@ export function isTrustedGitHubAuthUrl(value: string | null | undefined): boolea
   }
 }
 
-function sanitizeArchiveTagSegment(tagName: string): string {
+export function sanitizeArchiveTagSegment(tagName: string): string {
   return (
     tagName
       // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters

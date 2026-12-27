@@ -560,9 +560,11 @@ function createReleaseDownloader({
       return { success: false, code: 'TASK_NOT_FOUND', error: 'Download task not found' };
     }
     if (!fs.existsSync(task.filePath)) {
-      tasks.delete(taskId);
-      startPayloads.delete(taskId);
-      emitUpdate(true);
+      if (task.status === 'completed') {
+        tasks.delete(taskId);
+        startPayloads.delete(taskId);
+        emitUpdate(true);
+      }
       return {
         success: false,
         code: 'FILE_NOT_FOUND',

@@ -19,10 +19,10 @@ export interface AggregatedReleaseRange {
 }
 
 const BREAKING_HEADING_RE =
-  /^#{1,6}\s+.*(?:breaking\s+changes?|破坏性变更|不兼容变更|重大变更|major\s+changes?)/i;
+  /^#{1,6}\s+.*(?:(?<![a-z-])breaking\s+changes?(?![a-z])|破坏性变更|不兼容变更|重大变更|(?<![a-z-])major\s+changes?(?![a-z]))/i;
 const ANY_HEADING_RE = /^#{1,6}\s+/;
 const BREAKING_LINE_RE =
-  /(?:\bBREAKING[\s_-]*CHANGE\b|\bbreaking\s*:|⚠️|破坏性变更|不兼容变更|\[breaking\]|\*\*breaking\*\*|^(?:[-*+]\s+)?[a-z]+(?:\([^)]+\))?!:)/i;
+  /(?:(?<![a-z-])BREAKING[\s_-]*CHANGE\b|(?<![a-z-])breaking\s*:|⚠️|破坏性变更|不兼容变更|\[breaking\]|\*\*breaking\*\*|^(?:[-*+]\s+)?[a-z]+(?:\([^)]+\))?!:)/i;
 
 function getPublishedTimestamp(release: Release): number {
   const ts = Date.parse(release.published_at);
@@ -49,7 +49,7 @@ export function extractBreakingChangesFromRelease(release: Release): ReleaseBrea
   const lines = body.split(/\r?\n/);
 
   let inBreakingSection = false;
-  let inCodeFence = false;
+  let codeFence: { char: string; length: number } | null = null;
 
   const pushItem = (rawText: string) => {
     const cleaned = cleanBulletText(rawText);
@@ -66,11 +66,22 @@ export function extractBreakingChangesFromRelease(release: Release): ReleaseBrea
 
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
-    if (trimmed.startsWith('```')) {
-      inCodeFence = !inCodeFence;
+    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})(.*)$/);
+    if (fenceMatch) {
+      const fenceToken = fenceMatch[1];
+      const trailing = fenceMatch[2];
+      if (!codeFence) {
+        codeFence = { char: fenceToken[0], length: fenceToken.length };
+      } else if (
+        fenceToken[0] === codeFence.char &&
+        fenceToken.length >= codeFence.length &&
+        trailing.trim() === ''
+      ) {
+        codeFence = null;
+      }
       continue;
     }
-    if (inCodeFence) continue;
+    if (codeFence) continue;
 
     if (ANY_HEADING_RE.test(trimmed)) {
       inBreakingSection = BREAKING_HEADING_RE.test(trimmed);

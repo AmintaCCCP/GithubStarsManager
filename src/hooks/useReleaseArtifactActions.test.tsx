@@ -6,13 +6,19 @@ import {
   hashReleaseBody,
   releaseSummaryCacheStorage,
 } from '../services/releaseSummaryCacheStorage';
-import { computeRpcDownloadKey, useReleaseArtifactActions } from './useReleaseArtifactActions';
+import {
+  computeReleaseRangeSummaryKey,
+  computeRpcDownloadKey,
+  resolveExpectedSha256ForAsset,
+  useReleaseArtifactActions,
+} from './useReleaseArtifactActions';
 
 const mocks = vi.hoisted(() => ({
   useAppStore: vi.fn(),
   toast: vi.fn(),
   sendToRpcDownload: vi.fn(),
   analyzeReleaseSummary: vi.fn(),
+  analyzeReleaseRangeSummary: vi.fn(),
 }));
 
 vi.mock('../store/useAppStore', () => ({
@@ -30,6 +36,7 @@ vi.mock('../services/rpcDownloadService', () => ({
 vi.mock('../services/aiService', () => ({
   AIService: class {
     analyzeReleaseSummary = mocks.analyzeReleaseSummary;
+    analyzeReleaseRangeSummary = mocks.analyzeReleaseRangeSummary;
   },
 }));
 
@@ -78,6 +85,17 @@ const release: Release = {
   repository: { id: 9, full_name: 'owner/repo', name: 'repo' },
 };
 
+const makeReleaseAsset = (id: number, name: string) => ({
+  id,
+  name,
+  size: 128,
+  download_count: 0,
+  browser_download_url: `https://github.com/owner/repo/releases/download/v1.0.0/${name}`,
+  content_type: 'application/octet-stream',
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+});
+
 describe('computeRpcDownloadKey', () => {
   it('versions the key with updatedAt', () => {
     expect(
@@ -87,6 +105,45 @@ describe('computeRpcDownloadKey', () => {
     expect(computeRpcDownloadKey({ url: 'https://x/a.zip', updatedAt: undefined })).toBe(
       'https://x/a.zip@',
     );
+  });
+});
+
+describe('resolveExpectedSha256ForAsset', () => {
+  it('rejects streamed checksum manifests over 512 KB and continues to the next candidate', async () => {
+    const hash = 'a'.repeat(64);
+    const oversizedChunk = new Uint8Array(300 * 1024);
+    let oversizedBodyCanceled = false;
+    const oversizedBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(oversizedChunk);
+        controller.enqueue(oversizedChunk);
+      },
+      cancel() {
+        oversizedBodyCanceled = true;
+      },
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(oversizedBody, { status: 200 }))
+      .mockResolvedValueOnce(new Response(`${hash}  app.dmg\n`, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const releaseWithManifests: Release = {
+        ...release,
+        body: '',
+        assets: [makeReleaseAsset(1, 'SHA256SUMS'), makeReleaseAsset(2, 'checksums.txt')],
+      };
+
+      await expect(
+        resolveExpectedSha256ForAsset(releaseWithManifests, { name: 'app.dmg' }),
+      ).resolves.toBe(hash);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(oversizedBodyCanceled).toBe(true);
   });
 });
 
@@ -785,6 +842,57 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     expect(result.current.summaries[100]).toMatchObject({
       status: 'done',
       content: '# English summary',
+      fromCache: false,
+    });
+  });
+});
+
+describe('useReleaseArtifactActions.generateRangeSummary', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.analyzeReleaseRangeSummary.mockReset();
+    storeState = createStoreState();
+  });
+
+  it('does not reuse a cached range summary after the combined changelog changes', async () => {
+    mocks.analyzeReleaseRangeSummary
+      .mockResolvedValueOnce('# Range summary A')
+      .mockResolvedValueOnce('# Range summary B');
+
+    const request = {
+      repoFullName: 'owner/repo',
+      fromTag: 'v1.0.0',
+      toTag: 'v1.1.0',
+      versionCount: 2,
+      combinedChangelog: '## v1.1.0\n- Initial changelog content',
+      breakingChanges: [],
+    };
+    const rangeKey = computeReleaseRangeSummaryKey(
+      request.repoFullName,
+      request.fromTag,
+      request.toTag,
+    );
+    const { result } = renderHook(() => useReleaseArtifactActions());
+
+    await act(async () => {
+      await result.current.generateRangeSummary(request);
+    });
+    expect(result.current.rangeSummaries[rangeKey]?.content).toBe('# Range summary A');
+
+    act(() => {
+      result.current.reset();
+    });
+    await act(async () => {
+      await result.current.generateRangeSummary({
+        ...request,
+        combinedChangelog: '## v1.1.0\n- Updated changelog content',
+      });
+    });
+
+    expect(mocks.analyzeReleaseRangeSummary).toHaveBeenCalledTimes(2);
+    expect(result.current.rangeSummaries[rangeKey]).toMatchObject({
+      status: 'done',
+      content: '# Range summary B',
       fromCache: false,
     });
   });

@@ -117,6 +117,27 @@ describe('releaseChecksumParser', () => {
       expect(candidates[1].isDedicatedFile).toBe(false);
     });
 
+    it('does not treat another asset dedicated .sha256 file as a shared manifest', () => {
+      const assets = [
+        makeAsset(1, 'app.dmg'),
+        makeAsset(2, 'other.zip'),
+        makeAsset(3, 'other.zip.sha256'),
+      ];
+
+      expect(findChecksumManifestCandidates(assets, 'app.dmg')).toEqual([]);
+      expect(
+        findChecksumManifestCandidates(assets, 'other.zip').map(
+          (candidate) => candidate.asset.name,
+        ),
+      ).toEqual(['other.zip.sha256']);
+      expect(
+        findChecksumManifestCandidates(
+          [makeAsset(1, 'app.dmg'), makeAsset(3, 'other.zip.sha256')],
+          'app.dmg',
+        ),
+      ).toEqual([]);
+    });
+
     it('prefers GitHub asset digest over inline release body hash', () => {
       const resolved = resolveSyncExpectedSha256(
         { name: 'app.dmg', digest: `sha256:${HASH_A}` },

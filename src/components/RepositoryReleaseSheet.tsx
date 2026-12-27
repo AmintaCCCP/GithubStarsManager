@@ -1,5 +1,5 @@
 import { useT } from '../i18n/useT';
-import { getDateFnsLocale } from '../i18n/format';
+import { formatDate, getDateFnsLocale } from '../i18n/format';
 import type { AppLanguage } from '../i18n/languages';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -47,7 +47,6 @@ import {
   DesktopAssetChecksumBadge,
   DesktopAssetDownloadControl,
 } from './DesktopAssetDownloadControl';
-import { formatDate } from '../i18n/format';
 
 const RELEASES_PER_PAGE = 10;
 const ASSETS_PER_PAGE = 8;
@@ -483,14 +482,30 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
     }
     const defaultTo = releases[0].tag_name;
     const defaultFrom = releases[Math.min(3, releases.length - 1)].tag_name;
-    setToTag((prev) => (prev && releases.some((r) => r.tag_name === prev) ? prev : defaultTo));
-    setFromTag((prev) => (prev && releases.some((r) => r.tag_name === prev) ? prev : defaultFrom));
-  }, [releases]);
+    const normalizedDefaults =
+      typeof aggregateRange === 'function' ? aggregateRange(defaultFrom, defaultTo) : null;
+    const normalizedFrom = normalizedDefaults?.fromRelease.tag_name ?? defaultFrom;
+    const normalizedTo = normalizedDefaults?.toRelease.tag_name ?? defaultTo;
+    setToTag((prev) => (prev && releases.some((r) => r.tag_name === prev) ? prev : normalizedTo));
+    setFromTag((prev) =>
+      prev && releases.some((r) => r.tag_name === prev) ? prev : normalizedFrom,
+    );
+  }, [aggregateRange, releases]);
 
   const aggregatedRange = useMemo(() => {
     if (!fromTag || !toTag || typeof aggregateRange !== 'function') return null;
     return aggregateRange(fromTag, toTag);
   }, [aggregateRange, fromTag, toTag]);
+  const updateTagRange = (nextFrom: string, nextTo: string) => {
+    const normalized = aggregateRange(nextFrom, nextTo);
+    if (normalized) {
+      setFromTag(normalized.fromRelease.tag_name);
+      setToTag(normalized.toRelease.tag_name);
+      return;
+    }
+    setFromTag(nextFrom);
+    setToTag(nextTo);
+  };
 
   useEffect(() => {
     if (aggregatedRange && aggregatedRange.releasesDesc.length > 0) {
@@ -593,13 +608,12 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
           {releases.length >= 2 && (
             <div
               className="inline-flex items-center rounded-md border border-default bg-sunken p-0.5"
-              role="tablist"
+              role="group"
               aria-label={t('repositoryReleaseSheet.view-mode-switch')}
             >
               <button
                 type="button"
-                role="tab"
-                aria-selected={viewMode === 'list'}
+                aria-pressed={viewMode === 'list'}
                 data-testid="release-sheet-mode-list"
                 onClick={() => setViewMode('list')}
                 className={`rounded-sm px-2.5 py-1 text-label-sm transition-colors ${
@@ -612,8 +626,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={viewMode === 'compare'}
+                aria-pressed={viewMode === 'compare'}
                 data-testid="release-sheet-mode-compare"
                 onClick={() => setViewMode('compare')}
                 className={`rounded-sm px-2.5 py-1 text-label-sm transition-colors ${
@@ -667,7 +680,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                     id="compare-from-tag"
                     data-testid="compare-from-select"
                     value={fromTag}
-                    onChange={(e) => setFromTag(e.target.value)}
+                    onChange={(e) => updateTagRange(e.target.value, toTag)}
                     className="h-7 rounded-md border border-default bg-sunken px-2 font-mono text-label-sm text-foreground focus:border-accent-solid focus:outline-none"
                   >
                     {releases.map((rel) => (
@@ -684,7 +697,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                     id="compare-to-tag"
                     data-testid="compare-to-select"
                     value={toTag}
-                    onChange={(e) => setToTag(e.target.value)}
+                    onChange={(e) => updateTagRange(fromTag, e.target.value)}
                     className="h-7 rounded-md border border-default bg-sunken px-2 font-mono text-label-sm text-foreground focus:border-accent-solid focus:outline-none"
                   >
                     {releases.map((rel) => (

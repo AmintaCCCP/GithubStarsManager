@@ -594,3 +594,44 @@ test('revealInFolder self-heals stale task when downloaded file is deleted from 
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('revealInFolder does not delete an active download task before its final file exists', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-active-reveal-'));
+  let downloader;
+  try {
+    downloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        body: new ReadableStream({
+          start() {
+            // Keep the download active so only the .part file exists until dispose aborts it.
+          },
+        }),
+      }),
+    });
+
+    const started = await downloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v1/active.zip',
+      fileName: 'active.zip',
+      key: 'k-active',
+    });
+    assert.equal(started.success, true);
+    assert.equal(fs.existsSync(started.task.filePath), false);
+
+    const reveal = downloader.revealInFolder(started.task.id);
+    assert.equal(reveal.success, false);
+    assert.equal(reveal.code, 'FILE_NOT_FOUND');
+
+    const tasks = downloader.list();
+    assert.equal(tasks.length, 1);
+    assert.equal(tasks[0].id, started.task.id);
+    assert.equal(tasks[0].status, 'downloading');
+  } finally {
+    downloader?.dispose();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

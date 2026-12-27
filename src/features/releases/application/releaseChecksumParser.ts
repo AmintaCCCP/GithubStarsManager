@@ -168,6 +168,8 @@ export function findChecksumManifestCandidates(
   for (const asset of assets) {
     const nameLower = asset.name.trim().toLowerCase();
     if (!isChecksumManifestAsset(nameLower)) continue;
+    const isSuffixedChecksumFile = CHECKSUM_FILE_SUFFIX_RE.test(nameLower);
+    const isSharedManifestName = CHECKSUM_MANIFEST_NAME_RE.test(nameLower);
 
     if (
       nameLower === `${targetLower}.sha256` ||
@@ -177,8 +179,9 @@ export function findChecksumManifestCandidates(
     ) {
       dedicated.push({ asset, isDedicatedFile: true });
     } else if (
-      CHECKSUM_MANIFEST_NAME_RE.test(nameLower) ||
-      (nameLower.includes('sha256') && !nameLower.startsWith(`${targetLower}.`))
+      (!isSuffixedChecksumFile || isSharedManifestName) &&
+      (isSharedManifestName ||
+        (nameLower.includes('sha256') && !nameLower.startsWith(`${targetLower}.`)))
     ) {
       shared.push({ asset, isDedicatedFile: false });
     }

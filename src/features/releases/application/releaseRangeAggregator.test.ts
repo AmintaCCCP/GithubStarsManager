@@ -54,6 +54,40 @@ describe('releaseRangeAggregator', () => {
     ]);
   });
 
+  it('ignores non-breaking wording and markers inside tilde or backtick code fences', () => {
+    const release = makeRelease(
+      4,
+      'v1.3.0',
+      '2026-04-01T00:00:00Z',
+      [
+        '## Fixes',
+        '- non-breaking change',
+        '',
+        '## Non-breaking changes',
+        '- harmless documentation update',
+        '',
+        '~~~md',
+        '## Breaking Changes',
+        '- BREAKING CHANGE: tilde fence content must be ignored',
+        '```js',
+        '- BREAKING CHANGE: nested backtick marker must stay inside the tilde fence',
+        '~~~',
+        '',
+        '```md',
+        '```js',
+        '- BREAKING CHANGE: backtick fence content must be ignored',
+        '```',
+        '',
+        '## Breaking Changes',
+        '- Actually removed the legacy API',
+      ].join('\n'),
+    );
+
+    expect(extractBreakingChangesFromRelease(release)).toEqual([
+      { releaseId: 4, tagName: 'v1.3.0', text: 'Actually removed the legacy API' },
+    ]);
+  });
+
   it('aggregates releases between fromTag and toTag exclusively of fromTag and inclusively of toTag', () => {
     const summary = aggregateReleaseRange([r12, r11, r10], 'v1.0.0', 'v1.2.0');
     expect(summary).not.toBeNull();

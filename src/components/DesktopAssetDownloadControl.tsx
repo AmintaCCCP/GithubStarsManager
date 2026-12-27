@@ -53,9 +53,10 @@ export const DesktopAssetChecksumBadge: React.FC<DesktopAssetChecksumBadgeProps>
   };
 
   if (task?.status === 'completed') {
-    const status = task.checksumStatus ?? (task.expectedSha256 ? 'verified' : 'unverified');
+    const status = task.checksumStatus ?? 'unverified';
     const hash = task.sha256;
-    if (status === 'verified' && hash) {
+    const matchesExpected = !task.expectedSha256 || task.expectedSha256 === hash;
+    if (status === 'verified' && hash && matchesExpected) {
       return (
         <div
           className="mt-1 flex flex-wrap items-center gap-1.5 text-caption"
@@ -236,6 +237,13 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
       task.totalBytes > 0
         ? Math.min(100, Math.round((task.receivedBytes / task.totalBytes) * 100))
         : null;
+    const progressText =
+      progressPct !== null ? `${progressPct}%` : formatFileSize(task.receivedBytes);
+    const progressLabel =
+      progressText +
+      (showSpeed && task.speedBytesPerSec > 0
+        ? ` · ${formatFileSize(task.speedBytesPerSec)}/s`
+        : '');
 
     return (
       <div
@@ -244,6 +252,12 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
         onClick={(e) => e.stopPropagation()}
       >
         <span
+          role="progressbar"
+          aria-label={task.fileName}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressPct ?? undefined}
+          aria-valuetext={progressLabel}
           className="inline-flex items-center gap-1 text-label-sm text-secondary tabular-nums select-none"
           data-testid="desktop-download-progress-text"
         >
@@ -251,12 +265,7 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
             className="size-3.5 shrink-0 animate-spin text-accent-text"
             aria-hidden="true"
           />
-          <span>
-            {progressPct !== null ? `${progressPct}%` : formatFileSize(task.receivedBytes)}
-            {showSpeed && task.speedBytesPerSec > 0
-              ? ` · ${formatFileSize(task.speedBytesPerSec)}/s`
-              : ''}
-          </span>
+          <span>{progressLabel}</span>
         </span>
         <Button
           type="button"

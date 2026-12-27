@@ -58,6 +58,10 @@ describe('DesktopAssetDownloadControl', () => {
     const progress = screen.getByText('50%');
     fireEvent.click(progress);
     expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('progressbar', { name: 'app.dmg' })).toHaveAttribute(
+      'aria-valuenow',
+      '50',
+    );
 
     const cancelBtn = screen.getByRole('button', { name: 'desktopDownloads.cancel' });
     fireEvent.click(cancelBtn);
@@ -140,5 +144,21 @@ describe('DesktopAssetDownloadControl', () => {
     );
     expect(screen.getByText('desktopDownloads.checksum-mismatch')).toBeTruthy();
     expect(screen.getByText(/desktopDownloads\.checksum-diff/)).toBeTruthy();
+  });
+
+  it('does not report a completed download as verified when checksumStatus is absent', () => {
+    render(
+      <DesktopAssetChecksumBadge
+        task={makeTask({
+          status: 'completed',
+          checksumStatus: undefined,
+          sha256: HASH_OK,
+          expectedSha256: HASH_OK,
+        })}
+      />,
+    );
+
+    expect(screen.queryByTestId('checksum-badge-verified')).toBeNull();
+    expect(screen.getByTestId('checksum-badge-unverified')).toBeTruthy();
   });
 });

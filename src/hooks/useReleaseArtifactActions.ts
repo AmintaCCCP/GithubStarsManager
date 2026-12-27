@@ -38,6 +38,47 @@ export type DesktopChecksumStatus = 'verified' | 'mismatch' | 'unverified';
 
 const CHECKSUM_FILE_MAX_BYTES = 512 * 1024;
 const CHECKSUM_FETCH_TIMEOUT_MS = 5000;
+const MAX_CHECKSUM_MANIFEST_FETCHES = 5;
+
+async function discardResponseBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel?.();
+  } catch {
+    /* ignore body cleanup errors */
+  }
+}
+
+async function readResponseTextWithinLimit(
+  response: Response,
+  maxBytes: number,
+): Promise<string | null> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(combined);
+}
 
 export interface DesktopDownloadTask {
   id: string;
@@ -90,10 +131,11 @@ export async function resolveExpectedSha256ForAsset(
     return syncOnly?.sha256;
   }
 
+  const releaseAssets = Array.isArray(release.assets) ? release.assets : [];
   const matchedAsset =
     target.assetId !== undefined
-      ? (release.assets.find((a) => a.id === target.assetId) as ReleaseAssetWithDigest | undefined)
-      : (release.assets.find((a) => a.name === target.name) as ReleaseAssetWithDigest | undefined);
+      ? (releaseAssets.find((a) => a.id === target.assetId) as ReleaseAssetWithDigest | undefined)
+      : (releaseAssets.find((a) => a.name === target.name) as ReleaseAssetWithDigest | undefined);
 
   const syncMatch = resolveSyncExpectedSha256(
     { name: target.name, digest: target.digest ?? matchedAsset?.digest ?? null },
@@ -101,10 +143,10 @@ export async function resolveExpectedSha256ForAsset(
   );
   if (syncMatch) return syncMatch.sha256;
 
-  const candidates = findChecksumManifestCandidates(release.assets, target.name);
+  const candidates = findChecksumManifestCandidates(releaseAssets, target.name);
   if (candidates.length === 0) return undefined;
 
-  for (const candidate of candidates) {
+  for (const candidate of candidates.slice(0, MAX_CHECKSUM_MANIFEST_FETCHES)) {
     if (candidate.asset.size > CHECKSUM_FILE_MAX_BYTES) continue;
     const downloadUrl = candidate.asset.browser_download_url;
     if (!downloadUrl) continue;
@@ -120,13 +162,19 @@ export async function resolveExpectedSha256ForAsset(
         signal: controller.signal,
         headers,
       });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        await discardResponseBody(response);
+        continue;
+      }
 
       const contentLength = Number(response.headers.get('content-length') ?? '0');
-      if (Number.isFinite(contentLength) && contentLength > CHECKSUM_FILE_MAX_BYTES) continue;
+      if (Number.isFinite(contentLength) && contentLength > CHECKSUM_FILE_MAX_BYTES) {
+        await discardResponseBody(response);
+        continue;
+      }
 
-      const text = await response.text();
-      if (text.length > CHECKSUM_FILE_MAX_BYTES) continue;
+      const text = await readResponseTextWithinLimit(response, CHECKSUM_FILE_MAX_BYTES);
+      if (text === null) continue;
 
       const found = lookupSha256InChecksumText(text, target.name, candidate.isDedicatedFile);
       if (found) return found;
@@ -144,11 +192,12 @@ export function getSyncExpectedSha256ForAsset(
   release: Release | undefined,
   target: { name: string; assetId?: number; digest?: string | null },
 ): string | null {
+  const releaseAssets = release && Array.isArray(release.assets) ? release.assets : [];
   const matchedAsset =
     release && target.assetId !== undefined
-      ? (release.assets.find((a) => a.id === target.assetId) as ReleaseAssetWithDigest | undefined)
+      ? (releaseAssets.find((a) => a.id === target.assetId) as ReleaseAssetWithDigest | undefined)
       : release
-        ? (release.assets.find((a) => a.name === target.name) as ReleaseAssetWithDigest | undefined)
+        ? (releaseAssets.find((a) => a.name === target.name) as ReleaseAssetWithDigest | undefined)
         : undefined;
   return (
     resolveSyncExpectedSha256(
@@ -719,7 +768,7 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
         request.fromTag,
         request.toTag,
       );
-      const cacheKey = `${rangeKey}:${language}`;
+      const cacheKey = `${rangeKey}:${language}:${hashReleaseBody(request.combinedChangelog)}`;
       const existing = rangeSummaries[rangeKey];
       if (existing?.status === 'loading') return;
       if (!force && existing?.status === 'done' && existing.content) return;
