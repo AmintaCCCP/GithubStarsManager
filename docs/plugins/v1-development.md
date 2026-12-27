@@ -84,20 +84,21 @@ my-plugin/
 
 未实现的预留权限可以出现在 Manifest 中，但不会解锁对应 Host API：
 
-| 权限                       | 适用范围                  | 行为与约束                                                                                                                                                        |
-| -------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repositories:read`        | Worker + 页面             | 读取宿主已加载的仓库快照，**包含已收藏的私有仓库元数据**；启用时会有单独提示。                                                                                    |
-| `privateRepositories:read` | Worker + 页面             | 预留的独立过滤权限；当前与 `repositories:read` 同样覆盖私有仓库，也可单独满足仓库贡献校验。                                                                       |
-| `releases:read`            | Worker + 页面             | 读取宿主已加载的 Release / Asset 快照（不含下载 URL）。                                                                                                           |
-| `storage`                  | Worker + 页面             | 按插件隔离的持久化 JSON 存储。                                                                                                                                    |
-| `clipboard:write`          | Worker + 页面             | Worker Action 的 `copy` 建议，以及页面 Bridge 的 `clipboard.write` / `clipboard.writeImage`（V1.4）。                                                             |
-| `external:open`            | Worker + 页面             | Worker Action 的 `open-external`（仅无凭据 HTTPS），以及页面 Bridge 的 `shell.openExternal`（V1.6，http/https 白名单）。                                          |
-| `downloads:create`         | Worker + 页面             | Release 推荐显示「宿主下载」，以及页面 Bridge 的 `downloads.saveFile`（V1.4）；始终由用户在原生对话框中确认保存位置。                                             |
-| `ai:invoke`                | **仅页面 Bridge**         | 逐次弹窗确认后调用当前激活的 AI Provider；Worker `context` 不提供此能力。                                                                                         |
-| `web:search`               | **仅页面 Bridge**         | 逐次弹窗确认后查询用户配置的 SearXNG HTTPS 实例；Worker `context` 不提供此能力。                                                                                  |
-| `network:<domain>`         | **仅页面 Bridge**（V1.5） | 按主机授权的只读 GET 代理；当前仅支持 `api.github.com` 且路径受白名单限制（见「V1.5 页面网络能力」）。域名须为公网主机名，禁止 `localhost`；Worker 不提供此能力。 |
-| `repositories:write`       | 预留                      | V1 不提供写入仓库的 Host API。                                                                                                                                    |
-| `gists:read`               | 预留                      | V1 不提供 Gist 查询 API。                                                                                                                                         |
+| 权限                         | 适用范围                  | 行为与约束                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repositories:read`          | Worker + 页面             | 读取宿主已加载的仓库快照，**包含已收藏的私有仓库元数据**；启用时会有单独提示。                                                                                                                                                                                                                                                |
+| `privateRepositories:read`   | Worker + 页面             | 预留的独立过滤权限；当前与 `repositories:read` 同样覆盖私有仓库，也可单独满足仓库贡献校验。                                                                                                                                                                                                                                   |
+| `repositories:personal-read` | Worker 导出器             | 与 `repositories:read` 或 `privateRepositories:read` 配合使用，经 `sanitizeRepository` 按需解锁 8 项用户个人整理元数据字段（`custom_notes`、`custom_alias`、`custom_description`、`custom_tags`、`custom_category`、`ai_summary`、`ai_tags`、`starred_at`）；**仅在 Manifest 声明且用户显式授权后才暴露**，默认保持脱敏裁剪。 |
+| `releases:read`              | Worker + 页面             | 读取宿主已加载的 Release / Asset 快照（不含下载 URL）。                                                                                                                                                                                                                                                                       |
+| `storage`                    | Worker + 页面             | 按插件隔离的持久化 JSON 存储。                                                                                                                                                                                                                                                                                                |
+| `clipboard:write`            | Worker + 页面             | Worker Action 的 `copy` 建议，以及页面 Bridge 的 `clipboard.write` / `clipboard.writeImage`（V1.4）。                                                                                                                                                                                                                         |
+| `external:open`              | Worker + 页面             | Worker Action 的 `open-external`（仅无凭据 HTTPS），以及页面 Bridge 的 `shell.openExternal`（V1.6，http/https 白名单）。                                                                                                                                                                                                      |
+| `downloads:create`           | Worker + 页面             | Release 推荐显示「宿主下载」，以及页面 Bridge 的 `downloads.saveFile`（V1.4）；始终由用户在原生对话框中确认保存位置。                                                                                                                                                                                                         |
+| `ai:invoke`                  | **仅页面 Bridge**         | 逐次弹窗确认后调用当前激活的 AI Provider；Worker `context` 不提供此能力。                                                                                                                                                                                                                                                     |
+| `web:search`                 | **仅页面 Bridge**         | 逐次弹窗确认后查询用户配置的 SearXNG HTTPS 实例；Worker `context` 不提供此能力。                                                                                                                                                                                                                                              |
+| `network:<domain>`           | **仅页面 Bridge**（V1.5） | 按主机授权的只读 GET 代理；当前仅支持 `api.github.com` 且路径受白名单限制（见「V1.5 页面网络能力」）。域名须为公网主机名，禁止 `localhost`；Worker 不提供此能力。                                                                                                                                                             |
+| `repositories:write`         | 预留                      | V1 不提供写入仓库的 Host API。                                                                                                                                                                                                                                                                                                |
+| `gists:read`                 | 预留                      | V1 不提供 Gist 查询 API。                                                                                                                                                                                                                                                                                                     |
 
 ## Manifest 规范
 
@@ -199,11 +200,32 @@ return {
 };
 ```
 
-- **Exporter**：返回纯文本和可选文件名；扩展名和 MIME 类型以 Manifest 为准：
+- **Exporter**：支持两种返回形态，单文件模式返回纯文本和可选文件名（扩展名和 MIME 类型以 Manifest 为准，单文件上限 5 MiB），多文件包模式返回 `files` 数组供宿主写入目标目录或打包导出：
 
 ```js
+// 1) 单文件模式（上限 5 MiB）
 return { content: '# Repositories', fileName: 'stars.md' };
+
+// 2) 多文件包模式（最多 2000 个文件、总计 20 MiB）
+return {
+  files: [
+    { relativePath: 'README.md', content: '# Index' },
+    { relativePath: 'AI/ollama.md', content: '---\nrepo: ollama/ollama\n---\n' },
+  ],
+  // 可选兜底字段：若未提供 content，宿主在单文件回退场景下按
+  // <!-- file: relativePath --> 分隔符自动拼接所有文件
+  content: '# Combined Fallback',
+  fileName: 'obsidian-vault.md',
+};
 ```
+
+多文件模式下每个条目的 `relativePath` 均经 `validateExporterRelativePath` 严格校验，必须为合法的 POSIX 相对路径：
+
+- 非空字符串，且不能以 `/` 或 `\` 开头；
+- 禁止包含 Windows 盘符前缀（如 `C:`）或反斜杠 `\`；
+- 禁止包含 ASCII 控制字符或跨平台非法文件名字符 `<>:"|?*`；
+- 禁止空路径段、`.` 或 `..` 路径穿越段；
+- 同一导出结果中禁止出现重复的 `relativePath`。
 
 - **Release Processor**：返回当前 Release 内的一个 Asset ID、置信度 `[0, 1]` 和简短原因（≤ 2000 字符）：
 
@@ -400,7 +422,7 @@ args: {
 | ------------------------------------------- | ---------------------------------------------------------------- |
 | Manifest / 安装包                           | 256 KiB / 2000 文件 / 50 MiB（禁止符号链接）                     |
 | 单次仓库列表 / 快照上限                     | 1000 仓库/次；快照 10000 仓库 / 20000 Release（合计 64 MiB）     |
-| Action / Processor / Exporter 输出          | 1 MiB / 1 MiB / 5 MiB                                            |
+| Action / Processor / Exporter 输出          | 1 MiB / 1 MiB / 单文件 5 MiB；多文件包 2000 文件 / 20 MiB        |
 | Storage 键 / 单值 / 插件总配额              | 128 字符 / 64 KiB / 1 MiB                                        |
 | 日志单条 / 文件                             | 4000 字符 / 1 MiB（轮转 `.log.1`）                               |
 | Worker 调用超时                             | 5 秒                                                             |
@@ -414,11 +436,12 @@ args: {
 
 ## 官方示例
 
-仓库 [`examples/plugins/`](../../examples/plugins/) 包含 5 个完整可安装示例（同时也是插件市场的默认内置源）：
+仓库 [`examples/plugins/`](../../examples/plugins/) 包含 6 个完整可安装示例（同时也是插件市场的默认内置源）：
 
 | 目录                                                                            | 形态                  | 核心演示能力                                                                                                           |
 | ------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | [`markdown-exporter`](../../examples/plugins/markdown-exporter)                 | Worker                | 卡片 + 批量 Action、Processor、Exporter、`storage`、`clipboard:write`                                                  |
+| [`obsidian-exporter`](../../examples/plugins/obsidian-exporter)                 | Worker                | `repositories:personal-read` 个人元数据授权、单卡与批量复制 Action、单文件与按分类多文件 Obsidian Markdown 包导出      |
 | [`smart-release-recommender`](../../examples/plugins/smart-release-recommender) | Worker                | Release Processor、`hostEnvironment`、`downloads:create` 宿主下载                                                      |
 | [`repo-info-card`](../../examples/plugins/repo-info-card)                       | 页面（V1.4 全屏弹窗） | `opensPage`、仓库元数据 + README 上下文、`ai.generate` 长文本、Shadow DOM + Constructable Stylesheet、PNG 导出         |
 | [`repo-insights`](../../examples/plugins/repo-insights)                         | 页面（V1.5 全屏弹窗） | `network.request` 实时指标、本地打包 Chart.js、健康度评分、`ai:invoke` 动态分析、按 `accountTag` 隔离的 `storage` 缓存 |

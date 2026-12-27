@@ -118,6 +118,7 @@
     "loading-more": "جارٍ تحميل المزيد…",
     "retry": "إعادة المحاولة",
     "platform-filter-v1": "مرشّح المنصة: {{v1}}",
+    "platform-filter-semantic-disabled": "يبحث البحث الدلالي بالذكاء الاصطناعي عبر جميع المنصات افتراضيًا ولا يدعم التصفية حسب المنصة",
     "items-count": "العناصر: {{currentCount}}",
     "items-count-with-total": "العناصر: {{currentCount}} من {{totalCount}}",
     "search-mode": "وضع البحث",
