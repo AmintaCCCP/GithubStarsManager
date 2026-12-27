@@ -14,7 +14,11 @@
     "edit": "modifier",
     "delete": "supprimer",
     "no-description": "Pas encore de description",
-    "ai-analysis-failed": "L'analyse de l'IA a échoué"
+    "ai-analysis-failed": "L'analyse de l'IA a échoué",
+    "copy-content": "Copier le contenu",
+    "content-copied": "Contenu copié",
+    "content-copy-failed": "Échec du chargement du contenu du fichier",
+    "no-file-to-copy": "Aucun fichier disponible à copier"
   },
   "gistDetailModal": {
     "loading-cancelled": "Chargement annulé",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "Supprimer définitivement {{count}} Gists personnels ? Action irréversible.",
     "delete-confirm-desc_other": "Supprimer définitivement {{count}} Gists personnels ? Action irréversible.",
     "delete-confirm-desc-with-skip": "Supprimer {{count}} Gists personnels ({{skipped}} non possédés ignorés) ? Action irréversible.",
-    "delete-summary-toast": "Suppression terminée : {{succeeded}} réussis, {{failed}} échoués, {{skipped}} ignorés"
+    "delete-summary-toast": "Suppression terminée : {{succeeded}} réussis, {{failed}} échoués, {{skipped}} ignorés",
+    "export-progress-label": "Chargement du contenu {{completed}}/{{total}}",
+    "export-cancelled": "Exportation groupée annulée",
+    "exported-partial-toast": "{{count}} exportés ({{format}}), {{failed}} échecs de chargement (liens Raw conservés)",
+    "export-content-missing-notice": "// Échec du chargement du contenu. Voir le fichier brut : {{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "Variables du modèle ({{count}})",
+    "reset-defaults": "Réinitialiser",
+    "copy-filled": "Copier le résultat",
+    "filled-copied": "Contenu rempli copié",
+    "toggle-multiline": "Basculer la saisie multiligne pour {{name}}",
+    "input-placeholder": "Saisir {{name}}"
+  },
+  "gistPreview": {
+    "view-mode-label": "Mode d’affichage",
+    "mode-source": "Source",
+    "mode-preview": "Aperçu",
+    "svg-sandbox-notice": "Aperçu SVG isolé (scripts désactivés)",
+    "svg-backdrop-label": "Fond damier SVG",
+    "backdrop-light": "Clair",
+    "backdrop-dark": "Sombre",
+    "svg-frame-title": "Aperçu SVG isolé pour {{filename}}"
   }
 }

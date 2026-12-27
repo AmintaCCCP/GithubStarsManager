@@ -14,7 +14,11 @@
     "edit": "Edit",
     "delete": "Delete",
     "no-description": "No description",
-    "ai-analysis-failed": "AI analysis failed"
+    "ai-analysis-failed": "AI analysis failed",
+    "copy-content": "Copy content",
+    "content-copied": "Content copied",
+    "content-copy-failed": "Failed to fetch file content",
+    "no-file-to-copy": "No file available to copy"
   },
   "gistDetailModal": {
     "loading-cancelled": "Loading cancelled",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "Permanently delete {{count}} owned Gist? This cannot be undone.",
     "delete-confirm-desc_other": "Permanently delete {{count}} owned Gists? This cannot be undone.",
     "delete-confirm-desc-with-skip": "Permanently delete {{count}} owned (auto-skipping {{skipped}} non-owned)? This cannot be undone.",
-    "delete-summary-toast": "Delete finished: {{succeeded}} succeeded, {{failed}} failed, {{skipped}} skipped"
+    "delete-summary-toast": "Delete finished: {{succeeded}} succeeded, {{failed}} failed, {{skipped}} skipped",
+    "export-progress-label": "Fetching content {{completed}}/{{total}}",
+    "export-cancelled": "Bulk export cancelled",
+    "exported-partial-toast": "Exported {{count}} ({{format}}), {{failed}} failed to fetch content (Raw URLs kept)",
+    "export-content-missing-notice": "// Content fetch failed. View raw file at: {{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "Template variables ({{count}})",
+    "reset-defaults": "Reset defaults",
+    "copy-filled": "Copy filled",
+    "filled-copied": "Filled content copied",
+    "toggle-multiline": "Toggle multiline input for {{name}}",
+    "input-placeholder": "Enter {{name}}"
+  },
+  "gistPreview": {
+    "view-mode-label": "View mode",
+    "mode-source": "Source",
+    "mode-preview": "Preview",
+    "svg-sandbox-notice": "Sandboxed SVG preview (scripts disabled)",
+    "svg-backdrop-label": "SVG checkerboard backdrop",
+    "backdrop-light": "Light",
+    "backdrop-dark": "Dark",
+    "svg-frame-title": "Sandboxed SVG preview for {{filename}}"
   }
 }

@@ -186,4 +186,40 @@ describe('GistCard body fallback deduplication', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
+
+  it('invokes onCopyContent without opening detail modal and shows loading state while pending', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    let resolveCopy!: () => void;
+    const onCopyContent = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveCopy = resolve;
+        }),
+    );
+
+    render(
+      <GistCard
+        gist={baseGist}
+        isMine
+        onOpen={onOpen}
+        onEdit={vi.fn()}
+        onUnstarred={vi.fn()}
+        onCopyContent={onCopyContent}
+      />,
+    );
+
+    const copyContentBtn = screen.getByRole('button', { name: '复制正文' });
+    await user.click(copyContentBtn);
+
+    expect(onCopyContent).toHaveBeenCalledTimes(1);
+    expect(onCopyContent).toHaveBeenCalledWith(baseGist);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(copyContentBtn).toBeDisabled();
+
+    resolveCopy();
+    await vi.waitFor(() => {
+      expect(copyContentBtn).not.toBeDisabled();
+    });
+  });
 });
