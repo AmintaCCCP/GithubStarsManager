@@ -42,7 +42,7 @@ export const useForkMonitor = ({
   const t = useT('services');
   const { toast } = useDialog();
 
-  const initialSnapshot = loadForkMonitorSnapshot(accountKey);
+  const [initialSnapshot] = useState(() => loadForkMonitorSnapshot(accountKey));
   const [config, setConfig] = useState<ForkMonitorConfig>(initialSnapshot.config);
   const [lastSummary, setLastSummary] = useState<ForkMonitorSummary | null>(
     initialSnapshot.lastSummary,
@@ -104,29 +104,30 @@ export const useForkMonitor = ({
       if (summary.newlyDetectedRepos.length === 0) return;
       if (isWithinQuietHours(cfg.quietHours)) return;
 
-      const count = summary.newlyDetectedRepos.length;
-      const previewList = summary.newlyDetectedRepos.slice(0, 3).join(', ');
       const title = t('forkMonitor.notification-title');
-      const body = cfg.aggregateSummary
-        ? t('forkMonitor.notification-summary-body', {
-            count,
-            repos: previewList,
-          })
-        : t('forkMonitor.notification-single-body', {
-            repo: summary.newlyDetectedRepos[0],
-          });
+      const bodies = cfg.aggregateSummary
+        ? [
+            t('forkMonitor.notification-summary-body', {
+              count: summary.newlyDetectedRepos.length,
+              repos: summary.newlyDetectedRepos.slice(0, 3).join(', '),
+            }),
+          ]
+        : summary.newlyDetectedRepos.map((repo) =>
+            t('forkMonitor.notification-single-body', { repo }),
+          );
 
-      toast(`${title}: ${body}`, 'info');
-
-      if (
-        cfg.desktopNotificationEnabled &&
-        typeof Notification !== 'undefined' &&
-        Notification.permission === 'granted'
-      ) {
-        try {
-          new Notification(title, { body });
-        } catch {
-          // Ignore environments where Notification constructor is restricted
+      for (const body of bodies) {
+        toast(`${title}: ${body}`, 'info');
+        if (
+          cfg.desktopNotificationEnabled &&
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'granted'
+        ) {
+          try {
+            new Notification(title, { body });
+          } catch {
+            // Ignore environments where Notification constructor is restricted
+          }
         }
       }
     },
@@ -150,6 +151,8 @@ export const useForkMonitor = ({
         return null;
       }
 
+      const requestAccountKey = accountKeyRef.current;
+      const requestConfig = configRef.current;
       const targets = ownerForksRef.current.filter((fork) => fork.fork === true && !fork.archived);
       if (targets.length === 0) {
         const emptySummary: ForkMonitorSummary = {
@@ -160,7 +163,7 @@ export const useForkMonitor = ({
           failedCount: 0,
           newlyDetectedRepos: [],
         };
-        saveForkMonitorSummary(accountKeyRef.current, emptySummary);
+        saveForkMonitorSummary(requestAccountKey, emptySummary);
         setLastSummary(emptySummary);
         if (manual) {
           toast(t('forkMonitor.run-now-empty'), 'info');
@@ -295,13 +298,17 @@ export const useForkMonitor = ({
         newlyDetectedRepos,
         ...(rateLimited ? { rateLimited: true } : {}),
       };
-      saveForkMonitorSummary(accountKeyRef.current, summary);
-      setLastSummary(summary);
+      saveForkMonitorSummary(requestAccountKey, summary);
+      // The user may have switched fork owners while the run was in flight:
+      // keep the summary scoped to the account that was actually monitored.
+      if (accountKeyRef.current === requestAccountKey) {
+        setLastSummary(summary);
+      }
 
       if (rateLimited) {
         toast(t('forkMonitor.rate-limited-notice'), 'warning');
       } else if (newlyDetectedRepos.length > 0) {
-        sendNotifications(summary, configRef.current);
+        sendNotifications(summary, requestConfig);
       } else if (manual) {
         toast(
           t('forkMonitor.run-now-completed', {

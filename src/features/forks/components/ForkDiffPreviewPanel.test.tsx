@@ -69,6 +69,23 @@ describe('ForkDiffPreviewPanel', () => {
     expect(screen.getByText(/仅展示最近 2 \/ 4 条上游提交/)).toBeInTheDocument();
   });
 
+  it('supports keyboard tab navigation between changed files and commits', async () => {
+    const user = userEvent.setup();
+    render(<ForkDiffPreviewPanel diffPreview={samplePreview} language="zh" />);
+
+    const filesTab = screen.getByRole('tab', { name: '变更文件 (6)' });
+    filesTab.focus();
+    await user.keyboard('{ArrowRight}');
+    const commitsTab = screen.getByRole('tab', { name: '上游提交 (4)' });
+    expect(commitsTab).toHaveFocus();
+    expect(commitsTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', commitsTab.id);
+
+    await user.keyboard('{ArrowLeft}');
+    expect(filesTab).toHaveFocus();
+    expect(filesTab).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('prompts user to re-check when diffPreview is missing on legacy snapshot', async () => {
     const user = userEvent.setup();
     const onRetryCheck = vi.fn();
@@ -79,5 +96,45 @@ describe('ForkDiffPreviewPanel', () => {
     expect(screen.getByText(/当前为旧版缓存快照/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '重新检查' }));
     expect(onRetryCheck).toHaveBeenCalledOnce();
+  });
+
+  it('resets tab and expansion when the preview payload switches to another fork', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ForkDiffPreviewPanel diffPreview={samplePreview} language="zh" />);
+
+    await user.click(screen.getByRole('tab', { name: '上游提交 (4)' }));
+    expect(screen.getByRole('tab', { name: '上游提交 (4)' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: '差异预览' }));
+    expect(screen.queryByText('feat: update workflow trigger')).not.toBeInTheDocument();
+
+    const otherForkPreview: ForkSyncDiffPreview = {
+      ...samplePreview,
+      files: [
+        {
+          filename: 'src/other.ts',
+          status: 'modified',
+          additions: 1,
+          deletions: 0,
+          changes: 1,
+        },
+      ],
+      commits: [],
+      totalFiles: 1,
+      filesTruncated: false,
+      totalCommits: 0,
+      commitsTruncated: false,
+    };
+
+    rerender(<ForkDiffPreviewPanel diffPreview={otherForkPreview} language="zh" />);
+
+    // Re-expanded and back on the files tab for the newly selected fork.
+    expect(screen.getByRole('tab', { name: '变更文件 (1)' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByText('src/other.ts')).toBeInTheDocument();
   });
 });

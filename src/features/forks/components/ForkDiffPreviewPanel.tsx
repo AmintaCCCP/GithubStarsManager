@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -40,6 +40,52 @@ export const ForkDiffPreviewPanel: React.FC<ForkDiffPreviewPanelProps> = ({
       ? 'commits'
       : 'files',
   );
+  const panelId = useId();
+  const filesTabId = `${panelId}-files-tab`;
+  const commitsTabId = `${panelId}-commits-tab`;
+  const tabRefs = useRef<Record<DiffPreviewTab, HTMLButtonElement | null>>({
+    files: null,
+    commits: null,
+  });
+
+  // The panel is mounted across different sync targets in the same modal; reset
+  // tab/expansion whenever the preview payload changes so state from a previous
+  // fork does not leak into the next one.
+  useEffect(() => {
+    setIsExpanded(defaultExpanded);
+    setActiveTab(
+      diffPreview && diffPreview.files.length === 0 && diffPreview.commits.length > 0
+        ? 'commits'
+        : 'files',
+    );
+  }, [diffPreview, defaultExpanded]);
+
+  const selectTab = (tab: DiffPreviewTab) => {
+    setActiveTab(tab);
+    if (!isExpanded) setIsExpanded(true);
+  };
+
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    current: DiffPreviewTab,
+  ) => {
+    const order: DiffPreviewTab[] = ['files', 'commits'];
+    const currentIndex = order.indexOf(current);
+    let next: DiffPreviewTab | null = null;
+    if (event.key === 'ArrowRight') {
+      next = order[(currentIndex + 1) % order.length];
+    } else if (event.key === 'ArrowLeft') {
+      next = order[(currentIndex - 1 + order.length) % order.length];
+    } else if (event.key === 'Home') {
+      next = order[0];
+    } else if (event.key === 'End') {
+      next = order[order.length - 1];
+    }
+    if (!next) return;
+    event.preventDefault();
+    selectTab(next);
+    tabRefs.current[next]?.focus();
+  };
 
   if (!diffPreview) {
     return (
@@ -131,13 +177,17 @@ export const ForkDiffPreviewPanel: React.FC<ForkDiffPreviewPanelProps> = ({
           className="inline-flex items-center rounded-lg border border-subtle bg-fill-subtle p-0.5"
         >
           <button
+            ref={(el) => {
+              tabRefs.current.files = el;
+            }}
             type="button"
             role="tab"
+            id={filesTabId}
             aria-selected={activeTab === 'files'}
-            onClick={() => {
-              setActiveTab('files');
-              if (!isExpanded) setIsExpanded(true);
-            }}
+            aria-controls={panelId}
+            tabIndex={activeTab === 'files' ? 0 : -1}
+            onClick={() => selectTab('files')}
+            onKeyDown={(event) => handleTabKeyDown(event, 'files')}
             className={`px-2.5 py-1 rounded-md text-label-sm font-medium tabular-nums transition-colors ${
               activeTab === 'files'
                 ? 'bg-raised text-foreground shadow-xs'
@@ -147,13 +197,17 @@ export const ForkDiffPreviewPanel: React.FC<ForkDiffPreviewPanelProps> = ({
             {t('forkDiffPreview.tab-files', { count: diffPreview.totalFiles })}
           </button>
           <button
+            ref={(el) => {
+              tabRefs.current.commits = el;
+            }}
             type="button"
             role="tab"
+            id={commitsTabId}
             aria-selected={activeTab === 'commits'}
-            onClick={() => {
-              setActiveTab('commits');
-              if (!isExpanded) setIsExpanded(true);
-            }}
+            aria-controls={panelId}
+            tabIndex={activeTab === 'commits' ? 0 : -1}
+            onClick={() => selectTab('commits')}
+            onKeyDown={(event) => handleTabKeyDown(event, 'commits')}
             className={`px-2.5 py-1 rounded-md text-label-sm font-medium tabular-nums transition-colors ${
               activeTab === 'commits'
                 ? 'bg-raised text-foreground shadow-xs'
@@ -166,7 +220,11 @@ export const ForkDiffPreviewPanel: React.FC<ForkDiffPreviewPanelProps> = ({
       </div>
 
       {isExpanded && (
-        <div>
+        <div
+          id={panelId}
+          role="tabpanel"
+          aria-labelledby={activeTab === 'files' ? filesTabId : commitsTabId}
+        >
           {activeTab === 'files' ? (
             diffPreview.files.length === 0 ? (
               <div className="px-3.5 py-4 text-center text-label-sm text-tertiary">

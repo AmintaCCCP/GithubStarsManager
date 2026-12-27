@@ -28,6 +28,7 @@ const {
   ForkMonitorScheduler,
   loadServerForkMonitorConfig,
   loadServerForkMonitorStatuses,
+  redactServerForkMonitorConfig,
   saveServerForkMonitorConfig,
 } = await import('../../src/services/forkMonitorScheduler.js');
 
@@ -141,5 +142,48 @@ describe('forkMonitorScheduler', () => {
     expect(result.rateLimited).toBe(true);
     expect(result.failedCount).toBeGreaterThanOrEqual(1);
     expect(proxyRequestMock.mock.calls.length).toBeLessThan(6);
+  });
+
+  it('aborts round on secondary 403 rate limit responses without remaining headers', async () => {
+    saveServerForkMonitorConfig({
+      enabled: true,
+      intervalMinutes: 30,
+      forks: Array.from({ length: 4 }, (_, i) => ({
+        id: i + 1,
+        full_name: `alice/repo-${i + 1}`,
+        default_branch: 'main',
+        parent_full_name: `upstream/repo-${i + 1}`,
+      })),
+    });
+
+    proxyRequestMock.mockResolvedValue({
+      status: 403,
+      headers: {},
+      data: { message: 'You have exceeded a secondary rate limit. Please wait a few minutes.' },
+    });
+
+    const scheduler = new ForkMonitorScheduler();
+    const result = await scheduler.runOnce();
+    expect(result.rateLimited).toBe(true);
+    expect(proxyRequestMock.mock.calls.length).toBeLessThan(4);
+  });
+
+  it('redacts the stored token and preserves it when a masked value is saved back', () => {
+    saveServerForkMonitorConfig({
+      enabled: true,
+      githubToken: 'test-token-value',
+      forks: [{ id: 1, full_name: 'alice/demo', parent_full_name: 'upstream/demo' }],
+    });
+
+    const loaded = loadServerForkMonitorConfig();
+    const redacted = redactServerForkMonitorConfig(loaded);
+    expect(redacted.githubToken).toBe('***');
+
+    saveServerForkMonitorConfig({
+      enabled: true,
+      githubToken: redacted.githubToken,
+      forks: [{ id: 1, full_name: 'alice/demo', parent_full_name: 'upstream/demo' }],
+    });
+    expect(loadServerForkMonitorConfig().githubToken).toBe('test-token-value');
   });
 });

@@ -52,6 +52,8 @@ const MAX_INTERVAL_MINUTES = 1440;
 const MAX_CONCURRENCY = 3;
 const REPO_SEGMENT_PATTERN = /^[A-Za-z0-9._-]+$/;
 const TIME_HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const MASKED_SECRET = '***';
+const RATE_LIMIT_MESSAGE_RE = /rate[\s_-]*limit|abuse detection|too many requests/i;
 
 const DEFAULT_CONFIG: ServerForkMonitorConfig = {
   enabled: false,
@@ -78,6 +80,19 @@ function isValidRepoFullName(fullName: string): boolean {
   const parts = fullName.split('/');
   if (parts.length !== 2) return false;
   return REPO_SEGMENT_PATTERN.test(parts[0]) && REPO_SEGMENT_PATTERN.test(parts[1]);
+}
+
+function isRateLimitResponse(response: {
+  status: number;
+  headers?: Record<string, string>;
+  data?: unknown;
+}): boolean {
+  if (response.status === 429) return true;
+  if (response.status !== 403) return false;
+  if (response.headers?.['x-ratelimit-remaining'] === '0') return true;
+  if (response.headers?.['retry-after']) return true;
+  const data = response.data as { message?: unknown } | null | undefined;
+  return typeof data?.message === 'string' && RATE_LIMIT_MESSAGE_RE.test(data.message);
 }
 
 function sanitizeForkTargets(raw: unknown): ServerForkMonitorTarget[] {
@@ -169,9 +184,11 @@ export function saveServerForkMonitorConfig(
       : existing.quietHours,
     forks: incoming.forks !== undefined ? sanitizeForkTargets(incoming.forks) : existing.forks,
     githubToken:
-      incoming.githubToken !== undefined
-        ? incoming.githubToken.trim() || undefined
-        : existing.githubToken,
+      incoming.githubToken === MASKED_SECRET
+        ? existing.githubToken
+        : typeof incoming.githubToken === 'string'
+          ? incoming.githubToken.trim() || undefined
+          : existing.githubToken,
   };
 
   const toPersist: Record<string, unknown> = {
@@ -192,6 +209,15 @@ export function saveServerForkMonitorConfig(
   ).run(CONFIG_SETTING_KEY, JSON.stringify(toPersist));
 
   return merged;
+}
+
+export function redactServerForkMonitorConfig(
+  cfg: ServerForkMonitorConfig,
+): ServerForkMonitorConfig {
+  return {
+    ...cfg,
+    githubToken: cfg.githubToken ? MASKED_SECRET : undefined,
+  };
 }
 
 export function loadServerForkMonitorStatuses(): Record<string, ServerForkSyncStatusEntry> {
@@ -335,10 +361,7 @@ export class ForkMonitorScheduler {
               headers,
               timeout: GITHUB_POLL_TIMEOUT_MS,
             });
-            if (
-              repoResp.status === 429 ||
-              (repoResp.status === 403 && repoResp.headers?.['x-ratelimit-remaining'] === '0')
-            ) {
+            if (isRateLimitResponse(repoResp)) {
               rateLimited = true;
               failedCount += 1;
               return;
@@ -377,10 +400,7 @@ export class ForkMonitorScheduler {
             timeout: GITHUB_POLL_TIMEOUT_MS,
           });
 
-          if (
-            compareResp.status === 429 ||
-            (compareResp.status === 403 && compareResp.headers?.['x-ratelimit-remaining'] === '0')
-          ) {
+          if (isRateLimitResponse(compareResp)) {
             rateLimited = true;
             failedCount += 1;
             return;
