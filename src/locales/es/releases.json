@@ -297,7 +297,24 @@
     "summary-cached": "En caché",
     "summary-cached-at": "En caché {{time}}",
     "pagination-previous-page": "{{label}}: página anterior",
-    "pagination-next-page": "{{label}}: página siguiente"
+    "pagination-next-page": "{{label}}: página siguiente",
+    "view-mode-switch": "Cambiar modo de vista de lanzamientos",
+    "mode-list": "Lanzamientos",
+    "mode-compare": "Comparar versiones",
+    "compare-from": "Desde",
+    "compare-to": "Hasta",
+    "compare-version-span_one": "Abarca {{count}} versión",
+    "compare-version-span_other": "Abarca {{count}} versiones",
+    "compare-breaking-title_one": "Se detectó {{count}} cambio incompatible",
+    "compare-breaking-title_other": "Se detectaron {{count}} cambios incompatibles",
+    "compare-ai-title": "Resumen de actualización con IA",
+    "compare-ai-generate": "Generar resumen con IA",
+    "compare-ai-idle-hint": "Haz clic para generar un informe de actualización bajo demanda que resuma los cambios de {{from}} a {{to}}.",
+    "compare-target-assets": "Activos y verificación de la versión destino ({{tag}})",
+    "compare-assets-count_one": "{{count}} artefacto",
+    "compare-assets-count_other": "{{count}} artefactos",
+    "compare-intermediate-versions": "Cambios de versiones intermedias",
+    "compare-newest-first": "Más recientes primero"
   },
   "subscriptionRepoCard": {
     "no-description": "Aún no hay descripción",
@@ -535,7 +552,16 @@
     "start-failed": "No se pudo iniciar la descarga",
     "retry-failed": "No se pudo reintentar la descarga",
     "reveal-failed": "No se pudo abrir la carpeta de descargas",
-    "file-not-found": "El archivo descargado ya no existe en el disco"
+    "file-not-found": "El archivo descargado ya no existe en el disco",
+    "redownload": "Volver a descargar",
+    "checksum-verified": "SHA-256 verificado",
+    "checksum-unverified": "Sin verificar",
+    "checksum-mismatch": "Suma de comprobación no coincide",
+    "checksum-expected": "Esperado",
+    "checksum-actual": "Real",
+    "checksum-diff": "Esperado {{expected}} ≠ Real {{actual}}",
+    "copy-sha256": "Copiar SHA-256 completo",
+    "checksum-copied": "SHA-256 copiado"
   },
   "releaseSummaryError": {
     "auth-title": "Error de autenticación de IA",

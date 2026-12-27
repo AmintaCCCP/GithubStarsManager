@@ -513,6 +513,31 @@ describe('ReleaseTimeline asset filter matching', () => {
     await expectMainText('owner/beta');
     expect(queryMainByText('owner/alpha')).not.toBeInTheDocument();
   });
+
+  it('sanitizes monorepo tag names in source archive labels', async () => {
+    const user = userEvent.setup();
+    const alpha = makeRepo(7, 'alpha', 'owner/alpha');
+    const release = makeRepoRelease(701, alpha, ['app.zip']);
+    release.tag_name = 'packages/app/v7.0.0';
+    release.zipball_url = 'https://github.com/owner/alpha/zipball/packages%2Fapp%2Fv7.0.0';
+    release.tarball_url = 'https://github.com/owner/alpha/tarball/packages%2Fapp%2Fv7.0.0';
+
+    storeState = createStoreState({
+      repositories: [alpha],
+      releaseSubscriptions: new Set([alpha.id]),
+      releases: [release],
+      releaseShowMode: 'all',
+      releaseViewMode: 'timeline',
+      releaseSelectedFilters: [],
+    });
+
+    render(<ReleaseTimeline />);
+    const assetToggles = await screen.findAllByRole('button', { name: '资产 (显示下载资产)' });
+    await user.click(assetToggles[0]);
+
+    expect(await screen.findByText('Source code (packages_app_v7.0.0.zip)')).toBeInTheDocument();
+    expect(await screen.findByText('Source code (packages_app_v7.0.0.tar.gz)')).toBeInTheDocument();
+  });
 });
 
 describe('ReleaseTimeline per-filter repository exclusions', () => {

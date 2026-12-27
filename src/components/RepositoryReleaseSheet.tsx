@@ -1,8 +1,10 @@
 import { useT } from '../i18n/useT';
-import { getDateFnsLocale } from '../i18n/format';
+import { formatDate, getDateFnsLocale } from '../i18n/format';
 import type { AppLanguage } from '../i18n/languages';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowRight,
   Calendar,
   CircleCheck,
   ChevronLeft,
@@ -22,7 +24,9 @@ import AssetLeadingIcon from './AssetLeadingIcon';
 import { useAppStore } from '../store/useAppStore';
 import { useRepositoryReleaseSheet } from '../features/repositories/hooks/useRepositoryReleaseSheet';
 import {
+  computeReleaseRangeSummaryKey,
   computeRpcDownloadKey,
+  getSyncExpectedSha256ForAsset,
   type DesktopDownloadTask,
   type ReleaseArtifactSummaryState,
 } from '../hooks/useReleaseArtifactActions';
@@ -39,6 +43,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { ReleasePluginRecommendations } from './ReleasePluginRecommendations';
 import { RepositoryHealthPanel } from './RepositoryHealthPanel';
 import { InstallableAssetRecommendation } from './InstallableAssetRecommendation';
+import {
+  DesktopAssetChecksumBadge,
+  DesktopAssetDownloadControl,
+} from './DesktopAssetDownloadControl';
 
 const RELEASES_PER_PAGE = 10;
 const ASSETS_PER_PAGE = 8;
@@ -143,7 +151,7 @@ const ReleaseAssetsTable: React.FC<{
           <TableRow>
             <TableHead>{t('repositoryReleaseSheet.file')}</TableHead>
             <TableHead className="w-20 text-right">{t('repositoryReleaseSheet.size')}</TableHead>
-            <TableHead className="w-24 text-right">{t('repositoryReleaseSheet.action')}</TableHead>
+            <TableHead className="w-40 text-right">{t('repositoryReleaseSheet.action')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -151,15 +159,13 @@ const ReleaseAssetsTable: React.FC<{
             const key = computeRpcDownloadKey(link);
             const downloadState = downloadStates[key] ?? 'idle';
             const desktopTask = desktopTasksByKey?.get(key);
+            const knownExpectedSha256 = getSyncExpectedSha256ForAsset(release, {
+              name: link.name,
+              assetId: link.assetId,
+              digest: link.digest,
+            });
             const isSending = downloadState === 'sending';
             const isSent = downloadState === 'sent';
-            const progressPct =
-              desktopTask && desktopTask.totalBytes > 0
-                ? Math.min(
-                    100,
-                    Math.round((desktopTask.receivedBytes / desktopTask.totalBytes) * 100),
-                  )
-                : null;
             const isRowInteractive =
               desktopTask?.status === 'completed'
                 ? Boolean(onRevealDesktopDownload)
@@ -190,92 +196,62 @@ const ReleaseAssetsTable: React.FC<{
                 onClick={handleRowClick}
               >
                 <TableCell className="max-w-0">
-                  <div className="flex min-w-0 items-center gap-2">
-                    {link.isSourceCode ? (
-                      <Code2 className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
-                    ) : (
-                      <AssetLeadingIcon name={link.name} contentType={link.contentType} />
-                    )}
-                    <span className="truncate text-label-sm text-foreground" title={link.name}>
-                      {link.name}
-                    </span>
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {link.isSourceCode ? (
+                        <Code2 className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+                      ) : (
+                        <AssetLeadingIcon name={link.name} contentType={link.contentType} />
+                      )}
+                      <span className="truncate text-label-sm text-foreground" title={link.name}>
+                        {link.name}
+                      </span>
+                    </div>
+                    <DesktopAssetChecksumBadge
+                      task={desktopTask}
+                      knownExpectedSha256={knownExpectedSha256}
+                    />
                   </div>
                 </TableCell>
                 <TableCell className="text-right text-label-sm text-tertiary tabular-nums">
                   {formatFileSize(link.size)}
                 </TableCell>
                 <TableCell className="text-right">
-                  {desktopTask?.status === 'downloading' ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-control-sm rounded-sm px-2 text-label-sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onCancelDesktopDownload?.(desktopTask.id);
-                      }}
-                    >
-                      <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
-                      {progressPct !== null
-                        ? `${progressPct}%`
-                        : t('releases:desktopDownloads.cancel')}
-                    </Button>
-                  ) : desktopTask?.status === 'completed' ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-control-sm rounded-sm px-2 text-label-sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRevealDesktopDownload?.(desktopTask.id);
-                      }}
-                    >
-                      <CircleCheck className="mr-1 size-3.5 text-status-green" aria-hidden="true" />
-                      {t('releases:desktopDownloads.reveal-in-folder')}
-                    </Button>
-                  ) : desktopTask?.status === 'failed' ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-control-sm rounded-sm px-2 text-label-sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRetryDesktopDownload?.(desktopTask.id);
-                      }}
-                    >
-                      <RefreshCw className="mr-1 size-3.5" aria-hidden="true" />
-                      {t('releases:desktopDownloads.retry')}
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-control-sm rounded-sm px-2 text-label-sm"
-                      disabled={isSending || isSent}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDownload(link);
-                      }}
-                    >
-                      {isSending ? (
-                        <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
-                      ) : isSent ? (
-                        <CircleCheck
-                          className="mr-1 size-3.5 text-status-green"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Download className="mr-1 size-3.5" aria-hidden="true" />
-                      )}
-                      {isSent
-                        ? t('repositoryReleaseSheet.sent')
-                        : t('repositoryReleaseSheet.download')}
-                    </Button>
-                  )}
+                  <DesktopAssetDownloadControl
+                    task={desktopTask}
+                    compact
+                    onCancel={onCancelDesktopDownload}
+                    onRetry={onRetryDesktopDownload}
+                    onReveal={onRevealDesktopDownload}
+                    onRedownload={() => onDownload(link)}
+                    idleSlot={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-control-sm rounded-sm px-2 text-label-sm"
+                        disabled={isSending || isSent}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDownload(link);
+                        }}
+                      >
+                        {isSending ? (
+                          <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
+                        ) : isSent ? (
+                          <CircleCheck
+                            className="mr-1 size-3.5 text-status-green"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Download className="mr-1 size-3.5" aria-hidden="true" />
+                        )}
+                        {isSent
+                          ? t('repositoryReleaseSheet.sent')
+                          : t('repositoryReleaseSheet.download')}
+                      </Button>
+                    }
+                  />
                 </TableCell>
               </TableRow>
             );
@@ -471,13 +447,20 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
     isLoading,
     error,
     summaries,
+    rangeSummaries,
     downloadStates,
     desktopDownloads,
     loadReleases,
     downloadAsset,
     generateSummary,
+    generateRangeSummary,
+    aggregateRange,
     cancelPendingRequests,
   } = useRepositoryReleaseSheet(repository);
+  const [viewMode, setViewMode] = useState<'list' | 'compare'>('list');
+  const [fromTag, setFromTag] = useState<string>('');
+  const [toTag, setToTag] = useState<string>('');
+  const [expandedCompareIds, setExpandedCompareIds] = useState<string[]>([]);
   const [releasePage, setReleasePage] = useState(1);
   const [assetPages, setAssetPages] = useState<Record<number, number>>({});
   const [expandedReleaseIds, setExpandedReleaseIds] = useState<string[]>([]);
@@ -490,10 +473,69 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
     currentReleasePage * RELEASES_PER_PAGE,
   );
 
+  // 初始化跨版本对比默认区间（较旧版本 -> 最新版本）
+  useEffect(() => {
+    if (releases.length === 0) {
+      setFromTag('');
+      setToTag('');
+      return;
+    }
+    const defaultTo = releases[0].tag_name;
+    const defaultFrom = releases[Math.min(3, releases.length - 1)].tag_name;
+    const normalizedDefaults =
+      typeof aggregateRange === 'function' ? aggregateRange(defaultFrom, defaultTo) : null;
+    const normalizedFrom = normalizedDefaults?.fromRelease.tag_name ?? defaultFrom;
+    const normalizedTo = normalizedDefaults?.toRelease.tag_name ?? defaultTo;
+    setToTag((prev) => (prev && releases.some((r) => r.tag_name === prev) ? prev : normalizedTo));
+    setFromTag((prev) =>
+      prev && releases.some((r) => r.tag_name === prev) ? prev : normalizedFrom,
+    );
+  }, [aggregateRange, releases]);
+
+  const aggregatedRange = useMemo(() => {
+    if (!fromTag || !toTag || typeof aggregateRange !== 'function') return null;
+    return aggregateRange(fromTag, toTag);
+  }, [aggregateRange, fromTag, toTag]);
+  const updateTagRange = (nextFrom: string, nextTo: string) => {
+    const normalized = aggregateRange(nextFrom, nextTo);
+    if (normalized) {
+      setFromTag(normalized.fromRelease.tag_name);
+      setToTag(normalized.toRelease.tag_name);
+      return;
+    }
+    setFromTag(nextFrom);
+    setToTag(nextTo);
+  };
+
+  useEffect(() => {
+    if (aggregatedRange && aggregatedRange.releasesDesc.length > 0) {
+      setExpandedCompareIds([String(aggregatedRange.releasesDesc[0].id)]);
+    } else {
+      setExpandedCompareIds([]);
+    }
+  }, [aggregatedRange]);
+
+  const targetCompareAssets = useMemo(() => {
+    if (!aggregatedRange) return [];
+    return buildReleaseDownloadLinks(aggregatedRange.toRelease).filter((l) => !l.isSourceCode);
+  }, [aggregatedRange]);
+
+  const activeRangeSummaryKey = aggregatedRange
+    ? computeReleaseRangeSummaryKey(
+        repository.full_name,
+        aggregatedRange.fromRelease.tag_name,
+        aggregatedRange.toRelease.tag_name,
+      )
+    : null;
+  const activeRangeSummary = activeRangeSummaryKey
+    ? rangeSummaries[activeRangeSummaryKey]
+    : undefined;
+
   const resetPagination = () => {
     setReleasePage(1);
     setAssetPages({});
     setExpandedReleaseIds([]);
+    setViewMode('list');
   };
 
   const refresh = () => {
@@ -534,33 +576,69 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
             {repository.full_name}
           </SheetDescription>
         </SheetHeader>
-        <div className="flex shrink-0 items-center gap-1.5 border-b border-subtle pb-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={refresh}
-            disabled={isLoading}
-            className="h-control rounded-md"
-          >
-            <RefreshCw
-              className={`mr-1.5 size-3.5 ${isLoading ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            {t('repositoryReleaseSheet.refresh')}
-          </Button>
-          <Button
-            asChild
-            type="button"
-            variant="ghost"
-            size="md"
-            className="h-control rounded-md text-secondary hover:text-foreground"
-          >
-            <a href={`${repository.html_url}/releases`} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="mr-1.5 size-3.5" aria-hidden="true" />
-              GitHub
-            </a>
-          </Button>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-subtle pb-3">
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={refresh}
+              disabled={isLoading}
+              className="h-control rounded-md"
+            >
+              <RefreshCw
+                className={`mr-1.5 size-3.5 ${isLoading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              {t('repositoryReleaseSheet.refresh')}
+            </Button>
+            <Button
+              asChild
+              type="button"
+              variant="ghost"
+              size="md"
+              className="h-control rounded-md text-secondary hover:text-foreground"
+            >
+              <a href={`${repository.html_url}/releases`} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-1.5 size-3.5" aria-hidden="true" />
+                GitHub
+              </a>
+            </Button>
+          </div>
+          {releases.length >= 2 && (
+            <div
+              className="inline-flex items-center rounded-md border border-default bg-sunken p-0.5"
+              role="group"
+              aria-label={t('repositoryReleaseSheet.view-mode-switch')}
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === 'list'}
+                data-testid="release-sheet-mode-list"
+                onClick={() => setViewMode('list')}
+                className={`rounded-sm px-2.5 py-1 text-label-sm transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-raised font-medium text-foreground shadow-elev-0'
+                    : 'text-secondary hover:text-foreground'
+                }`}
+              >
+                {t('repositoryReleaseSheet.mode-list')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'compare'}
+                data-testid="release-sheet-mode-compare"
+                onClick={() => setViewMode('compare')}
+                className={`rounded-sm px-2.5 py-1 text-label-sm transition-colors ${
+                  viewMode === 'compare'
+                    ? 'bg-raised font-medium text-foreground shadow-elev-0'
+                    : 'text-secondary hover:text-foreground'
+                }`}
+              >
+                {t('repositoryReleaseSheet.mode-compare')}
+              </button>
+            </div>
+          )}
         </div>
         <RepositoryHealthPanel
           repository={repository}
@@ -589,6 +667,340 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
               <p className="text-label">
                 {t('repositoryReleaseSheet.this-repository-has-no-releases')}
               </p>
+            </div>
+          ) : viewMode === 'compare' && aggregatedRange ? (
+            <div className="space-y-4 py-1" data-testid="release-compare-panel">
+              {/* Inline Version Range Selector Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-default bg-raised px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="text-label-sm text-secondary" htmlFor="compare-from-tag">
+                    {t('repositoryReleaseSheet.compare-from')}
+                  </label>
+                  <select
+                    id="compare-from-tag"
+                    data-testid="compare-from-select"
+                    value={fromTag}
+                    onChange={(e) => updateTagRange(e.target.value, toTag)}
+                    className="h-7 rounded-md border border-default bg-sunken px-2 font-mono text-label-sm text-foreground focus:border-accent-solid focus:outline-none"
+                  >
+                    {releases.map((rel) => (
+                      <option key={`from-${rel.id}`} value={rel.tag_name}>
+                        {rel.tag_name}
+                      </option>
+                    ))}
+                  </select>
+                  <ArrowRight className="size-3.5 text-tertiary" aria-hidden="true" />
+                  <label className="text-label-sm text-secondary" htmlFor="compare-to-tag">
+                    {t('repositoryReleaseSheet.compare-to')}
+                  </label>
+                  <select
+                    id="compare-to-tag"
+                    data-testid="compare-to-select"
+                    value={toTag}
+                    onChange={(e) => updateTagRange(fromTag, e.target.value)}
+                    className="h-7 rounded-md border border-default bg-sunken px-2 font-mono text-label-sm text-foreground focus:border-accent-solid focus:outline-none"
+                  >
+                    {releases.map((rel) => (
+                      <option key={`to-${rel.id}`} value={rel.tag_name}>
+                        {rel.tag_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <span
+                  className="text-caption text-tertiary tabular-nums"
+                  data-testid="compare-span-count"
+                >
+                  {t('repositoryReleaseSheet.compare-version-span', {
+                    count: aggregatedRange.versionCount,
+                  })}
+                </span>
+              </div>
+
+              {/* Breaking Changes Callout */}
+              {aggregatedRange.breakingChanges.length > 0 && (
+                <div
+                  className="rounded-lg border border-warning/40 bg-warning-tint px-3.5 py-3"
+                  data-testid="compare-breaking-changes"
+                >
+                  <div className="mb-1.5 flex items-center gap-1.5 text-warning">
+                    <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                    <h3 className="text-label font-semibold">
+                      {t('repositoryReleaseSheet.compare-breaking-title', {
+                        count: aggregatedRange.breakingChanges.length,
+                      })}
+                    </h3>
+                  </div>
+                  <ul className="space-y-1 pl-1 text-label-sm text-foreground">
+                    {aggregatedRange.breakingChanges.map((item, idx) => (
+                      <li key={`${item.releaseId}-${idx}`} className="flex items-start gap-1.5">
+                        <span className="shrink-0 font-mono text-caption text-warning">
+                          {item.tagName}
+                        </span>
+                        <span className="min-w-0 break-words">{item.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* AI Upgrade Briefing Card */}
+              <div
+                className="overflow-hidden rounded-lg border border-default bg-raised"
+                data-testid="compare-ai-briefing"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-subtle bg-sunken/50 px-3.5 py-2">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="size-3.5 text-accent-text" aria-hidden="true" />
+                    <span className="text-label font-semibold text-foreground">
+                      {t('repositoryReleaseSheet.compare-ai-title')}
+                    </span>
+                    {activeRangeSummary?.fromCache && (
+                      <Badge
+                        variant="secondary"
+                        className="h-5 border-0 px-1.5 text-caption font-normal text-tertiary"
+                      >
+                        {t('repositoryReleaseSheet.summary-cached')}
+                      </Badge>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={activeRangeSummary?.status === 'loading'}
+                    data-testid="compare-ai-generate-btn"
+                    onClick={() =>
+                      void generateRangeSummary(
+                        {
+                          repoFullName: repository.full_name,
+                          fromTag: aggregatedRange.fromRelease.tag_name,
+                          toTag: aggregatedRange.toRelease.tag_name,
+                          versionCount: aggregatedRange.versionCount,
+                          combinedChangelog: aggregatedRange.combinedChangelogMarkdown,
+                          breakingChanges: aggregatedRange.breakingChanges.map(
+                            (b) => `[${b.tagName}] ${b.text}`,
+                          ),
+                        },
+                        { force: activeRangeSummary?.status === 'done' },
+                      )
+                    }
+                    className="h-7 px-2.5 text-label-sm"
+                  >
+                    {activeRangeSummary?.status === 'loading' ? (
+                      <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="mr-1 size-3.5" aria-hidden="true" />
+                    )}
+                    {activeRangeSummary?.status === 'done'
+                      ? t('repositoryReleaseSheet.regenerate-summary')
+                      : t('repositoryReleaseSheet.compare-ai-generate')}
+                  </Button>
+                </div>
+                <div className="px-3.5 py-3">
+                  {activeRangeSummary?.status === 'loading' ? (
+                    <div className="flex items-center gap-2 py-2 text-label-sm text-secondary">
+                      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                      <span>{t('repositoryReleaseSheet.generating-summary')}</span>
+                    </div>
+                  ) : activeRangeSummary?.status === 'done' && activeRangeSummary.content ? (
+                    <MarkdownRenderer
+                      content={activeRangeSummary.content}
+                      shouldRender
+                      breaks
+                      fontSize="small"
+                      baseUrl={repository.html_url}
+                    />
+                  ) : activeRangeSummary?.status === 'error' ? (
+                    <ReleaseSummaryErrorState
+                      error={activeRangeSummary.error}
+                      errorInfo={activeRangeSummary.errorInfo}
+                      onRetry={() =>
+                        void generateRangeSummary({
+                          repoFullName: repository.full_name,
+                          fromTag: aggregatedRange.fromRelease.tag_name,
+                          toTag: aggregatedRange.toRelease.tag_name,
+                          versionCount: aggregatedRange.versionCount,
+                          combinedChangelog: aggregatedRange.combinedChangelogMarkdown,
+                          breakingChanges: aggregatedRange.breakingChanges.map(
+                            (b) => `[${b.tagName}] ${b.text}`,
+                          ),
+                        })
+                      }
+                    />
+                  ) : (
+                    <p className="text-label-sm text-secondary">
+                      {t('repositoryReleaseSheet.compare-ai-idle-hint', {
+                        from: aggregatedRange.fromRelease.tag_name,
+                        to: aggregatedRange.toRelease.tag_name,
+                      })}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Target Version Assets & Verification */}
+              {targetCompareAssets.length > 0 && (
+                <div
+                  className="overflow-hidden rounded-lg border border-default bg-raised"
+                  data-testid="compare-target-assets"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-subtle bg-sunken/50 px-3.5 py-2">
+                    <span className="text-label font-semibold text-foreground">
+                      {t('repositoryReleaseSheet.compare-target-assets', {
+                        tag: aggregatedRange.toRelease.tag_name,
+                      })}
+                    </span>
+                    <span className="text-caption text-tertiary tabular-nums">
+                      {t('repositoryReleaseSheet.compare-assets-count', {
+                        count: targetCompareAssets.length,
+                      })}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-subtle">
+                    {targetCompareAssets.map((link) => {
+                      const key = computeRpcDownloadKey(link);
+                      const desktopTask = desktopDownloads?.tasksByKey.get(key);
+                      const downloadState = downloadStates[key] ?? 'idle';
+                      const isSending = downloadState === 'sending';
+                      const isSent = downloadState === 'sent';
+                      const knownExpectedSha256 = getSyncExpectedSha256ForAsset(
+                        aggregatedRange.toRelease,
+                        { name: link.name, assetId: link.assetId, digest: link.digest },
+                      );
+                      return (
+                        <div
+                          key={link.id}
+                          className="flex items-center justify-between gap-2 px-3.5 py-2.5 hover:bg-fill-hover/50"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="truncate font-mono text-label-sm text-foreground"
+                                title={link.name}
+                              >
+                                {link.name}
+                              </span>
+                              <span className="shrink-0 font-mono text-caption text-tertiary tabular-nums">
+                                {formatFileSize(link.size)}
+                              </span>
+                            </div>
+                            <DesktopAssetChecksumBadge
+                              task={desktopTask}
+                              knownExpectedSha256={knownExpectedSha256}
+                              showUnverifiedWhenIdle
+                            />
+                          </div>
+                          <DesktopAssetDownloadControl
+                            task={desktopTask}
+                            compact
+                            onCancel={(taskId) => void desktopDownloads?.cancelDownload(taskId)}
+                            onRetry={(taskId) => void desktopDownloads?.retryDownload(taskId)}
+                            onReveal={(taskId) => void desktopDownloads?.revealInFolder(taskId)}
+                            onRedownload={() => void downloadAsset(link, aggregatedRange.toRelease)}
+                            idleSlot={
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-control-sm shrink-0 rounded-sm px-2.5 text-label-sm"
+                                disabled={isSending || isSent}
+                                onClick={() => void downloadAsset(link, aggregatedRange.toRelease)}
+                              >
+                                {isSending ? (
+                                  <LoaderCircle
+                                    className="mr-1 size-3.5 animate-spin"
+                                    aria-hidden="true"
+                                  />
+                                ) : isSent ? (
+                                  <CircleCheck
+                                    className="mr-1 size-3.5 text-status-green"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Download className="mr-1 size-3.5" aria-hidden="true" />
+                                )}
+                                {isSent
+                                  ? t('repositoryReleaseSheet.sent')
+                                  : t('repositoryReleaseSheet.download')}
+                              </Button>
+                            }
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Collapsible Intermediate Versions List */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-label font-semibold text-foreground">
+                    {t('repositoryReleaseSheet.compare-intermediate-versions')}
+                  </span>
+                  <span className="text-caption text-tertiary">
+                    {t('repositoryReleaseSheet.compare-newest-first')}
+                  </span>
+                </div>
+                <Accordion
+                  type="multiple"
+                  value={expandedCompareIds}
+                  onValueChange={setExpandedCompareIds}
+                  className="mx-0 overflow-hidden rounded-lg border border-default bg-raised px-3"
+                >
+                  {aggregatedRange.releasesDesc.map((rel) => {
+                    const hasBreaking = aggregatedRange.breakingChanges.some(
+                      (item) => item.releaseId === rel.id,
+                    );
+                    return (
+                      <AccordionItem key={`compare-${rel.id}`} value={String(rel.id)}>
+                        <AccordionTrigger className="min-w-0">
+                          <span className="flex min-w-0 flex-1 items-center gap-2">
+                            <span
+                              className={`shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-caption font-medium ${
+                                rel.id === aggregatedRange.toRelease.id
+                                  ? 'bg-success-tint text-success'
+                                  : hasBreaking
+                                    ? 'bg-warning-tint text-warning'
+                                    : 'bg-sunken text-secondary'
+                              }`}
+                            >
+                              {rel.tag_name}
+                            </span>
+                            {rel.name && rel.name !== rel.tag_name && (
+                              <span className="truncate text-label-sm font-normal text-foreground">
+                                {rel.name}
+                              </span>
+                            )}
+                          </span>
+                          <span className="mr-1 shrink-0 text-caption font-normal text-tertiary tabular-nums">
+                            {formatDate(new Date(rel.published_at), language, {
+                              dateStyle: 'medium',
+                            })}
+                          </span>
+                        </AccordionTrigger>
+                        <AccordionContent>
+                          {rel.body?.trim() ? (
+                            <div className="rounded-md bg-sunken px-3 py-2.5">
+                              <MarkdownRenderer
+                                content={rel.body}
+                                shouldRender
+                                fontSize="small"
+                                baseUrl={repository.html_url}
+                              />
+                            </div>
+                          ) : (
+                            <p className="py-3 text-center text-label-sm text-tertiary">
+                              {t('repositoryReleaseSheet.this-release-has-no-release-notes')}
+                            </p>
+                          )}
+                        </AccordionContent>
+                      </AccordionItem>
+                    );
+                  })}
+                </Accordion>
+              </div>
             </div>
           ) : (
             <>

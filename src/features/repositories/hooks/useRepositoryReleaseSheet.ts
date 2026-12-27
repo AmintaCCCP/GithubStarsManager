@@ -10,10 +10,19 @@ import { useDialog } from '../../../hooks/useDialog';
 import {
   computeRpcDownloadKey,
   isDesktopDownloaderAvailable,
+  resolveExpectedSha256ForAsset,
   useDesktopReleaseDownloads,
   useReleaseArtifactActions,
 } from '../../../hooks/useReleaseArtifactActions';
-import type { ReleaseDownloadLink } from '../../../utils/releaseDownloadLinks';
+import {
+  isTrustedGitHubAuthUrl,
+  type ReleaseAssetWithDigest,
+  type ReleaseDownloadLink,
+} from '../../../utils/releaseDownloadLinks';
+import {
+  aggregateReleaseRange,
+  type AggregatedReleaseRange,
+} from '../../releases/application/releaseRangeAggregator';
 import { isAbortError } from '../../../utils/abortUtils';
 
 const REMOTE_RELEASE_PAGE_SIZE = 100;
@@ -23,7 +32,7 @@ const asString = (value: unknown): string | null => (typeof value === 'string' ?
 const asNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
-const mapBackendAsset = (value: unknown): ReleaseAsset | null => {
+const mapBackendAsset = (value: unknown): ReleaseAssetWithDigest | null => {
   if (!value || typeof value !== 'object') return null;
   const asset = value as Record<string, unknown>;
   const id = asNumber(asset.id);
@@ -32,6 +41,7 @@ const mapBackendAsset = (value: unknown): ReleaseAsset | null => {
   const browserDownloadUrl = asString(asset.browser_download_url);
   if (id === null || name === null || size === null || browserDownloadUrl === null) return null;
 
+  const digest = asString(asset.digest);
   return {
     id,
     name,
@@ -41,6 +51,7 @@ const mapBackendAsset = (value: unknown): ReleaseAsset | null => {
     content_type: asString(asset.content_type) ?? '',
     created_at: asString(asset.created_at) ?? '',
     updated_at: asString(asset.updated_at) ?? '',
+    ...(digest !== null ? { digest } : {}),
   };
 };
 
@@ -250,22 +261,42 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
   );
 
   const downloadAsset = useCallback(
-    async (link: ReleaseDownloadLink) => {
+    async (link: ReleaseDownloadLink, release?: Release) => {
       if (rpcDownloadConfig.enabled) {
         await sendAssetToRpc(link);
         return;
       }
 
       const downloadKey = computeRpcDownloadKey(link);
+      const trustedAuthUrl =
+        githubToken && isTrustedGitHubAuthUrl(link.authenticatedUrl)
+          ? link.authenticatedUrl
+          : undefined;
+
       if (isDesktopDownloaderAvailable()) {
-        const useAuthUrl = Boolean(githubToken && link.authenticatedUrl);
+        const targetRelease =
+          release ??
+          releases.find(
+            (item) =>
+              (link.assetId !== undefined &&
+                item.assets.some((asset) => asset.id === link.assetId)) ||
+              item.zipball_url === link.url ||
+              item.tarball_url === link.url,
+          );
+        const expectedSha256 = await resolveExpectedSha256ForAsset(
+          targetRelease,
+          { name: link.name, assetId: link.assetId, digest: link.digest },
+          { authToken: githubToken },
+        );
         await desktopDownloads.startDownload({
-          url: useAuthUrl && link.authenticatedUrl ? link.authenticatedUrl : link.url,
+          url: trustedAuthUrl ?? link.url,
           fileName: link.name,
           key: downloadKey,
           size: link.size ?? undefined,
           repoFullName: repository.full_name,
-          ...(useAuthUrl && githubToken ? { authToken: githubToken } : {}),
+          ...(targetRelease ? { tagName: targetRelease.tag_name } : {}),
+          ...(trustedAuthUrl && githubToken ? { authToken: githubToken } : {}),
+          ...(expectedSha256 ? { expectedSha256 } : {}),
         });
         return;
       }
@@ -275,8 +306,8 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
 
       try {
         let blob: Blob;
-        if (githubToken && link.authenticatedUrl) {
-          const response = await fetch(link.authenticatedUrl, {
+        if (trustedAuthUrl && githubToken) {
+          const response = await fetch(trustedAuthUrl, {
             headers: {
               Accept: 'application/octet-stream',
               Authorization: `Bearer ${githubToken}`,
@@ -309,6 +340,7 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
       browserDownloadStates,
       desktopDownloads,
       githubToken,
+      releases,
       repository.full_name,
       rpcDownloadConfig.enabled,
       sendAssetToRpc,
@@ -318,12 +350,19 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
   );
 
   const generateSummary = artifactActions.generateSummary;
+  const generateRangeSummary = artifactActions.generateRangeSummary;
+  const aggregateRange = useCallback(
+    (fromTag: string, toTag: string): AggregatedReleaseRange | null =>
+      aggregateReleaseRange(releases, fromTag, toTag),
+    [releases],
+  );
 
   return {
     releases,
     isLoading,
     error,
     summaries: artifactActions.summaries,
+    rangeSummaries: artifactActions.rangeSummaries,
     downloadStates: useMemo(
       () => ({ ...browserDownloadStates, ...artifactActions.rpcDownloadStates }),
       [browserDownloadStates, artifactActions.rpcDownloadStates],
@@ -334,6 +373,8 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
     sendAssetToRpc,
     downloadAsset,
     generateSummary,
+    generateRangeSummary,
+    aggregateRange,
     cancelPendingRequests,
   };
 };

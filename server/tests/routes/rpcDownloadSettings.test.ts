@@ -330,3 +330,64 @@ describe('RPC download host/port hardening', () => {
     expect(JSON.parse(values.get('rpc_download_config') ?? '{}').secret_encrypted).toBeUndefined();
   });
 });
+
+describe('POST /api/download/rpc filename sanitization', () => {
+  it('rejects path traversal and non-string filenames with HTTP 400 before calling aria2', async () => {
+    const values = createSettingsDb();
+    values.set(
+      'rpc_download_config',
+      JSON.stringify({ enabled: true, host: '127.0.0.1', port: 6800 }),
+    );
+    const app = createTestApp();
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+
+    try {
+      for (const badFilename of [
+        '../../canary-marker.txt',
+        '..\\a.bin',
+        'dir/../secret.txt',
+        { nested: true },
+        ['a.zip'],
+      ]) {
+        const res = await request(app).post('/api/download/rpc').send({
+          url: 'https://github.com/owner/repo/releases/download/v1.0.0/app.zip',
+          filename: badFilename,
+        });
+        expect(res.status, `filename=${JSON.stringify(badFilename)}`).toBe(400);
+        expect(res.body.success).toBe(false);
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('sanitizes slashes and control characters in filename into a safe single-segment out option', async () => {
+    const values = createSettingsDb();
+    values.set(
+      'rpc_download_config',
+      JSON.stringify({ enabled: true, host: '127.0.0.1', port: 6800 }),
+    );
+    const app = createTestApp();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: '1', jsonrpc: '2.0', result: 'gid-safe' }),
+    } as Response);
+
+    try {
+      const res = await request(app).post('/api/download/rpc').send({
+        url: 'https://github.com/owner/repo/zipball/packages/app/v1.0.0',
+        filename: 'Source code (packages/app/v1.0.0.zip)',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body ?? '{}'));
+      expect(body.params[1]).toEqual({ out: 'Source code (packages_app_v1.0.0.zip)' });
+      expect(body.params[1].out).not.toContain('/');
+      expect(body.params[1].out).not.toContain('\\');
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+});

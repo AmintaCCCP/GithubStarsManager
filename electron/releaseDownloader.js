@@ -6,9 +6,12 @@ const path = require('node:path');
 const { Readable, Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { MAX_RELEASE_ASSET_BYTES, safeAssetName } = require('./plugins/releaseDownload');
+const { followRedirectsManually } = require('./mainFetch');
 
 const PROGRESS_THROTTLE_MS = 150;
 const MAX_TASK_HISTORY = 50;
+const TRUSTED_GITHUB_AUTH_HOSTS = new Set(['api.github.com', 'github.com', 'codeload.github.com']);
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function isSafeHttpDownloadUrl(value) {
   try {
@@ -17,6 +20,27 @@ function isSafeHttpDownloadUrl(value) {
   } catch {
     return false;
   }
+}
+
+function isAllowedGitHubAuthUrl(value) {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      TRUSTED_GITHUB_AUTH_HOSTS.has(url.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+}
+
+function normalizeExpectedSha256(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim().toLowerCase();
+  const stripped = trimmed.startsWith('sha256:') ? trimmed.slice(7).trim() : trimmed;
+  return /^[0-9a-f]{64}$/.test(stripped) ? stripped : null;
 }
 
 function resolveUniqueFilePath(directory, fileName) {
@@ -182,6 +206,8 @@ function createReleaseDownloader({
       speedBytesPerSec: task.speedBytesPerSec,
       filePath: task.filePath,
       sha256: task.sha256,
+      expectedSha256: task.expectedSha256,
+      checksumStatus: task.checksumStatus,
       error: task.error,
       startedAt: task.startedAt,
       updatedAt: task.updatedAt,
@@ -243,13 +269,35 @@ function createReleaseDownloader({
 
     try {
       const headers = {};
-      if (payload.authToken && typeof payload.authToken === 'string') {
+      const hasAuthToken = typeof payload.authToken === 'string' && payload.authToken.length > 0;
+      if (hasAuthToken) {
+        if (!isAllowedGitHubAuthUrl(payload.url)) {
+          throw new Error('Authenticated downloads are restricted to trusted GitHub HTTPS hosts');
+        }
         headers.Authorization = `Bearer ${payload.authToken}`;
         headers.Accept = 'application/octet-stream';
       }
 
-      const response = await fetchImpl(payload.url, {
-        redirect: 'follow',
+      const safeRedirectFetch = async (targetUrl, fetchOptions) => {
+        if (hasAuthToken && new URL(targetUrl).protocol !== 'https:') {
+          throw new Error('Authenticated download redirect to non-HTTPS URL blocked');
+        }
+        const res = await fetchImpl(targetUrl, fetchOptions);
+        if (
+          REDIRECT_STATUSES.has(res.status) &&
+          res.body &&
+          typeof res.body.cancel === 'function'
+        ) {
+          try {
+            await res.body.cancel();
+          } catch {
+            /* ignore body cancel errors on intermediate redirect */
+          }
+        }
+        return res;
+      };
+
+      const response = await followRedirectsManually(safeRedirectFetch, payload.url, {
         signal: controller.signal,
         headers,
       });
@@ -299,12 +347,17 @@ function createReleaseDownloader({
       );
 
       const digest = hash.digest('hex');
-      if (
-        payload.expectedSha256 &&
-        typeof payload.expectedSha256 === 'string' &&
-        payload.expectedSha256.trim().toLowerCase() !== digest
-      ) {
-        throw new Error('SHA-256 checksum mismatch');
+      task.sha256 = digest;
+      const expectedSha256 = normalizeExpectedSha256(payload.expectedSha256);
+      task.expectedSha256 = expectedSha256;
+      if (expectedSha256) {
+        if (expectedSha256 !== digest) {
+          task.checksumStatus = 'mismatch';
+          throw new Error('SHA-256 checksum mismatch');
+        }
+        task.checksumStatus = 'verified';
+      } else {
+        task.checksumStatus = 'unverified';
       }
 
       fs.renameSync(tempPath, destinationPath);
@@ -350,8 +403,16 @@ function createReleaseDownloader({
       return { success: false, error: 'Invalid download URL' };
     }
     const hasAuthToken = typeof request.authToken === 'string' && request.authToken.length > 0;
-    if (hasAuthToken && new URL(url).protocol !== 'https:') {
-      return { success: false, error: 'Authenticated downloads require an HTTPS URL' };
+    if (hasAuthToken) {
+      if (new URL(url).protocol !== 'https:') {
+        return { success: false, error: 'Authenticated downloads require an HTTPS URL' };
+      }
+      if (!isAllowedGitHubAuthUrl(url)) {
+        return {
+          success: false,
+          error: 'Authenticated downloads are restricted to trusted GitHub HTTPS hosts',
+        };
+      }
     }
     const fileName = safeAssetName(request.fileName || path.basename(new URL(url).pathname));
     const key = typeof request.key === 'string' && request.key ? request.key : url;
@@ -383,6 +444,7 @@ function createReleaseDownloader({
 
     const now = Date.now();
     const id = `dl-${now}-${crypto.randomBytes(4).toString('hex')}`;
+    const normalizedExpectedSha256 = normalizeExpectedSha256(request.expectedSha256);
     const payload = {
       url,
       fileName: path.basename(destinationPath),
@@ -391,8 +453,7 @@ function createReleaseDownloader({
       repoFullName: typeof request.repoFullName === 'string' ? request.repoFullName : '',
       tagName: typeof request.tagName === 'string' ? request.tagName : '',
       authToken: typeof request.authToken === 'string' ? request.authToken : undefined,
-      expectedSha256:
-        typeof request.expectedSha256 === 'string' ? request.expectedSha256 : undefined,
+      expectedSha256: normalizedExpectedSha256 ?? undefined,
     };
 
     const task = {
@@ -408,6 +469,8 @@ function createReleaseDownloader({
       speedBytesPerSec: 0,
       filePath: destinationPath,
       sha256: null,
+      expectedSha256: normalizedExpectedSha256,
+      checksumStatus: 'unverified',
       error: null,
       startedAt: now,
       updatedAt: now,
@@ -468,6 +531,7 @@ function createReleaseDownloader({
     task.filePath = destinationPath;
     task.fileName = path.basename(destinationPath);
     task.sha256 = null;
+    task.checksumStatus = 'unverified';
     task.error = null;
     task.startedAt = now;
     task.updatedAt = now;
@@ -496,6 +560,11 @@ function createReleaseDownloader({
       return { success: false, code: 'TASK_NOT_FOUND', error: 'Download task not found' };
     }
     if (!fs.existsSync(task.filePath)) {
+      if (task.status === 'completed') {
+        tasks.delete(taskId);
+        startPayloads.delete(taskId);
+        emitUpdate(true);
+      }
       return {
         success: false,
         code: 'FILE_NOT_FOUND',
@@ -535,6 +604,7 @@ function createReleaseDownloader({
 
 module.exports = {
   createReleaseDownloader,
+  isAllowedGitHubAuthUrl,
   isSafeHttpDownloadUrl,
   resolveUniqueFilePath,
 };

@@ -297,7 +297,24 @@
     "summary-cached": "Cached",
     "summary-cached-at": "Cached {{time}}",
     "pagination-previous-page": "{{label}} previous page",
-    "pagination-next-page": "{{label}} next page"
+    "pagination-next-page": "{{label}} next page",
+    "view-mode-switch": "Switch release view mode",
+    "mode-list": "Releases",
+    "mode-compare": "Compare versions",
+    "compare-from": "From",
+    "compare-to": "To",
+    "compare-version-span_one": "{{count}} version span",
+    "compare-version-span_other": "{{count}} versions span",
+    "compare-breaking-title_one": "{{count}} breaking change detected",
+    "compare-breaking-title_other": "{{count}} breaking changes detected",
+    "compare-ai-title": "AI Upgrade Briefing",
+    "compare-ai-generate": "Generate AI Briefing",
+    "compare-ai-idle-hint": "Click to generate an on-demand upgrade briefing summarizing changes from {{from}} to {{to}}.",
+    "compare-target-assets": "Target Version Assets & Verification ({{tag}})",
+    "compare-assets-count_one": "{{count}} artifact",
+    "compare-assets-count_other": "{{count}} artifacts",
+    "compare-intermediate-versions": "Intermediate Version Changes",
+    "compare-newest-first": "Newest first"
   },
   "subscriptionRepoCard": {
     "no-description": "No description available",
@@ -535,7 +552,16 @@
     "start-failed": "Failed to start download",
     "retry-failed": "Failed to retry download",
     "reveal-failed": "Could not open download folder",
-    "file-not-found": "Downloaded file no longer exists on disk"
+    "file-not-found": "Downloaded file no longer exists on disk",
+    "redownload": "Re-download",
+    "checksum-verified": "SHA-256 verified",
+    "checksum-unverified": "Unverified",
+    "checksum-mismatch": "Checksum mismatch",
+    "checksum-expected": "Expected",
+    "checksum-actual": "Actual",
+    "checksum-diff": "Expected {{expected}} ≠ Actual {{actual}}",
+    "copy-sha256": "Copy full SHA-256",
+    "checksum-copied": "SHA-256 copied"
   },
   "releaseSummaryError": {
     "auth-title": "AI authentication failed",
