@@ -14,10 +14,9 @@ import {
   useDesktopReleaseDownloads,
   useReleaseArtifactActions,
 } from '../../../hooks/useReleaseArtifactActions';
-import {
-  isTrustedGitHubAuthUrl,
-  type ReleaseAssetWithDigest,
-  type ReleaseDownloadLink,
+import type {
+  ReleaseAssetWithDigest,
+  ReleaseDownloadLink,
 } from '../../../utils/releaseDownloadLinks';
 import {
   aggregateReleaseRange,
@@ -268,10 +267,7 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
       }
 
       const downloadKey = computeRpcDownloadKey(link);
-      const trustedAuthUrl =
-        githubToken && isTrustedGitHubAuthUrl(link.authenticatedUrl)
-          ? link.authenticatedUrl
-          : undefined;
+      const authUrl = githubToken && link.authenticatedUrl ? link.authenticatedUrl : undefined;
 
       if (isDesktopDownloaderAvailable()) {
         const targetRelease =
@@ -289,13 +285,13 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
           { authToken: githubToken },
         );
         await desktopDownloads.startDownload({
-          url: trustedAuthUrl ?? link.url,
+          url: authUrl ?? link.url,
           fileName: link.name,
           key: downloadKey,
           size: link.size ?? undefined,
           repoFullName: repository.full_name,
           ...(targetRelease ? { tagName: targetRelease.tag_name } : {}),
-          ...(trustedAuthUrl && githubToken ? { authToken: githubToken } : {}),
+          ...(authUrl && githubToken ? { authToken: githubToken } : {}),
           ...(expectedSha256 ? { expectedSha256 } : {}),
         });
         return;
@@ -306,8 +302,8 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
 
       try {
         let blob: Blob;
-        if (trustedAuthUrl && githubToken) {
-          const response = await fetch(trustedAuthUrl, {
+        if (authUrl && githubToken) {
+          const response = await fetch(authUrl, {
             headers: {
               Accept: 'application/octet-stream',
               Authorization: `Bearer ${githubToken}`,

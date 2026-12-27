@@ -62,7 +62,7 @@ describe('buildReleaseDownloadLinks', () => {
     ]);
   });
 
-  it('omits authenticatedUrl for untrusted zipball/tarball hosts, sanitizes slash tags, and propagates digest', () => {
+  it('preserves authenticatedUrl for custom/HTTP zipball and tarball hosts, sanitizes slash tags, and propagates digest', () => {
     const customRelease = {
       ...release,
       tag_name: 'packages/app/v2.0.0',
@@ -72,8 +72,8 @@ describe('buildReleaseDownloadLinks', () => {
           digest: 'sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2',
         },
       ],
-      zipball_url: 'https://evil.example.com/repos/owner/repo/zipball/v2.0.0',
-      tarball_url: 'http://api.github.com/repos/owner/repo/tarball/v2.0.0',
+      zipball_url: 'https://git.internal.local/repos/owner/repo/zipball/v2.0.0',
+      tarball_url: 'http://127.0.0.1:8080/repos/owner/repo/tarball/v2.0.0',
     };
 
     const links = buildReleaseDownloadLinks(customRelease);
@@ -81,8 +81,10 @@ describe('buildReleaseDownloadLinks', () => {
       'sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2',
     );
     expect(links[1].name).toBe('Source code (packages_app_v2.0.0.zip)');
-    expect(links[1].authenticatedUrl).toBeUndefined();
+    expect(links[1].authenticatedUrl).toBe(
+      'https://git.internal.local/repos/owner/repo/zipball/v2.0.0',
+    );
     expect(links[2].name).toBe('Source code (packages_app_v2.0.0.tar.gz)');
-    expect(links[2].authenticatedUrl).toBeUndefined();
+    expect(links[2].authenticatedUrl).toBe('http://127.0.0.1:8080/repos/owner/repo/tarball/v2.0.0');
   });
 });

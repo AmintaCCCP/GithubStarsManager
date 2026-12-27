@@ -6,31 +6,14 @@ const path = require('node:path');
 const { Readable, Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { MAX_RELEASE_ASSET_BYTES, safeAssetName } = require('./plugins/releaseDownload');
-const { followRedirectsManually } = require('./mainFetch');
 
 const PROGRESS_THROTTLE_MS = 150;
 const MAX_TASK_HISTORY = 50;
-const TRUSTED_GITHUB_AUTH_HOSTS = new Set(['api.github.com', 'github.com', 'codeload.github.com']);
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function isSafeHttpDownloadUrl(value) {
   try {
     const url = new URL(value);
     return url.protocol === 'https:' || url.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
-
-function isAllowedGitHubAuthUrl(value) {
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      !url.username &&
-      !url.password &&
-      TRUSTED_GITHUB_AUTH_HOSTS.has(url.hostname.toLowerCase())
-    );
   } catch {
     return false;
   }
@@ -269,35 +252,13 @@ function createReleaseDownloader({
 
     try {
       const headers = {};
-      const hasAuthToken = typeof payload.authToken === 'string' && payload.authToken.length > 0;
-      if (hasAuthToken) {
-        if (!isAllowedGitHubAuthUrl(payload.url)) {
-          throw new Error('Authenticated downloads are restricted to trusted GitHub HTTPS hosts');
-        }
+      if (typeof payload.authToken === 'string' && payload.authToken.length > 0) {
         headers.Authorization = `Bearer ${payload.authToken}`;
         headers.Accept = 'application/octet-stream';
       }
 
-      const safeRedirectFetch = async (targetUrl, fetchOptions) => {
-        if (hasAuthToken && new URL(targetUrl).protocol !== 'https:') {
-          throw new Error('Authenticated download redirect to non-HTTPS URL blocked');
-        }
-        const res = await fetchImpl(targetUrl, fetchOptions);
-        if (
-          REDIRECT_STATUSES.has(res.status) &&
-          res.body &&
-          typeof res.body.cancel === 'function'
-        ) {
-          try {
-            await res.body.cancel();
-          } catch {
-            /* ignore body cancel errors on intermediate redirect */
-          }
-        }
-        return res;
-      };
-
-      const response = await followRedirectsManually(safeRedirectFetch, payload.url, {
+      const response = await fetchImpl(payload.url, {
+        redirect: 'follow',
         signal: controller.signal,
         headers,
       });
@@ -401,18 +362,6 @@ function createReleaseDownloader({
     const url = typeof request.url === 'string' ? request.url.trim() : '';
     if (!isSafeHttpDownloadUrl(url)) {
       return { success: false, error: 'Invalid download URL' };
-    }
-    const hasAuthToken = typeof request.authToken === 'string' && request.authToken.length > 0;
-    if (hasAuthToken) {
-      if (new URL(url).protocol !== 'https:') {
-        return { success: false, error: 'Authenticated downloads require an HTTPS URL' };
-      }
-      if (!isAllowedGitHubAuthUrl(url)) {
-        return {
-          success: false,
-          error: 'Authenticated downloads are restricted to trusted GitHub HTTPS hosts',
-        };
-      }
     }
     const fileName = safeAssetName(request.fileName || path.basename(new URL(url).pathname));
     const key = typeof request.key === 'string' && request.key ? request.key : url;
@@ -604,7 +553,6 @@ function createReleaseDownloader({
 
 module.exports = {
   createReleaseDownloader,
-  isAllowedGitHubAuthUrl,
   isSafeHttpDownloadUrl,
   resolveUniqueFilePath,
 };

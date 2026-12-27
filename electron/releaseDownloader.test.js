@@ -414,7 +414,7 @@ test('getDownloadDir does not recreate a deleted custom directory and setDownloa
   }
 });
 
-test('strips Authorization header on cross-origin 302 redirect and blocks non-GitHub auth host or HTTPS->HTTP downgrade', async () => {
+test('uses standard redirect: follow and allows authenticated downloads to any HTTP/HTTPS host without SSRF restrictions', async () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-auth-'));
   try {
     const payload = Buffer.from('private-release-binary');
@@ -424,16 +424,6 @@ test('strips Authorization header on cross-origin 302 redirect and blocks non-Gi
       getDefaultDownloadDir: () => tempDir,
       fetchImpl: async (url, init) => {
         seenCalls.push({ url, headers: { ...(init?.headers || {}) }, redirect: init?.redirect });
-        if (seenCalls.length === 1) {
-          return {
-            ok: false,
-            status: 302,
-            headers: new Headers({
-              location: 'https://objects.githubusercontent.com/private/app.dmg?sig=abc',
-            }),
-            body: { cancel: async () => {} },
-          };
-        }
         return {
           ok: true,
           status: 200,
@@ -443,53 +433,34 @@ test('strips Authorization header on cross-origin 302 redirect and blocks non-Gi
       },
     });
 
-    // 1. Non-GitHub host with authToken must be rejected before fetch is called
-    const rejected = await downloader.start({
-      url: 'https://evil.example.com/steal-token.zip',
-      fileName: 'steal-token.zip',
-      key: 'asset-evil',
+    // 1. Custom / self-hosted HTTP URL with authToken succeeds without host whitelist or HTTPS restriction
+    const startedCustom = await downloader.start({
+      url: 'http://127.0.0.1:8080/mirror/private-asset.zip',
+      fileName: 'private-asset.zip',
+      key: 'asset-custom-http',
       authToken: 'ghp_super_secret_token',
     });
-    assert.equal(rejected.success, false);
-    assert.equal(seenCalls.length, 0);
+    assert.equal(startedCustom.success, true);
 
-    // 2. Trusted GitHub host redirects to objects.githubusercontent.com -> Authorization stripped on hop 2
-    const started = await downloader.start({
+    // 2. GitHub API asset URL uses redirect: 'follow' and sends Bearer token
+    const startedGithub = await downloader.start({
       url: 'https://api.github.com/repos/owner/repo/releases/assets/99',
       fileName: 'app.dmg',
       key: 'asset-private',
       authToken: 'ghp_super_secret_token',
     });
-    assert.equal(started.success, true);
+    assert.equal(startedGithub.success, true);
     await new Promise((resolve) => setTimeout(resolve, 60));
 
     assert.equal(seenCalls.length, 2);
-    assert.equal(seenCalls[0].redirect, 'manual');
+    assert.equal(seenCalls[0].redirect, 'follow');
     assert.equal(seenCalls[0].headers.Authorization, 'Bearer ghp_super_secret_token');
-    assert.equal(seenCalls[1].headers.Authorization, undefined);
-    assert.equal(downloader.list()[0].status, 'completed');
-
-    // 3. Authenticated redirect to http:// must be blocked
-    const downgradeDownloader = createReleaseDownloader({
-      getDefaultDownloadDir: () => tempDir,
-      fetchImpl: async () => ({
-        ok: false,
-        status: 302,
-        headers: new Headers({ location: 'http://objects.githubusercontent.com/plain.dmg' }),
-        body: { cancel: async () => {} },
-      }),
-    });
-    const downgradeStart = await downgradeDownloader.start({
-      url: 'https://api.github.com/repos/owner/repo/releases/assets/100',
-      fileName: 'plain.dmg',
-      key: 'asset-downgrade',
-      authToken: 'ghp_super_secret_token',
-    });
-    assert.equal(downgradeStart.success, true);
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    const [downgradeTask] = downgradeDownloader.list();
-    assert.equal(downgradeTask.status, 'failed');
-    assert.match(downgradeTask.error || '', /HTTPS/i);
+    assert.equal(seenCalls[1].redirect, 'follow');
+    assert.equal(seenCalls[1].headers.Authorization, 'Bearer ghp_super_secret_token');
+    assert.equal(
+      downloader.list().every((task) => task.status === 'completed'),
+      true,
+    );
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -684,6 +655,7 @@ test('follows real multi-hop 302 and 307 cross-origin redirects via undici witho
       url: `http://127.0.0.1:${entryPort}/owner/repo/releases/download/v1.0.0/release-asset.zip`,
       fileName: 'release-asset.zip',
       key: 'real-redirect-asset',
+      authToken: 'ghp_local_redirect_test',
       expectedSha256: expectedSha,
     });
     assert.equal(started.success, true);
@@ -701,6 +673,9 @@ test('follows real multi-hop 302 and 307 cross-origin redirects via undici witho
     assert.equal(task.checksumStatus, 'verified');
     assert.equal(task.sha256, expectedSha);
     assert.equal(seenHosts.length, 3);
+    assert.equal(seenHosts[0].auth, 'Bearer ghp_local_redirect_test');
+    assert.equal(seenHosts[1].auth, undefined);
+    assert.equal(seenHosts[2].auth, undefined);
     assert.deepEqual(fs.readFileSync(task.filePath), payload);
   } finally {
     entryServer.close();

@@ -26,7 +26,7 @@ import {
 } from '../utils/releaseSummaryError';
 import { formatRpcDownloadError } from '../utils/rpcDownloadError';
 import { navigateToSettingsTab } from '../utils/settingsNavigation';
-import { isTrustedGitHubAuthUrl, type ReleaseAssetWithDigest } from '../utils/releaseDownloadLinks';
+import type { ReleaseAssetWithDigest } from '../utils/releaseDownloadLinks';
 import {
   findChecksumManifestCandidates,
   lookupSha256InChecksumText,
@@ -155,7 +155,7 @@ export async function resolveExpectedSha256ForAsset(
     const timeoutId = setTimeout(() => controller.abort(), CHECKSUM_FETCH_TIMEOUT_MS);
     try {
       const headers: Record<string, string> = {};
-      if (options?.authToken && isTrustedGitHubAuthUrl(downloadUrl)) {
+      if (options?.authToken) {
         headers.Authorization = `Bearer ${options.authToken}`;
       }
       const response = await fetch(downloadUrl, {

@@ -4,23 +4,6 @@ export type ReleaseAssetWithDigest = ReleaseAsset & {
   digest?: string | null;
 };
 
-const TRUSTED_GITHUB_AUTH_HOSTS = new Set(['api.github.com', 'github.com', 'codeload.github.com']);
-
-/**
- * 校验用于携带 GitHub PAT 的下载地址是否属于官方受信任 HTTPS 主机。
- */
-export function isTrustedGitHubAuthUrl(value: string | null | undefined): boolean {
-  if (typeof value !== 'string' || !value.trim()) return false;
-  try {
-    const parsed = new URL(value.trim());
-    if (parsed.protocol !== 'https:') return false;
-    if (parsed.username || parsed.password) return false;
-    return TRUSTED_GITHUB_AUTH_HOSTS.has(parsed.hostname.toLowerCase());
-  } catch {
-    return false;
-  }
-}
-
 export function sanitizeArchiveTagSegment(tagName: string): string {
   return (
     tagName
@@ -69,14 +52,11 @@ export const buildReleaseDownloadLinks = (release: Release): ReleaseDownloadLink
   const safeTag = sanitizeArchiveTagSegment(release.tag_name) || 'source';
 
   if (release.zipball_url) {
-    const trustedAuthUrl = isTrustedGitHubAuthUrl(release.zipball_url)
-      ? release.zipball_url
-      : undefined;
     links.push({
       id: `source-zip-${release.id}`,
       name: `Source code (${safeTag}.zip)`,
       url: release.zipball_url,
-      ...(trustedAuthUrl ? { authenticatedUrl: trustedAuthUrl } : {}),
+      authenticatedUrl: release.zipball_url,
       authenticatedPath: `/repos/${release.repository.full_name}/zipball/${encodeURIComponent(release.tag_name)}`,
       size: null,
       isSourceCode: true,
@@ -84,14 +64,11 @@ export const buildReleaseDownloadLinks = (release: Release): ReleaseDownloadLink
   }
 
   if (release.tarball_url) {
-    const trustedAuthUrl = isTrustedGitHubAuthUrl(release.tarball_url)
-      ? release.tarball_url
-      : undefined;
     links.push({
       id: `source-tar-${release.id}`,
       name: `Source code (${safeTag}.tar.gz)`,
       url: release.tarball_url,
-      ...(trustedAuthUrl ? { authenticatedUrl: trustedAuthUrl } : {}),
+      authenticatedUrl: release.tarball_url,
       authenticatedPath: `/repos/${release.repository.full_name}/tarball/${encodeURIComponent(release.tag_name)}`,
       size: null,
       isSourceCode: true,

@@ -125,7 +125,6 @@ const {
   fetchAcrossStacks,
   timeoutSignalFromBudget,
   followRedirectsManually,
-  createChromiumManualRedirectFetch,
   toFailureResult,
 } = require('./mainFetch');
 // 诊断抓包装饰器：纯旁路记录（参数/响应/异常原样透传，见 netTap.js）。
@@ -2648,7 +2647,6 @@ handleTrustedIpc('plugins:openExportDirectory', async (_event, targetDir) => {
 let releaseDownloader = null;
 function getReleaseDownloader() {
   if (!releaseDownloader) {
-    const chromiumManualFetch = createChromiumManualRedirectFetch((opts) => net.request(opts));
     const releaseDownloadFetch = async (url, options = {}) => {
       const dispatcher = getFetchDispatcher();
       try {
@@ -2660,7 +2658,7 @@ function getReleaseDownloader() {
         if (options?.signal?.aborted) {
           throw error;
         }
-        return chromiumManualFetch(url, options);
+        return net.fetch(url, options);
       }
     };
     releaseDownloader = createReleaseDownloader({
