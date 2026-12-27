@@ -144,6 +144,11 @@ flowchart TB
 - **MCP 服务端查询与脱敏优化（PR #824、PR #837、PR #866）**：
   - `server/src/mcp/provider.ts` 调用 Gemini Embedding 时改用 `x-goog-api-key` 请求头传递密钥，并对错误日志中的 URL 执行脱敏，避免查询串泄露凭据。
   - 仓库标签（`tags`）与平台（`platforms`）过滤条件已下推至 SQLite `json_each` 查询，且 `getStats` 引入基于 `WeakMap` 与 `sync_revisions` 修订号的缓存，避免重复全表聚合。
+- **aria2 RPC 结构化错误诊断契约**：
+  - `POST /api/settings/rpc-download/test` 与 `POST /api/download/rpc`（`server/src/routes/proxy.ts`）统一返回结构化诊断字段 `errorCode`、`errorDetail`、`target` 与 `httpStatus`。
+  - `errorCode` 枚举覆盖 `not_configured`、`invalid_target`、`invalid_url`、`auth_failed`、`aria2_http_error`、`aria2_rpc_error`、`timeout`、`service_unreachable`、`unknown`；其中 `classifyAria2RpcError` 将 HTTP `401`/`403` 或 aria2 返回的 `Unauthorized` / 认证失败归类为 `auth_failed`，其余非 2xx HTTP 响应归类为 `aria2_http_error`，JSON-RPC `error` 载荷归类为 `aria2_rpc_error`，`AbortError`/超时归类为 `timeout`，连接拒绝与网络不可达错误归类为 `service_unreachable`，便于前端向用户呈现明确的排错建议。
+- **三层共享脱敏向量测试契约**：
+  - 后端 `server/src/services/logSanitizer.ts` 与桌面端主进程 `electron/redact.js`、Web 渲染进程 `src/utils/logSanitizer.ts` 共享同一份跨层脱敏基线 `tests/fixtures/sanitization-vectors.json`（测试向量通过 `parts` 数组拼接构造以避免明文凭据字面量），并由 `server/tests/services/logSanitizer.vectors.test.ts`、`electron/redact.test.js` 与 `src/utils/logSanitizer.vectors.test.ts` 三个自动化测试入口共同守护。
 
 ---
 
