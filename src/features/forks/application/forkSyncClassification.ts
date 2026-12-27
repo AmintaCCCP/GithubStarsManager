@@ -1,6 +1,9 @@
 import type {
   ForkRepo,
   ForkSyncCheckResult,
+  ForkSyncCommitPreview,
+  ForkSyncDiffPreview,
+  ForkSyncFilePreview,
   ForkSyncRiskSignals,
   ForkSyncStatus,
   WorkflowDefinition,
@@ -10,6 +13,9 @@ export const HIGH_DELETION_MIN_FILES = 10;
 export const HIGH_DELETION_RATIO_THRESHOLD = 0.3;
 export const WORKFLOW_PATH_PREFIX = '.github/workflows/';
 export const DEFAULT_STALE_FORK_DAYS = 180;
+export const MAX_DIFF_PREVIEW_COMMITS = 15;
+export const MAX_DIFF_PREVIEW_FILES = 30;
+const MAX_COMMIT_MESSAGE_LENGTH = 200;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export type ForkHygieneReason = 'parent_archived' | 'stale_unmodified';
@@ -35,14 +41,34 @@ export interface ForkHygienePartition {
 export interface CompareFileSummary {
   filename: string;
   status?: string;
+  additions?: number;
+  deletions?: number;
+  changes?: number;
+}
+
+export interface CompareCommitSummary {
+  sha?: string;
+  html_url?: string;
+  commit?: {
+    message?: string;
+    author?: {
+      name?: string;
+      date?: string;
+    };
+  };
+  author?: {
+    login?: string;
+  } | null;
 }
 
 export interface CompareApiPayload {
   status?: string;
   behind_by?: number;
   ahead_by?: number;
+  total_commits?: number;
   html_url?: string;
   files?: CompareFileSummary[];
+  commits?: CompareCommitSummary[];
 }
 
 export interface ForkSyncMetadata {
@@ -155,6 +181,120 @@ export function resolveCompareStatus(
   return 'identical';
 }
 
+const toNonNegativeInt = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
+
+const getFirstLineMessage = (message: unknown): string => {
+  if (typeof message !== 'string') return '';
+  const firstLine = message.split(/\r?\n/, 1)[0].trim();
+  return firstLine.length > MAX_COMMIT_MESSAGE_LENGTH
+    ? `${firstLine.slice(0, MAX_COMMIT_MESSAGE_LENGTH - 1)}…`
+    : firstLine;
+};
+
+const getFilePriority = (file: ForkSyncFilePreview): number => {
+  if (file.isWorkflow) return 0;
+  if (file.status === 'removed') return 1;
+  return 2;
+};
+
+/**
+ * Builds a compact, bounded diff preview directly from the GitHub Compare API
+ * response without making any additional network requests.
+ */
+export function buildForkDiffPreview(
+  compareData: CompareApiPayload,
+): ForkSyncDiffPreview | undefined {
+  const rawCommits = Array.isArray(compareData.commits) ? compareData.commits : [];
+  const rawFiles = Array.isArray(compareData.files) ? compareData.files : [];
+
+  if (rawCommits.length === 0 && rawFiles.length === 0) {
+    return undefined;
+  }
+
+  const validCommits: ForkSyncCommitPreview[] = [];
+  for (const entry of rawCommits) {
+    if (!entry || typeof entry.sha !== 'string' || !entry.sha.trim()) continue;
+    const sha = entry.sha.trim();
+    const author =
+      (typeof entry.author?.login === 'string' && entry.author.login.trim()) ||
+      (typeof entry.commit?.author?.name === 'string' && entry.commit.author.name.trim()) ||
+      undefined;
+    const date =
+      typeof entry.commit?.author?.date === 'string' && entry.commit.author.date.trim()
+        ? entry.commit.author.date.trim()
+        : undefined;
+    const htmlUrl =
+      typeof entry.html_url === 'string' && entry.html_url.trim()
+        ? entry.html_url.trim()
+        : undefined;
+    validCommits.push({
+      sha,
+      shortSha: sha.slice(0, 7),
+      message: getFirstLineMessage(entry.commit?.message),
+      ...(author ? { author } : {}),
+      ...(date ? { date } : {}),
+      ...(htmlUrl ? { htmlUrl } : {}),
+    });
+  }
+
+  // GitHub Compare returns commits oldest-first; retain the most recent 15, newest-first.
+  const totalCommits = Math.max(
+    validCommits.length,
+    typeof compareData.total_commits === 'number' && Number.isFinite(compareData.total_commits)
+      ? Math.max(0, Math.floor(compareData.total_commits))
+      : 0,
+  );
+  const commits = validCommits.slice(-MAX_DIFF_PREVIEW_COMMITS).reverse();
+  const commitsTruncated = totalCommits > commits.length;
+
+  const normalizedFiles: ForkSyncFilePreview[] = [];
+  for (const file of rawFiles) {
+    if (!file || typeof file.filename !== 'string' || !file.filename.trim()) continue;
+    const filename = file.filename.trim();
+    const additions = toNonNegativeInt(file.additions);
+    const deletions = toNonNegativeInt(file.deletions);
+    const changes =
+      typeof file.changes === 'number' && Number.isFinite(file.changes) && file.changes >= 0
+        ? Math.floor(file.changes)
+        : additions + deletions;
+    const status =
+      typeof file.status === 'string' && file.status.trim() ? file.status.trim() : 'modified';
+    const isWorkflow = filename.startsWith(WORKFLOW_PATH_PREFIX);
+    normalizedFiles.push({
+      filename,
+      status,
+      additions,
+      deletions,
+      changes,
+      ...(isWorkflow ? { isWorkflow: true } : {}),
+    });
+  }
+
+  // Prioritize .github/workflows/ files first, then removed files, preserving relative order.
+  const prioritizedFiles = normalizedFiles
+    .map((file, index) => ({ file, index, priority: getFilePriority(file) }))
+    .sort((a, b) => a.priority - b.priority || a.index - b.index)
+    .map((entry) => entry.file);
+
+  const totalFiles = prioritizedFiles.length;
+  const files = prioritizedFiles.slice(0, MAX_DIFF_PREVIEW_FILES);
+  const filesTruncated = totalFiles > files.length;
+
+  if (commits.length === 0 && files.length === 0) {
+    return undefined;
+  }
+
+  return {
+    commits,
+    totalCommits,
+    commitsTruncated,
+    files,
+    totalFiles,
+    filesTruncated,
+  };
+}
+
 export function classifyCompareResponse(
   compareData: CompareApiPayload,
   metadata: ForkSyncMetadata = {},
@@ -167,6 +307,7 @@ export function classifyCompareResponse(
     typeof compareData.ahead_by === 'number' && compareData.ahead_by > 0 ? compareData.ahead_by : 0;
   const status = resolveCompareStatus(compareData.status, behindBy, aheadBy);
   const riskSignals = computeForkRiskSignals(compareData.files, metadata);
+  const diffPreview = buildForkDiffPreview(compareData);
 
   return {
     status,
@@ -177,6 +318,7 @@ export function classifyCompareResponse(
     parentHtmlUrl: metadata.parentHtmlUrl,
     parentArchived: metadata.parentArchived,
     riskSignals,
+    ...(diffPreview ? { diffPreview } : {}),
   };
 }
 
