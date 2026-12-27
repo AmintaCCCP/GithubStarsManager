@@ -80,7 +80,13 @@ vi.mock('../features/discovery/components/TrendingHistoryPanel', () => ({
 }));
 
 vi.mock('./DiscoverySidebar', () => ({
-  DiscoverySidebar: () => <div data-testid="discovery-sidebar" />,
+  DiscoverySidebar: ({ onRefreshAll }: { onRefreshAll?: () => void }) => (
+    <div data-testid="discovery-sidebar">
+      <button type="button" onClick={() => onRefreshAll?.()}>
+        refresh-all-mock
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('./DiscoveryChannelMenu', () => ({
@@ -535,6 +541,74 @@ describe('DiscoveryView platform filter & toolbar accessibility', () => {
       'aria-busy',
       'true',
     );
+  });
+
+  it('refreshes the active ranking channel when a filter changes after an in-flight refreshAll settles', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderView(
+      createActionsState({
+        selectedDiscoveryChannel: 'weekly',
+        discoveryPlatform: 'All',
+        trendingTimeRange: 'weekly',
+      }),
+    );
+    mocks.refreshChannel.mockClear();
+
+    await user.click(screen.getByRole('button', { name: 'refresh-all-mock' }));
+    expect(mocks.refreshChannel).toHaveBeenCalledWith('trending', 1, false);
+    mocks.refreshChannel.mockClear();
+
+    // Switch to trending while the refreshAll request for it is still in flight.
+    rerender(
+      <ActionsContext
+        value={createActionsState({
+          selectedDiscoveryChannel: 'trending',
+          discoveryPlatform: 'All',
+          trendingTimeRange: 'weekly',
+          discoveryIsLoading: { trending: true },
+        })}
+      >
+        <TooltipProvider delayDuration={0}>
+          <DiscoveryView />
+        </TooltipProvider>
+      </ActionsContext>,
+    );
+    expect(mocks.refreshChannel).not.toHaveBeenCalled();
+
+    // The in-flight request settles with weekly data.
+    rerender(
+      <ActionsContext
+        value={createActionsState({
+          selectedDiscoveryChannel: 'trending',
+          discoveryPlatform: 'All',
+          trendingTimeRange: 'weekly',
+          discoveryRepos: { trending: [makeRepo(1, 'trending', 'All')] },
+        })}
+      >
+        <TooltipProvider delayDuration={0}>
+          <DiscoveryView />
+        </TooltipProvider>
+      </ActionsContext>,
+    );
+
+    // Switching the time range must invalidate the weekly data instead of reusing it.
+    rerender(
+      <ActionsContext
+        value={createActionsState({
+          selectedDiscoveryChannel: 'trending',
+          discoveryPlatform: 'All',
+          trendingTimeRange: 'daily',
+          discoveryRepos: { trending: [makeRepo(1, 'trending', 'All')] },
+        })}
+      >
+        <TooltipProvider delayDuration={0}>
+          <DiscoveryView />
+        </TooltipProvider>
+      </ActionsContext>,
+    );
+
+    expect(mocks.refreshChannel).toHaveBeenCalledTimes(1);
+    expect(mocks.refreshChannel).toHaveBeenCalledWith('trending', 1, false);
   });
 
   it('disables PlatformFilter with tooltip in search semantic mode, skips redundant search on platform change, and re-enables in keyword mode', async () => {

@@ -1206,6 +1206,15 @@ export const DiscoveryView: React.FC = React.memo(() => {
       (ch) => ch.enabled && ch.id !== 'code-search',
     );
     if (enabledChannels.length === 0) return;
+    const filterContext = { discoveryPlatform, trendingTimeRange, discoverySelectedTopic };
+    for (const channel of enabledChannels) {
+      if (isPlatformFilteredDiscoveryChannel(channel.id)) {
+        appliedChannelSignaturesRef.current[channel.id] = buildChannelFilterSignature(
+          channel.id,
+          filterContext,
+        );
+      }
+    }
     let nextIndex = 0;
     const workerCount = Math.min(REFRESH_ALL_CONCURRENCY, enabledChannels.length);
     await Promise.all(
@@ -1217,7 +1226,13 @@ export const DiscoveryView: React.FC = React.memo(() => {
         }
       }),
     );
-  }, [safeDiscoveryChannels, refreshChannel]);
+  }, [
+    safeDiscoveryChannels,
+    refreshChannel,
+    discoveryPlatform,
+    trendingTimeRange,
+    discoverySelectedTopic,
+  ]);
 
   const mobileChannels = useMemo(() => {
     return safeDiscoveryChannels
