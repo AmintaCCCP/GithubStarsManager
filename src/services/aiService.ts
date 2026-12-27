@@ -7,7 +7,7 @@ import { deriveRepositoryHealthSnapshot } from '../utils/repositoryHealth';
 import { isLocalOrLanHost } from '../utils/lanAddress';
 import { isAbortError } from '../utils/abortUtils';
 import { logger } from './logger';
-import { getOutputLanguageDirective } from '../i18n/aiLanguage';
+import { getOutputLanguageDirective, resolvePromptTemplateLang } from '../i18n/aiLanguage';
 import { makeT } from '../i18n/useT';
 import {
   buildDeterministicMatchReason,
@@ -2095,21 +2095,19 @@ ${body}
   ): Promise<string> {
     const body = this.sanitizeForPrompt(combinedChangelog || '').slice(0, 16000);
     if (!body.trim()) {
-      throw new Error(
-        this.language === 'zh'
-          ? '所选版本区间内没有可供分析的更新说明。'
-          : 'No release notes available in the selected version range.',
-      );
+      const t = makeT(this.language, 'releases');
+      throw new Error(t('repositoryReleaseSheet.this-release-has-no-notes-to-summarize'));
     }
 
+    const promptTemplate = resolvePromptTemplateLang(this.language);
     const outputLanguageDirective = getOutputLanguageDirective(this.language);
     const system =
-      this.language === 'zh'
+      promptTemplate === 'zh'
         ? '你是一个专业的软件版本升级评估助手。请用简体中文，结合多个版本的更新日志生成简洁、实用的跨版本升级简报。直接输出 Markdown，不要输出任何额外解释、代码块标记或开场白。重点突出破坏性变更与迁移步骤、核心新特性以及重要修复。'
-        : this.language === 'en'
-          ? 'You are a professional software upgrade briefing assistant. Summarize the multi-version changelog into a concise, actionable upgrade briefing in plain English. Output Markdown directly without code fences or preamble. Highlight breaking changes and migration steps, key new features, and important fixes.'
-          : 'You are a professional software upgrade briefing assistant. Summarize the multi-version changelog into a concise, actionable upgrade briefing. Output Markdown directly without code fences or preamble. Highlight breaking changes and migration steps, key new features, and important fixes.' +
-            (outputLanguageDirective ? `\n\n${outputLanguageDirective}` : '');
+        : outputLanguageDirective
+          ? 'You are a professional software upgrade briefing assistant. Summarize the multi-version changelog into a concise, actionable upgrade briefing. Output Markdown directly without code fences or preamble. Highlight breaking changes and migration steps, key new features, and important fixes.' +
+            `\n\n${outputLanguageDirective}`
+          : 'You are a professional software upgrade briefing assistant. Summarize the multi-version changelog into a concise, actionable upgrade briefing in plain English. Output Markdown directly without code fences or preamble. Highlight breaking changes and migration steps, key new features, and important fixes.';
 
     const repoName = this.sanitizeForPrompt(meta.repoName);
     const fromTag = this.sanitizeForPrompt(meta.fromTag);
@@ -2120,7 +2118,7 @@ ${body}
       .join('\n');
 
     const user =
-      this.language === 'zh'
+      promptTemplate === 'zh'
         ? `
 以下是 GitHub 仓库 "${repoName}" 从 ${fromTag} 升级到 ${toTag}（跨越 ${meta.versionCount} 个版本）的汇总更新说明。
 ${breakingList ? `\n已初步检测到的潜在破坏性变更线索：\n${breakingList}\n` : ''}
