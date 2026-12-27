@@ -106,6 +106,14 @@ describe('PluginSettingsPanel', () => {
     });
   });
 
+  it('renders the local plugin trust warning as a static notice without role=status', async () => {
+    render(<PluginSettingsPanel t={t} />);
+
+    const warning = await screen.findByText(/Local plugins with worker\.js are trusted code/);
+    expect(warning).not.toHaveAttribute('role');
+    expect(warning).not.toHaveAttribute('aria-live');
+  });
+
   it('tracks SearXNG endpoint dirty state, validates invalid URLs inline, allows local HTTP, and resets on discard', async () => {
     mocks.getSearchEndpoint.mockResolvedValue({ endpoint: 'http://localhost:8080' });
     const holder: { current: SettingsDirtyRegistration | null } = { current: null };

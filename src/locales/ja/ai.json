@@ -40,5 +40,12 @@
     "exclude-personal-notes-title": "個人メモをリモート AI リクエストから除外",
     "exclude-personal-notes-desc": "有効にすると、全体チャット・リポジトリ比較・ベクトル索引作成・セマンティック再ランクで個人メモを外部 API に送信しません。",
     "exclude-personal-notes-rebuild-hint": "既存のベクトル索引があります。過去の索引から個人メモを除去するには、上部の「インデックス管理」から再構築してください。"
+  },
+  "repositoryChatBudget": {
+    "commit-hint": "Enterキーまたはフォーカス解除で反映",
+    "range-days": "範囲 {{min}}–{{max}} 日",
+    "range-plain": "範囲 {{min}}–{{max}}",
+    "range-seconds": "範囲 {{min}}–{{max}} 秒",
+    "range-code-reads": "範囲 {{min}}–{{max}}（最大ファイル読み込み数以下、現在の上限 {{currentMax}}）"
   }
 }

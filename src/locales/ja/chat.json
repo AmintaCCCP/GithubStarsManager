@@ -151,13 +151,26 @@
     "stop-generation-first": "先に生成を停止してください",
     "update-token": "トークンを更新",
     "configure-github-token": "GitHub トークンを設定",
-    "cited-repositories": "参照リポジトリ"
+    "cited-repositories": "参照リポジトリ",
+    "global-recall-mode-vector": "ベクトル検索",
+    "global-recall-mode-local": "ローカル検索",
+    "global-activity-finished_one": "完了 · {{count}} 件のリポジトリを抽出 · {{mode}} · {{duration}}",
+    "global-activity-finished_other": "完了 · {{count}} 件のリポジトリを抽出 · {{mode}} · {{duration}}",
+    "global-activity-stopped_one": "停止済み · {{count}} 件のリポジトリを抽出 · {{mode}} · {{duration}}",
+    "global-activity-stopped_other": "停止済み · {{count}} 件のリポジトリを抽出 · {{mode}} · {{duration}}",
+    "global-recall-step-running": "スター済みライブラリから関連リポジトリを抽出中…",
+    "global-recall-step-detail_one": "スター済みリポジトリ {{count}} 件を抽出 · {{mode}}",
+    "global-recall-step-detail_other": "スター済みリポジトリ {{count}} 件を抽出 · {{mode}}"
   },
   "citationBadge": {
     "open-source-path-linestart": "ソースを表示 {{path}}:{{lineStart}}",
     "click-to-open-the-source-on-github": "クリックして GitHub の対応する場所を開きます",
     "open-repo-source": "参照リポジトリ {{repo}} を開く",
-    "open-repository": "リポジトリを開く"
+    "open-repository": "リポジトリを開く",
+    "source-vector-summary": "ベクトル検索 · ローカル要約",
+    "source-vector-metadata": "ベクトル検索 · ローカルメタデータ",
+    "source-local-summary": "ローカル検索 · ローカル要約",
+    "source-local-metadata": "ローカルメタデータ"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "AIサービスが一時的に利用できなくなりました。問題と読み取り倉庫の証拠は保持されています。後でもう一度試してください。",

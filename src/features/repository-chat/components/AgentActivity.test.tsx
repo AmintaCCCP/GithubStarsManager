@@ -61,4 +61,105 @@ describe('AgentActivity', () => {
 
     expect(container.querySelector('.lucide-circle-dashed')).not.toBeInTheDocument();
   });
+
+  it('renders global chat vector recall summary, non-zero duration, and expanded recall details', () => {
+    render(
+      <AgentActivity
+        isRunning={false}
+        events={[
+          event({
+            id: 'recall-1',
+            toolName: 'recall_starred_repositories',
+            stage: 'retrieval',
+            paramSummary: 'Which monitoring tools are self-hosted?',
+            detail: '8 repositories (vector)',
+            resultSize: 8,
+            durationMs: 400,
+            createdAt: '2026-08-26T00:00:00.000Z',
+          }),
+          event({
+            id: 'metrics-1',
+            toolName: 'turn_metrics',
+            stage: 'answer',
+            paramSummary: '8 repositories (vector)',
+            detail: JSON.stringify({
+              llmCalls: 1,
+              toolCalls: 1,
+              rounds: 1,
+              ttftMs: 500,
+              totalMs: 2400,
+              fastPath: false,
+              endReason: 'global_recall_complete',
+            }),
+            durationMs: 2400,
+            createdAt: '2026-08-26T00:00:02.400Z',
+          }),
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        /已完成 · 召回 8 个仓库 · 向量检索 · 2\.4s|Finished · Recalled 8 repositories · Vector search · 2\.4s/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /召回 8 个星标仓库 · 向量检索|Recalled 8 starred repositories · Vector search/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('0.4s')).toBeInTheDocument();
+  });
+
+  it('renders local search mode and falls back to single-event durationMs for legacy global sessions without turn_metrics', () => {
+    render(
+      <AgentActivity
+        isRunning={false}
+        events={[
+          event({
+            id: 'legacy-recall',
+            toolName: 'recall_starred_repositories',
+            stage: 'retrieval',
+            paramSummary: 'Compare frontend frameworks',
+            detail: '5 repositories (local)',
+            resultSize: undefined,
+            durationMs: 650,
+            createdAt: '2026-08-26T00:00:00.000Z',
+          }),
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        /已完成 · 召回 5 个仓库 · 本地检索 · 0\.7s|Finished · Recalled 5 repositories · Local search · 0\.7s/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('renders global stopped summary when a global chat turn is aborted', () => {
+    render(
+      <AgentActivity
+        isRunning={false}
+        aborted
+        events={[
+          event({
+            id: 'aborted-recall',
+            toolName: 'recall_starred_repositories',
+            stage: 'retrieval',
+            paramSummary: 'Find CLI tools',
+            detail: '3 repositories (local)',
+            resultSize: 3,
+            durationMs: 300,
+          }),
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        /已停止 · 召回 3 个仓库 · 本地检索 · 0\.3s|Stopped · Recalled 3 repositories · Local search · 0\.3s/,
+      ),
+    ).toBeInTheDocument();
+  });
 });

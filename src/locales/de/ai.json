@@ -40,5 +40,12 @@
     "exclude-personal-notes-title": "Persönliche Notizen von externen KI-Anfragen ausschließen",
     "exclude-personal-notes-desc": "Wenn aktiviert, werden persönliche Notizen im globalen Chat, im Repository-Vergleich, bei der Vektorindexierung und beim semantischen Reranking ausgelassen.",
     "exclude-personal-notes-rebuild-hint": "Vorhandene Vektoren erkannt: Erstelle den Index oben in der Indexverwaltung neu, um bereits indexierte Notizen zu entfernen."
+  },
+  "repositoryChatBudget": {
+    "commit-hint": "Mit Enter oder Fokusverlust übernehmen",
+    "range-days": "Bereich {{min}}–{{max}} Tage",
+    "range-plain": "Bereich {{min}}–{{max}}",
+    "range-seconds": "Bereich {{min}}–{{max}} Sekunden",
+    "range-code-reads": "Bereich {{min}}–{{max}}, begrenzt durch maximale Dateilesungen (aktuelles Limit {{currentMax}})"
   }
 }

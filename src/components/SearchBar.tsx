@@ -78,6 +78,13 @@ import {
   SEARCH_FILTERS_RESET_EVENT,
   type FacetBucket,
 } from '../utils/repoSearch';
+import {
+  captureRepositoryFilterSnapshot,
+  hasActiveRepositoryViewFilters,
+  resetRepositoryFilters,
+  restoreRepositoryFilterSnapshot,
+  type ResetRepositoryFiltersOverrides,
+} from '../utils/resetRepositoryFilters';
 import { SearchFacetGroup } from './SearchFacetGroup';
 import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
@@ -330,6 +337,11 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     isSyncingStars,
     starSyncProgress,
     repositories,
+    githubToken,
+    searchFilters,
+    selectedCategory,
+    activeSmartViewId,
+    similarView,
     customCategories,
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,
@@ -337,6 +349,8 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     setSearchFilters,
     setSelectedCategory,
     setActiveSmartViewId,
+    exitSimilarView,
+    restoreSimilarView,
   } = useAppStore(
     useShallow((state) => ({
       language: state.language,
@@ -345,6 +359,11 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
       starSyncProgress: state.starSyncProgress ?? null,
       repositories:
         state.repositories ?? (EMPTY_STRING_ARRAY as unknown as typeof state.repositories),
+      githubToken: state.githubToken ?? null,
+      searchFilters: state.searchFilters,
+      selectedCategory: state.selectedCategory,
+      activeSmartViewId: state.activeSmartViewId ?? null,
+      similarView: state.similarView ?? null,
       customCategories:
         state.customCategories ?? (EMPTY_STRING_ARRAY as unknown as typeof state.customCategories),
       hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds ?? EMPTY_CATEGORY_ORDER,
@@ -353,9 +372,11 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
       setSearchFilters: state.setSearchFilters,
       setSelectedCategory: state.setSelectedCategory,
       setActiveSmartViewId: state.setActiveSmartViewId,
+      exitSimilarView: state.exitSimilarView,
+      restoreSimilarView: state.restoreSimilarView,
     })),
   );
-  const { confirm } = useDialog();
+  const { confirm, toast, toastUndo } = useDialog();
   const { syncStars } = useSearchActions();
   const {
     runState: hygieneRunState,
@@ -392,6 +413,47 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
   const openAiBatchReview = () => setAiBatchReviewOpen(true);
   const fallbackAIConfigStatus = useAIConfigStatus();
   const aiConfigStatus = analysisActions?.aiConfigStatus ?? fallbackAIConfigStatus;
+
+  const applyAnalyticsDrilldown = (label: string, overrides: ResetRepositoryFiltersOverrides) => {
+    const snapshot = captureRepositoryFilterSnapshot({
+      searchFilters,
+      selectedCategory,
+      activeSmartViewId,
+      similarView,
+    });
+    const hadActiveFilters = hasActiveRepositoryViewFilters(snapshot);
+    const resetActions = {
+      cancelActiveAiSearch,
+      exitSimilarView,
+      restoreSimilarView,
+      setSelectedCategory,
+      setActiveSmartViewId,
+      setSearchFilters,
+    };
+
+    resetRepositoryFilters(resetActions, overrides);
+
+    if (hadActiveFilters) {
+      const message = t('repositories:starAnalytics.drilldown-reset-toast', { label });
+      const undoLabel = t('repositories:starAnalytics.drilldown-undo');
+      const handleUndo = () => {
+        restoreRepositoryFilterSnapshot(snapshot, resetActions);
+      };
+      if (toastUndo) {
+        toastUndo(message, handleUndo, {
+          type: 'info',
+          undoLabel,
+        });
+      } else {
+        toast(message, 'info', {
+          action: {
+            label: undoLabel,
+            onClick: handleUndo,
+          },
+        });
+      }
+    }
+  };
 
   const openGlobalChatHistory = () => {
     window.dispatchEvent(new CustomEvent('gsm:open-global-chat-history'));
@@ -650,20 +712,20 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
           repositories={repositories}
           allCategories={orderedCategories}
           onFilterByLanguage={(lang) => {
-            setActiveSmartViewId?.(null);
-            setSearchFilters?.({ ...createResetSearchFilters(), languages: [lang] });
+            applyAnalyticsDrilldown(lang, { searchFilters: { languages: [lang] } });
           }}
           onFilterByLicense={(lic) => {
-            setActiveSmartViewId?.(null);
-            setSearchFilters?.({ ...createResetSearchFilters(), licenses: [lic] });
+            applyAnalyticsDrilldown(lic, { searchFilters: { licenses: [lic] } });
           }}
           onFilterByCategory={(categoryId) => {
-            setActiveSmartViewId?.(null);
-            setSelectedCategory?.(categoryId);
+            const categoryLabel =
+              orderedCategories.find((category) => category.id === categoryId)?.name ?? categoryId;
+            applyAnalyticsDrilldown(categoryLabel, { selectedCategory: categoryId });
           }}
           onFilterUnanalyzed={() => {
-            setActiveSmartViewId?.(null);
-            setSearchFilters?.({ ...createResetSearchFilters(), isAnalyzed: false });
+            applyAnalyticsDrilldown(t('repositories:starAnalytics.unanalyzed-filter-label'), {
+              searchFilters: { isAnalyzed: false },
+            });
           }}
           onOpenCleanupModal={(selectedIds) => {
             resetHygieneRunState();
@@ -688,6 +750,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
           }}
           candidates={hygieneCandidates}
           initialSelectedIds={cleanupInitialIds}
+          hasGithubToken={Boolean(githubToken)}
           runState={hygieneRunState}
           onStartCleanup={(repoIds, preserveLocalNotes) => {
             void startHygieneCleanup(repoIds, preserveLocalNotes);

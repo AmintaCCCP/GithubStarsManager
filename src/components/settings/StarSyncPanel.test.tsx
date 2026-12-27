@@ -87,7 +87,7 @@ describe('StarSyncPanel 推送入口', () => {
     expect(progressBar).toHaveAttribute('aria-valuemin', '0');
     expect(progressBar).toHaveAttribute('aria-valuemax', '4');
     expect(progressBar).toHaveAttribute('aria-valuenow', '2');
-    expect(screen.getByRole('status')).toHaveTextContent('Pushing Frontend 2/4 (50%)');
+    expect(screen.getByText('Pushing Frontend 2/4 (50%)')).toHaveAttribute('aria-live', 'polite');
 
     mocks.state.listsPush = {
       isRunning: false,

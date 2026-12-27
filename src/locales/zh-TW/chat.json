@@ -151,13 +151,26 @@
     "stop-generation-first": "請先停止產生",
     "update-token": "更新權杖",
     "configure-github-token": "設定 GitHub 權杖",
-    "cited-repositories": "引用儲存庫"
+    "cited-repositories": "引用儲存庫",
+    "global-recall-mode-vector": "向量檢索",
+    "global-recall-mode-local": "本機檢索",
+    "global-activity-finished_one": "已完成 · 召回 {{count}} 個儲存庫 · {{mode}} · {{duration}}",
+    "global-activity-finished_other": "已完成 · 召回 {{count}} 個儲存庫 · {{mode}} · {{duration}}",
+    "global-activity-stopped_one": "已停止 · 召回 {{count}} 個儲存庫 · {{mode}} · {{duration}}",
+    "global-activity-stopped_other": "已停止 · 召回 {{count}} 個儲存庫 · {{mode}} · {{duration}}",
+    "global-recall-step-running": "正在從星標庫召回相關儲存庫…",
+    "global-recall-step-detail_one": "召回 {{count}} 個星標儲存庫 · {{mode}}",
+    "global-recall-step-detail_other": "召回 {{count}} 個星標儲存庫 · {{mode}}"
   },
   "citationBadge": {
     "open-source-path-linestart": "看來源 {{path}}:{{lineStart}}",
     "click-to-open-the-source-on-github": "點選開啟 GitHub 對應位置",
     "open-repo-source": "開啟引用儲存庫 {{repo}}",
-    "open-repository": "開啟儲存庫"
+    "open-repository": "開啟儲存庫",
+    "source-vector-summary": "向量檢索 · 本機摘要",
+    "source-vector-metadata": "向量檢索 · 本機中繼資料",
+    "source-local-summary": "本機檢索 · 本機摘要",
+    "source-local-metadata": "本機中繼資料"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "AI 服務暫時無法使用。問題與已讀取的倉庫證據已保留，請稍後重試。",

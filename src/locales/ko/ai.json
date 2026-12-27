@@ -40,5 +40,12 @@
     "exclude-personal-notes-title": "원격 AI 요청에서 개인 메모 제외",
     "exclude-personal-notes-desc": "활성화하면 전체 채팅, 저장소 비교, 벡터 색인 생성 및 시맨틱 재정렬 요청에 개인 메모를 포함하지 않습니다.",
     "exclude-personal-notes-rebuild-hint": "기존 벡터 색인이 있습니다. 이전에 색인된 벡터에서 개인 메모를 제거하려면 상단 색인 관리에서 색인을 다시 구축하세요."
+  },
+  "repositoryChatBudget": {
+    "commit-hint": "Enter 키를 누르거나 포커스를 벗어나면 적용됩니다",
+    "range-days": "범위 {{min}}–{{max}}일",
+    "range-plain": "범위 {{min}}–{{max}}",
+    "range-seconds": "범위 {{min}}–{{max}}초",
+    "range-code-reads": "범위 {{min}}–{{max}}, 최대 파일 읽기 수 이하(현재 상한 {{currentMax}})"
   }
 }
