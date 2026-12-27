@@ -6,8 +6,12 @@ import { DocumentSkeleton } from './ui/skeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
 import {
+  AlignLeft,
   Bot,
+  ChevronDown,
+  ChevronRight,
   CircleAlert,
+  ClipboardCheck,
   Columns2,
   Copy,
   ExternalLink,
@@ -17,6 +21,7 @@ import {
   PenLine,
   Plus,
   RefreshCw,
+  RotateCcw,
   Rows3,
   StarOff,
   Tag,
@@ -25,6 +30,9 @@ import {
 } from 'lucide-react';
 import { Modal } from './Modal';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
+import MarkdownRenderer from './MarkdownRenderer';
+import MermaidBlock from './MermaidBlock';
+import { SandboxedSvgPreview } from '../features/gists/components/SandboxedSvgPreview';
 import type { AIConfigStatus } from '../utils/configGuards';
 import type { Gist, GistFile } from '../types';
 import type { GistRevisionSnapshot, GistRevisionSummary } from '../types/gistExtensions';
@@ -33,6 +41,7 @@ import { computeLineDiff } from '../utils/gistDiff';
 import { safeWriteText } from '../utils/clipboardUtils';
 import { useAppStore } from '../store/useAppStore';
 import { useGistActions } from '../features/gists/hooks/useGistActions';
+import { useGistTemplatePreview } from '../features/gists/hooks/useGistTemplatePreview';
 import { useDialog } from '../hooks/useDialog';
 import { isAbortError, useUserFacingError } from '../utils/userFacingError';
 import 'highlight.js/styles/github.min.css';
@@ -57,11 +66,17 @@ export interface GistDetailModalProps {
 
 interface HighlightedCodeProps {
   file: GistFile;
+  displayContent?: string;
   fetchRaw: (rawUrl: string, signal: AbortSignal) => Promise<string>;
   onContentLoaded?: (filename: string, content: string, rawUrl?: string) => void;
 }
 
-const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onContentLoaded }) => {
+const HighlightedCode: React.FC<HighlightedCodeProps> = ({
+  file,
+  displayContent,
+  fetchRaw,
+  onContentLoaded,
+}) => {
   const language = inferGistCodeLanguage(file.filename, file.language);
   const t = useT('gists');
   const resolveError = useUserFacingError();
@@ -77,7 +92,8 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
   const onContentLoadedRef = useRef(onContentLoaded);
 
   // rawContent 来自 raw_url，始终比 file.content（可能是 API 截断的部分内容）更完整。
-  const content = rawContent ?? file.content ?? '';
+  const rawOrFileContent = rawContent ?? file.content ?? '';
+  const content = displayContent !== undefined ? displayContent : rawOrFileContent;
 
   useEffect(() => {
     onContentLoadedRef.current = onContentLoaded;
@@ -239,6 +255,14 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
   );
   const canCopyActiveFile = Boolean(effectiveActiveFile) && !requiresLoadedContent;
   const activeCopyContent = effectiveActiveFile ? (effectiveActiveFile.content ?? '') : '';
+
+  const templatePreview = useGistTemplatePreview({
+    fileKey: loadedContentKey,
+    filename: activeFile?.filename ?? '',
+    language: activeFile?.language,
+    content: activeCopyContent,
+    isContentReady: canCopyActiveFile,
+  });
 
   // 截断文件按需拉取到的 raw 内容回写 store，避免每次重开弹窗都重新请求。
   const handleContentLoaded = (filename: string, content: string, rawUrl?: string) => {
@@ -719,24 +743,219 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                       {activeFile.truncated ? ` · ${t('gistDetailModal.content-truncated')}` : ''}
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!canCopyActiveFile}
-                    onClick={() => handleCopy(activeCopyContent, t('gistDetailModal.file-copied'))}
-                    className="gap-1.5"
-                  >
-                    <Copy className="size-3.5" />
-                    {t('gistDetailModal.copy-file')}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {templatePreview.previewKind && (
+                      <div
+                        role="group"
+                        aria-label={t('gistPreview.view-mode-label')}
+                        className="inline-flex items-center rounded-md border border-subtle bg-sunken p-0.5"
+                      >
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-pressed={templatePreview.viewMode === 'source'}
+                          onClick={() => templatePreview.setViewMode('source')}
+                          className={`h-7 px-2.5 text-caption ${
+                            templatePreview.viewMode === 'source'
+                              ? 'bg-elevated font-medium text-foreground shadow-elev-0'
+                              : 'text-secondary hover:text-foreground'
+                          }`}
+                        >
+                          {t('gistPreview.mode-source')}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-pressed={templatePreview.viewMode === 'preview'}
+                          onClick={() => templatePreview.setViewMode('preview')}
+                          className={`h-7 px-2.5 text-caption ${
+                            templatePreview.viewMode === 'preview'
+                              ? 'bg-elevated font-medium text-foreground shadow-elev-0'
+                              : 'text-secondary hover:text-foreground'
+                          }`}
+                        >
+                          {t('gistPreview.mode-preview')}
+                        </Button>
+                      </div>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!canCopyActiveFile}
+                      onClick={() =>
+                        handleCopy(activeCopyContent, t('gistDetailModal.file-copied'))
+                      }
+                      className="gap-1.5"
+                    >
+                      <Copy className="size-3.5" />
+                      {t('gistDetailModal.copy-file')}
+                    </Button>
+                    {templatePreview.hasVariables && (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        disabled={!canCopyActiveFile}
+                        onClick={() =>
+                          handleCopy(
+                            templatePreview.renderedContent,
+                            t('gistTemplate.filled-copied'),
+                          )
+                        }
+                        className="gap-1.5"
+                      >
+                        <ClipboardCheck className="size-3.5" aria-hidden="true" />
+                        {t('gistTemplate.copy-filled')}
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                <HighlightedCode
-                  key={`${gist.id}:${activeFile.filename}:${activeFile.raw_url ?? ''}`}
-                  file={effectiveActiveFile!}
-                  fetchRaw={fetchGistFileRaw}
-                  onContentLoaded={handleContentLoaded}
-                />
+
+                {templatePreview.hasVariables && (
+                  <div className="rounded-md border border-subtle bg-sunken/70 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={templatePreview.toggleVariableBar}
+                        aria-expanded={templatePreview.isVariableBarExpanded}
+                        className="inline-flex items-center gap-1.5 text-label-sm font-medium text-foreground transition-colors hover:text-accent-text"
+                      >
+                        {templatePreview.isVariableBarExpanded ? (
+                          <ChevronDown className="size-4" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="size-4" aria-hidden="true" />
+                        )}
+                        <span>
+                          {t('gistTemplate.variables-heading', {
+                            count: templatePreview.variables.length,
+                          })}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={templatePreview.resetVariables}
+                        className="inline-flex items-center gap-1 text-caption font-medium text-accent-text hover:underline"
+                      >
+                        <RotateCcw className="size-3" aria-hidden="true" />
+                        <span>{t('gistTemplate.reset-defaults')}</span>
+                      </button>
+                    </div>
+
+                    {templatePreview.isVariableBarExpanded && (
+                      <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+                        {templatePreview.variables.map((variable) => {
+                          const isMultiline =
+                            Object.hasOwn(templatePreview.multilineFields, variable.name) &&
+                            templatePreview.multilineFields[variable.name];
+                          const currentValue = templatePreview.values[variable.name] ?? '';
+                          const fieldId = `gist-tpl-var-${variable.name}`;
+                          return (
+                            <div
+                              key={variable.name}
+                              className={`flex rounded-md border border-default bg-elevated px-2.5 py-1.5 focus-within:border-accent-solid focus-within:ring-1 focus-within:ring-accent-solid ${
+                                isMultiline ? 'col-span-3 items-start gap-2' : 'items-center gap-2'
+                              }`}
+                            >
+                              <label
+                                htmlFor={fieldId}
+                                className={`shrink-0 font-mono text-caption text-tertiary ${
+                                  isMultiline ? 'pt-1' : ''
+                                }`}
+                              >
+                                {variable.name}
+                              </label>
+                              {isMultiline ? (
+                                <textarea
+                                  id={fieldId}
+                                  rows={3}
+                                  value={currentValue}
+                                  placeholder={
+                                    variable.defaultValue ||
+                                    t('gistTemplate.input-placeholder', { name: variable.name })
+                                  }
+                                  onChange={(event) =>
+                                    templatePreview.setVariableValue(
+                                      variable.name,
+                                      event.target.value,
+                                    )
+                                  }
+                                  className="min-w-0 flex-1 resize-y bg-transparent font-mono text-caption text-foreground outline-none placeholder:text-tertiary/70"
+                                />
+                              ) : (
+                                <input
+                                  id={fieldId}
+                                  type="text"
+                                  value={currentValue}
+                                  placeholder={
+                                    variable.defaultValue ||
+                                    t('gistTemplate.input-placeholder', { name: variable.name })
+                                  }
+                                  onChange={(event) =>
+                                    templatePreview.setVariableValue(
+                                      variable.name,
+                                      event.target.value,
+                                    )
+                                  }
+                                  className="min-w-0 flex-1 bg-transparent font-mono text-caption text-foreground outline-none placeholder:text-tertiary/70"
+                                />
+                              )}
+                              <button
+                                type="button"
+                                aria-pressed={isMultiline}
+                                aria-label={t('gistTemplate.toggle-multiline', {
+                                  name: variable.name,
+                                })}
+                                title={t('gistTemplate.toggle-multiline', {
+                                  name: variable.name,
+                                })}
+                                onClick={() => templatePreview.toggleMultiline(variable.name)}
+                                className={`shrink-0 rounded-xs p-0.5 transition-colors ${
+                                  isMultiline
+                                    ? 'bg-accent-tint text-accent-text'
+                                    : 'text-tertiary hover:text-foreground'
+                                }`}
+                              >
+                                <AlignLeft className="size-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {templatePreview.viewMode === 'preview' &&
+                templatePreview.previewKind &&
+                canCopyActiveFile ? (
+                  templatePreview.previewKind === 'markdown' ? (
+                    <div className="max-h-[60vh] overflow-auto rounded-md border border-subtle bg-elevated p-6">
+                      <MarkdownRenderer content={templatePreview.renderedContent} />
+                    </div>
+                  ) : templatePreview.previewKind === 'mermaid' ? (
+                    <div className="max-h-[60vh] overflow-auto rounded-md border border-subtle bg-elevated p-6">
+                      <MermaidBlock code={templatePreview.renderedContent} />
+                    </div>
+                  ) : (
+                    <SandboxedSvgPreview
+                      svgContent={templatePreview.renderedContent}
+                      filename={activeFile.filename}
+                    />
+                  )
+                ) : (
+                  <HighlightedCode
+                    key={`${gist.id}:${activeFile.filename}:${activeFile.raw_url ?? ''}`}
+                    file={effectiveActiveFile!}
+                    displayContent={
+                      templatePreview.hasVariables ? templatePreview.renderedContent : undefined
+                    }
+                    fetchRaw={fetchGistFileRaw}
+                    onContentLoaded={handleContentLoaded}
+                  />
+                )}
               </div>
             ) : (
               <div className="rounded-md bg-sunken py-10 text-center text-label text-tertiary">

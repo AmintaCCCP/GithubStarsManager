@@ -1,9 +1,10 @@
 import { formatDate, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Bot,
   CheckSquare,
+  ClipboardCopy,
   Clock,
   Copy,
   PenLine,
@@ -41,6 +42,7 @@ interface GistCardProps {
   onUnstarred: (gistId: string) => void;
   onAnalyze?: (gist: Gist) => void | Promise<void>;
   aiConfigStatus?: AIConfigStatus;
+  onCopyContent?: (gist: Gist) => void | Promise<unknown>;
   onUnstar?: (gist: Gist, onUnstarred?: (gistId: string) => void) => void | Promise<void>;
   onDelete?: (gist: Gist, onDeleted?: (gistId: string) => void) => void | Promise<void>;
 }
@@ -63,12 +65,14 @@ const GistCardComponent: React.FC<GistCardProps> = ({
   onUnstarred,
   onAnalyze,
   aiConfigStatus,
+  onCopyContent,
   onUnstar,
   onDelete,
 }) => {
   const { toast } = useDialog();
   const language = useAppStore((state) => state.language);
   const t = useT('gists');
+  const [isCopyingContent, setIsCopyingContent] = useState(false);
   const title = getGistTitle(gist);
   const primaryLanguage = getGistPrimaryLanguage(gist);
   const fileCount = getGistFileCount(gist);
@@ -104,6 +108,17 @@ const GistCardComponent: React.FC<GistCardProps> = ({
       result.success ? t('gistCard.link-copied') : result.error || t('gistCard.copy-failed'),
       result.success ? 'success' : 'error',
     );
+  };
+
+  const handleCopyContent = async (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!onCopyContent || isCopyingContent) return;
+    setIsCopyingContent(true);
+    try {
+      await onCopyContent(gist);
+    } finally {
+      setIsCopyingContent(false);
+    }
   };
 
   const handleAnalyze = (event: React.MouseEvent) => {
@@ -217,6 +232,23 @@ const GistCardComponent: React.FC<GistCardProps> = ({
                 <LoaderCircle className="size-3.5 animate-spin" />
               ) : (
                 <Bot className="size-3.5" />
+              )}
+            </Button>
+          )}
+          {onCopyContent && fileCount > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleCopyContent}
+              disabled={isCopyingContent}
+              className="app-row-action"
+              title={t('gistCard.copy-content')}
+              aria-label={t('gistCard.copy-content')}
+            >
+              {isCopyingContent ? (
+                <LoaderCircle className="size-3.5 animate-spin" />
+              ) : (
+                <ClipboardCopy className="size-3.5" />
               )}
             </Button>
           )}

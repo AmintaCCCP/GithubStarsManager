@@ -14,7 +14,11 @@
     "edit": "editar",
     "delete": "borrar",
     "no-description": "Aún no hay descripción",
-    "ai-analysis-failed": "El análisis de IA falló"
+    "ai-analysis-failed": "El análisis de IA falló",
+    "copy-content": "Copiar contenido",
+    "content-copied": "Contenido copiado",
+    "content-copy-failed": "No se pudo obtener el contenido del archivo",
+    "no-file-to-copy": "No hay archivos disponibles para copiar"
   },
   "gistDetailModal": {
     "loading-cancelled": "Carga cancelada",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "Se eliminarán permanentemente {{count}} Gists propios. ¿Continuar?",
     "delete-confirm-desc_other": "Se eliminarán permanentemente {{count}} Gists propios. ¿Continuar?",
     "delete-confirm-desc-with-skip": "Se eliminarán {{count}} Gists propios (se omitirán {{skipped}} ajenos). ¿Continuar?",
-    "delete-summary-toast": "Eliminación finalizada: {{succeeded}} ok, {{failed}} fallidos, {{skipped}} omitidos"
+    "delete-summary-toast": "Eliminación finalizada: {{succeeded}} ok, {{failed}} fallidos, {{skipped}} omitidos",
+    "export-progress-label": "Obteniendo contenido {{completed}}/{{total}}",
+    "export-cancelled": "Exportación masiva cancelada",
+    "exported-partial-toast": "Se exportaron {{count}} ({{format}}), {{failed}} fallaron al obtener el contenido (se conservaron las URL Raw)",
+    "export-content-missing-notice": "// Error al obtener el contenido. Ver archivo sin procesar en: {{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "Variables de plantilla ({{count}})",
+    "reset-defaults": "Restablecer valores",
+    "copy-filled": "Copiar resultado",
+    "filled-copied": "Contenido completado copiado",
+    "toggle-multiline": "Alternar entrada multilínea para {{name}}",
+    "input-placeholder": "Introduce {{name}}"
+  },
+  "gistPreview": {
+    "view-mode-label": "Modo de vista",
+    "mode-source": "Código",
+    "mode-preview": "Vista previa",
+    "svg-sandbox-notice": "Vista previa SVG aislada (scripts deshabilitados)",
+    "svg-backdrop-label": "Fondo cuadriculado de SVG",
+    "backdrop-light": "Claro",
+    "backdrop-dark": "Oscuro",
+    "svg-frame-title": "Vista previa SVG aislada de {{filename}}"
   }
 }

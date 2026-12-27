@@ -48,6 +48,24 @@ vi.mock('../lib/highlightCore', () => ({
   highlightCode: vi.fn().mockResolvedValue({ html: '<span>const x = 1;</span>' }),
 }));
 
+vi.mock('./MarkdownRenderer', () => ({
+  default: ({ content }: { content: string }) => (
+    <div data-testid="markdown-preview">{content}</div>
+  ),
+}));
+
+vi.mock('./MermaidBlock', () => ({
+  default: ({ code }: { code: string }) => <div data-testid="mermaid-preview">{code}</div>,
+}));
+
+const clipboardMocks = vi.hoisted(() => ({
+  safeWriteText: vi.fn().mockResolvedValue({ success: true }),
+}));
+
+vi.mock('../utils/clipboardUtils', () => ({
+  safeWriteText: clipboardMocks.safeWriteText,
+}));
+
 const rawGist: Gist = {
   id: 'gist-raw-1',
   description: 'Raw gist',
@@ -337,5 +355,138 @@ describe('GistDetailModal', () => {
     const unifiedCell = await screen.findByText(longLine);
     expect(unifiedCell).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere');
     expect(unifiedCell.closest('table')).toHaveClass('table-fixed');
+  });
+
+  it('auto-expands template variable bar, copies filled result and keeps Copy file copying raw template', async () => {
+    const templateGist: Gist = {
+      ...rawGist,
+      id: 'gist-tpl-1',
+      files: {
+        'connect.sh': {
+          filename: 'connect.sh',
+          type: 'application/x-sh',
+          language: 'Shell',
+          size: 64,
+          content: 'psql -h {{host:localhost}} -U {{token}}',
+        },
+      },
+    };
+
+    render(<GistDetailModal gist={templateGist} isOpen onClose={vi.fn()} />);
+
+    expect(screen.getByText('Template variables (2)')).toBeInTheDocument();
+    const hostInput = screen.getByLabelText('host') as HTMLInputElement;
+    const tokenInput = screen.getByLabelText('token') as HTMLInputElement;
+    expect(hostInput.value).toBe('localhost');
+    expect(tokenInput.value).toBe('');
+
+    fireEvent.change(hostInput, { target: { value: '10.0.1.24' } });
+    fireEvent.change(tokenInput, { target: { value: 'admin' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy filled' }));
+    await waitFor(() => {
+      expect(clipboardMocks.safeWriteText).toHaveBeenCalledWith('psql -h 10.0.1.24 -U admin');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy file' }));
+    await waitFor(() => {
+      expect(clipboardMocks.safeWriteText).toHaveBeenCalledWith(
+        'psql -h {{host:localhost}} -U {{token}}',
+      );
+    });
+
+    // Reset defaults restores host back to localhost
+    fireEvent.click(screen.getByRole('button', { name: 'Reset defaults' }));
+    expect((screen.getByLabelText('host') as HTMLInputElement).value).toBe('localhost');
+  });
+
+  it('hides template variable bar for ordinary code without placeholders', () => {
+    const plainGist: Gist = {
+      ...rawGist,
+      id: 'gist-plain-1',
+      files: {
+        'plain.ts': {
+          filename: 'plain.ts',
+          type: 'text/plain',
+          language: 'TypeScript',
+          size: 32,
+          content: 'const obj = { a: 1 };',
+        },
+      },
+    };
+
+    render(<GistDetailModal gist={plainGist} isOpen onClose={vi.fn()} />);
+    expect(screen.queryByText(/Template variables/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy filled' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Preview' })).not.toBeInTheDocument();
+  });
+
+  it('renders a single-line input for variables whose names collide with Object prototype keys', () => {
+    const protoGist: Gist = {
+      ...rawGist,
+      id: 'gist-proto-1',
+      files: {
+        'template.txt': {
+          filename: 'template.txt',
+          type: 'text/plain',
+          language: 'Text',
+          size: 24,
+          content: 'value={{toString:default}}',
+        },
+      },
+    };
+
+    render(<GistDetailModal gist={protoGist} isOpen onClose={vi.fn()} />);
+
+    const field = screen.getByLabelText('toString');
+    expect(field.tagName).toBe('INPUT');
+    expect(field).toHaveValue('default');
+  });
+
+  it('switches between Source and Preview for Markdown, Mermaid, and sandboxed SVG files', () => {
+    const multiFormatGist: Gist = {
+      ...rawGist,
+      id: 'gist-preview-1',
+      files: {
+        'guide.md': {
+          filename: 'guide.md',
+          type: 'text/markdown',
+          language: 'Markdown',
+          size: 48,
+          content: '# Hello {{name:World}}',
+        },
+        'diagram.mermaid': {
+          filename: 'diagram.mermaid',
+          type: 'text/plain',
+          language: 'Mermaid',
+          size: 32,
+          content: 'graph LR; A-->B;',
+        },
+        'badge.svg': {
+          filename: 'badge.svg',
+          type: 'image/svg+xml',
+          language: 'SVG',
+          size: 64,
+          content: '<svg><script>alert(1)</script><circle r="5"/></svg>',
+        },
+      },
+    };
+
+    render(<GistDetailModal gist={multiFormatGist} isOpen onClose={vi.fn()} />);
+
+    // Markdown preview with template variable substitution
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByTestId('markdown-preview')).toHaveTextContent('# Hello World');
+
+    // Switch to Mermaid file
+    fireEvent.click(screen.getByRole('button', { name: 'diagram.mermaid' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByTestId('mermaid-preview')).toHaveTextContent('graph LR; A-->B;');
+
+    // Switch to SVG file
+    fireEvent.click(screen.getByRole('button', { name: 'badge.svg' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const iframe = screen.getByTitle('Sandboxed SVG preview for badge.svg');
+    expect(iframe).toHaveAttribute('sandbox', '');
   });
 });

@@ -14,7 +14,11 @@
     "edit": "編集",
     "delete": "消去",
     "no-description": "まだ説明がありません",
-    "ai-analysis-failed": "AI解析に失敗した"
+    "ai-analysis-failed": "AI解析に失敗した",
+    "copy-content": "本文をコピー",
+    "content-copied": "本文をコピーしました",
+    "content-copy-failed": "本文の取得に失敗しました",
+    "no-file-to-copy": "コピー可能なファイルがありません"
   },
   "gistDetailModal": {
     "loading-cancelled": "読み込みがキャンセルされました",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "所有する{{count}}件のGistを完全に削除します。元に戻せません。続行しますか？",
     "delete-confirm-desc_other": "所有する{{count}}件のGistを完全に削除します。元に戻せません。続行しますか？",
     "delete-confirm-desc-with-skip": "所有する{{count}}件を削除します（他者の{{skipped}}件は自動スキップ）。続行しますか？",
-    "delete-summary-toast": "一括削除完了: 成功 {{succeeded}}、失敗 {{failed}}、スキップ {{skipped}}"
+    "delete-summary-toast": "一括削除完了: 成功 {{succeeded}}、失敗 {{failed}}、スキップ {{skipped}}",
+    "export-progress-label": "本文を取得中 {{completed}}/{{total}}",
+    "export-cancelled": "一括エクスポートをキャンセルしました",
+    "exported-partial-toast": "{{count}} 件をエクスポートしました（{{format}}）。{{failed}} 件は本文取得に失敗し、Raw URL を保持しました",
+    "export-content-missing-notice": "// 本文の取得に失敗しました。Raw URL を参照してください: {{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "テンプレート変数 ({{count}})",
+    "reset-defaults": "既定値に戻す",
+    "copy-filled": "置換結果をコピー",
+    "filled-copied": "置換後の内容をコピーしました",
+    "toggle-multiline": "{{name}} の複数行入力を切り替え",
+    "input-placeholder": "{{name}} を入力"
+  },
+  "gistPreview": {
+    "view-mode-label": "表示モード切り替え",
+    "mode-source": "ソース",
+    "mode-preview": "プレビュー",
+    "svg-sandbox-notice": "サンドボックス SVG プレビュー（スクリプト無効）",
+    "svg-backdrop-label": "SVG 市松模様の背景",
+    "backdrop-light": "ライト",
+    "backdrop-dark": "ダーク",
+    "svg-frame-title": "{{filename}} の安全な SVG プレビュー"
   }
 }
