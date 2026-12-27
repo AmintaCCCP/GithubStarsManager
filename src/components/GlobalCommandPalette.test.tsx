@@ -14,10 +14,15 @@ import {
   PENDING_SETTINGS_TAB_KEY,
   type NavigateSettingsTabEventDetail,
 } from '../hooks/useWebHashRouting';
+import {
+  clearPendingCommandAction,
+  peekPendingCommandAction,
+} from '../features/command-palette/application/pendingCommandQueue';
 
 describe('GlobalCommandPalette', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    clearPendingCommandAction();
     vectorIndexingJobController._resetForTests();
     useAppStore.setState({
       currentView: 'repositories',
@@ -737,6 +742,76 @@ describe('GlobalCommandPalette', () => {
     fireEvent.click(copyBtn);
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith('https://github.com/demo/quick-copy-repo');
+    });
+  });
+
+  it('finds Refresh Releases via both Chinese and English keywords and navigates + enqueues refresh-releases from any view', async () => {
+    useAppStore.setState({
+      currentView: 'gists',
+      releaseIsRefreshing: false,
+      user: {
+        id: 77,
+        login: 'tester',
+        name: 'Tester',
+        avatar_url: '',
+        email: '',
+      },
+    });
+
+    render(
+      <DialogProvider>
+        <GlobalCommandPalette />
+      </DialogProvider>,
+    );
+
+    // Search with Chinese keyword
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const combobox = screen.getByRole('combobox');
+    fireEvent.change(combobox, { target: { value: '刷新 Release' } });
+    expect(await screen.findByText(/Refresh Releases|刷新 Release/)).toBeInTheDocument();
+
+    // Search with English keyword and execute
+    fireEvent.change(combobox, { target: { value: 'refresh release' } });
+    const option = await screen.findByText(/Refresh Releases|刷新 Release/);
+    fireEvent.click(option);
+
+    await waitFor(() => {
+      expect(useAppStore.getState().currentView).toBe('releases');
+      expect(peekPendingCommandAction()?.action).toBe('refresh-releases');
+    });
+  });
+
+  it('shows info feedback and navigates to releases without duplicating refresh when releaseIsRefreshing is already true', async () => {
+    useAppStore.setState({
+      currentView: 'repositories',
+      releaseIsRefreshing: true,
+      user: {
+        id: 77,
+        login: 'tester',
+        name: 'Tester',
+        avatar_url: '',
+        email: '',
+      },
+    });
+
+    render(
+      <DialogProvider>
+        <GlobalCommandPalette />
+      </DialogProvider>,
+    );
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const combobox = screen.getByRole('combobox');
+    fireEvent.change(combobox, { target: { value: 'refresh release' } });
+    const option = await screen.findByText(/Refresh Releases|刷新 Release/);
+    fireEvent.click(option);
+
+    await waitFor(() => {
+      expect(useAppStore.getState().currentView).toBe('releases');
+      expect(peekPendingCommandAction()).toBeNull();
+      expect(
+        screen.getByText(/Releases are already refreshing|Release 正在刷新中/),
+      ).toBeInTheDocument();
     });
   });
 });

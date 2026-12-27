@@ -71,7 +71,7 @@ describe('enqueueToast', () => {
   });
 });
 
-describe('DialogProvider bottom-right toast stack', () => {
+describe('DialogProvider top-center toast stack', () => {
   beforeEach(() => {
     clearToastBottomObstacles();
   });
@@ -82,7 +82,7 @@ describe('DialogProvider bottom-right toast stack', () => {
     vi.restoreAllMocks();
   });
 
-  it('anchors the viewport at bottom-right with reverse vertical stacking and pointer-events-none', () => {
+  it('anchors the viewport at top-center below header with vertical stacking and pointer-events-none so bottom card actions are never obstructed', () => {
     const { api } = renderProvider();
 
     act(() => {
@@ -93,13 +93,16 @@ describe('DialogProvider bottom-right toast stack', () => {
     const viewport = document.querySelector('ol');
     expect(viewport).not.toBeNull();
     expect(viewport?.className).toContain('fixed');
-    expect(viewport?.className).toContain('right-4');
-    expect(viewport?.className).toContain('bottom-4');
-    expect(viewport?.className).toContain('flex-col-reverse');
+    expect(viewport?.className).toContain('left-1/2');
+    expect(viewport?.className).toContain('-translate-x-1/2');
+    expect(viewport?.className).toContain('top-[calc(var(--app-header-offset)_+_0.75rem)]');
+    expect(viewport?.className).toContain('flex-col');
+    expect(viewport?.className).toContain('items-center');
     expect(viewport?.className).toContain('pointer-events-none');
+    expect(viewport?.className).not.toContain('bottom-4');
     expect(viewport?.className).not.toContain('inset-0');
 
-    // Newest toast has a lower CSS flex order so flex-col-reverse always anchors it at the bottom edge,
+    // Newest toast has a lower CSS flex order so flex-col anchors it at the top edge,
     // even when toasts mount asynchronously via Radix portals.
     const items = Array.from(
       viewport?.querySelectorAll('li[data-toast-type]') ?? [],
@@ -289,33 +292,25 @@ describe('DialogProvider bottom-right toast stack', () => {
     });
   });
 
-  it('offsets the viewport upward when bottom-right obstacles are active', () => {
+  it('keeps top-center toast viewport unaffected by bottom-right obstacles', () => {
     renderProvider();
     const viewport = document.querySelector('ol') as HTMLElement;
     expect(viewport.style.bottom).toBe('');
 
     act(() => {
       setToastBottomObstacle('bulk-toolbar', 72);
-    });
-    expect(viewport.style.bottom).toBe('72px');
-
-    act(() => {
       setToastBottomObstacle('back-to-top', 128);
     });
-    expect(viewport.style.bottom).toBe('128px');
+    expect(viewport.style.bottom).toBe('');
 
     act(() => {
       setToastBottomObstacle('back-to-top', null);
-    });
-    expect(viewport.style.bottom).toBe('72px');
-
-    act(() => {
       setToastBottomObstacle('bulk-toolbar', null);
     });
     expect(viewport.style.bottom).toBe('');
   });
 
-  it('measures untransformed obstacle height so slide-up animations do not under-report clearance', () => {
+  it('useToastBottomObstacle still tracks untransformed obstacle clearance without shifting top-center toast viewport', () => {
     const AnimatedToolbar: React.FC = () => {
       const ref = React.useRef<HTMLDivElement | null>(null);
       useToastBottomObstacle('animated-toolbar', true, ref, 72, 16);
@@ -350,7 +345,7 @@ describe('DialogProvider bottom-right toast stack', () => {
     );
 
     const viewport = document.querySelector('ol') as HTMLElement;
-    expect(viewport.style.bottom).toBe('65px');
+    expect(viewport.style.bottom).toBe('');
   });
 
   it('toastUndo defaults to a 6000ms undo window and guards against duplicate Undo clicks', () => {

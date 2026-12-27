@@ -45,4 +45,15 @@ describe('pendingCommandQueue', () => {
     enqueuePendingCommandAction('sync-stars', session);
     expect(consumePendingCommandAction(session)).toBeNull();
   });
+
+  it('filters consumption by expectedAction list without dropping actions meant for another view', () => {
+    const session = buildCommandSessionIdentity({ id: 1, login: 'alice' });
+    enqueuePendingCommandAction('refresh-releases', session);
+
+    expect(consumePendingCommandAction(session, ['sync-stars', 'ai-analyze'])).toBeNull();
+    expect(peekPendingCommandAction()?.action).toBe('refresh-releases');
+
+    expect(consumePendingCommandAction(session, 'refresh-releases')).toBe('refresh-releases');
+    expect(peekPendingCommandAction()).toBeNull();
+  });
 });

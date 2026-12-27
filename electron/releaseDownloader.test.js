@@ -1,9 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { fetch: undiciFetch } = require('undici');
 const { createReleaseDownloader } = require('./releaseDownloader');
 
 function makeReadableStream(chunks, delayMs = 0) {
@@ -632,6 +634,78 @@ test('revealInFolder does not delete an active download task before its final fi
   } finally {
     downloader?.dispose();
     await new Promise((resolve) => setTimeout(resolve, 20));
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('follows real multi-hop 302 and 307 cross-origin redirects via undici without cancelling redirect', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-real-redirect-'));
+  const payload = Buffer.from('real-release-binary-after-302-and-307');
+  const expectedSha = crypto.createHash('sha256').update(payload).digest('hex');
+  const seenHosts = [];
+
+  const cdnServer = http.createServer((req, res) => {
+    seenHosts.push({ host: req.headers.host, url: req.url, auth: req.headers.authorization });
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': String(payload.length),
+    });
+    res.end(payload);
+  });
+
+  const midServer = http.createServer((req, res) => {
+    seenHosts.push({ host: req.headers.host, url: req.url, auth: req.headers.authorization });
+    const cdnPort = cdnServer.address().port;
+    res.writeHead(307, { Location: `http://127.0.0.1:${cdnPort}/objects/release-asset.zip` });
+    res.end();
+  });
+
+  const entryServer = http.createServer((req, res) => {
+    seenHosts.push({ host: req.headers.host, url: req.url, auth: req.headers.authorization });
+    const midPort = midServer.address().port;
+    res.writeHead(302, { Location: `http://127.0.0.1:${midPort}/hop-2/release-asset.zip` });
+    res.end();
+  });
+
+  try {
+    await Promise.all([
+      new Promise((resolve) => cdnServer.listen(0, '127.0.0.1', resolve)),
+      new Promise((resolve) => midServer.listen(0, '127.0.0.1', resolve)),
+      new Promise((resolve) => entryServer.listen(0, '127.0.0.1', resolve)),
+    ]);
+    const entryPort = entryServer.address().port;
+
+    const downloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      fetchImpl: (url, options) => undiciFetch(url, options),
+    });
+
+    const started = await downloader.start({
+      url: `http://127.0.0.1:${entryPort}/owner/repo/releases/download/v1.0.0/release-asset.zip`,
+      fileName: 'release-asset.zip',
+      key: 'real-redirect-asset',
+      expectedSha256: expectedSha,
+    });
+    assert.equal(started.success, true);
+
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline) {
+      const [current] = downloader.list();
+      if (current && current.status !== 'downloading') break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+
+    const [task] = downloader.list();
+    assert.equal(task.status, 'completed');
+    assert.equal(task.error, null);
+    assert.equal(task.checksumStatus, 'verified');
+    assert.equal(task.sha256, expectedSha);
+    assert.equal(seenHosts.length, 3);
+    assert.deepEqual(fs.readFileSync(task.filePath), payload);
+  } finally {
+    entryServer.close();
+    midServer.close();
+    cdnServer.close();
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });

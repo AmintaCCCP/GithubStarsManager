@@ -225,6 +225,204 @@ function toFailureResult(error) {
   };
 }
 
+/**
+ * 基于 Electron `net.request` 封装支持 `redirect: 'manual'` 的 fetch 适配器。
+ *
+ * 背景：Electron 的 `net.fetch(url, { redirect: 'manual' })` 遇到 3xx 重定向时不会
+ * 返回含 Location 的 3xx 响应，而是直接取消重定向并抛出 `Error: Redirect was cancelled`。
+ * `net.request({ redirect: 'manual' })` 则会触发 `'redirect'` 事件，可安全提取
+ * statusCode 与 redirectUrl 返回给 `followRedirectsManually`，同时保留 Chromium
+ * 网络栈的系统代理与系统证书库支持。
+ */
+function buildHeadersFromRaw(rawHeaders) {
+  const headers = new Headers();
+  if (!rawHeaders || typeof rawHeaders !== 'object') return headers;
+  for (const [key, value] of Object.entries(rawHeaders)) {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === 'string') headers.append(key, item);
+      }
+    } else if (typeof value === 'string') {
+      headers.set(key, value);
+    }
+  }
+  return headers;
+}
+
+function createAbortError(signal) {
+  if (signal?.reason instanceof Error) return signal.reason;
+  const err = new Error('The operation was aborted.');
+  err.name = 'AbortError';
+  return err;
+}
+
+function createChromiumManualRedirectFetch(netRequestImpl) {
+  return function chromiumManualRedirectFetch(url, options = {}) {
+    const signal = options?.signal;
+    if (signal?.aborted) {
+      return Promise.reject(createAbortError(signal));
+    }
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const req = netRequestImpl({
+        method: options?.method || 'GET',
+        url,
+        redirect: options?.redirect || 'manual',
+      });
+
+      const removeAbortListener = () => {
+        if (signal && onAbort) {
+          signal.removeEventListener('abort', onAbort);
+        }
+      };
+
+      const onAbort = () => {
+        try {
+          req.abort();
+        } catch {
+          /* ignore abort errors */
+        }
+        if (!settled) {
+          settled = true;
+          removeAbortListener();
+          reject(createAbortError(signal));
+        }
+      };
+
+      if (signal) {
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+
+      if (options?.headers && typeof options.headers === 'object') {
+        const entries =
+          typeof options.headers.entries === 'function'
+            ? Array.from(options.headers.entries())
+            : Object.entries(options.headers);
+        for (const [key, value] of entries) {
+          if (value !== undefined && value !== null) {
+            req.setHeader(key, String(value));
+          }
+        }
+      }
+
+      req.on('redirect', (statusCode, _method, redirectUrl, responseHeaders) => {
+        if (settled) return;
+        settled = true;
+        removeAbortListener();
+        const headers = buildHeadersFromRaw(responseHeaders);
+        if (redirectUrl && !headers.has('location')) {
+          headers.set('location', redirectUrl);
+        }
+        try {
+          req.abort();
+        } catch {
+          /* ignore abort errors after capturing redirect metadata */
+        }
+        resolve({
+          ok: false,
+          status: statusCode,
+          statusText: '',
+          url,
+          headers,
+          body: null,
+        });
+      });
+
+      req.on('response', (incomingMessage) => {
+        if (settled) return;
+        settled = true;
+        const status = incomingMessage.statusCode ?? 0;
+        const headers = buildHeadersFromRaw(incomingMessage.headers);
+        const body = new ReadableStream({
+          start(controller) {
+            let streamClosed = false;
+            const cleanup = () => {
+              removeAbortListener();
+              incomingMessage.removeListener('data', onData);
+              incomingMessage.removeListener('end', onEnd);
+              incomingMessage.removeListener('error', onError);
+              incomingMessage.removeListener('aborted', onAborted);
+            };
+            const onData = (chunk) => {
+              if (streamClosed) return;
+              try {
+                controller.enqueue(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+              } catch {
+                streamClosed = true;
+                cleanup();
+              }
+            };
+            const onEnd = () => {
+              if (streamClosed) return;
+              streamClosed = true;
+              cleanup();
+              try {
+                controller.close();
+              } catch {
+                /* already closed */
+              }
+            };
+            const onError = (err) => {
+              if (streamClosed) return;
+              streamClosed = true;
+              cleanup();
+              try {
+                controller.error(err);
+              } catch {
+                /* already errored */
+              }
+            };
+            const onAborted = () => {
+              if (streamClosed) return;
+              streamClosed = true;
+              cleanup();
+              try {
+                controller.error(createAbortError(signal));
+              } catch {
+                /* already errored */
+              }
+            };
+            incomingMessage.on('data', onData);
+            incomingMessage.on('end', onEnd);
+            incomingMessage.on('error', onError);
+            incomingMessage.on('aborted', onAborted);
+          },
+          cancel() {
+            removeAbortListener();
+            try {
+              req.abort();
+            } catch {
+              /* ignore */
+            }
+          },
+        });
+        resolve({
+          ok: status >= 200 && status < 300,
+          status,
+          statusText: incomingMessage.statusMessage || '',
+          url,
+          headers,
+          body,
+        });
+      });
+
+      req.on('error', (error) => {
+        if (settled) return;
+        settled = true;
+        removeAbortListener();
+        reject(error);
+      });
+
+      if (options?.body !== undefined && options?.body !== null) {
+        req.end(options.body);
+      } else {
+        req.end();
+      }
+    });
+  };
+}
+
 module.exports = {
   MIN_STACK_BUDGET_MS,
   extractCauseChain,
@@ -232,5 +430,6 @@ module.exports = {
   fetchAcrossStacks,
   timeoutSignalFromBudget,
   followRedirectsManually,
+  createChromiumManualRedirectFetch,
   toFailureResult,
 };
