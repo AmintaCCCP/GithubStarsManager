@@ -40,5 +40,12 @@
     "exclude-personal-notes-title": "不将个人备注发送至远程 AI 服务",
     "exclude-personal-notes-desc": "开启后，全库问答、仓库对比、向量索引构建与语义重排均不会向外部 AI/Embedding 接口发送你的个人备注。",
     "exclude-personal-notes-rebuild-hint": "已存在历史向量索引：如需从现有向量中彻底移除个人备注，请在上方「索引管理」执行重建索引。"
+  },
+  "repositoryChatBudget": {
+    "commit-hint": "按 Enter 或失焦后生效",
+    "range-days": "范围 {{min}}–{{max}} 天",
+    "range-plain": "范围 {{min}}–{{max}}",
+    "range-seconds": "范围 {{min}}–{{max}} 秒",
+    "range-code-reads": "范围 {{min}}–{{max}}，且不超过最大文件读取数（当前上限 {{currentMax}}）"
   }
 }

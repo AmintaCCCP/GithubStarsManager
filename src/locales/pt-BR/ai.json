@@ -40,5 +40,12 @@
     "exclude-personal-notes-title": "Excluir notas pessoais de solicitações remotas de IA",
     "exclude-personal-notes-desc": "Quando ativado, notas pessoais são omitidas do chat global, comparação de repositórios, indexação vetorial e reordenação semântica.",
     "exclude-personal-notes-rebuild-hint": "Vetores existentes detectados: reconstrua o índice em Gerenciamento de Índice acima para remover notas pessoais já indexadas."
+  },
+  "repositoryChatBudget": {
+    "commit-hint": "Pressione Enter ou saia do campo para aplicar",
+    "range-days": "Intervalo {{min}}–{{max}} dias",
+    "range-plain": "Intervalo {{min}}–{{max}}",
+    "range-seconds": "Intervalo {{min}}–{{max}} segundos",
+    "range-code-reads": "Intervalo {{min}}–{{max}}, limitado ao máximo de arquivos lidos (limite atual {{currentMax}})"
   }
 }

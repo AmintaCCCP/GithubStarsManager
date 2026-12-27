@@ -151,13 +151,26 @@
     "stop-generation-first": "Stop generation first",
     "update-token": "Update token",
     "configure-github-token": "Configure GitHub Token",
-    "cited-repositories": "Cited repositories"
+    "cited-repositories": "Cited repositories",
+    "global-recall-mode-vector": "Vector search",
+    "global-recall-mode-local": "Local search",
+    "global-activity-finished_one": "Finished · Recalled {{count}} repository · {{mode}} · {{duration}}",
+    "global-activity-finished_other": "Finished · Recalled {{count}} repositories · {{mode}} · {{duration}}",
+    "global-activity-stopped_one": "Stopped · Recalled {{count}} repository · {{mode}} · {{duration}}",
+    "global-activity-stopped_other": "Stopped · Recalled {{count}} repositories · {{mode}} · {{duration}}",
+    "global-recall-step-running": "Recalling relevant repositories from your starred library…",
+    "global-recall-step-detail_one": "Recalled {{count}} starred repository · {{mode}}",
+    "global-recall-step-detail_other": "Recalled {{count}} starred repositories · {{mode}}"
   },
   "citationBadge": {
     "open-source-path-linestart": "Open source {{path}}:{{lineStart}}",
     "click-to-open-the-source-on-github": "Click to open the source on GitHub",
     "open-repo-source": "Open cited repository {{repo}}",
-    "open-repository": "Open repository"
+    "open-repository": "Open repository",
+    "source-vector-summary": "Vector search · Local summary",
+    "source-vector-metadata": "Vector search · Local metadata",
+    "source-local-summary": "Local search · Local summary",
+    "source-local-metadata": "Local metadata"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "The AI service is temporarily unavailable. Your question and retrieved repository evidence have been preserved; please retry shortly.",
