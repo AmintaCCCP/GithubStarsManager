@@ -117,6 +117,7 @@
     "loading-more": "Cargando más…",
     "retry": "Intentar otra vez",
     "platform-filter-v1": "Filtro de plataforma: {{v1}}",
+    "platform-filter-semantic-disabled": "La búsqueda semántica con IA busca en todas las plataformas de forma predeterminada y no admite el filtrado por plataforma",
     "items-count": "{{currentCount}} artículos",
     "items-count-with-total": "{{currentCount}} artículos ({{totalCount}} artículos en total)",
     "total-2": "(total",

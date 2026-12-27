@@ -45,7 +45,7 @@ export interface GistLanguageSummary {
   count: number;
 }
 
-export type GistBulkActionType = 'delete' | 'unstar' | 'tag';
+export type GistBulkActionType = 'delete' | 'unstar' | 'tag' | 'export';
 
 export interface GistBulkOperationProgress {
   action: GistBulkActionType;

@@ -30,6 +30,7 @@ import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
 import { aiAnalysisJobController, useAIAnalysisJobs } from '../../../hooks/aiAnalysisJobController';
+import { isPlatformFilteredDiscoveryChannel } from '../application/channelFilterSignature';
 
 const getChannelRequestSignature = (
   state: ReturnType<typeof selectDiscoveryViewState>,
@@ -47,16 +48,28 @@ const getChannelRequestSignature = (
       return JSON.stringify([...common, state.trendingTimeRange]);
     case 'topic':
       return JSON.stringify([...common, state.discoverySelectedTopic]);
-    // 搜索模式纳入签名：关键词 ↔ AI 语义切换时作废在途请求并触发重搜
+    // 搜索模式纳入签名：关键词 ↔ AI 语义切换时作废在途请求并触发重搜；
+    // 语义搜索不支持按平台筛选，排除 discoveryPlatform 避免平台状态变更误伤在途语义请求
     case 'search':
-      return JSON.stringify([
-        ...common,
-        state.discoverySearchQuery,
-        state.discoverySearchMode,
-        state.discoveryLanguage,
-        state.discoverySortBy,
-        state.discoverySortOrder,
-      ]);
+      return JSON.stringify(
+        state.discoverySearchMode === 'semantic'
+          ? [
+              state.githubToken,
+              state.discoverySearchQuery,
+              state.discoverySearchMode,
+              state.discoveryLanguage,
+              state.discoverySortBy,
+              state.discoverySortOrder,
+            ]
+          : [
+              ...common,
+              state.discoverySearchQuery,
+              state.discoverySearchMode,
+              state.discoveryLanguage,
+              state.discoverySortBy,
+              state.discoverySortOrder,
+            ],
+      );
     // 周刊过滤为客户端行为，但签名纳入 weeklyOnlyCollected 以便切换过滤器时重跑入口重建切片
     case 'weekly':
       return JSON.stringify([...common, state.weeklyOnlyCollected]);
@@ -97,7 +110,7 @@ export const buildDiscoverySearchKey = (
     options.owner ?? '',
     query.trim(),
     mode,
-    options.platform ?? '',
+    mode === 'semantic' ? '' : (options.platform ?? ''),
     options.language ?? '',
     options.sortBy ?? '',
     options.sortOrder ?? '',
@@ -179,6 +192,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       const loadingKey = `${channelId}:${append ? 'append' : 'initial'}`;
       channelLoadingVersionRef.current[loadingKey] = requestVersion;
       const requestSession = captureSession();
+      const requestPlatform = currentState.discoveryPlatform;
       const requestSignature = getChannelRequestSignature(currentState, channelId);
       const isCurrentRequest = () =>
         channelRequestVersionRef.current[channelId] === requestVersion &&
@@ -414,15 +428,19 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
           persistedAnalyses = await discoveryAnalysisStorage.loadAllAnalyses();
         }
         if (!isCurrentRequest()) return;
+        const bindPlatform = isPlatformFilteredDiscoveryChannel(channelId);
         const mergedRepos = result.repos.map((newRepo) => {
           const existing = currentRepos.find((item) => matchesDiscoveryRepoIdentity(item, newRepo));
           const persisted = isValidGitHubRepositoryId(newRepo.id)
             ? persistedAnalyses.get(newRepo.id)
             : undefined;
           const analysis = existing?.analyzed_at ? existing : persisted;
+          const repoWithPlatform = bindPlatform
+            ? { ...newRepo, platform: requestPlatform }
+            : newRepo;
           return analysis?.analyzed_at
             ? {
-                ...newRepo,
+                ...repoWithPlatform,
                 ai_summary: analysis.ai_summary,
                 ai_tags: analysis.ai_tags,
                 ai_platforms: analysis.ai_platforms,
@@ -430,7 +448,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
                 analysis_failed: analysis.analysis_failed,
                 analysis_error: analysis.analysis_error,
               }
-            : newRepo;
+            : repoWithPlatform;
         });
         // x-tweet/telegram 每页返回累积前缀切片（服务按页整体重建窗口），加载
         // 更多时用替换语义写入，否则加深拉取新增的卡片落进已消费窗口内永远补不到

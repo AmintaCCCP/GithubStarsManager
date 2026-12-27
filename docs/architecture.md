@@ -29,19 +29,19 @@
 
 ## 2. 顶层目录职责分工
 
-| 目录 / 文件                                                 | 职责说明                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`                                                      | React 前端源码，严格遵循 [ADR 0001](./adr/0001-frontend-layering.md) 的五层依赖方向（`components/`、`features/` 含 `command-palette/` 等特性目录、`hooks/`、`services/`、`store/`、`locales/`、`types/` 含 `repositoryCardActions.ts`、`utils/`）。 |
-| `server/`                                                   | 可选的 Express 5 + SQLite 后端服务，提供多账号 Profile 隔离存储、ETag 同步修订检测、批量 REST API、出站代理、MCP 服务端以及全栈模式下的静态前端托管。详见 [后端同步与迁移文档](./backend-api-and-sync.md)。                                         |
-| `electron/`                                                 | Electron 45 桌面端主进程与预加载脚本，提供窗口与托盘生命周期管理、多网络栈出站代理、`safeStorage` 加密凭据、滚动诊断日志、本地 MCP 服务、插件宿主及 `github-stars-manager://` 深链协议。详见 [桌面端架构文档](./desktop-architecture.md)。          |
-| `cloudflare-worker/`                                        | 部署在 Cloudflare Workers 上的语义向量检索服务，通过 `VECTORIZE` 绑定（索引名 `github-stars`）与 `AUTH_TOKEN` Secret 为前端和 MCP 提供向量索引与相似度检索。                                                                                        |
-| `scripts/`                                                  | 工程质量门禁、版本同步、CI 变更范围识别（`ci-scope.cjs`）、动态 macOS Runner 选择（`select-macos-runner.cjs`）及打包体积检查脚本。详见 [CI/CD 与测试文档](./ci-and-testing.md)。                                                                    |
-| `docs/`                                                     | 架构决策记录（`docs/adr/`）、子系统技术参考、发现源规范与插件开发文档。                                                                                                                                                                             |
-| `registry/`                                                 | 社区插件只读注册表清单，由 `scripts/check-plugin-registry.cjs` 校验其 Schema 与语义合法性。                                                                                                                                                         |
-| `tests/`                                                    | 独立于 `src/` 的前端契约/集成测试目录，由 `tsconfig.tests.json` 覆盖类型检查。                                                                                                                                                                      |
-| `versions/`                                                 | 应用版本更新元数据（如 `versions/version-info.xml`），由 `scripts/check-pr-release-files.cjs` 保护，仅限维护者在发布流程中更新。                                                                                                                    |
-| `Dockerfile` / `docker-compose.yml` / `nginx.conf.template` | 前后端分离 Docker 部署方案（Nginx 托管静态资源并反向代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages` 到 `backend:3000`）。                                                                                                                        |
-| `Dockerfile.fullstack` / `docker-compose.fullstack.yml`     | 单容器全栈 Docker 部署方案，由 Express 后端通过 `STATIC_DIR` 直接托管前端静态产物。                                                                                                                                                                 |
+| 目录 / 文件                                                 | 职责说明                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`                                                      | React 前端源码，严格遵循 [ADR 0001](./adr/0001-frontend-layering.md) 的五层依赖方向（`components/`、`features/` 含 `command-palette/` 等特性目录、`hooks/`、`services/`、`store/`、`locales/`、`types/` 含 `repositoryCardActions.ts`、`utils/`）。                 |
+| `server/`                                                   | 可选的 Express 5 + SQLite 后端服务，提供多账号 Profile 隔离存储、ETag 同步修订检测、批量 REST API、出站代理、MCP 服务端以及全栈模式下的静态前端托管。详见 [后端同步与迁移文档](./backend-api-and-sync.md)。                                                         |
+| `electron/`                                                 | Electron 45 桌面端主进程与预加载脚本，提供窗口与托盘生命周期管理、多网络栈出站代理、`safeStorage` 加密凭据、滚动诊断日志、内置 Release 流式下载器、本地 MCP 服务、插件宿主及 `github-stars-manager://` 深链协议。详见 [桌面端架构文档](./desktop-architecture.md)。 |
+| `cloudflare-worker/`                                        | 部署在 Cloudflare Workers 上的语义向量检索服务，通过 `VECTORIZE` 绑定（索引名 `github-stars`）与 `AUTH_TOKEN` Secret 为前端和 MCP 提供向量索引与相似度检索。                                                                                                        |
+| `scripts/`                                                  | 工程质量门禁、版本同步、CI 变更范围识别（`ci-scope.cjs`）、动态 macOS Runner 选择（`select-macos-runner.cjs`）及打包体积检查脚本。详见 [CI/CD 与测试文档](./ci-and-testing.md)。                                                                                    |
+| `docs/`                                                     | 架构决策记录（`docs/adr/`）、子系统技术参考、发现源规范与插件开发文档。                                                                                                                                                                                             |
+| `registry/`                                                 | 社区插件只读注册表清单，由 `scripts/check-plugin-registry.cjs` 校验其 Schema 与语义合法性。                                                                                                                                                                         |
+| `tests/`                                                    | 独立于 `src/` 的前端契约/集成测试目录，由 `tsconfig.tests.json` 覆盖类型检查。                                                                                                                                                                                      |
+| `versions/`                                                 | 应用版本更新元数据（如 `versions/version-info.xml`），由 `scripts/check-pr-release-files.cjs` 保护，仅限维护者在发布流程中更新。                                                                                                                                    |
+| `Dockerfile` / `docker-compose.yml` / `nginx.conf.template` | 前后端分离 Docker 部署方案（Nginx 托管静态资源并反向代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages` 到 `backend:3000`）。                                                                                                                                        |
+| `Dockerfile.fullstack` / `docker-compose.fullstack.yml`     | 单容器全栈 Docker 部署方案，由 Express 后端通过 `STATIC_DIR` 直接托管前端静态产物。                                                                                                                                                                                 |
 
 ---
 
@@ -124,7 +124,7 @@ flowchart LR
     Ren4 -.->|"可选同步"| RemoteBE4["远端 / 自托管后端"]
     Main4 --> Net4["多栈出站代理 (undici / Node fetch / net.fetch)"]
     Main4 --> Sec4["safeStorage (x-auth.enc) · 滚动诊断日志"]
-    Main4 --> Cap4["本地只读 MCP · 插件宿主 · Release Monitor · 深链协议"]
+    Main4 --> Cap4["本地只读 MCP · 插件宿主 · Release Monitor · 内置 Release 流式下载器 · 深链协议"]
   end
 ```
 

@@ -151,13 +151,26 @@
     "stop-generation-first": "Zuerst die Generierung stoppen",
     "update-token": "Token aktualisieren",
     "configure-github-token": "GitHub-Token konfigurieren",
-    "cited-repositories": "Zitierte Repositories"
+    "cited-repositories": "Zitierte Repositories",
+    "global-recall-mode-vector": "Vektorsuche",
+    "global-recall-mode-local": "Lokale Suche",
+    "global-activity-finished_one": "Abgeschlossen · {{count}} Repository abgerufen · {{mode}} · {{duration}}",
+    "global-activity-finished_other": "Abgeschlossen · {{count}} Repositories abgerufen · {{mode}} · {{duration}}",
+    "global-activity-stopped_one": "Gestoppt · {{count}} Repository abgerufen · {{mode}} · {{duration}}",
+    "global-activity-stopped_other": "Gestoppt · {{count}} Repositories abgerufen · {{mode}} · {{duration}}",
+    "global-recall-step-running": "Relevante Repositories aus deiner Stern-Bibliothek werden abgerufen…",
+    "global-recall-step-detail_one": "{{count}} markiertes Repository abgerufen · {{mode}}",
+    "global-recall-step-detail_other": "{{count}} markierte Repositories abgerufen · {{mode}}"
   },
   "citationBadge": {
     "open-source-path-linestart": "Quelle ansehen {{path}}:{{lineStart}}",
     "click-to-open-the-source-on-github": "Klicken Sie, um den entsprechenden Speicherort von GitHub zu öffnen",
     "open-repo-source": "Zitiertes Repository {{repo}} öffnen",
-    "open-repository": "Repository öffnen"
+    "open-repository": "Repository öffnen",
+    "source-vector-summary": "Vektorsuche · Lokale Zusammenfassung",
+    "source-vector-metadata": "Vektorsuche · Lokale Metadaten",
+    "source-local-summary": "Lokale Suche · Lokale Zusammenfassung",
+    "source-local-metadata": "Lokale Metadaten"
   },
   "useRepositoryChat": {
     "the-ai-service-is-temporarily-unavailable-your-q": "Der KI-Dienst ist vorübergehend nicht verfügbar. Das Problem und die Read-Warehouse-Beweise wurden beibehalten. Bitte versuchen Sie es später noch einmal.",

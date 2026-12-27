@@ -18,6 +18,7 @@ import type {
   ProxyConfig,
   RpcDownloadConfig,
   SearchFilters,
+  SimilarViewState,
   SmartView,
   AiBatchDraftItem,
   AiBatchUndoSnapshot,
@@ -131,6 +132,7 @@ export interface AppActions {
   failSimilarView: (error: string, requestId?: string) => void;
   resetSimilarView: () => void;
   exitSimilarView: () => void;
+  restoreSimilarView: (view: SimilarViewState | null) => void;
 
   // Search actions
   setSearchFilters: (filters: Partial<SearchFilters>) => void;

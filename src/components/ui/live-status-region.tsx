@@ -8,7 +8,12 @@ export interface LiveStatusRegionProps {
   debounceMs?: number;
   /** ARIA live politeness level (defaults to `'polite'`). */
   politeness?: 'polite' | 'assertive';
-  /** ARIA role (defaults to `'status'`). */
+  /**
+   * Optional explicit ARIA role. Leave unset for persistent sr-only live
+   * regions inside `main.app-main`: `scripts/ui-preview/shoot.mjs` treats any
+   * `[role="status"]` there as an unfinished Suspense Loading frame and fails
+   * the screenshot. Bare `aria-live="polite"` announces identically.
+   */
   role?: 'status' | 'alert';
   className?: string;
 }
@@ -23,7 +28,7 @@ export const LiveStatusRegion: React.FC<LiveStatusRegionProps> = ({
   message,
   debounceMs = 0,
   politeness = 'polite',
-  role = 'status',
+  role,
   className,
 }) => {
   const normalized = (message ?? '').trim();

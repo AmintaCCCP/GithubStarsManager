@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AIConfigPanel } from './AIConfigPanel';
@@ -57,8 +57,13 @@ vi.mock('../../features/settings/hooks/useAIConfigActions', () => ({
   }),
 }));
 
-const t = (key: string, params?: Record<string, unknown>) =>
-  params && 'count' in params ? `${key}:${params.count}` : key;
+const t = (key: string, params?: Record<string, unknown>) => {
+  if (!params) return key;
+  if ('count' in params) return `${key}:${params.count}`;
+  if ('currentMax' in params) return `${key}:${params.min}-${params.max}:${params.currentMax}`;
+  if ('min' in params && 'max' in params) return `${key}:${params.min}-${params.max}`;
+  return key;
+};
 
 describe('AIConfigPanel switch and disclosure controls', () => {
   beforeEach(() => {
@@ -343,5 +348,154 @@ describe('AIConfigPanel switch and disclosure controls', () => {
     expect(screen.queryByText('aIConfigPanel.enter-configuration-name')).not.toBeInTheDocument();
     expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('aIConfigPanel.enter-api-key-required')).toBeInTheDocument();
+  });
+
+  it('supports draft clear-and-retype, Enter/blur commit, clamping, empty revert, and linked maxReadFiles/maxCodeReads across all 7 numeric inputs', async () => {
+    const user = userEvent.setup();
+    const state = useAppStore.getState();
+    useAppStore.setState({
+      repositoryChatSettings: {
+        ...state.repositoryChatSettings,
+        retainSessionDays: 90,
+        maxToolsPerTurn: 20,
+        agentBudget: {
+          maxToolCalls: 20,
+          maxTurns: 4,
+          maxNoProgressRounds: 2,
+          maxReadFiles: 8,
+          maxCodeReads: 6,
+          maxDurationMs: 90_000,
+        },
+      },
+    });
+
+    render(<AIConfigPanel t={t} />);
+
+    // 1. Retention days: clear without bouncing to 1, type 30, commit with Enter
+    const retentionInput = screen.getByLabelText(
+      'aIConfigPanel.retain-local-conversations-days',
+    ) as HTMLInputElement;
+    expect(retentionInput.value).toBe('90');
+    await user.clear(retentionInput);
+    expect(retentionInput.value).toBe('');
+    expect(useAppStore.getState().repositoryChatSettings.retainSessionDays).toBe(90);
+    await user.type(retentionInput, '30{Enter}');
+    expect(useAppStore.getState().repositoryChatSettings.retainSessionDays).toBe(30);
+    expect(retentionInput.value).toBe('30');
+
+    // Empty blur reverts to saved value without overwriting store
+    await user.clear(retentionInput);
+    expect(retentionInput.value).toBe('');
+    await user.tab();
+    expect(retentionInput.value).toBe('30');
+    expect(useAppStore.getState().repositoryChatSettings.retainSessionDays).toBe(30);
+
+    // Expand advanced settings for the 6 agent budget inputs
+    await user.click(screen.getByRole('button', { name: /aIConfigPanel\.advanced-settings/ }));
+
+    const toolLimitInput = screen.getByLabelText(
+      'aIConfigPanel.maximum-tool-calls-per-turn',
+    ) as HTMLInputElement;
+    const turnLimitInput = screen.getByLabelText(
+      'aIConfigPanel.maximum-evidence-rounds',
+    ) as HTMLInputElement;
+    const noProgressInput = screen.getByLabelText(
+      'aIConfigPanel.maximum-consecutive-no-progress-rounds',
+    ) as HTMLInputElement;
+    const readLimitInput = screen.getByLabelText(
+      'aIConfigPanel.maximum-files-read',
+    ) as HTMLInputElement;
+    const codeReadInput = screen.getByLabelText(
+      'aIConfigPanel.maximum-code-files-read',
+    ) as HTMLInputElement;
+    const durationInput = screen.getByLabelText(
+      'aIConfigPanel.maximum-execution-time-seconds',
+    ) as HTMLInputElement;
+
+    // 2. maxToolCalls: clear & type 32 + blur
+    await user.clear(toolLimitInput);
+    expect(toolLimitInput.value).toBe('');
+    await user.type(toolLimitInput, '32');
+    await user.tab();
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxToolCalls).toBe(32);
+    expect(useAppStore.getState().repositoryChatSettings.maxToolsPerTurn).toBe(32);
+
+    // 3. maxTurns: out-of-range clamp on blur (99 -> 8)
+    await user.clear(turnLimitInput);
+    await user.type(turnLimitInput, '99');
+    await user.tab();
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxTurns).toBe(8);
+    expect(turnLimitInput.value).toBe('8');
+
+    // 4. maxNoProgressRounds: clear & type 3 + Enter
+    await user.clear(noProgressInput);
+    await user.type(noProgressInput, '3{Enter}');
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxNoProgressRounds).toBe(3);
+
+    // 5. maxReadFiles: clearing from 8 and typing 12 MUST preserve maxCodeReads at 6
+    await user.clear(readLimitInput);
+    expect(readLimitInput.value).toBe('');
+    expect(codeReadInput.value).toBe('6');
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxCodeReads).toBe(6);
+    await user.type(readLimitInput, '12');
+    await user.tab();
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxReadFiles).toBe(12);
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxCodeReads).toBe(6);
+    expect(codeReadInput.value).toBe('6');
+
+    // Lowering maxReadFiles from 12 to 4 converges maxCodeReads to 4 and updates linked cap hint
+    await user.clear(readLimitInput);
+    await user.type(readLimitInput, '4');
+    await user.tab();
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxReadFiles).toBe(4);
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxCodeReads).toBe(4);
+    expect(codeReadInput.value).toBe('4');
+    expect(
+      screen.getByText(/ai:repositoryChatBudget\.range-code-reads:0-12:4/),
+    ).toBeInTheDocument();
+
+    // 6. maxCodeReads: cannot exceed current maxReadFiles (4)
+    await user.clear(codeReadInput);
+    await user.type(codeReadInput, '10');
+    await user.tab();
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxCodeReads).toBe(4);
+    expect(codeReadInput.value).toBe('4');
+
+    // 7. maxDurationSeconds: clear without bouncing to 15, type 60, commit on blur
+    await user.clear(durationInput);
+    expect(durationInput.value).toBe('');
+    await user.type(durationInput, '60');
+    await user.tab();
+    expect(useAppStore.getState().repositoryChatSettings.agentBudget.maxDurationMs).toBe(60_000);
+    expect(durationInput.value).toBe('60');
+  });
+
+  it('syncs repository chat numeric drafts when store settings change externally', async () => {
+    const initialState = useAppStore.getState();
+    useAppStore.setState({
+      repositoryChatSettings: {
+        ...initialState.repositoryChatSettings,
+        retainSessionDays: 90,
+      },
+    });
+    render(<AIConfigPanel t={t} />);
+    const retentionInput = screen.getByLabelText(
+      'aIConfigPanel.retain-local-conversations-days',
+    ) as HTMLInputElement;
+    expect(retentionInput.value).toBe('90');
+
+    const state = useAppStore.getState();
+    act(() => {
+      useAppStore.setState({
+        repositoryChatSettings: {
+          ...state.repositoryChatSettings,
+          retainSessionDays: 45,
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(retentionInput.value).toBe('45');
+    });
   });
 });

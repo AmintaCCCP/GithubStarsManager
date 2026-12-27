@@ -15,6 +15,7 @@ export const useTrendingSnapshotCapture = (
   period: TrendingTimeRange,
   platform: string,
   lastRefresh: string | null,
+  isLoading = false,
 ): void => {
   const recordTrendingSnapshot = useAppStore((state) => state.recordTrendingSnapshot);
   const capturedRefreshRef = useRef(lastRefresh);
@@ -22,9 +23,11 @@ export const useTrendingSnapshotCapture = (
   useEffect(() => {
     if (
       !isTrendingChannel ||
+      isLoading ||
       !lastRefresh ||
       lastRefresh === capturedRefreshRef.current ||
-      repos.length === 0
+      repos.length === 0 ||
+      repos.some((repo) => Boolean(repo.platform) && repo.platform !== platform)
     )
       return;
     capturedRefreshRef.current = lastRefresh;
@@ -42,5 +45,5 @@ export const useTrendingSnapshotCapture = (
             : 0,
       })),
     });
-  }, [repos, isTrendingChannel, period, platform, lastRefresh, recordTrendingSnapshot]);
+  }, [repos, isTrendingChannel, period, platform, lastRefresh, isLoading, recordTrendingSnapshot]);
 };

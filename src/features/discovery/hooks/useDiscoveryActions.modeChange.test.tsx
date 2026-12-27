@@ -18,6 +18,9 @@ vi.mock(
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
+  getTrendingRepositories: vi.fn(),
+  getHotReleaseRepositories: vi.fn(),
+  getMostPopular: vi.fn(),
   searchRepositories: vi.fn(),
   searchSemantically: vi.fn(),
   loadAllAnalyses: vi.fn(),
@@ -33,6 +36,9 @@ vi.mock('../../../hooks/useDialog', () => ({
 
 vi.mock('../../../services/githubApiFactory', () => ({
   createGitHubApiService: () => ({
+    getTrendingRepositories: mocks.getTrendingRepositories,
+    getHotReleaseRepositories: mocks.getHotReleaseRepositories,
+    getMostPopular: mocks.getMostPopular,
     searchRepositories: mocks.searchRepositories,
   }),
 }));
@@ -247,46 +253,232 @@ describe('useDiscoveryActions — 搜索生命周期', () => {
     expect(mocks.searchRepositories).not.toHaveBeenCalled();
   });
 
-  it('搜索键包含所有会改变请求的筛选条件', () => {
-    const base = buildDiscoverySearchKey('markdown editor', 'semantic', {
+  it('搜索键在关键词模式下区分平台与筛选条件，在语义模式下忽略平台变更', () => {
+    const keywordBase = buildDiscoverySearchKey('markdown editor', 'keyword', {
       owner: 'token',
-      platform: 'GitHub',
+      platform: 'All',
       language: 'TypeScript',
       sortBy: 'BestMatch',
       sortOrder: 'Descending',
     });
-    const variants = [
-      buildDiscoverySearchKey('markdown editor', 'semantic', {
+    const keywordVariants = [
+      buildDiscoverySearchKey('markdown editor', 'keyword', {
         owner: 'token',
-        platform: 'GitLab',
+        platform: 'Macos',
         language: 'TypeScript',
         sortBy: 'BestMatch',
         sortOrder: 'Descending',
       }),
-      buildDiscoverySearchKey('markdown editor', 'semantic', {
+      buildDiscoverySearchKey('markdown editor', 'keyword', {
         owner: 'token',
-        platform: 'GitHub',
+        platform: 'All',
         language: 'Go',
         sortBy: 'BestMatch',
         sortOrder: 'Descending',
       }),
-      buildDiscoverySearchKey('markdown editor', 'semantic', {
+      buildDiscoverySearchKey('markdown editor', 'keyword', {
         owner: 'token',
-        platform: 'GitHub',
+        platform: 'All',
         language: 'TypeScript',
-        sortBy: 'Stars',
+        sortBy: 'MostStars',
         sortOrder: 'Descending',
       }),
-      buildDiscoverySearchKey('markdown editor', 'semantic', {
+      buildDiscoverySearchKey('markdown editor', 'keyword', {
         owner: 'token',
-        platform: 'GitHub',
+        platform: 'All',
         language: 'TypeScript',
         sortBy: 'BestMatch',
         sortOrder: 'Ascending',
       }),
     ];
 
-    expect(new Set([base, ...variants]).size).toBe(5);
+    expect(new Set([keywordBase, ...keywordVariants]).size).toBe(5);
+
+    const semanticAll = buildDiscoverySearchKey('markdown editor', 'semantic', {
+      owner: 'token',
+      platform: 'All',
+      language: 'TypeScript',
+      sortBy: 'BestMatch',
+      sortOrder: 'Descending',
+    });
+    const semanticMacos = buildDiscoverySearchKey('markdown editor', 'semantic', {
+      owner: 'token',
+      platform: 'Macos',
+      language: 'TypeScript',
+      sortBy: 'BestMatch',
+      sortOrder: 'Descending',
+    });
+    const semanticGo = buildDiscoverySearchKey('markdown editor', 'semantic', {
+      owner: 'token',
+      platform: 'Macos',
+      language: 'Go',
+      sortBy: 'BestMatch',
+      sortOrder: 'Descending',
+    });
+
+    expect(semanticAll).toBe(semanticMacos);
+    expect(semanticGo).not.toBe(semanticAll);
+  });
+
+  it('语义搜索在途期间平台状态变化不会作废当前语义请求', async () => {
+    const semanticRepo: DiscoveryRepo = {
+      id: 201,
+      name: 'semantic-hit',
+      full_name: 'owner/semantic-hit',
+      html_url: 'https://github.com/owner/semantic-hit',
+      description: 'semantic hit',
+      stargazers_count: 500,
+      forks_count: 10,
+      forks: 10,
+      language: 'Rust',
+      topics: [],
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      pushed_at: '2026-01-01T00:00:00Z',
+      owner: { login: 'owner', avatar_url: '' },
+      rank: 1,
+      channel: 'search',
+      platform: 'All',
+    };
+    let resolveSemantic!: (value: {
+      repos: DiscoveryRepo[];
+      hasMore: boolean;
+      nextPageIndex: number;
+      totalCount: number;
+    }) => void;
+    mocks.searchSemantically.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSemantic = resolve;
+        }),
+    );
+
+    setupStore('semantic');
+    const { result } = renderActions();
+
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.refreshChannel('search', 1, false);
+    });
+    await waitFor(() => expect(mocks.searchSemantically).toHaveBeenCalledTimes(1));
+
+    // Mutate platform in store while semantic search is still in flight
+    act(() => {
+      useAppStore.getState().setDiscoveryPlatform('Linux');
+    });
+
+    await act(async () => {
+      resolveSemantic({
+        repos: [semanticRepo],
+        hasMore: false,
+        nextPageIndex: 2,
+        totalCount: 1,
+      });
+      await pending;
+    });
+
+    expect(useAppStore.getState().discoveryRepos.search).toHaveLength(1);
+    expect(useAppStore.getState().discoveryRepos.search[0]?.full_name).toBe('owner/semantic-hit');
+  });
+
+  it('快速连续切换平台时仅写入最后一次平台结果并绑定目标平台标识', async () => {
+    const makeTrendingRepo = (id: number, name: string): DiscoveryRepo => ({
+      id,
+      name,
+      full_name: `owner/${name}`,
+      html_url: `https://github.com/owner/${name}`,
+      description: name,
+      stargazers_count: 100,
+      forks_count: 5,
+      forks: 5,
+      language: 'TypeScript',
+      topics: [],
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      pushed_at: '2026-01-01T00:00:00Z',
+      owner: { login: 'owner', avatar_url: '' },
+      rank: 1,
+      channel: 'trending',
+      platform: 'All',
+    });
+
+    let resolveMacos!: (value: {
+      repos: DiscoveryRepo[];
+      hasMore: boolean;
+      nextPageIndex: number;
+      totalCount: number;
+    }) => void;
+    let resolveLinux!: (value: {
+      repos: DiscoveryRepo[];
+      hasMore: boolean;
+      nextPageIndex: number;
+      totalCount: number;
+    }) => void;
+
+    mocks.getTrendingRepositories
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveMacos = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveLinux = resolve;
+          }),
+      );
+
+    setupStore('keyword');
+    useAppStore.setState({
+      selectedDiscoveryChannel: 'trending',
+      discoveryPlatform: 'Macos',
+      trendingTimeRange: 'daily',
+      discoveryRepos: { ...useAppStore.getState().discoveryRepos, trending: [] },
+    });
+    const { result } = renderActions();
+
+    let macosPending!: Promise<void>;
+    act(() => {
+      macosPending = result.current.refreshChannel('trending', 1, false);
+    });
+    await waitFor(() => expect(mocks.getTrendingRepositories).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      useAppStore.getState().setDiscoveryPlatform('Linux');
+    });
+
+    let linuxPending!: Promise<void>;
+    act(() => {
+      linuxPending = result.current.refreshChannel('trending', 1, false);
+    });
+    await waitFor(() => expect(mocks.getTrendingRepositories).toHaveBeenCalledTimes(2));
+
+    // Linux resolves first, then stale macOS resolves later
+    await act(async () => {
+      resolveLinux({
+        repos: [makeTrendingRepo(302, 'linux-app')],
+        hasMore: false,
+        nextPageIndex: 2,
+        totalCount: 1,
+      });
+      await linuxPending;
+    });
+
+    await act(async () => {
+      resolveMacos({
+        repos: [makeTrendingRepo(301, 'macos-app')],
+        hasMore: false,
+        nextPageIndex: 2,
+        totalCount: 1,
+      });
+      await macosPending;
+    });
+
+    const repos = useAppStore.getState().discoveryRepos.trending;
+    expect(repos).toHaveLength(1);
+    expect(repos[0]?.full_name).toBe('owner/linux-app');
+    expect(repos[0]?.platform).toBe('Linux');
   });
 
   it('卸载后的旧请求不能清除新实例搜索的加载态', async () => {

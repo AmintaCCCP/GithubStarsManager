@@ -118,6 +118,7 @@
     "loading-more": "正在加载更多…",
     "retry": "重试",
     "platform-filter-v1": "平台筛选：{{v1}}",
+    "platform-filter-semantic-disabled": "AI 语义搜索默认跨平台检索，暂不支持按平台筛选",
     "items-count": "{{currentCount}} 项",
     "items-count-with-total": "{{currentCount}} 项（共 {{totalCount}} 项）",
     "search-mode": "搜索模式",
