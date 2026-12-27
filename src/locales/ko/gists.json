@@ -14,7 +14,11 @@
     "edit": "편집하다",
     "delete": "삭제",
     "no-description": "아직 설명이 없습니다",
-    "ai-analysis-failed": "AI 분석 실패"
+    "ai-analysis-failed": "AI 분석 실패",
+    "copy-content": "본문 복사",
+    "content-copied": "본문이 복사되었습니다",
+    "content-copy-failed": "파일 본문을 불러오지 못했습니다",
+    "no-file-to-copy": "복사할 파일이 없습니다"
   },
   "gistDetailModal": {
     "loading-cancelled": "로드가 취소되었습니다.",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "소유한 {{count}}개의 Gist를 영구 삭제합니다. 되돌릴 수 없습니다. 계속할까요?",
     "delete-confirm-desc_other": "소유한 {{count}}개의 Gist를 영구 삭제합니다. 되돌릴 수 없습니다. 계속할까요?",
     "delete-confirm-desc-with-skip": "소유한 {{count}}개를 영구 삭제합니다(타인 소유 {{skipped}}개 자동 건너뜀). 계속할까요?",
-    "delete-summary-toast": "일괄 삭제 완료: 성공 {{succeeded}}, 실패 {{failed}}, 건너뜀 {{skipped}}"
+    "delete-summary-toast": "일괄 삭제 완료: 성공 {{succeeded}}, 실패 {{failed}}, 건너뜀 {{skipped}}",
+    "export-progress-label": "본문 불러오는 중 {{completed}}/{{total}}",
+    "export-cancelled": "일괄 내보내기가 취소되었습니다",
+    "exported-partial-toast": "{{count}}개 내보냄({{format}}), {{failed}}개 본문 불러오기 실패(Raw URL 유지)",
+    "export-content-missing-notice": "// 본문 불러오기에 실패했습니다. 원본 URL에서 확인하세요: {{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "템플릿 변수 ({{count}})",
+    "reset-defaults": "기본값 복원",
+    "copy-filled": "채운 결과 복사",
+    "filled-copied": "채워진 내용이 복사되었습니다",
+    "toggle-multiline": "{{name}} 여러 줄 입력 전환",
+    "input-placeholder": "{{name}} 입력"
+  },
+  "gistPreview": {
+    "view-mode-label": "보기 모드 전환",
+    "mode-source": "소스",
+    "mode-preview": "미리보기",
+    "svg-sandbox-notice": "샌드박스 SVG 미리보기 (스크립트 차단됨)",
+    "svg-backdrop-label": "SVG 체크무늬 배경",
+    "backdrop-light": "밝게",
+    "backdrop-dark": "어둡게",
+    "svg-frame-title": "{{filename}} 안전 SVG 미리보기"
   }
 }

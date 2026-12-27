@@ -85,6 +85,7 @@ import {
   shouldShowAssetsUpdatedIndicator,
 } from '../utils/releaseAssets';
 import { evaluateAssetFilter, normalizeMatchedLinkName } from '../utils/assetFilters';
+import { sanitizeArchiveTagSegment } from '../utils/releaseDownloadLinks';
 import { BUILTIN_CURRENT_SYSTEM_FILTER_ID, isBuiltinFilterId } from '../constants/builtinFilters';
 import { useDeviceTarget } from '../hooks/useDeviceTarget';
 import {
@@ -160,9 +161,11 @@ function getDerivedReleaseData(release: Release): DerivedReleaseData {
     }
   }
 
+  const safeTag = sanitizeArchiveTagSegment(release.tag_name) || 'source';
+
   if (release.zipball_url) {
     pushLink({
-      name: `Source code (${release.tag_name}.zip)`,
+      name: `Source code (${safeTag}.zip)`,
       url: release.zipball_url,
       size: 0,
       downloadCount: 0,
@@ -175,7 +178,7 @@ function getDerivedReleaseData(release: Release): DerivedReleaseData {
 
   if (release.tarball_url) {
     pushLink({
-      name: `Source code (${release.tag_name}.tar.gz)`,
+      name: `Source code (${safeTag}.tar.gz)`,
       url: release.tarball_url,
       size: 0,
       downloadCount: 0,

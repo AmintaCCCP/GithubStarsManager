@@ -297,7 +297,24 @@
     "summary-cached": "Zwischengespeichert",
     "summary-cached-at": "Zwischengespeichert {{time}}",
     "pagination-previous-page": "{{label}}: vorherige Seite",
-    "pagination-next-page": "{{label}}: nächste Seite"
+    "pagination-next-page": "{{label}}: nächste Seite",
+    "view-mode-switch": "Ansichtsmodus wechseln",
+    "mode-list": "Versionen",
+    "mode-compare": "Versionen vergleichen",
+    "compare-from": "Von",
+    "compare-to": "Bis",
+    "compare-version-span_one": "Umfasst {{count}} Version",
+    "compare-version-span_other": "Umfasst {{count}} Versionen",
+    "compare-breaking-title_one": "{{count}} inkompatible Änderung erkannt",
+    "compare-breaking-title_other": "{{count}} inkompatible Änderungen erkannt",
+    "compare-ai-title": "KI-Upgrade-Briefing",
+    "compare-ai-generate": "KI-Briefing erstellen",
+    "compare-ai-idle-hint": "Klicken Sie hier, um bei Bedarf eine Zusammenfassung der Änderungen von {{from}} bis {{to}} zu erstellen.",
+    "compare-target-assets": "Zielversions-Dateien & Prüfung ({{tag}})",
+    "compare-assets-count_one": "{{count}} Artefakt",
+    "compare-assets-count_other": "{{count}} Artefakte",
+    "compare-intermediate-versions": "Änderungen der Zwischenversionen",
+    "compare-newest-first": "Neueste zuerst"
   },
   "subscriptionRepoCard": {
     "no-description": "Noch keine Beschreibung",
@@ -535,7 +552,16 @@
     "start-failed": "Download konnte nicht gestartet werden",
     "retry-failed": "Erneuter Download fehlgeschlagen",
     "reveal-failed": "Download-Ordner konnte nicht geöffnet werden",
-    "file-not-found": "Die heruntergeladene Datei ist nicht mehr vorhanden"
+    "file-not-found": "Die heruntergeladene Datei ist nicht mehr vorhanden",
+    "redownload": "Erneut herunterladen",
+    "checksum-verified": "SHA-256 geprüft",
+    "checksum-unverified": "Ungeprüft",
+    "checksum-mismatch": "Prüfsumme stimmt nicht überein",
+    "checksum-expected": "Erwartet",
+    "checksum-actual": "Tatsächlich",
+    "checksum-diff": "Erwartet {{expected}} ≠ Tatsächlich {{actual}}",
+    "copy-sha256": "Vollständigen SHA-256 kopieren",
+    "checksum-copied": "SHA-256 kopiert"
   },
   "releaseSummaryError": {
     "auth-title": "KI-Authentifizierung fehlgeschlagen",

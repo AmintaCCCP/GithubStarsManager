@@ -28,6 +28,11 @@ const mocks = vi.hoisted(() => ({
   updateGist: vi.fn(),
   analyzeGist: vi.fn(),
   searchGistsWithReranking: vi.fn(),
+  safeWriteText: vi.fn().mockResolvedValue({ success: true }),
+}));
+
+vi.mock('../../../utils/clipboardUtils', () => ({
+  safeWriteText: mocks.safeWriteText,
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
@@ -999,5 +1004,301 @@ describe('gist analysis patch helpers', () => {
       analysis_failed: true,
       analysis_error: 'boom',
     });
+  });
+});
+
+describe('copyGistPrimaryContent and async bulk exportGists', () => {
+  const createExportMocks = () => {
+    let capturedBlob: Blob | null = null;
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation((obj) => {
+      capturedBlob = obj as Blob;
+      return 'blob:mock-export';
+    });
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    return {
+      getCapturedText: async () => (capturedBlob ? capturedBlob.text() : null),
+      restore: () => {
+        createObjectURL.mockRestore();
+        revokeObjectURL.mockRestore();
+        clickSpy.mockRestore();
+      },
+    };
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    mocks.safeWriteText.mockResolvedValue({ success: true });
+  });
+
+  it('copyGistPrimaryContent copies cached content directly without network requests', async () => {
+    const cachedGist: Gist = {
+      ...gist,
+      files: {
+        'run.sh': {
+          filename: 'run.sh',
+          type: 'application/x-sh',
+          language: 'Shell',
+          raw_url: 'https://gist.githubusercontent.com/me/gist-1/raw/run.sh',
+          size: 16,
+          content: 'echo cached',
+        },
+      },
+    };
+
+    const { result } = renderHook(() => useGistActions());
+    await act(async () => {
+      await result.current.copyGistPrimaryContent(cachedGist);
+    });
+
+    expect(mocks.getGistFileRaw).not.toHaveBeenCalled();
+    expect(mocks.safeWriteText).toHaveBeenCalledWith('echo cached');
+    expect(mocks.toast).toHaveBeenCalledWith('正文已复制', 'success');
+  });
+
+  it('copyGistPrimaryContent fetches raw_url on demand when content is missing and caches it back', async () => {
+    const uncachedGist: Gist = {
+      ...gist,
+      files: {
+        'run.sh': {
+          filename: 'run.sh',
+          type: 'application/x-sh',
+          language: 'Shell',
+          raw_url: 'https://gist.githubusercontent.com/me/gist-1/raw/run.sh',
+          size: 16,
+        },
+      },
+    };
+    mocks.getGistFileRaw.mockResolvedValue('echo fetched');
+
+    const { result } = renderHook(() => useGistActions());
+    await act(async () => {
+      await result.current.copyGistPrimaryContent(uncachedGist);
+    });
+
+    expect(mocks.getGistFileRaw).toHaveBeenCalledWith(
+      'https://gist.githubusercontent.com/me/gist-1/raw/run.sh',
+      undefined,
+    );
+    expect(mocks.safeWriteText).toHaveBeenCalledWith('echo fetched');
+    expect(storeState.updateGist).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: uncachedGist.id,
+        files: expect.objectContaining({
+          'run.sh': expect.objectContaining({ content: 'echo fetched', truncated: false }),
+        }),
+      }),
+    );
+  });
+
+  it('copyGistPrimaryContent refuses to copy truncated content without a raw_url', async () => {
+    const truncatedGist: Gist = {
+      ...gist,
+      files: {
+        'large.txt': {
+          filename: 'large.txt',
+          type: 'text/plain',
+          language: 'Text',
+          size: 2000000,
+          content: 'partial content',
+          truncated: true,
+        },
+      },
+    };
+
+    const { result } = renderHook(() => useGistActions());
+    await act(async () => {
+      await result.current.copyGistPrimaryContent(truncatedGist);
+    });
+
+    expect(mocks.getGistFileRaw).not.toHaveBeenCalled();
+    expect(mocks.safeWriteText).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith('拉取正文失败，无法复制', 'error');
+  });
+
+  it('exportGists hydrates missing and truncated files, caches them, and skips network for already-cached gists', async () => {
+    const exportSpies = createExportMocks();
+    try {
+      const uncachedGist: Gist = {
+        ...gist,
+        id: 'g-uncached',
+        description: 'Uncached Gist',
+        files: {
+          'app.ts': {
+            filename: 'app.ts',
+            type: 'text/plain',
+            language: 'TypeScript',
+            raw_url: 'https://gist.githubusercontent.com/me/g-uncached/raw/app.ts',
+            size: 32,
+          },
+        },
+      };
+      const truncatedGist: Gist = {
+        ...gist,
+        id: 'g-trunc',
+        description: 'Truncated Gist',
+        files: {
+          'large.txt': {
+            filename: 'large.txt',
+            type: 'text/plain',
+            language: 'Text',
+            raw_url: 'https://gist.githubusercontent.com/me/g-trunc/raw/large.txt',
+            size: 2000000,
+            content: 'partial...',
+            truncated: true,
+          },
+        },
+      };
+      const cachedGist: Gist = {
+        ...gist,
+        id: 'g-cached',
+        description: 'Cached Gist',
+        files: {
+          'ok.sh': {
+            filename: 'ok.sh',
+            type: 'application/x-sh',
+            language: 'Shell',
+            size: 12,
+            content: 'echo ok',
+          },
+        },
+      };
+
+      mocks.getGistForAnalysis.mockImplementation(async (id: string, existing: Gist) => {
+        if (id === 'g-uncached') {
+          return {
+            ...existing,
+            files: {
+              'app.ts': { ...existing.files['app.ts'], content: 'export const x = 42;' },
+            },
+          };
+        }
+        return existing;
+      });
+      mocks.getGistFileRaw.mockResolvedValue('full-untruncated-content');
+
+      const { result } = renderHook(() => useGistActions());
+      await act(async () => {
+        await result.current.exportGists([uncachedGist, truncatedGist, cachedGist], 'markdown');
+      });
+
+      // Cached gist skipped detail API
+      expect(mocks.getGistForAnalysis).toHaveBeenCalledTimes(2);
+      expect(mocks.getGistFileRaw).toHaveBeenCalledWith(
+        'https://gist.githubusercontent.com/me/g-trunc/raw/large.txt',
+        expect.any(AbortSignal),
+      );
+      expect(storeState.updateGist).toHaveBeenCalledTimes(2);
+
+      const exported = await exportSpies.getCapturedText();
+      expect(exported).toContain('export const x = 42;');
+      expect(exported).toContain('full-untruncated-content');
+      expect(exported).toContain('echo ok');
+      expect(mocks.toast).toHaveBeenCalledWith('已导出 3 个 Gist（MARKDOWN）', 'success');
+    } finally {
+      exportSpies.restore();
+    }
+  });
+
+  it('exportGists cancels cleanly without downloading when cancelBulkOperation is called', async () => {
+    const exportSpies = createExportMocks();
+    try {
+      const slowGist: Gist = {
+        ...gist,
+        id: 'g-slow',
+        files: {
+          'slow.sh': {
+            filename: 'slow.sh',
+            type: 'application/x-sh',
+            language: 'Shell',
+            raw_url: 'https://gist.githubusercontent.com/me/g-slow/raw/slow.sh',
+            size: 10,
+          },
+        },
+      };
+      let rejectPending!: (err: Error) => void;
+      mocks.getGistForAnalysis.mockImplementation(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectPending = reject;
+          }),
+      );
+
+      const { result } = renderHook(() => useGistActions());
+      let exportPromise!: Promise<void>;
+      await act(async () => {
+        exportPromise = result.current.exportGists([slowGist], 'json');
+        await Promise.resolve();
+      });
+
+      expect(result.current.bulkProgress?.action).toBe('export');
+
+      await act(async () => {
+        result.current.cancelBulkOperation();
+        const abortErr = new Error('Aborted');
+        abortErr.name = 'AbortError';
+        rejectPending(abortErr);
+        await exportPromise;
+      });
+
+      expect(await exportSpies.getCapturedText()).toBeNull();
+      expect(result.current.bulkProgress).toBeNull();
+      expect(mocks.toast).toHaveBeenCalledWith('已取消批量导出', 'info');
+    } finally {
+      exportSpies.restore();
+    }
+  });
+
+  it('exportGists shows warning toast and explicit missing markers when some gists fail to fetch', async () => {
+    const exportSpies = createExportMocks();
+    try {
+      const failGist: Gist = {
+        ...gist,
+        id: 'g-fail',
+        files: {
+          'broken.ts': {
+            filename: 'broken.ts',
+            type: 'text/plain',
+            language: 'TypeScript',
+            raw_url: 'https://gist.githubusercontent.com/me/g-fail/raw/broken.ts',
+            size: 10,
+          },
+        },
+      };
+      const okGist: Gist = {
+        ...gist,
+        id: 'g-ok',
+        files: {
+          'good.ts': {
+            filename: 'good.ts',
+            type: 'text/plain',
+            language: 'TypeScript',
+            size: 10,
+            content: 'const ok = true;',
+          },
+        },
+      };
+      mocks.getGistForAnalysis.mockRejectedValue(new Error('404 Not Found'));
+      mocks.getGistFileRaw.mockRejectedValue(new Error('404 Not Found'));
+
+      const { result } = renderHook(() => useGistActions());
+      await act(async () => {
+        await result.current.exportGists([failGist, okGist], 'json');
+      });
+
+      const exported = await exportSpies.getCapturedText();
+      const parsed = JSON.parse(exported!);
+      expect(parsed[0].content_fetch_failed_files).toEqual(['broken.ts']);
+      expect(parsed[0].files['broken.ts'].content_missing).toBe(true);
+      expect(parsed[0].files['broken.ts'].content_fetch_failed).toBe(true);
+      expect(parsed[1].files['good.ts'].content).toBe('const ok = true;');
+      expect(mocks.toast).toHaveBeenCalledWith(
+        '已导出 2 个 Gist（JSON），其中 1 个正文拉取失败，已保留 Raw 链接',
+        'warning',
+      );
+    } finally {
+      exportSpies.restore();
+    }
   });
 });

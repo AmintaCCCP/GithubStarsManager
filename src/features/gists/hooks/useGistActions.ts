@@ -31,6 +31,14 @@ import {
   togglePinnedGistTagInStorage,
 } from '../../../services/gistTagStorage';
 import { getGistTitle } from '../../../utils/gistUtils';
+import { safeWriteText } from '../../../utils/clipboardUtils';
+import {
+  buildGistsExportPayload,
+  gistNeedsContentHydration,
+  isGistFileContentMissing,
+} from '../application/gistExport';
+
+const EXPORT_HYDRATION_CONCURRENCY = 3;
 
 export type { GistCreateInput, GistUpdateInput };
 
@@ -794,49 +802,239 @@ export const useGistActions = () => {
     [state, confirm, t, toast],
   );
 
-  const exportGists = useCallback(
-    (targets: Gist[], format: 'markdown' | 'json') => {
-      if (targets.length === 0) return;
-      const timestamp = new Date().toISOString().slice(0, 10);
-      let content: string;
-      let mimeType: string;
-      let filename: string;
-
-      if (format === 'json') {
-        content = JSON.stringify(
-          targets.map((g) => ({
-            id: g.id,
-            title: getGistTitle(g),
-            description: g.description,
-            html_url: g.html_url,
-            public: g.public,
-            owner: g.owner?.login ?? null,
-            created_at: g.created_at,
-            updated_at: g.updated_at,
-            tags: tagSnapshot.customTagsMap[g.id] ?? [],
-            files: g.files,
-          })),
-          null,
-          2,
-        );
-        mimeType = 'application/json;charset=utf-8';
-        filename = `gists-export-${timestamp}.json`;
-      } else {
-        const blocks = targets.map((g) => {
-          const title = getGistTitle(g);
-          const filesMd = Object.values(g.files || {})
-            .map((file) => {
-              const lang = (file.language || '').toLowerCase();
-              const body = file.content ?? `// Raw URL: ${file.raw_url ?? g.html_url}`;
-              return `### ${file.filename}\n\n\`\`\`${lang}\n${body}\n\`\`\``;
-            })
-            .join('\n\n');
-          return `## ${title}\n\n- URL: ${g.html_url}\n- Updated: ${g.updated_at}\n\n${filesMd}`;
-        });
-        content = `# Gists Export (${targets.length})\n\n${blocks.join('\n\n---\n\n')}\n`;
-        mimeType = 'text/markdown;charset=utf-8';
-        filename = `gists-export-${timestamp}.md`;
+  const copyGistPrimaryContent = useCallback(
+    async (gist: Gist): Promise<boolean> => {
+      const files = Object.values(gist.files || {});
+      const primaryFile = files[0];
+      if (!primaryFile) {
+        toast(t('gistCard.no-file-to-copy'), 'info');
+        return false;
       }
+
+      const originAccountId = accountIdKey(useAppStore.getState().user);
+      const isSameAccount = () => accountIdKey(useAppStore.getState().user) === originAccountId;
+
+      let contentToCopy = primaryFile.content;
+      if (isGistFileContentMissing(primaryFile)) {
+        if (!primaryFile.raw_url) {
+          toast(t('gistCard.content-copy-failed'), 'error');
+          return false;
+        } else {
+          try {
+            const rawText = await fetchGistFileRaw(primaryFile.raw_url);
+            if (!isSameAccount()) return false;
+            contentToCopy = rawText;
+
+            // 回写本地缓存，避免后续复制或打开详情时重复请求 raw_url
+            const latestState = useAppStore.getState();
+            const latestGist =
+              latestState.gists.find((item) => item.id === gist.id) ||
+              latestState.starredGists.find((item) => item.id === gist.id) ||
+              latestState.gistSearchResults.find((item) => item.id === gist.id) ||
+              gist;
+            const latestFile = latestGist.files?.[primaryFile.filename];
+            if (latestFile && isGistFileContentMissing(latestFile)) {
+              state.updateGist({
+                ...latestGist,
+                files: {
+                  ...latestGist.files,
+                  [primaryFile.filename]: {
+                    ...latestFile,
+                    content: rawText,
+                    truncated: false,
+                  },
+                },
+              });
+            }
+          } catch (error) {
+            if (isAbortError(error) || !isSameAccount()) return false;
+            toast(t('gistCard.content-copy-failed'), 'error');
+            return false;
+          }
+        }
+      }
+
+      const result = await safeWriteText(contentToCopy ?? '');
+      toast(
+        result.success ? t('gistCard.content-copied') : result.error || t('gistCard.copy-failed'),
+        result.success ? 'success' : 'error',
+      );
+      return result.success;
+    },
+    [fetchGistFileRaw, state, t, toast],
+  );
+
+  const exportGists = useCallback(
+    async (targets: Gist[], format: 'markdown' | 'json'): Promise<void> => {
+      if (targets.length === 0) return;
+
+      const originAccountId = accountIdKey(useAppStore.getState().user);
+      const isSameAccount = () => accountIdKey(useAppStore.getState().user) === originAccountId;
+
+      const resolvedById = new Map<string, Gist>();
+      for (const target of targets) {
+        resolvedById.set(target.id, target);
+      }
+
+      const failedFilesByGistId: Record<string, string[]> = {};
+      const recordFailedFile = (gistId: string, filename: string) => {
+        if (!failedFilesByGistId[gistId]) {
+          failedFilesByGistId[gistId] = [];
+        }
+        if (!failedFilesByGistId[gistId].includes(filename)) {
+          failedFilesByGistId[gistId].push(filename);
+        }
+      };
+
+      const gistsToHydrate = targets.filter(gistNeedsContentHydration);
+
+      if (gistsToHydrate.length > 0) {
+        if (!state.githubToken) {
+          for (const target of gistsToHydrate) {
+            for (const file of Object.values(target.files || {})) {
+              if (isGistFileContentMissing(file)) {
+                recordFailedFile(target.id, file.filename);
+              }
+            }
+          }
+        } else {
+          bulkControllerRef.current?.abort();
+          const controller = new AbortController();
+          bulkControllerRef.current = controller;
+          setIsMutating(true);
+          const api = createGitHubApiService(state.githubToken);
+
+          let completed = 0;
+          let succeeded = 0;
+          let failed = 0;
+          let nextIndex = 0;
+
+          setBulkProgress({
+            action: 'export',
+            total: gistsToHydrate.length,
+            completed: 0,
+            succeeded: 0,
+            failed: 0,
+            skipped: targets.length - gistsToHydrate.length,
+            cancelled: false,
+            currentGistTitle: getGistTitle(gistsToHydrate[0]),
+          });
+
+          const hydrateOneGist = async (target: Gist) => {
+            if (controller.signal.aborted || !isSameAccount()) return;
+            const title = getGistTitle(target);
+            setBulkProgress((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    completed,
+                    succeeded,
+                    failed,
+                    currentGistTitle: title,
+                  }
+                : null,
+            );
+
+            let workingGist: Gist = target;
+            let gistHadAnyHydration = false;
+            let gistHasFailure = false;
+
+            try {
+              workingGist = await api.getGistForAnalysis(target.id, target, controller.signal);
+              if (controller.signal.aborted || !isSameAccount()) return;
+              gistHadAnyHydration = true;
+            } catch (error) {
+              if (controller.signal.aborted || isAbortError(error) || !isSameAccount()) return;
+              // 详情接口失败时保留元数据，交由下方 raw_url 循环兜底补拉缺失正文
+              workingGist = target;
+            }
+
+            // 对仍缺失或被截断的文件通过 raw_url 拉取完整正文
+            const hydratedFiles = { ...workingGist.files };
+            for (const [key, file] of Object.entries(hydratedFiles)) {
+              if (controller.signal.aborted || !isSameAccount()) return;
+              if (!isGistFileContentMissing(file)) continue;
+              if (!file.raw_url) {
+                gistHasFailure = true;
+                recordFailedFile(target.id, file.filename);
+                continue;
+              }
+              try {
+                const rawText = await api.getGistFileRaw(file.raw_url, controller.signal);
+                if (controller.signal.aborted || !isSameAccount()) return;
+                hydratedFiles[key] = { ...file, content: rawText, truncated: false };
+                gistHadAnyHydration = true;
+              } catch (rawErr) {
+                if (controller.signal.aborted || isAbortError(rawErr) || !isSameAccount()) return;
+                gistHasFailure = true;
+                recordFailedFile(target.id, file.filename);
+              }
+            }
+
+            if (controller.signal.aborted || !isSameAccount()) return;
+
+            const finalGist: Gist = { ...workingGist, files: hydratedFiles };
+            resolvedById.set(target.id, finalGist);
+
+            if (gistHadAnyHydration) {
+              state.updateGist(finalGist);
+            }
+
+            if (gistHasFailure) {
+              failed += 1;
+            } else {
+              succeeded += 1;
+            }
+            completed += 1;
+
+            setBulkProgress((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    completed,
+                    succeeded,
+                    failed,
+                    currentGistTitle: title,
+                  }
+                : null,
+            );
+          };
+
+          try {
+            const workerCount = Math.min(EXPORT_HYDRATION_CONCURRENCY, gistsToHydrate.length);
+            const workers = Array.from({ length: workerCount }, async () => {
+              while (nextIndex < gistsToHydrate.length) {
+                if (controller.signal.aborted || !isSameAccount()) break;
+                const current = gistsToHydrate[nextIndex];
+                nextIndex += 1;
+                await hydrateOneGist(current);
+              }
+            });
+            await Promise.all(workers);
+
+            if (!isSameAccount()) return;
+            if (controller.signal.aborted) {
+              toast(t('gistBulk.export-cancelled'), 'info');
+              return;
+            }
+          } finally {
+            if (bulkControllerRef.current === controller) {
+              bulkControllerRef.current = null;
+            }
+            setIsMutating(false);
+            setBulkProgress(null);
+          }
+        }
+      }
+
+      if (!isSameAccount()) return;
+
+      const hydratedTargets = targets.map((target) => resolvedById.get(target.id) ?? target);
+      const { content, mimeType, filename } = buildGistsExportPayload(hydratedTargets, format, {
+        customTagsMap: tagSnapshot.customTagsMap,
+        failedFilesByGistId,
+        formatMissingNotice: (rawUrl) => t('gistBulk.export-content-missing-notice', { rawUrl }),
+      });
 
       const blob = new Blob([content], { type: mimeType });
       const url = URL.createObjectURL(blob);
@@ -847,12 +1045,25 @@ export const useGistActions = () => {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast(
-        t('gistBulk.exported-toast', { count: targets.length, format: format.toUpperCase() }),
-        'success',
-      );
+
+      const failedGistCount = Object.keys(failedFilesByGistId).length;
+      if (failedGistCount > 0) {
+        toast(
+          t('gistBulk.exported-partial-toast', {
+            count: targets.length,
+            failed: failedGistCount,
+            format: format.toUpperCase(),
+          }),
+          'warning',
+        );
+      } else {
+        toast(
+          t('gistBulk.exported-toast', { count: targets.length, format: format.toUpperCase() }),
+          'success',
+        );
+      }
     },
-    [tagSnapshot.customTagsMap, t, toast],
+    [state, tagSnapshot.customTagsMap, t, toast],
   );
 
   const aiConfigStatus = useAIConfigStatus();
@@ -892,6 +1103,7 @@ export const useGistActions = () => {
     bulkUnstarGists,
     bulkDeleteGists,
     cancelBulkOperation,
+    copyGistPrimaryContent,
     exportGists,
     isAnalyzingGist,
   };

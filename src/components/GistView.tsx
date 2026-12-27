@@ -120,6 +120,7 @@ export const GistView: React.FC = () => {
     bulkUnstarGists,
     bulkDeleteGists,
     cancelBulkOperation,
+    copyGistPrimaryContent,
     exportGists,
     isAnalyzingGist,
     aiConfigStatus: hookAIConfigStatus,
@@ -1073,6 +1074,7 @@ export const GistView: React.FC = () => {
                       onUnstarred={handleUnstarredGist}
                       onAnalyze={analyzeOne}
                       aiConfigStatus={aiConfigStatus}
+                      onCopyContent={copyGistPrimaryContent}
                       onUnstar={unstarGist}
                       onDelete={deleteGist}
                     />
@@ -1182,7 +1184,7 @@ export const GistView: React.FC = () => {
             tag,
           )
         }
-        onBulkExport={(format) => exportGists(selectedGists, format)}
+        onBulkExport={(format) => void exportGists(selectedGists, format)}
         onBulkUnstar={async () => {
           const result = await bulkUnstarGists(selectedGists);
           if (result.succeeded > 0) {

@@ -2055,3 +2055,70 @@ describe('AIService — shared non-streaming HTTP transport', () => {
     }
   });
 });
+
+describe('AIService.analyzeReleaseRangeSummary', () => {
+  it('throws a localized error when combinedChangelog is empty', async () => {
+    const zhService = new AIService(makeConfig() as never, 'zh');
+    await expect(
+      zhService.analyzeReleaseRangeSummary('   ', {
+        repoName: 'acme/app',
+        fromTag: 'v1.0.0',
+        toTag: 'v2.0.0',
+        versionCount: 2,
+      }),
+    ).rejects.toThrow('该 Release 没有可总结的更新日志。');
+
+    const enService = new AIService(makeConfig() as never, 'en');
+    await expect(
+      enService.analyzeReleaseRangeSummary('', {
+        repoName: 'acme/app',
+        fromTag: 'v1.0.0',
+        toTag: 'v2.0.0',
+        versionCount: 2,
+      }),
+    ).rejects.toThrow('This release has no notes to summarize.');
+  });
+
+  it('selects zh/en templates and appends output language directive for other locales', async () => {
+    const fetchMock = window.fetch as ReturnType<typeof vi.fn>;
+    const requests: Array<{ messages: Array<{ role: string; content: string }> }> = [];
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (_url, init) => {
+      requests.push(JSON.parse(String(init?.body)));
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: '```markdown\n## Summary\n```' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+    const meta = {
+      repoName: 'acme/app',
+      fromTag: 'v1.0.0',
+      toTag: 'v2.0.0',
+      versionCount: 2,
+      breakingChanges: ['Removed legacy API'],
+    };
+
+    const zhResult = await new AIService(makeConfig() as never, 'zh').analyzeReleaseRangeSummary(
+      '## v2.0.0\n- New features',
+      meta,
+    );
+    expect(zhResult).toBe('## Summary');
+    expect(requests[0].messages[0].content).toContain('简体中文');
+    expect(requests[0].messages[1].content).toContain('跨越 2 个版本');
+
+    await new AIService(makeConfig() as never, 'en').analyzeReleaseRangeSummary(
+      '## v2.0.0\n- New features',
+      meta,
+    );
+    expect(requests[1].messages[0].content).toContain('plain English');
+    expect(requests[1].messages[0].content).not.toContain('IMPORTANT: Write ALL');
+
+    await new AIService(makeConfig() as never, 'ja').analyzeReleaseRangeSummary(
+      '## v2.0.0\n- New features',
+      meta,
+    );
+    expect(requests[2].messages[0].content).toContain('Japanese (日本語)');
+    expect(requests[2].messages[1].content).toContain('upgrading from v1.0.0 to v2.0.0');
+  });
+});

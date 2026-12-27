@@ -215,6 +215,21 @@ describe('BackendPanel token synchronization', () => {
     expect(screen.getByText('Not Connected')).toBeTruthy();
   });
 
+  it('renders the unreachable backend warning as a static notice without role=status', async () => {
+    mocks.backend.isAvailable = false;
+    mocks.backend.checkHealth.mockResolvedValue(null);
+
+    render(<BackendPanel t={t} />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const warning = screen.getByText(/The backend is unreachable right now/);
+    expect(warning).not.toHaveAttribute('role');
+    expect(warning).not.toHaveAttribute('aria-live');
+  });
+
   it('displays an inline field error and focuses the URL input on invalid backend URL', async () => {
     mocks.backend.checkHealth.mockResolvedValue(null);
     render(<BackendPanel t={t} />);

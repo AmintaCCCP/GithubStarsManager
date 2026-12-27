@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import type { Release } from '../../../types';
+import { aggregateReleaseRange, extractBreakingChangesFromRelease } from './releaseRangeAggregator';
+
+function makeRelease(id: number, tag: string, publishedAt: string, body: string): Release {
+  return {
+    id,
+    tag_name: tag,
+    name: `Release ${tag}`,
+    body,
+    published_at: publishedAt,
+    html_url: `https://github.com/owner/repo/releases/tag/${tag}`,
+    assets: [],
+    repository: { id: 1, full_name: 'owner/repo', name: 'repo' },
+  };
+}
+
+describe('releaseRangeAggregator', () => {
+  const r10 = makeRelease(1, 'v1.0.0', '2026-01-01T00:00:00Z', 'Initial release.');
+  const r11 = makeRelease(
+    2,
+    'v1.1.0',
+    '2026-02-01T00:00:00Z',
+    [
+      '## Features',
+      '- Added dark mode',
+      '',
+      '## Breaking Changes',
+      '- Removed legacy v1 config file format',
+      '- Dropped Node 16 support',
+      '',
+      '```ts',
+      '// BREAKING CHANGE inside code block should be ignored',
+      '```',
+    ].join('\n'),
+  );
+  const r12 = makeRelease(
+    3,
+    'v1.2.0',
+    '2026-03-01T00:00:00Z',
+    ['## Fixes', '- Fixed startup crash', '- feat!: renamed CLI flag --out to --output'].join('\n'),
+  );
+
+  it('extracts breaking changes from headings and inline markers while ignoring fenced code blocks', () => {
+    const items = extractBreakingChangesFromRelease(r11);
+    expect(items).toEqual([
+      { releaseId: 2, tagName: 'v1.1.0', text: 'Removed legacy v1 config file format' },
+      { releaseId: 2, tagName: 'v1.1.0', text: 'Dropped Node 16 support' },
+    ]);
+
+    const items12 = extractBreakingChangesFromRelease(r12);
+    expect(items12).toEqual([
+      { releaseId: 3, tagName: 'v1.2.0', text: 'feat!: renamed CLI flag --out to --output' },
+    ]);
+  });
+
+  it('ignores non-breaking wording and markers inside tilde or backtick code fences', () => {
+    const release = makeRelease(
+      4,
+      'v1.3.0',
+      '2026-04-01T00:00:00Z',
+      [
+        '## Fixes',
+        '- non-breaking change',
+        '',
+        '## Non-breaking changes',
+        '- harmless documentation update',
+        '',
+        '~~~md',
+        '## Breaking Changes',
+        '- BREAKING CHANGE: tilde fence content must be ignored',
+        '```js',
+        '- BREAKING CHANGE: nested backtick marker must stay inside the tilde fence',
+        '~~~',
+        '',
+        '```md',
+        '```js',
+        '- BREAKING CHANGE: backtick fence content must be ignored',
+        '```',
+        '',
+        '## Breaking Changes',
+        '- Actually removed the legacy API',
+      ].join('\n'),
+    );
+
+    expect(extractBreakingChangesFromRelease(release)).toEqual([
+      { releaseId: 4, tagName: 'v1.3.0', text: 'Actually removed the legacy API' },
+    ]);
+  });
+
+  it('aggregates releases between fromTag and toTag exclusively of fromTag and inclusively of toTag', () => {
+    const summary = aggregateReleaseRange([r12, r11, r10], 'v1.0.0', 'v1.2.0');
+    expect(summary).not.toBeNull();
+    expect(summary?.fromRelease.tag_name).toBe('v1.0.0');
+    expect(summary?.toRelease.tag_name).toBe('v1.2.0');
+    expect(summary?.versionCount).toBe(2);
+    expect(summary?.releasesDesc.map((r) => r.tag_name)).toEqual(['v1.2.0', 'v1.1.0']);
+    expect(summary?.breakingChanges).toHaveLength(3);
+    expect(summary?.combinedChangelogMarkdown).toContain('## v1.1.0');
+    expect(summary?.combinedChangelogMarkdown).toContain('## v1.2.0');
+    expect(summary?.combinedChangelogMarkdown).not.toContain('Initial release.');
+  });
+
+  it('automatically normalizes reversed fromTag/toTag selections', () => {
+    const summary = aggregateReleaseRange([r12, r11, r10], 'v1.2.0', 'v1.0.0');
+    expect(summary?.fromRelease.tag_name).toBe('v1.0.0');
+    expect(summary?.toRelease.tag_name).toBe('v1.2.0');
+    expect(summary?.versionCount).toBe(2);
+  });
+
+  it('handles identical fromTag and toTag by returning that single release', () => {
+    const summary = aggregateReleaseRange([r12, r11, r10], 'v1.2.0', 'v1.2.0');
+    expect(summary?.versionCount).toBe(1);
+    expect(summary?.releasesDesc.map((r) => r.tag_name)).toEqual(['v1.2.0']);
+  });
+});

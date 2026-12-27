@@ -11,8 +11,8 @@ import {
   ChevronUp,
   BookOpen,
   ArrowUpRight,
-  FolderOpen,
   Folder,
+  FolderOpen,
   BellOff,
   FileArchive,
   Code2,
@@ -20,7 +20,6 @@ import {
   CircleCheck,
   Sparkles,
   RefreshCw,
-  X,
 } from 'lucide-react';
 import { Release } from '../types';
 import { formatDistanceToNow } from 'date-fns';
@@ -31,9 +30,16 @@ import { useShallow } from 'zustand/react/shallow';
 import {
   ReleaseArtifactActionsContext,
   computeRpcDownloadKey,
+  getSyncExpectedSha256ForAsset,
+  hasAsyncChecksumManifestForAsset,
+  resolveExpectedSha256ForAsset,
   useDesktopReleaseDownloads,
   useReleaseArtifactActions,
 } from '../hooks/useReleaseArtifactActions';
+import {
+  DesktopAssetChecksumBadge,
+  DesktopAssetDownloadControl,
+} from './DesktopAssetDownloadControl';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { ReleaseSummaryErrorState } from './ReleaseSummaryErrorState';
@@ -641,6 +647,10 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
 
                       if (desktopDownloads.supported) {
                         const desktopTask = desktopDownloads.tasksByKey.get(rpcKey);
+                        const knownExpectedSha256 = getSyncExpectedSha256ForAsset(release, {
+                          name: link.name,
+                          assetId: link.assetId,
+                        });
                         const progressPct =
                           desktopTask && desktopTask.totalBytes > 0
                             ? Math.min(
@@ -655,14 +665,28 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                         const triggerDesktopDownload = () => {
                           if (isDesktopDownloading) return;
                           if (link.assetId !== undefined) onMarkAssetAsRead(link.assetId);
-                          void desktopDownloads.startDownload({
-                            url: link.url,
-                            fileName: link.name,
-                            key: rpcKey,
-                            size: link.size,
-                            repoFullName: release.repository.full_name,
-                            tagName: release.tag_name,
-                          });
+                          const startWithChecksum = (expectedSha256?: string | null) => {
+                            void desktopDownloads.startDownload({
+                              url: link.url,
+                              fileName: link.name,
+                              key: rpcKey,
+                              size: link.size,
+                              repoFullName: release.repository.full_name,
+                              tagName: release.tag_name,
+                              ...(expectedSha256 ? { expectedSha256 } : {}),
+                            });
+                          };
+                          if (
+                            knownExpectedSha256 ||
+                            !hasAsyncChecksumManifestForAsset(release, link.name)
+                          ) {
+                            startWithChecksum(knownExpectedSha256);
+                            return;
+                          }
+                          void resolveExpectedSha256ForAsset(release, {
+                            name: link.name,
+                            assetId: link.assetId,
+                          }).then(startWithChecksum);
                         };
                         const handleDesktopRowClick = (e: React.MouseEvent<HTMLDivElement>) => {
                           e.stopPropagation();
@@ -717,104 +741,56 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                     {t('releaseCard.asset-updated')}
                                   </span>
                                 )}
-                                {desktopTask?.status === 'downloading' ? (
-                                  <>
-                                    <span className="text-secondary">
-                                      {progressPct !== null
-                                        ? `${progressPct}%`
-                                        : formatFileSize(desktopTask.receivedBytes)}
-                                      {desktopTask.speedBytesPerSec > 0
-                                        ? ` · ${formatFileSize(desktopTask.speedBytesPerSec)}/s`
-                                        : ''}
-                                    </span>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-6 px-2 text-label-sm"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        void desktopDownloads.cancelDownload(desktopTask.id);
-                                      }}
-                                    >
-                                      <X className="size-3" aria-hidden="true" />
-                                      <span>{t('desktopDownloads.cancel')}</span>
-                                    </Button>
-                                  </>
-                                ) : desktopTask?.status === 'completed' ? (
-                                  <>
-                                    <span className="text-success">
-                                      {t('desktopDownloads.completed')}
-                                    </span>
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-6 px-2 text-label-sm"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        void desktopDownloads.revealInFolder(desktopTask.id);
-                                      }}
-                                    >
-                                      <FolderOpen className="size-3" aria-hidden="true" />
-                                      <span>{t('desktopDownloads.reveal-in-folder')}</span>
-                                    </Button>
-                                  </>
-                                ) : desktopTask?.status === 'failed' ? (
-                                  <>
-                                    <span
-                                      className="max-w-[160px] truncate text-destructive"
-                                      title={desktopTask.error || undefined}
-                                    >
-                                      {desktopTask.error || t('desktopDownloads.failed')}
-                                    </span>
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-6 px-2 text-label-sm"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        void desktopDownloads.retryDownload(desktopTask.id);
-                                      }}
-                                    >
-                                      <RefreshCw className="size-3" aria-hidden="true" />
-                                      <span>{t('desktopDownloads.retry')}</span>
-                                    </Button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <AssetUpdatedTime
-                                      updatedAt={link.updatedAt}
-                                      language={language}
-                                    />
-                                    {link.size > 0 && <span>{formatFileSize(link.size)}</span>}
-                                    {link.downloadCount > 0 && (
-                                      <span>
-                                        {t('releaseCard.download-count', {
-                                          count: link.downloadCount,
+                                <DesktopAssetDownloadControl
+                                  task={desktopTask}
+                                  showSpeed
+                                  showCompletedLabel
+                                  onCancel={(taskId) =>
+                                    void desktopDownloads.cancelDownload(taskId)
+                                  }
+                                  onRetry={(taskId) => void desktopDownloads.retryDownload(taskId)}
+                                  onReveal={(taskId) =>
+                                    void desktopDownloads.revealInFolder(taskId)
+                                  }
+                                  onRedownload={triggerDesktopDownload}
+                                  idleSlot={
+                                    <>
+                                      <AssetUpdatedTime
+                                        updatedAt={link.updatedAt}
+                                        language={language}
+                                      />
+                                      {link.size > 0 && <span>{formatFileSize(link.size)}</span>}
+                                      {link.downloadCount > 0 && (
+                                        <span>
+                                          {t('releaseCard.download-count', {
+                                            count: link.downloadCount,
+                                          })}
+                                        </span>
+                                      )}
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 px-2 text-label-sm text-secondary hover:text-foreground"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          triggerDesktopDownload();
+                                        }}
+                                        aria-label={t('desktopDownloads.download-asset', {
+                                          name: link.name,
                                         })}
-                                      </span>
-                                    )}
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-6 px-2 text-label-sm text-secondary hover:text-foreground"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        triggerDesktopDownload();
-                                      }}
-                                      aria-label={t('desktopDownloads.download-asset', {
-                                        name: link.name,
-                                      })}
-                                    >
-                                      <Download className="size-3.5" aria-hidden="true" />
-                                    </Button>
-                                  </>
-                                )}
+                                      >
+                                        <Download className="size-3.5" aria-hidden="true" />
+                                      </Button>
+                                    </>
+                                  }
+                                />
                               </div>
                             </div>
+                            <DesktopAssetChecksumBadge
+                              task={desktopTask}
+                              knownExpectedSha256={knownExpectedSha256}
+                            />
                             {desktopTask?.status === 'downloading' && (
                               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-sunken">
                                 <div

@@ -14,7 +14,11 @@
     "edit": "编辑",
     "delete": "删除",
     "no-description": "暂无描述",
-    "ai-analysis-failed": "AI 分析失败"
+    "ai-analysis-failed": "AI 分析失败",
+    "copy-content": "复制正文",
+    "content-copied": "正文已复制",
+    "content-copy-failed": "拉取正文失败，无法复制",
+    "no-file-to-copy": "该 Gist 暂无可复制的文件"
   },
   "gistDetailModal": {
     "loading-cancelled": "加载已取消",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "将永久删除你拥有的 {{count}} 个 Gist，此操作不可恢复，是否继续？",
     "delete-confirm-desc_other": "将永久删除你拥有的 {{count}} 个 Gist，此操作不可恢复，是否继续？",
     "delete-confirm-desc-with-skip": "将永久删除你拥有的 {{count}} 个 Gist（自动跳过 {{skipped}} 个非本人 Gist），此操作不可恢复，是否继续？",
-    "delete-summary-toast": "批量删除完成：成功 {{succeeded}}，失败 {{failed}}，跳过 {{skipped}}"
+    "delete-summary-toast": "批量删除完成：成功 {{succeeded}}，失败 {{failed}}，跳过 {{skipped}}",
+    "export-progress-label": "正在拉取正文 {{completed}}/{{total}}",
+    "export-cancelled": "已取消批量导出",
+    "exported-partial-toast": "已导出 {{count}} 个 Gist（{{format}}），其中 {{failed}} 个正文拉取失败，已保留 Raw 链接",
+    "export-content-missing-notice": "// 正文拉取失败，请通过 Raw 链接查看：{{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "模板变量 ({{count}})",
+    "reset-defaults": "重置默认",
+    "copy-filled": "复制填充结果",
+    "filled-copied": "已复制填充后的内容",
+    "toggle-multiline": "切换 {{name}} 的多行输入",
+    "input-placeholder": "输入 {{name}}"
+  },
+  "gistPreview": {
+    "view-mode-label": "视图切换",
+    "mode-source": "源码",
+    "mode-preview": "预览",
+    "svg-sandbox-notice": "SVG 沙箱安全预览（已禁用脚本）",
+    "svg-backdrop-label": "SVG 棋盘底纹",
+    "backdrop-light": "浅色",
+    "backdrop-dark": "深色",
+    "svg-frame-title": "{{filename}} SVG 安全预览"
   }
 }

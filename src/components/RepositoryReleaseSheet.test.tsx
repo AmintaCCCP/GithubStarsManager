@@ -7,6 +7,7 @@ import type {
   ReleaseArtifactSummaryState,
 } from '../hooks/useReleaseArtifactActions';
 import { computeRpcDownloadKey } from '../hooks/useReleaseArtifactActions';
+import { aggregateReleaseRange } from '../features/releases/application/releaseRangeAggregator';
 import { RepositoryReleaseSheet } from './RepositoryReleaseSheet';
 
 const hookMocks = vi.hoisted(() => ({
@@ -14,6 +15,8 @@ const hookMocks = vi.hoisted(() => ({
   sendAssetToRpc: vi.fn(),
   downloadAsset: vi.fn(),
   generateSummary: vi.fn(),
+  generateRangeSummary: vi.fn(),
+  aggregateRange: vi.fn(),
   cancelPendingRequests: vi.fn(),
   revealDownload: vi.fn(),
   retryDownload: vi.fn(),
@@ -23,6 +26,7 @@ const hookMocks = vi.hoisted(() => ({
     isLoading: false,
     error: null as string | null,
     summaries: {} as Record<number, ReleaseArtifactSummaryState>,
+    rangeSummaries: {} as Record<string, ReleaseArtifactSummaryState>,
     downloadStates: {} as Record<string, 'idle' | 'sending' | 'sent'>,
     isRpcEnabled: false,
     desktopDownloads: undefined as
@@ -47,6 +51,8 @@ vi.mock('../features/repositories/hooks/useRepositoryReleaseSheet', () => ({
     sendAssetToRpc: hookMocks.sendAssetToRpc,
     downloadAsset: hookMocks.downloadAsset,
     generateSummary: hookMocks.generateSummary,
+    generateRangeSummary: hookMocks.generateRangeSummary,
+    aggregateRange: hookMocks.aggregateRange,
     cancelPendingRequests: hookMocks.cancelPendingRequests,
   }),
 }));
@@ -115,9 +121,13 @@ describe('RepositoryReleaseSheet', () => {
     hookMocks.state.isLoading = false;
     hookMocks.state.error = null;
     hookMocks.state.summaries = {};
+    hookMocks.state.rangeSummaries = {};
     hookMocks.state.downloadStates = {};
     hookMocks.state.isRpcEnabled = false;
     hookMocks.state.desktopDownloads = undefined;
+    hookMocks.aggregateRange.mockImplementation((fromTag: string, toTag: string) =>
+      aggregateReleaseRange(hookMocks.state.releases, fromTag, toTag),
+    );
   });
 
   it('paginates releases and assets while including source code ZIP/TAR downloads', async () => {
@@ -148,6 +158,34 @@ describe('RepositoryReleaseSheet', () => {
 
     await user.click(screen.getByRole('button', { name: 'v1 资产分页 下一页' }));
     expect(screen.getByText('Source code (v1.tar.gz)')).toBeInTheDocument();
+  });
+
+  it('normalizes reversed compare selections and exposes pressed-button mode controls', async () => {
+    const user = userEvent.setup();
+    renderSheet();
+
+    const listMode = screen.getByTestId('release-sheet-mode-list');
+    const compareMode = screen.getByTestId('release-sheet-mode-compare');
+    expect(listMode).toHaveAttribute('aria-pressed', 'true');
+    expect(compareMode).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+
+    await user.click(compareMode);
+    expect(compareMode).toHaveAttribute('aria-pressed', 'true');
+    expect(listMode).toHaveAttribute('aria-pressed', 'false');
+
+    const fromSelect = screen.getByTestId('compare-from-select') as HTMLSelectElement;
+    const toSelect = screen.getByTestId('compare-to-select') as HTMLSelectElement;
+    expect(fromSelect.value).toBe('v1');
+    expect(toSelect.value).toBe('v4');
+
+    await user.selectOptions(fromSelect, 'v11');
+    expect(fromSelect.value).toBe('v4');
+    expect(toSelect.value).toBe('v11');
+
+    await user.selectOptions(toSelect, 'v1');
+    expect(fromSelect.value).toBe('v1');
+    expect(toSelect.value).toBe('v4');
   });
 
   it('renders small Markdown notes and lazily requests an AI summary on its tab', async () => {

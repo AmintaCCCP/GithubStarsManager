@@ -290,6 +290,48 @@ describe('similar repository view sorting', () => {
     slice.enterSimilarView([peerB], anchorB, 'req-2');
     expect(state.similarView).toBeNull();
   });
+
+  it('restores a captured similar view snapshot reconciled with current repositories', () => {
+    const staleAnchor = makeRepo({ id: 10, name: 'anchor-old', full_name: 'owner/anchor' });
+    const currentAnchor = makeRepo({ id: 10, name: 'anchor-new', full_name: 'owner/anchor' });
+    const stalePeer = makeRepo({ id: 20, name: 'peer-old', full_name: 'owner/peer' });
+    const currentPeer = makeRepo({ id: 20, name: 'peer-new', full_name: 'owner/peer' });
+    const deletedPeer = makeRepo({ id: 21, name: 'gone', full_name: 'owner/gone' });
+    const state: Record<string, unknown> = {
+      repositories: [currentAnchor, currentPeer],
+      similarView: null,
+    };
+    const set = (partial: unknown) => {
+      const next =
+        typeof partial === 'function'
+          ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+          : (partial as Record<string, unknown>);
+      Object.assign(state, next);
+    };
+    const slice = createRepositorySlice(set as never, (() => state) as never);
+
+    slice.restoreSimilarView({
+      active: true,
+      status: 'ready',
+      anchorRepo: staleAnchor,
+      anchorRepoFullName: 'owner/anchor',
+      anchorRepoName: 'anchor',
+      similarResults: [stalePeer, deletedPeer],
+      originalSearchResults: [stalePeer, deletedPeer],
+      originalSearchFilters: { ...initialSearchFilters },
+    });
+
+    expect(state.similarView).toMatchObject({
+      active: true,
+      anchorRepo: currentAnchor,
+      anchorRepoName: 'anchor',
+      similarResults: [currentPeer],
+      originalSearchResults: [currentPeer],
+    });
+
+    slice.restoreSimilarView(null);
+    expect(state.similarView).toBeNull();
+  });
 });
 
 describe('pushCategoriesToLists GitHub Lists 硬限制预校验', () => {

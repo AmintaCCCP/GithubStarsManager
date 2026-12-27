@@ -14,7 +14,11 @@
     "edit": "редактировать",
     "delete": "удалить",
     "no-description": "Описания пока нет",
-    "ai-analysis-failed": "Анализ ИИ не удался"
+    "ai-analysis-failed": "Анализ ИИ не удался",
+    "copy-content": "Копировать содержимое",
+    "content-copied": "Содержимое скопировано",
+    "content-copy-failed": "Не удалось загрузить содержимое файла",
+    "no-file-to-copy": "Нет файла для копирования"
   },
   "gistDetailModal": {
     "loading-cancelled": "Загрузка отменена",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "Удалить навсегда {{count}} ваших Gist? Это действие необратимо.",
     "delete-confirm-desc_other": "Удалить навсегда {{count}} ваших Gist? Это действие необратимо.",
     "delete-confirm-desc-with-skip": "Удалить {{count}} ваших Gist (пропущено чужих: {{skipped}})? Действие необратимо.",
-    "delete-summary-toast": "Удаление завершено: успешно {{succeeded}}, ошибок {{failed}}, пропущено {{skipped}}"
+    "delete-summary-toast": "Удаление завершено: успешно {{succeeded}}, ошибок {{failed}}, пропущено {{skipped}}",
+    "export-progress-label": "Загрузка содержимого {{completed}}/{{total}}",
+    "export-cancelled": "Массовый экспорт отменён",
+    "exported-partial-toast": "Экспортировано {{count}} ({{format}}), не удалось загрузить {{failed}} (сохранены Raw-ссылки)",
+    "export-content-missing-notice": "// Не удалось загрузить содержимое. Исходный файл: {{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "Переменные шаблона ({{count}})",
+    "reset-defaults": "Сбросить значения",
+    "copy-filled": "Копировать результат",
+    "filled-copied": "Заполненный текст скопирован",
+    "toggle-multiline": "Переключить многострочный ввод для {{name}}",
+    "input-placeholder": "Введите {{name}}"
+  },
+  "gistPreview": {
+    "view-mode-label": "Режим просмотра",
+    "mode-source": "Исходник",
+    "mode-preview": "Предпросмотр",
+    "svg-sandbox-notice": "Изолированный предпросмотр SVG (скрипты отключены)",
+    "svg-backdrop-label": "Шахматный фон SVG",
+    "backdrop-light": "Светлый",
+    "backdrop-dark": "Тёмный",
+    "svg-frame-title": "Безопасный предпросмотр SVG для {{filename}}"
   }
 }

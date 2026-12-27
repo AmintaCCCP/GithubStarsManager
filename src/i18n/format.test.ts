@@ -3,6 +3,7 @@ import { formatDistanceToNow } from 'date-fns';
 import {
   __resetDateFnsLocaleCacheForTests,
   ensureDateFnsLocaleLoaded,
+  formatList,
   getDateFnsLocale,
   hasDateFnsLocaleLoaded,
   parseValidDate,
@@ -70,5 +71,13 @@ describe('parseValidDate', () => {
     expect(parseValidDate(Number.NaN)).toBeNull();
     expect(parseValidDate(Number.POSITIVE_INFINITY)).toBeNull();
     expect(parseValidDate(new Date('invalid'))).toBeNull();
+  });
+});
+
+describe('formatList', () => {
+  it('joins items with locale-aware conjunctions and handles empty lists', () => {
+    expect(formatList([], 'en')).toBe('');
+    expect(formatList(['local notes', 'AI summary'], 'en')).toBe('local notes and AI summary');
+    expect(formatList(['本地笔记', 'AI 摘要'], 'zh')).toBe('本地笔记和AI 摘要');
   });
 });

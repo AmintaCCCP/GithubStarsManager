@@ -297,7 +297,24 @@
     "summary-cached": "En cache",
     "summary-cached-at": "Mis en cache {{time}}",
     "pagination-previous-page": "{{label}} : page précédente",
-    "pagination-next-page": "{{label}} : page suivante"
+    "pagination-next-page": "{{label}} : page suivante",
+    "view-mode-switch": "Changer le mode d’affichage des versions",
+    "mode-list": "Versions",
+    "mode-compare": "Comparer les versions",
+    "compare-from": "De",
+    "compare-to": "À",
+    "compare-version-span_one": "Couvre {{count}} version",
+    "compare-version-span_other": "Couvre {{count}} versions",
+    "compare-breaking-title_one": "{{count}} changement majeur détecté",
+    "compare-breaking-title_other": "{{count}} changements majeurs détectés",
+    "compare-ai-title": "Synthèse de mise à jour IA",
+    "compare-ai-generate": "Générer la synthèse IA",
+    "compare-ai-idle-hint": "Cliquez pour générer à la demande une synthèse des changements entre {{from}} et {{to}}.",
+    "compare-target-assets": "Ressources et vérification de la version cible ({{tag}})",
+    "compare-assets-count_one": "{{count}} artefact",
+    "compare-assets-count_other": "{{count}} artefacts",
+    "compare-intermediate-versions": "Changements des versions intermédiaires",
+    "compare-newest-first": "Plus récentes d’abord"
   },
   "subscriptionRepoCard": {
     "no-description": "Pas encore de description",
@@ -535,7 +552,16 @@
     "start-failed": "Impossible de démarrer le téléchargement",
     "retry-failed": "Échec de la relance du téléchargement",
     "reveal-failed": "Impossible d'ouvrir le dossier de téléchargement",
-    "file-not-found": "Le fichier téléchargé est introuvable sur le disque"
+    "file-not-found": "Le fichier téléchargé est introuvable sur le disque",
+    "redownload": "Retélécharger",
+    "checksum-verified": "SHA-256 vérifié",
+    "checksum-unverified": "Non vérifié",
+    "checksum-mismatch": "Somme de contrôle invalide",
+    "checksum-expected": "Attendu",
+    "checksum-actual": "Réel",
+    "checksum-diff": "Attendu {{expected}} ≠ Réel {{actual}}",
+    "copy-sha256": "Copier le SHA-256 complet",
+    "checksum-copied": "SHA-256 copié"
   },
   "releaseSummaryError": {
     "auth-title": "Échec de l'authentification IA",

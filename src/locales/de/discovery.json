@@ -118,6 +118,7 @@
     "loading-more": "Mehr laden…",
     "retry": "Versuchen Sie es erneut",
     "platform-filter-v1": "Plattformfilter: {{v1}}",
+    "platform-filter-semantic-disabled": "Die KI-semantische Suche durchsucht standardmäßig alle Plattformen und unterstützt keine Plattformfilterung",
     "items-count": "{{currentCount}} Artikel",
     "items-count-with-total": "{{currentCount}} Artikel ({{totalCount}} Artikel insgesamt)",
     "search-mode": "Suchmodus",

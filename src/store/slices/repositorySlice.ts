@@ -175,6 +175,7 @@ export const createRepositorySlice: AppStoreSlice<
     | 'failSimilarView'
     | 'resetSimilarView'
     | 'exitSimilarView'
+    | 'restoreSimilarView'
     | 'setSearchFilters'
     | 'setSearchResults'
     | 'setSearchMatchReasons'
@@ -968,6 +969,29 @@ export const createRepositorySlice: AppStoreSlice<
    * 避免把旧快照覆盖到新的搜索/分类结果上。
    */
   exitSimilarView: () => set({ similarView: null }),
+  /**
+   * 恢复下钻前捕获的相似视图快照（星标总览下钻后一键撤销）：
+   * 按当前仓库列表刷新对象并剔除已删除的仓库，避免复活陈旧数据。
+   */
+  restoreSimilarView: (view) =>
+    set((state) => {
+      if (!view) return { similarView: null };
+      const repoById = new Map(state.repositories.map((repo) => [repo.id, repo]));
+      const reconcile = (repos: Repository[]) =>
+        repos
+          .map((repo) => repoById.get(repo.id))
+          .filter((repo): repo is Repository => Boolean(repo));
+      return {
+        similarView: {
+          ...view,
+          anchorRepo: view.anchorRepo
+            ? (repoById.get(view.anchorRepo.id) ?? view.anchorRepo)
+            : undefined,
+          similarResults: reconcile(view.similarResults),
+          originalSearchResults: reconcile(view.originalSearchResults),
+        },
+      };
+    }),
 
   // Search actions
   setSearchFilters: (filters) =>

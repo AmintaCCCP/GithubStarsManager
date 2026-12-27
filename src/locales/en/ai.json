@@ -40,5 +40,12 @@
     "exclude-personal-notes-title": "Exclude personal notes from remote AI requests",
     "exclude-personal-notes-desc": "When enabled, personal notes are omitted from global chat, repository compare, vector indexing, and semantic reranking requests.",
     "exclude-personal-notes-rebuild-hint": "Existing vectors detected: rebuild the index in Index Management above to remove personal notes from previously indexed vectors."
+  },
+  "repositoryChatBudget": {
+    "commit-hint": "Press Enter or blur to apply",
+    "range-days": "Range {{min}}–{{max}} days",
+    "range-plain": "Range {{min}}–{{max}}",
+    "range-seconds": "Range {{min}}–{{max}} seconds",
+    "range-code-reads": "Range {{min}}–{{max}}, capped by max files read (current cap {{currentMax}})"
   }
 }

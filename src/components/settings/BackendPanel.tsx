@@ -290,7 +290,7 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
           </RadioGroup>
         </SettingsCard>
         {!backendAvailable && (
-          <SettingsNotice tone="warning" icon={<CircleAlert />}>
+          <SettingsNotice tone="warning" live={false} icon={<CircleAlert />}>
             {t('backendPanel.the-backend-is-unreachable-right-now-so-auto-pre')}
           </SettingsNotice>
         )}

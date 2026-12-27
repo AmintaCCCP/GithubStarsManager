@@ -297,7 +297,24 @@
     "summary-cached": "Кэшировано",
     "summary-cached-at": "Кэшировано {{time}}",
     "pagination-previous-page": "{{label}}: предыдущая страница",
-    "pagination-next-page": "{{label}}: следующая страница"
+    "pagination-next-page": "{{label}}: следующая страница",
+    "view-mode-switch": "Переключить режим просмотра релизов",
+    "mode-list": "Список версий",
+    "mode-compare": "Сравнение версий",
+    "compare-from": "От",
+    "compare-to": "До",
+    "compare-version-span_one": "Охватывает {{count}} версию",
+    "compare-version-span_other": "Охватывает {{count}} версий",
+    "compare-breaking-title_one": "Обнаружено {{count}} критическое изменение",
+    "compare-breaking-title_other": "Обнаружено {{count}} критических изменений",
+    "compare-ai-title": "ИИ-сводка обновления",
+    "compare-ai-generate": "Создать ИИ-сводку",
+    "compare-ai-idle-hint": "Нажмите, чтобы по запросу сформировать сводку изменений при обновлении с {{from}} до {{to}}.",
+    "compare-target-assets": "Файлы и проверка целевой версии ({{tag}})",
+    "compare-assets-count_one": "{{count}} артефакт",
+    "compare-assets-count_other": "{{count}} артефактов",
+    "compare-intermediate-versions": "Изменения промежуточных версий",
+    "compare-newest-first": "Сначала новые"
   },
   "subscriptionRepoCard": {
     "no-description": "Описания пока нет",
@@ -535,7 +552,16 @@
     "start-failed": "Не удалось начать загрузку",
     "retry-failed": "Не удалось повторить загрузку",
     "reveal-failed": "Не удалось открыть папку загрузок",
-    "file-not-found": "Загруженный файл больше не существует на диске"
+    "file-not-found": "Загруженный файл больше не существует на диске",
+    "redownload": "Скачать снова",
+    "checksum-verified": "SHA-256 подтверждён",
+    "checksum-unverified": "Без проверки",
+    "checksum-mismatch": "Несовпадение контрольной суммы",
+    "checksum-expected": "Ожидается",
+    "checksum-actual": "Фактически",
+    "checksum-diff": "Ожидается {{expected}} ≠ Фактически {{actual}}",
+    "copy-sha256": "Скопировать полный SHA-256",
+    "checksum-copied": "SHA-256 скопирован"
   },
   "releaseSummaryError": {
     "auth-title": "Ошибка аутентификации ИИ",

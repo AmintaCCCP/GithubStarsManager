@@ -297,7 +297,24 @@
     "summary-cached": "已缓存",
     "summary-cached-at": "缓存于 {{time}}",
     "pagination-previous-page": "{{label}} 上一页",
-    "pagination-next-page": "{{label}} 下一页"
+    "pagination-next-page": "{{label}} 下一页",
+    "view-mode-switch": "视图模式切换",
+    "mode-list": "版本列表",
+    "mode-compare": "跨版本对比",
+    "compare-from": "从",
+    "compare-to": "到",
+    "compare-version-span_one": "跨越 {{count}} 个版本",
+    "compare-version-span_other": "跨越 {{count}} 个版本",
+    "compare-breaking-title_one": "检测到 {{count}} 项破坏性变更 (Breaking Changes)",
+    "compare-breaking-title_other": "检测到 {{count}} 项破坏性变更 (Breaking Changes)",
+    "compare-ai-title": "AI 升级简报",
+    "compare-ai-generate": "生成 AI 升级简报",
+    "compare-ai-idle-hint": "点击右侧按钮，结合 {{from}} → {{to}} 的汇总更新日志按需生成单次升级简报。",
+    "compare-target-assets": "目标版本资产与校验 ({{tag}})",
+    "compare-assets-count_one": "{{count}} 个构建产物",
+    "compare-assets-count_other": "{{count}} 个构建产物",
+    "compare-intermediate-versions": "中间版本变更记录",
+    "compare-newest-first": "按时间倒序"
   },
   "subscriptionRepoCard": {
     "no-description": "暂无描述",
@@ -535,7 +552,16 @@
     "start-failed": "无法启动下载",
     "retry-failed": "重试下载失败",
     "reveal-failed": "无法打开文件所在位置",
-    "file-not-found": "已下载的文件在磁盘上已不存在"
+    "file-not-found": "已下载的文件在磁盘上已不存在",
+    "redownload": "重新下载",
+    "checksum-verified": "已校验 SHA-256",
+    "checksum-unverified": "无校验源",
+    "checksum-mismatch": "校验失败",
+    "checksum-expected": "期望",
+    "checksum-actual": "实际",
+    "checksum-diff": "期望 {{expected}} ≠ 实际 {{actual}}",
+    "copy-sha256": "复制完整 SHA-256",
+    "checksum-copied": "已复制 SHA-256"
   },
   "releaseSummaryError": {
     "auth-title": "AI 认证失败",

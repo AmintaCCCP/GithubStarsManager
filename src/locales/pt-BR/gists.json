@@ -14,7 +14,11 @@
     "edit": "editar",
     "delete": "excluir",
     "no-description": "Ainda não há descrição",
-    "ai-analysis-failed": "Falha na análise de IA"
+    "ai-analysis-failed": "Falha na análise de IA",
+    "copy-content": "Copiar conteúdo",
+    "content-copied": "Conteúdo copiado",
+    "content-copy-failed": "Falha ao buscar conteúdo do arquivo",
+    "no-file-to-copy": "Nenhum arquivo disponível para copiar"
   },
   "gistDetailModal": {
     "loading-cancelled": "Carregamento cancelado",
@@ -197,6 +201,28 @@
     "delete-confirm-desc_one": "Excluir permanentemente {{count}} Gists próprios. Continuar?",
     "delete-confirm-desc_other": "Excluir permanentemente {{count}} Gists próprios. Continuar?",
     "delete-confirm-desc-with-skip": "Excluir {{count}} Gists próprios (ignorando {{skipped}} de terceiros). Continuar?",
-    "delete-summary-toast": "Exclusão concluída: {{succeeded}} ok, {{failed}} falha, {{skipped}} ignorados"
+    "delete-summary-toast": "Exclusão concluída: {{succeeded}} ok, {{failed}} falha, {{skipped}} ignorados",
+    "export-progress-label": "Buscando conteúdo {{completed}}/{{total}}",
+    "export-cancelled": "Exportação em massa cancelada",
+    "exported-partial-toast": "{{count}} exportados ({{format}}), {{failed}} falharam ao buscar conteúdo (URLs Raw mantidas)",
+    "export-content-missing-notice": "// Falha ao buscar conteúdo. Veja o arquivo bruto em: {{rawUrl}}"
+  },
+  "gistTemplate": {
+    "variables-heading": "Variáveis do modelo ({{count}})",
+    "reset-defaults": "Restaurar padrões",
+    "copy-filled": "Copiar preenchido",
+    "filled-copied": "Conteúdo preenchido copiado",
+    "toggle-multiline": "Alternar entrada multilinha para {{name}}",
+    "input-placeholder": "Digite {{name}}"
+  },
+  "gistPreview": {
+    "view-mode-label": "Modo de visualização",
+    "mode-source": "Código",
+    "mode-preview": "Prévia",
+    "svg-sandbox-notice": "Prévia SVG em sandbox (scripts desativados)",
+    "svg-backdrop-label": "Fundo quadriculado do SVG",
+    "backdrop-light": "Claro",
+    "backdrop-dark": "Escuro",
+    "svg-frame-title": "Prévia SVG segura de {{filename}}"
   }
 }
