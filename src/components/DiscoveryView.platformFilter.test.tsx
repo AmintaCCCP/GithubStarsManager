@@ -628,13 +628,23 @@ describe('DiscoveryView platform filter & toolbar accessibility', () => {
     expect(mocks.refreshChannel).toHaveBeenCalledWith('search', 1, false);
 
     const disabledTrigger = screen.getByRole('button', { name: '平台筛选：macOS' });
-    expect(disabledTrigger).toBeDisabled();
+    expect(disabledTrigger).not.toBeDisabled();
     expect(disabledTrigger).toHaveAttribute('aria-disabled', 'true');
     expect(disabledTrigger).not.toHaveAttribute('data-active');
 
-    await user.hover(disabledTrigger.parentElement as HTMLElement);
+    await user.hover(disabledTrigger);
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip).toHaveTextContent('AI 语义搜索默认跨平台检索，暂不支持按平台筛选');
+
+    // Keyboard focus also opens the disabled reason tooltip and Enter/Space do not open any menu
+    await user.unhover(disabledTrigger);
+    disabledTrigger.focus();
+    expect(disabledTrigger).toHaveFocus();
+    const focusTooltip = await screen.findByRole('tooltip');
+    expect(focusTooltip).toHaveTextContent('AI 语义搜索默认跨平台检索，暂不支持按平台筛选');
+    await user.keyboard('{Enter} ');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(mocks.setDiscoveryPlatform).not.toHaveBeenCalled();
 
     // Changing platform while in semantic mode must NOT re-trigger search
     rerender(

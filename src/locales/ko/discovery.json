@@ -149,7 +149,12 @@
     "resume-analysis": "분석 재개",
     "analysis-paused": "일시중지됨",
     "grace-retained-badge": "방금 스타함 · 닫으면 숨김",
-    "stop-refresh": "새로고침 중지"
+    "stop-refresh": "새로고침 중지",
+    "semantic-sort-by-relevance": "AI 관련도순 정렬",
+    "semantic-sort-by-relevance-tooltip": "AI 시맨틱 검색은 관련도에 따라 자동으로 정렬되며 수동 정렬 변경을 지원하지 않습니다",
+    "semantic-empty-title": "AI 시맨틱 검색",
+    "semantic-empty-initial": "찾고 싶은 도구나 활용 시나리오를 자연어로 입력하면 AI가 공개 코드를 분석해 적합한 GitHub 저장소를 찾아드립니다",
+    "stop-search": "검색 중지"
   },
   "weeklyIssueModal": {
     "submission-v1": "기여 #{{v1}}",
