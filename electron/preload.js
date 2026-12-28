@@ -102,12 +102,45 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
       },
     },
     forkMonitor: {
-      updateConfig: (payload) => ipcRenderer.invoke('forkMonitor:updateConfig', payload),
-      getStatus: () => ipcRenderer.invoke('forkMonitor:getStatus'),
-      runNow: () => ipcRenderer.invoke('forkMonitor:runNow'),
-      onUpdated: (listener) => {
+      syncConfig: async (payload) => {
+        const res = await ipcRenderer.invoke('forkMonitor:updateConfig', {
+          ...(payload && typeof payload === 'object' ? payload : {}),
+          githubToken:
+            typeof payload?.authToken === 'string' ? payload.authToken : payload?.githubToken,
+          previousStatuses:
+            payload?.previousSyncMap && typeof payload.previousSyncMap === 'object'
+              ? payload.previousSyncMap
+              : payload?.previousStatuses,
+        });
+        if (!res?.ok) return { success: false, error: res?.error };
+        const status = await ipcRenderer.invoke('forkMonitor:getStatus');
+        return { success: true, status };
+      },
+      getStatus: async () => {
+        const status = await ipcRenderer.invoke('forkMonitor:getStatus');
+        if (!status || typeof status !== 'object') return status;
+        return { ...status, running: Boolean(status.isRunning) };
+      },
+      runNow: async () => {
+        const res = await ipcRenderer.invoke('forkMonitor:runNow');
+        return {
+          success: Boolean(res?.ok),
+          ...(res?.summary ? { summary: res.summary } : {}),
+          ...(res?.error ? { error: res.error } : {}),
+        };
+      },
+      clearAuth: () => ipcRenderer.invoke('forkMonitor:clearAuth'),
+      onResult: (listener) => {
         if (typeof listener !== 'function') return () => {};
         const handler = (_event, payload) => listener(payload);
+        ipcRenderer.on('forkMonitor:onUpdated', handler);
+        return () => ipcRenderer.removeListener('forkMonitor:onUpdated', handler);
+      },
+      onFocusForks: (listener) => {
+        if (typeof listener !== 'function') return () => {};
+        const handler = (_event, payload) => {
+          if (payload?.focusForks) listener();
+        };
         ipcRenderer.on('forkMonitor:onUpdated', handler);
         return () => ipcRenderer.removeListener('forkMonitor:onUpdated', handler);
       },

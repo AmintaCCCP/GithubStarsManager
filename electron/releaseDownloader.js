@@ -278,7 +278,7 @@ function createReleaseDownloader({
     if (typeof dirPath !== 'string' || !dirPath.trim()) {
       return {
         success: false,
-        code: 'DIR_PATH_REQUIRED',
+        errorCode: 'DOWNLOAD_DIR_INVALID',
         error: 'Download directory path is required',
         ...getDownloadDir(),
       };
@@ -287,7 +287,7 @@ function createReleaseDownloader({
     if (trimmed.includes('\0') || !path.isAbsolute(trimmed)) {
       return {
         success: false,
-        code: 'DIR_PATH_INVALID',
+        errorCode: 'DOWNLOAD_DIR_INVALID',
         error: 'Download directory must be an absolute path without null bytes',
         ...getDownloadDir(),
       };
@@ -296,7 +296,7 @@ function createReleaseDownloader({
     if (!ensureWritableDirectory(resolved)) {
       return {
         success: false,
-        code: 'DIR_NOT_WRITABLE',
+        errorCode: 'DOWNLOAD_DIR_UNWRITABLE',
         error: 'Selected directory is not writable or cannot be created',
         ...getDownloadDir(),
       };
@@ -309,7 +309,6 @@ function createReleaseDownloader({
       customDownloadDir = previousDir;
       return {
         success: false,
-        code: 'DIR_SAVE_FAILED',
         error: error instanceof Error ? error.message : 'Failed to save download directory',
         ...getDownloadDir(),
       };
@@ -326,7 +325,6 @@ function createReleaseDownloader({
       customDownloadDir = previousDir;
       return {
         success: false,
-        code: 'DIR_RESET_FAILED',
         error: error instanceof Error ? error.message : 'Failed to reset download directory',
         ...getDownloadDir(),
       };

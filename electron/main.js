@@ -2729,10 +2729,15 @@ async function runForkMonitorPoll() {
       const dispatcher = getFetchDispatcher();
 
       try {
-        let parentOwner =
-          typeof target.parent_full_name === 'string'
-            ? target.parent_full_name.split('/')[0]
-            : undefined;
+        const targetParentFullName =
+          typeof target.parent_full_name === 'string' && target.parent_full_name
+            ? target.parent_full_name
+            : typeof target.parent?.full_name === 'string' && target.parent.full_name
+              ? target.parent.full_name
+              : typeof target.source?.full_name === 'string' && target.source.full_name
+                ? target.source.full_name
+                : '';
+        let parentOwner = targetParentFullName ? targetParentFullName.split('/')[0] : undefined;
         let parentBranch = branch;
         if (!parentOwner) {
           const repoRes = await undiciFetchTapped(
@@ -2944,6 +2949,12 @@ handleTrustedIpc('forkMonitor:updateConfig', (_event, payload) => {
   const nextAccountKey =
     typeof payload.accountKey === 'string' ? payload.accountKey : forkMonitorState.accountKey;
   const accountChanged = nextAccountKey !== forkMonitorState.accountKey;
+  const incomingPreviousStatuses =
+    payload.previousStatuses && typeof payload.previousStatuses === 'object'
+      ? payload.previousStatuses
+      : payload.previousSyncMap && typeof payload.previousSyncMap === 'object'
+        ? payload.previousSyncMap
+        : null;
   forkMonitorState = {
     ...forkMonitorState,
     accountKey: nextAccountKey,
@@ -2961,18 +2972,20 @@ handleTrustedIpc('forkMonitor:updateConfig', (_event, payload) => {
         : forkMonitorState.quietHours,
     forks: Array.isArray(payload.forks) ? payload.forks : forkMonitorState.forks,
     previousStatuses: accountChanged
-      ? payload.previousStatuses && typeof payload.previousStatuses === 'object'
-        ? { ...payload.previousStatuses }
+      ? incomingPreviousStatuses
+        ? { ...incomingPreviousStatuses }
         : {}
-      : payload.previousStatuses && typeof payload.previousStatuses === 'object'
-        ? { ...forkMonitorState.previousStatuses, ...payload.previousStatuses }
+      : incomingPreviousStatuses
+        ? { ...forkMonitorState.previousStatuses, ...incomingPreviousStatuses }
         : forkMonitorState.previousStatuses,
     githubToken:
       typeof payload.githubToken === 'string'
         ? payload.githubToken
-        : accountChanged
-          ? ''
-          : forkMonitorState.githubToken,
+        : typeof payload.authToken === 'string'
+          ? payload.authToken
+          : accountChanged
+            ? ''
+            : forkMonitorState.githubToken,
     lastSummary: accountChanged ? null : forkMonitorState.lastSummary,
   };
   restartForkMonitorScheduler();
@@ -2993,6 +3006,15 @@ handleTrustedIpc('forkMonitor:getStatus', () => ({
 }));
 
 handleTrustedIpc('forkMonitor:runNow', async () => runForkMonitorPoll());
+
+handleTrustedIpc('forkMonitor:clearAuth', () => {
+  forkMonitorState.githubToken = '';
+  forkMonitorState.accountKey = '';
+  forkMonitorState.previousStatuses = {};
+  forkMonitorState.lastSummary = null;
+  restartForkMonitorScheduler();
+  return { success: true };
+});
 
 // ── MCP local server (read-only tools for agents) ──
 let mcpConfig = {
