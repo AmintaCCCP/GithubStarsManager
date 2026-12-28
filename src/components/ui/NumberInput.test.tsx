@@ -81,4 +81,39 @@ describe('NumberInput draft mode (Escape cancel & clamp/invalid metadata)', () =
       clamped: null,
     });
   });
+
+  it('keeps normal blur commits after Escape when no cancel handler is provided', () => {
+    const onDraftCommit = vi.fn();
+    function NoCancelHarness() {
+      const [draft, setDraft] = useState('5');
+      return (
+        <div>
+          <label htmlFor="no-cancel">No cancel</label>
+          <NumberInput
+            id="no-cancel"
+            draftValue={draft}
+            min={1}
+            max={10}
+            onDraftChange={setDraft}
+            onDraftCommit={onDraftCommit}
+          />
+        </div>
+      );
+    }
+
+    render(<NoCancelHarness />);
+    const input = screen.getByLabelText('No cancel') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '7' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onDraftCommit).not.toHaveBeenCalled();
+
+    fireEvent.blur(input);
+    expect(onDraftCommit).toHaveBeenLastCalledWith(7, {
+      status: 'committed',
+      raw: '7',
+      parsed: 7,
+      clamped: 7,
+    });
+  });
 });

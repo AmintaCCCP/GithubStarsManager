@@ -78,9 +78,11 @@ export const NumberInput = (props: NumberInputProps) => {
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (draftMode && e.key === 'Escape') {
+        const draftProps = props as DraftNumberInputProps;
+        if (!draftProps.onDraftCancel) return;
         e.preventDefault();
         skipNextBlurCommitRef.current = true;
-        (props as DraftNumberInputProps).onDraftCancel?.();
+        draftProps.onDraftCancel();
         e.currentTarget.blur();
         return;
       }
