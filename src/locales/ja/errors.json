@@ -81,6 +81,13 @@
     "MARKETPLACE_PACKAGE_TOO_LARGE": "プラグインパッケージがインストールサイズの上限を超えています。",
     "MARKETPLACE_VERSION_REVOKED": "このバージョンは公式レジストリで取り消されているため、インストール・更新できません。",
     "MARKETPLACE_VERSION_BLOCKED": "このバージョンは公式レジストリでブロックされているため、インストール・更新できません。",
-    "MARKETPLACE_PLUGIN_CHANGED": "インストール中にソース上のプラグインが変わりました。更新してから再試行してください。"
+    "MARKETPLACE_PLUGIN_CHANGED": "インストール中にソース上のプラグインが変わりました。更新してから再試行してください。",
+    "MANIFEST_FIELD_REQUIRED": "プラグインマニフェストに必須項目が不足しています。",
+    "MANIFEST_FIELD_INVALID": "プラグインマニフェストに無効な値が含まれています。",
+    "MANIFEST_UNKNOWN_FIELD": "プラグインマニフェストに不明な項目が含まれています。",
+    "MANIFEST_VERSION_UNSUPPORTED": "このプラグインマニフェストのバージョンは非対応です。",
+    "PLUGIN_API_VERSION_UNSUPPORTED": "このプラグインは非対応のプラグイン API バージョンを必要とします。",
+    "MANIFEST_PERMISSION_UNKNOWN": "プラグインが不明または無効な権限を要求しています。",
+    "MANIFEST_PERMISSION_REQUIRED": "プラグインの機能に必要な権限宣言が不足しています。"
   }
 }

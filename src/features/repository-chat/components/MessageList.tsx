@@ -27,6 +27,7 @@ import { SourcesBar } from './SourcesBar';
 import { citationSourceKey, collectCitationSources, resolveCitation } from '../utils/citationUtils';
 import { remendStreamingMarkdown } from '../utils/streamingMarkdown';
 import { Button } from '../../../components/ui/button';
+import { IconTooltipButton } from '../../../components/ui/icon-tooltip';
 import { Avatar } from '../../../components/ui/avatar';
 
 interface AssistantBodyProps {
@@ -223,27 +224,20 @@ export const MessageList: React.FC<MessageListProps> = ({
               <div className="relative max-w-[82%] rounded-3xl bg-muted px-4 py-2.5 text-sm leading-6 text-foreground">
                 <p className="whitespace-pre-wrap">{message.content}</p>
                 <div className="absolute -left-16 top-1/2 flex -translate-y-1/2 gap-0.5 text-muted-foreground opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
+                  <IconTooltipButton
+                    label={t('repositoryChatSheet.copy-question')}
                     className="h-7 w-7"
                     onClick={() => onCopy(message)}
-                    aria-label={t('repositoryChatSheet.copy-question')}
                   >
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
+                  </IconTooltipButton>
+                  <IconTooltipButton
+                    label={t('repositoryChatSheet.edit-question')}
                     className="h-7 w-7"
                     onClick={() => onEdit(message)}
-                    aria-label={t('repositoryChatSheet.edit-question')}
-                    title={t('repositoryChatSheet.edit-question')}
                   >
                     <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  </IconTooltipButton>
                 </div>
               </div>
             </article>
@@ -352,64 +346,52 @@ export const MessageList: React.FC<MessageListProps> = ({
                   className={`flex items-center gap-0.5 transition-opacity ${isLastAssistant ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100'}`}
                 >
                   {isAnswerCopyable(message) ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
+                    <IconTooltipButton
+                      label={t('repositoryChatSheet.copy-answer')}
+                      tooltip={t('repositoryChatSheet.copy-answer-with-sources')}
                       className="h-7 w-7 text-muted-foreground"
                       onClick={() => onCopy(message)}
-                      aria-label={t('repositoryChatSheet.copy-answer')}
-                      title={t('repositoryChatSheet.copy-answer-with-sources')}
                     >
                       <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                    </IconTooltipButton>
                   ) : null}
                   {isLastAssistant ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-muted-foreground"
-                      disabled={!canRegenerate || isSending}
-                      onClick={isAborted ? onRetry : onRegenerate}
-                      aria-label={
+                    <IconTooltipButton
+                      label={
                         isAborted
                           ? t('repositoryChatSheet.retry')
                           : t('repositoryChatSheet.regenerate')
                       }
-                      title={
+                      tooltip={
                         isAborted
                           ? t('repositoryChatSheet.retry')
                           : t('repositoryChatSheet.regenerate-this-answer')
                       }
+                      className="h-7 w-7 text-muted-foreground"
+                      disabled={!canRegenerate || isSending}
+                      onClick={isAborted ? onRetry : onRegenerate}
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                    </IconTooltipButton>
                   ) : null}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className={`h-7 w-7 ${selectedFeedback === 'up' ? 'text-emerald-500' : 'text-muted-foreground'}`}
+                  <IconTooltipButton
+                    label={t('repositoryChatSheet.helpful')}
+                    className={`h-7 w-7 ${selectedFeedback === 'up' ? 'text-success' : 'text-muted-foreground'}`}
                     onClick={() => onFeedback(message.id, 'up')}
-                    aria-label={t('repositoryChatSheet.helpful')}
                   >
                     {selectedFeedback === 'up' ? (
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     ) : (
                       <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
+                  </IconTooltipButton>
+                  <IconTooltipButton
+                    label={t('repositoryChatSheet.not-helpful')}
                     className={`h-7 w-7 ${selectedFeedback === 'down' ? 'text-destructive' : 'text-muted-foreground'}`}
                     onClick={() => onFeedback(message.id, 'down')}
-                    aria-label={t('repositoryChatSheet.not-helpful')}
                   >
                     <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  </IconTooltipButton>
                 </div>
               </div>
             ) : null}

@@ -70,7 +70,7 @@ flowchart TD
 关键约束要点：
 
 - **禁止横向穿透**：一个 Feature 的 `hooks/**` 不得直接导入另一 Feature 的 `hooks/**`，跨 Feature 协作应通过 `src/store/selectors.ts` 或 `src/hooks/**` 共享 Hook 完成（例如全局命令面板模块位于 `src/features/command-palette/`，仓库卡片 9 项内置快捷操作在 `src/types/repositoryCardActions.ts` 中统一声明，含新增的 `copyLink` 与 `findSimilar`）。
-- **基础设施例外**：无远程调用且不直接变更 Store 的纯工具/本地存储模块（如 `logger`、`electronProxy`、`indexedDbStorage`、`mcpElectronBridge`、`aiRequestLimiter`、`discoveryAnalysisStorage`、`gistTagStorage`、`releaseMonitorStorage` 及各 `src/services/*Storage.ts`）允许在任意层导入；业务服务（包括 `updateService`、`translateService`、`githubApi`、`backendAdapter`、`releaseWebhookService` 等）则禁止在 View 层直接导入。
+- **基础设施例外**：无远程调用且不直接变更 Store 的纯工具/本地存储模块（如 `logger`、`electronProxy`、`indexedDbStorage`、`mcpElectronBridge`、`aiRequestLimiter`、`discoveryAnalysisStorage`、`gistTagStorage`、`releaseMonitorStorage`、`forkMonitorStorage` 及各 `src/services/*Storage.ts`）允许在任意层导入；业务服务（包括 `updateService`、`translateService`、`githubApi`、`backendAdapter`、`releaseWebhookService` 等）则禁止在 View 层直接导入。
 - **页面级 ViewModel Selector**：`src/store/selectors.ts` 中的整页聚合 Selector 仅限对应页面的编排 Hook 订阅，局部组件应使用窄 Selector 以避免多余重渲染。
 
 ### 3.2 单一持久化 Store 与 v18 分片机制
@@ -122,9 +122,9 @@ flowchart LR
     Ren4["渲染进程 (SPA)"] <-->|"contextBridge: window.electronAPI"| Main4["Electron 主进程"]
     Ren4 --> IDB4[("IndexedDB v18 分片")]
     Ren4 -.->|"可选同步"| RemoteBE4["远端 / 自托管后端"]
-    Main4 --> Net4["多栈出站代理 (undici / Node fetch / net.fetch)"]
+    Main4 --> Net4["多栈出站代理 (undici / Node fetch / net.fetch / net.request 手动重定向)"]
     Main4 --> Sec4["safeStorage (x-auth.enc) · 滚动诊断日志"]
-    Main4 --> Cap4["本地只读 MCP · 插件宿主 · Release Monitor · 内置 Release 流式下载器 · 深链协议"]
+    Main4 --> Cap4["本地只读 MCP · 插件宿主 · Release Monitor · 内置 Release 流式下载器 · 全局快捷搜索 · 深链协议"]
   end
 ```
 

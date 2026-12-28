@@ -561,7 +561,22 @@
     "checksum-actual": "Фактически",
     "checksum-diff": "Ожидается {{expected}} ≠ Фактически {{actual}}",
     "copy-sha256": "Скопировать полный SHA-256",
-    "checksum-copied": "SHA-256 скопирован"
+    "checksum-copied": "SHA-256 скопирован",
+    "preparing": "Подготовка...",
+    "checksum-fetch-failed": "Не удалось загрузить файл контрольных сумм",
+    "checksum-copy-failed": "Не удалось скопировать контрольную сумму SHA-256",
+    "change-save-dir": "Сменить папку",
+    "error-interrupted": "Загрузка прервана при закрытии приложения",
+    "error-auth-required": "Для загрузки файлов приватного репозитория требуется вход в GitHub",
+    "error-dir-unwritable": "Каталог загрузок недоступен для записи",
+    "error-dir-invalid": "Недопустимый путь к каталогу загрузок",
+    "error-dir-missing": "Каталог загрузок не существует",
+    "error-disk-full": "Недостаточно места на диске для сохранения файла",
+    "error-permission-denied": "Отказано в доступе при записи файла",
+    "error-network": "Сетевая ошибка прервала загрузку",
+    "error-http": "Сервер загрузки вернул HTTP {{status}}",
+    "error-invalid-url": "Некорректный URL загрузки",
+    "error-task-busy": "Эта загрузка уже выполняется"
   },
   "releaseSummaryError": {
     "auth-title": "Ошибка аутентификации ИИ",

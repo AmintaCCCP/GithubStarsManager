@@ -46,6 +46,8 @@
     "range-days": "範囲 {{min}}–{{max}} 日",
     "range-plain": "範囲 {{min}}–{{max}}",
     "range-seconds": "範囲 {{min}}–{{max}} 秒",
-    "range-code-reads": "範囲 {{min}}–{{max}}（最大ファイル読み込み数以下、現在の上限 {{currentMax}}）"
+    "range-code-reads": "範囲 {{min}}–{{max}}（最大ファイル読み込み数以下、現在の上限 {{currentMax}}）",
+    "feedback-clamped": "{{label}} を {{value}} に調整しました（許容範囲: {{min}}〜{{max}}）。",
+    "feedback-invalid": "{{label}} は {{min}}〜{{max}} の数値で入力してください。{{value}} に戻しました。"
   }
 }

@@ -561,7 +561,22 @@
     "checksum-actual": "實際",
     "checksum-diff": "預期 {{expected}} ≠ 實際 {{actual}}",
     "copy-sha256": "複製完整 SHA-256",
-    "checksum-copied": "已複製 SHA-256"
+    "checksum-copied": "已複製 SHA-256",
+    "preparing": "正在準備中...",
+    "checksum-fetch-failed": "驗證清單擷取失敗",
+    "checksum-copy-failed": "複製 SHA-256 驗證碼失敗",
+    "change-save-dir": "變更資料夾",
+    "error-interrupted": "應用程式結束時下載已中斷",
+    "error-auth-required": "下載私人儲存庫附件需要 GitHub 登入憑證",
+    "error-dir-unwritable": "下載資料夾無法寫入",
+    "error-dir-invalid": "下載資料夾路徑無效",
+    "error-dir-missing": "找不到指定的下載資料夾",
+    "error-disk-full": "磁碟空間不足，無法儲存檔案",
+    "error-permission-denied": "寫入檔案時存取權限不足",
+    "error-network": "網路連線異常導致下載中斷",
+    "error-http": "下載伺服器回應 HTTP {{status}}",
+    "error-invalid-url": "無效的下載網址",
+    "error-task-busy": "此下載工作仍在進行中"
   },
   "releaseSummaryError": {
     "auth-title": "AI 驗證失敗",

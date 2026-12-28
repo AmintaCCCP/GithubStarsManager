@@ -4,6 +4,7 @@ import { useT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import type { RepositoryChatTaskDepth } from '../../../types/repositoryChat';
 import { Button } from '../../../components/ui/button';
+import { IconTooltipButton } from '../../../components/ui/icon-tooltip';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -70,16 +71,13 @@ export const Composer: React.FC<{
       {editing ? (
         <div className="mb-2 flex items-center justify-between rounded-xl bg-muted/60 px-3 py-1.5 text-xs text-muted-foreground">
           <span>{t('repositoryChatSheet.editing-question')}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
+          <IconTooltipButton
+            label={t('repositoryChatSheet.cancel-edit')}
             className="h-6 w-6"
             onClick={onCancelEdit}
-            aria-label={t('repositoryChatSheet.cancel-edit')}
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          </IconTooltipButton>
         </div>
       ) : null}
       <div
@@ -185,27 +183,24 @@ export const Composer: React.FC<{
                 : t('repositoryChatSheet.snapshot-on-send', { language })}
           </span>
           {isSending ? (
-            <Button
-              type="button"
-              size="icon"
+            <IconTooltipButton
+              label={t('repositoryChatSheet.stop-generating')}
               className="h-8 w-8 rounded-full"
               variant="secondary"
               onClick={onStop}
-              aria-label={t('repositoryChatSheet.stop-generating')}
             >
               <Square className="h-3 w-3 fill-current" aria-hidden="true" />
-            </Button>
+            </IconTooltipButton>
           ) : (
-            <Button
-              type="button"
-              size="icon"
+            <IconTooltipButton
+              label={t('repositoryChatSheet.send-question')}
+              variant="primary"
               className="h-8 w-8 rounded-full"
               onClick={onSend}
               disabled={!canChat || !value.trim()}
-              aria-label={t('repositoryChatSheet.send-question')}
             >
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
-            </Button>
+            </IconTooltipButton>
           )}
         </div>
       </div>

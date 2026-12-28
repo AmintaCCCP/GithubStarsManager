@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const test = require('node:test');
+const { describe, test } = require('node:test');
 
 const {
   DEFAULT_MACOS_POOLS,
@@ -13,6 +13,8 @@ const {
   getPoolArchitecture,
   normalizePoolLabel,
   resolvePoolForJob,
+  hasCompletedStep,
+  isRunnerDisconnectFailure,
   rankMacosPools,
   selectMacosRunners,
 } = require('./select-macos-runner.cjs');
@@ -694,4 +696,266 @@ test('selectMacosRunners falls back to ranked[1] when all custom pools share one
   assert.equal(selection.fallback, 'macos-26');
   assert.equal(getPoolArchitecture(selection.primary), 'arm64');
   assert.equal(getPoolArchitecture(selection.fallback), 'arm64');
+});
+
+test('hasCompletedStep ignores Set up job and Complete job regardless of conclusion', () => {
+  assert.equal(
+    hasCompletedStep({
+      steps: [
+        { name: 'Set up job', status: 'completed', conclusion: 'success' },
+        { name: 'Checkout code', status: 'in_progress', conclusion: null },
+      ],
+    }),
+    false,
+  );
+  assert.equal(
+    hasCompletedStep({
+      steps: [
+        { name: 'Set up job', status: 'completed', conclusion: 'success' },
+        { name: 'Complete job', status: 'completed', conclusion: 'success' },
+      ],
+    }),
+    false,
+  );
+  assert.equal(
+    hasCompletedStep({
+      steps: [
+        { name: 'Set up job', status: 'completed', conclusion: 'success' },
+        { name: 'Checkout code', status: 'completed', conclusion: 'success' },
+      ],
+    }),
+    true,
+  );
+});
+
+test('rankMacosPools penalizes hosted runner disconnect after Set up job (Checkout code stuck in_progress/null)', () => {
+  const disconnectJob = {
+    labels: ['macos-26-intel'],
+    status: 'completed',
+    conclusion: 'failure',
+    created_at: iso(-50 * MIN),
+    started_at: iso(-49 * MIN),
+    completed_at: iso(-4 * MIN),
+    steps: [
+      { name: 'Set up job', status: 'completed', conclusion: 'success' },
+      { name: 'Checkout code', status: 'in_progress', conclusion: null },
+    ],
+  };
+
+  assert.equal(hasCompletedStep(disconnectJob), false);
+  assert.equal(isRunnerDisconnectFailure(disconnectJob), true);
+
+  const ranked = rankMacosPools([disconnectJob], { nowMs: NOW });
+  const macos26Intel = ranked.find((r) => r.pool === 'macos-26-intel');
+  const healthyPool = ranked[0];
+
+  assert.equal(macos26Intel.metrics.capacityFailureCount, 1);
+  assert.ok(macos26Intel.score <= -50, 'runner disconnect should incur strong infra penalty');
+  assert.notEqual(healthyPool.pool, 'macos-26-intel');
+  assert.ok(
+    healthyPool.score > macos26Intel.score,
+    'healthy pools should rank ahead of disconnected pool',
+  );
+});
+
+test('rankMacosPools penalizes hosted runner disconnect mid-build (Build step stuck in_progress/null)', () => {
+  const disconnectJob = {
+    labels: ['macos-26-intel'],
+    status: 'completed',
+    conclusion: 'failure',
+    created_at: iso(-50 * MIN),
+    started_at: iso(-49 * MIN),
+    completed_at: iso(-4 * MIN),
+    steps: [
+      { name: 'Set up job', status: 'completed', conclusion: 'success' },
+      { name: 'Checkout code', status: 'completed', conclusion: 'success' },
+      { name: 'Build and package macOS app', status: 'in_progress', conclusion: null },
+    ],
+  };
+
+  assert.equal(hasCompletedStep(disconnectJob), true);
+  assert.equal(isRunnerDisconnectFailure(disconnectJob), true);
+
+  const ranked = rankMacosPools([disconnectJob], { nowMs: NOW });
+  const macos26Intel = ranked.find((r) => r.pool === 'macos-26-intel');
+
+  assert.equal(macos26Intel.metrics.capacityFailureCount, 1);
+  assert.ok(macos26Intel.score <= -50, 'mid-build runner disconnect should incur infra penalty');
+  assert.equal(ranked[ranked.length - 1].pool, 'macos-26-intel');
+});
+
+test('rankMacosPools halves disconnect penalty after a newer healthy success', () => {
+  const olderDisconnect = {
+    labels: ['macos-26-intel'],
+    status: 'completed',
+    conclusion: 'failure',
+    created_at: iso(-135 * MIN),
+    started_at: iso(-134 * MIN),
+    completed_at: iso(-89 * MIN),
+    steps: [
+      { name: 'Set up job', status: 'completed', conclusion: 'success' },
+      { name: 'Checkout code', status: 'completed', conclusion: 'success' },
+      { name: 'Build and package macOS app', status: 'in_progress', conclusion: null },
+    ],
+  };
+  const newerSuccess = {
+    labels: ['macos-26-intel'],
+    status: 'completed',
+    conclusion: 'success',
+    created_at: iso(-20 * MIN),
+    started_at: iso(-19 * MIN),
+    completed_at: iso(-10 * MIN),
+    steps: [
+      { name: 'Set up job', status: 'completed', conclusion: 'success' },
+      { name: 'Checkout code', status: 'completed', conclusion: 'success' },
+      { name: 'Build and package macOS app', status: 'completed', conclusion: 'success' },
+    ],
+  };
+
+  const withoutRecovery = rankMacosPools([olderDisconnect], { nowMs: NOW }).find(
+    (r) => r.pool === 'macos-26-intel',
+  );
+  const withRecovery = rankMacosPools([olderDisconnect, newerSuccess], { nowMs: NOW }).find(
+    (r) => r.pool === 'macos-26-intel',
+  );
+
+  assert.equal(withoutRecovery.metrics.capacityFailureCount, 1);
+  assert.ok(
+    withRecovery.metrics.capacityPenalty < withoutRecovery.metrics.capacityPenalty,
+    'disconnect penalty should halve after a newer healthy success',
+  );
+  assert.ok(withRecovery.score > withoutRecovery.score);
+});
+
+test('rankMacosPools applies zero penalty to normal code build failures with failed user step', () => {
+  const codeFailureJob = {
+    labels: ['macos-26-intel'],
+    status: 'completed',
+    conclusion: 'failure',
+    created_at: iso(-20 * MIN),
+    started_at: iso(-19 * MIN),
+    completed_at: iso(-10 * MIN),
+    steps: [
+      { name: 'Set up job', status: 'completed', conclusion: 'success' },
+      { name: 'Checkout code', status: 'completed', conclusion: 'success' },
+      { name: 'Build and package macOS app', status: 'completed', conclusion: 'failure' },
+      { name: 'Mark macOS build succeeded', status: 'completed', conclusion: 'skipped' },
+      { name: 'Complete job', status: 'completed', conclusion: 'success' },
+    ],
+  };
+
+  assert.equal(isRunnerDisconnectFailure(codeFailureJob), false);
+
+  const ranked = rankMacosPools([codeFailureJob], { nowMs: NOW });
+  const macos26Intel = ranked.find((r) => r.pool === 'macos-26-intel');
+  assert.equal(macos26Intel.metrics.capacityFailureCount, 0);
+  assert.equal(macos26Intel.metrics.capacityPenalty, 0);
+  assert.equal(macos26Intel.score, 0);
+});
+
+describe('build-desktop.yml workflow static regression checks', () => {
+  const WORKFLOW_PATH = path.resolve(__dirname, '..', '.github', 'workflows', 'build-desktop.yml');
+  const workflowText = fs.readFileSync(WORKFLOW_PATH, 'utf8');
+
+  function extractJobBlock(yaml, jobId) {
+    const startPattern = new RegExp(`^  ${jobId}:\\s*$`, 'm');
+    const startMatch = startPattern.exec(yaml);
+    assert.ok(startMatch, `Expected job '${jobId}' in build-desktop.yml`);
+    const rest = yaml.slice(startMatch.index + startMatch[0].length);
+    const nextJobMatch = /^ {2}[a-zA-Z0-9_-]+:\s*$/m.exec(rest);
+    return nextJobMatch ? rest.slice(0, nextJobMatch.index) : rest;
+  }
+
+  test('release job is strictly gated on desktop-status without always() bypass', () => {
+    const releaseBlock = extractJobBlock(workflowText, 'release');
+
+    const needsMatch = releaseBlock.match(/^\s{4}needs:\s*\[([^\]]+)\]/m);
+    assert.ok(needsMatch, 'release job must declare needs');
+    const needsList = needsMatch[1].split(',').map((s) => s.trim());
+    assert.ok(
+      needsList.includes('desktop-status'),
+      'release job needs must include desktop-status',
+    );
+
+    const ifMatch = releaseBlock.match(/^\s{4}if:\s*(.+)$/m);
+    assert.ok(ifMatch, 'release job must declare an if condition');
+    const ifExpr = ifMatch[1].trim();
+    assert.ok(
+      ifExpr.includes("startsWith(github.ref, 'refs/tags/v')"),
+      'release if condition must restrict to v* tags',
+    );
+    assert.ok(ifExpr.includes('!cancelled()'), 'release if condition must require !cancelled()');
+    assert.ok(
+      ifExpr.includes("needs.desktop-status.result == 'success'"),
+      'release if condition must require needs.desktop-status.result == success',
+    );
+    assert.ok(
+      !ifExpr.includes('always()'),
+      'release if condition must not bypass gate with always()',
+    );
+  });
+
+  test('release job enforces 4-platform artifact completeness guard before checksum and publish', () => {
+    const releaseBlock = extractJobBlock(workflowText, 'release');
+
+    const verifyIdx = releaseBlock.indexOf('name: Verify all platform release artifacts exist');
+    const checksumIdx = releaseBlock.indexOf('name: Generate SHA256SUMS.txt');
+    const publishIdx = releaseBlock.indexOf('softprops/action-gh-release');
+
+    assert.ok(verifyIdx !== -1, 'release job must include per-platform artifact completeness step');
+    assert.ok(
+      checksumIdx > verifyIdx,
+      'artifact completeness check must run before SHA256SUMS.txt',
+    );
+    assert.ok(publishIdx > checksumIdx, 'SHA256SUMS.txt must run before publishing release');
+
+    const guardSection = releaseBlock.slice(verifyIdx, checksumIdx);
+    assert.match(guardSection, /-name\s+'\*\.AppImage'/, 'must verify Linux .AppImage');
+    assert.match(
+      guardSection,
+      /-name\s+'\*\.exe'\s+!\s+-name\s+'\*-\s*arm64\.exe'/,
+      'must verify Windows x64 .exe excluding *-arm64.exe',
+    );
+    assert.match(guardSection, /-name\s+'\*-arm64\.exe'/, 'must verify Windows ARM64 *-arm64.exe');
+    assert.match(guardSection, /-name\s+'\*\.dmg'/, 'must verify macOS .dmg');
+    assert.match(releaseBlock, /actions\/attest-build-provenance/, 'must retain build provenance');
+    assert.match(
+      releaseBlock,
+      /fail_on_unmatched_files:\s*true/,
+      'must retain unmatched files guard',
+    );
+  });
+
+  test('build-macos and build-macos-fallback tighten job and step timeouts', () => {
+    const macosBlock = extractJobBlock(workflowText, 'build-macos');
+    const fallbackBlock = extractJobBlock(workflowText, 'build-macos-fallback');
+
+    assert.match(macosBlock, /^\s{4}timeout-minutes:\s*45$/m, 'build-macos timeout should be 45m');
+    assert.match(
+      macosBlock,
+      /- name: Checkout code\n\s+timeout-minutes:\s*10\n/,
+      'build-macos Checkout code step should have 10m timeout',
+    );
+    assert.match(
+      macosBlock,
+      /- name: Build and package macOS app\n\s+timeout-minutes:\s*35\n/,
+      'build-macos build step should have 35m timeout',
+    );
+
+    assert.match(
+      fallbackBlock,
+      /^\s{4}timeout-minutes:\s*60$/m,
+      'build-macos-fallback timeout should be 60m',
+    );
+    assert.match(
+      fallbackBlock,
+      /- name: Checkout code\n\s+timeout-minutes:\s*10\n/,
+      'build-macos-fallback Checkout code step should have 10m timeout',
+    );
+    assert.match(
+      fallbackBlock,
+      /- name: Build and package macOS app \(fallback pool\)\n\s+timeout-minutes:\s*50\n/,
+      'build-macos-fallback build step should have 50m timeout',
+    );
+  });
 });

@@ -46,6 +46,8 @@
     "range-days": "Range {{min}}–{{max}} days",
     "range-plain": "Range {{min}}–{{max}}",
     "range-seconds": "Range {{min}}–{{max}} seconds",
-    "range-code-reads": "Range {{min}}–{{max}}, capped by max files read (current cap {{currentMax}})"
+    "range-code-reads": "Range {{min}}–{{max}}, capped by max files read (current cap {{currentMax}})",
+    "feedback-clamped": "{{label}} was adjusted to {{value}} (allowed range: {{min}}–{{max}}).",
+    "feedback-invalid": "{{label}} must be between {{min}} and {{max}}; restored to {{value}}."
   }
 }

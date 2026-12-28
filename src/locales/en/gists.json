@@ -213,7 +213,8 @@
     "copy-filled": "Copy filled",
     "filled-copied": "Filled content copied",
     "toggle-multiline": "Toggle multiline input for {{name}}",
-    "input-placeholder": "Enter {{name}}"
+    "input-placeholder": "Enter {{name}}",
+    "defaults-restored": "Defaults restored"
   },
   "gistPreview": {
     "view-mode-label": "View mode",
@@ -223,6 +224,8 @@
     "svg-backdrop-label": "SVG checkerboard backdrop",
     "backdrop-light": "Light",
     "backdrop-dark": "Dark",
-    "svg-frame-title": "Sandboxed SVG preview for {{filename}}"
+    "svg-frame-title": "Sandboxed SVG preview for {{filename}}",
+    "mode-raw-source": "Raw source",
+    "mode-filled": "Filled preview"
   }
 }

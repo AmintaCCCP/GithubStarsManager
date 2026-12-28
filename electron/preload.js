@@ -22,7 +22,31 @@ function isTrustedPreloadLocation(loc) {
     : normalizedPath.endsWith('/dist/index.html');
 }
 
-if (process.isMainFrame && isTrustedPreloadLocation(window.location))
+function isTrustedRecoveryLocation(loc) {
+  if (!loc || typeof loc !== 'object') return false;
+  if (loc.protocol !== 'file:' || loc.hostname) return false;
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(String(loc.pathname || ''));
+  } catch {
+    return false;
+  }
+  const normalizedPath = decodedPath.replace(/\\/g, '/');
+  return process.platform === 'win32'
+    ? normalizedPath.toLowerCase().endsWith('/electron/recovery.html')
+    : normalizedPath.endsWith('/electron/recovery.html');
+}
+
+if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
+  contextBridge.exposeInMainWorld('electronAPI', {
+    recovery: {
+      getContext: () => ipcRenderer.invoke('recovery:getContext'),
+      reloadApp: () => ipcRenderer.invoke('recovery:reloadApp'),
+      restartApp: () => ipcRenderer.invoke('recovery:restartApp'),
+      exportDiagnostics: () => ipcRenderer.invoke('recovery:exportDiagnostics'),
+    },
+  });
+} else if (process.isMainFrame && isTrustedPreloadLocation(window.location))
   contextBridge.exposeInMainWorld('electronAPI', {
     setProxy: (config) => ipcRenderer.invoke('set-proxy', config),
     testProxy: (config) => ipcRenderer.invoke('test-proxy', config),
@@ -77,16 +101,36 @@ if (process.isMainFrame && isTrustedPreloadLocation(window.location))
         return () => ipcRenderer.removeListener('releaseMonitor:onNewReleases', handler);
       },
     },
+    forkMonitor: {
+      syncConfig: (payload) => ipcRenderer.invoke('forkMonitor:syncConfig', payload),
+      getStatus: () => ipcRenderer.invoke('forkMonitor:getStatus'),
+      runNow: () => ipcRenderer.invoke('forkMonitor:runNow'),
+      clearAuth: () => ipcRenderer.invoke('forkMonitor:clearAuth'),
+      onResult: (listener) => {
+        if (typeof listener !== 'function') return () => {};
+        const handler = (_event, payload) => listener(payload);
+        ipcRenderer.on('forkMonitor:onResult', handler);
+        return () => ipcRenderer.removeListener('forkMonitor:onResult', handler);
+      },
+      onFocusForks: (listener) => {
+        if (typeof listener !== 'function') return () => {};
+        const handler = () => listener();
+        ipcRenderer.on('fork-monitor:focus-forks', handler);
+        return () => ipcRenderer.removeListener('fork-monitor:focus-forks', handler);
+      },
+    },
     downloads: {
       start: (request) => ipcRenderer.invoke('downloads:start', request),
       cancel: (taskId) => ipcRenderer.invoke('downloads:cancel', taskId),
-      retry: (taskId) => ipcRenderer.invoke('downloads:retry', taskId),
+      retry: (taskId, options) => ipcRenderer.invoke('downloads:retry', taskId, options),
       list: () => ipcRenderer.invoke('downloads:list'),
       clearCompleted: () => ipcRenderer.invoke('downloads:clearCompleted'),
       revealInFolder: (taskId) => ipcRenderer.invoke('downloads:revealInFolder', taskId),
       getDownloadDir: () => ipcRenderer.invoke('downloads:getDownloadDir'),
       selectDownloadDir: () => ipcRenderer.invoke('downloads:selectDownloadDir'),
       resetDownloadDir: () => ipcRenderer.invoke('downloads:resetDownloadDir'),
+      fetchChecksumManifest: (request) =>
+        ipcRenderer.invoke('downloads:fetchChecksumManifest', request),
       onUpdated: (listener) => {
         if (typeof listener !== 'function') return () => {};
         const handler = (_event, payload) => listener(payload);

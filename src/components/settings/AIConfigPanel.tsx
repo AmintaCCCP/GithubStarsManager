@@ -40,7 +40,7 @@ import { useAIConfigActions } from '../../features/settings/hooks/useAIConfigAct
 import { useAICacheManagement } from '../../features/settings/hooks/useAICacheManagement';
 import { buildFinalApiUrl } from '../../utils/apiUrlBuilder';
 import { SliderInput } from '../ui/SliderInput';
-import { NumberInput } from '../ui/NumberInput';
+import { NumberInput, type DraftCommitMeta } from '../ui/NumberInput';
 import { useDialog } from '../../hooks/useDialog';
 import { useFormValidation } from '../../hooks/useFormValidation';
 import { isToolCallCapableApiType } from '../../constants/aiCapabilities';
@@ -227,6 +227,9 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   const [focusedChatNumericField, setFocusedChatNumericField] = useState<ChatNumericField | null>(
     null,
   );
+  const [chatNumericFeedback, setChatNumericFeedback] = useState<
+    Partial<Record<ChatNumericField, string>>
+  >({});
   const {
     retainSessionDays,
     agentBudget: {
@@ -259,21 +262,112 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   ]);
   const updateChatNumericDraft = useCallback((field: ChatNumericField, raw: string) => {
     setChatNumericDrafts((prev) => ({ ...prev, [field]: raw }));
+    setChatNumericFeedback((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   }, []);
+  const cancelChatNumericField = useCallback(
+    (field: ChatNumericField) => {
+      setFocusedChatNumericField((current) => (current === field ? null : current));
+      const fallback = buildChatNumericDrafts(repositoryChatSettings)[field];
+      setChatNumericDrafts((prev) => ({ ...prev, [field]: fallback }));
+      setChatNumericFeedback((prev) => {
+        if (!prev[field]) return prev;
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    },
+    [repositoryChatSettings],
+  );
   const effectiveMaxCodeReadsCap = Math.min(12, maxReadFiles);
   const commitChatNumericField = useCallback(
-    (field: ChatNumericField, parsed: number | null) => {
+    (field: ChatNumericField, parsed: number | null, meta?: DraftCommitMeta) => {
       setFocusedChatNumericField((current) => (current === field ? null : current));
       const budget = repositoryChatSettings.agentBudget;
+      const clearFieldFeedback = () => {
+        setChatNumericFeedback((prev) => {
+          if (!prev[field]) return prev;
+          const next = { ...prev };
+          delete next[field];
+          return next;
+        });
+      };
+      const fieldMetaMap: Record<ChatNumericField, { label: string; min: number; max: number }> = {
+        retainSessionDays: {
+          label: t('aIConfigPanel.retain-local-conversations-days'),
+          min: 1,
+          max: 365,
+        },
+        maxToolCalls: {
+          label: t('aIConfigPanel.maximum-tool-calls-per-turn'),
+          min: 1,
+          max: 48,
+        },
+        maxTurns: {
+          label: t('aIConfigPanel.maximum-evidence-rounds'),
+          min: 1,
+          max: 8,
+        },
+        maxNoProgressRounds: {
+          label: t('aIConfigPanel.maximum-consecutive-no-progress-rounds'),
+          min: 1,
+          max: 4,
+        },
+        maxReadFiles: {
+          label: t('aIConfigPanel.maximum-files-read'),
+          min: 1,
+          max: 16,
+        },
+        maxCodeReads: {
+          label: t('aIConfigPanel.maximum-code-files-read'),
+          min: 0,
+          max: Math.min(12, budget.maxReadFiles),
+        },
+        maxDurationSeconds: {
+          label: t('aIConfigPanel.maximum-execution-time-seconds'),
+          min: 15,
+          max: 300,
+        },
+      };
+      const fieldMeta = fieldMetaMap[field];
       if (parsed === null) {
         const fallback = buildChatNumericDrafts(repositoryChatSettings)[field];
         setChatNumericDrafts((prev) => ({ ...prev, [field]: fallback }));
+        setChatNumericFeedback((prev) => ({
+          ...prev,
+          [field]: t('ai:repositoryChatBudget.feedback-invalid', {
+            label: fieldMeta.label,
+            min: fieldMeta.min,
+            max: fieldMeta.max,
+            value: fallback,
+          }),
+        }));
         return;
       }
+      const setClampedFeedbackIfNeeded = (next: number, min: number, max: number) => {
+        if (meta?.status === 'clamped' || next !== parsed) {
+          setChatNumericFeedback((prev) => ({
+            ...prev,
+            [field]: t('ai:repositoryChatBudget.feedback-clamped', {
+              label: fieldMeta.label,
+              value: next,
+              min,
+              max,
+            }),
+          }));
+        } else {
+          clearFieldFeedback();
+        }
+      };
       switch (field) {
         case 'retainSessionDays': {
           const next = clampInteger(parsed, 1, 365);
           setChatNumericDrafts((prev) => ({ ...prev, retainSessionDays: String(next) }));
+          setClampedFeedbackIfNeeded(next, 1, 365);
           if (next !== repositoryChatSettings.retainSessionDays) {
             setRepositoryChatSettings({ retainSessionDays: next });
           }
@@ -282,6 +376,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
         case 'maxToolCalls': {
           const next = clampInteger(parsed, 1, 48);
           setChatNumericDrafts((prev) => ({ ...prev, maxToolCalls: String(next) }));
+          setClampedFeedbackIfNeeded(next, 1, 48);
           if (next !== budget.maxToolCalls || next !== repositoryChatSettings.maxToolsPerTurn) {
             setRepositoryChatSettings({
               maxToolsPerTurn: next,
@@ -293,6 +388,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
         case 'maxTurns': {
           const next = clampInteger(parsed, 1, 8);
           setChatNumericDrafts((prev) => ({ ...prev, maxTurns: String(next) }));
+          setClampedFeedbackIfNeeded(next, 1, 8);
           if (next !== budget.maxTurns) {
             setRepositoryChatSettings({
               agentBudget: { ...budget, maxTurns: next },
@@ -303,6 +399,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
         case 'maxNoProgressRounds': {
           const next = clampInteger(parsed, 1, 4);
           setChatNumericDrafts((prev) => ({ ...prev, maxNoProgressRounds: String(next) }));
+          setClampedFeedbackIfNeeded(next, 1, 4);
           if (next !== budget.maxNoProgressRounds) {
             setRepositoryChatSettings({
               agentBudget: { ...budget, maxNoProgressRounds: next },
@@ -318,6 +415,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
             maxReadFiles: String(next),
             maxCodeReads: String(nextCodeReads),
           }));
+          setClampedFeedbackIfNeeded(next, 1, 16);
           if (next !== budget.maxReadFiles || nextCodeReads !== budget.maxCodeReads) {
             setRepositoryChatSettings({
               agentBudget: {
@@ -330,8 +428,10 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
           break;
         }
         case 'maxCodeReads': {
-          const next = clampInteger(parsed, 0, Math.min(12, budget.maxReadFiles));
+          const maxCap = Math.min(12, budget.maxReadFiles);
+          const next = clampInteger(parsed, 0, maxCap);
           setChatNumericDrafts((prev) => ({ ...prev, maxCodeReads: String(next) }));
+          setClampedFeedbackIfNeeded(next, 0, maxCap);
           if (next !== budget.maxCodeReads) {
             setRepositoryChatSettings({
               agentBudget: { ...budget, maxCodeReads: next },
@@ -343,6 +443,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
           const nextSeconds = clampInteger(parsed, 15, 300);
           const nextMs = nextSeconds * 1000;
           setChatNumericDrafts((prev) => ({ ...prev, maxDurationSeconds: String(nextSeconds) }));
+          setClampedFeedbackIfNeeded(nextSeconds, 15, 300);
           if (nextMs !== budget.maxDurationMs) {
             setRepositoryChatSettings({
               agentBudget: { ...budget, maxDurationMs: nextMs },
@@ -352,7 +453,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
         }
       }
     },
-    [repositoryChatSettings, setRepositoryChatSettings],
+    [repositoryChatSettings, setRepositoryChatSettings, t],
   );
   useEffect(() => {
     setExcludePersonalNotes(getExcludePersonalNotesFromRemoteAI());
@@ -1299,17 +1400,29 @@ Repository information:
                 max={365}
                 draftValue={chatNumericDrafts.retainSessionDays}
                 onDraftChange={(raw) => updateChatNumericDraft('retainSessionDays', raw)}
-                onDraftCommit={(parsed) => commitChatNumericField('retainSessionDays', parsed)}
+                onDraftCommit={(parsed, meta) =>
+                  commitChatNumericField('retainSessionDays', parsed, meta)
+                }
+                onDraftCancel={() => cancelChatNumericField('retainSessionDays')}
                 aria-describedby="repository-chat-retention-days-hint"
                 className="tabular-nums"
               />
               <p
                 id="repository-chat-retention-days-hint"
-                className={`mt-1.5 text-label-sm ${focusedChatNumericField === 'retainSessionDays' ? 'text-primary' : 'text-secondary'}`}
+                aria-live="polite"
+                className={`mt-1.5 text-label-sm ${
+                  chatNumericFeedback.retainSessionDays
+                    ? 'text-warning'
+                    : focusedChatNumericField === 'retainSessionDays'
+                      ? 'text-primary'
+                      : 'text-secondary'
+                }`}
               >
-                {focusedChatNumericField === 'retainSessionDays'
-                  ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-days', { min: 1, max: 365 })}`
-                  : `${t('ai:repositoryChatBudget.range-days', { min: 1, max: 365 })} · ${t('aIConfigPanel.deleting-an-individual-conversation-always-takes')}`}
+                {chatNumericFeedback.retainSessionDays
+                  ? chatNumericFeedback.retainSessionDays
+                  : focusedChatNumericField === 'retainSessionDays'
+                    ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-days', { min: 1, max: 365 })}`
+                    : `${t('ai:repositoryChatBudget.range-days', { min: 1, max: 365 })} · ${t('aIConfigPanel.deleting-an-individual-conversation-always-takes')}`}
               </p>
             </div>
             <div>
@@ -1479,17 +1592,29 @@ Repository information:
                 max={48}
                 draftValue={chatNumericDrafts.maxToolCalls}
                 onDraftChange={(raw) => updateChatNumericDraft('maxToolCalls', raw)}
-                onDraftCommit={(parsed) => commitChatNumericField('maxToolCalls', parsed)}
+                onDraftCommit={(parsed, meta) =>
+                  commitChatNumericField('maxToolCalls', parsed, meta)
+                }
+                onDraftCancel={() => cancelChatNumericField('maxToolCalls')}
                 aria-describedby="repository-chat-tool-limit-hint"
                 className="tabular-nums"
               />
               <p
                 id="repository-chat-tool-limit-hint"
-                className={`mt-1.5 text-label-sm ${focusedChatNumericField === 'maxToolCalls' ? 'text-primary' : 'text-secondary'}`}
+                aria-live="polite"
+                className={`mt-1.5 text-label-sm ${
+                  chatNumericFeedback.maxToolCalls
+                    ? 'text-warning'
+                    : focusedChatNumericField === 'maxToolCalls'
+                      ? 'text-primary'
+                      : 'text-secondary'
+                }`}
               >
-                {focusedChatNumericField === 'maxToolCalls'
-                  ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 48 })}`
-                  : `${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 48 })} · ${t('aIConfigPanel.limits-all-read-only-tool-calls-to-prevent-unbou')}`}
+                {chatNumericFeedback.maxToolCalls
+                  ? chatNumericFeedback.maxToolCalls
+                  : focusedChatNumericField === 'maxToolCalls'
+                    ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 48 })}`
+                    : `${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 48 })} · ${t('aIConfigPanel.limits-all-read-only-tool-calls-to-prevent-unbou')}`}
               </p>
             </div>
             <div
@@ -1510,17 +1635,27 @@ Repository information:
                 max={8}
                 draftValue={chatNumericDrafts.maxTurns}
                 onDraftChange={(raw) => updateChatNumericDraft('maxTurns', raw)}
-                onDraftCommit={(parsed) => commitChatNumericField('maxTurns', parsed)}
+                onDraftCommit={(parsed, meta) => commitChatNumericField('maxTurns', parsed, meta)}
+                onDraftCancel={() => cancelChatNumericField('maxTurns')}
                 aria-describedby="repository-chat-turn-limit-hint"
                 className="tabular-nums"
               />
               <p
                 id="repository-chat-turn-limit-hint"
-                className={`mt-1.5 text-label-sm ${focusedChatNumericField === 'maxTurns' ? 'text-primary' : 'text-secondary'}`}
+                aria-live="polite"
+                className={`mt-1.5 text-label-sm ${
+                  chatNumericFeedback.maxTurns
+                    ? 'text-warning'
+                    : focusedChatNumericField === 'maxTurns'
+                      ? 'text-primary'
+                      : 'text-secondary'
+                }`}
               >
-                {focusedChatNumericField === 'maxTurns'
-                  ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 8 })}`
-                  : t('ai:repositoryChatBudget.range-plain', { min: 1, max: 8 })}
+                {chatNumericFeedback.maxTurns
+                  ? chatNumericFeedback.maxTurns
+                  : focusedChatNumericField === 'maxTurns'
+                    ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 8 })}`
+                    : t('ai:repositoryChatBudget.range-plain', { min: 1, max: 8 })}
               </p>
             </div>
             <div
@@ -1543,17 +1678,29 @@ Repository information:
                 max={4}
                 draftValue={chatNumericDrafts.maxNoProgressRounds}
                 onDraftChange={(raw) => updateChatNumericDraft('maxNoProgressRounds', raw)}
-                onDraftCommit={(parsed) => commitChatNumericField('maxNoProgressRounds', parsed)}
+                onDraftCommit={(parsed, meta) =>
+                  commitChatNumericField('maxNoProgressRounds', parsed, meta)
+                }
+                onDraftCancel={() => cancelChatNumericField('maxNoProgressRounds')}
                 aria-describedby="repository-chat-no-progress-limit-hint"
                 className="tabular-nums"
               />
               <p
                 id="repository-chat-no-progress-limit-hint"
-                className={`mt-1.5 text-label-sm ${focusedChatNumericField === 'maxNoProgressRounds' ? 'text-primary' : 'text-secondary'}`}
+                aria-live="polite"
+                className={`mt-1.5 text-label-sm ${
+                  chatNumericFeedback.maxNoProgressRounds
+                    ? 'text-warning'
+                    : focusedChatNumericField === 'maxNoProgressRounds'
+                      ? 'text-primary'
+                      : 'text-secondary'
+                }`}
               >
-                {focusedChatNumericField === 'maxNoProgressRounds'
-                  ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 4 })}`
-                  : `${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 4 })} · ${t('aIConfigPanel.stops-repeated-retrieval-after-consecutive-round')}`}
+                {chatNumericFeedback.maxNoProgressRounds
+                  ? chatNumericFeedback.maxNoProgressRounds
+                  : focusedChatNumericField === 'maxNoProgressRounds'
+                    ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 4 })}`
+                    : `${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 4 })} · ${t('aIConfigPanel.stops-repeated-retrieval-after-consecutive-round')}`}
               </p>
             </div>
             <div
@@ -1576,17 +1723,29 @@ Repository information:
                 max={16}
                 draftValue={chatNumericDrafts.maxReadFiles}
                 onDraftChange={(raw) => updateChatNumericDraft('maxReadFiles', raw)}
-                onDraftCommit={(parsed) => commitChatNumericField('maxReadFiles', parsed)}
+                onDraftCommit={(parsed, meta) =>
+                  commitChatNumericField('maxReadFiles', parsed, meta)
+                }
+                onDraftCancel={() => cancelChatNumericField('maxReadFiles')}
                 aria-describedby="repository-chat-read-limit-hint"
                 className="tabular-nums"
               />
               <p
                 id="repository-chat-read-limit-hint"
-                className={`mt-1.5 text-label-sm ${focusedChatNumericField === 'maxReadFiles' ? 'text-primary' : 'text-secondary'}`}
+                aria-live="polite"
+                className={`mt-1.5 text-label-sm ${
+                  chatNumericFeedback.maxReadFiles
+                    ? 'text-warning'
+                    : focusedChatNumericField === 'maxReadFiles'
+                      ? 'text-primary'
+                      : 'text-secondary'
+                }`}
               >
-                {focusedChatNumericField === 'maxReadFiles'
-                  ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 16 })}`
-                  : t('ai:repositoryChatBudget.range-plain', { min: 1, max: 16 })}
+                {chatNumericFeedback.maxReadFiles
+                  ? chatNumericFeedback.maxReadFiles
+                  : focusedChatNumericField === 'maxReadFiles'
+                    ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-plain', { min: 1, max: 16 })}`
+                    : t('ai:repositoryChatBudget.range-plain', { min: 1, max: 16 })}
               </p>
             </div>
             <div
@@ -1609,17 +1768,29 @@ Repository information:
                 max={effectiveMaxCodeReadsCap}
                 draftValue={chatNumericDrafts.maxCodeReads}
                 onDraftChange={(raw) => updateChatNumericDraft('maxCodeReads', raw)}
-                onDraftCommit={(parsed) => commitChatNumericField('maxCodeReads', parsed)}
+                onDraftCommit={(parsed, meta) =>
+                  commitChatNumericField('maxCodeReads', parsed, meta)
+                }
+                onDraftCancel={() => cancelChatNumericField('maxCodeReads')}
                 aria-describedby="repository-chat-code-read-limit-hint"
                 className="tabular-nums"
               />
               <p
                 id="repository-chat-code-read-limit-hint"
-                className={`mt-1.5 text-label-sm ${focusedChatNumericField === 'maxCodeReads' ? 'text-primary' : 'text-secondary'}`}
+                aria-live="polite"
+                className={`mt-1.5 text-label-sm ${
+                  chatNumericFeedback.maxCodeReads
+                    ? 'text-warning'
+                    : focusedChatNumericField === 'maxCodeReads'
+                      ? 'text-primary'
+                      : 'text-secondary'
+                }`}
               >
-                {focusedChatNumericField === 'maxCodeReads'
-                  ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-code-reads', { min: 0, max: 12, currentMax: effectiveMaxCodeReadsCap })}`
-                  : `${t('ai:repositoryChatBudget.range-code-reads', { min: 0, max: 12, currentMax: effectiveMaxCodeReadsCap })} · ${t('aIConfigPanel.code-is-read-only-when-documentation-evidence-is')}`}
+                {chatNumericFeedback.maxCodeReads
+                  ? chatNumericFeedback.maxCodeReads
+                  : focusedChatNumericField === 'maxCodeReads'
+                    ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-code-reads', { min: 0, max: 12, currentMax: effectiveMaxCodeReadsCap })}`
+                    : `${t('ai:repositoryChatBudget.range-code-reads', { min: 0, max: 12, currentMax: effectiveMaxCodeReadsCap })} · ${t('aIConfigPanel.code-is-read-only-when-documentation-evidence-is')}`}
               </p>
             </div>
             <div
@@ -1642,17 +1813,29 @@ Repository information:
                 max={300}
                 draftValue={chatNumericDrafts.maxDurationSeconds}
                 onDraftChange={(raw) => updateChatNumericDraft('maxDurationSeconds', raw)}
-                onDraftCommit={(parsed) => commitChatNumericField('maxDurationSeconds', parsed)}
+                onDraftCommit={(parsed, meta) =>
+                  commitChatNumericField('maxDurationSeconds', parsed, meta)
+                }
+                onDraftCancel={() => cancelChatNumericField('maxDurationSeconds')}
                 aria-describedby="repository-chat-duration-limit-hint"
                 className="tabular-nums"
               />
               <p
                 id="repository-chat-duration-limit-hint"
-                className={`mt-1.5 text-label-sm ${focusedChatNumericField === 'maxDurationSeconds' ? 'text-primary' : 'text-secondary'}`}
+                aria-live="polite"
+                className={`mt-1.5 text-label-sm ${
+                  chatNumericFeedback.maxDurationSeconds
+                    ? 'text-warning'
+                    : focusedChatNumericField === 'maxDurationSeconds'
+                      ? 'text-primary'
+                      : 'text-secondary'
+                }`}
               >
-                {focusedChatNumericField === 'maxDurationSeconds'
-                  ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-seconds', { min: 15, max: 300 })}`
-                  : t('ai:repositoryChatBudget.range-seconds', { min: 15, max: 300 })}
+                {chatNumericFeedback.maxDurationSeconds
+                  ? chatNumericFeedback.maxDurationSeconds
+                  : focusedChatNumericField === 'maxDurationSeconds'
+                    ? `${t('ai:repositoryChatBudget.commit-hint')} · ${t('ai:repositoryChatBudget.range-seconds', { min: 15, max: 300 })}`
+                    : t('ai:repositoryChatBudget.range-seconds', { min: 15, max: 300 })}
               </p>
             </div>
           </div>

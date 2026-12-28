@@ -213,7 +213,8 @@
     "copy-filled": "نسخ النتيجة",
     "filled-copied": "تم نسخ المحتوى بعد التعبئة",
     "toggle-multiline": "تبديل الإدخال متعدد الأسطر للمتغير {{name}}",
-    "input-placeholder": "أدخل {{name}}"
+    "input-placeholder": "أدخل {{name}}",
+    "defaults-restored": "تمت استعادة القيم الافتراضية"
   },
   "gistPreview": {
     "view-mode-label": "وضع العرض",
@@ -223,6 +224,8 @@
     "svg-backdrop-label": "خلفية SVG الشطرنجية",
     "backdrop-light": "فاتح",
     "backdrop-dark": "داكن",
-    "svg-frame-title": "معاينة SVG معزولة للملف {{filename}}"
+    "svg-frame-title": "معاينة SVG معزولة للملف {{filename}}",
+    "mode-raw-source": "المصدر الأصلي",
+    "mode-filled": "معاينة معبأة"
   }
 }

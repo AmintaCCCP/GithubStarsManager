@@ -2,6 +2,7 @@ import { TranslateFn } from '../../i18n/useT';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   TriangleAlert,
+  Copy,
   FolderPlus,
   LoaderCircle,
   Palette,
@@ -15,6 +16,12 @@ import { useFormValidation } from '../../hooks/useFormValidation';
 import { pluginClient } from '../../plugins/pluginClient';
 import { pluginRegistry } from '../../plugins/pluginRegistry';
 import { PluginIcon } from '../../plugins/pluginIcons';
+import {
+  describePluginPermission,
+  getPluginPermissionBadgeClasses,
+  sortPluginPermissionsByRisk,
+} from '../../plugins/pluginPermissions';
+import { useUserFacingError } from '../../utils/userFacingError';
 import { PluginPageViewer } from '../PluginPageViewer';
 import { PluginIconPickerDialog } from './PluginIconPickerDialog';
 import { PluginMarketplaceDialog } from './PluginMarketplaceDialog';
@@ -25,11 +32,14 @@ import type { InstalledPlugin } from '../../plugins/types';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { FormField } from '../ui/form-field';
+import { IconTooltipButton } from '../ui/icon-tooltip';
 import { Input } from '../ui/input';
 import { PluginListSkeleton } from '../ui/skeleton';
 import { Switch } from '../ui/switch';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import {
   SettingsCard,
+  SettingsDisclosure,
   SettingsDivider,
   SettingsNotice,
   SettingsPageStack,
@@ -57,6 +67,7 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
     pluginRegistry.getSnapshot,
   );
   const { toast } = useDialog();
+  const resolveError = useUserFacingError();
   const { busyPluginId, uninstallTarget, setUninstallTarget, enable, disable, confirmUninstall } =
     usePluginLifecycleActions(t);
   const [loading, setLoading] = useState(true);
@@ -68,7 +79,17 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
   const [marketplaceReloadSignal, setMarketplaceReloadSignal] = useState(0);
   const [savedSearchEndpoint, setSavedSearchEndpoint] = useState('');
   const [searchEndpoint, setSearchEndpoint] = useState('');
+  const [isSavingSearchEndpoint, setIsSavingSearchEndpoint] = useState(false);
   const validation = useFormValidation<'searchEndpoint'>();
+
+  const copyTechnicalDetails = async (details: string) => {
+    try {
+      await navigator.clipboard.writeText(details);
+      toast(t('plugins:pluginSettingsPanel.technical-details-copied'), 'success');
+    } catch {
+      toast(t('plugins:pluginSettingsPanel.technical-details-copy-failed'), 'error');
+    }
+  };
 
   const refresh = async () => {
     setLoading(true);
@@ -76,7 +97,10 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
       await pluginRegistry.refresh();
     } catch (error) {
       toast(
-        error instanceof Error ? error.message : t('pluginSettingsPanel.failed-to-load-plugins'),
+        resolveError(error, {
+          domain: 'plugin',
+          fallback: t('pluginSettingsPanel.failed-to-load-plugins'),
+        }),
         'error',
       );
     } finally {
@@ -101,16 +125,24 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
   }, []);
 
   const saveSearchEndpoint = async (): Promise<boolean> => {
+    if (isSavingSearchEndpoint) return false;
     validation.clearAllErrors();
     const trimmed = searchEndpoint.trim();
     if (trimmed && !isValidHttpUrl(trimmed)) {
       validation.setFieldError('searchEndpoint', t('pluginSettingsPanel.search-endpoint-invalid'));
       return false;
     }
+    setIsSavingSearchEndpoint(true);
     try {
       const result = await pluginClient.configureWebSearch(trimmed || null);
       if (!result.success) {
-        validation.setFieldError('searchEndpoint', result.error.message);
+        validation.setFieldError(
+          'searchEndpoint',
+          resolveError(result.error, {
+            domain: 'plugin',
+            fallback: t('pluginSettingsPanel.failed-to-save-search-service-settings'),
+          }),
+        );
         return false;
       }
       setSavedSearchEndpoint(trimmed);
@@ -120,11 +152,14 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
     } catch (error) {
       validation.setFieldError(
         'searchEndpoint',
-        error instanceof Error
-          ? error.message
-          : t('pluginSettingsPanel.failed-to-save-search-service-settings'),
+        resolveError(error, {
+          domain: 'plugin',
+          fallback: t('pluginSettingsPanel.failed-to-save-search-service-settings'),
+        }),
       );
       return false;
+    } finally {
+      setIsSavingSearchEndpoint(false);
     }
   };
 
@@ -146,7 +181,10 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
       const result = await pluginRegistry.installFromDirectory();
       if (!result.success && !result.canceled) {
         toast(
-          result.error?.message || t('pluginSettingsPanel.plugin-installation-failed'),
+          resolveError(result.error, {
+            domain: 'plugin',
+            fallback: t('pluginSettingsPanel.plugin-installation-failed'),
+          }),
           'error',
         );
       } else if (result.success) {
@@ -154,9 +192,10 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
       }
     } catch (error) {
       toast(
-        error instanceof Error
-          ? error.message
-          : t('pluginSettingsPanel.plugin-installation-failed'),
+        resolveError(error, {
+          domain: 'plugin',
+          fallback: t('pluginSettingsPanel.plugin-installation-failed'),
+        }),
         'error',
       );
     } finally {
@@ -221,9 +260,11 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                   type="button"
                   variant="outline"
                   size="lg"
+                  disabled={isSavingSearchEndpoint || !isSearchEndpointDirty}
                   onClick={() => void saveSearchEndpoint()}
                 >
-                  {t('pluginSettingsPanel.save-search-service')}
+                  {isSavingSearchEndpoint && <LoaderCircle className="size-3.5 animate-spin" />}
+                  <span>{t('pluginSettingsPanel.save-search-service')}</span>
                 </Button>
               </div>
             )}
@@ -334,16 +375,36 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                           </p>
                         )}
                         {plugin.manifest.permissions.length > 0 && (
-                          <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {plugin.manifest.permissions.map((permission) => (
-                              <span
-                                key={permission}
-                                className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-caption text-secondary"
-                              >
-                                {permission}
-                              </span>
-                            ))}
-                          </div>
+                          <TooltipProvider delayDuration={250}>
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              {sortPluginPermissionsByRisk(plugin.manifest.permissions).map(
+                                (permission) => {
+                                  const info = describePluginPermission(permission, t);
+                                  return (
+                                    <Tooltip key={permission}>
+                                      <TooltipTrigger asChild>
+                                        <span
+                                          tabIndex={0}
+                                          className={`inline-flex cursor-help items-center rounded-xs px-1.5 py-0.5 text-caption font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${getPluginPermissionBadgeClasses(info.risk)}`}
+                                        >
+                                          {info.label}
+                                        </span>
+                                      </TooltipTrigger>
+                                      <TooltipContent className="flex-col items-start gap-1 py-1.5">
+                                        <span className="font-medium text-foreground">
+                                          [{info.riskLabel}] {info.label}
+                                        </span>
+                                        <span className="text-secondary">{info.description}</span>
+                                        <span className="font-mono text-caption text-tertiary">
+                                          {info.permission}
+                                        </span>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  );
+                                },
+                              )}
+                            </div>
+                          </TooltipProvider>
                         )}
                         {plugin.status === 'active' &&
                           plugin.manifest.contributes.pages &&
@@ -369,12 +430,43 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                               ))}
                             </div>
                           )}
-                        {plugin.lastError && (
-                          <p className="mt-2.5 flex items-start gap-2 text-label-sm text-destructive">
-                            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                            <span>{plugin.lastError.message}</span>
-                          </p>
-                        )}
+                        {plugin.lastError &&
+                          (() => {
+                            const technicalDetails = `${plugin.lastError.code}: ${plugin.lastError.message}`;
+                            return (
+                              <div className="mt-2.5 space-y-1.5">
+                                <p className="flex items-start gap-2 text-label-sm text-destructive">
+                                  <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                                  <span>
+                                    {resolveError(plugin.lastError, {
+                                      domain: 'plugin',
+                                    })}
+                                  </span>
+                                </p>
+                                <SettingsDisclosure
+                                  value={`plugin-error-${plugin.manifest.id}`}
+                                  title={t('plugins:pluginSettingsPanel.view-technical-details')}
+                                  className="rounded-md bg-destructive-tint/40 shadow-none ring-1 ring-destructive/20"
+                                  contentClassName="space-y-2 px-3 pb-2.5 pt-0"
+                                >
+                                  <pre className="whitespace-pre-wrap break-all font-mono text-caption text-secondary">
+                                    {technicalDetails}
+                                  </pre>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => void copyTechnicalDetails(technicalDetails)}
+                                  >
+                                    <Copy className="size-3.5" />
+                                    <span>
+                                      {t('plugins:pluginSettingsPanel.copy-technical-details')}
+                                    </span>
+                                  </Button>
+                                </SettingsDisclosure>
+                              </div>
+                            );
+                          })()}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         {busy && <LoaderCircle className="size-4 animate-spin text-tertiary" />}
@@ -388,19 +480,19 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                             void (checked ? enable(plugin) : disable(plugin.manifest.id))
                           }
                         />
-                        <Button
+                        <IconTooltipButton
                           type="button"
                           variant="ghost"
                           size="icon"
                           disabled={busy}
                           onClick={() => setUninstallTarget(plugin)}
-                          aria-label={t('pluginSettingsPanel.uninstall-v1', {
+                          label={t('pluginSettingsPanel.uninstall-v1', {
                             v1: plugin.manifest.name,
                           })}
                           className="text-destructive hover:bg-destructive-tint hover:text-destructive"
                         >
                           <Trash2 className="size-4" />
-                        </Button>
+                        </IconTooltipButton>
                       </div>
                     </div>
                   </div>
@@ -418,17 +510,42 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
           }
         >
           <SettingsCard className="ring-1 ring-destructive/25">
-            {snapshot.invalidPlugins.map((plugin, index) => (
-              <React.Fragment key={`${plugin.directoryName}:${plugin.code}`}>
-                {index > 0 && <SettingsDivider />}
-                <div className="bg-destructive-tint/50 px-3.5 py-2.5 text-label-sm">
-                  <p className="font-medium text-foreground">{plugin.directoryName}</p>
-                  <p className="mt-0.5 text-destructive">
-                    {plugin.message} ({plugin.code})
-                  </p>
-                </div>
-              </React.Fragment>
-            ))}
+            {snapshot.invalidPlugins.map((plugin, index) => {
+              const technicalDetails = `${plugin.directoryName}\n${plugin.code}: ${plugin.message}`;
+              return (
+                <React.Fragment key={`${plugin.directoryName}:${plugin.code}`}>
+                  {index > 0 && <SettingsDivider />}
+                  <div className="space-y-1.5 bg-destructive-tint/50 px-3.5 py-2.5 text-label-sm">
+                    <p className="font-medium text-foreground">{plugin.directoryName}</p>
+                    <p className="text-destructive">
+                      {resolveError(
+                        { code: plugin.code, message: plugin.message },
+                        { domain: 'plugin' },
+                      )}
+                    </p>
+                    <SettingsDisclosure
+                      value={`invalid-plugin-${plugin.directoryName}-${index}`}
+                      title={t('plugins:pluginSettingsPanel.view-technical-details')}
+                      className="rounded-md bg-raised/70 shadow-none ring-1 ring-destructive/20"
+                      contentClassName="space-y-2 px-3 pb-2.5 pt-0"
+                    >
+                      <pre className="whitespace-pre-wrap break-all font-mono text-caption text-secondary">
+                        {technicalDetails}
+                      </pre>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void copyTechnicalDetails(technicalDetails)}
+                      >
+                        <Copy className="size-3.5" />
+                        <span>{t('plugins:pluginSettingsPanel.copy-technical-details')}</span>
+                      </Button>
+                    </SettingsDisclosure>
+                  </div>
+                </React.Fragment>
+              );
+            })}
           </SettingsCard>
         </SettingsSection>
       )}

@@ -118,7 +118,15 @@
     "notification-title": "Обновления upstream для форков",
     "notification-summary-body_one": "Найден {{count}} форк с обновлениями или расхождениями: {{repos}}",
     "notification-summary-body_other": "Найдено форков с обновлениями или расхождениями ({{count}}): {{repos}}",
-    "notification-single-body": "Обнаружены обновления или расхождения upstream для {{repo}}"
+    "notification-single-body": "Обнаружены обновления или расхождения upstream для {{repo}}",
+    "save-and-run-now": "Сохранить и проверить сейчас",
+    "saving": "Сохранение...",
+    "scheduler-mode-electron": "Фоновый планировщик: Главный процесс приложения",
+    "scheduler-mode-backend": "Фоновый планировщик: Локальный бэкенд-сервис",
+    "scheduler-mode-renderer": "Фоновый планировщик: Активная вкладка браузера",
+    "scheduler-next-run": "Следующая проверка {{time}}",
+    "scheduler-paused": "Расписание приостановлено",
+    "notification-permission-denied": "Системные уведомления заблокированы. Разрешите их в настройках браузера или операционной системы."
   },
   "forkWorkflow": {
     "error-403": "Запуск отклонён (HTTP 403): у токена нет права workflow или GitHub Actions отключён в этом форке.",

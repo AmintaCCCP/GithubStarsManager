@@ -34,11 +34,78 @@ import {
 } from '../features/releases/application/releaseChecksumParser';
 
 export type DesktopDownloadStatus = 'downloading' | 'completed' | 'failed' | 'canceled';
-export type DesktopChecksumStatus = 'verified' | 'mismatch' | 'unverified';
+export type DesktopChecksumStatus = 'verified' | 'mismatch' | 'unverified' | 'fetch_failed';
 
 const CHECKSUM_FILE_MAX_BYTES = 512 * 1024;
 const CHECKSUM_FETCH_TIMEOUT_MS = 5000;
 const MAX_CHECKSUM_MANIFEST_FETCHES = 5;
+
+export interface ExpectedSha256Resolution {
+  expectedSha256?: string;
+  fetchFailed: boolean;
+}
+
+export function formatDesktopDownloadError(
+  errorCode: string | null | undefined,
+  errorMeta: Record<string, string | number> | null | undefined,
+  fallbackError: string | null | undefined,
+  t: (key: string, params?: Record<string, unknown>) => string,
+): string {
+  switch (errorCode) {
+    case 'CHECKSUM_MISMATCH':
+      return t('desktopDownloads.checksum-mismatch');
+    case 'DOWNLOAD_INTERRUPTED':
+      return t('desktopDownloads.error-interrupted');
+    case 'AUTH_REQUIRED_FOR_RETRY':
+      return t('desktopDownloads.error-auth-required');
+    case 'DOWNLOAD_DIR_UNWRITABLE':
+    case 'DIR_NOT_WRITABLE':
+    case 'DIR_SAVE_FAILED':
+    case 'DIR_RESET_FAILED':
+      return t('desktopDownloads.error-dir-unwritable');
+    case 'DOWNLOAD_DIR_INVALID':
+    case 'DIR_PATH_INVALID':
+    case 'DIR_PATH_REQUIRED':
+      return t('desktopDownloads.error-dir-invalid');
+    case 'DOWNLOAD_DIR_MISSING':
+    case 'ENOENT':
+      return t('desktopDownloads.error-dir-missing');
+    case 'DISK_FULL':
+    case 'ENOSPC':
+      return t('desktopDownloads.error-disk-full');
+    case 'PERMISSION_DENIED':
+    case 'EACCES':
+    case 'EPERM':
+    case 'EROFS':
+      return t('desktopDownloads.error-permission-denied');
+    case 'NETWORK_ERROR':
+    case 'TIMEOUT':
+    case 'ETIMEDOUT':
+    case 'ECONNRESET':
+    case 'ECONNREFUSED':
+    case 'ENOTFOUND':
+      return t('desktopDownloads.error-network');
+    case 'HTTP_ERROR':
+      return t('desktopDownloads.error-http', {
+        status: errorMeta?.status ?? '',
+      });
+    case 'FILE_NOT_FOUND':
+      return t('desktopDownloads.file-not-found');
+    case 'INVALID_DOWNLOAD_URL':
+    case 'INVALID_URL':
+    case 'INVALID_REQUEST':
+    case 'AUTH_HTTPS_REQUIRED':
+    case 'AUTH_HOST_UNTRUSTED':
+    case 'AUTH_REDIRECT_NON_HTTPS':
+      return t('desktopDownloads.error-invalid-url');
+    case 'TASK_BUSY':
+      return t('desktopDownloads.error-task-busy');
+    case 'TASK_NOT_FOUND':
+      return t('desktopDownloads.retry-failed');
+    default:
+      return fallbackError || t('desktopDownloads.failed');
+  }
+}
 
 async function discardResponseBody(response: Response): Promise<void> {
   try {
@@ -96,6 +163,9 @@ export interface DesktopDownloadTask {
   expectedSha256?: string | null;
   checksumStatus?: DesktopChecksumStatus;
   error: string | null;
+  errorCode?: string | null;
+  errorMeta?: Record<string, string | number> | null;
+  requiresAuth?: boolean;
   startedAt: number;
   updatedAt: number;
 }
@@ -109,26 +179,29 @@ export interface DesktopDownloadStartRequest {
   tagName?: string;
   authToken?: string;
   expectedSha256?: string;
+  checksumFetchFailed?: boolean;
   promptSaveDialog?: boolean;
 }
 
 /**
- * 按优先级自动解析 Release 资产的期望 SHA-256：
+ * 按优先级自动解析 Release 资产的期望 SHA-256，并区分「未提供校验文件」与「拉取校验文件失败」：
  * 1. GitHub 资产原生 `digest` 字段；
  * 2. Release `body` 正文中的内联哈希；
- * 3. 同版本 `.sha256` / `SHA256SUMS` / `checksums.txt` 校验文件（限 <= 512 KB 与 5 秒超时，失败静默降级）。
+ * 3. 同版本 `.sha256` / `SHA256SUMS` / `checksums.txt` 校验文件：
+ *    Electron 桌面端优先经主进程 IPC 代发（规避 file:// CORS 并复用桌面代理），
+ *    非桌面环境回退浏览器 fetch（限 <= 512 KB 与 5 秒超时，失败安全降级）。
  */
-export async function resolveExpectedSha256ForAsset(
+export async function resolveExpectedSha256DetailsForAsset(
   release: Release | undefined,
   target: { name: string; assetId?: number; digest?: string | null },
   options?: { authToken?: string | null },
-): Promise<string | undefined> {
+): Promise<ExpectedSha256Resolution> {
   if (!release) {
     const syncOnly = resolveSyncExpectedSha256(
       { name: target.name, digest: target.digest },
       undefined,
     );
-    return syncOnly?.sha256;
+    return { expectedSha256: syncOnly?.sha256, fetchFailed: false };
   }
 
   const releaseAssets = Array.isArray(release.assets) ? release.assets : [];
@@ -141,22 +214,50 @@ export async function resolveExpectedSha256ForAsset(
     { name: target.name, digest: target.digest ?? matchedAsset?.digest ?? null },
     release.body,
   );
-  if (syncMatch) return syncMatch.sha256;
+  if (syncMatch) return { expectedSha256: syncMatch.sha256, fetchFailed: false };
 
   const candidates = findChecksumManifestCandidates(releaseAssets, target.name);
-  if (candidates.length === 0) return undefined;
+  if (candidates.length === 0) return { expectedSha256: undefined, fetchFailed: false };
+
+  const bridge = getElectronDownloadsBridge();
+  let attemptedFetch = false;
+  let anyFetchSucceeded = false;
 
   for (const candidate of candidates.slice(0, MAX_CHECKSUM_MANIFEST_FETCHES)) {
     if (candidate.asset.size > CHECKSUM_FILE_MAX_BYTES) continue;
     const downloadUrl = candidate.asset.browser_download_url;
     if (!downloadUrl) continue;
 
+    attemptedFetch = true;
+    const trustedToken =
+      options?.authToken && isTrustedGitHubAuthUrl(downloadUrl) ? options.authToken : undefined;
+
+    if (bridge?.fetchChecksumManifest) {
+      try {
+        const res = await bridge.fetchChecksumManifest({
+          url: downloadUrl,
+          ...(trustedToken ? { authToken: trustedToken } : {}),
+          maxBytes: CHECKSUM_FILE_MAX_BYTES,
+          timeoutMs: CHECKSUM_FETCH_TIMEOUT_MS,
+        });
+        if (!res.success || typeof res.text !== 'string') {
+          continue;
+        }
+        anyFetchSucceeded = true;
+        const found = lookupSha256InChecksumText(res.text, target.name, candidate.isDedicatedFile);
+        if (found) return { expectedSha256: found, fetchFailed: false };
+      } catch {
+        // IPC 异常时记录为拉取失败，继续尝试其余候选文件
+      }
+      continue;
+    }
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), CHECKSUM_FETCH_TIMEOUT_MS);
     try {
       const headers: Record<string, string> = {};
-      if (options?.authToken && isTrustedGitHubAuthUrl(downloadUrl)) {
-        headers.Authorization = `Bearer ${options.authToken}`;
+      if (trustedToken) {
+        headers.Authorization = `Bearer ${trustedToken}`;
       }
       const response = await fetch(downloadUrl, {
         signal: controller.signal,
@@ -176,16 +277,32 @@ export async function resolveExpectedSha256ForAsset(
       const text = await readResponseTextWithinLimit(response, CHECKSUM_FILE_MAX_BYTES);
       if (text === null) continue;
 
+      anyFetchSucceeded = true;
       const found = lookupSha256InChecksumText(text, target.name, candidate.isDedicatedFile);
-      if (found) return found;
+      if (found) return { expectedSha256: found, fetchFailed: false };
     } catch {
-      // 拉取校验文件失败时安全降级为 unverified，绝不阻塞主下载链路
+      // 拉取校验文件失败时安全降级，绝不阻塞主下载链路
     } finally {
       clearTimeout(timeoutId);
     }
   }
 
-  return undefined;
+  return {
+    expectedSha256: undefined,
+    fetchFailed: attemptedFetch && !anyFetchSucceeded,
+  };
+}
+
+/**
+ * 按优先级自动解析 Release 资产的期望 SHA-256（兼容旧调用方，只返回哈希值）。
+ */
+export async function resolveExpectedSha256ForAsset(
+  release: Release | undefined,
+  target: { name: string; assetId?: number; digest?: string | null },
+  options?: { authToken?: string | null },
+): Promise<string | undefined> {
+  const details = await resolveExpectedSha256DetailsForAsset(release, target, options);
+  return details.expectedSha256;
 }
 
 export function getSyncExpectedSha256ForAsset(
@@ -225,22 +342,57 @@ export interface DesktopDownloadDirMutationResult extends DesktopDownloadDirInfo
   success: boolean;
   canceled?: boolean;
   error?: string;
+  code?: string;
+  errorCode?: string;
+  errorMeta?: Record<string, string | number>;
 }
 
 interface ElectronDownloadsBridge {
-  start: (
-    request: DesktopDownloadStartRequest,
-  ) => Promise<
+  start: (request: DesktopDownloadStartRequest) => Promise<
     | { success: true; task: DesktopDownloadTask }
-    | { success: false; canceled?: boolean; error?: string }
+    | {
+        success: false;
+        canceled?: boolean;
+        error?: string;
+        code?: string;
+        errorCode?: string;
+        errorMeta?: Record<string, string | number>;
+      }
   >;
-  cancel: (taskId: string) => Promise<{ success: boolean; error?: string }>;
+  cancel: (
+    taskId: string,
+  ) => Promise<{ success: boolean; error?: string; code?: string; errorCode?: string }>;
   retry: (
     taskId: string,
-  ) => Promise<{ success: true; task: DesktopDownloadTask } | { success: false; error?: string }>;
+    options?: { authToken?: string },
+  ) => Promise<
+    | { success: true; task: DesktopDownloadTask }
+    | {
+        success: false;
+        error?: string;
+        code?: string;
+        errorCode?: string;
+        errorMeta?: Record<string, string | number>;
+      }
+  >;
   list: () => Promise<DesktopDownloadTask[]>;
   clearCompleted: () => Promise<{ success: boolean; removed: number }>;
-  revealInFolder: (taskId: string) => Promise<{ success: boolean; code?: string; error?: string }>;
+  revealInFolder: (
+    taskId: string,
+  ) => Promise<{ success: boolean; code?: string; errorCode?: string; error?: string }>;
+  fetchChecksumManifest?: (request: {
+    url: string;
+    authToken?: string;
+    maxBytes?: number;
+    timeoutMs?: number;
+  }) => Promise<{
+    success: boolean;
+    text?: string;
+    error?: string;
+    code?: string;
+    errorCode?: string;
+    errorMeta?: Record<string, string | number>;
+  }>;
   getDownloadDir?: () => Promise<DesktopDownloadDirInfo>;
   selectDownloadDir?: () => Promise<DesktopDownloadDirMutationResult>;
   resetDownloadDir?: () => Promise<DesktopDownloadDirMutationResult>;
@@ -281,14 +433,40 @@ export async function resetDesktopDownloadDir(): Promise<DesktopDownloadDirMutat
 }
 
 const EMPTY_DESKTOP_DOWNLOADS: DesktopDownloadTask[] = [];
+const EMPTY_PREPARING_KEYS: ReadonlySet<string> = new Set();
 let desktopDownloadTasks: DesktopDownloadTask[] = EMPTY_DESKTOP_DOWNLOADS;
+let desktopPreparingKeys: ReadonlySet<string> = EMPTY_PREPARING_KEYS;
+const desktopPreparingKeySet = new Set<string>();
 const desktopDownloadListeners = new Set<() => void>();
+const desktopPreparingListeners = new Set<() => void>();
 let desktopDownloadUnsubscribe: (() => void) | null = null;
 let desktopDownloadHydratedBridge: ElectronDownloadsBridge | null = null;
 
 function emitDesktopDownloads(next: DesktopDownloadTask[]) {
   desktopDownloadTasks = next;
   for (const listener of desktopDownloadListeners) listener();
+}
+
+function emitDesktopPreparing() {
+  desktopPreparingKeys =
+    desktopPreparingKeySet.size === 0 ? EMPTY_PREPARING_KEYS : new Set(desktopPreparingKeySet);
+  for (const listener of desktopPreparingListeners) listener();
+}
+
+export function isDesktopDownloadPreparing(key: string): boolean {
+  return desktopPreparingKeySet.has(key);
+}
+
+export function beginDesktopDownloadPreparing(key: string): boolean {
+  if (desktopPreparingKeySet.has(key)) return false;
+  desktopPreparingKeySet.add(key);
+  emitDesktopPreparing();
+  return true;
+}
+
+export function endDesktopDownloadPreparing(key: string): void {
+  if (!desktopPreparingKeySet.delete(key)) return;
+  emitDesktopPreparing();
 }
 
 function ensureDesktopDownloadsSubscribed() {
@@ -315,7 +493,10 @@ export function resetDesktopDownloadsForTests() {
   desktopDownloadUnsubscribe = null;
   desktopDownloadHydratedBridge = null;
   desktopDownloadTasks = EMPTY_DESKTOP_DOWNLOADS;
+  desktopPreparingKeySet.clear();
+  desktopPreparingKeys = EMPTY_PREPARING_KEYS;
   for (const listener of desktopDownloadListeners) listener();
+  for (const listener of desktopPreparingListeners) listener();
 }
 
 export function useDesktopReleaseDownloads() {
@@ -334,6 +515,15 @@ export function useDesktopReleaseDownloads() {
     },
     () => desktopDownloadTasks,
     () => EMPTY_DESKTOP_DOWNLOADS,
+  );
+
+  const preparingKeys = useSyncExternalStore(
+    (listener) => {
+      desktopPreparingListeners.add(listener);
+      return () => desktopPreparingListeners.delete(listener);
+    },
+    () => desktopPreparingKeys,
+    () => EMPTY_PREPARING_KEYS,
   );
 
   const tasksByKey = useMemo(() => {
@@ -357,11 +547,35 @@ export function useDesktopReleaseDownloads() {
       ensureDesktopDownloadsSubscribed();
       const result = await bridge.start(request);
       if (!result.success && !result.canceled) {
-        toast(result.error || t('desktopDownloads.start-failed'), 'error');
+        const errorCode = result.errorCode ?? result.code;
+        const message = errorCode
+          ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
+          : result.error || t('desktopDownloads.start-failed');
+        toast(message, 'error');
       }
       return result;
     },
     [t, toast],
+  );
+
+  const prepareAndStartDownload = useCallback(
+    async (
+      key: string,
+      buildRequest: () =>
+        Promise<DesktopDownloadStartRequest | null> | DesktopDownloadStartRequest | null,
+    ) => {
+      if (!beginDesktopDownloadPreparing(key)) {
+        return { success: false as const, skipped: true as const };
+      }
+      try {
+        const request = await buildRequest();
+        if (!request) return { success: false as const };
+        return await startDownload(request);
+      } finally {
+        endDesktopDownloadPreparing(key);
+      }
+    },
+    [startDownload],
   );
 
   const cancelDownload = useCallback(async (taskId: string) => {
@@ -374,9 +588,21 @@ export function useDesktopReleaseDownloads() {
     async (taskId: string) => {
       const bridge = getElectronDownloadsBridge();
       if (!bridge) return;
-      const result = await bridge.retry(taskId);
+      const existingTask = desktopDownloadTasks.find((task) => task.id === taskId);
+      const token = useAppStore.getState().githubToken;
+      const shouldPassAuth =
+        Boolean(token) &&
+        (existingTask?.requiresAuth ||
+          (existingTask?.url ? isTrustedGitHubAuthUrl(existingTask.url) : false));
+      const result = shouldPassAuth
+        ? await bridge.retry(taskId, { authToken: token! })
+        : await bridge.retry(taskId);
       if (!result.success) {
-        toast(result.error || t('desktopDownloads.retry-failed'), 'error');
+        const errorCode = result.errorCode ?? result.code;
+        const message = errorCode
+          ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
+          : result.error || t('desktopDownloads.retry-failed');
+        toast(message, 'error');
       }
     },
     [t, toast],
@@ -394,10 +620,13 @@ export function useDesktopReleaseDownloads() {
       if (!bridge) return;
       const result = await bridge.revealInFolder(taskId);
       if (!result.success) {
+        const errorCode = result.errorCode ?? result.code;
         toast(
-          result.code === 'FILE_NOT_FOUND'
+          errorCode === 'FILE_NOT_FOUND'
             ? t('desktopDownloads.file-not-found')
-            : result.error || t('desktopDownloads.reveal-failed'),
+            : errorCode
+              ? formatDesktopDownloadError(errorCode, null, result.error, t)
+              : result.error || t('desktopDownloads.reveal-failed'),
           'error',
         );
       }
@@ -409,8 +638,10 @@ export function useDesktopReleaseDownloads() {
     supported,
     tasks,
     tasksByKey,
+    preparingKeys,
     activeCount,
     startDownload,
+    prepareAndStartDownload,
     cancelDownload,
     retryDownload,
     clearCompleted,

@@ -13,6 +13,7 @@ import {
 } from '../../features/settings/hooks/useDataManagementActions';
 import { DataBackupSubPanel } from './data-management/DataBackupSubPanel';
 import type { BackupSnapshot } from '../../features/settings/application/backupSnapshots';
+import type { AtomicRestoreOptions } from '../../features/settings/application/workspaceBackup';
 import { navigateToSettingsTab } from '../../utils/settingsNavigation';
 import {
   SettingsCard,
@@ -38,6 +39,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
     isRestoring,
     backup,
     listSnapshots,
+    inspectSnapshot,
     restoreSnapshot,
   } = useBackupActions();
   const dataActions = useDataManagementActions(t);
@@ -99,11 +101,15 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
     }
   };
 
-  const handleConfirmRestore = (snapshot: BackupSnapshot, formattedTimestamp?: string) => {
+  const handleConfirmRestore = (
+    snapshot: BackupSnapshot,
+    formattedTimestamp?: string,
+    options?: AtomicRestoreOptions,
+  ) => {
     if (isRestoring || !activeConfigIdRef.current) return;
     skipFocusReturnRef.current = true;
     setPickerOpen(false);
-    void restoreSnapshot(snapshot, formattedTimestamp);
+    void restoreSnapshot(snapshot, formattedTimestamp, options);
   };
 
   const restoreBusy = isLoadingSnapshots || isRestoring;
@@ -239,6 +245,8 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
             <li>• {t('backupPanel.ai-service-configurations')}</li>
             <li>• {t('backupPanel.webdav-configurations')}</li>
             <li>• {t('backupPanel.release-subscriptions-sources-read-state')}</li>
+            <li>• {t('settings:backupPanel.backup-includes-workspace-prefs')}</li>
+            <li>• {t('settings:backupPanel.backup-includes-filters-and-channels')}</li>
           </ul>
         </SettingsCard>
       </SettingsSection>
@@ -252,6 +260,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
         t={t}
         onSelectFilename={setSelectedFilename}
         onOpenChange={setPickerOpen}
+        onInspectSnapshot={inspectSnapshot}
         onConfirmRestore={handleConfirmRestore}
         onCloseAutoFocus={(event) => {
           if (skipFocusReturnRef.current) {

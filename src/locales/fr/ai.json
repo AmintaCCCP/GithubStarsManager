@@ -46,6 +46,8 @@
     "range-days": "Plage {{min}}–{{max}} jours",
     "range-plain": "Plage {{min}}–{{max}}",
     "range-seconds": "Plage {{min}}–{{max}} secondes",
-    "range-code-reads": "Plage {{min}}–{{max}}, plafonnée au maximum de fichiers lus (plafond actuel {{currentMax}})"
+    "range-code-reads": "Plage {{min}}–{{max}}, plafonnée au maximum de fichiers lus (plafond actuel {{currentMax}})",
+    "feedback-clamped": "{{label}} a été ajusté à {{value}} (plage autorisée : {{min}}–{{max}}).",
+    "feedback-invalid": "{{label}} doit être compris entre {{min}} et {{max}} ; rétabli à {{value}}."
   }
 }

@@ -46,6 +46,8 @@
     "range-days": "범위 {{min}}–{{max}}일",
     "range-plain": "범위 {{min}}–{{max}}",
     "range-seconds": "범위 {{min}}–{{max}}초",
-    "range-code-reads": "범위 {{min}}–{{max}}, 최대 파일 읽기 수 이하(현재 상한 {{currentMax}})"
+    "range-code-reads": "범위 {{min}}–{{max}}, 최대 파일 읽기 수 이하(현재 상한 {{currentMax}})",
+    "feedback-clamped": "{{label}} 값이 {{value}}(으)로 조정되었습니다(허용 범위: {{min}}–{{max}}).",
+    "feedback-invalid": "{{label}} 값은 {{min}}~{{max}} 사이여야 합니다. {{value}}(으)로 복원했습니다."
   }
 }

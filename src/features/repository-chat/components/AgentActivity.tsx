@@ -145,7 +145,7 @@ export const AgentActivity: React.FC<{
       className="group/activity mb-3 text-xs"
       aria-label={t('repositoryChatSheet.agent-execution-summary')}
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg py-1 text-muted-foreground transition-colors hover:text-foreground">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {isRunning ? (
           <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
             <span className="absolute h-2 w-2 animate-ping rounded-full bg-primary/50" />
@@ -156,7 +156,7 @@ export const AgentActivity: React.FC<{
         ) : aborted ? (
           <CircleStop className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         ) : (
-          <Check className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
+          <Check className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
         )}
         <span className="min-w-0 flex-1 truncate">{summaryText}</span>
         <ChevronRight
@@ -195,7 +195,7 @@ export const AgentActivity: React.FC<{
                   aria-hidden="true"
                 />
               ) : itemFailed ? (
-                <X className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                <X className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
               ) : (
                 <Search className="h-3.5 w-3.5" aria-hidden="true" />
               )}

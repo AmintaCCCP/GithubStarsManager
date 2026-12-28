@@ -213,7 +213,8 @@
     "copy-filled": "Copiar preenchido",
     "filled-copied": "Conteúdo preenchido copiado",
     "toggle-multiline": "Alternar entrada multilinha para {{name}}",
-    "input-placeholder": "Digite {{name}}"
+    "input-placeholder": "Digite {{name}}",
+    "defaults-restored": "Padrões restaurados"
   },
   "gistPreview": {
     "view-mode-label": "Modo de visualização",
@@ -223,6 +224,8 @@
     "svg-backdrop-label": "Fundo quadriculado do SVG",
     "backdrop-light": "Claro",
     "backdrop-dark": "Escuro",
-    "svg-frame-title": "Prévia SVG segura de {{filename}}"
+    "svg-frame-title": "Prévia SVG segura de {{filename}}",
+    "mode-raw-source": "Código original",
+    "mode-filled": "Prévia preenchida"
   }
 }

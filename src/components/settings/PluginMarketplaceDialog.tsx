@@ -19,6 +19,11 @@ import {
 import { TranslateFn } from '../../i18n/useT';
 import { useDialog } from '../../hooks/useDialog';
 import { pluginRegistry } from '../../plugins/pluginRegistry';
+import {
+  describePluginPermission,
+  getPluginPermissionBadgeClasses,
+  sortPluginPermissionsByRisk,
+} from '../../plugins/pluginPermissions';
 import { pluginMarketplaceService } from '../../services/pluginMarketplaceService';
 import { pluginRegistryService, type PluginRegistry } from '../../services/pluginRegistryService';
 import {
@@ -35,9 +40,12 @@ import type {
 import { Modal } from '../Modal';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { IconTooltipButton } from '../ui/icon-tooltip';
 import { Input } from '../ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { PluginListSkeleton } from '../ui/skeleton';
 import { Switch } from '../ui/switch';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { PluginSourcesDialog } from './PluginSourcesDialog';
 import { PluginUninstallDialog } from './PluginUninstallDialog';
 import { SettingsCard, SettingsDisclosure, SettingsDivider } from './SettingsPrimitives';
@@ -300,8 +308,9 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
       : null;
     const installBlocked = removal !== null;
 
-    const visiblePermissions = manifest.permissions.slice(0, 3);
-    const extraPermissionCount = manifest.permissions.length - visiblePermissions.length;
+    const sortedPermissions = sortPluginPermissionsByRisk(manifest.permissions);
+    const visiblePermissions = sortedPermissions.slice(0, 3);
+    const extraPermissionCount = sortedPermissions.length - visiblePermissions.length;
 
     return (
       <li
@@ -355,24 +364,83 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                 {removal?.reason ?? installedRemoval?.reason}
               </p>
             )}
-            {manifest.permissions.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {visiblePermissions.map((permission) => (
-                  <span
-                    key={permission}
-                    className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-caption text-secondary"
-                  >
-                    {permission}
-                  </span>
-                ))}
-                {extraPermissionCount > 0 && (
-                  <span className="rounded-xs bg-fill-hover px-1.5 py-0.5 text-caption text-tertiary">
-                    {t('pluginSettingsPanel.marketplace-permissions-more-v1', {
-                      v1: extraPermissionCount,
-                    })}
-                  </span>
-                )}
-              </div>
+            {sortedPermissions.length > 0 && (
+              <TooltipProvider delayDuration={250}>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {visiblePermissions.map((permission) => {
+                    const info = describePluginPermission(permission, t);
+                    return (
+                      <Tooltip key={permission}>
+                        <TooltipTrigger asChild>
+                          <span
+                            tabIndex={0}
+                            className={`inline-flex cursor-help items-center rounded-xs px-1.5 py-0.5 text-caption font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${getPluginPermissionBadgeClasses(info.risk)}`}
+                          >
+                            {info.label}
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent className="flex-col items-start gap-1 py-1.5">
+                          <span className="font-medium text-foreground">
+                            [{info.riskLabel}] {info.label}
+                          </span>
+                          <span className="text-secondary">{info.description}</span>
+                          <span className="font-mono text-caption text-tertiary">
+                            {info.permission}
+                          </span>
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  })}
+                  {extraPermissionCount > 0 && (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          data-testid={`marketplace-permissions-more-${manifest.id}`}
+                          className="rounded-xs border border-subtle bg-fill-hover px-1.5 py-0.5 text-caption font-medium text-secondary transition-colors hover:bg-fill-active hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {t('pluginSettingsPanel.marketplace-permissions-more-v1', {
+                            v1: extraPermissionCount,
+                          })}
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="w-80 space-y-2 p-3">
+                        <p className="text-label-sm font-medium text-foreground">
+                          {t('plugins:pluginPermissions.all-permissions-title', {
+                            count: sortedPermissions.length,
+                          })}
+                        </p>
+                        <ul className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                          {sortedPermissions.map((permission) => {
+                            const info = describePluginPermission(permission, t);
+                            return (
+                              <li
+                                key={permission}
+                                className="space-y-0.5 rounded-md bg-sunken/70 px-2.5 py-1.5"
+                              >
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`inline-flex items-center rounded-xs px-1.5 py-0.5 text-caption font-medium ${getPluginPermissionBadgeClasses(info.risk)}`}
+                                  >
+                                    {info.riskLabel}
+                                  </span>
+                                  <span className="text-label-sm font-medium text-foreground">
+                                    {info.label}
+                                  </span>
+                                </div>
+                                <p className="text-caption text-secondary">{info.description}</p>
+                                <p className="font-mono text-caption text-tertiary">
+                                  {info.permission}
+                                </p>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                </div>
+              </TooltipProvider>
             )}
           </div>
         </div>
@@ -411,17 +479,17 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                   <span>{t('pluginSettingsPanel.marketplace-update')}</span>
                 </Button>
               )}
-              <Button
+              <IconTooltipButton
                 type="button"
                 variant="ghost"
                 size="icon"
                 disabled={rowBusy}
-                aria-label={t('pluginSettingsPanel.uninstall-v1', { v1: manifest.name })}
+                label={t('pluginSettingsPanel.uninstall-v1', { v1: manifest.name })}
                 onClick={() => setUninstallTarget(installed)}
                 className="text-destructive hover:bg-destructive-tint hover:text-destructive"
               >
                 <Trash2 className="size-4" />
-              </Button>
+              </IconTooltipButton>
             </>
           ) : (
             <Button

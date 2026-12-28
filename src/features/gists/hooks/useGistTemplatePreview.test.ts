@@ -15,26 +15,86 @@ describe('useGistTemplatePreview', () => {
     );
 
     expect(result.current.hasVariables).toBe(true);
+    expect(result.current.hasModifiedVariables).toBe(false);
     expect(result.current.previewKind).toBe('markdown');
+    expect(result.current.viewMode).toBe('source');
     expect(result.current.values).toEqual({ host: '127.0.0.1', port: '5432' });
     expect(result.current.renderedContent).toBe('psql -h 127.0.0.1 -p 5432');
 
     act(() => {
       result.current.setVariableValue('host', '10.0.1.24');
       result.current.toggleMultiline('host');
-      result.current.setViewMode('preview');
     });
 
+    expect(result.current.hasModifiedVariables).toBe(true);
+    expect(result.current.viewMode).toBe('filled');
     expect(result.current.renderedContent).toBe('psql -h 10.0.1.24 -p 5432');
     expect(result.current.multilineFields.host).toBe(true);
+
+    act(() => {
+      result.current.setViewMode('preview');
+    });
     expect(result.current.viewMode).toBe('preview');
 
     act(() => {
       result.current.resetVariables();
     });
 
+    expect(result.current.hasModifiedVariables).toBe(false);
     expect(result.current.values.host).toBe('127.0.0.1');
     expect(result.current.renderedContent).toBe('psql -h 127.0.0.1 -p 5432');
+  });
+
+  it('preserves unfilled no-default placeholders and supports switching between source and filled modes', () => {
+    const { result } = renderHook(() =>
+      useGistTemplatePreview({
+        fileKey: 'g1:env.sh:',
+        filename: 'env.sh',
+        language: 'Shell',
+        content: 'export HOST={{host:localhost}} TOKEN={{api_token}}',
+        isContentReady: true,
+      }),
+    );
+
+    expect(result.current.viewMode).toBe('source');
+    expect(result.current.hasModifiedVariables).toBe(false);
+    expect(result.current.renderedContent).toBe('export HOST=localhost TOKEN={{api_token}}');
+
+    act(() => {
+      result.current.setViewMode('filled');
+    });
+    expect(result.current.viewMode).toBe('filled');
+
+    act(() => {
+      result.current.setVariableValue('api_token', 'sec_123');
+    });
+    expect(result.current.hasModifiedVariables).toBe(true);
+    expect(result.current.renderedContent).toBe('export HOST=localhost TOKEN=sec_123');
+
+    act(() => {
+      result.current.setViewMode('source');
+      result.current.toggleVariableBar();
+    });
+    expect(result.current.viewMode).toBe('source');
+    expect(result.current.isVariableBarExpanded).toBe(false);
+  });
+
+  it('ignores filled viewMode when the file has no template variables', () => {
+    const { result } = renderHook(() =>
+      useGistTemplatePreview({
+        fileKey: 'g1:plain.ts:',
+        filename: 'plain.ts',
+        language: 'TypeScript',
+        content: 'const msg = "{{user.name}}";',
+        isContentReady: true,
+      }),
+    );
+
+    expect(result.current.hasVariables).toBe(false);
+    act(() => {
+      result.current.setViewMode('filled');
+    });
+    expect(result.current.viewMode).toBe('source');
   });
 
   it('disables variable extraction and preview when content is not ready', () => {

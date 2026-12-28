@@ -16,6 +16,7 @@ import { useT } from '../../../i18n/useT';
 import type { Repository } from '../../../types';
 import type { RepositoryChatScope, RepositoryChatSession } from '../../../types/repositoryChat';
 import { Button } from '../../../components/ui/button';
+import { IconTooltipButton } from '../../../components/ui/icon-tooltip';
 import { Avatar } from '../../../components/ui/avatar';
 import {
   DropdownMenu,
@@ -73,28 +74,22 @@ export const ChatHeader: React.FC<{
   return (
     <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-border/70">
       {onBack ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
+        <IconTooltipButton
+          label={t('repositoryChatSheet.back-to-history')}
           className="h-8 w-8"
           onClick={onBack}
-          aria-label={t('repositoryChatSheet.back-to-history')}
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        </IconTooltipButton>
       ) : null}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
+      <IconTooltipButton
+        label={t('repositoryChatSheet.history')}
         className="h-8 w-8"
         onClick={onToggleHistory}
-        aria-label={t('repositoryChatSheet.history')}
         aria-pressed={historyOpen}
       >
         <PanelLeft className="h-4 w-4" aria-hidden="true" />
-      </Button>
+      </IconTooltipButton>
       {isGlobal ? (
         <span className="ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-primary/25 bg-primary/10 text-primary">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -123,7 +118,7 @@ export const ChatHeader: React.FC<{
             disabled={isBusy}
             aria-pressed={isGlobal}
             onClick={() => onScopeChange('global')}
-            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
               isGlobal
                 ? 'bg-background text-foreground shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'
@@ -136,7 +131,7 @@ export const ChatHeader: React.FC<{
             disabled={isBusy}
             aria-pressed={!isGlobal}
             onClick={() => onScopeChange('repository')}
-            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
               !isGlobal
                 ? 'bg-background text-foreground shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'
@@ -152,15 +147,15 @@ export const ChatHeader: React.FC<{
           onClick={onToggleExcludePersonalNotes}
           aria-pressed={excludePersonalNotes}
           title={t('globalChat.privacy-pill-tooltip')}
-          className={`hidden items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors md:inline-flex ${
+          className={`hidden items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex ${
             excludePersonalNotes
-              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              ? 'border-success/35 bg-success-tint text-success'
               : 'border-border/80 bg-muted/40 text-muted-foreground hover:text-foreground'
           }`}
         >
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              excludePersonalNotes ? 'bg-emerald-500' : 'bg-muted-foreground/50'
+              excludePersonalNotes ? 'bg-success' : 'bg-muted-foreground/50'
             }`}
             aria-hidden="true"
           />
@@ -176,7 +171,7 @@ export const ChatHeader: React.FC<{
           href={`${repository.html_url}/tree/${session.sourceRefSha}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden rounded-md border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground sm:inline-flex"
+          className="hidden rounded-md border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           title={t('repositoryChatSheet.commit-snapshot-help')}
         >
           @{session.sourceRefSha.slice(0, 7)}
@@ -196,35 +191,26 @@ export const ChatHeader: React.FC<{
           <span className="hidden sm:inline">{t('repositoryChatSheet.new-chat')}</span>
         </Button>
       </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8"
-        onClick={onToggleFullscreen}
-        aria-label={
+      <IconTooltipButton
+        label={
           fullscreen
             ? t('repositoryChatSheet.exit-fullscreen')
             : t('repositoryChatSheet.fullscreen')
         }
+        className="h-8 w-8"
+        onClick={onToggleFullscreen}
       >
         {fullscreen ? (
           <Minimize2 className="h-4 w-4" aria-hidden="true" />
         ) : (
           <Maximize2 className="h-4 w-4" aria-hidden="true" />
         )}
-      </Button>
+      </IconTooltipButton>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label={t('repositoryChatSheet.more-actions')}
-          >
+          <IconTooltipButton label={t('repositoryChatSheet.more-actions')} className="h-8 w-8">
             <Ellipsis className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          </IconTooltipButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {!isGlobal ? (

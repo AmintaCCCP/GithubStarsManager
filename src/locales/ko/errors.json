@@ -81,6 +81,13 @@
     "MARKETPLACE_PACKAGE_TOO_LARGE": "플러그인 패키지가 설치 크기 제한을 초과했습니다.",
     "MARKETPLACE_VERSION_REVOKED": "이 버전은 공식 레지스트리에서 취소되어 설치하거나 업데이트할 수 없습니다.",
     "MARKETPLACE_VERSION_BLOCKED": "이 버전은 공식 레지스트리에서 차단되어 설치하거나 업데이트할 수 없습니다.",
-    "MARKETPLACE_PLUGIN_CHANGED": "설치 중에 소스의 플러그인이 변경되었습니다. 새로 고친 후 다시 시도해 주세요."
+    "MARKETPLACE_PLUGIN_CHANGED": "설치 중에 소스의 플러그인이 변경되었습니다. 새로 고친 후 다시 시도해 주세요.",
+    "MANIFEST_FIELD_REQUIRED": "플러그인 매니페스트에 필수 항목이 누락되었습니다.",
+    "MANIFEST_FIELD_INVALID": "플러그인 매니페스트에 올바르지 않은 값이 포함되어 있습니다.",
+    "MANIFEST_UNKNOWN_FIELD": "플러그인 매니페스트에 알 수 없는 항목이 포함되어 있습니다.",
+    "MANIFEST_VERSION_UNSUPPORTED": "현재 앱에서 지원하지 않는 플러그인 매니페스트 버전입니다.",
+    "PLUGIN_API_VERSION_UNSUPPORTED": "지원되지 않는 플러그인 API 버전이 필요합니다.",
+    "MANIFEST_PERMISSION_UNKNOWN": "플러그인이 알 수 없거나 잘못된 권한을 요청합니다.",
+    "MANIFEST_PERMISSION_REQUIRED": "플러그인 기능에 필요한 필수 권한 선언이 누락되었습니다."
   }
 }

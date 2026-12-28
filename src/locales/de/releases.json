@@ -561,7 +561,22 @@
     "checksum-actual": "Tatsächlich",
     "checksum-diff": "Erwartet {{expected}} ≠ Tatsächlich {{actual}}",
     "copy-sha256": "Vollständigen SHA-256 kopieren",
-    "checksum-copied": "SHA-256 kopiert"
+    "checksum-copied": "SHA-256 kopiert",
+    "preparing": "Wird vorbereitet...",
+    "checksum-fetch-failed": "Prüfsummenliste konnte nicht geladen werden",
+    "checksum-copy-failed": "SHA-256-Prüfsumme konnte nicht kopiert werden",
+    "change-save-dir": "Ordner ändern",
+    "error-interrupted": "Download beim Beenden der App unterbrochen",
+    "error-auth-required": "Für Assets privater Repositories ist eine GitHub-Anmeldung erforderlich",
+    "error-dir-unwritable": "Download-Verzeichnis ist nicht beschreibbar",
+    "error-dir-invalid": "Ungültiger Pfad für das Download-Verzeichnis",
+    "error-dir-missing": "Download-Verzeichnis existiert nicht",
+    "error-disk-full": "Nicht genügend Speicherplatz zum Speichern der Datei",
+    "error-permission-denied": "Zugriff beim Schreiben der Datei verweigert",
+    "error-network": "Netzwerkfehler hat den Download unterbrochen",
+    "error-http": "Download-Server antwortete mit HTTP {{status}}",
+    "error-invalid-url": "Ungültige Download-URL",
+    "error-task-busy": "Dieser Download läuft bereits"
   },
   "releaseSummaryError": {
     "auth-title": "KI-Authentifizierung fehlgeschlagen",

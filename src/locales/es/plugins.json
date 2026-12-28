@@ -98,7 +98,11 @@
     "marketplace-hidden-zero-match-sources_one": "{{count}} fuente sin resultados oculta",
     "marketplace-hidden-zero-match-sources_other": "{{count}} fuentes sin resultados ocultas",
     "marketplace-show-zero-match-sources": "Mostrar",
-    "marketplace-hide-zero-match-sources": "Ocultar"
+    "marketplace-hide-zero-match-sources": "Ocultar",
+    "view-technical-details": "Ver detalles técnicos",
+    "copy-technical-details": "Copiar detalles",
+    "technical-details-copied": "Detalles técnicos copiados al portapapeles.",
+    "technical-details-copy-failed": "No se pudieron copiar los detalles técnicos."
   },
   "knowledgeBaseExport": {
     "protocol-title": "Complementos de exportación y permisos",
@@ -133,5 +137,38 @@
     "error-invalid-payload": "El plugin exportador devolvió datos de archivo no válidos.",
     "error-overwrite-blocked": "Exportación cancelada: la carpeta de destino ya contiene archivos no creados por este exportador. Elige una carpeta vacía o elimina los archivos en conflicto.",
     "error-open-directory": "No se pudo abrir la carpeta de exportación. Ábrela manualmente desde tu gestor de archivos."
+  },
+  "pluginPermissions": {
+    "risk-high": "Riesgo alto",
+    "risk-medium": "Riesgo medio",
+    "risk-low": "Riesgo bajo",
+    "all-permissions-title": "Permisos solicitados ({{count}})",
+    "repositories-read-label": "Leer repositorios",
+    "repositories-read-desc": "Leer metadatos públicos de tus repositorios con estrella.",
+    "repositories-personal-read-label": "Leer notas y etiquetas",
+    "repositories-personal-read-desc": "Leer tus categorías, etiquetas, resúmenes de IA y notas.",
+    "repositories-write-label": "Modificar repositorios",
+    "repositories-write-desc": "Actualizar categorías, etiquetas o notas de tus repositorios.",
+    "private-repositories-read-label": "Leer repositorios privados",
+    "private-repositories-read-desc": "Acceder a metadatos de repositorios privados con estrella.",
+    "releases-read-label": "Leer lanzamientos",
+    "releases-read-desc": "Leer notas de lanzamiento e historial sincronizado.",
+    "gists-read-label": "Leer Gists",
+    "gists-read-desc": "Leer metadatos de tus Gists sincronizados.",
+    "storage-label": "Almacenamiento local",
+    "storage-desc": "Guardar y leer datos aislados para este complemento.",
+    "clipboard-write-label": "Escribir en el portapapeles",
+    "clipboard-write-desc": "Copiar texto generado por el complemento al portapapeles.",
+    "external-open-label": "Abrir enlaces externos",
+    "external-open-desc": "Abrir URL externas en el navegador predeterminado.",
+    "downloads-create-label": "Crear descargas",
+    "downloads-create-desc": "Exportar o guardar archivos en tu dispositivo.",
+    "ai-invoke-label": "Invocar servicio de IA",
+    "ai-invoke-desc": "Enviar consultas al proveedor de IA configurado (requiere confirmación).",
+    "web-search-label": "Búsqueda web",
+    "web-search-desc": "Ejecutar consultas mediante tu servicio de búsqueda web configurado.",
+    "network-domain-label": "Red: {{domain}}",
+    "network-domain-desc": "Enviar solicitudes de red salientes a {{domain}}.",
+    "unknown-desc": "Permiso de host personalizado o no reconocido."
   }
 }

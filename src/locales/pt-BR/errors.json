@@ -81,6 +81,13 @@
     "MARKETPLACE_PACKAGE_TOO_LARGE": "O pacote do plugin excede o limite de tamanho de instalação.",
     "MARKETPLACE_VERSION_REVOKED": "Esta versão foi revogada pelo registro oficial; não é possível instalar nem atualizar.",
     "MARKETPLACE_VERSION_BLOCKED": "Esta versão foi bloqueada pelo registro oficial; não é possível instalar nem atualizar.",
-    "MARKETPLACE_PLUGIN_CHANGED": "O plugin mudou na fonte durante a instalação; atualize e tente novamente."
+    "MARKETPLACE_PLUGIN_CHANGED": "O plugin mudou na fonte durante a instalação; atualize e tente novamente.",
+    "MANIFEST_FIELD_REQUIRED": "O manifesto do plugin está sem um campo obrigatório.",
+    "MANIFEST_FIELD_INVALID": "O manifesto do plugin contém um valor de campo inválido.",
+    "MANIFEST_UNKNOWN_FIELD": "O manifesto do plugin contém um campo não reconhecido.",
+    "MANIFEST_VERSION_UNSUPPORTED": "Esta versão do manifesto do plugin não é suportada.",
+    "PLUGIN_API_VERSION_UNSUPPORTED": "Este plugin requer uma versão de API não suportada.",
+    "MANIFEST_PERMISSION_UNKNOWN": "O plugin solicita uma permissão desconhecida ou inválida.",
+    "MANIFEST_PERMISSION_REQUIRED": "Falta uma declaração de permissão obrigatória no plugin."
   }
 }

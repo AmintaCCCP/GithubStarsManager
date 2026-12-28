@@ -1,5 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { Clock, LoaderCircle, Play, ShieldCheck, TriangleAlert } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BellOff,
+  Clock,
+  LoaderCircle,
+  Play,
+  Server,
+  ShieldCheck,
+  TriangleAlert,
+} from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import type {
   ForkMonitorConfig,
@@ -7,6 +15,7 @@ import type {
   ForkMonitorSummary,
 } from '../../../types';
 import type { AppLanguage } from '../../../i18n/languages';
+import type { ForkMonitorSchedulerMode } from '../hooks/useForkMonitorBridge';
 import { getDateFnsLocale, parseValidDate } from '../../../i18n/format';
 import { useT } from '../../../i18n/useT';
 import { Modal } from '../../../components/Modal';
@@ -26,6 +35,8 @@ export interface ForkMonitorSettingsModalProps {
   onClose: () => void;
   config: ForkMonitorConfig;
   lastSummary: ForkMonitorSummary | null;
+  nextRunAt?: string | null;
+  schedulerMode?: ForkMonitorSchedulerMode;
   isMonitoringNow: boolean;
   language: AppLanguage;
   onSave: (config: ForkMonitorConfig) => Promise<void> | void;
@@ -34,11 +45,22 @@ export interface ForkMonitorSettingsModalProps {
 
 const INTERVAL_OPTIONS: readonly ForkMonitorIntervalMinutes[] = [30, 60, 180, 360];
 
+const isSameForkMonitorConfig = (a: ForkMonitorConfig, b: ForkMonitorConfig): boolean =>
+  a.enabled === b.enabled &&
+  a.intervalMinutes === b.intervalMinutes &&
+  a.desktopNotificationEnabled === b.desktopNotificationEnabled &&
+  a.aggregateSummary === b.aggregateSummary &&
+  a.quietHours.enabled === b.quietHours.enabled &&
+  a.quietHours.start === b.quietHours.start &&
+  a.quietHours.end === b.quietHours.end;
+
 export const ForkMonitorSettingsModal: React.FC<ForkMonitorSettingsModalProps> = ({
   isOpen,
   onClose,
   config,
   lastSummary,
+  nextRunAt = null,
+  schedulerMode = 'renderer',
   isMonitoringNow,
   language,
   onSave,
@@ -57,7 +79,13 @@ export const ForkMonitorSettingsModal: React.FC<ForkMonitorSettingsModalProps> =
     }
   }, [isOpen, config]);
 
+  const hasUnsavedChanges = useMemo(() => !isSameForkMonitorConfig(draft, config), [draft, config]);
+  const subControlsDisabled = !draft.enabled || isSaving;
+  const notificationPermissionDenied =
+    typeof Notification !== 'undefined' && Notification.permission === 'denied';
+
   const lastCheckedDate = parseValidDate(lastSummary?.checkedAt);
+  const nextRunDate = parseValidDate(nextRunAt);
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -69,242 +97,324 @@ export const ForkMonitorSettingsModal: React.FC<ForkMonitorSettingsModalProps> =
     }
   };
 
+  const handleRunNow = async () => {
+    if (hasUnsavedChanges) {
+      setIsSaving(true);
+      try {
+        await onSave(draft);
+      } finally {
+        setIsSaving(false);
+      }
+    }
+    await onRunNow();
+  };
+
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('forkMonitor.modal-title')}>
-      <div className="space-y-4">
-        <div className="flex items-start gap-2 rounded-lg border border-subtle bg-sunken px-3 py-2.5 text-label-sm text-secondary">
-          <ShieldCheck className="size-4 mt-0.5 shrink-0 text-status-green" aria-hidden="true" />
-          <span>{t('forkMonitor.readonly-notice')}</span>
-        </div>
-
-        <div className="space-y-3">
-          {/* Enable scheduled monitoring */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <label
-                htmlFor="fork-monitor-enabled"
-                className="block text-label font-medium text-foreground"
-              >
-                {t('forkMonitor.enable-label')}
-              </label>
-              <p className="text-caption text-tertiary">{t('forkMonitor.enable-desc')}</p>
-            </div>
-            <Switch
-              id="fork-monitor-enabled"
-              checked={draft.enabled}
-              onCheckedChange={(checked) => setDraft((prev) => ({ ...prev, enabled: checked }))}
-            />
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('forkMonitor.modal-title')}
+      hasUnsavedChanges={hasUnsavedChanges}
+      closeDisabled={isSaving}
+    >
+      {({ requestClose }) => (
+        <div className="space-y-4">
+          <div className="flex items-start gap-2 rounded-lg border border-subtle bg-sunken px-3 py-2.5 text-label-sm text-secondary">
+            <ShieldCheck className="size-4 mt-0.5 shrink-0 text-status-green" aria-hidden="true" />
+            <span>{t('forkMonitor.readonly-notice')}</span>
           </div>
 
-          {/* Interval selector */}
-          <div className="flex items-center justify-between gap-4">
-            <span
-              id="fork-monitor-interval-label"
-              className="text-label font-medium text-foreground"
-            >
-              {t('forkMonitor.interval-label')}
+          {/* Background scheduler status strip */}
+          <div
+            data-testid="fork-monitor-scheduler-status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-subtle bg-sunken px-3 py-2 text-caption text-secondary"
+          >
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              <Server className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+              <span>{t(`forkMonitor.scheduler-mode-${schedulerMode}`)}</span>
             </span>
-            <Select
-              value={String(draft.intervalMinutes)}
-              onValueChange={(value) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  intervalMinutes: Number(value) as ForkMonitorIntervalMinutes,
-                }))
-              }
-            >
-              <SelectTrigger
-                aria-labelledby="fork-monitor-interval-label"
-                className="w-40 text-label tabular-nums"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {INTERVAL_OPTIONS.map((minutes) => (
-                  <SelectItem key={minutes} value={String(minutes)}>
-                    {t(`forkMonitor.interval-${minutes}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <span className="text-tertiary tabular-nums">
+              {config.enabled && nextRunDate
+                ? t('forkMonitor.scheduler-next-run', {
+                    time: formatDistanceToNow(nextRunDate, {
+                      addSuffix: true,
+                      locale: getDateFnsLocale(language),
+                    }),
+                  })
+                : t('forkMonitor.scheduler-paused')}
+            </span>
           </div>
 
-          {/* Desktop notification */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <label
-                htmlFor="fork-monitor-desktop-notification"
-                className="block text-label font-medium text-foreground"
-              >
-                {t('forkMonitor.desktop-notification-label')}
-              </label>
-              <p className="text-caption text-tertiary">
-                {t('forkMonitor.desktop-notification-desc')}
-              </p>
-            </div>
-            <Switch
-              id="fork-monitor-desktop-notification"
-              checked={draft.desktopNotificationEnabled}
-              onCheckedChange={(checked) =>
-                setDraft((prev) => ({ ...prev, desktopNotificationEnabled: checked }))
-              }
-            />
-          </div>
-
-          {/* Aggregate summary */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <label
-                htmlFor="fork-monitor-aggregate"
-                className="block text-label font-medium text-foreground"
-              >
-                {t('forkMonitor.aggregate-label')}
-              </label>
-              <p className="text-caption text-tertiary">{t('forkMonitor.aggregate-desc')}</p>
-            </div>
-            <Switch
-              id="fork-monitor-aggregate"
-              checked={draft.aggregateSummary}
-              onCheckedChange={(checked) =>
-                setDraft((prev) => ({ ...prev, aggregateSummary: checked }))
-              }
-            />
-          </div>
-
-          {/* Quiet hours */}
-          <div className="space-y-2 rounded-lg border border-subtle bg-sunken p-3">
+          <div className="space-y-3">
+            {/* Enable scheduled monitoring (master switch) */}
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <label
-                  htmlFor="fork-monitor-quiet-hours"
+                  htmlFor="fork-monitor-enabled"
                   className="block text-label font-medium text-foreground"
                 >
-                  {t('forkMonitor.quiet-hours-label')}
+                  {t('forkMonitor.enable-label')}
                 </label>
-                <p className="text-caption text-tertiary">{t('forkMonitor.quiet-hours-desc')}</p>
+                <p className="text-caption text-tertiary">{t('forkMonitor.enable-desc')}</p>
               </div>
               <Switch
-                id="fork-monitor-quiet-hours"
-                checked={draft.quietHours.enabled}
-                onCheckedChange={(checked) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    quietHours: { ...prev.quietHours, enabled: checked },
-                  }))
-                }
+                id="fork-monitor-enabled"
+                checked={draft.enabled}
+                disabled={isSaving}
+                onCheckedChange={(checked) => setDraft((prev) => ({ ...prev, enabled: checked }))}
               />
             </div>
 
-            {draft.quietHours.enabled && (
-              <div className="flex items-center gap-3 pt-1">
-                <div className="flex-1 space-y-1">
-                  <label
-                    htmlFor="fork-monitor-quiet-start"
-                    className="block text-caption text-secondary"
+            {/* Sub-controls coupled to master switch (disabled & dimmed when disabled, preserving draft values) */}
+            <div
+              data-testid="fork-monitor-subcontrols"
+              aria-disabled={subControlsDisabled}
+              className={`space-y-3 transition-opacity ${subControlsDisabled ? 'opacity-50' : ''}`}
+            >
+              {/* Interval selector */}
+              <div className="flex items-center justify-between gap-4">
+                <span
+                  id="fork-monitor-interval-label"
+                  className="text-label font-medium text-foreground"
+                >
+                  {t('forkMonitor.interval-label')}
+                </span>
+                <Select
+                  value={String(draft.intervalMinutes)}
+                  disabled={subControlsDisabled}
+                  onValueChange={(value) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      intervalMinutes: Number(value) as ForkMonitorIntervalMinutes,
+                    }))
+                  }
+                >
+                  <SelectTrigger
+                    aria-labelledby="fork-monitor-interval-label"
+                    disabled={subControlsDisabled}
+                    className="w-40 text-label tabular-nums"
                   >
-                    {t('forkMonitor.quiet-start')}
-                  </label>
-                  <Input
-                    id="fork-monitor-quiet-start"
-                    type="time"
-                    value={draft.quietHours.start}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        quietHours: { ...prev.quietHours, start: e.target.value },
-                      }))
-                    }
-                    className="tabular-nums"
-                  />
-                </div>
-                <div className="flex-1 space-y-1">
-                  <label
-                    htmlFor="fork-monitor-quiet-end"
-                    className="block text-caption text-secondary"
-                  >
-                    {t('forkMonitor.quiet-end')}
-                  </label>
-                  <Input
-                    id="fork-monitor-quiet-end"
-                    type="time"
-                    value={draft.quietHours.end}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        quietHours: { ...prev.quietHours, end: e.target.value },
-                      }))
-                    }
-                    className="tabular-nums"
-                  />
-                </div>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INTERVAL_OPTIONS.map((minutes) => (
+                      <SelectItem key={minutes} value={String(minutes)}>
+                        {t(`forkMonitor.interval-${minutes}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* Last summary */}
-        {lastSummary && (
-          <div className="rounded-lg border border-subtle bg-sunken px-3 py-2.5 text-label-sm space-y-1">
-            <div className="flex items-center gap-1.5 text-secondary">
-              <Clock className="size-3.5 text-tertiary" aria-hidden="true" />
-              <span>
-                {lastCheckedDate
-                  ? t('forkMonitor.last-checked-summary', {
-                      time: formatDistanceToNow(lastCheckedDate, {
-                        addSuffix: true,
-                        locale: getDateFnsLocale(language),
-                      }),
-                    })
-                  : t('forkMonitor.last-checked-unknown')}
-              </span>
+              {/* Desktop notification */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="fork-monitor-desktop-notification"
+                      className="block text-label font-medium text-foreground"
+                    >
+                      {t('forkMonitor.desktop-notification-label')}
+                    </label>
+                    <p className="text-caption text-tertiary">
+                      {t('forkMonitor.desktop-notification-desc')}
+                    </p>
+                  </div>
+                  <Switch
+                    id="fork-monitor-desktop-notification"
+                    checked={draft.desktopNotificationEnabled}
+                    disabled={subControlsDisabled}
+                    onCheckedChange={(checked) =>
+                      setDraft((prev) => ({ ...prev, desktopNotificationEnabled: checked }))
+                    }
+                  />
+                </div>
+                {notificationPermissionDenied && (
+                  <div
+                    data-testid="fork-monitor-notification-denied"
+                    className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning-tint px-3 py-2 text-caption text-warning"
+                  >
+                    <BellOff className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>{t('forkMonitor.notification-permission-denied')}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Aggregate summary */}
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <label
+                    htmlFor="fork-monitor-aggregate"
+                    className="block text-label font-medium text-foreground"
+                  >
+                    {t('forkMonitor.aggregate-label')}
+                  </label>
+                  <p className="text-caption text-tertiary">{t('forkMonitor.aggregate-desc')}</p>
+                </div>
+                <Switch
+                  id="fork-monitor-aggregate"
+                  checked={draft.aggregateSummary}
+                  disabled={subControlsDisabled}
+                  onCheckedChange={(checked) =>
+                    setDraft((prev) => ({ ...prev, aggregateSummary: checked }))
+                  }
+                />
+              </div>
+
+              {/* Quiet hours */}
+              <div className="space-y-2 rounded-lg border border-subtle bg-sunken p-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="fork-monitor-quiet-hours"
+                      className="block text-label font-medium text-foreground"
+                    >
+                      {t('forkMonitor.quiet-hours-label')}
+                    </label>
+                    <p className="text-caption text-tertiary">
+                      {t('forkMonitor.quiet-hours-desc')}
+                    </p>
+                  </div>
+                  <Switch
+                    id="fork-monitor-quiet-hours"
+                    checked={draft.quietHours.enabled}
+                    disabled={subControlsDisabled}
+                    onCheckedChange={(checked) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        quietHours: { ...prev.quietHours, enabled: checked },
+                      }))
+                    }
+                  />
+                </div>
+
+                {draft.quietHours.enabled && (
+                  <div className="flex items-center gap-3 pt-1">
+                    <div className="flex-1 space-y-1">
+                      <label
+                        htmlFor="fork-monitor-quiet-start"
+                        className="block text-caption text-secondary"
+                      >
+                        {t('forkMonitor.quiet-start')}
+                      </label>
+                      <Input
+                        id="fork-monitor-quiet-start"
+                        type="time"
+                        disabled={subControlsDisabled}
+                        value={draft.quietHours.start}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            quietHours: { ...prev.quietHours, start: e.target.value },
+                          }))
+                        }
+                        className="tabular-nums"
+                      />
+                    </div>
+                    <div className="flex-1 space-y-1">
+                      <label
+                        htmlFor="fork-monitor-quiet-end"
+                        className="block text-caption text-secondary"
+                      >
+                        {t('forkMonitor.quiet-end')}
+                      </label>
+                      <Input
+                        id="fork-monitor-quiet-end"
+                        type="time"
+                        disabled={subControlsDisabled}
+                        value={draft.quietHours.end}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            quietHours: { ...prev.quietHours, end: e.target.value },
+                          }))
+                        }
+                        className="tabular-nums"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-            <p className="text-caption text-tertiary tabular-nums">
-              {t('forkMonitor.last-summary-counts', {
-                checked: lastSummary.checkedCount,
-                behind: lastSummary.behindCount,
-                diverged: lastSummary.divergedCount,
-                failed: lastSummary.failedCount,
-              })}
-            </p>
-            {lastSummary.rateLimited && (
-              <div className="flex items-center gap-1.5 text-warning text-caption">
-                <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{t('forkMonitor.rate-limited-notice')}</span>
-              </div>
-            )}
           </div>
-        )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle pt-3">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isMonitoringNow}
-            onClick={() => void onRunNow()}
-            className="gap-1.5"
-          >
-            {isMonitoringNow ? (
-              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Play className="size-3.5" aria-hidden="true" />
-            )}
-            <span>{isMonitoringNow ? t('forkMonitor.running-now') : t('forkMonitor.run-now')}</span>
-          </Button>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t('common:githubStatus.cancel')}
-            </Button>
+          {/* Last summary */}
+          {lastSummary && (
+            <div className="rounded-lg border border-subtle bg-sunken px-3 py-2.5 text-label-sm space-y-1">
+              <div className="flex items-center gap-1.5 text-secondary">
+                <Clock className="size-3.5 text-tertiary" aria-hidden="true" />
+                <span>
+                  {lastCheckedDate
+                    ? t('forkMonitor.last-checked-summary', {
+                        time: formatDistanceToNow(lastCheckedDate, {
+                          addSuffix: true,
+                          locale: getDateFnsLocale(language),
+                        }),
+                      })
+                    : t('forkMonitor.last-checked-unknown')}
+                </span>
+              </div>
+              <p className="text-caption text-tertiary tabular-nums">
+                {t('forkMonitor.last-summary-counts', {
+                  checked: lastSummary.checkedCount,
+                  behind: lastSummary.behindCount,
+                  diverged: lastSummary.divergedCount,
+                  failed: lastSummary.failedCount,
+                })}
+              </p>
+              {lastSummary.rateLimited && (
+                <div className="flex items-center gap-1.5 text-warning text-caption">
+                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('forkMonitor.rate-limited-notice')}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle pt-3">
             <Button
               type="button"
-              variant="primary"
-              disabled={isSaving}
-              onClick={() => void handleSave()}
+              variant="outline"
+              disabled={isMonitoringNow || isSaving}
+              onClick={() => void handleRunNow()}
+              className="gap-1.5"
             >
-              {t('forkMonitor.save')}
+              {isMonitoringNow ? (
+                <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Play className="size-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {isMonitoringNow
+                  ? t('forkMonitor.running-now')
+                  : hasUnsavedChanges
+                    ? t('forkMonitor.save-and-run-now')
+                    : t('forkMonitor.run-now')}
+              </span>
             </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSaving}
+                onClick={() => void requestClose()}
+              >
+                {t('common:githubStatus.cancel')}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={isSaving}
+                onClick={() => void handleSave()}
+                className="gap-1.5"
+              >
+                {isSaving && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+                <span>{isSaving ? t('forkMonitor.saving') : t('forkMonitor.save')}</span>
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </Modal>
   );
 };

@@ -174,18 +174,22 @@ describe('RepositoryReleaseSheet', () => {
     expect(compareMode).toHaveAttribute('aria-pressed', 'true');
     expect(listMode).toHaveAttribute('aria-pressed', 'false');
 
-    const fromSelect = screen.getByTestId('compare-from-select') as HTMLSelectElement;
-    const toSelect = screen.getByTestId('compare-to-select') as HTMLSelectElement;
-    expect(fromSelect.value).toBe('v1');
-    expect(toSelect.value).toBe('v4');
+    const fromSelect = screen.getByTestId('compare-from-select');
+    const toSelect = screen.getByTestId('compare-to-select');
+    expect(listMode).toHaveClass('focus-visible:ring-2');
+    expect(compareMode).toHaveClass('focus-visible:ring-2');
+    expect(fromSelect).toHaveTextContent('v1');
+    expect(toSelect).toHaveTextContent('v4');
 
-    await user.selectOptions(fromSelect, 'v11');
-    expect(fromSelect.value).toBe('v4');
-    expect(toSelect.value).toBe('v11');
+    await user.click(fromSelect);
+    await user.click(screen.getByRole('option', { name: 'v11' }));
+    expect(fromSelect).toHaveTextContent('v4');
+    expect(toSelect).toHaveTextContent('v11');
 
-    await user.selectOptions(toSelect, 'v1');
-    expect(fromSelect.value).toBe('v1');
-    expect(toSelect.value).toBe('v4');
+    await user.click(toSelect);
+    await user.click(screen.getByRole('option', { name: 'v1' }));
+    expect(fromSelect).toHaveTextContent('v1');
+    expect(toSelect).toHaveTextContent('v4');
   });
 
   it('renders small Markdown notes and lazily requests an AI summary on its tab', async () => {

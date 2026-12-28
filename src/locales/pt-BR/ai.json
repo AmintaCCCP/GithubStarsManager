@@ -46,6 +46,8 @@
     "range-days": "Intervalo {{min}}–{{max}} dias",
     "range-plain": "Intervalo {{min}}–{{max}}",
     "range-seconds": "Intervalo {{min}}–{{max}} segundos",
-    "range-code-reads": "Intervalo {{min}}–{{max}}, limitado ao máximo de arquivos lidos (limite atual {{currentMax}})"
+    "range-code-reads": "Intervalo {{min}}–{{max}}, limitado ao máximo de arquivos lidos (limite atual {{currentMax}})",
+    "feedback-clamped": "{{label}} foi ajustado para {{value}} (intervalo permitido: {{min}}–{{max}}).",
+    "feedback-invalid": "{{label}} deve estar entre {{min}} e {{max}}; restaurado para {{value}}."
   }
 }

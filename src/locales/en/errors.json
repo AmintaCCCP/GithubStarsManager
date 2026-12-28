@@ -81,6 +81,13 @@
     "MARKETPLACE_PACKAGE_TOO_LARGE": "The plugin package exceeds the installation size limit.",
     "MARKETPLACE_VERSION_REVOKED": "This version has been revoked by the official registry and cannot be installed or updated.",
     "MARKETPLACE_VERSION_BLOCKED": "This version has been blocked by the official registry and cannot be installed or updated.",
-    "MARKETPLACE_PLUGIN_CHANGED": "The plugin changed on the source during installation; refresh and try again."
+    "MARKETPLACE_PLUGIN_CHANGED": "The plugin changed on the source during installation; refresh and try again.",
+    "MANIFEST_FIELD_REQUIRED": "The plugin manifest is missing a required field.",
+    "MANIFEST_FIELD_INVALID": "The plugin manifest contains an invalid field value.",
+    "MANIFEST_UNKNOWN_FIELD": "The plugin manifest contains an unrecognized field.",
+    "MANIFEST_VERSION_UNSUPPORTED": "This plugin manifest version is not supported by the current app.",
+    "PLUGIN_API_VERSION_UNSUPPORTED": "This plugin requires an unsupported plugin API version.",
+    "MANIFEST_PERMISSION_UNKNOWN": "The plugin requests an unrecognized or invalid permission.",
+    "MANIFEST_PERMISSION_REQUIRED": "The plugin is missing a required permission declaration for its features."
   }
 }

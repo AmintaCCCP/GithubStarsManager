@@ -98,7 +98,11 @@
     "marketplace-hidden-zero-match-sources_one": "{{count}} source sans résultat masquée",
     "marketplace-hidden-zero-match-sources_other": "{{count}} sources sans résultat masquées",
     "marketplace-show-zero-match-sources": "Afficher",
-    "marketplace-hide-zero-match-sources": "Masquer"
+    "marketplace-hide-zero-match-sources": "Masquer",
+    "view-technical-details": "Afficher les détails techniques",
+    "copy-technical-details": "Copier les détails",
+    "technical-details-copied": "Détails techniques copiés dans le presse-papiers.",
+    "technical-details-copy-failed": "Impossible de copier les détails techniques."
   },
   "knowledgeBaseExport": {
     "protocol-title": "Plugins d’exportation et permissions",
@@ -133,5 +137,38 @@
     "error-invalid-payload": "Le plugin d’exportation a renvoyé des données de fichier invalides.",
     "error-overwrite-blocked": "Export annulé : le dossier cible contient déjà des fichiers non créés par cet exportateur. Choisissez un dossier vide ou supprimez les fichiers en conflit.",
     "error-open-directory": "Impossible d’ouvrir le dossier d’export. Ouvrez-le manuellement depuis votre gestionnaire de fichiers."
+  },
+  "pluginPermissions": {
+    "risk-high": "Risque élevé",
+    "risk-medium": "Risque moyen",
+    "risk-low": "Risque faible",
+    "all-permissions-title": "Autorisations demandées ({{count}})",
+    "repositories-read-label": "Lire les dépôts",
+    "repositories-read-desc": "Lire les métadonnées publiques de vos dépôts favoris.",
+    "repositories-personal-read-label": "Lire notes et étiquettes",
+    "repositories-personal-read-desc": "Lire vos catégories, étiquettes, résumés IA et notes.",
+    "repositories-write-label": "Modifier les dépôts",
+    "repositories-write-desc": "Mettre à jour les catégories, étiquettes ou notes des dépôts.",
+    "private-repositories-read-label": "Lire les dépôts privés",
+    "private-repositories-read-desc": "Accéder aux métadonnées des dépôts privés favoris.",
+    "releases-read-label": "Lire les versions",
+    "releases-read-desc": "Lire les notes de version et l’historique synchronisé.",
+    "gists-read-label": "Lire les Gists",
+    "gists-read-desc": "Lire les métadonnées de vos Gists synchronisés.",
+    "storage-label": "Stockage local du plugin",
+    "storage-desc": "Lire et écrire des données isolées propres à ce plugin.",
+    "clipboard-write-label": "Écrire dans le presse-papiers",
+    "clipboard-write-desc": "Copier du texte généré par le plugin dans le presse-papiers.",
+    "external-open-label": "Ouvrir des liens externes",
+    "external-open-desc": "Ouvrir des URL externes dans votre navigateur par défaut.",
+    "downloads-create-label": "Créer des téléchargements",
+    "downloads-create-desc": "Exporter ou enregistrer des fichiers sur votre appareil.",
+    "ai-invoke-label": "Appeler l’IA configurée",
+    "ai-invoke-desc": "Envoyer des requêtes via votre fournisseur IA (avec confirmation).",
+    "web-search-label": "Recherche web",
+    "web-search-desc": "Exécuter des recherches via votre service de recherche configuré.",
+    "network-domain-label": "Réseau : {{domain}}",
+    "network-domain-desc": "Envoyer des requêtes réseau sortantes vers {{domain}}.",
+    "unknown-desc": "Autorisation hôte personnalisée ou non reconnue."
   }
 }

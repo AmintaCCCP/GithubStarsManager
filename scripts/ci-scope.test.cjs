@@ -134,18 +134,21 @@ test('server scope includes shared Electron modules, fixtures, and root package.
 
   assert.deepEqual(classifyScope(['electron/mcpDiscovery.js']), {
     run: true,
+    format: true,
     server: true,
     worker: false,
     desktop: true,
   });
   assert.deepEqual(classifyScope(['tests/fixtures/sanitization-vectors.json']), {
     run: true,
+    format: true,
     server: true,
     worker: false,
     desktop: false,
   });
   assert.deepEqual(classifyScope(['package.json']), {
     run: true,
+    format: true,
     server: true,
     worker: false,
     desktop: true,
@@ -155,48 +158,56 @@ test('server scope includes shared Electron modules, fixtures, and root package.
 test('classifyScope handles empty, docs-only, frontend, subproject, docker, and mixed changes', () => {
   assert.deepEqual(classifyScope([]), {
     run: true,
+    format: true,
     server: true,
     worker: true,
     desktop: true,
   });
   assert.deepEqual(classifyScope(['README.md', 'docs/ci-and-testing.md']), {
     run: false,
+    format: true,
     server: false,
     worker: false,
     desktop: false,
   });
   assert.deepEqual(classifyScope(['src/App.tsx']), {
     run: true,
+    format: true,
     server: false,
     worker: false,
     desktop: true,
   });
   assert.deepEqual(classifyScope(['server/src/index.ts']), {
     run: true,
+    format: true,
     server: true,
     worker: false,
     desktop: false,
   });
   assert.deepEqual(classifyScope(['cloudflare-worker/src/index.ts']), {
     run: true,
+    format: true,
     server: false,
     worker: true,
     desktop: false,
   });
   assert.deepEqual(classifyScope(['Dockerfile', 'scripts/ui-preview/publish.mjs']), {
     run: true,
+    format: true,
     server: false,
     worker: false,
     desktop: false,
   });
   assert.deepEqual(classifyScope(['.github/workflows/ci.yml']), {
     run: true,
+    format: true,
     server: true,
     worker: true,
     desktop: false,
   });
   assert.deepEqual(classifyScope(['scripts/ci-scope.cjs']), {
     run: true,
+    format: true,
     server: true,
     worker: true,
     desktop: true,
@@ -205,6 +216,7 @@ test('classifyScope handles empty, docs-only, frontend, subproject, docker, and 
     classifyScope(['server/src/index.ts', 'cloudflare-worker/src/index.ts', 'src/App.tsx']),
     {
       run: true,
+      format: true,
       server: true,
       worker: true,
       desktop: true,
@@ -212,7 +224,7 @@ test('classifyScope handles empty, docs-only, frontend, subproject, docker, and 
   );
 });
 
-test('writes all false outputs for a docs-only pull request', (t) => {
+test('writes format=true and all other outputs false for a docs-only pull request', (t) => {
   const root = createRepo(t);
   fs.mkdirSync(path.join(root, 'src'));
   fs.writeFileSync(path.join(root, 'src/App.tsx'), 'export const value = 1;\n');
@@ -222,6 +234,7 @@ test('writes all false outputs for a docs-only pull request', (t) => {
 
   assert.deepEqual(parseOutputs(runScope(base, head, root)), {
     run: 'false',
+    format: 'true',
     server: 'false',
     worker: 'false',
     desktop: 'false',
@@ -244,6 +257,7 @@ test('ignores code added to the base branch after a docs-only PR diverges', (t) 
 
   assert.deepEqual(parseOutputs(runScope(mainHead, docsHead, root)), {
     run: 'false',
+    format: 'true',
     server: 'false',
     worker: 'false',
     desktop: 'false',
@@ -264,6 +278,7 @@ test('writes scoped outputs for frontend, server, worker, and rename-out-of-subp
   const frontendHead = commit(root, 'frontend');
   assert.deepEqual(parseOutputs(runScope(base, frontendHead, root)), {
     run: 'true',
+    format: 'true',
     server: 'false',
     worker: 'false',
     desktop: 'true',
@@ -274,6 +289,7 @@ test('writes scoped outputs for frontend, server, worker, and rename-out-of-subp
   const renameFrontendHead = commit(root, 'rename frontend to docs');
   assert.deepEqual(parseOutputs(runScope(frontendHead, renameFrontendHead, root)), {
     run: 'true',
+    format: 'true',
     server: 'false',
     worker: 'false',
     desktop: 'true',
@@ -283,6 +299,7 @@ test('writes scoped outputs for frontend, server, worker, and rename-out-of-subp
   const renameServerHead = commit(root, 'rename server to docs');
   assert.deepEqual(parseOutputs(runScope(renameFrontendHead, renameServerHead, root)), {
     run: 'true',
+    format: 'true',
     server: 'true',
     worker: 'false',
     desktop: 'false',
@@ -292,6 +309,7 @@ test('writes scoped outputs for frontend, server, worker, and rename-out-of-subp
   const renameWorkerHead = commit(root, 'rename worker to docs');
   assert.deepEqual(parseOutputs(runScope(renameServerHead, renameWorkerHead, root)), {
     run: 'true',
+    format: 'true',
     server: 'false',
     worker: 'true',
     desktop: 'false',
@@ -305,6 +323,7 @@ test('defaults all outputs to true on non-PR, missing base SHA, or git diff erro
 
   const expectedAllTrue = {
     run: 'true',
+    format: 'true',
     server: 'true',
     worker: 'true',
     desktop: 'true',
@@ -321,5 +340,43 @@ test('defaults all outputs to true on non-PR, missing base SHA, or git diff erro
   assert.deepEqual(
     parseOutputs(runScope('0000000000000000000000000000000000000000', base, root)),
     expectedAllTrue,
+  );
+});
+
+test('ci.yml wires format gate, safe fetch-depth, 5-shard Vitest, and standalone node_tests', () => {
+  const ciWorkflowPath = path.join(__dirname, '..', '.github', 'workflows', 'ci.yml');
+  const ciYml = fs.readFileSync(ciWorkflowPath, 'utf8');
+
+  // Guard against GitHub Actions falsy-0 expression bug (`&& 0 || 1` always evaluates to 1).
+  assert.doesNotMatch(ciYml, /fetch-depth:\s*\$\{\{[^}]*&&\s*0\s*\|\|\s*1/);
+  assert.match(
+    ciYml,
+    /fetch-depth:\s*\$\{\{\s*(?:github\.event_name != 'pull_request' && 1 \|\| 0|github\.event_name == 'pull_request' && '0' \|\| '1')\s*\}\}/,
+  );
+
+  // CI scope exposes format with fallback and skips checkout on non-PR events.
+  assert.match(ciYml, /format:\s*\$\{\{\s*steps\.scope\.outputs\.format \|\| 'true'\s*\}\}/);
+  assert.match(ciYml, /if:\s*github\.event_name == 'pull_request'/);
+
+  // Quality gates runs on either full run or docs-only format check.
+  assert.match(
+    ciYml,
+    /quality:\s*\n\s*name:\s*Quality gates\s*\n\s*needs:\s*changes\s*\n\s*if:\s*needs\.changes\.outputs\.run == 'true' \|\| needs\.changes\.outputs\.format == 'true'/,
+  );
+
+  // Prettier and ESLint use explicit cache locations.
+  assert.match(ciYml, /prettier --check --cache --cache-location node_modules\/\.cache\/prettier/);
+  assert.match(
+    ciYml,
+    /eslint --max-warnings=0 --cache --cache-location node_modules\/\.cache\/eslint/,
+  );
+
+  // Vitest runs across 5 shards and node_tests is a dedicated parallel job.
+  assert.match(ciYml, /name:\s*Tests \(\$\{\{ matrix\.shard \}\}\/5\)/);
+  assert.match(ciYml, /shard:\s*\[1,\s*2,\s*3,\s*4,\s*5\]/);
+  assert.match(ciYml, /npx vitest run --shard=\$\{\{ matrix\.shard \}\}\/5/);
+  assert.match(
+    ciYml,
+    /node_tests:\s*\n\s*name:\s*Node tests\s*\n\s*needs:\s*changes\s*\n\s*if:\s*needs\.changes\.outputs\.run == 'true'/,
   );
 });

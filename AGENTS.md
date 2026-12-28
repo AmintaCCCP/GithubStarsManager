@@ -11,8 +11,8 @@ This repository uses **Husky** (`.husky/pre-commit`) and **lint-staged** (config
 
 - Running `npm install` automatically installs the Git hooks via the `"prepare": "husky"` script (safe no-op when `.git` is absent, such as in Docker builds).
 - On every `git commit`, `.husky/pre-commit` runs `npx lint-staged`:
-  - Staged `*.{ts,tsx}` files run `prettier --write` followed by `eslint --no-warn-ignored --max-warnings=0`.
-  - Staged `*.{js,jsx,mjs,cjs,json,css,md,yml,yaml}` files run `prettier --write`.
+  - Staged `*.{ts,tsx,js,jsx,mjs,cjs}` files run `prettier --write` followed by `eslint --no-warn-ignored --max-warnings=0`.
+  - Staged `*.{json,css,html,md,yml,yaml}` files run `prettier --write`.
 - Commits with ESLint errors, ESLint warnings, or architectural boundary violations are rejected before reaching remote CI.
 
 ## Local CI Quality Gates
@@ -46,7 +46,7 @@ npm run lint
 npm run typecheck
 ```
 
-### Tests (`tests` job)
+### Tests (`tests` & `node_tests` jobs)
 
 ```bash
 # Full test suite (Vitest + Node test suites)
@@ -55,13 +55,18 @@ npm run test:run
 # Fast CI-gate script unit tests only
 npm run test:ci-gates
 
-# All Node.js test suites (Electron, scripts, UI preview)
+# Top-level Electron unit tests (auto-discovers electron/*.test.js, incl. releaseDownloader.test.js)
+npm run test:electron:unit
+
+# All Node.js test suites (Electron, scripts, UI preview — runs in dedicated `Node tests` CI job)
 npm run test:node
 
-# Sharded Vitest run (matches CI 3-shard matrix)
-npx vitest run --shard=1/3
-npx vitest run --shard=2/3
-npx vitest run --shard=3/3
+# Sharded Vitest run (matches CI 5-shard matrix)
+npx vitest run --shard=1/5
+npx vitest run --shard=2/5
+npx vitest run --shard=3/5
+npx vitest run --shard=4/5
+npx vitest run --shard=5/5
 ```
 
 ### Production Build (`build` job)

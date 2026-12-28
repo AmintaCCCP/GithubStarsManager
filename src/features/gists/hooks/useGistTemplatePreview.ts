@@ -6,7 +6,7 @@ import {
 } from '../application/gistTemplate';
 import { detectGistPreviewKind, type GistPreviewKind } from '../application/gistPreview';
 
-export type GistFileViewMode = 'source' | 'preview';
+export type GistFileViewMode = 'source' | 'filled' | 'preview';
 
 export interface UseGistTemplatePreviewInput {
   /** Unique identifier for the currently selected file (e.g., gistId:filename:rawUrl). */
@@ -21,6 +21,7 @@ export interface UseGistTemplatePreviewInput {
 export interface UseGistTemplatePreviewResult {
   variables: GistTemplateVariable[];
   hasVariables: boolean;
+  hasModifiedVariables: boolean;
   values: Record<string, string>;
   multilineFields: Record<string, boolean>;
   isVariableBarExpanded: boolean;
@@ -86,7 +87,10 @@ function reconcileTemplatePreviewState(
       ),
     };
   }
-  if (!previewKind && next.viewMode !== 'source') {
+  if (!previewKind && next.viewMode === 'preview') {
+    next = { ...next, viewMode: 'source' };
+  }
+  if (variables.length === 0 && next.viewMode === 'filled') {
     next = { ...next, viewMode: 'source' };
   }
   return next;
@@ -124,6 +128,7 @@ export function useGistTemplatePreview({
     setStoredState((previous) => ({
       ...previous,
       values: { ...previous.values, [name]: value },
+      viewMode: previous.viewMode === 'source' ? 'filled' : previous.viewMode,
     }));
   }, []);
 
@@ -151,9 +156,15 @@ export function useGistTemplatePreview({
   const setViewMode = useCallback(
     (mode: GistFileViewMode) => {
       if (mode === 'preview' && !previewKind) return;
+      if (mode === 'filled' && !hasVariables) return;
       setStoredState((previous) => ({ ...previous, viewMode: mode }));
     },
-    [previewKind],
+    [hasVariables, previewKind],
+  );
+
+  const hasModifiedVariables = useMemo(
+    () => variables.some((variable) => (values[variable.name] ?? '') !== variable.defaultValue),
+    [variables, values],
   );
 
   const renderedContent = useMemo(
@@ -161,15 +172,23 @@ export function useGistTemplatePreview({
     [content, hasVariables, values],
   );
 
+  const effectiveViewMode: GistFileViewMode =
+    viewMode === 'preview' && !previewKind
+      ? 'source'
+      : viewMode === 'filled' && !hasVariables
+        ? 'source'
+        : viewMode;
+
   return {
     variables,
     hasVariables,
+    hasModifiedVariables,
     values,
     multilineFields,
     isVariableBarExpanded,
     renderedContent,
     previewKind,
-    viewMode: previewKind ? viewMode : 'source',
+    viewMode: effectiveViewMode,
     setVariableValue,
     toggleMultiline,
     resetVariables,

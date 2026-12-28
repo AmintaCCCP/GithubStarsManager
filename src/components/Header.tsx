@@ -240,6 +240,30 @@ export const Header: React.FC = () => {
     setCurrentView(targetView);
   };
 
+  const requestOpenAddAccount = async () => {
+    if (currentView === 'settings' && getSettingsDirtySnapshot().isDirty) {
+      const allowed = await requestLeaveSettingsIfDirty({
+        dialog: { confirm },
+        t,
+        targetLabel: t('accountSwitcher.add-account'),
+      });
+      if (!allowed) return;
+    }
+    setAddAccountOpen(true);
+  };
+
+  const handleAddAccountSubmit = async (token: string, copySettings: boolean) => {
+    if (currentView === 'settings' && getSettingsDirtySnapshot().isDirty) {
+      const allowed = await requestLeaveSettingsIfDirty({
+        dialog: { confirm },
+        t,
+        targetLabel: t('accountSwitcher.add-account'),
+      });
+      if (!allowed) return;
+    }
+    await addAccount(token, copySettings);
+  };
+
   const requestSwitchAccount = async (profileId: string, displayName: string) => {
     if (currentView === 'settings' && settingsDirty.isDirty) {
       const allowed = await requestLeaveSettingsIfDirty({
@@ -479,7 +503,11 @@ export const Header: React.FC = () => {
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuItem onSelect={() => setAddAccountOpen(true)}>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      void requestOpenAddAccount();
+                    }}
+                  >
                     <UserPlus className="mr-2 size-4" />
                     {t('accountSwitcher.add-account')}
                   </DropdownMenuItem>
@@ -571,7 +599,7 @@ export const Header: React.FC = () => {
           <LazyAddAccountModal
             open={addAccountOpen}
             onOpenChange={setAddAccountOpen}
-            onSubmit={addAccount}
+            onSubmit={handleAddAccountSubmit}
           />
         </Suspense>
       )}

@@ -98,7 +98,11 @@
     "marketplace-hidden-zero-match-sources_one": "일치하는 플러그인이 없는 소스 {{count}}개 숨김",
     "marketplace-hidden-zero-match-sources_other": "일치하는 플러그인이 없는 소스 {{count}}개 숨김",
     "marketplace-show-zero-match-sources": "표시",
-    "marketplace-hide-zero-match-sources": "숨기기"
+    "marketplace-hide-zero-match-sources": "숨기기",
+    "view-technical-details": "기술 세부 정보 보기",
+    "copy-technical-details": "세부 정보 복사",
+    "technical-details-copied": "기술 세부 정보가 클립보드에 복사되었습니다.",
+    "technical-details-copy-failed": "기술 세부 정보를 복사하지 못했습니다."
   },
   "knowledgeBaseExport": {
     "protocol-title": "내보내기 플러그인 및 권한",
@@ -133,5 +137,38 @@
     "error-invalid-payload": "내보내기 플러그인이 잘못된 파일 데이터를 반환했습니다.",
     "error-overwrite-blocked": "내보내기가 중단되었습니다: 대상 폴더에 이 내보내기 도구가 만들지 않은 파일이 이미 있습니다. 빈 폴더를 선택하거나 충돌하는 파일을 제거하세요.",
     "error-open-directory": "내보내기 폴더를 열 수 없습니다. 파일 관리자에서 직접 열어 주세요."
+  },
+  "pluginPermissions": {
+    "risk-high": "높은 위험",
+    "risk-medium": "중간 위험",
+    "risk-low": "낮은 위험",
+    "all-permissions-title": "요청된 모든 권한 ({{count}})",
+    "repositories-read-label": "저장소 읽기",
+    "repositories-read-desc": "별표 표시한 GitHub 저장소의 공개 메타데이터를 읽습니다.",
+    "repositories-personal-read-label": "개인 메모 및 태그 읽기",
+    "repositories-personal-read-desc": "사용자 지정 카테고리, 태그, AI 요약 및 메모를 읽습니다.",
+    "repositories-write-label": "저장소 데이터 수정",
+    "repositories-write-desc": "별표 표시한 저장소의 카테고리, 태그 또는 메모를 수정합니다.",
+    "private-repositories-read-label": "비공개 저장소 읽기",
+    "private-repositories-read-desc": "별표 표시한 비공개 GitHub 저장소의 메타데이터에 접근합니다.",
+    "releases-read-label": "릴리스 읽기",
+    "releases-read-desc": "동기화된 릴리스 노트와 버전 기록을 읽습니다.",
+    "gists-read-label": "Gist 읽기",
+    "gists-read-desc": "동기화된 GitHub Gist 메타데이터를 읽습니다.",
+    "storage-label": "플러그인 로컬 저장소",
+    "storage-desc": "이 플러그인 전용 로컬 데이터를 저장하고 읽습니다.",
+    "clipboard-write-label": "클립보드 쓰기",
+    "clipboard-write-desc": "플러그인이 생성한 텍스트를 클립보드에 복사합니다.",
+    "external-open-label": "외부 링크 열기",
+    "external-open-desc": "시스템 기본 브라우저에서 외부 URL을 엽니다.",
+    "downloads-create-label": "파일 다운로드 생성",
+    "downloads-create-desc": "내보낸 파일을 로컬 기기에 저장합니다.",
+    "ai-invoke-label": "AI 서비스 호출",
+    "ai-invoke-desc": "설정한 AI 공급자에 요청을 보냅니다(실행 전 확인).",
+    "web-search-label": "웹 검색",
+    "web-search-desc": "설정한 웹 검색 서비스를 통해 검색을 실행합니다.",
+    "network-domain-label": "네트워크: {{domain}}",
+    "network-domain-desc": "{{domain}} 도메인으로 외부 네트워크 요청을 보냅니다.",
+    "unknown-desc": "사용자 지정 또는 알 수 없는 호스트 권한입니다."
   }
 }

@@ -118,7 +118,15 @@
     "notification-title": "تحديثات المستودع الأصلي للتفريعات",
     "notification-summary-body_one": "تم العثور على تفريع واحد ({{count}}) به تحديثات أو تفرع: {{repos}}",
     "notification-summary-body_other": "تم العثور على {{count}} تفريعات بها تحديثات أو تفرع: {{repos}}",
-    "notification-single-body": "تم اكتشاف تحديثات أو تفرع جديد للمستودع {{repo}}"
+    "notification-single-body": "تم اكتشاف تحديثات أو تفرع جديد للمستودع {{repo}}",
+    "save-and-run-now": "حفظ وفحص الآن",
+    "saving": "جارٍ الحفظ...",
+    "scheduler-mode-electron": "المجدول الخلفي: العملية الرئيسية لسطح المكتب",
+    "scheduler-mode-backend": "المجدول الخلفي: خدمة الخادم المحلي",
+    "scheduler-mode-renderer": "المجدول الخلفي: علامة تبويب المتصفح النشطة",
+    "scheduler-next-run": "الفحص التالي {{time}}",
+    "scheduler-paused": "الجدولة متوقفة مؤقتاً",
+    "notification-permission-denied": "إشعارات النظام محظورة. اسمح بالإشعارات في إعدادات المتصفح أو نظام التشغيل لتلقي التنبيهات."
   },
   "forkWorkflow": {
     "error-403": "تم رفض التشغيل (HTTP 403): قد يفتقر الرمز لصلاحية workflow أو أن GitHub Actions غير مفعّل في هذا التفريع.",
