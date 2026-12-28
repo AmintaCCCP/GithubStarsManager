@@ -367,6 +367,14 @@ When running the backend (Split Compose, Full-Stack, or Standalone Backend), an 
 - `POST /api/release-monitor/run-now` — trigger an immediate manual Release check
 - `POST /api/release-monitor/test-webhook` — send a test notification to verify a configured Webhook channel
 
+### Background Fork Monitor (Read-Only Scheduled Checks)
+
+Alongside Release monitoring, an integrated `forkMonitorScheduler` runs independently of the browser to perform read-only upstream comparison checks for your forks (never mutating remote branches), with configurable 30–1440 minute intervals, max concurrency of 3, quiet hours, per-profile SQLite `settings` isolation (encrypted token storage), and automatic round abort on HTTP `403`/`429` rate limits:
+
+- `GET /api/fork-monitor/config` / `PUT /api/fork-monitor/config` — read redacted Fork monitor config or save config and restart the scheduler
+- `GET /api/fork-monitor/status` — inspect Fork monitor scheduler status and latest check summary
+- `POST /api/fork-monitor/run-now` — trigger an immediate manual read-only upstream check
+
 ### MCP Server (AI Agent Access)
 
 Both Split Compose (proxied via Nginx) and Full-Stack Compose (served directly by Express) expose the exact same MCP URLs on port `8080` — no extra backend port needs to be published:
