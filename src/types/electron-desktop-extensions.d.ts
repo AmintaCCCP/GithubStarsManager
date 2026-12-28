@@ -14,8 +14,10 @@ export interface ElectronChecksumManifestFetchResult {
   success: boolean;
   text?: string;
   error?: string;
+  code?: string;
   errorCode?: string;
   errorMeta?: Record<string, string | number>;
+  httpStatus?: number;
 }
 
 export interface ElectronRecoveryState {

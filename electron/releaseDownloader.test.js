@@ -858,11 +858,112 @@ test('persists download history without authToken, marks interrupted tasks, and 
     const retryWithoutAuth = downloader2.retry(failedTask.id);
     assert.equal(retryWithoutAuth.success, false);
     assert.equal(retryWithoutAuth.code, 'AUTH_REQUIRED_FOR_RETRY');
+    assert.equal(retryWithoutAuth.errorCode, 'AUTH_REQUIRED_FOR_RETRY');
 
     // Supplying fresh authToken succeeds
     const retryWithAuth = downloader2.retry(failedTask.id, { authToken: secretToken });
     assert.equal(retryWithAuth.success, true);
     downloader2.dispose();
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('all error returns include canonical errorCode aligned with renderer formatDesktopDownloadError', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-errcodes-'));
+  const fileNotDir = path.join(tempDir, 'regular-file');
+  fs.writeFileSync(fileNotDir, 'not-a-directory');
+
+  try {
+    const downloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      fetchImpl: async () => ({
+        ok: false,
+        status: 404,
+        headers: new Headers(),
+        body: null,
+      }),
+    });
+
+    const emptyDir = downloader.setDownloadDir('');
+    assert.equal(emptyDir.success, false);
+    assert.equal(emptyDir.code, 'DIR_PATH_REQUIRED');
+    assert.equal(emptyDir.errorCode, 'DOWNLOAD_DIR_INVALID');
+
+    const relativeDir = downloader.setDownloadDir('relative/path');
+    assert.equal(relativeDir.success, false);
+    assert.equal(relativeDir.code, 'DIR_PATH_INVALID');
+    assert.equal(relativeDir.errorCode, 'DOWNLOAD_DIR_INVALID');
+
+    const unwritableDir = downloader.setDownloadDir(fileNotDir);
+    assert.equal(unwritableDir.success, false);
+    assert.equal(unwritableDir.code, 'DIR_NOT_WRITABLE');
+    assert.equal(unwritableDir.errorCode, 'DOWNLOAD_DIR_UNWRITABLE');
+
+    const badUrl = await downloader.start({
+      url: 'ftp://example.com/file.zip',
+      fileName: 'file.zip',
+      key: 'bad-url',
+    });
+    assert.equal(badUrl.success, false);
+    assert.equal(badUrl.code, 'INVALID_URL');
+    assert.equal(badUrl.errorCode, 'INVALID_DOWNLOAD_URL');
+
+    const missingCancel = downloader.cancel('nonexistent');
+    assert.equal(missingCancel.success, false);
+    assert.equal(missingCancel.code, 'TASK_NOT_FOUND');
+    assert.equal(missingCancel.errorCode, 'TASK_NOT_FOUND');
+
+    const missingReveal = downloader.revealInFolder('nonexistent');
+    assert.equal(missingReveal.success, false);
+    assert.equal(missingReveal.code, 'TASK_NOT_FOUND');
+    assert.equal(missingReveal.errorCode, 'TASK_NOT_FOUND');
+
+    const manifestHttpErr = await downloader.fetchChecksumManifest({
+      url: 'https://github.com/owner/repo/releases/download/v1.0.0/SHA256SUMS',
+    });
+    assert.equal(manifestHttpErr.success, false);
+    assert.equal(manifestHttpErr.code, 'HTTP_ERROR');
+    assert.equal(manifestHttpErr.errorCode, 'HTTP_ERROR');
+    assert.deepEqual(manifestHttpErr.errorMeta, { status: 404 });
+
+    // Network error in streaming download normalizes to NETWORK_ERROR
+    const netErrDownloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      fetchImpl: async () => {
+        const err = new Error('socket hang up');
+        err.code = 'ECONNRESET';
+        throw err;
+      },
+    });
+    await netErrDownloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v1.0.0/net.bin',
+      fileName: 'net.bin',
+      key: 'net-err',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const [netTask] = netErrDownloader.list();
+    assert.equal(netTask.status, 'failed');
+    assert.equal(netTask.errorCode, 'NETWORK_ERROR');
+
+    // Disk full error normalizes to DISK_FULL
+    const diskErrDownloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      fetchImpl: async () => {
+        const err = new Error('no space left on device');
+        err.code = 'ENOSPC';
+        throw err;
+      },
+    });
+    await diskErrDownloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v1.0.0/disk.bin',
+      fileName: 'disk.bin',
+      key: 'disk-err',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const [diskTask] = diskErrDownloader.list();
+    assert.equal(diskTask.status, 'failed');
+    assert.equal(diskTask.errorCode, 'DISK_FULL');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

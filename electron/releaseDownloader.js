@@ -24,6 +24,75 @@ function createCodedError(code, message, meta) {
   return err;
 }
 
+function normalizeDownloadErrorCode(errorOrCode) {
+  const rawCode =
+    typeof errorOrCode === 'string'
+      ? errorOrCode
+      : typeof errorOrCode?.code === 'string'
+        ? errorOrCode.code
+        : typeof errorOrCode?.cause?.code === 'string'
+          ? errorOrCode.cause.code
+          : '';
+  switch (rawCode) {
+    case 'CHECKSUM_MISMATCH':
+    case 'DOWNLOAD_INTERRUPTED':
+    case 'AUTH_REQUIRED_FOR_RETRY':
+    case 'DOWNLOAD_DIR_UNWRITABLE':
+    case 'DOWNLOAD_DIR_INVALID':
+    case 'DOWNLOAD_DIR_MISSING':
+    case 'DISK_FULL':
+    case 'PERMISSION_DENIED':
+    case 'NETWORK_ERROR':
+    case 'HTTP_ERROR':
+    case 'FILE_NOT_FOUND':
+    case 'INVALID_DOWNLOAD_URL':
+    case 'TASK_BUSY':
+    case 'TASK_NOT_FOUND':
+    case 'TIMEOUT':
+    case 'FILE_TOO_LARGE':
+    case 'MANIFEST_TOO_LARGE':
+      return rawCode;
+    case 'DIR_PATH_REQUIRED':
+    case 'DIR_PATH_INVALID':
+      return 'DOWNLOAD_DIR_INVALID';
+    case 'DIR_NOT_WRITABLE':
+    case 'DIR_SAVE_FAILED':
+    case 'DIR_RESET_FAILED':
+      return 'DOWNLOAD_DIR_UNWRITABLE';
+    case 'INVALID_URL':
+    case 'INVALID_REQUEST':
+    case 'AUTH_HTTPS_REQUIRED':
+    case 'AUTH_HOST_UNTRUSTED':
+    case 'AUTH_REDIRECT_NON_HTTPS':
+      return 'INVALID_DOWNLOAD_URL';
+    case 'ENOSPC':
+      return 'DISK_FULL';
+    case 'EACCES':
+    case 'EPERM':
+    case 'EROFS':
+      return 'PERMISSION_DENIED';
+    case 'ENOENT':
+      return 'DOWNLOAD_DIR_MISSING';
+    case 'ETIMEDOUT':
+    case 'UND_ERR_CONNECT_TIMEOUT':
+    case 'UND_ERR_HEADERS_TIMEOUT':
+    case 'UND_ERR_BODY_TIMEOUT':
+      return 'TIMEOUT';
+    case 'ECONNRESET':
+    case 'ECONNREFUSED':
+    case 'ENOTFOUND':
+    case 'EAI_AGAIN':
+    case 'EPIPE':
+    case 'UND_ERR_SOCKET':
+      return 'NETWORK_ERROR';
+    default:
+      if (errorOrCode instanceof TypeError) {
+        return 'NETWORK_ERROR';
+      }
+      return rawCode || 'DOWNLOAD_FAILED';
+  }
+}
+
 function isSafeHttpDownloadUrl(value) {
   try {
     const url = new URL(value);
@@ -278,6 +347,7 @@ function createReleaseDownloader({
     if (typeof dirPath !== 'string' || !dirPath.trim()) {
       return {
         success: false,
+        code: 'DIR_PATH_REQUIRED',
         errorCode: 'DOWNLOAD_DIR_INVALID',
         error: 'Download directory path is required',
         ...getDownloadDir(),
@@ -287,6 +357,7 @@ function createReleaseDownloader({
     if (trimmed.includes('\0') || !path.isAbsolute(trimmed)) {
       return {
         success: false,
+        code: 'DIR_PATH_INVALID',
         errorCode: 'DOWNLOAD_DIR_INVALID',
         error: 'Download directory must be an absolute path without null bytes',
         ...getDownloadDir(),
@@ -296,6 +367,7 @@ function createReleaseDownloader({
     if (!ensureWritableDirectory(resolved)) {
       return {
         success: false,
+        code: 'DIR_NOT_WRITABLE',
         errorCode: 'DOWNLOAD_DIR_UNWRITABLE',
         error: 'Selected directory is not writable or cannot be created',
         ...getDownloadDir(),
@@ -307,8 +379,15 @@ function createReleaseDownloader({
       writePersistedDownloadDir(configPath, customDownloadDir);
     } catch (error) {
       customDownloadDir = previousDir;
+      const fsCode = typeof error?.code === 'string' ? error.code : '';
+      const errorCode =
+        fsCode === 'ENOSPC' || fsCode === 'EACCES' || fsCode === 'EPERM' || fsCode === 'EROFS'
+          ? normalizeDownloadErrorCode(fsCode)
+          : 'DOWNLOAD_DIR_UNWRITABLE';
       return {
         success: false,
+        code: 'DIR_SAVE_FAILED',
+        errorCode,
         error: error instanceof Error ? error.message : 'Failed to save download directory',
         ...getDownloadDir(),
       };
@@ -323,8 +402,15 @@ function createReleaseDownloader({
       writePersistedDownloadDir(configPath, '');
     } catch (error) {
       customDownloadDir = previousDir;
+      const fsCode = typeof error?.code === 'string' ? error.code : '';
+      const errorCode =
+        fsCode === 'ENOSPC' || fsCode === 'EACCES' || fsCode === 'EPERM' || fsCode === 'EROFS'
+          ? normalizeDownloadErrorCode(fsCode)
+          : 'DOWNLOAD_DIR_UNWRITABLE';
       return {
         success: false,
+        code: 'DIR_RESET_FAILED',
+        errorCode,
         error: error instanceof Error ? error.message : 'Failed to reset download directory',
         ...getDownloadDir(),
       };
@@ -375,12 +461,18 @@ function createReleaseDownloader({
       return {
         success: false,
         code: 'INVALID_REQUEST',
+        errorCode: 'INVALID_DOWNLOAD_URL',
         error: 'Invalid checksum manifest request',
       };
     }
     const url = typeof request.url === 'string' ? request.url.trim() : '';
     if (!isSafeHttpDownloadUrl(url)) {
-      return { success: false, code: 'INVALID_URL', error: 'Invalid checksum manifest URL' };
+      return {
+        success: false,
+        code: 'INVALID_URL',
+        errorCode: 'INVALID_DOWNLOAD_URL',
+        error: 'Invalid checksum manifest URL',
+      };
     }
     const maxBytes =
       typeof request.maxBytes === 'number' && request.maxBytes > 0
@@ -437,6 +529,8 @@ function createReleaseDownloader({
         return {
           success: false,
           code: 'HTTP_ERROR',
+          errorCode: 'HTTP_ERROR',
+          errorMeta: { status: response.status },
           httpStatus: response.status,
           error: `HTTP ${response.status}`,
         };
@@ -454,6 +548,7 @@ function createReleaseDownloader({
         return {
           success: false,
           code: 'MANIFEST_TOO_LARGE',
+          errorCode: 'MANIFEST_TOO_LARGE',
           error: 'Checksum manifest exceeded maximum allowed size',
         };
       }
@@ -476,6 +571,7 @@ function createReleaseDownloader({
             return {
               success: false,
               code: 'MANIFEST_TOO_LARGE',
+              errorCode: 'MANIFEST_TOO_LARGE',
               error: 'Checksum manifest exceeded maximum allowed size',
             };
           }
@@ -491,9 +587,15 @@ function createReleaseDownloader({
       const timedOut =
         controller.signal.aborted ||
         (error instanceof Error && (error.name === 'AbortError' || error.code === 'ABORT_ERR'));
+      const rawCode = timedOut
+        ? 'TIMEOUT'
+        : typeof error?.code === 'string'
+          ? error.code
+          : 'NETWORK_ERROR';
       return {
         success: false,
-        code: timedOut ? 'TIMEOUT' : typeof error?.code === 'string' ? error.code : 'NETWORK_ERROR',
+        code: rawCode,
+        errorCode: timedOut ? 'TIMEOUT' : normalizeDownloadErrorCode(error || rawCode),
         error: error instanceof Error ? error.message : 'Checksum manifest fetch failed',
       };
     } finally {
@@ -687,11 +789,7 @@ function createReleaseDownloader({
       task.status = aborted ? 'canceled' : 'failed';
       task.speedBytesPerSec = 0;
       task.error = aborted ? null : error instanceof Error ? error.message : 'Download failed';
-      task.errorCode = aborted
-        ? null
-        : typeof error?.code === 'string'
-          ? error.code
-          : 'DOWNLOAD_FAILED';
+      task.errorCode = aborted ? null : normalizeDownloadErrorCode(error);
       task.errorMeta = aborted
         ? null
         : error?.meta && typeof error.meta === 'object'
@@ -711,11 +809,21 @@ function createReleaseDownloader({
 
   async function start(request, ownerWindow) {
     if (!request || typeof request !== 'object') {
-      return { success: false, code: 'INVALID_REQUEST', error: 'Invalid download request' };
+      return {
+        success: false,
+        code: 'INVALID_REQUEST',
+        errorCode: 'INVALID_DOWNLOAD_URL',
+        error: 'Invalid download request',
+      };
     }
     const url = typeof request.url === 'string' ? request.url.trim() : '';
     if (!isSafeHttpDownloadUrl(url)) {
-      return { success: false, code: 'INVALID_URL', error: 'Invalid download URL' };
+      return {
+        success: false,
+        code: 'INVALID_URL',
+        errorCode: 'INVALID_DOWNLOAD_URL',
+        error: 'Invalid download URL',
+      };
     }
     const hasAuthToken = typeof request.authToken === 'string' && request.authToken.length > 0;
     if (hasAuthToken) {
@@ -723,6 +831,7 @@ function createReleaseDownloader({
         return {
           success: false,
           code: 'AUTH_HTTPS_REQUIRED',
+          errorCode: 'INVALID_DOWNLOAD_URL',
           error: 'Authenticated downloads require an HTTPS URL',
         };
       }
@@ -730,6 +839,7 @@ function createReleaseDownloader({
         return {
           success: false,
           code: 'AUTH_HOST_UNTRUSTED',
+          errorCode: 'INVALID_DOWNLOAD_URL',
           error: 'Authenticated downloads are restricted to trusted GitHub HTTPS hosts',
         };
       }
@@ -816,7 +926,12 @@ function createReleaseDownloader({
   function cancel(taskId) {
     const task = tasks.get(taskId);
     if (!task) {
-      return { success: false, code: 'TASK_NOT_FOUND', error: 'Download task not found' };
+      return {
+        success: false,
+        code: 'TASK_NOT_FOUND',
+        errorCode: 'TASK_NOT_FOUND',
+        error: 'Download task not found',
+      };
     }
     const controller = controllers.get(taskId);
     if (controller) {
@@ -837,7 +952,12 @@ function createReleaseDownloader({
     const task = tasks.get(taskId);
     const payload = startPayloads.get(taskId);
     if (!task || !payload) {
-      return { success: false, code: 'TASK_NOT_FOUND', error: 'Download task not found' };
+      return {
+        success: false,
+        code: 'TASK_NOT_FOUND',
+        errorCode: 'TASK_NOT_FOUND',
+        error: 'Download task not found',
+      };
     }
     if (task.status === 'downloading') {
       return { success: true, task: serializeTask(task) };
@@ -850,6 +970,7 @@ function createReleaseDownloader({
       return {
         success: false,
         code: 'AUTH_REQUIRED_FOR_RETRY',
+        errorCode: 'AUTH_REQUIRED_FOR_RETRY',
         error: 'Authentication token is required to retry this private download',
       };
     }
@@ -907,7 +1028,12 @@ function createReleaseDownloader({
   function revealInFolder(taskId) {
     const task = tasks.get(taskId);
     if (!task || !task.filePath) {
-      return { success: false, code: 'TASK_NOT_FOUND', error: 'Download task not found' };
+      return {
+        success: false,
+        code: 'TASK_NOT_FOUND',
+        errorCode: 'TASK_NOT_FOUND',
+        error: 'Download task not found',
+      };
     }
     if (!fs.existsSync(task.filePath)) {
       if (task.status === 'completed') {
@@ -919,6 +1045,7 @@ function createReleaseDownloader({
       return {
         success: false,
         code: 'FILE_NOT_FOUND',
+        errorCode: 'FILE_NOT_FOUND',
         error: 'Downloaded file was moved or deleted',
       };
     }
@@ -970,5 +1097,6 @@ module.exports = {
   createReleaseDownloader,
   isAllowedGitHubAuthUrl,
   isSafeHttpDownloadUrl,
+  normalizeDownloadErrorCode,
   resolveUniqueFilePath,
 };

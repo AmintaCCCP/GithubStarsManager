@@ -59,16 +59,31 @@ export function formatDesktopDownloadError(
     case 'AUTH_REQUIRED_FOR_RETRY':
       return t('desktopDownloads.error-auth-required');
     case 'DOWNLOAD_DIR_UNWRITABLE':
+    case 'DIR_NOT_WRITABLE':
+    case 'DIR_SAVE_FAILED':
+    case 'DIR_RESET_FAILED':
       return t('desktopDownloads.error-dir-unwritable');
     case 'DOWNLOAD_DIR_INVALID':
+    case 'DIR_PATH_INVALID':
+    case 'DIR_PATH_REQUIRED':
       return t('desktopDownloads.error-dir-invalid');
     case 'DOWNLOAD_DIR_MISSING':
+    case 'ENOENT':
       return t('desktopDownloads.error-dir-missing');
     case 'DISK_FULL':
+    case 'ENOSPC':
       return t('desktopDownloads.error-disk-full');
     case 'PERMISSION_DENIED':
+    case 'EACCES':
+    case 'EPERM':
+    case 'EROFS':
       return t('desktopDownloads.error-permission-denied');
     case 'NETWORK_ERROR':
+    case 'TIMEOUT':
+    case 'ETIMEDOUT':
+    case 'ECONNRESET':
+    case 'ECONNREFUSED':
+    case 'ENOTFOUND':
       return t('desktopDownloads.error-network');
     case 'HTTP_ERROR':
       return t('desktopDownloads.error-http', {
@@ -77,6 +92,11 @@ export function formatDesktopDownloadError(
     case 'FILE_NOT_FOUND':
       return t('desktopDownloads.file-not-found');
     case 'INVALID_DOWNLOAD_URL':
+    case 'INVALID_URL':
+    case 'INVALID_REQUEST':
+    case 'AUTH_HTTPS_REQUIRED':
+    case 'AUTH_HOST_UNTRUSTED':
+    case 'AUTH_REDIRECT_NON_HTTPS':
       return t('desktopDownloads.error-invalid-url');
     case 'TASK_BUSY':
       return t('desktopDownloads.error-task-busy');
@@ -322,6 +342,7 @@ export interface DesktopDownloadDirMutationResult extends DesktopDownloadDirInfo
   success: boolean;
   canceled?: boolean;
   error?: string;
+  code?: string;
   errorCode?: string;
   errorMeta?: Record<string, string | number>;
 }
@@ -333,11 +354,14 @@ interface ElectronDownloadsBridge {
         success: false;
         canceled?: boolean;
         error?: string;
+        code?: string;
         errorCode?: string;
         errorMeta?: Record<string, string | number>;
       }
   >;
-  cancel: (taskId: string) => Promise<{ success: boolean; error?: string; errorCode?: string }>;
+  cancel: (
+    taskId: string,
+  ) => Promise<{ success: boolean; error?: string; code?: string; errorCode?: string }>;
   retry: (
     taskId: string,
     options?: { authToken?: string },
@@ -346,6 +370,7 @@ interface ElectronDownloadsBridge {
     | {
         success: false;
         error?: string;
+        code?: string;
         errorCode?: string;
         errorMeta?: Record<string, string | number>;
       }
@@ -364,6 +389,7 @@ interface ElectronDownloadsBridge {
     success: boolean;
     text?: string;
     error?: string;
+    code?: string;
     errorCode?: string;
     errorMeta?: Record<string, string | number>;
   }>;
@@ -521,8 +547,9 @@ export function useDesktopReleaseDownloads() {
       ensureDesktopDownloadsSubscribed();
       const result = await bridge.start(request);
       if (!result.success && !result.canceled) {
-        const message = result.errorCode
-          ? formatDesktopDownloadError(result.errorCode, result.errorMeta, result.error, t)
+        const errorCode = result.errorCode ?? result.code;
+        const message = errorCode
+          ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
           : result.error || t('desktopDownloads.start-failed');
         toast(message, 'error');
       }
@@ -571,8 +598,9 @@ export function useDesktopReleaseDownloads() {
         ? await bridge.retry(taskId, { authToken: token! })
         : await bridge.retry(taskId);
       if (!result.success) {
-        const message = result.errorCode
-          ? formatDesktopDownloadError(result.errorCode, result.errorMeta, result.error, t)
+        const errorCode = result.errorCode ?? result.code;
+        const message = errorCode
+          ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
           : result.error || t('desktopDownloads.retry-failed');
         toast(message, 'error');
       }

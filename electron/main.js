@@ -2645,8 +2645,20 @@ let forkMonitorState = {
   forks: [],
   previousStatuses: {},
   githubToken: '',
+  language: '',
   lastSummary: null,
 };
+
+function getForkMonitorStatus() {
+  return {
+    running: forkMonitorRunning,
+    enabled: forkMonitorState.enabled && Boolean(forkMonitorState.githubToken),
+    accountKey: forkMonitorState.accountKey || null,
+    intervalMinutes: forkMonitorState.intervalMinutes,
+    nextRunAt: forkMonitorNextRunAt,
+    lastSummary: forkMonitorState.lastSummary,
+  };
+}
 
 function stopForkMonitorScheduler() {
   forkMonitorStopped = true;
@@ -2655,6 +2667,20 @@ function stopForkMonitorScheduler() {
     clearInterval(forkMonitorTimer);
     forkMonitorTimer = null;
   }
+}
+
+function clearForkMonitorAuth() {
+  stopForkMonitorScheduler();
+  forkMonitorState = {
+    ...forkMonitorState,
+    accountKey: '',
+    enabled: false,
+    forks: [],
+    previousStatuses: {},
+    githubToken: '',
+    lastSummary: null,
+  };
+  return { success: true };
 }
 
 function classifyElectronForkCompare(apiStatus, behindBy, aheadBy) {
@@ -2676,8 +2702,24 @@ function isElectronRateLimitResponse(res, bodyText = '') {
 }
 
 async function runForkMonitorPoll() {
-  if (forkMonitorRunning || !forkMonitorState.githubToken) {
-    return { ok: true, skipped: true, summary: forkMonitorState.lastSummary, snapshots: {} };
+  if (forkMonitorRunning) {
+    return {
+      success: true,
+      skipped: true,
+      summary: forkMonitorState.lastSummary,
+      snapshots: {},
+      nextRunAt: forkMonitorNextRunAt,
+    };
+  }
+  if (!forkMonitorState.githubToken) {
+    return {
+      success: false,
+      skipped: true,
+      error: 'GitHub token is not configured',
+      summary: forkMonitorState.lastSummary,
+      snapshots: {},
+      nextRunAt: forkMonitorNextRunAt,
+    };
   }
   const targets = Array.isArray(forkMonitorState.forks) ? forkMonitorState.forks : [];
   const checkedAt = new Date().toISOString();
@@ -2691,7 +2733,12 @@ async function runForkMonitorPoll() {
       newlyDetectedRepos: [],
     };
     forkMonitorState.lastSummary = emptySummary;
-    return { ok: true, summary: emptySummary, snapshots: {} };
+    return {
+      success: true,
+      summary: emptySummary,
+      snapshots: {},
+      nextRunAt: forkMonitorNextRunAt,
+    };
   }
 
   forkMonitorRunning = true;
@@ -2729,15 +2776,12 @@ async function runForkMonitorPoll() {
       const dispatcher = getFetchDispatcher();
 
       try {
-        const targetParentFullName =
-          typeof target.parent_full_name === 'string' && target.parent_full_name
-            ? target.parent_full_name
-            : typeof target.parent?.full_name === 'string' && target.parent.full_name
-              ? target.parent.full_name
-              : typeof target.source?.full_name === 'string' && target.source.full_name
-                ? target.source.full_name
-                : '';
-        let parentOwner = targetParentFullName ? targetParentFullName.split('/')[0] : undefined;
+        const rawParentFullName =
+          target.parent?.full_name || target.source?.full_name || target.parent_full_name;
+        let parentOwner =
+          typeof rawParentFullName === 'string' && rawParentFullName.includes('/')
+            ? rawParentFullName.split('/')[0]
+            : undefined;
         let parentBranch = branch;
         if (!parentOwner) {
           const repoRes = await undiciFetchTapped(
@@ -2878,7 +2922,9 @@ async function runForkMonitorPoll() {
       Notification.isSupported()
     ) {
       try {
-        const isZh = normalizeLanguage(desktopPrefs.language).startsWith('zh');
+        const isZh = normalizeLanguage(
+          forkMonitorState.language || desktopPrefs.language,
+        ).startsWith('zh');
         const title = isZh ? 'Fork 上游状态更新' : 'Fork upstream updates';
         const bodies = forkMonitorState.aggregateSummary
           ? [
@@ -2898,13 +2944,7 @@ async function runForkMonitorPoll() {
           notif.on('click', () => {
             restoreMainWindow();
             if (mainWindow && !mainWindow.isDestroyed()) {
-              mainWindow.webContents.send('forkMonitor:onUpdated', {
-                accountKey: runAccountKey,
-                summary,
-                snapshots,
-                nextRunAt: forkMonitorNextRunAt,
-                focusForks: true,
-              });
+              mainWindow.webContents.send('fork-monitor:focus-forks');
             }
           });
           notif.show();
@@ -2915,16 +2955,19 @@ async function runForkMonitorPoll() {
     }
 
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('forkMonitor:onUpdated', {
+      mainWindow.webContents.send('forkMonitor:onResult', {
         accountKey: runAccountKey,
         summary,
         snapshots,
-        nextRunAt: forkMonitorNextRunAt,
-        focusForks: false,
       });
     }
 
-    return { ok: true, summary, snapshots, nextRunAt: forkMonitorNextRunAt };
+    return {
+      success: true,
+      summary,
+      snapshots,
+      nextRunAt: forkMonitorNextRunAt,
+    };
   } finally {
     forkMonitorRunning = false;
   }
@@ -2944,17 +2987,28 @@ function restartForkMonitorScheduler() {
   forkMonitorTimer.unref?.();
 }
 
-handleTrustedIpc('forkMonitor:updateConfig', (_event, payload) => {
-  if (!payload || typeof payload !== 'object') return { ok: false };
+function handleForkMonitorSyncConfig(_event, payload) {
+  if (!payload || typeof payload !== 'object') {
+    return { success: false, error: 'Invalid fork monitor config payload' };
+  }
   const nextAccountKey =
     typeof payload.accountKey === 'string' ? payload.accountKey : forkMonitorState.accountKey;
   const accountChanged = nextAccountKey !== forkMonitorState.accountKey;
-  const incomingPreviousStatuses =
-    payload.previousStatuses && typeof payload.previousStatuses === 'object'
-      ? payload.previousStatuses
-      : payload.previousSyncMap && typeof payload.previousSyncMap === 'object'
-        ? payload.previousSyncMap
-        : null;
+  const incomingPrevMap = payload.previousSyncMap ?? payload.previousStatuses;
+  const hasIncomingToken =
+    Object.prototype.hasOwnProperty.call(payload, 'authToken') ||
+    Object.prototype.hasOwnProperty.call(payload, 'githubToken');
+  const incomingToken = payload.authToken ?? payload.githubToken;
+
+  let nextToken = forkMonitorState.githubToken;
+  if (typeof incomingToken === 'string') {
+    nextToken = incomingToken;
+  } else if (hasIncomingToken && incomingToken === null) {
+    nextToken = '';
+  } else if (accountChanged) {
+    nextToken = '';
+  }
+
   forkMonitorState = {
     ...forkMonitorState,
     accountKey: nextAccountKey,
@@ -2972,49 +3026,30 @@ handleTrustedIpc('forkMonitor:updateConfig', (_event, payload) => {
         : forkMonitorState.quietHours,
     forks: Array.isArray(payload.forks) ? payload.forks : forkMonitorState.forks,
     previousStatuses: accountChanged
-      ? incomingPreviousStatuses
-        ? { ...incomingPreviousStatuses }
+      ? incomingPrevMap && typeof incomingPrevMap === 'object'
+        ? { ...incomingPrevMap }
         : {}
-      : incomingPreviousStatuses
-        ? { ...forkMonitorState.previousStatuses, ...incomingPreviousStatuses }
+      : incomingPrevMap && typeof incomingPrevMap === 'object'
+        ? { ...forkMonitorState.previousStatuses, ...incomingPrevMap }
         : forkMonitorState.previousStatuses,
-    githubToken:
-      typeof payload.githubToken === 'string'
-        ? payload.githubToken
-        : typeof payload.authToken === 'string'
-          ? payload.authToken
-          : accountChanged
-            ? ''
-            : forkMonitorState.githubToken,
+    githubToken: nextToken,
+    language:
+      typeof payload.language === 'string' && payload.language.trim()
+        ? payload.language.trim()
+        : forkMonitorState.language,
     lastSummary: accountChanged ? null : forkMonitorState.lastSummary,
   };
   restartForkMonitorScheduler();
   return {
-    ok: true,
-    enabled: forkMonitorState.enabled,
-    nextRunAt: forkMonitorNextRunAt,
+    success: true,
+    status: getForkMonitorStatus(),
   };
-});
+}
 
-handleTrustedIpc('forkMonitor:getStatus', () => ({
-  accountKey: forkMonitorState.accountKey,
-  enabled: forkMonitorState.enabled && Boolean(forkMonitorState.githubToken),
-  intervalMinutes: forkMonitorState.intervalMinutes,
-  isRunning: forkMonitorRunning,
-  nextRunAt: forkMonitorNextRunAt,
-  lastSummary: forkMonitorState.lastSummary,
-}));
-
+handleTrustedIpc('forkMonitor:syncConfig', handleForkMonitorSyncConfig);
+handleTrustedIpc('forkMonitor:getStatus', () => getForkMonitorStatus());
 handleTrustedIpc('forkMonitor:runNow', async () => runForkMonitorPoll());
-
-handleTrustedIpc('forkMonitor:clearAuth', () => {
-  forkMonitorState.githubToken = '';
-  forkMonitorState.accountKey = '';
-  forkMonitorState.previousStatuses = {};
-  forkMonitorState.lastSummary = null;
-  restartForkMonitorScheduler();
-  return { success: true };
-});
+handleTrustedIpc('forkMonitor:clearAuth', () => clearForkMonitorAuth());
 
 // ── MCP local server (read-only tools for agents) ──
 let mcpConfig = {

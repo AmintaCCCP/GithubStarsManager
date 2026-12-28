@@ -434,10 +434,11 @@ export const useNetworkActions = (): NetworkActions => {
             isCustom: result.isCustom,
           });
         } else {
+          const errorCode = result.errorCode ?? result.code;
           setDownloadDirError(
-            result.errorCode
+            errorCode
               ? formatDesktopDownloadError(
-                  result.errorCode,
+                  errorCode,
                   result.errorMeta,
                   result.error,
                   translateReleaseKey,
@@ -469,10 +470,11 @@ export const useNetworkActions = (): NetworkActions => {
           isCustom: result.isCustom,
         });
       } else {
+        const errorCode = result.errorCode ?? result.code;
         setDownloadDirError(
-          result.errorCode
+          errorCode
             ? formatDesktopDownloadError(
-                result.errorCode,
+                errorCode,
                 result.errorMeta,
                 result.error,
                 translateReleaseKey,
