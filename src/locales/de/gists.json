@@ -213,7 +213,8 @@
     "copy-filled": "Ausgefüllt kopieren",
     "filled-copied": "Ausgefüllter Inhalt kopiert",
     "toggle-multiline": "Mehrzeilige Eingabe für {{name}} umschalten",
-    "input-placeholder": "{{name}} eingeben"
+    "input-placeholder": "{{name}} eingeben",
+    "defaults-restored": "Standardwerte wiederhergestellt"
   },
   "gistPreview": {
     "view-mode-label": "Ansichtsmodus",
@@ -223,6 +224,8 @@
     "svg-backdrop-label": "SVG-Schachbrett-Hintergrund",
     "backdrop-light": "Hell",
     "backdrop-dark": "Dunkel",
-    "svg-frame-title": "Isolierte SVG-Vorschau für {{filename}}"
+    "svg-frame-title": "Isolierte SVG-Vorschau für {{filename}}",
+    "mode-raw-source": "Originalquelltext",
+    "mode-filled": "Ausgefüllte Vorschau"
   }
 }

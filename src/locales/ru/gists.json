@@ -213,7 +213,8 @@
     "copy-filled": "Копировать результат",
     "filled-copied": "Заполненный текст скопирован",
     "toggle-multiline": "Переключить многострочный ввод для {{name}}",
-    "input-placeholder": "Введите {{name}}"
+    "input-placeholder": "Введите {{name}}",
+    "defaults-restored": "Значения по умолчанию восстановлены"
   },
   "gistPreview": {
     "view-mode-label": "Режим просмотра",
@@ -223,6 +224,8 @@
     "svg-backdrop-label": "Шахматный фон SVG",
     "backdrop-light": "Светлый",
     "backdrop-dark": "Тёмный",
-    "svg-frame-title": "Безопасный предпросмотр SVG для {{filename}}"
+    "svg-frame-title": "Безопасный предпросмотр SVG для {{filename}}",
+    "mode-raw-source": "Исходный код",
+    "mode-filled": "Заполненный вид"
   }
 }
