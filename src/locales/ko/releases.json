@@ -561,7 +561,22 @@
     "checksum-actual": "실제값",
     "checksum-diff": "예상 {{expected}} ≠ 실제 {{actual}}",
     "copy-sha256": "전체 SHA-256 복사",
-    "checksum-copied": "SHA-256 복사됨"
+    "checksum-copied": "SHA-256 복사됨",
+    "preparing": "준비 중...",
+    "checksum-fetch-failed": "체크섬 목록을 가져오지 못했습니다",
+    "checksum-copy-failed": "SHA-256 체크섬 복사에 실패했습니다",
+    "change-save-dir": "폴더 변경",
+    "error-interrupted": "앱이 종료되면서 다운로드가 중단되었습니다",
+    "error-auth-required": "비공개 저장소 자산을 다운로드하려면 GitHub 로그인이 필요합니다",
+    "error-dir-unwritable": "다운로드 폴더에 쓸 수 없습니다",
+    "error-dir-invalid": "잘못된 다운로드 폴더 경로입니다",
+    "error-dir-missing": "다운로드 폴더가 존재하지 않습니다",
+    "error-disk-full": "디스크 공간이 부족하여 파일을 저장할 수 없습니다",
+    "error-permission-denied": "파일을 쓰는 중 권한이 거부되었습니다",
+    "error-network": "네트워크 오류로 다운로드가 중단되었습니다",
+    "error-http": "다운로드 서버가 HTTP {{status}} 상태를 반환했습니다",
+    "error-invalid-url": "잘못된 다운로드 URL입니다",
+    "error-task-busy": "이 다운로드 작업이 이미 진행 중입니다"
   },
   "releaseSummaryError": {
     "auth-title": "AI 인증 실패",

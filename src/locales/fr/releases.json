@@ -561,7 +561,22 @@
     "checksum-actual": "Réel",
     "checksum-diff": "Attendu {{expected}} ≠ Réel {{actual}}",
     "copy-sha256": "Copier le SHA-256 complet",
-    "checksum-copied": "SHA-256 copié"
+    "checksum-copied": "SHA-256 copié",
+    "preparing": "Préparation...",
+    "checksum-fetch-failed": "Échec du chargement du manifeste de sommes de contrôle",
+    "checksum-copy-failed": "Impossible de copier la somme SHA-256",
+    "change-save-dir": "Changer le dossier",
+    "error-interrupted": "Téléchargement interrompu à la fermeture de l’application",
+    "error-auth-required": "Une connexion GitHub est requise pour télécharger les fichiers d’un dépôt privé",
+    "error-dir-unwritable": "Le dossier de téléchargement n’est pas accessible en écriture",
+    "error-dir-invalid": "Chemin du dossier de téléchargement invalide",
+    "error-dir-missing": "Le dossier de téléchargement n’existe pas",
+    "error-disk-full": "Espace disque insuffisant pour enregistrer le fichier",
+    "error-permission-denied": "Autorisation refusée lors de l’écriture du fichier",
+    "error-network": "Une erreur réseau a interrompu le téléchargement",
+    "error-http": "Le serveur de téléchargement a renvoyé HTTP {{status}}",
+    "error-invalid-url": "URL de téléchargement invalide",
+    "error-task-busy": "Ce téléchargement est déjà en cours"
   },
   "releaseSummaryError": {
     "auth-title": "Échec de l'authentification IA",

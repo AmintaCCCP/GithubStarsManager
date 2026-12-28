@@ -16,6 +16,17 @@ import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneratio
 import { useT } from '../../../i18n/useT';
 import { isAbortError } from '../../../utils/abortUtils';
 import { isGitHubRateLimitError } from '../../../utils/userFacingError';
+import {
+  convertBackendStatusesToMap,
+  fetchBackendForkMonitorStatus,
+  getElectronForkMonitorBridge,
+  getForkMonitorSchedulerMode,
+  subscribeForkMonitorRunEvents,
+  syncBackendForkMonitorConfig,
+  toElectronForkTargets,
+  triggerBackendForkMonitorRunNow,
+  type ForkMonitorSchedulerMode,
+} from './useForkMonitorBridge';
 
 export const FORK_MONITOR_CONCURRENCY = 3;
 
@@ -49,9 +60,11 @@ export const useForkMonitor = ({
   );
   const [isMonitoringNow, setIsMonitoringNow] = useState(false);
   const [nextRunAt, setNextRunAt] = useState<string | null>(null);
+  const schedulerMode: ForkMonitorSchedulerMode = getForkMonitorSchedulerMode();
 
   const githubToken = useAppStore((s) => s.githubToken);
   const userId = useAppStore((s) => s.user?.id ?? '');
+  const language = useAppStore((s) => s.language);
   const authSessionIdentity = `${githubToken ?? ''}\u0000${userId}`;
   const { captureSession, isCurrentSession } = useAuthSessionGeneration(authSessionIdentity);
 
@@ -124,7 +137,14 @@ export const useForkMonitor = ({
           Notification.permission === 'granted'
         ) {
           try {
-            new Notification(title, { body });
+            const notification = new Notification(title, { body });
+            notification.onclick = () => {
+              if (typeof window !== 'undefined' && typeof window.focus === 'function') {
+                window.focus();
+              }
+              useAppStore.getState().setCurrentView('forks');
+              notification.close();
+            };
           } catch {
             // Ignore environments where Notification constructor is restricted
           }
@@ -153,6 +173,142 @@ export const useForkMonitor = ({
 
       const requestAccountKey = accountKeyRef.current;
       const requestConfig = configRef.current;
+
+      // Delegate manual run to Electron main-process scheduler when available
+      const electronBridge = getElectronForkMonitorBridge();
+      if (schedulerMode === 'electron' && electronBridge) {
+        const requestSession = captureSession();
+        isRunningRef.current = true;
+        setIsMonitoringNow(true);
+        try {
+          const bridge = electronBridge;
+          const previousSyncMap: Record<number, { status?: string; behindBy?: number }> = {};
+          for (const [idKey, snap] of Object.entries(forkSyncMapRef.current)) {
+            previousSyncMap[Number(idKey)] = {
+              status: snap.status,
+              behindBy: snap.behindBy,
+            };
+          }
+          await bridge.syncConfig({
+            accountKey: requestAccountKey,
+            enabled: requestConfig.enabled,
+            intervalMinutes: requestConfig.intervalMinutes,
+            desktopNotificationEnabled: requestConfig.desktopNotificationEnabled,
+            aggregateSummary: requestConfig.aggregateSummary,
+            quietHours: requestConfig.quietHours,
+            forks: toElectronForkTargets(ownerForksRef.current),
+            authToken: currentToken,
+            previousSyncMap,
+            language,
+          });
+          const res = await bridge.runNow();
+          if (!isCurrentSession(requestSession)) return null;
+          const status = await bridge.getStatus();
+          if (isCurrentSession(requestSession)) {
+            setNextRunAt(status.nextRunAt ?? null);
+          }
+          if (res.success && res.summary) {
+            const summary: ForkMonitorSummary = {
+              checkedAt: res.summary.checkedAt,
+              checkedCount: res.summary.checkedCount,
+              behindCount: res.summary.behindCount,
+              divergedCount: res.summary.divergedCount,
+              failedCount: res.summary.failedCount,
+              newlyDetectedRepos: res.summary.newlyDetectedRepos ?? [],
+              ...(res.summary.rateLimited ? { rateLimited: true } : {}),
+            };
+            if (accountKeyRef.current === requestAccountKey) {
+              setLastSummary(summary);
+            }
+            if (summary.rateLimited) {
+              toast(t('forkMonitor.rate-limited-notice'), 'warning');
+            } else if (manual && summary.newlyDetectedRepos.length === 0) {
+              toast(
+                t('forkMonitor.run-now-completed', {
+                  checked: summary.checkedCount,
+                  updates: summary.behindCount + summary.divergedCount,
+                }),
+                'success',
+              );
+            }
+            return summary;
+          }
+          return null;
+        } catch (error) {
+          logger.warn('forkMonitor', 'Electron fork monitor runNow failed', error);
+          return null;
+        } finally {
+          isRunningRef.current = false;
+          if (isCurrentSession(requestSession)) {
+            setIsMonitoringNow(false);
+          }
+        }
+      }
+
+      // Delegate manual run to backend scheduler in non-Electron backend mode
+      if (schedulerMode === 'backend') {
+        const requestSession = captureSession();
+        isRunningRef.current = true;
+        setIsMonitoringNow(true);
+        try {
+          await syncBackendForkMonitorConfig(requestConfig, ownerForksRef.current, currentToken);
+          const runRes = await triggerBackendForkMonitorRunNow();
+          if (!isCurrentSession(requestSession) || !runRes) return null;
+
+          const statusRes = await fetchBackendForkMonitorStatus();
+          if (isCurrentSession(requestSession) && statusRes) {
+            const snapshotMap = convertBackendStatusesToMap(
+              statusRes.statuses,
+              ownerForksRef.current,
+            );
+            if (snapshotMap.size > 0) {
+              const latestForks = useAppStore.getState().forks;
+              const patchedForks = applyForkSyncSnapshots(latestForks, snapshotMap);
+              if (patchedForks !== latestForks) {
+                useAppStore.setState({ forks: patchedForks });
+              }
+              onSnapshotsUpdated(snapshotMap);
+            }
+            if (requestConfig.enabled) {
+              setNextRunAt(
+                new Date(Date.now() + requestConfig.intervalMinutes * 60 * 1000).toISOString(),
+              );
+            }
+          }
+
+          const summary: ForkMonitorSummary = {
+            checkedAt: runRes.checkedAt || new Date().toISOString(),
+            checkedCount: runRes.checkedCount,
+            behindCount: runRes.behindCount,
+            divergedCount: runRes.divergedCount,
+            failedCount: runRes.failedCount,
+            newlyDetectedRepos: [],
+            ...(runRes.rateLimited ? { rateLimited: true } : {}),
+          };
+          saveForkMonitorSummary(requestAccountKey, summary);
+          if (accountKeyRef.current === requestAccountKey) {
+            setLastSummary(summary);
+          }
+          if (summary.rateLimited) {
+            toast(t('forkMonitor.rate-limited-notice'), 'warning');
+          } else if (manual) {
+            toast(
+              t('forkMonitor.run-now-completed', {
+                checked: summary.checkedCount,
+                updates: summary.behindCount + summary.divergedCount,
+              }),
+              'success',
+            );
+          }
+          return summary;
+        } finally {
+          isRunningRef.current = false;
+          if (isCurrentSession(requestSession)) {
+            setIsMonitoringNow(false);
+          }
+        }
+      }
+
       const targets = ownerForksRef.current.filter((fork) => fork.fork === true && !fork.archived);
       if (targets.length === 0) {
         const emptySummary: ForkMonitorSummary = {
@@ -321,11 +477,133 @@ export const useForkMonitor = ({
 
       return summary;
     },
-    [captureSession, isCurrentSession, onSnapshotsUpdated, sendNotifications, t, toast],
+    [
+      captureSession,
+      isCurrentSession,
+      language,
+      onSnapshotsUpdated,
+      schedulerMode,
+      sendNotifications,
+      t,
+      toast,
+    ],
   );
 
-  // Visible-tab periodic polling timer
+  // Electron main-process scheduler sync & event subscription
   useEffect(() => {
+    const bridge = getElectronForkMonitorBridge();
+    if (schedulerMode !== 'electron' || !bridge) return;
+    let cancelled = false;
+
+    const unsubscribe = subscribeForkMonitorRunEvents((event, snapshotMap) => {
+      if (event.accountKey && event.accountKey !== accountKeyRef.current) return;
+      if (snapshotMap.size > 0) {
+        onSnapshotsUpdated(snapshotMap);
+      }
+      setLastSummary({
+        checkedAt: event.summary.checkedAt,
+        checkedCount: event.summary.checkedCount,
+        behindCount: event.summary.behindCount,
+        divergedCount: event.summary.divergedCount,
+        failedCount: event.summary.failedCount,
+        newlyDetectedRepos: event.summary.newlyDetectedRepos ?? [],
+        ...(event.summary.rateLimited ? { rateLimited: true } : {}),
+      });
+      void bridge
+        .getStatus()
+        .then((status) => {
+          if (!cancelled) {
+            setNextRunAt(status.nextRunAt ?? null);
+          }
+        })
+        .catch(() => {});
+    });
+
+    if (githubToken) {
+      const previousSyncMap: Record<number, { status?: string; behindBy?: number }> = {};
+      for (const [idKey, snap] of Object.entries(forkSyncMapRef.current)) {
+        previousSyncMap[Number(idKey)] = {
+          status: snap.status,
+          behindBy: snap.behindBy,
+        };
+      }
+      void bridge
+        .syncConfig({
+          accountKey,
+          enabled: config.enabled,
+          intervalMinutes: config.intervalMinutes,
+          desktopNotificationEnabled: config.desktopNotificationEnabled,
+          aggregateSummary: config.aggregateSummary,
+          quietHours: config.quietHours,
+          forks: toElectronForkTargets(ownerForks),
+          authToken: githubToken,
+          previousSyncMap,
+          language,
+        })
+        .then((res) => {
+          if (!cancelled && res.status) {
+            setNextRunAt(res.status.nextRunAt ?? null);
+            if (res.status.lastSummary) {
+              setLastSummary({
+                checkedAt: res.status.lastSummary.checkedAt,
+                checkedCount: res.status.lastSummary.checkedCount,
+                behindCount: res.status.lastSummary.behindCount,
+                divergedCount: res.status.lastSummary.divergedCount,
+                failedCount: res.status.lastSummary.failedCount,
+                newlyDetectedRepos: res.status.lastSummary.newlyDetectedRepos ?? [],
+                ...(res.status.lastSummary.rateLimited ? { rateLimited: true } : {}),
+              });
+            }
+          }
+        })
+        .catch((error) => {
+          logger.warn('forkMonitor', 'Failed to sync Electron fork monitor config', error);
+        });
+    } else {
+      setNextRunAt(null);
+    }
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [accountKey, config, githubToken, language, onSnapshotsUpdated, ownerForks, schedulerMode]);
+
+  // Backend scheduler sync & status hydration in non-Electron backend mode
+  useEffect(() => {
+    if (schedulerMode !== 'backend') return;
+    if (!githubToken) {
+      setNextRunAt(null);
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      await syncBackendForkMonitorConfig(config, ownerForks, githubToken);
+      const status = await fetchBackendForkMonitorStatus();
+      if (cancelled || !status) return;
+      const snapshotMap = convertBackendStatusesToMap(status.statuses, ownerForks);
+      if (snapshotMap.size > 0) {
+        onSnapshotsUpdated(snapshotMap);
+      }
+      if (status.enabled) {
+        const baseMs = status.lastRunAt ? Date.parse(status.lastRunAt) : Date.now();
+        const intervalMs = (status.intervalMinutes || config.intervalMinutes) * 60 * 1000;
+        const nextMs = Number.isFinite(baseMs) ? baseMs + intervalMs : Date.now() + intervalMs;
+        setNextRunAt(new Date(Math.max(nextMs, Date.now())).toISOString());
+      } else {
+        setNextRunAt(null);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [config, githubToken, onSnapshotsUpdated, ownerForks, schedulerMode]);
+
+  // Visible-tab periodic polling timer (renderer fallback ONLY — disabled when Electron or backend drives)
+  useEffect(() => {
+    if (schedulerMode !== 'renderer') return;
     if (!config.enabled || !githubToken) {
       setNextRunAt(null);
       return;
@@ -348,11 +626,12 @@ export const useForkMonitor = ({
     return () => {
       window.clearInterval(timer);
     };
-  }, [config.enabled, config.intervalMinutes, githubToken, runMonitorNow]);
+  }, [config.enabled, config.intervalMinutes, githubToken, runMonitorNow, schedulerMode]);
 
   const updateConfig = useCallback(
     async (nextConfig: ForkMonitorConfig) => {
       if (
+        schedulerMode === 'renderer' &&
         nextConfig.enabled &&
         nextConfig.desktopNotificationEnabled &&
         typeof Notification !== 'undefined' &&
@@ -366,15 +645,45 @@ export const useForkMonitor = ({
       }
       const saved = saveForkMonitorConfig(accountKeyRef.current, nextConfig);
       setConfig(saved.config);
+
+      const currentToken = useAppStore.getState().githubToken;
+      const electronBridge = getElectronForkMonitorBridge();
+      if (schedulerMode === 'electron' && electronBridge) {
+        const res = await electronBridge.syncConfig({
+          accountKey: accountKeyRef.current,
+          enabled: saved.config.enabled,
+          intervalMinutes: saved.config.intervalMinutes,
+          desktopNotificationEnabled: saved.config.desktopNotificationEnabled,
+          aggregateSummary: saved.config.aggregateSummary,
+          quietHours: saved.config.quietHours,
+          forks: toElectronForkTargets(ownerForksRef.current),
+          authToken: currentToken,
+          language,
+        });
+        if (res.status) {
+          setNextRunAt(res.status.nextRunAt ?? null);
+        }
+      } else if (schedulerMode === 'backend') {
+        await syncBackendForkMonitorConfig(saved.config, ownerForksRef.current, currentToken);
+        if (saved.config.enabled) {
+          setNextRunAt(
+            new Date(Date.now() + saved.config.intervalMinutes * 60 * 1000).toISOString(),
+          );
+        } else {
+          setNextRunAt(null);
+        }
+      }
+
       toast(t('forkMonitor.settings-saved'), 'success');
     },
-    [t, toast],
+    [language, schedulerMode, t, toast],
   );
 
   return {
     monitorConfig: config,
     monitorLastSummary: lastSummary,
     monitorNextRunAt: nextRunAt,
+    monitorSchedulerMode: schedulerMode,
     isMonitoringNow,
     updateMonitorConfig: updateConfig,
     runMonitorNow: () => runMonitorNow({ manual: true }),

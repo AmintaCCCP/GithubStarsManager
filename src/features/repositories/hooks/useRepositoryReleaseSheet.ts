@@ -10,7 +10,7 @@ import { useDialog } from '../../../hooks/useDialog';
 import {
   computeRpcDownloadKey,
   isDesktopDownloaderAvailable,
-  resolveExpectedSha256ForAsset,
+  resolveExpectedSha256DetailsForAsset,
   useDesktopReleaseDownloads,
   useReleaseArtifactActions,
 } from '../../../hooks/useReleaseArtifactActions';
@@ -283,20 +283,23 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
               item.zipball_url === link.url ||
               item.tarball_url === link.url,
           );
-        const expectedSha256 = await resolveExpectedSha256ForAsset(
-          targetRelease,
-          { name: link.name, assetId: link.assetId, digest: link.digest },
-          { authToken: githubToken },
-        );
-        await desktopDownloads.startDownload({
-          url: trustedAuthUrl ?? link.url,
-          fileName: link.name,
-          key: downloadKey,
-          size: link.size ?? undefined,
-          repoFullName: repository.full_name,
-          ...(targetRelease ? { tagName: targetRelease.tag_name } : {}),
-          ...(trustedAuthUrl && githubToken ? { authToken: githubToken } : {}),
-          ...(expectedSha256 ? { expectedSha256 } : {}),
+        await desktopDownloads.prepareAndStartDownload(downloadKey, async () => {
+          const details = await resolveExpectedSha256DetailsForAsset(
+            targetRelease,
+            { name: link.name, assetId: link.assetId, digest: link.digest },
+            { authToken: githubToken },
+          );
+          return {
+            url: trustedAuthUrl ?? link.url,
+            fileName: link.name,
+            key: downloadKey,
+            size: link.size ?? undefined,
+            repoFullName: repository.full_name,
+            ...(targetRelease ? { tagName: targetRelease.tag_name } : {}),
+            ...(trustedAuthUrl && githubToken ? { authToken: githubToken } : {}),
+            ...(details.expectedSha256 ? { expectedSha256: details.expectedSha256 } : {}),
+            ...(details.fetchFailed ? { checksumFetchFailed: true } : {}),
+          };
         });
         return;
       }

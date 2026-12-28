@@ -561,7 +561,22 @@
     "checksum-actual": "実際値",
     "checksum-diff": "期待値 {{expected}} ≠ 実際値 {{actual}}",
     "copy-sha256": "SHA-256 をコピー",
-    "checksum-copied": "SHA-256 をコピーしました"
+    "checksum-copied": "SHA-256 をコピーしました",
+    "preparing": "準備中...",
+    "checksum-fetch-failed": "チェックサム一覧の取得に失敗しました",
+    "checksum-copy-failed": "SHA-256 チェックサムのコピーに失敗しました",
+    "change-save-dir": "保存先を変更",
+    "error-interrupted": "アプリの終了によりダウンロードが中断されました",
+    "error-auth-required": "プライベートリポジトリの資産をダウンロードするには GitHub 認証が必要です",
+    "error-dir-unwritable": "ダウンロード先フォルダに書き込めません",
+    "error-dir-invalid": "無効なダウンロード先フォルダパスです",
+    "error-dir-missing": "ダウンロード先フォルダが存在しません",
+    "error-disk-full": "ディスク容量が不足しているため保存できません",
+    "error-permission-denied": "ファイルの書き込み権限がありません",
+    "error-network": "ネットワークエラーによりダウンロードが中断されました",
+    "error-http": "ダウンロードサーバーが HTTP {{status}} を返しました",
+    "error-invalid-url": "無効なダウンロード URL です",
+    "error-task-busy": "このダウンロードはすでに進行中です"
   },
   "releaseSummaryError": {
     "auth-title": "AI 認証に失敗しました",

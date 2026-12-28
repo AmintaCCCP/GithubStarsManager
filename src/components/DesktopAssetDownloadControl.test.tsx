@@ -161,4 +161,63 @@ describe('DesktopAssetDownloadControl', () => {
     expect(screen.queryByTestId('checksum-badge-verified')).toBeNull();
     expect(screen.getByTestId('checksum-badge-unverified')).toBeTruthy();
   });
+
+  it('renders preparing indicator when isPreparing is true', () => {
+    render(
+      <DesktopAssetDownloadControl
+        task={undefined}
+        isPreparing
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onReveal={vi.fn()}
+        onRedownload={vi.fn()}
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+
+    expect(screen.getByTestId('desktop-download-preparing-group')).toBeTruthy();
+    expect(screen.getByText('desktopDownloads.preparing')).toBeTruthy();
+  });
+
+  it('renders fetch_failed checksum badge and announces clipboard copy failure', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('Clipboard denied'));
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    render(
+      <DesktopAssetChecksumBadge
+        task={makeTask({
+          status: 'completed',
+          checksumStatus: 'fetch_failed',
+          sha256: HASH_OK,
+          expectedSha256: null,
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('checksum-badge-fetch-failed')).toBeTruthy();
+    const copyBtn = screen.getByRole('button', { name: 'desktopDownloads.copy-sha256' });
+    expect(copyBtn).toHaveClass('focus-visible:ring-2');
+    fireEvent.click(copyBtn);
+
+    expect(await screen.findByText('desktopDownloads.checksum-copy-failed')).toBeTruthy();
+  });
+
+  it('localizes structured errorCode on failed task', () => {
+    render(
+      <DesktopAssetDownloadControl
+        task={makeTask({
+          status: 'failed',
+          errorCode: 'DISK_FULL',
+          error: 'ENOSPC raw message',
+        })}
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onReveal={vi.fn()}
+        onRedownload={vi.fn()}
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+
+    expect(screen.getByText('desktopDownloads.error-disk-full')).toBeTruthy();
+  });
 });

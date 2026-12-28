@@ -32,10 +32,11 @@ import {
   computeRpcDownloadKey,
   getSyncExpectedSha256ForAsset,
   hasAsyncChecksumManifestForAsset,
-  resolveExpectedSha256ForAsset,
+  resolveExpectedSha256DetailsForAsset,
   useDesktopReleaseDownloads,
   useReleaseArtifactActions,
 } from '../hooks/useReleaseArtifactActions';
+import { isTrustedGitHubAuthUrl } from '../utils/releaseDownloadLinks';
 import {
   DesktopAssetChecksumBadge,
   DesktopAssetDownloadControl,
@@ -182,9 +183,10 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
     const showAssetsUpdatedIndicator = shouldShowAssetsUpdatedIndicator(release);
 
     // RPC 发送与 AI 总结动作由共享 hook 承担（useRepositoryReleaseSheet 同源委托）
-    const { rpcDownloadConfig } = useAppStore(
+    const { rpcDownloadConfig, githubToken } = useAppStore(
       useShallow((state) => ({
         rpcDownloadConfig: state.rpcDownloadConfig,
+        githubToken: state.githubToken,
       })),
     );
     // 仓库分组折叠会卸载本卡片。ReleaseTimeline 在分组级用 context 提供资产动作
@@ -662,36 +664,62 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                             : null;
 
                         const isDesktopDownloading = desktopTask?.status === 'downloading';
+                        const isDesktopPreparing = Boolean(
+                          desktopDownloads.preparingKeys?.has(rpcKey),
+                        );
+                        const isDesktopBusy = isDesktopDownloading || isDesktopPreparing;
+                        const authenticatedUrl =
+                          link.assetId !== undefined
+                            ? `https://api.github.com/repos/${release.repository.full_name}/releases/assets/${link.assetId}`
+                            : link.isSourceCode && isTrustedGitHubAuthUrl(link.url)
+                              ? link.url
+                              : undefined;
+                        const trustedAuthUrl =
+                          githubToken && isTrustedGitHubAuthUrl(authenticatedUrl)
+                            ? authenticatedUrl
+                            : undefined;
+
                         const triggerDesktopDownload = () => {
-                          if (isDesktopDownloading) return;
+                          if (isDesktopBusy) return;
                           if (link.assetId !== undefined) onMarkAssetAsRead(link.assetId);
-                          const startWithChecksum = (expectedSha256?: string | null) => {
-                            void desktopDownloads.startDownload({
-                              url: link.url,
-                              fileName: link.name,
-                              key: rpcKey,
-                              size: link.size,
-                              repoFullName: release.repository.full_name,
-                              tagName: release.tag_name,
-                              ...(expectedSha256 ? { expectedSha256 } : {}),
-                            });
-                          };
+                          const buildPayload = (
+                            expectedSha256?: string | null,
+                            checksumFetchFailed = false,
+                          ) => ({
+                            url: trustedAuthUrl ?? link.url,
+                            fileName: link.name,
+                            key: rpcKey,
+                            size: link.size,
+                            repoFullName: release.repository.full_name,
+                            tagName: release.tag_name,
+                            ...(trustedAuthUrl && githubToken ? { authToken: githubToken } : {}),
+                            ...(expectedSha256 ? { expectedSha256 } : {}),
+                            ...(checksumFetchFailed ? { checksumFetchFailed: true } : {}),
+                          });
+
                           if (
                             knownExpectedSha256 ||
                             !hasAsyncChecksumManifestForAsset(release, link.name)
                           ) {
-                            startWithChecksum(knownExpectedSha256);
+                            void desktopDownloads.startDownload(buildPayload(knownExpectedSha256));
                             return;
                           }
-                          void resolveExpectedSha256ForAsset(release, {
-                            name: link.name,
-                            assetId: link.assetId,
-                          }).then(startWithChecksum);
+                          void desktopDownloads.prepareAndStartDownload(rpcKey, async () => {
+                            const details = await resolveExpectedSha256DetailsForAsset(
+                              release,
+                              {
+                                name: link.name,
+                                assetId: link.assetId,
+                              },
+                              { authToken: githubToken },
+                            );
+                            return buildPayload(details.expectedSha256, details.fetchFailed);
+                          });
                         };
                         const handleDesktopRowClick = (e: React.MouseEvent<HTMLDivElement>) => {
                           e.stopPropagation();
                           if (e.target instanceof Element && e.target.closest('button, a')) return;
-                          if (desktopTask?.status === 'downloading') return;
+                          if (isDesktopBusy) return;
                           if (desktopTask?.status === 'completed') {
                             void desktopDownloads.revealInFolder(desktopTask.id);
                             return;
@@ -708,7 +736,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                             key={index}
                             data-testid={`release-asset-row-${index}`}
                             className={`min-h-[42px] px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle ${
-                              isDesktopDownloading
+                              isDesktopBusy
                                 ? 'cursor-default'
                                 : 'cursor-pointer hover:bg-fill-hover hover:duration-instant'
                             } ${link.isSourceCode ? 'bg-sunken/60' : ''}`}
@@ -718,7 +746,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                               <div className="flex min-w-0 flex-1 items-center gap-2">
                                 {desktopTask?.status === 'completed' ? (
                                   <CircleCheck className="size-3.5 shrink-0 text-success" />
-                                ) : desktopTask?.status === 'downloading' ? (
+                                ) : isDesktopBusy ? (
                                   <LoaderCircle className="size-3.5 shrink-0 animate-spin text-accent-text" />
                                 ) : (
                                   leadingIcon
@@ -743,6 +771,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                 )}
                                 <DesktopAssetDownloadControl
                                   task={desktopTask}
+                                  isPreparing={isDesktopPreparing}
                                   showSpeed
                                   showCompletedLabel
                                   onCancel={(taskId) =>
@@ -771,6 +800,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                         type="button"
                                         variant="ghost"
                                         size="sm"
+                                        disabled={isDesktopBusy}
                                         className="h-6 px-2 text-label-sm text-secondary hover:text-foreground"
                                         onClick={(e) => {
                                           e.stopPropagation();

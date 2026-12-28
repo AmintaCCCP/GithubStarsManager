@@ -1,0 +1,380 @@
+import { useEffect, useRef } from 'react';
+import type {
+  ForkMonitorConfig,
+  ForkMonitorSummary,
+  ForkRepo,
+  ForkSyncRiskSignals,
+  ForkSyncStatus,
+} from '../../../types';
+import type {
+  ElectronForkMonitorBridge,
+  ElectronForkMonitorConfigPayload,
+  ElectronForkMonitorRunEvent,
+} from '../../../types/electron-desktop-extensions';
+import { backend } from '../../../services/backendAdapter';
+import { shouldBypassBackend } from '../../../services/routeMode';
+import { getProfileHeader } from '../../../services/profileStorage';
+import {
+  loadForkMonitorSnapshot,
+  saveForkMonitorSummary,
+} from '../../../services/forkMonitorStorage';
+import { logger } from '../../../services/logger';
+import { useAppStore } from '../../../store/useAppStore';
+import { applyForkSyncSnapshots, type ForkSyncSnapshot } from '../../../store/slices/timelineSlice';
+
+export type ForkMonitorSchedulerMode = 'electron' | 'backend' | 'renderer';
+
+export interface BackendForkMonitorStatusResponse {
+  enabled: boolean;
+  intervalMinutes: number;
+  isRunning: boolean;
+  lastRunAt: string | null;
+  lastRateLimited: boolean;
+  forkCount: number;
+  statuses: Record<
+    string,
+    {
+      status: string;
+      behindBy: number;
+      aheadBy: number;
+      compareUrl?: string;
+      checkedAt: string;
+      errorReason?: string;
+    }
+  >;
+}
+
+export interface BackendForkMonitorRunResponse {
+  ok: boolean;
+  checkedCount: number;
+  behindCount: number;
+  divergedCount: number;
+  failedCount: number;
+  rateLimited: boolean;
+  checkedAt: string;
+}
+
+const VALID_SYNC_STATUSES: ReadonlySet<ForkSyncStatus> = new Set([
+  'behind',
+  'diverged',
+  'ahead',
+  'identical',
+  'detached',
+  'check_failed',
+  'unchecked',
+]);
+
+const normalizeForkSyncStatus = (status: string | undefined): ForkSyncStatus => {
+  if (status && VALID_SYNC_STATUSES.has(status as ForkSyncStatus)) {
+    return status as ForkSyncStatus;
+  }
+  return 'check_failed';
+};
+
+const createBaseRiskSignals = (fork?: ForkRepo): ForkSyncRiskSignals => {
+  const forkArchived = Boolean(fork?.archived);
+  const parentArchived = Boolean(fork?.parent?.archived || fork?.source?.archived);
+  return {
+    totalChangedFiles: 0,
+    removedFilesCount: 0,
+    removedFilesRatio: 0,
+    highDeletionRisk: false,
+    workflowFilesChanged: false,
+    changedWorkflowPaths: [],
+    hasActiveWorkflows: false,
+    forkArchived,
+    parentArchived,
+    hasAnyRisk: forkArchived || parentArchived,
+  };
+};
+
+export const getElectronForkMonitorBridge = (): ElectronForkMonitorBridge | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  return (window as Window & { electronAPI?: { forkMonitor?: ElectronForkMonitorBridge } })
+    .electronAPI?.forkMonitor;
+};
+
+export const getForkMonitorSchedulerMode = (): ForkMonitorSchedulerMode => {
+  if (getElectronForkMonitorBridge()) {
+    return 'electron';
+  }
+  if (!shouldBypassBackend() && backend.isAvailable && Boolean(backend.backendUrl)) {
+    return 'backend';
+  }
+  return 'renderer';
+};
+
+export const toElectronForkTargets = (
+  forks: ForkRepo[],
+): ElectronForkMonitorConfigPayload['forks'] =>
+  forks
+    .filter((fork) => fork.fork === true && !fork.archived)
+    .map((fork) => ({
+      id: fork.id,
+      full_name: fork.full_name,
+      default_branch: fork.default_branch || 'main',
+      archived: Boolean(fork.archived),
+      parent: fork.parent
+        ? {
+            full_name: fork.parent.full_name,
+            html_url: fork.parent.html_url,
+            archived: Boolean(fork.parent.archived),
+          }
+        : null,
+      source: fork.source
+        ? {
+            full_name: fork.source.full_name,
+            html_url: fork.source.html_url,
+            archived: Boolean(fork.source.archived),
+          }
+        : null,
+    }));
+
+export const toBackendForkTargets = (forks: ForkRepo[]) =>
+  forks
+    .filter((fork) => fork.fork === true && !fork.archived)
+    .map((fork) => ({
+      id: fork.id,
+      full_name: fork.full_name,
+      default_branch: fork.default_branch || 'main',
+      parent_full_name: fork.parent?.full_name || fork.source?.full_name,
+    }));
+
+export const convertElectronSnapshotsToMap = (
+  snapshots: ElectronForkMonitorRunEvent['snapshots'] | undefined,
+  forks: ForkRepo[],
+): Map<number, ForkSyncSnapshot> => {
+  const map = new Map<number, ForkSyncSnapshot>();
+  if (!snapshots) return map;
+  const forkById = new Map<number, ForkRepo>(forks.map((fork) => [fork.id, fork]));
+  for (const [idKey, entry] of Object.entries(snapshots)) {
+    const forkId = Number(idKey);
+    if (!Number.isFinite(forkId) || !entry) continue;
+    const fork = forkById.get(forkId);
+    map.set(forkId, {
+      status: normalizeForkSyncStatus(entry.status),
+      behindBy: Number.isFinite(entry.behindBy) ? entry.behindBy : 0,
+      aheadBy: Number.isFinite(entry.aheadBy) ? entry.aheadBy : 0,
+      checkedAt: entry.checkedAt || new Date().toISOString(),
+      checkedBranch: entry.checkedBranch || fork?.default_branch || 'main',
+      compareUrl: entry.compareUrl,
+      errorReason: entry.errorReason,
+      parentFullName: fork?.parent?.full_name || fork?.source?.full_name,
+      parentHtmlUrl: fork?.parent?.html_url || fork?.source?.html_url,
+      parentArchived: Boolean(fork?.parent?.archived || fork?.source?.archived),
+      riskSignals: createBaseRiskSignals(fork),
+    });
+  }
+  return map;
+};
+
+export const convertBackendStatusesToMap = (
+  statuses: BackendForkMonitorStatusResponse['statuses'] | undefined,
+  forks: ForkRepo[],
+): Map<number, ForkSyncSnapshot> => {
+  const map = new Map<number, ForkSyncSnapshot>();
+  if (!statuses) return map;
+  const forkByFullName = new Map<string, ForkRepo>(
+    forks.map((fork) => [fork.full_name.toLowerCase(), fork]),
+  );
+  for (const [fullName, entry] of Object.entries(statuses)) {
+    const fork = forkByFullName.get(fullName.toLowerCase());
+    if (!fork || !entry) continue;
+    map.set(fork.id, {
+      status: normalizeForkSyncStatus(entry.status),
+      behindBy: Number.isFinite(entry.behindBy) ? entry.behindBy : 0,
+      aheadBy: Number.isFinite(entry.aheadBy) ? entry.aheadBy : 0,
+      checkedAt: entry.checkedAt || new Date().toISOString(),
+      checkedBranch: fork.default_branch || 'main',
+      compareUrl: entry.compareUrl,
+      errorReason: entry.errorReason,
+      parentFullName: fork.parent?.full_name || fork.source?.full_name,
+      parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+      parentArchived: Boolean(fork.parent?.archived || fork.source?.archived),
+      riskSignals: createBaseRiskSignals(fork),
+    });
+  }
+  return map;
+};
+
+const buildBackendHeaders = (includeJsonContentType = false): Record<string, string> => {
+  const secret = useAppStore.getState().backendApiSecret;
+  return {
+    ...(includeJsonContentType ? { 'Content-Type': 'application/json' } : {}),
+    ...(secret ? { Authorization: `Bearer ${secret}` } : {}),
+    ...getProfileHeader(),
+  };
+};
+
+export const syncBackendForkMonitorConfig = async (
+  config: ForkMonitorConfig,
+  forks: ForkRepo[],
+  githubToken: string | null,
+): Promise<boolean> => {
+  if (!backend.backendUrl || shouldBypassBackend() || !backend.isAvailable) return false;
+  try {
+    const response = await fetch(`${backend.backendUrl}/api/fork-monitor/config`, {
+      method: 'PUT',
+      headers: buildBackendHeaders(true),
+      body: JSON.stringify({
+        enabled: config.enabled,
+        intervalMinutes: config.intervalMinutes,
+        aggregateSummary: config.aggregateSummary,
+        quietHours: config.quietHours,
+        forks: toBackendForkTargets(forks),
+        ...(githubToken ? { githubToken } : {}),
+      }),
+    });
+    return response.ok;
+  } catch (error) {
+    logger.warn('forkMonitor', 'Failed to sync fork monitor config to backend', error);
+    return false;
+  }
+};
+
+export const fetchBackendForkMonitorStatus =
+  async (): Promise<BackendForkMonitorStatusResponse | null> => {
+    if (!backend.backendUrl || shouldBypassBackend() || !backend.isAvailable) return null;
+    try {
+      const response = await fetch(`${backend.backendUrl}/api/fork-monitor/status`, {
+        method: 'GET',
+        headers: buildBackendHeaders(false),
+      });
+      if (!response.ok) return null;
+      return (await response.json()) as BackendForkMonitorStatusResponse;
+    } catch (error) {
+      logger.warn('forkMonitor', 'Failed to fetch backend fork monitor status', error);
+      return null;
+    }
+  };
+
+export const triggerBackendForkMonitorRunNow =
+  async (): Promise<BackendForkMonitorRunResponse | null> => {
+    if (!backend.backendUrl || shouldBypassBackend() || !backend.isAvailable) return null;
+    try {
+      const response = await fetch(`${backend.backendUrl}/api/fork-monitor/run-now`, {
+        method: 'POST',
+        headers: buildBackendHeaders(true),
+      });
+      if (!response.ok) return null;
+      return (await response.json()) as BackendForkMonitorRunResponse;
+    } catch (error) {
+      logger.warn('forkMonitor', 'Failed to trigger backend fork monitor run-now', error);
+      return null;
+    }
+  };
+
+type ForkMonitorRunListener = (
+  event: ElectronForkMonitorRunEvent,
+  snapshotMap: Map<number, ForkSyncSnapshot>,
+) => void;
+
+const forkMonitorRunListeners = new Set<ForkMonitorRunListener>();
+
+export const subscribeForkMonitorRunEvents = (listener: ForkMonitorRunListener): (() => void) => {
+  forkMonitorRunListeners.add(listener);
+  return () => {
+    forkMonitorRunListeners.delete(listener);
+  };
+};
+
+/**
+ * Root-level Electron Fork Monitor bridge mounted in App.tsx.
+ * Ensures background scheduled checks start on app launch (even if the user
+ * never opens the Forks view), persists results, updates the store, clears
+ * main-process auth on logout, and focuses the Forks view when a notification
+ * is clicked.
+ */
+export const useForkMonitorRootBridge = (): void => {
+  const isAuthenticated = useAppStore((s) => s.isAuthenticated);
+  const githubToken = useAppStore((s) => s.githubToken);
+  const userLogin = useAppStore((s) => s.user?.login ?? '');
+  const forks = useAppStore((s) => s.forks);
+  const language = useAppStore((s) => s.language);
+  const hasHydrated = useAppStore((s) => s.hasHydrated);
+  const hadAuthRef = useRef(false);
+
+  // Subscribe to Electron main-process fork monitor result & notification click events
+  useEffect(() => {
+    const bridge = getElectronForkMonitorBridge();
+    if (!bridge) return;
+
+    const unsubscribeFocus = bridge.onFocusForks(() => {
+      useAppStore.getState().setCurrentView('forks');
+    });
+
+    const unsubscribeResult = bridge.onResult((event) => {
+      if (!event?.summary) return;
+      const summary: ForkMonitorSummary = {
+        checkedAt: event.summary.checkedAt,
+        checkedCount: event.summary.checkedCount,
+        behindCount: event.summary.behindCount,
+        divergedCount: event.summary.divergedCount,
+        failedCount: event.summary.failedCount,
+        newlyDetectedRepos: event.summary.newlyDetectedRepos ?? [],
+        ...(event.summary.rateLimited ? { rateLimited: true } : {}),
+      };
+      saveForkMonitorSummary(event.accountKey, summary);
+
+      const latestForks = useAppStore.getState().forks;
+      const snapshotMap = convertElectronSnapshotsToMap(event.snapshots, latestForks);
+      if (snapshotMap.size > 0) {
+        const patchedForks = applyForkSyncSnapshots(latestForks, snapshotMap);
+        if (patchedForks !== latestForks) {
+          useAppStore.setState({ forks: patchedForks });
+        }
+      }
+
+      for (const listener of forkMonitorRunListeners) {
+        listener(event, snapshotMap);
+      }
+    });
+
+    return () => {
+      unsubscribeFocus();
+      unsubscribeResult();
+    };
+  }, []);
+
+  // Bootstrap persisted fork monitor config into Electron main process on startup,
+  // and clear main-process auth immediately on logout/token clear.
+  useEffect(() => {
+    const bridge = getElectronForkMonitorBridge();
+    if (!bridge || !hasHydrated) return;
+
+    if (!isAuthenticated || !githubToken) {
+      if (hadAuthRef.current) {
+        hadAuthRef.current = false;
+        void bridge.clearAuth().catch((error) => {
+          logger.warn('forkMonitor', 'Failed to clear Electron fork monitor auth', error);
+        });
+      }
+      return;
+    }
+
+    hadAuthRef.current = true;
+    const accountKey = userLogin || 'default';
+    const snapshot = loadForkMonitorSnapshot(accountKey);
+    const ownerForks = forks.filter((fork) => {
+      if (!fork.fork) return false;
+      if (!userLogin) return true;
+      return fork.owner?.login?.toLowerCase() === userLogin.toLowerCase();
+    });
+
+    void bridge
+      .syncConfig({
+        accountKey,
+        enabled: snapshot.config.enabled,
+        intervalMinutes: snapshot.config.intervalMinutes,
+        desktopNotificationEnabled: snapshot.config.desktopNotificationEnabled,
+        aggregateSummary: snapshot.config.aggregateSummary,
+        quietHours: snapshot.config.quietHours,
+        forks: toElectronForkTargets(ownerForks),
+        authToken: githubToken,
+        language,
+      })
+      .catch((error) => {
+        logger.warn('forkMonitor', 'Failed to bootstrap Electron fork monitor config', error);
+      });
+  }, [forks, githubToken, hasHydrated, isAuthenticated, language, userLogin]);
+};

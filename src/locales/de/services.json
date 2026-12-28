@@ -118,7 +118,15 @@
     "notification-title": "Fork-Upstream-Updates",
     "notification-summary-body_one": "{{count}} Fork mit Upstream-Updates oder Divergenz erkannt: {{repos}}",
     "notification-summary-body_other": "{{count}} Forks mit Upstream-Updates oder Divergenz erkannt: {{repos}}",
-    "notification-single-body": "Upstream-Updates oder Divergenz für {{repo}} erkannt"
+    "notification-single-body": "Upstream-Updates oder Divergenz für {{repo}} erkannt",
+    "save-and-run-now": "Speichern & jetzt prüfen",
+    "saving": "Wird gespeichert...",
+    "scheduler-mode-electron": "Hintergrundplaner: Desktop-Hauptprozess",
+    "scheduler-mode-backend": "Hintergrundplaner: Lokaler Backend-Dienst",
+    "scheduler-mode-renderer": "Hintergrundplaner: Aktiver Browser-Tab",
+    "scheduler-next-run": "Nächste Prüfung {{time}}",
+    "scheduler-paused": "Zeitplan pausiert",
+    "notification-permission-denied": "Systembenachrichtigungen sind blockiert. Erlauben Sie Benachrichtigungen in den Browser- oder Systemeinstellungen."
   },
   "forkWorkflow": {
     "error-403": "Ausführung abgelehnt (HTTP 403): Dem Token fehlt ggf. die workflow-Berechtigung oder GitHub Actions ist deaktiviert.",

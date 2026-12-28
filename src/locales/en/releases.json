@@ -561,7 +561,22 @@
     "checksum-actual": "Actual",
     "checksum-diff": "Expected {{expected}} ≠ Actual {{actual}}",
     "copy-sha256": "Copy full SHA-256",
-    "checksum-copied": "SHA-256 copied"
+    "checksum-copied": "SHA-256 copied",
+    "preparing": "Preparing...",
+    "checksum-fetch-failed": "Checksum manifest fetch failed",
+    "checksum-copy-failed": "Failed to copy SHA-256 checksum",
+    "change-save-dir": "Change folder",
+    "error-interrupted": "Download interrupted when the app closed",
+    "error-auth-required": "GitHub sign-in required to download private repository assets",
+    "error-dir-unwritable": "Download directory is not writable",
+    "error-dir-invalid": "Invalid download directory path",
+    "error-dir-missing": "Download directory does not exist",
+    "error-disk-full": "Not enough disk space to save the download",
+    "error-permission-denied": "Permission denied while writing the file",
+    "error-network": "Network error interrupted the download",
+    "error-http": "Download server returned HTTP {{status}}",
+    "error-invalid-url": "Invalid download URL",
+    "error-task-busy": "This download is already in progress"
   },
   "releaseSummaryError": {
     "auth-title": "AI authentication failed",

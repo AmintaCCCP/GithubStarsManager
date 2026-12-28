@@ -118,7 +118,15 @@
     "notification-title": "Fork Upstream Updates",
     "notification-summary-body_one": "Found {{count}} fork with upstream updates or divergence: {{repos}}",
     "notification-summary-body_other": "Found {{count}} forks with upstream updates or divergence: {{repos}}",
-    "notification-single-body": "Upstream updates or divergence detected for {{repo}}"
+    "notification-single-body": "Upstream updates or divergence detected for {{repo}}",
+    "save-and-run-now": "Save & Run Now",
+    "saving": "Saving...",
+    "scheduler-mode-electron": "Background scheduler: Desktop main process",
+    "scheduler-mode-backend": "Background scheduler: Local backend service",
+    "scheduler-mode-renderer": "Background scheduler: Active browser tab",
+    "scheduler-next-run": "Next check {{time}}",
+    "scheduler-paused": "Schedule paused",
+    "notification-permission-denied": "System notifications are blocked. Allow notifications in browser or OS settings to receive alerts."
   },
   "forkWorkflow": {
     "error-403": "Trigger rejected (HTTP 403): token may lack workflow scope or GitHub Actions is not enabled on this fork.",

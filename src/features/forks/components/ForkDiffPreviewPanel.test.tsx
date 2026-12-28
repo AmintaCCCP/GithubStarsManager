@@ -54,13 +54,19 @@ describe('ForkDiffPreviewPanel', () => {
       'aria-selected',
       'true',
     );
-    expect(screen.getByText('.github/workflows/ci.yml')).toBeInTheDocument();
+    expect(screen.getByTitle('.github/workflows/ci.yml')).toBeInTheDocument();
+    expect(screen.getByText('.github/workflows/')).toHaveClass('truncate');
+    expect(screen.getByText('ci.yml')).toHaveClass('shrink-0');
     expect(screen.getByText('工作流')).toBeInTheDocument();
     expect(screen.getByText('+18')).toBeInTheDocument();
     expect(screen.getByText('-4')).toBeInTheDocument();
-    expect(screen.getByText('src/core/legacy-cache.ts')).toBeInTheDocument();
+    expect(screen.getByTitle('src/core/legacy-cache.ts')).toBeInTheDocument();
+    expect(screen.getByText('legacy-cache.ts')).toHaveClass('shrink-0');
     expect(screen.getByText('删除')).toBeInTheDocument();
     expect(screen.getByText(/仅展示前 2 \/ 6 个变更文件/)).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: '差异预览' })).toHaveClass('focus-visible:ring-2');
+    expect(screen.getByRole('tab', { name: '变更文件 (6)' })).toHaveClass('focus-visible:ring-2');
 
     await user.click(screen.getByRole('tab', { name: '上游提交 (4)' }));
     expect(screen.getByText('feat: update workflow trigger')).toBeInTheDocument();
@@ -135,6 +141,7 @@ describe('ForkDiffPreviewPanel', () => {
       'aria-selected',
       'true',
     );
-    expect(screen.getByText('src/other.ts')).toBeInTheDocument();
+    expect(screen.getByTitle('src/other.ts')).toBeInTheDocument();
+    expect(screen.getByText('other.ts')).toHaveClass('shrink-0');
   });
 });

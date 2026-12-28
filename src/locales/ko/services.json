@@ -118,7 +118,15 @@
     "notification-title": "Fork 업스트림 상태 업데이트",
     "notification-summary-body_one": "{{count}}개 저장소에서 업스트림 업데이트 또는 분기가 감지됨: {{repos}}",
     "notification-summary-body_other": "{{count}}개 저장소에서 업스트림 업데이트 또는 분기가 감지됨: {{repos}}",
-    "notification-single-body": "{{repo}} 저장소에서 새로운 업스트림 업데이트 또는 분기가 감지되었습니다"
+    "notification-single-body": "{{repo}} 저장소에서 새로운 업스트림 업데이트 또는 분기가 감지되었습니다",
+    "save-and-run-now": "저장 후 지금 확인",
+    "saving": "저장 중...",
+    "scheduler-mode-electron": "백그라운드 스케줄러: 데스크톱 메인 프로세스",
+    "scheduler-mode-backend": "백그라운드 스케줄러: 로컬 백엔드 서비스",
+    "scheduler-mode-renderer": "백그라운드 스케줄러: 활성 브라우저 탭",
+    "scheduler-next-run": "다음 확인 {{time}}",
+    "scheduler-paused": "예약 일시 중지됨",
+    "notification-permission-denied": "시스템 알림 권한이 차단되었습니다. 알림을 받으려면 브라우저 또는 OS 설정에서 허용해 주세요."
   },
   "forkWorkflow": {
     "error-403": "실행이 거부되었습니다(HTTP 403): 토큰에 workflow 권한이 없거나 이 Fork에서 GitHub Actions가 활성화되지 않았습니다.",

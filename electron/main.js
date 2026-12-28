@@ -32,6 +32,8 @@ const isDev = process.env.NODE_ENV === 'development';
 const DEV_SERVER_URL = 'http://localhost:5173';
 const DEV_SERVER_ORIGIN = new URL(DEV_SERVER_URL).origin;
 const DEFAULT_PROD_INDEX_URL = pathToFileURL(path.resolve(__dirname, '../dist/index.html')).href;
+const RECOVERY_PAGE_PATH = path.resolve(__dirname, 'recovery.html');
+const RECOVERY_PAGE_URL = pathToFileURL(RECOVERY_PAGE_PATH).href;
 let activeAppIndexUrl = DEFAULT_PROD_INDEX_URL;
 
 function normalizeFilePathname(pathname, platform = process.platform) {
@@ -94,6 +96,27 @@ function isSafeExternalHttpUrl(rawUrl) {
   return Boolean(parsed.hostname);
 }
 
+function isTrustedRecoveryUrl(rawUrl, options = {}) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  const platform = options.platform ?? process.platform;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'file:' || parsed.hostname !== '') return false;
+  let expected;
+  try {
+    expected = new URL(RECOVERY_PAGE_URL);
+  } catch {
+    return false;
+  }
+  const actualPath = normalizeFilePathname(parsed.pathname, platform);
+  const expectedPath = normalizeFilePathname(expected.pathname, platform);
+  return actualPath !== null && expectedPath !== null && actualPath === expectedPath;
+}
+
 function isTrustedIpcSender(event) {
   if (!event || !mainWindow || mainWindow.isDestroyed()) return false;
   if (event.sender !== mainWindow.webContents) return false;
@@ -101,10 +124,26 @@ function isTrustedIpcSender(event) {
   return isTrustedAppUrl(event.senderFrame?.url);
 }
 
+function isTrustedRecoveryIpcSender(event) {
+  if (!event || !mainWindow || mainWindow.isDestroyed()) return false;
+  if (event.sender !== mainWindow.webContents) return false;
+  if (event.senderFrame !== mainWindow.webContents.mainFrame) return false;
+  return isTrustedRecoveryUrl(event.senderFrame?.url);
+}
+
 function handleTrustedIpc(channel, handler) {
   ipcMain.handle(channel, (event, ...args) => {
     if (!isTrustedIpcSender(event)) {
       throw new Error(`Unauthorized IPC sender for ${channel}`);
+    }
+    return handler(event, ...args);
+  });
+}
+
+function handleRecoveryIpc(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedRecoveryIpcSender(event)) {
+      throw new Error(`Unauthorized recovery IPC sender for ${channel}`);
     }
     return handler(event, ...args);
   });
@@ -179,6 +218,13 @@ const {
   buildLinuxDesktopEntry,
 } = require('./desktopPrefs');
 const { getTrayMenuLabels, normalizeLanguage } = require('./trayMenuI18n');
+const {
+  resolveWindowBackgroundColor,
+  createCrashRecoveryCoordinator,
+  createUnresponsiveController,
+  createChildProcessTracker,
+  getRecoveryLabels,
+} = require('./crashRecovery');
 const { saveEncryptedXAuth, loadEncryptedXAuth, clearEncryptedXAuth } = require('./xAuthStorage');
 const {
   scheduleMinimizeToTray,
@@ -199,9 +245,70 @@ let tray = null;
 // True only when the user explicitly quits (tray menu / Cmd+Q / before-quit).
 // Distinguishes "hide to tray" from "really exit" for close-to-tray (#345).
 let isQuitting = false;
+let quitConfirmedWithActiveDownloads = false;
+let quitConfirmPromptInFlight = false;
 // In-memory desktop prefs (#345). Source of truth on disk:
 // `<userData>/desktop-prefs.json`. Defaults: autoLaunch OFF, tray ON.
 let desktopPrefs = { ...DEFAULT_DESKTOP_PREFS };
+
+const crashRecoveryCoordinator = createCrashRecoveryCoordinator();
+const childProcessTracker = createChildProcessTracker();
+let lastRecoveryContext = {
+  incidentType: 'render-gone',
+  reason: 'unknown',
+  exitCode: null,
+  timestamp: new Date().toISOString(),
+};
+
+function formatRecoveryTimestamp(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function loadMainAppEntry(targetWindow) {
+  if (!targetWindow || targetWindow.isDestroyed()) return Promise.resolve();
+  if (isDev) {
+    return targetWindow.loadURL(DEV_SERVER_URL);
+  }
+  const possiblePaths = [
+    path.join(__dirname, '../dist/index.html'),
+    path.join(process.resourcesPath, 'app.asar/dist/index.html'),
+    path.join(process.resourcesPath, 'app/dist/index.html'),
+    path.join(process.resourcesPath, 'dist/index.html'),
+    path.join(__dirname, '../build/index.html'),
+  ];
+  for (const testPath of possiblePaths) {
+    try {
+      if (fs.existsSync(testPath)) {
+        activeAppIndexUrl = pathToFileURL(path.resolve(testPath)).href;
+        return targetWindow.loadFile(testPath);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return Promise.reject(new Error('ENTRY_FILE_NOT_FOUND'));
+}
+
+function loadRecoveryPage(context = {}) {
+  lastRecoveryContext = {
+    incidentType: context.incidentType || 'render-gone',
+    reason: typeof context.reason === 'string' && context.reason ? context.reason : 'unknown',
+    exitCode:
+      typeof context.exitCode === 'number' && Number.isFinite(context.exitCode)
+        ? context.exitCode
+        : null,
+    timestamp: formatRecoveryTimestamp(),
+  };
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.setBackgroundColor(resolveWindowBackgroundColor(nativeTheme.shouldUseDarkColors));
+  mainWindow.loadFile(RECOVERY_PAGE_PATH).catch((err) => {
+    console.error('Failed to load recovery page:', err);
+  });
+  if (!mainWindow.isVisible()) {
+    mainWindow.show();
+  }
+}
 
 // ── Process-level diagnostics (previously invisible crash evidence) ──
 // Recording must never itself throw: every handler is guarded, and a failure
@@ -230,33 +337,96 @@ process.on('unhandledRejection', (reason) => {
     /* swallow */
   }
 });
-app.on('render-process-gone', (_event, details) => {
+app.on('render-process-gone', (_event, webContents, details) => {
+  const decision = crashRecoveryCoordinator.recordRenderProcessGone(details);
   try {
     diagLog.record({
       level: 'error',
       module: 'electron.app',
-      message: `Render process gone: ${details?.reason ?? 'unknown'}`,
+      message: `Render process gone: ${decision.reason}`,
       data: {
-        reason: details?.reason,
-        exitCode: details?.exitCode,
+        reason: decision.reason,
+        exitCode: decision.exitCode,
+        recoveryAction: decision.action,
+        recentCount: decision.recentCount,
         details: redact.sanitizeForLog(details),
       },
     });
   } catch {
     /* swallow */
   }
+  if (!mainWindow || mainWindow.isDestroyed() || webContents !== mainWindow.webContents) {
+    return;
+  }
+  if (isQuitting || decision.action === 'ignore') return;
+  if (decision.action === 'auto-reload') {
+    loadMainAppEntry(mainWindow).catch(() => {
+      loadRecoveryPage({
+        incidentType: 'render-gone',
+        reason: decision.reason,
+        exitCode: decision.exitCode,
+      });
+    });
+    return;
+  }
+  loadRecoveryPage({
+    incidentType: 'render-gone',
+    reason: decision.reason,
+    exitCode: decision.exitCode,
+  });
 });
+
+let childCrashPromptVisible = false;
 app.on('child-process-gone', (_event, details) => {
+  const result = childProcessTracker.recordChildProcessGone(details);
   try {
     diagLog.record({
       level: 'error',
       module: 'electron.app',
-      message: `Child process gone: ${details?.type ?? 'unknown'} ${details?.reason ?? ''}`,
-      data: { type: details?.type, reason: details?.reason, exitCode: details?.exitCode },
+      message: `Child process gone: ${result.type} ${result.reason}`,
+      data: {
+        type: result.type,
+        reason: result.reason,
+        exitCode: result.exitCode,
+        recentCount: result.count,
+      },
     });
   } catch {
     /* swallow */
   }
+  if (
+    !result.shouldPromptRestart ||
+    isQuitting ||
+    childCrashPromptVisible ||
+    !mainWindow ||
+    mainWindow.isDestroyed()
+  ) {
+    return;
+  }
+  childCrashPromptVisible = true;
+  const labels = getRecoveryLabels(desktopPrefs.language);
+  void dialog
+    .showMessageBox(mainWindow, {
+      type: 'warning',
+      title: labels.childCrashTitle,
+      message: labels.childCrashTitle,
+      detail: labels.childCrashMessage.replace('{type}', result.type),
+      buttons: [labels.childCrashIgnore, labels.childCrashRestart],
+      defaultId: 1,
+      cancelId: 0,
+    })
+    .then(({ response }) => {
+      if (response === 1) {
+        app.relaunch();
+        quitConfirmedWithActiveDownloads = true;
+        isQuitting = true;
+        app.quit();
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      childCrashPromptVisible = false;
+    });
 });
 
 // `--hidden` is appended to our own Linux autostart entry so login starts in tray.
@@ -326,31 +496,48 @@ function createWindow() {
     // macOS 顶部菜单为系统级常驻，保持可见。
     autoHideMenuBar: process.platform === 'darwin' ? false : true,
     frame: true, // 保持窗口框架
-    backgroundColor: '#ffffff', // 设置背景色，避免白屏闪烁
+    backgroundColor: resolveWindowBackgroundColor(nativeTheme.shouldUseDarkColors),
     titleBarOverlay: false, // 禁用标题栏覆盖
     trafficLightPosition: { x: 20, y: 20 }, // macOS 交通灯按钮位置
   });
 
-  // 添加错误处理和加载事件（fallback 只尝试一次，避免 did-fail-load 死循环）
+  // 添加错误处理和加载事件（fallback 只尝试一次，失败后切入主题一致的静态兜底页）
   let fallbackAttempted = false;
-  mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
-    console.error('Failed to load:', errorCode, errorDescription, validatedURL);
-    const fallbackPath = path.join(__dirname, '../dist/index.html');
-    const alreadyOnFallback =
-      typeof validatedURL === 'string' &&
-      (validatedURL.includes('/dist/index.html') || validatedURL.endsWith('dist/index.html'));
-    if (!fallbackAttempted && !alreadyOnFallback && fs.existsSync(fallbackPath)) {
-      fallbackAttempted = true;
-      activeAppIndexUrl = pathToFileURL(path.resolve(fallbackPath)).href;
-      console.log('Loading fallback page:', fallbackPath);
-      mainWindow.loadFile(fallbackPath);
-    }
-  });
+  mainWindow.webContents.on(
+    'did-fail-load',
+    (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      if (isMainFrame === false) return;
+      // ERR_ABORTED (-3) occurs during normal navigation cancellations
+      if (errorCode === -3) return;
+      if (isTrustedRecoveryUrl(validatedURL)) return;
+      console.error('Failed to load:', errorCode, errorDescription, validatedURL);
+      const fallbackPath = path.join(__dirname, '../dist/index.html');
+      const alreadyOnFallback =
+        typeof validatedURL === 'string' &&
+        (validatedURL.includes('/dist/index.html') || validatedURL.endsWith('dist/index.html'));
+      if (!fallbackAttempted && !alreadyOnFallback && fs.existsSync(fallbackPath)) {
+        fallbackAttempted = true;
+        activeAppIndexUrl = pathToFileURL(path.resolve(fallbackPath)).href;
+        console.log('Loading fallback page:', fallbackPath);
+        mainWindow.loadFile(fallbackPath).catch(() => {
+          loadRecoveryPage({
+            incidentType: 'load-failed',
+            reason: errorDescription || 'did-fail-load',
+            exitCode: errorCode,
+          });
+        });
+        return;
+      }
+      loadRecoveryPage({
+        incidentType: 'load-failed',
+        reason: errorDescription || 'did-fail-load',
+        exitCode: errorCode,
+      });
+    },
+  );
 
   mainWindow.webContents.on('dom-ready', () => {
     if (isDev) console.log('DOM ready');
-    // 注入一些基础样式，防止白屏
-    mainWindow.webContents.insertCSS('body { background-color: #ffffff; }');
   });
 
   mainWindow.webContents.on('did-start-navigation', (details) => {
@@ -439,20 +626,22 @@ function createWindow() {
       console.log('Loading application from:', indexPath);
       mainWindow.loadFile(indexPath).catch((error) => {
         console.error('Failed to load file:', error);
-        // 加载失败时显示错误页面
-        mainWindow.loadURL(
-          'data:text/html,<h1>Application Load Error</h1><p>Could not load the main application. Please restart the app.</p>',
-        );
+        loadRecoveryPage({
+          incidentType: 'load-failed',
+          reason: error instanceof Error ? error.message : 'load-file-failed',
+          exitCode: null,
+        });
       });
     } else {
       console.error('Could not find index.html in any expected location');
       console.log('Checked paths:', possiblePaths);
       console.log('Current directory:', __dirname);
       console.log('Process resources path:', process.resourcesPath);
-      // 显示详细的错误信息
-      const errorHtml =
-        '<h1>Application Not Found</h1><p>Could not locate the application files.</p><p>Please reinstall the application.</p>';
-      mainWindow.loadURL('data:text/html,' + encodeURIComponent(errorHtml));
+      loadRecoveryPage({
+        incidentType: 'entry-missing',
+        reason: 'dist/index.html not found',
+        exitCode: null,
+      });
     }
   }
 
@@ -572,7 +761,56 @@ function createWindow() {
   mainWindow.on('restore', () => scheduleWindowPaintProbe('restore'));
   mainWindow.on('focus', () => scheduleWindowPaintProbe('focus'));
 
+  const unresponsiveController = createUnresponsiveController({
+    onTrigger: async () => {
+      if (!mainWindow || mainWindow.isDestroyed() || isQuitting) return;
+      try {
+        diagLog.record({
+          level: 'warn',
+          module: 'electron.window',
+          message: 'Main window unresponsive',
+        });
+      } catch {
+        /* swallow */
+      }
+      const labels = getRecoveryLabels(desktopPrefs.language);
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: labels.unresponsiveTitle,
+        message: labels.unresponsiveTitle,
+        detail: labels.unresponsiveMessage,
+        buttons: [labels.unresponsiveWait, labels.unresponsiveReload, labels.unresponsiveRestart],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (!unresponsiveController.isUnresponsive()) return;
+      if (response === 1 && mainWindow && !mainWindow.isDestroyed()) {
+        loadMainAppEntry(mainWindow).catch(() => {
+          loadRecoveryPage({
+            incidentType: 'load-failed',
+            reason: 'unresponsive-reload-failed',
+            exitCode: null,
+          });
+        });
+      } else if (response === 2) {
+        app.relaunch();
+        quitConfirmedWithActiveDownloads = true;
+        isQuitting = true;
+        app.quit();
+      }
+    },
+  });
+
+  mainWindow.on('unresponsive', () => {
+    unresponsiveController.markUnresponsive();
+  });
+
+  mainWindow.on('responsive', () => {
+    unresponsiveController.markResponsive();
+  });
+
   mainWindow.on('closed', () => {
+    unresponsiveController.dispose();
     deepLinkCoordinator.markRendererNotReady();
     mainWindow = null;
   });
@@ -1578,7 +1816,6 @@ function refreshTrayMenu() {
     {
       label: labels.quit,
       click: () => {
-        isQuitting = true;
         app.quit();
       },
     },
@@ -1638,13 +1875,63 @@ function destroyTray() {
   tray = null;
 }
 
-// 非 macOS 托盘图标跟随系统深浅主题切换（macOS 用 template 图自动适配）。
+// 系统深浅主题切换时同步窗口底色与非 macOS 托盘图标（macOS 用 template 图自动适配）。
 nativeTheme.on('updated', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setBackgroundColor(resolveWindowBackgroundColor(nativeTheme.shouldUseDarkColors));
+  }
   if (process.platform === 'darwin') return;
   if (!tray || tray.isDestroyed()) return;
   const iconPath = resolveTrayIcon();
   if (iconPath) tray.setImage(nativeImage.createFromPath(iconPath));
 });
+
+handleRecoveryIpc('recovery:getContext', () => {
+  const labels = getRecoveryLabels(desktopPrefs.language);
+  const typeLabelMap = {
+    'render-gone': labels.typeRenderGone,
+    'load-failed': labels.typeLoadFailed,
+    'entry-missing': labels.typeEntryMissing,
+  };
+  return {
+    theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
+    language: normalizeLanguage(desktopPrefs.language),
+    labels,
+    incidentType: lastRecoveryContext.incidentType,
+    incidentTypeLabel: typeLabelMap[lastRecoveryContext.incidentType] || labels.typeRenderGone,
+    reason: lastRecoveryContext.reason,
+    exitCode: lastRecoveryContext.exitCode,
+    timestamp: lastRecoveryContext.timestamp,
+  };
+});
+
+handleRecoveryIpc('recovery:reloadApp', async () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return { success: false };
+  crashRecoveryCoordinator.reset();
+  try {
+    await loadMainAppEntry(mainWindow);
+    return { success: true };
+  } catch (error) {
+    loadRecoveryPage({
+      incidentType: 'load-failed',
+      reason: error instanceof Error ? error.message : 'reload-failed',
+      exitCode: null,
+    });
+    return { success: false };
+  }
+});
+
+handleRecoveryIpc('recovery:restartApp', () => {
+  app.relaunch();
+  quitConfirmedWithActiveDownloads = true;
+  isQuitting = true;
+  app.quit();
+  return { success: true };
+});
+
+handleRecoveryIpc('recovery:exportDiagnostics', async () =>
+  exportDiagnosticsBundle({ source: 'crash-recovery' }),
+);
 
 handleTrustedIpc('desktop:getPrefs', () => ({ ...desktopPrefs }));
 
@@ -2341,6 +2628,429 @@ handleTrustedIpc('releaseMonitor:testWebhook', async (_event, channel) =>
   }),
 );
 
+// ── Electron Main-Process Fork Scheduled Monitor (read-only Compare) ──
+const FORK_MONITOR_CONCURRENCY = 3;
+const FORK_MONITOR_TIMEOUT_MS = 15_000;
+let forkMonitorTimer = null;
+let forkMonitorRunning = false;
+let forkMonitorStopped = false;
+let forkMonitorNextRunAt = null;
+let forkMonitorState = {
+  accountKey: '',
+  enabled: false,
+  intervalMinutes: 60,
+  desktopNotificationEnabled: true,
+  aggregateSummary: true,
+  quietHours: { enabled: false, start: '23:00', end: '08:00' },
+  forks: [],
+  previousStatuses: {},
+  githubToken: '',
+  language: '',
+  lastSummary: null,
+};
+
+function getForkMonitorStatus() {
+  return {
+    running: forkMonitorRunning,
+    enabled: forkMonitorState.enabled && Boolean(forkMonitorState.githubToken),
+    accountKey: forkMonitorState.accountKey || null,
+    intervalMinutes: forkMonitorState.intervalMinutes,
+    nextRunAt: forkMonitorNextRunAt,
+    lastSummary: forkMonitorState.lastSummary,
+  };
+}
+
+function stopForkMonitorScheduler() {
+  forkMonitorStopped = true;
+  forkMonitorNextRunAt = null;
+  if (forkMonitorTimer) {
+    clearInterval(forkMonitorTimer);
+    forkMonitorTimer = null;
+  }
+}
+
+function clearForkMonitorAuth() {
+  stopForkMonitorScheduler();
+  forkMonitorState = {
+    ...forkMonitorState,
+    accountKey: '',
+    enabled: false,
+    forks: [],
+    previousStatuses: {},
+    githubToken: '',
+    lastSummary: null,
+  };
+  return { success: true };
+}
+
+function classifyElectronForkCompare(apiStatus, behindBy, aheadBy) {
+  if (behindBy > 0 && aheadBy > 0) return 'diverged';
+  if (apiStatus === 'diverged') return 'diverged';
+  if (behindBy > 0) return 'behind';
+  if (aheadBy > 0) return 'ahead';
+  if (apiStatus === 'behind') return 'behind';
+  if (apiStatus === 'ahead') return 'ahead';
+  return 'identical';
+}
+
+function isElectronRateLimitResponse(res, bodyText = '') {
+  if (res.status === 429) return true;
+  if (res.status !== 403) return false;
+  if (res.headers.get('x-ratelimit-remaining') === '0') return true;
+  if (res.headers.get('retry-after')) return true;
+  return /rate[\s_-]*limit|abuse detection|too many requests/i.test(bodyText);
+}
+
+async function runForkMonitorPoll() {
+  if (forkMonitorRunning) {
+    return {
+      success: true,
+      skipped: true,
+      summary: forkMonitorState.lastSummary,
+      snapshots: {},
+      nextRunAt: forkMonitorNextRunAt,
+    };
+  }
+  if (!forkMonitorState.githubToken) {
+    return {
+      success: false,
+      skipped: true,
+      error: 'GitHub token is not configured',
+      summary: forkMonitorState.lastSummary,
+      snapshots: {},
+      nextRunAt: forkMonitorNextRunAt,
+    };
+  }
+  const targets = Array.isArray(forkMonitorState.forks) ? forkMonitorState.forks : [];
+  const checkedAt = new Date().toISOString();
+  if (targets.length === 0) {
+    const emptySummary = {
+      checkedAt,
+      checkedCount: 0,
+      behindCount: 0,
+      divergedCount: 0,
+      failedCount: 0,
+      newlyDetectedRepos: [],
+    };
+    forkMonitorState.lastSummary = emptySummary;
+    return {
+      success: true,
+      summary: emptySummary,
+      snapshots: {},
+      nextRunAt: forkMonitorNextRunAt,
+    };
+  }
+
+  forkMonitorRunning = true;
+  forkMonitorStopped = false;
+  const runAccountKey = forkMonitorState.accountKey;
+  const token = forkMonitorState.githubToken;
+  const snapshots = {};
+  const newlyDetectedRepos = [];
+  let checkedCount = 0;
+  let behindCount = 0;
+  let divergedCount = 0;
+  let failedCount = 0;
+  let rateLimited = false;
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github.v3+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'GitHubStarsManager-Desktop',
+  };
+
+  try {
+    let cursor = 0;
+    const checkOne = async (target) => {
+      if (forkMonitorStopped || rateLimited) return;
+      const parts = String(target.full_name || '').split('/');
+      if (parts.length !== 2) return;
+      const [owner, repo] = parts;
+      if (!isValidElectronRepoSegment(owner) || !isValidElectronRepoSegment(repo)) return;
+      const branch =
+        typeof target.default_branch === 'string' && target.default_branch.trim()
+          ? target.default_branch.trim()
+          : 'main';
+      const nowIso = new Date().toISOString();
+      const dispatcher = getFetchDispatcher();
+
+      try {
+        const rawParentFullName =
+          target.parent?.full_name || target.source?.full_name || target.parent_full_name;
+        let parentOwner =
+          typeof rawParentFullName === 'string' && rawParentFullName.includes('/')
+            ? rawParentFullName.split('/')[0]
+            : undefined;
+        let parentBranch = branch;
+        if (!parentOwner) {
+          const repoRes = await undiciFetchTapped(
+            `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+            {
+              headers,
+              ...(dispatcher ? { dispatcher } : {}),
+              signal: AbortSignal.timeout(FORK_MONITOR_TIMEOUT_MS),
+            },
+          );
+          if (isElectronRateLimitResponse(repoRes)) {
+            rateLimited = true;
+            failedCount += 1;
+            return;
+          }
+          if (!repoRes.ok) {
+            failedCount += 1;
+            snapshots[target.id] = {
+              status: 'check_failed',
+              behindBy: 0,
+              aheadBy: 0,
+              checkedAt: nowIso,
+              checkedBranch: branch,
+              errorReason: `HTTP ${repoRes.status}`,
+            };
+            return;
+          }
+          const repoData = await repoRes.json();
+          const parentFullName = repoData?.parent?.full_name || repoData?.source?.full_name;
+          if (!parentFullName) {
+            checkedCount += 1;
+            snapshots[target.id] = {
+              status: 'detached',
+              behindBy: 0,
+              aheadBy: 0,
+              checkedAt: nowIso,
+              checkedBranch: branch,
+            };
+            return;
+          }
+          parentOwner = parentFullName.split('/')[0];
+          parentBranch = repoData?.parent?.default_branch || branch;
+        }
+
+        const compareUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(`${parentOwner}:${parentBranch}`)}...${encodeURIComponent(branch)}`;
+        const cmpRes = await undiciFetchTapped(compareUrl, {
+          headers,
+          ...(dispatcher ? { dispatcher } : {}),
+          signal: AbortSignal.timeout(FORK_MONITOR_TIMEOUT_MS),
+        });
+        if (isElectronRateLimitResponse(cmpRes)) {
+          rateLimited = true;
+          failedCount += 1;
+          return;
+        }
+        if (!cmpRes.ok) {
+          failedCount += 1;
+          snapshots[target.id] = {
+            status: 'check_failed',
+            behindBy: 0,
+            aheadBy: 0,
+            checkedAt: nowIso,
+            checkedBranch: branch,
+            errorReason: `HTTP ${cmpRes.status}`,
+          };
+          return;
+        }
+        const cmpData = await cmpRes.json();
+        const behindBy = Number(cmpData?.behind_by) || 0;
+        const aheadBy = Number(cmpData?.ahead_by) || 0;
+        const status = classifyElectronForkCompare(cmpData?.status, behindBy, aheadBy);
+        checkedCount += 1;
+        if (status === 'behind') behindCount += 1;
+        else if (status === 'diverged') divergedCount += 1;
+
+        const snap = {
+          status,
+          behindBy,
+          aheadBy,
+          compareUrl: typeof cmpData?.html_url === 'string' ? cmpData.html_url : undefined,
+          checkedAt: nowIso,
+          checkedBranch: branch,
+        };
+        snapshots[target.id] = snap;
+
+        const prev = forkMonitorState.previousStatuses[target.id];
+        const isNewlyBehindOrDiverged =
+          (status === 'behind' || status === 'diverged') &&
+          (!prev ||
+            (prev.status !== 'behind' && prev.status !== 'diverged') ||
+            behindBy > (prev.behindBy || 0));
+        if (isNewlyBehindOrDiverged) {
+          newlyDetectedRepos.push(target.full_name);
+        }
+        forkMonitorState.previousStatuses[target.id] = { status, behindBy };
+      } catch (err) {
+        failedCount += 1;
+        snapshots[target.id] = {
+          status: 'check_failed',
+          behindBy: 0,
+          aheadBy: 0,
+          checkedAt: nowIso,
+          checkedBranch: branch,
+          errorReason: err instanceof Error ? err.message : String(err),
+        };
+      }
+    };
+
+    const workers = Array.from(
+      { length: Math.min(FORK_MONITOR_CONCURRENCY, targets.length) },
+      async () => {
+        while (cursor < targets.length && !forkMonitorStopped && !rateLimited) {
+          const idx = cursor;
+          cursor += 1;
+          await checkOne(targets[idx]);
+        }
+      },
+    );
+    await Promise.all(workers);
+
+    const summary = {
+      checkedAt: new Date().toISOString(),
+      checkedCount,
+      behindCount,
+      divergedCount,
+      failedCount,
+      newlyDetectedRepos,
+      ...(rateLimited ? { rateLimited: true } : {}),
+    };
+    forkMonitorState.lastSummary = summary;
+
+    const inQuietHours = isElectronQuietHours(forkMonitorState.quietHours);
+    if (
+      newlyDetectedRepos.length > 0 &&
+      !inQuietHours &&
+      forkMonitorState.desktopNotificationEnabled &&
+      typeof Notification?.isSupported === 'function' &&
+      Notification.isSupported()
+    ) {
+      try {
+        const isZh = normalizeLanguage(
+          forkMonitorState.language || desktopPrefs.language,
+        ).startsWith('zh');
+        const title = isZh ? 'Fork 上游状态更新' : 'Fork upstream updates';
+        const bodies = forkMonitorState.aggregateSummary
+          ? [
+              isZh
+                ? `发现 ${newlyDetectedRepos.length} 个仓库有上游更新或分叉：${newlyDetectedRepos.slice(0, 3).join(', ')}`
+                : `${newlyDetectedRepos.length} fork(s) have upstream updates: ${newlyDetectedRepos.slice(0, 3).join(', ')}`,
+            ]
+          : newlyDetectedRepos
+              .slice(0, 4)
+              .map((repoName) =>
+                isZh
+                  ? `仓库 ${repoName} 检测到新的上游更新或分叉`
+                  : `Upstream update detected for ${repoName}`,
+              );
+        for (const body of bodies) {
+          const notif = new Notification({ title, body });
+          notif.on('click', () => {
+            restoreMainWindow();
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('fork-monitor:focus-forks');
+            }
+          });
+          notif.show();
+        }
+      } catch {
+        /* ignore notification errors */
+      }
+    }
+
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('forkMonitor:onResult', {
+        accountKey: runAccountKey,
+        summary,
+        snapshots,
+      });
+    }
+
+    return {
+      success: true,
+      summary,
+      snapshots,
+      nextRunAt: forkMonitorNextRunAt,
+    };
+  } finally {
+    forkMonitorRunning = false;
+  }
+}
+
+function restartForkMonitorScheduler() {
+  stopForkMonitorScheduler();
+  forkMonitorStopped = false;
+  if (!forkMonitorState.enabled || !forkMonitorState.githubToken) return;
+  const intervalMs =
+    Math.max(30, Math.min(1440, Number(forkMonitorState.intervalMinutes) || 60)) * 60 * 1000;
+  forkMonitorNextRunAt = new Date(Date.now() + intervalMs).toISOString();
+  forkMonitorTimer = setInterval(() => {
+    forkMonitorNextRunAt = new Date(Date.now() + intervalMs).toISOString();
+    void runForkMonitorPoll();
+  }, intervalMs);
+  forkMonitorTimer.unref?.();
+}
+
+function handleForkMonitorSyncConfig(_event, payload) {
+  if (!payload || typeof payload !== 'object') {
+    return { success: false, error: 'Invalid fork monitor config payload' };
+  }
+  const nextAccountKey =
+    typeof payload.accountKey === 'string' ? payload.accountKey : forkMonitorState.accountKey;
+  const accountChanged = nextAccountKey !== forkMonitorState.accountKey;
+  const incomingPrevMap = payload.previousSyncMap ?? payload.previousStatuses;
+  const hasIncomingToken =
+    Object.prototype.hasOwnProperty.call(payload, 'authToken') ||
+    Object.prototype.hasOwnProperty.call(payload, 'githubToken');
+  const incomingToken = payload.authToken ?? payload.githubToken;
+
+  let nextToken = forkMonitorState.githubToken;
+  if (typeof incomingToken === 'string') {
+    nextToken = incomingToken;
+  } else if (hasIncomingToken && incomingToken === null) {
+    nextToken = '';
+  } else if (accountChanged) {
+    nextToken = '';
+  }
+
+  forkMonitorState = {
+    ...forkMonitorState,
+    accountKey: nextAccountKey,
+    enabled: Boolean(payload.enabled),
+    intervalMinutes: Math.max(30, Math.min(1440, Number(payload.intervalMinutes) || 60)),
+    desktopNotificationEnabled:
+      typeof payload.desktopNotificationEnabled === 'boolean'
+        ? payload.desktopNotificationEnabled
+        : true,
+    aggregateSummary:
+      typeof payload.aggregateSummary === 'boolean' ? payload.aggregateSummary : true,
+    quietHours:
+      payload.quietHours && typeof payload.quietHours === 'object'
+        ? payload.quietHours
+        : forkMonitorState.quietHours,
+    forks: Array.isArray(payload.forks) ? payload.forks : forkMonitorState.forks,
+    previousStatuses: accountChanged
+      ? incomingPrevMap && typeof incomingPrevMap === 'object'
+        ? { ...incomingPrevMap }
+        : {}
+      : incomingPrevMap && typeof incomingPrevMap === 'object'
+        ? { ...forkMonitorState.previousStatuses, ...incomingPrevMap }
+        : forkMonitorState.previousStatuses,
+    githubToken: nextToken,
+    language:
+      typeof payload.language === 'string' && payload.language.trim()
+        ? payload.language.trim()
+        : forkMonitorState.language,
+    lastSummary: accountChanged ? null : forkMonitorState.lastSummary,
+  };
+  restartForkMonitorScheduler();
+  return {
+    success: true,
+    status: getForkMonitorStatus(),
+  };
+}
+
+handleTrustedIpc('forkMonitor:syncConfig', handleForkMonitorSyncConfig);
+handleTrustedIpc('forkMonitor:getStatus', () => getForkMonitorStatus());
+handleTrustedIpc('forkMonitor:runNow', async () => runForkMonitorPoll());
+handleTrustedIpc('forkMonitor:clearAuth', () => clearForkMonitorAuth());
+
 // ── MCP local server (read-only tools for agents) ──
 let mcpConfig = {
   enabled: false,
@@ -2667,6 +3377,7 @@ function getReleaseDownloader() {
       fetchImpl: releaseDownloadFetch,
       getDefaultDownloadDir: () => app.getPath('downloads'),
       configPath: path.join(app.getPath('userData'), 'release-downloader-config.json'),
+      historyPath: path.join(app.getPath('userData'), 'release-downloads-history.json'),
       showSaveDialog: (ownerWindow, options) =>
         ownerWindow && !ownerWindow.isDestroyed()
           ? dialog.showSaveDialog(ownerWindow, options)
@@ -2688,11 +3399,16 @@ handleTrustedIpc('downloads:start', async (_event, request) =>
 handleTrustedIpc('downloads:cancel', async (_event, taskId) =>
   getReleaseDownloader().cancel(taskId),
 );
-handleTrustedIpc('downloads:retry', async (_event, taskId) => getReleaseDownloader().retry(taskId));
+handleTrustedIpc('downloads:retry', async (_event, taskId, options) =>
+  getReleaseDownloader().retry(taskId, options),
+);
 handleTrustedIpc('downloads:list', async () => getReleaseDownloader().list());
 handleTrustedIpc('downloads:clearCompleted', async () => getReleaseDownloader().clearCompleted());
 handleTrustedIpc('downloads:revealInFolder', async (_event, taskId) =>
   getReleaseDownloader().revealInFolder(taskId),
+);
+handleTrustedIpc('downloads:fetchChecksumManifest', async (_event, request) =>
+  getReleaseDownloader().fetchChecksumManifest(request),
 );
 handleTrustedIpc('downloads:getDownloadDir', async () => getReleaseDownloader().getDownloadDir());
 handleTrustedIpc('downloads:selectDownloadDir', async () => {
@@ -3301,10 +4017,45 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  const activeDownloads = releaseDownloader ? releaseDownloader.getActiveDownloadCount() : 0;
+  if (activeDownloads > 0 && !quitConfirmedWithActiveDownloads) {
+    event.preventDefault();
+    if (quitConfirmPromptInFlight) return;
+    quitConfirmPromptInFlight = true;
+    const labels = getRecoveryLabels(desktopPrefs.language);
+    const parentWin = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+    const dialogOpts = {
+      type: 'warning',
+      title: labels.activeDownloadsQuitTitle,
+      message: labels.activeDownloadsQuitTitle,
+      detail: labels.activeDownloadsQuitMessage.replace('{count}', String(activeDownloads)),
+      buttons: [labels.activeDownloadsKeepRunning, labels.activeDownloadsAbortAndQuit],
+      defaultId: 0,
+      cancelId: 0,
+    };
+    const promptPromise = parentWin
+      ? dialog.showMessageBox(parentWin, dialogOpts)
+      : dialog.showMessageBox(dialogOpts);
+    void promptPromise
+      .then(({ response }) => {
+        if (response === 1) {
+          quitConfirmedWithActiveDownloads = true;
+          app.quit();
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        quitConfirmPromptInFlight = false;
+      });
+    return;
+  }
+
   // Allow the real quit path to bypass the close-to-tray interceptor.
   isQuitting = true;
   stopReleaseMonitorScheduler();
+  stopForkMonitorScheduler();
+  forkMonitorState.githubToken = '';
   if (releaseDownloader) {
     releaseDownloader.dispose();
   }

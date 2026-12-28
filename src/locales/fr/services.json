@@ -118,7 +118,15 @@
     "notification-title": "Mises à jour upstream des forks",
     "notification-summary-body_one": "{{count}} fork présente des mises à jour ou divergences : {{repos}}",
     "notification-summary-body_other": "{{count}} forks présentent des mises à jour ou divergences : {{repos}}",
-    "notification-single-body": "Mises à jour ou divergences upstream détectées pour {{repo}}"
+    "notification-single-body": "Mises à jour ou divergences upstream détectées pour {{repo}}",
+    "save-and-run-now": "Enregistrer et vérifier maintenant",
+    "saving": "Enregistrement...",
+    "scheduler-mode-electron": "Planificateur d’arrière-plan : Processus principal desktop",
+    "scheduler-mode-backend": "Planificateur d’arrière-plan : Service backend local",
+    "scheduler-mode-renderer": "Planificateur d’arrière-plan : Onglet actif du navigateur",
+    "scheduler-next-run": "Prochaine vérification {{time}}",
+    "scheduler-paused": "Planification en pause",
+    "notification-permission-denied": "Les notifications système sont bloquées. Autorisez-les dans les paramètres du navigateur ou du système."
   },
   "forkWorkflow": {
     "error-403": "Déclenchement refusé (HTTP 403) : le jeton manque peut-être du droit workflow ou GitHub Actions est désactivé sur ce fork.",
