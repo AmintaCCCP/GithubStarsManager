@@ -46,7 +46,7 @@ npm run lint
 npm run typecheck
 ```
 
-### Tests (`tests` & `node-tests` jobs)
+### Tests (`tests` & `node_tests` jobs)
 
 ```bash
 # Full test suite (Vitest + Node test suites)
