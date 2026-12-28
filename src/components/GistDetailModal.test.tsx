@@ -39,13 +39,33 @@ vi.mock('../hooks/useDialog', () => ({
 }));
 
 vi.mock('./Modal', () => ({
-  Modal: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
-    isOpen ? <div data-testid="gist-detail-modal">{children}</div> : null,
+  Modal: ({
+    isOpen,
+    scrollable,
+    closeDisabled,
+    children,
+  }: {
+    isOpen: boolean;
+    scrollable?: boolean;
+    closeDisabled?: boolean;
+    children: React.ReactNode;
+  }) =>
+    isOpen ? (
+      <div
+        data-testid="gist-detail-modal"
+        data-scrollable={scrollable ? 'true' : 'false'}
+        data-close-disabled={closeDisabled ? 'true' : 'false'}
+      >
+        {children}
+      </div>
+    ) : null,
 }));
 
 vi.mock('../lib/highlightCore', () => ({
   highlightCodeSync: () => null,
-  highlightCode: vi.fn().mockResolvedValue({ html: '<span>const x = 1;</span>' }),
+  highlightCode: vi.fn(async (code: string) => ({
+    html: code.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+  })),
 }));
 
 vi.mock('./MarkdownRenderer', () => ({
@@ -357,7 +377,7 @@ describe('GistDetailModal', () => {
     expect(unifiedCell.closest('table')).toHaveClass('table-fixed');
   });
 
-  it('auto-expands template variable bar, copies filled result and keeps Copy file copying raw template', async () => {
+  it('defaults to raw source view preserving unfilled placeholders, supports filled preview switching, dirty reset, and copies raw vs filled accurately', async () => {
     const templateGist: Gist = {
       ...rawGist,
       id: 'gist-tpl-1',
@@ -372,16 +392,57 @@ describe('GistDetailModal', () => {
       },
     };
 
-    render(<GistDetailModal gist={templateGist} isOpen onClose={vi.fn()} />);
+    const { container } = render(<GistDetailModal gist={templateGist} isOpen onClose={vi.fn()} />);
 
     expect(screen.getByText('Template variables (2)')).toBeInTheDocument();
+    const rawBtn = screen.getByRole('button', { name: 'Raw source' });
+    const filledBtn = screen.getByRole('button', { name: 'Filled preview' });
+    const resetBtn = screen.getByRole('button', { name: 'Reset defaults' });
+
+    // Defaults to Raw source with literal placeholders intact and Reset defaults disabled
+    expect(rawBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(filledBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(resetBtn).toBeDisabled();
+    await waitFor(() => {
+      expect(container.querySelector('pre > code')).toHaveTextContent(
+        'psql -h {{host:localhost}} -U {{token}}',
+      );
+    });
+
+    // Open link uses outline variant while Copy filled is the sole primary button
+    const openLink = screen.getByRole('link', { name: 'Open' });
+    expect(openLink).toHaveAttribute('data-ui-variant', 'outline');
+    expect(screen.getByRole('button', { name: 'Copy filled' })).toHaveAttribute(
+      'data-ui-variant',
+      'primary',
+    );
+
+    // Switching to Filled preview substitutes defaults while preserving unfilled {{token}}
+    fireEvent.click(filledBtn);
+    expect(filledBtn).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => {
+      expect(container.querySelector('pre > code')).toHaveTextContent(
+        'psql -h localhost -U {{token}}',
+      );
+    });
+
     const hostInput = screen.getByLabelText('host') as HTMLInputElement;
     const tokenInput = screen.getByLabelText('token') as HTMLInputElement;
     expect(hostInput.value).toBe('localhost');
     expect(tokenInput.value).toBe('');
 
     fireEvent.change(hostInput, { target: { value: '10.0.1.24' } });
+    expect(resetBtn).toBeEnabled();
+    await waitFor(() => {
+      expect(container.querySelector('pre > code')).toHaveTextContent(
+        'psql -h 10.0.1.24 -U {{token}}',
+      );
+    });
+
     fireEvent.change(tokenInput, { target: { value: 'admin' } });
+    await waitFor(() => {
+      expect(container.querySelector('pre > code')).toHaveTextContent('psql -h 10.0.1.24 -U admin');
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy filled' }));
     await waitFor(() => {
@@ -395,9 +456,83 @@ describe('GistDetailModal', () => {
       );
     });
 
-    // Reset defaults restores host back to localhost
-    fireEvent.click(screen.getByRole('button', { name: 'Reset defaults' }));
+    // Switching back to Raw source restores raw template regardless of variable bar collapse state
+    fireEvent.click(rawBtn);
+    fireEvent.click(screen.getByRole('button', { name: /Template variables/ }));
+    await waitFor(() => {
+      expect(container.querySelector('pre > code')).toHaveTextContent(
+        'psql -h {{host:localhost}} -U {{token}}',
+      );
+    });
+
+    // Reset defaults restores values, disables button, and shows toast feedback
+    fireEvent.click(resetBtn);
+    expect(resetBtn).toBeDisabled();
+    expect(mocks.toast).toHaveBeenCalledWith('Defaults restored', 'info');
+    fireEvent.click(screen.getByRole('button', { name: /Template variables/ }));
     expect((screen.getByLabelText('host') as HTMLInputElement).value).toBe('localhost');
+    expect((screen.getByLabelText('token') as HTMLInputElement).value).toBe('');
+  });
+
+  it('ignores framework double-brace syntax like {{user.name}} and {{.ID}} without triggering template variables', async () => {
+    const frameworkGist: Gist = {
+      ...rawGist,
+      id: 'gist-vue-1',
+      files: {
+        'template.vue': {
+          filename: 'template.vue',
+          type: 'text/plain',
+          language: 'Vue',
+          size: 64,
+          content: '<div>{{user.name}} - {{.ID}}</div>',
+        },
+      },
+    };
+
+    const { container } = render(<GistDetailModal gist={frameworkGist} isOpen onClose={vi.fn()} />);
+
+    expect(screen.queryByText(/Template variables/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Filled preview' })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(container.querySelector('pre > code')).toHaveTextContent(
+        '<div>{{user.name}} - {{.ID}}</div>',
+      );
+    });
+  });
+
+  it('passes scrollable and closeDisabled={isMutating} to Modal and guards tag Enter submission during IME composition', () => {
+    const onAddTag = vi.fn();
+    const gistWithContent: Gist = {
+      ...rawGist,
+      files: {
+        'notes.ts': {
+          ...rawGist.files['notes.ts'],
+          content: 'export const x = 1;',
+        },
+      },
+    };
+
+    render(
+      <GistDetailModal
+        gist={gistWithContent}
+        isOpen
+        isMutating
+        onClose={vi.fn()}
+        onAddTag={onAddTag}
+      />,
+    );
+
+    const modal = screen.getByTestId('gist-detail-modal');
+    expect(modal).toHaveAttribute('data-scrollable', 'true');
+    expect(modal).toHaveAttribute('data-close-disabled', 'true');
+
+    const tagInput = screen.getByPlaceholderText('Add local tag...');
+    fireEvent.change(tagInput, { target: { value: 'zhongwen' } });
+    fireEvent.keyDown(tagInput, { key: 'Enter', isComposing: true });
+    expect(onAddTag).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(tagInput, { key: 'Enter', isComposing: false });
+    expect(onAddTag).toHaveBeenCalledWith(gistWithContent.id, 'zhongwen');
   });
 
   it('hides template variable bar for ordinary code without placeholders', () => {

@@ -493,7 +493,14 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
   const updatedAtDate = parseValidDate(gist.updated_at);
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={getGistTitle(gist)} maxWidth="max-w-5xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={getGistTitle(gist)}
+      maxWidth="max-w-5xl"
+      scrollable
+      closeDisabled={isMutating}
+    >
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 text-label-sm text-tertiary tabular-nums">
@@ -585,15 +592,12 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
               <Copy className="size-3.5" />
               {t('gistDetailModal.copy-link')}
             </Button>
-            <a
-              href={gist.html_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="motion-press state-overlay inline-flex h-control items-center gap-1.5 rounded-md bg-accent-solid px-2.5 text-label font-medium text-on-accent"
-            >
-              <ExternalLink className="size-3.5" />
-              {t('gistDetailModal.open')}
-            </a>
+            <Button asChild variant="outline" className="gap-1.5">
+              <a href={gist.html_url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+                {t('gistDetailModal.open')}
+              </a>
+            </Button>
           </div>
         </div>
 
@@ -619,7 +623,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                       onTagClick?.(tag);
                       onClose();
                     }}
-                    className="hover:text-accent-text"
+                    className="rounded-xs hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     #{tag}
                   </button>
@@ -628,7 +632,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                       type="button"
                       onClick={() => onRemoveTag(gist.id, tag)}
                       aria-label={t('gistTags.remove-tag', { tag })}
-                      className="text-tertiary hover:text-destructive"
+                      className="rounded-xs text-tertiary hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <X className="size-3" aria-hidden="true" />
                     </button>
@@ -642,7 +646,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                   value={tagInput}
                   onChange={(event) => setTagInput(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                       event.preventDefault();
                       handleSubmitNewTag();
                     }
@@ -744,7 +748,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {templatePreview.previewKind && (
+                    {(templatePreview.hasVariables || templatePreview.previewKind) && (
                       <div
                         role="group"
                         aria-label={t('gistPreview.view-mode-label')}
@@ -762,22 +766,42 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                               : 'text-secondary hover:text-foreground'
                           }`}
                         >
-                          {t('gistPreview.mode-source')}
+                          {templatePreview.hasVariables
+                            ? t('gistPreview.mode-raw-source')
+                            : t('gistPreview.mode-source')}
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-pressed={templatePreview.viewMode === 'preview'}
-                          onClick={() => templatePreview.setViewMode('preview')}
-                          className={`h-7 px-2.5 text-caption ${
-                            templatePreview.viewMode === 'preview'
-                              ? 'bg-elevated font-medium text-foreground shadow-elev-0'
-                              : 'text-secondary hover:text-foreground'
-                          }`}
-                        >
-                          {t('gistPreview.mode-preview')}
-                        </Button>
+                        {templatePreview.hasVariables && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-pressed={templatePreview.viewMode === 'filled'}
+                            onClick={() => templatePreview.setViewMode('filled')}
+                            className={`h-7 px-2.5 text-caption ${
+                              templatePreview.viewMode === 'filled'
+                                ? 'bg-elevated font-medium text-foreground shadow-elev-0'
+                                : 'text-secondary hover:text-foreground'
+                            }`}
+                          >
+                            {t('gistPreview.mode-filled')}
+                          </Button>
+                        )}
+                        {templatePreview.previewKind && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-pressed={templatePreview.viewMode === 'preview'}
+                            onClick={() => templatePreview.setViewMode('preview')}
+                            className={`h-7 px-2.5 text-caption ${
+                              templatePreview.viewMode === 'preview'
+                                ? 'bg-elevated font-medium text-foreground shadow-elev-0'
+                                : 'text-secondary hover:text-foreground'
+                            }`}
+                          >
+                            {t('gistPreview.mode-preview')}
+                          </Button>
+                        )}
                       </div>
                     )}
                     <Button
@@ -815,13 +839,13 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                 </div>
 
                 {templatePreview.hasVariables && (
-                  <div className="rounded-md border border-subtle bg-sunken/70 px-3.5 py-2.5">
+                  <div className="rounded-md border border-subtle bg-sunken/70 px-3.5 py-3">
                     <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={templatePreview.toggleVariableBar}
                         aria-expanded={templatePreview.isVariableBarExpanded}
-                        className="inline-flex items-center gap-1.5 text-label-sm font-medium text-foreground transition-colors hover:text-accent-text"
+                        className="inline-flex items-center gap-1.5 rounded-xs text-label-sm font-medium text-foreground transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {templatePreview.isVariableBarExpanded ? (
                           <ChevronDown className="size-4" aria-hidden="true" />
@@ -834,18 +858,24 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                           })}
                         </span>
                       </button>
-                      <button
+                      <Button
                         type="button"
-                        onClick={templatePreview.resetVariables}
-                        className="inline-flex items-center gap-1 text-caption font-medium text-accent-text hover:underline"
+                        variant="ghost"
+                        size="sm"
+                        disabled={!templatePreview.hasModifiedVariables}
+                        onClick={() => {
+                          templatePreview.resetVariables();
+                          toast(t('gistTemplate.defaults-restored'), 'info');
+                        }}
+                        className="h-7 gap-1 px-2 text-caption text-accent-text hover:text-accent-text disabled:text-tertiary"
                       >
                         <RotateCcw className="size-3" aria-hidden="true" />
                         <span>{t('gistTemplate.reset-defaults')}</span>
-                      </button>
+                      </Button>
                     </div>
 
                     {templatePreview.isVariableBarExpanded && (
-                      <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+                      <div className="mt-3 grid grid-cols-2 gap-3">
                         {templatePreview.variables.map((variable) => {
                           const isMultiline =
                             Object.hasOwn(templatePreview.multilineFields, variable.name) &&
@@ -855,18 +885,37 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                           return (
                             <div
                               key={variable.name}
-                              className={`flex rounded-md border border-default bg-elevated px-2.5 py-1.5 focus-within:border-accent-solid focus-within:ring-1 focus-within:ring-accent-solid ${
-                                isMultiline ? 'col-span-3 items-start gap-2' : 'items-center gap-2'
+                              className={`flex min-w-0 flex-col gap-1.5 rounded-md border border-default bg-elevated p-2.5 transition-colors focus-within:border-accent-solid focus-within:ring-1 focus-within:ring-accent-solid ${
+                                isMultiline ? 'col-span-2' : ''
                               }`}
                             >
-                              <label
-                                htmlFor={fieldId}
-                                className={`shrink-0 font-mono text-caption text-tertiary ${
-                                  isMultiline ? 'pt-1' : ''
-                                }`}
-                              >
-                                {variable.name}
-                              </label>
+                              <div className="flex min-w-0 items-center justify-between gap-2">
+                                <label
+                                  htmlFor={fieldId}
+                                  title={variable.name}
+                                  className="min-w-0 flex-1 truncate font-mono text-caption font-medium text-secondary"
+                                >
+                                  {variable.name}
+                                </label>
+                                <button
+                                  type="button"
+                                  aria-pressed={isMultiline}
+                                  aria-label={t('gistTemplate.toggle-multiline', {
+                                    name: variable.name,
+                                  })}
+                                  title={t('gistTemplate.toggle-multiline', {
+                                    name: variable.name,
+                                  })}
+                                  onClick={() => templatePreview.toggleMultiline(variable.name)}
+                                  className={`shrink-0 rounded-xs p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                                    isMultiline
+                                      ? 'bg-accent-tint text-accent-text'
+                                      : 'text-tertiary hover:bg-fill-hover hover:text-foreground'
+                                  }`}
+                                >
+                                  <AlignLeft className="size-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
                               {isMultiline ? (
                                 <textarea
                                   id={fieldId}
@@ -882,7 +931,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                                       event.target.value,
                                     )
                                   }
-                                  className="min-w-0 flex-1 resize-y bg-transparent font-mono text-caption text-foreground outline-none placeholder:text-tertiary/70"
+                                  className="w-full min-w-0 resize-y rounded-sm border border-subtle bg-sunken/50 px-2.5 py-1.5 font-mono text-caption text-foreground outline-none transition-colors placeholder:text-tertiary/70 focus:border-accent-solid focus:bg-elevated"
                                 />
                               ) : (
                                 <input
@@ -899,27 +948,9 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                                       event.target.value,
                                     )
                                   }
-                                  className="min-w-0 flex-1 bg-transparent font-mono text-caption text-foreground outline-none placeholder:text-tertiary/70"
+                                  className="w-full min-w-0 rounded-sm border border-subtle bg-sunken/50 px-2.5 py-1.5 font-mono text-caption text-foreground outline-none transition-colors placeholder:text-tertiary/70 focus:border-accent-solid focus:bg-elevated"
                                 />
                               )}
-                              <button
-                                type="button"
-                                aria-pressed={isMultiline}
-                                aria-label={t('gistTemplate.toggle-multiline', {
-                                  name: variable.name,
-                                })}
-                                title={t('gistTemplate.toggle-multiline', {
-                                  name: variable.name,
-                                })}
-                                onClick={() => templatePreview.toggleMultiline(variable.name)}
-                                className={`shrink-0 rounded-xs p-0.5 transition-colors ${
-                                  isMultiline
-                                    ? 'bg-accent-tint text-accent-text'
-                                    : 'text-tertiary hover:text-foreground'
-                                }`}
-                              >
-                                <AlignLeft className="size-3.5" aria-hidden="true" />
-                              </button>
                             </div>
                           );
                         })}
@@ -950,7 +981,9 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                     key={`${gist.id}:${activeFile.filename}:${activeFile.raw_url ?? ''}`}
                     file={effectiveActiveFile!}
                     displayContent={
-                      templatePreview.hasVariables ? templatePreview.renderedContent : undefined
+                      templatePreview.hasVariables && templatePreview.viewMode === 'filled'
+                        ? templatePreview.renderedContent
+                        : undefined
                     }
                     fetchRaw={fetchGistFileRaw}
                     onContentLoaded={handleContentLoaded}
@@ -1032,7 +1065,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                         key={commit.version}
                         type="button"
                         onClick={() => setSelectedCommitSha(commit.version)}
-                        className={`w-full rounded-md border px-3 py-2 text-left transition-colors ${
+                        className={`w-full rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           isSelected
                             ? 'border-accent-solid/50 bg-accent-tint/40 text-foreground'
                             : 'border-subtle bg-sunken/40 text-secondary hover:bg-fill-hover'

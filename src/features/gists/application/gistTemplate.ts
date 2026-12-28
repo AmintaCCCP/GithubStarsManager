@@ -11,10 +11,10 @@ export const MAX_TEMPLATE_CONTENT_LENGTH = 512 * 1024;
 
 /**
  * Matches optional backslash escape followed by `{{name}}` or `{{name:default}}`.
- * - Variable name charset: letters, digits, underscore, hyphen, dot (length 1..64)
+ * - Variable name charset: starts with letter or underscore, followed by letters, digits, underscore, or hyphen (length 1..64)
  * - Default value: any character except `}` or newline (keeps multi-line blocks safe)
  */
-const TEMPLATE_PLACEHOLDER_RE = /(\\)?\{\{([A-Za-z0-9_.-]{1,64})(?::([^\r\n}]*))?\}\}/g;
+const TEMPLATE_PLACEHOLDER_RE = /(\\)?\{\{([A-Za-z_][A-Za-z0-9_-]{0,63})(?::([^\r\n}]*))?\}\}/g;
 
 /**
  * Extracts unique template variables in first-appearance order.
@@ -47,6 +47,7 @@ export function extractTemplateVariables(content: string): GistTemplateVariable[
 /**
  * Renders template content by substituting `{{var}}` and `{{var:default}}`
  * with user-provided values (falling back to the placeholder default).
+ * Unfilled placeholders without a default preserve their original `{{var}}` token.
  * Escaped `\{{var}}` sequences are unescaped to literal `{{var}}` without substitution.
  */
 export function renderTemplate(content: string, values: Record<string, string>): string {
@@ -62,9 +63,16 @@ export function renderTemplate(content: string, values: Record<string, string>):
         return fullMatch.slice(1);
       }
       if (Object.hasOwn(values, name)) {
-        return values[name];
+        const value = values[name];
+        if (value !== '' || rawDefault !== undefined) {
+          return value;
+        }
+        return fullMatch;
       }
-      return rawDefault ?? '';
+      if (rawDefault !== undefined) {
+        return rawDefault;
+      }
+      return fullMatch;
     },
   );
 }

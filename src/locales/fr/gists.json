@@ -213,7 +213,8 @@
     "copy-filled": "Copier le résultat",
     "filled-copied": "Contenu rempli copié",
     "toggle-multiline": "Basculer la saisie multiligne pour {{name}}",
-    "input-placeholder": "Saisir {{name}}"
+    "input-placeholder": "Saisir {{name}}",
+    "defaults-restored": "Valeurs par défaut restaurées"
   },
   "gistPreview": {
     "view-mode-label": "Mode d’affichage",
@@ -223,6 +224,8 @@
     "svg-backdrop-label": "Fond damier SVG",
     "backdrop-light": "Clair",
     "backdrop-dark": "Sombre",
-    "svg-frame-title": "Aperçu SVG isolé pour {{filename}}"
+    "svg-frame-title": "Aperçu SVG isolé pour {{filename}}",
+    "mode-raw-source": "Source brute",
+    "mode-filled": "Aperçu rempli"
   }
 }
