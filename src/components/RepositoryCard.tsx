@@ -1640,8 +1640,8 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   const cardClassName = useMemo(() => {
     const baseClasses =
       viewMode === 'list'
-        ? 'repository-card repository-card--list ui-card group relative px-4 py-3 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant cursor-pointer'
-        : 'repository-card group flex h-full flex-col rounded-lg bg-raised p-3.5 shadow-elev-0 transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant hover:shadow-elev-1 cursor-pointer';
+        ? 'repository-card repository-card--list ui-card group relative min-w-0 px-4 py-3 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant cursor-pointer'
+        : 'repository-card group flex h-full min-w-0 flex-col rounded-lg bg-raised p-3.5 shadow-elev-0 transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant hover:shadow-elev-1 cursor-pointer';
     const selectedClasses = isSelected
       ? viewMode === 'list'
         ? 'bg-fill-selected'
@@ -1650,6 +1650,56 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     const exitingClasses = isExitingSelection && isSelected ? 'animate-selection-exit' : '';
     return `${baseClasses} ${selectedClasses} ${exitingClasses}`.trim();
   }, [isSelected, isExitingSelection, viewMode]);
+
+  const localBranchLabel = localRepo
+    ? t('localWorkspace.cloned-branch-badge', {
+        branch: localRepo.branch || 'HEAD',
+      })
+    : '';
+  const localBranchTitle = localRepo
+    ? localRepo.path
+      ? `${localBranchLabel}\n${localRepo.path}`
+      : localBranchLabel
+    : undefined;
+
+  const renderLocalCloneBadge = (mode: 'list' | 'grid') => {
+    if (!localRepo) return null;
+    const layoutClassName = mode === 'list' ? 'max-w-[12rem] min-w-0 shrink' : 'max-w-full min-w-0';
+    const baseBadgeClassName = `inline-flex h-5 ${layoutClassName} items-center gap-1 overflow-hidden rounded-xs bg-success-tint px-1.5 text-label-sm font-medium text-success`;
+    const badgeContent = (
+      <>
+        <FolderGit2 className="size-3 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 truncate">{localBranchLabel}</span>
+      </>
+    );
+
+    if (selectionMode) {
+      return (
+        <span
+          data-testid="local-clone-badge"
+          title={localBranchTitle}
+          className={baseBadgeClassName}
+        >
+          {badgeContent}
+        </span>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        data-testid="local-clone-badge"
+        onClick={(event) => {
+          event.stopPropagation();
+          void openLocalRepoInEditor(localRepo.path);
+        }}
+        title={localBranchTitle}
+        className={`${baseBadgeClassName} transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50`}
+      >
+        {badgeContent}
+      </button>
+    );
+  };
 
   const sharedOverflowActionRowProps: Omit<
     OverflowActionRowProps,
@@ -1800,38 +1850,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                   </TooltipContent>
                 </Tooltip>
               ))}
-            {localRepo &&
-              (selectionMode ? (
-                <span
-                  data-testid="local-clone-badge"
-                  className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-success-tint px-1.5 text-label-sm font-medium text-success"
-                >
-                  <FolderGit2 className="size-3" aria-hidden="true" />
-                  <span>
-                    {t('localWorkspace.cloned-branch-badge', {
-                      branch: localRepo.branch || 'HEAD',
-                    })}
-                  </span>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="local-clone-badge"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void openLocalRepoInEditor(localRepo.path);
-                  }}
-                  title={localRepo.path}
-                  className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-success-tint px-1.5 text-label-sm font-medium text-success transition-colors hover:brightness-95"
-                >
-                  <FolderGit2 className="size-3" aria-hidden="true" />
-                  <span>
-                    {t('localWorkspace.cloned-branch-badge', {
-                      branch: localRepo.branch || 'HEAD',
-                    })}
-                  </span>
-                </button>
-              ))}
+            {renderLocalCloneBadge('list')}
             {displayContent.isCustomized && (
               <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
                 <PenLine className="size-3" />
@@ -1950,8 +1969,9 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           (displayContent.isCustomized ||
             displayContent.isAnalysisFailed ||
             displayContent.isAnalyzed ||
-            Boolean(repository.custom_notes?.trim())))) && (
-        <div className={viewMode === 'list' ? 'mb-2' : 'mt-2 mb-2'}>
+            Boolean(repository.custom_notes?.trim()) ||
+            Boolean(localRepo)))) && (
+        <div className={viewMode === 'list' ? 'mb-2 min-w-0' : 'mt-2 mb-2 min-w-0'}>
           {showDescription && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -1994,8 +2014,9 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
             (displayContent.isCustomized ||
               displayContent.isAnalysisFailed ||
               displayContent.isAnalyzed ||
-              Boolean(repository.custom_notes?.trim())) && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              Boolean(repository.custom_notes?.trim()) ||
+              Boolean(localRepo)) && (
+              <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
                 {repository.custom_notes?.trim() &&
                   (selectionMode ? (
                     <span
@@ -2027,38 +2048,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                       </TooltipContent>
                     </Tooltip>
                   ))}
-                {localRepo &&
-                  (selectionMode ? (
-                    <span
-                      data-testid="local-clone-badge"
-                      className="inline-flex h-5 items-center gap-1 rounded-xs bg-success-tint px-1.5 text-label-sm font-medium text-success"
-                    >
-                      <FolderGit2 className="size-3" aria-hidden="true" />
-                      <span>
-                        {t('localWorkspace.cloned-branch-badge', {
-                          branch: localRepo.branch || 'HEAD',
-                        })}
-                      </span>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      data-testid="local-clone-badge"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void openLocalRepoInEditor(localRepo.path);
-                      }}
-                      title={localRepo.path}
-                      className="inline-flex h-5 items-center gap-1 rounded-xs bg-success-tint px-1.5 text-label-sm font-medium text-success transition-colors hover:brightness-95"
-                    >
-                      <FolderGit2 className="size-3" aria-hidden="true" />
-                      <span>
-                        {t('localWorkspace.cloned-branch-badge', {
-                          branch: localRepo.branch || 'HEAD',
-                        })}
-                      </span>
-                    </button>
-                  ))}
+                {renderLocalCloneBadge('grid')}
                 {displayContent.isCustomized && (
                   <Tooltip>
                     <TooltipTrigger asChild>

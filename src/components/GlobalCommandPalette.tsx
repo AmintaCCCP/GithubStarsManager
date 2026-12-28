@@ -339,6 +339,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                           {item.statusBadge && (
                             <span
                               data-command-status-badge={item.statusBadge.tone}
+                              title={item.statusBadge.label}
                               className={`max-w-[112px] truncate rounded-sm border px-1.5 py-0.5 text-caption font-medium transition-colors ${
                                 item.statusBadge.tone === 'warning'
                                   ? 'border-status-amber/40 bg-warning-tint/60 text-status-amber'
