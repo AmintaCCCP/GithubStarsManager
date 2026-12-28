@@ -367,6 +367,14 @@ GithubStarsManager 支持在多个 GitHub 账号间切换，并在服务端提�
 - `POST /api/release-monitor/run-now` — 手动立即触发一次 Release 检查
 - `POST /api/release-monitor/test-webhook` — 发送测试通知以验证目标 Webhook 通道连通性
 
+### 后台 Fork 只读定时巡检
+
+除 Release 监控外，服务端还内置独立于浏览器的 `forkMonitorScheduler` 只读定时对比调度器，按配置定时对比 Fork 与上游仓库差异（仅检查不写远端分支），支持 `30`–`1440` 分钟轮询间隔、最大并发 `3`、免打扰时段、按账号 Profile SQLite `settings` 表隔离存储（Token 加密持久化），以及遇 HTTP `403`/`429` 限流立即中止本轮保护：
+
+- `GET /api/fork-monitor/config` / `PUT /api/fork-monitor/config` — 读取脱敏 Fork 巡检配置，或保存配置并自动重启调度器
+- `GET /api/fork-monitor/status` — 查询 Fork 巡检调度器运行状态与最近巡检摘要
+- `POST /api/fork-monitor/run-now` — 手动立即触发一次只读上游对比检查
+
 ### MCP 服务（AI Agent 接入）
 
 无论是前后端分离 Compose（经 Nginx 代理）还是全栈单容器（由 Express 直接提供），都在 `8080` 端口暴露完全相同的 MCP 地址，无需额外暴露后端端口：
