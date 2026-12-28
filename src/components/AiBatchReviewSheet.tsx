@@ -3,8 +3,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  LoaderCircle,
   Lock,
+  RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Undo2,
@@ -12,6 +15,8 @@ import {
 } from 'lucide-react';
 import type { Category } from '../types';
 import { useT } from '../i18n/useT';
+import { useOptionalDialog } from '../hooks/useDialog';
+import { aiAnalysisJobController, useAIAnalysisJobs } from '../hooks/aiAnalysisJobController';
 import { useAiBatchReview } from '../features/repositories/hooks/useAiBatchReview';
 import {
   filterAiBatchDrafts,
@@ -28,8 +33,12 @@ interface AiBatchReviewSheetProps {
   allCategories: Category[];
 }
 
+type ExtendedReviewFilter = AiBatchReviewFilter | 'failed';
+
 export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCategories }) => {
   const t = useT('repositories');
+  const dialog = useOptionalDialog();
+  const jobsSnapshot = useAIAnalysisJobs();
   const {
     drafts,
     isOpen,
@@ -43,22 +52,60 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     undoLatestBatch,
   } = useAiBatchReview();
 
-  const [filter, setFilter] = useState<AiBatchReviewFilter>('all');
+  const [filter, setFilter] = useState<ExtendedReviewFilter>('all');
+  const [retryingIds, setRetryingIds] = useState<Set<number>>(() => new Set());
+
+  const isRetrying = retryingIds.size > 0;
+  const isBusy = isApplying || isRetrying || jobsSnapshot.repositories.isRunning;
 
   const counts = useMemo(
     () => ({
       total: drafts.length,
       changed: drafts.filter((item) => item.categoryChanged).length,
-      lowConfidence: drafts.filter((item) => item.confidence === 'low' || item.failed).length,
+      lowConfidence: drafts.filter((item) => item.confidence === 'low' && !item.failed).length,
+      failed: drafts.filter((item) => item.failed).length,
       locked: drafts.filter((item) => item.categoryLocked).length,
     }),
     [drafts],
   );
-  const filteredDrafts = useMemo(() => filterAiBatchDrafts(drafts, filter), [drafts, filter]);
+  const filteredDrafts = useMemo(
+    () =>
+      filter === 'failed'
+        ? drafts.filter((item) => item.failed)
+        : filterAiBatchDrafts(drafts, filter),
+    [drafts, filter],
+  );
+  const failedRepoIds = useMemo(
+    () => drafts.filter((item) => item.failed).map((item) => item.repoId),
+    [drafts],
+  );
   const selectedCount = useMemo(
     () => drafts.filter((item) => item.selected && !item.failed).length,
     [drafts],
   );
+
+  const handleRetryRepos = async (repoIds: number[]) => {
+    if (isBusy || repoIds.length === 0) return;
+    setRetryingIds(new Set(repoIds));
+    try {
+      const res = await aiAnalysisJobController.retryAiBatchDrafts(
+        repoIds,
+        allCategories,
+        dialog?.toast,
+      );
+      if (res.retriedCount > 0) {
+        dialog?.toast(
+          t('aiBatchReview.retry-complete-toast', {
+            success: res.successCount,
+            failed: res.failedCount,
+          }),
+          res.failedCount > 0 ? 'warning' : 'success',
+        );
+      }
+    } finally {
+      setRetryingIds(new Set());
+    }
+  };
 
   const closeReview = () => setOpen(false);
   const toggleSelected = (repoId: number) => {
@@ -67,13 +114,13 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     updateDraft(repoId, { selected: !target.selected });
   };
   const selectAllVisible = (selected: boolean) => {
-    if (isApplying) return;
+    if (isBusy) return;
     const visibleIds = filteredDrafts.filter((item) => !item.failed).map((item) => item.repoId);
     if (visibleIds.length === 0) return;
     toggleAllDrafts(visibleIds, selected);
   };
   const setCategoryOverride = (repoId: number, selectedCategory: string | null) => {
-    if (isApplying) return;
+    if (isBusy) return;
     updateDraft(repoId, { selectedCategory });
   };
 
@@ -81,7 +128,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     (cat) => cat.id !== 'all' && cat.name.trim().toLowerCase() !== 'none',
   );
 
-  const filterTabs: Array<{ id: AiBatchReviewFilter; label: string; count: number }> = [
+  const filterTabs: Array<{ id: ExtendedReviewFilter; label: string; count: number }> = [
     { id: 'all', label: t('aiBatchReview.filter-all'), count: counts.total },
     {
       id: 'category-changed',
@@ -92,6 +139,11 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
       id: 'low-confidence',
       label: t('aiBatchReview.filter-low-confidence'),
       count: counts.lowConfidence,
+    },
+    {
+      id: 'failed',
+      label: t('aiBatchReview.filter-failed'),
+      count: counts.failed,
     },
     { id: 'locked', label: t('aiBatchReview.filter-locked'), count: counts.locked },
   ];
@@ -151,7 +203,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
               variant="ghost"
               size="sm"
               onClick={() => selectAllVisible(!allVisibleSelected)}
-              disabled={selectableVisible.length === 0 || isApplying}
+              disabled={selectableVisible.length === 0 || isBusy}
               className="h-7 px-2 text-label-sm text-secondary hover:text-foreground"
             >
               {allVisibleSelected
@@ -159,6 +211,12 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                 : t('aiBatchReview.select-visible')}
             </Button>
           </div>
+        </div>
+
+        {/* Local persistence & partial-commit safety notice */}
+        <div className="flex items-center gap-2 border-b border-subtle bg-paper/70 px-5 py-2 text-caption text-secondary">
+          <ShieldCheck className="size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+          <span>{t('aiBatchReview.draft-persistence-hint')}</span>
         </div>
 
         {/* Draft List */}
@@ -192,7 +250,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                     <div className="flex items-start gap-3">
                       <Checkbox
                         checked={item.selected && !item.failed}
-                        disabled={item.failed || isApplying}
+                        disabled={item.failed || isBusy}
                         onCheckedChange={() => toggleSelected(item.repoId)}
                         aria-label={item.repoFullName}
                         className="mt-0.5"
@@ -223,8 +281,24 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                             ) : null}
                           </div>
 
-                          {/* Category Override Select */}
-                          {!item.failed && (
+                          {/* Category Override Select or Failed Retry Button */}
+                          {item.failed ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => void handleRetryRepos([item.repoId])}
+                              className="h-7 gap-1.5 text-caption"
+                            >
+                              {retryingIds.has(item.repoId) ? (
+                                <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <RefreshCw className="size-3" aria-hidden="true" />
+                              )}
+                              <span>{t('aiBatchReview.retry-single')}</span>
+                            </Button>
+                          ) : (
                             <div className="flex items-center gap-1.5">
                               <span className="text-caption text-tertiary">
                                 {item.oldCategory || t('aiBatchReview.uncategorized')}
@@ -339,7 +413,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
               type="button"
               variant="ghost"
               size="sm"
-              disabled={isApplying}
+              disabled={isBusy}
               onClick={() => void discardDrafts()}
               className="h-control-sm gap-1.5 text-label-sm text-destructive hover:bg-destructive-tint hover:text-destructive"
             >
@@ -351,7 +425,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={isApplying}
+                disabled={isBusy}
                 onClick={() => void undoLatestBatch()}
                 className="h-control-sm gap-1.5 text-label-sm"
               >
@@ -361,6 +435,23 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
             )}
           </div>
           <div className="flex items-center gap-2">
+            {failedRepoIds.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                disabled={isBusy}
+                onClick={() => void handleRetryRepos(failedRepoIds)}
+                className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive-tint hover:text-destructive"
+              >
+                {isRetrying ? (
+                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                )}
+                <span>{t('aiBatchReview.retry-failed', { count: failedRepoIds.length })}</span>
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -374,7 +465,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
               type="button"
               variant="primary"
               size="md"
-              disabled={selectedCount === 0 || isApplying}
+              disabled={selectedCount === 0 || isBusy}
               onClick={() => void applySelectedDrafts()}
               className="gap-1.5"
             >

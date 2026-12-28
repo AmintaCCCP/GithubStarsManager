@@ -34,6 +34,7 @@ import { isReservedCategoryName } from '../../../utils/categoryUtils';
 import { performBasicTextSearch } from '../../../utils/repoSearch';
 import { assignIdentityMatches } from '../../../utils/repositoryIdentity';
 import { hasLocalRepositoryAssets } from '../application/starAnalytics';
+import { buildLocalRuleCommitPlan, evaluateLocalRulesDryRun } from '../application/localRuleEngine';
 
 let cachedVectorSearchPipeline: typeof import('../../../services/vectorSearchPipeline') | null =
   null;
@@ -886,6 +887,32 @@ export const useSearchActions = (): SearchActions => {
         const newRepoCount = countNewStarredRepositories(newRepositories, storeRepos);
 
         setRepositories(finalRepositories);
+
+        // Task 6: Auto-run local rules after sync if enabled
+        const latestState = useAppStore.getState();
+        const activeLocalRules = (latestState.localAutoRules ?? []).filter((r) => r.enabled);
+        if (latestState.localRuleSettings?.autoRunAfterSync && activeLocalRules.length > 0) {
+          const dryRun = evaluateLocalRulesDryRun(finalRepositories, activeLocalRules, {
+            existingReleaseSubscriptions: latestState.releaseSubscriptions,
+          });
+          if (dryRun.changedCount > 0) {
+            const { patches, subscribeRepoIds, snapshot } = buildLocalRuleCommitPlan(
+              dryRun.diffs,
+              finalRepositories,
+              activeLocalRules,
+            );
+            if (patches.length > 0 || subscribeRepoIds.length > 0) {
+              latestState.applyLocalRuleBatch(patches, subscribeRepoIds, snapshot);
+              toast(
+                t('localRules.toast-auto-applied-after-sync', {
+                  count: Math.max(patches.length, subscribeRepoIds.length),
+                }),
+                'info',
+              );
+            }
+          }
+        }
+
         await forceSyncToBackend();
         if (!isActiveSync()) return;
 

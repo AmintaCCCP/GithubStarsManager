@@ -11,6 +11,11 @@ import { formatNumber } from '../../../utils/repositoryDisplay';
 import { initialSearchFilters } from '../../../store/schema';
 import { cancelActiveAiSearch } from '../../repositories/hooks/useSearchActions';
 import { cloneSearchFilters } from '../../repositories/application/smartViews';
+import { isTombstonedRepository } from '../../repositories/application/starAnalytics';
+import {
+  dispatchGistFiltersReset,
+  dispatchOpenStarHygieneDrawer,
+} from '../application/gistFilterReset';
 import {
   resolveSavedVectorIndexReadiness,
   vectorIndexingJobController,
@@ -176,8 +181,11 @@ export function useGlobalCommandPalette(
     setActiveSmartViewId,
     setThemeMode,
     setGistSearchFilters,
+    setSelectedGistCategory,
     updateGist,
     githubToken,
+    localWorkspace,
+    setLocalWorkspaceConfigModalOpen,
   } = useAppStore(
     useShallow((state) => ({
       repositories: state.repositories,
@@ -195,8 +203,11 @@ export function useGlobalCommandPalette(
       setActiveSmartViewId: state.setActiveSmartViewId,
       setThemeMode: state.setThemeMode,
       setGistSearchFilters: state.setGistSearchFilters,
+      setSelectedGistCategory: state.setSelectedGistCategory,
       updateGist: state.updateGist,
       githubToken: state.githubToken,
+      localWorkspace: state.localWorkspace,
+      setLocalWorkspaceConfigModalOpen: state.setLocalWorkspaceConfigModalOpen,
     })),
   );
 
@@ -373,6 +384,27 @@ export function useGlobalCommandPalette(
         icon: 'users',
         keywords: ['account', 'profile', 'switch', '账号', '切换'],
       },
+      ...(localWorkspace?.supported
+        ? [
+            {
+              id: 'action:local-workspace-config',
+              group: 'actions' as const,
+              title: t('repositories:localWorkspace.command-configure'),
+              subtitle: t('repositories:localWorkspace.command-configure-desc'),
+              icon: 'folder',
+              keywords: [
+                'workspace',
+                'local',
+                'clone',
+                'ide',
+                'vscode',
+                'terminal',
+                '本地',
+                '工作区',
+              ],
+            },
+          ]
+        : []),
     );
 
     // 2. Smart views
@@ -461,14 +493,46 @@ export function useGlobalCommandPalette(
 
     // 4. Repositories (fuzzy search across name, alias, description, summary, notes)
     for (const repo of repositories) {
+      const isTombstone = isTombstonedRepository(repo);
+      const isMissingRemote = repo.star_status === 'missing_remote';
+      const tombstoneLabel = isTombstone
+        ? isMissingRemote
+          ? t('repositories:starAnalytics.status-missing-remote')
+          : t('repositories:starAnalytics.status-local-archived')
+        : null;
+      const localClone = localWorkspace?.repoPathMap?.[repo.full_name.toLowerCase()] ?? undefined;
       items.push({
         id: `repo:${repo.id}`,
         group: 'repositories',
         title: repo.full_name,
         subtitle: repo.ai_summary || repo.description || undefined,
         badge: repo.custom_alias?.trim() || repo.language || undefined,
+        statusBadge: tombstoneLabel
+          ? {
+              label: tombstoneLabel,
+              tone: isMissingRemote ? 'warning' : 'neutral',
+            }
+          : localClone
+            ? {
+                label: t('repositories:localWorkspace.cloned-branch-badge', {
+                  branch: localClone.branch || 'HEAD',
+                }),
+                tone: 'success',
+              }
+            : undefined,
+        enterHintKey: isTombstone ? 'repositories:starAnalytics.command-view-archive' : undefined,
+        priorityPenalty: isTombstone ? 5 : 0,
         meta: repo.stargazers_count > 0 ? formatNumber(repo.stargazers_count) : undefined,
         icon: 'repo',
+        repoFullName: repo.full_name,
+        repoHtmlUrl: repo.html_url,
+        localClone: localClone
+          ? {
+              repoFullName: localClone.repoFullName,
+              path: localClone.path,
+              branch: localClone.branch,
+            }
+          : undefined,
         copyAction: {
           kind: 'repo-url',
           labelKey: 'commandPalette.copy-repo-url',
@@ -478,6 +542,9 @@ export function useGlobalCommandPalette(
           repo.full_name,
           repo.custom_alias || '',
           repo.language || '',
+          ...(tombstoneLabel
+            ? [tombstoneLabel, 'tombstone', 'archived', 'missing', '墓碑', '失联', '归档']
+            : []),
           ...(repo.topics || []),
           ...(repo.ai_tags || []),
           ...(repo.custom_tags || []),
@@ -527,6 +594,8 @@ export function useGlobalCommandPalette(
     gists,
     isOpen,
     isVectorIndexing,
+    localWorkspace?.repoPathMap,
+    localWorkspace?.supported,
     releaseIsRefreshing,
     repositories,
     smartViews,
@@ -732,6 +801,10 @@ export function useGlobalCommandPalette(
         window.dispatchEvent(new CustomEvent(COMMAND_PALETTE_OPEN_ACCOUNT_SWITCHER_EVENT));
         return;
       }
+      if (item.id === 'action:local-workspace-config') {
+        setLocalWorkspaceConfigModalOpen?.(true);
+        return;
+      }
 
       if (item.id.startsWith('smart-view:')) {
         const viewId = item.id.slice('smart-view:'.length);
@@ -764,6 +837,13 @@ export function useGlobalCommandPalette(
         const repoId = Number(item.id.slice('repo:'.length));
         const repo = repositories.find((r) => r.id === repoId);
         if (repo) {
+          if (isTombstonedRepository(repo)) {
+            void navigateToView('repositories').then((allowed) => {
+              if (!allowed) return;
+              dispatchOpenStarHygieneDrawer({ tab: 'hygiene', focusRepoId: repo.id });
+            });
+            return;
+          }
           void navigateToView('repositories').then((allowed) => {
             if (!allowed) return;
             cancelActiveAiSearch();
@@ -794,9 +874,15 @@ export function useGlobalCommandPalette(
         const gist = [...gists, ...starredGists].find((g) => g.id === gistId);
         if (gist) {
           const firstFile = Object.keys(gist.files || {})[0] || '';
+          const targetQuery = gist.description?.trim() || firstFile;
           void navigateToView('gists').then((allowed) => {
             if (!allowed) return;
-            setGistSearchFilters({ query: gist.description?.trim() || firstFile });
+            dispatchGistFiltersReset();
+            setSelectedGistCategory?.('all');
+            setGistSearchFilters({
+              query: targetQuery,
+              isAnalyzed: undefined,
+            });
           });
         }
       }
@@ -809,8 +895,10 @@ export function useGlobalCommandPalette(
       setActiveSmartViewId,
       setGistSearchFilters,
       setIsOpen,
+      setLocalWorkspaceConfigModalOpen,
       setSearchFilters,
       setSelectedCategory,
+      setSelectedGistCategory,
       setThemeMode,
       smartViews,
       starredGists,

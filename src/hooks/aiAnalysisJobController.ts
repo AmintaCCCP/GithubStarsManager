@@ -26,6 +26,10 @@ import {
   applyAnalysisSuccess,
 } from '../features/repositories/application/repositoryPatches';
 import { buildAiBatchDraftItem } from '../features/repositories/application/aiBatchReview';
+import {
+  buildLocalRuleCommitPlan,
+  evaluateLocalRulesDryRun,
+} from '../features/repositories/application/localRuleEngine';
 import { retainForegroundGuard } from './useForegroundTaskGuard';
 import { getCurrentAppLanguage } from '../i18n';
 import { makeT } from '../i18n/useT';
@@ -363,6 +367,38 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
     return false;
   }
 
+  // Dual-engine synergy (Task 6): when enabled and running unanalyzed batch,
+  // let zero-cost local IF-THEN rules handle deterministic matches first.
+  let targetRepositories = repositories;
+  if (scope === 'unanalyzed') {
+    const storeState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
+    const localRules = storeState?.localAutoRules ?? [];
+    const localSettings = storeState?.localRuleSettings;
+    if (localSettings?.runBeforeAiAnalysis && localRules.some((r) => r.enabled)) {
+      const dryRun = evaluateLocalRulesDryRun(repositories, localRules, {
+        existingReleaseSubscriptions: storeState?.releaseSubscriptions,
+      });
+      if (dryRun.changedCount > 0) {
+        const plan = buildLocalRuleCommitPlan(dryRun.diffs, repositories, localRules);
+        storeState?.applyLocalRuleBatch?.(plan.patches, plan.subscribeRepoIds, plan.snapshot);
+        await forceSyncToBackend();
+      }
+      const matchedRepoIds = new Set(dryRun.diffs.map((item) => item.repoId));
+      if (matchedRepoIds.size > 0) {
+        targetRepositories = repositories.filter((repo) => !matchedRepoIds.has(repo.id));
+        toast(
+          tRepo('localRules.ai-prepass-handled', {
+            count: matchedRepoIds.size,
+          }),
+          'info',
+        );
+        if (targetRepositories.length === 0) {
+          return true;
+        }
+      }
+    }
+  }
+
   const actionText =
     scope === 'failed'
       ? tRepo('useRepositoryAnalysisJob.failed')
@@ -372,13 +408,32 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
   const baseConfirmationMessage =
     scope === 'selected'
       ? tRepo('useRepositoryAnalysisJob.will-analyze-v1-repositories-with-ai-this-may-ta', {
-          v1: repositories.length,
+          v1: targetRepositories.length,
         })
       : tRepo('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-with-ai', {
-          v1: repositories.length,
+          v1: targetRepositories.length,
           actionText,
         });
-  const confirmationMessage = `${baseConfirmationMessage}\n\n${tRepo('useRepositoryAnalysisJob.foreground-execution-warning')}`;
+
+  const isReviewMode = params.applyMode === 'review';
+  const existingDrafts =
+    isReviewMode && typeof useAppStore.getState === 'function'
+      ? (useAppStore.getState().aiBatchDrafts ?? [])
+      : [];
+  const manualOverrideCount = existingDrafts.filter(
+    (item) =>
+      !item.failed &&
+      !item.categoryLocked &&
+      (item.selectedCategory ?? null) !== (item.suggestedCategory ?? null),
+  ).length;
+  const overwriteWarning =
+    existingDrafts.length > 0
+      ? `\n\n${tRepo('aiBatchReview.overwrite-drafts-warning', {
+          count: existingDrafts.length,
+          overrideCount: manualOverrideCount,
+        })}`
+      : '';
+  const confirmationMessage = `${baseConfirmationMessage}${overwriteWarning}\n\n${tRepo('useRepositoryAnalysisJob.foreground-execution-warning')}`;
 
   const confirmed = await confirm(
     tRepo('useRepositoryAnalysisJob.ai-analysis-confirmation'),
@@ -402,17 +457,16 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
   runtime.setAnalysisProgress = setAnalysisProgress;
 
   setLoading(true);
-  setAnalysisProgress({ current: 0, total: repositories.length });
+  setAnalysisProgress({ current: 0, total: targetRepositories.length });
   updateJobSnapshot('repositories', () => ({
     kind: 'repositories',
     originView: 'repositories',
     isRunning: true,
     isPaused: false,
-    progress: { current: 0, total: repositories.length },
-    currentItemLabel: repositories[0]?.full_name ?? null,
+    progress: { current: 0, total: targetRepositories.length },
+    currentItemLabel: targetRepositories[0]?.full_name ?? null,
   }));
 
-  const isReviewMode = params.applyMode === 'review';
   const drafts: AiBatchDraftItem[] = [];
   let successCount = 0;
   let failedCount = 0;
@@ -452,6 +506,13 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
           );
           successCount += 1;
         } else {
+          updateRepository(
+            applyAnalysisFailure(result.repo, {
+              analyzedAt,
+              error: result.error?.message || undefined,
+            }),
+          );
+          runtime.unsyncedCompletedCount += 1;
           drafts.push(
             buildAiBatchDraftItem(
               {
@@ -501,7 +562,7 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
     };
 
     await optimizer.analyzeRepositoriesPipelined(
-      repositories,
+      targetRepositories,
       githubApi,
       aiService,
       categoryNames,
@@ -535,6 +596,10 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
     console.log('AI Analysis Stats:', stats);
 
     if (isReviewMode) {
+      if (runtime.unsyncedCompletedCount > 0) {
+        runtime.unsyncedCompletedCount = 0;
+        await forceSyncToBackend();
+      }
       if (drafts.length > 0) {
         const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
         store?.setAiBatchDrafts?.(drafts);
@@ -984,10 +1049,179 @@ async function runGistsJob(params: RunGistsJobParams): Promise<boolean> {
   }
 }
 
+export interface RetryAiBatchDraftsResult {
+  retriedCount: number;
+  successCount: number;
+  failedCount: number;
+}
+
+async function retryAiBatchDrafts(
+  repoIds: number[],
+  allCategories: Category[],
+  toast?: ToastFn,
+): Promise<RetryAiBatchDraftsResult> {
+  if (snapshot.repositories.isRunning || repoIds.length === 0) {
+    return { retriedCount: 0, successCount: 0, failedCount: 0 };
+  }
+  const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
+  if (!store) return { retriedCount: 0, successCount: 0, failedCount: 0 };
+
+  const language = store.language;
+  const tRepo = makeT(language, 'repositories');
+  const safeToast: ToastFn = toast ?? (() => {});
+
+  if (!store.githubToken) {
+    safeToast(tRepo('useRepositoryAnalysisJob.github-token-not-found-please-login-again'), 'error');
+    return { retriedCount: 0, successCount: 0, failedCount: 0 };
+  }
+
+  const activeConfig = requireActiveAIConfig({
+    aiConfigs: store.aiConfigs,
+    activeAIConfig: store.activeAIConfig,
+    toast: safeToast,
+    language,
+  });
+  if (!activeConfig) {
+    return { retriedCount: 0, successCount: 0, failedCount: 0 };
+  }
+
+  const targetIdSet = new Set(repoIds);
+  const targets = store.repositories.filter((repo) => targetIdSet.has(repo.id));
+  if (targets.length === 0) {
+    return { retriedCount: 0, successCount: 0, failedCount: 0 };
+  }
+
+  const optimizer = createRepositoryOptimizer(
+    activeConfig.concurrency,
+    activeConfig.requestsPerMinute,
+  );
+  const runtime = runtimes.repositories;
+  runtime.optimizer = optimizer;
+  runtime.stopRequested = false;
+  runtime.silentAbort = false;
+  runtime.unsyncedCompletedCount = 0;
+
+  updateJobSnapshot('repositories', () => ({
+    kind: 'repositories',
+    originView: 'repositories',
+    isRunning: true,
+    isPaused: false,
+    progress: { current: 0, total: targets.length },
+    currentItemLabel: targets[0]?.full_name ?? null,
+  }));
+
+  let successCount = 0;
+  let failedCount = 0;
+
+  try {
+    const githubApi = createGitHubApiService(store.githubToken);
+    const aiService = new AIService(activeConfig, language);
+    const categoryNames = allCategories
+      .filter((category) => category.id !== 'all')
+      .map((category) => category.name);
+    const aiCategoryHints = buildCategoryHints(allCategories);
+
+    const onResult = (result: AnalysisResult) => {
+      if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+      const analyzedAt = new Date().toISOString();
+      const latestStore = useAppStore.getState();
+
+      if (result.success) {
+        const resolvedCategory = resolveCategoryAssignment(
+          { ...result.repo, ai_summary: result.summary },
+          result.tags || [],
+          allCategories,
+        );
+        const rebuilt = buildAiBatchDraftItem(
+          {
+            repo: result.repo,
+            success: true,
+            summary: result.summary,
+            tags: result.tags,
+            platforms: result.platforms,
+            resolvedCategory,
+            analyzedAt,
+          },
+          allCategories,
+        );
+        latestStore.updateAiBatchDraft(result.repo.id, {
+          ...rebuilt,
+          selected: true,
+          failed: false,
+          errorMessage: undefined,
+        });
+        latestStore.updateRepository({
+          ...result.repo,
+          analysis_failed: false,
+          analysis_error: undefined,
+        });
+        successCount += 1;
+        runtime.unsyncedCompletedCount += 1;
+      } else {
+        latestStore.updateAiBatchDraft(result.repo.id, {
+          failed: true,
+          selected: false,
+          errorMessage: result.error?.message || undefined,
+          analyzedAt,
+        });
+        latestStore.updateRepository(
+          applyAnalysisFailure(result.repo, {
+            analyzedAt,
+            error: result.error?.message || undefined,
+          }),
+        );
+        failedCount += 1;
+        runtime.unsyncedCompletedCount += 1;
+      }
+    };
+
+    await optimizer.analyzeRepositoriesPipelined(
+      targets,
+      githubApi,
+      aiService,
+      categoryNames,
+      aiCategoryHints,
+      (current, total) => {
+        if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+        updateJobSnapshot('repositories', (prev) => ({
+          ...prev,
+          progress: { current, total },
+        }));
+      },
+      onResult,
+      (repo) => {
+        if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+        updateJobSnapshot('repositories', (prev) => ({
+          ...prev,
+          currentItemLabel: repo.full_name,
+        }));
+      },
+    );
+
+    if (runtime.unsyncedCompletedCount > 0) {
+      runtime.unsyncedCompletedCount = 0;
+      await forceSyncToBackend();
+    }
+
+    return { retriedCount: targets.length, successCount, failedCount };
+  } finally {
+    if (runtime.optimizer === optimizer) {
+      runtime.optimizer = null;
+      runtime.stopRequested = false;
+      runtime.silentAbort = false;
+      runtime.unsyncedCompletedCount = 0;
+      updateJobSnapshot('repositories', () =>
+        createIdleJobSnapshot('repositories', 'repositories'),
+      );
+    }
+  }
+}
+
 export const aiAnalysisJobController = {
   subscribe,
   getSnapshot,
   runRepositoryJob,
+  retryAiBatchDrafts,
   runDiscoveryJob,
   runGistsJob,
   pauseJob,

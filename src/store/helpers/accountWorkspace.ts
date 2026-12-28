@@ -1,5 +1,6 @@
 import type {
   AccountWorkspace,
+  AiBatchDraftItem,
   Category,
   ForkRepo,
   Gist,
@@ -12,8 +13,81 @@ import type {
   SyncMode,
 } from '../../types';
 import { defaultReleaseSourceSettings } from '../../types';
+import {
+  DEFAULT_LOCAL_RULE_SETTINGS,
+  type LocalAutoRule,
+  type LocalRuleSettings,
+} from '../../types/localRule';
 import { initialSearchFilters } from '../schema';
 import { normalizeReleaseSourceSettings } from '../../utils/releaseSources';
+
+export const MAX_PERSISTED_AI_BATCH_DRAFTS = 500;
+
+export const normalizeAiBatchDrafts = (value: unknown): AiBatchDraftItem[] => {
+  if (!Array.isArray(value)) return [];
+  let changed = value.length > MAX_PERSISTED_AI_BATCH_DRAFTS;
+  const bounded = changed ? value.slice(0, MAX_PERSISTED_AI_BATCH_DRAFTS) : value;
+  const result: AiBatchDraftItem[] = [];
+  for (const item of bounded) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      changed = true;
+      continue;
+    }
+    const record = item as Record<string, unknown>;
+    if (typeof record.repoId !== 'number' || typeof record.repoFullName !== 'string') {
+      changed = true;
+      continue;
+    }
+    const rawSummary = typeof record.suggestedSummary === 'string' ? record.suggestedSummary : null;
+    if (rawSummary && rawSummary.length > 600) {
+      changed = true;
+      result.push({
+        ...(item as AiBatchDraftItem),
+        suggestedSummary: rawSummary.slice(0, 600),
+      });
+    } else {
+      result.push(item as AiBatchDraftItem);
+    }
+  }
+  return changed ? result : (value as AiBatchDraftItem[]);
+};
+
+export const normalizeLocalAutoRules = (value: unknown): LocalAutoRule[] => {
+  if (!Array.isArray(value)) return [];
+  let changed = false;
+  const result: LocalAutoRule[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      changed = true;
+      continue;
+    }
+    const record = item as Record<string, unknown>;
+    if (
+      typeof record.id !== 'string' ||
+      !record.id.trim() ||
+      typeof record.name !== 'string' ||
+      !Array.isArray(record.conditions) ||
+      !record.actions ||
+      typeof record.actions !== 'object'
+    ) {
+      changed = true;
+      continue;
+    }
+    result.push(item as LocalAutoRule);
+  }
+  return changed ? result : (value as LocalAutoRule[]);
+};
+
+export const normalizeLocalRuleSettings = (value: unknown): LocalRuleSettings => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { ...DEFAULT_LOCAL_RULE_SETTINGS };
+  }
+  const record = value as Record<string, unknown>;
+  return {
+    autoRunAfterSync: record.autoRunAfterSync === true,
+    runBeforeAiAnalysis: record.runBeforeAiAnalysis === true,
+  };
+};
 
 export type { AccountWorkspace };
 
@@ -39,6 +113,9 @@ export interface AccountWorkspaceRuntime {
   categoryOrder: string[];
   defaultCategoryOverrides: Record<string, Partial<Category>>;
   smartViews: SmartView[];
+  localAutoRules: LocalAutoRule[];
+  localRuleSettings: LocalRuleSettings;
+  aiBatchDrafts: AiBatchDraftItem[];
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
 }
@@ -60,6 +137,9 @@ export interface AccountWorkspaceSource {
   categoryOrder: string[];
   defaultCategoryOverrides: Record<string, Partial<Category>>;
   smartViews: SmartView[];
+  localAutoRules?: LocalAutoRule[];
+  localRuleSettings?: LocalRuleSettings;
+  aiBatchDrafts?: AiBatchDraftItem[];
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
 }
@@ -216,6 +296,9 @@ export const normalizeAccountWorkspaces = (value: unknown): Record<string, Accou
                 ? (record.defaultCategoryOverrides as AccountWorkspace['defaultCategoryOverrides'])
                 : {},
             smartViews: normalizeSmartViews(record.smartViews),
+            localAutoRules: normalizeLocalAutoRules(record.localAutoRules),
+            localRuleSettings: normalizeLocalRuleSettings(record.localRuleSettings),
+            aiBatchDrafts: normalizeAiBatchDrafts(record.aiBatchDrafts),
             categoryListIdMap:
               record.categoryListIdMap &&
               typeof record.categoryListIdMap === 'object' &&
@@ -252,6 +335,9 @@ export const emptyAccountWorkspace = (): AccountWorkspace => ({
   categoryOrder: [],
   defaultCategoryOverrides: {},
   smartViews: [],
+  localAutoRules: [],
+  localRuleSettings: { ...DEFAULT_LOCAL_RULE_SETTINGS },
+  aiBatchDrafts: [],
   categoryListIdMap: {},
   syncMode: 'stars',
 });
@@ -273,6 +359,9 @@ export const captureAccountWorkspace = (state: AccountWorkspaceSource): AccountW
   categoryOrder: state.categoryOrder,
   defaultCategoryOverrides: state.defaultCategoryOverrides,
   smartViews: state.smartViews,
+  localAutoRules: state.localAutoRules ?? [],
+  localRuleSettings: state.localRuleSettings ?? { ...DEFAULT_LOCAL_RULE_SETTINGS },
+  aiBatchDrafts: normalizeAiBatchDrafts(state.aiBatchDrafts ?? []),
   categoryListIdMap: state.categoryListIdMap,
   syncMode: state.syncMode,
 });
@@ -303,6 +392,9 @@ export const applyAccountWorkspace = (
     categoryOrder: snapshot.categoryOrder,
     defaultCategoryOverrides: snapshot.defaultCategoryOverrides,
     smartViews: snapshot.smartViews,
+    localAutoRules: snapshot.localAutoRules ?? [],
+    localRuleSettings: snapshot.localRuleSettings ?? { ...DEFAULT_LOCAL_RULE_SETTINGS },
+    aiBatchDrafts: snapshot.aiBatchDrafts ?? [],
     categoryListIdMap: snapshot.categoryListIdMap,
     syncMode: snapshot.syncMode,
   };

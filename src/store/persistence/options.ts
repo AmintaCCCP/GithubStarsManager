@@ -107,6 +107,9 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
     categoryMatchMode: state.categoryMatchMode,
     defaultCategoryOverrides: state.defaultCategoryOverrides,
     smartViews: state.smartViews,
+    localAutoRules: state.localAutoRules,
+    localRuleSettings: state.localRuleSettings,
+    aiBatchDrafts: state.aiBatchDrafts.slice(0, 500),
 
     // 持久化资源过滤器
     assetFilters: state.assetFilters,

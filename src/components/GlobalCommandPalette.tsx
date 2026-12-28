@@ -21,6 +21,7 @@ import {
   X,
   Copy,
   LoaderCircle,
+  Terminal,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { IconTooltipButton } from './ui/icon-tooltip';
@@ -29,6 +30,7 @@ import {
   useGlobalCommandPalette,
   useGlobalCommandPaletteTrigger,
 } from '../features/command-palette/hooks/useGlobalCommandPalette';
+import { useLocalWorkspacePlugin } from '../features/repositories/hooks/useLocalWorkspacePlugin';
 import { SmartViewIcon } from './SmartViewIcon';
 import type {
   CommandPaletteGroupId,
@@ -125,6 +127,7 @@ const GROUP_LABEL_KEY: Record<CommandPaletteGroupId, string> = {
 
 const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const t = useT('app');
+  const { openInEditor, openInTerminal } = useLocalWorkspacePlugin();
   const {
     query,
     setQuery,
@@ -333,9 +336,23 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                               <span>{item.meta}</span>
                             </span>
                           )}
+                          {item.statusBadge && (
+                            <span
+                              data-command-status-badge={item.statusBadge.tone}
+                              className={`max-w-[112px] truncate rounded-sm border px-1.5 py-0.5 text-caption font-medium transition-colors ${
+                                item.statusBadge.tone === 'warning'
+                                  ? 'border-status-amber/40 bg-warning-tint/60 text-status-amber'
+                                  : item.statusBadge.tone === 'success'
+                                    ? 'border-status-green/35 bg-success-tint/60 text-status-green'
+                                    : 'border-subtle bg-sunken text-secondary'
+                              }`}
+                            >
+                              {item.statusBadge.label}
+                            </span>
+                          )}
                           {item.badge && (
                             <span
-                              className={`max-w-[160px] truncate rounded-sm border px-1.5 py-0.5 text-caption transition-colors ${
+                              className={`max-w-[112px] truncate rounded-sm border px-1.5 py-0.5 text-caption transition-colors ${
                                 isActive
                                   ? 'border-default bg-raised text-foreground'
                                   : 'border-subtle bg-sunken text-secondary'
@@ -345,32 +362,6 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
                             </span>
                           )}
                           {item.shortcut && <kbd className="keycap font-mono">{item.shortcut}</kbd>}
-                          {isActive && item.copyAction && (
-                            <span className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                tabIndex={isActive ? 0 : -1}
-                                data-command-copy-btn="true"
-                                aria-label={t(item.copyAction.labelKey)}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  void copyItemPrimaryPayload(item);
-                                }}
-                                className="inline-flex h-6 items-center gap-1 rounded-md border border-default bg-raised px-2 text-caption font-medium text-foreground transition-colors hover:bg-fill-hover"
-                              >
-                                {copyingItemId === item.id ? (
-                                  <LoaderCircle
-                                    className="size-3 animate-spin"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <Copy className="size-3" aria-hidden="true" />
-                                )}
-                                <span>{t(item.copyAction.labelKey)}</span>
-                              </button>
-                              <kbd className="keycap font-mono">{copyShortcutLabel}</kbd>
-                            </span>
-                          )}
                           {isActive && (
                             <span
                               className="inline-flex size-5 items-center justify-center rounded-xs border border-subtle bg-raised text-secondary"
@@ -442,13 +433,59 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
               <kbd className="keycap">
                 <CornerDownLeft className="size-2.5" aria-hidden="true" />
               </kbd>
-              <span>{t('commandPalette.hint-select')}</span>
-            </span>
-            {activeItem?.copyAction && (
-              <span className="inline-flex items-center gap-1.5">
-                <kbd className="keycap font-mono">{copyShortcutLabel}</kbd>
-                <span>{t(activeItem.copyAction.labelKey)}</span>
+              <span>
+                {activeItem?.enterHintKey
+                  ? t(activeItem.enterHintKey)
+                  : t('commandPalette.hint-select')}
               </span>
+            </span>
+            {activeItem?.localClone && (
+              <>
+                <button
+                  type="button"
+                  data-command-open-editor-btn="true"
+                  onClick={() => {
+                    void openInEditor(activeItem.localClone!.path);
+                    onClose();
+                  }}
+                  className="inline-flex h-6 items-center gap-1 rounded-md border border-default bg-raised px-2 text-caption font-medium text-foreground transition-colors hover:bg-fill-hover"
+                >
+                  <FolderGit2 className="size-3" aria-hidden="true" />
+                  <span>{t('repositories:localWorkspace.open-in-editor-short')}</span>
+                </button>
+                <button
+                  type="button"
+                  data-command-open-terminal-btn="true"
+                  onClick={() => {
+                    void openInTerminal(activeItem.localClone!.path);
+                    onClose();
+                  }}
+                  className="inline-flex h-6 items-center gap-1 rounded-md border border-default bg-raised px-2 text-caption font-medium text-foreground transition-colors hover:bg-fill-hover"
+                >
+                  <Terminal className="size-3" aria-hidden="true" />
+                  <span>{t('repositories:localWorkspace.open-in-terminal-short')}</span>
+                </button>
+              </>
+            )}
+            {activeItem?.copyAction && (
+              <button
+                type="button"
+                data-command-copy-btn="true"
+                aria-label={t(activeItem.copyAction.labelKey)}
+                disabled={copyingItemId === activeItem.id}
+                onClick={() => {
+                  void copyItemPrimaryPayload(activeItem);
+                }}
+                className="inline-flex h-6 items-center gap-1.5 rounded-md border border-default bg-raised px-2 text-caption font-medium text-foreground transition-colors hover:bg-fill-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-60"
+              >
+                {copyingItemId === activeItem.id ? (
+                  <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-3" aria-hidden="true" />
+                )}
+                <span>{t(activeItem.copyAction.labelKey)}</span>
+                <kbd className="keycap font-mono">{copyShortcutLabel}</kbd>
+              </button>
             )}
             <span className="inline-flex items-center gap-1.5">
               <kbd className="keycap font-mono">ESC</kbd>

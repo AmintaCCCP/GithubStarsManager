@@ -8,6 +8,7 @@ import { createConfigurationSlice } from './slices/configurationSlice';
 import { createDiscoverySlice } from './slices/discoverySlice';
 import { createGistSlice } from './slices/gistSlice';
 import { createPreferenceSlice } from './slices/preferenceSlice';
+import { createLocalWorkspaceSlice } from './slices/localWorkspaceSlice';
 import { createRepositorySlice, type StarSyncProgress } from './slices/repositorySlice';
 import { createTimelineSlice } from './slices/timelineSlice';
 import type { PersistedAppState } from './schema';
@@ -58,6 +59,7 @@ export const useAppStore = create<AppStoreWithSyncProgress>()(
         ...createTimelineSlice(baseSet, baseGet),
         ...createCategorySlice(baseSet, baseGet),
         ...createPreferenceSlice(baseSet, baseGet),
+        ...createLocalWorkspaceSlice(baseSet, baseGet),
         ...createDiscoverySlice(baseSet, baseGet),
       };
     },

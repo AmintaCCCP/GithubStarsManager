@@ -18,7 +18,13 @@ import { normalizeTelegramFollows } from '../../utils/telegramFollows';
 import { normalizeExternalDiscoveryChannels } from '../../utils/discoveryFeeds';
 import { isChannelScrapable, isScrapeSupportSettled } from '../../services/scrapeSupport';
 import type { AppStoreState } from '../types';
-import { normalizeAccountWorkspaces, normalizeSmartViews } from '../helpers/accountWorkspace';
+import {
+  normalizeAccountWorkspaces,
+  normalizeAiBatchDrafts,
+  normalizeLocalAutoRules,
+  normalizeLocalRuleSettings,
+  normalizeSmartViews,
+} from '../helpers/accountWorkspace';
 import { createInitialDiscoveryRuntimeState } from '../helpers/discoveryChannelState';
 import { normalizePersistedForks } from '../slices/timelineSlice';
 import { readAuthMirror, readPendingBackendSecret } from '../persistence/authStorage';
@@ -222,7 +228,10 @@ export const normalizePersistedState = (
     releases,
     searchResults: migratedRepositories,
     releaseSubscriptions: normalizeNumberSet(safePersisted.releaseSubscriptions),
-    repositoryViewMode: safePersisted.repositoryViewMode === 'list' ? 'list' : 'grid',
+    repositoryViewMode:
+      safePersisted.repositoryViewMode === 'list' || safePersisted.repositoryViewMode === 'graph'
+        ? safePersisted.repositoryViewMode
+        : 'grid',
     releaseSourceSettings: normalizeReleaseSourceSettings(safePersisted.releaseSourceSettings),
     readReleases: normalizeNumberSet(safePersisted.readReleases),
     readForks: normalizeNumberSet(safePersisted.readForks),
@@ -302,6 +311,13 @@ export const normalizePersistedState = (
         : 20,
     categoryMatchMode: safePersisted.categoryMatchMode === 'legacy' ? 'legacy' : 'effective',
     smartViews: normalizeSmartViews((safePersisted as Record<string, unknown>).smartViews),
+    localAutoRules: normalizeLocalAutoRules(
+      (safePersisted as Record<string, unknown>).localAutoRules,
+    ),
+    localRuleSettings: normalizeLocalRuleSettings(
+      (safePersisted as Record<string, unknown>).localRuleSettings,
+    ),
+    aiBatchDrafts: normalizeAiBatchDrafts((safePersisted as Record<string, unknown>).aiBatchDrafts),
     assetFilters: normalizedAssetFilters.length > 0 ? normalizedAssetFilters : defaultPresetFilters,
     // Trending 快照（开发守则 §7）：逐份校验并裁剪，坏快照不进内存
     trendingSnapshots: normalizeTrendingSnapshots(

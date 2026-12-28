@@ -46,9 +46,9 @@ export const createAuthSlice: AppStoreSlice<
         ...(switched.workspace ?? {}),
         ...(accountChanged
           ? {
-              aiBatchDrafts: [],
               aiBatchReviewOpen: false,
               aiBatchUndoHistory: [],
+              localRuleUndoSnapshot: null,
               searchMatchReasons: {},
               activeSmartViewId: null,
             }
@@ -114,9 +114,9 @@ export const createAuthSlice: AppStoreSlice<
       isAuthenticated: false,
       accountWorkspaces,
       vectorIndexingState: { ...INITIAL_VECTOR_INDEXING_STATE },
-      aiBatchDrafts: [],
       aiBatchReviewOpen: false,
       aiBatchUndoHistory: [],
+      localRuleUndoSnapshot: null,
       searchMatchReasons: {},
       activeSmartViewId: null,
       ...applyAccountWorkspace(undefined),

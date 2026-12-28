@@ -13,6 +13,7 @@ const {
 } = require('./pluginProtocol');
 const { createPluginStateStore } = require('./pluginState');
 const { createPluginStorage, removePluginStorage } = require('./pluginStorage');
+const { LOCAL_WORKSPACE_PLUGIN_ID, createLocalWorkspacePlugin } = require('./localWorkspacePlugin');
 const { createPluginLogger, removePluginLogs, sanitizeText } = require('./pluginLogger');
 const { createCapabilityRouter } = require('./capabilityRouter');
 const { createPluginCatalog } = require('./pluginCatalog');
@@ -321,6 +322,17 @@ function createPluginManager({
   const loggers = new Map();
   const activations = new Map();
   const lifecycleQueues = new Map();
+  let localWorkspacePluginInstance = null;
+  function getLocalWorkspacePlugin() {
+    if (!localWorkspacePluginInstance) {
+      const storage = storageFactory({
+        dataRoot: resolvedDataRoot,
+        pluginId: LOCAL_WORKSPACE_PLUGIN_ID,
+      });
+      localWorkspacePluginInstance = createLocalWorkspacePlugin({ storage });
+    }
+    return localWorkspacePluginInstance;
+  }
   let initPromise = null;
   let scanCache = null;
   let scanInFlight = null;
@@ -1234,6 +1246,9 @@ function createPluginManager({
       });
     },
     async runAction(request) {
+      if (request && request.pluginId === LOCAL_WORKSPACE_PLUGIN_ID) {
+        return getLocalWorkspacePlugin().runAction(request);
+      }
       let validated;
       try {
         validated = validateRunActionRequest(request);

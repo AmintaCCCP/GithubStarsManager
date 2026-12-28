@@ -39,6 +39,8 @@ import {
   useSimilarRepositorySearch,
   cancelActiveSimilarSearch,
 } from '../features/repositories/hooks/useSimilarRepositorySearch';
+import { useLocalWorkspacePlugin } from '../features/repositories/hooks/useLocalWorkspacePlugin';
+import { LocalWorkspaceConfigModal } from '../features/repositories/components/LocalWorkspaceConfigModal';
 import { useDialog } from '../hooks/useDialog';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
@@ -86,6 +88,12 @@ const LazyBatchStarImportDialog = React.lazy(() =>
 
 const LazyRepositoryCompareSheet = React.lazy(() =>
   import('./RepositoryCompareSheet').then((module) => ({ default: module.RepositoryCompareSheet })),
+);
+
+const LazyRepositoryGraphView = React.lazy(() =>
+  import('../features/repositories/components/RepositoryGraphView').then((module) => ({
+    default: module.RepositoryGraphView,
+  })),
 );
 
 const LazyAiBatchReviewSheet = React.lazy(() =>
@@ -172,6 +180,8 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     similarView,
     resetSimilarView,
     repositoryViewMode,
+    setRepositoryViewMode,
+    setSelectedCategory,
     isSyncingStars,
     syncMode,
     setSyncMode,
@@ -196,6 +206,8 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       similarView: state.similarView,
       resetSimilarView: state.resetSimilarView,
       repositoryViewMode: state.repositoryViewMode,
+      setRepositoryViewMode: state.setRepositoryViewMode,
+      setSelectedCategory: state.setSelectedCategory,
       isSyncingStars: state.isSyncingStars,
       syncMode: state.syncMode,
       setSyncMode: state.setSyncMode,
@@ -207,6 +219,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const fallbackAIConfigStatus = useAIConfigStatus();
   const { syncStars } = useSearchActions();
   const { findSimilarRepository } = useSimilarRepositorySearch();
+  useLocalWorkspacePlugin({ autoInit: true });
   const [batchStarOpen, setBatchStarOpen] = useState(false);
 
   const similarViewStatus = similarView?.active ? (similarView.status ?? 'ready') : null;
@@ -1230,7 +1243,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         {similarViewStatus === 'loading' ? (
           <SimilarRepositoriesSkeleton
             label={t('repositoryList.finding-similar-repositories-hint')}
-            viewMode={repositoryViewMode}
+            viewMode={repositoryViewMode === 'list' ? 'list' : 'grid'}
           />
         ) : similarViewStatus === 'error' ? (
           <InlineErrorState
@@ -1452,94 +1465,127 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         />
       )}
 
-      {/* Repository Grid / List (window-virtualized) */}
-      <div
-        ref={listContainerRef}
-        className={
-          repositoryViewMode === 'list'
-            ? 'app-repository-list min-h-[200px]'
-            : 'app-repository-grid app-repository-grid--virtual min-h-[200px]'
-        }
-        onClick={handleClick}
-      >
+      {/* Repository Graph / Grid / List */}
+      {repositoryViewMode === 'graph' ? (
+        <ErrorBoundary>
+          <React.Suspense
+            fallback={
+              <div className="flex min-h-[420px] items-center justify-center rounded-xl border border-subtle bg-raised text-body-sm text-secondary">
+                {t('starGraph.loading')}
+              </div>
+            }
+          >
+            <LazyRepositoryGraphView
+              repositories={filteredRepositories}
+              categories={allCategories}
+              onFindSimilar={(repo) => {
+                setRepositoryViewMode('grid');
+                void findSimilarRepository(repo);
+              }}
+              onSelectCategory={(categoryId) => {
+                setSelectedCategory(categoryId);
+              }}
+              onSwitchToGrid={() => setRepositoryViewMode('grid')}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
+      ) : (
         <div
-          className="app-virtual-list-inner"
-          data-virtual-blank-area="true"
-          style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative', width: '100%' }}
+          ref={listContainerRef}
+          className={
+            repositoryViewMode === 'list'
+              ? 'app-repository-list min-h-[200px]'
+              : 'app-repository-grid app-repository-grid--virtual min-h-[200px]'
+          }
+          onClick={handleClick}
         >
-          {virtualRows.map((virtualRow) => {
-            const rowStyle: React.CSSProperties = {
-              position: 'absolute',
-              top: 0,
-              left: 0,
+          <div
+            className="app-virtual-list-inner"
+            data-virtual-blank-area="true"
+            style={{
+              height: `${virtualizer.getTotalSize()}px`,
+              position: 'relative',
               width: '100%',
-              transform: `translateY(${virtualRow.start - virtualizer.options.scrollMargin}px)`,
-            };
+            }}
+          >
+            {virtualRows.map((virtualRow) => {
+              const rowStyle: React.CSSProperties = {
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${virtualRow.start - virtualizer.options.scrollMargin}px)`,
+              };
 
-            if (repositoryViewMode === 'list') {
-              const repo = filteredRepositories[virtualRow.index];
-              if (!repo) return null;
+              if (repositoryViewMode === 'list') {
+                const repo = filteredRepositories[virtualRow.index];
+                if (!repo) return null;
+                return (
+                  <div
+                    key={virtualRow.key}
+                    data-index={virtualRow.index}
+                    data-last-row={virtualRow.index === rowCount - 1 ? 'true' : undefined}
+                    ref={virtualizer.measureElement}
+                    className="app-virtual-list-row"
+                    style={rowStyle}
+                  >
+                    <RepositoryCard
+                      repository={repo}
+                      showAISummary={effectiveShowAISummary}
+                      searchQuery={searchFilters.query}
+                      matchReason={
+                        showSearchMatchReasons ? searchMatchReasons?.[repo.id] : undefined
+                      }
+                      isSelected={selectedRepoIds.has(repo.id)}
+                      onSelect={handleSelectRepo}
+                      selectionMode={showBulkToolbar}
+                      isExitingSelection={isExitingSelection}
+                      allCategories={allCategories}
+                      viewMode="list"
+                      onAskRepository={handleAskRepository}
+                    />
+                  </div>
+                );
+              }
+
+              const rowStart = virtualRow.index * columns;
+              const rowRepos = filteredRepositories.slice(rowStart, rowStart + columns);
               return (
                 <div
                   key={virtualRow.key}
                   data-index={virtualRow.index}
-                  data-last-row={virtualRow.index === rowCount - 1 ? 'true' : undefined}
+                  data-virtual-blank-area="true"
                   ref={virtualizer.measureElement}
-                  className="app-virtual-list-row"
-                  style={rowStyle}
+                  className="app-repository-grid-row"
+                  style={{
+                    ...rowStyle,
+                    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                  }}
                 >
-                  <RepositoryCard
-                    repository={repo}
-                    showAISummary={effectiveShowAISummary}
-                    searchQuery={searchFilters.query}
-                    matchReason={showSearchMatchReasons ? searchMatchReasons?.[repo.id] : undefined}
-                    isSelected={selectedRepoIds.has(repo.id)}
-                    onSelect={handleSelectRepo}
-                    selectionMode={showBulkToolbar}
-                    isExitingSelection={isExitingSelection}
-                    allCategories={allCategories}
-                    viewMode="list"
-                    onAskRepository={handleAskRepository}
-                  />
+                  {rowRepos.map((repo) => (
+                    <RepositoryCard
+                      key={repo.id}
+                      repository={repo}
+                      showAISummary={effectiveShowAISummary}
+                      searchQuery={searchFilters.query}
+                      matchReason={
+                        showSearchMatchReasons ? searchMatchReasons?.[repo.id] : undefined
+                      }
+                      isSelected={selectedRepoIds.has(repo.id)}
+                      onSelect={handleSelectRepo}
+                      selectionMode={showBulkToolbar}
+                      isExitingSelection={isExitingSelection}
+                      allCategories={allCategories}
+                      viewMode="grid"
+                      onAskRepository={handleAskRepository}
+                    />
+                  ))}
                 </div>
               );
-            }
-
-            const rowStart = virtualRow.index * columns;
-            const rowRepos = filteredRepositories.slice(rowStart, rowStart + columns);
-            return (
-              <div
-                key={virtualRow.key}
-                data-index={virtualRow.index}
-                data-virtual-blank-area="true"
-                ref={virtualizer.measureElement}
-                className="app-repository-grid-row"
-                style={{
-                  ...rowStyle,
-                  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                }}
-              >
-                {rowRepos.map((repo) => (
-                  <RepositoryCard
-                    key={repo.id}
-                    repository={repo}
-                    showAISummary={effectiveShowAISummary}
-                    searchQuery={searchFilters.query}
-                    matchReason={showSearchMatchReasons ? searchMatchReasons?.[repo.id] : undefined}
-                    isSelected={selectedRepoIds.has(repo.id)}
-                    onSelect={handleSelectRepo}
-                    selectionMode={showBulkToolbar}
-                    isExitingSelection={isExitingSelection}
-                    allCategories={allCategories}
-                    viewMode="grid"
-                    onAskRepository={handleAskRepository}
-                  />
-                ))}
-              </div>
-            );
-          })}
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {bulkActionOverlays}
       {liveStatusRegions}
@@ -1548,6 +1594,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       {globalHistorySheet}
       {compareSheet}
       {aiBatchReviewSheet}
+      <LocalWorkspaceConfigModal />
     </div>
   );
 };
