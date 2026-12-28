@@ -64,6 +64,7 @@ import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
 import { useViewportMetrics } from '../hooks/useViewportMetrics';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
+import { GIST_FILTERS_RESET_EVENT } from '../features/command-palette/application/gistFilterReset';
 
 const ESTIMATED_GIST_ROW_HEIGHT = 128;
 const GIST_LIST_OVERSCAN = 4;
@@ -133,6 +134,7 @@ export const GistView: React.FC = () => {
   const [scrollMargin, setScrollMargin] = useState(0);
   const t = useT('gists');
   const [query, setQuery] = useState(gistSearchFilters.query);
+  const previousStoredQueryRef = useRef(gistSearchFilters.query);
   const [isComposing, setIsComposing] = useState(false);
   const [isAiSearchActive, setIsAiSearchActive] = useState(false);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -356,6 +358,35 @@ export const GistView: React.FC = () => {
   const handleTagClick = useCallback((tag: string) => {
     setSelectedTag((prev) => (prev === tag ? null : tag));
   }, []);
+
+  // Sync external updates to gistSearchFilters.query (e.g., Global Command Palette)
+  // without overwriting active local typing or IME composition.
+  useEffect(() => {
+    if (gistSearchFilters.query === previousStoredQueryRef.current) return;
+    previousStoredQueryRef.current = gistSearchFilters.query;
+    clearSearchDebounce();
+    if (gistSearchFilters.query === '') {
+      cancelActiveAiSearch();
+    }
+    aiSearchSnapshotRef.current = null;
+    setIsAiSearchActive(false);
+    setQuery(gistSearchFilters.query);
+  }, [gistSearchFilters.query, clearSearchDebounce, cancelActiveAiSearch]);
+
+  useEffect(() => {
+    const handleExternalReset = () => {
+      clearSearchDebounce();
+      cancelActiveAiSearch();
+      aiSearchSnapshotRef.current = null;
+      setIsAiSearchActive(false);
+      setSelectedTag(null);
+      setSelectedLanguage(null);
+    };
+    window.addEventListener(GIST_FILTERS_RESET_EVENT, handleExternalReset);
+    return () => {
+      window.removeEventListener(GIST_FILTERS_RESET_EVENT, handleExternalReset);
+    };
+  }, [clearSearchDebounce, cancelActiveAiSearch]);
 
   useEffect(() => {
     clearSearchDebounce();

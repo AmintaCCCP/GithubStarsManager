@@ -1057,7 +1057,7 @@ export const createRepositorySlice: AppStoreSlice<
   commitAiBatchReview: (patches, snapshot) =>
     set((state) => {
       if (patches.length === 0) {
-        return { aiBatchDrafts: [], aiBatchReviewOpen: false };
+        return state.aiBatchDrafts.length === 0 ? { aiBatchReviewOpen: false } : {};
       }
       const patchMap = new Map(patches.map((entry) => [entry.id, entry.patch]));
       const applyPatchWithChangeFlag = (
@@ -1079,6 +1079,7 @@ export const createRepositorySlice: AppStoreSlice<
         ? applyPatchWithChangeFlag(state.similarView.similarResults)
         : null;
 
+      const remainingDrafts = state.aiBatchDrafts.filter((draft) => !patchMap.has(draft.repoId));
       const nextUndoHistory = [snapshot, ...state.aiBatchUndoHistory].slice(0, 3);
       return {
         repositories: nextRepos,
@@ -1087,8 +1088,8 @@ export const createRepositorySlice: AppStoreSlice<
           state.similarView && nextSimilar?.changed
             ? { ...state.similarView, similarResults: nextSimilar.list }
             : state.similarView,
-        aiBatchDrafts: [],
-        aiBatchReviewOpen: false,
+        aiBatchDrafts: remainingDrafts,
+        aiBatchReviewOpen: remainingDrafts.length > 0 ? state.aiBatchReviewOpen : false,
         aiBatchUndoHistory: nextUndoHistory,
       };
     }),

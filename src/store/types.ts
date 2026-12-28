@@ -143,10 +143,7 @@ export interface AppActions {
   // Batch AI review & undo actions (runtime-only)
   setAiBatchDrafts: (drafts: AiBatchDraftItem[]) => void;
   setAiBatchReviewOpen: (open: boolean) => void;
-  updateAiBatchDraft: (
-    repoId: number,
-    updates: Partial<Pick<AiBatchDraftItem, 'selected' | 'selectedCategory'>>,
-  ) => void;
+  updateAiBatchDraft: (repoId: number, updates: Partial<AiBatchDraftItem>) => void;
   toggleAllAiBatchDrafts: (repoIds: number[], selected: boolean) => void;
   commitAiBatchReview: (
     patches: Array<{ id: number; patch: Partial<Repository> }>,
@@ -259,7 +256,35 @@ export interface AppActions {
   setRpcDownloadConfig: (updates: Partial<RpcDownloadConfig>) => void;
 
   // Repository list view actions
-  setRepositoryViewMode: (mode: 'grid' | 'list') => void;
+  setRepositoryViewMode: (mode: 'grid' | 'list' | 'graph') => void;
+
+  // Local auto rules actions
+  addLocalAutoRule: (rule: import('../types/localRule').LocalAutoRule) => void;
+  updateLocalAutoRule: (
+    id: string,
+    updates: Partial<import('../types/localRule').LocalAutoRule>,
+  ) => void;
+  deleteLocalAutoRule: (id: string) => void;
+  duplicateLocalAutoRule: (id: string) => void;
+  reorderLocalAutoRules: (orderedIds: string[]) => void;
+  setLocalRuleSettings: (updates: Partial<import('../types/localRule').LocalRuleSettings>) => void;
+  applyLocalRuleBatch: (
+    patches: { id: number; patch: Partial<Repository> }[],
+    subscribeRepoIds: number[],
+    snapshot: import('../types/localRule').LocalRuleUndoSnapshot,
+  ) => void;
+  undoLastLocalRuleBatch: () => import('../types/localRule').LocalRuleUndoSnapshot | null;
+
+  // Local workspace runtime actions (non-persistent)
+  setLocalWorkspaceState: (
+    updates: Partial<import('./slices/localWorkspaceSlice').LocalWorkspaceRuntimeState>,
+  ) => void;
+  setLocalWorkspaceRepoMap: (
+    repoPathMap: Record<string, import('./slices/localWorkspaceSlice').LocalRepoMatch>,
+    lastScanAt?: number,
+  ) => void;
+  upsertLocalWorkspaceRepo: (match: import('./slices/localWorkspaceSlice').LocalRepoMatch) => void;
+  setLocalWorkspaceConfigModalOpen: (open: boolean) => void;
 
   // Release Timeline View actions
   setReleaseViewMode: (mode: 'timeline' | 'repository') => void;

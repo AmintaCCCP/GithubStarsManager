@@ -413,6 +413,8 @@ export interface StarAnalyticsOverviewSheetProps {
   onOpenChange: (open: boolean) => void;
   repositories: Repository[];
   allCategories: Category[];
+  initialTab?: 'profile' | 'hygiene';
+  focusRepoId?: number | null;
   onFilterByLanguage: (language: string) => void;
   onFilterByLicense: (license: string) => void;
   onFilterByCategory: (categoryId: string) => void;
@@ -427,6 +429,8 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
   onOpenChange,
   repositories,
   allCategories,
+  initialTab,
+  focusRepoId = null,
   onFilterByLanguage,
   onFilterByLicense,
   onFilterByCategory,
@@ -438,9 +442,11 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
   const t = useT('repositories');
   const language = useAppStore((state) => state.language);
   const dialog = useOptionalDialog();
-  const [activeTab, setActiveTab] = useState<'profile' | 'hygiene'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'hygiene'>(initialTab ?? 'profile');
+  const [highlightedRepoId, setHighlightedRepoId] = useState<number | null>(null);
   const [selectedHygieneIds, setSelectedHygieneIds] = useState<Set<number>>(new Set());
   const [visibleHygieneCount, setVisibleHygieneCount] = useState<number>(HYGIENE_PAGE_SIZE);
+  const drawerBodyRef = useRef<HTMLDivElement | null>(null);
 
   const analytics = useMemo(
     () => computeStarAnalytics(repositories, allCategories),
@@ -450,8 +456,32 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
   useEffect(() => {
     if (!isOpen) {
       setVisibleHygieneCount(HYGIENE_PAGE_SIZE);
+      setHighlightedRepoId(null);
+      return;
     }
-  }, [isOpen]);
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (!isOpen || !focusRepoId) return;
+    setActiveTab('hygiene');
+    setHighlightedRepoId(focusRepoId);
+    const frameId = window.requestAnimationFrame(() => {
+      const target = drawerBodyRef.current?.querySelector<HTMLElement>(
+        `[data-tombstone-repo-id="${focusRepoId}"]`,
+      );
+      target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    });
+    const timer = window.setTimeout(() => {
+      setHighlightedRepoId((current) => (current === focusRepoId ? null : current));
+    }, 2600);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.clearTimeout(timer);
+    };
+  }, [isOpen, focusRepoId]);
 
   useEffect(() => {
     const validIds = new Set(analytics.hygieneCandidates.map((c) => c.repo.id));
@@ -580,7 +610,7 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-5 scrollbar-auto">
+        <div ref={drawerBodyRef} className="min-h-0 flex-1 overflow-y-auto p-5 scrollbar-auto">
           {activeTab === 'profile' ? (
             <div className="space-y-5">
               {/* Coverage Summary Cards */}
@@ -810,7 +840,16 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                 ) : (
                   <div className="space-y-2">
                     {analytics.tombstones.map((repo) => (
-                      <div key={repo.id} className="rounded-lg border border-subtle bg-raised p-3">
+                      <div
+                        key={repo.id}
+                        data-tombstone-repo-id={repo.id}
+                        data-highlighted={highlightedRepoId === repo.id ? 'true' : undefined}
+                        className={`rounded-lg border bg-raised p-3 transition-all ${
+                          highlightedRepoId === repo.id
+                            ? 'border-accent-solid ring-2 ring-accent-solid/30'
+                            : 'border-subtle'
+                        }`}
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">

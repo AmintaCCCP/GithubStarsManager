@@ -633,6 +633,9 @@ export interface AccountWorkspace {
   categoryOrder: string[];
   defaultCategoryOverrides: Record<string, Partial<Category>>;
   smartViews: SmartView[];
+  localAutoRules: import('./localRule').LocalAutoRule[];
+  localRuleSettings: import('./localRule').LocalRuleSettings;
+  aiBatchDrafts: AiBatchDraftItem[];
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
 }
@@ -651,7 +654,7 @@ export interface AppState {
   isSyncingStars: boolean;
   lastSync: string | null;
   analyzingRepositoryIds: Set<number>;
-  repositoryViewMode: 'grid' | 'list';
+  repositoryViewMode: 'grid' | 'list' | 'graph';
   /** 仓库卡片显示哪些字段（开发守则 §14）：只保存声明式开关 */
   repositoryCardFields: RepositoryCardFields;
   /** Quick-action order and toolbar visibility; hidden actions remain in the menu. */
@@ -723,6 +726,14 @@ export interface AppState {
   smartViews: SmartView[];
   /** 当前激活的智能视图 ID（运行时态，不持久化） */
   activeSmartViewId: string | null;
+  /** 本地 IF-THEN 自动规则（归属 core 分片，多账号隔离） */
+  localAutoRules: import('./localRule').LocalAutoRule[];
+  /** 本地自动规则执行偏好（归属 core 分片，多账号隔离） */
+  localRuleSettings: import('./localRule').LocalRuleSettings;
+  /** 最近一次本地规则批量应用撤销快照（运行时内存态，不持久化） */
+  localRuleUndoSnapshot: import('./localRule').LocalRuleUndoSnapshot | null;
+  /** 桌面端本地工作区插件运行时状态（运行时内存态，不持久化） */
+  localWorkspace: import('../store/slices/localWorkspaceSlice').LocalWorkspaceRuntimeState;
 
   // Asset Filters
   assetFilters: AssetFilter[]; // 新增：资源过滤器

@@ -37,6 +37,8 @@ import {
   ChevronUp,
   Save,
   BarChart3,
+  Network,
+  FolderGit2,
 } from 'lucide-react';
 import type { MobileRepositoryAnalysisActions } from './RepositoryList';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -61,6 +63,10 @@ import {
   COMMAND_PALETTE_TRIGGER_AI_EVENT,
   COMMAND_PALETTE_TRIGGER_SYNC_EVENT,
 } from '../features/command-palette/hooks/useGlobalCommandPalette';
+import {
+  OPEN_STAR_HYGIENE_DRAWER_EVENT,
+  type OpenStarHygieneDrawerDetail,
+} from '../features/command-palette/application/gistFilterReset';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { SmartViewIcon } from './SmartViewIcon';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
@@ -329,6 +335,8 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
   const t = useT('app');
   const [batchStarOpen, setBatchStarOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [analyticsInitialTab, setAnalyticsInitialTab] = useState<'profile' | 'hygiene'>('profile');
+  const [analyticsFocusRepoId, setAnalyticsFocusRepoId] = useState<number | null>(null);
   const [cleanupModalOpen, setCleanupModalOpen] = useState(false);
   const [cleanupInitialIds, setCleanupInitialIds] = useState<number[] | undefined>(undefined);
   const {
@@ -346,6 +354,9 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,
     categoryOrder,
+    localWorkspaceSupported,
+    localWorkspaceRepoCount,
+    setLocalWorkspaceConfigModalOpen,
     setSearchFilters,
     setSelectedCategory,
     setActiveSmartViewId,
@@ -369,6 +380,9 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
       hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds ?? EMPTY_CATEGORY_ORDER,
       defaultCategoryOverrides: state.defaultCategoryOverrides ?? EMPTY_DEFAULT_CATEGORY_OVERRIDES,
       categoryOrder: state.categoryOrder ?? EMPTY_CATEGORY_ORDER,
+      localWorkspaceSupported: state.localWorkspace?.supported ?? false,
+      localWorkspaceRepoCount: Object.keys(state.localWorkspace?.repoPathMap ?? {}).length,
+      setLocalWorkspaceConfigModalOpen: state.setLocalWorkspaceConfigModalOpen,
       setSearchFilters: state.setSearchFilters,
       setSelectedCategory: state.setSelectedCategory,
       setActiveSmartViewId: state.setActiveSmartViewId,
@@ -376,6 +390,19 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
       restoreSimilarView: state.restoreSimilarView,
     })),
   );
+
+  useEffect(() => {
+    const handleOpenHygieneDrawer = (event: Event) => {
+      const detail = (event as CustomEvent<OpenStarHygieneDrawerDetail>).detail;
+      setAnalyticsInitialTab(detail?.tab ?? 'hygiene');
+      setAnalyticsFocusRepoId(detail?.focusRepoId ?? null);
+      setAnalyticsOpen(true);
+    };
+    window.addEventListener(OPEN_STAR_HYGIENE_DRAWER_EVENT, handleOpenHygieneDrawer);
+    return () => {
+      window.removeEventListener(OPEN_STAR_HYGIENE_DRAWER_EVENT, handleOpenHygieneDrawer);
+    };
+  }, []);
   const { confirm, toast, toastUndo } = useDialog();
   const { syncStars } = useSearchActions();
   const {
@@ -513,11 +540,44 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
         </TooltipContent>
       </Tooltip>
 
+      {localWorkspaceSupported && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={() => setLocalWorkspaceConfigModalOpen?.(true)}
+              className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
+              data-testid="local-workspace-trigger"
+              aria-label={t('repositories:localWorkspace.toolbar-button')}
+            >
+              <FolderGit2 className="size-3.5" aria-hidden="true" />
+              <span className="hidden xl:inline">
+                {t('repositories:localWorkspace.toolbar-button')}
+              </span>
+              {localWorkspaceRepoCount > 0 && (
+                <span className="rounded-full bg-success-tint px-1.5 text-caption font-medium text-success tabular-nums">
+                  {localWorkspaceRepoCount}
+                </span>
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {t('repositories:localWorkspace.toolbar-tooltip')}
+          </TooltipContent>
+        </Tooltip>
+      )}
+
       <Button
         type="button"
         variant="outline"
         size="md"
-        onClick={() => setAnalyticsOpen(true)}
+        onClick={() => {
+          setAnalyticsInitialTab('profile');
+          setAnalyticsFocusRepoId(null);
+          setAnalyticsOpen(true);
+        }}
         className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
         data-testid="star-analytics-trigger"
       >
@@ -564,10 +624,31 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
                       <Bot className="size-3.5 shrink-0" aria-hidden="true" />
                     )}
                     <span>{aiAnalysisLabel}</span>
+                    {!analysisActions.isLoading && aiBatchDrafts.length > 0 && (
+                      <span
+                        data-testid="ai-batch-pending-badge"
+                        className="rounded-full bg-white/20 px-1.5 py-0.5 text-caption font-semibold leading-none tabular-nums"
+                      >
+                        {aiBatchDrafts.length}
+                      </span>
+                    )}
                     <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuContent align="end" className="w-60">
+                  {aiBatchDrafts.length > 0 && (
+                    <>
+                      <DropdownMenuItem onSelect={openAiBatchReview}>
+                        <Sparkles className="mr-2 size-3.5 text-accent-text" aria-hidden="true" />
+                        <span className="font-medium text-accent-text">
+                          {t('repositories:aiBatchReview.open-pending-review', {
+                            count: aiBatchDrafts.length,
+                          })}
+                        </span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
                   <DropdownMenuItem
                     disabled={analysisActions.isLoading || analysisActions.totalCount === 0}
                     onSelect={() => analysisActions.onAnalyze(false)}
@@ -615,16 +696,6 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
                       })}
                     </span>
                   </DropdownMenuItem>
-                  {aiBatchDrafts.length > 0 && (
-                    <DropdownMenuItem onSelect={openAiBatchReview}>
-                      <Sparkles className="mr-2 size-3.5 text-accent-text" aria-hidden="true" />
-                      <span>
-                        {t('repositories:aiBatchReview.open-pending-review', {
-                          count: aiBatchDrafts.length,
-                        })}
-                      </span>
-                    </DropdownMenuItem>
-                  )}
                   {canUndoAiBatch && (
                     <DropdownMenuItem onSelect={() => void undoLastAiBatchCommit()}>
                       <Undo2 className="mr-2 size-3.5" aria-hidden="true" />
@@ -708,7 +779,14 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
       {analyticsOpen && (
         <StarAnalyticsOverviewSheet
           isOpen={analyticsOpen}
-          onOpenChange={setAnalyticsOpen}
+          onOpenChange={(open) => {
+            setAnalyticsOpen(open);
+            if (!open) {
+              setAnalyticsFocusRepoId(null);
+            }
+          }}
+          initialTab={analyticsInitialTab}
+          focusRepoId={analyticsFocusRepoId}
           repositories={repositories}
           allCategories={orderedCategories}
           onFilterByLanguage={(lang) => {
@@ -2197,7 +2275,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <DropdownMenuRadioGroup
                 value={repositoryViewMode}
                 onValueChange={(value) => {
-                  if (value === 'grid' || value === 'list') {
+                  if (value === 'grid' || value === 'list' || value === 'graph') {
                     setRepositoryViewMode?.(value);
                   }
                 }}
@@ -2212,6 +2290,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <span className="inline-flex items-center gap-2">
                     <List className="size-3.5 text-secondary" aria-hidden="true" />
                     <span>{repositoryT('repositoryList.list-view')}</span>
+                  </span>
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="graph">
+                  <span className="inline-flex items-center gap-2">
+                    <Network className="size-3.5 text-secondary" aria-hidden="true" />
+                    <span>{repositoryT('repositoryList.graph-view')}</span>
                   </span>
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
@@ -2627,6 +2711,19 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 title={repositoryT('repositoryList.list-view')}
               >
                 <List className="size-3.5" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setRepositoryViewMode?.('graph')}
+                aria-pressed={repositoryViewMode === 'graph'}
+                aria-label={repositoryT('repositoryList.graph-view')}
+                className="app-segmented-control-item"
+                title={repositoryT('repositoryList.graph-view')}
+                data-testid="repository-view-mode-graph"
+              >
+                <Network className="size-3.5" aria-hidden="true" />
               </Button>
             </div>
           </div>

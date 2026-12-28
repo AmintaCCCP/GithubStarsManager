@@ -22,11 +22,19 @@ export const createCategorySlice: AppStoreSlice<
     | 'deleteSmartView'
     | 'reorderSmartViews'
     | 'setActiveSmartViewId'
+    | 'addLocalAutoRule'
+    | 'updateLocalAutoRule'
+    | 'deleteLocalAutoRule'
+    | 'duplicateLocalAutoRule'
+    | 'reorderLocalAutoRules'
+    | 'setLocalRuleSettings'
+    | 'applyLocalRuleBatch'
+    | 'undoLastLocalRuleBatch'
     | 'addAssetFilter'
     | 'updateAssetFilter'
     | 'deleteAssetFilter'
   >
-> = (set) => ({
+> = (set, get) => ({
   // Category actions
   addCustomCategory: (category) =>
     set((state) => ({
@@ -330,6 +338,153 @@ export const createCategorySlice: AppStoreSlice<
       return { smartViews: reordered };
     }),
   setActiveSmartViewId: (activeSmartViewId) => set({ activeSmartViewId }),
+
+  // Local Auto Rules actions (core shard, immutable updates)
+  addLocalAutoRule: (rule) =>
+    set((state) => ({
+      localAutoRules: [...state.localAutoRules, rule],
+    })),
+  updateLocalAutoRule: (id, updates) =>
+    set((state) => ({
+      localAutoRules: state.localAutoRules.map((rule) =>
+        rule.id === id ? { ...rule, ...updates, updatedAt: new Date().toISOString() } : rule,
+      ),
+    })),
+  deleteLocalAutoRule: (id) =>
+    set((state) => ({
+      localAutoRules: state.localAutoRules.filter((rule) => rule.id !== id),
+    })),
+  duplicateLocalAutoRule: (id) =>
+    set((state) => {
+      const targetIndex = state.localAutoRules.findIndex((rule) => rule.id === id);
+      if (targetIndex < 0) return {};
+      const source = state.localAutoRules[targetIndex];
+      const now = new Date().toISOString();
+      const copy = {
+        ...source,
+        id: `local-rule-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        name: `${source.name} (Copy)`,
+        conditions: source.conditions.map((cond, idx) => ({
+          ...cond,
+          id: `cond-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        })),
+        actions: {
+          ...source.actions,
+          addTags: source.actions.addTags ? [...source.actions.addTags] : undefined,
+        },
+        createdAt: now,
+        updatedAt: now,
+      };
+      const next = [...state.localAutoRules];
+      next.splice(targetIndex + 1, 0, copy);
+      return { localAutoRules: next };
+    }),
+  reorderLocalAutoRules: (orderedIds) =>
+    set((state) => {
+      const byId = new Map(state.localAutoRules.map((rule) => [rule.id, rule]));
+      const reordered = orderedIds
+        .map((id) => byId.get(id))
+        .filter((r): r is NonNullable<typeof r> => Boolean(r));
+      const seen = new Set(reordered.map((r) => r.id));
+      for (const rule of state.localAutoRules) {
+        if (!seen.has(rule.id)) reordered.push(rule);
+      }
+      return { localAutoRules: reordered };
+    }),
+  setLocalRuleSettings: (updates) =>
+    set((state) => ({
+      localRuleSettings: {
+        ...state.localRuleSettings,
+        ...updates,
+      },
+    })),
+  applyLocalRuleBatch: (patches, subscribeRepoIds, snapshot) =>
+    set((state) => {
+      const patchMap = new Map(patches.map((entry) => [entry.id, entry.patch]));
+      const applyList = (
+        list: import('../../types').Repository[],
+      ): { list: import('../../types').Repository[]; changed: boolean } => {
+        if (patchMap.size === 0) return { list, changed: false };
+        let changed = false;
+        const next = list.map((repo) => {
+          const patch = patchMap.get(repo.id);
+          if (!patch) return repo;
+          changed = true;
+          return { ...repo, ...patch };
+        });
+        return { list: changed ? next : list, changed };
+      };
+      const nextRepos = applyList(state.repositories).list;
+      const nextSearchResults = applyList(state.searchResults).list;
+      const nextSimilar = state.similarView ? applyList(state.similarView.similarResults) : null;
+      let nextSubscriptions = state.releaseSubscriptions;
+      if (subscribeRepoIds.length > 0) {
+        const subSet = new Set(state.releaseSubscriptions);
+        for (const repoId of subscribeRepoIds) {
+          subSet.add(repoId);
+        }
+        nextSubscriptions = subSet;
+      }
+      return {
+        repositories: nextRepos,
+        searchResults: nextSearchResults,
+        similarView:
+          state.similarView && nextSimilar?.changed
+            ? { ...state.similarView, similarResults: nextSimilar.list }
+            : state.similarView,
+        releaseSubscriptions: nextSubscriptions,
+        localRuleUndoSnapshot: snapshot,
+      };
+    }),
+  undoLastLocalRuleBatch: () => {
+    const current = get();
+    const snapshot = current.localRuleUndoSnapshot;
+    if (!snapshot) return null;
+    const beforeMap = new Map(snapshot.entries.map((entry) => [entry.repoId, entry.before]));
+    const restoreList = (
+      list: import('../../types').Repository[],
+    ): { list: import('../../types').Repository[]; changed: boolean } => {
+      if (beforeMap.size === 0) return { list, changed: false };
+      let changed = false;
+      const next = list.map((repo) => {
+        const before = beforeMap.get(repo.id);
+        if (!before) return repo;
+        changed = true;
+        return {
+          ...repo,
+          custom_category: before.custom_category,
+          custom_tags: before.custom_tags,
+          category_locked: before.category_locked,
+          last_edited: before.last_edited,
+        };
+      });
+      return { list: changed ? next : list, changed };
+    };
+    const nextRepos = restoreList(current.repositories).list;
+    const nextSearchResults = restoreList(current.searchResults).list;
+    const nextSimilar = current.similarView
+      ? restoreList(current.similarView.similarResults)
+      : null;
+    let nextSubscriptions = current.releaseSubscriptions;
+    if (snapshot.addedReleaseSubscriptionIds.length > 0) {
+      const subSet = new Set(current.releaseSubscriptions);
+      for (const repoId of snapshot.addedReleaseSubscriptionIds) {
+        subSet.delete(repoId);
+      }
+      nextSubscriptions = subSet;
+    }
+    set({
+      repositories: nextRepos,
+      searchResults: nextSearchResults,
+      similarView:
+        current.similarView && nextSimilar?.changed
+          ? { ...current.similarView, similarResults: nextSimilar.list }
+          : current.similarView,
+      releaseSubscriptions: nextSubscriptions,
+      localRuleUndoSnapshot: null,
+    });
+    return snapshot;
+  },
 
   // Asset Filter actions
   addAssetFilter: (filter) =>

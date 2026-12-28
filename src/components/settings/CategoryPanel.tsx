@@ -27,6 +27,7 @@ import { useCategoryMutationActions } from '../../features/categories/hooks/useC
 import { navigateToSettingsTab } from '../../utils/settingsNavigation';
 import { CategoryEditModal } from '../CategoryEditModal';
 import { CategoryGlyph } from '../CategoryGlyph';
+import { LocalRulesSection } from '../../features/repositories/components/LocalRulesSection';
 import { Badge } from '../ui/badge';
 import { cn } from '../../lib/utils';
 import type { Category } from '../../types';
@@ -514,6 +515,8 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
           </SettingsCard>
         </SettingsSection>
       )}
+
+      <LocalRulesSection categories={allVisibleCategories} />
 
       <CategoryEditModal
         isOpen={editModalOpen}

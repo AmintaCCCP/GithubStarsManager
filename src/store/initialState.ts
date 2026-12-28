@@ -6,6 +6,8 @@ import {
   defaultSubscriptionChannels,
 } from '../types';
 import { defaultRepositoryChatSettings } from '../types/repositoryChat';
+import { DEFAULT_LOCAL_RULE_SETTINGS } from '../types/localRule';
+import { createInitialLocalWorkspaceState } from './slices/localWorkspaceSlice';
 import { DEFAULT_THEME_PRESET_ID } from '../constants/themePresets';
 import { cloneDefaultThemeTokens } from '../utils/themeTokens';
 import { DEFAULT_REPOSITORY_CARD_FIELDS } from '../types/repositoryCardFields';
@@ -98,6 +100,10 @@ export const createInitialState = (): AppState => ({
   categoryMatchMode: 'effective',
   smartViews: [],
   activeSmartViewId: null,
+  localAutoRules: [],
+  localRuleSettings: { ...DEFAULT_LOCAL_RULE_SETTINGS },
+  localRuleUndoSnapshot: null,
+  localWorkspace: createInitialLocalWorkspaceState(),
   assetFilters: defaultPresetFilters,
   themeMode: 'dark',
   systemTheme:

@@ -117,6 +117,12 @@ const buildState = (): Record<string, unknown> => ({
       },
       defaultCategoryOverrides: {},
       smartViews: [],
+      localAutoRules: [],
+      localRuleSettings: {
+        autoRunAfterSync: false,
+        runBeforeAiAnalysis: false,
+      },
+      aiBatchDrafts: [],
       categoryListIdMap: {},
       syncMode: 'stars',
     },

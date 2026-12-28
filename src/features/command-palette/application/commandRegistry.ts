@@ -6,17 +6,34 @@ export interface CommandPaletteCopyAction {
   labelKey: string;
 }
 
+export interface CommandPaletteStatusBadge {
+  label: string;
+  tone: 'warning' | 'neutral' | 'success';
+}
+
+export interface CommandPaletteLocalCloneInfo {
+  repoFullName: string;
+  path: string;
+  branch: string | null;
+}
+
 export interface CommandPaletteItem {
   id: string;
   group: CommandPaletteGroupId;
   title: string;
   subtitle?: string;
   badge?: string;
+  statusBadge?: CommandPaletteStatusBadge;
   meta?: string;
   keywords?: string[];
   icon: string;
   shortcut?: string;
   copyAction?: CommandPaletteCopyAction;
+  enterHintKey?: string;
+  priorityPenalty?: number;
+  localClone?: CommandPaletteLocalCloneInfo;
+  repoFullName?: string;
+  repoHtmlUrl?: string;
 }
 
 export interface CommandPaletteGroup {
@@ -116,7 +133,13 @@ export function filterAndGroupCommands(
     const entries = buckets.get(groupId) ?? [];
     if (entries.length === 0) continue;
     if (normalizedQuery) {
-      entries.sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title));
+      entries.sort(
+        (a, b) =>
+          b.score - (b.item.priorityPenalty ?? 0) - (a.score - (a.item.priorityPenalty ?? 0)) ||
+          a.item.title.localeCompare(b.item.title),
+      );
+    } else {
+      entries.sort((a, b) => (a.item.priorityPenalty ?? 0) - (b.item.priorityPenalty ?? 0));
     }
     const maxItems = limits[groupId] ?? DEFAULT_GROUP_LIMITS[groupId];
     groups.push({
