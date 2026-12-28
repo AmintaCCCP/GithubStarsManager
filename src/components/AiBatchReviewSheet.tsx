@@ -153,7 +153,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     selectableVisible.length > 0 && selectableVisible.every((item) => item.selected);
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && !isBusy && closeReview()}>
+    <Sheet open={isOpen} onOpenChange={(open) => !open && !isApplying && closeReview()}>
       <SheetContent
         side="right"
         className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-[min(90vw,860px)]"
@@ -456,7 +456,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
               type="button"
               variant="outline"
               size="md"
-              disabled={isBusy}
+              disabled={isApplying}
               onClick={closeReview}
             >
               {t('aiBatchReview.close')}

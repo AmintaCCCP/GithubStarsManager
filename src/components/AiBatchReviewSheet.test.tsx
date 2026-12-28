@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   retryAiBatchDrafts: vi.fn(),
   useAiBatchReview: vi.fn(),
+  repositoriesJobRunning: false,
 }));
 
 vi.mock('../hooks/useDialog', () => ({
@@ -24,7 +25,7 @@ vi.mock('../hooks/aiAnalysisJobController', () => ({
     repositories: {
       kind: 'repositories',
       originView: 'repositories',
-      isRunning: false,
+      isRunning: mocks.repositoriesJobRunning,
       isPaused: false,
       progress: { current: 0, total: 0 },
       currentItemLabel: null,
@@ -82,6 +83,7 @@ function makeFailedDraft(repoId: number): AiBatchDraftItem {
 describe('AiBatchReviewSheet retry toast interpolation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.repositoriesJobRunning = false;
     mocks.useAiBatchReview.mockReturnValue({
       drafts: [makeFailedDraft(101), makeFailedDraft(102)],
       isOpen: true,
@@ -153,5 +155,33 @@ describe('AiBatchReviewSheet retry toast interpolation', () => {
     expect(toastType).toBe('success');
     expect(message).toMatch(/成功 1 项.*失败 0 项|1 succeeded.*0 failed/);
     expect(message).not.toContain('{{');
+  });
+
+  it('keeps the review sheet closable while a repository job is running', () => {
+    mocks.repositoriesJobRunning = true;
+    const setOpen = vi.fn();
+    mocks.useAiBatchReview.mockReturnValue({
+      drafts: [makeFailedDraft(101)],
+      isOpen: true,
+      setOpen,
+      hasUndoAvailable: false,
+      isApplying: false,
+      updateDraft: vi.fn(),
+      toggleAllDrafts: vi.fn(),
+      applySelectedDrafts: vi.fn(),
+      discardDrafts: vi.fn(),
+      undoLatestBatch: vi.fn(),
+    });
+
+    render(
+      <TooltipProvider>
+        <AiBatchReviewSheet allCategories={categories} />
+      </TooltipProvider>,
+    );
+
+    const closeButton = screen.getByRole('button', { name: /关闭|Close/i });
+    expect(closeButton).toBeEnabled();
+    fireEvent.click(closeButton);
+    expect(setOpen).toHaveBeenCalledWith(false);
   });
 });
