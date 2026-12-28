@@ -134,7 +134,7 @@ export const CitationBadge = ({ target, index }: CitationBadgeProps) => {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(event) => event.stopPropagation()}
-            className="mx-0.5 inline-flex h-5 min-w-5 translate-y-[-1px] items-center justify-center rounded bg-accent-tint px-1.5 align-baseline font-mono text-[11px] font-medium leading-4 text-accent-text no-underline transition-colors hover:bg-accent-tint/80"
+            className="mx-0.5 inline-flex h-5 min-w-5 translate-y-[-1px] items-center justify-center rounded bg-accent-tint px-1.5 align-baseline font-mono text-[11px] font-medium leading-4 text-accent-text no-underline transition-colors hover:bg-accent-tint/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t('citationBadge.open-repo-source', {
               repo: evidence.repoFullName,
             })}
@@ -166,7 +166,7 @@ export const CitationBadge = ({ target, index }: CitationBadgeProps) => {
               target="_blank"
               rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}
-              className="inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline"
+              className="inline-flex items-center gap-1 rounded-xs text-xs font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>{t('citationBadge.open-repository')}</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -185,7 +185,7 @@ export const CitationBadge = ({ target, index }: CitationBadgeProps) => {
           target="_blank"
           rel="noopener noreferrer"
           onClick={(event) => event.stopPropagation()}
-          className="mx-0.5 inline-flex h-4 min-w-4 translate-y-[-1px] items-center justify-center rounded-full bg-muted px-1 align-baseline text-[10px] font-medium leading-4 text-muted-foreground no-underline transition-colors hover:bg-primary/15 hover:text-foreground"
+          className="mx-0.5 inline-flex h-4 min-w-4 translate-y-[-1px] items-center justify-center rounded-full bg-muted px-1 align-baseline text-[10px] font-medium leading-4 text-muted-foreground no-underline transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t('citationBadge.open-source-path-linestart', {
             path: path,
             lineStart: lineStart,

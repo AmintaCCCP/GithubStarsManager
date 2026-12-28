@@ -46,6 +46,8 @@
     "range-days": "Диапазон {{min}}–{{max}} дн.",
     "range-plain": "Диапазон {{min}}–{{max}}",
     "range-seconds": "Диапазон {{min}}–{{max}} сек.",
-    "range-code-reads": "Диапазон {{min}}–{{max}}, не более лимита чтения файлов (текущий предел {{currentMax}})"
+    "range-code-reads": "Диапазон {{min}}–{{max}}, не более лимита чтения файлов (текущий предел {{currentMax}})",
+    "feedback-clamped": "Значение «{{label}}» скорректировано до {{value}} (допустимо: {{min}}–{{max}}).",
+    "feedback-invalid": "Значение «{{label}}» должно быть от {{min}} до {{max}}; возвращено {{value}}."
   }
 }

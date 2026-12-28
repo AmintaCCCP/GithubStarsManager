@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     permissions: string[];
   }>,
   loading: false,
+  supported: true,
   runExporter: vi.fn(),
   deliverPluginExporterResult: vi.fn(),
   canWriteDirectory: vi.fn(() => true),
@@ -45,6 +46,7 @@ vi.mock('../../../plugins/hooks/usePluginExporters', () => ({
   usePluginExporters: () => ({
     exporters: mocks.exporters,
     loading: mocks.loading,
+    supported: mocks.supported,
     runExporter: mocks.runExporter,
   }),
 }));
@@ -122,7 +124,16 @@ describe('DataBackupSubPanel knowledge-base plugin export', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.exporters = [];
+    mocks.supported = true;
     mocks.canWriteDirectory.mockReturnValue(true);
+  });
+
+  it('hides the plugin export section when plugin runtime is unsupported (web mode)', () => {
+    mocks.supported = false;
+    render(<DataBackupSubPanel {...makeProps()} />);
+
+    expect(screen.queryByTestId('plugin-exporters-card')).toBeNull();
+    expect(screen.queryByText(t('plugins:knowledgeBaseExport.empty-title'))).toBeNull();
   });
 
   it('always renders the plugin export section with a marketplace CTA when no exporters are installed', () => {

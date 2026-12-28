@@ -220,7 +220,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                     onClick={() => {
                       void handleUpdateToken();
                     }}
-                    disabled={githubToken.isSaving}
+                    disabled={githubToken.isSaving || !isTokenDirty}
                   >
                     {githubToken.isSaving
                       ? t('generalPanel.updating')
@@ -299,6 +299,8 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 <button
                   type="button"
                   data-testid="global-quick-search-recorder"
+                  aria-label={t('generalPanel.global-quick-search-shortcut')}
+                  aria-pressed={isRecordingShortcut}
                   disabled={desktop.loading || desktop.saving}
                   onClick={() => {
                     setShortcutHintError(null);

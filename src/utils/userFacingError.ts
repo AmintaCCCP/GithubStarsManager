@@ -64,6 +64,13 @@ const EXACT_PLUGIN_ERROR_CODES = new Set<string>([
   'MARKETPLACE_VERSION_REVOKED',
   'MARKETPLACE_VERSION_BLOCKED',
   'MARKETPLACE_PLUGIN_CHANGED',
+  'MANIFEST_FIELD_REQUIRED',
+  'MANIFEST_FIELD_INVALID',
+  'MANIFEST_UNKNOWN_FIELD',
+  'MANIFEST_VERSION_UNSUPPORTED',
+  'PLUGIN_API_VERSION_UNSUPPORTED',
+  'MANIFEST_PERMISSION_UNKNOWN',
+  'MANIFEST_PERMISSION_REQUIRED',
 ]);
 
 interface ErrorMetadata {
@@ -223,7 +230,8 @@ export function classifyError(
   if (
     upperCode.startsWith('PLUGIN_') ||
     upperCode.startsWith('MARKETPLACE_') ||
-    upperCode.startsWith('SOURCE_')
+    upperCode.startsWith('SOURCE_') ||
+    upperCode.startsWith('MANIFEST_')
   ) {
     return 'plugin';
   }

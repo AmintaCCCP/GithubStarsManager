@@ -11,6 +11,10 @@ import {
   FolderOpen,
   ArrowRight,
   Layers,
+  FileSpreadsheet,
+  FileText,
+  RotateCcw,
+  Sparkles,
 } from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { formatDate, parseValidDate } from '../../../i18n/format';
@@ -47,6 +51,8 @@ import {
   SettingsSection,
 } from '../SettingsPrimitives';
 import { DataOverviewSection } from './DataStatSharedViews';
+import { MigrationImportWizardModal } from './MigrationImportWizardModal';
+import { useMigrationImport } from '../../../features/settings/hooks/useMigrationImport';
 import type { DataStatItem, ExportData, ExportItemOption, ImportPreviewState } from './types';
 
 interface DataBackupSubPanelProps {
@@ -142,7 +148,13 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
     },
     [dialog],
   );
-  const { exporters: pluginExporters, runExporter } = usePluginExporters();
+  const {
+    exporters: pluginExporters,
+    runExporter,
+    supported: pluginsSupported,
+  } = usePluginExporters();
+  const migration = useMigrationImport(t);
+  const [migrationWizardOpen, setMigrationWizardOpen] = useState(false);
   const [runningExporterKey, setRunningExporterKey] = useState<string | null>(null);
   const [lastDirectoryExport, setLastDirectoryExport] = useState<{
     targetDir: string;
@@ -529,6 +541,52 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                 </>
               )}
             </Button>
+
+            <div className="mt-3 border-t border-subtle pt-3">
+              <p className="mb-2 text-caption font-medium text-secondary">
+                {t('settings:migrationImport.quick-export-formats-label')}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => migration.exportRepositoriesAs('builtin-csv')}
+                  disabled={(repositories?.length ?? 0) === 0}
+                >
+                  <FileSpreadsheet className="size-3.5" />
+                  <span>{t('settings:migrationImport.export-csv')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    migration.exportRepositoriesAs('builtin-markdown', {
+                      markdownLayout: 'grouped',
+                    })
+                  }
+                  disabled={(repositories?.length ?? 0) === 0}
+                >
+                  <FileText className="size-3.5" />
+                  <span>{t('settings:migrationImport.export-markdown-grouped')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    migration.exportRepositoriesAs('builtin-markdown', {
+                      markdownLayout: 'table',
+                    })
+                  }
+                  disabled={(repositories?.length ?? 0) === 0}
+                >
+                  <FileText className="size-3.5" />
+                  <span>{t('settings:migrationImport.export-markdown-table')}</span>
+                </Button>
+              </div>
+            </div>
           </SettingsCard>
 
           <SettingsCard className="flex flex-col p-3.5">
@@ -573,173 +631,240 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                 {t('dataManagementPanel.select-file')}
               </label>
             </div>
-          </SettingsCard>
-        </div>
-      </SettingsSection>
 
-      <SettingsSection
-        title={t('plugins:knowledgeBaseExport.protocol-title')}
-        actions={
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => navigateToSettingsTab('plugins')}
-            className="text-secondary hover:text-foreground"
-          >
-            <span>{t('plugins:knowledgeBaseExport.manage-plugins')}</span>
-            <ArrowRight className="size-3.5" />
-          </Button>
-        }
-      >
-        <SettingsCard className="flex flex-col p-3.5" data-testid="plugin-exporters-card">
-          <div className="mb-3 flex items-center gap-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary">
-              <Package className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <h4 className="text-label font-medium text-foreground">
-                {t('plugins:knowledgeBaseExport.protocol-title')}
-              </h4>
-              <p className="text-label-sm text-secondary">
-                {t('plugins:knowledgeBaseExport.protocol-description')}
-              </p>
-            </div>
-          </div>
-
-          {pluginExporters.length === 0 ? (
-            <div
-              className="flex flex-col items-start justify-between gap-3 rounded-md border border-dashed border-default bg-sunken/40 p-3.5 sm:flex-row sm:items-center"
-              data-testid="plugin-exporters-empty"
-            >
-              <div className="min-w-0 space-y-1">
-                <p className="text-label-sm font-medium text-foreground">
-                  {t('plugins:knowledgeBaseExport.empty-title')}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-subtle pt-3">
+              <div className="min-w-0">
+                <p className="text-caption font-medium text-foreground">
+                  {t('settings:migrationImport.third-party-entry-title')}
                 </p>
-                <p className="text-caption text-secondary">
-                  {t('plugins:knowledgeBaseExport.empty-description')}
+                <p className="text-caption text-tertiary">
+                  {t('settings:migrationImport.third-party-entry-desc')}
                 </p>
               </div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="shrink-0"
-                onClick={() => navigateToSettingsTab('plugins')}
+                onClick={() => setMigrationWizardOpen(true)}
+                data-testid="open-migration-wizard-btn"
               >
-                <span>{t('plugins:knowledgeBaseExport.go-to-marketplace')}</span>
-                <ArrowRight className="size-3.5" />
+                <Sparkles className="size-3.5" />
+                <span>{t('settings:migrationImport.open-wizard-button')}</span>
               </Button>
             </div>
-          ) : (
-            <div className="flex-1 space-y-2">
-              {pluginExporters.map((exporter) => {
-                const exporterKey = `${exporter.pluginId}:${exporter.id}`;
-                const isRunningDir = runningExporterKey === `${exporterKey}:directory`;
-                const isRunningZip = runningExporterKey === `${exporterKey}:zip`;
-                const hasPersonalRead = Array.isArray(exporter.permissions)
-                  ? exporter.permissions.includes('repositories:personal-read')
-                  : false;
-                return (
-                  <div
-                    key={exporterKey}
-                    className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-subtle bg-sunken/40 p-2.5"
-                    data-testid={`plugin-exporter-${exporter.id}`}
+          </SettingsCard>
+        </div>
+
+        {migration.recentBatches.some((batch) => !batch.undone) && (
+          <SettingsCard className="mt-3 p-3.5">
+            <p className="mb-2 text-label-sm font-medium text-foreground">
+              {t('settings:migrationImport.recent-batches-title')}
+            </p>
+            <ul className="space-y-2">
+              {migration.recentBatches
+                .filter((batch) => !batch.undone)
+                .slice(0, 5)
+                .map((batch) => (
+                  <li
+                    key={batch.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-sunken/40 px-3 py-2 text-caption"
                   >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-label-sm font-medium text-foreground">
-                          {exporter.title}
-                        </span>
-                        <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-caption">
-                          <Layers className="size-3" aria-hidden="true" />
-                          <span>{t('plugins:knowledgeBaseExport.multi-file-badge')}</span>
-                        </Badge>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-caption text-secondary">
-                        <span>{exporter.pluginName}</span>
-                        {hasPersonalRead && (
-                          <span className="inline-flex items-center gap-1 rounded-xs bg-fill-hover px-1.5 py-0.5 text-caption text-secondary">
-                            <ShieldCheck className="size-3 text-tertiary" aria-hidden="true" />
-                            <span>{t('plugins:knowledgeBaseExport.permission-personal-read')}</span>
-                          </span>
-                        )}
-                      </div>
+                    <div className="min-w-0">
+                      <span className="font-medium text-foreground">{batch.fileName}</span>
+                      <span className="ml-2 text-secondary">
+                        ({batch.sourceName} · +{batch.addedCount} / ~{batch.updatedCount})
+                      </span>
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                      {canWriteDirectory && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => migration.undoBatch(batch.id)}
+                    >
+                      <RotateCcw className="size-3.5" />
+                      <span>{t('settings:migrationImport.undo-button')}</span>
+                    </Button>
+                  </li>
+                ))}
+            </ul>
+          </SettingsCard>
+        )}
+      </SettingsSection>
+
+      {pluginsSupported && (
+        <SettingsSection
+          title={t('plugins:knowledgeBaseExport.protocol-title')}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => navigateToSettingsTab('plugins')}
+              className="text-secondary hover:text-foreground"
+            >
+              <span>{t('plugins:knowledgeBaseExport.manage-plugins')}</span>
+              <ArrowRight className="size-3.5" />
+            </Button>
+          }
+        >
+          <SettingsCard className="flex flex-col p-3.5" data-testid="plugin-exporters-card">
+            <div className="mb-3 flex items-center gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary">
+                <Package className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <h4 className="text-label font-medium text-foreground">
+                  {t('plugins:knowledgeBaseExport.protocol-title')}
+                </h4>
+                <p className="text-label-sm text-secondary">
+                  {t('plugins:knowledgeBaseExport.protocol-description')}
+                </p>
+              </div>
+            </div>
+
+            {pluginExporters.length === 0 ? (
+              <div
+                className="flex flex-col items-start justify-between gap-3 rounded-md border border-dashed border-default bg-sunken/40 p-3.5 sm:flex-row sm:items-center"
+                data-testid="plugin-exporters-empty"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="text-label-sm font-medium text-foreground">
+                    {t('plugins:knowledgeBaseExport.empty-title')}
+                  </p>
+                  <p className="text-caption text-secondary">
+                    {t('plugins:knowledgeBaseExport.empty-description')}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => navigateToSettingsTab('plugins')}
+                >
+                  <span>{t('plugins:knowledgeBaseExport.go-to-marketplace')}</span>
+                  <ArrowRight className="size-3.5" />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex-1 space-y-2">
+                {pluginExporters.map((exporter) => {
+                  const exporterKey = `${exporter.pluginId}:${exporter.id}`;
+                  const isRunningDir = runningExporterKey === `${exporterKey}:directory`;
+                  const isRunningZip = runningExporterKey === `${exporterKey}:zip`;
+                  const hasPersonalRead = Array.isArray(exporter.permissions)
+                    ? exporter.permissions.includes('repositories:personal-read')
+                    : false;
+                  return (
+                    <div
+                      key={exporterKey}
+                      className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-subtle bg-sunken/40 p-2.5"
+                      data-testid={`plugin-exporter-${exporter.id}`}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-label-sm font-medium text-foreground">
+                            {exporter.title}
+                          </span>
+                          <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-caption">
+                            <Layers className="size-3" aria-hidden="true" />
+                            <span>{t('plugins:knowledgeBaseExport.multi-file-badge')}</span>
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-caption text-secondary">
+                          <span>{exporter.pluginName}</span>
+                          {hasPersonalRead && (
+                            <span className="inline-flex items-center gap-1 rounded-xs bg-fill-hover px-1.5 py-0.5 text-caption text-secondary">
+                              <ShieldCheck className="size-3 text-tertiary" aria-hidden="true" />
+                              <span>
+                                {t('plugins:knowledgeBaseExport.permission-personal-read')}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        {canWriteDirectory && (
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            disabled={runningExporterKey !== null}
+                            onClick={() => void handleRunPluginExporter(exporter, 'directory')}
+                          >
+                            {isRunningDir ? (
+                              <LoaderCircle className="size-3.5 animate-spin" />
+                            ) : (
+                              <FolderOutput className="size-3.5" />
+                            )}
+                            <span>{t('plugins:knowledgeBaseExport.write-vault-dir')}</span>
+                          </Button>
+                        )}
                         <Button
                           type="button"
-                          variant="primary"
+                          variant="outline"
                           size="sm"
                           disabled={runningExporterKey !== null}
-                          onClick={() => void handleRunPluginExporter(exporter, 'directory')}
+                          onClick={() => void handleRunPluginExporter(exporter, 'zip')}
                         >
-                          {isRunningDir ? (
+                          {isRunningZip ? (
                             <LoaderCircle className="size-3.5 animate-spin" />
                           ) : (
-                            <FolderOutput className="size-3.5" />
+                            <FileArchive className="size-3.5" />
                           )}
-                          <span>{t('plugins:knowledgeBaseExport.write-vault-dir')}</span>
+                          <span>{t('plugins:knowledgeBaseExport.export-zip')}</span>
                         </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={runningExporterKey !== null}
-                        onClick={() => void handleRunPluginExporter(exporter, 'zip')}
-                      >
-                        {isRunningZip ? (
-                          <LoaderCircle className="size-3.5 animate-spin" />
-                        ) : (
-                          <FileArchive className="size-3.5" />
-                        )}
-                        <span>{t('plugins:knowledgeBaseExport.export-zip')}</span>
-                      </Button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
 
-              {lastDirectoryExport && (
-                <div
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-caption text-secondary"
-                  data-testid="plugin-export-last-status"
-                >
-                  <span className="min-w-0 truncate">
-                    {t('plugins:knowledgeBaseExport.last-export-summary', {
-                      exporter: lastDirectoryExport.exporterTitle,
-                      count: lastDirectoryExport.fileCount,
-                      targetDir: lastDirectoryExport.targetDir,
-                    })}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      void pluginExporterBridge
-                        .openExportDirectory(lastDirectoryExport.targetDir)
-                        .then((opened) => {
-                          if (!opened) {
-                            toast(
-                              t(resolvePluginExportErrorKey('PLUGIN_EXPORT_OPEN_FAILED')),
-                              'error',
-                            );
-                          }
-                        });
-                    }}
+                {lastDirectoryExport && (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-caption text-secondary"
+                    data-testid="plugin-export-last-status"
                   >
-                    <FolderOpen className="size-3.5" />
-                    <span>{t('plugins:knowledgeBaseExport.open-directory')}</span>
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </SettingsCard>
-      </SettingsSection>
+                    <span className="min-w-0 truncate">
+                      {t('plugins:knowledgeBaseExport.last-export-summary', {
+                        exporter: lastDirectoryExport.exporterTitle,
+                        count: lastDirectoryExport.fileCount,
+                        targetDir: lastDirectoryExport.targetDir,
+                      })}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        void pluginExporterBridge
+                          .openExportDirectory(lastDirectoryExport.targetDir)
+                          .then((opened) => {
+                            if (!opened) {
+                              toast(
+                                t(resolvePluginExportErrorKey('PLUGIN_EXPORT_OPEN_FAILED')),
+                                'error',
+                              );
+                            }
+                          });
+                      }}
+                    >
+                      <FolderOpen className="size-3.5" />
+                      <span>{t('plugins:knowledgeBaseExport.open-directory')}</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </SettingsCard>
+        </SettingsSection>
+      )}
+
+      <MigrationImportWizardModal
+        open={migrationWizardOpen}
+        onOpenChange={setMigrationWizardOpen}
+        t={t}
+        migration={migration}
+      />
 
       {importPreview.isOpen && importPreview.data && (
         <Dialog

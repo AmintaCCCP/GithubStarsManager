@@ -32,6 +32,7 @@ import {
 } from '../features/repository-chat/utils/citationUtils';
 import { RepositoryChatHistoryPanel } from './RepositoryChatHistoryPanel';
 import { Button } from './ui/button';
+import { IconTooltipButton } from './ui/icon-tooltip';
 import { InlineErrorState } from './ui/inline-error-state';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './ui/sheet';
 import { Skeleton } from './ui/skeleton';
@@ -461,6 +462,18 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [effectiveOpen, startNewConversation]);
 
+  useEffect(() => {
+    if (!effectiveOpen || !isSending) return;
+    const onEscapeCapture = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      stop();
+    };
+    document.addEventListener('keydown', onEscapeCapture, true);
+    return () => document.removeEventListener('keydown', onEscapeCapture, true);
+  }, [effectiveOpen, isSending, stop]);
+
   const isCopyable = useMemo(
     () =>
       (message: RepositoryChatMessage): boolean =>
@@ -543,9 +556,10 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
             <>
               <button
                 type="button"
-                className="absolute inset-0 z-10 bg-scrim md:hidden"
+                className="absolute inset-0 z-10 bg-scrim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
                 onClick={() => setShowHistory(false)}
                 aria-label={t('repositoryChatSheet.close-history')}
+                title={t('repositoryChatSheet.close-history')}
               />
               <aside className="absolute inset-y-0 left-0 z-20 h-full w-64 shrink-0 border-r border-subtle bg-navigator p-3 shadow-elev-2 md:static md:z-auto md:shadow-none">
                 <RepositoryChatHistoryPanel
@@ -653,16 +667,14 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
                 )}
               </div>
               {!isPinnedToBottom && (
-                <Button
-                  type="button"
+                <IconTooltipButton
+                  label={t('repositoryChatSheet.scroll-to-latest')}
                   variant="outline"
-                  size="icon"
                   className="absolute bottom-4 right-4 size-control rounded-full bg-floating shadow-elev-2 text-secondary hover:text-foreground"
                   onClick={scrollToBottom}
-                  aria-label={t('repositoryChatSheet.scroll-to-latest')}
                 >
                   <span aria-hidden="true">↓</span>
-                </Button>
+                </IconTooltipButton>
               )}
             </div>
 

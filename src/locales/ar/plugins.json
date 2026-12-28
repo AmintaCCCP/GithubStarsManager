@@ -98,7 +98,11 @@
     "marketplace-hidden-zero-match-sources_one": "تم إخفاء مصدر واحد ({{count}}) دون نتائج مطابقة",
     "marketplace-hidden-zero-match-sources_other": "تم إخفاء {{count}} من المصادر دون نتائج مطابقة",
     "marketplace-show-zero-match-sources": "إظهار",
-    "marketplace-hide-zero-match-sources": "إخفاء"
+    "marketplace-hide-zero-match-sources": "إخفاء",
+    "view-technical-details": "عرض التفاصيل التقنية",
+    "copy-technical-details": "نسخ التفاصيل",
+    "technical-details-copied": "تم نسخ التفاصيل التقنية إلى الحافظة.",
+    "technical-details-copy-failed": "تعذر نسخ التفاصيل التقنية."
   },
   "knowledgeBaseExport": {
     "protocol-title": "إضافات التصدير والأذونات",
@@ -133,5 +137,38 @@
     "error-invalid-payload": "أرجعت إضافة التصدير بيانات ملفات غير صالحة.",
     "error-overwrite-blocked": "تم إيقاف التصدير: يحتوي المجلد الهدف بالفعل على ملفات لم يُنشئها هذا المُصدِّر. اختر مجلدًا فارغًا أو أزل الملفات المتعارضة.",
     "error-open-directory": "تعذّر فتح مجلد التصدير. افتحه يدويًا من مدير الملفات."
+  },
+  "pluginPermissions": {
+    "risk-high": "مخاطر عالية",
+    "risk-medium": "مخاطر متوسطة",
+    "risk-low": "مخاطر منخفضة",
+    "all-permissions-title": "الصلاحيات المطلوبة ({{count}})",
+    "repositories-read-label": "قراءة المستودعات",
+    "repositories-read-desc": "قراءة البيانات العامة لمستودعات GitHub المميزة بنجمة.",
+    "repositories-personal-read-label": "قراءة الملاحظات والوسوم",
+    "repositories-personal-read-desc": "قراءة الفئات المخصصة والوسوم وملخصات الذكاء الاصطناعي وملاحظاتك.",
+    "repositories-write-label": "تعديل بيانات المستودعات",
+    "repositories-write-desc": "تحديث الفئات أو الوسوم أو الملاحظات الشخصية للمستودعات.",
+    "private-repositories-read-label": "قراءة المستودعات الخاصة",
+    "private-repositories-read-desc": "الوصول إلى بيانات المستودعات الخاصة المميزة بنجمة.",
+    "releases-read-label": "قراءة الإصدارات",
+    "releases-read-desc": "قراءة ملاحظات الإصدارات وسجل التحديثات المتزامن.",
+    "gists-read-label": "قراءة Gists",
+    "gists-read-desc": "قراءة بيانات GitHub Gists المتزامنة.",
+    "storage-label": "التخزين المحلي للإضافة",
+    "storage-desc": "حفظ وقراءة بيانات معزولة خاصة بهذه الإضافة.",
+    "clipboard-write-label": "الكتابة إلى الحافظة",
+    "clipboard-write-desc": "نسخ النصوص التي تنشئها الإضافة إلى الحافظة.",
+    "external-open-label": "فتح روابط خارجية",
+    "external-open-desc": "فتح الروابط الخارجية في المتصفح الافتراضي للنظام.",
+    "downloads-create-label": "إنشاء تنزيلات ملفات",
+    "downloads-create-desc": "تصدير الملفات أو حفظها على جهازك المحلي.",
+    "ai-invoke-label": "استدعاء الذكاء الاصطناعي",
+    "ai-invoke-desc": "إرسال طلبات عبر مزود الذكاء الاصطناعي المُعدّ (يتطلب تأكيداً).",
+    "web-search-label": "البحث على الويب",
+    "web-search-desc": "تنفيذ استعلامات عبر خدمة البحث المُعدّة لديك.",
+    "network-domain-label": "الشبكة: {{domain}}",
+    "network-domain-desc": "إرسال طلبات شبكة خارجية إلى النطاق {{domain}}.",
+    "unknown-desc": "صلاحية مضيف مخصصة أو غير معروفة."
   }
 }

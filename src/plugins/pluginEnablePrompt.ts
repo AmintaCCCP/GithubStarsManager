@@ -1,5 +1,6 @@
 import type { TranslateFn } from '../i18n/useT';
 import type { PluginManifest } from './types';
+import { describePluginPermission, sortPluginPermissionsByRisk } from './pluginPermissions';
 
 export interface PluginEnablePrompt {
   title: string;
@@ -15,10 +16,15 @@ export function buildPluginEnablePrompt(
   t: TranslateFn,
   manifest: PluginManifest,
 ): PluginEnablePrompt {
-  const permissions = manifest.permissions;
+  const permissions = sortPluginPermissionsByRisk(manifest.permissions);
   const permissionText =
     permissions.length > 0
-      ? permissions.map((permission) => `• ${permission}`).join('\n')
+      ? permissions
+          .map((permission) => {
+            const info = describePluginPermission(permission, t);
+            return `• [${info.riskLabel}] ${info.label} — ${info.description} (${info.permission})`;
+          })
+          .join('\n')
       : t('pluginSettingsPanel.no-additional-host-permissions');
   const repositoryDataNotice = permissions.some(
     (permission) => permission === 'repositories:read' || permission === 'privateRepositories:read',

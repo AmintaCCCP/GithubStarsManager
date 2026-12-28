@@ -81,6 +81,13 @@
     "MARKETPLACE_PACKAGE_TOO_LARGE": "插件套件超出安裝大小限制。",
     "MARKETPLACE_VERSION_REVOKED": "該版本已被官方註冊表撤銷，無法安裝或更新。",
     "MARKETPLACE_VERSION_BLOCKED": "該版本已被官方註冊表封鎖，無法安裝或更新。",
-    "MARKETPLACE_PLUGIN_CHANGED": "安裝過程中來源上的插件發生了變化，請重新整理後再試。"
+    "MARKETPLACE_PLUGIN_CHANGED": "安裝過程中來源上的插件發生了變化，請重新整理後再試。",
+    "MANIFEST_FIELD_REQUIRED": "外掛清單缺少必填欄位。",
+    "MANIFEST_FIELD_INVALID": "外掛清單包含無效的欄位值。",
+    "MANIFEST_UNKNOWN_FIELD": "外掛清單包含無法辨識的欄位。",
+    "MANIFEST_VERSION_UNSUPPORTED": "目前應用程式不支援此外掛清單版本。",
+    "PLUGIN_API_VERSION_UNSUPPORTED": "此外掛需要目前應用程式不支援的外掛 API 版本。",
+    "MANIFEST_PERMISSION_UNKNOWN": "外掛宣告了無法辨識或無效的權限。",
+    "MANIFEST_PERMISSION_REQUIRED": "外掛缺少與其功能對應的必要權限宣告。"
   }
 }

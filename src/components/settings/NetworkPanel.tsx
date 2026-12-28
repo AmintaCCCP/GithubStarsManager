@@ -486,7 +486,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                           )}
                           {formatted.detail && formatted.detail !== formatted.message && (
                             <details className="pt-0.5 text-caption opacity-80">
-                              <summary className="cursor-pointer select-none">
+                              <summary className="cursor-pointer select-none rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                                 {t('services:rpcDownloadError.technical-details')}
                               </summary>
                               <p className="mt-1 break-all font-mono">{formatted.detail}</p>

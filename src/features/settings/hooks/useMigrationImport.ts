@@ -1,0 +1,272 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { TranslateFn } from '../../../i18n/useT';
+import { useAppStore } from '../../../store/useAppStore';
+import { useOptionalDialog } from '../../../hooks/useDialog';
+import {
+  migrationProviderRegistry,
+  type MigrationExportOptions,
+  type MigrationImportProvider,
+  type MigrationImportResult,
+} from '../../../plugins/migrationProviders';
+import { ensureBuiltinMigrationProvidersRegistered } from '../../migration/registerBuiltinProviders';
+import {
+  applyMigrationPlan,
+  buildMigrationDiffPlan,
+  type ApplyMigrationOptions,
+  type MigrationDiffPlan,
+} from '../../migration/migrationDiffEngine';
+import { importBatchStorage, type ImportBatchRecord } from '../../../services/importBatchStorage';
+
+export interface ParsedMigrationPreview {
+  fileName: string;
+  provider: MigrationImportProvider;
+  result: MigrationImportResult;
+  plan: MigrationDiffPlan;
+}
+
+export interface MigrationImportHook {
+  importProviders: MigrationImportProvider[];
+  recentBatches: ImportBatchRecord[];
+  preview: ParsedMigrationPreview | null;
+  lastAppliedBatch: ImportBatchRecord | null;
+  parseError: string | null;
+  isParsing: boolean;
+  isApplying: boolean;
+  parseMigrationFile: (file: File, forcedProviderId?: string) => Promise<boolean>;
+  applyMigration: (options: ApplyMigrationOptions) => ImportBatchRecord | null;
+  undoBatch: (batchId: string) => boolean;
+  resetPreview: () => void;
+  exportRepositoriesAs: (
+    providerId: 'builtin-csv' | 'builtin-markdown',
+    options?: MigrationExportOptions,
+  ) => boolean;
+}
+
+function triggerFileDownload(content: string, fileName: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function useMigrationImport(t: TranslateFn): MigrationImportHook {
+  ensureBuiltinMigrationProvidersRegistered();
+
+  const dialog = useOptionalDialog();
+  const toast = useCallback(
+    (message: string, type?: 'success' | 'error' | 'warning' | 'info') => {
+      dialog?.toast(message, type);
+    },
+    [dialog],
+  );
+
+  const [recentBatches, setRecentBatches] = useState<ImportBatchRecord[]>(() =>
+    importBatchStorage.listBatches(),
+  );
+  const [preview, setPreview] = useState<ParsedMigrationPreview | null>(null);
+  const [lastAppliedBatch, setLastAppliedBatch] = useState<ImportBatchRecord | null>(null);
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [isParsing, setIsParsing] = useState(false);
+  const [isApplying, setIsApplying] = useState(false);
+
+  const [importProviders, setImportProviders] = useState<MigrationImportProvider[]>(() =>
+    migrationProviderRegistry.getImportProviders(),
+  );
+
+  useEffect(() => {
+    setImportProviders(migrationProviderRegistry.getImportProviders());
+    return migrationProviderRegistry.subscribe(() => {
+      setImportProviders(migrationProviderRegistry.getImportProviders());
+    });
+  }, []);
+
+  const resetPreview = useCallback(() => {
+    setPreview(null);
+    setLastAppliedBatch(null);
+    setParseError(null);
+  }, []);
+
+  const parseMigrationFile = useCallback(
+    async (file: File, forcedProviderId?: string): Promise<boolean> => {
+      setIsParsing(true);
+      setParseError(null);
+      setLastAppliedBatch(null);
+      try {
+        const content = await file.text();
+        let provider: MigrationImportProvider | undefined;
+        if (forcedProviderId && forcedProviderId !== 'auto') {
+          provider = migrationProviderRegistry.getImportProvider(forcedProviderId);
+        } else {
+          provider = migrationProviderRegistry.detectImportProvider(content, file.name)?.provider;
+        }
+
+        if (!provider) {
+          setParseError(t('settings:migrationImport.unsupported-format'));
+          return false;
+        }
+
+        const result = provider.parse(content, file.name);
+        if (result.items.length === 0) {
+          setParseError(t('settings:migrationImport.no-repositories-found'));
+          return false;
+        }
+
+        const state = useAppStore.getState();
+        const plan = buildMigrationDiffPlan(
+          state.repositories,
+          state.customCategories,
+          result.items,
+        );
+        setPreview({
+          fileName: file.name,
+          provider,
+          result,
+          plan,
+        });
+        return true;
+      } catch {
+        setParseError(t('settings:migrationImport.parse-failed'));
+        return false;
+      } finally {
+        setIsParsing(false);
+      }
+    },
+    [t],
+  );
+
+  const applyMigration = useCallback(
+    (options: ApplyMigrationOptions): ImportBatchRecord | null => {
+      if (!preview) return null;
+      setIsApplying(true);
+      try {
+        const state = useAppStore.getState();
+        const applied = applyMigrationPlan(
+          state.repositories,
+          state.customCategories,
+          preview.plan,
+          options,
+        );
+
+        useAppStore.setState({
+          repositories: applied.nextRepositories,
+          customCategories: applied.nextCategories,
+        });
+
+        const batch: ImportBatchRecord = {
+          id: `batch-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          sourceId: preview.result.sourceId,
+          sourceName: preview.result.sourceName,
+          fileName: preview.fileName,
+          importedAt: new Date().toISOString(),
+          addedCount: applied.addedRepoIds.length,
+          updatedCount: Object.keys(applied.updatedRepoSnapshots).length,
+          addedRepoIds: applied.addedRepoIds,
+          updatedRepoSnapshots: applied.updatedRepoSnapshots,
+          createdCategoryIds: applied.createdCategoryIds,
+          affectedFullNames: applied.affectedFullNames,
+        };
+
+        const updatedBatches = importBatchStorage.recordBatch(batch);
+        setRecentBatches(updatedBatches);
+        setLastAppliedBatch(batch);
+        toast(
+          t('settings:migrationImport.import-success-toast', {
+            added: batch.addedCount,
+            updated: batch.updatedCount,
+          }),
+          'success',
+        );
+        return batch;
+      } finally {
+        setIsApplying(false);
+      }
+    },
+    [preview, t, toast],
+  );
+
+  const undoBatch = useCallback(
+    (batchId: string): boolean => {
+      const batches = importBatchStorage.listBatches();
+      const target = batches.find((item) => item.id === batchId);
+      if (!target || target.undone) return false;
+
+      const state = useAppStore.getState();
+      const addedIdSet = new Set(target.addedRepoIds);
+      const createdCategorySet = new Set(target.createdCategoryIds);
+
+      const restoredRepositories = state.repositories
+        .filter((repo) => !addedIdSet.has(repo.id))
+        .map((repo) => {
+          const prevSnapshot = target.updatedRepoSnapshots[repo.id];
+          if (!prevSnapshot) return repo;
+          return {
+            ...repo,
+            ai_tags: prevSnapshot.ai_tags,
+            custom_category: prevSnapshot.custom_category,
+            custom_description: prevSnapshot.custom_description,
+          };
+        });
+
+      const restoredCategories = state.customCategories.filter(
+        (category) => !createdCategorySet.has(category.id),
+      );
+
+      useAppStore.setState({
+        repositories: restoredRepositories,
+        customCategories: restoredCategories,
+      });
+
+      const nextBatches = importBatchStorage.markBatchUndone(batchId);
+      setRecentBatches(nextBatches);
+      setLastAppliedBatch((current) =>
+        current?.id === batchId ? { ...current, undone: true } : current,
+      );
+      toast(t('settings:migrationImport.undo-success-toast'), 'success');
+      return true;
+    },
+    [t, toast],
+  );
+
+  const exportRepositoriesAs = useCallback(
+    (providerId: 'builtin-csv' | 'builtin-markdown', options?: MigrationExportOptions): boolean => {
+      const repos = useAppStore.getState().repositories;
+      if (repos.length === 0) {
+        toast(t('settings:migrationImport.export-empty-warning'), 'warning');
+        return false;
+      }
+      const provider = migrationProviderRegistry.getExportProvider(providerId);
+      if (!provider) return false;
+      const exported = provider.exportRepositories(repos, options);
+      triggerFileDownload(exported.content, exported.fileName, exported.mimeType);
+      toast(
+        t('settings:migrationImport.export-success-toast', {
+          fileName: exported.fileName,
+          count: repos.length,
+        }),
+        'success',
+      );
+      return true;
+    },
+    [t, toast],
+  );
+
+  return {
+    importProviders,
+    recentBatches,
+    preview,
+    lastAppliedBatch,
+    parseError,
+    isParsing,
+    isApplying,
+    parseMigrationFile,
+    applyMigration,
+    undoBatch,
+    resetPreview,
+    exportRepositoriesAs,
+  };
+}

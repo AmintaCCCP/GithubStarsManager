@@ -28,6 +28,7 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from './ui/button';
+import { IconTooltipButton } from './ui/icon-tooltip';
 import { Input } from './ui/input';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { SettingsSectionSkeleton } from './ui/skeleton';
@@ -187,16 +188,50 @@ interface SettingsSearchInputProps {
   className?: string;
 }
 
+type SettingsFallbackReason = 'plugins-desktop-only' | 'mcp-unavailable' | 'network-unavailable';
+
+interface SettingsAvailabilityFlags {
+  showNetwork: boolean;
+  showMcp: boolean;
+  showPlugins: boolean;
+}
+
+interface AvailableSettingsTargetResult {
+  target: ResolvedSettingsTabTarget;
+  fallbackReason?: SettingsFallbackReason;
+}
+
 const resolveAvailableSettingsTarget = (
   tabId: SettingsTabId,
-  showNetwork: boolean,
-): ResolvedSettingsTabTarget => {
+  availability: SettingsAvailabilityFlags,
+): AvailableSettingsTargetResult => {
   const target = resolveSettingsTabTarget(tabId);
-  // Legacy deep links to the hidden network section fall back to diagnostics logs.
-  if (target.section === 'network' && !showNetwork) {
-    return { section: 'diagnostics' };
+  // Deep links to unavailable sections/subtabs fall back to an available target with a user notice.
+  if (target.section === 'network' && !availability.showNetwork) {
+    return { target: { section: 'diagnostics' }, fallbackReason: 'network-unavailable' };
   }
-  return target;
+  if (target.section === 'extensions') {
+    const { showMcp, showPlugins } = availability;
+    if (target.subTab === 'plugins' && !showPlugins) {
+      return {
+        target: showMcp ? { section: 'extensions', subTab: 'mcp' } : { section: 'general' },
+        fallbackReason: 'plugins-desktop-only',
+      };
+    }
+    if (target.subTab === 'mcp' && !showMcp) {
+      return {
+        target: showPlugins ? { section: 'extensions', subTab: 'plugins' } : { section: 'general' },
+        fallbackReason: 'mcp-unavailable',
+      };
+    }
+    if (!showMcp && !showPlugins) {
+      return {
+        target: { section: 'general' },
+        fallbackReason: tabId === 'plugins' ? 'plugins-desktop-only' : 'mcp-unavailable',
+      };
+    }
+  }
+  return { target };
 };
 
 const SettingsSearchInput: React.FC<SettingsSearchInputProps> = ({
@@ -236,14 +271,16 @@ const SettingsSearchInput: React.FC<SettingsSearchInputProps> = ({
       className="h-control-lg w-full rounded-md pl-8 pr-8 text-label [&::-webkit-search-cancel-button]:appearance-none"
     />
     {value && (
-      <button
+      <IconTooltipButton
         type="button"
+        variant="ghost"
+        size="icon-sm"
         onClick={() => onChange('')}
-        aria-label={clearLabel}
-        className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
+        label={clearLabel}
+        className="absolute right-1.5 top-1/2 size-5 -translate-y-1/2 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
       >
         <X className="size-3.5" />
-      </button>
+      </IconTooltipButton>
     )}
   </div>
 );
@@ -484,13 +521,45 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   const unindexedRepoCount = useUnindexedRepoCount();
 
-  const initialTarget = useMemo(() => {
+  const availability = useMemo<SettingsAvailabilityFlags>(
+    () => ({ showNetwork, showMcp, showPlugins }),
+    [showNetwork, showMcp, showPlugins],
+  );
+
+  const notifyUnavailableTab = useCallback(
+    (reason: SettingsFallbackReason | undefined) => {
+      if (!reason || !dialog?.toast) return;
+      if (reason === 'plugins-desktop-only') {
+        dialog.toast(t('settings:settingsPanel.plugins-desktop-only-fallback'), 'info');
+      } else if (reason === 'mcp-unavailable') {
+        dialog.toast(t('settings:settingsPanel.mcp-unavailable-fallback'), 'info');
+      } else {
+        dialog.toast(t('settings:settingsPanel.network-unavailable-fallback'), 'info');
+      }
+    },
+    [dialog, t],
+  );
+
+  const initialTargetResult = useMemo<AvailableSettingsTargetResult>(() => {
     if (!isModal) {
       const fromHash = readSettingsTabFromHash();
-      if (fromHash) return resolveAvailableSettingsTarget(fromHash, showNetwork);
+      if (fromHash) return resolveAvailableSettingsTarget(fromHash, availability);
     }
-    return { section: 'general' as ConsolidatedSettingsSectionId };
-  }, [isModal, showNetwork]);
+    return { target: { section: 'general' as ConsolidatedSettingsSectionId } };
+  }, [isModal, availability]);
+  const initialTarget = initialTargetResult.target;
+  const initialFallbackNotifiedRef = useRef(false);
+
+  useEffect(() => {
+    if (initialFallbackNotifiedRef.current || !initialTargetResult.fallbackReason) return;
+    initialFallbackNotifiedRef.current = true;
+    notifyUnavailableTab(initialTargetResult.fallbackReason);
+    if (!isModal) {
+      const hashTab: SettingsTabId =
+        initialTargetResult.target.subTab ?? initialTargetResult.target.section;
+      syncSettingsTabHash(hashTab, 'replace');
+    }
+  }, [initialTargetResult, isModal, notifyUnavailableTab]);
 
   const [activeSection, setActiveSection] = useState<ConsolidatedSettingsSectionId>(
     initialTarget.section,
@@ -664,10 +733,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     [sections],
   );
 
-  const normalizedActiveSection = resolveAvailableSettingsTarget(
-    activeSection,
-    showNetwork,
-  ).section;
+  const normalizedActiveSection = resolveAvailableSettingsTarget(activeSection, availability).target
+    .section;
   const resolvedActiveSectionItem = sectionById.get(normalizedActiveSection) ?? sections[0];
   const resolvedActiveSection = resolvedActiveSectionItem.id;
 
@@ -788,8 +855,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         syncHash: true,
       },
     ) => {
-      const target = resolveAvailableSettingsTarget(tabId, showNetwork);
-      const fellBack = target.section !== resolveSettingsTabTarget(tabId).section;
+      const resolved = resolveAvailableSettingsTarget(tabId, availability);
+      const target = resolved.target;
+      const fellBack =
+        Boolean(resolved.fallbackReason) ||
+        target.section !== resolveSettingsTabTarget(tabId).section;
       const targetSectionItem = sectionById.get(target.section) ?? sections[0];
       const nextSection = targetSectionItem.id;
       const validSubTab =
@@ -808,6 +878,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           setSubTabBySection((prev) => ({ ...prev, [nextSection]: validSubTab }));
         }
         setDataSubSection(options.dataSub);
+
+        if (resolved.fallbackReason) {
+          notifyUnavailableTab(resolved.fallbackReason);
+        }
 
         if (!isModal) {
           if (options.syncHash || fellBack) {
@@ -846,7 +920,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       activeSubTab,
       dataSubSection,
       isModal,
-      showNetwork,
+      availability,
+      notifyUnavailableTab,
       runWithDirtyGuard,
     ],
   );

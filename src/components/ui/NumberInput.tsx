@@ -1,5 +1,12 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { Input } from './input';
+
+export interface DraftCommitMeta {
+  status: 'committed' | 'clamped' | 'invalid';
+  raw: string;
+  parsed: number | null;
+  clamped: number | null;
+}
 
 interface BaseNumberInputProps {
   id?: string;
@@ -27,7 +34,9 @@ interface DraftNumberInputProps extends BaseNumberInputProps {
    * Receives the parsed-and-clamped integer, or null when the draft is empty
    * or unparsable. The parent decides the fallback value.
    */
-  onDraftCommit: (parsed: number | null) => void;
+  onDraftCommit: (parsed: number | null, meta?: DraftCommitMeta) => void;
+  /** Called when the user presses Escape in draft mode to cancel and restore. */
+  onDraftCancel?: () => void;
 }
 
 export type NumberInputProps = ControlledNumberInputProps | DraftNumberInputProps;
@@ -54,6 +63,7 @@ export const NumberInput = (props: NumberInputProps) => {
   } = props;
   const draftMode = isDraftProps(props);
   const isInteger = step % 1 === 0;
+  const skipNextBlurCommitRef = useRef(false);
 
   const clamp = useCallback(
     (value: number): number => {
@@ -67,6 +77,15 @@ export const NumberInput = (props: NumberInputProps) => {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (draftMode && e.key === 'Escape') {
+        const draftProps = props as DraftNumberInputProps;
+        if (!draftProps.onDraftCancel) return;
+        e.preventDefault();
+        skipNextBlurCommitRef.current = true;
+        draftProps.onDraftCancel();
+        e.currentTarget.blur();
+        return;
+      }
       if (draftMode && e.key === 'Enter') {
         e.currentTarget.blur();
         return;
@@ -120,11 +139,30 @@ export const NumberInput = (props: NumberInputProps) => {
   const handleBlur = useCallback(
     (e: React.FocusEvent<HTMLInputElement>) => {
       if (draftMode) {
+        if (skipNextBlurCommitRef.current) {
+          skipNextBlurCommitRef.current = false;
+          return;
+        }
         const draftProps = props as DraftNumberInputProps;
         const raw = e.target.value.trim();
         const numeric = Number(raw);
         const parsed = raw !== '' && Number.isInteger(numeric) ? numeric : null;
-        draftProps.onDraftCommit(parsed === null ? null : clamp(parsed));
+        if (parsed === null) {
+          draftProps.onDraftCommit(null, {
+            status: 'invalid',
+            raw,
+            parsed: null,
+            clamped: null,
+          });
+          return;
+        }
+        const clampedValue = clamp(parsed);
+        draftProps.onDraftCommit(clampedValue, {
+          status: clampedValue !== parsed ? 'clamped' : 'committed',
+          raw,
+          parsed,
+          clamped: clampedValue,
+        });
         return;
       }
       const controlledProps = props as ControlledNumberInputProps;

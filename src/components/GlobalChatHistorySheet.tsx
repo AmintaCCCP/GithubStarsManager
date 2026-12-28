@@ -19,6 +19,7 @@ import {
 import { useDialog } from '../hooks/useDialog';
 import { accountIdKey } from '../store/helpers/accountWorkspace';
 import { Button } from './ui/button';
+import { IconTooltipButton } from './ui/icon-tooltip';
 import { Avatar } from './ui/avatar';
 import { InlineErrorState } from './ui/inline-error-state';
 import { Input } from './ui/input';
@@ -387,19 +388,17 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
               aria-label={t('globalChatHistorySheet.search-chat-history')}
             />
             {query && (
-              <Button
-                type="button"
-                variant="ghost"
+              <IconTooltipButton
+                label={t('globalChatHistorySheet.clear-search')}
                 size="icon-sm"
                 onClick={() => {
                   setQuery('');
                   searchInputRef.current?.focus();
                 }}
-                aria-label={t('globalChatHistorySheet.clear-search')}
                 className="absolute right-1 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
               >
                 <X className="size-3.5" aria-hidden="true" />
-              </Button>
+              </IconTooltipButton>
             )}
           </div>
           <Button
@@ -546,18 +545,16 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
                                 {t('globalChatHistorySheet.unstarred-repository')}
                               </span>
                             )}
-                            <Button
-                              type="button"
-                              variant="ghost"
+                            <IconTooltipButton
+                              label={t('globalChatHistorySheet.delete-conversation-v1', {
+                                v1: session.title,
+                              })}
                               size="icon-sm"
                               className="mr-1 size-control-sm shrink-0 rounded-sm text-tertiary hover:bg-destructive-tint hover:text-destructive"
                               onClick={() => void handleDelete(session)}
-                              aria-label={t('globalChatHistorySheet.delete-conversation-v1', {
-                                v1: session.title,
-                              })}
                             >
                               <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
+                            </IconTooltipButton>
                           </li>
                         );
                       })}
