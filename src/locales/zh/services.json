@@ -118,7 +118,15 @@
     "notification-title": "Fork 上游状态更新",
     "notification-summary-body_one": "发现 {{count}} 个仓库有上游更新或分叉：{{repos}}",
     "notification-summary-body_other": "发现 {{count}} 个仓库有上游更新或分叉：{{repos}}",
-    "notification-single-body": "仓库 {{repo}} 检测到新的上游更新或分叉"
+    "notification-single-body": "仓库 {{repo}} 检测到新的上游更新或分叉",
+    "save-and-run-now": "保存并立即检测",
+    "saving": "正在保存...",
+    "scheduler-mode-electron": "后台调度：桌面主进程",
+    "scheduler-mode-backend": "后台调度：本地后端服务",
+    "scheduler-mode-renderer": "后台调度：当前浏览器标签页",
+    "scheduler-next-run": "下次检测 {{time}}",
+    "scheduler-paused": "定时检测已暂停",
+    "notification-permission-denied": "系统通知权限已被拒绝，请在浏览器或系统设置中重新允许通知以接收提醒。"
   },
   "forkWorkflow": {
     "error-403": "触发被拒绝（HTTP 403）：Token 可能缺少 workflow 权限，或该 Fork 尚未启用 GitHub Actions。",

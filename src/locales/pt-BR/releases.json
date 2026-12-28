@@ -561,7 +561,22 @@
     "checksum-actual": "Obtido",
     "checksum-diff": "Esperado {{expected}} ≠ Obtido {{actual}}",
     "copy-sha256": "Copiar SHA-256 completo",
-    "checksum-copied": "SHA-256 copiado"
+    "checksum-copied": "SHA-256 copiado",
+    "preparing": "Preparando...",
+    "checksum-fetch-failed": "Falha ao obter o manifesto de checksum",
+    "checksum-copy-failed": "Falha ao copiar o checksum SHA-256",
+    "change-save-dir": "Alterar pasta",
+    "error-interrupted": "Download interrompido ao fechar o aplicativo",
+    "error-auth-required": "É necessário autenticar no GitHub para baixar arquivos de repositórios privados",
+    "error-dir-unwritable": "O diretório de downloads não tem permissão de escrita",
+    "error-dir-invalid": "Caminho do diretório de downloads inválido",
+    "error-dir-missing": "O diretório de downloads não existe",
+    "error-disk-full": "Espaço em disco insuficiente para salvar o arquivo",
+    "error-permission-denied": "Permissão negada ao gravar o arquivo",
+    "error-network": "Erro de rede interrompeu o download",
+    "error-http": "O servidor de download retornou HTTP {{status}}",
+    "error-invalid-url": "URL de download inválida",
+    "error-task-busy": "Este download já está em andamento"
   },
   "releaseSummaryError": {
     "auth-title": "Falha na autenticação de IA",

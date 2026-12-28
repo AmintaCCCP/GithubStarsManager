@@ -118,7 +118,15 @@
     "notification-title": "Actualizaciones upstream de forks",
     "notification-summary-body_one": "Se detectó {{count}} fork con actualizaciones o divergencias: {{repos}}",
     "notification-summary-body_other": "Se detectaron {{count}} forks con actualizaciones o divergencias: {{repos}}",
-    "notification-single-body": "Se detectaron novedades o divergencias upstream en {{repo}}"
+    "notification-single-body": "Se detectaron novedades o divergencias upstream en {{repo}}",
+    "save-and-run-now": "Guardar y comprobar ahora",
+    "saving": "Guardando...",
+    "scheduler-mode-electron": "Programador en segundo plano: Proceso principal de escritorio",
+    "scheduler-mode-backend": "Programador en segundo plano: Servicio backend local",
+    "scheduler-mode-renderer": "Programador en segundo plano: Pestaña activa del navegador",
+    "scheduler-next-run": "Próxima comprobación {{time}}",
+    "scheduler-paused": "Programación en pausa",
+    "notification-permission-denied": "Las notificaciones del sistema están bloqueadas. Permítelas en el navegador o en la configuración del sistema."
   },
   "forkWorkflow": {
     "error-403": "Ejecución rechazada (HTTP 403): el token puede carecer del permiso workflow o GitHub Actions está desactivado en este fork.",

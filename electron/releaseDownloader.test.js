@@ -709,3 +709,161 @@ test('follows real multi-hop 302 and 307 cross-origin redirects via undici witho
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('fetchChecksumManifest handles success, HTTP errors, size limit, and timeout', async () => {
+  const manifestBody = `${'a'.repeat(64)}  app.dmg\n`;
+  const downloader = createReleaseDownloader({
+    getDefaultDownloadDir: () => os.tmpdir(),
+    fetchImpl: async (url, { signal }) => {
+      if (url.includes('ok.sha256')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-length': String(manifestBody.length) }),
+          body: makeReadableStream([Buffer.from(manifestBody)]),
+        };
+      }
+      if (url.includes('too-large.sha256')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-length': String(600 * 1024) }),
+          body: makeReadableStream([Buffer.from('x')]),
+        };
+      }
+      if (url.includes('timeout.sha256')) {
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            const err = new Error('Timed out');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        });
+      }
+      return {
+        ok: false,
+        status: 404,
+        headers: new Headers(),
+        body: null,
+      };
+    },
+  });
+
+  const okRes = await downloader.fetchChecksumManifest({
+    url: 'https://github.com/owner/repo/releases/download/v1.0.0/ok.sha256',
+  });
+  assert.equal(okRes.success, true);
+  assert.equal(okRes.text, manifestBody);
+
+  const largeRes = await downloader.fetchChecksumManifest({
+    url: 'https://github.com/owner/repo/releases/download/v1.0.0/too-large.sha256',
+  });
+  assert.equal(largeRes.success, false);
+  assert.equal(largeRes.code, 'MANIFEST_TOO_LARGE');
+
+  const timeoutRes = await downloader.fetchChecksumManifest({
+    url: 'https://github.com/owner/repo/releases/download/v1.0.0/timeout.sha256',
+    timeoutMs: 30,
+  });
+  assert.equal(timeoutRes.success, false);
+  assert.equal(timeoutRes.code, 'TIMEOUT');
+
+  const notFoundRes = await downloader.fetchChecksumManifest({
+    url: 'https://github.com/owner/repo/releases/download/v1.0.0/missing.sha256',
+  });
+  assert.equal(notFoundRes.success, false);
+  assert.equal(notFoundRes.code, 'HTTP_ERROR');
+  assert.equal(notFoundRes.httpStatus, 404);
+});
+
+test('persists download history without authToken, marks interrupted tasks, and preserves checksumFetchFailed', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-persist-'));
+  const historyPath = path.join(tempDir, 'release-downloads-history.json');
+  const secretToken = 'ghp_test_secret_token_never_on_disk';
+
+  try {
+    const payload = Buffer.from('persisted-binary-content');
+    const downloader1 = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      historyPath,
+      fetchImpl: async (url) => {
+        if (url.includes('fail.bin')) {
+          return { ok: false, status: 503, headers: new Headers(), body: null };
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-length': String(payload.length) }),
+          body: makeReadableStream([payload]),
+        };
+      },
+    });
+
+    await downloader1.start({
+      url: 'https://github.com/owner/private/releases/download/v1.0.0/app.bin',
+      fileName: 'app.bin',
+      key: 'priv-1',
+      authToken: secretToken,
+      checksumFetchFailed: true,
+    });
+    await downloader1.start({
+      url: 'https://github.com/owner/private/releases/download/v1.0.0/fail.bin',
+      fileName: 'fail.bin',
+      key: 'priv-fail',
+      authToken: secretToken,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    const rawDisk = fs.readFileSync(historyPath, 'utf8');
+    assert.equal(rawDisk.includes(secretToken), false);
+
+    // Inject a leftover downloading task on disk to simulate crash/kill
+    const persisted = JSON.parse(rawDisk);
+    persisted.push({
+      id: 'dl-leftover',
+      key: 'leftover-key',
+      url: 'https://github.com/owner/repo/releases/download/v1.0.0/leftover.zip',
+      fileName: 'leftover.zip',
+      status: 'downloading',
+      startedAt: Date.now() - 5000,
+      updatedAt: Date.now() - 5000,
+    });
+    fs.writeFileSync(historyPath, JSON.stringify(persisted), 'utf8');
+
+    const downloader2 = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      historyPath,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-length': String(payload.length) }),
+        body: makeReadableStream([payload]),
+      }),
+    });
+
+    const restored = downloader2.list();
+    const completedTask = restored.find((t) => t.key === 'priv-1');
+    const failedTask = restored.find((t) => t.key === 'priv-fail');
+    const leftoverTask = restored.find((t) => t.id === 'dl-leftover');
+
+    assert.equal(completedTask.status, 'completed');
+    assert.equal(completedTask.checksumStatus, 'fetch_failed');
+    assert.equal(failedTask.status, 'failed');
+    assert.equal(failedTask.errorCode, 'HTTP_ERROR');
+    assert.equal(failedTask.errorMeta.status, 503);
+    assert.equal(leftoverTask.status, 'failed');
+    assert.equal(leftoverTask.errorCode, 'DOWNLOAD_INTERRUPTED');
+
+    // Retrying a persisted private task without fresh authToken must fail with AUTH_REQUIRED_FOR_RETRY
+    const retryWithoutAuth = downloader2.retry(failedTask.id);
+    assert.equal(retryWithoutAuth.success, false);
+    assert.equal(retryWithoutAuth.code, 'AUTH_REQUIRED_FOR_RETRY');
+
+    // Supplying fresh authToken succeeds
+    const retryWithAuth = downloader2.retry(failedTask.id, { authToken: secretToken });
+    assert.equal(retryWithAuth.success, true);
+    downloader2.dispose();
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

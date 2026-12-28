@@ -8,17 +8,85 @@ import {
   FolderOpen,
   LoaderCircle,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import { useT } from '../i18n/useT';
-import type { DesktopDownloadTask } from '../hooks/useReleaseArtifactActions';
+import {
+  formatDesktopDownloadError,
+  type DesktopDownloadTask,
+} from '../hooks/useReleaseArtifactActions';
 import { formatFileSize } from '../utils/formatBytes';
 import { Button } from './ui/button';
+import { LiveStatusRegion } from './ui/live-status-region';
 
 function formatShortSha256(hash: string): string {
   return hash.length > 8 ? `${hash.slice(0, 8)}…` : hash;
 }
+
+type CopyState = 'idle' | 'copied' | 'error';
+
+const ChecksumCopyButton: React.FC<{ value: string }> = ({ value }) => {
+  const t = useT('releases');
+  const [copyState, setCopyState] = useState<CopyState>('idle');
+
+  useEffect(() => {
+    if (copyState === 'idle') return;
+    const delay = copyState === 'error' ? 2000 : 1500;
+    const timer = window.setTimeout(() => setCopyState('idle'), delay);
+    return () => window.clearTimeout(timer);
+  }, [copyState]);
+
+  const handleCopy = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      setCopyState('error');
+      return;
+    }
+    void navigator.clipboard
+      .writeText(value)
+      .then(() => setCopyState('copied'))
+      .catch(() => setCopyState('error'));
+  };
+
+  const label =
+    copyState === 'copied'
+      ? t('desktopDownloads.checksum-copied')
+      : copyState === 'error'
+        ? t('desktopDownloads.checksum-copy-failed')
+        : t('desktopDownloads.copy-sha256');
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="inline-flex items-center rounded-xs p-0.5 text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        title={label}
+        aria-label={label}
+        data-testid="checksum-copy-btn"
+      >
+        {copyState === 'copied' ? (
+          <Check className="size-3 text-success" aria-hidden="true" />
+        ) : copyState === 'error' ? (
+          <CircleAlert className="size-3 text-destructive" aria-hidden="true" />
+        ) : (
+          <Copy className="size-3" aria-hidden="true" />
+        )}
+      </button>
+      <LiveStatusRegion
+        message={
+          copyState === 'copied'
+            ? t('desktopDownloads.checksum-copied')
+            : copyState === 'error'
+              ? t('desktopDownloads.checksum-copy-failed')
+              : ''
+        }
+      />
+    </>
+  );
+};
 
 export interface DesktopAssetChecksumBadgeProps {
   task?: DesktopDownloadTask;
@@ -34,23 +102,6 @@ export const DesktopAssetChecksumBadge: React.FC<DesktopAssetChecksumBadgeProps>
   showUnverifiedWhenIdle = false,
 }) => {
   const t = useT('releases');
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  const handleCopy = (e: React.MouseEvent<HTMLButtonElement>, value: string) => {
-    e.stopPropagation();
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      void navigator.clipboard
-        .writeText(value)
-        .then(() => setCopied(true))
-        .catch(() => {});
-    }
-  };
 
   if (task?.status === 'completed') {
     const status = task.checksumStatus ?? 'unverified';
@@ -69,23 +120,29 @@ export const DesktopAssetChecksumBadge: React.FC<DesktopAssetChecksumBadgeProps>
           <span className="font-mono text-tertiary tabular-nums" title={`SHA-256: ${hash}`}>
             {formatShortSha256(hash)}
           </span>
-          <button
-            type="button"
-            onClick={(e) => handleCopy(e, hash)}
-            className="inline-flex items-center rounded-xs p-0.5 text-tertiary hover:bg-fill-hover hover:text-foreground"
-            title={
-              copied ? t('desktopDownloads.checksum-copied') : t('desktopDownloads.copy-sha256')
-            }
-            aria-label={
-              copied ? t('desktopDownloads.checksum-copied') : t('desktopDownloads.copy-sha256')
-            }
-          >
-            {copied ? (
-              <Check className="size-3 text-success" aria-hidden="true" />
-            ) : (
-              <Copy className="size-3" aria-hidden="true" />
-            )}
-          </button>
+          <ChecksumCopyButton value={hash} />
+        </div>
+      );
+    }
+
+    if (status === 'fetch_failed') {
+      return (
+        <div
+          className="mt-1 flex flex-wrap items-center gap-1.5 text-caption"
+          data-testid="checksum-badge-fetch-failed"
+        >
+          <span className="inline-flex items-center gap-1 rounded-xs bg-warning-tint px-1.5 py-0.5 font-medium text-warning">
+            <ShieldAlert className="size-3 shrink-0" aria-hidden="true" />
+            <span>{t('desktopDownloads.checksum-fetch-failed')}</span>
+          </span>
+          {hash && (
+            <>
+              <span className="font-mono text-tertiary tabular-nums" title={`SHA-256: ${hash}`}>
+                {formatShortSha256(hash)}
+              </span>
+              <ChecksumCopyButton value={hash} />
+            </>
+          )}
         </div>
       );
     }
@@ -103,23 +160,7 @@ export const DesktopAssetChecksumBadge: React.FC<DesktopAssetChecksumBadgeProps>
             <span className="font-mono text-tertiary tabular-nums" title={`SHA-256: ${hash}`}>
               {formatShortSha256(hash)}
             </span>
-            <button
-              type="button"
-              onClick={(e) => handleCopy(e, hash)}
-              className="inline-flex items-center rounded-xs p-0.5 text-tertiary hover:bg-fill-hover hover:text-foreground"
-              title={
-                copied ? t('desktopDownloads.checksum-copied') : t('desktopDownloads.copy-sha256')
-              }
-              aria-label={
-                copied ? t('desktopDownloads.checksum-copied') : t('desktopDownloads.copy-sha256')
-              }
-            >
-              {copied ? (
-                <Check className="size-3 text-success" aria-hidden="true" />
-              ) : (
-                <Copy className="size-3" aria-hidden="true" />
-              )}
-            </button>
+            <ChecksumCopyButton value={hash} />
           </>
         )}
       </div>
@@ -165,21 +206,7 @@ export const DesktopAssetChecksumBadge: React.FC<DesktopAssetChecksumBadgeProps>
         >
           <span>SHA-256 {formatShortSha256(knownExpectedSha256)}</span>
         </span>
-        <button
-          type="button"
-          onClick={(e) => handleCopy(e, knownExpectedSha256)}
-          className="inline-flex items-center rounded-xs p-0.5 text-tertiary hover:bg-fill-hover hover:text-foreground"
-          title={copied ? t('desktopDownloads.checksum-copied') : t('desktopDownloads.copy-sha256')}
-          aria-label={
-            copied ? t('desktopDownloads.checksum-copied') : t('desktopDownloads.copy-sha256')
-          }
-        >
-          {copied ? (
-            <Check className="size-3 text-success" aria-hidden="true" />
-          ) : (
-            <Copy className="size-3" aria-hidden="true" />
-          )}
-        </button>
+        <ChecksumCopyButton value={knownExpectedSha256} />
       </div>
     );
   }
@@ -202,6 +229,8 @@ export const DesktopAssetChecksumBadge: React.FC<DesktopAssetChecksumBadgeProps>
 
 export interface DesktopAssetDownloadControlProps {
   task?: DesktopDownloadTask;
+  /** 启动下载前的校验元数据准备阶段（如拉取 .sha256 / SHA256SUMS） */
+  isPreparing?: boolean;
   /** 紧凑模式（用于表格列或备选列表行，按钮更紧凑） */
   compact?: boolean;
   /** 是否在下载中展示速率（宽行如 ReleaseCard / 首选推荐开启） */
@@ -220,6 +249,7 @@ export interface DesktopAssetDownloadControlProps {
 
 export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlProps> = ({
   task,
+  isPreparing = false,
   compact = false,
   showSpeed = false,
   showCompletedLabel = false,
@@ -231,6 +261,24 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
   idleSlot,
 }) => {
   const t = useT('releases');
+
+  if (isPreparing && task?.status !== 'downloading') {
+    return (
+      <div
+        className="inline-flex items-center justify-end gap-1.5"
+        data-testid="desktop-download-preparing-group"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="inline-flex items-center gap-1 text-label-sm text-secondary select-none">
+          <LoaderCircle
+            className="size-3.5 shrink-0 animate-spin text-accent-text"
+            aria-hidden="true"
+          />
+          <span>{t('desktopDownloads.preparing')}</span>
+        </span>
+      </div>
+    );
+  }
 
   if (task?.status === 'downloading') {
     const progressPct =
@@ -350,7 +398,9 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
     const errorLabel =
       task.checksumStatus === 'mismatch'
         ? t('desktopDownloads.checksum-mismatch')
-        : task.error || t('desktopDownloads.failed');
+        : task.errorCode
+          ? formatDesktopDownloadError(task.errorCode, task.errorMeta, task.error, t)
+          : task.error || t('desktopDownloads.failed');
 
     return (
       <div
@@ -361,7 +411,7 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
         {showInlineError && (
           <span
             className={`${compact ? 'max-w-[110px]' : 'max-w-[160px]'} truncate text-label-sm text-destructive`}
-            title={task.error || errorLabel}
+            title={errorLabel}
             data-testid="desktop-download-error-text"
           >
             {errorLabel}

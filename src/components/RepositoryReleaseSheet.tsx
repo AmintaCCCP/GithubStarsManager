@@ -36,6 +36,7 @@ import { formatFileSize } from '../utils/formatBytes';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import { TimelineCardSkeletonList } from './ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
@@ -108,6 +109,7 @@ const ReleaseAssetsTable: React.FC<{
   downloadStates: Record<string, 'idle' | 'sending' | 'sent'>;
   onDownload: (link: ReleaseDownloadLink) => void;
   desktopTasksByKey?: Map<string, DesktopDownloadTask>;
+  preparingKeys?: ReadonlySet<string>;
   onCancelDesktopDownload?: (taskId: string) => void;
   onRetryDesktopDownload?: (taskId: string) => void;
   onRevealDesktopDownload?: (taskId: string) => void;
@@ -119,6 +121,7 @@ const ReleaseAssetsTable: React.FC<{
   downloadStates,
   onDownload,
   desktopTasksByKey,
+  preparingKeys,
   onCancelDesktopDownload,
   onRetryDesktopDownload,
   onRevealDesktopDownload,
@@ -159,6 +162,7 @@ const ReleaseAssetsTable: React.FC<{
             const key = computeRpcDownloadKey(link);
             const downloadState = downloadStates[key] ?? 'idle';
             const desktopTask = desktopTasksByKey?.get(key);
+            const isPreparing = preparingKeys?.has(key) ?? false;
             const knownExpectedSha256 = getSyncExpectedSha256ForAsset(release, {
               name: link.name,
               assetId: link.assetId,
@@ -166,15 +170,16 @@ const ReleaseAssetsTable: React.FC<{
             });
             const isSending = downloadState === 'sending';
             const isSent = downloadState === 'sent';
-            const isRowInteractive =
-              desktopTask?.status === 'completed'
+            const isRowInteractive = isPreparing
+              ? false
+              : desktopTask?.status === 'completed'
                 ? Boolean(onRevealDesktopDownload)
                 : desktopTask?.status === 'failed'
                   ? Boolean(onRetryDesktopDownload)
                   : desktopTask?.status !== 'downloading' && !isSending && !isSent;
             const handleRowClick = (e: React.MouseEvent<HTMLTableRowElement>) => {
               if (e.target instanceof Element && e.target.closest('button, a')) return;
-              if (desktopTask?.status === 'downloading') return;
+              if (isPreparing || desktopTask?.status === 'downloading') return;
               if (desktopTask?.status === 'completed') {
                 onRevealDesktopDownload?.(desktopTask.id);
                 return;
@@ -219,6 +224,7 @@ const ReleaseAssetsTable: React.FC<{
                 <TableCell className="text-right">
                   <DesktopAssetDownloadControl
                     task={desktopTask}
+                    isPreparing={isPreparing}
                     compact
                     onCancel={onCancelDesktopDownload}
                     onRetry={onRetryDesktopDownload}
@@ -230,7 +236,7 @@ const ReleaseAssetsTable: React.FC<{
                         variant="outline"
                         size="sm"
                         className="h-control-sm rounded-sm px-2 text-label-sm"
-                        disabled={isSending || isSent}
+                        disabled={isPreparing || isSending || isSent}
                         onClick={(e) => {
                           e.stopPropagation();
                           onDownload(link);
@@ -275,6 +281,7 @@ const ReleaseContent: React.FC<{
   downloadStates: Record<string, 'idle' | 'sending' | 'sent'>;
   onDownload: (link: ReleaseDownloadLink) => void;
   desktopTasksByKey?: Map<string, DesktopDownloadTask>;
+  preparingKeys?: ReadonlySet<string>;
   onCancelDesktopDownload?: (taskId: string) => void;
   onRetryDesktopDownload?: (taskId: string) => void;
   onRevealDesktopDownload?: (taskId: string) => void;
@@ -290,6 +297,7 @@ const ReleaseContent: React.FC<{
   downloadStates,
   onDownload,
   desktopTasksByKey,
+  preparingKeys,
   onCancelDesktopDownload,
   onRetryDesktopDownload,
   onRevealDesktopDownload,
@@ -326,6 +334,7 @@ const ReleaseContent: React.FC<{
           downloadStates={downloadStates}
           onDownload={onDownload}
           desktopTasksByKey={desktopTasksByKey}
+          preparingKeys={preparingKeys}
           onCancelDesktopDownload={onCancelDesktopDownload}
           onRetryDesktopDownload={onRetryDesktopDownload}
           onRevealDesktopDownload={onRevealDesktopDownload}
@@ -337,6 +346,7 @@ const ReleaseContent: React.FC<{
           downloadStates={downloadStates}
           onDownload={onDownload}
           desktopTasksByKey={desktopTasksByKey}
+          preparingKeys={preparingKeys}
           onCancelDesktopDownload={onCancelDesktopDownload}
           onRetryDesktopDownload={onRetryDesktopDownload}
           onRevealDesktopDownload={onRevealDesktopDownload}
@@ -616,7 +626,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                 aria-pressed={viewMode === 'list'}
                 data-testid="release-sheet-mode-list"
                 onClick={() => setViewMode('list')}
-                className={`rounded-sm px-2.5 py-1 text-label-sm transition-colors ${
+                className={`rounded-sm px-2.5 py-1 text-label-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   viewMode === 'list'
                     ? 'bg-raised font-medium text-foreground shadow-elev-0'
                     : 'text-secondary hover:text-foreground'
@@ -629,7 +639,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                 aria-pressed={viewMode === 'compare'}
                 data-testid="release-sheet-mode-compare"
                 onClick={() => setViewMode('compare')}
-                className={`rounded-sm px-2.5 py-1 text-label-sm transition-colors ${
+                className={`rounded-sm px-2.5 py-1 text-label-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   viewMode === 'compare'
                     ? 'bg-raised font-medium text-foreground shadow-elev-0'
                     : 'text-secondary hover:text-foreground'
@@ -673,39 +683,65 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
               {/* Inline Version Range Selector Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-default bg-raised px-3 py-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="text-label-sm text-secondary" htmlFor="compare-from-tag">
-                    {t('repositoryReleaseSheet.compare-from')}
-                  </label>
-                  <select
-                    id="compare-from-tag"
-                    data-testid="compare-from-select"
-                    value={fromTag}
-                    onChange={(e) => updateTagRange(e.target.value, toTag)}
-                    className="h-7 rounded-md border border-default bg-sunken px-2 font-mono text-label-sm text-foreground focus:border-accent-solid focus:outline-none"
-                  >
-                    {releases.map((rel) => (
-                      <option key={`from-${rel.id}`} value={rel.tag_name}>
-                        {rel.tag_name}
-                      </option>
-                    ))}
-                  </select>
-                  <ArrowRight className="size-3.5 text-tertiary" aria-hidden="true" />
-                  <label className="text-label-sm text-secondary" htmlFor="compare-to-tag">
-                    {t('repositoryReleaseSheet.compare-to')}
-                  </label>
-                  <select
-                    id="compare-to-tag"
-                    data-testid="compare-to-select"
-                    value={toTag}
-                    onChange={(e) => updateTagRange(fromTag, e.target.value)}
-                    className="h-7 rounded-md border border-default bg-sunken px-2 font-mono text-label-sm text-foreground focus:border-accent-solid focus:outline-none"
-                  >
-                    {releases.map((rel) => (
-                      <option key={`to-${rel.id}`} value={rel.tag_name}>
-                        {rel.tag_name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="inline-flex items-center gap-1.5">
+                    <label
+                      className="shrink-0 text-label-sm text-secondary"
+                      htmlFor="compare-from-tag"
+                    >
+                      {t('repositoryReleaseSheet.compare-from')}
+                    </label>
+                    <Select value={fromTag} onValueChange={(value) => updateTagRange(value, toTag)}>
+                      <SelectTrigger
+                        id="compare-from-tag"
+                        data-testid="compare-from-select"
+                        aria-label={t('repositoryReleaseSheet.compare-from')}
+                        className="h-7 w-auto max-w-[11rem] gap-1.5 bg-sunken px-2 font-mono text-label-sm"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {releases.map((rel) => (
+                          <SelectItem
+                            key={`from-${rel.id}`}
+                            value={rel.tag_name}
+                            className="font-mono text-label-sm"
+                          >
+                            {rel.tag_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <ArrowRight className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+                  <div className="inline-flex items-center gap-1.5">
+                    <label
+                      className="shrink-0 text-label-sm text-secondary"
+                      htmlFor="compare-to-tag"
+                    >
+                      {t('repositoryReleaseSheet.compare-to')}
+                    </label>
+                    <Select value={toTag} onValueChange={(value) => updateTagRange(fromTag, value)}>
+                      <SelectTrigger
+                        id="compare-to-tag"
+                        data-testid="compare-to-select"
+                        aria-label={t('repositoryReleaseSheet.compare-to')}
+                        className="h-7 w-auto max-w-[11rem] gap-1.5 bg-sunken px-2 font-mono text-label-sm"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {releases.map((rel) => (
+                          <SelectItem
+                            key={`to-${rel.id}`}
+                            value={rel.tag_name}
+                            className="font-mono text-label-sm"
+                          >
+                            {rel.tag_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
                 <span
                   className="text-caption text-tertiary tabular-nums"
@@ -1044,6 +1080,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                         downloadStates={downloadStates}
                         onDownload={(link) => void downloadAsset(link)}
                         desktopTasksByKey={desktopDownloads?.tasksByKey}
+                        preparingKeys={desktopDownloads?.preparingKeys}
                         onCancelDesktopDownload={(taskId) =>
                           void desktopDownloads?.cancelDownload(taskId)
                         }

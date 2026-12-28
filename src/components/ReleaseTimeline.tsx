@@ -64,9 +64,15 @@ import { PRESET_FILTERS } from '../constants/presetFilters';
 import ReleaseCard from './ReleaseCard';
 import {
   ReleaseArtifactActionsContext,
+  formatDesktopDownloadError,
+  getDesktopDownloadDir,
+  isDesktopDownloadDirSupported,
   useDesktopReleaseDownloads,
   useReleaseArtifactActions,
+  type DesktopDownloadDirInfo,
 } from '../hooks/useReleaseArtifactActions';
+import { DesktopAssetChecksumBadge } from './DesktopAssetDownloadControl';
+import { navigateToSettingsTab } from '../utils/settingsNavigation';
 import { ReleaseSourceSettingsModal } from './ReleaseSourceSettingsModal';
 import { ReleaseSourceUnsubscribeModal } from './ReleaseSourceUnsubscribeModal';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
@@ -402,6 +408,8 @@ export const ReleaseTimeline: React.FC = () => {
   const [fullContentReleases, setFullContentReleases] = useState<Set<number>>(new Set());
   const [isReleaseSourceSettingsOpen, setIsReleaseSourceSettingsOpen] = useState(false);
   const [isMonitorDrawerOpen, setIsMonitorDrawerOpen] = useState(false);
+  const [isDownloadsPopoverOpen, setIsDownloadsPopoverOpen] = useState(false);
+  const [downloadDirInfo, setDownloadDirInfo] = useState<DesktopDownloadDirInfo | null>(null);
   const [ruleModalRepo, setRuleModalRepo] = useState<string | null>(null);
   const [showOnlyErrorSources, setShowOnlyErrorSources] = useState(false);
   const [unsubscribeTarget, setUnsubscribeTarget] =
@@ -1150,7 +1158,19 @@ export const ReleaseTimeline: React.FC = () => {
         </span>
       )}
       {desktopDownloads.supported && (
-        <Popover>
+        <Popover
+          open={isDownloadsPopoverOpen}
+          onOpenChange={(open) => {
+            setIsDownloadsPopoverOpen(open);
+            if (open && isDesktopDownloadDirSupported()) {
+              void getDesktopDownloadDir()
+                .then((info) => {
+                  if (info) setDownloadDirInfo(info);
+                })
+                .catch(() => {});
+            }
+          }}
+        >
           <PopoverTrigger asChild>
             <Button
               type="button"
@@ -1170,7 +1190,7 @@ export const ReleaseTimeline: React.FC = () => {
           </PopoverTrigger>
           <PopoverContent
             align="end"
-            className="w-[340px] p-0"
+            className="w-[360px] p-0"
             data-testid="desktop-downloads-popover"
           >
             <div className="flex items-center justify-between border-b border-subtle px-3.5 py-2.5">
@@ -1189,6 +1209,32 @@ export const ReleaseTimeline: React.FC = () => {
                 </Button>
               )}
             </div>
+            {downloadDirInfo?.downloadDir && (
+              <div
+                className="flex items-center justify-between gap-2 border-b border-subtle bg-sunken/70 px-3.5 py-1.5 text-caption"
+                data-testid="desktop-downloads-dir-bar"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 text-tertiary">
+                  <FolderOpen className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate font-mono" title={downloadDirInfo.downloadDir}>
+                    {downloadDirInfo.downloadDir}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-5 shrink-0 px-1.5 text-caption text-accent-text hover:text-accent-text"
+                  data-testid="desktop-downloads-dir-settings-btn"
+                  onClick={() => {
+                    setIsDownloadsPopoverOpen(false);
+                    navigateToSettingsTab('network');
+                  }}
+                >
+                  {t('desktopDownloads.change-save-dir')}
+                </Button>
+              </div>
+            )}
             {desktopDownloads.tasks.length === 0 ? (
               <p className="px-3.5 py-6 text-center text-label-sm text-tertiary">
                 {t('desktopDownloads.empty')}
@@ -1200,6 +1246,12 @@ export const ReleaseTimeline: React.FC = () => {
                     task.totalBytes > 0
                       ? Math.min(100, Math.round((task.receivedBytes / task.totalBytes) * 100))
                       : null;
+                  const localizedError =
+                    task.status === 'canceled'
+                      ? t('desktopDownloads.canceled')
+                      : task.errorCode
+                        ? formatDesktopDownloadError(task.errorCode, task.errorMeta, task.error, t)
+                        : task.error || t('desktopDownloads.failed');
                   return (
                     <li key={task.id} className="px-3.5 py-2.5">
                       {task.status === 'downloading' ? (
@@ -1240,55 +1292,64 @@ export const ReleaseTimeline: React.FC = () => {
                           </div>
                         </div>
                       ) : task.status === 'completed' ? (
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                            <CircleCheck
-                              className="size-3.5 shrink-0 text-success"
-                              aria-hidden="true"
-                            />
-                            <span
-                              className="truncate text-label-sm text-foreground"
-                              title={task.fileName}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                              <CircleCheck
+                                className="size-3.5 shrink-0 text-success"
+                                aria-hidden="true"
+                              />
+                              <span
+                                className="truncate text-label-sm text-foreground"
+                                title={task.fileName}
+                              >
+                                {task.fileName}
+                              </span>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-6 shrink-0 px-2 text-caption"
+                              onClick={() => void desktopDownloads.revealInFolder(task.id)}
                             >
-                              {task.fileName}
-                            </span>
+                              <FolderOpen className="size-3" aria-hidden="true" />
+                              <span>{t('desktopDownloads.reveal-in-folder')}</span>
+                            </Button>
                           </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-6 shrink-0 px-2 text-caption"
-                            onClick={() => void desktopDownloads.revealInFolder(task.id)}
-                          >
-                            <FolderOpen className="size-3" aria-hidden="true" />
-                            <span>{t('desktopDownloads.reveal-in-folder')}</span>
-                          </Button>
+                          <DesktopAssetChecksumBadge task={task} />
                         </div>
                       ) : (
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <p
-                              className="truncate text-label-sm text-foreground"
-                              title={task.fileName}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className="truncate text-label-sm text-foreground"
+                                title={task.fileName}
+                              >
+                                {task.fileName}
+                              </p>
+                              <p
+                                className="truncate text-caption text-destructive"
+                                title={localizedError}
+                              >
+                                {localizedError}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-6 shrink-0 px-2 text-caption"
+                              onClick={() => void desktopDownloads.retryDownload(task.id)}
                             >
-                              {task.fileName}
-                            </p>
-                            <p className="truncate text-caption text-destructive">
-                              {task.status === 'canceled'
-                                ? t('desktopDownloads.canceled')
-                                : task.error || t('desktopDownloads.failed')}
-                            </p>
+                              <RefreshCw className="size-3" aria-hidden="true" />
+                              <span>{t('desktopDownloads.retry')}</span>
+                            </Button>
                           </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-6 shrink-0 px-2 text-caption"
-                            onClick={() => void desktopDownloads.retryDownload(task.id)}
-                          >
-                            <RefreshCw className="size-3" aria-hidden="true" />
-                            <span>{t('desktopDownloads.retry')}</span>
-                          </Button>
+                          {task.checksumStatus === 'mismatch' && (
+                            <DesktopAssetChecksumBadge task={task} />
+                          )}
                         </div>
                       )}
                     </li>
@@ -1765,7 +1826,7 @@ export const ReleaseTimeline: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowOnlyErrorSources((prev) => !prev)}
-              className="inline-flex items-center gap-1 text-destructive hover:underline"
+              className="inline-flex items-center gap-1 rounded-xs text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <AlertTriangle className="size-3 shrink-0" />
               <span>
@@ -1778,7 +1839,7 @@ export const ReleaseTimeline: React.FC = () => {
               type="button"
               disabled={releaseIsRefreshing}
               onClick={() => void retryFailedRepos()}
-              className="shrink-0 font-medium text-accent-text hover:underline disabled:opacity-50"
+              className="shrink-0 rounded-xs font-medium text-accent-text hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t('releaseMonitor.retry-failed')}
             </button>

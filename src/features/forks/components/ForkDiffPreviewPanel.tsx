@@ -161,7 +161,7 @@ export const ForkDiffPreviewPanel: React.FC<ForkDiffPreviewPanelProps> = ({
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
           aria-expanded={isExpanded}
-          className="inline-flex items-center gap-1.5 text-label font-medium text-foreground hover:text-accent-text transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-sm text-label font-medium text-foreground hover:text-accent-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {isExpanded ? (
             <ChevronDown className="size-4 text-tertiary" aria-hidden="true" />
@@ -188,7 +188,7 @@ export const ForkDiffPreviewPanel: React.FC<ForkDiffPreviewPanelProps> = ({
             tabIndex={activeTab === 'files' ? 0 : -1}
             onClick={() => selectTab('files')}
             onKeyDown={(event) => handleTabKeyDown(event, 'files')}
-            className={`px-2.5 py-1 rounded-md text-label-sm font-medium tabular-nums transition-colors ${
+            className={`px-2.5 py-1 rounded-md text-label-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               activeTab === 'files'
                 ? 'bg-raised text-foreground shadow-xs'
                 : 'text-secondary hover:text-foreground'
@@ -208,7 +208,7 @@ export const ForkDiffPreviewPanel: React.FC<ForkDiffPreviewPanelProps> = ({
             tabIndex={activeTab === 'commits' ? 0 : -1}
             onClick={() => selectTab('commits')}
             onKeyDown={(event) => handleTabKeyDown(event, 'commits')}
-            className={`px-2.5 py-1 rounded-md text-label-sm font-medium tabular-nums transition-colors ${
+            className={`px-2.5 py-1 rounded-md text-label-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               activeTab === 'commits'
                 ? 'bg-raised text-foreground shadow-xs'
                 : 'text-secondary hover:text-foreground'
@@ -233,29 +233,43 @@ export const ForkDiffPreviewPanel: React.FC<ForkDiffPreviewPanelProps> = ({
             ) : (
               <>
                 <div className="max-h-52 overflow-y-auto divide-y divide-subtle">
-                  {diffPreview.files.map((file) => (
-                    <div
-                      key={file.filename}
-                      className={`flex items-center justify-between gap-3 px-3 py-2 text-label-sm hover:bg-fill-hover transition-colors ${
-                        file.isWorkflow ? 'bg-warning-tint/40' : ''
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <span
-                          className="font-mono text-caption text-foreground truncate"
-                          title={file.filename}
-                        >
-                          {file.filename}
+                  {diffPreview.files.map((file) => {
+                    const lastSlashIndex = file.filename.lastIndexOf('/');
+                    const dirPrefix =
+                      lastSlashIndex >= 0 ? file.filename.slice(0, lastSlashIndex + 1) : '';
+                    const basename =
+                      lastSlashIndex >= 0 ? file.filename.slice(lastSlashIndex + 1) : file.filename;
+                    return (
+                      <div
+                        key={file.filename}
+                        className={`flex items-center justify-between gap-3 px-3 py-2 text-label-sm hover:bg-fill-hover transition-colors ${
+                          file.isWorkflow ? 'bg-warning-tint/40' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <span
+                            className="flex min-w-0 items-baseline font-mono text-caption text-foreground"
+                            title={file.filename}
+                          >
+                            {dirPrefix && (
+                              <span className="truncate text-tertiary" data-testid="diff-file-dir">
+                                {dirPrefix}
+                              </span>
+                            )}
+                            <span className="shrink-0" data-testid="diff-file-basename">
+                              {basename}
+                            </span>
+                          </span>
+                          {renderFileStatusBadge(file)}
+                        </div>
+                        <span className="font-mono text-caption tabular-nums text-tertiary shrink-0">
+                          <span className="text-status-green">+{file.additions}</span>
+                          {' / '}
+                          <span className="text-destructive">-{file.deletions}</span>
                         </span>
-                        {renderFileStatusBadge(file)}
                       </div>
-                      <span className="font-mono text-caption tabular-nums text-tertiary shrink-0">
-                        <span className="text-status-green">+{file.additions}</span>
-                        {' / '}
-                        <span className="text-destructive">-{file.deletions}</span>
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 {diffPreview.filesTruncated && (
                   <div className="border-t border-subtle bg-sunken px-3 py-1.5 text-caption text-tertiary tabular-nums">

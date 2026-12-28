@@ -561,7 +561,22 @@
     "checksum-actual": "Real",
     "checksum-diff": "Esperado {{expected}} ≠ Real {{actual}}",
     "copy-sha256": "Copiar SHA-256 completo",
-    "checksum-copied": "SHA-256 copiado"
+    "checksum-copied": "SHA-256 copiado",
+    "preparing": "Preparando...",
+    "checksum-fetch-failed": "No se pudo obtener el manifiesto de sumas de verificación",
+    "checksum-copy-failed": "No se pudo copiar la suma SHA-256",
+    "change-save-dir": "Cambiar carpeta",
+    "error-interrupted": "La descarga se interrumpió al cerrar la aplicación",
+    "error-auth-required": "Se requiere sesión de GitHub para descargar archivos de repositorios privados",
+    "error-dir-unwritable": "No se puede escribir en el directorio de descargas",
+    "error-dir-invalid": "Ruta de directorio de descargas no válida",
+    "error-dir-missing": "El directorio de descargas no existe",
+    "error-disk-full": "No hay espacio suficiente en disco para guardar la descarga",
+    "error-permission-denied": "Permiso denegado al escribir el archivo",
+    "error-network": "Un error de red interrumpió la descarga",
+    "error-http": "El servidor de descargas devolvió HTTP {{status}}",
+    "error-invalid-url": "URL de descarga no válida",
+    "error-task-busy": "Esta descarga ya está en curso"
   },
   "releaseSummaryError": {
     "auth-title": "Error de autenticación de IA",

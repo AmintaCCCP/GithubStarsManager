@@ -118,7 +118,15 @@
     "notification-title": "Fork 上游狀態更新",
     "notification-summary-body_one": "發現 {{count}} 個儲存庫有上游更新或分叉：{{repos}}",
     "notification-summary-body_other": "發現 {{count}} 個儲存庫有上游更新或分叉：{{repos}}",
-    "notification-single-body": "儲存庫 {{repo}} 偵測到新的上游更新或分叉"
+    "notification-single-body": "儲存庫 {{repo}} 偵測到新的上游更新或分叉",
+    "save-and-run-now": "儲存並立即檢查",
+    "saving": "正在儲存中...",
+    "scheduler-mode-electron": "背景排程：桌面主處理程序",
+    "scheduler-mode-backend": "背景排程：本機後端服務",
+    "scheduler-mode-renderer": "背景排程：目前瀏覽器分頁",
+    "scheduler-next-run": "下次檢查 {{time}}",
+    "scheduler-paused": "排程檢查已暫停",
+    "notification-permission-denied": "系統通知權限已遭封鎖，請於瀏覽器或作業系統設定中重新啟用通知以接收提醒。"
   },
   "forkWorkflow": {
     "error-403": "觸發遭拒（HTTP 403）：Token 可能缺少 workflow 權限，或此 Fork 尚未啟用 GitHub Actions。",

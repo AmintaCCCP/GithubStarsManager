@@ -8,6 +8,7 @@ import { electronProxy, isElectron } from '../../../services/electronProxy';
 import { getProfileHeader } from '../../../services/profileStorage';
 import { testRpcDownload, type RpcTestResult } from '../../../services/rpcDownloadService';
 import {
+  formatDesktopDownloadError,
   getDesktopDownloadDir,
   isDesktopDownloadDirSupported,
   resetDesktopDownloadDir,
@@ -85,6 +86,10 @@ export interface NetworkActions {
  */
 export const useNetworkActions = (): NetworkActions => {
   const t = useT('settings');
+  const translateReleaseKey = useCallback(
+    (key: string, params?: Record<string, unknown>) => t(`releases:${key}`, params),
+    [t],
+  );
   const { proxyConfig, setProxyConfig, rpcDownloadConfig, setRpcDownloadConfig, backendApiSecret } =
     useAppStore(
       useShallow((state) => ({
@@ -429,7 +434,16 @@ export const useNetworkActions = (): NetworkActions => {
             isCustom: result.isCustom,
           });
         } else {
-          setDownloadDirError(result.error || t('useNetworkActions.save-failed'));
+          setDownloadDirError(
+            result.errorCode
+              ? formatDesktopDownloadError(
+                  result.errorCode,
+                  result.errorMeta,
+                  result.error,
+                  translateReleaseKey,
+                )
+              : result.error || t('useNetworkActions.save-failed'),
+          );
         }
       }
     } catch (reason) {
@@ -439,7 +453,7 @@ export const useNetworkActions = (): NetworkActions => {
     } finally {
       setIsUpdatingDownloadDir(false);
     }
-  }, [canConfigureDownloadDir, isUpdatingDownloadDir, t]);
+  }, [canConfigureDownloadDir, isUpdatingDownloadDir, t, translateReleaseKey]);
 
   const resetDownloadDir = useCallback(async () => {
     if (!canConfigureDownloadDir || isUpdatingDownloadDir) return;
@@ -455,7 +469,16 @@ export const useNetworkActions = (): NetworkActions => {
           isCustom: result.isCustom,
         });
       } else {
-        setDownloadDirError(result.error || t('useNetworkActions.save-failed'));
+        setDownloadDirError(
+          result.errorCode
+            ? formatDesktopDownloadError(
+                result.errorCode,
+                result.errorMeta,
+                result.error,
+                translateReleaseKey,
+              )
+            : result.error || t('useNetworkActions.save-failed'),
+        );
       }
     } catch (reason) {
       setDownloadDirError(
@@ -464,7 +487,7 @@ export const useNetworkActions = (): NetworkActions => {
     } finally {
       setIsUpdatingDownloadDir(false);
     }
-  }, [canConfigureDownloadDir, isUpdatingDownloadDir, t]);
+  }, [canConfigureDownloadDir, isUpdatingDownloadDir, t, translateReleaseKey]);
 
   return {
     canUseProxy: isElectron() || backend.isAvailable,
