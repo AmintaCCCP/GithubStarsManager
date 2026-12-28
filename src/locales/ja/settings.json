@@ -192,6 +192,7 @@
     "import-success-toast": "移行完了：{{added}} 件追加、{{updated}} 件更新。",
     "undo-success-toast": "移行バッチを元に戻しました。",
     "export-empty-warning": "エクスポートできるリポジトリがありません。",
-    "export-success-toast": "{{count}} 件のリポジトリを {{fileName}} にエクスポートしました。"
+    "export-success-toast_one": "{{count}} 件のリポジトリを {{fileName}} にエクスポートしました。",
+    "export-success-toast_other": "{{count}} 件のリポジトリを {{fileName}} にエクスポートしました。"
   }
 }

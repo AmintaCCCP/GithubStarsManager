@@ -192,6 +192,7 @@
     "import-success-toast": "마이그레이션 적용 완료: {{added}}개 추가, {{updated}}개 업데이트.",
     "undo-success-toast": "마이그레이션 배치를 실행 취소했습니다.",
     "export-empty-warning": "내보낼 저장소가 없습니다.",
-    "export-success-toast": "{{count}}개의 저장소를 {{fileName}}(으)로 내보냈습니다."
+    "export-success-toast_one": "{{count}}개의 저장소를 {{fileName}}(으)로 내보냈습니다.",
+    "export-success-toast_other": "{{count}}개의 저장소를 {{fileName}}(으)로 내보냈습니다."
   }
 }

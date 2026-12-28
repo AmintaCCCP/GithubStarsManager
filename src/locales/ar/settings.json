@@ -192,6 +192,7 @@
     "import-success-toast": "تم تطبيق الترحيل: أُضيف {{added}} وحُدّث {{updated}}.",
     "undo-success-toast": "تم التراجع عن دفعة الترحيل.",
     "export-empty-warning": "لا توجد مستودعات متاحة للتصدير.",
-    "export-success-toast": "تم تصدير {{count}} مستودع إلى {{fileName}}."
+    "export-success-toast_one": "تم تصدير مستودع واحد ({{count}}) إلى {{fileName}}.",
+    "export-success-toast_other": "تم تصدير {{count}} مستودع إلى {{fileName}}."
   }
 }

@@ -192,6 +192,7 @@
     "import-success-toast": "Миграция выполнена: добавлено {{added}}, обновлено {{updated}}.",
     "undo-success-toast": "Пакет миграции отменён.",
     "export-empty-warning": "Нет репозиториев для экспорта.",
-    "export-success-toast": "Экспортировано {{count}} репозиториев в {{fileName}}."
+    "export-success-toast_one": "Экспортирован {{count}} репозиторий в {{fileName}}.",
+    "export-success-toast_other": "Экспортировано {{count}} репозиториев в {{fileName}}."
   }
 }

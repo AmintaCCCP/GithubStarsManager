@@ -18,7 +18,7 @@ function escapeCsvCell(value: string | number | null | undefined): string {
 
 function escapeMarkdownCell(value: string | null | undefined): string {
   if (!value) return '';
-  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+  return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
 }
 
 function formatDateStamp(): string {

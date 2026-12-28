@@ -6,6 +6,7 @@ import {
   awesomeMarkdownImporter,
   browserBookmarksHtmlImporter,
   csvImporter,
+  extractGitHubFullName,
   ohMyStarJsonImporter,
   starfolioGithubJsonImporter,
 } from './builtinImporters';
@@ -196,5 +197,31 @@ describe('migration providers, importers, exporters & diff engine', () => {
     expect(applied.updatedRepoSnapshots[101]?.custom_description).toBe('Existing note');
     expect(applied.addedRepoIds).toHaveLength(1);
     expect(applied.createdCategoryIds).toHaveLength(2);
+  });
+
+  it('validates GitHub hosts, strips nested HTML tags, and escapes Markdown backslashes and pipes', () => {
+    expect(extractGitHubFullName('facebook/react')).toBe('facebook/react');
+    expect(extractGitHubFullName('github.com/facebook/react')).toBe('facebook/react');
+    expect(extractGitHubFullName('https://github.com/facebook/react.git')).toBe('facebook/react');
+    expect(extractGitHubFullName('https://evil.com/github.com/facebook/react')).toBeNull();
+    expect(extractGitHubFullName('github.com/facebook')).toBeNull();
+
+    const nestedHtml = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+  <DT><H3>Tools<scr<script>ipt></H3>
+  <DL><p>
+    <DT><A HREF="https://github.com/facebook/react">React<scr<script>ipt>Lib</A>
+  </DL><p>
+</DL><p>`;
+    const parsed = browserBookmarksHtmlImporter.parse(nestedHtml, 'bookmarks.html');
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0].category).not.toContain('<');
+    expect(parsed.items[0].note).not.toContain('<');
+
+    const mdTable = markdownExportProvider.exportRepositories(
+      [{ ...SAMPLE_REPO, description: 'path\\to|pipe' }],
+      { markdownLayout: 'table' },
+    );
+    expect(mdTable.content).toContain('path\\\\to\\|pipe');
   });
 });

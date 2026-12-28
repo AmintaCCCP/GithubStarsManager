@@ -143,7 +143,7 @@
     "snapshot-ai-configs-label": "AI 設定",
     "snapshot-asset-filters-label": "附件篩選器",
     "snapshot-ui-prefs-label": "工作區偏好",
-    "snapshot-included": "已包含",
+    "snapshot-included": "已納入",
     "snapshot-keys-included": "此快照包含 API 金鑰與密碼。",
     "snapshot-keys-masked": "金鑰已遮蔽，還原時將自動保留本機憑證。",
     "keep-current-webdav-label": "保留目前的 WebDAV 連線",
@@ -155,7 +155,7 @@
     "quick-export-formats-label": "可攜式匯出格式",
     "export-csv": "CSV（Excel 相容）",
     "export-markdown-grouped": "Markdown（依分類）",
-    "export-markdown-table": "Markdown（表格）",
+    "export-markdown-table": "Markdown（表格檢視）",
     "third-party-entry-title": "從第三方工具或瀏覽器書籤移轉",
     "third-party-entry-desc": "無損匯入瀏覽器書籤 HTML、Astral、OhMyStar/Starcat、Starfolio、Awesome Markdown 或 CSV。",
     "open-wizard-button": "移轉匯入精靈",
@@ -181,10 +181,10 @@
     "option-merge-categories": "僅在分類為空時指派分類",
     "option-append-notes": "附加備註（不覆蓋原備註）",
     "preview-sample-title": "變更預覽",
-    "badge-update": "更新",
-    "badge-new": "新增",
+    "badge-update": "待更新",
+    "badge-new": "新項目",
     "apply-import-button": "套用移轉匯入",
-    "done-button": "完成",
+    "done-button": "完成並關閉",
     "import-complete-title": "移轉匯入完成",
     "batch-undone-title": "已復原此次移轉",
     "import-complete-summary": "新增 {{added}} 個儲存庫，更新 {{updated}} 個儲存庫，建立 {{categories}} 個分類。",
@@ -192,6 +192,7 @@
     "import-success-toast": "移轉匯入成功：新增 {{added}} 個，更新 {{updated}} 個。",
     "undo-success-toast": "已復原該移轉批次的變更。",
     "export-empty-warning": "目前沒有可匯出的儲存庫。",
-    "export-success-toast": "已匯出 {{count}} 個儲存庫至 {{fileName}}。"
+    "export-success-toast_one": "已匯出 {{count}} 個儲存庫至 {{fileName}}。",
+    "export-success-toast_other": "已匯出 {{count}} 個儲存庫至 {{fileName}}。"
   }
 }

@@ -192,6 +192,7 @@
     "import-success-toast": "迁移导入成功：新增 {{added}} 个，更新 {{updated}} 个。",
     "undo-success-toast": "已撤销该迁移批次的变更。",
     "export-empty-warning": "当前没有可导出的仓库。",
-    "export-success-toast": "已导出 {{count}} 个仓库至 {{fileName}}。"
+    "export-success-toast_one": "已导出 {{count}} 个仓库至 {{fileName}}。",
+    "export-success-toast_other": "已导出 {{count}} 个仓库至 {{fileName}}。"
   }
 }

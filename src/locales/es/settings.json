@@ -192,6 +192,7 @@
     "import-success-toast": "Migración aplicada: {{added}} añadidos, {{updated}} actualizados.",
     "undo-success-toast": "Se ha deshecho el lote de migración.",
     "export-empty-warning": "No hay repositorios disponibles para exportar.",
-    "export-success-toast": "Se exportaron {{count}} repositorios a {{fileName}}."
+    "export-success-toast_one": "Se exportó {{count}} repositorio a {{fileName}}.",
+    "export-success-toast_other": "Se exportaron {{count}} repositorios a {{fileName}}."
   }
 }

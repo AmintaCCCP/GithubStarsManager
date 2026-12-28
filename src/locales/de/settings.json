@@ -192,6 +192,7 @@
     "import-success-toast": "Migration angewendet: {{added}} hinzugefügt, {{updated}} aktualisiert.",
     "undo-success-toast": "Der Migrationsstapel wurde rückgängig gemacht.",
     "export-empty-warning": "Keine Repositories zum Exportieren vorhanden.",
-    "export-success-toast": "{{count}} Repositories nach {{fileName}} exportiert."
+    "export-success-toast_one": "{{count}} Repository nach {{fileName}} exportiert.",
+    "export-success-toast_other": "{{count}} Repositories nach {{fileName}} exportiert."
   }
 }

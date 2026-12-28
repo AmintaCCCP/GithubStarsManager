@@ -192,6 +192,7 @@
     "import-success-toast": "Migration applied: {{added}} added, {{updated}} updated.",
     "undo-success-toast": "Migration batch has been undone.",
     "export-empty-warning": "No repositories available to export.",
-    "export-success-toast": "Exported {{count}} repositories to {{fileName}}."
+    "export-success-toast_one": "Exported {{count}} repository to {{fileName}}.",
+    "export-success-toast_other": "Exported {{count}} repositories to {{fileName}}."
   }
 }

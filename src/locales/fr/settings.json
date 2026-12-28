@@ -192,6 +192,7 @@
     "import-success-toast": "Migration appliquée : {{added}} ajoutés, {{updated}} mis à jour.",
     "undo-success-toast": "Le lot de migration a été annulé.",
     "export-empty-warning": "Aucun dépôt disponible à exporter.",
-    "export-success-toast": "{{count}} dépôts exportés vers {{fileName}}."
+    "export-success-toast_one": "{{count}} dépôt exporté vers {{fileName}}.",
+    "export-success-toast_other": "{{count}} dépôts exportés vers {{fileName}}."
   }
 }

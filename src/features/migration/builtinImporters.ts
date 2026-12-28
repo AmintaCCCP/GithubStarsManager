@@ -53,19 +53,20 @@ export function extractGitHubFullName(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  // Direct owner/repo format
-  if (!trimmed.includes('://') && !trimmed.includes('github.com')) {
+  // Direct owner/repo format (exactly two segments without URL scheme or github.com host)
+  if (!trimmed.includes('://')) {
     const clean = trimmed.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '');
     const parts = clean.split('/');
     if (
       parts.length === 2 &&
+      parts[0].toLowerCase() !== 'github.com' &&
+      parts[0].toLowerCase() !== 'www.github.com' &&
       OWNER_REPO_SEGMENT_RE.test(parts[0]) &&
       OWNER_REPO_SEGMENT_RE.test(parts[1]) &&
       !RESERVED_GITHUB_OWNERS.has(parts[0].toLowerCase())
     ) {
       return `${parts[0]}/${parts[1]}`;
     }
-    return null;
   }
 
   try {
@@ -206,6 +207,22 @@ export function parseCsvRows(input: string): string[][] {
 }
 
 // 1. Browser Bookmarks HTML (Netscape Bookmark format)
+function stripHtmlTags(input: string): string {
+  let result = '';
+  let inTag = false;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (ch === '<') {
+      inTag = true;
+    } else if (ch === '>') {
+      inTag = false;
+    } else if (!inTag) {
+      result += ch;
+    }
+  }
+  return result.trim();
+}
+
 export const browserBookmarksHtmlImporter: MigrationImportProvider = {
   id: 'browser-bookmarks-html',
   name: 'Browser Bookmarks (HTML)',
@@ -236,7 +253,7 @@ export const browserBookmarksHtmlImporter: MigrationImportProvider = {
     while ((match = tokenRe.exec(content)) !== null) {
       const fullMatch = match[0];
       if (match[1] !== undefined) {
-        pendingFolderName = match[1].replace(/<[^>]+>/g, '').trim();
+        pendingFolderName = stripHtmlTags(match[1]);
         lastItem = null;
       } else if (/^<DL/i.test(fullMatch)) {
         if (pendingFolderName !== null) {
@@ -249,7 +266,7 @@ export const browserBookmarksHtmlImporter: MigrationImportProvider = {
         lastItem = null;
       } else if (match[2] !== undefined) {
         const attrs = match[2];
-        const title = (match[3] ?? '').replace(/<[^>]+>/g, '').trim();
+        const title = stripHtmlTags(match[3] ?? '');
         const hrefMatch = /HREF\s*=\s*["']([^"']+)["']/i.exec(attrs);
         const href = hrefMatch?.[1] ?? '';
         const fullName = extractGitHubFullName(href);
