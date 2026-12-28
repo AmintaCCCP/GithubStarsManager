@@ -158,6 +158,33 @@ const storeState = {
   repositories: [repository],
   enterSimilarView: vi.fn(),
   aiConfigs: [] as Array<Record<string, unknown>>,
+  localWorkspace: {
+    supported: false,
+    initialized: false,
+    isScanning: false,
+    cloningRepoFullName: null as string | null,
+    lastScanAt: null as number | null,
+    configModalOpen: false,
+    config: {
+      dirs: [] as string[],
+      defaultEditor: 'auto',
+      customEditorCommand: '',
+      defaultTerminal: 'auto',
+      cloneProtocol: 'https' as const,
+    },
+    repoPathMap: {} as Record<
+      string,
+      {
+        repoFullName: string;
+        path: string;
+        branch: string | null;
+        remoteUrl: string;
+        scannedAt: number;
+      }
+    >,
+    detectedEditors: [] as Array<Record<string, unknown>>,
+    detectedTerminals: [] as Array<Record<string, unknown>>,
+  },
 };
 
 const mockUseAppStore = vi.mocked(useAppStore);
@@ -225,6 +252,11 @@ beforeEach(() => {
   actionMocks.releaseSheet.suspend = null;
   useRepositoryDragStore.getState().endDrag();
   storeState.releaseSubscriptions = new Set<number>([1]);
+  storeState.localWorkspace = {
+    ...storeState.localWorkspace,
+    supported: false,
+    repoPathMap: {},
+  };
   storeState.repositoryCardFields = {
     description: true,
     tags: true,
@@ -1972,5 +2004,91 @@ describe('RepositoryCard accessible article landmark and native title button', (
 
     renderRepositoryCard('grid');
     expect(screen.queryByRole('button', { name: '查找同类仓库' })).not.toBeInTheDocument();
+  });
+
+  it('truncates long local workspace branch names in grid view while preserving full title and layout constraints', () => {
+    const longBranch =
+      'feature/refactor-local-workspace-branch-overflow-and-repository-card-layout-alignment-verification-20261228';
+    const localPath = '/workspace/owner/example-repository';
+    storeState.localWorkspace = {
+      ...storeState.localWorkspace,
+      supported: true,
+      repoPathMap: {
+        [repository.full_name.toLowerCase()]: {
+          repoFullName: repository.full_name,
+          path: localPath,
+          branch: longBranch,
+          remoteUrl: repository.html_url,
+          scannedAt: Date.now(),
+        },
+      },
+    };
+
+    const { container, unmount } = renderRepositoryCard('grid');
+    const card = container.querySelector('article.repository-card');
+    expect(card).toHaveClass('min-w-0');
+
+    const badge = screen.getByTestId('local-clone-badge');
+    expect(badge.tagName).toBe('BUTTON');
+    expect(badge).toHaveClass('max-w-full', 'min-w-0', 'overflow-hidden');
+    expect(badge.parentElement).toHaveClass('min-w-0', 'flex-wrap');
+    expect(badge).toHaveAttribute('title', `已克隆 · ${longBranch}\n${localPath}`);
+
+    const icon = badge.querySelector('svg');
+    expect(icon).toHaveClass('shrink-0');
+    const labelSpan = badge.querySelector('span');
+    expect(labelSpan).toHaveClass('min-w-0', 'truncate');
+    expect(labelSpan).toHaveTextContent(`已克隆 · ${longBranch}`);
+
+    unmount();
+
+    renderRepositoryCard('grid', { selectionMode: true });
+    const selectionBadge = screen.getByTestId('local-clone-badge');
+    expect(selectionBadge.tagName).toBe('SPAN');
+    expect(selectionBadge).toHaveClass('max-w-full', 'min-w-0', 'overflow-hidden');
+    expect(selectionBadge).toHaveAttribute('title', `已克隆 · ${longBranch}\n${localPath}`);
+    expect(selectionBadge.querySelector('span')).toHaveClass('min-w-0', 'truncate');
+  });
+
+  it('truncates long local workspace branch names in list view without squeezing actions', () => {
+    const longBranch =
+      'fix/extremely-long-unbroken-git-branch-name-that-previously-broke-list-row-alignment-and-squeezed-actions-20261228';
+    const localPath = '/workspace/owner/example-repository';
+    storeState.localWorkspace = {
+      ...storeState.localWorkspace,
+      supported: true,
+      repoPathMap: {
+        [repository.full_name.toLowerCase()]: {
+          repoFullName: repository.full_name,
+          path: localPath,
+          branch: longBranch,
+          remoteUrl: repository.html_url,
+          scannedAt: Date.now(),
+        },
+      },
+    };
+
+    const { container, unmount } = renderRepositoryCard('list');
+    const card = container.querySelector('article.repository-card--list');
+    expect(card).toHaveClass('min-w-0');
+
+    const badge = screen.getByTestId('local-clone-badge');
+    expect(badge.tagName).toBe('BUTTON');
+    expect(badge).toHaveClass('max-w-[12rem]', 'min-w-0', 'shrink', 'overflow-hidden');
+    expect(badge).not.toHaveClass('shrink-0');
+    expect(badge).toHaveAttribute('title', `已克隆 · ${longBranch}\n${localPath}`);
+    expect(badge.querySelector('svg')).toHaveClass('shrink-0');
+    expect(badge.querySelector('span')).toHaveClass('min-w-0', 'truncate');
+    expect(screen.getByTestId('list-action-row')).toBeInTheDocument();
+
+    unmount();
+
+    renderRepositoryCard('list', { selectionMode: true });
+    const selectionBadge = screen.getByTestId('local-clone-badge');
+    expect(selectionBadge.tagName).toBe('SPAN');
+    expect(selectionBadge).toHaveClass('max-w-[12rem]', 'min-w-0', 'shrink', 'overflow-hidden');
+    expect(selectionBadge).not.toHaveClass('shrink-0');
+    expect(selectionBadge).toHaveAttribute('title', `已克隆 · ${longBranch}\n${localPath}`);
+    expect(selectionBadge.querySelector('span')).toHaveClass('min-w-0', 'truncate');
   });
 });
