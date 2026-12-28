@@ -892,7 +892,9 @@ export const useSearchActions = (): SearchActions => {
         const latestState = useAppStore.getState();
         const activeLocalRules = (latestState.localAutoRules ?? []).filter((r) => r.enabled);
         if (latestState.localRuleSettings?.autoRunAfterSync && activeLocalRules.length > 0) {
-          const dryRun = evaluateLocalRulesDryRun(finalRepositories, activeLocalRules);
+          const dryRun = evaluateLocalRulesDryRun(finalRepositories, activeLocalRules, {
+            existingReleaseSubscriptions: latestState.releaseSubscriptions,
+          });
           if (dryRun.changedCount > 0) {
             const { patches, subscribeRepoIds, snapshot } = buildLocalRuleCommitPlan(
               dryRun.diffs,

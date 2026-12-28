@@ -388,8 +388,7 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
         targetRepositories = repositories.filter((repo) => !matchedRepoIds.has(repo.id));
         toast(
           tRepo('localRules.ai-prepass-handled', {
-            matched: matchedRepoIds.size,
-            remaining: targetRepositories.length,
+            count: matchedRepoIds.size,
           }),
           'info',
         );

@@ -141,10 +141,8 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     simNodeMapRef.current = map;
     tickCountRef.current = 0;
 
-    if (selectedNodeId && !map.has(selectedNodeId)) {
-      setSelectedNodeId(null);
-    }
-  }, [graphData, selectedNodeId]);
+    setSelectedNodeId((prev) => (prev && !map.has(prev) ? null : prev));
+  }, [graphData]);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const matchedNodeIds = useMemo(() => {
@@ -178,6 +176,18 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     return active;
   }, [selectedNodeId, matchedNodeIds, graphData.neighborsByNodeId]);
 
+  const selectedNodeIdRef = useRef<string | null>(selectedNodeId);
+  const matchedNodeIdsRef = useRef<Set<string>>(matchedNodeIds);
+  const highlightNodeIdsRef = useRef<Set<string>>(highlightNodeIds);
+  const edgesRef = useRef(graphData.edges);
+
+  useEffect(() => {
+    selectedNodeIdRef.current = selectedNodeId;
+    matchedNodeIdsRef.current = matchedNodeIds;
+    highlightNodeIdsRef.current = highlightNodeIds;
+    edgesRef.current = graphData.edges;
+  }, [selectedNodeId, matchedNodeIds, highlightNodeIds, graphData.edges]);
+
   const renderCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -209,19 +219,23 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
 
     const nodes = simNodesRef.current;
     const nodeMap = simNodeMapRef.current;
-    const hasFilterHighlight = Boolean(selectedNodeId) || matchedNodeIds.size > 0;
+    const edges = edgesRef.current;
+    const activeSelectedNodeId = selectedNodeIdRef.current;
+    const activeMatchedNodeIds = matchedNodeIdsRef.current;
+    const activeHighlightNodeIds = highlightNodeIdsRef.current;
+    const hasFilterHighlight = Boolean(activeSelectedNodeId) || activeMatchedNodeIds.size > 0;
 
     // Draw edges
     ctx.lineCap = 'round';
-    for (let i = 0; i < graphData.edges.length; i += 1) {
-      const edge = graphData.edges[i];
+    for (let i = 0; i < edges.length; i += 1) {
+      const edge = edges[i];
       const source = nodeMap.get(edge.source);
       const target = nodeMap.get(edge.target);
       if (!source || !target) continue;
 
       const isEdgeHighlighted =
-        selectedNodeId != null &&
-        (edge.source === selectedNodeId || edge.target === selectedNodeId);
+        activeSelectedNodeId != null &&
+        (edge.source === activeSelectedNodeId || edge.target === activeSelectedNodeId);
 
       ctx.beginPath();
       ctx.moveTo(source.x, source.y);
@@ -241,10 +255,10 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     const showAllLabels = scale >= 1.15 || nodes.length <= 45;
     for (let i = 0; i < nodes.length; i += 1) {
       const node = nodes[i];
-      const isSelected = node.id === selectedNodeId;
+      const isSelected = node.id === activeSelectedNodeId;
       const isHovered = node.id === hoveredNodeIdRef.current;
-      const isMatched = matchedNodeIds.has(node.id);
-      const isHighlighted = !hasFilterHighlight || highlightNodeIds.has(node.id);
+      const isMatched = activeMatchedNodeIds.has(node.id);
+      const isHighlighted = !hasFilterHighlight || activeHighlightNodeIds.has(node.id);
 
       ctx.globalAlpha = isHighlighted ? 1 : 0.16;
 
@@ -300,7 +314,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
 
     ctx.globalAlpha = 1;
     ctx.restore();
-  }, [graphData.edges, highlightNodeIds, matchedNodeIds, selectedNodeId]);
+  }, []);
 
   const fitToCanvas = useCallback(() => {
     const nodes = simNodesRef.current;
@@ -410,7 +424,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
   // Re-render when selection or search highlight changes
   useEffect(() => {
     renderCanvas();
-  }, [renderCanvas, selectedNodeId, matchedNodeIds]);
+  }, [renderCanvas, selectedNodeId, matchedNodeIds, highlightNodeIds]);
 
   const screenToWorld = useCallback((clientX: number, clientY: number) => {
     const canvas = canvasRef.current;

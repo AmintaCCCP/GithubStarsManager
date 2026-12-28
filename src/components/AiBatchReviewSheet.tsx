@@ -96,8 +96,8 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
       if (res.retriedCount > 0) {
         dialog?.toast(
           t('aiBatchReview.retry-complete-toast', {
-            successCount: res.successCount,
-            failedCount: res.failedCount,
+            success: res.successCount,
+            failed: res.failedCount,
           }),
           res.failedCount > 0 ? 'warning' : 'success',
         );

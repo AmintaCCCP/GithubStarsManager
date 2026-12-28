@@ -36,6 +36,7 @@ export const LocalRulesSection: React.FC<LocalRulesSectionProps> = ({ categories
   const { confirm, toast, toastUndo } = useDialog();
 
   const repositories = useAppStore((state) => state.repositories);
+  const releaseSubscriptions = useAppStore((state) => state.releaseSubscriptions);
   const localAutoRules = useAppStore((state) => state.localAutoRules);
   const localRuleSettings = useAppStore((state) => state.localRuleSettings);
   const localRuleUndoSnapshot = useAppStore((state) => state.localRuleUndoSnapshot);
@@ -107,7 +108,9 @@ export const LocalRulesSection: React.FC<LocalRulesSectionProps> = ({ categories
   };
 
   const handleRunDryRun = () => {
-    const summary = evaluateLocalRulesDryRun(repositories, localAutoRules);
+    const summary = evaluateLocalRulesDryRun(repositories, localAutoRules, {
+      existingReleaseSubscriptions: releaseSubscriptions,
+    });
     setDryRunSummary(summary);
     setDryRunOpen(true);
   };
