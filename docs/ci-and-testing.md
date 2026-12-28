@@ -54,13 +54,13 @@ flowchart LR
 
 在 `ci.yml` 的 `changes` 作业与 `build-desktop.yml` 的 `scope` 作业中，为避免纯文档或无关子项目 PR 消耗大量构建与打包配额，会先执行 `scripts/ci-scope.cjs` 输出 **5 个布尔维度**（`run`、`format`、`server`、`worker`、`desktop`）：
 
-| 输出维度  | 触发条件与路径分类                                                                                                                                         | 消费工作流 / 作业                                          |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `run`     | 存在任意非纯文档路径（非 `README*.md`、`*.md` 或 `docs/**`）时为 `true`；仅含文档变更时为 `false` 并跳过重型主 CI 作业（`tests`、`node_tests`、`build`）。 | `ci.yml`（完整 `quality`、`tests`、`node_tests`、`build`） |
-| `format`  | `scripts/ci-scope.cjs` 对所有变更集（含纯文档 PR 与非 PR 事件）始终无条件输出 `true`（`ci.yml` 亦通过 `${{ steps.scope.outputs.format                      |                                                            | 'true' }}`兜底为`'true'`），确保纯文档 PR（`run == false`）时 `quality`仍以轻量`format:check` 模式运行。 | `ci.yml`（`quality` 轻量 `format:check` 模式） |
-| `server`  | 命中 `server/**` 或 `.github/workflows/ci.yml` 等工作流配置时为 `true`。                                                                                   | `ci.yml`（`subprojects` 后端门禁/测试/构建步骤）           |
-| `worker`  | 命中 `cloudflare-worker/**` 或 `.github/workflows/ci.yml` 等工作流配置时为 `true`。                                                                        | `ci.yml`（`subprojects` Worker 类型检查步骤）              |
-| `desktop` | 命中前端、Electron、构建打包配置或桌面工作流相关路径时为 `true`；仅改文档或纯后端/Worker 时为 `false` 以跳过桌面打包矩阵。                                 | `build-desktop.yml`（`web`、`build`、`build-macos`）       |
+| 输出维度  | 触发条件与路径分类                                                                                                                                                                                       | 消费工作流 / 作业                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `run`     | 存在任意非纯文档路径（非 `README*.md`、`*.md` 或 `docs/**`）时为 `true`；仅含文档变更时为 `false` 并跳过重型主 CI 作业（`tests`、`node_tests`、`build`）。                                               | `ci.yml`（完整 `quality`、`tests`、`node_tests`、`build`） |
+| `format`  | `scripts/ci-scope.cjs` 对所有变更集（含纯文档 PR 与非 PR 事件）始终无条件输出 `true`（`ci.yml` 亦将空值兜底为 `'true'`），确保纯文档 PR（`run == false`）时 `quality` 仍以轻量 `format:check` 模式运行。 | `ci.yml`（`quality` 轻量 `format:check` 模式）             |
+| `server`  | 命中 `server/**` 或 `.github/workflows/ci.yml` 等工作流配置时为 `true`。                                                                                                                                 | `ci.yml`（`subprojects` 后端门禁/测试/构建步骤）           |
+| `worker`  | 命中 `cloudflare-worker/**` 或 `.github/workflows/ci.yml` 等工作流配置时为 `true`。                                                                                                                      | `ci.yml`（`subprojects` Worker 类型检查步骤）              |
+| `desktop` | 命中前端、Electron、构建打包配置或桌面工作流相关路径时为 `true`；仅改文档或纯后端/Worker 时为 `false` 以跳过桌面打包矩阵。                                                                               | `build-desktop.yml`（`web`、`build`、`build-macos`）       |
 
 - **可信基线执行**：对于 `pull_request` 事件，工作流通过 `git cat-file blob "${PR_BASE_SHA}:scripts/ci-scope.cjs"` 从基线分支读取脚本执行，防止不可信 PR 篡改范围判断逻辑；若读取失败或缺少 `PR_BASE_SHA`，安全降级为全部输出 `true`（全量运行）。
 - **非 PR 事件全量运行**：`push`（如 `main` 分支与版本标签）及手动触发永远输出全部维度为 `true`。
