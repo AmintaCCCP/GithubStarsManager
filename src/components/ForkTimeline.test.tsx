@@ -2050,7 +2050,7 @@ describe('ForkTimeline workflow error recovery vs empty state', () => {
     await waitFor(() => {
       expect(within(dialog).getByText('差异预览')).toBeInTheDocument();
     });
-    expect(within(dialog).getByText('.github/workflows/ci.yml')).toBeInTheDocument();
+    expect(within(dialog).getByTitle('.github/workflows/ci.yml')).toBeInTheDocument();
     expect(within(dialog).getByText('工作流')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('tab', { name: '上游提交 (2)' }));

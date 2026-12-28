@@ -118,7 +118,15 @@
     "notification-title": "Fork 上流更新通知",
     "notification-summary-body_one": "{{count}} 件の Fork で上流更新または分岐を検出: {{repos}}",
     "notification-summary-body_other": "{{count}} 件の Fork で上流更新または分岐を検出: {{repos}}",
-    "notification-single-body": "{{repo}} で新しい上流更新または分岐を検出しました"
+    "notification-single-body": "{{repo}} で新しい上流更新または分岐を検出しました",
+    "save-and-run-now": "保存して今すぐチェック",
+    "saving": "保存中...",
+    "scheduler-mode-electron": "バックグラウンド実行：デスクトップメインプロセス",
+    "scheduler-mode-backend": "バックグラウンド実行：ローカルバックエンド",
+    "scheduler-mode-renderer": "バックグラウンド実行：アクティブタブ",
+    "scheduler-next-run": "次回チェック {{time}}",
+    "scheduler-paused": "スケジュール停止中",
+    "notification-permission-denied": "システム通知がブロックされています。通知を受け取るにはブラウザまたは OS の設定で許可してください。"
   },
   "forkWorkflow": {
     "error-403": "実行が拒否されました（HTTP 403）：トークンに workflow 権限がないか、この Fork で GitHub Actions が有効になっていません。",

@@ -103,23 +103,50 @@ function parseTimestamp(value) {
   return Number.isFinite(ms) ? ms : null;
 }
 
+const LIFECYCLE_STEP_PATTERN = /^(set up job|complete job)$/i;
+
+/** Return true if a step is a GitHub Actions runner lifecycle step. */
+function isLifecycleStep(step) {
+  return Boolean(
+    step && typeof step.name === 'string' && LIFECYCLE_STEP_PATTERN.test(step.name.trim()),
+  );
+}
+
 /** Return true if at least one user step in the job actually executed and finished. */
 function hasCompletedStep(job) {
   if (!Array.isArray(job.steps) || job.steps.length === 0) return false;
   return job.steps.some((step) => {
-    if (!step || typeof step.conclusion !== 'string') return false;
+    if (!step || isLifecycleStep(step)) return false;
+    if (typeof step.conclusion !== 'string') return false;
     if (step.conclusion === 'skipped' || step.conclusion === 'cancelled') return false;
-    // A failure during `Set up job` or `Complete job` with no completed user
-    // steps indicates a runner pull/init/disconnect failure rather than a code error.
-    if (
-      step.conclusion === 'failure' &&
-      typeof step.name === 'string' &&
-      /^(set up job|complete job)$/i.test(step.name.trim())
-    ) {
-      return false;
-    }
     return true;
   });
+}
+
+/**
+ * Return true if the job contains a user step abandoned mid-execution
+ * (typical when a hosted runner loses communication with the server).
+ */
+function hasAbandonedStep(job) {
+  if (!Array.isArray(job.steps) || job.steps.length === 0) return false;
+  return job.steps.some((step) => {
+    if (!step || isLifecycleStep(step)) return false;
+    if (step.conclusion === 'skipped' || step.conclusion === 'cancelled') return false;
+    return step.status === 'in_progress' || step.conclusion === null;
+  });
+}
+
+/**
+ * Return true if a completed failed job matches a hosted runner disconnect
+ * signature: no step recorded `conclusion === 'failure'`, and either no user
+ * step completed or a user step was abandoned mid-flight (`in_progress`/`null`).
+ */
+function isRunnerDisconnectFailure(job) {
+  if (!job || job.status !== 'completed' || job.conclusion !== 'failure') return false;
+  const steps = Array.isArray(job.steps) ? job.steps : [];
+  const hasFailedStep = steps.some((step) => step && step.conclusion === 'failure');
+  if (hasFailedStep) return false;
+  return !hasCompletedStep(job) || hasAbandonedStep(job);
 }
 
 /** Compute recency weight in [0.25, 1.0] for an event timestamp. */
@@ -193,11 +220,16 @@ function rankMacosPools(jobs, options = {}) {
 
     if (job.status === 'completed') {
       const noStepsRan = !hasCompletedStep(job);
+      const isDisconnectFailure = isRunnerDisconnectFailure(job);
 
-      if (job.conclusion === 'cancelled' || (job.conclusion === 'failure' && noStepsRan)) {
+      if (
+        job.conclusion === 'cancelled' ||
+        isDisconnectFailure ||
+        (job.conclusion === 'failure' && noStepsRan)
+      ) {
         // A job cancelled mid-build after completing steps is almost always a
         // PR concurrency supersede, not a runner-acquisition failure.
-        if (noStepsRan) {
+        if (noStepsRan || isDisconnectFailure) {
           const endMs = completedMs || startedMs;
           const totalWaitMs =
             createdMs !== null && endMs !== null ? Math.max(0, endMs - createdMs) : null;
@@ -207,9 +239,15 @@ function rankMacosPools(jobs, options = {}) {
               totalWaitMs >= CAPACITY_WAIT_THRESHOLD_MS ||
               startedMs === null ||
               (completedMs !== null && startedMs === completedMs));
-          const isZeroStepFailure = job.conclusion === 'failure';
+          const isZeroStepFailure = job.conclusion === 'failure' && !isDisconnectFailure;
 
-          const basePenalty = isCapacityCancel ? 60 : isZeroStepFailure ? 40 : 10;
+          const basePenalty = isCapacityCancel
+            ? 60
+            : isDisconnectFailure
+              ? 60
+              : isZeroStepFailure
+                ? 40
+                : 10;
           const rawPenalty = basePenalty * weight;
           stats.capacityFailureCount += 1;
           stats.capacityEvents.push({ eventMs: eventMs || 0, penalty: rawPenalty });
@@ -495,6 +533,8 @@ module.exports = {
   getPoolArchitecture,
   normalizePoolLabel,
   resolvePoolForJob,
+  hasCompletedStep,
+  isRunnerDisconnectFailure,
   rankMacosPools,
   fetchRecentMacosJobs,
   selectMacosRunners,

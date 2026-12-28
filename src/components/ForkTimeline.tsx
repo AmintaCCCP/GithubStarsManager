@@ -126,6 +126,7 @@ export const ForkTimeline: React.FC = () => {
     monitorConfig,
     monitorLastSummary,
     monitorNextRunAt,
+    monitorSchedulerMode,
     isMonitoringNow,
     updateMonitorConfig,
     runMonitorNow,
@@ -871,6 +872,64 @@ export const ForkTimeline: React.FC = () => {
         closeDisabled={isCreatingSyncPr}
         onClose={() => setSyncModal((prev) => ({ ...prev, isOpen: false }))}
         title={t('forkTimeline.sync-upstream')}
+        maxWidth="max-w-2xl"
+        scrollable
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              disabled={isCreatingSyncPr}
+              onClick={() => setSyncModal((prev) => ({ ...prev, isOpen: false }))}
+            >
+              {t('forkTimeline.cancel')}
+            </Button>
+            {isSyncModalDiverged ? (
+              <>
+                <Button
+                  variant="ghost"
+                  onClick={confirmSyncUpstream}
+                  disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
+                >
+                  {t('forkSyncPr.try-direct-merge')}
+                </Button>
+                {existingSyncPr || createdSyncPr ? (
+                  <Button asChild variant="primary" className="gap-1.5">
+                    <a
+                      href={(createdSyncPr ?? existingSyncPr)!.html_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <GitPullRequest className="size-3.5" aria-hidden="true" />
+                      <span>{t('forkSyncPr.open-pr-on-github')}</span>
+                    </a>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    onClick={() => void createSyncPr(syncPrTitle, syncPrBody)}
+                    disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
+                    className="gap-1.5"
+                  >
+                    {isCreatingSyncPr ? (
+                      <LoaderCircle className="size-3.5 animate-spin" />
+                    ) : (
+                      <GitPullRequest className="size-3.5" />
+                    )}
+                    <span>{t('forkSyncPr.create-sync-pr-recommended')}</span>
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Button
+                variant="primary"
+                onClick={confirmSyncUpstream}
+                disabled={isFetchingBranches || !syncModal.branch}
+              >
+                {t('forkTimeline.sync-branch')}
+              </Button>
+            )}
+          </div>
+        }
       >
         <div className="space-y-4">
           <p className="text-label text-secondary">
@@ -1077,60 +1136,6 @@ export const ForkTimeline: React.FC = () => {
               )}
             </div>
           )}
-
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-subtle pt-3">
-            <Button
-              variant="outline"
-              disabled={isCreatingSyncPr}
-              onClick={() => setSyncModal((prev) => ({ ...prev, isOpen: false }))}
-            >
-              {t('forkTimeline.cancel')}
-            </Button>
-            {isSyncModalDiverged ? (
-              <>
-                <Button
-                  variant="ghost"
-                  onClick={confirmSyncUpstream}
-                  disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
-                >
-                  {t('forkSyncPr.try-direct-merge')}
-                </Button>
-                {existingSyncPr || createdSyncPr ? (
-                  <a
-                    href={(createdSyncPr ?? existingSyncPr)!.html_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-control items-center gap-1.5 rounded-md bg-accent-solid px-3.5 text-label font-medium text-on-accent hover:opacity-90"
-                  >
-                    <GitPullRequest className="size-3.5" />
-                    <span>{t('forkSyncPr.open-pr-on-github')}</span>
-                  </a>
-                ) : (
-                  <Button
-                    variant="primary"
-                    onClick={() => void createSyncPr(syncPrTitle, syncPrBody)}
-                    disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
-                    className="gap-1.5"
-                  >
-                    {isCreatingSyncPr ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : (
-                      <GitPullRequest className="size-3.5" />
-                    )}
-                    <span>{t('forkSyncPr.create-sync-pr-recommended')}</span>
-                  </Button>
-                )}
-              </>
-            ) : (
-              <Button
-                variant="primary"
-                onClick={confirmSyncUpstream}
-                disabled={isFetchingBranches || !syncModal.branch}
-              >
-                {t('forkTimeline.sync-branch')}
-              </Button>
-            )}
-          </div>
         </div>
       </Modal>
 
@@ -1161,6 +1166,8 @@ export const ForkTimeline: React.FC = () => {
         onClose={() => setIsMonitorModalOpen(false)}
         config={monitorConfig}
         lastSummary={monitorLastSummary}
+        nextRunAt={monitorNextRunAt}
+        schedulerMode={monitorSchedulerMode}
         isMonitoringNow={isMonitoringNow}
         language={language}
         onSave={updateMonitorConfig}

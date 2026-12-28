@@ -16,6 +16,7 @@ const DEFAULT_ROOT = path.resolve(__dirname, '..');
 
 const FULL_SCOPE = Object.freeze({
   run: true,
+  format: true,
   server: true,
   worker: true,
   desktop: true,
@@ -97,6 +98,7 @@ function classifyScope(files) {
   if (files.length === 0) return { ...FULL_SCOPE };
   return {
     run: !docsOnly(files),
+    format: true,
     server: files.some(isServerPath),
     worker: files.some(isWorkerPath),
     desktop: files.some(isDesktopPath),
@@ -123,6 +125,7 @@ function changedFiles(root, base, head) {
 function writeOutput(scope) {
   const entries = [
     ['run', scope.run ? 'true' : 'false'],
+    ['format', scope.format ? 'true' : 'false'],
     ['server', scope.server ? 'true' : 'false'],
     ['worker', scope.worker ? 'true' : 'false'],
     ['desktop', scope.desktop ? 'true' : 'false'],

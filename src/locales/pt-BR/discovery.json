@@ -149,7 +149,12 @@
     "resume-analysis": "Retomar análise",
     "analysis-paused": "Pausado",
     "grace-retained-badge": "Recém-favoritado · oculta ao fechar",
-    "stop-refresh": "Parar atualização"
+    "stop-refresh": "Parar atualização",
+    "semantic-sort-by-relevance": "Ordenado por relevância de IA",
+    "semantic-sort-by-relevance-tooltip": "A busca semântica com IA ordena automaticamente por relevância e não oferece suporte à ordenação manual",
+    "semantic-empty-title": "Busca semântica com IA",
+    "semantic-empty-initial": "Descreva em linguagem natural a ferramenta ou o cenário que procura; a IA analisará códigos públicos na web para encontrar repositórios no GitHub",
+    "stop-search": "Parar busca"
   },
   "weeklyIssueModal": {
     "submission-v1": "Contribuição #{{v1}}",

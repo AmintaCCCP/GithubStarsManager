@@ -561,7 +561,22 @@
     "checksum-actual": "الفعلي",
     "checksum-diff": "المتوقع {{expected}} ≠ الفعلي {{actual}}",
     "copy-sha256": "نسخ SHA-256 بالكامل",
-    "checksum-copied": "تم نسخ SHA-256"
+    "checksum-copied": "تم نسخ SHA-256",
+    "preparing": "جارٍ التحضير...",
+    "checksum-fetch-failed": "تعذر جلب ملف قائمة التحقق",
+    "checksum-copy-failed": "فشل نسخ قيمة التحقق SHA-256",
+    "change-save-dir": "تغيير المجلد",
+    "error-interrupted": "انقطع التنزيل عند إغلاق التطبيق",
+    "error-auth-required": "يلزم تسجيل الدخول إلى GitHub لتنزيل ملفات المستودع الخاص",
+    "error-dir-unwritable": "مجلد التنزيلات غير قابل للكتابة",
+    "error-dir-invalid": "مسار مجلد التنزيلات غير صالح",
+    "error-dir-missing": "مجلد التنزيلات غير موجود",
+    "error-disk-full": "لا توجد مساحة قرص كافية لحفظ التنزيل",
+    "error-permission-denied": "تم رفض الإذن أثناء كتابة الملف",
+    "error-network": "تسبب خطأ في الشبكة في انقطاع التنزيل",
+    "error-http": "أعاد خادم التنزيل رمز HTTP {{status}}",
+    "error-invalid-url": "رابط التنزيل غير صالح",
+    "error-task-busy": "هذا التنزيل قيد التقدم بالفعل"
   },
   "releaseSummaryError": {
     "auth-title": "فشلت مصادقة الذكاء الاصطناعي",

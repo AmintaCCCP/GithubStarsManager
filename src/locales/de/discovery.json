@@ -149,7 +149,12 @@
     "resume-analysis": "Analyse fortsetzen",
     "analysis-paused": "Pausiert",
     "grace-retained-badge": "Gerade markiert · wird beim Schließen ausgeblendet",
-    "stop-refresh": "Aktualisierung stoppen"
+    "stop-refresh": "Aktualisierung stoppen",
+    "semantic-sort-by-relevance": "Nach KI-Relevanz sortiert",
+    "semantic-sort-by-relevance-tooltip": "Die KI-Semantiksuche sortiert Ergebnisse automatisch nach Relevanz; manuelle Sortierung wird nicht unterstützt",
+    "semantic-empty-title": "KI-Semantiksuche",
+    "semantic-empty-initial": "Beschreibe das gesuchte Tool oder Szenario in natürlicher Sprache; die KI durchsucht öffentlichen Code im Web nach passenden GitHub-Repositories",
+    "stop-search": "Suche stoppen"
   },
   "weeklyIssueModal": {
     "submission-v1": "Beitrag #{{v1}}",

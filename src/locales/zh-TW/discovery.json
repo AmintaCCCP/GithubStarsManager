@@ -149,7 +149,12 @@
     "resume-analysis": "繼續分析",
     "analysis-paused": "已暫停",
     "grace-retained-badge": "剛收藏 · 關閉後隱藏",
-    "stop-refresh": "停止重新整理"
+    "stop-refresh": "停止重新整理",
+    "semantic-sort-by-relevance": "依 AI 相關性排序",
+    "semantic-sort-by-relevance-tooltip": "AI 語意搜尋會自動依相關性排序，暫不支援手動變更排序方式",
+    "semantic-empty-title": "AI 語意搜尋",
+    "semantic-empty-initial": "用自然語言描述你想找的工具或使用情境，AI 將結合全網程式碼為你篩選 GitHub 儲存庫",
+    "stop-search": "停止搜尋"
   },
   "weeklyIssueModal": {
     "submission-v1": "投稿 #{{v1}}",

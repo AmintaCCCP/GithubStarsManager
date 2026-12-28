@@ -149,7 +149,12 @@
     "resume-analysis": "استئناف التحليل",
     "analysis-paused": "متوقف مؤقتًا",
     "grace-retained-badge": "أُضيف للتو · يُخفى عند الإغلاق",
-    "stop-refresh": "إيقاف التحديث"
+    "stop-refresh": "إيقاف التحديث",
+    "semantic-sort-by-relevance": "مرتب حسب ملاءمة الذكاء الاصطناعي",
+    "semantic-sort-by-relevance-tooltip": "يقوم البحث الدلالي بالذكاء الاصطناعي بترتيب النتائج تلقائيًا حسب الملاءمة ولا يدعم الفرز اليدوي",
+    "semantic-empty-title": "البحث الدلالي بالذكاء الاصطناعي",
+    "semantic-empty-initial": "صف الأداة أو الاستخدام الذي تبحث عنه بلغة طبيعية، وسيقوم الذكاء الاصطناعي بتحليل الشيفرة العامة لاختيار مستودعات GitHub المناسبة",
+    "stop-search": "إيقاف البحث"
   },
   "weeklyIssueModal": {
     "submission-v1": "إرسال #{{v1}}",

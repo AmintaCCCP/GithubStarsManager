@@ -38,6 +38,7 @@ interface InstallableAssetRecommendationProps {
   /** 复用 Release 资产表同一条下载链路（RPC / 认证下载 / 后端代理 / 桌面内置下载）。 */
   onDownload: (link: ReleaseDownloadLink) => void;
   desktopTasksByKey?: Map<string, DesktopDownloadTask>;
+  preparingKeys?: ReadonlySet<string>;
   onCancelDesktopDownload?: (taskId: string) => void;
   onRetryDesktopDownload?: (taskId: string) => void;
   onRevealDesktopDownload?: (taskId: string) => void;
@@ -56,6 +57,7 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
   downloadStates = {},
   onDownload,
   desktopTasksByKey,
+  preparingKeys,
   onCancelDesktopDownload,
   onRetryDesktopDownload,
   onRevealDesktopDownload,
@@ -159,6 +161,7 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
         </div>
         <DesktopAssetDownloadControl
           task={bestDesktopTask}
+          isPreparing={bestKey ? preparingKeys?.has(bestKey) : false}
           showSpeed
           showInlineError={false}
           onCancel={onCancelDesktopDownload}
@@ -245,6 +248,7 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
                     </span>
                     <DesktopAssetDownloadControl
                       task={altDesktopTask}
+                      isPreparing={altKey ? preparingKeys?.has(altKey) : false}
                       compact
                       showSpeed
                       onCancel={onCancelDesktopDownload}

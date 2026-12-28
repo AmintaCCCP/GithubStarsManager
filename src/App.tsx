@@ -52,6 +52,8 @@ import { DeepLinkHost } from './components/DeepLinkHost';
 import { GlobalCommandPalette } from './components/GlobalCommandPalette';
 import { useBackendLifecycle } from './features/lifecycle/hooks/useBackendLifecycle';
 import { useAICacheMaintenance } from './hooks/useAICacheMaintenance';
+import { useAppHeaderOffset } from './hooks/useToastViewportOffset';
+import { useForkMonitorRootBridge } from './features/forks/hooks/useForkMonitorBridge';
 import { hasActiveSearchFilters } from './utils/repoSearch';
 import { isElectron, loadEncryptedXAuthViaDesktop } from './services/electronProxy';
 import { useT } from './i18n/useT';
@@ -617,6 +619,9 @@ function App() {
   useAutoUpdateCheck();
   useBackendLifecycle(hasHydrated);
   useAICacheMaintenance(hasHydrated);
+  useForkMonitorRootBridge();
+  const topShellRef = useRef<HTMLDivElement | null>(null);
+  useAppHeaderOffset(topShellRef);
   useWebHashRouting({
     hasHydrated,
     isAuthenticated,
@@ -887,9 +892,11 @@ function App() {
   return (
     <div className="ui-shell min-h-screen bg-navigator text-foreground transition-colors duration-200">
       <SkipLinks />
-      <ProfileStatusBanners />
-      <UpdateNotificationBanner />
-      <Header />
+      <div ref={topShellRef} className="sticky top-0 z-header" data-testid="app-top-shell">
+        <ProfileStatusBanners />
+        <UpdateNotificationBanner />
+        <Header />
+      </div>
       <main tabIndex={-1} className="app-main focus:outline-none">
         {/* Lazy-mounted keep-alive shell: each top-level view mounts on first
             visit and remains mounted across tab switches. Inactive views are

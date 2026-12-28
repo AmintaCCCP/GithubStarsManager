@@ -561,7 +561,22 @@
     "checksum-actual": "实际",
     "checksum-diff": "期望 {{expected}} ≠ 实际 {{actual}}",
     "copy-sha256": "复制完整 SHA-256",
-    "checksum-copied": "已复制 SHA-256"
+    "checksum-copied": "已复制 SHA-256",
+    "preparing": "正在准备...",
+    "checksum-fetch-failed": "校验清单拉取失败",
+    "checksum-copy-failed": "复制 SHA-256 校验值失败",
+    "change-save-dir": "更改目录",
+    "error-interrupted": "应用退出时下载被中断",
+    "error-auth-required": "下载私有仓库附件需要 GitHub 登录凭证",
+    "error-dir-unwritable": "下载目录不可写",
+    "error-dir-invalid": "下载目录路径无效",
+    "error-dir-missing": "下载目录不存在",
+    "error-disk-full": "磁盘空间不足，无法保存文件",
+    "error-permission-denied": "写入文件时权限不足",
+    "error-network": "网络异常导致下载中断",
+    "error-http": "下载服务器返回 HTTP {{status}}",
+    "error-invalid-url": "无效的下载地址",
+    "error-task-busy": "该下载任务正在进行中"
   },
   "releaseSummaryError": {
     "auth-title": "AI 认证失败",

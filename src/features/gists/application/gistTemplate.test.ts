@@ -25,19 +25,25 @@ describe('gistTemplate', () => {
     );
   });
 
-  it('ignores invalid variable names, JSON braces, and names exceeding 64 chars', () => {
+  it('ignores invalid variable names, dot-path expressions, JSON braces, and names exceeding 64 chars', () => {
     const longName = 'a'.repeat(65);
-    const content = `{ "nested": { "k": "v" } } {{has space}} {{${longName}}} {{valid.var-1_ok:yes}}`;
+    const maxLenName = 'a'.repeat(64);
+    const content = `{ "nested": { "k": "v" } } {{has space}} {{user.name}} {{.ID}} {{123}} {{-bad}} {{${longName}}} {{${maxLenName}}} {{valid_var-1:yes}}`;
     expect(extractTemplateVariables(content)).toEqual([
-      { name: 'valid.var-1_ok', defaultValue: 'yes' },
+      { name: maxLenName, defaultValue: '' },
+      { name: 'valid_var-1', defaultValue: 'yes' },
     ]);
+    expect(renderTemplate('{{user.name}} {{.ID}} {{valid_var-1:yes}}', {})).toBe(
+      '{{user.name}} {{.ID}} yes',
+    );
   });
 
-  it('substitutes user values including empty strings and multiline text', () => {
-    const content = 'Header: {{title:Default}}\nBody:\n{{body}}';
-    expect(renderTemplate(content, { title: '', body: 'line1\nline2' })).toBe(
-      'Header: \nBody:\nline1\nline2',
+  it('preserves unfilled placeholders without defaults while allowing explicit empty overrides for defaulted ones', () => {
+    const content = 'Header: {{title:Default}}\nKey: {{api_key}}\nBody:\n{{body}}';
+    expect(renderTemplate(content, { title: '', api_key: '', body: 'line1\nline2' })).toBe(
+      'Header: \nKey: {{api_key}}\nBody:\nline1\nline2',
     );
+    expect(renderTemplate(content, {})).toBe('Header: Default\nKey: {{api_key}}\nBody:\n{{body}}');
   });
 
   it('substitutes replacement-pattern characters literally and supports prototype-colliding names', () => {

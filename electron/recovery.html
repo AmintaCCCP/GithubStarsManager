@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;"
+    />
+    <title>GitHub Stars Manager</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-surface: #f1f5f9;
+        --bg-surface-hover: #e2e8f0;
+        --border-subtle: #cbd5e1;
+        --text-primary: #0f172a;
+        --text-secondary: #475569;
+        --text-danger: #dc2626;
+        --accent-primary: #2563eb;
+        --accent-primary-hover: #1d4ed8;
+        --accent-on-primary: #ffffff;
+        --accent-warning: #d97706;
+        --accent-feedback: #2563eb;
+        --focus-ring: #3b82f6;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg-page: #10141a;
+          --bg-card: #181c22;
+          --bg-surface: #0a0e14;
+          --bg-surface-hover: #262a31;
+          --border-subtle: #414754;
+          --text-primary: #dfe2eb;
+          --text-secondary: #c1c6d6;
+          --text-danger: #ffb4ac;
+          --accent-primary: #498fff;
+          --accent-primary-hover: #629fff;
+          --accent-on-primary: #00285b;
+          --accent-warning: #fabc45;
+          --accent-feedback: #acc7ff;
+          --focus-ring: #acc7ff;
+        }
+      }
+
+      html[data-theme='dark'] {
+        color-scheme: dark;
+        --bg-page: #10141a;
+        --bg-card: #181c22;
+        --bg-surface: #0a0e14;
+        --bg-surface-hover: #262a31;
+        --border-subtle: #414754;
+        --text-primary: #dfe2eb;
+        --text-secondary: #c1c6d6;
+        --text-danger: #ffb4ac;
+        --accent-primary: #498fff;
+        --accent-primary-hover: #629fff;
+        --accent-on-primary: #00285b;
+        --accent-warning: #fabc45;
+        --accent-feedback: #acc7ff;
+        --focus-ring: #acc7ff;
+      }
+
+      html[data-theme='light'] {
+        color-scheme: light;
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-surface: #f1f5f9;
+        --bg-surface-hover: #e2e8f0;
+        --border-subtle: #cbd5e1;
+        --text-primary: #0f172a;
+        --text-secondary: #475569;
+        --text-danger: #dc2626;
+        --accent-primary: #2563eb;
+        --accent-primary-hover: #1d4ed8;
+        --accent-on-primary: #ffffff;
+        --accent-warning: #d97706;
+        --accent-feedback: #2563eb;
+        --focus-ring: #3b82f6;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        background-color: var(--bg-page);
+        color: var(--text-primary);
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Inter,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 600px;
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: 32px;
+      }
+
+      .header {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+      }
+
+      .icon-box {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        background-color: var(--bg-surface-hover);
+        border: 1px solid var(--border-subtle);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 2px;
+        color: var(--text-danger);
+      }
+
+      .title {
+        margin: 0 0 8px;
+        font-size: 18px;
+        line-height: 26px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: var(--text-primary);
+      }
+
+      .description {
+        margin: 0;
+        font-size: 13px;
+        line-height: 21px;
+        color: var(--text-secondary);
+      }
+
+      .actions {
+        margin-top: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .btn {
+        height: 32px;
+        padding: 0 16px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition:
+          background-color 150ms ease,
+          filter 150ms ease,
+          opacity 150ms ease;
+      }
+
+      .btn:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+
+      .btn:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background-color: var(--accent-primary);
+        color: var(--accent-on-primary);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background-color: var(--accent-primary-hover);
+      }
+
+      .btn-outline {
+        background-color: transparent;
+        border-color: var(--border-subtle);
+        color: var(--text-primary);
+      }
+
+      .btn-outline:hover:not(:disabled) {
+        background-color: var(--bg-surface-hover);
+      }
+
+      .btn-ghost {
+        background-color: transparent;
+        padding: 0 12px;
+        color: var(--text-secondary);
+      }
+
+      .btn-ghost:hover:not(:disabled) {
+        background-color: var(--bg-surface-hover);
+        color: var(--text-primary);
+      }
+
+      .divider {
+        margin: 24px 0;
+        border-top: 1px solid var(--border-subtle);
+      }
+
+      .diag-box {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-left: 3px solid var(--accent-warning);
+        border-radius: 6px;
+        padding: 16px;
+      }
+
+      .diag-list {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-family:
+          'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .diag-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .diag-row dt {
+        color: var(--text-secondary);
+        flex-shrink: 0;
+      }
+
+      .diag-row dd {
+        margin: 0;
+        color: var(--text-primary);
+        text-align: right;
+        word-break: break-word;
+      }
+
+      .diag-row dd.danger {
+        color: var(--text-danger);
+      }
+
+      .footer {
+        margin-top: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .privacy-note {
+        margin: 0;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text-secondary);
+      }
+
+      .status-feedback {
+        font-size: 11px;
+        line-height: 14px;
+        font-weight: 500;
+        color: var(--accent-feedback);
+        flex-shrink: 0;
+        min-height: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card" role="main">
+      <div class="header">
+        <div class="icon-box" aria-hidden="true">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+            <path d="M12 9v4" />
+            <path d="M12 17h.01" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="title" id="recovery-title">页面意外中止，未能正常加载</h1>
+          <p class="description" id="recovery-description">
+            渲染进程异常退出或本地资源加载失败。您的本地星标仓库与设置数据未受影响，请尝试重新加载或导出日志排查。
+          </p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="btn-reload">
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          <span id="btn-reload-text">重新加载应用</span>
+        </button>
+        <button type="button" class="btn btn-outline" id="btn-restart">
+          <span id="btn-restart-text">重启应用</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="btn-export">
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" x2="12" y1="15" y2="3" />
+          </svg>
+          <span id="btn-export-text">导出诊断日志</span>
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <section class="diag-box" aria-label="Diagnostic Summary">
+        <dl class="diag-list">
+          <div class="diag-row">
+            <dt id="label-type">异常类型：</dt>
+            <dd id="diag-type">渲染进程异常退出</dd>
+          </div>
+          <div class="diag-row">
+            <dt id="label-reason">退出原因：</dt>
+            <dd id="diag-reason" class="danger">unknown</dd>
+          </div>
+          <div class="diag-row">
+            <dt id="label-exit-code">退出代码：</dt>
+            <dd id="diag-exit-code">—</dd>
+          </div>
+          <div class="diag-row">
+            <dt id="label-timestamp">发生时间：</dt>
+            <dd id="diag-timestamp">—</dd>
+          </div>
+        </dl>
+      </section>
+
+      <div class="footer">
+        <p class="privacy-note" id="privacy-note">
+          已自动记录脱敏诊断日志，导出时仅保存至您选择的本地目录。
+        </p>
+        <span class="status-feedback" id="status-feedback" aria-live="polite"></span>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        const bridge = window.electronAPI && window.electronAPI.recovery;
+        const reloadBtn = document.getElementById('btn-reload');
+        const reloadText = document.getElementById('btn-reload-text');
+        const restartBtn = document.getElementById('btn-restart');
+        const restartText = document.getElementById('btn-restart-text');
+        const exportBtn = document.getElementById('btn-export');
+        const exportText = document.getElementById('btn-export-text');
+        const statusFeedback = document.getElementById('status-feedback');
+
+        let labels = {
+          reloadApp: '重新加载应用',
+          reloadingApp: '正在重新加载…',
+          restartApp: '重启应用',
+          exportLogs: '导出诊断日志',
+          exportingLogs: '正在导出…',
+          exportSuccess: '诊断日志已导出',
+          exportCanceled: '已取消导出',
+          exportFailed: '导出诊断日志失败',
+        };
+
+        let feedbackTimer = null;
+        function showFeedback(text) {
+          clearTimeout(feedbackTimer);
+          statusFeedback.textContent = text;
+          feedbackTimer = setTimeout(() => {
+            statusFeedback.textContent = '';
+          }, 3000);
+        }
+
+        function setText(id, value) {
+          const el = document.getElementById(id);
+          if (el && typeof value === 'string') {
+            el.textContent = value;
+          }
+        }
+
+        async function hydrate() {
+          if (!bridge || typeof bridge.getContext !== 'function') return;
+          try {
+            const ctx = await bridge.getContext();
+            if (!ctx || typeof ctx !== 'object') return;
+            if (ctx.theme === 'dark' || ctx.theme === 'light') {
+              document.documentElement.dataset.theme = ctx.theme;
+            }
+            if (ctx.language) {
+              document.documentElement.lang = ctx.language;
+            }
+            if (ctx.labels) {
+              labels = { ...labels, ...ctx.labels };
+              setText('recovery-title', labels.pageTitle);
+              setText('recovery-description', labels.pageDescription);
+              setText('btn-reload-text', labels.reloadApp);
+              setText('btn-restart-text', labels.restartApp);
+              setText('btn-export-text', labels.exportLogs);
+              setText('label-type', labels.labelType);
+              setText('label-reason', labels.labelReason);
+              setText('label-exit-code', labels.labelExitCode);
+              setText('label-timestamp', labels.labelTimestamp);
+              setText('privacy-note', labels.privacyNote);
+            }
+            if (ctx.incidentTypeLabel) setText('diag-type', ctx.incidentTypeLabel);
+            if (ctx.reason) setText('diag-reason', String(ctx.reason));
+            if (ctx.exitCode !== null && ctx.exitCode !== undefined) {
+              setText('diag-exit-code', String(ctx.exitCode));
+            }
+            if (ctx.timestamp) setText('diag-timestamp', String(ctx.timestamp));
+          } catch {
+            /* keep static fallback copy */
+          }
+        }
+
+        reloadBtn.addEventListener('click', async () => {
+          reloadBtn.disabled = true;
+          reloadText.textContent = labels.reloadingApp;
+          try {
+            if (bridge && typeof bridge.reloadApp === 'function') {
+              await bridge.reloadApp();
+            } else {
+              window.location.reload();
+            }
+          } catch {
+            reloadBtn.disabled = false;
+            reloadText.textContent = labels.reloadApp;
+          }
+        });
+
+        restartBtn.addEventListener('click', async () => {
+          restartBtn.disabled = true;
+          try {
+            if (bridge && typeof bridge.restartApp === 'function') {
+              await bridge.restartApp();
+            }
+          } catch {
+            restartBtn.disabled = false;
+          }
+        });
+
+        exportBtn.addEventListener('click', async () => {
+          exportBtn.disabled = true;
+          exportText.textContent = labels.exportingLogs;
+          try {
+            if (bridge && typeof bridge.exportDiagnostics === 'function') {
+              const res = await bridge.exportDiagnostics();
+              if (res && res.success) {
+                showFeedback(labels.exportSuccess);
+              } else if (res && res.canceled) {
+                showFeedback(labels.exportCanceled);
+              } else {
+                showFeedback(labels.exportFailed);
+              }
+            }
+          } catch {
+            showFeedback(labels.exportFailed);
+          } finally {
+            exportBtn.disabled = false;
+            exportText.textContent = labels.exportLogs;
+          }
+        });
+
+        void hydrate();
+      })();
+    </script>
+  </body>
+</html>
