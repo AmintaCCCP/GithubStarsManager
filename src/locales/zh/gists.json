@@ -213,7 +213,8 @@
     "copy-filled": "复制填充结果",
     "filled-copied": "已复制填充后的内容",
     "toggle-multiline": "切换 {{name}} 的多行输入",
-    "input-placeholder": "输入 {{name}}"
+    "input-placeholder": "输入 {{name}}",
+    "defaults-restored": "已恢复默认值"
   },
   "gistPreview": {
     "view-mode-label": "视图切换",
@@ -223,6 +224,8 @@
     "svg-backdrop-label": "SVG 棋盘底纹",
     "backdrop-light": "浅色",
     "backdrop-dark": "深色",
-    "svg-frame-title": "{{filename}} SVG 安全预览"
+    "svg-frame-title": "{{filename}} SVG 安全预览",
+    "mode-raw-source": "原始源码",
+    "mode-filled": "填充预览"
   }
 }

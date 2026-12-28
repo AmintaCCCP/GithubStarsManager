@@ -213,7 +213,8 @@
     "copy-filled": "채운 결과 복사",
     "filled-copied": "채워진 내용이 복사되었습니다",
     "toggle-multiline": "{{name}} 여러 줄 입력 전환",
-    "input-placeholder": "{{name}} 입력"
+    "input-placeholder": "{{name}} 입력",
+    "defaults-restored": "기본값으로 복원되었습니다"
   },
   "gistPreview": {
     "view-mode-label": "보기 모드 전환",
@@ -223,6 +224,8 @@
     "svg-backdrop-label": "SVG 체크무늬 배경",
     "backdrop-light": "밝게",
     "backdrop-dark": "어둡게",
-    "svg-frame-title": "{{filename}} 안전 SVG 미리보기"
+    "svg-frame-title": "{{filename}} 안전 SVG 미리보기",
+    "mode-raw-source": "원본 소스",
+    "mode-filled": "채워진 미리보기"
   }
 }

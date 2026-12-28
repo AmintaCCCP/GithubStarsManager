@@ -213,7 +213,8 @@
     "copy-filled": "置換結果をコピー",
     "filled-copied": "置換後の内容をコピーしました",
     "toggle-multiline": "{{name}} の複数行入力を切り替え",
-    "input-placeholder": "{{name}} を入力"
+    "input-placeholder": "{{name}} を入力",
+    "defaults-restored": "デフォルト値に戻しました"
   },
   "gistPreview": {
     "view-mode-label": "表示モード切り替え",
@@ -223,6 +224,8 @@
     "svg-backdrop-label": "SVG 市松模様の背景",
     "backdrop-light": "ライト",
     "backdrop-dark": "ダーク",
-    "svg-frame-title": "{{filename}} の安全な SVG プレビュー"
+    "svg-frame-title": "{{filename}} の安全な SVG プレビュー",
+    "mode-raw-source": "元のソース",
+    "mode-filled": "入力プレビュー"
   }
 }
