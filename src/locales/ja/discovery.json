@@ -149,7 +149,12 @@
     "resume-analysis": "分析を再開",
     "analysis-paused": "一時停止中",
     "grace-retained-badge": "スター済み · 閉じると非表示",
-    "stop-refresh": "更新を停止"
+    "stop-refresh": "更新を停止",
+    "semantic-sort-by-relevance": "AI 関連度順で表示",
+    "semantic-sort-by-relevance-tooltip": "AI セマンティック検索では関連度順に自動並び替えされるため、手動での並び替えには対応していません",
+    "semantic-empty-title": "AI セマンティック検索",
+    "semantic-empty-initial": "探しているツールや用途を自然言語で入力すると、AI が公開コードから最適な GitHub リポジトリを抽出します",
+    "stop-search": "検索を停止"
   },
   "weeklyIssueModal": {
     "submission-v1": "貢献番号{{v1}}",
