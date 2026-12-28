@@ -28,6 +28,7 @@ import {
   Pause,
   Play,
   Square,
+  Info,
 } from 'lucide-react';
 import { SiAndroid, SiApple, SiLinux, SiX, SiTelegram } from '@icons-pack/react-simple-icons';
 import { SiWindows } from './SiWindows';
@@ -311,10 +312,17 @@ const PlatformFilter: React.FC<PlatformFilterProps> = ({
       <Button
         type="button"
         variant="outline"
-        disabled
         aria-disabled="true"
         aria-label={platformFilterLabel}
-        className="gap-1.5"
+        onClick={(event) => {
+          event.preventDefault();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+          }
+        }}
+        className="gap-1.5 opacity-50 cursor-not-allowed hover:bg-raised active:bg-raised"
       >
         <Funnel className="size-3.5 text-tertiary" />
         <span>{platformLabel}</span>
@@ -328,11 +336,9 @@ const PlatformFilter: React.FC<PlatformFilterProps> = ({
 
     return (
       <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="inline-flex shrink-0">{disabledButton}</span>
-        </TooltipTrigger>
+        <TooltipTrigger asChild>{disabledButton}</TooltipTrigger>
         <TooltipContent
-          side="top"
+          side="bottom"
           align="start"
           className="pointer-events-none max-w-64 whitespace-normal text-left leading-snug"
         >
@@ -388,6 +394,37 @@ const PlatformFilter: React.FC<PlatformFilterProps> = ({
     </DropdownMenu>
   );
 };
+
+interface ToolbarFilterToggleProps {
+  pressed: boolean;
+  onToggle: () => void;
+  label: string;
+  icon?: React.ReactNode;
+  title?: string;
+}
+
+const ToolbarFilterToggle: React.FC<ToolbarFilterToggleProps> = ({
+  pressed,
+  onToggle,
+  label,
+  icon,
+  title,
+}) => (
+  <button
+    type="button"
+    onClick={onToggle}
+    aria-pressed={pressed}
+    title={title}
+    className={`inline-flex h-control items-center gap-1.5 rounded-md border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      pressed
+        ? 'border-(--accent-tint-strong) bg-accent-tint text-accent-text hover:bg-accent-tint-strong'
+        : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
+    }`}
+  >
+    {icon}
+    <span>{label}</span>
+  </button>
+);
 
 interface CustomSelectOption {
   value: string;
@@ -1327,7 +1364,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
             }
             actions={
               selectedDiscoveryChannel !== 'code-search' ? (
-                (currentIsLoading || currentIsLoadingMore) && !isAnalyzing ? (
+                selectedDiscoveryChannel !== 'search' &&
+                (currentIsLoading || currentIsLoadingMore) &&
+                !isAnalyzing ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="inline-flex shrink-0">
@@ -1336,8 +1375,6 @@ export const DiscoveryView: React.FC = React.memo(() => {
                           onClick={() => {
                             if (handleAbortChannel) {
                               handleAbortChannel(selectedDiscoveryChannel);
-                            } else if (selectedDiscoveryChannel === 'search') {
-                              handleAbortSearch();
                             }
                           }}
                           className="gap-1.5 border border-destructive/40 bg-paper"
@@ -1363,7 +1400,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                             clearGraceState();
                             void refreshChannel(selectedDiscoveryChannel, 1, false);
                           }}
-                          disabled={currentIsLoading || isAnalyzing}
+                          disabled={currentIsLoading || currentIsLoadingMore || isAnalyzing}
                           className="ui-icon-button"
                           aria-label={t('discoveryView.refresh')}
                         >
@@ -1463,20 +1500,13 @@ export const DiscoveryView: React.FC = React.memo(() => {
                       </Select>
                     )}
                     {selectedDiscoveryChannel === 'weekly' && (
-                      <button
-                        type="button"
-                        onClick={() => setWeeklyOnlyCollected(!weeklyOnlyCollected)}
-                        aria-pressed={weeklyOnlyCollected}
-                        className={`inline-flex h-control items-center gap-1.5 rounded-full border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          weeklyOnlyCollected
-                            ? 'border-(--accent-tint-strong) bg-accent-tint text-accent-text'
-                            : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
-                        }`}
+                      <ToolbarFilterToggle
+                        pressed={weeklyOnlyCollected}
+                        onToggle={() => setWeeklyOnlyCollected(!weeklyOnlyCollected)}
+                        icon={<Newspaper className="size-3.5" />}
+                        label={t('discoveryView.in-weekly')}
                         title={t('discoveryView.only-show-submissions-included-in-the-weekly-iss')}
-                      >
-                        <Newspaper className="size-3.5" />
-                        {t('discoveryView.in-weekly')}
-                      </button>
+                      />
                     )}
                     {selectedDiscoveryChannel === 'weekly' && weeklyStatusText && (
                       <span
@@ -1586,22 +1616,17 @@ export const DiscoveryView: React.FC = React.memo(() => {
                         </div>
                       </>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
+                    <ToolbarFilterToggle
+                      pressed={hideStarred}
+                      onToggle={() => {
                         clearGraceState();
                         setHideStarred((prev) => !prev);
                       }}
-                      aria-pressed={hideStarred}
-                      className={`inline-flex h-control items-center gap-1.5 rounded-md border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        hideStarred
-                          ? 'border-(--accent-tint-strong) bg-fill-selected text-foreground'
-                          : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
-                      }`}
-                    >
-                      {hideStarred && <Check className="size-3.5 text-accent-text" />}
-                      <span>{t('discoveryView.hide-starred')}</span>
-                    </button>
+                      icon={
+                        hideStarred ? <Check className="size-3.5 text-accent-text" /> : undefined
+                      }
+                      label={t('discoveryView.hide-starred')}
+                    />
                     <SortAlgorithmTooltip
                       channelId={selectedDiscoveryChannel}
                       language={language}
@@ -1750,17 +1775,17 @@ export const DiscoveryView: React.FC = React.memo(() => {
                           className="w-full pl-8 pr-4"
                         />
                       </div>
-                      {currentIsLoading ? (
+                      {currentIsLoading || currentIsLoadingMore ? (
                         <Button
-                          variant="secondary"
+                          variant="danger"
                           size="lg"
                           onClick={handleAbortSearch}
-                          aria-label={t('discoveryView.stop')}
-                          title={t('discoveryView.stop')}
-                          className="gap-1.5"
+                          aria-label={t('discoveryView.stop-search')}
+                          title={t('discoveryView.stop-search')}
+                          className="gap-1.5 border border-destructive/40 bg-paper"
                         >
-                          <X className="size-3.5" />
-                          <span className="hidden sm:inline">{t('discoveryView.stop')}</span>
+                          <Square className="size-3.5 fill-current" />
+                          <span className="hidden sm:inline">{t('discoveryView.stop-search')}</span>
                         </Button>
                       ) : (
                         <Button
@@ -1820,29 +1845,51 @@ export const DiscoveryView: React.FC = React.memo(() => {
                         </SelectContent>
                       </Select>
 
-                      {/* 语义模式由 AI 按相关性排序，排序选项无意义，禁用 */}
-                      <CustomSelect
-                        value={discoverySortBy}
-                        onChange={(value) => setDiscoverySortBy(value as SortBy)}
-                        ariaLabel={t('discoveryView.discovery-sort-field')}
-                        disabled={discoverySearchMode === 'semantic'}
-                        options={[
-                          { value: 'BestMatch', label: t('discoveryView.best-match') },
-                          { value: 'MostStars', label: t('discoveryView.most-stars') },
-                          { value: 'MostForks', label: t('discoveryView.most-forks') },
-                        ]}
-                      />
+                      {/* 语义模式由 AI 按相关性排序，收敛无效排序下拉为可聚焦说明标签 */}
+                      {discoverySearchMode === 'semantic' ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              data-testid="semantic-sort-badge"
+                              className="inline-flex h-control items-center gap-1.5 rounded-full border border-default bg-raised px-3 text-label font-medium text-secondary cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <span>{t('discoveryView.semantic-sort-by-relevance')}</span>
+                              <Info className="size-3.5 text-tertiary" aria-hidden="true" />
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent
+                            side="bottom"
+                            align="start"
+                            className="pointer-events-none max-w-64 whitespace-normal text-left leading-snug"
+                          >
+                            <span>{t('discoveryView.semantic-sort-by-relevance-tooltip')}</span>
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <>
+                          <CustomSelect
+                            value={discoverySortBy}
+                            onChange={(value) => setDiscoverySortBy(value as SortBy)}
+                            ariaLabel={t('discoveryView.discovery-sort-field')}
+                            options={[
+                              { value: 'BestMatch', label: t('discoveryView.best-match') },
+                              { value: 'MostStars', label: t('discoveryView.most-stars') },
+                              { value: 'MostForks', label: t('discoveryView.most-forks') },
+                            ]}
+                          />
 
-                      <CustomSelect
-                        value={discoverySortOrder}
-                        onChange={(value) => setDiscoverySortOrder(value as SortOrder)}
-                        ariaLabel={t('discoveryView.discovery-sort-order')}
-                        disabled={discoverySearchMode === 'semantic'}
-                        options={[
-                          { value: 'Descending', label: t('discoveryView.descending') },
-                          { value: 'Ascending', label: t('discoveryView.ascending') },
-                        ]}
-                      />
+                          <CustomSelect
+                            value={discoverySortOrder}
+                            onChange={(value) => setDiscoverySortOrder(value as SortOrder)}
+                            ariaLabel={t('discoveryView.discovery-sort-order')}
+                            options={[
+                              { value: 'Descending', label: t('discoveryView.descending') },
+                              { value: 'Ascending', label: t('discoveryView.ascending') },
+                            ]}
+                          />
+                        </>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1882,7 +1929,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
                     {selectedDiscoveryChannel === 'search' ? (
                       <div className="space-y-1.5 max-w-sm">
                         <p className="text-label-lg font-medium text-foreground">
-                          {t('discoveryView.repo-search')}
+                          {discoverySearchMode === 'semantic' && !discoverySearchQuery.trim()
+                            ? t('discoveryView.semantic-empty-title')
+                            : t('discoveryView.repo-search')}
                         </p>
                         <p className="text-label text-secondary">
                           {/* 仅当语义搜索真的给出了空态原因（召回为空/AI 判空）才显示语义空态文案：
@@ -1894,7 +1943,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
                             ? discoverySearchEmptyReason === 'ai_empty'
                               ? t('discoveryView.semantic-empty-ai')
                               : t('discoveryView.semantic-empty-recall')
-                            : t('discoveryView.enter-keywords-to-search-github-repositories')}
+                            : discoverySearchMode === 'semantic' && !discoverySearchQuery.trim()
+                              ? t('discoveryView.semantic-empty-initial')
+                              : t('discoveryView.enter-keywords-to-search-github-repositories')}
                         </p>
                       </div>
                     ) : selectedDiscoveryChannel === 'x-tweet' ? (

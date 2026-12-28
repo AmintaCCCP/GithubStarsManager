@@ -149,7 +149,12 @@
     "resume-analysis": "Resume analysis",
     "analysis-paused": "Paused",
     "grace-retained-badge": "Just starred · hides on close",
-    "stop-refresh": "Stop refresh"
+    "stop-refresh": "Stop refresh",
+    "semantic-sort-by-relevance": "Sorted by AI relevance",
+    "semantic-sort-by-relevance-tooltip": "AI semantic search automatically ranks results by relevance; manual sorting is not supported",
+    "semantic-empty-title": "AI Semantic Search",
+    "semantic-empty-initial": "Describe the tool or use case you are looking for in natural language; AI will search public code across the web to find matching GitHub repositories",
+    "stop-search": "Stop search"
   },
   "weeklyIssueModal": {
     "submission-v1": "Submission #{{v1}}",
