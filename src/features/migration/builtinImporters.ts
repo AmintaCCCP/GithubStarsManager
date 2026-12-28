@@ -778,7 +778,8 @@ export const csvImporter: MigrationImportProvider = {
         continue;
       }
 
-      const rawStars = starsCol >= 0 ? Number(row[starsCol]) : NaN;
+      const rawStarsCell = starsCol >= 0 ? row[starsCol]?.trim() : '';
+      const rawStars = rawStarsCell ? Number(rawStarsCell) : NaN;
       items.push({
         fullName,
         url: `https://github.com/${fullName}`,

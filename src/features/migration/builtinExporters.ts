@@ -7,13 +7,16 @@ import type {
 
 const UTF8_BOM = '\uFEFF';
 
+const CSV_FORMULA_PREFIX_RE = /^\s*[=+\-@\t\r]/;
+
 function escapeCsvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
   const str = String(value);
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  const safeStr = typeof value === 'string' && CSV_FORMULA_PREFIX_RE.test(str) ? `'${str}` : str;
+  if (/[",\r\n]/.test(safeStr)) {
+    return `"${safeStr.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safeStr;
 }
 
 function escapeMarkdownCell(value: string | null | undefined): string {

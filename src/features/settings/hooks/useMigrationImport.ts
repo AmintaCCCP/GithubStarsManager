@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { useAppStore } from '../../../store/useAppStore';
 import { useOptionalDialog } from '../../../hooks/useDialog';
@@ -74,7 +74,16 @@ export function useMigrationImport(t: TranslateFn): MigrationImportHook {
   const [isParsing, setIsParsing] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
 
-  const importProviders = useMemo(() => migrationProviderRegistry.getImportProviders(), []);
+  const [importProviders, setImportProviders] = useState<MigrationImportProvider[]>(() =>
+    migrationProviderRegistry.getImportProviders(),
+  );
+
+  useEffect(() => {
+    setImportProviders(migrationProviderRegistry.getImportProviders());
+    return migrationProviderRegistry.subscribe(() => {
+      setImportProviders(migrationProviderRegistry.getImportProviders());
+    });
+  }, []);
 
   const resetPreview = useCallback(() => {
     setPreview(null);

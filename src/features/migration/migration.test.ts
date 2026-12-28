@@ -224,4 +224,63 @@ describe('migration providers, importers, exporters & diff engine', () => {
     );
     expect(mdTable.content).toContain('path\\\\to\\|pipe');
   });
+
+  it('neutralizes CSV formula/DDE injection payloads before RFC 4180 quoting', () => {
+    const formulaRepo: Repository = {
+      ...SAMPLE_REPO,
+      description: '=HYPERLINK("https://evil.example","click")',
+      custom_category: "+cmd|'/C calc'!A0",
+      custom_description: '  -2+3',
+      ai_summary: '@SUM(1+1)',
+      ai_tags: ['\t=1+1', '\r=2+2'],
+    };
+    const csvOut = csvExportProvider.exportRepositories([formulaRepo]);
+    const lines = csvOut.content.replace(/^\uFEFF/, '').split('\r\n');
+    expect(lines[1]).toContain('"\'=HYPERLINK(""https://evil.example"",""click"")"');
+    expect(lines[1]).toContain("'+cmd|'/C calc'!A0");
+    expect(lines[1]).toContain("'  -2+3");
+    expect(lines[1]).toContain("'@SUM(1+1)");
+    expect(lines[1]).toContain('"\'\t=1+1; \r=2+2"');
+  });
+
+  it('leaves empty CSV stargazers_count cells undefined while preserving explicit zero', () => {
+    const csv = [
+      'full_name,stargazers_count',
+      'facebook/react,',
+      'vuejs/core,   ',
+      'sveltejs/svelte,0',
+      'vitejs/vite,42',
+    ].join('\n');
+    const result = csvImporter.parse(csv, 'stars.csv');
+    expect(
+      result.items.find((i) => i.fullName === 'facebook/react')?.stargazersCount,
+    ).toBeUndefined();
+    expect(result.items.find((i) => i.fullName === 'vuejs/core')?.stargazersCount).toBeUndefined();
+    expect(result.items.find((i) => i.fullName === 'sveltejs/svelte')?.stargazersCount).toBe(0);
+    expect(result.items.find((i) => i.fullName === 'vitejs/vite')?.stargazersCount).toBe(42);
+  });
+
+  it('notifies subscribers when migration providers are dynamically registered or unregistered', () => {
+    let notifications = 0;
+    const unsubscribe = migrationProviderRegistry.subscribe(() => {
+      notifications += 1;
+    });
+    const unregister = migrationProviderRegistry.registerImportProvider({
+      id: 'dynamic-sub-test',
+      name: 'Dynamic Test Provider',
+      extensions: ['.dyn'],
+      detect: () => 0,
+      parse: () => ({
+        sourceId: 'dynamic-sub-test',
+        sourceName: 'Dynamic Test Provider',
+        items: [],
+        warnings: [],
+        ignoredCount: 0,
+      }),
+    });
+    expect(notifications).toBe(1);
+    unregister();
+    expect(notifications).toBe(2);
+    unsubscribe();
+  });
 });

@@ -60,18 +60,36 @@ export interface MigrationExportProvider {
 class MigrationProviderRegistry {
   private readonly importProviders = new Map<string, MigrationImportProvider>();
   private readonly exportProviders = new Map<string, MigrationExportProvider>();
+  private readonly listeners = new Set<() => void>();
+
+  private notifyListeners(): void {
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
 
   registerImportProvider(provider: MigrationImportProvider): () => void {
     this.importProviders.set(provider.id, provider);
+    this.notifyListeners();
     return () => {
       if (this.importProviders.get(provider.id) === provider) {
         this.importProviders.delete(provider.id);
+        this.notifyListeners();
       }
     };
   }
 
   unregisterImportProvider(id: string): void {
-    this.importProviders.delete(id);
+    if (this.importProviders.delete(id)) {
+      this.notifyListeners();
+    }
   }
 
   getImportProviders(): MigrationImportProvider[] {
@@ -103,15 +121,19 @@ class MigrationProviderRegistry {
 
   registerExportProvider(provider: MigrationExportProvider): () => void {
     this.exportProviders.set(provider.id, provider);
+    this.notifyListeners();
     return () => {
       if (this.exportProviders.get(provider.id) === provider) {
         this.exportProviders.delete(provider.id);
+        this.notifyListeners();
       }
     };
   }
 
   unregisterExportProvider(id: string): void {
-    this.exportProviders.delete(id);
+    if (this.exportProviders.delete(id)) {
+      this.notifyListeners();
+    }
   }
 
   getExportProviders(): MigrationExportProvider[] {

@@ -330,7 +330,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
         maxDurationSeconds: {
           label: t('aIConfigPanel.maximum-execution-time-seconds'),
           min: 15,
-          max: 180,
+          max: 300,
         },
       };
       const fieldMeta = fieldMetaMap[field];
