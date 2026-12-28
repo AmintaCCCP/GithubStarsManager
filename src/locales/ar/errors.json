@@ -81,6 +81,13 @@
     "MARKETPLACE_PACKAGE_TOO_LARGE": "حزمة الإضافة تتجاوز حد حجم التثبيت.",
     "MARKETPLACE_VERSION_REVOKED": "تم إلغاء هذا الإصدار من قبل السجل الرسمي ولا يمكن تثبيته أو تحديثه.",
     "MARKETPLACE_VERSION_BLOCKED": "تم حظر هذا الإصدار من قبل السجل الرسمي ولا يمكن تثبيته أو تحديثه.",
-    "MARKETPLACE_PLUGIN_CHANGED": "تغيّرت الإضافة في المصدر أثناء التثبيت؛ حدّث القائمة وحاول مرة أخرى."
+    "MARKETPLACE_PLUGIN_CHANGED": "تغيّرت الإضافة في المصدر أثناء التثبيت؛ حدّث القائمة وحاول مرة أخرى.",
+    "MANIFEST_FIELD_REQUIRED": "ينقص حقل مطلوب في بيان الإضافة.",
+    "MANIFEST_FIELD_INVALID": "يحتوي بيان الإضافة على قيمة غير صالحة.",
+    "MANIFEST_UNKNOWN_FIELD": "يحتوي بيان الإضافة على حقل غير معروف.",
+    "MANIFEST_VERSION_UNSUPPORTED": "إصدار بيان الإضافة هذا غير مدعوم حالياً.",
+    "PLUGIN_API_VERSION_UNSUPPORTED": "تتطلب هذه الإضافة إصدار واجهة برمجة غير مدعوم.",
+    "MANIFEST_PERMISSION_UNKNOWN": "تطلب الإضافة صلاحية غير معروفة أو غير صالحة.",
+    "MANIFEST_PERMISSION_REQUIRED": "تنقص الإضافة صلاحية مطلوبة لتشغيل ميزاتها."
   }
 }

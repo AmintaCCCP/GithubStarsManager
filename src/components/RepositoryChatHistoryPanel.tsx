@@ -3,7 +3,7 @@ import type { AppLanguage } from '../i18n/languages';
 import { useMemo, useRef, useState } from 'react';
 import { Check, History, Search, Trash2, X } from 'lucide-react';
 import type { RepositoryChatSession } from '../types/repositoryChat';
-import { Button } from './ui/button';
+import { IconTooltipButton } from './ui/icon-tooltip';
 import { Input } from './ui/input';
 
 interface RepositoryChatHistoryPanelProps {
@@ -94,19 +94,17 @@ export const RepositoryChatHistoryPanel: React.FC<RepositoryChatHistoryPanelProp
           aria-label={t('repositoryChatHistoryPanel.search-repository-chat-history')}
         />
         {query && (
-          <Button
-            type="button"
-            variant="ghost"
+          <IconTooltipButton
+            label={t('repositoryChatHistoryPanel.clear-search')}
             size="icon-sm"
             onClick={() => {
               setQuery('');
               searchInputRef.current?.focus();
             }}
-            aria-label={t('repositoryChatHistoryPanel.clear-search')}
             className="absolute right-1 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
           >
             <X className="size-3.5" aria-hidden="true" />
-          </Button>
+          </IconTooltipButton>
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -150,9 +148,8 @@ export const RepositoryChatHistoryPanel: React.FC<RepositoryChatHistoryPanelProp
                                   if (event.key === 'Escape') setEditingId(null);
                                 }}
                               />
-                              <Button
-                                type="button"
-                                variant="ghost"
+                              <IconTooltipButton
+                                label={t('repositoryChatSheet.save-title')}
                                 size="icon-sm"
                                 className="size-control-sm rounded-sm"
                                 onClick={() => {
@@ -160,20 +157,17 @@ export const RepositoryChatHistoryPanel: React.FC<RepositoryChatHistoryPanelProp
                                   setEditingId(null);
                                 }}
                                 disabled={disabled}
-                                aria-label={t('repositoryChatSheet.save-title')}
                               >
                                 <Check className="size-3.5" aria-hidden="true" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
+                              </IconTooltipButton>
+                              <IconTooltipButton
+                                label={t('repositoryChatSheet.cancel-edit')}
                                 size="icon-sm"
                                 className="size-control-sm rounded-sm"
                                 onClick={() => setEditingId(null)}
-                                aria-label={t('repositoryChatSheet.cancel-edit')}
                               >
                                 <X className="size-3.5" aria-hidden="true" />
-                              </Button>
+                              </IconTooltipButton>
                             </div>
                           ) : (
                             <button
@@ -202,19 +196,17 @@ export const RepositoryChatHistoryPanel: React.FC<RepositoryChatHistoryPanelProp
                               <span className="truncate">{session.title}</span>
                             </button>
                           )}
-                          <Button
-                            type="button"
-                            variant="ghost"
+                          <IconTooltipButton
+                            label={t('repositoryChatHistoryPanel.delete-conversation-v1', {
+                              v1: session.title,
+                            })}
                             size="icon-sm"
                             className="size-control-sm shrink-0 rounded-sm text-tertiary hover:bg-destructive-tint hover:text-destructive"
                             onClick={() => onDelete(session.id)}
                             disabled={disabled}
-                            aria-label={t('repositoryChatHistoryPanel.delete-conversation-v1', {
-                              v1: session.title,
-                            })}
                           >
                             <Trash2 className="size-3.5" aria-hidden="true" />
-                          </Button>
+                          </IconTooltipButton>
                         </li>
                       ))}
                     </ul>

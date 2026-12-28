@@ -98,7 +98,11 @@
     "marketplace-hidden-zero-match-sources_one": "已摺疊 {{count}} 個沒有符合項目的外掛來源",
     "marketplace-hidden-zero-match-sources_other": "已摺疊 {{count}} 個沒有符合項目的外掛來源",
     "marketplace-show-zero-match-sources": "展開檢視",
-    "marketplace-hide-zero-match-sources": "收合"
+    "marketplace-hide-zero-match-sources": "收合",
+    "view-technical-details": "檢視技術詳細資料",
+    "copy-technical-details": "複製詳細資料",
+    "technical-details-copied": "技術詳細資料已複製到剪貼簿。",
+    "technical-details-copy-failed": "複製技術詳細資料失敗。"
   },
   "knowledgeBaseExport": {
     "protocol-title": "匯出外掛協定與權限",
@@ -133,5 +137,38 @@
     "error-invalid-payload": "匯出外掛回傳了無效的檔案資料結構。",
     "error-overwrite-blocked": "匯出已中止：目標目錄中已存在非本匯出外掛產生的檔案。請選擇空目錄或先移除衝突檔案。",
     "error-open-directory": "無法開啟匯出目錄，請在檔案管理員中手動開啟。"
+  },
+  "pluginPermissions": {
+    "risk-high": "高風險",
+    "risk-medium": "中風險",
+    "risk-low": "低風險",
+    "all-permissions-title": "要求的所有權限（{{count}}）",
+    "repositories-read-label": "讀取儲存庫資訊",
+    "repositories-read-desc": "讀取已加星號 GitHub 儲存庫的公開中繼資料。",
+    "repositories-personal-read-label": "讀取個人備註與標籤",
+    "repositories-personal-read-desc": "讀取您的自訂分類、標籤、AI 摘要與個人備註。",
+    "repositories-write-label": "修改儲存庫資料",
+    "repositories-write-desc": "更新已加星號儲存庫的分類、標籤或個人備註。",
+    "private-repositories-read-label": "讀取私人儲存庫",
+    "private-repositories-read-desc": "存取您已加星號的私人 GitHub 儲存庫中繼資料。",
+    "releases-read-label": "讀取發行版本",
+    "releases-read-desc": "讀取已同步的 Release 版本更新紀錄。",
+    "gists-read-label": "讀取 Gist",
+    "gists-read-desc": "讀取您已同步的 GitHub Gist 中繼資料。",
+    "storage-label": "外掛本機儲存",
+    "storage-desc": "讀寫此外掛專屬隔離的本機設定與快取資料。",
+    "clipboard-write-label": "寫入剪貼簿",
+    "clipboard-write-desc": "將外掛產生的文字複製到系統剪貼簿。",
+    "external-open-label": "開啟外部連結",
+    "external-open-desc": "使用系統預設瀏覽器開啟外部網址。",
+    "downloads-create-label": "建立檔案下載",
+    "downloads-create-desc": "將匯出內容儲存為本機檔案。",
+    "ai-invoke-label": "呼叫 AI 服務",
+    "ai-invoke-desc": "使用您已設定的 AI 模型傳送請求（呼叫前會確認）。",
+    "web-search-label": "網路搜尋",
+    "web-search-desc": "透過您設定的搜尋服務執行線上查詢。",
+    "network-domain-label": "網路存取：{{domain}}",
+    "network-domain-desc": "允許向網域 {{domain}} 發出外部網路請求。",
+    "unknown-desc": "自訂或無法辨識的主機權限。"
   }
 }

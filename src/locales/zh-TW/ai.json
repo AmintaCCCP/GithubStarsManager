@@ -46,6 +46,8 @@
     "range-days": "範圍 {{min}}–{{max}} 天",
     "range-plain": "範圍 {{min}}–{{max}}",
     "range-seconds": "範圍 {{min}}–{{max}} 秒",
-    "range-code-reads": "範圍 {{min}}–{{max}}，且不超過最大檔案讀取數（目前上限 {{currentMax}}）"
+    "range-code-reads": "範圍 {{min}}–{{max}}，且不超過最大檔案讀取數（目前上限 {{currentMax}}）",
+    "feedback-clamped": "{{label}} 已自動調整為 {{value}}（允許範圍 {{min}}–{{max}}）。",
+    "feedback-invalid": "{{label}} 必須介於 {{min}} 與 {{max}} 之間，已還原為 {{value}}。"
   }
 }

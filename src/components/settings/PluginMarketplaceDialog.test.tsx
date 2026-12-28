@@ -164,7 +164,7 @@ describe('PluginMarketplaceDialog', () => {
       'v1.0.0',
     );
     expect(screen.getByTestId('marketplace-plugin-com.example.fixture')).toHaveTextContent(
-      'storage',
+      '插件本地存储',
     );
     expect(
       within(screen.getByTestId('marketplace-plugin-com.example.fixture')).getByRole('button', {

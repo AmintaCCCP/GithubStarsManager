@@ -98,7 +98,11 @@
     "marketplace-hidden-zero-match-sources_one": "{{count}} Quelle ohne passende Plugins ausgeblendet",
     "marketplace-hidden-zero-match-sources_other": "{{count}} Quellen ohne passende Plugins ausgeblendet",
     "marketplace-show-zero-match-sources": "Anzeigen",
-    "marketplace-hide-zero-match-sources": "Ausblenden"
+    "marketplace-hide-zero-match-sources": "Ausblenden",
+    "view-technical-details": "Technische Details anzeigen",
+    "copy-technical-details": "Details kopieren",
+    "technical-details-copied": "Technische Details in die Zwischenablage kopiert.",
+    "technical-details-copy-failed": "Technische Details konnten nicht kopiert werden."
   },
   "knowledgeBaseExport": {
     "protocol-title": "Export-Plugins & Berechtigungen",
@@ -133,5 +137,38 @@
     "error-invalid-payload": "Export-Plugin hat ungültige Dateidaten zurückgegeben.",
     "error-overwrite-blocked": "Export abgebrochen: Der Zielordner enthält bereits Dateien, die nicht von diesem Exporter erstellt wurden. Wählen Sie einen leeren Ordner oder entfernen Sie die konfliktverursachenden Dateien.",
     "error-open-directory": "Der Exportordner konnte nicht geöffnet werden. Öffnen Sie ihn manuell in Ihrem Dateimanager."
+  },
+  "pluginPermissions": {
+    "risk-high": "Hohes Risiko",
+    "risk-medium": "Mittleres Risiko",
+    "risk-low": "Geringes Risiko",
+    "all-permissions-title": "Angeforderte Berechtigungen ({{count}})",
+    "repositories-read-label": "Repositories lesen",
+    "repositories-read-desc": "Öffentliche Metadaten Ihrer markierten GitHub-Repositories lesen.",
+    "repositories-personal-read-label": "Notizen & Tags lesen",
+    "repositories-personal-read-desc": "Eigene Kategorien, Tags, KI-Zusammenfassungen und Notizen lesen.",
+    "repositories-write-label": "Repository-Daten ändern",
+    "repositories-write-desc": "Kategorien, Tags oder persönliche Notizen von Repositories ändern.",
+    "private-repositories-read-label": "Private Repositories lesen",
+    "private-repositories-read-desc": "Metadaten markierter privater GitHub-Repositories lesen.",
+    "releases-read-label": "Releases lesen",
+    "releases-read-desc": "Synchronisierte Release-Notizen und Versionsverläufe lesen.",
+    "gists-read-label": "Gists lesen",
+    "gists-read-desc": "Metadaten Ihrer synchronisierten GitHub-Gists lesen.",
+    "storage-label": "Lokaler Plugin-Speicher",
+    "storage-desc": "Isolierte Daten speziell für dieses Plugin lesen und speichern.",
+    "clipboard-write-label": "In Zwischenablage schreiben",
+    "clipboard-write-desc": "Vom Plugin erzeugten Text in die Zwischenablage kopieren.",
+    "external-open-label": "Externe Links öffnen",
+    "external-open-desc": "Externe URLs im Standardbrowser des Systems öffnen.",
+    "downloads-create-label": "Dateidownloads erstellen",
+    "downloads-create-desc": "Dateien exportieren oder lokal auf dem Gerät speichern.",
+    "ai-invoke-label": "KI-Dienst aufrufen",
+    "ai-invoke-desc": "Anfragen über Ihren konfigurierten KI-Anbieter senden (mit Bestätigung).",
+    "web-search-label": "Websuche",
+    "web-search-desc": "Suchanfragen über den konfigurierten Suchdienst ausführen.",
+    "network-domain-label": "Netzwerk: {{domain}}",
+    "network-domain-desc": "Ausgehende Netzwerkanfragen an {{domain}} senden.",
+    "unknown-desc": "Benutzerdefinierte oder unbekannte Host-Berechtigung."
   }
 }

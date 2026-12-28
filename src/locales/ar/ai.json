@@ -46,6 +46,8 @@
     "range-days": "النطاق {{min}}–{{max}} يومًا",
     "range-plain": "النطاق {{min}}–{{max}}",
     "range-seconds": "النطاق {{min}}–{{max}} ثانية",
-    "range-code-reads": "النطاق {{min}}–{{max}}، بحد أقصى لا يتجاوز حد قراءة الملفات (الحد الحالي {{currentMax}})"
+    "range-code-reads": "النطاق {{min}}–{{max}}، بحد أقصى لا يتجاوز حد قراءة الملفات (الحد الحالي {{currentMax}})",
+    "feedback-clamped": "تم ضبط {{label}} إلى {{value}} (النطاق المسموح: {{min}}–{{max}}).",
+    "feedback-invalid": "يجب أن يكون {{label}} بين {{min}} و{{max}}؛ تمت استعادته إلى {{value}}."
   }
 }

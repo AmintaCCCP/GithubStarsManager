@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { ChevronDown, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { useT } from '../i18n/useT';
+import { useUserFacingError } from '../utils/userFacingError';
 import { DUPLICATE_ACCOUNT_ERROR } from '../hooks/useAccountProfiles';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
@@ -21,6 +22,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
   onSubmit,
 }) => {
   const t = useT('app');
+  const resolveError = useUserFacingError();
   const [token, setToken] = useState('');
   const [showToken, setShowToken] = useState(false);
   const [copySettings, setCopySettings] = useState(true);
@@ -74,7 +76,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
       } else if (isAuthError || !msg) {
         setError(t('accountSwitcher.token-validation-failed'));
       } else {
-        setError(msg);
+        setError(resolveError(err, { fallback: t('accountSwitcher.token-validation-failed') }));
       }
     } finally {
       setSubmitting(false);

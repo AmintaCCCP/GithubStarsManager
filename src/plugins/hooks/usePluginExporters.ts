@@ -20,11 +20,14 @@ export function usePluginExporters() {
     pluginRegistry.getSnapshot,
   );
 
+  const supported = pluginClient.isSupported();
+
   useEffect(() => {
-    if (pluginClient.isSupported()) void pluginRegistry.ensureLoaded();
-  }, []);
+    if (supported) void pluginRegistry.ensureLoaded();
+  }, [supported]);
 
   const exporters = useMemo<RegisteredPluginExporter[]>(() => {
+    if (!supported) return [];
     return snapshot.plugins.flatMap((plugin) => {
       if (!plugin.enabled || plugin.status !== 'active') return [];
       return (plugin.manifest.contributes.exporters || []).map((exporter) => ({
@@ -34,9 +37,10 @@ export function usePluginExporters() {
         permissions: plugin.grantedPermissions ?? plugin.manifest.permissions ?? [],
       }));
     });
-  }, [snapshot.plugins]);
+  }, [snapshot.plugins, supported]);
 
   return {
+    supported,
     exporters,
     runExporter(exporter: RegisteredPluginExporter, repositories: Repository[]) {
       return pluginClient.runExporter({

@@ -98,7 +98,11 @@
     "marketplace-hidden-zero-match-sources_one": "已折叠 {{count}} 个无匹配结果的插件源",
     "marketplace-hidden-zero-match-sources_other": "已折叠 {{count}} 个无匹配结果的插件源",
     "marketplace-show-zero-match-sources": "展开查看",
-    "marketplace-hide-zero-match-sources": "收起"
+    "marketplace-hide-zero-match-sources": "收起",
+    "view-technical-details": "查看技术详情",
+    "copy-technical-details": "复制详情",
+    "technical-details-copied": "技术详情已复制到剪贴板。",
+    "technical-details-copy-failed": "复制技术详情失败。"
   },
   "knowledgeBaseExport": {
     "protocol-title": "导出插件协议与权限",
@@ -133,5 +137,38 @@
     "error-invalid-payload": "导出插件返回了无效的文件数据结构。",
     "error-overwrite-blocked": "导出已中止：目标目录中已存在非本导出插件生成的文件。请选择空目录或先移除冲突文件。",
     "error-open-directory": "无法打开导出目录，请在文件管理器中手动打开。"
+  },
+  "pluginPermissions": {
+    "risk-high": "高风险",
+    "risk-medium": "中风险",
+    "risk-low": "低风险",
+    "all-permissions-title": "申请的全部权限（{{count}}）",
+    "repositories-read-label": "读取仓库信息",
+    "repositories-read-desc": "读取已星标 GitHub 仓库的公开元数据。",
+    "repositories-personal-read-label": "读取个人备注与标签",
+    "repositories-personal-read-desc": "读取您的自定义分类、标签、AI 摘要和个人备注。",
+    "repositories-write-label": "修改仓库数据",
+    "repositories-write-desc": "修改已星标仓库的分类、标签或个人备注。",
+    "private-repositories-read-label": "读取私有仓库",
+    "private-repositories-read-desc": "访问您已星标的私有 GitHub 仓库元数据。",
+    "releases-read-label": "读取发布记录",
+    "releases-read-desc": "读取已同步的 Release 版本更新日志。",
+    "gists-read-label": "读取 Gist",
+    "gists-read-desc": "读取您已同步的 GitHub Gist 元数据。",
+    "storage-label": "插件本地存储",
+    "storage-desc": "读写该插件隔离的本地配置与缓存数据。",
+    "clipboard-write-label": "写入剪贴板",
+    "clipboard-write-desc": "将插件生成的文本复制到系统剪贴板。",
+    "external-open-label": "打开外部链接",
+    "external-open-desc": "使用系统默认浏览器打开外部网址。",
+    "downloads-create-label": "创建文件下载",
+    "downloads-create-desc": "将导出内容保存为本地文件。",
+    "ai-invoke-label": "调用 AI 服务",
+    "ai-invoke-desc": "使用您已配置的 AI 模型发送请求（调用前会确认）。",
+    "web-search-label": "网页搜索",
+    "web-search-desc": "通过您配置的搜索服务执行联网查询。",
+    "network-domain-label": "网络访问：{{domain}}",
+    "network-domain-desc": "允许向域名 {{domain}} 发起外部网络请求。",
+    "unknown-desc": "自定义或未识别的宿主权限。"
   }
 }

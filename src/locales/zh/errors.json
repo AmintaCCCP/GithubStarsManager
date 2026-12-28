@@ -81,6 +81,13 @@
     "MARKETPLACE_PACKAGE_TOO_LARGE": "插件包超出安装大小限制。",
     "MARKETPLACE_VERSION_REVOKED": "该版本已被官方注册表撤销，无法安装或更新。",
     "MARKETPLACE_VERSION_BLOCKED": "该版本已被官方注册表拉黑，无法安装或更新。",
-    "MARKETPLACE_PLUGIN_CHANGED": "安装过程中源上的插件发生了变化，请刷新后重试。"
+    "MARKETPLACE_PLUGIN_CHANGED": "安装过程中源上的插件发生了变化，请刷新后重试。",
+    "MANIFEST_FIELD_REQUIRED": "插件清单缺少必填字段。",
+    "MANIFEST_FIELD_INVALID": "插件清单包含无效的字段值。",
+    "MANIFEST_UNKNOWN_FIELD": "插件清单包含无法识别的字段。",
+    "MANIFEST_VERSION_UNSUPPORTED": "当前应用不支持此插件清单版本。",
+    "PLUGIN_API_VERSION_UNSUPPORTED": "此插件需要当前应用不支持的插件 API 版本。",
+    "MANIFEST_PERMISSION_UNKNOWN": "插件声明了无法识别或无效的权限。",
+    "MANIFEST_PERMISSION_REQUIRED": "插件缺少与其功能对应的必需权限声明。"
   }
 }

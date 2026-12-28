@@ -98,7 +98,11 @@
     "marketplace-hidden-zero-match-sources_one": "Скрыт {{count}} источник без совпадений",
     "marketplace-hidden-zero-match-sources_other": "Скрыто источников без совпадений: {{count}}",
     "marketplace-show-zero-match-sources": "Показать",
-    "marketplace-hide-zero-match-sources": "Скрыть"
+    "marketplace-hide-zero-match-sources": "Скрыть",
+    "view-technical-details": "Технические подробности",
+    "copy-technical-details": "Копировать детали",
+    "technical-details-copied": "Технические подробности скопированы в буфер обмена.",
+    "technical-details-copy-failed": "Не удалось скопировать технические подробности."
   },
   "knowledgeBaseExport": {
     "protocol-title": "Плагины экспорта и разрешения",
@@ -133,5 +137,38 @@
     "error-invalid-payload": "Плагин экспорта вернул некорректные данные файлов.",
     "error-overwrite-blocked": "Экспорт прерван: целевая папка уже содержит файлы, созданные не этим экспортёром. Выберите пустую папку или удалите конфликтующие файлы.",
     "error-open-directory": "Не удалось открыть папку экспорта. Откройте её вручную в файловом менеджере."
+  },
+  "pluginPermissions": {
+    "risk-high": "Высокий риск",
+    "risk-medium": "Средний риск",
+    "risk-low": "Низкий риск",
+    "all-permissions-title": "Запрошенные разрешения ({{count}})",
+    "repositories-read-label": "Чтение репозиториев",
+    "repositories-read-desc": "Чтение публичных метаданных отмеченных репозиториев GitHub.",
+    "repositories-personal-read-label": "Чтение заметок и тегов",
+    "repositories-personal-read-desc": "Чтение ваших категорий, тегов, сводок ИИ и личных заметок.",
+    "repositories-write-label": "Изменение данных репозиториев",
+    "repositories-write-desc": "Обновление категорий, тегов и личных заметок репозиториев.",
+    "private-repositories-read-label": "Чтение приватных репозиториев",
+    "private-repositories-read-desc": "Доступ к метаданным отмеченных приватных репозиториев.",
+    "releases-read-label": "Чтение релизов",
+    "releases-read-desc": "Чтение синхронизированных заметок о релизах и истории версий.",
+    "gists-read-label": "Чтение Gist",
+    "gists-read-desc": "Чтение метаданных синхронизированных GitHub Gist.",
+    "storage-label": "Локальное хранилище плагина",
+    "storage-desc": "Чтение и запись изолированных данных этого плагина.",
+    "clipboard-write-label": "Запись в буфер обмена",
+    "clipboard-write-desc": "Копирование текста, созданного плагином, в буфер обмена.",
+    "external-open-label": "Открытие внешних ссылок",
+    "external-open-desc": "Открытие внешних URL в системном браузере по умолчанию.",
+    "downloads-create-label": "Создание загрузок",
+    "downloads-create-desc": "Экспорт и сохранение файлов на локальное устройство.",
+    "ai-invoke-label": "Вызов ИИ-сервиса",
+    "ai-invoke-desc": "Отправка запросов через настроенного ИИ-провайдера (с подтверждением).",
+    "web-search-label": "Веб-поиск",
+    "web-search-desc": "Выполнение поисковых запросов через настроенный поисковый сервис.",
+    "network-domain-label": "Сеть: {{domain}}",
+    "network-domain-desc": "Отправка исходящих сетевых запросов на {{domain}}.",
+    "unknown-desc": "Пользовательское или неизвестное разрешение хоста."
   }
 }

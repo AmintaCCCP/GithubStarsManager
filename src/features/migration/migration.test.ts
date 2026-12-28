@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import type { Category, Repository } from '../../types';
+import { migrationProviderRegistry } from '../../plugins/migrationProviders';
+import {
+  astralJsonImporter,
+  awesomeMarkdownImporter,
+  browserBookmarksHtmlImporter,
+  csvImporter,
+  ohMyStarJsonImporter,
+  starfolioGithubJsonImporter,
+} from './builtinImporters';
+import { csvExportProvider, markdownExportProvider } from './builtinExporters';
+import { applyMigrationPlan, buildMigrationDiffPlan } from './migrationDiffEngine';
+import { ensureBuiltinMigrationProvidersRegistered } from './registerBuiltinProviders';
+
+const SAMPLE_REPO: Repository = {
+  id: 101,
+  name: 'react',
+  full_name: 'facebook/react',
+  owner: { login: 'facebook', avatar_url: '' },
+  description: 'A declarative UI library',
+  html_url: 'https://github.com/facebook/react',
+  stargazers_count: 220000,
+  forks_count: 45000,
+  forks: 45000,
+  language: 'JavaScript',
+  created_at: '2013-05-24T16:15:54Z',
+  updated_at: '2026-01-01T00:00:00Z',
+  pushed_at: '2026-01-01T00:00:00Z',
+  topics: ['ui'],
+  ai_tags: ['frontend'],
+  custom_category: '',
+  custom_description: 'Existing note',
+};
+
+describe('migration providers, importers, exporters & diff engine', () => {
+  it('registers built-in providers and allows custom plugin providers to be registered/unregistered', () => {
+    ensureBuiltinMigrationProvidersRegistered();
+    expect(migrationProviderRegistry.getImportProviders().length).toBeGreaterThanOrEqual(6);
+    expect(migrationProviderRegistry.getExportProvider('builtin-csv')).toBeDefined();
+    expect(migrationProviderRegistry.getExportProvider('builtin-markdown')).toBeDefined();
+
+    const unregister = migrationProviderRegistry.registerImportProvider({
+      id: 'custom-test-plugin',
+      name: 'Custom Plugin Format',
+      extensions: ['.custom'],
+      detect: (_c, name) => (name.endsWith('.custom') ? 99 : 0),
+      parse: () => ({
+        sourceId: 'custom-test-plugin',
+        sourceName: 'Custom Plugin Format',
+        items: [
+          { fullName: 'acme/widget', url: 'https://github.com/acme/widget', tags: ['custom'] },
+        ],
+        warnings: [],
+        ignoredCount: 0,
+      }),
+    });
+
+    const detected = migrationProviderRegistry.detectImportProvider('hello', 'stars.custom');
+    expect(detected?.provider.id).toBe('custom-test-plugin');
+    unregister();
+    expect(migrationProviderRegistry.getImportProvider('custom-test-plugin')).toBeUndefined();
+  });
+
+  it('parses Netscape Browser Bookmarks HTML and extracts folders as category/tags', () => {
+    const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+  <DT><H3>Bookmarks Bar</H3>
+  <DL><p>
+    <DT><H3>DevTools</H3>
+    <DL><p>
+      <DT><A HREF="https://github.com/facebook/react" ADD_DATE="1700000000">React Library</A>
+      <DD>Awesome UI framework
+      <DT><A HREF="https://github.com/settings/profile">Profile</A>
+      <DT><A HREF="https://example.com/not-github">Other</A>
+    </DL><p>
+  </DL><p>
+</DL><p>`;
+    expect(browserBookmarksHtmlImporter.detect(html, 'bookmarks.html')).toBeGreaterThan(80);
+    const result = browserBookmarksHtmlImporter.parse(html, 'bookmarks.html');
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].fullName).toBe('facebook/react');
+    expect(result.items[0].category).toBe('DevTools');
+    expect(result.items[0].note).toContain('Awesome UI framework');
+    expect(result.ignoredCount).toBe(2);
+  });
+
+  it('parses Astral JSON, OhMyStar JSON, Starfolio JSON, Awesome Markdown, and CSV', () => {
+    const astral = JSON.stringify({
+      tags: [{ id: 1, name: 'UI' }],
+      stars: [{ full_name: 'vuejs/core', tags: [1], notes: 'Vue 3 core' }],
+    });
+    expect(astralJsonImporter.detect(astral, 'astral.json')).toBeGreaterThan(80);
+    expect(astralJsonImporter.parse(astral, 'astral.json').items[0]).toMatchObject({
+      fullName: 'vuejs/core',
+      tags: ['UI'],
+      note: 'Vue 3 core',
+    });
+
+    const ohmystar = JSON.stringify({
+      repos: [
+        { repo_name: 'sveltejs/svelte', tags: ['compiler'], memo: 'Fast UI', category: 'Web' },
+      ],
+    });
+    expect(ohMyStarJsonImporter.detect(ohmystar, 'ohmystar.json')).toBeGreaterThan(80);
+    expect(ohMyStarJsonImporter.parse(ohmystar, 'ohmystar.json').items[0]).toMatchObject({
+      fullName: 'sveltejs/svelte',
+      category: 'Web',
+      note: 'Fast UI',
+    });
+
+    const starfolio = JSON.stringify([
+      {
+        repo: { full_name: 'vitejs/vite', description: 'Next gen bundler', topics: ['build'] },
+        starred_at: '2025-01-01T00:00:00Z',
+      },
+    ]);
+    expect(starfolioGithubJsonImporter.detect(starfolio, 'stars.json')).toBeGreaterThan(70);
+    expect(starfolioGithubJsonImporter.parse(starfolio, 'stars.json').items[0].fullName).toBe(
+      'vitejs/vite',
+    );
+
+    const md = `## Build Tools\n- [Vite](https://github.com/vitejs/vite) - Fast frontend tooling\n`;
+    expect(awesomeMarkdownImporter.detect(md, 'awesome.md')).toBeGreaterThan(80);
+    expect(awesomeMarkdownImporter.parse(md, 'awesome.md').items[0]).toMatchObject({
+      fullName: 'vitejs/vite',
+      category: 'Build Tools',
+      note: 'Fast frontend tooling',
+    });
+
+    const csv = `\uFEFFfull_name,custom_category,ai_tags,custom_description\r\n"facebook/react","Frontend","react; ui","Great ""quoted"" note"\r\n`;
+    expect(csvImporter.detect(csv, 'stars.csv')).toBeGreaterThan(80);
+    expect(csvImporter.parse(csv, 'stars.csv').items[0]).toMatchObject({
+      fullName: 'facebook/react',
+      category: 'Frontend',
+      tags: ['react', 'ui'],
+      note: 'Great "quoted" note',
+    });
+  });
+
+  it('exports RFC 4180 CSV with UTF-8 BOM and Markdown in grouped & table layouts', () => {
+    const csvOut = csvExportProvider.exportRepositories([SAMPLE_REPO]);
+    expect(csvOut.content.startsWith('\uFEFF')).toBe(true);
+    expect(csvOut.content).toContain('facebook/react');
+    expect(csvOut.fileName).toMatch(/\.csv$/);
+
+    const mdGrouped = markdownExportProvider.exportRepositories([SAMPLE_REPO], {
+      markdownLayout: 'grouped',
+    });
+    expect(mdGrouped.content).toContain('## Uncategorized (1)');
+    expect(mdGrouped.content).toContain('[facebook/react](https://github.com/facebook/react)');
+
+    const mdTable = markdownExportProvider.exportRepositories([SAMPLE_REPO], {
+      markdownLayout: 'table',
+    });
+    expect(mdTable.content).toContain(
+      '| Repository | Category | Language | Stars | Tags | Description |',
+    );
+    expect(mdTable.content).toContain('[facebook/react](https://github.com/facebook/react)');
+  });
+
+  it('performs add-only lossless merge and records undo snapshots', () => {
+    const existingCategories: Category[] = [];
+    const plan = buildMigrationDiffPlan([SAMPLE_REPO], existingCategories, [
+      {
+        fullName: 'facebook/react',
+        url: 'https://github.com/facebook/react',
+        tags: ['frontend', 'ui-lib'],
+        category: 'Frontend',
+        note: 'Imported memo',
+      },
+      {
+        fullName: 'vitejs/vite',
+        url: 'https://github.com/vitejs/vite',
+        tags: ['bundler'],
+        category: 'Build Tools',
+      },
+    ]);
+
+    expect(plan.matchedWithChanges).toHaveLength(1);
+    expect(plan.matchedWithChanges[0].addedTags).toEqual(['ui-lib']);
+    expect(plan.newItems).toHaveLength(1);
+    expect(plan.newCategoryNames).toEqual(['Frontend', 'Build Tools']);
+
+    const applied = applyMigrationPlan([SAMPLE_REPO], existingCategories, plan, {
+      addNewRepositories: true,
+      mergeTags: true,
+      mergeCategories: true,
+      mergeNotes: true,
+    });
+
+    const updatedReact = applied.nextRepositories.find((r) => r.full_name === 'facebook/react');
+    expect(updatedReact?.ai_tags).toEqual(['frontend', 'ui-lib']);
+    expect(updatedReact?.custom_category).toBe('Frontend');
+    expect(updatedReact?.custom_description).toBe('Existing note\n\nImported memo');
+    expect(applied.updatedRepoSnapshots[101]?.custom_description).toBe('Existing note');
+    expect(applied.addedRepoIds).toHaveLength(1);
+    expect(applied.createdCategoryIds).toHaveLength(2);
+  });
+});

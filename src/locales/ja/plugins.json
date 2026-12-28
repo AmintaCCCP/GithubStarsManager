@@ -98,7 +98,11 @@
     "marketplace-hidden-zero-match-sources_one": "一致するプラグインがない {{count}} 件のソースを折りたたみました",
     "marketplace-hidden-zero-match-sources_other": "一致するプラグインがない {{count}} 件のソースを折りたたみました",
     "marketplace-show-zero-match-sources": "表示",
-    "marketplace-hide-zero-match-sources": "隠す"
+    "marketplace-hide-zero-match-sources": "隠す",
+    "view-technical-details": "技術的な詳細を表示",
+    "copy-technical-details": "詳細をコピー",
+    "technical-details-copied": "技術的な詳細をクリップボードにコピーしました。",
+    "technical-details-copy-failed": "技術的な詳細のコピーに失敗しました。"
   },
   "knowledgeBaseExport": {
     "protocol-title": "エクスポータープラグインと権限",
@@ -133,5 +137,38 @@
     "error-invalid-payload": "出力プラグインが無効なデータを返しました。",
     "error-overwrite-blocked": "エクスポートを中止しました：対象フォルダにこのエクスポーターが作成していないファイルが既に存在します。空のフォルダを選ぶか、競合するファイルを削除してください。",
     "error-open-directory": "エクスポートフォルダを開けませんでした。ファイルマネージャーから手動で開いてください。"
+  },
+  "pluginPermissions": {
+    "risk-high": "高リスク",
+    "risk-medium": "中リスク",
+    "risk-low": "低リスク",
+    "all-permissions-title": "要求された権限 ({{count}})",
+    "repositories-read-label": "リポジトリの読み取り",
+    "repositories-read-desc": "スター済み GitHub リポジトリの公開メタデータを読み取ります。",
+    "repositories-personal-read-label": "個人メモ・タグの読み取り",
+    "repositories-personal-read-desc": "カスタムカテゴリ、タグ、AI 要約、個人メモを読み取ります。",
+    "repositories-write-label": "リポジトリ情報の変更",
+    "repositories-write-desc": "スター済みリポジトリのカテゴリ、タグ、メモを更新します。",
+    "private-repositories-read-label": "プライベートリポジトリの読み取り",
+    "private-repositories-read-desc": "スター済みの非公開リポジトリのメタデータにアクセスします。",
+    "releases-read-label": "リリースの読み取り",
+    "releases-read-desc": "同期済みのリリースノートと履歴を読み取ります。",
+    "gists-read-label": "Gist の読み取り",
+    "gists-read-desc": "同期済みの GitHub Gist のメタデータを読み取ります。",
+    "storage-label": "プラグインローカル保存",
+    "storage-desc": "このプラグイン専用のローカルデータを読み書きします。",
+    "clipboard-write-label": "クリップボードへの書き込み",
+    "clipboard-write-desc": "プラグインが生成したテキストをクリップボードにコピーします。",
+    "external-open-label": "外部リンクを開く",
+    "external-open-desc": "既定のブラウザで外部 URL を開きます。",
+    "downloads-create-label": "ファイルダウンロードの作成",
+    "downloads-create-desc": "エクスポートしたファイルをローカルに保存します。",
+    "ai-invoke-label": "AI サービスの呼び出し",
+    "ai-invoke-desc": "設定済みの AI プロバイダーへリクエストを送信します（事前確認あり）。",
+    "web-search-label": "Web 検索",
+    "web-search-desc": "設定済みの検索サービスを通じてクエリを実行します。",
+    "network-domain-label": "ネットワーク: {{domain}}",
+    "network-domain-desc": "{{domain}} への外部ネットワークリクエストを送信します。",
+    "unknown-desc": "カスタムまたは未認識のホスト権限です。"
   }
 }
