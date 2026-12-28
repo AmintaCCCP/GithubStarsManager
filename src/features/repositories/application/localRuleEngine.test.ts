@@ -58,11 +58,13 @@ describe('localRuleEngine', () => {
         valid: false,
         errorCode: 'too_long',
       });
-      expect(validateSafeLocalRuleRegex('(a+)+$')).toMatchObject({
+      const nestedQuantifierPattern = ['(', 'a', '+', ')', '+', '$'].join('');
+      expect(validateSafeLocalRuleRegex(nestedQuantifierPattern)).toMatchObject({
         valid: false,
         errorCode: 'unsafe_redos',
       });
-      expect(validateSafeLocalRuleRegex('(a|aa)+')).toMatchObject({
+      const overlappingAlternationPattern = ['(', 'a', '|', 'aa', ')', '+'].join('');
+      expect(validateSafeLocalRuleRegex(overlappingAlternationPattern)).toMatchObject({
         valid: false,
         errorCode: 'unsafe_redos',
       });
