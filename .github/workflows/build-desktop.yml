@@ -212,17 +212,19 @@ jobs:
     # Real build regressions still fail the workflow via build-macos-fallback
     # (which runs with continue-on-error: false).
     continue-on-error: true
-    timeout-minutes: 120
+    timeout-minutes: 45
     outputs:
       succeeded: ${{ steps.status.outputs.succeeded }}
 
     steps:
       - name: Checkout code
+        timeout-minutes: 10
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Build and package macOS app
+        timeout-minutes: 35
         uses: ./.github/actions/build-desktop-app
         with:
           csc-link: ${{ secrets.CSC_LINK }}
@@ -252,15 +254,17 @@ jobs:
       && needs.scope.outputs.macos_fallback != ''
     runs-on: ${{ needs.scope.outputs.macos_fallback }}
     continue-on-error: false
-    timeout-minutes: 120
+    timeout-minutes: 60
 
     steps:
       - name: Checkout code
+        timeout-minutes: 10
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Build and package macOS app (fallback pool)
+        timeout-minutes: 50
         uses: ./.github/actions/build-desktop-app
         with:
           csc-link: ${{ secrets.CSC_LINK }}
@@ -315,7 +319,7 @@ jobs:
           exit 1
 
   release:
-    needs: [scope, web, build, build-macos, build-macos-fallback]
+    needs: [scope, web, build, build-macos, build-macos-fallback, desktop-status]
     # Tag-only. A main push must not re-run this job: softprops then replaced
     # the already published release, wiping its installers. A manual dispatch
     # on a branch is refused too — softprops would publish that branch's
@@ -326,15 +330,14 @@ jobs:
     # Artifact download plus one release publish; several multiples of
     # headroom over the couple of minutes this job needs in practice.
     timeout-minutes: 20
-    # Keep partial platform releases possible, but never publish when the tag
-    # does not match the root package.json client version. NOTE: there is
-    # deliberately no `needs.build.result == 'success'` gate — a matrix job's
-    # needs result aggregates to 'failure' when ANY leg fails (fail-fast is
-    # disabled above), so gating on it would also drop the release when a
-    # single platform fails, killing the documented partial-release design.
-    # The empty-release hole is closed by the explicit zero-artifact guard
-    # below (which fails before anything is published) plus
-    # `fail_on_unmatched_files: true`, which rejects a mismatched upload set.
+    # Atomic full-platform release gate: publish ONLY when `desktop-status`
+    # succeeds (which requires `scope`, `web` including tag version check,
+    # `build` for Linux + Windows x64/ARM64, and at least one macOS build to
+    # pass). If any platform fails or is cancelled, this job is skipped so the
+    # pre-created Draft Release stays unpublished (`draft: true`); maintainers
+    # can use GitHub Actions "Re-run failed jobs" to finish the missing
+    # platform and atomically generate SHA256SUMS.txt, attest provenance, and
+    # publish all platforms together.
     #
     # Releases are cut MANUALLY: the release notes body is authored ahead of
     # time via `gh release create <tag> --draft --notes ...`, and this job
@@ -342,7 +345,7 @@ jobs:
     # sets neither `body` nor `generate_release_notes` so it never overwrites
     # the hand-written notes (softprops' default update path replaces an
     # existing release's body whenever a workflow `body` is present).
-    if: always() && !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.scope.result == 'success' && needs.web.result == 'success'
+    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.desktop-status.result == 'success'
     permissions:
       contents: write
       actions: read
@@ -375,19 +378,44 @@ jobs:
           echo "Files prepared for release:"
           ls -la release-files/ || echo "No files found"
 
-      - name: Fail when no build artifacts exist
+      - name: Verify all platform release artifacts exist
         shell: bash
         run: |
-          # Every desktop build failed (or produced nothing matching the upload
-          # globs). The vX.Y.Z release is pre-created as a draft by the release
-          # process before this workflow runs, so failing here leaves that draft
-          # unpublished and invisible — no public release can end up without
-          # installers. On success the release step below uploads the assets and
-          # flips the draft public.
-          if [ -z "$(find release-files -type f -print -quit 2>/dev/null)" ]; then
-            echo "::error::No desktop artifacts (.exe/.msi/.dmg/.AppImage) were produced by any platform build; refusing to publish an empty release."
+          set -euo pipefail
+          # Guard against silent packaging gaps: require installers for every
+          # supported desktop target before touching the Draft Release,
+          # generating SHA256SUMS.txt, or publishing. Failing here leaves the
+          # pre-created draft unpublished and unmodified.
+          linux_appimage="$(find release-files -maxdepth 1 -type f -name '*.AppImage' -print -quit 2>/dev/null || true)"
+          win_x64="$(find release-files -maxdepth 1 -type f -name '*.exe' ! -name '*-arm64.exe' -print -quit 2>/dev/null || true)"
+          win_arm64="$(find release-files -maxdepth 1 -type f -name '*-arm64.exe' -print -quit 2>/dev/null || true)"
+          macos_dmg="$(find release-files -maxdepth 1 -type f -name '*.dmg' -print -quit 2>/dev/null || true)"
+
+          missing=()
+          if [ -z "$linux_appimage" ]; then
+            missing+=("Linux (.AppImage)")
+          fi
+          if [ -z "$win_x64" ]; then
+            missing+=("Windows x64 (.exe excluding *-arm64.exe)")
+          fi
+          if [ -z "$win_arm64" ]; then
+            missing+=("Windows ARM64 (*-arm64.exe)")
+          fi
+          if [ -z "$macos_dmg" ]; then
+            missing+=("macOS (.dmg)")
+          fi
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required platform release artifacts: ${missing[*]}. Refusing to modify or publish the draft release."
+            ls -la release-files/ 2>/dev/null || true
             exit 1
           fi
+
+          echo "Verified all required platform release artifacts:"
+          echo "  Linux AppImage: $linux_appimage"
+          echo "  Windows x64:    $win_x64"
+          echo "  Windows ARM64:  $win_arm64"
+          echo "  macOS DMG:      $macos_dmg"
 
       - name: Verify a hand-authored draft release exists for this tag
         # Guard against the empty-notes hole: if the operator pushes the tag but
