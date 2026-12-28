@@ -28,11 +28,13 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.scope.outputs.run }}
+      format: ${{ steps.scope.outputs.format || 'true' }}
       server: ${{ steps.scope.outputs.server || 'true' }}
       worker: ${{ steps.scope.outputs.worker || 'true' }}
 
     steps:
       - name: Checkout repository
+        if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -46,6 +48,16 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CI_SCOPE_ROOT: ${{ github.workspace }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            {
+              echo "run=true"
+              echo "format=true"
+              echo "server=true"
+              echo "worker=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           # Pull request code is untrusted; execute the scope logic from base.
           script="$RUNNER_TEMP/ci-scope.cjs"
           if git cat-file blob "${PR_BASE_SHA}:scripts/ci-scope.cjs" >"$script" 2>/dev/null; then
@@ -54,6 +66,7 @@ jobs:
             echo "::warning::Trusted ci-scope script unavailable; running full CI"
             {
               echo "run=true"
+              echo "format=true"
               echo "server=true"
               echo "worker=true"
             } >> "$GITHUB_OUTPUT"
@@ -62,7 +75,7 @@ jobs:
   quality:
     name: Quality gates
     needs: changes
-    if: needs.changes.outputs.run == 'true'
+    if: needs.changes.outputs.run == 'true' || needs.changes.outputs.format == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -72,8 +85,8 @@ jobs:
         with:
           persist-credentials: false
           # The release-file and i18n PR gates diff against the base and need
-          # both endpoint objects available locally.
-          fetch-depth: 0
+          # both endpoint objects available locally. Pushes only need HEAD.
+          fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -84,21 +97,30 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Cache Prettier
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier-${{ runner.os }}-${{ hashFiles('.prettierrc*', '.prettierignore', 'package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            prettier-${{ runner.os }}-${{ hashFiles('.prettierrc*', '.prettierignore', 'package-lock.json') }}-
+
       - name: Format check
-        run: npm run format:check
+        run: npx prettier --check --cache --cache-location node_modules/.cache/prettier/.prettier-cache .
 
       - name: Frontend layering boundaries
+        if: needs.changes.outputs.run == 'true'
         run: node scripts/check-boundaries.cjs
 
       - name: Fetch pull request endpoints
-        if: github.event_name == 'pull_request'
+        if: needs.changes.outputs.run == 'true' && github.event_name == 'pull_request'
         run: |
           git fetch --no-tags origin \
             "${{ github.event.pull_request.base.sha }}" \
             "pull/${{ github.event.pull_request.number }}/head"
 
       - name: Block contributor version and update-feed edits
-        if: github.event_name == 'pull_request'
+        if: needs.changes.outputs.run == 'true' && github.event_name == 'pull_request'
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -106,9 +128,11 @@ jobs:
         run: node scripts/check-pr-release-files.cjs --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"
 
       - name: Validate community plugin registry semantics
+        if: needs.changes.outputs.run == 'true'
         run: node scripts/check-plugin-registry.cjs
 
       - name: i18n completeness and hardcoded-copy gate
+        if: needs.changes.outputs.run == 'true'
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -119,10 +143,21 @@ jobs:
             node scripts/check-i18n.cjs
           fi
 
+      - name: Cache ESLint
+        if: needs.changes.outputs.run == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/eslint
+          key: eslint-${{ runner.os }}-${{ hashFiles('eslint.config.*', 'package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ hashFiles('eslint.config.*', 'package-lock.json') }}-
+
       - name: Lint
-        run: npm run lint
+        if: needs.changes.outputs.run == 'true'
+        run: npx eslint --max-warnings=0 --cache --cache-location node_modules/.cache/eslint/.eslintcache .
 
       - name: Cache TypeScript incremental build info
+        if: needs.changes.outputs.run == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -133,9 +168,11 @@ jobs:
             tsbuildinfo-${{ runner.os }}-${{ hashFiles('tsconfig*.json', 'package-lock.json') }}-
 
       - name: Typecheck
+        if: needs.changes.outputs.run == 'true'
         run: npm run typecheck
 
       - name: Lint GitHub Actions workflows
+        if: needs.changes.outputs.run == 'true'
         env:
           # Bump deliberately: the version and SHA-256 digest are pinned.
           ACTIONLINT_VERSION: '1.7.12'
@@ -159,22 +196,26 @@ jobs:
           "$workdir/actionlint" -ignore 'unexpected key "queue" for "concurrency" section'
 
       - name: Audit root dependencies
+        if: needs.changes.outputs.run == 'true'
         run: npm audit --audit-level=high
 
       - name: Audit server dependencies
+        if: needs.changes.outputs.run == 'true'
         working-directory: server
         run: npm audit --audit-level=high
 
       - name: Audit Cloudflare Worker dependencies
+        if: needs.changes.outputs.run == 'true'
         working-directory: cloudflare-worker
         run: npm audit --audit-level=high
 
       - name: Audit UI preview dependencies
+        if: needs.changes.outputs.run == 'true'
         working-directory: scripts/ui-preview
         run: npm audit --audit-level=high
 
   tests:
-    name: Tests (${{ matrix.shard }}/3)
+    name: Tests (${{ matrix.shard }}/5)
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
@@ -182,7 +223,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
 
     steps:
       - name: Checkout repository
@@ -200,13 +241,31 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Run Vitest shard
-        run: npx vitest run --shard=${{ matrix.shard }}/3
+        run: npx vitest run --shard=${{ matrix.shard }}/5
 
-      # The node:test and standalone scripts/ui-preview unit scripts are fast;
-      # running them beside shard 1 avoids a fourth dependency install without
-      # extending the critical path.
+  node_tests:
+    name: Node tests
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
       - name: Run node test suites
-        if: matrix.shard == 1
         run: npm run test:node
 
   build:
