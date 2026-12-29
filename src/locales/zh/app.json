@@ -313,7 +313,9 @@
     "loading-readme": "正在加载 README…",
     "default-readme": "默认 README",
     "cycle-font-size": "切换字号",
-    "translate-to-target": "翻译为中文"
+    "translate-to-target": "翻译为中文",
+    "toc-resizer": "调整目录宽度",
+    "content-region": "README 正文阅读区"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "滚动到底部"
@@ -1719,7 +1721,10 @@
   },
   "appShell": {
     "loading": "加载中…",
-    "sidebar-resizer": "调整侧边栏宽度"
+    "sidebar-resizer": "调整侧边栏宽度",
+    "resizer-narrow": "收窄分栏",
+    "resizer-widen": "加宽分栏",
+    "resizer-reset": "重置分栏宽度"
   },
   "aiAnalysisOverlay": {
     "title": "AI 分析 · {{view}}",
@@ -1830,5 +1835,10 @@
     "gist-no-content": "该 Gist 暂无可复制的代码内容",
     "gist-file-count_one": "{{count}} 个文件",
     "gist-file-count_other": "{{count}} 个文件"
+  },
+  "repositoryCompare": {
+    "table-caption": "多仓库横向对比矩阵",
+    "table-region": "仓库对比表格",
+    "personal-notes-region": "{{name}} 的个人备注"
   }
 }

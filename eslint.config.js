@@ -129,6 +129,42 @@ const BANNED_RAW_ERROR_EXPOSURE_SELECTORS = [
   },
 ];
 
+const BANNED_LOW_CONTRAST_TEXT_MESSAGE =
+  'Do not apply alpha modifiers to readable semantic text colors (text-muted-foreground/*, text-tertiary/*, placeholder:text-tertiary/*, or low-opacity text-overlay-foreground/*). Use opaque semantic text tokens (text-tertiary, text-secondary, text-muted-foreground) or >= 80% text-overlay-foreground so WCAG 2.2 SC 1.4.3 (>= 4.5:1) holds across all 32 theme palettes.';
+
+const BANNED_LOW_CONTRAST_TEXT_SELECTORS = [
+  {
+    selector:
+      "JSXOpeningElement:not(:has(JSXAttribute[name.name='aria-hidden'])) > JSXAttribute[name.name='className'] Literal[value=/\\b(?:dark:|hover:|focus:)?text-(?:muted-foreground|tertiary)\\/\\d+/]:not([value=/cursor-not-allowed/])",
+    message: BANNED_LOW_CONTRAST_TEXT_MESSAGE,
+  },
+  {
+    selector:
+      "JSXOpeningElement:not(:has(JSXAttribute[name.name='aria-hidden'])) > JSXAttribute[name.name='className'] TemplateElement[value.raw=/\\b(?:dark:|hover:|focus:)?text-(?:muted-foreground|tertiary)\\/\\d+/]:not([value.raw=/cursor-not-allowed/])",
+    message: BANNED_LOW_CONTRAST_TEXT_MESSAGE,
+  },
+  {
+    selector:
+      "JSXAttribute[name.name='className'] Literal[value=/\\bplaceholder:text-tertiary\\/\\d+/]",
+    message: BANNED_LOW_CONTRAST_TEXT_MESSAGE,
+  },
+  {
+    selector:
+      "JSXAttribute[name.name='className'] TemplateElement[value.raw=/\\bplaceholder:text-tertiary\\/\\d+/]",
+    message: BANNED_LOW_CONTRAST_TEXT_MESSAGE,
+  },
+  {
+    selector:
+      "JSXOpeningElement:not(:has(JSXAttribute[name.name='aria-hidden'])) > JSXAttribute[name.name='className'] Literal[value=/\\btext-overlay-foreground\\/(?:[0-7]?\\d)\\b/]",
+    message: BANNED_LOW_CONTRAST_TEXT_MESSAGE,
+  },
+  {
+    selector:
+      "JSXOpeningElement:not(:has(JSXAttribute[name.name='aria-hidden'])) > JSXAttribute[name.name='className'] TemplateElement[value.raw=/\\btext-overlay-foreground\\/(?:[0-7]?\\d)\\b/]",
+    message: BANNED_LOW_CONTRAST_TEXT_MESSAGE,
+  },
+];
+
 export default defineConfig([
   globalIgnores(['dist', 'server/dist']),
   {
@@ -358,6 +394,7 @@ export default defineConfig([
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
         ...BANNED_UI_I18N_SYNTAX_SELECTORS,
         ...BANNED_RAW_ERROR_EXPOSURE_SELECTORS,
+        ...BANNED_LOW_CONTRAST_TEXT_SELECTORS,
         BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },
@@ -384,6 +421,7 @@ export default defineConfig([
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
         ...BANNED_UI_I18N_SYNTAX_SELECTORS,
+        ...BANNED_LOW_CONTRAST_TEXT_SELECTORS,
         BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },
@@ -454,6 +492,7 @@ export default defineConfig([
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
         ...BANNED_UI_I18N_SYNTAX_SELECTORS,
+        ...BANNED_LOW_CONTRAST_TEXT_SELECTORS,
         BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },

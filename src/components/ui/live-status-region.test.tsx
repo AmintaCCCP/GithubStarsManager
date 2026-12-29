@@ -115,4 +115,28 @@ describe('LiveStatusRegion', () => {
     rerender(<MilestoneHarness active current={200} total={200} phase="embedding" />);
     expect(region).toHaveTextContent('embedding: 200/200 (100%)');
   });
+
+  it('suppresses static initial message when silentOnMount is enabled and announces subsequent changes', () => {
+    const { container, rerender } = render(<LiveStatusRegion message="10 forks" silentOnMount />);
+    const region = container.querySelector<HTMLElement>('[aria-live="polite"]')!;
+    expect(region).toHaveTextContent('');
+
+    rerender(<LiveStatusRegion message="5 forks" silentOnMount />);
+    expect(region).toHaveTextContent('5 forks');
+
+    // Returning to the original value after a change is announced normally
+    rerender(<LiveStatusRegion message="10 forks" silentOnMount />);
+    expect(region).toHaveTextContent('10 forks');
+  });
+
+  it('supports politeness="assertive" without emitting role="status"', () => {
+    const { container } = render(
+      <LiveStatusRegion message="Permission missing" politeness="assertive" />,
+    );
+    const region = container.querySelector<HTMLElement>('[aria-live="assertive"]')!;
+    expect(region).toHaveAttribute('aria-atomic', 'true');
+    expect(region).not.toHaveAttribute('role');
+    expect(region).toHaveClass('sr-only');
+    expect(region).toHaveTextContent('Permission missing');
+  });
 });

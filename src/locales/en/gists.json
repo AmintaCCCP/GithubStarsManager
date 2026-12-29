@@ -36,7 +36,10 @@
     "file-copied": "File copied",
     "copy-file": "Copy file",
     "no-files": "No files",
-    "load-failed": "Failed to load file content. Please try again."
+    "load-failed": "Failed to load file content. Please try again.",
+    "code-region": "Code content of {{name}}",
+    "markdown-preview-region": "Markdown preview",
+    "mermaid-preview-region": "Mermaid diagram preview"
   },
   "gistEditorModal": {
     "edit-gist": "Edit Gist",
@@ -160,7 +163,19 @@
     "copy-revision": "Copy revision",
     "revision-copied": "Revision content copied",
     "diff-truncated": "File exceeds inline diff limit. Use \"Copy revision\" above to inspect the full content.",
-    "refresh-history": "Refresh history"
+    "refresh-history": "Refresh history",
+    "unified-diff-region": "Unified revision diff",
+    "unified-diff-caption": "Unified diff table",
+    "split-diff-region": "Split revision diff",
+    "split-diff-caption": "Split diff table",
+    "col-old-line": "Old line",
+    "col-new-line": "New line",
+    "col-change": "Change",
+    "col-code": "Code",
+    "col-left-line": "Previous line",
+    "col-left-content": "Previous content",
+    "col-right-line": "Current line",
+    "col-right-content": "Current content"
   },
   "gistTags": {
     "sidebar-title": "Tags",

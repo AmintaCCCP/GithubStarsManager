@@ -13,6 +13,7 @@ import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { CodeSearchSkeletonList } from './ui/skeleton';
 import { InlineErrorState } from './ui/inline-error-state';
 import { useUserFacingError } from '../utils/userFacingError';
+import { composeAccessibleName } from '../utils/accessibleName';
 import {
   filterStarredHits,
   isGrepRateLimitError,
@@ -485,10 +486,13 @@ export const CodeSearchView: React.FC = () => {
                   key={`${chip.type}:${chip.value}`}
                   type="button"
                   onClick={chip.onRemove}
-                  aria-label={t('search:codeSearchView.remove-filter', {
-                    category: chip.categoryLabel,
-                    value: chip.value,
-                  })}
+                  aria-label={composeAccessibleName(
+                    `${chip.categoryLabel}: ${chip.value}`,
+                    t('search:codeSearchView.remove-filter', {
+                      category: chip.categoryLabel,
+                      value: chip.value,
+                    }),
+                  )}
                   className="inline-flex h-control-sm max-w-full items-center gap-1 rounded-full bg-accent-tint px-2.5 text-label-sm font-medium text-accent-text shadow-[inset_0_0_0_1px_var(--accent-tint-strong)] transition-colors hover:bg-accent-tint/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <span className="shrink-0 opacity-80">{chip.categoryLabel}:</span>

@@ -2639,4 +2639,32 @@ describe('ForkTimeline pinned multi-branch monitoring and upstream PR tracking',
     expect(screen.getByText('WIP: Draft upstream feature')).toBeInTheDocument();
     expect(screen.getByText('草稿')).toBeInTheDocument();
   });
+
+  it('mounts persistent polite LiveStatusRegions without role="status" and announces debounced filter counts', async () => {
+    const forkA = createFork(301, 'tamina', 'alpha-fork');
+    const forkB = createFork(302, 'tamina', 'beta-fork');
+    storeState = createStoreState({ forks: [forkA, forkB] });
+
+    const { container } = render(<ForkTimeline />);
+
+    const liveRegions = container.querySelectorAll<HTMLElement>('[aria-live="polite"]');
+    expect(liveRegions.length).toBeGreaterThanOrEqual(2);
+    liveRegions.forEach((region) => {
+      expect(region).not.toHaveAttribute('role');
+      expect(region).toHaveClass('sr-only');
+    });
+
+    // Switching sidebar filter updates filtered count and announces after debounce
+    fireEvent.click(screen.getByRole('button', { name: /检查失败/ }));
+
+    await waitFor(
+      () => {
+        const combined = Array.from(liveRegions)
+          .map((el) => el.textContent ?? '')
+          .join(' ');
+        expect(combined).toContain('0');
+      },
+      { timeout: 1000 },
+    );
+  });
 });

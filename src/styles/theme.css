@@ -82,7 +82,7 @@
   --shadow-ring: 0 0 0 1px hsl(var(--shadow-color) / 0.08);
   --shadow-elevated: var(--app-shadow-elevated);
   --shadow-dialog: var(--app-shadow-dialog);
-  --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.18);
+  --shadow-focus: 0 0 0 2px var(--focus-ring-opaque), 0 0 0 4px hsl(var(--ring) / 0.18);
   --shadow-inset-panel: 0 1px 0 hsl(var(--border) / 0.04) inset;
 
   /* Scoped Border Color Overrides */
@@ -90,6 +90,8 @@
   --border-color-default: var(--border-default);
   --border-color-alpha-strong: var(--border-alpha-strong);
   --border-color-control: var(--border-control);
+  --border-color-control-hover: var(--border-control-hover);
+  --color-focus-ring-opaque: var(--focus-ring-opaque);
   /* divide-* resolves from --color-* only; keep divide-subtle wired to the border token */
   --color-subtle: var(--border-subtle);
 

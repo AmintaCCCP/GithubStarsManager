@@ -313,7 +313,9 @@
     "loading-readme": "추가 정보 로드 중…",
     "default-readme": "기본 읽어보기",
     "cycle-font-size": "글꼴 크기 전환",
-    "translate-to-target": "한국어로 번역"
+    "translate-to-target": "한국어로 번역",
+    "toc-resizer": "목차 너비 조절",
+    "content-region": "README 문서 본문 영역"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "맨 아래로 스크롤"
@@ -1719,7 +1721,10 @@
   },
   "appShell": {
     "loading": "불러오는 중…",
-    "sidebar-resizer": "사이드바 너비 조절"
+    "sidebar-resizer": "사이드바 너비 조절",
+    "resizer-narrow": "창 좁히기",
+    "resizer-widen": "창 넓히기",
+    "resizer-reset": "창 너비 초기화"
   },
   "aiAnalysisOverlay": {
     "title": "AI 분석 · {{view}}",
@@ -1830,5 +1835,10 @@
     "gist-no-content": "이 Gist에 복사할 코드가 없습니다",
     "gist-file-count_one": "파일 {{count}}개",
     "gist-file-count_other": "파일 {{count}}개"
+  },
+  "repositoryCompare": {
+    "table-caption": "저장소 나란히 비교 매트릭스",
+    "table-region": "저장소 비교 표",
+    "personal-notes-region": "{{name}}의 개인 메모"
   }
 }

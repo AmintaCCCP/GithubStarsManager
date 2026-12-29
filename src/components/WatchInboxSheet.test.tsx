@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GitHubNotificationThread } from '../types';
 import { WatchInboxSheet } from './WatchInboxSheet';
@@ -138,7 +139,8 @@ describe('WatchInboxSheet', () => {
     expect(mocks.markThreadDone).toHaveBeenCalledWith('101');
   });
 
-  it('switches status tab and reason filter pills', () => {
+  it('switches status tab and reason filter pills', async () => {
+    const user = userEvent.setup();
     mocks.useWatchInbox.mockReturnValue(buildHookState());
 
     render(
@@ -147,11 +149,80 @@ describe('WatchInboxSheet', () => {
       </TooltipProvider>,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: '全部' }));
+    await user.click(screen.getByRole('tab', { name: '全部' }));
     expect(mocks.setReadFilter).toHaveBeenCalledWith('all');
 
-    fireEvent.click(screen.getByRole('button', { name: '安全告警' }));
+    await user.click(screen.getByRole('button', { name: '安全告警' }));
     expect(mocks.setReasonFilter).toHaveBeenCalledWith('security_alert');
+  });
+
+  it('focuses active filter tab on open instead of refresh button, closes on first Escape, and links tabpanel with arrow-key navigation', async () => {
+    const user = userEvent.setup();
+    mocks.useWatchInbox.mockReturnValue(buildHookState());
+
+    render(
+      <TooltipProvider>
+        <WatchInboxSheet />
+      </TooltipProvider>,
+    );
+
+    const unreadTab = screen.getByRole('tab', { name: '未读' });
+    const allTab = screen.getByRole('tab', { name: '全部' });
+    const refreshBtn = screen.getByRole('button', { name: '刷新通知' });
+
+    expect(unreadTab).toHaveFocus();
+    expect(refreshBtn).not.toHaveFocus();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Tabpanel linkage via aria-controls and aria-labelledby
+    const tabpanel = screen.getByRole('tabpanel');
+    expect(unreadTab).toHaveAttribute('aria-controls', tabpanel.id);
+    expect(tabpanel).toHaveAttribute('aria-labelledby', unreadTab.id);
+
+    // ArrowRight switches tab
+    await user.keyboard('{ArrowRight}');
+    expect(allTab).toHaveFocus();
+    expect(mocks.setReadFilter).toHaveBeenCalledWith('all');
+
+    // First Escape closes the sheet directly
+    await user.keyboard('{Escape}');
+    expect(mocks.setOpen).toHaveBeenCalledWith(false);
+  });
+
+  it('uses opaque sunken surface for read threads and announces permission/error/loading states via LiveStatusRegion', () => {
+    mocks.useWatchInbox.mockReturnValue(
+      buildHookState({
+        readFilter: 'all',
+        threads: [makeThread({ id: '201', unread: false })],
+        unreadCount: 0,
+      }),
+    );
+
+    const { rerender } = render(
+      <TooltipProvider>
+        <WatchInboxSheet />
+      </TooltipProvider>,
+    );
+
+    const readRow = document.querySelector<HTMLElement>('[data-thread-id="201"]')!;
+    expect(readRow.className).toContain('bg-sunken');
+    expect(readRow.className).not.toContain('opacity-70');
+
+    // Assertive announcement on permission missing
+    mocks.useWatchInbox.mockReturnValue(
+      buildHookState({
+        threads: [],
+        unreadCount: 0,
+        permissionMissing: true,
+      }),
+    );
+    rerender(
+      <TooltipProvider>
+        <WatchInboxSheet />
+      </TooltipProvider>,
+    );
+    const assertiveRegion = document.querySelector<HTMLElement>('[aria-live="assertive"]')!;
+    expect(assertiveRegion.textContent).toContain('notifications');
   });
 
   it('shows degraded permission guidance card when notifications scope is missing', () => {

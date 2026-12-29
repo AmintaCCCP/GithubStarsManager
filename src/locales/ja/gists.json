@@ -36,7 +36,10 @@
     "file-copied": "ファイルの内容がコピーされました",
     "copy-file": "ファイルをコピーする",
     "no-files": "ファイルがありません",
-    "load-failed": "ファイル内容の読み込みに失敗しました。もう一度お試しください。"
+    "load-failed": "ファイル内容の読み込みに失敗しました。もう一度お試しください。",
+    "code-region": "{{name}} のコード内容",
+    "markdown-preview-region": "Markdown プレビュー領域",
+    "mermaid-preview-region": "Mermaid 図プレビュー領域"
   },
   "gistEditorModal": {
     "edit-gist": "要点の編集",
@@ -160,7 +163,19 @@
     "copy-revision": "この版をコピー",
     "revision-copied": "このリビジョンの内容をコピーしました",
     "diff-truncated": "ファイルが差分表示の上限を超えています。右上の「この版をコピー」で全文を確認してください。",
-    "refresh-history": "履歴を更新"
+    "refresh-history": "履歴を更新",
+    "unified-diff-region": "統合差分ビュー",
+    "unified-diff-caption": "統合差分テーブル",
+    "split-diff-region": "分割差分ビュー",
+    "split-diff-caption": "分割差分テーブル",
+    "col-old-line": "旧行番号",
+    "col-new-line": "新行番号",
+    "col-change": "変更種別",
+    "col-code": "コード内容",
+    "col-left-line": "左側の行番号",
+    "col-left-content": "左側の内容",
+    "col-right-line": "右側の行番号",
+    "col-right-content": "右側の内容"
   },
   "gistTags": {
     "sidebar-title": "タグ",

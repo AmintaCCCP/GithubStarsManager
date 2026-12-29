@@ -29,6 +29,7 @@ import { remendStreamingMarkdown } from '../utils/streamingMarkdown';
 import { Button } from '../../../components/ui/button';
 import { IconTooltipButton } from '../../../components/ui/icon-tooltip';
 import { Avatar } from '../../../components/ui/avatar';
+import { LiveStatusRegion } from '../../../components/ui/live-status-region';
 
 interface AssistantBodyProps {
   content: string;
@@ -206,12 +207,23 @@ export const MessageList: React.FC<MessageListProps> = ({
   onFeedback,
 }) => {
   const t = useT('chat');
-  const lastAssistantId = [...messages]
+  const lastAssistantMessage = [...messages]
     .reverse()
-    .find((message) => message.role === 'assistant')?.id;
+    .find((message) => message.role === 'assistant');
+  const lastAssistantId = lastAssistantMessage?.id;
   const stoppedPlaceholder = t('useRepositoryChat.generation-stopped');
+  const assertiveAnnouncement =
+    lastAssistantMessage?.status === 'error' ? errorMessage || lastAssistantMessage.content : '';
+  const politeAnnouncement =
+    lastAssistantMessage?.status === 'aborted'
+      ? stoppedPlaceholder
+      : lastAssistantMessage?.status === 'streaming'
+        ? t('repositoryChatSheet.generating')
+        : '';
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 pb-8 pt-5">
+      <LiveStatusRegion message={assertiveAnnouncement} politeness="assertive" />
+      <LiveStatusRegion message={politeAnnouncement} />
       {messages.map((message) => {
         const messageEvents = toolEvents.filter((event) => event.messageId === message.id);
         if (message.role === 'user') {

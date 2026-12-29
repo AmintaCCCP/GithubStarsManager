@@ -313,7 +313,9 @@
     "loading-readme": "READMEを読み込み中…",
     "default-readme": "デフォルトの README",
     "cycle-font-size": "フォントサイズを切り替える",
-    "translate-to-target": "日本語に翻訳"
+    "translate-to-target": "日本語に翻訳",
+    "toc-resizer": "目次の幅を調整",
+    "content-region": "README 本文エリア"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "一番下までスクロールする"
@@ -1719,7 +1721,10 @@
   },
   "appShell": {
     "loading": "読み込み中…",
-    "sidebar-resizer": "サイドバーの幅を調整"
+    "sidebar-resizer": "サイドバーの幅を調整",
+    "resizer-narrow": "ペインを狭くする",
+    "resizer-widen": "ペインを広くする",
+    "resizer-reset": "ペイン幅をリセット"
   },
   "aiAnalysisOverlay": {
     "title": "AI 分析 · {{view}}",
@@ -1830,5 +1835,10 @@
     "gist-no-content": "この Gist にはコピーできるコードがありません",
     "gist-file-count_one": "{{count}} ファイル",
     "gist-file-count_other": "{{count}} ファイル"
+  },
+  "repositoryCompare": {
+    "table-caption": "リポジトリの横並び比較マトリクス",
+    "table-region": "リポジトリ比較テーブル",
+    "personal-notes-region": "{{name}} の個人メモ"
   }
 }

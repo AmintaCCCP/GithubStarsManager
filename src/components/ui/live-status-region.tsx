@@ -9,6 +9,11 @@ export interface LiveStatusRegionProps {
   /** ARIA live politeness level (defaults to `'polite'`). */
   politeness?: 'polite' | 'assertive';
   /**
+   * When true, suppresses announcing the initial `message` value present at mount
+   * so static initial counts/status labels are not spoken until they actually change.
+   */
+  silentOnMount?: boolean;
+  /**
    * Optional explicit ARIA role. Leave unset for persistent sr-only live
    * regions inside `main.app-main`: `scripts/ui-preview/shoot.mjs` treats any
    * `[role="status"]` there as an unfinished Suspense Loading frame and fails
@@ -28,13 +33,25 @@ export const LiveStatusRegion: React.FC<LiveStatusRegionProps> = ({
   message,
   debounceMs = 0,
   politeness = 'polite',
+  silentOnMount = false,
   role,
   className,
 }) => {
   const normalized = (message ?? '').trim();
-  const [announced, setAnnounced] = useState<string>(debounceMs > 0 ? '' : normalized);
+  const initialNormalizedRef = useRef(normalized);
+  const hasChangedRef = useRef(!silentOnMount);
+  const [announced, setAnnounced] = useState<string>(
+    silentOnMount || debounceMs > 0 ? '' : normalized,
+  );
 
   useEffect(() => {
+    if (!hasChangedRef.current) {
+      if (normalized === initialNormalizedRef.current) {
+        return;
+      }
+      hasChangedRef.current = true;
+    }
+
     if (debounceMs <= 0) {
       setAnnounced(normalized);
       return;

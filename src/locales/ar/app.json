@@ -313,7 +313,9 @@
     "loading-readme": "جارٍ تحميل README…",
     "default-readme": "ملف README الافتراضي",
     "cycle-font-size": "تغيير حجم الخط",
-    "translate-to-target": "الترجمة إلى العربية"
+    "translate-to-target": "الترجمة إلى العربية",
+    "toc-resizer": "تغيير عرض جدول المحتويات",
+    "content-region": "محتوى مستند README"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "التمرير للأسفل"
@@ -1719,7 +1721,10 @@
   },
   "appShell": {
     "loading": "جارٍ التحميل…",
-    "sidebar-resizer": "تغيير عرض الشريط الجانبي"
+    "sidebar-resizer": "تغيير عرض الشريط الجانبي",
+    "resizer-narrow": "تضييق اللوحة",
+    "resizer-widen": "توسيع اللوحة",
+    "resizer-reset": "إعادة ضبط عرض اللوحة"
   },
   "aiAnalysisOverlay": {
     "title": "تحليل الذكاء الاصطناعي · {{view}}",
@@ -1830,5 +1835,10 @@
     "gist-no-content": "لا يحتوي هذا Gist على محتوى شيفرة للنسخ",
     "gist-file-count_one": "ملف {{count}}",
     "gist-file-count_other": "{{count}} ملفات"
+  },
+  "repositoryCompare": {
+    "table-caption": "مصفوفة مقارنة المستودعات جنباً إلى جنب",
+    "table-region": "جدول مقارنة المستودعات",
+    "personal-notes-region": "ملاحظات شخصية لـ {{name}}"
   }
 }

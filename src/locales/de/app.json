@@ -313,7 +313,9 @@
     "default-readme": "Standard-README",
     "cycle-font-size": "Schriftgröße ändern",
     "original": "Original",
-    "translate-to-target": "Auf Deutsch übersetzen"
+    "translate-to-target": "Auf Deutsch übersetzen",
+    "toc-resizer": "Inhaltsverzeichnis-Breite anpassen",
+    "content-region": "README-Dokumentinhalt"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "nach unten scrollen"
@@ -1719,7 +1721,10 @@
   },
   "appShell": {
     "loading": "Wird geladen…",
-    "sidebar-resizer": "Seitenleiste in der Größe ändern"
+    "sidebar-resizer": "Seitenleiste in der Größe ändern",
+    "resizer-narrow": "Bereich verschmälern",
+    "resizer-widen": "Bereich verbreitern",
+    "resizer-reset": "Bereichsbreite zurücksetzen"
   },
   "aiAnalysisOverlay": {
     "title": "KI-Analyse · {{view}}",
@@ -1830,5 +1835,10 @@
     "gist-no-content": "Dieses Gist enthält keinen kopierbaren Code",
     "gist-file-count_one": "{{count}} Datei",
     "gist-file-count_other": "{{count}} Dateien"
+  },
+  "repositoryCompare": {
+    "table-caption": "Direkte Repository-Vergleichsmatrix",
+    "table-region": "Repository-Vergleichstabelle",
+    "personal-notes-region": "Persönliche Notizen für {{name}}"
   }
 }

@@ -36,7 +36,10 @@
     "file-copied": "Dateiinhalt kopiert",
     "copy-file": "Dateien kopieren",
     "no-files": "keine Datei",
-    "load-failed": "Dateiinhalt konnte nicht geladen werden. Bitte versuche es erneut."
+    "load-failed": "Dateiinhalt konnte nicht geladen werden. Bitte versuche es erneut.",
+    "code-region": "Code-Inhalt von {{name}}",
+    "markdown-preview-region": "Markdown-Vorschau",
+    "mermaid-preview-region": "Mermaid-Diagrammvorschau"
   },
   "gistEditorModal": {
     "edit-gist": "Wesentliches bearbeiten",
@@ -160,7 +163,19 @@
     "copy-revision": "Version kopieren",
     "revision-copied": "Revisionsinhalt kopiert",
     "diff-truncated": "Datei überschreitet das Diff-Limit. Nutzen Sie „Version kopieren“ für den vollständigen Inhalt.",
-    "refresh-history": "Verlauf aktualisieren"
+    "refresh-history": "Verlauf aktualisieren",
+    "unified-diff-region": "Vereinheitlichter Versionsvergleich",
+    "unified-diff-caption": "Vereinheitlichte Vergleichstabelle",
+    "split-diff-region": "Geteilter Versionsvergleich",
+    "split-diff-caption": "Geteilte Vergleichstabelle",
+    "col-old-line": "Alte Zeile",
+    "col-new-line": "Neue Zeile",
+    "col-change": "Änderung",
+    "col-code": "Quelltext",
+    "col-left-line": "Linke Zeile",
+    "col-left-content": "Linker Inhalt",
+    "col-right-line": "Rechte Zeile",
+    "col-right-content": "Rechter Inhalt"
   },
   "gistTags": {
     "sidebar-title": "Tags",

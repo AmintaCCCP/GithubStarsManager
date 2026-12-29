@@ -43,6 +43,7 @@ import { useAccountProfiles } from '../hooks/useAccountProfiles';
 import type { ProfileEntry } from '../services/profileStorage';
 import { isElectron } from '../services/electronProxy';
 import { detectDevicePlatformSync } from '../utils/deviceTarget';
+import { composeAccessibleName } from '../utils/accessibleName';
 import {
   getSettingsDirtySnapshot,
   requestLeaveSettingsIfDirty,
@@ -463,10 +464,11 @@ export const Header: React.FC = () => {
                   size="sm"
                   onClick={() => window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT))}
                   aria-label={t('commandPalette.open-trigger')}
+                  aria-keyshortcuts="Control+K Meta+K"
                   className="hidden h-7 items-center gap-1.5 rounded-md border border-subtle bg-sunken/80 px-2 text-caption text-secondary hover:bg-fill-hover hover:text-foreground md:inline-flex"
                 >
                   <Search className="size-3" aria-hidden="true" />
-                  <kbd className="font-mono text-caption text-tertiary">
+                  <kbd aria-hidden="true" className="font-mono text-caption text-tertiary">
                     {detectDevicePlatformSync() === 'macos' ? '⌘K' : 'Ctrl+K'}
                   </kbd>
                 </Button>
@@ -483,7 +485,14 @@ export const Header: React.FC = () => {
                     variant="ghost"
                     size="icon"
                     onClick={() => setInboxOpen(!inboxOpen)}
-                    aria-label={t('common:watchInbox.open-trigger')}
+                    aria-label={
+                      inboxBadgeText
+                        ? composeAccessibleName(
+                            t('common:watchInbox.open-trigger'),
+                            t('common:watchInbox.unread-count', { count: inboxUnreadCount }),
+                          )
+                        : t('common:watchInbox.open-trigger')
+                    }
                     aria-expanded={inboxOpen}
                     data-testid="header-watch-inbox-trigger"
                     className={`relative size-control rounded-md transition-colors ${
@@ -496,6 +505,7 @@ export const Header: React.FC = () => {
                     {inboxBadgeText && (
                       <span
                         data-testid="header-watch-inbox-badge"
+                        aria-hidden="true"
                         className="pointer-events-none absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-white tabular-nums"
                       >
                         {inboxBadgeText}

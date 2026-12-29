@@ -229,7 +229,7 @@ export const ListboxOption = ({
       }}
       onKeyDown={handleKeyDown}
       className={cn(
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         className,
       )}
       {...props}

@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
+import { composeAccessibleName } from '../../../utils/accessibleName';
 import type { CitationSource } from '../utils/citationUtils';
 import { citationAnchorUrl } from '../utils/citationUtils';
 
@@ -60,7 +61,10 @@ export const SourcesBar: React.FC<{ sources: CitationSource[] }> = ({ sources })
             type="button"
             aria-expanded={expanded}
             aria-controls={overflowPanelId}
-            aria-label={t('repositoryChatSheet.sources')}
+            aria-label={composeAccessibleName(
+              `+${overflowCount}`,
+              t('repositoryChatSheet.sources'),
+            )}
             onClick={() => setExpanded((prev) => !prev)}
             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

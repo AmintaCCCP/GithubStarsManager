@@ -22,7 +22,9 @@ import { useT } from '../i18n/useT';
 import { useAppStore } from '../store/useAppStore';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import { Button } from './ui/button';
+import { LiveStatusRegion } from './ui/live-status-region';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { CLASSIC_TOKEN_URL } from './GitHubTokenPermissions';
 import {
@@ -154,6 +156,8 @@ export const WatchInboxSheet: React.FC = () => {
   } = useWatchInbox();
 
   const threadRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const unreadTabRef = useRef<HTMLButtonElement>(null);
+  const allTabRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isOpen || !highlightedThreadId) return undefined;
@@ -186,6 +190,30 @@ export const WatchInboxSheet: React.FC = () => {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
+  const unreadAnnouncement = isOpen ? t('watchInbox.unread-count', { count: unreadCount }) : '';
+
+  const assertiveAnnouncement = useMemo(() => {
+    if (!isOpen) return '';
+    if (permissionMissing) {
+      return `${t('watchInbox.permission-missing-title')}. ${t('watchInbox.permission-missing-desc')}`;
+    }
+    if (error && threads.length === 0) {
+      return `${t('watchInbox.load-failed')}: ${error}`;
+    }
+    return '';
+  }, [isOpen, permissionMissing, error, threads.length, t]);
+
+  const statusAnnouncement = useMemo(() => {
+    if (!isOpen || permissionMissing || (error && threads.length === 0)) return '';
+    if (isLoading && threads.length === 0) {
+      return t('watchInbox.loading');
+    }
+    if (repoGroups.length === 0) {
+      return `${t('watchInbox.empty-title')}. ${t('watchInbox.empty-desc')}`;
+    }
+    return '';
+  }, [isOpen, permissionMissing, error, threads.length, isLoading, repoGroups.length, t]);
+
   return (
     <Sheet open={isOpen} onOpenChange={setOpen}>
       <SheetContent
@@ -193,7 +221,15 @@ export const WatchInboxSheet: React.FC = () => {
         closeClassName="top-2.5 right-3"
         className="w-[460px] max-w-[460px] gap-0 p-0"
         data-testid="watch-inbox-sheet"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const target = readFilter === 'all' ? allTabRef.current : unreadTabRef.current;
+          target?.focus();
+        }}
       >
+        <LiveStatusRegion message={unreadAnnouncement} silentOnMount />
+        <LiveStatusRegion message={statusAnnouncement} />
+        <LiveStatusRegion message={assertiveAnnouncement} politeness="assertive" />
         {/* Header */}
         <SheetHeader className="flex-row items-center justify-between gap-2 border-b border-subtle px-4 py-3 pr-11">
           <div className="flex min-w-0 items-center gap-2">
@@ -242,286 +278,290 @@ export const WatchInboxSheet: React.FC = () => {
           </div>
         </SheetHeader>
 
-        {/* Filter bar */}
-        <div className="shrink-0 space-y-2 border-b border-subtle bg-sunken/50 px-4 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div
-              role="tablist"
-              aria-label={t('watchInbox.read-filter-label')}
-              className="inline-flex items-center rounded-md border border-subtle bg-sunken p-0.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={readFilter === 'unread'}
-                onClick={() => setReadFilter('unread')}
-                className={`rounded-sm px-2.5 py-0.5 text-caption font-medium transition-colors ${
-                  readFilter === 'unread'
-                    ? 'bg-floating text-foreground shadow-elev-0'
-                    : 'text-secondary hover:text-foreground'
-                }`}
+        <Tabs
+          value={readFilter}
+          onValueChange={(value) => {
+            if (value === 'unread' || value === 'all') {
+              setReadFilter(value);
+            }
+          }}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          {/* Filter bar */}
+          <div className="shrink-0 space-y-2 border-b border-subtle bg-sunken/50 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <TabsList
+                aria-label={t('watchInbox.read-filter-label')}
+                className="h-auto gap-0 rounded-md border border-subtle bg-sunken p-0.5"
               >
-                {t('watchInbox.tab-unread')}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={readFilter === 'all'}
-                onClick={() => setReadFilter('all')}
-                className={`rounded-sm px-2.5 py-0.5 text-caption font-medium transition-colors ${
-                  readFilter === 'all'
-                    ? 'bg-floating text-foreground shadow-elev-0'
-                    : 'text-secondary hover:text-foreground'
-                }`}
-              >
-                {t('watchInbox.tab-all')}
-              </button>
+                <TabsTrigger
+                  ref={unreadTabRef}
+                  value="unread"
+                  className="h-auto rounded-sm px-2.5 py-0.5 text-caption font-medium data-[state=active]:bg-floating data-[state=active]:text-foreground data-[state=active]:shadow-elev-0"
+                >
+                  {t('watchInbox.tab-unread')}
+                </TabsTrigger>
+                <TabsTrigger
+                  ref={allTabRef}
+                  value="all"
+                  className="h-auto rounded-sm px-2.5 py-0.5 text-caption font-medium data-[state=active]:bg-floating data-[state=active]:text-foreground data-[state=active]:shadow-elev-0"
+                >
+                  {t('watchInbox.tab-all')}
+                </TabsTrigger>
+              </TabsList>
+
+              {repoOptions.length > 1 ? (
+                <Select
+                  value={repoFilter ?? ALL_REPOS_VALUE}
+                  onValueChange={(val) => setRepoFilter(val === ALL_REPOS_VALUE ? null : val)}
+                >
+                  <SelectTrigger
+                    aria-label={t('watchInbox.filter-by-repo')}
+                    className="h-7 w-44 px-2 text-caption"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_REPOS_VALUE}>{t('watchInbox.all-repos')}</SelectItem>
+                    {repoOptions.map((repoName) => (
+                      <SelectItem key={repoName} value={repoName}>
+                        {repoName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span className="text-caption text-tertiary">
+                  {t('watchInbox.grouped-by-repo')}
+                </span>
+              )}
             </div>
 
-            {repoOptions.length > 1 ? (
-              <Select
-                value={repoFilter ?? ALL_REPOS_VALUE}
-                onValueChange={(val) => setRepoFilter(val === ALL_REPOS_VALUE ? null : val)}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {REASON_FILTERS.map((reason) => {
+                const active = reasonFilter === reason.id;
+                return (
+                  <button
+                    key={reason.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setReasonFilter(reason.id)}
+                    className={`h-[22px] rounded-md border px-2 text-caption font-medium transition-colors ${
+                      active
+                        ? 'border-accent-solid/35 bg-accent-tint text-accent-text'
+                        : 'border-subtle bg-floating text-secondary hover:bg-fill-hover hover:text-foreground'
+                    }`}
+                  >
+                    {t(reason.labelKey)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Body */}
+          <TabsContent
+            value={readFilter}
+            className="mt-0 min-h-0 flex-1 overflow-y-auto focus-visible:ring-inset"
+          >
+            {permissionMissing ? (
+              <div
+                data-testid="watch-inbox-permission-guide"
+                className="m-4 rounded-lg border border-warning/30 bg-warning-tint p-4 text-label-sm"
               >
-                <SelectTrigger
-                  aria-label={t('watchInbox.filter-by-repo')}
-                  className="h-7 w-44 px-2 text-caption"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_REPOS_VALUE}>{t('watchInbox.all-repos')}</SelectItem>
-                  {repoOptions.map((repoName) => (
-                    <SelectItem key={repoName} value={repoName}>
-                      {repoName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <span className="text-caption text-tertiary">{t('watchInbox.grouped-by-repo')}</span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {REASON_FILTERS.map((reason) => {
-              const active = reasonFilter === reason.id;
-              return (
-                <button
-                  key={reason.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setReasonFilter(reason.id)}
-                  className={`h-[22px] rounded-md border px-2 text-caption font-medium transition-colors ${
-                    active
-                      ? 'border-accent-solid/35 bg-accent-tint text-accent-text'
-                      : 'border-subtle bg-floating text-secondary hover:bg-fill-hover hover:text-foreground'
-                  }`}
-                >
-                  {t(reason.labelKey)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {permissionMissing ? (
-            <div
-              data-testid="watch-inbox-permission-guide"
-              className="m-4 rounded-lg border border-warning/30 bg-warning-tint p-4 text-label-sm"
-            >
-              <div className="flex items-start gap-2.5">
-                <KeyRound className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <h3 className="font-semibold text-foreground">
-                    {t('watchInbox.permission-missing-title')}
-                  </h3>
-                  <p className="leading-relaxed text-secondary">
-                    {t('watchInbox.permission-missing-desc')}
-                  </p>
-                  <p className="text-caption leading-relaxed text-tertiary">
-                    {t('watchInbox.permission-missing-radar-note')}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <a
-                      href={CLASSIC_TOKEN_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-7 items-center gap-1.5 rounded-md bg-accent-solid px-2.5 text-caption font-medium text-white hover:opacity-90"
-                    >
-                      <span>{t('watchInbox.permission-missing-action')}</span>
-                      <ExternalLink className="size-3" aria-hidden="true" />
-                    </a>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void refresh()}
-                      className="h-7 px-2.5 text-caption"
-                    >
-                      {t('watchInbox.retry')}
-                    </Button>
+                <div className="flex items-start gap-2.5">
+                  <KeyRound className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <h3 className="font-semibold text-foreground">
+                      {t('watchInbox.permission-missing-title')}
+                    </h3>
+                    <p className="leading-relaxed text-secondary">
+                      {t('watchInbox.permission-missing-desc')}
+                    </p>
+                    <p className="text-caption leading-relaxed text-tertiary">
+                      {t('watchInbox.permission-missing-radar-note')}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <a
+                        href={CLASSIC_TOKEN_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-md bg-accent-solid px-2.5 text-caption font-medium text-white hover:opacity-90"
+                      >
+                        <span>{t('watchInbox.permission-missing-action')}</span>
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void refresh()}
+                        className="h-7 px-2.5 text-caption"
+                      >
+                        {t('watchInbox.retry')}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          ) : error && threads.length === 0 ? (
-            <div className="m-4 rounded-lg border border-destructive/30 bg-destructive-tint p-4 text-label-sm">
-              <p className="font-medium text-destructive">{t('watchInbox.load-failed')}</p>
-              <p className="mt-1 text-caption text-secondary">{error}</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void refresh()}
-                className="mt-3 h-7 px-2.5 text-caption"
-              >
-                {t('watchInbox.retry')}
-              </Button>
-            </div>
-          ) : isLoading && threads.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-16 text-secondary">
-              <LoaderCircle className="size-5 animate-spin text-accent-text" aria-hidden="true" />
-              <span className="text-label-sm">{t('watchInbox.loading')}</span>
-            </div>
-          ) : repoGroups.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-              <Inbox className="size-9 stroke-[1.5] text-tertiary" aria-hidden="true" />
-              <p className="text-label font-medium text-foreground">
-                {t('watchInbox.empty-title')}
-              </p>
-              <p className="text-caption text-secondary">{t('watchInbox.empty-desc')}</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-subtle">
-              {repoGroups.map((group) => (
-                <section key={group.repoFullName} aria-label={group.repoFullName}>
-                  <div className="flex items-center justify-between gap-2 border-b border-subtle bg-sunken/70 px-4 py-2">
-                    <span className="min-w-0 truncate text-caption font-semibold text-foreground">
-                      {group.repoFullName}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {group.unreadCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => void markRepoGroupRead(group.repoFullName)}
-                          disabled={isMutating}
-                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium text-secondary hover:bg-fill-hover hover:text-foreground disabled:opacity-50"
-                          title={t('watchInbox.mark-group-read')}
-                        >
-                          <CheckCheck className="size-3" aria-hidden="true" />
-                          <span>{t('watchInbox.mark-group-read')}</span>
-                        </button>
-                      )}
-                      <span className="text-caption text-tertiary tabular-nums">
-                        {group.threads.length}
+            ) : error && threads.length === 0 ? (
+              <div className="m-4 rounded-lg border border-destructive/30 bg-destructive-tint p-4 text-label-sm">
+                <p className="font-medium text-destructive">{t('watchInbox.load-failed')}</p>
+                <p className="mt-1 text-caption text-secondary">{error}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refresh()}
+                  className="mt-3 h-7 px-2.5 text-caption"
+                >
+                  {t('watchInbox.retry')}
+                </Button>
+              </div>
+            ) : isLoading && threads.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 py-16 text-secondary">
+                <LoaderCircle className="size-5 animate-spin text-accent-text" aria-hidden="true" />
+                <span className="text-label-sm">{t('watchInbox.loading')}</span>
+              </div>
+            ) : repoGroups.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+                <Inbox className="size-9 stroke-[1.5] text-tertiary" aria-hidden="true" />
+                <p className="text-label font-medium text-foreground">
+                  {t('watchInbox.empty-title')}
+                </p>
+                <p className="text-caption text-secondary">{t('watchInbox.empty-desc')}</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-subtle">
+                {repoGroups.map((group) => (
+                  <section key={group.repoFullName} aria-label={group.repoFullName}>
+                    <div className="flex items-center justify-between gap-2 border-b border-subtle bg-sunken/70 px-4 py-2">
+                      <span className="min-w-0 truncate text-caption font-semibold text-foreground">
+                        {group.repoFullName}
                       </span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {group.unreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void markRepoGroupRead(group.repoFullName)}
+                            disabled={isMutating}
+                            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium text-secondary hover:bg-fill-hover hover:text-foreground disabled:opacity-50"
+                            title={t('watchInbox.mark-group-read')}
+                          >
+                            <CheckCheck className="size-3" aria-hidden="true" />
+                            <span>{t('watchInbox.mark-group-read')}</span>
+                          </button>
+                        )}
+                        <span className="text-caption text-tertiary tabular-nums">
+                          {group.threads.length}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="divide-y divide-subtle">
-                    {group.threads.map((thread) => {
-                      const reasonMeta = getReasonMeta(thread.reason);
-                      const isHighlighted = highlightedThreadId === thread.id;
-                      return (
-                        <div
-                          key={thread.id}
-                          ref={(el) => {
-                            if (el) threadRefs.current.set(thread.id, el);
-                            else threadRefs.current.delete(thread.id);
-                          }}
-                          data-thread-id={thread.id}
-                          className={`group flex items-start gap-3 px-4 py-3 transition-colors ${
-                            isHighlighted
-                              ? 'bg-accent-tint/60 ring-1 ring-inset ring-accent-solid/40'
-                              : thread.unread
-                                ? 'bg-floating hover:bg-sunken/60'
-                                : 'bg-floating/60 opacity-70 hover:bg-sunken/50'
-                          }`}
-                        >
-                          {renderSubjectIcon(thread)}
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenThread(thread)}
-                              className="block w-full text-left text-label-sm font-medium leading-snug text-foreground hover:text-accent-text hover:underline"
-                            >
-                              {thread.subject?.title}
-                            </button>
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-2">
-                                <span
-                                  className={`inline-flex h-5 items-center rounded px-1.5 text-caption font-medium ${reasonMeta.pillClass}`}
-                                >
-                                  {t(reasonMeta.labelKey)}
-                                </span>
-                                <span className="truncate text-caption text-tertiary">
-                                  {formatRelativeTime(thread.updated_at, language, t)}
-                                </span>
-                              </div>
-                              <div className="flex shrink-0 items-center gap-1 opacity-85 transition-opacity group-hover:opacity-100">
-                                {thread.unread && (
+                    <div className="divide-y divide-subtle">
+                      {group.threads.map((thread) => {
+                        const reasonMeta = getReasonMeta(thread.reason);
+                        const isHighlighted = highlightedThreadId === thread.id;
+                        return (
+                          <div
+                            key={thread.id}
+                            ref={(el) => {
+                              if (el) threadRefs.current.set(thread.id, el);
+                              else threadRefs.current.delete(thread.id);
+                            }}
+                            data-thread-id={thread.id}
+                            className={`group flex items-start gap-3 px-4 py-3 transition-colors ${
+                              isHighlighted
+                                ? 'bg-accent-tint/60 ring-1 ring-inset ring-accent-solid/40'
+                                : thread.unread
+                                  ? 'bg-floating hover:bg-sunken/60'
+                                  : 'bg-sunken hover:bg-sunken/80'
+                            }`}
+                          >
+                            {renderSubjectIcon(thread)}
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenThread(thread)}
+                                className={`block w-full text-left text-label-sm font-medium leading-snug hover:text-accent-text hover:underline ${
+                                  thread.unread ? 'text-foreground' : 'text-secondary'
+                                }`}
+                              >
+                                {thread.subject?.title}
+                              </button>
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <span
+                                    className={`inline-flex h-5 items-center rounded px-1.5 text-caption font-medium ${reasonMeta.pillClass}`}
+                                  >
+                                    {t(reasonMeta.labelKey)}
+                                  </span>
+                                  <span className="truncate text-caption text-tertiary">
+                                    {formatRelativeTime(thread.updated_at, language, t)}
+                                  </span>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1 opacity-85 transition-opacity group-hover:opacity-100">
+                                  {thread.unread && (
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <button
+                                          type="button"
+                                          onClick={() => void markThreadRead(thread.id)}
+                                          disabled={isMutating}
+                                          aria-label={t('watchInbox.mark-read')}
+                                          className="flex size-6 items-center justify-center rounded border border-transparent text-secondary hover:border-subtle hover:bg-floating hover:text-accent-text disabled:opacity-50"
+                                        >
+                                          <Check className="size-3.5" aria-hidden="true" />
+                                        </button>
+                                      </TooltipTrigger>
+                                      <TooltipContent side="top">
+                                        {t('watchInbox.mark-read')}
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  )}
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <button
                                         type="button"
-                                        onClick={() => void markThreadRead(thread.id)}
+                                        onClick={() => void markThreadDone(thread.id)}
                                         disabled={isMutating}
-                                        aria-label={t('watchInbox.mark-read')}
+                                        aria-label={t('watchInbox.mark-done')}
                                         className="flex size-6 items-center justify-center rounded border border-transparent text-secondary hover:border-subtle hover:bg-floating hover:text-accent-text disabled:opacity-50"
                                       >
-                                        <Check className="size-3.5" aria-hidden="true" />
+                                        <CheckCircle2 className="size-3.5" aria-hidden="true" />
                                       </button>
                                     </TooltipTrigger>
                                     <TooltipContent side="top">
-                                      {t('watchInbox.mark-read')}
+                                      {t('watchInbox.mark-done')}
                                     </TooltipContent>
                                   </Tooltip>
-                                )}
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <button
-                                      type="button"
-                                      onClick={() => void markThreadDone(thread.id)}
-                                      disabled={isMutating}
-                                      aria-label={t('watchInbox.mark-done')}
-                                      className="flex size-6 items-center justify-center rounded border border-transparent text-secondary hover:border-subtle hover:bg-floating hover:text-accent-text disabled:opacity-50"
-                                    >
-                                      <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                                    </button>
-                                  </TooltipTrigger>
-                                  <TooltipContent side="top">
-                                    {t('watchInbox.mark-done')}
-                                  </TooltipContent>
-                                </Tooltip>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenThread(thread)}
-                                      aria-label={t('watchInbox.open-in-github')}
-                                      className="flex size-6 items-center justify-center rounded border border-transparent text-secondary hover:border-subtle hover:bg-floating hover:text-foreground"
-                                    >
-                                      <ExternalLink className="size-3.5" aria-hidden="true" />
-                                    </button>
-                                  </TooltipTrigger>
-                                  <TooltipContent side="top">
-                                    {t('watchInbox.open-in-github')}
-                                  </TooltipContent>
-                                </Tooltip>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenThread(thread)}
+                                        aria-label={t('watchInbox.open-in-github')}
+                                        className="flex size-6 items-center justify-center rounded border border-transparent text-secondary hover:border-subtle hover:bg-floating hover:text-foreground"
+                                      >
+                                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                                      </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top">
+                                      {t('watchInbox.open-in-github')}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </div>
                               </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
-            </div>
-          )}
-        </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
       </SheetContent>
     </Sheet>
   );

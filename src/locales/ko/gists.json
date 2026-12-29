@@ -36,7 +36,10 @@
     "file-copied": "파일 콘텐츠가 복사되었습니다.",
     "copy-file": "파일 복사",
     "no-files": "파일 없음",
-    "load-failed": "파일 내용을 불러오지 못했습니다. 다시 시도하세요."
+    "load-failed": "파일 내용을 불러오지 못했습니다. 다시 시도하세요.",
+    "code-region": "{{name}} 코드 내용",
+    "markdown-preview-region": "Markdown 미리보기 영역",
+    "mermaid-preview-region": "Mermaid 다이어그램 미리보기 영역"
   },
   "gistEditorModal": {
     "edit-gist": "요점 편집",
@@ -160,7 +163,19 @@
     "copy-revision": "이 버전 복사",
     "revision-copied": "해당 버전 내용을 복사했습니다",
     "diff-truncated": "파일이 인라인 비교 한도를 초과했습니다. 위의 \"이 버전 복사\"로 전체 내용을 확인하세요.",
-    "refresh-history": "기록 새로고침"
+    "refresh-history": "기록 새로고침",
+    "unified-diff-region": "통합 변경 사항 비교",
+    "unified-diff-caption": "통합 비교 표",
+    "split-diff-region": "분할 변경 사항 비교",
+    "split-diff-caption": "분할 비교 표",
+    "col-old-line": "이전 줄 번호",
+    "col-new-line": "새 줄 번호",
+    "col-change": "변경 기호",
+    "col-code": "코드 내용",
+    "col-left-line": "왼쪽 줄 번호",
+    "col-left-content": "왼쪽 내용",
+    "col-right-line": "오른쪽 줄 번호",
+    "col-right-content": "오른쪽 내용"
   },
   "gistTags": {
     "sidebar-title": "태그",

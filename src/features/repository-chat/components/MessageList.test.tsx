@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MessageList } from './MessageList';
 import type { Repository } from '../../../types';
@@ -108,7 +108,9 @@ describe('MessageList', () => {
       onRetry,
     });
 
-    expect(screen.getByText('已停止生成。')).toBeInTheDocument();
+    const article = container.querySelector<HTMLElement>('article[data-message-role="assistant"]')!;
+    expect(within(article).getByText('已停止生成。')).toBeInTheDocument();
+    expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('已停止生成。');
     expect(container.querySelector('.lucide-circle-stop')).toBeInTheDocument();
     expect(container.querySelector('.border-destructive\\/25')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('复制回答')).not.toBeInTheDocument();
@@ -125,7 +127,10 @@ describe('MessageList', () => {
         onRetry,
       });
 
-      expect(screen.getByText('已停止生成。')).toBeInTheDocument();
+      const article = container.querySelector<HTMLElement>(
+        'article[data-message-role="assistant"]',
+      )!;
+      expect(within(article).getByText('已停止生成。')).toBeInTheDocument();
       expect(container.querySelector('.lucide-circle-stop')).toBeInTheDocument();
       expect(screen.queryByText('已停止')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('复制回答')).not.toBeInTheDocument();
@@ -149,15 +154,53 @@ describe('MessageList', () => {
       onUpdateGitHubToken,
     });
 
+    const article = container.querySelector<HTMLElement>('article[data-message-role="assistant"]')!;
     expect(container.querySelector('.text-destructive')).toBeInTheDocument();
     expect(
-      screen.getByText('GitHub Token 已过期或无效。请在通用设置中更新 Token 后重试。'),
+      within(article).getByText('GitHub Token 已过期或无效。请在通用设置中更新 Token 后重试。'),
     ).toBeInTheDocument();
+    expect(container.querySelector('[aria-live="assertive"]')).toHaveTextContent(
+      'GitHub Token 已过期或无效。请在通用设置中更新 Token 后重试。',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: '更新 Token' }));
     expect(onUpdateGitHubToken).toHaveBeenCalledOnce();
 
     fireEvent.click(screen.getByRole('button', { name: '重试' }));
     expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('announces generating state once via polite LiveStatusRegion without spamming per-token updates', () => {
+    const { container, rerender } = renderMessages(() => true, {
+      messages: [answer('', { status: 'streaming' })],
+    });
+
+    const politeRegion = container.querySelector<HTMLElement>('[aria-live="polite"]')!;
+    expect(politeRegion).not.toHaveAttribute('role');
+    expect(politeRegion).toHaveTextContent('正在生成');
+
+    // Streaming token updates keep the same status text rather than announcing every chunk
+    rerender(
+      <MessageList
+        repository={repository}
+        messages={[answer('Hello world', { status: 'streaming' })]}
+        toolEvents={[]}
+        evidenceById={{}}
+        feedbackById={{}}
+        language="zh"
+        isSending
+        canRegenerate={false}
+        errorMessage={null}
+        errorKind={null}
+        isAnswerCopyable={() => true}
+        onCopy={vi.fn()}
+        onEdit={vi.fn()}
+        onRegenerate={vi.fn()}
+        onRetry={vi.fn()}
+        onFeedback={vi.fn()}
+      />,
+    );
+    expect(politeRegion).toHaveTextContent('正在生成');
+    expect(politeRegion.textContent).not.toContain('Hello world');
   });
 });
