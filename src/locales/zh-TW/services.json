@@ -126,7 +126,21 @@
     "scheduler-mode-renderer": "背景排程：目前瀏覽器分頁",
     "scheduler-next-run": "下次檢查 {{time}}",
     "scheduler-paused": "排程檢查已暫停",
-    "notification-permission-denied": "系統通知權限已遭封鎖，請於瀏覽器或作業系統設定中重新啟用通知以接收提醒。"
+    "notification-permission-denied": "系統通知權限已遭封鎖，請於瀏覽器或作業系統設定中重新啟用通知以接收提醒。",
+    "backend-notification-unsupported": "本機後端排程模式僅在背景更新同步狀態，不會傳送桌面系統通知。",
+    "scheduler-status-unsynced": "設定未同步",
+    "scheduler-status-pending-retry": "等待重試",
+    "retry-sync": "重試同步",
+    "retry-run": "立即重試",
+    "sync-failed-backend": "設定已儲存至本機，但同步至本機後端服務失敗（{{reason}}）。排程器仍沿用舊設定執行。",
+    "sync-failed-electron": "設定已儲存至本機，但同步至桌面主處理程序排程器失敗（{{reason}}）。排程器仍沿用舊設定執行。",
+    "sync-failed-fallback": "設定已儲存至本機，但同步至背景排程器失敗，請稍後重試。",
+    "run-failed-backend": "本機後端手動巡檢失敗（{{reason}}），請檢查後端服務狀態後重試。",
+    "run-failed-electron": "桌面主處理程序手動巡檢失敗（{{reason}}），請稍後重試。",
+    "run-failed-fallback": "手動巡檢失敗，請稍後重試。",
+    "error-reason-backend-unavailable": "後端服務無法使用",
+    "error-reason-electron-unavailable": "桌面橋接無法使用",
+    "error-reason-unknown": "未知錯誤"
   },
   "forkWorkflow": {
     "error-403": "觸發遭拒（HTTP 403）：Token 可能缺少 workflow 權限，或此 Fork 尚未啟用 GitHub Actions。",

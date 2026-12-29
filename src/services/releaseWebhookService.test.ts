@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  WEBHOOK_TEMPLATE_OPTIONS,
   buildWebhookRequest,
   isInQuietHours,
   renderTemplatePlaceholders,
@@ -89,5 +90,20 @@ describe('releaseWebhookService', () => {
       'http://127.0.0.1:8080/releases',
       expect.objectContaining({ method: 'POST' }),
     );
+  });
+
+  it('exports WEBHOOK_TEMPLATE_OPTIONS with generic fallback first and valid metadata', () => {
+    expect(WEBHOOK_TEMPLATE_OPTIONS.map((item) => item.type)).toEqual([
+      'generic',
+      'bark',
+      'ntfy',
+      'telegram',
+      'wecom',
+      'dingtalk',
+    ]);
+    for (const option of WEBHOOK_TEMPLATE_OPTIONS) {
+      expect(option.labelKey).toMatch(/^releaseMonitor\.template-/);
+      expect(option.placeholderUrl).toMatch(/^https?:\/\//);
+    }
   });
 });

@@ -391,3 +391,221 @@ describe('POST /api/download/rpc filename sanitization', () => {
     }
   });
 });
+
+describe('aria2 RPC response parsing and exception classification consistency', () => {
+  async function getLoggerMocks() {
+    const mod = await import('../../src/services/logger.js');
+    return mod.logger as unknown as {
+      info: ReturnType<typeof vi.fn>;
+      warn: ReturnType<typeof vi.fn>;
+      errorFromError: ReturnType<typeof vi.fn>;
+    };
+  }
+
+  function setupConfiguredRpc() {
+    const values = createSettingsDb();
+    values.set(
+      'rpc_download_config',
+      JSON.stringify({ enabled: true, host: '127.0.0.1', port: 6800, secret_encrypted: 'sec' }),
+    );
+    return createTestApp();
+  }
+
+  it('handles non-2xx non-JSON responses consistently without emitting errorDetail', async () => {
+    const app = setupConfiguredRpc();
+    const loggerMocks = await getLoggerMocks();
+    loggerMocks.warn.mockClear();
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        ({
+          ok: false,
+          status: 502,
+          json: async () => {
+            throw new SyntaxError('Unexpected token < in JSON');
+          },
+        }) as unknown as Response,
+    );
+
+    try {
+      const testRes = await request(app)
+        .post('/api/settings/rpc-download/test')
+        .send({ host: '127.0.0.1', port: 6800 })
+        .expect(200);
+
+      const dlRes = await request(app)
+        .post('/api/download/rpc')
+        .send({ url: 'https://example.com/file.zip' })
+        .expect(200);
+
+      const expected = {
+        success: false,
+        error: 'aria2 returned HTTP 502',
+        errorCode: 'aria2_http_error',
+        target: '127.0.0.1:6800',
+        httpStatus: 502,
+      };
+      expect(testRes.body).toEqual(expected);
+      expect(dlRes.body).toEqual(expected);
+      expect('errorDetail' in testRes.body).toBe(false);
+      expect('errorDetail' in dlRes.body).toBe(false);
+
+      expect(loggerMocks.warn).toHaveBeenCalledWith('rpc.test', 'aria2 returned HTTP 502');
+      expect(loggerMocks.warn).toHaveBeenCalledWith('rpc.download', 'aria2 returned HTTP 502');
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('classifies non-2xx JSON-RPC auth errors consistently', async () => {
+    const app = setupConfiguredRpc();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        ({
+          ok: false,
+          status: 400,
+          json: async () => ({ error: { message: 'Unauthorized' } }),
+        }) as unknown as Response,
+    );
+
+    try {
+      const testRes = await request(app)
+        .post('/api/settings/rpc-download/test')
+        .send({ host: '127.0.0.1', port: 6800 })
+        .expect(200);
+
+      const dlRes = await request(app)
+        .post('/api/download/rpc')
+        .send({ url: 'https://example.com/file.zip' })
+        .expect(200);
+
+      const expected = {
+        success: false,
+        error: 'Unauthorized',
+        errorCode: 'auth_failed',
+        errorDetail: 'Unauthorized',
+        target: '127.0.0.1:6800',
+        httpStatus: 400,
+      };
+      expect(testRes.body).toEqual(expected);
+      expect(dlRes.body).toEqual(expected);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('classifies 200 OK with data.error consistently and omits errorDetail when message is empty', async () => {
+    const app = setupConfiguredRpc();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        ({
+          ok: true,
+          status: 200,
+          json: async () => ({ error: { code: 1 } }),
+        }) as unknown as Response,
+    );
+
+    try {
+      const testRes = await request(app)
+        .post('/api/settings/rpc-download/test')
+        .send({ host: '127.0.0.1', port: 6800 })
+        .expect(200);
+
+      const dlRes = await request(app)
+        .post('/api/download/rpc')
+        .send({ url: 'https://example.com/file.zip' })
+        .expect(200);
+
+      const expected = {
+        success: false,
+        error: 'RPC error',
+        errorCode: 'aria2_rpc_error',
+        target: '127.0.0.1:6800',
+      };
+      expect(testRes.body).toEqual(expected);
+      expect(dlRes.body).toEqual(expected);
+      expect('errorDetail' in testRes.body).toBe(false);
+      expect('errorDetail' in dlRes.body).toBe(false);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('classifies AbortError timeouts and preserves route-specific logger tags and metadata', async () => {
+    const app = setupConfiguredRpc();
+    const loggerMocks = await getLoggerMocks();
+    loggerMocks.errorFromError.mockClear();
+
+    const abortErr = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(abortErr);
+
+    try {
+      const testRes = await request(app)
+        .post('/api/settings/rpc-download/test')
+        .send({ host: '127.0.0.1', port: 6800 })
+        .expect(200);
+
+      const dlRes = await request(app)
+        .post('/api/download/rpc')
+        .send({ url: 'https://example.com/file.zip' })
+        .expect(200);
+
+      const expected = {
+        success: false,
+        error: 'Connection timeout (127.0.0.1:6800)',
+        errorCode: 'timeout',
+        errorDetail: 'The operation was aborted',
+        target: '127.0.0.1:6800',
+      };
+      expect(testRes.body).toEqual(expected);
+      expect(dlRes.body).toEqual(expected);
+
+      expect(loggerMocks.errorFromError).toHaveBeenNthCalledWith(
+        1,
+        'rpc.test',
+        'Test connection failed: Connection timeout (127.0.0.1:6800)',
+        abortErr,
+        { host: '127.0.0.1', port: 6800 },
+      );
+      expect(loggerMocks.errorFromError).toHaveBeenNthCalledWith(
+        2,
+        'rpc.download',
+        'Download failed: Connection timeout (127.0.0.1:6800)',
+        abortErr,
+      );
+      expect(loggerMocks.errorFromError.mock.calls[1]).toHaveLength(3);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('classifies ECONNREFUSED errors as service_unreachable on both routes', async () => {
+    const app = setupConfiguredRpc();
+    const connErr = new Error('connect ECONNREFUSED 127.0.0.1:6800');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(connErr);
+
+    try {
+      const testRes = await request(app)
+        .post('/api/settings/rpc-download/test')
+        .send({ host: '127.0.0.1', port: 6800 })
+        .expect(200);
+
+      const dlRes = await request(app)
+        .post('/api/download/rpc')
+        .send({ url: 'https://example.com/file.zip' })
+        .expect(200);
+
+      const expected = {
+        success: false,
+        error: 'RPC service not running',
+        errorCode: 'service_unreachable',
+        errorDetail: 'connect ECONNREFUSED 127.0.0.1:6800',
+        target: '127.0.0.1:6800',
+      };
+      expect(testRes.body).toEqual(expected);
+      expect(dlRes.body).toEqual(expected);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+});

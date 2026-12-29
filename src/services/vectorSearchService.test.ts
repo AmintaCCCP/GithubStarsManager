@@ -559,6 +559,7 @@ describe('indexAllRepos rate-limit circuit breaker', () => {
 
     const result = await indexAllRepos(repos, client, makeVectorService(), {
       batchSize: 2,
+      embedConcurrency: 1,
       indexMode: 'description',
     });
 
@@ -595,6 +596,7 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
       { upsert } as unknown as Parameters<typeof indexAllRepos>[2],
       {
         batchSize: 2,
+        embedConcurrency: 1,
         indexMode: 'readme',
         readmeBatchFetcher,
         onProgress: (p) => progressPhases.push(`${p.phase}:${p.done}/${p.total}`),
@@ -686,6 +688,7 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
         { upsert } as unknown as Parameters<typeof indexAllRepos>[2],
         {
           batchSize: 2,
+          embedConcurrency: 1,
           indexMode: 'readme',
           signal: controller.signal,
           readmeBatchFetcher,
@@ -700,25 +703,19 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
     expect(indexedIds).toEqual([1, 2]);
   });
 
-  it('serializes README fetches and prevents phase regression back to readme when embedConcurrency > 1', async () => {
-    const repos = Array.from({ length: 4 }, (_, i) =>
+  it('defaults embedConcurrency to 3, caps concurrent GraphQL README batches at 2, and prevents phase regression back to readme', async () => {
+    const repos = Array.from({ length: 12 }, (_, i) =>
       makeRepository(i + 1, { vector_indexed_at: undefined }),
     );
     let activeReadmeFetches = 0;
     let maxConcurrentReadmeFetches = 0;
     let activeEmbeds = 0;
     let maxConcurrentEmbeds = 0;
-    let resolveBatch2Readme!: () => void;
-    const batch2ReadmeGate = new Promise<void>((resolve) => {
-      resolveBatch2Readme = resolve;
-    });
 
     const readmeBatchFetcher = vi.fn(async (fullNames: string[]) => {
       activeReadmeFetches += 1;
       maxConcurrentReadmeFetches = Math.max(maxConcurrentReadmeFetches, activeReadmeFetches);
-      if (fullNames[0] === 'owner/repo-3') {
-        await batch2ReadmeGate;
-      }
+      await new Promise((r) => setTimeout(r, 15));
       activeReadmeFetches -= 1;
       return new Map(fullNames.map((name) => [name, `# ${name}`]));
     });
@@ -726,14 +723,12 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
     const embed = vi.fn(async (texts: string[]) => {
       activeEmbeds += 1;
       maxConcurrentEmbeds = Math.max(maxConcurrentEmbeds, activeEmbeds);
-      await new Promise((r) => setTimeout(r, 15));
+      await new Promise((r) => setTimeout(r, 25));
       activeEmbeds -= 1;
       return texts.map((_, i) => vec(i));
     });
 
     const upsert = vi.fn(async (vectors: Array<{ id: string }>) => {
-      // Release batch 2 README fetch AFTER batch 1 has already emitted phase: 'uploading'.
-      resolveBatch2Readme();
       return { upserted: vectors.length };
     });
 
@@ -744,19 +739,21 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
       { upsert } as unknown as Parameters<typeof indexAllRepos>[2],
       {
         batchSize: 2,
-        embedConcurrency: 2,
+        // Omit embedConcurrency to verify default = 3
         indexMode: 'readme',
         readmeBatchFetcher,
         onProgress: (p) => phases.push({ phase: p.phase, done: p.done, total: p.total }),
       },
     );
 
-    expect(result.indexed).toBe(4);
+    expect(result.indexed).toBe(12);
     expect(result.errors).toBe(0);
-    expect(maxConcurrentReadmeFetches).toBe(1);
-    expect(maxConcurrentEmbeds).toBeGreaterThanOrEqual(1);
+    // Bounded README semaphore allows 2 concurrent GraphQL README batches (no longer serialized to 1)
+    expect(maxConcurrentReadmeFetches).toBe(2);
+    // Default embedConcurrency = 3 allows 3 concurrent embed workers
+    expect(maxConcurrentEmbeds).toBe(3);
 
-    // Initial readme 0/4 emitted exactly once
+    // Initial readme 0/12 emitted exactly once
     const initialReadmeEvents = phases.filter((p) => p.phase === 'readme' && p.done === 0);
     expect(initialReadmeEvents).toHaveLength(1);
 
@@ -764,5 +761,135 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
     const firstUploadIndex = phases.findIndex((p) => p.phase === 'uploading');
     expect(firstUploadIndex).toBeGreaterThan(0);
     expect(phases.slice(firstUploadIndex).some((p) => p.phase === 'readme')).toBe(false);
+  });
+
+  it('caps global REST README fallback concurrency at 5 across multiple concurrent workers', async () => {
+    const repos = Array.from({ length: 24 }, (_, i) =>
+      makeRepository(i + 1, { vector_indexed_at: undefined }),
+    );
+    let activeRest = 0;
+    let maxActiveRest = 0;
+
+    const readmeBatchFetcher = vi.fn(async () => {
+      throw new Error('GraphQL unavailable');
+    });
+    const readmeFetcher = vi.fn(async (owner: string, repo: string) => {
+      activeRest += 1;
+      maxActiveRest = Math.max(maxActiveRest, activeRest);
+      await new Promise((r) => setTimeout(r, 10));
+      activeRest -= 1;
+      return `# ${owner}/${repo}`;
+    });
+    const embed = vi.fn(async (texts: string[]) => texts.map((_, i) => vec(i)));
+
+    const result = await indexAllRepos(
+      repos,
+      { embed } as unknown as Parameters<typeof indexAllRepos>[1],
+      makeVectorService(),
+      {
+        batchSize: 6,
+        embedConcurrency: 4,
+        indexMode: 'readme',
+        readmeBatchFetcher,
+        readmeFetcher,
+      },
+    );
+
+    expect(result.indexed).toBe(24);
+    expect(result.errors).toBe(0);
+    expect(readmeFetcher).toHaveBeenCalledTimes(24);
+    // Shared global REST semaphore caps total concurrent REST requests at 5 (never 5 * 4 = 20)
+    expect(maxActiveRest).toBeLessThanOrEqual(5);
+    expect(maxActiveRest).toBeGreaterThan(1);
+  });
+
+  it('immediately aborts workers queued on the README semaphore while preserving completed batch stamps', async () => {
+    const repos = Array.from({ length: 12 }, (_, i) =>
+      makeRepository(i + 1, { vector_indexed_at: undefined }),
+    );
+    const controller = new AbortController();
+    const indexedIds: number[] = [];
+
+    let releaseHeld!: () => void;
+    const heldGate = new Promise<void>((resolve) => {
+      releaseHeld = resolve;
+    });
+
+    const readmeBatchFetcher = vi.fn(async (fullNames: string[], signal?: AbortSignal) => {
+      if (signal?.aborted) throw new Error('Aborted');
+      // Hold both semaphore slots (batches 2 & 3) so worker 4 stays queued on readmeBatchSemaphore
+      if (fullNames[0] === 'owner/repo-3' || fullNames[0] === 'owner/repo-5') {
+        await heldGate;
+      }
+      if (signal?.aborted) throw new Error('Aborted');
+      return new Map(fullNames.map((name) => [name, `# ${name}`]));
+    });
+    const embed = vi.fn(async (texts: string[]) => texts.map((_, i) => vec(i)));
+    const upsert = vi.fn(async (vectors: Array<{ id: string }>) => {
+      controller.abort();
+      releaseHeld();
+      return { upserted: vectors.length };
+    });
+
+    await expect(
+      indexAllRepos(
+        repos,
+        { embed } as unknown as Parameters<typeof indexAllRepos>[1],
+        { upsert } as unknown as Parameters<typeof indexAllRepos>[2],
+        {
+          batchSize: 2,
+          embedConcurrency: 4,
+          indexMode: 'readme',
+          signal: controller.signal,
+          readmeBatchFetcher,
+          onRepoIndexed: (id) => indexedIds.push(id),
+        },
+      ),
+    ).rejects.toThrow('Aborted');
+
+    // Batch 1 completed upsert and stamped [1, 2]; queued worker 4 aborted immediately without calling readmeBatchFetcher
+    expect(indexedIds).toEqual([1, 2]);
+    expect(readmeBatchFetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('significantly speeds up 1,000-repo simulated indexing with default concurrency (3) vs serial (1)', async () => {
+    const repos = Array.from({ length: 1024 }, (_, i) =>
+      makeRepository(i + 1, { vector_indexed_at: undefined }),
+    );
+
+    const runBench = async (embedConcurrency?: number) => {
+      const readmeBatchFetcher = vi.fn(async (fullNames: string[]) => {
+        await new Promise((r) => setTimeout(r, 4));
+        return new Map(fullNames.map((name) => [name, `# ${name}`]));
+      });
+      const embed = vi.fn(async (texts: string[]) => {
+        await new Promise((r) => setTimeout(r, 6));
+        return texts.map((_, i) => vec(i));
+      });
+      const upsert = vi.fn(async (vectors: Array<{ id: string }>) => {
+        await new Promise((r) => setTimeout(r, 2));
+        return { upserted: vectors.length };
+      });
+      const start = performance.now();
+      const result = await indexAllRepos(
+        repos,
+        { embed } as unknown as Parameters<typeof indexAllRepos>[1],
+        { upsert } as unknown as Parameters<typeof indexAllRepos>[2],
+        {
+          batchSize: 32,
+          embedConcurrency,
+          indexMode: 'readme',
+          readmeBatchFetcher,
+        },
+      );
+      return { elapsedMs: performance.now() - start, result };
+    };
+
+    const serial = await runBench(1);
+    const concurrent = await runBench(undefined); // default = 3
+
+    expect(serial.result.indexed).toBe(1024);
+    expect(concurrent.result.indexed).toBe(1024);
+    expect(concurrent.elapsedMs).toBeLessThan(serial.elapsedMs * 0.65);
   });
 });

@@ -3,8 +3,8 @@ import {
   Bookmark,
   Clock,
   Code2,
-  Filter,
   Flame,
+  Funnel,
   Layers3,
   Shield,
   Sparkles,
@@ -25,7 +25,7 @@ export const SmartViewIcon: React.FC<SmartViewIconProps> = ({
     case 'sparkles':
       return <Sparkles className={className} aria-hidden="true" />;
     case 'filter':
-      return <Filter className={className} aria-hidden="true" />;
+      return <Funnel className={className} aria-hidden="true" />;
     case 'star':
       return <Star className={className} aria-hidden="true" />;
     case 'code':

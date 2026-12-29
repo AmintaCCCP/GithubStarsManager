@@ -3,7 +3,6 @@ import { formatDate, getDateFnsLocale } from '../i18n/format';
 import type { AppLanguage } from '../i18n/languages';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   Calendar,
   CircleCheck,
@@ -16,6 +15,7 @@ import {
   PackageOpen,
   RefreshCw,
   Sparkles,
+  TriangleAlert,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import type { Release, Repository } from '../types';
@@ -760,7 +760,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                   data-testid="compare-breaking-changes"
                 >
                   <div className="mb-1.5 flex items-center gap-1.5 text-warning">
-                    <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                    <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
                     <h3 className="text-label font-semibold">
                       {t('repositoryReleaseSheet.compare-breaking-title', {
                         count: aggregatedRange.breakingChanges.length,
@@ -773,7 +773,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                         <span className="shrink-0 font-mono text-caption text-warning">
                           {item.tagName}
                         </span>
-                        <span className="min-w-0 break-words">{item.text}</span>
+                        <span className="min-w-0 wrap-break-word">{item.text}</span>
                       </li>
                     ))}
                   </ul>

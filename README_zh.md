@@ -56,9 +56,9 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 星标越攒越多，真正需要时却记不起仓库名；订阅了上百个项目，每次发版都要在几十个安装包里手动翻找。GithubStarsManager 把**整理、检索、阅读、追踪、发现与扩展**收进一个清爽的本地工作台。
 
 <div align="center">
-  <img src="assets/readme/screenshots/repo.png" alt="GithubStarsManager 主界面：同步与 AI 分析双主按钮、星标总览与治理入口、问答历史与顶栏 Ctrl/Cmd+K 命令面板入口、侧边栏智能视图实时计数、自定义别名、卡片笔记徽章与可拖拽快捷操作栏" width="100%" />
+  <img src="assets/readme/screenshots/repo.png" alt="GithubStarsManager 主界面：同步与 AI 分析双主按钮、本地工作区已匹配计数与已克隆分支徽章、卡片/列表/关系图谱三视图切换、星标总览与治理入口、问答历史与顶栏 Ctrl/Cmd+K 命令面板入口、侧边栏智能视图实时计数、自定义别名、卡片笔记徽章与可拖拽快捷操作栏" width="100%" />
   <br />
-  <sub><em>桌面工作台主界面：工具栏提供「同步」与「AI分析」双主按钮、「星标总览与治理」入口、「问答历史」与 <code>Ctrl/Cmd+K</code> 全局命令面板入口，侧边栏展示智能视图与实时计数，卡片呈现中文摘要、自定义别名、笔记徽章与可拖拽快捷操作栏（含复制链接、查找相似仓库）。</em></sub>
+  <sub><em>桌面工作台主界面：工具栏提供「同步」与「AI分析」双主按钮、本地工作区已匹配计数、卡片/列表/关系图谱三视图切换、「星标总览与治理」入口、「问答历史」与 <code>Ctrl/Cmd+K</code> 全局命令面板入口，侧边栏展示智能视图与实时计数，卡片呈现中文摘要、已克隆分支徽章、自定义别名、笔记徽章与可拖拽快捷操作栏（含复制链接、查找相似仓库）。</em></sub>
 </div>
 
 <br />
@@ -92,7 +92,7 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/release.png" alt="Release 时间线：统一刷新进度横条、桌面端内置流式下载与 SHA-256 校验控件、内置「当前系统」资产过滤器、定时监控与推送入口、单仓库规则按钮与持久化 AI 总结控制" width="100%" /><br />
       <b>Release 追踪、SHA-256 校验与内置下载器</b><br />
-      <sub>自动识别本机 OS 与芯片架构高亮推荐安装包，支持整行点击调用桌面端内置流式下载器并执行端到端 SHA-256 校验（<code>Verified</code> / <code>Unverified</code> / <code>Mismatch</code> 徽章与一键复制）或推送 aria2 RPC，配备统一可取消刷新进度横条、跨版本对比、单仓库规则、后台 ETag 监控与持久化 AI 总结。</sub>
+      <sub>自动识别本机 OS 与芯片架构高亮推荐安装包，支持整行点击调用桌面端内置流式下载器并执行 4 态端到端 SHA-256 校验（<code>Verified</code> / <code>Unverified</code> / <code>Mismatch</code> / <code>Fetch Failed</code> 徽章与一键复制）及 50 条持久化下载历史，或推送 aria2 RPC，配备统一可取消刷新进度横条、跨版本对比、单仓库规则、后台 ETag 监控与持久化 AI 总结。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/discovery.png" alt="发现中心：默认开启趋势、热门发布、主题探索与仓库搜索 4 个频道，桌面端显式平台下拉过滤、统一管理来源与顶部固定本地过滤栏" width="100%" /><br />
@@ -103,9 +103,33 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 </table>
 
 <details>
-<summary>🖼️ 更多界面 — 全库问答、星标总览与治理、命令面板、多仓对比、AI 批量审阅、Release 监控、Fork、Gist 与设置（点击展开）</summary>
+<summary>🖼️ 更多界面 — 关系图谱、本地工作区、自动规则、迁移导入、全库问答、星标总览、命令面板、多仓对比、AI 批量审阅、Release 监控、Fork、Gist 与设置（点击展开）</summary>
 
 <table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme/screenshots/repo-graph.png" alt="2D Canvas 星标关系图谱：按分类、标签、主题与编程语言连线聚类，支持仅看孤立节点筛选与缩放复位控制" width="100%" /><br />
+      <b>2D Canvas 星标关系图谱</b><br />
+      <sub>在仓库页切换至「关系图谱」视图，按分类 / 标签 / 主题 / 编程语言可视化探索星标聚类，一键筛选孤立节点并点击任意节点下钻查看。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme/screenshots/local-workspace.png" alt="本地工作区与 IDE 直达配置弹窗：展示本地扫描根目录、VS Code 与 iTerm2 启动器以及已匹配的 5 个本地 Git 仓库" width="100%" /><br />
+      <b>本地工作区与 IDE / 终端直达（桌面端）</b><br />
+      <sub>扫描本地 Git 根目录并自动匹配星标仓库，在卡片与命令面板显示 <code>已克隆 · 分支</code> 徽章，一键在 VS Code、Cursor、JetBrains 或终端中打开。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme/screenshots/local-rules.png" alt="分类管理中的本地自动规则面板：展示 4 条确定性规则、预演执行按钮、新建规则入口与同步/AI 后自动运行开关" width="100%" /><br />
+      <b>本地确定性自动分类规则</b><br />
+      <sub>零 AI 成本按语言、主题、名称/描述正则或协议自动归类，支持「预演执行」预览命中结果、同步或 AI 分析后自动触发，并支持一键撤销。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme/screenshots/migration-import.png" alt="第三方星标迁移导入向导第 2 步差异预览：识别 Awesome Markdown 列表并展示匹配更新、新增仓库、新建分类与无损合并选项" width="100%" /><br />
+      <b>第三方星标迁移导入向导（6 种格式）</b><br />
+      <sub>支持从浏览器书签 HTML、Astral、OhMyStar/Starcat、Starfolio/GitHub Stars JSON、Awesome Markdown 与 CSV 无损迁入，内置差异预览与 20 批撤销。</sub>
+    </td>
+  </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/global-chat.png" alt="全库 RAG 问答界面：跨星标库自然语言检索问答、顶部范围切换器、个人备注不外发隐私开关与会话历史侧栏" width="100%" /><br />
@@ -120,9 +144,9 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/command-palette.png" alt="Raycast 风格全局命令面板：通过 Ctrl/Cmd+K 或桌面端 CommandOrControl+Shift+K 唤起，展示仓库与 Gist 一键复制链接和复制代码行内操作及带运行中徽章的刷新 Release 快捷命令" width="100%" /><br />
+      <img src="assets/readme/screenshots/command-palette.png" alt="Raycast 风格全局命令面板：通过 Ctrl/Cmd+K 或桌面端 CommandOrControl+Shift+K 唤起，展示已克隆分支徽章与底部 IDE 打开、终端打开和复制链接快捷动作栏" width="100%" /><br />
       <b>Raycast 风格全局命令面板（<code>Ctrl/Cmd+K</code> / <code>CommandOrControl+Shift+K</code>）</b><br />
-      <sub>随时随地按键唤起，5 组模糊与子序列检索直达星标仓库、Gist、智能视图与常用动作，支持行内一键复制链接/代码与带运行中徽章的刷新 Release 快捷命令。</sub>
+      <sub>随时随地按键唤起，5 组模糊与子序列检索直达星标仓库、Gist、智能视图与常用动作，支持已克隆分支徽章、一键 IDE/终端打开与复制链接/代码。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/repo-compare.png" alt="多仓库并排对比面板：对比 3 个星标仓库的健康度指标矩阵、流式 AI 选型结论与 Markdown 报告导出" width="100%" /><br />
@@ -132,9 +156,9 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/ai-batch-review.png" alt="AI 批量分类草稿审阅面板：展示全部/分类变更/低置信度/已锁定筛选、手动覆盖分类下拉与确认应用/丢弃控制" width="100%" /><br />
-      <b>AI 批量分类应用前审阅与一键撤销</b><br />
-      <sub>按全部 / 分类变更 / 低置信度 / 已锁定筛选审阅 AI 草稿，逐项手动微调分类后统一应用，并支持一键撤销上次批量写入。</sub>
+      <img src="assets/readme/screenshots/ai-batch-review.png" alt="AI 批量分类草稿审阅面板：展示本地草稿持久化横幅、分析失败计数、逐项重试按钮、手动覆盖分类下拉与底部重试失败项操作" width="100%" /><br />
+      <b>AI 批量分类持久化审阅与失败项重试</b><br />
+      <sub>草稿跨刷新/重启自动持久化保留；支持按分类变更 / 低置信度 / 已锁定 / 分析失败筛选，逐项或一键重试失败仓库，手动微调后应用并支持一键撤销。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/release-monitor.png" alt="Release 监控抽屉：配置 30 分钟后台 ETag 轮询、免打扰时段、原生桌面通知与本地优先 Webhook 通道" width="100%" /><br />
@@ -204,7 +228,8 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 
 **🤖 AI 整理、个人笔记、多仓对比与双语阅读**
 
-- **星标同步与 AI 批量分类复核**：全量同步星标支持**中途取消与实时进度反馈**；批量 AI 自动生成摘要、标签、支持平台与分类，支持 1–10 并发、**工具栏行内批处理进度与停止控制**、随时暂停/继续、锁定分类永不被 AI 覆盖，并提供**应用前复核工作流**（按全部 / 分类变更 / 低置信度 / 已锁定筛选、手动覆盖分类，并支持**一键撤销**上次批量应用）。
+- **星标同步与持久化 AI 批量分类复核**：全量同步星标支持**中途取消与实时进度反馈**；批量 AI 自动生成摘要、标签、支持平台与分类，支持 1–10 并发、**工具栏行内批处理进度与停止控制**、随时暂停/继续、锁定分类永不被 AI 覆盖，并提供**本地持久化审阅工作流**（草稿跨刷新/重启保留，按全部 / 分类变更 / 低置信度 / 已锁定 / 分析失败筛选、手动覆盖分类、**逐项或一键重试失败项**，并支持**一键撤销**上次批量应用）。
+- **本地确定性自动规则与 2D 星标关系图谱**：零 AI 成本配置**本地自动分类规则**（按语言、主题、名称/描述正则、许可证或 Star 数匹配），支持**预演执行**、同步/AI 后自动运行与**一键撤销**；在仓库页切换至 **2D Canvas 星标关系图谱**（`卡片 / 列表 / 图谱`），按分类、标签、主题或语言探索关联聚类并筛选孤立节点。
 - **个人 Markdown 笔记、星标治理与多仓并排对比**：为任意仓库撰写**分栏实时预览 Markdown 笔记**并设置**自定义别名**（跨同步与后端 SQLite 持久化保留、纳入本地与 AI 检索、卡片展示笔记徽章），并通过桌面端可键盘搜索的 **CategoryCombobox** 快速归类；打开双标签 **星标总览与治理** 抽屉查看画像图表（下钻筛选自动重置并附撤销提示）、导出失联/归档仓库 Markdown 清单并运行可中止分批安全取消星标向导（40 条分页加载与永久清理二次确认）；批量勾选 **2–5 个仓库**并排对比健康度事实，流式生成 **AI 选型结论与多轮追问**（系统提示词随界面语言原生输出中/英文、已有追问时重新生成先弹确认条、失败回合支持重试与输入恢复，并可一键复制 Markdown 报告）。
 - **双语 README 与描述翻译**：内置近全屏 GitHub 风格 Markdown 阅读器（支持 GFM Alerts、KaTeX 公式、Mermaid 图表、自动目录与多语言 README 切换），提供原文 / 译文 / 双语对照及描述自动翻译。
 - **从链接批量 Star、桌面 URL Scheme 与双语 Wiki**：粘贴文章、Markdown、URL 列表或 JSON，自动提取仓库、预览 README 并一次批量收藏最多 50 个项目（保留最近 10 条账号级历史）；Electron 桌面端支持 `github-stars-manager://` 协议；按仓库语言一键直达 **Deepwiki（EN）** 或 **Zread（ZH）**。
@@ -237,7 +262,7 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 **📡 智能 Release 追踪、定时监控与本地优先 Webhook**
 
 - **内置「当前系统」过滤、跨版本对比与单仓库规则**：自动识别当前设备的操作系统与 CPU 架构（如 `macOS · Apple Silicon`）高亮推荐安装包；支持自定义关键词规则与黑名单、按规则指定必含/必排仓库、**单仓库预发布与正则过滤规则**、「仅显示最新版本」模式，以及仓库发布抽屉中的**版本列表与跨版本对比模式**（自动提取 Breaking Changes 并生成 AI 升级简报）。
-- **多来源订阅、端到端 SHA-256 校验与统一刷新横条**：支持星标、Watch（附 Watch API 权限范围说明）与**多行批量导入自定义源**；刷新过程展示**统一可取消三阶段进度横条**（`preflight` → `hydrating` → `finalizing`），并在 `Ctrl/Cmd+K` 命令面板内置带运行中徽章的**刷新 Release** 快捷命令；支持**按当前筛选条件批量标记已读并一键撤销**；仓库页提供「已订阅 Release」三来源统一筛选；发布页 AI 总结支持**持久化缓存、清理策略与一键重新总结**；桌面端点击任意资产整行即可调用**内置流式下载器**（`.part` 原子重命名、右上角下载队列浮层、自定义下载目录，并自动解析 `SHA256SUMS` 清单与 Release Notes 行内哈希执行**端到端 SHA-256 校验**，展示 `Verified` / `Unverified` / `Mismatch` 状态与一键复制哈希），亦可推送至 **aria2 RPC**。
+- **多来源订阅、4 态 SHA-256 校验与统一刷新横条**：支持星标、Watch（附 Watch API 权限范围说明）与**多行批量导入自定义源**；刷新过程展示**统一可取消三阶段进度横条**（`preflight` → `hydrating` → `finalizing`），并在 `Ctrl/Cmd+K` 命令面板内置带运行中徽章的**刷新 Release** 快捷命令；支持**按当前筛选条件批量标记已读并一键撤销**；仓库页提供「已订阅 Release」三来源统一筛选；发布页 AI 总结支持**持久化缓存、清理策略与一键重新总结**；桌面端点击任意资产整行即可调用**内置流式下载器**（`.part` 原子重命名、右上角下载队列浮层、**50 条持久化下载历史**及重启中断任务 `DOWNLOAD_INTERRUPTED` 恢复、自定义下载目录，并自动解析 `SHA256SUMS` 清单与 Release Notes 行内哈希执行 **4 态端到端 SHA-256 校验**，展示 `Verified` / `Unverified` / `Mismatch` / `Fetch Failed` 状态与一键复制哈希），亦可推送至 **aria2 RPC**。
 - **后台 ETag 轮询监控与 6 种 Webhook 模板**：支持基于 `If-None-Match` 的后台条件轮询、**原生桌面通知**、**免打扰时段**（跳过或结束后汇总）、失败重试，以及**企业微信、钉钉、Telegram、ntfy、Bark、通用 JSON** 共 6 种本地优先 Webhook 模板（自由配置本地、局域网或自托管 HTTP/HTTPS 端点）。
 
 </td>
@@ -255,8 +280,8 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 
 **🎨 命令面板、智能视图、16 套主题与多账号**
 
-- **全局命令面板、桌面全局热键与已保存智能视图**：通过顶栏入口、`Ctrl/Cmd+K` 或桌面端默认 **`CommandOrControl+Shift+K`** 系统级全局快捷搜索热键（通用设置支持录制、冲突自动回滚与托盘唤起）唤起 Raycast 风格**全局命令面板**（5 组模糊与子序列检索、全键盘导航），支持仓库与 Gist 结果**行内一键复制链接/代码**，内置带运行中徽章的「**增量索引仓库向量**」与「**刷新 Release**」命令以及 **30 秒 TTL 账号隔离的跨视图待执行命令队列**；将搜索词、分类、多维过滤与排序组合保存为**智能视图**（10 种图标、侧边栏实时计数、脏状态更新与另存为、命令面板直达）。
-- **全局快捷键、知识库直写导出与键盘无障碍**：`/` 非输入态快速聚焦当前视图本地搜索框，`Ctrl/Cmd+Shift+F` 切换过滤器，`Esc` 清除/失焦；统一工作台集成渐进式首屏引导、已访问视图保活、16 套主题（三态切换与浅/深色独立自定义主题色覆盖）、桌面端键盘可搜索 **CategoryCombobox**、**9 项可拖拽卡片快捷操作**（含「复制链接」与「查找相似仓库」）、**Obsidian 多文件目录直写**（保留 `<!-- GSM:AUTO-END -->` 之后的手写内容并阻止覆盖非托管文件）与 ZIP 导出、**视图边界批量选择自动清理**、两级撤销 Toast、未保存离开保护，以及**键盘无障碍增强**（跳转链接、地标导航、图片灯箱键盘操作与 ARIA 语义）。
+- **全局命令面板、本地工作区与已保存智能视图**：通过顶栏入口、`Ctrl/Cmd+K` 或桌面端默认 **`CommandOrControl+Shift+K`** 系统级全局快捷搜索热键（通用设置支持录制、冲突自动回滚与托盘唤起）唤起 Raycast 风格**全局命令面板**（5 组模糊与子序列检索、全键盘导航），支持仓库与 Gist 结果**行内一键复制链接/代码**以及已克隆仓库**一键 IDE / 终端直达**，内置带运行中徽章的「**增量索引仓库向量**」与「**刷新 Release**」命令以及 **30 秒 TTL 账号隔离的跨视图待执行命令队列**；桌面端内置**本地工作区**（`builtin.local-workspace`）扫描本地 Git 目录，在卡片与命令面板展示 `已克隆 · 分支` 徽章并直达 VS Code、Cursor、JetBrains 或终端；将搜索词、分类、多维过滤与排序组合保存为**智能视图**（10 种图标、侧边栏实时计数、脏状态更新与另存为、命令面板直达）。
+- **全局快捷键、知识库直写导出与键盘无障碍**：`/` 非输入态快速聚焦当前视图本地搜索框，`Ctrl/Cmd+Shift+F` 切换过滤器，`Esc` 清除/失焦；统一工作台集成渐进式首屏引导、已访问视图保活、16 套主题（三态切换与浅/深色独立自定义主题色覆盖）、桌面端键盘可搜索 **CategoryCombobox**、**9 项可拖拽卡片快捷操作**（含「复制链接」与「查找相似仓库」）、**Obsidian 多文件目录直写**（保留 `<!-- GSM:AUTO-END -->` 之后的手写内容并阻止覆盖非托管文件）与 ZIP 导出、**CSV / Markdown 快捷导出**、**视图边界批量选择自动清理**、两级撤销 Toast、未保存离开保护，以及**键盘无障碍增强**（跳转链接、地标导航、图片灯箱键盘操作与 ARIA 语义）。详见 [高阶工作流指南](docs/power-user-workflows.md)。
 - **多账号无缝切换**：通过存储边界隔离切换多个 GitHub 账号——独立 IndexedDB、认证镜像、按 Profile 隔离的后端 SQLite 与 MCP 端点、后端保存前原子校验 `API_SECRET`，以及跨账号 WebDAV / Vectorize 冲突保护。
 - **Fork 内联差异、只读巡检与 Gist 片段库**：Fork 管理支持 **7 种同步状态分类**、**卡片内联差异预览**与工作流变更徽章、支持 `30m`/`1h`/`3h`/`6h` 轮询间隔与静默时段的**只读定时巡检**（仅检查不写远端分支并带限流保护）、**按工作流隔离的独立运行锁与分级错误诊断**、**基于 PR 的 Fork 同步**（避免重复创建开放 PR 并支持自定义标题/正文）、**Fork 卫生清理向导**（筛选上游已归档与长期未修改仓库，支持批量归档与多重保护永久删除）、同步状态持久化、非默认分支提示与可选低风险安全批量同步；Gist 片段库提供 **`{{var}}` / `{{var:default}}` 模板变量提取与实时填充**、**Markdown / Mermaid / 严格 CSP 沙箱 SVG 源码与预览切换**、**卡片一键复制正文**、**修订历史分栏/统一 Diff 查看器**、**本地标签与侧栏置顶筛选**以及**批量操作工具栏**（批量打标、支持缺失正文按需补拉及导出进度/取消的 Markdown/JSON 导出、取消星标与删除）；桌面端内置开机自启、11 语言托盘与自动脱敏诊断日志。
 
@@ -267,17 +292,19 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 <details>
 <summary>✨ 近期工作台新能力速览（点击展开）</summary>
 
-| 能力                                      | 入口位置                                        | 核心亮点                                                                                                                                                                 |
-| ----------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **全库 RAG 问答**                         | 问答顶栏范围切换 / 全局历史抽屉                 | 与单仓锚定提交问答并列，支持跨星标库检索对话与多仓引用                                                                                                                   |
-| **个人备注隐私开关**                      | AI配置 · 向量搜索 · 问答顶栏徽章                | 「不将个人备注发送至远程 AI 服务」三向实时同步，向量页附重建提示                                                                                                         |
-| **星标总览与治理**                        | 仓库页工具栏「星标总览与治理」                  | 双标签抽屉：12 个月趋势/分布画像 + 失联/归档 Markdown 导出与可中止分批安全取消星标向导                                                                                   |
-| **多仓对比体验增强**                      | 批量勾选 2–5 仓库 → 对比                        | 已有追问重新生成确认条、失败回合重试与输入恢复、随界面语言原生输出中/英文提示词                                                                                          |
-| **命令面板与分类组合框**                  | `Ctrl/Cmd+K` · 分类选择框                       | 「增量索引仓库向量」命令与运行中徽章、30 秒 TTL 账号隔离跨视图命令队列、桌面端键盘可搜索 `CategoryCombobox`                                                              |
-| **桌面端 Release 流式下载与 SHA-256**     | Release 时间线 · 发布抽屉 · 网络设置            | 端到端 SHA-256 校验（解析 `SHA256SUMS`/行内哈希、`Verified`/`Unverified`/`Mismatch` 徽章与一键复制）、跨版本对比与 AI 升级简报、统一刷新进度横条与 `Ctrl/Cmd+K` 刷新命令 |
-| **Fork 内联差异与只读定时巡检**           | Fork 时间线 · 定时巡检设置弹窗                  | 卡片内联差异预览与工作流变更徽章、`30m`/`1h`/`3h`/`6h` 只读定时巡检与静默时段（带限流保护）、按工作流独立运行锁与分级错误诊断                                            |
-| **Gist 模板变量、沙箱预览与批量导出**     | Gist 卡片 · 详情弹窗 · 批量工具栏               | `{{var}}` / `{{var:default}}` 实时填充、Markdown/Mermaid/严格 CSP 沙箱 SVG 预览、卡片一键复制正文、批量导出缺失正文按需补拉及进度/取消控制                               |
-| **全局快捷搜索、Obsidian 直写与后端校验** | `CommandOrControl+Shift+K` · 通用 · 备份 · 后端 | 桌面全局热键录制与冲突自动回滚、托盘唤起、命令面板行内复制链接/代码；Obsidian 目录直写（保留 `<!-- GSM:AUTO-END -->` 后手写内容）与 ZIP；后端保存前原子校验 `API_SECRET` |
+| 能力                                      | 入口位置                                        | 核心亮点                                                                                                                                                                                                            |
+| ----------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **全库 RAG 问答**                         | 问答顶栏范围切换 / 全局历史抽屉                 | 与单仓锚定提交问答并列，支持跨星标库检索对话与多仓引用                                                                                                                                                              |
+| **个人备注隐私开关**                      | AI配置 · 向量搜索 · 问答顶栏徽章                | 「不将个人备注发送至远程 AI 服务」三向实时同步，向量页附重建提示                                                                                                                                                    |
+| **星标总览与治理**                        | 仓库页工具栏「星标总览与治理」                  | 双标签抽屉：12 个月趋势/分布画像 + 失联/归档 Markdown 导出与可中止分批安全取消星标向导                                                                                                                              |
+| **多仓对比体验增强**                      | 批量勾选 2–5 仓库 → 对比                        | 已有追问重新生成确认条、失败回合重试与输入恢复、随界面语言原生输出中/英文提示词                                                                                                                                     |
+| **命令面板与分类组合框**                  | `Ctrl/Cmd+K` · 分类选择框                       | 「增量索引仓库向量」命令与运行中徽章、30 秒 TTL 账号隔离跨视图命令队列、桌面端键盘可搜索 `CategoryCombobox`                                                                                                         |
+| **桌面端 Release 流式下载与 SHA-256**     | Release 时间线 · 发布抽屉 · 网络设置            | 4 态 SHA-256 校验（`Verified`/`Unverified`/`Mismatch`/`Fetch Failed`）、50 条持久化下载历史（重启中断恢复 `DOWNLOAD_INTERRUPTED`）、跨版本对比与 AI 升级简报、统一刷新进度横条与 `Ctrl/Cmd+K` 刷新命令              |
+| **Fork 内联差异与只读定时巡检**           | Fork 时间线 · 定时巡检设置弹窗                  | 卡片内联差异预览与工作流变更徽章、`30m`/`1h`/`3h`/`6h` 只读定时巡检（Electron / 后端 / 浏览器三模调度）与静默时段、按工作流独立运行锁与分级错误诊断                                                                 |
+| **Gist 模板变量、沙箱预览与批量导出**     | Gist 卡片 · 详情弹窗 · 批量工具栏               | `{{var}}` / `{{var:default}}` 实时填充、Markdown/Mermaid/严格 CSP 沙箱 SVG 预览、卡片一键复制正文、批量导出缺失正文按需补拉及进度/取消控制                                                                          |
+| **全局快捷搜索、Obsidian 直写与后端校验** | `CommandOrControl+Shift+K` · 通用 · 备份 · 后端 | 桌面全局热键录制与冲突自动回滚、托盘唤起、命令面板行内复制链接/代码与 IDE/终端直达；Obsidian 目录直写（保留 `<!-- GSM:AUTO-END -->` 后手写内容）与 ZIP；后端保存前原子校验 `API_SECRET`                             |
+| **2D 关系图谱、本地自动规则与本地工作区** | 仓库视图切换 · 分类管理 · 本地工作区            | 2D Canvas 星标关系图谱（分类/标签/主题/语言连线与孤立节点过滤）、零 AI 本地自动规则（预演执行 + 一键撤销）以及桌面端本地 Git 扫描与 IDE/终端直达                                                                    |
+| **WebDAV v2.0 原子恢复与 6 格式迁移导入** | 同步与备份 → 备份与导出                         | 双栏 v2.0 快照预览（实体计数、凭证脱敏提示与「保留当前 WebDAV 连接」）；6 格式无损迁移向导（浏览器书签 HTML、Astral、OhMyStar/Starcat、Starfolio/GitHub Stars JSON、Awesome Markdown、CSV）与 CSV/Markdown 快捷导出 |
 
 </details>
 
@@ -286,17 +313,17 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 
 设置中心侧边栏顶部内置**实时搜索框**，将全部配置清晰组织为 **2 大分组（「常用设置」与默认展开的「高级设置」）、9 个一级分区、11 个子标签**：
 
-| 分组                     | 一级分区          | 子标签                                      | 核心能力                                                                                                                                                                                                                                                   |
-| ------------------------ | ----------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **常用设置**             | **通用**          | —                                           | 11 种界面语言（含阿拉伯语 RTL）、更换 GitHub Token、桌面端全局快捷搜索热键（默认 `CommandOrControl+Shift+K`，支持录制与冲突自动回滚）、开机自启/托盘与自动检查更新策略                                                                                     |
-| **常用设置**             | **外观设置**      | —                                           | 浅色/深色/跟随系统三态模式、16 套主题（浅/深色独立配色与独立自定义主题色覆盖）、卡片字段开关与 9 项快捷操作栏拖拽排序（含复制链接、查找相似仓库）                                                                                                          |
-| **常用设置**             | **同步与备份**    | `GitHub 同步` · `备份与导出` · `存储与清理` | GitHub Lists 双向与选择性推送同步范围；UTC ISO 命名备份、快照选择弹窗恢复、分组导入预览（含敏感项徽章与替换覆盖二次确认）、Obsidian 多文件目录直写（保留 `<!-- GSM:AUTO-END -->` 后手写内容并阻止覆盖非托管文件）与 ZIP 导出；JSON 导入导出与存储清理/重置 |
-| **常用设置**             | **AI 与搜索**     | `AI配置` · `向量搜索`                       | 多模型并发/推理强度/工具调用/草稿态校验问答预算/README 翻译引擎、三向同步个人备注隐私开关（附向量重建提示）；Cloudflare Vectorize 置顶索引管理、实时维度探测、前置检查清单、统一保存栏与二次重排                                                           |
-| **常用设置**             | **工作区**        | `分类管理` · `菜单管理`                     | 自定义分类、颜色与 AI 锁定规则；顶部导航栏显隐与顺序定制                                                                                                                                                                                                   |
-| **高级设置**（默认展开） | **WebDAV 与后端** | `WebDAV` · `后端同步`                       | WebDAV 配置（含自定义 `User-Agent`）；自建后端连接、保存前原子校验 `API_SECRET` 与按设备请求路由（`auto`/`backend`/`browser`）                                                                                                                             |
-| **高级设置**（默认展开） | **网络设置**      | —                                           | HTTP/SOCKS5 代理（真实协议握手测试）、aria2 JSON-RPC 远程下载（含结构化错误诊断）与桌面端自定义 Release 下载目录                                                                                                                                           |
-| **高级设置**（默认展开） | **诊断**          | —                                           | 前后端统一诊断日志查看、结构化 JSON 标签页、Debug 捕获、按范围清理、敏感信息自动脱敏与诊断包导出                                                                                                                                                           |
-| **高级设置**（默认展开） | **扩展**          | `MCP服务` · `插件管理`                      | 本地/远程 MCP 服务与持久化 `gsm_mcp_...` Token；桌面端插件市场、SearXNG 网页搜索与细粒度权限管理                                                                                                                                                           |
+| 分组                     | 一级分区          | 子标签                                      | 核心能力                                                                                                                                                                                                                                                                                                                            |
+| ------------------------ | ----------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **常用设置**             | **通用**          | —                                           | 11 种界面语言（含阿拉伯语 RTL）、更换 GitHub Token、桌面端全局快捷搜索热键（默认 `CommandOrControl+Shift+K`，支持录制与冲突自动回滚）、开机自启/托盘与自动检查更新策略                                                                                                                                                              |
+| **常用设置**             | **外观设置**      | —                                           | 浅色/深色/跟随系统三态模式、16 套主题（浅/深色独立配色与独立自定义主题色覆盖）、卡片字段开关与 9 项快捷操作栏拖拽排序（含复制链接、查找相似仓库）                                                                                                                                                                                   |
+| **常用设置**             | **同步与备份**    | `GitHub 同步` · `备份与导出` · `存储与清理` | GitHub Lists 双向与选择性推送同步范围；WebDAV **v2.0** 原子备份快照（双栏选择器、实体计数、凭证脱敏提示与「保留当前 WebDAV 连接」）；**6 格式第三方星标迁移向导**（差异预览与 20 批撤销）；**CSV / Markdown 快捷导出**、Obsidian 多文件目录直写（保留 `<!-- GSM:AUTO-END -->` 后手写内容）与 ZIP 导出；JSON 导入导出与存储清理/重置 |
+| **常用设置**             | **AI 与搜索**     | `AI配置` · `向量搜索`                       | 多模型并发/推理强度/工具调用/草稿态校验问答预算/README 翻译引擎、三向同步个人备注隐私开关（附向量重建提示）；Cloudflare Vectorize 置顶索引管理、实时维度探测、前置检查清单、统一保存栏与二次重排                                                                                                                                    |
+| **常用设置**             | **工作区**        | `分类管理` · `菜单管理`                     | 自定义分类、颜色、AI 锁定规则与**本地确定性自动分类规则**（预演执行、同步/AI 后自动运行、一键撤销）；顶部导航栏显隐与顺序定制                                                                                                                                                                                                       |
+| **高级设置**（默认展开） | **WebDAV 与后端** | `WebDAV` · `后端同步`                       | WebDAV 配置（含自定义 `User-Agent`）；自建后端连接、保存前原子校验 `API_SECRET` 与按设备请求路由（`auto`/`backend`/`browser`）                                                                                                                                                                                                      |
+| **高级设置**（默认展开） | **网络设置**      | —                                           | HTTP/SOCKS5 代理（真实协议握手测试）、aria2 JSON-RPC 远程下载（含结构化错误诊断）、桌面端自定义 Release 下载目录与 50 条持久化下载历史                                                                                                                                                                                              |
+| **高级设置**（默认展开） | **诊断**          | —                                           | 前后端统一诊断日志查看、结构化 JSON 标签页、Debug 捕获、按范围清理、敏感信息自动脱敏与诊断包导出                                                                                                                                                                                                                                    |
+| **高级设置**（默认展开） | **扩展**          | `MCP服务` · `插件管理`                      | 本地/远程 MCP 服务与持久化 `gsm_mcp_...` Token；桌面端插件市场、SearXNG 网页搜索、**三级风险权限色标**与可折叠技术错误诊断                                                                                                                                                                                                          |
 
 </details>
 
@@ -318,9 +345,9 @@ Electron 桌面客户端支持从**社区插件注册表**、自定义外部 Git
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/plugins.png" alt="桌面端插件管理：展示社区插件注册表、细粒度权限徽章与已安装的本地插件开关" width="100%" /><br />
-      <b>插件管理与社区注册表</b><br />
-      <sub>集中管理本地与社区插件，每项权限（读取仓库、AI 调用、网络域名、剪贴板等）透明展示、按需授权。</sub>
+      <img src="assets/readme/screenshots/plugins.png" alt="桌面端插件管理：展示按高/中/低三级风险着色排序的权限徽章、可折叠技术错误详情诊断、无效插件区域与社区插件注册表" width="100%" /><br />
+      <b>插件管理、三级风险权限与错误诊断</b><br />
+      <sub>集中管理本地与社区插件，权限按高/中/低三级风险着色排序并在启用确认弹窗中分组提示；插件异常时支持一键展开「查看技术详情」排查错误码。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/repoInsights.png" alt="Repo Insights 仓库洞察插件：展示健康评分 89/B、关键指标、52 周提交活跃度柱状图与六维健康雷达" width="100%" /><br />
@@ -360,7 +387,7 @@ Electron 桌面客户端支持从**社区插件注册表**、自定义外部 Git
 👉 **[前往 GitHub Releases 下载最新版本（macOS / Windows 原生 `x64` & `arm64` NSIS 安装包 / Linux）](https://github.com/AmintaCCCP/GithubStarsManager/releases)**
 
 - **macOS 提示「已损坏」？** DMG 安装包内置了 **Fix Damaged App** 工具，双击即可自动解除 Gatekeeper 隔离属性。
-- **日常常驻体验**：支持开机自启、最小化到 **11 语言**系统托盘（含快捷搜索入口与右键重启应用）、默认 **`CommandOrControl+Shift+K`** 全局快捷搜索热键（通用设置支持录制与冲突自动回滚），以及按版本忽略更新提示。
+- **日常常驻与可靠性体验**：支持开机自启、最小化到 **11 语言**系统托盘（含快捷搜索入口与右键重启应用）、默认 **`CommandOrControl+Shift+K`** 全局快捷搜索热键（通用设置支持录制与冲突自动回滚）、内置**本地工作区**（`builtin.local-workspace` 本地 Git 扫描与 IDE/终端直达）、**渲染进程崩溃恢复页**（重载、无插件安全模式启动与导出诊断日志）、**存在活跃下载时的退出二次确认**、**主题感知窗口背景色**，以及按版本忽略更新提示。
 - **自定义 URL Scheme（`github-stars-manager://`）**：支持从浏览器书签、Raycast 或脚本直接唤起桌面客户端：
   - 添加单仓库（`add-repo`，别名 `add` / `add-repository` / `repo` / `star`）：`github-stars-manager://add-repo?repo=owner/repo&star=true`（支持 `repo` / `url` / `repository`；`star=true` 直接收藏，`star=false` 打开预览弹窗）。
   - 文章正文批量预览（`batch-star`，别名 `import-text` / `import-article` / `article` / `batch` / `import`）：`github-stars-manager://batch-star?content=<正文>&encoding=plain|base64|base64url`（支持 `content` / `text` / `body` / `markdown` / `article`，自动打开批量提取与预览弹窗）。
@@ -637,13 +664,14 @@ flowchart LR
 
 ---
 
-### 🔄 GitHub Lists 双向同步与 WebDAV 备份
+### 🔄 GitHub Lists 双向同步、第三方迁移与 WebDAV 备份
 
 - **GitHub Lists 双向同步**：在 **设置 → 常用设置 → 同步与备份 → GitHub 同步** 中自由切换「仅星标仓库」与「星标仓库及 list」（持久化生效）。拉取时通过 GraphQL 导入原生 [GitHub Lists](https://github.com/features/lists) 为标签/分类并自动锁定；回写时支持**选择性推送指定分类**（内置 32 列表数量与 32 字符名称预校验），同名覆盖、不存在则私有新建，同时保留本地未管理的其他 list 成员关系。
-- **WebDAV 自动备份与快照恢复**（**设置 → 高级设置 → WebDAV 与后端 → WebDAV** / **设置 → 常用设置 → 同步与备份 → 备份与导出**）：支持坚果云、Nextcloud、ownCloud 及任意标准 WebDAV 服务，支持自定义 `User-Agent`、**UTC ISO 格式备份文件命名**（`github-stars-backup-YYYY-MM-DDTHH-mm-ssZ.json`）、交互式**备份快照选择弹窗**按历史时间点恢复，并内置多账号跨 Profile 冲突保护。
+- **WebDAV v2.0 原子备份与双栏快照恢复**（**设置 → 高级设置 → WebDAV 与后端 → WebDAV** / **设置 → 常用设置 → 同步与备份 → 备份与导出**）：支持坚果云、Nextcloud、ownCloud 及任意标准 WebDAV 服务，支持自定义 `User-Agent`、**UTC ISO 格式备份文件命名**（`github-stars-backup-YYYY-MM-DDTHH-mm-ssZ.json`）、双栏**备份快照选择弹窗**（展示 `v2.0` 格式徽章、**仓库/Release/AI 配置/分类标签实体计数**、**凭证脱敏提示**与「**保留当前 WebDAV 连接**」开关，恢复旧快照不会冲掉当前连接配置），并内置多账号跨 Profile 冲突保护。
+- **第三方星标迁移向导（6 种格式）与快捷导出**：支持从 **浏览器书签 HTML、Astral JSON、OhMyStar / Starcat JSON、Starfolio / GitHub Stars JSON、Awesome Markdown 与 CSV** 无损迁入，内置差异预览与 **20 批撤销**；同时支持一键导出 **CSV**、**Markdown** 或 **Obsidian** 知识库。详见 [迁移与备份指南](docs/migration-and-backup.md)。
 
 <p align="center">
-  <img src="assets/readme/screenshots/backup-snapshot.png" alt="备份快照选择弹窗：列出带时间戳与体积的 UTC ISO WebDAV 历史备份快照并支持一键恢复" width="90%" />
+  <img src="assets/readme/screenshots/backup-snapshot.png" alt="双栏 WebDAV v2.0 备份快照选择弹窗：列出 UTC ISO 历史备份快照，右侧展示 v2.0 格式徽章、实体数量统计、凭证脱敏提示与「保留当前 WebDAV 连接」开关" width="90%" />
 </p>
 
 ---
@@ -698,13 +726,15 @@ flowchart TB
 
 ### 开发者文档索引
 
-- [系统架构总览](docs/architecture.md) — 核心模块划分、运行边界与主要数据流
+- [系统架构总览](docs/architecture.md) — 核心模块划分、运行边界、插件权限分级与主要数据流
 - [后端 API 与同步协议](docs/backend-api-and-sync.md) — Express `/api` 接口、密钥加密、多账号 Profile 隔离与同步机制
-- [桌面端架构](docs/desktop-architecture.md) — Electron 主进程/预加载桥接、深层链接、托盘与插件宿主
+- [桌面端架构](docs/desktop-architecture.md) — Electron 主进程/预加载桥接、4 态下载校验与历史持久化、崩溃恢复、Fork Monitor 三模调度、本地工作区与插件宿主
+- [迁移与备份指南](docs/migration-and-backup.md) — WebDAV v2.0 原子恢复、6 格式第三方迁移向导、20 批撤销与 Obsidian/CSV/Markdown 导出
+- [高阶工作流指南](docs/power-user-workflows.md) — 本地自动规则、2D 星标关系图谱、本地工作区 IDE/终端直达、命令面板与持久化 AI 批量审阅
 - [CI 与测试指南](docs/ci-and-testing.md) — 本地验证门禁、Vitest / Node 测试与发布规范
 - [ADR 0001：前端分层规范](docs/adr/0001-frontend-layering.md) — 组件、Hook、Feature 与 Service 分层约束
 - [发现中心订阅源格式](docs/discovery-feed-format.md) — 自定义 RSS / Atom / JSON 订阅源规范
-- [插件 V1 开发规范](docs/plugins/v1-development.md) — V1.4–V1.6 Manifest 规范、Worker API 与页面 Bridge
+- [插件 V1 开发规范](docs/plugins/v1-development.md) — V1.4–V1.6 Manifest 规范、三级权限风险模型、`MigrationProviderRegistry`、`builtin.local-workspace`、Worker API 与页面 Bridge
 
 ---
 

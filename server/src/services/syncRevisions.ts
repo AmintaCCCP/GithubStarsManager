@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import type { Request, Response } from 'express';
+import { invalidateProxyConfigCache } from './proxyConfigCache.js';
 
 export const SYNC_SLICES = [
   'repos',
@@ -71,6 +72,7 @@ export function bumpSyncRevisions(
   for (const slice of uniqueSlices) {
     stmt.run(slice);
   }
+  invalidateProxyConfigCache(db, uniqueSlices);
 }
 
 /**

@@ -4,18 +4,20 @@ import type { WeeklySyncStatus } from '../types';
 import { logger } from './logger';
 import { backend } from './backendAdapter';
 import {
-  REST_ENRICH_THROTTLE_MS,
+  REST_ENRICH_CONCURRENCY,
   REPO_DETAIL_TTL_MS,
   UNAVAILABLE_RETRY_MS,
   RECENT_SYNC_SKIP_MS,
   isAbortError,
   isRateLimitError,
+  isUpstreamRateLimitError,
   isTokenInvalidError,
   markPersistenceError,
   isPersistenceError,
   markStalledCursorError,
   isStalledCursorError,
   reposNeedingDetail,
+  runWithConcurrency,
   enrichRepos,
   enrichReposViaRest,
   createExclusiveSyncRunner,
@@ -77,7 +79,24 @@ describe('discoverySyncShared', () => {
       expect(isRateLimitError(new Error('GitHub API rate limit exceeded. Try again later.'))).toBe(
         true,
       );
+      expect(
+        isRateLimitError(
+          Object.assign(new Error('GitHub API error: 429 Too Many Requests'), { status: 429 }),
+        ),
+      ).toBe(true);
+      expect(
+        isRateLimitError(
+          Object.assign(new Error('GitHub API error: 403 Forbidden'), {
+            status: 403,
+            githubMessage: 'You have exceeded a secondary rate limit.',
+          }),
+        ),
+      ).toBe(true);
       expect(isRateLimitError(new Error('rate limit'))).toBe(false);
+      expect(
+        isUpstreamRateLimitError(Object.assign(new Error('request failed'), { status: 429 })),
+      ).toBe(true);
+      expect(isUpstreamRateLimitError(new Error('t.me responded 429'))).toBe(true);
 
       expect(isTokenInvalidError(new Error('GitHub token expired or invalid'))).toBe(true);
       expect(isTokenInvalidError(new Error('invalid'))).toBe(false);
@@ -199,7 +218,6 @@ describe('discoverySyncShared', () => {
     });
 
     it('falls back to REST for repos omitted from GraphQL or when GraphQL fails, recording changedRepoKeys and logging with category', async () => {
-      vi.useFakeTimers();
       const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
       const r1 = makeRepo('Owner/One');
       const r2 = makeRepo('Owner/Missing');
@@ -217,13 +235,10 @@ describe('discoverySyncShared', () => {
       } as unknown as GitHubApiService;
 
       const statuses: Array<WeeklySyncStatus | null> = [];
-      const promise = enrichRepos(api, [r1, r2], (s) => statuses.push(s), {
+      await enrichRepos(api, [r1, r2], (s) => statuses.push(s), {
         loggerCategory: 'xTweet',
         changedRepoKeys,
       });
-
-      await vi.advanceTimersByTimeAsync(REST_ENRICH_THROTTLE_MS * 3);
-      await promise;
 
       expect(r1.detail).toBe(detail1);
       expect(r1.lastFetchedAt).not.toBe('');
@@ -278,6 +293,111 @@ describe('discoverySyncShared', () => {
         }),
       ).rejects.toMatchObject({ name: 'AbortError' });
       expect(api.getRepositoryDetails).not.toHaveBeenCalled();
+    });
+
+    it('runs enrichReposViaRest with bounded concurrency (<= 5), monotonic progress, and fast rate-limit short-circuit', async () => {
+      const repos = Array.from({ length: 12 }, (_, i) => makeRepo(`org/repo-${i}`));
+      let active = 0;
+      let maxActive = 0;
+      const api = {
+        getRepositoryDetails: vi.fn(async (owner: string, name: string) => {
+          active += 1;
+          maxActive = Math.max(maxActive, active);
+          await new Promise((r) => setTimeout(r, 10));
+          active -= 1;
+          return makeDetail(`${owner}/${name}`);
+        }),
+      } as unknown as GitHubApiService;
+
+      const progressCounts: number[] = [];
+      await enrichReposViaRest(
+        api,
+        repos,
+        (s) => {
+          if (s?.phase === 'enriching') progressCounts.push(s.current);
+        },
+        { loggerCategory: 'telegram' },
+      );
+
+      expect(maxActive).toBe(REST_ENRICH_CONCURRENCY);
+      expect(progressCounts).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+      expect(repos.every((r) => r.detail !== null)).toBe(true);
+
+      // Rate-limit short-circuit: stops workers from claiming remaining repos
+      const rateLimitRepos = Array.from({ length: 20 }, (_, i) => makeRepo(`org/rl-${i}`));
+      const rlApi = {
+        getRepositoryDetails: vi.fn(async (_owner: string, name: string) => {
+          await new Promise((r) => setTimeout(r, 5));
+          if (name === 'rl-0') {
+            throw new Error('GitHub API rate limit exceeded');
+          }
+          return makeDetail(`org/${name}`);
+        }),
+      } as unknown as GitHubApiService;
+
+      await expect(
+        enrichReposViaRest(rlApi, rateLimitRepos, undefined, { loggerCategory: 'xTweet' }),
+      ).rejects.toThrow('GitHub API rate limit exceeded');
+      // At most initial worker pool (5) requests started before short-circuit stopped claiming new tasks
+      expect(
+        (rlApi.getRepositoryDetails as ReturnType<typeof vi.fn>).mock.calls.length,
+      ).toBeLessThanOrEqual(REST_ENRICH_CONCURRENCY + 1);
+
+      // GitHub 429 (status + "Too Many Requests" text) must short-circuit instead of marking repos unavailable
+      const rest429Repos = Array.from({ length: 20 }, (_, i) => makeRepo(`org/rest-${i}`));
+      const rest429Api = {
+        getRepositoryDetails: vi.fn(async () => {
+          await new Promise((r) => setTimeout(r, 5));
+          throw Object.assign(new Error('GitHub API error: 429 Too Many Requests'), {
+            status: 429,
+          });
+        }),
+      } as unknown as GitHubApiService;
+
+      await expect(
+        enrichReposViaRest(rest429Api, rest429Repos, undefined, { loggerCategory: 'telegram' }),
+      ).rejects.toThrow('429');
+      expect(
+        (rest429Api.getRepositoryDetails as ReturnType<typeof vi.fn>).mock.calls.length,
+      ).toBeLessThanOrEqual(REST_ENRICH_CONCURRENCY + 1);
+    });
+
+    it('runWithConcurrency rejects an already-aborted signal even when there are no items', async () => {
+      const controller = new AbortController();
+      controller.abort();
+      await expect(
+        runWithConcurrency([], async () => 1, { concurrency: 2, signal: controller.signal }),
+      ).rejects.toMatchObject({ name: 'AbortError' });
+    });
+
+    it('runWithConcurrency preserves input order and reduces 30-repo REST enrichment latency by >65% vs serial', async () => {
+      const ordered = await runWithConcurrency(
+        [30, 5, 15, 1],
+        async (delay) => {
+          await new Promise((r) => setTimeout(r, delay));
+          return delay * 2;
+        },
+        { concurrency: 3 },
+      );
+      expect(ordered).toEqual([60, 10, 30, 2]);
+
+      const PER_REPO_MS = 15;
+      const REPO_COUNT = 30;
+      const repos = Array.from({ length: REPO_COUNT }, (_, i) => makeRepo(`bench/repo-${i}`));
+      const api = {
+        getRepositoryDetails: vi.fn(async (owner: string, name: string) => {
+          await new Promise((r) => setTimeout(r, PER_REPO_MS));
+          return makeDetail(`${owner}/${name}`);
+        }),
+      } as unknown as GitHubApiService;
+
+      const start = performance.now();
+      await enrichReposViaRest(api, repos, undefined, { loggerCategory: 'weeklyIssues' });
+      const concurrentMs = performance.now() - start;
+      // Serial baseline was REPO_COUNT * (PER_REPO_MS + 80ms fixed sleep) = 2850ms;
+      // even without fixed sleep, serial would be REPO_COUNT * PER_REPO_MS = 450ms.
+      const serialNoSleepMs = REPO_COUNT * PER_REPO_MS;
+      expect(concurrentMs).toBeLessThan(serialNoSleepMs * 0.35);
     });
   });
 
@@ -484,6 +604,23 @@ describe('discoverySyncShared', () => {
           unsupportedModeMessage: 'unsupported',
         }),
       ).rejects.toThrow('backend failed (502)');
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 't.me responded 429', code: 'UPSTREAM_ERROR' }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+      const rateLimitError = await fetchHtmlViaDesktopOrBackend({
+        canUseDesktop: () => false,
+        fetchViaDesktop: async () => null,
+        backendPath: '/telegram/channel/demo',
+        backendFailedMessage: (status) => `backend failed (${status})`,
+        unsupportedModeMessage: 'unsupported',
+      }).catch((error: unknown) => error);
+      expect(rateLimitError).toBeInstanceOf(Error);
+      expect((rateLimitError as Error).message).toBe('backend failed (502): t.me responded 429');
+      expect(isUpstreamRateLimitError(rateLimitError)).toBe(true);
 
       vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
         new Response(JSON.stringify({ html: 123 }), { status: 200 }),

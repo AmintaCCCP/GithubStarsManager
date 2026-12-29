@@ -417,13 +417,48 @@ describe('useAppStore vector search config normalization', () => {
       indexMode: 'description',
       readmeMaxChars: 4096,
       batchSize: 32,
-      embedConcurrency: 1,
+      embedConcurrency: 3,
       searchThreshold: 0,
       searchTopK: 12,
       enableHyDE: false,
       enableReranking: false,
       embeddingFormatVersion: 2,
     });
+
+    // Explicit saved embedConcurrency values (1..8) must be preserved on hydration
+    const withSavedOne = normalizePersistedState(
+      {
+        embeddingConfigs: [embeddingConfig],
+        vectorSearchConfig: {
+          enabled: true,
+          workerUrl: 'https://worker.example.com',
+          authToken: 'worker-token',
+          embeddingConfigId: embeddingConfig.id,
+          indexMode: 'readme',
+          readmeMaxChars: 6000,
+          embedConcurrency: 1,
+        },
+      },
+      useAppStore.getState(),
+    );
+    expect(withSavedOne.vectorSearchConfig?.embedConcurrency).toBe(1);
+
+    const withSavedSix = normalizePersistedState(
+      {
+        embeddingConfigs: [embeddingConfig],
+        vectorSearchConfig: {
+          enabled: true,
+          workerUrl: 'https://worker.example.com',
+          authToken: 'worker-token',
+          embeddingConfigId: embeddingConfig.id,
+          indexMode: 'readme',
+          readmeMaxChars: 6000,
+          embedConcurrency: 6,
+        },
+      },
+      useAppStore.getState(),
+    );
+    expect(withSavedSix.vectorSearchConfig?.embedConcurrency).toBe(6);
   });
 
   it('defaults missing vectorSearchConfig fields for old persisted state', () => {

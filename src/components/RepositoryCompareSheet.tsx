@@ -12,7 +12,7 @@ import {
   GitFork,
   Scale,
   Calendar,
-  AlertCircle,
+  CircleAlert,
   Archive,
   Trash2,
   RotateCcw,
@@ -540,7 +540,7 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
 
               {error && (
                 <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive-tint px-3.5 py-2.5 text-label-sm text-destructive">
-                  <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                  <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
                   <span>{error}</span>
                 </div>
               )}
@@ -575,7 +575,7 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
                             className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive-tint px-3.5 py-2.5 text-label-sm text-destructive"
                           >
                             <div className="flex min-w-0 flex-1 items-start gap-2">
-                              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                              <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                               <span className="min-w-0 flex-1 wrap-break-word">
                                 {turn.errorMessage || t('compareSheet.ai-failed')}
                               </span>
