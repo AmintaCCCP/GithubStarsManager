@@ -21,6 +21,8 @@ import type { AppStoreSlice } from '../types';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
 import { areRepositoryRecordsEqual } from '../helpers/repositoryRecords';
 
+export const MAX_TRACKED_FORK_BRANCHES = 5;
+
 export interface ForkSyncSnapshot extends ForkSyncCheckResult {
   checkedAt: string;
   checkedBranch: string;
@@ -28,7 +30,15 @@ export interface ForkSyncSnapshot extends ForkSyncCheckResult {
 
 export type ForkRepoWithSyncSnapshot = ForkRepo & {
   syncSnapshot?: ForkSyncSnapshot;
+  trackedBranches?: string[];
+  branchSnapshots?: Record<string, ForkSyncSnapshot>;
 };
+
+export interface ForkBranchSnapshotUpdate {
+  forkId: number;
+  branch: string;
+  snapshot: ForkSyncSnapshot;
+}
 
 const VALID_FORK_SYNC_STATUSES: ReadonlySet<ForkSyncStatus> = new Set([
   'behind',
@@ -36,6 +46,7 @@ const VALID_FORK_SYNC_STATUSES: ReadonlySet<ForkSyncStatus> = new Set([
   'ahead',
   'identical',
   'detached',
+  'upstream_missing',
   'check_failed',
   'unchecked',
 ]);
@@ -307,6 +318,9 @@ export const normalizeForkSyncSnapshot = (
     ...(typeof raw.compareUrl === 'string' ? { compareUrl: raw.compareUrl } : {}),
     ...(typeof raw.parentFullName === 'string' ? { parentFullName: raw.parentFullName } : {}),
     ...(typeof raw.parentHtmlUrl === 'string' ? { parentHtmlUrl: raw.parentHtmlUrl } : {}),
+    ...(typeof raw.parentDefaultBranch === 'string'
+      ? { parentDefaultBranch: raw.parentDefaultBranch }
+      : {}),
     ...(typeof raw.parentArchived === 'boolean' ? { parentArchived: raw.parentArchived } : {}),
     ...(typeof raw.errorReason === 'string' ? { errorReason: raw.errorReason } : {}),
     ...(diffPreview ? { diffPreview } : {}),
@@ -316,11 +330,103 @@ export const normalizeForkSyncSnapshot = (
   };
 };
 
+export const normalizeTrackedBranches = (
+  value: unknown,
+  defaultBranch = 'main',
+): string[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const normalizedDefault = (defaultBranch || 'main').trim();
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed === normalizedDefault || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+    if (result.length >= MAX_TRACKED_FORK_BRANCHES) break;
+  }
+  return result.length > 0 ? result : undefined;
+};
+
+export const normalizeBranchSnapshots = (
+  value: unknown,
+  defaultBranch?: string,
+): Record<string, ForkSyncSnapshot> | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const normalizedDefault = typeof defaultBranch === 'string' ? defaultBranch.trim() : '';
+  const raw = value as Record<string, unknown>;
+  const normalized: Record<string, ForkSyncSnapshot> = {};
+  let count = 0;
+  for (const [rawBranch, rawSnapshot] of Object.entries(raw)) {
+    const branch = rawBranch.trim();
+    if (!branch || (normalizedDefault && branch === normalizedDefault)) continue;
+    const snap = normalizeForkSyncSnapshot(rawSnapshot, branch);
+    if (!snap) continue;
+    normalized[branch] = { ...snap, checkedBranch: branch };
+    count += 1;
+  }
+  return count > 0 ? normalized : undefined;
+};
+
+const areForkSnapshotsEqual = (
+  left: ForkSyncSnapshot | undefined,
+  right: ForkSyncSnapshot | undefined,
+): boolean => {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  return (
+    left.status === right.status &&
+    left.behindBy === right.behindBy &&
+    left.aheadBy === right.aheadBy &&
+    left.checkedAt === right.checkedAt &&
+    left.checkedBranch === right.checkedBranch &&
+    left.compareUrl === right.compareUrl &&
+    left.parentFullName === right.parentFullName &&
+    left.parentHtmlUrl === right.parentHtmlUrl &&
+    left.parentDefaultBranch === right.parentDefaultBranch &&
+    left.parentArchived === right.parentArchived &&
+    left.errorReason === right.errorReason &&
+    areRiskSignalsEqual(left.riskSignals, right.riskSignals) &&
+    areDiffPreviewsEqual(left.diffPreview, right.diffPreview)
+  );
+};
+
+const areStringArraysEqual = (left: string[] | undefined, right: string[] | undefined): boolean => {
+  if (left === right) return true;
+  if (!left || !right || left.length !== right.length) return false;
+  return left.every((item, idx) => item === right[idx]);
+};
+
+const areBranchSnapshotsMapsEqual = (
+  left: Record<string, ForkSyncSnapshot> | undefined,
+  right: Record<string, ForkSyncSnapshot> | undefined,
+): boolean => {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) return false;
+  return leftKeys.every((key) => areForkSnapshotsEqual(left[key], right[key]));
+};
+
 export const getForkSyncSnapshot = (fork: ForkRepo): ForkSyncSnapshot | undefined =>
   normalizeForkSyncSnapshot(
     (fork as ForkRepoWithSyncSnapshot).syncSnapshot,
     fork.default_branch || 'main',
   );
+
+export const getForkTrackedBranches = (fork: ForkRepo): string[] =>
+  normalizeTrackedBranches(
+    (fork as ForkRepoWithSyncSnapshot).trackedBranches,
+    fork.default_branch || 'main',
+  ) ?? [];
+
+export const getForkBranchSnapshots = (fork: ForkRepo): Record<string, ForkSyncSnapshot> =>
+  normalizeBranchSnapshots(
+    (fork as ForkRepoWithSyncSnapshot).branchSnapshots,
+    fork.default_branch || 'main',
+  ) ?? {};
 
 export const normalizePersistedForks = (forks: unknown): ForkRepo[] => {
   if (!Array.isArray(forks)) return [];
@@ -328,36 +434,59 @@ export const normalizePersistedForks = (forks: unknown): ForkRepo[] => {
   const next = forks.map((item) => {
     if (!item || typeof item !== 'object') return item as ForkRepo;
     const record = item as ForkRepoWithSyncSnapshot;
-    if (!('syncSnapshot' in record)) return record;
-    const normalized = normalizeForkSyncSnapshot(
-      record.syncSnapshot,
-      record.default_branch || 'main',
-    );
-    if (!normalized) {
+    const hasSyncSnapshot = 'syncSnapshot' in record;
+    const hasTrackedBranches = 'trackedBranches' in record;
+    const hasBranchSnapshots = 'branchSnapshots' in record;
+    if (!hasSyncSnapshot && !hasTrackedBranches && !hasBranchSnapshots) return record;
+
+    const defaultBranch = record.default_branch || 'main';
+    let itemChanged = false;
+    let updated: ForkRepoWithSyncSnapshot = record;
+
+    if (hasSyncSnapshot) {
+      const normalized = normalizeForkSyncSnapshot(record.syncSnapshot, defaultBranch);
+      if (!normalized) {
+        itemChanged = true;
+        const rest = { ...updated };
+        delete rest.syncSnapshot;
+        updated = rest;
+      } else if (!areForkSnapshotsEqual(record.syncSnapshot, normalized)) {
+        itemChanged = true;
+        updated = { ...updated, syncSnapshot: normalized };
+      }
+    }
+
+    if (hasTrackedBranches) {
+      const normalizedTracked = normalizeTrackedBranches(record.trackedBranches, defaultBranch);
+      if (!normalizedTracked) {
+        itemChanged = true;
+        const rest = { ...updated };
+        delete rest.trackedBranches;
+        updated = rest;
+      } else if (!areStringArraysEqual(record.trackedBranches, normalizedTracked)) {
+        itemChanged = true;
+        updated = { ...updated, trackedBranches: normalizedTracked };
+      }
+    }
+
+    if (hasBranchSnapshots) {
+      const normalizedBranches = normalizeBranchSnapshots(record.branchSnapshots, defaultBranch);
+      if (!normalizedBranches) {
+        itemChanged = true;
+        const rest = { ...updated };
+        delete rest.branchSnapshots;
+        updated = rest;
+      } else if (!areBranchSnapshotsMapsEqual(record.branchSnapshots, normalizedBranches)) {
+        itemChanged = true;
+        updated = { ...updated, branchSnapshots: normalizedBranches };
+      }
+    }
+
+    if (itemChanged) {
       changed = true;
-      const rest = { ...record };
-      delete rest.syncSnapshot;
-      return rest;
+      return updated;
     }
-    if (
-      record.syncSnapshot &&
-      record.syncSnapshot.status === normalized.status &&
-      record.syncSnapshot.behindBy === normalized.behindBy &&
-      record.syncSnapshot.aheadBy === normalized.aheadBy &&
-      record.syncSnapshot.checkedAt === normalized.checkedAt &&
-      record.syncSnapshot.checkedBranch === normalized.checkedBranch &&
-      record.syncSnapshot.compareUrl === normalized.compareUrl &&
-      record.syncSnapshot.parentFullName === normalized.parentFullName &&
-      record.syncSnapshot.parentHtmlUrl === normalized.parentHtmlUrl &&
-      record.syncSnapshot.parentArchived === normalized.parentArchived &&
-      record.syncSnapshot.errorReason === normalized.errorReason &&
-      areRiskSignalsEqual(record.syncSnapshot.riskSignals, normalized.riskSignals) &&
-      areDiffPreviewsEqual(record.syncSnapshot.diffPreview, normalized.diffPreview)
-    ) {
-      return record;
-    }
-    changed = true;
-    return { ...record, syncSnapshot: normalized };
+    return record;
   });
   return changed ? next : (forks as ForkRepo[]);
 };
@@ -368,6 +497,19 @@ export const extractForkSyncMap = (forks: ForkRepo[]): Record<number, ForkSyncSn
     const snapshot = getForkSyncSnapshot(fork);
     if (snapshot) {
       map[fork.id] = snapshot;
+    }
+  }
+  return map;
+};
+
+export const extractForkBranchSnapshotsMap = (
+  forks: ForkRepo[],
+): Record<number, Record<string, ForkSyncSnapshot>> => {
+  const map: Record<number, Record<string, ForkSyncSnapshot>> = {};
+  for (const fork of forks) {
+    const snapshots = getForkBranchSnapshots(fork);
+    if (Object.keys(snapshots).length > 0) {
+      map[fork.id] = snapshots;
     }
   }
   return map;
@@ -390,6 +532,139 @@ export const applyForkSyncSnapshots = (
     if (!snapshot) return fork;
     changed = true;
     return { ...(fork as ForkRepoWithSyncSnapshot), syncSnapshot: snapshot };
+  });
+  return changed ? next : forks;
+};
+
+export const applyForkBranchSyncSnapshots = (
+  forks: ForkRepo[],
+  updates: ReadonlyArray<ForkBranchSnapshotUpdate>,
+): ForkRepo[] => {
+  if (updates.length === 0) return forks;
+  const updatesByForkId = new Map<number, Map<string, ForkSyncSnapshot>>();
+  for (const entry of updates) {
+    const branch = entry.branch.trim();
+    if (!branch) continue;
+    let byBranch = updatesByForkId.get(entry.forkId);
+    if (!byBranch) {
+      byBranch = new Map<string, ForkSyncSnapshot>();
+      updatesByForkId.set(entry.forkId, byBranch);
+    }
+    byBranch.set(branch, { ...entry.snapshot, checkedBranch: branch });
+  }
+  if (updatesByForkId.size === 0) return forks;
+
+  let changed = false;
+  const next = forks.map((fork) => {
+    const byBranch = updatesByForkId.get(fork.id);
+    if (!byBranch || byBranch.size === 0) return fork;
+    const record = fork as ForkRepoWithSyncSnapshot;
+    const defaultBranch = (fork.default_branch || 'main').trim();
+    let nextSyncSnapshot = record.syncSnapshot;
+    let nextBranchSnapshots = record.branchSnapshots ? { ...record.branchSnapshots } : undefined;
+    let forkChanged = false;
+
+    byBranch.forEach((snapshot, branch) => {
+      if (branch === defaultBranch) {
+        nextSyncSnapshot = snapshot;
+        forkChanged = true;
+      } else {
+        if (!nextBranchSnapshots) nextBranchSnapshots = {};
+        nextBranchSnapshots[branch] = snapshot;
+        forkChanged = true;
+      }
+    });
+
+    if (!forkChanged) return fork;
+    changed = true;
+    return {
+      ...record,
+      ...(nextSyncSnapshot ? { syncSnapshot: nextSyncSnapshot } : {}),
+      ...(nextBranchSnapshots ? { branchSnapshots: nextBranchSnapshots } : {}),
+    };
+  });
+  return changed ? next : forks;
+};
+
+export const toggleForkTrackedBranch = (
+  forks: ForkRepo[],
+  forkId: number,
+  branch: string,
+): { forks: ForkRepo[]; tracked: boolean; limitReached?: boolean } => {
+  const trimmedBranch = branch.trim();
+  if (!trimmedBranch) return { forks, tracked: false };
+
+  let tracked = false;
+  let limitReached = false;
+  let changed = false;
+
+  const next = forks.map((fork) => {
+    if (fork.id !== forkId) return fork;
+    const defaultBranch = (fork.default_branch || 'main').trim();
+    if (trimmedBranch === defaultBranch) return fork;
+    const record = fork as ForkRepoWithSyncSnapshot;
+    const existing = getForkTrackedBranches(fork);
+    if (existing.includes(trimmedBranch)) {
+      const remaining = existing.filter((b) => b !== trimmedBranch);
+      tracked = false;
+      changed = true;
+      const updated: ForkRepoWithSyncSnapshot = { ...record };
+      if (remaining.length > 0) {
+        updated.trackedBranches = remaining;
+      } else {
+        delete updated.trackedBranches;
+      }
+      return updated;
+    }
+    if (existing.length >= MAX_TRACKED_FORK_BRANCHES) {
+      tracked = false;
+      limitReached = true;
+      return fork;
+    }
+    tracked = true;
+    changed = true;
+    return {
+      ...record,
+      trackedBranches: [...existing, trimmedBranch],
+    };
+  });
+
+  return {
+    forks: changed ? next : forks,
+    tracked,
+    ...(limitReached ? { limitReached: true } : {}),
+  };
+};
+
+export const removeForkBranchRecord = (
+  forks: ForkRepo[],
+  forkId: number,
+  branch: string,
+): ForkRepo[] => {
+  const trimmedBranch = branch.trim();
+  if (!trimmedBranch) return forks;
+  let changed = false;
+  const next = forks.map((fork) => {
+    if (fork.id !== forkId) return fork;
+    const record = fork as ForkRepoWithSyncSnapshot;
+    const existingTracked = getForkTrackedBranches(fork);
+    const hasTracked = existingTracked.includes(trimmedBranch);
+    const hasSnapshot = Boolean(record.branchSnapshots && trimmedBranch in record.branchSnapshots);
+    if (!hasTracked && !hasSnapshot) return fork;
+    changed = true;
+    const updated: ForkRepoWithSyncSnapshot = { ...record };
+    if (hasTracked) {
+      const remaining = existingTracked.filter((b) => b !== trimmedBranch);
+      if (remaining.length > 0) updated.trackedBranches = remaining;
+      else delete updated.trackedBranches;
+    }
+    if (hasSnapshot && updated.branchSnapshots) {
+      const nextSnapshots = { ...updated.branchSnapshots };
+      delete nextSnapshots[trimmedBranch];
+      if (Object.keys(nextSnapshots).length > 0) updated.branchSnapshots = nextSnapshots;
+      else delete updated.branchSnapshots;
+    }
+    return updated;
   });
   return changed ? next : forks;
 };

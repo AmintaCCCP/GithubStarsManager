@@ -333,4 +333,36 @@ describe('forkSyncClassification', () => {
     expect(result.diffPreview!.files[1].filename).toBe('src/deleted.ts');
     expect(result.diffPreview!.files[1].status).toBe('removed');
   });
+
+  it('partitions (fork, branch) candidates across default and tracked non-default branches', () => {
+    const fork = {
+      ...makeFork(20, { default_branch: 'main' }),
+      trackedBranches: ['dev', 'release/2.x'],
+    };
+    const mainBehind = classifyCompareResponse(
+      { status: 'behind', behind_by: 2, ahead_by: 0 },
+      { parentFullName: 'upstream/repo-20' },
+    );
+    const devBehind = classifyCompareResponse(
+      { status: 'behind', behind_by: 4, ahead_by: 0 },
+      { parentFullName: 'upstream/repo-20' },
+    );
+    const releaseDiverged = classifyCompareResponse(
+      { status: 'diverged', behind_by: 1, ahead_by: 3 },
+      { parentFullName: 'upstream/repo-20' },
+    );
+
+    const partition = partitionForksForSafeBatchSync(
+      [fork],
+      { 20: mainBehind },
+      {},
+      { 20: { dev: devBehind, 'release/2.x': releaseDiverged } },
+    );
+
+    expect(partition.candidates).toHaveLength(2);
+    expect(partition.candidates.map((c) => c.branch)).toEqual(['main', 'dev']);
+    expect(partition.candidates[0].isDefaultBranch).toBe(true);
+    expect(partition.candidates[1].isDefaultBranch).toBe(false);
+    expect(partition.excludedCount).toBe(1);
+  });
 });

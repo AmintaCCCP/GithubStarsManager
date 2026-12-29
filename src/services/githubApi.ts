@@ -20,11 +20,17 @@ import {
   GitHubNotificationThread,
   GitHubFollowingUser,
   GitHubStarredWithTimestamp,
+  UpstreamContributionPr,
+  UpstreamContributionPrCiStatus,
+  UpstreamContributionPrMap,
+  UpstreamContributionPrReviewDecision,
+  UpstreamContributionPrState,
 } from '../types';
 import {
   classifyCompareResponse,
   createDetachedForkResult,
   createFailedForkResult,
+  createUpstreamMissingForkResult,
   type CompareApiPayload,
 } from '../features/forks/application/forkSyncClassification';
 export {
@@ -4319,7 +4325,14 @@ export class GitHubApiService {
     branch: string,
     parentFullName?: string,
     signal?: AbortSignal,
-    options?: { forkArchived?: boolean; parentArchived?: boolean; parentHtmlUrl?: string },
+    options?: {
+      forkArchived?: boolean;
+      parentArchived?: boolean;
+      parentHtmlUrl?: string;
+      parentDefaultBranch?: string;
+      upstreamBranch?: string;
+      isNonDefaultBranch?: boolean;
+    },
   ): Promise<ForkSyncCheckResult> {
     if (signal?.aborted) {
       throw new DOMException('The operation was aborted.', 'AbortError');
@@ -4328,8 +4341,11 @@ export class GitHubApiService {
     let parentOwner = '';
     let resultParentFullName = parentFullName;
     let resultParentHtmlUrl: string | undefined = options?.parentHtmlUrl;
+    let resultParentDefaultBranch: string | undefined = options?.parentDefaultBranch?.trim();
     let forkArchived = Boolean(options?.forkArchived);
     let parentArchived: boolean | undefined = options?.parentArchived;
+    let compareParentBranch = options?.upstreamBranch?.trim() || branch;
+    let compareAttempted = false;
 
     try {
       if (parentFullName) {
@@ -4337,10 +4353,12 @@ export class GitHubApiService {
       } else {
         const repoData = await this.makeRequest<{
           archived?: boolean;
+          default_branch?: string;
           parent?: {
             owner: { login: string };
             full_name: string;
             html_url: string;
+            default_branch?: string;
             archived?: boolean;
           };
         }>(`/repos/${owner}/${repo}`, { operationTag: 'fork' }, signal);
@@ -4355,11 +4373,28 @@ export class GitHubApiService {
         parentOwner = repoData.parent.owner.login;
         resultParentFullName = repoData.parent.full_name;
         resultParentHtmlUrl = repoData.parent.html_url;
+        resultParentDefaultBranch = repoData.parent.default_branch?.trim();
         parentArchived = Boolean(repoData.parent.archived);
+        if (
+          !options?.upstreamBranch &&
+          resultParentDefaultBranch &&
+          branch === (repoData.default_branch?.trim() || branch)
+        ) {
+          compareParentBranch = resultParentDefaultBranch;
+        }
       }
 
+      const encodedBranch = branch
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/');
+      const encodedParentBranch = compareParentBranch
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/');
+      compareAttempted = true;
       const compareData = await this.makeRequest<CompareApiPayload>(
-        `/repos/${owner}/${repo}/compare/${parentOwner}:${branch}...${owner}:${branch}`,
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedParentBranch}...${encodeURIComponent(owner)}:${encodedBranch}`,
         { operationTag: 'fork' },
         signal,
       );
@@ -4367,6 +4402,7 @@ export class GitHubApiService {
       return classifyCompareResponse(compareData, {
         parentFullName: resultParentFullName,
         parentHtmlUrl: resultParentHtmlUrl,
+        parentDefaultBranch: resultParentDefaultBranch,
         forkArchived,
         parentArchived,
       });
@@ -4377,11 +4413,22 @@ export class GitHubApiService {
       ) {
         throw error;
       }
+      const errorStatus = (error as { status?: number } | null)?.status;
+      if (compareAttempted && errorStatus === 404 && options?.isNonDefaultBranch) {
+        return createUpstreamMissingForkResult({
+          parentFullName: resultParentFullName,
+          parentHtmlUrl: resultParentHtmlUrl,
+          parentDefaultBranch: resultParentDefaultBranch,
+          forkArchived,
+          parentArchived,
+        });
+      }
       logger.warn('githubApi', `Failed to check sync status for ${owner}/${repo}`, error);
       const errorReason = error instanceof Error ? error.message : String(error);
       return createFailedForkResult(errorReason, {
         parentFullName: resultParentFullName,
         parentHtmlUrl: resultParentHtmlUrl,
+        parentDefaultBranch: resultParentDefaultBranch,
         forkArchived,
         parentArchived,
       });
@@ -4495,6 +4542,298 @@ export class GitHubApiService {
         }
         if (error.message.includes('422')) {
           throw new Error('SYNC_PR_UNPROCESSABLE');
+        }
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Queries recent pull requests authored by the authenticated viewer via GraphQL
+   * (`viewer.pullRequests`) and filters client-side for upstream contribution PRs
+   * originating from `ownerForks` into their corresponding upstream parent/source repo.
+   * Deliberately uses `/graphql` rather than `/search/issues` to avoid Search API rate limits.
+   */
+  async graphqlFetchViewerUpstreamPullRequests(
+    ownerForks: ForkRepo[],
+    options: {
+      signal?: AbortSignal;
+      first?: number;
+      maxPages?: number;
+    } = {},
+  ): Promise<UpstreamContributionPrMap> {
+    if (!Array.isArray(ownerForks) || ownerForks.length === 0) {
+      return {};
+    }
+
+    const forkLookup = new Map<string, { fork: ForkRepo; upstreamNames: Set<string> }>();
+    for (const fork of ownerForks) {
+      if (!fork.fork || !fork.full_name) continue;
+      const upstreamNames = new Set<string>();
+      if (fork.parent?.full_name) upstreamNames.add(fork.parent.full_name.toLowerCase());
+      if (fork.source?.full_name) upstreamNames.add(fork.source.full_name.toLowerCase());
+      if (upstreamNames.size === 0) continue;
+      forkLookup.set(fork.full_name.toLowerCase(), { fork, upstreamNames });
+    }
+    if (forkLookup.size === 0) {
+      return {};
+    }
+
+    const first = Math.min(100, Math.max(1, options.first ?? 50));
+    const maxPages = Math.min(5, Math.max(1, options.maxPages ?? 3));
+    const query = `query ViewerUpstreamPullRequests($first: Int!, $after: String) {
+  viewer {
+    pullRequests(first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        number
+        title
+        url
+        state
+        isDraft
+        reviewDecision
+        headRefName
+        baseRefName
+        mergedAt
+        updatedAt
+        headRef {
+          name
+        }
+        headRepository {
+          nameWithOwner
+        }
+        baseRepository {
+          nameWithOwner
+        }
+        commits(last: 1) {
+          nodes {
+            commit {
+              statusCheckRollup {
+                state
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+    const VALID_STATES = new Set<UpstreamContributionPrState>(['OPEN', 'MERGED', 'CLOSED']);
+    const VALID_REVIEWS = new Set<Exclude<UpstreamContributionPrReviewDecision, null>>([
+      'APPROVED',
+      'CHANGES_REQUESTED',
+      'REVIEW_REQUIRED',
+    ]);
+    const VALID_CI = new Set<Exclude<UpstreamContributionPrCiStatus, null>>([
+      'SUCCESS',
+      'FAILURE',
+      'PENDING',
+      'ERROR',
+      'EXPECTED',
+    ]);
+
+    const grouped: UpstreamContributionPrMap = {};
+    const seenPrKeys = new Set<string>();
+    let afterCursor: string | null = null;
+
+    for (let page = 0; page < maxPages; page += 1) {
+      if (options.signal?.aborted) {
+        throw new DOMException('The operation was aborted.', 'AbortError');
+      }
+
+      const variables: { first: number; after?: string } = { first };
+      if (afterCursor) {
+        variables.after = afterCursor;
+      }
+
+      const response = await this.makeRequest<{
+        data?: {
+          viewer?: {
+            pullRequests?: {
+              pageInfo?: {
+                hasNextPage?: boolean;
+                endCursor?: string | null;
+              } | null;
+              nodes?: Array<Record<string, unknown> | null>;
+            } | null;
+          } | null;
+        } | null;
+        errors?: Array<{ message?: string }>;
+      }>(
+        '/graphql',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, variables }),
+          operationTag: 'fork-upstream-pr-graphql',
+        },
+        options.signal,
+      );
+
+      const pullRequestsConnection = response?.data?.viewer?.pullRequests;
+      const nodes = pullRequestsConnection?.nodes;
+      if (!Array.isArray(nodes)) {
+        if (page === 0) {
+          if (Array.isArray(response?.errors) && response.errors.length > 0) {
+            const message = response.errors
+              .map((e) => e.message ?? '')
+              .filter(Boolean)
+              .join('; ');
+            throw new Error(message || 'GraphQL viewer.pullRequests returned empty data');
+          }
+          return {};
+        }
+        break;
+      }
+
+      for (const rawNode of nodes) {
+        if (!rawNode || typeof rawNode !== 'object') continue;
+        const headRepo = rawNode.headRepository as { nameWithOwner?: unknown } | null | undefined;
+        const baseRepo = rawNode.baseRepository as { nameWithOwner?: unknown } | null | undefined;
+        const headRepoFullName =
+          typeof headRepo?.nameWithOwner === 'string' ? headRepo.nameWithOwner.trim() : '';
+        const baseRepoFullName =
+          typeof baseRepo?.nameWithOwner === 'string' ? baseRepo.nameWithOwner.trim() : '';
+        if (!headRepoFullName || !baseRepoFullName) continue;
+
+        const headKey = headRepoFullName.toLowerCase();
+        const baseKey = baseRepoFullName.toLowerCase();
+        if (headKey === baseKey) continue;
+
+        const matched = forkLookup.get(headKey);
+        if (!matched || !matched.upstreamNames.has(baseKey)) continue;
+
+        const rawState = typeof rawNode.state === 'string' ? rawNode.state.toUpperCase() : '';
+        if (!VALID_STATES.has(rawState as UpstreamContributionPrState)) continue;
+
+        const number =
+          typeof rawNode.number === 'number' && Number.isFinite(rawNode.number)
+            ? rawNode.number
+            : 0;
+        const title = typeof rawNode.title === 'string' ? rawNode.title : '';
+        const url = typeof rawNode.url === 'string' ? rawNode.url : '';
+        const headRefName = typeof rawNode.headRefName === 'string' ? rawNode.headRefName : '';
+        const baseRefName = typeof rawNode.baseRefName === 'string' ? rawNode.baseRefName : '';
+        if (!number || !url || !headRefName) continue;
+
+        const dedupeKey = `${baseKey}#${number}`;
+        if (seenPrKeys.has(dedupeKey)) continue;
+        seenPrKeys.add(dedupeKey);
+
+        const rawReview =
+          typeof rawNode.reviewDecision === 'string' ? rawNode.reviewDecision.toUpperCase() : '';
+        const reviewDecision: UpstreamContributionPrReviewDecision = VALID_REVIEWS.has(
+          rawReview as Exclude<UpstreamContributionPrReviewDecision, null>,
+        )
+          ? (rawReview as UpstreamContributionPrReviewDecision)
+          : null;
+
+        const commitsObj = rawNode.commits as
+          | {
+              nodes?: Array<{
+                commit?: { statusCheckRollup?: { state?: unknown } | null } | null;
+              } | null>;
+            }
+          | null
+          | undefined;
+        const rawCi = commitsObj?.nodes?.[0]?.commit?.statusCheckRollup?.state;
+        const upperCi = typeof rawCi === 'string' ? rawCi.toUpperCase() : '';
+        const ciStatus: UpstreamContributionPrCiStatus = VALID_CI.has(
+          upperCi as Exclude<UpstreamContributionPrCiStatus, null>,
+        )
+          ? (upperCi as UpstreamContributionPrCiStatus)
+          : null;
+
+        const headRef = rawNode.headRef as { name?: unknown } | null | undefined;
+        const headBranchExists =
+          typeof headRef?.name === 'string' && headRef.name.trim().length > 0;
+
+        const pr: UpstreamContributionPr = {
+          number,
+          title,
+          url,
+          state: rawState as UpstreamContributionPrState,
+          isDraft: Boolean(rawNode.isDraft),
+          reviewDecision,
+          ciStatus,
+          headRefName,
+          baseRefName,
+          headRepoFullName,
+          baseRepoFullName,
+          mergedAt: typeof rawNode.mergedAt === 'string' ? rawNode.mergedAt : null,
+          updatedAt: typeof rawNode.updatedAt === 'string' ? rawNode.updatedAt : '',
+          headBranchExists,
+        };
+
+        const forkId = matched.fork.id;
+        if (!grouped[forkId]) grouped[forkId] = [];
+        grouped[forkId].push(pr);
+      }
+
+      const pageInfo = pullRequestsConnection?.pageInfo;
+      const nextCursor =
+        typeof pageInfo?.endCursor === 'string' && pageInfo.endCursor.trim().length > 0
+          ? pageInfo.endCursor.trim()
+          : null;
+      if (!pageInfo?.hasNextPage || !nextCursor) {
+        break;
+      }
+      afterCursor = nextCursor;
+    }
+
+    return grouped;
+  }
+
+  /**
+   * Deletes a non-default branch ref (`DELETE /repos/{owner}/{repo}/git/refs/heads/{branch}`).
+   * Refuses to delete the repository's default branch. Treats 404/422 as idempotent success.
+   */
+  async deleteBranchRef(
+    owner: string,
+    repo: string,
+    branch: string,
+    options: {
+      defaultBranch: string;
+      signal?: AbortSignal;
+    },
+  ): Promise<{ deleted: boolean; alreadyDeleted?: boolean }> {
+    const trimmedBranch = (branch || '').trim();
+    const trimmedDefault = (options.defaultBranch || '').trim();
+    // Fail closed: without a known default branch we cannot prove this is not it.
+    if (!trimmedBranch || !trimmedDefault || trimmedBranch === trimmedDefault) {
+      throw new Error('CANNOT_DELETE_DEFAULT_BRANCH');
+    }
+
+    const encodedRefPath = trimmedBranch
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/');
+
+    try {
+      await this.makeRequest<void>(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/refs/heads/${encodedRefPath}`,
+        {
+          method: 'DELETE',
+          operationTag: 'fork',
+        },
+        options.signal,
+      );
+      return { deleted: true };
+    } catch (error) {
+      if (error instanceof GitHubTokenPermissionError) {
+        throw new GitHubRepositoryPermissionError('repo', error.message, 403);
+      }
+      if (error instanceof Error) {
+        const msg = error.message;
+        if (/\b404\b|\b422\b|Reference does not exist|Not Found/i.test(msg)) {
+          return { deleted: true, alreadyDeleted: true };
+        }
+        if (/\b403\b/.test(msg)) {
+          throw new GitHubRepositoryPermissionError('repo', msg, 403);
         }
       }
       throw error;

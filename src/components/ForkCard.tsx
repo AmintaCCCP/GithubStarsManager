@@ -1,10 +1,11 @@
 import { getDateFnsLocale, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
-import React, { memo } from 'react';
+import React, { memo, useState } from 'react';
 import {
   ExternalLink,
   GitFork,
+  GitBranch,
   RefreshCw,
   ChevronDown,
   ChevronUp,
@@ -15,10 +16,21 @@ import {
   TriangleAlert,
   GitCompare,
   GitPullRequest,
+  GitMerge,
+  CircleCheck,
+  CircleX,
+  Clock,
+  Trash2,
+  Pin,
   RotateCcw,
   X,
 } from 'lucide-react';
-import type { ForkRepo, ForkSyncCheckResult, WorkflowDefinition } from '../types';
+import type {
+  ForkRepo,
+  ForkSyncCheckResult,
+  UpstreamContributionPr,
+  WorkflowDefinition,
+} from '../types';
 import type { ForkSyncSnapshot } from '../store/slices/timelineSlice';
 import type { WorkflowTriggerErrorState } from '../features/forks/hooks/useForkTimelineActions';
 import {
@@ -50,6 +62,12 @@ interface ForkCardProps {
   isRunningWorkflow?: boolean;
   runningWorkflowPaths?: ReadonlySet<string>;
   syncResult?: ForkSyncCheckResult | ForkSyncSnapshot;
+  trackedBranches?: string[];
+  branchSnapshots?: Record<string, ForkSyncSnapshot>;
+  upstreamPrs?: UpstreamContributionPr[];
+  cleaningPrBranches?: ReadonlySet<string>;
+  onSyncBranch?: (branch: string) => void;
+  onCleanPrBranch?: (pr: UpstreamContributionPr) => void;
   language: AppLanguage;
 }
 
@@ -74,9 +92,17 @@ const ForkCard: React.FC<ForkCardProps> = memo(
     isRunningWorkflow = false,
     runningWorkflowPaths,
     syncResult,
+    trackedBranches = [],
+    branchSnapshots,
+    upstreamPrs = [],
+    cleaningPrBranches,
+    onSyncBranch,
+    onCleanPrBranch,
     language,
   }) => {
     const t = useT('releases');
+    const [isPrsExpanded, setIsPrsExpanded] = useState(false);
+    const defaultBranch = fork.default_branch || 'main';
 
     const sourceFullName =
       fork.source?.full_name || fork.parent?.full_name || syncResult?.parentFullName || '';
@@ -109,12 +135,17 @@ const ForkCard: React.FC<ForkCardProps> = memo(
             ? t('forkCard.already-up-to-date')
             : status === 'detached'
               ? t('forkCard.status-detached')
-              : status === 'check_failed'
-                ? t('forkCard.status-check-failed')
-                : t('forkTimeline.check-pending');
+              : status === 'upstream_missing'
+                ? t('forkCard.status-upstream-missing')
+                : status === 'check_failed'
+                  ? t('forkCard.status-check-failed')
+                  : t('forkTimeline.check-pending');
 
-    const renderStatusBadge = () => {
-      switch (status) {
+    const renderStatusBadge = (
+      branchStatus: ForkSyncCheckResult['status'] | 'unchecked' = status,
+      errorReason: string | undefined = syncResult?.errorReason,
+    ) => {
+      switch (branchStatus) {
         case 'behind':
           return <Badge variant="default">{t('forkCard.status-behind')}</Badge>;
         case 'diverged':
@@ -125,14 +156,90 @@ const ForkCard: React.FC<ForkCardProps> = memo(
           return <Badge variant="success">{t('forkCard.status-up-to-date')}</Badge>;
         case 'detached':
           return <Badge variant="outline">{t('forkCard.status-detached')}</Badge>;
+        case 'upstream_missing':
+          return <Badge variant="outline">{t('forkCard.status-upstream-missing')}</Badge>;
         case 'check_failed':
           return (
-            <Badge variant="destructive" title={syncResult?.errorReason}>
+            <Badge variant="destructive" title={errorReason}>
               {t('forkCard.status-check-failed')}
             </Badge>
           );
         default:
           return <Badge variant="secondary">{t('forkCard.status-check-pending')}</Badge>;
+      }
+    };
+
+    const renderPrStateBadge = (pr: UpstreamContributionPr) => {
+      switch (pr.state) {
+        case 'MERGED':
+          return (
+            <Badge variant="success" className="gap-1">
+              <GitMerge className="size-3" aria-hidden="true" />
+              <span>{t('forkUpstreamPrs.state-merged')}</span>
+            </Badge>
+          );
+        case 'CLOSED':
+          return <Badge variant="secondary">{t('forkUpstreamPrs.state-closed')}</Badge>;
+        default:
+          if (pr.isDraft) {
+            return (
+              <Badge variant="secondary" className="gap-1">
+                <GitPullRequest className="size-3" aria-hidden="true" />
+                <span>{t('forkUpstreamPrs.state-draft')}</span>
+              </Badge>
+            );
+          }
+          return (
+            <Badge variant="default" className="gap-1">
+              <GitPullRequest className="size-3" aria-hidden="true" />
+              <span>{t('forkUpstreamPrs.state-open')}</span>
+            </Badge>
+          );
+      }
+    };
+
+    const renderPrReviewBadge = (pr: UpstreamContributionPr) => {
+      switch (pr.reviewDecision) {
+        case 'APPROVED':
+          return <Badge variant="success">{t('forkUpstreamPrs.review-approved')}</Badge>;
+        case 'CHANGES_REQUESTED':
+          return (
+            <Badge variant="destructive">{t('forkUpstreamPrs.review-changes-requested')}</Badge>
+          );
+        case 'REVIEW_REQUIRED':
+          return <Badge variant="outline">{t('forkUpstreamPrs.review-required')}</Badge>;
+        default:
+          return null;
+      }
+    };
+
+    const renderPrCiBadge = (pr: UpstreamContributionPr) => {
+      switch (pr.ciStatus) {
+        case 'SUCCESS':
+          return (
+            <Badge variant="success" className="gap-1">
+              <CircleCheck className="size-3" aria-hidden="true" />
+              <span>{t('forkUpstreamPrs.ci-success')}</span>
+            </Badge>
+          );
+        case 'FAILURE':
+        case 'ERROR':
+          return (
+            <Badge variant="destructive" className="gap-1">
+              <CircleX className="size-3" aria-hidden="true" />
+              <span>{t('forkUpstreamPrs.ci-failure')}</span>
+            </Badge>
+          );
+        case 'PENDING':
+        case 'EXPECTED':
+          return (
+            <Badge variant="outline" className="gap-1">
+              <Clock className="size-3" aria-hidden="true" />
+              <span>{t('forkUpstreamPrs.ci-pending')}</span>
+            </Badge>
+          );
+        default:
+          return null;
       }
     };
 
@@ -205,6 +312,28 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   )}
                   {isParentArchived && (
                     <Badge variant="outline">{t('forkHygiene.badge-parent-archived')}</Badge>
+                  )}
+                  {upstreamPrs.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsPrsExpanded((previous) => !previous);
+                        onMarkAsRead();
+                      }}
+                      aria-expanded={isPrsExpanded}
+                      className="relative z-10 inline-flex items-center gap-1 rounded-full border border-accent-text/25 bg-accent-tint px-2 py-0.5 text-caption font-medium text-accent-text hover:bg-accent-tint/80 transition-colors cursor-pointer"
+                    >
+                      <GitPullRequest className="size-3" aria-hidden="true" />
+                      <span className="tabular-nums">
+                        {t('forkUpstreamPrs.summary-badge', { count: upstreamPrs.length })}
+                      </span>
+                      {isPrsExpanded ? (
+                        <ChevronUp className="size-3" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="size-3" aria-hidden="true" />
+                      )}
+                    </button>
                   )}
                 </div>
                 <p className="app-list-row-meta font-mono truncate mt-0.5">{fork.full_name}</p>
@@ -408,6 +537,203 @@ const ForkCard: React.FC<ForkCardProps> = memo(
             </div>
           </div>
         </div>
+
+        {/* Inline Pinned Branches Strip */}
+        {trackedBranches.length > 0 && (
+          <div className="relative z-10 px-3.5 sm:px-4 pb-3">
+            <div className="ui-inset-surface divide-y divide-subtle">
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-caption text-tertiary">
+                <span className="inline-flex items-center gap-1.5 font-medium text-secondary">
+                  <Pin className="size-3" aria-hidden="true" />
+                  <span>{t('forkPinnedBranches.strip-title')}</span>
+                </span>
+                <span className="tabular-nums">
+                  {t('forkPinnedBranches.branch-count', { count: trackedBranches.length + 1 })}
+                </span>
+              </div>
+              {[defaultBranch, ...trackedBranches].map((branchName) => {
+                const isDefaultBranchRow = branchName === defaultBranch;
+                const rowSnapshot = isDefaultBranchRow ? syncResult : branchSnapshots?.[branchName];
+                const rowStatus = rowSnapshot?.status ?? 'unchecked';
+                const rowCanSync =
+                  (rowStatus === 'behind' || rowStatus === 'diverged') && !isArchived;
+                return (
+                  <div
+                    key={branchName}
+                    className="flex items-center justify-between gap-3 px-3 py-2 text-label-sm"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                      <GitBranch className="size-3.5 text-tertiary shrink-0" aria-hidden="true" />
+                      <span className="font-mono font-medium text-foreground truncate">
+                        {branchName}
+                      </span>
+                      <Badge variant="outline" className="text-caption">
+                        {isDefaultBranchRow
+                          ? t('forkPinnedBranches.default-badge')
+                          : t('forkPinnedBranches.pinned-badge')}
+                      </Badge>
+                      {renderStatusBadge(rowStatus, rowSnapshot?.errorReason)}
+                      {rowSnapshot && rowSnapshot.behindBy > 0 && (
+                        <span className="text-caption text-secondary tabular-nums">
+                          {t('forkCard.commits-behind', { count: rowSnapshot.behindBy })}
+                        </span>
+                      )}
+                      {rowSnapshot && rowSnapshot.aheadBy > 0 && (
+                        <span className="text-caption text-secondary tabular-nums">
+                          {t('forkCard.commits-ahead', { count: rowSnapshot.aheadBy })}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {rowSnapshot?.compareUrl && (
+                        <a
+                          href={rowSnapshot.compareUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-caption text-accent-text hover:underline"
+                          title={t('forkCard.compare-changes')}
+                        >
+                          <GitCompare className="size-3" aria-hidden="true" />
+                        </a>
+                      )}
+                      {onSyncBranch && (
+                        <Button
+                          type="button"
+                          variant={rowCanSync ? 'secondary' : 'ghost'}
+                          size="sm"
+                          disabled={isSyncing || isArchived || rowStatus === 'upstream_missing'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSyncBranch(branchName);
+                            onMarkAsRead();
+                          }}
+                          className="h-6 px-2 text-caption gap-1"
+                        >
+                          <RefreshCw className="size-3" aria-hidden="true" />
+                          <span>
+                            {rowStatus === 'diverged'
+                              ? t('forkSyncPr.create-sync-pr')
+                              : t('forkCard.update-branch')}
+                          </span>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Collapsible Upstream Contribution PRs Section */}
+        {upstreamPrs.length > 0 && (
+          <div
+            className="relative z-10 grid transition-[grid-template-rows] duration-300 ease-in-out"
+            style={{ gridTemplateRows: isPrsExpanded ? '1fr' : '0fr' }}
+          >
+            <div className="overflow-hidden min-h-0">
+              <div className="px-3.5 sm:px-4 pb-3.5 pt-3 border-t border-subtle">
+                <div className="flex items-center gap-1.5 mb-2.5">
+                  <GitPullRequest className="size-3.5 text-tertiary" aria-hidden="true" />
+                  <span className="text-label-sm font-medium text-secondary">
+                    {t('forkUpstreamPrs.section-title')}
+                  </span>
+                  <span className="text-label-sm text-tertiary tabular-nums">
+                    ({upstreamPrs.length})
+                  </span>
+                </div>
+                <div className="ui-inset-surface divide-y divide-subtle">
+                  {upstreamPrs.map((pr) => {
+                    const isDefaultHead = pr.headRefName === defaultBranch;
+                    const cleanKey = `${fork.id}:${pr.headRefName}`;
+                    const isCleaning = Boolean(cleaningPrBranches?.has(cleanKey));
+                    // headRef is null for every merged PR GitHub auto-deleted, so "branch gone"
+                    // only means cleaned when this session deleted it; otherwise deletion (404)
+                    // is an idempotent success.
+                    const isCleaned = Boolean(pr.branchCleaned);
+                    const canCleanBranch =
+                      pr.state === 'MERGED' &&
+                      !isDefaultHead &&
+                      !isCleaned &&
+                      Boolean(onCleanPrBranch);
+                    return (
+                      <div
+                        key={pr.url || `${pr.baseRepoFullName}#${pr.number}`}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-label-sm text-tertiary tabular-nums">
+                              #{pr.number}
+                            </span>
+                            <a
+                              href={pr.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-label font-medium text-foreground hover:text-accent-text hover:underline truncate max-w-xl"
+                            >
+                              {pr.title}
+                            </a>
+                            {renderPrStateBadge(pr)}
+                            {renderPrReviewBadge(pr)}
+                            {renderPrCiBadge(pr)}
+                          </div>
+                          <div className="flex items-center gap-2 text-caption text-tertiary font-mono">
+                            <span className="truncate">
+                              {pr.headRefName} → {pr.baseRefName}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {pr.state === 'MERGED' &&
+                            !isDefaultHead &&
+                            (isCleaned ? (
+                              <Badge variant="secondary" className="text-caption">
+                                {t('forkUpstreamPrs.branch-cleaned')}
+                              </Badge>
+                            ) : canCleanBranch ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isCleaning}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onCleanPrBranch?.(pr);
+                                }}
+                                className="h-7 px-2.5 text-caption gap-1 text-destructive border-destructive/30 hover:bg-destructive/10"
+                              >
+                                {isCleaning ? (
+                                  <LoaderCircle
+                                    className="size-3 animate-spin"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Trash2 className="size-3" aria-hidden="true" />
+                                )}
+                                <span>{t('forkUpstreamPrs.clean-branch')}</span>
+                              </Button>
+                            ) : null)}
+                          <a
+                            href={pr.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-caption font-medium text-accent-text hover:underline"
+                          >
+                            <span>{t('forkUpstreamPrs.open-on-github')}</span>
+                            <ExternalLink className="size-3" aria-hidden="true" />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Expandable Workflows section */}
         <div

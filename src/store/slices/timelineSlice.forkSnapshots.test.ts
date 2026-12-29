@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_TRACKED_FORK_BRANCHES,
+  applyForkBranchSyncSnapshots,
   applyForkSyncSnapshots,
+  extractForkBranchSnapshotsMap,
   extractForkSyncMap,
+  getForkTrackedBranches,
   normalizeForkSyncSnapshot,
   normalizePersistedForks,
+  removeForkBranchRecord,
+  toggleForkTrackedBranch,
   type ForkRepoWithSyncSnapshot,
   type ForkSyncSnapshot,
 } from './timelineSlice';
@@ -135,5 +141,74 @@ describe('timelineSlice fork sync snapshot helpers', () => {
     const snapshot = (normalized[0] as ForkRepoWithSyncSnapshot).syncSnapshot!;
     expect(snapshot.riskSignals.totalChangedFiles).toBe(0);
     expect(snapshot.riskSignals.changedWorkflowPaths).toEqual(['ok.yml']);
+  });
+
+  it('normalizes trackedBranches (excluding default branch and enforcing max 5) and branchSnapshots', () => {
+    const devSnapshot: ForkSyncSnapshot = {
+      ...validSnapshot,
+      checkedBranch: 'dev',
+      behindBy: 2,
+    };
+    const fork = makeFork(1, {
+      default_branch: 'main',
+      trackedBranches: [
+        'main',
+        'dev',
+        'dev',
+        'release/1',
+        'release/2',
+        'release/3',
+        'release/4',
+        'release/5',
+      ],
+      branchSnapshots: {
+        main: validSnapshot,
+        dev: devSnapshot,
+        broken: { status: 'bogus', checkedAt: 'invalid' } as unknown as ForkSyncSnapshot,
+      },
+    });
+    const normalized = normalizePersistedForks([fork]);
+    expect(getForkTrackedBranches(normalized[0])).toEqual([
+      'dev',
+      'release/1',
+      'release/2',
+      'release/3',
+      'release/4',
+    ]);
+    expect(getForkTrackedBranches(normalized[0])).toHaveLength(MAX_TRACKED_FORK_BRANCHES);
+    expect(extractForkBranchSnapshotsMap(normalized)).toEqual({
+      1: { dev: devSnapshot },
+    });
+    expect((normalized[0] as ForkRepoWithSyncSnapshot).branchSnapshots?.main).toBeUndefined();
+  });
+
+  it('toggles tracked branches with max 5 limit and removes branch records cleanly', () => {
+    let forks: ForkRepoWithSyncSnapshot[] = [makeFork(1)];
+    for (let i = 1; i <= MAX_TRACKED_FORK_BRANCHES; i += 1) {
+      const res = toggleForkTrackedBranch(forks, 1, `feature-${i}`);
+      expect(res.tracked).toBe(true);
+      expect(res.limitReached).toBeFalsy();
+      forks = res.forks as ForkRepoWithSyncSnapshot[];
+    }
+    const overLimit = toggleForkTrackedBranch(forks, 1, 'feature-6');
+    expect(overLimit.tracked).toBe(false);
+    expect(overLimit.limitReached).toBe(true);
+
+    // Default branch is never tracked
+    const defaultAttempt = toggleForkTrackedBranch(forks, 1, 'main');
+    expect(defaultAttempt.tracked).toBe(false);
+
+    // Apply branch snapshot and then remove branch record
+    const featureSnapshot: ForkSyncSnapshot = { ...validSnapshot, checkedBranch: 'feature-1' };
+    const withBranchSnapshot = applyForkBranchSyncSnapshots(forks, [
+      { forkId: 1, branch: 'feature-1', snapshot: featureSnapshot },
+    ]);
+    expect(extractForkBranchSnapshotsMap(withBranchSnapshot)[1]?.['feature-1']).toEqual(
+      featureSnapshot,
+    );
+
+    const afterRemoval = removeForkBranchRecord(withBranchSnapshot, 1, 'feature-1');
+    expect(getForkTrackedBranches(afterRemoval[0])).not.toContain('feature-1');
+    expect(extractForkBranchSnapshotsMap(afterRemoval)[1]?.['feature-1']).toBeUndefined();
   });
 });

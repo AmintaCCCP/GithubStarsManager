@@ -223,6 +223,7 @@ export interface ForkRepo {
     stargazers_count: number;
     forks_count: number;
     updated_at: string;
+    default_branch?: string;
     archived?: boolean;
     owner: {
       login: string;
@@ -234,6 +235,7 @@ export interface ForkRepo {
     full_name: string;
     name: string;
     html_url: string;
+    default_branch?: string;
     archived?: boolean;
   };
   has_unread?: boolean;
@@ -241,7 +243,14 @@ export interface ForkRepo {
 }
 
 export type ForkSyncStatus =
-  'behind' | 'diverged' | 'ahead' | 'identical' | 'detached' | 'check_failed' | 'unchecked';
+  | 'behind'
+  | 'diverged'
+  | 'ahead'
+  | 'identical'
+  | 'detached'
+  | 'upstream_missing'
+  | 'check_failed'
+  | 'unchecked';
 
 export interface ForkSyncRiskSignals {
   totalChangedFiles: number;
@@ -290,6 +299,7 @@ export interface ForkSyncCheckResult {
   compareUrl?: string;
   parentFullName?: string;
   parentHtmlUrl?: string;
+  parentDefaultBranch?: string;
   parentArchived?: boolean;
   riskSignals: ForkSyncRiskSignals;
   diffPreview?: ForkSyncDiffPreview;
@@ -338,6 +348,39 @@ export interface ForkBatchSyncItemResult {
   status: ForkBatchSyncItemStatus;
   error?: string;
 }
+
+export interface ForkBatchSyncTarget {
+  forkId: number;
+  branch: string;
+}
+
+export type UpstreamContributionPrState = 'OPEN' | 'MERGED' | 'CLOSED';
+
+export type UpstreamContributionPrReviewDecision =
+  'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null;
+
+export type UpstreamContributionPrCiStatus =
+  'SUCCESS' | 'FAILURE' | 'PENDING' | 'ERROR' | 'EXPECTED' | null;
+
+export interface UpstreamContributionPr {
+  number: number;
+  title: string;
+  url: string;
+  state: UpstreamContributionPrState;
+  isDraft?: boolean;
+  reviewDecision: UpstreamContributionPrReviewDecision;
+  ciStatus: UpstreamContributionPrCiStatus;
+  headRefName: string;
+  baseRefName: string;
+  headRepoFullName: string;
+  baseRepoFullName: string;
+  mergedAt: string | null;
+  updatedAt: string;
+  headBranchExists?: boolean;
+  branchCleaned?: boolean;
+}
+
+export type UpstreamContributionPrMap = Record<number, UpstreamContributionPr[]>;
 
 export interface WorkflowDefinition {
   id: number;

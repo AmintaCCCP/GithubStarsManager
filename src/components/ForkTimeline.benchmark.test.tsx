@@ -128,6 +128,24 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
+      if (pathname === '/graphql') {
+        return new Response(
+          JSON.stringify({
+            data: {
+              viewer: {
+                pullRequests: {
+                  nodes: [],
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                },
+              },
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
 
       inFlight += 1;
       peakInFlight = Math.max(peakInFlight, inFlight);

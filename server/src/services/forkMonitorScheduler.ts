@@ -14,7 +14,9 @@ export interface ServerForkMonitorTarget {
   id: number;
   full_name: string;
   default_branch?: string;
+  tracked_branches?: string[];
   parent_full_name?: string;
+  parent_default_branch?: string;
 }
 
 export interface ServerForkMonitorConfig {
@@ -27,7 +29,14 @@ export interface ServerForkMonitorConfig {
 }
 
 export interface ServerForkSyncStatusEntry {
-  status: 'behind' | 'diverged' | 'ahead' | 'identical' | 'detached' | 'check_failed';
+  status:
+    | 'behind'
+    | 'diverged'
+    | 'ahead'
+    | 'identical'
+    | 'detached'
+    | 'upstream_missing'
+    | 'check_failed';
   behindBy: number;
   aheadBy: number;
   compareUrl?: string;
@@ -46,6 +55,8 @@ export interface ServerForkMonitorRunResult {
 
 const CONFIG_SETTING_KEY = 'fork_monitor_config';
 const STATUS_SETTING_KEY = 'fork_monitor_status';
+const BRANCH_STATUS_SETTING_KEY = 'fork_monitor_branch_statuses';
+const MAX_TRACKED_BRANCHES = 5;
 const GITHUB_POLL_TIMEOUT_MS = 15_000;
 const MIN_INTERVAL_MINUTES = 30;
 const MAX_INTERVAL_MINUTES = 1440;
@@ -95,6 +106,21 @@ function isRateLimitResponse(response: {
   return typeof data?.message === 'string' && RATE_LIMIT_MESSAGE_RE.test(data.message);
 }
 
+function sanitizeTrackedBranches(raw: unknown, defaultBranch: string): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>([defaultBranch]);
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+    if (result.length >= MAX_TRACKED_BRANCHES) break;
+  }
+  return result;
+}
+
 function sanitizeForkTargets(raw: unknown): ServerForkMonitorTarget[] {
   if (!Array.isArray(raw)) return [];
   const result: ServerForkMonitorTarget[] = [];
@@ -108,15 +134,22 @@ function sanitizeForkTargets(raw: unknown): ServerForkMonitorTarget[] {
       typeof rec.default_branch === 'string' && rec.default_branch.trim()
         ? rec.default_branch.trim()
         : 'main';
+    const trackedBranches = sanitizeTrackedBranches(rec.tracked_branches, defaultBranch);
     const parentFullName =
       typeof rec.parent_full_name === 'string' && isValidRepoFullName(rec.parent_full_name.trim())
         ? rec.parent_full_name.trim()
+        : undefined;
+    const parentDefaultBranch =
+      typeof rec.parent_default_branch === 'string' && rec.parent_default_branch.trim()
+        ? rec.parent_default_branch.trim()
         : undefined;
     result.push({
       id,
       full_name: fullName,
       default_branch: defaultBranch,
+      ...(trackedBranches.length > 0 ? { tracked_branches: trackedBranches } : {}),
       ...(parentFullName ? { parent_full_name: parentFullName } : {}),
+      ...(parentDefaultBranch ? { parent_default_branch: parentDefaultBranch } : {}),
     });
   }
   return result;
@@ -245,6 +278,35 @@ export function saveServerForkMonitorStatuses(
   ).run(STATUS_SETTING_KEY, JSON.stringify(statuses));
 }
 
+export function loadServerForkMonitorBranchStatuses(): Record<
+  string,
+  Record<string, ServerForkSyncStatusEntry>
+> {
+  try {
+    const db = getDb();
+    const row = db
+      .prepare('SELECT value FROM settings WHERE key = ?')
+      .get(BRANCH_STATUS_SETTING_KEY) as { value?: string } | undefined;
+    if (!row?.value) return {};
+    const parsed = JSON.parse(row.value);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, Record<string, ServerForkSyncStatusEntry>>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveServerForkMonitorBranchStatuses(
+  branchStatuses: Record<string, Record<string, ServerForkSyncStatusEntry>>,
+): void {
+  const db = getDb();
+  db.prepare(
+    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+  ).run(BRANCH_STATUS_SETTING_KEY, JSON.stringify(branchStatuses));
+}
+
 function classifyCompareStatus(
   apiStatus: string | undefined,
   behindBy: number,
@@ -295,6 +357,7 @@ export class ForkMonitorScheduler {
   getStatus() {
     const cfg = loadServerForkMonitorConfig();
     const statuses = loadServerForkMonitorStatuses();
+    const branchStatuses = loadServerForkMonitorBranchStatuses();
     return {
       enabled: cfg.enabled,
       intervalMinutes: cfg.intervalMinutes,
@@ -303,6 +366,7 @@ export class ForkMonitorScheduler {
       lastRateLimited: this.lastRateLimited,
       forkCount: cfg.forks.length,
       statuses,
+      branchStatuses,
     };
   }
 
@@ -337,6 +401,7 @@ export class ForkMonitorScheduler {
     try {
       const cfg = loadServerForkMonitorConfig();
       const statuses = loadServerForkMonitorStatuses();
+      const branchStatuses = loadServerForkMonitorBranchStatuses();
       const token = cfg.githubToken;
 
       const headers: Record<string, string> = {
@@ -349,11 +414,15 @@ export class ForkMonitorScheduler {
       const checkOne = async (target: ServerForkMonitorTarget): Promise<void> => {
         if (this.stopped || rateLimited) return;
         const [owner, repo] = target.full_name.split('/');
-        const branch = target.default_branch || 'main';
+        const defaultBranch = target.default_branch || 'main';
+        const trackedBranches = sanitizeTrackedBranches(target.tracked_branches, defaultBranch);
+        const branchesToCheck = [defaultBranch, ...trackedBranches];
         const nowIso = new Date().toISOString();
 
         try {
-          let parentOwner = target.parent_full_name?.split('/')[0];
+          let parentFullName = target.parent_full_name;
+          let parentOwner = parentFullName?.split('/')[0];
+          let parentDefaultBranch = target.parent_default_branch?.trim();
           if (!parentOwner) {
             const repoResp = await proxyRequest({
               url: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
@@ -377,7 +446,14 @@ export class ForkMonitorScheduler {
               };
               return;
             }
-            const repoData = repoResp.data as { parent?: { owner?: { login?: string } } } | null;
+            const repoData = repoResp.data as {
+              parent?: {
+                owner?: { login?: string };
+                full_name?: string;
+                default_branch?: string;
+              };
+              source?: { default_branch?: string };
+            } | null;
             parentOwner = repoData?.parent?.owner?.login;
             if (!parentOwner) {
               checkedCount += 1;
@@ -389,58 +465,144 @@ export class ForkMonitorScheduler {
               };
               return;
             }
+            parentFullName = repoData?.parent?.full_name;
+            parentDefaultBranch =
+              repoData?.parent?.default_branch || repoData?.source?.default_branch || undefined;
+          } else if (!parentDefaultBranch && parentFullName) {
+            // Legacy configs predate parent_default_branch; resolve it once per poll.
+            const [parentRepoOwner, parentRepoName] = parentFullName.split('/');
+            const parentResp = await proxyRequest({
+              url: `https://api.github.com/repos/${encodeURIComponent(parentRepoOwner)}/${encodeURIComponent(parentRepoName)}`,
+              method: 'GET',
+              headers,
+              timeout: GITHUB_POLL_TIMEOUT_MS,
+            });
+            if (isRateLimitResponse(parentResp)) {
+              rateLimited = true;
+              failedCount += 1;
+              return;
+            }
+            if (parentResp.status >= 200 && parentResp.status < 300) {
+              const parentData = parentResp.data as { default_branch?: string } | null;
+              if (
+                typeof parentData?.default_branch === 'string' &&
+                parentData.default_branch.trim()
+              ) {
+                parentDefaultBranch = parentData.default_branch.trim();
+              }
+            }
           }
 
-          if (this.stopped || rateLimited) return;
+          for (const branch of branchesToCheck) {
+            if (this.stopped || rateLimited) return;
+            const isDefaultBranch = branch === defaultBranch;
+            const upstreamBranch = isDefaultBranch ? parentDefaultBranch || defaultBranch : branch;
 
-          const compareResp = await proxyRequest({
-            url: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodeURIComponent(branch)}...${encodeURIComponent(owner)}:${encodeURIComponent(branch)}`,
-            method: 'GET',
-            headers,
-            timeout: GITHUB_POLL_TIMEOUT_MS,
-          });
+            try {
+              const encodedBranch = branch
+                .split('/')
+                .map((segment) => encodeURIComponent(segment))
+                .join('/');
+              const encodedParentBranch = upstreamBranch
+                .split('/')
+                .map((segment) => encodeURIComponent(segment))
+                .join('/');
+              const compareResp = await proxyRequest({
+                url: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedParentBranch}...${encodeURIComponent(owner)}:${encodedBranch}`,
+                method: 'GET',
+                headers,
+                timeout: GITHUB_POLL_TIMEOUT_MS,
+              });
 
-          if (isRateLimitResponse(compareResp)) {
-            rateLimited = true;
-            failedCount += 1;
-            return;
+              if (isRateLimitResponse(compareResp)) {
+                rateLimited = true;
+                failedCount += 1;
+                return;
+              }
+
+              if (compareResp.status < 200 || compareResp.status >= 300) {
+                const isMissingUpstream = !isDefaultBranch && compareResp.status === 404;
+                if (isMissingUpstream) {
+                  checkedCount += 1;
+                } else {
+                  failedCount += 1;
+                }
+                const failedRecord: ServerForkSyncStatusEntry = isMissingUpstream
+                  ? {
+                      status: 'upstream_missing',
+                      behindBy: 0,
+                      aheadBy: 0,
+                      checkedAt: nowIso,
+                    }
+                  : {
+                      status: 'check_failed',
+                      behindBy: 0,
+                      aheadBy: 0,
+                      checkedAt: nowIso,
+                      errorReason: `HTTP ${compareResp.status}`,
+                    };
+                if (isDefaultBranch) {
+                  statuses[target.full_name] = failedRecord;
+                } else {
+                  branchStatuses[target.full_name] = {
+                    ...(branchStatuses[target.full_name] ?? {}),
+                    [branch]: failedRecord,
+                  };
+                }
+                continue;
+              }
+
+              const data = (compareResp.data ?? {}) as {
+                status?: string;
+                behind_by?: number;
+                ahead_by?: number;
+                html_url?: string;
+              };
+              const behindBy =
+                typeof data.behind_by === 'number' && data.behind_by > 0 ? data.behind_by : 0;
+              const aheadBy =
+                typeof data.ahead_by === 'number' && data.ahead_by > 0 ? data.ahead_by : 0;
+              const status = classifyCompareStatus(data.status, behindBy, aheadBy);
+
+              checkedCount += 1;
+              if (status === 'behind') behindCount += 1;
+              if (status === 'diverged') divergedCount += 1;
+
+              const successRecord: ServerForkSyncStatusEntry = {
+                status,
+                behindBy,
+                aheadBy,
+                ...(typeof data.html_url === 'string' ? { compareUrl: data.html_url } : {}),
+                checkedAt: nowIso,
+              };
+              if (isDefaultBranch) {
+                statuses[target.full_name] = successRecord;
+              } else {
+                branchStatuses[target.full_name] = {
+                  ...(branchStatuses[target.full_name] ?? {}),
+                  [branch]: successRecord,
+                };
+              }
+            } catch (branchError) {
+              failedCount += 1;
+              const failedRecord: ServerForkSyncStatusEntry = {
+                status: 'check_failed',
+                behindBy: 0,
+                aheadBy: 0,
+                checkedAt: nowIso,
+                errorReason:
+                  branchError instanceof Error ? branchError.message : String(branchError),
+              };
+              if (isDefaultBranch) {
+                statuses[target.full_name] = failedRecord;
+              } else {
+                branchStatuses[target.full_name] = {
+                  ...(branchStatuses[target.full_name] ?? {}),
+                  [branch]: failedRecord,
+                };
+              }
+            }
           }
-
-          if (compareResp.status < 200 || compareResp.status >= 300) {
-            failedCount += 1;
-            statuses[target.full_name] = {
-              status: 'check_failed',
-              behindBy: 0,
-              aheadBy: 0,
-              checkedAt: nowIso,
-              errorReason: `HTTP ${compareResp.status}`,
-            };
-            return;
-          }
-
-          const data = (compareResp.data ?? {}) as {
-            status?: string;
-            behind_by?: number;
-            ahead_by?: number;
-            html_url?: string;
-          };
-          const behindBy =
-            typeof data.behind_by === 'number' && data.behind_by > 0 ? data.behind_by : 0;
-          const aheadBy =
-            typeof data.ahead_by === 'number' && data.ahead_by > 0 ? data.ahead_by : 0;
-          const status = classifyCompareStatus(data.status, behindBy, aheadBy);
-
-          checkedCount += 1;
-          if (status === 'behind') behindCount += 1;
-          if (status === 'diverged') divergedCount += 1;
-
-          statuses[target.full_name] = {
-            status,
-            behindBy,
-            aheadBy,
-            ...(typeof data.html_url === 'string' ? { compareUrl: data.html_url } : {}),
-            checkedAt: nowIso,
-          };
         } catch (error) {
           failedCount += 1;
           statuses[target.full_name] = {
@@ -467,6 +629,7 @@ export class ForkMonitorScheduler {
 
       this.lastRateLimited = rateLimited;
       saveServerForkMonitorStatuses(statuses);
+      saveServerForkMonitorBranchStatuses(branchStatuses);
     } finally {
       this.isRunning = false;
     }

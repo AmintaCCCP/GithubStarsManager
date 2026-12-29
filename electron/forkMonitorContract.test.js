@@ -244,7 +244,8 @@ test('main.js forkMonitor IPC handlers match renderer input/output contract, not
       {
         id: 101,
         full_name: 'alice/demo-fork',
-        default_branch: 'main',
+        default_branch: 'trunk',
+        parent_default_branch: 'master',
         archived: false,
         parent: {
           full_name: 'upstream/demo-fork',
@@ -277,7 +278,9 @@ test('main.js forkMonitor IPC handlers match renderer input/output contract, not
   assert.equal(runRes.summary.behindCount, 1);
   assert.deepEqual(Array.from(runRes.summary.newlyDetectedRepos), ['alice/demo-fork']);
   assert.equal(fetchedUrls.length, 1);
-  assert.ok(fetchedUrls[0].includes('/repos/alice/demo-fork/compare/upstream%3Amain...main'));
+  assert.ok(
+    fetchedUrls[0].includes('/repos/alice/demo-fork/compare/upstream:master...alice:trunk'),
+  );
   assert.equal(authHeaders[0], 'Bearer tok_renderer_secret');
 
   // Result event sent to renderer on forkMonitor:onResult
@@ -308,4 +311,63 @@ test('main.js forkMonitor IPC handlers match renderer input/output contract, not
   const runAfterClear = await runNow();
   assert.equal(runAfterClear.success, false);
   assert.equal(runAfterClear.skipped, true);
+});
+
+test('main.js flags a pinned branch with no same-named upstream branch as upstream_missing', async () => {
+  const runtime = loadMainForkMonitorRuntime({
+    fetchImpl: async (url) => {
+      const href = String(url);
+      if (href.includes('/compare/upstream:feat/local-only...alice:feat/local-only')) {
+        return {
+          ok: false,
+          status: 404,
+          headers: new Headers(),
+          json: async () => ({ message: 'Not Found' }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: async () => ({ status: 'identical', behind_by: 0, ahead_by: 0 }),
+      };
+    },
+  });
+
+  runtime.handlers.get('forkMonitor:syncConfig')(null, {
+    accountKey: 'alice',
+    enabled: true,
+    intervalMinutes: 60,
+    desktopNotificationEnabled: false,
+    aggregateSummary: true,
+    quietHours: { enabled: false, start: '23:00', end: '08:00' },
+    forks: [
+      {
+        id: 101,
+        full_name: 'alice/demo-fork',
+        default_branch: 'main',
+        parent_default_branch: 'main',
+        tracked_branches: ['feat/local-only'],
+        archived: false,
+        parent: {
+          full_name: 'upstream/demo-fork',
+          html_url: 'https://github.com/upstream/demo-fork',
+        },
+        source: null,
+      },
+    ],
+    authToken: 'tok_renderer_secret',
+    language: 'en',
+  });
+
+  const runRes = await runtime.handlers.get('forkMonitor:runNow')();
+  assert.equal(runRes.success, true);
+
+  const resultEvent = runtime.sentEvents.find((e) => e.channel === 'forkMonitor:onResult');
+  assert.ok(resultEvent, 'main.js must emit forkMonitor:onResult');
+  assert.equal(resultEvent.payload.snapshots[101].status, 'identical');
+  assert.equal(
+    resultEvent.payload.branchSnapshots[101]['feat/local-only'].status,
+    'upstream_missing',
+  );
 });

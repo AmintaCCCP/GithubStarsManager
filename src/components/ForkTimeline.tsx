@@ -23,6 +23,7 @@ import {
   Archive,
   Clock,
   GitPullRequest,
+  Pin,
   Sparkles,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
@@ -46,13 +47,16 @@ import {
 import { useT } from '../i18n/useT';
 import { Modal } from './Modal';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Switch } from './ui/switch';
+import { MAX_TRACKED_FORK_BRANCHES, getForkTrackedBranches } from '../store/slices/timelineSlice';
 import { TimelineCardSkeletonList } from './ui/skeleton';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 
-type ForkSyncFilter = 'all' | ForkSidebarBucket | 'parent_archived' | 'stale_unmodified';
+type ForkSyncFilter =
+  'all' | ForkSidebarBucket | 'has_upstream_pr' | 'parent_archived' | 'stale_unmodified';
 
 export const ForkTimeline: React.FC = () => {
   const t = useT('releases');
@@ -79,11 +83,16 @@ export const ForkTimeline: React.FC = () => {
     retryingForks,
     runningWorkflows,
     forkSyncMap,
+    forkBranchSyncMap,
+    upstreamPrsMap,
+    cleaningPrBranches,
     applyExternalSyncSnapshots,
+    applyExternalBranchSyncSnapshots,
     dismissWorkflowTriggerError,
     syncModal,
     setSyncModal,
     syncModalBranches,
+    syncModalBranchCheck,
     isFetchingBranches,
     existingSyncPr,
     isCheckingSyncPr,
@@ -100,6 +109,9 @@ export const ForkTimeline: React.FC = () => {
     toggleWorkflows,
     retryLoadWorkflows,
     handleSyncUpstream,
+    handleSyncModalBranchChange,
+    toggleTrackedBranch,
+    cleanMergedPrBranch,
     confirmSyncUpstream,
     createSyncPr,
     openBatchSync,
@@ -136,6 +148,7 @@ export const ForkTimeline: React.FC = () => {
     forkSyncMap,
     forkIsRefreshing,
     onSnapshotsUpdated: applyExternalSyncSnapshots,
+    onBranchSnapshotsUpdated: applyExternalBranchSyncSnapshots,
   });
 
   const runningWorkflowPathsByFork = useMemo(() => {
@@ -199,9 +212,20 @@ export const ForkTimeline: React.FC = () => {
     return counts;
   }, [ownerForks, forkSyncMap]);
 
+  const upstreamPrForkCount = useMemo(
+    () => ownerForks.filter((fork) => (upstreamPrsMap[fork.id]?.length ?? 0) > 0).length,
+    [ownerForks, upstreamPrsMap],
+  );
+
   const batchSyncPartition = useMemo(
-    () => partitionForksForSafeBatchSync(sortedOwnerForks, forkSyncMap, workflowsMap),
-    [sortedOwnerForks, forkSyncMap, workflowsMap],
+    () =>
+      partitionForksForSafeBatchSync(
+        sortedOwnerForks,
+        forkSyncMap,
+        workflowsMap,
+        forkBranchSyncMap,
+      ),
+    [sortedOwnerForks, forkSyncMap, workflowsMap, forkBranchSyncMap],
   );
 
   const hygienePartition = useMemo(
@@ -245,7 +269,9 @@ export const ForkTimeline: React.FC = () => {
   const filteredForks = useMemo(() => {
     let filtered = sortedOwnerForks;
 
-    if (forkSyncFilter === 'parent_archived') {
+    if (forkSyncFilter === 'has_upstream_pr') {
+      filtered = filtered.filter((fork) => (upstreamPrsMap[fork.id]?.length ?? 0) > 0);
+    } else if (forkSyncFilter === 'parent_archived') {
       filtered = filtered.filter((fork) =>
         isParentArchivedFork(
           fork,
@@ -279,7 +305,7 @@ export const ForkTimeline: React.FC = () => {
     }
 
     return filtered;
-  }, [sortedOwnerForks, forkSyncMap, workflowsMap, forkSyncFilter, searchQuery]);
+  }, [sortedOwnerForks, forkSyncMap, workflowsMap, upstreamPrsMap, forkSyncFilter, searchQuery]);
 
   // Pagination
   const totalPages = Math.ceil(filteredForks.length / itemsPerPage);
@@ -307,21 +333,41 @@ export const ForkTimeline: React.FC = () => {
     () => (syncModal.forkId ? ownerForks.find((f) => f.id === syncModal.forkId) : undefined),
     [ownerForks, syncModal.forkId],
   );
-  const syncModalResult = useMemo(
-    () =>
-      syncModalFork
-        ? enrichForkSyncResult(
-            forkSyncMap[syncModalFork.id],
-            syncModalFork,
-            workflowsMap[syncModalFork.id],
-          )
-        : undefined,
-    [syncModalFork, forkSyncMap, workflowsMap],
-  );
   const syncModalDefaultBranch = syncModalFork?.default_branch || 'main';
   const isNonDefaultSyncBranch = Boolean(
     syncModal.branch && syncModal.branch !== syncModalDefaultBranch,
   );
+  const isSyncModalBranchChecking = Boolean(
+    isNonDefaultSyncBranch &&
+    syncModalBranchCheck?.branch === syncModal.branch &&
+    syncModalBranchCheck.isLoading,
+  );
+  const syncModalResult = useMemo(() => {
+    if (!syncModalFork) return undefined;
+    const rawResult = isNonDefaultSyncBranch
+      ? syncModalBranchCheck?.branch === syncModal.branch && syncModalBranchCheck.result
+        ? syncModalBranchCheck.result
+        : forkBranchSyncMap[syncModalFork.id]?.[syncModal.branch]
+      : forkSyncMap[syncModalFork.id];
+    return enrichForkSyncResult(rawResult, syncModalFork, workflowsMap[syncModalFork.id]);
+  }, [
+    syncModalFork,
+    isNonDefaultSyncBranch,
+    syncModalBranchCheck,
+    syncModal.branch,
+    forkBranchSyncMap,
+    forkSyncMap,
+    workflowsMap,
+  ]);
+  const syncModalTrackedBranches = useMemo(
+    () => (syncModalFork ? getForkTrackedBranches(syncModalFork) : []),
+    [syncModalFork],
+  );
+  const isCurrentBranchPinned = Boolean(
+    isNonDefaultSyncBranch && syncModalTrackedBranches.includes(syncModal.branch),
+  );
+  const isPinLimitReached =
+    !isCurrentBranchPinned && syncModalTrackedBranches.length >= MAX_TRACKED_FORK_BRANCHES;
   const isSyncModalDiverged = syncModalResult?.status === 'diverged';
   const syncModalParentFullName =
     syncModalFork?.parent?.full_name ||
@@ -471,6 +517,21 @@ export const ForkTimeline: React.FC = () => {
                 <span>{t('forkTimeline.check-pending')}</span>
               </span>
               <span className="app-side-count">{forkSyncCounts.unchecked}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setForkSyncFilter('has_upstream_pr');
+                setCurrentPage(1);
+              }}
+              aria-pressed={forkSyncFilter === 'has_upstream_pr'}
+              className="app-side-item justify-between"
+            >
+              <span className="app-side-item-label">
+                <GitPullRequest className="h-4 w-4" />
+                <span>{t('forkUpstreamPrs.filter-has-upstream-pr')}</span>
+              </span>
+              <span className="app-side-count">{upstreamPrForkCount}</span>
             </Button>
           </div>
         </section>
@@ -843,6 +904,12 @@ export const ForkTimeline: React.FC = () => {
                       isRetryingCheck={isRetrying}
                       runningWorkflowPaths={runningWorkflowPaths}
                       syncResult={enrichedSyncResult}
+                      trackedBranches={getForkTrackedBranches(fork)}
+                      branchSnapshots={forkBranchSyncMap[fork.id]}
+                      upstreamPrs={upstreamPrsMap[fork.id]}
+                      cleaningPrBranches={cleaningPrBranches}
+                      onSyncBranch={(branch) => void handleSyncUpstream(fork, branch)}
+                      onCleanPrBranch={(pr) => void cleanMergedPrBranch(fork, pr)}
                       language={language}
                     />
                   );
@@ -888,7 +955,12 @@ export const ForkTimeline: React.FC = () => {
                 <Button
                   variant="ghost"
                   onClick={confirmSyncUpstream}
-                  disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
+                  disabled={
+                    isFetchingBranches ||
+                    !syncModal.branch ||
+                    isCreatingSyncPr ||
+                    syncModalResult?.status === 'upstream_missing'
+                  }
                 >
                   {t('forkSyncPr.try-direct-merge')}
                 </Button>
@@ -907,7 +979,12 @@ export const ForkTimeline: React.FC = () => {
                   <Button
                     variant="primary"
                     onClick={() => void createSyncPr(syncPrTitle, syncPrBody)}
-                    disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
+                    disabled={
+                      isFetchingBranches ||
+                      !syncModal.branch ||
+                      isCreatingSyncPr ||
+                      syncModalResult?.status === 'upstream_missing'
+                    }
                     className="gap-1.5"
                   >
                     {isCreatingSyncPr ? (
@@ -923,7 +1000,11 @@ export const ForkTimeline: React.FC = () => {
               <Button
                 variant="primary"
                 onClick={confirmSyncUpstream}
-                disabled={isFetchingBranches || !syncModal.branch}
+                disabled={
+                  isFetchingBranches ||
+                  !syncModal.branch ||
+                  syncModalResult?.status === 'upstream_missing'
+                }
               >
                 {t('forkTimeline.sync-branch')}
               </Button>
@@ -938,13 +1019,42 @@ export const ForkTimeline: React.FC = () => {
             })}
           </p>
 
+          {isSyncModalBranchChecking && (
+            <div className="flex items-center gap-2 rounded-md border border-subtle bg-sunken px-3 py-2 text-label-sm text-secondary">
+              <LoaderCircle className="size-3.5 animate-spin shrink-0" aria-hidden="true" />
+              <span>
+                {t('forkPinnedBranches.checking-branch-diff', { branch: syncModal.branch })}
+              </span>
+            </div>
+          )}
+
           {syncModalResult && (
             <div className="ui-inset-surface p-3 space-y-2 text-label-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={syncModalResult.status === 'diverged' ? 'destructive' : 'default'}>
+                <Badge
+                  variant={
+                    syncModalResult.status === 'diverged' ||
+                    syncModalResult.status === 'check_failed'
+                      ? 'destructive'
+                      : syncModalResult.status === 'identical'
+                        ? 'success'
+                        : syncModalResult.status === 'ahead' ||
+                            syncModalResult.status === 'upstream_missing'
+                          ? 'outline'
+                          : 'default'
+                  }
+                >
                   {syncModalResult.status === 'diverged'
                     ? t('forkCard.status-diverged')
-                    : t('forkCard.status-behind')}
+                    : syncModalResult.status === 'identical'
+                      ? t('forkCard.status-up-to-date')
+                      : syncModalResult.status === 'ahead'
+                        ? t('forkCard.status-ahead')
+                        : syncModalResult.status === 'upstream_missing'
+                          ? t('forkCard.status-upstream-missing')
+                          : syncModalResult.status === 'check_failed'
+                            ? t('forkCard.status-check-failed')
+                            : t('forkCard.status-behind')}
                 </Badge>
                 {syncModalResult.behindBy > 0 && (
                   <span className="text-secondary tabular-nums">
@@ -962,6 +1072,17 @@ export const ForkTimeline: React.FC = () => {
                 <div className="flex items-start gap-1.5 text-destructive">
                   <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{t('forkTimeline.sync-modal-diverged-warning')}</span>
+                </div>
+              )}
+
+              {syncModalResult.status === 'upstream_missing' && (
+                <div className="flex items-start gap-1.5 text-secondary">
+                  <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t('forkTimeline.sync-modal-upstream-branch-missing', {
+                      branch: syncModal.branch,
+                    })}
+                  </span>
                 </div>
               )}
 
@@ -1013,9 +1134,14 @@ export const ForkTimeline: React.FC = () => {
               diffPreview={syncModalResult.diffPreview}
               language={language}
               onRetryCheck={
-                syncModalFork ? () => void retryForkSyncCheck(syncModalFork) : undefined
+                syncModalFork
+                  ? () => void retryForkSyncCheck(syncModalFork, syncModal.branch)
+                  : undefined
               }
-              isRetryingCheck={syncModalFork ? retryingForks.has(syncModalFork.id) : false}
+              isRetryingCheck={
+                isSyncModalBranchChecking ||
+                (syncModalFork ? retryingForks.has(syncModalFork.id) : false)
+              }
             />
           )}
 
@@ -1029,10 +1155,7 @@ export const ForkTimeline: React.FC = () => {
                 <span>{t('forkTimeline.loading-branches')}</span>
               </div>
             ) : (
-              <Select
-                value={syncModal.branch}
-                onValueChange={(value) => setSyncModal((prev) => ({ ...prev, branch: value }))}
-              >
+              <Select value={syncModal.branch} onValueChange={handleSyncModalBranchChange}>
                 <SelectTrigger
                   aria-labelledby="fork-target-branch-label"
                   className="app-fork-branch-select w-full"
@@ -1053,6 +1176,35 @@ export const ForkTimeline: React.FC = () => {
               </Select>
             )}
           </div>
+
+          {isNonDefaultSyncBranch && syncModalFork && (
+            <div className="ui-inset-surface flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <label
+                  htmlFor="fork-pin-branch-switch"
+                  className="inline-flex items-center gap-1.5 text-label-sm font-medium text-foreground cursor-pointer"
+                >
+                  <Pin className="size-3.5 text-accent-text shrink-0" aria-hidden="true" />
+                  <span>{t('forkPinnedBranches.pin-toggle-label')}</span>
+                </label>
+                <p className="text-caption text-tertiary tabular-nums">
+                  {isPinLimitReached
+                    ? t('forkPinnedBranches.limit-reached', { max: MAX_TRACKED_FORK_BRANCHES })
+                    : t('forkPinnedBranches.pin-toggle-hint', {
+                        count: syncModalTrackedBranches.length,
+                        max: MAX_TRACKED_FORK_BRANCHES,
+                      })}
+                </p>
+              </div>
+              <Switch
+                id="fork-pin-branch-switch"
+                checked={isCurrentBranchPinned}
+                disabled={isPinLimitReached}
+                onCheckedChange={() => toggleTrackedBranch(syncModalFork.id, syncModal.branch)}
+                aria-label={t('forkPinnedBranches.pin-toggle-label')}
+              />
+            </div>
+          )}
 
           {isNonDefaultSyncBranch && (
             <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-tint px-3 py-2 text-label-sm text-foreground">
@@ -1146,7 +1298,7 @@ export const ForkTimeline: React.FC = () => {
         candidates={batchSyncPartition.candidates}
         excludedCount={batchSyncPartition.excludedCount}
         batchSyncState={batchSyncState}
-        onStartBatchSync={(forkIds) => void runSafeBatchSync(forkIds)}
+        onStartBatchSync={(targets) => void runSafeBatchSync(targets)}
         onCancelBatchSync={cancelSafeBatchSync}
       />
 

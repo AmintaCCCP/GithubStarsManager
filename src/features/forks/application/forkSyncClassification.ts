@@ -74,6 +74,7 @@ export interface CompareApiPayload {
 export interface ForkSyncMetadata {
   parentFullName?: string;
   parentHtmlUrl?: string;
+  parentDefaultBranch?: string;
   forkArchived?: boolean;
   parentArchived?: boolean;
   workflows?: WorkflowDefinition[];
@@ -84,8 +85,14 @@ export type ForkSidebarBucket =
 
 export interface SafeBatchSyncCandidate {
   fork: ForkRepo;
+  branch?: string;
+  isDefaultBranch?: boolean;
   syncResult: ForkSyncCheckResult;
   preselected: boolean;
+}
+
+export function getBatchSyncCandidateKey(forkId: number, branch: string): string {
+  return `${forkId}:${branch}`;
 }
 
 export interface SafeBatchSyncPartition {
@@ -316,6 +323,7 @@ export function classifyCompareResponse(
     compareUrl: compareData.html_url,
     parentFullName: metadata.parentFullName,
     parentHtmlUrl: metadata.parentHtmlUrl,
+    parentDefaultBranch: metadata.parentDefaultBranch,
     parentArchived: metadata.parentArchived,
     riskSignals,
     ...(diffPreview ? { diffPreview } : {}),
@@ -347,9 +355,25 @@ export function createFailedForkResult(
     aheadBy: 0,
     parentFullName: metadata.parentFullName,
     parentHtmlUrl: metadata.parentHtmlUrl,
+    parentDefaultBranch: metadata.parentDefaultBranch,
     parentArchived: metadata.parentArchived,
     riskSignals: computeForkRiskSignals(undefined, metadata),
     errorReason,
+  };
+}
+
+export function createUpstreamMissingForkResult(
+  metadata: ForkSyncMetadata = {},
+): ForkSyncCheckResult {
+  return {
+    status: 'upstream_missing',
+    behindBy: 0,
+    aheadBy: 0,
+    parentFullName: metadata.parentFullName,
+    parentHtmlUrl: metadata.parentHtmlUrl,
+    parentDefaultBranch: metadata.parentDefaultBranch,
+    parentArchived: metadata.parentArchived,
+    riskSignals: computeForkRiskSignals(undefined, metadata),
   };
 }
 
@@ -420,6 +444,7 @@ export function getForkSidebarBucket(result: ForkSyncCheckResult | undefined): F
     case 'ahead':
       return 'current';
     case 'detached':
+    case 'upstream_missing':
       return 'detached';
     case 'check_failed':
       return 'failed';
@@ -453,23 +478,48 @@ export function shouldPreselectForBatchSync(result: ForkSyncCheckResult): boolea
 }
 
 export function partitionForksForSafeBatchSync(
-  forks: ForkRepo[],
+  forks: Array<ForkRepo & { trackedBranches?: string[] }>,
   forkSyncMap: Record<number, ForkSyncCheckResult>,
   workflowsMap: Record<number, WorkflowDefinition[]>,
+  branchSyncMap?: Record<number, Record<string, ForkSyncCheckResult>>,
 ): SafeBatchSyncPartition {
   const candidates: SafeBatchSyncCandidate[] = [];
   let excludedCount = 0;
 
   for (const fork of forks) {
+    const defaultBranch = (fork.default_branch || 'main').trim() || 'main';
     const enriched = enrichForkSyncResult(forkSyncMap[fork.id], fork, workflowsMap[fork.id]);
     if (enriched && isSafeBatchSyncCandidate(fork, enriched)) {
       candidates.push({
         fork,
+        branch: defaultBranch,
+        isDefaultBranch: true,
         syncResult: enriched,
         preselected: shouldPreselectForBatchSync(enriched),
       });
     } else {
       excludedCount += 1;
+    }
+
+    const trackedBranches = Array.isArray(fork.trackedBranches) ? fork.trackedBranches : [];
+    const seenBranches = new Set<string>([defaultBranch]);
+    for (const rawBranch of trackedBranches) {
+      const branch = typeof rawBranch === 'string' ? rawBranch.trim() : '';
+      if (!branch || seenBranches.has(branch)) continue;
+      seenBranches.add(branch);
+      const branchResult = branchSyncMap?.[fork.id]?.[branch];
+      const enrichedBranch = enrichForkSyncResult(branchResult, fork, workflowsMap[fork.id]);
+      if (enrichedBranch && isSafeBatchSyncCandidate(fork, enrichedBranch)) {
+        candidates.push({
+          fork,
+          branch,
+          isDefaultBranch: false,
+          syncResult: enrichedBranch,
+          preselected: shouldPreselectForBatchSync(enrichedBranch),
+        });
+      } else {
+        excludedCount += 1;
+      }
     }
   }
 

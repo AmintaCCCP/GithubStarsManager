@@ -21,7 +21,13 @@ import {
 } from '../../../services/forkMonitorStorage';
 import { logger } from '../../../services/logger';
 import { useAppStore } from '../../../store/useAppStore';
-import { applyForkSyncSnapshots, type ForkSyncSnapshot } from '../../../store/slices/timelineSlice';
+import {
+  applyForkBranchSyncSnapshots,
+  applyForkSyncSnapshots,
+  getForkTrackedBranches,
+  type ForkBranchSnapshotUpdate,
+  type ForkSyncSnapshot,
+} from '../../../store/slices/timelineSlice';
 
 export type ForkMonitorSchedulerMode = 'electron' | 'backend' | 'renderer';
 
@@ -74,6 +80,15 @@ export const getForkMonitorSchedulerCapabilities = (
   mode: ForkMonitorSchedulerMode,
 ): ForkMonitorSchedulerCapabilities => FORK_MONITOR_SCHEDULER_CAPABILITIES[mode];
 
+export interface BackendForkMonitorStatusEntry {
+  status: string;
+  behindBy: number;
+  aheadBy: number;
+  compareUrl?: string;
+  checkedAt: string;
+  errorReason?: string;
+}
+
 export interface BackendForkMonitorStatusResponse {
   enabled: boolean;
   intervalMinutes: number;
@@ -81,17 +96,8 @@ export interface BackendForkMonitorStatusResponse {
   lastRunAt: string | null;
   lastRateLimited: boolean;
   forkCount: number;
-  statuses: Record<
-    string,
-    {
-      status: string;
-      behindBy: number;
-      aheadBy: number;
-      compareUrl?: string;
-      checkedAt: string;
-      errorReason?: string;
-    }
-  >;
+  statuses: Record<string, BackendForkMonitorStatusEntry>;
+  branchStatuses?: Record<string, Record<string, BackendForkMonitorStatusEntry>>;
 }
 
 export interface BackendForkMonitorRunResponse {
@@ -110,6 +116,7 @@ const VALID_SYNC_STATUSES: ReadonlySet<ForkSyncStatus> = new Set([
   'ahead',
   'identical',
   'detached',
+  'upstream_missing',
   'check_failed',
   'unchecked',
 ]);
@@ -159,36 +166,50 @@ export const toElectronForkTargets = (
 ): ElectronForkMonitorConfigPayload['forks'] =>
   forks
     .filter((fork) => fork.fork === true && !fork.archived)
-    .map((fork) => ({
-      id: fork.id,
-      full_name: fork.full_name,
-      default_branch: fork.default_branch || 'main',
-      archived: Boolean(fork.archived),
-      parent: fork.parent
-        ? {
-            full_name: fork.parent.full_name,
-            html_url: fork.parent.html_url,
-            archived: Boolean(fork.parent.archived),
-          }
-        : null,
-      source: fork.source
-        ? {
-            full_name: fork.source.full_name,
-            html_url: fork.source.html_url,
-            archived: Boolean(fork.source.archived),
-          }
-        : null,
-    }));
+    .map((fork) => {
+      const trackedBranches = getForkTrackedBranches(fork);
+      const parentDefaultBranch =
+        fork.parent?.default_branch?.trim() || fork.source?.default_branch?.trim();
+      return {
+        id: fork.id,
+        full_name: fork.full_name,
+        default_branch: fork.default_branch || 'main',
+        ...(trackedBranches.length > 0 ? { tracked_branches: trackedBranches } : {}),
+        ...(parentDefaultBranch ? { parent_default_branch: parentDefaultBranch } : {}),
+        archived: Boolean(fork.archived),
+        parent: fork.parent
+          ? {
+              full_name: fork.parent.full_name,
+              html_url: fork.parent.html_url,
+              archived: Boolean(fork.parent.archived),
+            }
+          : null,
+        source: fork.source
+          ? {
+              full_name: fork.source.full_name,
+              html_url: fork.source.html_url,
+              archived: Boolean(fork.source.archived),
+            }
+          : null,
+      };
+    });
 
 export const toBackendForkTargets = (forks: ForkRepo[]) =>
   forks
     .filter((fork) => fork.fork === true && !fork.archived)
-    .map((fork) => ({
-      id: fork.id,
-      full_name: fork.full_name,
-      default_branch: fork.default_branch || 'main',
-      parent_full_name: fork.parent?.full_name || fork.source?.full_name,
-    }));
+    .map((fork) => {
+      const trackedBranches = getForkTrackedBranches(fork);
+      const parentDefaultBranch =
+        fork.parent?.default_branch?.trim() || fork.source?.default_branch?.trim();
+      return {
+        id: fork.id,
+        full_name: fork.full_name,
+        default_branch: fork.default_branch || 'main',
+        ...(trackedBranches.length > 0 ? { tracked_branches: trackedBranches } : {}),
+        ...(parentDefaultBranch ? { parent_default_branch: parentDefaultBranch } : {}),
+        parent_full_name: fork.parent?.full_name || fork.source?.full_name,
+      };
+    });
 
 export const convertElectronSnapshotsToMap = (
   snapshots: ElectronForkMonitorRunEvent['snapshots'] | undefined,
@@ -211,6 +232,8 @@ export const convertElectronSnapshotsToMap = (
       errorReason: entry.errorReason,
       parentFullName: fork?.parent?.full_name || fork?.source?.full_name,
       parentHtmlUrl: fork?.parent?.html_url || fork?.source?.html_url,
+      parentDefaultBranch:
+        fork?.parent?.default_branch?.trim() || fork?.source?.default_branch?.trim(),
       parentArchived: Boolean(fork?.parent?.archived || fork?.source?.archived),
       riskSignals: createBaseRiskSignals(fork),
     });
@@ -240,11 +263,90 @@ export const convertBackendStatusesToMap = (
       errorReason: entry.errorReason,
       parentFullName: fork.parent?.full_name || fork.source?.full_name,
       parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+      parentDefaultBranch:
+        fork.parent?.default_branch?.trim() || fork.source?.default_branch?.trim(),
       parentArchived: Boolean(fork.parent?.archived || fork.source?.archived),
       riskSignals: createBaseRiskSignals(fork),
     });
   }
   return map;
+};
+
+export const convertElectronBranchSnapshotsToUpdates = (
+  branchSnapshots: ElectronForkMonitorRunEvent['branchSnapshots'] | undefined,
+  forks: ForkRepo[],
+): ForkBranchSnapshotUpdate[] => {
+  const updates: ForkBranchSnapshotUpdate[] = [];
+  if (!branchSnapshots) return updates;
+  const forkById = new Map<number, ForkRepo>(forks.map((fork) => [fork.id, fork]));
+  for (const [idKey, byBranch] of Object.entries(branchSnapshots)) {
+    const forkId = Number(idKey);
+    if (!Number.isFinite(forkId) || !byBranch || typeof byBranch !== 'object') continue;
+    const fork = forkById.get(forkId);
+    for (const [branch, entry] of Object.entries(byBranch)) {
+      const trimmedBranch = branch.trim();
+      if (!trimmedBranch || !entry) continue;
+      updates.push({
+        forkId,
+        branch: trimmedBranch,
+        snapshot: {
+          status: normalizeForkSyncStatus(entry.status),
+          behindBy: Number.isFinite(entry.behindBy) ? entry.behindBy : 0,
+          aheadBy: Number.isFinite(entry.aheadBy) ? entry.aheadBy : 0,
+          checkedAt: entry.checkedAt || new Date().toISOString(),
+          checkedBranch: trimmedBranch,
+          compareUrl: entry.compareUrl,
+          errorReason: entry.errorReason,
+          parentFullName: fork?.parent?.full_name || fork?.source?.full_name,
+          parentHtmlUrl: fork?.parent?.html_url || fork?.source?.html_url,
+          parentDefaultBranch:
+            fork?.parent?.default_branch?.trim() || fork?.source?.default_branch?.trim(),
+          parentArchived: Boolean(fork?.parent?.archived || fork?.source?.archived),
+          riskSignals: createBaseRiskSignals(fork),
+        },
+      });
+    }
+  }
+  return updates;
+};
+
+export const convertBackendBranchStatusesToUpdates = (
+  branchStatuses: BackendForkMonitorStatusResponse['branchStatuses'] | undefined,
+  forks: ForkRepo[],
+): ForkBranchSnapshotUpdate[] => {
+  const updates: ForkBranchSnapshotUpdate[] = [];
+  if (!branchStatuses) return updates;
+  const forkByFullName = new Map<string, ForkRepo>(
+    forks.map((fork) => [fork.full_name.toLowerCase(), fork]),
+  );
+  for (const [fullName, byBranch] of Object.entries(branchStatuses)) {
+    const fork = forkByFullName.get(fullName.toLowerCase());
+    if (!fork || !byBranch || typeof byBranch !== 'object') continue;
+    for (const [branch, entry] of Object.entries(byBranch)) {
+      const trimmedBranch = branch.trim();
+      if (!trimmedBranch || !entry) continue;
+      updates.push({
+        forkId: fork.id,
+        branch: trimmedBranch,
+        snapshot: {
+          status: normalizeForkSyncStatus(entry.status),
+          behindBy: Number.isFinite(entry.behindBy) ? entry.behindBy : 0,
+          aheadBy: Number.isFinite(entry.aheadBy) ? entry.aheadBy : 0,
+          checkedAt: entry.checkedAt || new Date().toISOString(),
+          checkedBranch: trimmedBranch,
+          compareUrl: entry.compareUrl,
+          errorReason: entry.errorReason,
+          parentFullName: fork.parent?.full_name || fork.source?.full_name,
+          parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+          parentDefaultBranch:
+            fork.parent?.default_branch?.trim() || fork.source?.default_branch?.trim(),
+          parentArchived: Boolean(fork.parent?.archived || fork.source?.archived),
+          riskSignals: createBaseRiskSignals(fork),
+        },
+      });
+    }
+  }
+  return updates;
 };
 
 const buildBackendHeaders = (includeJsonContentType = false): Record<string, string> => {
@@ -520,6 +622,7 @@ export const triggerElectronForkMonitorRunNow = async (): Promise<
 type ForkMonitorRunListener = (
   event: ElectronForkMonitorRunEvent,
   snapshotMap: Map<number, ForkSyncSnapshot>,
+  branchUpdates: ForkBranchSnapshotUpdate[],
 ) => void;
 
 const forkMonitorRunListeners = new Set<ForkMonitorRunListener>();
@@ -571,15 +674,25 @@ export const useForkMonitorRootBridge = (): void => {
 
       const latestForks = useAppStore.getState().forks;
       const snapshotMap = convertElectronSnapshotsToMap(event.snapshots, latestForks);
-      if (snapshotMap.size > 0) {
-        const patchedForks = applyForkSyncSnapshots(latestForks, snapshotMap);
+      const branchUpdates = convertElectronBranchSnapshotsToUpdates(
+        event.branchSnapshots,
+        latestForks,
+      );
+      if (snapshotMap.size > 0 || branchUpdates.length > 0) {
+        let patchedForks = latestForks;
+        if (snapshotMap.size > 0) {
+          patchedForks = applyForkSyncSnapshots(patchedForks, snapshotMap);
+        }
+        if (branchUpdates.length > 0) {
+          patchedForks = applyForkBranchSyncSnapshots(patchedForks, branchUpdates);
+        }
         if (patchedForks !== latestForks) {
           useAppStore.setState({ forks: patchedForks });
         }
       }
 
       for (const listener of forkMonitorRunListeners) {
-        listener(event, snapshotMap);
+        listener(event, snapshotMap, branchUpdates);
       }
     });
 

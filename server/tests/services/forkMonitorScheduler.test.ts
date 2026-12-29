@@ -26,6 +26,7 @@ vi.mock('../../src/services/proxyService.js', async (importOriginal) => {
 
 const {
   ForkMonitorScheduler,
+  loadServerForkMonitorBranchStatuses,
   loadServerForkMonitorConfig,
   loadServerForkMonitorStatuses,
   redactServerForkMonitorConfig,
@@ -185,5 +186,138 @@ describe('forkMonitorScheduler', () => {
       forks: [{ id: 1, full_name: 'alice/demo', parent_full_name: 'upstream/demo' }],
     });
     expect(loadServerForkMonitorConfig().githubToken).toBe('test-token-value');
+  });
+
+  it('polls tracked non-default branches alongside default branch and stores per-branch statuses', async () => {
+    saveServerForkMonitorConfig({
+      enabled: true,
+      intervalMinutes: 60,
+      githubToken: 'test-token-value',
+      forks: [
+        {
+          id: 1,
+          full_name: 'alice/demo',
+          default_branch: 'main',
+          parent_full_name: 'upstream/demo',
+          tracked_branches: ['dev', 'release/1.x'],
+        },
+      ],
+    });
+
+    proxyRequestMock.mockImplementation(async (req: { url: string }) => {
+      if (req.url.includes('upstream:dev...alice:dev')) {
+        return {
+          status: 200,
+          headers: {},
+          data: { status: 'behind', behind_by: 4, ahead_by: 0 },
+        };
+      }
+      if (req.url.includes('upstream:release/1.x...alice:release/1.x')) {
+        return {
+          status: 200,
+          headers: {},
+          data: { status: 'diverged', behind_by: 1, ahead_by: 2 },
+        };
+      }
+      return {
+        status: 200,
+        headers: {},
+        data: { status: 'identical', behind_by: 0, ahead_by: 0 },
+      };
+    });
+
+    const scheduler = new ForkMonitorScheduler();
+    const result = await scheduler.runOnce();
+    expect(result.checkedCount).toBe(3);
+    expect(result.behindCount).toBe(1);
+    expect(result.divergedCount).toBe(1);
+    expect(result.rateLimited).toBe(false);
+
+    const statuses = loadServerForkMonitorStatuses();
+    const branchStatuses = loadServerForkMonitorBranchStatuses();
+    expect(statuses['alice/demo']?.status).toBe('identical');
+    expect(branchStatuses['alice/demo']?.dev?.status).toBe('behind');
+    expect(branchStatuses['alice/demo']?.dev?.behindBy).toBe(4);
+    expect(branchStatuses['alice/demo']?.['release/1.x']?.status).toBe('diverged');
+    expect(scheduler.getStatus().branchStatuses['alice/demo']?.dev?.behindBy).toBe(4);
+  });
+
+  it('compares the default branch with upstream default_branch and flags missing pinned upstream branches', async () => {
+    saveServerForkMonitorConfig({
+      enabled: true,
+      intervalMinutes: 60,
+      githubToken: 'test-token-value',
+      forks: [
+        {
+          id: 1,
+          full_name: 'alice/demo',
+          default_branch: 'trunk',
+          parent_full_name: 'upstream/demo',
+          parent_default_branch: 'master',
+          tracked_branches: ['feat/local-only'],
+        },
+      ],
+    });
+
+    proxyRequestMock.mockImplementation(async (req: { url: string }) => {
+      if (req.url.includes('/compare/upstream:master...alice:trunk')) {
+        return {
+          status: 200,
+          headers: {},
+          data: { status: 'behind', behind_by: 2, ahead_by: 0 },
+        };
+      }
+      if (req.url.includes('/compare/upstream:feat/local-only...alice:feat/local-only')) {
+        return { status: 404, headers: {}, data: { message: 'Not Found' } };
+      }
+      return { status: 200, headers: {}, data: { status: 'identical', behind_by: 0, ahead_by: 0 } };
+    });
+
+    const scheduler = new ForkMonitorScheduler();
+    const result = await scheduler.runOnce();
+
+    expect(result.checkedCount).toBe(2);
+    expect(result.behindCount).toBe(1);
+    expect(result.failedCount).toBe(0);
+    expect(loadServerForkMonitorStatuses()['alice/demo']?.status).toBe('behind');
+    expect(loadServerForkMonitorBranchStatuses()['alice/demo']?.['feat/local-only']?.status).toBe(
+      'upstream_missing',
+    );
+  });
+
+  it('resolves upstream default_branch for legacy configs without parent_default_branch', async () => {
+    saveServerForkMonitorConfig({
+      enabled: true,
+      intervalMinutes: 60,
+      githubToken: 'test-token-value',
+      forks: [
+        {
+          id: 1,
+          full_name: 'alice/demo',
+          default_branch: 'trunk',
+          parent_full_name: 'upstream/demo',
+        },
+      ],
+    });
+
+    proxyRequestMock.mockImplementation(async (req: { url: string }) => {
+      if (req.url === 'https://api.github.com/repos/upstream/demo') {
+        return { status: 200, headers: {}, data: { default_branch: 'master' } };
+      }
+      if (req.url.includes('/compare/upstream:master...alice:trunk')) {
+        return {
+          status: 200,
+          headers: {},
+          data: { status: 'behind', behind_by: 1, ahead_by: 0 },
+        };
+      }
+      return { status: 404, headers: {}, data: {} };
+    });
+
+    const scheduler = new ForkMonitorScheduler();
+    const result = await scheduler.runOnce();
+
+    expect(result.behindCount).toBe(1);
+    expect(loadServerForkMonitorStatuses()['alice/demo']?.status).toBe('behind');
   });
 });

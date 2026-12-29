@@ -10,13 +10,20 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { mapPool } from '../../../services/githubListsApi';
 import { logger } from '../../../services/logger';
 import { useAppStore } from '../../../store/useAppStore';
-import { applyForkSyncSnapshots, type ForkSyncSnapshot } from '../../../store/slices/timelineSlice';
+import {
+  applyForkBranchSyncSnapshots,
+  applyForkSyncSnapshots,
+  getForkTrackedBranches,
+  type ForkBranchSnapshotUpdate,
+  type ForkSyncSnapshot,
+} from '../../../store/slices/timelineSlice';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
 import { useT } from '../../../i18n/useT';
 import { isAbortError } from '../../../utils/abortUtils';
 import { isGitHubRateLimitError } from '../../../utils/userFacingError';
 import {
+  convertBackendBranchStatusesToUpdates,
   convertBackendStatusesToMap,
   fetchBackendForkMonitorStatus,
   getElectronForkMonitorBridge,
@@ -40,6 +47,7 @@ interface UseForkMonitorOptions {
   forkSyncMap: Record<number, ForkSyncSnapshot>;
   forkIsRefreshing: boolean;
   onSnapshotsUpdated: (updates: Map<number, ForkSyncSnapshot>) => void;
+  onBranchSnapshotsUpdated?: (updates: ForkBranchSnapshotUpdate[]) => void;
 }
 
 const isRateLimitFailureReason = (reason: string | undefined): boolean => {
@@ -53,6 +61,7 @@ export const useForkMonitor = ({
   forkSyncMap,
   forkIsRefreshing,
   onSnapshotsUpdated,
+  onBranchSnapshotsUpdated,
 }: UseForkMonitorOptions) => {
   const t = useT('services');
   const { toast } = useDialog();
@@ -382,13 +391,28 @@ export const useForkMonitor = ({
               statusRes.statuses,
               ownerForksRef.current,
             );
-            if (snapshotMap.size > 0) {
+            const branchUpdates = convertBackendBranchStatusesToUpdates(
+              statusRes.branchStatuses,
+              ownerForksRef.current,
+            );
+            if (snapshotMap.size > 0 || branchUpdates.length > 0) {
               const latestForks = useAppStore.getState().forks;
-              const patchedForks = applyForkSyncSnapshots(latestForks, snapshotMap);
+              let patchedForks = latestForks;
+              if (snapshotMap.size > 0) {
+                patchedForks = applyForkSyncSnapshots(patchedForks, snapshotMap);
+              }
+              if (branchUpdates.length > 0) {
+                patchedForks = applyForkBranchSyncSnapshots(patchedForks, branchUpdates);
+              }
               if (patchedForks !== latestForks) {
                 useAppStore.setState({ forks: patchedForks });
               }
-              onSnapshotsUpdated(snapshotMap);
+              if (snapshotMap.size > 0) {
+                onSnapshotsUpdated(snapshotMap);
+              }
+              if (branchUpdates.length > 0) {
+                onBranchSnapshotsUpdated?.(branchUpdates);
+              }
             }
             if (requestConfig.enabled) {
               setNextRunAt(
@@ -456,6 +480,7 @@ export const useForkMonitor = ({
 
       const previousMap = forkSyncMapRef.current;
       const updates = new Map<number, ForkSyncSnapshot>();
+      const branchUpdates: ForkBranchSnapshotUpdate[] = [];
       const newlyDetectedRepos: string[] = [];
       let checkedCount = 0;
       let behindCount = 0;
@@ -471,71 +496,89 @@ export const useForkMonitor = ({
           async (fork) => {
             if (controller.signal.aborted || !isCurrentSession(requestSession)) return;
             const [owner, repo] = fork.full_name.split('/');
-            const branch = fork.default_branch || 'main';
+            const defaultBranch = fork.default_branch || 'main';
+            const branchesToCheck = [defaultBranch, ...getForkTrackedBranches(fork)];
             const parentFullName = fork.parent?.full_name || fork.source?.full_name;
             const parentHtmlUrl = fork.parent?.html_url || fork.source?.html_url;
             const parentArchived = Boolean(fork.parent?.archived || fork.source?.archived);
+            const upstreamDefaultBranch =
+              fork.parent?.default_branch?.trim() ||
+              fork.source?.default_branch?.trim() ||
+              defaultBranch;
 
-            try {
-              const result = await api.checkForkSyncNeeded(
-                owner,
-                repo,
-                branch,
-                parentFullName,
-                controller.signal,
-                {
-                  parentHtmlUrl,
-                  forkArchived: Boolean(fork.archived),
-                  parentArchived,
-                },
-              );
-
+            for (const branch of branchesToCheck) {
               if (controller.signal.aborted || !isCurrentSession(requestSession)) return;
+              const isDefaultBranch = branch === defaultBranch;
+              try {
+                const result = await api.checkForkSyncNeeded(
+                  owner,
+                  repo,
+                  branch,
+                  parentFullName,
+                  controller.signal,
+                  {
+                    parentHtmlUrl,
+                    forkArchived: Boolean(fork.archived),
+                    parentArchived,
+                    parentDefaultBranch: upstreamDefaultBranch,
+                    upstreamBranch: isDefaultBranch ? upstreamDefaultBranch : branch,
+                    isNonDefaultBranch: !isDefaultBranch,
+                  },
+                );
 
-              if (
-                result.status === 'check_failed' &&
-                isRateLimitFailureReason(result.errorReason)
-              ) {
-                rateLimited = true;
+                if (controller.signal.aborted || !isCurrentSession(requestSession)) return;
+
+                if (
+                  result.status === 'check_failed' &&
+                  isRateLimitFailureReason(result.errorReason)
+                ) {
+                  rateLimited = true;
+                  failedCount += 1;
+                  controller.abort();
+                  return;
+                }
+
+                checkedCount += 1;
+                const snapshot: ForkSyncSnapshot = {
+                  ...result,
+                  checkedAt: new Date().toISOString(),
+                  checkedBranch: branch,
+                };
+                if (isDefaultBranch) {
+                  updates.set(fork.id, snapshot);
+                } else {
+                  branchUpdates.push({ forkId: fork.id, branch, snapshot });
+                }
+
+                if (result.status === 'behind') {
+                  behindCount += 1;
+                } else if (result.status === 'diverged') {
+                  divergedCount += 1;
+                } else if (result.status === 'check_failed') {
+                  failedCount += 1;
+                }
+
+                if (isDefaultBranch) {
+                  const prev = previousMap[fork.id];
+                  const isNewlyBehindOrDiverged =
+                    (result.status === 'behind' || result.status === 'diverged') &&
+                    (!prev ||
+                      (prev.status !== 'behind' && prev.status !== 'diverged') ||
+                      result.behindBy > prev.behindBy);
+                  if (isNewlyBehindOrDiverged) {
+                    newlyDetectedRepos.push(fork.full_name);
+                  }
+                }
+              } catch (error) {
+                if (isAbortError(error, controller.signal)) return;
+                if (isGitHubRateLimitError(error)) {
+                  rateLimited = true;
+                  failedCount += 1;
+                  controller.abort();
+                  return;
+                }
                 failedCount += 1;
-                controller.abort();
-                return;
               }
-
-              checkedCount += 1;
-              const snapshot: ForkSyncSnapshot = {
-                ...result,
-                checkedAt: new Date().toISOString(),
-                checkedBranch: branch,
-              };
-              updates.set(fork.id, snapshot);
-
-              if (result.status === 'behind') {
-                behindCount += 1;
-              } else if (result.status === 'diverged') {
-                divergedCount += 1;
-              } else if (result.status === 'check_failed') {
-                failedCount += 1;
-              }
-
-              const prev = previousMap[fork.id];
-              const isNewlyBehindOrDiverged =
-                (result.status === 'behind' || result.status === 'diverged') &&
-                (!prev ||
-                  (prev.status !== 'behind' && prev.status !== 'diverged') ||
-                  result.behindBy > prev.behindBy);
-              if (isNewlyBehindOrDiverged) {
-                newlyDetectedRepos.push(fork.full_name);
-              }
-            } catch (error) {
-              if (isAbortError(error, controller.signal)) return;
-              if (isGitHubRateLimitError(error)) {
-                rateLimited = true;
-                failedCount += 1;
-                controller.abort();
-                return;
-              }
-              failedCount += 1;
             }
           },
           FORK_MONITOR_CONCURRENCY,
@@ -559,13 +602,24 @@ export const useForkMonitor = ({
         return { ok: false, errorCode: 'session_changed' };
       }
 
-      if (updates.size > 0) {
+      if (updates.size > 0 || branchUpdates.length > 0) {
         const latestForks = useAppStore.getState().forks;
-        const patchedForks = applyForkSyncSnapshots(latestForks, updates);
+        let patchedForks = latestForks;
+        if (updates.size > 0) {
+          patchedForks = applyForkSyncSnapshots(patchedForks, updates);
+        }
+        if (branchUpdates.length > 0) {
+          patchedForks = applyForkBranchSyncSnapshots(patchedForks, branchUpdates);
+        }
         if (patchedForks !== latestForks) {
           useAppStore.setState({ forks: patchedForks });
         }
-        onSnapshotsUpdated(updates);
+        if (updates.size > 0) {
+          onSnapshotsUpdated(updates);
+        }
+        if (branchUpdates.length > 0) {
+          onBranchSnapshotsUpdated?.(branchUpdates);
+        }
       }
 
       const summary: ForkMonitorSummary = {
@@ -606,6 +660,7 @@ export const useForkMonitor = ({
       formatSyncError,
       isCurrentSession,
       language,
+      onBranchSnapshotsUpdated,
       onSnapshotsUpdated,
       schedulerMode,
       sendNotifications,
@@ -620,10 +675,13 @@ export const useForkMonitor = ({
     if (schedulerMode !== 'electron' || !bridge) return;
     let cancelled = false;
 
-    const unsubscribe = subscribeForkMonitorRunEvents((event, snapshotMap) => {
+    const unsubscribe = subscribeForkMonitorRunEvents((event, snapshotMap, branchUpdates) => {
       if (event.accountKey && event.accountKey !== accountKeyRef.current) return;
       if (snapshotMap.size > 0) {
         onSnapshotsUpdated(snapshotMap);
+      }
+      if (branchUpdates.length > 0) {
+        onBranchSnapshotsUpdated?.(branchUpdates);
       }
       setLastSummary({
         checkedAt: event.summary.checkedAt,
@@ -689,7 +747,16 @@ export const useForkMonitor = ({
       cancelled = true;
       unsubscribe();
     };
-  }, [accountKey, config, githubToken, language, onSnapshotsUpdated, ownerForks, schedulerMode]);
+  }, [
+    accountKey,
+    config,
+    githubToken,
+    language,
+    onBranchSnapshotsUpdated,
+    onSnapshotsUpdated,
+    ownerForks,
+    schedulerMode,
+  ]);
 
   // Backend scheduler sync & status hydration in non-Electron backend mode
   useEffect(() => {
@@ -711,8 +778,15 @@ export const useForkMonitor = ({
       const status = await fetchBackendForkMonitorStatus();
       if (cancelled || !status) return;
       const snapshotMap = convertBackendStatusesToMap(status.statuses, ownerForks);
+      const branchUpdates = convertBackendBranchStatusesToUpdates(
+        status.branchStatuses,
+        ownerForks,
+      );
       if (snapshotMap.size > 0) {
         onSnapshotsUpdated(snapshotMap);
+      }
+      if (branchUpdates.length > 0) {
+        onBranchSnapshotsUpdated?.(branchUpdates);
       }
       if (status.enabled) {
         const baseMs = status.lastRunAt ? Date.parse(status.lastRunAt) : Date.now();
@@ -727,7 +801,14 @@ export const useForkMonitor = ({
     return () => {
       cancelled = true;
     };
-  }, [config, githubToken, onSnapshotsUpdated, ownerForks, schedulerMode]);
+  }, [
+    config,
+    githubToken,
+    onBranchSnapshotsUpdated,
+    onSnapshotsUpdated,
+    ownerForks,
+    schedulerMode,
+  ]);
 
   // Visible-tab periodic polling timer (renderer fallback ONLY — disabled when Electron or backend drives)
   useEffect(() => {
