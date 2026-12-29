@@ -710,7 +710,7 @@
     "node-drawer-label": "Knotendetails",
     "announce-node-focused": "Fokussiert: {{label}}, {{connections}}",
     "announce-node-selected": "Ausgewählt: {{label}}",
-    "announce-zoom": "Zoom {{percent}}%",
+    "announce-zoom": "Zoomstufe {{percent}}%",
     "announce-fit": "Graph an Zeichenfläche angepasst"
   },
   "localRules": {
