@@ -1,16 +1,21 @@
 import type { Repository } from '../types';
 import type { RepositoryLicenseChange } from '../types/health';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
+import { ACTIVE_PROFILE_ID, scopedKey } from './profileStorage';
 
-const STORAGE_KEY = 'gsm_repository_license_history_v1';
+const STORAGE_BASE_KEY = 'gsm_repository_license_history_v1';
 const MAX_STORED_ENTRIES = 1000;
 
 type LicenseHistoryMap = Record<string, RepositoryLicenseChange>;
 
-function readMap(): LicenseHistoryMap {
+export function getLicenseHistoryStorageKey(profileId: string = ACTIVE_PROFILE_ID): string {
+  return scopedKey(STORAGE_BASE_KEY, profileId);
+}
+
+function readMap(profileId: string = ACTIVE_PROFILE_ID): LicenseHistoryMap {
   try {
     if (typeof localStorage === 'undefined') return {};
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getLicenseHistoryStorageKey(profileId));
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
@@ -20,17 +25,18 @@ function readMap(): LicenseHistoryMap {
   }
 }
 
-function writeMap(map: LicenseHistoryMap): void {
+function writeMap(map: LicenseHistoryMap, profileId: string = ACTIVE_PROFILE_ID): void {
   try {
     if (typeof localStorage === 'undefined') return;
+    const storageKey = getLicenseHistoryStorageKey(profileId);
     const entries = Object.entries(map);
     if (entries.length > MAX_STORED_ENTRIES) {
       entries.sort((a, b) => b[1].detectedAt.localeCompare(a[1].detectedAt));
       const trimmed = Object.fromEntries(entries.slice(0, MAX_STORED_ENTRIES));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+      localStorage.setItem(storageKey, JSON.stringify(trimmed));
       return;
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    localStorage.setItem(storageKey, JSON.stringify(map));
   } catch {
     // Ignore storage quota or private-mode errors
   }
@@ -44,6 +50,7 @@ export function recordLicenseChangesFromSync(
   previousRepositories: readonly Pick<Repository, 'id' | 'license'>[],
   incomingRepositories: readonly Pick<Repository, 'id' | 'license'>[],
   nowIso: string = new Date().toISOString(),
+  profileId: string = ACTIVE_PROFILE_ID,
 ): number {
   if (previousRepositories.length === 0 || incomingRepositories.length === 0) return 0;
 
@@ -70,7 +77,7 @@ export function recordLicenseChangesFromSync(
     }
 
     if (history === null) {
-      history = readMap();
+      history = readMap(profileId);
     }
     history[String(incoming.id)] = {
       previousLicense: prevNormalized === NO_LICENSE_SENTINEL ? 'NOASSERTION' : prevNormalized,
@@ -81,29 +88,35 @@ export function recordLicenseChangesFromSync(
   }
 
   if (history !== null && recordedCount > 0) {
-    writeMap(history);
+    writeMap(history, profileId);
   }
 
   return recordedCount;
 }
 
-export function getRepositoryLicenseChange(repoId: number): RepositoryLicenseChange | null {
-  const map = readMap();
+export function getRepositoryLicenseChange(
+  repoId: number,
+  profileId: string = ACTIVE_PROFILE_ID,
+): RepositoryLicenseChange | null {
+  const map = readMap(profileId);
   return map[String(repoId)] ?? null;
 }
 
-export function clearRepositoryLicenseChange(repoId: number): void {
-  const map = readMap();
+export function clearRepositoryLicenseChange(
+  repoId: number,
+  profileId: string = ACTIVE_PROFILE_ID,
+): void {
+  const map = readMap(profileId);
   const key = String(repoId);
   if (!(key in map)) return;
   delete map[key];
-  writeMap(map);
+  writeMap(map, profileId);
 }
 
-export function clearAllRepositoryLicenseHistory(): void {
+export function clearAllRepositoryLicenseHistory(profileId: string = ACTIVE_PROFILE_ID): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(getLicenseHistoryStorageKey(profileId));
   } catch {
     // Ignore storage errors
   }

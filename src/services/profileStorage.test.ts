@@ -401,6 +401,14 @@ describe('profileStorage', () => {
       localStorage.setItem('github-stars-manager-auth', '{"user":{"login":"alice"}}');
       localStorage.setItem('github-stars-search-history', '["react"]');
       localStorage.setItem('gsm:following-radar-cache', '{"version":1,"following":[]}');
+      localStorage.setItem(
+        'gsm_repository_license_history_v1',
+        '{"1":{"previousLicense":"MIT","currentLicense":"BSL-1.1","detectedAt":"2026-01-01T00:00:00Z"}}',
+      );
+      localStorage.setItem(
+        'gsm_repo_health_enrichment_cache_v1',
+        '{"1":{"enrichment":{},"baseFetchedAt":1,"advisoriesFetchedAt":1}}',
+      );
       sessionStorage.setItem('github-stars-manager-backend-secret', 'sec-default');
 
       // Second profile keys
@@ -409,6 +417,14 @@ describe('profileStorage', () => {
       localStorage.setItem('github-stars-manager-auth__p_222', '{"user":{"login":"bob"}}');
       localStorage.setItem('github-stars-search-history__p_222', '["vue"]');
       localStorage.setItem('gsm:following-radar-cache__p_222', '{"version":1,"following":[]}');
+      localStorage.setItem(
+        'gsm_repository_license_history_v1__p_222',
+        '{"2":{"previousLicense":"Apache-2.0","currentLicense":"AGPL-3.0","detectedAt":"2026-01-01T00:00:00Z"}}',
+      );
+      localStorage.setItem(
+        'gsm_repo_health_enrichment_cache_v1__p_222',
+        '{"2":{"enrichment":{},"baseFetchedAt":2,"advisoriesFetchedAt":2}}',
+      );
       sessionStorage.setItem('github-stars-manager-backend-secret__p_222', 'sec-bob');
 
       // Clear ONLY default profile
@@ -421,6 +437,8 @@ describe('profileStorage', () => {
       expect(localStorage.getItem('github-stars-manager-auth')).toBeNull();
       expect(localStorage.getItem('github-stars-search-history')).toBeNull();
       expect(localStorage.getItem('gsm:following-radar-cache')).toBeNull();
+      expect(localStorage.getItem('gsm_repository_license_history_v1')).toBeNull();
+      expect(localStorage.getItem('gsm_repo_health_enrichment_cache_v1')).toBeNull();
       expect(sessionStorage.getItem('github-stars-manager-backend-secret')).toBeNull();
 
       // Global & registry keys untouched
@@ -439,6 +457,12 @@ describe('profileStorage', () => {
       expect(localStorage.getItem('github-stars-search-history__p_222')).toBe('["vue"]');
       expect(localStorage.getItem('gsm:following-radar-cache__p_222')).toBe(
         '{"version":1,"following":[]}',
+      );
+      expect(localStorage.getItem('gsm_repository_license_history_v1__p_222')).toBe(
+        '{"2":{"previousLicense":"Apache-2.0","currentLicense":"AGPL-3.0","detectedAt":"2026-01-01T00:00:00Z"}}',
+      );
+      expect(localStorage.getItem('gsm_repo_health_enrichment_cache_v1__p_222')).toBe(
+        '{"2":{"enrichment":{},"baseFetchedAt":2,"advisoriesFetchedAt":2}}',
       );
       expect(sessionStorage.getItem('github-stars-manager-backend-secret__p_222')).toBe('sec-bob');
     });

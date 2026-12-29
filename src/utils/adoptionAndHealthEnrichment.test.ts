@@ -9,15 +9,20 @@ import { classifyLicense } from './licenseFilter';
 import {
   clearAllRepositoryLicenseHistory,
   clearRepositoryLicenseChange,
+  getLicenseHistoryStorageKey,
   getRepositoryLicenseChange,
   recordLicenseChangesFromSync,
 } from '../services/licenseHistoryStorage';
 import {
   clearHealthEnrichmentCache,
   getCachedHealthEnrichment,
+  getHealthEnrichmentCacheKey,
   invalidateCachedHealthEnrichment,
   setCachedHealthEnrichment,
 } from '../services/repositoryHealthEnrichmentCache';
+import { clearProfileLocalStorage } from '../services/profileStorage';
+import { createCategorySlice } from '../store/slices/categorySlice';
+import type { AppStoreState } from '../store/types';
 import { GitHubApiService } from '../services/githubApi';
 import { applyRepoFilters, countActiveFilters, createResetSearchFilters } from './repoSearch';
 import {
@@ -214,6 +219,35 @@ describe('licenseHistoryStorage', () => {
     clearRepositoryLicenseChange(1);
     expect(getRepositoryLicenseChange(1)).toBeNull();
   });
+
+  it('isolates license history per profile and clears only the target profile', () => {
+    clearAllRepositoryLicenseHistory('default');
+    clearAllRepositoryLicenseHistory('p_222');
+
+    recordLicenseChangesFromSync(
+      [makeRepo({ id: 10, license: 'MIT' })],
+      [makeRepo({ id: 10, license: 'BSL-1.1' })],
+      '2026-01-01T00:00:00Z',
+      'default',
+    );
+    recordLicenseChangesFromSync(
+      [makeRepo({ id: 10, license: 'Apache-2.0' })],
+      [makeRepo({ id: 10, license: 'AGPL-3.0' })],
+      '2026-01-02T00:00:00Z',
+      'p_222',
+    );
+
+    expect(getLicenseHistoryStorageKey('default')).toBe('gsm_repository_license_history_v1');
+    expect(getLicenseHistoryStorageKey('p_222')).toBe('gsm_repository_license_history_v1__p_222');
+    expect(getRepositoryLicenseChange(10, 'default')?.currentLicense).toBe('BSL-1.1');
+    expect(getRepositoryLicenseChange(10, 'p_222')?.currentLicense).toBe('AGPL-3.0');
+
+    clearProfileLocalStorage('default');
+    expect(getRepositoryLicenseChange(10, 'default')).toBeNull();
+    expect(getRepositoryLicenseChange(10, 'p_222')?.currentLicense).toBe('AGPL-3.0');
+
+    clearAllRepositoryLicenseHistory('p_222');
+  });
 });
 
 describe('repositoryHealthEnrichmentCache', () => {
@@ -242,6 +276,27 @@ describe('repositoryHealthEnrichmentCache', () => {
 
     invalidateCachedHealthEnrichment(42);
     expect(getCachedHealthEnrichment(42, t0)).toBeNull();
+  });
+
+  it('isolates health enrichment cache per profile and cleans target profile storage', () => {
+    const t0 = 1_700_000_000_000;
+    clearHealthEnrichmentCache('default');
+    clearHealthEnrichmentCache('p_222');
+
+    setCachedHealthEnrichment(77, { hasSecurityPolicy: true }, t0, undefined, 'default');
+    setCachedHealthEnrichment(77, { hasSecurityPolicy: false }, t0, undefined, 'p_222');
+
+    expect(getHealthEnrichmentCacheKey('default')).toBe('gsm_repo_health_enrichment_cache_v1');
+    expect(getHealthEnrichmentCacheKey('p_222')).toBe('gsm_repo_health_enrichment_cache_v1__p_222');
+    expect(getCachedHealthEnrichment(77, t0, 'default')?.enrichment.hasSecurityPolicy).toBe(true);
+    expect(getCachedHealthEnrichment(77, t0, 'p_222')?.enrichment.hasSecurityPolicy).toBe(false);
+
+    clearProfileLocalStorage('default');
+    expect(localStorage.getItem(getHealthEnrichmentCacheKey('default'))).toBeNull();
+    expect(localStorage.getItem(getHealthEnrichmentCacheKey('p_222'))).not.toBeNull();
+    expect(getCachedHealthEnrichment(77, t0, 'p_222')?.enrichment.hasSecurityPolicy).toBe(false);
+
+    clearHealthEnrichmentCache('p_222');
   });
 });
 
@@ -356,6 +411,72 @@ describe('adoption status filtering, smart views, local rules, analytics & merge
     expect(commit.patches).toHaveLength(1);
     expect(commit.patches[0].patch.adoption_status).toBe('in_use');
     expect(commit.snapshot.entries[0].before.adoption_status).toBeUndefined();
+  });
+
+  it('restores adoption_status and adoption_updated_at in undoLastLocalRuleBatch', () => {
+    const repoUnset = makeRepo({
+      id: 1,
+      adoption_status: undefined,
+      adoption_updated_at: undefined,
+      topics: ['prod'],
+    });
+    const repoEvaluating = makeRepo({
+      id: 2,
+      adoption_status: 'evaluating',
+      adoption_updated_at: '2025-12-01T00:00:00Z',
+      topics: ['prod'],
+    });
+    const rule: LocalAutoRule = {
+      id: 'r-undo',
+      name: 'Promote prod repos',
+      enabled: true,
+      combinator: 'ALL',
+      conditions: [{ id: 'c1', field: 'topics', operator: 'contains', value: 'prod' }],
+      actions: {
+        setAdoptionStatus: 'in_use',
+      },
+      stopOnMatch: true,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+
+    const initialRepos = [repoUnset, repoEvaluating];
+    const summary = evaluateLocalRulesDryRun(initialRepos, [rule]);
+    const commit = buildLocalRuleCommitPlan(summary.diffs, initialRepos, [rule]);
+
+    let state = {
+      repositories: initialRepos,
+      searchResults: initialRepos,
+      similarView: null,
+      releaseSubscriptions: new Set<number>(),
+      localRuleUndoSnapshot: null,
+    } as unknown as AppStoreState;
+
+    const setState = (
+      partial: Partial<AppStoreState> | ((prev: AppStoreState) => Partial<AppStoreState>),
+    ) => {
+      const update = typeof partial === 'function' ? partial(state) : partial;
+      state = { ...state, ...update };
+    };
+    const getState = () => state;
+    const slice = createCategorySlice(setState as never, getState as never);
+
+    slice.applyLocalRuleBatch(commit.patches, commit.subscribeRepoIds, commit.snapshot);
+
+    expect(state.repositories[0].adoption_status).toBe('in_use');
+    expect(state.repositories[0].adoption_updated_at).toBeTruthy();
+    expect(state.repositories[1].adoption_status).toBe('in_use');
+    expect(state.repositories[1].adoption_updated_at).not.toBe('2025-12-01T00:00:00Z');
+
+    const undone = slice.undoLastLocalRuleBatch();
+    expect(undone).not.toBeNull();
+    expect(state.localRuleUndoSnapshot).toBeNull();
+    expect(state.repositories[0].adoption_status).toBeUndefined();
+    expect(state.repositories[0].adoption_updated_at).toBeUndefined();
+    expect(state.repositories[1].adoption_status).toBe('evaluating');
+    expect(state.repositories[1].adoption_updated_at).toBe('2025-12-01T00:00:00Z');
+    expect(state.searchResults[1].adoption_status).toBe('evaluating');
+    expect(state.searchResults[1].adoption_updated_at).toBe('2025-12-01T00:00:00Z');
   });
 
   it('computes adoptionDistribution in starAnalytics', () => {

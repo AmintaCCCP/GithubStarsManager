@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Repository } from '../../../types';
-import type { RepositoryHealthEnrichment } from '../../../types/health';
+import type { RepositoryHealthEnrichment, RepositoryLicenseChange } from '../../../types/health';
 import { useAppStore } from '../../../store/useAppStore';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
+import { getRepositoryLicenseChange } from '../../../services/licenseHistoryStorage';
 import {
   getCachedHealthEnrichment,
   invalidateCachedHealthEnrichment,
@@ -14,6 +15,7 @@ import { logger } from '../../../services/logger';
 
 export interface UseRepositoryHealthEnrichmentResult {
   enrichment: RepositoryHealthEnrichment | undefined;
+  licenseChange: RepositoryLicenseChange | null;
   isLoading: boolean;
   error: string | null;
   refresh: () => void;
@@ -36,7 +38,13 @@ export function useRepositoryHealthEnrichment(
   const fullName = repository?.full_name;
   const defaultBranch = repository?.default_branch;
 
+  const licenseChange = useMemo(() => {
+    void refreshTick;
+    return repoId ? getRepositoryLicenseChange(repoId) : null;
+  }, [refreshTick, repoId]);
+
   useEffect(() => {
+    void refreshTick;
     if (!repoId || !fullName) {
       setEnrichment(undefined);
       setIsLoading(false);
@@ -56,8 +64,8 @@ export function useRepositoryHealthEnrichment(
       return;
     }
 
-    const needBase = refreshTick > 0 || !cached || cached.baseExpired;
-    const needAdvisories = refreshTick > 0 || !cached || cached.advisoriesExpired;
+    const needBase = !cached || cached.baseExpired;
+    const needAdvisories = !cached || cached.advisoriesExpired;
 
     if (!needBase && !needAdvisories) {
       setIsLoading(false);
@@ -118,5 +126,5 @@ export function useRepositoryHealthEnrichment(
     setRefreshTick((n) => n + 1);
   }, [repoId]);
 
-  return { enrichment, isLoading, error, refresh };
+  return { enrichment, licenseChange, isLoading, error, refresh };
 }

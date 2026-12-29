@@ -44,7 +44,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { ReleasePluginRecommendations } from './ReleasePluginRecommendations';
 import { RepositoryHealthPanel } from './RepositoryHealthPanel';
 import { useRepositoryHealthEnrichment } from '../features/repositories/hooks/useRepositoryHealthEnrichment';
-import { getRepositoryLicenseChange } from '../services/licenseHistoryStorage';
 import { deriveVersionEvolutionSinceStar } from '../utils/repositoryHealth';
 import { InstallableAssetRecommendation } from './InstallableAssetRecommendation';
 import {
@@ -599,11 +598,10 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
 
   const {
     enrichment: healthEnrichment,
+    licenseChange,
     isLoading: isHealthEnrichmentLoading,
     refresh: refreshHealthEnrichment,
   } = useRepositoryHealthEnrichment(repository, isOpen && healthPanelExpanded);
-
-  const licenseChange = useMemo(() => getRepositoryLicenseChange(repository.id), [repository.id]);
 
   const versionEvolution = useMemo(
     () => deriveVersionEvolutionSinceStar(repository, isLoading || error ? undefined : releases),

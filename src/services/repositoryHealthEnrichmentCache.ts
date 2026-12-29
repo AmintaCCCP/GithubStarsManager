@@ -1,6 +1,7 @@
 import type { RepositoryHealthEnrichment } from '../types/health';
+import { ACTIVE_PROFILE_ID, scopedKey } from './profileStorage';
 
-const STORAGE_KEY = 'gsm_repo_health_enrichment_cache_v1';
+const STORAGE_BASE_KEY = 'gsm_repo_health_enrichment_cache_v1';
 const MAX_ENTRIES = 300;
 
 /** 基础补全事实与 52 周提交趋势 TTL：24 小时 */
@@ -20,18 +21,32 @@ export interface EnrichmentCacheLookup {
   advisoriesExpired: boolean;
 }
 
-const memoryCache = new Map<number, CachedHealthEnrichmentEntry>();
-let hydratedFromStorage = false;
+const memoryCachesByProfile = new Map<string, Map<number, CachedHealthEnrichmentEntry>>();
+const hydratedProfiles = new Set<string>();
 
-function hydrateOnce(): void {
-  if (hydratedFromStorage) return;
-  hydratedFromStorage = true;
+export function getHealthEnrichmentCacheKey(profileId: string = ACTIVE_PROFILE_ID): string {
+  return scopedKey(STORAGE_BASE_KEY, profileId);
+}
+
+function getOrCreateProfileCache(profileId: string): Map<number, CachedHealthEnrichmentEntry> {
+  let cache = memoryCachesByProfile.get(profileId);
+  if (!cache) {
+    cache = new Map<number, CachedHealthEnrichmentEntry>();
+    memoryCachesByProfile.set(profileId, cache);
+  }
+  return cache;
+}
+
+function hydrateOnce(profileId: string): Map<number, CachedHealthEnrichmentEntry> {
+  const memoryCache = getOrCreateProfileCache(profileId);
+  if (hydratedProfiles.has(profileId)) return memoryCache;
+  hydratedProfiles.add(profileId);
   try {
-    if (typeof localStorage === 'undefined') return;
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
+    if (typeof localStorage === 'undefined') return memoryCache;
+    const raw = localStorage.getItem(getHealthEnrichmentCacheKey(profileId));
+    if (!raw) return memoryCache;
     const parsed = JSON.parse(raw) as Record<string, CachedHealthEnrichmentEntry>;
-    if (!parsed || typeof parsed !== 'object') return;
+    if (!parsed || typeof parsed !== 'object') return memoryCache;
     for (const [key, entry] of Object.entries(parsed)) {
       const id = Number(key);
       if (
@@ -47,11 +62,13 @@ function hydrateOnce(): void {
   } catch {
     // Ignore storage read errors
   }
+  return memoryCache;
 }
 
-function persistCache(): void {
+function persistCache(profileId: string): void {
   try {
     if (typeof localStorage === 'undefined') return;
+    const memoryCache = getOrCreateProfileCache(profileId);
     if (memoryCache.size > MAX_ENTRIES) {
       const sorted = Array.from(memoryCache.entries()).sort(
         (a, b) => b[1].baseFetchedAt - a[1].baseFetchedAt,
@@ -65,7 +82,7 @@ function persistCache(): void {
     for (const [id, entry] of memoryCache.entries()) {
       serialized[String(id)] = entry;
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(serialized));
+    localStorage.setItem(getHealthEnrichmentCacheKey(profileId), JSON.stringify(serialized));
   } catch {
     // Ignore storage write errors
   }
@@ -74,8 +91,9 @@ function persistCache(): void {
 export function getCachedHealthEnrichment(
   repoId: number,
   now: number = Date.now(),
+  profileId: string = ACTIVE_PROFILE_ID,
 ): EnrichmentCacheLookup | null {
-  hydrateOnce();
+  const memoryCache = hydrateOnce(profileId);
   const entry = memoryCache.get(repoId);
   if (!entry) return null;
 
@@ -94,8 +112,9 @@ export function setCachedHealthEnrichment(
   enrichment: RepositoryHealthEnrichment,
   now: number = Date.now(),
   options?: { baseUpdated?: boolean; advisoriesUpdated?: boolean },
+  profileId: string = ACTIVE_PROFILE_ID,
 ): void {
-  hydrateOnce();
+  const memoryCache = hydrateOnce(profileId);
   const existing = memoryCache.get(repoId);
   const baseUpdated = options?.baseUpdated ?? true;
   const advisoriesUpdated = options?.advisoriesUpdated ?? true;
@@ -111,22 +130,25 @@ export function setCachedHealthEnrichment(
   };
 
   memoryCache.set(repoId, nextEntry);
-  persistCache();
+  persistCache(profileId);
 }
 
-export function invalidateCachedHealthEnrichment(repoId: number): void {
-  hydrateOnce();
+export function invalidateCachedHealthEnrichment(
+  repoId: number,
+  profileId: string = ACTIVE_PROFILE_ID,
+): void {
+  const memoryCache = hydrateOnce(profileId);
   if (memoryCache.delete(repoId)) {
-    persistCache();
+    persistCache(profileId);
   }
 }
 
-export function clearHealthEnrichmentCache(): void {
-  memoryCache.clear();
-  hydratedFromStorage = true;
+export function clearHealthEnrichmentCache(profileId: string = ACTIVE_PROFILE_ID): void {
+  getOrCreateProfileCache(profileId).clear();
+  hydratedProfiles.add(profileId);
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(getHealthEnrichmentCacheKey(profileId));
     }
   } catch {
     // Ignore storage errors
