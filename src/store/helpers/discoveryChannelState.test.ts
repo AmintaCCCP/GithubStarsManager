@@ -11,7 +11,7 @@ describe('discoveryChannelState helpers', () => {
 
   it('derives built-in channel IDs directly from defaultDiscoveryChannels', () => {
     expect(BUILTIN_DISCOVERY_CHANNEL_IDS).toEqual(expectedIds);
-    expect(BUILTIN_DISCOVERY_CHANNEL_IDS).toHaveLength(9);
+    expect(BUILTIN_DISCOVERY_CHANNEL_IDS).toHaveLength(10);
   });
 
   it('creates channel maps with constant values and factory functions', () => {

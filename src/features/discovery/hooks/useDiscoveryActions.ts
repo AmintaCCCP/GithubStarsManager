@@ -12,6 +12,7 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { abortWeeklySync, syncWeeklyChannel } from '../../../services/weeklyIssuesService';
 import { abortXTweetSync, syncXTweetChannel } from '../../../services/xTweetService';
 import { abortTelegramSync, syncTelegramChannel } from '../../../services/telegramService';
+import { syncFollowingRadarChannel } from '../../../services/followingRadarService';
 import { loadExternalDiscoveryFeed } from '../../../services/externalDiscoveryFeed';
 import { isExternalDiscoveryChannelId } from '../../../utils/discoveryFeeds';
 import { AIService, isAbortError } from '../../../services/aiService';
@@ -31,6 +32,7 @@ import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
 import { aiAnalysisJobController, useAIAnalysisJobs } from '../../../hooks/aiAnalysisJobController';
 import { isPlatformFilteredDiscoveryChannel } from '../application/channelFilterSignature';
+import { useFollowingRadarPrefs } from './useFollowingRadarPrefs';
 
 const getChannelRequestSignature = (
   state: ReturnType<typeof selectDiscoveryViewState>,
@@ -84,6 +86,10 @@ const getChannelRequestSignature = (
       ]);
     case 'telegram':
       return JSON.stringify([...common, state.telegramFollows]);
+    case 'following-radar': {
+      const radarPrefs = useFollowingRadarPrefs.getState();
+      return JSON.stringify([state.githubToken, radarPrefs.windowDays, radarPrefs.sortBy]);
+    }
     default:
       return JSON.stringify(common);
   }
@@ -178,7 +184,12 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
   }, [t]);
 
   const refreshChannel = useCallback(
-    async (channelId: DiscoveryChannelId, page = 1, append = false) => {
+    async (
+      channelId: DiscoveryChannelId,
+      page = 1,
+      append = false,
+      options?: { forceRefresh?: boolean },
+    ) => {
       const currentState = latestStateRef.current;
       if (!currentState.githubToken) {
         toast(
@@ -410,6 +421,34 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
                 },
               );
               break;
+            case 'following-radar': {
+              channelRequestControllersRef.current['following-radar']?.abort();
+              const radarController = new AbortController();
+              channelRequestControllersRef.current['following-radar'] = radarController;
+              const radarPrefs = useFollowingRadarPrefs.getState();
+              try {
+                const radarResult = await syncFollowingRadarChannel(api, {
+                  windowDays: radarPrefs.windowDays,
+                  sortBy: radarPrefs.sortBy,
+                  page,
+                  forceRefresh: !append && Boolean(options?.forceRefresh),
+                  signal: radarController.signal,
+                });
+                if (isCurrentRequest()) {
+                  useFollowingRadarPrefs.getState().setSyncMeta({
+                    followedCount: radarResult.followedCount,
+                    syncedAt: radarResult.syncedAt,
+                    budgetExhausted: radarResult.budgetExhausted,
+                  });
+                }
+                result = radarResult;
+              } finally {
+                if (channelRequestControllersRef.current['following-radar'] === radarController) {
+                  delete channelRequestControllersRef.current['following-radar'];
+                }
+              }
+              break;
+            }
             default:
               result = { repos: [], hasMore: false, nextPageIndex: page + 1, totalCount: 0 };
           }

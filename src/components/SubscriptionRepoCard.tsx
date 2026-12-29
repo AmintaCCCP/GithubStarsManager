@@ -11,6 +11,7 @@ import {
   BookOpen,
   FileText,
   Calendar,
+  Users,
   X,
 } from 'lucide-react';
 import { getPlatformIcon as getSharedPlatformIcon } from './platformMeta';
@@ -501,6 +502,31 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                   >
                     <span className="truncate">{cardTitle}</span>
                   </CardPrimaryTrigger>
+                  {repo.followingRadar && repo.followingRadar.resonanceCount > 0 && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span
+                          data-testid="following-radar-resonance-badge"
+                          className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-md bg-accent-tint px-2 text-caption font-medium text-accent-text"
+                        >
+                          <Users className="size-3" aria-hidden="true" />
+                          <span>
+                            {tDiscovery('followingRadar.stargazers-badge', {
+                              count: repo.followingRadar.resonanceCount,
+                            })}
+                          </span>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="max-w-xs">
+                        {tDiscovery('followingRadar.stargazers-tooltip', {
+                          users: repo.followingRadar.stargazers
+                            .slice(0, 6)
+                            .map((u) => `@${u.login}`)
+                            .join(', '),
+                        })}
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
                   {isGraceRetained && !isGraceExiting && (
                     <span className="shrink-0 rounded-full border border-(--accent-tint-strong) bg-accent-tint px-2 py-0.5 text-caption font-medium text-accent-text">
                       {tDiscovery('discoveryView.grace-retained-badge')}

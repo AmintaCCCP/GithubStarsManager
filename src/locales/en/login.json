@@ -76,6 +76,8 @@
     "initial-sync-scope-hint": "You can confirm or change this anytime in Settings.",
     "local-storage-short": "Stored locally on this device only.",
     "keep-local-and-sign-in": "Keep local and sign in",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "token-permissions-feature-notifications": "Watch Inbox",
+    "token-permissions-classic-notifications": "`notifications`"
   }
 }

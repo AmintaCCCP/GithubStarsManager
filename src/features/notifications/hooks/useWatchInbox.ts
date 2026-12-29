@@ -1,0 +1,445 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { create } from 'zustand';
+import type { GitHubNotificationThread } from '../../../types';
+import { useAppStore } from '../../../store/useAppStore';
+import { createGitHubApiService } from '../../../services/githubApiFactory';
+import {
+  GitHubTokenPermissionError,
+  MIN_NOTIFICATION_POLL_INTERVAL_SECONDS,
+  toNotificationHtmlUrl,
+} from '../../../services/githubApi';
+import {
+  notifyWatchInboxDesktop,
+  subscribeWatchInboxOpenThread,
+} from '../../../services/electronProxy';
+import {
+  countUnreadNotifications,
+  isHighPriorityNotification,
+  type WatchInboxReadFilter,
+  type WatchInboxReasonFilter,
+} from '../application/watchInboxFilters';
+import { logger } from '../../../services/logger';
+
+export interface WatchInboxState {
+  isOpen: boolean;
+  threads: GitHubNotificationThread[];
+  unreadCount: number;
+  isLoading: boolean;
+  isRefreshing: boolean;
+  isMutating: boolean;
+  permissionMissing: boolean;
+  error: string | null;
+  lastModified: string | null;
+  lastSyncedAt: string | null;
+  pollIntervalSeconds: number;
+  readFilter: WatchInboxReadFilter;
+  reasonFilter: WatchInboxReasonFilter;
+  repoFilter: string | null;
+  highlightedThreadId: string | null;
+  sessionKey: string | null;
+  notifiedThreadIds: string[];
+  setOpen: (open: boolean) => void;
+  setReadFilter: (filter: WatchInboxReadFilter) => void;
+  setReasonFilter: (filter: WatchInboxReasonFilter) => void;
+  setRepoFilter: (repo: string | null) => void;
+  setHighlightedThreadId: (threadId: string | null) => void;
+  resetForSession: (sessionKey: string | null) => void;
+}
+
+const initialWatchInboxData = {
+  threads: [] as GitHubNotificationThread[],
+  unreadCount: 0,
+  isLoading: false,
+  isRefreshing: false,
+  isMutating: false,
+  permissionMissing: false,
+  error: null as string | null,
+  lastModified: null as string | null,
+  lastSyncedAt: null as string | null,
+  pollIntervalSeconds: MIN_NOTIFICATION_POLL_INTERVAL_SECONDS,
+  readFilter: 'unread' as WatchInboxReadFilter,
+  reasonFilter: 'all' as WatchInboxReasonFilter,
+  repoFilter: null as string | null,
+  highlightedThreadId: null as string | null,
+  notifiedThreadIds: [] as string[],
+};
+
+export const useWatchInboxStore = create<WatchInboxState>((set) => ({
+  isOpen: false,
+  sessionKey: null,
+  ...initialWatchInboxData,
+  setOpen: (isOpen) => set({ isOpen }),
+  setReadFilter: (readFilter) => set({ readFilter }),
+  setReasonFilter: (reasonFilter) => set({ reasonFilter }),
+  setRepoFilter: (repoFilter) => set({ repoFilter }),
+  setHighlightedThreadId: (highlightedThreadId) => set({ highlightedThreadId }),
+  resetForSession: (sessionKey) =>
+    set({
+      ...initialWatchInboxData,
+      isOpen: false,
+      sessionKey,
+    }),
+}));
+
+let activePollTimer: ReturnType<typeof setTimeout> | null = null;
+let inFlightFetch: Promise<void> | null = null;
+let activeFetchSeq = 0;
+let pollSubscribers = 0;
+
+function clearPollTimer(): void {
+  if (activePollTimer !== null) {
+    clearTimeout(activePollTimer);
+    activePollTimer = null;
+  }
+}
+
+export function getNotificationOpenUrl(thread: GitHubNotificationThread): string {
+  return toNotificationHtmlUrl(thread);
+}
+
+/**
+ * 通知收件箱控制器 Hook：
+ * - 独立模块管理状态，避免触碰 `src/store/types.ts`
+ * - 严格遵循 `If-Modified-Since` / `Last-Modified` / `X-Poll-Interval`（下限 ≥ 60s）
+ * - 304 响应不触发列表重绘
+ * - 识别 403 / `X-OAuth-Scopes` 缺权并进入平稳降级态
+ * - Electron 桌面端收到高优先级未读通知时触发原生桌面通知，点击后自动打开抽屉并定位线程
+ */
+export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
+  const { enablePolling = false } = options;
+  const githubToken = useAppStore((s) => s.githubToken);
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const userLogin = useAppStore((s) => s.user?.login ?? null);
+  const sessionKey = githubToken
+    ? `${githubToken}\u0000${userId ?? ''}\u0000${userLogin ?? ''}`
+    : null;
+
+  const state = useWatchInboxStore();
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const current = useWatchInboxStore.getState();
+    if (current.sessionKey !== sessionKey) {
+      activeFetchSeq += 1;
+      inFlightFetch = null;
+      clearPollTimer();
+      current.resetForSession(sessionKey);
+    }
+  }, [sessionKey]);
+
+  const fetchNotifications = useCallback(
+    async (opts: { force?: boolean; includeRead?: boolean } = {}) => {
+      if (!githubToken) return;
+      if (inFlightFetch && !opts.force) {
+        return inFlightFetch;
+      }
+
+      const seq = ++activeFetchSeq;
+      const isCurrentFetch = () =>
+        seq === activeFetchSeq && useWatchInboxStore.getState().sessionKey === sessionKey;
+
+      const runFetch = async () => {
+        const snapshot = useWatchInboxStore.getState();
+        const includeRead = opts.includeRead ?? snapshot.readFilter === 'all';
+        const isInitial = snapshot.lastSyncedAt === null && snapshot.threads.length === 0;
+        const canUseConditional = !opts.force && !includeRead && Boolean(snapshot.lastModified);
+
+        if (isCurrentFetch()) {
+          useWatchInboxStore.setState({
+            isLoading: isInitial,
+            isRefreshing: !isInitial,
+            error: null,
+          });
+        }
+
+        try {
+          const api = createGitHubApiService(githubToken);
+          const result = await api.getNotifications({
+            all: includeRead,
+            perPage: 50,
+            ifModifiedSince: canUseConditional ? snapshot.lastModified : null,
+          });
+
+          // 会话在请求期间已切换或已有更新请求发出则丢弃结果
+          if (!isCurrentFetch()) return;
+
+          if (result.hasNotificationsScope === false) {
+            useWatchInboxStore.setState({
+              permissionMissing: true,
+              isLoading: false,
+              isRefreshing: false,
+              pollIntervalSeconds: result.pollIntervalSeconds,
+              lastSyncedAt: new Date().toISOString(),
+            });
+            return;
+          }
+
+          if (result.notModified) {
+            // 304 Not Modified：保留既有列表引用，仅更新轮询间隔与同步时间
+            useWatchInboxStore.setState({
+              isLoading: false,
+              isRefreshing: false,
+              permissionMissing: false,
+              pollIntervalSeconds: result.pollIntervalSeconds,
+              lastModified: result.lastModified ?? snapshot.lastModified,
+              lastSyncedAt: new Date().toISOString(),
+            });
+            return;
+          }
+
+          const nextThreads = result.notifications;
+          const prevKnownIds = new Set(snapshot.notifiedThreadIds);
+          const isFirstSync = snapshot.lastSyncedAt === null;
+
+          // 非首次同步时，对新到达的高优先级未读通知触发 Electron 原生桌面通知
+          const newlyArrivedHighPriority = isFirstSync
+            ? []
+            : nextThreads.filter(
+                (thread) => isHighPriorityNotification(thread) && !prevKnownIds.has(thread.id),
+              );
+
+          const nextNotifiedIds = Array.from(
+            new Set([...snapshot.notifiedThreadIds, ...nextThreads.map((t) => t.id)]),
+          ).slice(-300);
+
+          if (!isCurrentFetch()) return;
+
+          useWatchInboxStore.setState({
+            threads: nextThreads,
+            unreadCount: countUnreadNotifications(nextThreads),
+            isLoading: false,
+            isRefreshing: false,
+            permissionMissing: false,
+            error: null,
+            lastModified: result.lastModified,
+            pollIntervalSeconds: result.pollIntervalSeconds,
+            lastSyncedAt: new Date().toISOString(),
+            notifiedThreadIds: nextNotifiedIds,
+          });
+
+          if (newlyArrivedHighPriority.length > 0) {
+            const top = newlyArrivedHighPriority[0];
+            void notifyWatchInboxDesktop({
+              title: top.repository.full_name,
+              body: top.subject.title,
+              threadId: top.id,
+            });
+          }
+        } catch (err) {
+          if (!isCurrentFetch()) return;
+          if (err instanceof GitHubTokenPermissionError) {
+            useWatchInboxStore.setState({
+              permissionMissing: true,
+              isLoading: false,
+              isRefreshing: false,
+              error: null,
+            });
+            return;
+          }
+          logger.warn('watchInbox', 'Failed to fetch notifications', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+          useWatchInboxStore.setState({
+            isLoading: false,
+            isRefreshing: false,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      };
+
+      const task = runFetch().finally(() => {
+        if (inFlightFetch === task) {
+          inFlightFetch = null;
+        }
+      });
+
+      inFlightFetch = task;
+      return task;
+    },
+    [githubToken, sessionKey],
+  );
+
+  // 定时轮询与 Electron 点击通知打开抽屉监听（仅在 Header 挂载处启用一次）
+  useEffect(() => {
+    if (!enablePolling || !githubToken) return undefined;
+
+    pollSubscribers += 1;
+    let cancelled = false;
+
+    const scheduleNext = () => {
+      clearPollTimer();
+      if (cancelled) return;
+      const intervalSec = Math.max(
+        MIN_NOTIFICATION_POLL_INTERVAL_SECONDS,
+        useWatchInboxStore.getState().pollIntervalSeconds,
+      );
+      activePollTimer = setTimeout(() => {
+        if (cancelled) return;
+        const current = useWatchInboxStore.getState();
+        if (current.permissionMissing) {
+          scheduleNext();
+          return;
+        }
+        void fetchNotifications({ force: false }).finally(scheduleNext);
+      }, intervalSec * 1000);
+    };
+
+    void fetchNotifications({ force: false }).finally(scheduleNext);
+
+    const unsubscribeOpen = subscribeWatchInboxOpenThread((event) => {
+      useWatchInboxStore.setState({
+        isOpen: true,
+        highlightedThreadId: event.threadId ?? null,
+      });
+      void fetchNotifications({ force: true });
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribeOpen();
+      pollSubscribers = Math.max(0, pollSubscribers - 1);
+      if (pollSubscribers === 0) {
+        clearPollTimer();
+      }
+    };
+  }, [enablePolling, githubToken, fetchNotifications]);
+
+  const markThreadRead = useCallback(
+    async (threadId: string) => {
+      if (!githubToken) return;
+      const prevThreads = useWatchInboxStore.getState().threads;
+      const nextThreads = prevThreads.map((t) => (t.id === threadId ? { ...t, unread: false } : t));
+      useWatchInboxStore.setState({
+        threads: nextThreads,
+        unreadCount: countUnreadNotifications(nextThreads),
+        isMutating: true,
+      });
+      try {
+        const api = createGitHubApiService(githubToken);
+        await api.markNotificationThreadRead(threadId);
+      } catch (err) {
+        useWatchInboxStore.setState({
+          threads: prevThreads,
+          unreadCount: countUnreadNotifications(prevThreads),
+          error: err instanceof Error ? err.message : String(err),
+        });
+      } finally {
+        useWatchInboxStore.setState({ isMutating: false });
+      }
+    },
+    [githubToken],
+  );
+
+  const markThreadDone = useCallback(
+    async (threadId: string) => {
+      if (!githubToken) return;
+      const prevThreads = useWatchInboxStore.getState().threads;
+      const nextThreads = prevThreads.filter((t) => t.id !== threadId);
+      useWatchInboxStore.setState({
+        threads: nextThreads,
+        unreadCount: countUnreadNotifications(nextThreads),
+        isMutating: true,
+      });
+      try {
+        const api = createGitHubApiService(githubToken);
+        await api.markNotificationThreadDone(threadId);
+      } catch (err) {
+        useWatchInboxStore.setState({
+          threads: prevThreads,
+          unreadCount: countUnreadNotifications(prevThreads),
+          error: err instanceof Error ? err.message : String(err),
+        });
+      } finally {
+        useWatchInboxStore.setState({ isMutating: false });
+      }
+    },
+    [githubToken],
+  );
+
+  const markRepoGroupRead = useCallback(
+    async (repoFullName: string) => {
+      if (!githubToken) return;
+      const normalized = repoFullName.toLowerCase();
+      const prevThreads = useWatchInboxStore.getState().threads;
+      const targets = prevThreads.filter(
+        (t) => t.unread && t.repository?.full_name?.toLowerCase() === normalized,
+      );
+      if (targets.length === 0) return;
+
+      const targetIds = new Set(targets.map((t) => t.id));
+      const nextThreads = prevThreads.map((t) =>
+        targetIds.has(t.id) ? { ...t, unread: false } : t,
+      );
+      useWatchInboxStore.setState({
+        threads: nextThreads,
+        unreadCount: countUnreadNotifications(nextThreads),
+        isMutating: true,
+      });
+
+      try {
+        const api = createGitHubApiService(githubToken);
+        await Promise.all(targets.map((t) => api.markNotificationThreadRead(t.id)));
+      } catch (err) {
+        useWatchInboxStore.setState({
+          threads: prevThreads,
+          unreadCount: countUnreadNotifications(prevThreads),
+          error: err instanceof Error ? err.message : String(err),
+        });
+      } finally {
+        useWatchInboxStore.setState({ isMutating: false });
+      }
+    },
+    [githubToken],
+  );
+
+  const markAllRead = useCallback(async () => {
+    if (!githubToken) return;
+    const prevThreads = useWatchInboxStore.getState().threads;
+    const nextThreads = prevThreads.map((t) => ({ ...t, unread: false }));
+    useWatchInboxStore.setState({
+      threads: nextThreads,
+      unreadCount: 0,
+      isMutating: true,
+    });
+    try {
+      const api = createGitHubApiService(githubToken);
+      await api.markAllNotificationsRead();
+    } catch (err) {
+      useWatchInboxStore.setState({
+        threads: prevThreads,
+        unreadCount: countUnreadNotifications(prevThreads),
+        error: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      useWatchInboxStore.setState({ isMutating: false });
+    }
+  }, [githubToken]);
+
+  const handleReadFilterChange = useCallback(
+    (nextFilter: WatchInboxReadFilter) => {
+      const prev = useWatchInboxStore.getState().readFilter;
+      useWatchInboxStore.setState({ readFilter: nextFilter });
+      if (prev !== nextFilter) {
+        void fetchNotifications({ force: true, includeRead: nextFilter === 'all' });
+      }
+    },
+    [fetchNotifications],
+  );
+
+  return {
+    ...state,
+    refresh: () => fetchNotifications({ force: true }),
+    setReadFilter: handleReadFilterChange,
+    markThreadRead,
+    markThreadDone,
+    markRepoGroupRead,
+    markAllRead,
+  };
+}

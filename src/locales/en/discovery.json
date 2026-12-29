@@ -213,7 +213,8 @@
     "x-tweet": "X Tweets",
     "telegram": "Telegram Channels",
     "weekly": "Ruanyifeng Weekly",
-    "search": "Repo Search"
+    "search": "Repo Search",
+    "following-radar": "Following Radar"
   },
   "discoveryPlatform": {
     "All": "All Platforms"
@@ -244,5 +245,19 @@
     "open-in-repositories": "Open in Repositories",
     "save": "Save",
     "saved": "Saved repository organization"
+  },
+  "followingRadar": {
+    "window-label": "Following Radar time window",
+    "window-30d": "30d",
+    "window-60d": "60d",
+    "window-90d": "90d",
+    "sort-label": "Following Radar sort order",
+    "sort-resonance": "Sort by resonance",
+    "sort-recent": "Sort by recent star",
+    "tracking-count": "Tracking {{count}} followed",
+    "stargazers-badge": "Starred by {{count}} followed",
+    "stargazers-tooltip": "Recently starred by: {{users}}",
+    "tooltip-highlight": "Aggregates recent stars from developers you follow",
+    "tooltip-description": "Switch between 30 / 60 / 90-day windows and sort by followed-developer resonance or latest star timestamp using profile-isolated incremental cache."
   }
 }

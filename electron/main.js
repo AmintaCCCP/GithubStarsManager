@@ -2677,6 +2677,44 @@ handleTrustedIpc('releaseMonitor:testWebhook', async (_event, channel) =>
   }),
 );
 
+// ── Watch Inbox native desktop notifications ──
+handleTrustedIpc('watchInbox:notify', (_event, payload) => {
+  if (!payload || typeof payload !== 'object') {
+    return { shown: false, reason: 'invalid-payload' };
+  }
+  const title = typeof payload.title === 'string' ? payload.title.trim().slice(0, 180) : '';
+  const body = typeof payload.body === 'string' ? payload.body.trim().slice(0, 240) : '';
+  const threadId = typeof payload.threadId === 'string' ? payload.threadId.trim() : '';
+  if (!title) {
+    return { shown: false, reason: 'missing-title' };
+  }
+  if (isElectronQuietHours(releaseMonitorState.quietHours)) {
+    return { shown: false, reason: 'quiet-hours' };
+  }
+  if (typeof Notification?.isSupported !== 'function' || !Notification.isSupported()) {
+    return { shown: false, reason: 'unsupported' };
+  }
+  try {
+    const notif = new Notification({ title, body });
+    notif.on('click', () => {
+      restoreMainWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('watchInbox:openThread', {
+          threadId: threadId || null,
+        });
+      }
+    });
+    notif.show();
+    return { shown: true };
+  } catch (err) {
+    return {
+      shown: false,
+      reason: 'error',
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+});
+
 // ── Electron Main-Process Fork Scheduled Monitor (read-only Compare) ──
 const FORK_MONITOR_CONCURRENCY = 3;
 const FORK_MONITOR_TIMEOUT_MS = 15_000;

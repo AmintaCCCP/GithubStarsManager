@@ -213,7 +213,8 @@
     "x-tweet": "×ツイート",
     "telegram": "電報チャンネル",
     "weekly": "ルアン・イーフェン・ウィークリー",
-    "search": "倉庫検索"
+    "search": "倉庫検索",
+    "following-radar": "フォローレーダー"
   },
   "discoveryPlatform": {
     "All": "すべてのプラットフォーム"
@@ -244,5 +245,19 @@
     "open-in-repositories": "リポジトリ一覧で開く",
     "save": "保存",
     "saved": "リポジトリの整理内容を保存しました"
+  },
+  "followingRadar": {
+    "window-label": "フォローレーダー期間",
+    "window-30d": "30日",
+    "window-60d": "60日",
+    "window-90d": "90日",
+    "sort-label": "フォローレーダー並び替え",
+    "sort-resonance": "共鳴数順",
+    "sort-recent": "最新スター順",
+    "tracking-count": "{{count}}人を追跡中",
+    "stargazers-badge": "フォロー中 {{count}}人がスター",
+    "stargazers-tooltip": "最近スターしたユーザー：{{users}}",
+    "tooltip-highlight": "フォロー中の開発者の最近のスターを集約",
+    "tooltip-description": "30/60/90日の期間切替と共鳴数・最新スター順の並び替えに対応し、プロファイル別のローカル増分キャッシュを優先利用します。"
   }
 }

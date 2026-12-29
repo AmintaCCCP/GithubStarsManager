@@ -213,7 +213,8 @@
     "x-tweet": "X 트윗",
     "telegram": "텔레그램 채널",
     "weekly": "루안 이펑 주간",
-    "search": "창고 검색"
+    "search": "창고 검색",
+    "following-radar": "팔로잉 레이더"
   },
   "discoveryPlatform": {
     "All": "모든 플랫폼"
@@ -244,5 +245,19 @@
     "open-in-repositories": "저장소에서 열기",
     "save": "저장",
     "saved": "저장소 정리를 저장했습니다"
+  },
+  "followingRadar": {
+    "window-label": "팔로잉 레이더 기간",
+    "window-30d": "30일",
+    "window-60d": "60일",
+    "window-90d": "90일",
+    "sort-label": "팔로잉 레이더 정렬",
+    "sort-resonance": "공감순 정렬",
+    "sort-recent": "최근 스타순",
+    "tracking-count": "팔로잉 {{count}}명 추적 중",
+    "stargazers-badge": "팔로잉 {{count}}명이 최근 스타",
+    "stargazers-tooltip": "최근 스타한 사용자: {{users}}",
+    "tooltip-highlight": "팔로우 중인 개발자의 최근 스타 활동을 집계합니다",
+    "tooltip-description": "30/60/90일 기간 전환과 공감수 또는 최근 스타 시각 정렬을 지원하며 프로필별 로컬 증분 캐시를 우선 사용합니다."
   }
 }

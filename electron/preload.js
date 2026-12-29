@@ -101,6 +101,15 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
         return () => ipcRenderer.removeListener('releaseMonitor:onNewReleases', handler);
       },
     },
+    watchInbox: {
+      notify: (payload) => ipcRenderer.invoke('watchInbox:notify', payload),
+      onOpenThread: (listener) => {
+        if (typeof listener !== 'function') return () => {};
+        const handler = (_event, payload) => listener(payload);
+        ipcRenderer.on('watchInbox:openThread', handler);
+        return () => ipcRenderer.removeListener('watchInbox:openThread', handler);
+      },
+    },
     forkMonitor: {
       syncConfig: (payload) => ipcRenderer.invoke('forkMonitor:syncConfig', payload),
       getStatus: () => ipcRenderer.invoke('forkMonitor:getStatus'),

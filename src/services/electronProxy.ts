@@ -252,6 +252,23 @@ export interface DeepLinkElectronAPI {
   notifyResult: (payload: DeepLinkResultNotification) => Promise<{ success: boolean }>;
 }
 
+export interface WatchInboxNotificationPayload {
+  title: string;
+  body: string;
+  threadId?: string | null;
+}
+
+export interface WatchInboxOpenThreadEvent {
+  threadId: string | null;
+}
+
+export interface WatchInboxElectronAPI {
+  notify: (
+    payload: WatchInboxNotificationPayload,
+  ) => Promise<{ shown: boolean; reason?: string; error?: string }>;
+  onOpenThread: (listener: (event: WatchInboxOpenThreadEvent) => void) => () => void;
+}
+
 export interface DesktopElectronAPI {
   getPrefs: () => Promise<DesktopPrefs>;
   setAutoLaunch: (enabled: boolean) => Promise<DesktopPrefsResult>;
@@ -334,6 +351,7 @@ interface ElectronAPI {
   };
   desktop?: DesktopElectronAPI;
   deepLink?: DeepLinkElectronAPI;
+  watchInbox?: WatchInboxElectronAPI;
   mcp?: McpElectronAPI;
   /** Diagnostics bridge (desktop only; absent in web builds). */
   diagnostics?: DiagnosticsElectronAPI;
@@ -891,4 +909,30 @@ export function resolvePluginExportErrorKey(code?: string): string {
     default:
       return 'plugins:knowledgeBaseExport.export-failed';
   }
+}
+
+export async function notifyWatchInboxDesktop(
+  payload: WatchInboxNotificationPayload,
+): Promise<{ shown: boolean; reason?: string; error?: string }> {
+  if (typeof window === 'undefined' || !window.electronAPI?.watchInbox?.notify) {
+    return { shown: false, reason: 'unavailable' };
+  }
+  try {
+    return await window.electronAPI.watchInbox.notify(payload);
+  } catch (err) {
+    return {
+      shown: false,
+      reason: 'error',
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export function subscribeWatchInboxOpenThread(
+  listener: (event: WatchInboxOpenThreadEvent) => void,
+): () => void {
+  if (typeof window === 'undefined' || !window.electronAPI?.watchInbox?.onOpenThread) {
+    return () => {};
+  }
+  return window.electronAPI.watchInbox.onOpenThread(listener);
 }
