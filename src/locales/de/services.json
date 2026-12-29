@@ -126,7 +126,21 @@
     "scheduler-mode-renderer": "Hintergrundplaner: Aktiver Browser-Tab",
     "scheduler-next-run": "Nächste Prüfung {{time}}",
     "scheduler-paused": "Zeitplan pausiert",
-    "notification-permission-denied": "Systembenachrichtigungen sind blockiert. Erlauben Sie Benachrichtigungen in den Browser- oder Systemeinstellungen."
+    "notification-permission-denied": "Systembenachrichtigungen sind blockiert. Erlauben Sie Benachrichtigungen in den Browser- oder Systemeinstellungen.",
+    "backend-notification-unsupported": "Die lokale Backend-Planung aktualisiert den Synchronisierungsstatus im Hintergrund und sendet keine Desktop-Benachrichtigungen.",
+    "scheduler-status-unsynced": "Nicht synchronisiert",
+    "scheduler-status-pending-retry": "Wiederholung ausstehend",
+    "retry-sync": "Erneut synchronisieren",
+    "retry-run": "Jetzt wiederholen",
+    "sync-failed-backend": "Einstellungen wurden lokal gespeichert, aber die Synchronisierung mit dem lokalen Backend ist fehlgeschlagen ({{reason}}). Der Planer läuft weiterhin mit der vorherigen Konfiguration.",
+    "sync-failed-electron": "Einstellungen wurden lokal gespeichert, aber die Synchronisierung mit dem Desktop-Hauptprozess-Planer ist fehlgeschlagen ({{reason}}). Der Planer läuft weiterhin mit der vorherigen Konfiguration.",
+    "sync-failed-fallback": "Einstellungen wurden lokal gespeichert, aber die Synchronisierung mit dem Hintergrundplaner ist fehlgeschlagen. Bitte erneut versuchen.",
+    "run-failed-backend": "Manuelle Prüfung über das lokale Backend fehlgeschlagen ({{reason}}). Backend-Dienst prüfen und erneut versuchen.",
+    "run-failed-electron": "Manuelle Prüfung im Desktop-Hauptprozess fehlgeschlagen ({{reason}}). Bitte erneut versuchen.",
+    "run-failed-fallback": "Manuelle Prüfung fehlgeschlagen. Bitte erneut versuchen.",
+    "error-reason-backend-unavailable": "Backend-Dienst nicht verfügbar",
+    "error-reason-electron-unavailable": "Desktop-Bridge nicht verfügbar",
+    "error-reason-unknown": "unbekannter Fehler"
   },
   "forkWorkflow": {
     "error-403": "Ausführung abgelehnt (HTTP 403): Dem Token fehlt ggf. die workflow-Berechtigung oder GitHub Actions ist deaktiviert.",

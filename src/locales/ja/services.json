@@ -126,7 +126,21 @@
     "scheduler-mode-renderer": "バックグラウンド実行：アクティブタブ",
     "scheduler-next-run": "次回チェック {{time}}",
     "scheduler-paused": "スケジュール停止中",
-    "notification-permission-denied": "システム通知がブロックされています。通知を受け取るにはブラウザまたは OS の設定で許可してください。"
+    "notification-permission-denied": "システム通知がブロックされています。通知を受け取るにはブラウザまたは OS の設定で許可してください。",
+    "backend-notification-unsupported": "ローカルバックエンドのスケジュールモードではバックグラウンドで同期状態のみ更新し、デスクトップ通知は送信しません。",
+    "scheduler-status-unsynced": "設定未同期",
+    "scheduler-status-pending-retry": "再試行待ち",
+    "retry-sync": "再同期",
+    "retry-run": "今すぐ再試行",
+    "sync-failed-backend": "設定はローカルに保存されましたが、ローカルバックエンドへの同期に失敗しました（{{reason}}）。スケジューラーは以前の設定で動作しています。",
+    "sync-failed-electron": "設定はローカルに保存されましたが、デスクトップメインプロセスのスケジューラーへの同期に失敗しました（{{reason}}）。スケジューラーは以前の設定で動作しています。",
+    "sync-failed-fallback": "設定はローカルに保存されましたが、バックグラウンドスケジューラーへの同期に失敗しました。もう一度お試しください。",
+    "run-failed-backend": "ローカルバックエンドでの手動チェックに失敗しました（{{reason}}）。バックエンドサービスの状態を確認して再試行してください。",
+    "run-failed-electron": "デスクトップメインプロセスでの手動チェックに失敗しました（{{reason}}）。もう一度お試しください。",
+    "run-failed-fallback": "手動チェックに失敗しました。もう一度お試しください。",
+    "error-reason-backend-unavailable": "バックエンドサービスが利用できません",
+    "error-reason-electron-unavailable": "デスクトップブリッジが利用できません",
+    "error-reason-unknown": "不明なエラー"
   },
   "forkWorkflow": {
     "error-403": "実行が拒否されました（HTTP 403）：トークンに workflow 権限がないか、この Fork で GitHub Actions が有効になっていません。",

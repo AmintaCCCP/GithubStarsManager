@@ -126,7 +126,21 @@
     "scheduler-mode-renderer": "Background scheduler: Active browser tab",
     "scheduler-next-run": "Next check {{time}}",
     "scheduler-paused": "Schedule paused",
-    "notification-permission-denied": "System notifications are blocked. Allow notifications in browser or OS settings to receive alerts."
+    "notification-permission-denied": "System notifications are blocked. Allow notifications in browser or OS settings to receive alerts.",
+    "backend-notification-unsupported": "Local backend scheduling updates sync status in the background and does not send desktop notifications.",
+    "scheduler-status-unsynced": "Config unsynced",
+    "scheduler-status-pending-retry": "Pending retry",
+    "retry-sync": "Resync",
+    "retry-run": "Retry now",
+    "sync-failed-backend": "Settings were saved locally, but syncing to the local backend failed ({{reason}}). The scheduler is still running with the previous configuration.",
+    "sync-failed-electron": "Settings were saved locally, but syncing to the desktop main-process scheduler failed ({{reason}}). The scheduler is still running with the previous configuration.",
+    "sync-failed-fallback": "Settings were saved locally, but syncing to the background scheduler failed. Please try again.",
+    "run-failed-backend": "Manual check via the local backend failed ({{reason}}). Check the backend service and try again.",
+    "run-failed-electron": "Manual check in the desktop main process failed ({{reason}}). Please try again.",
+    "run-failed-fallback": "Manual check failed. Please try again.",
+    "error-reason-backend-unavailable": "backend service unavailable",
+    "error-reason-electron-unavailable": "desktop bridge unavailable",
+    "error-reason-unknown": "unknown error"
   },
   "forkWorkflow": {
     "error-403": "Trigger rejected (HTTP 403): token may lack workflow scope or GitHub Actions is not enabled on this fork.",
