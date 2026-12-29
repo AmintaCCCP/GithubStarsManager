@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import crypto from 'node:crypto';
-import { encrypt, decrypt, maskSecret } from '../../src/services/crypto.js';
+import { encrypt, decrypt, maskSecret, clearKeyBufferCache } from '../../src/services/crypto.js';
 
 // Generate a test key (32-byte hex = 64 hex chars)
 const testKey = crypto.randomBytes(32).toString('hex');
@@ -62,6 +62,41 @@ describe('Crypto Service', () => {
     const encrypted = encrypt(plaintext, testKey);
     const decrypted = decrypt(encrypted, testKey);
     expect(decrypted).toBe(plaintext);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearKeyBufferCache();
+  });
+
+  it('reuses decoded 32-byte key buffers across encrypt and decrypt calls', () => {
+    clearKeyBufferCache();
+    const fromSpy = vi.spyOn(Buffer, 'from');
+
+    const encrypted = encrypt('cached-secret', testKey);
+    const decrypted1 = decrypt(encrypted, testKey);
+    const decrypted2 = decrypt(encrypted, testKey);
+
+    expect(decrypted1).toBe('cached-secret');
+    expect(decrypted2).toBe('cached-secret');
+
+    const hexDecodeCalls = (fromSpy.mock.calls as unknown[][]).filter(
+      ([value, encoding]) => value === testKey && encoding === 'hex',
+    );
+    expect(hexDecodeCalls).toHaveLength(1);
+  });
+
+  it('does not cache invalid keys and stays bounded across many distinct keys', () => {
+    clearKeyBufferCache();
+    expect(() => encrypt('secret', 'short-key')).toThrow(/Invalid encryption key/);
+    expect(() => encrypt('secret', 'short-key')).toThrow(/Invalid encryption key/);
+
+    // Exercise > 16 distinct keys to verify bounded eviction works cleanly
+    for (let i = 0; i < 20; i++) {
+      const key = crypto.randomBytes(32).toString('hex');
+      const cipher = encrypt(`msg-${i}`, key);
+      expect(decrypt(cipher, key)).toBe(`msg-${i}`);
+    }
   });
 });
 

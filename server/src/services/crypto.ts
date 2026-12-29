@@ -2,14 +2,39 @@ import crypto from 'node:crypto';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
+const MAX_KEY_CACHE_SIZE = 16;
 
-export function encrypt(plaintext: string, key: string): string {
+const keyBufferCache = new Map<string, Buffer>();
+
+function resolveKeyBuffer(key: string): Buffer {
+  const cached = keyBufferCache.get(key);
+  if (cached) {
+    return cached;
+  }
+
   const keyBuffer = Buffer.from(key, 'hex');
   if (keyBuffer.length !== 32) {
     throw new Error(
       `Invalid encryption key: expected 32 bytes (64 hex chars), got ${keyBuffer.length} bytes`,
     );
   }
+
+  if (keyBufferCache.size >= MAX_KEY_CACHE_SIZE) {
+    const oldestKey = keyBufferCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      keyBufferCache.delete(oldestKey);
+    }
+  }
+  keyBufferCache.set(key, keyBuffer);
+  return keyBuffer;
+}
+
+export function clearKeyBufferCache(): void {
+  keyBufferCache.clear();
+}
+
+export function encrypt(plaintext: string, key: string): string {
+  const keyBuffer = resolveKeyBuffer(key);
   const iv = crypto.randomBytes(IV_LENGTH);
   const cipher = crypto.createCipheriv(ALGORITHM, keyBuffer, iv);
 
@@ -29,12 +54,7 @@ export function decrypt(encryptedStr: string, key: string): string {
   }
 
   const [ivB64, ciphertextB64, authTagB64] = parts;
-  const keyBuffer = Buffer.from(key, 'hex');
-  if (keyBuffer.length !== 32) {
-    throw new Error(
-      `Invalid encryption key: expected 32 bytes (64 hex chars), got ${keyBuffer.length} bytes`,
-    );
-  }
+  const keyBuffer = resolveKeyBuffer(key);
   const iv = Buffer.from(ivB64, 'base64');
   const ciphertext = Buffer.from(ciphertextB64, 'base64');
   const authTag = Buffer.from(authTagB64, 'base64');
