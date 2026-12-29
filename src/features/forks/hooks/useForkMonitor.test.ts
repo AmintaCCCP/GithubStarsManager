@@ -530,4 +530,57 @@ describe('useForkMonitor scheduler delegation', () => {
       'error',
     );
   });
+
+  it('returns invalid_response when backend POST /api/fork-monitor/run-now returns 200 with non-JSON body', async () => {
+    vi.spyOn(backend, 'isAvailable', 'get').mockReturnValue(true);
+    vi.spyOn(backend, 'backendUrl', 'get').mockReturnValue('http://127.0.0.1:3001');
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/fork-monitor/config')) {
+        return new Response(JSON.stringify({ enabled: true }), { status: 200 });
+      }
+      if (url.endsWith('/api/fork-monitor/status')) {
+        return new Response(
+          JSON.stringify({
+            enabled: true,
+            intervalMinutes: 60,
+            isRunning: false,
+            lastRunAt: null,
+            lastRateLimited: false,
+            forkCount: 1,
+            statuses: {},
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/api/fork-monitor/run-now')) {
+        return new Response('<html><body>Bad Gateway Proxy</body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    const { result } = renderHook(() =>
+      useForkMonitor({
+        accountKey: 'alice',
+        ownerForks: [sampleFork],
+        forkSyncMap: {},
+        forkIsRefreshing: false,
+        onSnapshotsUpdated: vi.fn(),
+      }),
+    );
+
+    let runResult: Awaited<ReturnType<typeof result.current.runMonitorNow>> | undefined;
+    await act(async () => {
+      runResult = await result.current.runMonitorNow();
+    });
+
+    expect(runResult?.ok).toBe(false);
+    expect(runResult?.errorCode).toBe('invalid_response');
+    expect(runResult?.statusCode).toBe(200);
+    expect(toastMock).toHaveBeenCalledWith(expect.any(String), 'error');
+  });
 });

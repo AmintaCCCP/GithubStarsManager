@@ -378,7 +378,22 @@ export const triggerBackendForkMonitorRunNow = async (): Promise<
         error: detail,
       };
     }
-    const data = (await response.json()) as BackendForkMonitorRunResponse & { error?: string };
+    let data: (BackendForkMonitorRunResponse & { error?: string }) | null;
+    try {
+      data = (await response.json()) as BackendForkMonitorRunResponse & { error?: string };
+    } catch (parseError) {
+      logger.warn(
+        'forkMonitor',
+        'Backend returned invalid JSON for fork monitor run-now',
+        parseError,
+      );
+      return {
+        ok: false,
+        errorCode: 'invalid_response',
+        statusCode: response.status,
+        error: extractErrorMessage(parseError),
+      };
+    }
     if (!data || data.ok === false) {
       return {
         ok: false,
