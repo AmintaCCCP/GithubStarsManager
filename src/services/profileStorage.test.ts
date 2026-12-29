@@ -400,6 +400,7 @@ describe('profileStorage', () => {
       localStorage.setItem('github-stars-manager#shard:core', '{"state":{}}');
       localStorage.setItem('github-stars-manager-auth', '{"user":{"login":"alice"}}');
       localStorage.setItem('github-stars-search-history', '["react"]');
+      localStorage.setItem('gsm:following-radar-cache', '{"version":1,"following":[]}');
       sessionStorage.setItem('github-stars-manager-backend-secret', 'sec-default');
 
       // Second profile keys
@@ -407,6 +408,7 @@ describe('profileStorage', () => {
       localStorage.setItem('github-stars-manager__p_222#shard:core', '{"state":{}}');
       localStorage.setItem('github-stars-manager-auth__p_222', '{"user":{"login":"bob"}}');
       localStorage.setItem('github-stars-search-history__p_222', '["vue"]');
+      localStorage.setItem('gsm:following-radar-cache__p_222', '{"version":1,"following":[]}');
       sessionStorage.setItem('github-stars-manager-backend-secret__p_222', 'sec-bob');
 
       // Clear ONLY default profile
@@ -418,6 +420,7 @@ describe('profileStorage', () => {
       expect(localStorage.getItem('github-stars-manager#shard:core')).toBeNull();
       expect(localStorage.getItem('github-stars-manager-auth')).toBeNull();
       expect(localStorage.getItem('github-stars-search-history')).toBeNull();
+      expect(localStorage.getItem('gsm:following-radar-cache')).toBeNull();
       expect(sessionStorage.getItem('github-stars-manager-backend-secret')).toBeNull();
 
       // Global & registry keys untouched
@@ -434,6 +437,9 @@ describe('profileStorage', () => {
         '{"user":{"login":"bob"}}',
       );
       expect(localStorage.getItem('github-stars-search-history__p_222')).toBe('["vue"]');
+      expect(localStorage.getItem('gsm:following-radar-cache__p_222')).toBe(
+        '{"version":1,"following":[]}',
+      );
       expect(sessionStorage.getItem('github-stars-manager-backend-secret__p_222')).toBe('sec-bob');
     });
   });

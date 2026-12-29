@@ -83,6 +83,7 @@ export const useWatchInboxStore = create<WatchInboxState>((set) => ({
 
 let activePollTimer: ReturnType<typeof setTimeout> | null = null;
 let inFlightFetch: Promise<void> | null = null;
+let activeFetchSeq = 0;
 let pollSubscribers = 0;
 
 function clearPollTimer(): void {
@@ -126,6 +127,8 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
   useEffect(() => {
     const current = useWatchInboxStore.getState();
     if (current.sessionKey !== sessionKey) {
+      activeFetchSeq += 1;
+      inFlightFetch = null;
       clearPollTimer();
       current.resetForSession(sessionKey);
     }
@@ -138,17 +141,23 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
         return inFlightFetch;
       }
 
-      const task = (async () => {
+      const seq = ++activeFetchSeq;
+      const isCurrentFetch = () =>
+        seq === activeFetchSeq && useWatchInboxStore.getState().sessionKey === sessionKey;
+
+      const runFetch = async () => {
         const snapshot = useWatchInboxStore.getState();
         const includeRead = opts.includeRead ?? snapshot.readFilter === 'all';
         const isInitial = snapshot.lastSyncedAt === null && snapshot.threads.length === 0;
         const canUseConditional = !opts.force && !includeRead && Boolean(snapshot.lastModified);
 
-        useWatchInboxStore.setState({
-          isLoading: isInitial,
-          isRefreshing: !isInitial,
-          error: null,
-        });
+        if (isCurrentFetch()) {
+          useWatchInboxStore.setState({
+            isLoading: isInitial,
+            isRefreshing: !isInitial,
+            error: null,
+          });
+        }
 
         try {
           const api = createGitHubApiService(githubToken);
@@ -158,8 +167,8 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
             ifModifiedSince: canUseConditional ? snapshot.lastModified : null,
           });
 
-          // 会话在请求期间已切换则丢弃结果
-          if (useWatchInboxStore.getState().sessionKey !== sessionKey) return;
+          // 会话在请求期间已切换或已有更新请求发出则丢弃结果
+          if (!isCurrentFetch()) return;
 
           if (result.hasNotificationsScope === false) {
             useWatchInboxStore.setState({
@@ -200,6 +209,8 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
             new Set([...snapshot.notifiedThreadIds, ...nextThreads.map((t) => t.id)]),
           ).slice(-300);
 
+          if (!isCurrentFetch()) return;
+
           useWatchInboxStore.setState({
             threads: nextThreads,
             unreadCount: countUnreadNotifications(nextThreads),
@@ -222,7 +233,7 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
             });
           }
         } catch (err) {
-          if (useWatchInboxStore.getState().sessionKey !== sessionKey) return;
+          if (!isCurrentFetch()) return;
           if (err instanceof GitHubTokenPermissionError) {
             useWatchInboxStore.setState({
               permissionMissing: true,
@@ -240,10 +251,14 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
             isRefreshing: false,
             error: err instanceof Error ? err.message : String(err),
           });
-        } finally {
+        }
+      };
+
+      const task = runFetch().finally(() => {
+        if (inFlightFetch === task) {
           inFlightFetch = null;
         }
-      })();
+      });
 
       inFlightFetch = task;
       return task;

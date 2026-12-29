@@ -184,7 +184,12 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
   }, [t]);
 
   const refreshChannel = useCallback(
-    async (channelId: DiscoveryChannelId, page = 1, append = false) => {
+    async (
+      channelId: DiscoveryChannelId,
+      page = 1,
+      append = false,
+      options?: { forceRefresh?: boolean },
+    ) => {
       const currentState = latestStateRef.current;
       if (!currentState.githubToken) {
         toast(
@@ -426,7 +431,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
                   windowDays: radarPrefs.windowDays,
                   sortBy: radarPrefs.sortBy,
                   page,
-                  forceRefresh: false,
+                  forceRefresh: !append && Boolean(options?.forceRefresh),
                   signal: radarController.signal,
                 });
                 if (isCurrentRequest()) {

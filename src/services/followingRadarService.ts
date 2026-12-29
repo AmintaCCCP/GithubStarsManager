@@ -333,7 +333,7 @@ export async function syncFollowingRadarChannel(
   const followingList = cache.following;
   if (followingList.length > 0 && requestsUsed < requestBudget) {
     const startCursor = cache.syncCursor % followingList.length;
-    const orderedUsers: Array<{ user: GitHubFollowingUser; index: number }> = [];
+    const orderedUsers: Array<{ user: GitHubFollowingUser; index: number; offset: number }> = [];
     for (let offset = 0; offset < followingList.length; offset++) {
       const idx = (startCursor + offset) % followingList.length;
       const user = followingList[idx];
@@ -344,7 +344,7 @@ export async function syncFollowingRadarChannel(
         lastSyncedMs > 0 &&
         nowMs - lastSyncedMs < USER_STARS_TTL_MS;
       if (options.forceRefresh || !isUserFresh) {
-        orderedUsers.push({ user, index: idx });
+        orderedUsers.push({ user, index: idx, offset });
       }
     }
 
@@ -358,7 +358,7 @@ export async function syncFollowingRadarChannel(
       usedCacheOnly = false;
       let cursor = 0;
       let stopForLowQuota = false;
-      let lastProcessedIndex = startCursor;
+      let maxAdvancedOffset = 0;
 
       const worker = async () => {
         while (cursor < batch.length && !stopForLowQuota && !options.signal?.aborted) {
@@ -373,7 +373,7 @@ export async function syncFollowingRadarChannel(
             requestsUsed += 1;
             const key = item.user.login.toLowerCase();
             cache.users[key] = mergeUserStarsIncremental(cache.users[key], item.user, items, nowMs);
-            lastProcessedIndex = (item.index + 1) % followingList.length;
+            maxAdvancedOffset = Math.max(maxAdvancedOffset, item.offset + 1);
 
             if (
               headers.rateLimitRemaining !== null &&
@@ -396,7 +396,7 @@ export async function syncFollowingRadarChannel(
         Array.from({ length: Math.min(concurrency, batch.length) }, () => worker()),
       );
 
-      cache.syncCursor = lastProcessedIndex;
+      cache.syncCursor = (startCursor + maxAdvancedOffset) % followingList.length;
       if (!budgetExhausted) {
         cache.lastFullSyncedAt = new Date(nowMs).toISOString();
       }

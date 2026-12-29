@@ -206,4 +206,67 @@ describe('followingRadarService', () => {
     expect(third.usedCacheOnly).toBe(true);
     expect(third.requestsUsed).toBe(0);
   });
+
+  it('advances syncCursor by maxAdvancedOffset when concurrent workers finish out of order', async () => {
+    const followingUsers: GitHubFollowingUser[] = [
+      { id: 1, login: 'u0', avatar_url: 'https://a', html_url: 'https://github.com/u0' },
+      { id: 2, login: 'u1', avatar_url: 'https://b', html_url: 'https://github.com/u1' },
+      { id: 3, login: 'u2', avatar_url: 'https://c', html_url: 'https://github.com/u2' },
+      { id: 4, login: 'u3', avatar_url: 'https://d', html_url: 'https://github.com/u3' },
+      { id: 5, login: 'u4', avatar_url: 'https://e', html_url: 'https://github.com/u4' },
+    ];
+    const seedCache = createEmptyFollowingRadarCache();
+    seedCache.following = followingUsers;
+    seedCache.followingSyncedAt = new Date(NOW_MS).toISOString();
+    seedCache.syncCursor = 3; // start at u3 -> batch of 3 processes u3 (offset 0), u4 (offset 1), u0 (offset 2)
+    writeFollowingRadarCache(seedCache, 'cursor-profile');
+
+    const resolvers = new Map<string, () => void>();
+    const repo = makeRepo(200, 'acme/cursor', 500);
+    const getUserStarredWithTimestamps = vi.fn().mockImplementation((login: string) => {
+      return new Promise((resolve) => {
+        resolvers.set(login, () =>
+          resolve({
+            items: [{ starred_at: '2026-12-27T00:00:00Z', repo }],
+            headers: {
+              link: null,
+              rateLimitRemaining: 4500,
+              retryAfterSeconds: null,
+            },
+          }),
+        );
+      });
+    });
+
+    const mockApi = {
+      getUserFollowing: vi.fn().mockResolvedValue(followingUsers),
+      getUserStarredWithTimestamps,
+    } as unknown as GitHubApiService;
+
+    const syncPromise = syncFollowingRadarChannel(mockApi, {
+      windowDays: 30,
+      sortBy: 'resonance',
+      profileId: 'cursor-profile',
+      concurrency: 3,
+      requestBudget: 3,
+      nowMs: NOW_MS + 1000,
+    });
+
+    await vi.waitFor(() => {
+      expect(resolvers.size).toBe(3);
+    });
+
+    // Resolve in reverse order: u0 (offset 2) -> u4 (offset 1) -> u3 (offset 0)
+    resolvers.get('u0')?.();
+    await Promise.resolve();
+    resolvers.get('u4')?.();
+    await Promise.resolve();
+    resolvers.get('u3')?.();
+
+    const result = await syncPromise;
+    expect(result.requestsUsed).toBe(3);
+    expect(result.budgetExhausted).toBe(true);
+    // (startCursor=3 + maxAdvancedOffset=3) % 5 === 1 (NOT 4 from u3 finishing last)
+    expect(readFollowingRadarCache('cursor-profile').syncCursor).toBe(1);
+  });
 });

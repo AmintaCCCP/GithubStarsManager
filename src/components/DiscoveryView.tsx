@@ -1260,6 +1260,16 @@ export const DiscoveryView: React.FC = React.memo(() => {
     refreshChannel,
   ]);
 
+  const triggerExplicitRefresh = useCallback(
+    (channelId: DiscoveryChannelId) => {
+      if (channelId === 'following-radar') {
+        return refreshChannel(channelId, 1, false, { forceRefresh: true });
+      }
+      return refreshChannel(channelId, 1, false);
+    },
+    [refreshChannel],
+  );
+
   const refreshAll = useCallback(async () => {
     const enabledChannels = safeDiscoveryChannels.filter(
       (ch) => ch.enabled && ch.id !== 'code-search',
@@ -1281,13 +1291,13 @@ export const DiscoveryView: React.FC = React.memo(() => {
         while (nextIndex < enabledChannels.length) {
           const channel = enabledChannels[nextIndex++];
           if (!channel) break;
-          await refreshChannel(channel.id, 1, false);
+          await triggerExplicitRefresh(channel.id);
         }
       }),
     );
   }, [
     safeDiscoveryChannels,
-    refreshChannel,
+    triggerExplicitRefresh,
     discoveryPlatform,
     trendingTimeRange,
     discoverySelectedTopic,
@@ -1420,7 +1430,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                           size="icon"
                           onClick={() => {
                             clearGraceState();
-                            void refreshChannel(selectedDiscoveryChannel, 1, false);
+                            void triggerExplicitRefresh(selectedDiscoveryChannel);
                           }}
                           disabled={currentIsLoading || currentIsLoadingMore || isAnalyzing}
                           className="ui-icon-button"
@@ -2001,7 +2011,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                     })}
                     message={currentError}
                     retryLabel={t('discoveryView.retry')}
-                    onRetry={() => void refreshChannel(selectedDiscoveryChannel, 1, false)}
+                    onRetry={() => void triggerExplicitRefresh(selectedDiscoveryChannel)}
                     retrying={currentIsLoading}
                   />
                 )}
@@ -2125,7 +2135,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                         </div>
                         <Button
                           variant="secondary"
-                          onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
+                          onClick={() => triggerExplicitRefresh(selectedDiscoveryChannel)}
                           disabled={currentIsLoading}
                           className="mt-2 gap-1.5"
                         >
@@ -2193,7 +2203,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                     data-testid="discovery-channel-error"
                     message={currentError}
                     retryLabel={t('discoveryView.retry')}
-                    onRetry={() => void refreshChannel(selectedDiscoveryChannel, 1, false)}
+                    onRetry={() => void triggerExplicitRefresh(selectedDiscoveryChannel)}
                     retrying={currentIsLoading}
                   />
                 )}
