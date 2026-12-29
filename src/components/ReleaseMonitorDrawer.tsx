@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle,
   Bell,
-  CheckCircle2,
+  CircleAlert,
+  CircleCheck,
   Clock,
   Plus,
   RefreshCw,
@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
 import { useDialog } from '../hooks/useDialog';
 import { redactSensitiveUrl } from '../services/releaseMonitorStorage';
+import { WEBHOOK_TEMPLATE_OPTIONS } from '../services/releaseWebhookService';
 import type {
   QuietHoursWebhookPolicy,
   ReleaseMonitorConfig,
@@ -48,43 +49,6 @@ export interface ReleaseMonitorDrawerProps {
 }
 
 const INTERVAL_OPTIONS = [15, 30, 60, 180] as const;
-
-const WEBHOOK_TEMPLATES: Array<{
-  type: WebhookTemplateType;
-  labelKey: string;
-  placeholderUrl: string;
-}> = [
-  {
-    type: 'generic',
-    labelKey: 'releaseMonitor.template-generic',
-    placeholderUrl: 'http://127.0.0.1:8080/webhook',
-  },
-  {
-    type: 'bark',
-    labelKey: 'releaseMonitor.template-bark',
-    placeholderUrl: 'http://192.168.1.20:8080/push',
-  },
-  {
-    type: 'ntfy',
-    labelKey: 'releaseMonitor.template-ntfy',
-    placeholderUrl: 'http://127.0.0.1:8090/github-releases',
-  },
-  {
-    type: 'telegram',
-    labelKey: 'releaseMonitor.template-telegram',
-    placeholderUrl: 'https://api.telegram.org/bot<TOKEN>/sendMessage',
-  },
-  {
-    type: 'wecom',
-    labelKey: 'releaseMonitor.template-wecom',
-    placeholderUrl: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<KEY>',
-  },
-  {
-    type: 'dingtalk',
-    labelKey: 'releaseMonitor.template-dingtalk',
-    placeholderUrl: 'https://oapi.dingtalk.com/robot/send?access_token=<TOKEN>',
-  },
-];
 
 const createEmptyWebhook = (): WebhookChannelConfig => ({
   id: `wh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -509,8 +473,8 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
                 {draft.webhooks.map((channel) => {
                   const isEditing = editingChannelId === channel.id;
                   const templateMeta =
-                    WEBHOOK_TEMPLATES.find((item) => item.type === channel.template) ??
-                    WEBHOOK_TEMPLATES[0];
+                    WEBHOOK_TEMPLATE_OPTIONS.find((item) => item.type === channel.template) ??
+                    WEBHOOK_TEMPLATE_OPTIONS[0];
                   return (
                     <div
                       key={channel.id}
@@ -530,7 +494,7 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
                                 className="inline-flex items-center gap-0.5 text-caption text-success"
                                 title={channel.lastTestMessage}
                               >
-                                <CheckCircle2 className="size-3" />
+                                <CircleCheck className="size-3" />
                                 {channel.lastTestCode ?? 'OK'}
                               </span>
                             )}
@@ -539,7 +503,7 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
                                 className="inline-flex items-center gap-0.5 text-caption text-destructive"
                                 title={channel.lastTestMessage}
                               >
-                                <AlertCircle className="size-3" />
+                                <CircleAlert className="size-3" />
                                 {channel.lastTestCode ?? 'ERR'}
                               </span>
                             )}
@@ -633,7 +597,7 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {WEBHOOK_TEMPLATES.map((tpl) => (
+                                  {WEBHOOK_TEMPLATE_OPTIONS.map((tpl) => (
                                     <SelectItem key={tpl.type} value={tpl.type}>
                                       {t(tpl.labelKey)}
                                     </SelectItem>

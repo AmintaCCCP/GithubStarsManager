@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Filter, RotateCcw, XCircle } from 'lucide-react';
+import { CircleCheck, CircleX, Funnel, RotateCcw } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { Modal } from './Modal';
 import { Button } from './ui/button';
@@ -189,7 +189,7 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
         <div className="space-y-2 rounded-lg border border-subtle bg-sunken p-3">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-label-sm font-medium text-foreground">
-              <Filter className="size-3.5 text-accent-text" />
+              <Funnel className="size-3.5 text-accent-text" />
               {t('releaseMonitor.rule-preview-title')}
             </span>
             <span className="text-caption text-tertiary tabular-nums">
@@ -211,9 +211,9 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     {item.matched ? (
-                      <CheckCircle2 className="size-3.5 shrink-0 text-success" />
+                      <CircleCheck className="size-3.5 shrink-0 text-success" />
                     ) : (
-                      <XCircle className="size-3.5 shrink-0 text-tertiary" />
+                      <CircleX className="size-3.5 shrink-0 text-tertiary" />
                     )}
                     <span className="truncate font-mono text-foreground">{item.tag_name}</span>
                     {item.prerelease && (
