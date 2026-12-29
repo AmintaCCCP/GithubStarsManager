@@ -11,7 +11,11 @@ import {
   starfolioGithubJsonImporter,
 } from './builtinImporters';
 import { csvExportProvider, markdownExportProvider } from './builtinExporters';
-import { applyMigrationPlan, buildMigrationDiffPlan } from './migrationDiffEngine';
+import {
+  applyMigrationPlan,
+  buildMigrationDiffPlan,
+  resolveEffectiveMigrationPlan,
+} from './migrationDiffEngine';
 import { ensureBuiltinMigrationProvidersRegistered } from './registerBuiltinProviders';
 
 const SAMPLE_REPO: Repository = {
@@ -282,5 +286,96 @@ describe('migration providers, importers, exporters & diff engine', () => {
     unregister();
     expect(notifications).toBe(2);
     unsubscribe();
+  });
+
+  it('resolves effective migration plan dynamically and creates zero orphan categories when addNewRepositories is unchecked or category is locked', () => {
+    const lockedRepo: Repository = {
+      ...SAMPLE_REPO,
+      id: 202,
+      name: 'vue',
+      full_name: 'vuejs/core',
+      custom_category: 'Existing Locked Cat',
+      category_locked: true,
+      ai_tags: ['vue'],
+      custom_description: 'Already noted',
+    };
+    const existingCategories: Category[] = [
+      {
+        id: 'cat-locked',
+        name: 'Existing Locked Cat',
+        icon: 'Folder',
+        keywords: [],
+        isCustom: true,
+      },
+    ];
+
+    const plan = buildMigrationDiffPlan([SAMPLE_REPO, lockedRepo], existingCategories, [
+      {
+        fullName: 'facebook/react',
+        url: 'https://github.com/facebook/react',
+        tags: ['ui-extra'],
+        category: 'Frontend',
+      },
+      {
+        fullName: 'vuejs/core',
+        url: 'https://github.com/vuejs/core',
+        tags: ['reactivity'],
+        category: 'Locked Orphan Candidate',
+      },
+      {
+        fullName: 'vitejs/vite',
+        url: 'https://github.com/vitejs/vite',
+        tags: ['bundler'],
+        category: 'New Repo Only Cat',
+      },
+    ]);
+
+    // 1. Unchecking addNewRepositories should NOT create 'New Repo Only Cat' or 'Locked Orphan Candidate'
+    const optsNoNew = {
+      addNewRepositories: false,
+      mergeTags: true,
+      mergeCategories: true,
+      mergeNotes: true,
+    };
+    const effNoNew = resolveEffectiveMigrationPlan(plan, optsNoNew, existingCategories);
+    expect(effNoNew.effectiveNewItems).toHaveLength(0);
+    expect(effNoNew.newCategoryNames).toEqual(['Frontend']);
+    expect(effNoNew.hasEffectiveChanges).toBe(true);
+
+    const appliedNoNew = applyMigrationPlan(
+      [SAMPLE_REPO, lockedRepo],
+      existingCategories,
+      plan,
+      optsNoNew,
+    );
+    expect(appliedNoNew.addedRepoIds).toHaveLength(0);
+    expect(appliedNoNew.createdCategoryIds).toHaveLength(1);
+    expect(appliedNoNew.nextCategories.map((c) => c.name)).toEqual([
+      'Existing Locked Cat',
+      'Frontend',
+    ]);
+
+    // 2. When only mergeNotes is checked on a tag/category-only diff, hasEffectiveChanges is false
+    const optsNotesOnly = {
+      addNewRepositories: false,
+      mergeTags: false,
+      mergeCategories: false,
+      mergeNotes: true,
+    };
+    const effNotesOnly = resolveEffectiveMigrationPlan(plan, optsNotesOnly, existingCategories);
+    expect(effNotesOnly.hasEffectiveChanges).toBe(false);
+    expect(effNotesOnly.effectiveUpdates).toHaveLength(0);
+    expect(effNotesOnly.effectiveNewItems).toHaveLength(0);
+    expect(effNotesOnly.newCategoryNames).toHaveLength(0);
+
+    const appliedNotesOnly = applyMigrationPlan(
+      [SAMPLE_REPO, lockedRepo],
+      existingCategories,
+      plan,
+      optsNotesOnly,
+    );
+    expect(appliedNotesOnly.addedRepoIds).toHaveLength(0);
+    expect(appliedNotesOnly.createdCategoryIds).toHaveLength(0);
+    expect(Object.keys(appliedNotesOnly.updatedRepoSnapshots)).toHaveLength(0);
   });
 });

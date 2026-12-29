@@ -11,6 +11,7 @@ import {
   abortTelegramSync,
   probeTelegramSource,
   TELEGRAM_CARD_PAGE_SIZE,
+  TELEGRAM_SYNC_CONCURRENCY,
   type TelegramChannelTransport,
 } from './telegramService';
 import {
@@ -641,6 +642,98 @@ describe('syncTelegramChannel', () => {
     await vi.waitFor(() => expect(transportCalled).toBe(true));
     await abortTelegramSync();
     await expect(syncPromise).rejects.toThrow();
+  });
+
+  it('多频道并发抓取受 TELEGRAM_SYNC_CONCURRENCY 上限约束并合并为单次抓取落盘事务', async () => {
+    const channelNames = Array.from({ length: 6 }, (_, i) => `chan_${i}`);
+    const multiFollows: TelegramFollow[] = channelNames.map((channel) => ({
+      channel,
+      addedAt: '2026-09-13T00:00:00.000Z',
+    }));
+    const makeChannelHtml = (ch: string, idx: number) => `
+      <html><head><link rel="prev" href="/s/${ch}?before=10"></head><body>
+        <div class="tgme_widget_message" data-post="${ch}/10">
+          <time datetime="2026-09-0${(idx % 9) + 1}T10:00:00+00:00"></time>
+          <div class="tgme_widget_message_text">https://github.com/org/tg-${idx}</div>
+        </div>
+      </body></html>`;
+
+    let active = 0;
+    let maxActive = 0;
+    const transport: TelegramChannelTransport = async (channel) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 15));
+      active -= 1;
+      const idx = Number(channel.split('_')[1]);
+      return makeChannelHtml(channel, idx);
+    };
+
+    const details = new Map<string, GitHubRepoDetailRead | null>(
+      channelNames.map((_, idx) => [`org/tg-${idx}`, makeDetail(`org/tg-${idx}`)]),
+    );
+    const saveSpy = vi.spyOn(telegramStorage, 'saveSyncBatch');
+
+    try {
+      const result = await syncTelegramChannel(
+        makeApi(details),
+        1,
+        multiFollows,
+        undefined,
+        transport,
+      );
+      expect(maxActive).toBe(TELEGRAM_SYNC_CONCURRENCY);
+      expect(result.repos).toHaveLength(6);
+      // 1 次合并抓取落盘 + 1 次详情补全后提交（而非 6 + 1 = 7 次）
+      expect(saveSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      saveSpy.mockRestore();
+    }
+  });
+
+  it('多频道抓取中途取消时保底落盘已完成频道且不推进 lastSyncedAt 水位', async () => {
+    const multiFollows: TelegramFollow[] = [
+      { channel: 'fast_chan', addedAt: '2026-09-13T00:00:00.000Z' },
+      { channel: 'slow_chan', addedAt: '2026-09-13T00:00:00.000Z' },
+    ];
+    const fastHtml = `<html><head><link rel="prev" href="/s/fast_chan?before=10"></head><body>
+      <div class="tgme_widget_message" data-post="fast_chan/10">
+        <time datetime="2026-09-01T10:00:00+00:00"></time>
+        <div class="tgme_widget_message_text">https://github.com/org/fast-repo</div>
+      </div></body></html>`;
+
+    let fastDone = false;
+    let releaseSlow!: () => void;
+    const slowGate = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+
+    const transport: TelegramChannelTransport = async (channel) => {
+      if (channel === 'fast_chan') {
+        fastDone = true;
+        return fastHtml;
+      }
+      await slowGate;
+      return '<html></html>';
+    };
+
+    const syncPromise = syncTelegramChannel(
+      makeApi(new Map()),
+      1,
+      multiFollows,
+      undefined,
+      transport,
+    );
+    await vi.waitFor(() => expect(fastDone).toBe(true));
+    const abortPromise = abortTelegramSync();
+    releaseSlow();
+    await Promise.all([expect(syncPromise).rejects.toThrow(), abortPromise]);
+
+    expect((await telegramStorage.getAllMessages()).has('fast_chan/10')).toBe(true);
+    expect((await telegramStorage.getAllRepos()).has('org/fast-repo')).toBe(true);
+    const meta = await telegramStorage.getSyncMeta();
+    expect(meta.pages['fast_chan']).toEqual({ cursor: '10', exhausted: false });
+    expect(meta.lastSyncedAt).toBeNull();
   });
 });
 

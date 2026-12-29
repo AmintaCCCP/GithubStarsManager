@@ -94,12 +94,18 @@ export interface DesktopAssetChecksumBadgeProps {
   knownExpectedSha256?: string | null;
   /** 是否在未提供校验源且尚未下载完成时也展示「无校验源」提示 */
   showUnverifiedWhenIdle?: boolean;
+  /** 当完成态处于 fetch_failed 时触发原地重新校验 */
+  onReverify?: (taskId: string) => void;
+  /** 是否正在原地重新校验 */
+  isReverifying?: boolean;
 }
 
 export const DesktopAssetChecksumBadge: React.FC<DesktopAssetChecksumBadgeProps> = ({
   task,
   knownExpectedSha256,
   showUnverifiedWhenIdle = false,
+  onReverify,
+  isReverifying = false,
 }) => {
   const t = useT('releases');
 
@@ -135,6 +141,28 @@ export const DesktopAssetChecksumBadge: React.FC<DesktopAssetChecksumBadgeProps>
             <ShieldAlert className="size-3 shrink-0" aria-hidden="true" />
             <span>{t('desktopDownloads.checksum-fetch-failed')}</span>
           </span>
+          {onReverify && (
+            <button
+              type="button"
+              disabled={isReverifying}
+              onClick={(e) => {
+                e.stopPropagation();
+                onReverify(task.id);
+              }}
+              className="inline-flex items-center gap-1 rounded-xs px-1.5 py-0.5 font-medium text-accent-text hover:bg-fill-hover disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid="checksum-reverify-btn"
+            >
+              <RefreshCw
+                className={`size-3 shrink-0 ${isReverifying ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>
+                {isReverifying
+                  ? t('desktopDownloads.reverifying-checksum')
+                  : t('desktopDownloads.reverify-checksum')}
+              </span>
+            </button>
+          )}
           {hash && (
             <>
               <span className="font-mono text-tertiary tabular-nums" title={`SHA-256: ${hash}`}>
@@ -240,6 +268,8 @@ export interface DesktopAssetDownloadControlProps {
   /** 失败态是否展示行内错误原因（默认 true） */
   showInlineError?: boolean;
   onCancel?: (taskId: string) => void;
+  onCancelPreparing?: () => void;
+  onSkipChecksum?: () => void;
   onRetry?: (taskId: string) => void;
   onReveal?: (taskId: string) => void;
   onRedownload?: () => void;
@@ -255,6 +285,8 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
   showCompletedLabel = false,
   showInlineError = true,
   onCancel,
+  onCancelPreparing,
+  onSkipChecksum,
   onRetry,
   onReveal,
   onRedownload,
@@ -276,6 +308,49 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
           />
           <span>{t('desktopDownloads.preparing')}</span>
         </span>
+        {onSkipChecksum && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={
+              compact
+                ? 'h-control-sm rounded-sm px-1.5 text-label-sm text-accent-text hover:bg-fill-hover'
+                : 'h-6 px-2 text-label-sm text-accent-text hover:bg-fill-hover'
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              onSkipChecksum();
+            }}
+            title={t('desktopDownloads.skip-checksum')}
+            aria-label={t('desktopDownloads.skip-checksum')}
+            data-testid="desktop-download-skip-checksum-btn"
+          >
+            <span>{t('desktopDownloads.skip-checksum')}</span>
+          </Button>
+        )}
+        {onCancelPreparing && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={
+              compact
+                ? 'h-control-sm rounded-sm px-1.5 text-label-sm text-secondary hover:text-destructive'
+                : 'h-6 px-2 text-label-sm text-secondary hover:text-destructive'
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              onCancelPreparing();
+            }}
+            title={t('desktopDownloads.cancel')}
+            aria-label={t('desktopDownloads.cancel')}
+            data-testid="desktop-download-cancel-preparing-btn"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+            {!compact && <span>{t('desktopDownloads.cancel')}</span>}
+          </Button>
+        )}
       </div>
     );
   }

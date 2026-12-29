@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "سجّل أسباب الاختيار والملاحظات وأوامر التشغيل أو البدائل (يدعم Markdown)...",
     "notes-preview-label": "معاينة مباشرة",
     "notes-preview-empty": "ابدأ بكتابة Markdown على اليسار لمشاهدة المعاينة المباشرة هنا.",
-    "personal-notes-hint": "تُحفظ بشكل مستقل عن وصف المستودع وملخص الذكاء الاصطناعي وتُفهرس في البحث وتقارير المقارنة."
+    "personal-notes-hint": "تُحفظ بشكل مستقل عن وصف المستودع وملخص الذكاء الاصطناعي وتُفهرس في البحث وتقارير المقارنة.",
+    "tag-already-exists": "الوسم «{{tag}}» موجود بالفعل.",
+    "pending-tag-save-hint": "ستتم إضافة الوسم المعلق «{{tag}}» عند النقر على حفظ."
   },
   "repositoryList": {
     "opening-repository-chat": "جارٍ فتح محادثة المستودع…",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "سيتم تجاهل {{count}} مسودات معلّقة دون التأثير على بيانات المستودعات المحفوظة.",
     "discard-confirm-message-with-overrides_one": "سيتم تجاهل مسودة واحدة ({{count}}) (بما في ذلك {{overrideCount}} تعديل فئة يدوي). لا يمكن التراجع عن هذا الإجراء.",
     "discard-confirm-message-with-overrides_other": "سيتم تجاهل {{count}} مسودات (بما في ذلك {{overrideCount}} تعديلات فئة يدوية). لا يمكن التراجع عن هذا الإجراء.",
-    "filter-failed": "فشل ({{count}})",
+    "filter-failed": "فشل",
     "draft-persistence-hint": "يتم حفظ المسودات محليًا تلقائيًا لإكمال المراجعة بعد إعادة التحميل.",
     "retry-single": "إعادة المحاولة",
     "retry-failed": "إعادة محاولة الفاشلة ({{count}})",
     "retry-complete-toast": "اكتملت إعادة المحاولة: نجح {{success}}، فشل {{failed}}.",
     "overwrite-drafts-warning_one": "لا تزال هناك مسودة واحدة ({{count}}) غير مطبقة (تم تعديل {{overrideCount}} يدويًا). المتابعة ستستبدلها.",
-    "overwrite-drafts-warning_other": "لا تزال هناك {{count}} مسودات غير مطبقة (تم تعديل {{overrideCount}} يدويًا). المتابعة ستستبدلها."
+    "overwrite-drafts-warning_other": "لا تزال هناك {{count}} مسودات غير مطبقة (تم تعديل {{overrideCount}} يدويًا). المتابعة ستستبدلها.",
+    "busy-applying": "جارٍ تطبيق تغييرات المراجعة — عناصر النموذج مقفلة مؤقتًا.",
+    "busy-retrying": "جارٍ إعادة محاولة المستودعات الفاشلة — عناصر النموذج مقفلة مؤقتًا.",
+    "busy-job-running": "التحليل الجماعي بالذكاء الاصطناعي لا يزال قيد التشغيل — يرجى الانتظار حتى ينتهي قبل التعديل."
   },
   "smartViews": {
     "icon-sparkles": "أيقونة اللمعان",
@@ -646,7 +651,17 @@
     "related-repositories": "مستودعات ذات صلة",
     "no-related-repos": "لم يتم العثور على مستودعات مرتبطة مباشرة.",
     "filter-by-category": "تصفية حسب هذا التصنيف",
-    "connected-repositories": "المستودعات المتصلة"
+    "connected-repositories": "المستودعات المتصلة",
+    "no-orphans-title": "لا توجد مستودعات معزولة",
+    "no-orphans-desc": "يمتلك كل مستودع رابطًا واحدًا على الأقل ضمن أبعاد الارتباط الحالية.",
+    "no-filter-nodes-title": "لا توجد عقد مطابقة لمرشحات الرسم البياني الحالية",
+    "no-filter-nodes-desc": "جرّب تفعيل المزيد من الأبعاد أو إيقاف خيار المعزولة فقط أو إعادة تعيين المرشحات.",
+    "exit-orphan-filter": "إلغاء مرشح المعزولة",
+    "reset-graph-filters": "إعادة تعيين مرشحات الرسم البياني",
+    "folded-or-other-cluster": "مجموعة أخرى أو مطوي",
+    "search-no-matches": "لا توجد نتائج",
+    "search-prev": "النتيجة السابقة",
+    "search-next": "النتيجة التالية"
   },
   "localRules": {
     "cancel": "إلغاء",
@@ -702,7 +717,7 @@
     "value-placeholder": "أدخل القيمة…",
     "value-comma-placeholder": "مفصولة بفواصل، مثل rust, cli",
     "error-unsafe-regex": "المُكمّمات المتداخلة قد تسبب بطء ReDoS؛ يُرجى تبسيط التعبير النمطي.",
-    "error-regex-too-long": "يجب ألا يتجاوز طول التعبير النمطي 128 حرفًا.",
+    "error-regex-too-long": "يجب ألا يتجاوز التعبير النمطي {{max}} حرفًا.",
     "error-invalid-regex": "صيغة التعبير النمطي غير صالحة.",
     "actions-heading": "الإجراءات (ثم)",
     "action-set-category": "تعيين التصنيف",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "تم تطبيق القواعد المحلية تلقائيًا بعد المزامنة (مستودع واحد: {{count}}).",
     "toast-auto-applied-after-sync_other": "تم تطبيق القواعد المحلية تلقائيًا بعد المزامنة ({{count}} مستودع).",
     "ai-prepass-handled_one": "صنّفت القواعد المحلية مستودعًا واحدًا ({{count}}) مسبقًا لتوفير رموز الذكاء الاصطناعي.",
-    "ai-prepass-handled_other": "صنّفت القواعد المحلية {{count}} مستودع مسبقًا لتوفير رموز الذكاء الاصطناعي."
+    "ai-prepass-handled_other": "صنّفت القواعد المحلية {{count}} مستودع مسبقًا لتوفير رموز الذكاء الاصطناعي.",
+    "error-name-required": "اسم القاعدة مطلوب.",
+    "error-condition-value-required": "قيمة الشرط مطلوبة.",
+    "error-number-invalid": "أدخل رقمًا صالحًا غير سالب.",
+    "error-between-max-required": "تتطلب مطابقة النطاق قيمتين صالحتين للحد الأدنى والأقصى.",
+    "error-action-required": "يرجى إعداد إجراء واحد على الأقل (تعيين فئة أو إضافة وسوم).",
+    "stars-min-placeholder": "الحد الأدنى للنجوم، مثل 100",
+    "stars-max-placeholder": "الحد الأقصى للنجوم، مثل 1000",
+    "stars-min-label": "الحد الأدنى لعدد النجوم",
+    "stars-max-label": "الحد الأقصى لعدد النجوم",
+    "ai-prepass-confirm-only": "ستقوم القواعد المحلية بتحديث تصنيفات {{changedCount}} مستودعًا مباشرة (وسيتخطى {{skippedCount}} منها تحليل الذكاء الاصطناعي) دون الحاجة لمزيد من استدعاءات الذكاء الاصطناعي. هل تريد المتابعة؟",
+    "ai-prepass-confirm-summary": "ستقوم القواعد المحلية أولًا بتطبيق التغييرات على {{changedCount}} مستودعًا (وسيتخطى {{skippedCount}} منها تحليل الذكاء الاصطناعي)، ويتبقى {{remainingCount}} للتحليل بالذكاء الاصطناعي."
   },
   "localWorkspace": {
     "cancel": "إلغاء",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "فشل استنساخ المستودع",
     "toast-clone-success": "تم استنساخ {{name}} إلى {{path}}",
     "toast-clone-cmd-copied": "تم نسخ أمر git clone",
-    "toast-copy-failed": "فشل النسخ؛ تحقق من أذونات الحافظة"
+    "toast-copy-failed": "فشل النسخ؛ تحقق من أذونات الحافظة",
+    "toast-scan-failed": "فشل فحص مساحة العمل المحلية. تحقق من المسارات والأذونات.",
+    "save-error-banner": "فشل حفظ الإعدادات. يرجى التحقق من المجلدات المختارة وإعدادات الأدوات.",
+    "manual-path-hint": "يدعم المسارات المطلقة أو المسارات التي تبدأ بـ ~/. سيتم دمج أي مسار غير مضاف في الحقل عند الحفظ.",
+    "root-status-valid_one": "صالح · {{count}} مستودع",
+    "root-status-valid_other": "صالح · {{count}} مستودعات",
+    "root-status-missing": "المجلد غير موجود",
+    "root-status-not-dir": "ليس مجلدًا صالحًا",
+    "root-status-permission-denied": "تم رفض الإذن",
+    "preview-summary_one": "عثرت المعاينة على {{count}} مستودع محلي",
+    "preview-summary_other": "عثرت المعاينة على {{count}} مستودعات محلية",
+    "preview-summary-with-invalid_one": "عثرت المعاينة على {{count}} مستودع محلي ({{invalid}} غير صالح)",
+    "preview-summary-with-invalid_other": "عثرت المعاينة على {{count}} مستودعات محلية ({{invalid}} غير صالحة)",
+    "preview-scan-draft": "معاينة الفحص"
   }
 }

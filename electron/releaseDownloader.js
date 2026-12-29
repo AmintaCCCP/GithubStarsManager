@@ -974,10 +974,25 @@ function createReleaseDownloader({
         error: 'Authentication token is required to retry this private download',
       };
     }
+    const hasExpectedOverride =
+      options &&
+      typeof options === 'object' &&
+      Object.prototype.hasOwnProperty.call(options, 'expectedSha256');
+    const nextExpectedSha256 = hasExpectedOverride
+      ? normalizeExpectedSha256(options.expectedSha256)
+      : normalizeExpectedSha256(payload.expectedSha256);
+    const nextChecksumFetchFailed =
+      typeof options?.checksumFetchFailed === 'boolean'
+        ? options.checksumFetchFailed
+        : Boolean(payload.checksumFetchFailed);
+
     const retryPayload = {
       ...payload,
       ...(freshAuthToken ? { authToken: freshAuthToken } : {}),
+      expectedSha256: nextExpectedSha256 ?? undefined,
+      checksumFetchFailed: nextChecksumFetchFailed,
     };
+    startPayloads.set(taskId, retryPayload);
     const fallbackDir = resolveDownloadDir();
     const canReuseOriginalDir = Boolean(
       task.filePath && isExistingWritableDirectory(path.dirname(task.filePath)),
@@ -996,7 +1011,9 @@ function createReleaseDownloader({
     task.filePath = destinationPath;
     task.fileName = path.basename(destinationPath);
     task.sha256 = null;
-    task.checksumStatus = retryPayload.checksumFetchFailed ? 'fetch_failed' : 'unverified';
+    task.expectedSha256 = nextExpectedSha256;
+    task.checksumFetchFailed = nextChecksumFetchFailed;
+    task.checksumStatus = nextChecksumFetchFailed ? 'fetch_failed' : 'unverified';
     task.error = null;
     task.errorCode = null;
     task.errorMeta = null;
@@ -1006,6 +1023,56 @@ function createReleaseDownloader({
     emitUpdate(true);
 
     void executeDownload(taskId, retryPayload, destinationPath);
+    return { success: true, task: serializeTask(task) };
+  }
+
+  function updateChecksum(taskId, payload) {
+    const task = tasks.get(taskId);
+    if (!task) {
+      return {
+        success: false,
+        code: 'TASK_NOT_FOUND',
+        errorCode: 'TASK_NOT_FOUND',
+        error: 'Download task not found',
+      };
+    }
+    const nextExpectedSha256 = normalizeExpectedSha256(payload?.expectedSha256);
+    const nextChecksumFetchFailed = Boolean(payload?.checksumFetchFailed);
+    const existingPayload = startPayloads.get(taskId);
+    if (existingPayload) {
+      existingPayload.expectedSha256 = nextExpectedSha256 ?? undefined;
+      existingPayload.checksumFetchFailed = nextChecksumFetchFailed;
+    }
+
+    task.expectedSha256 = nextExpectedSha256;
+    task.checksumFetchFailed = nextChecksumFetchFailed;
+
+    if (task.status === 'completed') {
+      if (nextExpectedSha256 && task.sha256) {
+        if (nextExpectedSha256 === task.sha256) {
+          task.checksumStatus = 'verified';
+          task.checksumFetchFailed = false;
+          task.error = null;
+          task.errorCode = null;
+          task.errorMeta = null;
+        } else {
+          task.checksumStatus = 'mismatch';
+          task.checksumFetchFailed = false;
+          task.status = 'failed';
+          task.error = 'SHA-256 checksum mismatch';
+          task.errorCode = 'CHECKSUM_MISMATCH';
+          task.errorMeta = null;
+        }
+      } else {
+        task.checksumStatus = nextChecksumFetchFailed ? 'fetch_failed' : 'unverified';
+      }
+    } else if (task.status === 'downloading') {
+      task.checksumStatus = nextChecksumFetchFailed ? 'fetch_failed' : 'unverified';
+    }
+
+    task.updatedAt = Date.now();
+    persistHistory();
+    emitUpdate(true);
     return { success: true, task: serializeTask(task) };
   }
 
@@ -1080,6 +1147,7 @@ function createReleaseDownloader({
     start,
     cancel,
     retry,
+    updateChecksum,
     list,
     clearCompleted,
     revealInFolder,

@@ -576,7 +576,13 @@
     "error-network": "Network error interrupted the download",
     "error-http": "Download server returned HTTP {{status}}",
     "error-invalid-url": "Invalid download URL",
-    "error-task-busy": "This download is already in progress"
+    "error-task-busy": "This download is already in progress",
+    "skip-checksum": "Skip checksum",
+    "reverify-checksum": "Re-verify",
+    "reverifying-checksum": "Verifying…",
+    "checksum-reverify-verified": "SHA-256 checksum verified",
+    "checksum-reverify-mismatch": "SHA-256 checksum mismatch; consider re-downloading",
+    "checksum-reverify-failed": "Still unable to fetch checksum manifest; please try again later"
   },
   "releaseSummaryError": {
     "auth-title": "AI authentication failed",

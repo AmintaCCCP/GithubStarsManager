@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "선택 이유, 주의사항, 배포 명령어 또는 대안을 기록하세요 (Markdown 지원)...",
     "notes-preview-label": "실시간 미리보기",
     "notes-preview-empty": "왼쪽에 Markdown을 입력하면 여기에 실시간 미리보기가 표시됩니다.",
-    "personal-notes-hint": "저장소 설명 및 AI 요약과 별도로 저장되며 검색 및 비교 보고서에 포함됩니다."
+    "personal-notes-hint": "저장소 설명 및 AI 요약과 별도로 저장되며 검색 및 비교 보고서에 포함됩니다.",
+    "tag-already-exists": "태그 \"{{tag}}\"이(가) 이미 존재합니다.",
+    "pending-tag-save-hint": "입력 중인 태그 \"{{tag}}\"은(는) 저장 시 함께 추가됩니다."
   },
   "repositoryList": {
     "opening-repository-chat": "창고 오픈 Q&A...",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "대기 중인 AI 초안 {{count}}개를 삭제합니다. 저장된 저장소 데이터에는 영향을 주지 않습니다.",
     "discard-confirm-message-with-overrides_one": "초안 {{count}}개(수동 카테고리 수정 {{overrideCount}}개 포함)를 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
     "discard-confirm-message-with-overrides_other": "초안 {{count}}개(수동 카테고리 수정 {{overrideCount}}개 포함)를 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
-    "filter-failed": "실패 ({{count}})",
+    "filter-failed": "실패",
     "draft-persistence-hint": "초안이 로컬에 자동 저장되어 새로고침 후에도 검토를 이어갈 수 있습니다.",
     "retry-single": "재시도",
     "retry-failed": "실패 항목 재시도 ({{count}})",
     "retry-complete-toast": "재시도 완료: 성공 {{success}}건, 실패 {{failed}}건.",
     "overwrite-drafts-warning_one": "아직 적용하지 않은 검토 초안이 {{count}}건 있습니다(수동 조정 {{overrideCount}}건). 계속하면 덮어씁니다.",
-    "overwrite-drafts-warning_other": "아직 적용하지 않은 검토 초안이 {{count}}건 있습니다(수동 조정 {{overrideCount}}건). 계속하면 덮어씁니다."
+    "overwrite-drafts-warning_other": "아직 적용하지 않은 검토 초안이 {{count}}건 있습니다(수동 조정 {{overrideCount}}건). 계속하면 덮어씁니다.",
+    "busy-applying": "검토 결과를 적용하는 중입니다. 양식이 일시적으로 잠겨 있습니다.",
+    "busy-retrying": "실패한 저장소를 재시도하는 중입니다. 양식이 일시적으로 잠겨 있습니다.",
+    "busy-job-running": "AI 일괄 분석이 실행 중입니다. 완료된 후 편집해 주세요."
   },
   "smartViews": {
     "icon-sparkles": "반짝임 아이콘",
@@ -646,7 +651,17 @@
     "related-repositories": "연관 저장소",
     "no-related-repos": "직접 연관된 저장소가 없습니다.",
     "filter-by-category": "이 카테고리로 필터링",
-    "connected-repositories": "연결된 저장소"
+    "connected-repositories": "연결된 저장소",
+    "no-orphans-title": "고립된 저장소가 없습니다",
+    "no-orphans-desc": "현재 연결 기준에서 모든 저장소가 하나 이상의 연결을 가지고 있습니다.",
+    "no-filter-nodes-title": "현재 필터 조건에 맞는 노드가 없습니다",
+    "no-filter-nodes-desc": "연결 기준을 변경하거나 고립 노드 필터를 끄거나 필터를 초기화해 보세요.",
+    "exit-orphan-filter": "고립 필터 해제",
+    "reset-graph-filters": "그래프 필터 초기화",
+    "folded-or-other-cluster": "다른 클러스터 또는 접힘",
+    "search-no-matches": "일치 없음",
+    "search-prev": "이전 일치",
+    "search-next": "다음 일치"
   },
   "localRules": {
     "cancel": "취소",
@@ -702,7 +717,7 @@
     "value-placeholder": "값 입력…",
     "value-comma-placeholder": "쉼표로 구분 (예: rust, cli)",
     "error-unsafe-regex": "ReDoS 위험이 있는 중첩 수량자가 감지되었습니다. 정규식을 단순화하세요.",
-    "error-regex-too-long": "정규식은 128자 이하로 입력하세요.",
+    "error-regex-too-long": "정규 표현식은 {{max}}자 이하여야 합니다.",
     "error-invalid-regex": "잘못된 정규식 구문입니다.",
     "actions-heading": "작업 (THEN)",
     "action-set-category": "카테고리 지정",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "동기화 후 로컬 규칙이 자동 적용되어 {{count}}개 저장소가 업데이트되었습니다.",
     "toast-auto-applied-after-sync_other": "동기화 후 로컬 규칙이 자동 적용되어 {{count}}개 저장소가 업데이트되었습니다.",
     "ai-prepass-handled_one": "로컬 규칙이 {{count}}개 저장소를 사전 분류하여 AI 토큰을 절약했습니다.",
-    "ai-prepass-handled_other": "로컬 규칙이 {{count}}개 저장소를 사전 분류하여 AI 토큰을 절약했습니다."
+    "ai-prepass-handled_other": "로컬 규칙이 {{count}}개 저장소를 사전 분류하여 AI 토큰을 절약했습니다.",
+    "error-name-required": "규칙 이름을 입력해 주세요.",
+    "error-condition-value-required": "조건 값을 입력해 주세요.",
+    "error-number-invalid": "유효한 0 이상의 숫자를 입력해 주세요.",
+    "error-between-max-required": "범위 일치에는 유효한 최솟값과 최댓값이 모두 필요합니다.",
+    "error-action-required": "최소 하나의 작업(카테고리 지정 또는 태그 추가)을 설정해 주세요.",
+    "stars-min-placeholder": "최소 Stars, 예: 100",
+    "stars-max-placeholder": "최대 Stars, 예: 1000",
+    "stars-min-label": "최소 스타 수",
+    "stars-max-label": "최대 스타 수",
+    "ai-prepass-confirm-only": "로컬 규칙으로 {{changedCount}}개 저장소의 분류를 바로 업데이트합니다({{skippedCount}}개는 AI 분석 건너뜀). 추가 AI 호출은 없습니다. 계속할까요?",
+    "ai-prepass-confirm-summary": "로컬 규칙으로 먼저 {{changedCount}}개 저장소에 변경 사항을 적용하고({{skippedCount}}개는 AI 분석 건너뜀), 나머지 {{remainingCount}}개는 AI 분석으로 진행합니다."
   },
   "localWorkspace": {
     "cancel": "취소",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "저장소 클론에 실패했습니다",
     "toast-clone-success": "{{name}}을(를) {{path}}에 클론했습니다",
     "toast-clone-cmd-copied": "git clone 명령어를 복사했습니다",
-    "toast-copy-failed": "복사에 실패했습니다. 클립보드 권한을 확인하세요"
+    "toast-copy-failed": "복사에 실패했습니다. 클립보드 권한을 확인하세요",
+    "toast-scan-failed": "로컬 작업 공간 스캔에 실패했습니다. 경로와 권한을 확인해 주세요.",
+    "save-error-banner": "설정을 저장하지 못했습니다. 선택한 폴더와 도구 설정을 확인해 주세요.",
+    "manual-path-hint": "절대 경로나 ~ 경로를 지원합니다. 저장 시 입력창의 미추가 경로도 함께 반영됩니다.",
+    "root-status-valid_one": "유효 · {{count}}개 저장소",
+    "root-status-valid_other": "유효 · {{count}}개 저장소",
+    "root-status-missing": "폴더를 찾을 수 없음",
+    "root-status-not-dir": "디렉터리가 아님",
+    "root-status-permission-denied": "접근 권한 없음",
+    "preview-summary_one": "초안 미리보기에서 로컬 저장소 {{count}}개 발견",
+    "preview-summary_other": "초안 미리보기에서 로컬 저장소 {{count}}개 발견",
+    "preview-summary-with-invalid_one": "초안 미리보기에서 로컬 저장소 {{count}}개 발견(잘못된 경로 {{invalid}}개)",
+    "preview-summary-with-invalid_other": "초안 미리보기에서 로컬 저장소 {{count}}개 발견(잘못된 경로 {{invalid}}개)",
+    "preview-scan-draft": "미리보기 스캔"
   }
 }

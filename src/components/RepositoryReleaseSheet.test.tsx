@@ -14,6 +14,8 @@ const hookMocks = vi.hoisted(() => ({
   loadReleases: vi.fn(),
   sendAssetToRpc: vi.fn(),
   downloadAsset: vi.fn(),
+  skipChecksumDownload: vi.fn(),
+  reverifyDesktopChecksum: vi.fn(),
   generateSummary: vi.fn(),
   generateRangeSummary: vi.fn(),
   aggregateRange: vi.fn(),
@@ -31,9 +33,15 @@ const hookMocks = vi.hoisted(() => ({
     isRpcEnabled: false,
     desktopDownloads: undefined as
       | {
+          tasks?: DesktopDownloadTask[];
           tasksByKey: Map<string, DesktopDownloadTask>;
+          preparingKeys?: ReadonlySet<string>;
+          reverifyingTaskIds?: ReadonlySet<string>;
+          cancelPreparing?: (key: string) => void;
+          skipChecksumAndStart?: (key: string, request: unknown) => Promise<unknown>;
           cancelDownload: (taskId: string) => void;
           retryDownload: (taskId: string) => void;
+          reverifyDownloadChecksum?: (taskId: string) => Promise<unknown>;
           revealInFolder: (taskId: string) => void;
         }
       | undefined,
@@ -50,6 +58,8 @@ vi.mock('../features/repositories/hooks/useRepositoryReleaseSheet', () => ({
     loadReleases: hookMocks.loadReleases,
     sendAssetToRpc: hookMocks.sendAssetToRpc,
     downloadAsset: hookMocks.downloadAsset,
+    skipChecksumDownload: hookMocks.skipChecksumDownload,
+    reverifyDesktopChecksum: hookMocks.reverifyDesktopChecksum,
     generateSummary: hookMocks.generateSummary,
     generateRangeSummary: hookMocks.generateRangeSummary,
     aggregateRange: hookMocks.aggregateRange,

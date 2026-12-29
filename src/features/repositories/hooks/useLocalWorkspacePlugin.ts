@@ -132,8 +132,30 @@ function mapDetectedTools(
   }));
 }
 
-export function useLocalWorkspacePlugin(options: { autoInit?: boolean } = {}) {
-  const { autoInit = false } = options;
+export interface LocalWorkspaceRootStatus {
+  input: string;
+  resolvedPath: string;
+  valid: boolean;
+  reason?: 'not_found' | 'not_directory' | 'permission_denied';
+  repoCount: number;
+}
+
+export interface LocalWorkspacePreviewScanResult {
+  success: boolean;
+  matches: LocalRepoMatch[];
+  rootStatuses: LocalWorkspaceRootStatus[];
+  invalidRoots: LocalWorkspaceRootStatus[];
+  errorMessage?: string;
+}
+
+interface RawScanResponse {
+  repos: RawScannedRepo[];
+  rootStatuses?: LocalWorkspaceRootStatus[];
+  invalidRoots?: LocalWorkspaceRootStatus[];
+  scannedAt: string;
+}
+
+export function useLocalWorkspaceActions() {
   const t = useT('repositories');
   const dialog = useSafeDialog();
   const toast = useCallback(
@@ -143,8 +165,6 @@ export function useLocalWorkspacePlugin(options: { autoInit?: boolean } = {}) {
     [dialog],
   );
 
-  const localWorkspace =
-    useAppStore((state) => state.localWorkspace) ?? FALLBACK_LOCAL_WORKSPACE_STATE;
   const setLocalWorkspaceState = useAppStore((state) => state.setLocalWorkspaceState);
   const setLocalWorkspaceRepoMap = useAppStore((state) => state.setLocalWorkspaceRepoMap);
   const upsertLocalWorkspaceRepo = useAppStore((state) => state.upsertLocalWorkspaceRepo);
@@ -152,17 +172,69 @@ export function useLocalWorkspacePlugin(options: { autoInit?: boolean } = {}) {
     (state) => state.setLocalWorkspaceConfigModalOpen,
   );
 
+  const previewScanWorkspace = useCallback(
+    async (dirs: string[]): Promise<LocalWorkspacePreviewScanResult> => {
+      if (!isLocalWorkspaceSupported()) {
+        return {
+          success: false,
+          matches: [],
+          rootStatuses: [],
+          invalidRoots: [],
+          errorMessage: t('localWorkspace.toast-scan-failed'),
+        };
+      }
+      try {
+        const res = await invokeLocalWorkspaceAction<RawScanResponse>('scan', { roots: dirs });
+        if (!res.success || !res.result?.data) {
+          return {
+            success: false,
+            matches: [],
+            rootStatuses: [],
+            invalidRoots: [],
+            errorMessage: res.error?.message || t('localWorkspace.toast-scan-failed'),
+          };
+        }
+        const now = Date.now();
+        const matches = (res.result.data.repos ?? []).map((repo) => fromRawRepo(repo, now));
+        const rootStatuses = Array.isArray(res.result.data.rootStatuses)
+          ? res.result.data.rootStatuses
+          : [];
+        const invalidRoots = Array.isArray(res.result.data.invalidRoots)
+          ? res.result.data.invalidRoots
+          : rootStatuses.filter((status) => !status.valid);
+        return {
+          success: true,
+          matches,
+          rootStatuses,
+          invalidRoots,
+        };
+      } catch (error) {
+        return {
+          success: false,
+          matches: [],
+          rootStatuses: [],
+          invalidRoots: [],
+          errorMessage:
+            error instanceof Error && error.message
+              ? error.message
+              : t('localWorkspace.toast-scan-failed'),
+        };
+      }
+    },
+    [t],
+  );
+
   const scanWorkspace = useCallback(
-    async (dirsOverride?: string[]) => {
+    async (dirsOverride?: string[], options: { silent?: boolean } = {}) => {
       if (!isLocalWorkspaceSupported()) return [];
       setLocalWorkspaceState?.({ isScanning: true });
       try {
-        const res = await invokeLocalWorkspaceAction<{
-          repos: RawScannedRepo[];
-          scannedAt: string;
-        }>('scan', dirsOverride ? { roots: dirsOverride } : {});
+        const res = await invokeLocalWorkspaceAction<RawScanResponse>(
+          'scan',
+          dirsOverride ? { roots: dirsOverride } : {},
+        );
         if (!res.success || !res.result?.data) {
-          throw new Error(res.error?.message || 'Scan failed');
+          throw new Error(res.error?.message || t('localWorkspace.toast-scan-failed'));
         }
         const now = Date.now();
         const map: Record<string, LocalRepoMatch> = {};
@@ -175,12 +247,19 @@ export function useLocalWorkspacePlugin(options: { autoInit?: boolean } = {}) {
         setLocalWorkspaceRepoMap?.(map, now);
         setLocalWorkspaceState?.({ isScanning: false });
         return matches;
-      } catch {
+      } catch (error) {
         setLocalWorkspaceState?.({ isScanning: false });
+        if (!options.silent) {
+          const message =
+            error instanceof Error && error.message
+              ? error.message
+              : t('localWorkspace.toast-scan-failed');
+          toast(message, 'error');
+        }
         return [];
       }
     },
-    [setLocalWorkspaceRepoMap, setLocalWorkspaceState],
+    [setLocalWorkspaceRepoMap, setLocalWorkspaceState, t, toast],
   );
 
   const initializeWorkspace = useCallback(async () => {
@@ -208,15 +287,9 @@ export function useLocalWorkspacePlugin(options: { autoInit?: boolean } = {}) {
     });
 
     if (config && config.dirs.length > 0) {
-      await scanWorkspace(config.dirs);
+      await scanWorkspace(config.dirs, { silent: true });
     }
   }, [scanWorkspace, setLocalWorkspaceState]);
-
-  useEffect(() => {
-    if (!autoInit || workspaceInitStarted) return;
-    workspaceInitStarted = true;
-    void initializeWorkspace();
-  }, [autoInit, initializeWorkspace]);
 
   const selectDirectory = useCallback(async (): Promise<string | null> => {
     const res = await invokeLocalWorkspaceAction<{ canceled: boolean; path: string | null }>(
@@ -341,9 +414,9 @@ export function useLocalWorkspacePlugin(options: { autoInit?: boolean } = {}) {
   );
 
   return {
-    localWorkspace,
     initializeWorkspace,
     scanWorkspace,
+    previewScanWorkspace,
     selectDirectory,
     saveWorkspaceConfig,
     openInEditor,
@@ -352,5 +425,34 @@ export function useLocalWorkspacePlugin(options: { autoInit?: boolean } = {}) {
     cloneRepo,
     copyCloneCommand,
     setConfigModalOpen: setLocalWorkspaceConfigModalOpen,
+  };
+}
+
+export function useLocalWorkspaceAutoInit(): void {
+  const { initializeWorkspace } = useLocalWorkspaceActions();
+
+  useEffect(() => {
+    if (workspaceInitStarted) return;
+    workspaceInitStarted = true;
+    void initializeWorkspace();
+  }, [initializeWorkspace]);
+}
+
+export function useLocalWorkspacePlugin(options: { autoInit?: boolean } = {}) {
+  const { autoInit = false } = options;
+  const localWorkspace =
+    useAppStore((state) => state.localWorkspace) ?? FALLBACK_LOCAL_WORKSPACE_STATE;
+  const actions = useLocalWorkspaceActions();
+  const { initializeWorkspace } = actions;
+
+  useEffect(() => {
+    if (!autoInit || workspaceInitStarted) return;
+    workspaceInitStarted = true;
+    void initializeWorkspace();
+  }, [autoInit, initializeWorkspace]);
+
+  return {
+    localWorkspace,
+    ...actions,
   };
 }

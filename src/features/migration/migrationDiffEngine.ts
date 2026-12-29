@@ -25,6 +25,31 @@ export interface ApplyMigrationOptions {
   mergeNotes: boolean;
 }
 
+export interface EffectiveMatchedRepoUpdate {
+  repoId: number;
+  fullName: string;
+  item: MigrationImportItem;
+  addedTags: string[];
+  nextCategory?: string;
+  appendedNote?: string;
+}
+
+export interface EffectiveNewRepoItem {
+  item: MigrationImportItem;
+  effectiveTags: string[];
+  effectiveCategory?: string;
+  effectiveNote?: string;
+}
+
+export interface EffectiveMigrationPlan {
+  effectiveUpdates: EffectiveMatchedRepoUpdate[];
+  effectiveNewItems: EffectiveNewRepoItem[];
+  newCategoryNames: string[];
+  skippedMatchedCount: number;
+  skippedNewCount: number;
+  hasEffectiveChanges: boolean;
+}
+
 export interface PreviousRepoSnapshot {
   ai_tags?: string[];
   custom_category?: string;
@@ -100,23 +125,25 @@ export function buildMigrationDiffPlan(
   const existingCategoryNames = new Set(
     existingCategories.map((cat) => cat.name.trim().toLowerCase()),
   );
-  const newCategoryNameSet = new Set<string>();
+  const newCategoryNamesByLower = new Map<string, string>();
+  const registerCategoryIfNew = (category: string | undefined) => {
+    const normalized = category?.trim();
+    if (!normalized) return;
+    const lower = normalized.toLowerCase();
+    if (!existingCategoryNames.has(lower) && !newCategoryNamesByLower.has(lower)) {
+      newCategoryNamesByLower.set(lower, normalized);
+    }
+  };
 
   const matchedWithChanges: MatchedRepoDiff[] = [];
   const matchedUnchanged: MatchedRepoDiff[] = [];
   const newItems: MigrationImportItem[] = [];
 
   for (const item of items) {
-    if (item.category) {
-      const normalized = item.category.trim();
-      if (normalized && !existingCategoryNames.has(normalized.toLowerCase())) {
-        newCategoryNameSet.add(normalized);
-      }
-    }
-
     const existing = repoByFullName.get(item.fullName.toLowerCase());
     if (!existing) {
       newItems.push(item);
+      registerCategoryIfNew(item.category);
       continue;
     }
 
@@ -130,6 +157,9 @@ export function buildMigrationDiffPlan(
       !existing.category_locked &&
       !(existing.custom_category && existing.custom_category.trim());
     const nextCategory = canAssignCategory ? item.category?.trim() : undefined;
+    if (nextCategory) {
+      registerCategoryIfNew(nextCategory);
+    }
 
     const existingNote = (existing.custom_description ?? '').trim();
     const incomingNote = (item.note ?? '').trim();
@@ -157,7 +187,98 @@ export function buildMigrationDiffPlan(
     matchedWithChanges,
     matchedUnchanged,
     newItems,
-    newCategoryNames: Array.from(newCategoryNameSet),
+    newCategoryNames: Array.from(newCategoryNamesByLower.values()),
+  };
+}
+
+/**
+ * Projects a raw MigrationDiffPlan through the user's currently selected merge options
+ * so both the wizard preview and applyMigrationPlan share a single source of truth.
+ * Guarantees that `newCategoryNames` only contains categories actually referenced by
+ * at least one effective repository update or addition.
+ */
+export function resolveEffectiveMigrationPlan(
+  plan: MigrationDiffPlan,
+  options: ApplyMigrationOptions,
+  existingCategories: readonly Category[],
+): EffectiveMigrationPlan {
+  const existingCategoryNamesLower = new Set(
+    existingCategories.map((cat) => cat.name.trim().toLowerCase()),
+  );
+  const effectiveCategoryNamesByLower = new Map<string, string>();
+  const recordEffectiveCategory = (category: string | undefined) => {
+    if (!options.mergeCategories) return;
+    const normalized = category?.trim();
+    if (!normalized) return;
+    const lower = normalized.toLowerCase();
+    if (!existingCategoryNamesLower.has(lower) && !effectiveCategoryNamesByLower.has(lower)) {
+      effectiveCategoryNamesByLower.set(lower, normalized);
+    }
+  };
+
+  const effectiveUpdates: EffectiveMatchedRepoUpdate[] = [];
+  let skippedMatchedByOptions = 0;
+
+  for (const diff of plan.matchedWithChanges) {
+    const addedTags = options.mergeTags ? diff.addedTags : [];
+    const nextCategory = options.mergeCategories ? diff.nextCategory : undefined;
+    const appendedNote = options.mergeNotes ? diff.appendedNote : undefined;
+
+    if (addedTags.length === 0 && !nextCategory && !appendedNote) {
+      skippedMatchedByOptions += 1;
+      continue;
+    }
+
+    if (nextCategory) {
+      recordEffectiveCategory(nextCategory);
+    }
+
+    effectiveUpdates.push({
+      repoId: diff.repoId,
+      fullName: diff.fullName,
+      item: diff.item,
+      addedTags,
+      nextCategory,
+      appendedNote,
+    });
+  }
+
+  const effectiveNewItems: EffectiveNewRepoItem[] = [];
+  let skippedNewCount = 0;
+
+  if (options.addNewRepositories) {
+    for (const item of plan.newItems) {
+      const effectiveTags = options.mergeTags ? item.tags.filter((tag) => tag.trim()) : [];
+      const effectiveCategory =
+        options.mergeCategories && item.category?.trim() ? item.category.trim() : undefined;
+      const effectiveNote = options.mergeNotes && item.note?.trim() ? item.note.trim() : undefined;
+
+      if (effectiveCategory) {
+        recordEffectiveCategory(effectiveCategory);
+      }
+
+      effectiveNewItems.push({
+        item,
+        effectiveTags,
+        effectiveCategory,
+        effectiveNote,
+      });
+    }
+  } else {
+    skippedNewCount = plan.newItems.length;
+  }
+
+  const newCategoryNames = Array.from(effectiveCategoryNamesByLower.values());
+  const skippedMatchedCount = plan.matchedUnchanged.length + skippedMatchedByOptions;
+  const hasEffectiveChanges = effectiveUpdates.length > 0 || effectiveNewItems.length > 0;
+
+  return {
+    effectiveUpdates,
+    effectiveNewItems,
+    newCategoryNames,
+    skippedMatchedCount,
+    skippedNewCount,
+    hasEffectiveChanges,
   };
 }
 
@@ -171,25 +292,19 @@ export function applyMigrationPlan(
   plan: MigrationDiffPlan,
   options: ApplyMigrationOptions,
 ): AppliedMigrationResult {
-  const diffByRepoId = new Map<number, MatchedRepoDiff>();
-  for (const diff of plan.matchedWithChanges) {
-    diffByRepoId.set(diff.repoId, diff);
+  const effectivePlan = resolveEffectiveMigrationPlan(plan, options, existingCategories);
+
+  const updateByRepoId = new Map<number, EffectiveMatchedRepoUpdate>();
+  for (const update of effectivePlan.effectiveUpdates) {
+    updateByRepoId.set(update.repoId, update);
   }
 
   const updatedRepoSnapshots: Record<number, PreviousRepoSnapshot> = {};
   const affectedFullNames: string[] = [];
 
   const nextRepositories: Repository[] = existingRepos.map((repo) => {
-    const diff = diffByRepoId.get(repo.id);
-    if (!diff) return repo;
-
-    const shouldAddTags = options.mergeTags && diff.addedTags.length > 0;
-    const shouldSetCategory = options.mergeCategories && Boolean(diff.nextCategory);
-    const shouldAppendNote = options.mergeNotes && Boolean(diff.appendedNote);
-
-    if (!shouldAddTags && !shouldSetCategory && !shouldAppendNote) {
-      return repo;
-    }
+    const update = updateByRepoId.get(repo.id);
+    if (!update) return repo;
 
     updatedRepoSnapshots[repo.id] = {
       ai_tags: repo.ai_tags ? [...repo.ai_tags] : undefined,
@@ -198,13 +313,14 @@ export function applyMigrationPlan(
     };
     affectedFullNames.push(repo.full_name.toLowerCase());
 
-    const nextAiTags = shouldAddTags ? [...(repo.ai_tags ?? []), ...diff.addedTags] : repo.ai_tags;
-    const nextCustomCategory = shouldSetCategory ? diff.nextCategory : repo.custom_category;
+    const nextAiTags =
+      update.addedTags.length > 0 ? [...(repo.ai_tags ?? []), ...update.addedTags] : repo.ai_tags;
+    const nextCustomCategory = update.nextCategory ?? repo.custom_category;
     const existingNote = (repo.custom_description ?? '').trim();
-    const nextCustomDescription = shouldAppendNote
+    const nextCustomDescription = update.appendedNote
       ? existingNote
-        ? `${existingNote}\n\n${diff.appendedNote}`
-        : diff.appendedNote
+        ? `${existingNote}\n\n${update.appendedNote}`
+        : update.appendedNote
       : repo.custom_description;
 
     return {
@@ -216,16 +332,16 @@ export function applyMigrationPlan(
   });
 
   const addedRepoIds: number[] = [];
-  if (options.addNewRepositories && plan.newItems.length > 0) {
+  if (effectivePlan.effectiveNewItems.length > 0) {
     const usedIds = new Set(existingRepos.map((r) => r.id));
-    for (const item of plan.newItems) {
-      const id = stableSyntheticRepoId(item.fullName, usedIds);
+    for (const entry of effectivePlan.effectiveNewItems) {
+      const id = stableSyntheticRepoId(entry.item.fullName, usedIds);
       const stub = buildStubRepository(
         {
-          ...item,
-          tags: options.mergeTags ? item.tags : [],
-          category: options.mergeCategories ? item.category : undefined,
-          note: options.mergeNotes ? item.note : undefined,
+          ...entry.item,
+          tags: entry.effectiveTags,
+          category: entry.effectiveCategory,
+          note: entry.effectiveNote,
         },
         id,
       );
@@ -237,9 +353,9 @@ export function applyMigrationPlan(
 
   const nextCategories = [...existingCategories];
   const createdCategoryIds: string[] = [];
-  if (options.mergeCategories && plan.newCategoryNames.length > 0) {
+  if (effectivePlan.newCategoryNames.length > 0) {
     const existingIds = new Set(existingCategories.map((c) => c.id));
-    for (const name of plan.newCategoryNames) {
+    for (const name of effectivePlan.newCategoryNames) {
       const slug = name
         .toLowerCase()
         .replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-')

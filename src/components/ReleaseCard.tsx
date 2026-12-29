@@ -679,6 +679,25 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                             ? authenticatedUrl
                             : undefined;
 
+                        const resolveChecksumDetails = (signal?: AbortSignal) =>
+                          resolveExpectedSha256DetailsForAsset(
+                            release,
+                            {
+                              name: link.name,
+                              assetId: link.assetId,
+                            },
+                            { authToken: githubToken, signal },
+                          );
+
+                        const buildBaseRequest = () => ({
+                          url: trustedAuthUrl ?? link.url,
+                          fileName: link.name,
+                          key: rpcKey,
+                          size: link.size,
+                          repoFullName: release.repository.full_name,
+                          tagName: release.tag_name,
+                          ...(trustedAuthUrl && githubToken ? { authToken: githubToken } : {}),
+                        });
                         const triggerDesktopDownload = () => {
                           if (isDesktopBusy) return;
                           if (link.assetId !== undefined) onMarkAssetAsRead(link.assetId);
@@ -686,13 +705,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                             expectedSha256?: string | null,
                             checksumFetchFailed = false,
                           ) => ({
-                            url: trustedAuthUrl ?? link.url,
-                            fileName: link.name,
-                            key: rpcKey,
-                            size: link.size,
-                            repoFullName: release.repository.full_name,
-                            tagName: release.tag_name,
-                            ...(trustedAuthUrl && githubToken ? { authToken: githubToken } : {}),
+                            ...buildBaseRequest(),
                             ...(expectedSha256 ? { expectedSha256 } : {}),
                             ...(checksumFetchFailed ? { checksumFetchFailed: true } : {}),
                           });
@@ -704,17 +717,13 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                             void desktopDownloads.startDownload(buildPayload(knownExpectedSha256));
                             return;
                           }
-                          void desktopDownloads.prepareAndStartDownload(rpcKey, async () => {
-                            const details = await resolveExpectedSha256DetailsForAsset(
-                              release,
-                              {
-                                name: link.name,
-                                assetId: link.assetId,
-                              },
-                              { authToken: githubToken },
-                            );
-                            return buildPayload(details.expectedSha256, details.fetchFailed);
-                          });
+                          void desktopDownloads.prepareAndStartDownload(
+                            rpcKey,
+                            async ({ signal }) => {
+                              const details = await resolveChecksumDetails(signal);
+                              return buildPayload(details.expectedSha256, details.fetchFailed);
+                            },
+                          );
                         };
                         const handleDesktopRowClick = (e: React.MouseEvent<HTMLDivElement>) => {
                           e.stopPropagation();
@@ -774,6 +783,14 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                   isPreparing={isDesktopPreparing}
                                   showSpeed
                                   showCompletedLabel
+                                  onCancelPreparing={() => desktopDownloads.cancelPreparing(rpcKey)}
+                                  onSkipChecksum={() => {
+                                    void desktopDownloads.skipChecksumAndStart(
+                                      rpcKey,
+                                      buildBaseRequest(),
+                                      () => resolveChecksumDetails(),
+                                    );
+                                  }}
                                   onCancel={(taskId) =>
                                     void desktopDownloads.cancelDownload(taskId)
                                   }
@@ -820,6 +837,15 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                             <DesktopAssetChecksumBadge
                               task={desktopTask}
                               knownExpectedSha256={knownExpectedSha256}
+                              onReverify={(taskId) => {
+                                void desktopDownloads.reverifyDownloadChecksum(taskId, () =>
+                                  resolveChecksumDetails(),
+                                );
+                              }}
+                              isReverifying={Boolean(
+                                desktopTask &&
+                                desktopDownloads.reverifyingTaskIds.has(desktopTask.id),
+                              )}
                             />
                             {desktopTask?.status === 'downloading' && (
                               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-sunken">

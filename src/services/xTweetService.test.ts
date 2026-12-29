@@ -17,8 +17,10 @@ import {
   reposNeedingDetail,
   buildXTweetDiscoveryRepos,
   syncXTweetChannel,
+  abortXTweetSync,
   probeXTweetSource,
   X_TWEET_CARD_PAGE_SIZE,
+  X_SYNC_CONCURRENCY,
   type XTimelineTransport,
   type XGraphQLTransport,
 } from './xTweetService';
@@ -533,26 +535,22 @@ describe('syncXTweetChannel', () => {
         'c/one',
       ]);
 
-      // 4 个博主逐批落盘 + 1 次补全详情后的最终提交
-      expect(batches).toHaveLength(5);
+      // 合并多博主抓取后单事务落盘 + 1 次补全详情后的最终提交（而非 4 + 1 = 5 次）
+      expect(batches).toHaveLength(2);
 
-      // 逐博主批次只写各自 pendingRepoKeys（空博主写 0 条）
-      expect(batches[0].repos.map((r) => r.fullName).sort()).toEqual(['a/one', 'a/two']);
+      // 首批合并包含 4 位博主的全部 6 条新推文与去重后的 5 个仓库，且不推进水位
+      expect(batches[0].tweetCount).toBe(6);
+      expect(batches[0].lastSyncedAt).toBeNull();
+      expect(batches[0].repos.map((r) => r.fullName).sort()).toEqual([
+        'a/one',
+        'a/two',
+        'b/one',
+        'b/two',
+        'c/one',
+      ]);
       expect(batches[0].repos.find((r) => r.fullName === 'a/two')?.sourceTweetId).toBe(
-        '9100000000000000002',
-      );
-      expect(batches[1].repos.map((r) => r.fullName).sort()).toEqual(['b/one', 'b/two']);
-      expect(batches[2].repos).toEqual([]);
-      expect(batches[3].repos.map((r) => r.fullName).sort()).toEqual(['a/two', 'c/one']);
-      expect(batches[3].repos.find((r) => r.fullName === 'a/two')?.sourceTweetId).toBe(
         '9200000000000000006',
       );
-
-      // 循环内总写入数等于线性 H * r（3 个非空博主 × 2 仓库 = 6）
-      const loopRepoWrites = batches
-        .slice(0, 4)
-        .reduce((sum, batch) => sum + batch.repos.length, 0);
-      expect(loopRepoWrites).toBe(6);
 
       // 共享仓库原贴指针已更新为较晚推文
       const storedShared = storage.reposStore.get('a/two') as XStoredRepo;
@@ -560,7 +558,7 @@ describe('syncXTweetChannel', () => {
       expect(storedShared.tweetCreatedAt).toBe(tweetSnowflakeToDate('9200000000000000006'));
 
       // 末轮提交包含全部 touchedRepoKeys 且已补全详情、推进水位
-      const finalBatch = batches[4];
+      const finalBatch = batches[1];
       expect(finalBatch.tweetCount).toBe(0);
       expect(finalBatch.lastSyncedAt).not.toBeNull();
       expect(finalBatch.repos.map((r) => r.fullName).sort()).toEqual([
@@ -575,10 +573,72 @@ describe('syncXTweetChannel', () => {
       saveSpy.mockRestore();
     }
   });
+
+  it('未登录多博主并发抓取受 X_SYNC_CONCURRENCY 限制，且取消时保底落盘已完成博主而不推进水位', async () => {
+    const makeTweetHtml = (id: string, repoFullName: string) => {
+      const ref = Buffer.from(`Tweet:${id}`).toString('base64');
+      return `client:urt:server:TimelineTimelineEntry:tweet-${id}:content client:${ref}:details full_text:"repo https://github.com/${repoFullName}" expanded_url:"https://github.com/${repoFullName}"`;
+    };
+    const multiFollows: XTweetFollow[] = Array.from({ length: 6 }, (_, i) => ({
+      handle: `user${i}`,
+      addedAt: '2026-09-12T00:00:00.000Z',
+    }));
+
+    let active = 0;
+    let maxActive = 0;
+    const transport: XTimelineTransport = async (handle) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 15));
+      active -= 1;
+      const idx = Number(handle.replace('user', ''));
+      return makeTweetHtml(`930000000000000000${idx}`, `org/x-${idx}`);
+    };
+    const details = new Map<string, GitHubRepoDetailRead | null>(
+      multiFollows.map((_, i) => [`org/x-${i}`, makeDetail(`org/x-${i}`)]),
+    );
+    const result = await syncXTweetChannel(makeApi(details), 1, multiFollows, undefined, transport);
+    expect(maxActive).toBe(X_SYNC_CONCURRENCY);
+    expect(result.repos).toHaveLength(6);
+
+    // 测试取消时保底落盘
+    storage.reset();
+    let fastDone = false;
+    let releaseSlow!: () => void;
+    const slowGate = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+    const abortTransport: XTimelineTransport = async (handle) => {
+      if (handle === 'fast') {
+        fastDone = true;
+        return makeTweetHtml('9400000000000000001', 'org/fast-x');
+      }
+      await slowGate;
+      return '<html></html>';
+    };
+    const syncPromise = syncXTweetChannel(
+      makeApi(new Map()),
+      1,
+      [
+        { handle: 'fast', addedAt: '2026-09-12T00:00:00.000Z' },
+        { handle: 'slow', addedAt: '2026-09-12T00:00:00.000Z' },
+      ],
+      undefined,
+      abortTransport,
+    );
+    await vi.waitFor(() => expect(fastDone).toBe(true));
+    const abortPromise = abortXTweetSync();
+    releaseSlow();
+    await Promise.all([expect(syncPromise).rejects.toThrow(), abortPromise]);
+
+    expect(storage.tweetsStore.has('9400000000000000001')).toBe(true);
+    expect(storage.reposStore.has('org/fast-x')).toBe(true);
+    expect(storage.metaRef.current.lastSyncedAt).toBeNull();
+  });
 });
 
 describe('落盘失败传播', () => {
-  it('第一个博主落盘成功、第二个博主写失败时中止整轮：不持久化缺原贴的仓库，也不推进水位', async () => {
+  it('合并落盘事务写失败时中止整轮：不写入任一博主的脏数据，也不推进水位', async () => {
     const ghostHtml = [
       'client:urt:server:TimelineTimelineEntry:tweet-8888888888888888888:content',
       'client:VHdlZXQ6' +
@@ -596,12 +656,9 @@ describe('落盘失败传播', () => {
       'sync batch tx failed',
     );
 
-    // 首批（geekbb）已原子持久化且原贴齐全；ghost 的脏合并未混入
-    expect(storage.reposStore.has('ghost/repo')).toBe(false);
-    for (const [key, repo] of storage.reposStore) {
-      expect(storage.tweetsStore.has((repo as XStoredRepo).sourceTweetId)).toBe(true);
-      expect(key.length).toBeGreaterThan(0);
-    }
+    // 合并事务失败后整体回滚：不留下缺原贴的仓库，也不留下半批推文
+    expect(storage.reposStore.size).toBe(0);
+    expect(storage.tweetsStore.size).toBe(0);
     expect(storage.metaRef.current.lastSyncedAt).toBeNull();
   });
 });
@@ -1311,6 +1368,93 @@ describe('syncXTweetChannel（鉴权路径）', () => {
     ).rejects.toThrow('clearAll failure');
     expect(calls2.length).toBe(0);
     clearAllSpy.mockRestore();
+  });
+
+  it('鉴权路径多博主并发遇到过期 queryId（404）时仅触发一次 bundle 提取并合并落盘', async () => {
+    const multiAuthFollows: XTweetFollow[] = [
+      { handle: 'alice', addedAt: '2026-09-13T00:00:00.000Z' },
+      { handle: 'bob', addedAt: '2026-09-13T00:00:00.000Z' },
+      { handle: 'carol', addedAt: '2026-09-13T00:00:00.000Z' },
+    ];
+    storage.metaRef.current.queryIds = {
+      UserTweets: 'STALEQID',
+      UserByScreenName: 'FRESHUSER',
+    };
+    storage.metaRef.current.userIds = {
+      alice: '101',
+      bob: '102',
+      carol: '103',
+    };
+
+    let homeCalls = 0;
+    let bundleCalls = 0;
+    let activeUserTweets = 0;
+    let maxActiveUserTweets = 0;
+
+    const graphQL: XGraphQLTransport = async (url) => {
+      if (url === 'https://x.com/home') {
+        homeCalls += 1;
+        await new Promise((r) => setTimeout(r, 20));
+        return '<html><script src="https://abs.twimg.com/responsive-web/client-web/main.shared123.js"></script></html>';
+      }
+      if (url.includes('main.shared123.js')) {
+        bundleCalls += 1;
+        await new Promise((r) => setTimeout(r, 10));
+        return 'queryId:"FRESHQID",operationName:"UserTweets" queryId:"FRESHUSER",operationName:"UserByScreenName"';
+      }
+      if (url.includes('STALEQID')) {
+        activeUserTweets += 1;
+        maxActiveUserTweets = Math.max(maxActiveUserTweets, activeUserTweets);
+        await new Promise((r) => setTimeout(r, 10));
+        activeUserTweets -= 1;
+        throw new Error('x.com responded 404');
+      }
+      if (url.includes('FRESHQID')) {
+        const uid = decodeURIComponent(url).match(/"userId":"(\d+)"/)?.[1] ?? '0';
+        const repoName = `org/auth-${uid}`;
+        return makeUserTweetsBody(
+          [
+            tweetEntry(Number(uid), `check https://t.co/${uid}`, 'Sun Sep 13 01:00:00 +0000 2026', [
+              {
+                url: `https://t.co/${uid}`,
+                expanded_url: `https://github.com/${repoName}`,
+                indices: [6, 22],
+              },
+            ]),
+          ],
+          `CUR_${uid}`,
+        );
+      }
+      throw new Error(`unexpected url: ${url}`);
+    };
+
+    const details = new Map<string, GitHubRepoDetailRead | null>([
+      ['org/auth-101', makeDetail('org/auth-101')],
+      ['org/auth-102', makeDetail('org/auth-102')],
+      ['org/auth-103', makeDetail('org/auth-103')],
+    ]);
+    const saveSpy = vi.spyOn(xTweetStorage, 'saveSyncBatch');
+
+    try {
+      const result = await syncXTweetChannel(
+        makeApi(details),
+        1,
+        multiAuthFollows,
+        undefined,
+        undefined,
+        AUTH,
+        graphQL,
+      );
+      expect(maxActiveUserTweets).toBe(X_SYNC_CONCURRENCY);
+      expect(homeCalls).toBe(1);
+      expect(bundleCalls).toBe(1);
+      expect(result.repos).toHaveLength(3);
+      // 1 次合并抓取落盘 + 1 次补全详情后落盘
+      expect(saveSpy).toHaveBeenCalledTimes(2);
+      expect((await xTweetStorage.getSyncMeta()).queryIds.UserTweets).toBe('FRESHQID');
+    } finally {
+      saveSpy.mockRestore();
+    }
   });
 });
 

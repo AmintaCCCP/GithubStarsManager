@@ -8,6 +8,9 @@ import { Repository } from '../types';
 import { useAppStore, getOrderedCategories } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { CategoryGlyph } from './CategoryGlyph';
+import { InlineErrorState } from './ui/inline-error-state';
+import { useUserFacingError } from '../utils/userFacingError';
+import { logger } from '../services/logger';
 
 interface BulkCategorizeModalProps {
   isOpen: boolean;
@@ -73,6 +76,9 @@ export const BulkCategorizeModal: React.FC<BulkCategorizeModalProps> = ({
     }
   }, [isOpen]);
 
+  const t = useT('app');
+  const formatUserFacingError = useUserFacingError();
+
   const handleCategorize = async () => {
     if (!selectedCategory) return;
 
@@ -85,13 +91,14 @@ export const BulkCategorizeModal: React.FC<BulkCategorizeModalProps> = ({
       await onCategorize(category.name);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('bulkCategorizeModal.categorization-failed'));
+      logger.error('ui', 'Bulk categorize failed', err);
+      setError(
+        formatUserFacingError(err, { fallback: t('bulkCategorizeModal.categorization-failed') }),
+      );
     } finally {
       setIsProcessing(false);
     }
   };
-
-  const t = useT('app');
 
   return (
     <Modal
@@ -181,12 +188,12 @@ export const BulkCategorizeModal: React.FC<BulkCategorizeModalProps> = ({
         </div>
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive"
-          >
-            {error}
-          </div>
+          <InlineErrorState
+            variant="compact"
+            message={error}
+            onRetry={() => void handleCategorize()}
+            retrying={isProcessing}
+          />
         )}
 
         <div className="rounded-md bg-warning-tint px-3 py-2">

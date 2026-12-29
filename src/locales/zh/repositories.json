@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "记录选型原因、踩坑细节、部署命令或替代方案（支持 Markdown 语法）...",
     "notes-preview-label": "实时预览",
     "notes-preview-empty": "在左侧输入 Markdown 内容后，这里会实时渲染预览。",
-    "personal-notes-hint": "个人笔记与仓库描述、AI 摘要完全独立存储，并会参与搜索和对比报告。"
+    "personal-notes-hint": "个人笔记与仓库描述、AI 摘要完全独立存储，并会参与搜索和对比报告。",
+    "tag-already-exists": "标签「{{tag}}」已存在。",
+    "pending-tag-save-hint": "待添加标签「{{tag}}」将在点击保存时一并写入。"
   },
   "repositoryList": {
     "opening-repository-chat": "正在打开仓库问答…",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "将丢弃 {{count}} 条待审阅的 AI 分析草稿，不会影响已保存的仓库数据。",
     "discard-confirm-message-with-overrides_one": "将丢弃 {{count}} 条草稿（其中 {{overrideCount}} 条包含你的手动分类修改），此操作无法恢复。",
     "discard-confirm-message-with-overrides_other": "将丢弃 {{count}} 条草稿（其中 {{overrideCount}} 条包含你的手动分类修改），此操作无法恢复。",
-    "filter-failed": "分析失败 ({{count}})",
+    "filter-failed": "分析失败",
     "draft-persistence-hint": "草稿已自动保存在本地，刷新页面后仍可继续审核。",
     "retry-single": "重试",
     "retry-failed": "重试失败项 ({{count}})",
     "retry-complete-toast": "重试完成：成功 {{success}} 项，失败 {{failed}} 项。",
     "overwrite-drafts-warning_one": "当前仍有 {{count}} 条未提交的审核草稿（其中 {{overrideCount}} 条已手动调整分类），继续将会覆盖该草稿。",
-    "overwrite-drafts-warning_other": "当前仍有 {{count}} 条未提交的审核草稿（其中 {{overrideCount}} 条已手动调整分类），继续将会覆盖这些草稿。"
+    "overwrite-drafts-warning_other": "当前仍有 {{count}} 条未提交的审核草稿（其中 {{overrideCount}} 条已手动调整分类），继续将会覆盖这些草稿。",
+    "busy-applying": "正在应用审核结果，当前表单已暂时锁定。",
+    "busy-retrying": "正在重试失败仓库，当前表单已暂时锁定。",
+    "busy-job-running": "AI 批量分析任务正在运行，请等待完成后再修改。"
   },
   "smartViews": {
     "icon-sparkles": "闪耀图标",
@@ -646,7 +651,17 @@
     "related-repositories": "图谱关联仓库",
     "no-related-repos": "暂无直接关联的同类仓库。",
     "filter-by-category": "按此分类筛选列表",
-    "connected-repositories": "关联的仓库"
+    "connected-repositories": "关联的仓库",
+    "no-orphans-title": "当前没有孤立仓库",
+    "no-orphans-desc": "在当前关联维度下，所有仓库都至少存在一条关联连线。",
+    "no-filter-nodes-title": "当前筛选条件下没有可展示的节点",
+    "no-filter-nodes-desc": "请尝试切换关联维度、关闭仅看孤立节点，或重置筛选条件。",
+    "exit-orphan-filter": "退出孤立节点筛选",
+    "reset-graph-filters": "重置图谱筛选",
+    "folded-or-other-cluster": "其他聚类或已折叠",
+    "search-no-matches": "无匹配",
+    "search-prev": "上一个匹配节点",
+    "search-next": "下一个匹配节点"
   },
   "localRules": {
     "cancel": "取消",
@@ -702,7 +717,7 @@
     "value-placeholder": "输入匹配值…",
     "value-comma-placeholder": "多个值用逗号分隔，如 rust, cli",
     "error-unsafe-regex": "检测到可能导致 ReDoS 回溯风险的嵌套量词，请简化正则表达式。",
-    "error-regex-too-long": "正则表达式长度不能超过 128 个字符。",
+    "error-regex-too-long": "正则表达式长度不能超过 {{max}} 个字符。",
     "error-invalid-regex": "正则表达式语法无效。",
     "actions-heading": "执行动作 (THEN)",
     "action-set-category": "归类到分类",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "同步后已自动应用本地规则，更新了 {{count}} 个仓库。",
     "toast-auto-applied-after-sync_other": "同步后已自动应用本地规则，更新了 {{count}} 个仓库。",
     "ai-prepass-handled_one": "本地规则已预先归类 {{count}} 个仓库，已跳过重复的 AI 分析以节省 Token。",
-    "ai-prepass-handled_other": "本地规则已预先归类 {{count}} 个仓库，已跳过重复的 AI 分析以节省 Token。"
+    "ai-prepass-handled_other": "本地规则已预先归类 {{count}} 个仓库，已跳过重复的 AI 分析以节省 Token。",
+    "error-name-required": "请填写规则名称。",
+    "error-condition-value-required": "请填写匹配条件的值。",
+    "error-number-invalid": "请输入有效的非负整数。",
+    "error-between-max-required": "区间匹配需要同时填写有效的最小值与最大值。",
+    "error-action-required": "请至少配置一项规则动作（设置分类或添加标签）。",
+    "stars-min-placeholder": "最小 Stars，如 100",
+    "stars-max-placeholder": "最大 Stars，如 1000",
+    "stars-min-label": "最小 Stars 数量",
+    "stars-max-label": "最大 Stars 数量",
+    "ai-prepass-confirm-only": "本地规则将直接为 {{changedCount}} 个仓库更新分类（{{skippedCount}} 个仓库将跳过 AI 分析），无需再调用 AI。确认执行吗？",
+    "ai-prepass-confirm-summary": "本地规则将先对 {{changedCount}} 个仓库应用变更（{{skippedCount}} 个仓库将跳过 AI 分析），剩余 {{remainingCount}} 个仓库将继续进入 AI 分析。"
   },
   "localWorkspace": {
     "cancel": "取消",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "克隆仓库失败",
     "toast-clone-success": "已将 {{name}} 克隆到 {{path}}",
     "toast-clone-cmd-copied": "已复制 git clone 命令",
-    "toast-copy-failed": "复制失败，请检查剪贴板权限"
+    "toast-copy-failed": "复制失败，请检查剪贴板权限",
+    "toast-scan-failed": "扫描本地工作区失败，请检查目录路径与权限",
+    "save-error-banner": "保存配置失败，请检查所选目录和工具设置后重试。",
+    "manual-path-hint": "支持输入绝对路径或 ~ 开头路径；点击“保存配置”时也会自动合并未添加的输入框路径。",
+    "root-status-valid_one": "有效 · {{count}} 个仓库",
+    "root-status-valid_other": "有效 · {{count}} 个仓库",
+    "root-status-missing": "目录不存在",
+    "root-status-not-dir": "不是有效目录",
+    "root-status-permission-denied": "无访问权限",
+    "preview-summary_one": "当前草稿可发现 {{count}} 个本地仓库",
+    "preview-summary_other": "当前草稿可发现 {{count}} 个本地仓库",
+    "preview-summary-with-invalid_one": "当前草稿可发现 {{count}} 个本地仓库（{{invalid}} 个无效路径）",
+    "preview-summary-with-invalid_other": "当前草稿可发现 {{count}} 个本地仓库（{{invalid}} 个无效路径）",
+    "preview-scan-draft": "预览扫描"
   }
 }

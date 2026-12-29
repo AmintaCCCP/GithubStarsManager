@@ -32,7 +32,8 @@
     "data-restored-from-backup-repositories-v1-releas": "Data restored from backup: repositories {{v1}}, releases {{v2}}, custom categories {{v3}}.",
     "restore-failed": "Restore failed",
     "restoring-snapshot-will-overwrite-all-current-data": "Restoring snapshot \"{{snapshot}}\" will overwrite all current local data. Continue?",
-    "restore-and-overwrite": "Restore and overwrite"
+    "restore-and-overwrite": "Restore and overwrite",
+    "backup-file-invalid-cannot-restore": "Backup file is invalid or corrupted. Restore was blocked to protect local settings."
   },
   "useDesktopActions": {
     "load-failed": "Load failed",
@@ -149,7 +150,32 @@
     "keep-current-webdav-label": "Keep current WebDAV connection",
     "keep-current-webdav-hint": "Recommended: keep your active WebDAV profile and password intact after restore.",
     "backup-includes-workspace-prefs": "Theme, language, navigation menu, and workspace layout preferences (v2.0)",
-    "backup-includes-filters-and-channels": "Category ordering, default overrides, asset filters, and subscription channels (v2.0)"
+    "backup-includes-filters-and-channels": "Category ordering, default overrides, asset filters, and subscription channels (v2.0)",
+    "snapshot-verified-badge": "Verified",
+    "snapshot-cached-hint": "Cached locally; restoring will not download again.",
+    "snapshot-reload-button": "Reload",
+    "snapshot-preview-cache-note": "Switching snapshots cancels in-flight downloads and caches verified payloads for single-download restore.",
+    "snapshot-invalid-cannot-restore": "Snapshot invalid; cannot restore",
+    "snapshot-error-badge-invalid-structure": "Invalid structure",
+    "snapshot-error-invalid-structure-title": "Backup payload is empty or corrupted",
+    "snapshot-error-invalid-structure-desc": "This snapshot is missing valid repository or workspace backup fields. Restore is blocked to protect local routing and settings.",
+    "snapshot-error-badge-invalid-json": "Invalid JSON",
+    "snapshot-error-invalid-json-title": "Failed to parse snapshot JSON",
+    "snapshot-error-invalid-json-desc": "The remote snapshot is truncated or contains malformed JSON. Restore is blocked to protect local data.",
+    "snapshot-error-badge-auth": "Auth failed",
+    "snapshot-error-auth-title": "WebDAV authentication failed",
+    "snapshot-error-auth-desc": "The server rejected the current credentials. Verify your WebDAV username, password, and permissions, then reload.",
+    "snapshot-error-badge-timeout": "Timed out",
+    "snapshot-error-timeout-title": "Snapshot download timed out",
+    "snapshot-error-timeout-desc": "The remote WebDAV server took too long to respond. Check your connection and click Reload.",
+    "snapshot-error-badge-not-found": "Not found",
+    "snapshot-error-not-found-title": "Remote snapshot file not found",
+    "snapshot-error-not-found-desc": "This snapshot may have been deleted or moved on the WebDAV server and cannot be restored.",
+    "snapshot-error-badge-network": "Network error",
+    "snapshot-error-network-title": "Network connection failed",
+    "snapshot-error-network-desc": "Unable to reach the WebDAV server. Check your network or proxy configuration and try again.",
+    "snapshot-error-badge-unknown": "Load failed",
+    "snapshot-error-unknown-title": "Failed to load snapshot preview"
   },
   "migrationImport": {
     "quick-export-formats-label": "Portable export formats",
@@ -193,6 +219,14 @@
     "undo-success-toast": "Migration batch has been undone.",
     "export-empty-warning": "No repositories available to export.",
     "export-success-toast_one": "Exported {{count}} repository to {{fileName}}.",
-    "export-success-toast_other": "Exported {{count}} repositories to {{fileName}}."
+    "export-success-toast_other": "Exported {{count}} repositories to {{fileName}}.",
+    "drag-drop-or-select-hint": "Drag and drop an export file here, or click the button below to browse",
+    "zero-changes-banner": "The current merge options produce no effective changes to local repositories or categories. Adjust the options above to continue.",
+    "no-effective-changes-title": "No effective changes",
+    "no-effective-changes-desc": "Enable at least one merge option with pending differences, or allow adding unstarred repositories.",
+    "no-effective-changes-toast": "No effective changes under the selected options; no import batch was recorded.",
+    "badge-tags-added": "+{{n}} tags",
+    "badge-note": "Append note",
+    "preview-truncated-hint": "Showing the first {{shown}} of {{total}} effective changes."
   }
 }

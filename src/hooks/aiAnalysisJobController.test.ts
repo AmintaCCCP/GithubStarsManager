@@ -90,13 +90,13 @@ describe('aiAnalysisJobController local rules AI pre-pass', () => {
     storeMocks.state.releaseSubscriptions = new Set<number>();
   });
 
-  it('passes { count } to localRules.ai-prepass-handled for singular pluralization and interpolation', async () => {
+  it('passes { count } to localRules.ai-prepass-handled after user confirms when all repos are categorized', async () => {
     const realTRepo = makeT('en', 'repositories');
     const tRepoSpy = vi.fn((key: string, params?: Record<string, unknown>) =>
       realTRepo(key, params),
     );
     const toast = vi.fn();
-    const confirm = vi.fn().mockResolvedValue(false);
+    const confirm = vi.fn().mockResolvedValue(true);
 
     const completed = await aiAnalysisJobController.runRepositoryJob({
       repositories: [makeRepo(1)],
@@ -116,12 +116,45 @@ describe('aiAnalysisJobController local rules AI pre-pass', () => {
     });
 
     expect(completed).toBe(true);
-    expect(confirm).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(tRepoSpy).toHaveBeenCalledWith('localRules.ai-prepass-confirm-only', {
+      changedCount: 1,
+      skippedCount: 1,
+    });
+    expect(confirm.mock.calls[0][1]).toContain('skip AI analysis');
+    expect(confirm.mock.calls[0][1]).not.toContain('locked');
     expect(tRepoSpy).toHaveBeenCalledWith('localRules.ai-prepass-handled', { count: 1 });
     expect(toast).toHaveBeenCalledWith(
       'Local rules pre-categorized 1 repository, saving AI tokens.',
       'info',
     );
+  });
+
+  it('does not mutate store or sync when user cancels confirmation dialog', async () => {
+    const realTRepo = makeT('en', 'repositories');
+    const toast = vi.fn();
+    const confirm = vi.fn().mockResolvedValue(false);
+
+    const completed = await aiAnalysisJobController.runRepositoryJob({
+      repositories: [makeRepo(1)],
+      scope: 'unanalyzed',
+      syncOnComplete: false,
+      allCategories: categories,
+      githubToken: 'token-placeholder',
+      aiConfigs: [aiConfig],
+      activeAIConfig: aiConfig.id,
+      language: 'en',
+      updateRepository: vi.fn(),
+      setLoading: vi.fn(),
+      setAnalysisProgress: vi.fn(),
+      toast,
+      confirm,
+      tRepo: (key, params) => realTRepo(key, params),
+    });
+
+    expect(completed).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(storeMocks.state.applyLocalRuleBatch).not.toHaveBeenCalled();
   });
 
   it('passes { count } for plural repos and respects existingReleaseSubscriptions', async () => {
@@ -131,7 +164,7 @@ describe('aiAnalysisJobController local rules AI pre-pass', () => {
       realTRepo(key, params),
     );
     const toast = vi.fn();
-    const confirm = vi.fn().mockResolvedValue(false);
+    const confirm = vi.fn().mockResolvedValue(true);
 
     const completed = await aiAnalysisJobController.runRepositoryJob({
       repositories: [makeRepo(1), makeRepo(2)],
@@ -151,6 +184,7 @@ describe('aiAnalysisJobController local rules AI pre-pass', () => {
     });
 
     expect(completed).toBe(true);
+    expect(confirm).toHaveBeenCalledTimes(1);
     expect(tRepoSpy).toHaveBeenCalledWith('localRules.ai-prepass-handled', { count: 2 });
     expect(toast).toHaveBeenCalledWith(
       'Local rules pre-categorized 2 repositories, saving AI tokens.',
@@ -164,5 +198,83 @@ describe('aiAnalysisJobController local rules AI pre-pass', () => {
     ];
     // Repo 1 was already subscribed so only Repo 2 should be newly subscribed
     expect(subscribeRepoIds).toEqual([2]);
+  });
+
+  it('keeps tag-only matched repos in the AI queue instead of skipping them', async () => {
+    storeMocks.state.localAutoRules = [
+      {
+        id: 'rule-tag-only',
+        name: 'Tag Rust CLI',
+        enabled: true,
+        combinator: 'ALL',
+        conditions: [{ id: 'c1', field: 'language', operator: 'equals', value: 'Rust' }],
+        actions: { addTags: ['rust-cli'] },
+        stopOnMatch: false,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+    ];
+    const realTRepo = makeT('en', 'repositories');
+    const confirm = vi.fn().mockResolvedValue(false);
+
+    await aiAnalysisJobController.runRepositoryJob({
+      repositories: [makeRepo(1)],
+      scope: 'unanalyzed',
+      syncOnComplete: false,
+      allCategories: categories,
+      githubToken: 'token-placeholder',
+      aiConfigs: [aiConfig],
+      activeAIConfig: aiConfig.id,
+      language: 'en',
+      updateRepository: vi.fn(),
+      setLoading: vi.fn(),
+      setAnalysisProgress: vi.fn(),
+      toast: vi.fn(),
+      confirm,
+      tRepo: (key, params) => realTRepo(key, params),
+    });
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const confirmMessage = confirm.mock.calls[0][1] as string;
+    // Since tag-only rule did not change category, repo 1 stays in AI queue (count = 1)
+    expect(confirmMessage).toContain('1');
+    expect(storeMocks.state.applyLocalRuleBatch).not.toHaveBeenCalled();
+  });
+
+  it('passes changedCount, skippedCount, and remainingCount to localRules.ai-prepass-confirm-summary when partial prepass applies', async () => {
+    const realTRepo = makeT('en', 'repositories');
+    const tRepoSpy = vi.fn((key: string, params?: Record<string, unknown>) =>
+      realTRepo(key, params),
+    );
+    const confirm = vi.fn().mockResolvedValue(false);
+
+    const completed = await aiAnalysisJobController.runRepositoryJob({
+      repositories: [makeRepo(1, { language: 'Rust' }), makeRepo(2, { language: 'TypeScript' })],
+      scope: 'unanalyzed',
+      syncOnComplete: false,
+      allCategories: categories,
+      githubToken: 'token-placeholder',
+      aiConfigs: [aiConfig],
+      activeAIConfig: aiConfig.id,
+      language: 'en',
+      updateRepository: vi.fn(),
+      setLoading: vi.fn(),
+      setAnalysisProgress: vi.fn(),
+      toast: vi.fn(),
+      confirm,
+      tRepo: tRepoSpy,
+    });
+
+    expect(completed).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(tRepoSpy).toHaveBeenCalledWith('localRules.ai-prepass-confirm-summary', {
+      changedCount: 1,
+      skippedCount: 1,
+      remainingCount: 1,
+    });
+    const confirmMessage = confirm.mock.calls[0][1] as string;
+    expect(confirmMessage).toContain('skip AI analysis');
+    expect(confirmMessage).not.toContain('locked');
+    expect(storeMocks.state.applyLocalRuleBatch).not.toHaveBeenCalled();
   });
 });

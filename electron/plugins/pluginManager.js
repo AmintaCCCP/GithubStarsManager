@@ -831,6 +831,24 @@ function createPluginManager({
         return { success: false, error: safeError(error, 'PLUGIN_SNAPSHOT_INVALID') };
       }
     },
+    patchSnapshot(delta) {
+      try {
+        const result = catalog.patch(delta);
+        if (result.needsFullSync) {
+          return {
+            success: false,
+            needsFullSync: true,
+            error: {
+              code: 'PLUGIN_SNAPSHOT_NOT_INITIALIZED',
+              message: 'Plugin data snapshot baseline is not initialized',
+            },
+          };
+        }
+        return { success: true, counts: result.counts };
+      } catch (error) {
+        return { success: false, error: safeError(error, 'PLUGIN_SNAPSHOT_INVALID') };
+      }
+    },
     initialize() {
       if (initPromise) return initPromise;
       initPromise = (async () => {

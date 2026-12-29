@@ -119,6 +119,33 @@ describe('WebDAVService 传输层选择', () => {
     await expect(davService().downloadFile('data.json')).rejects.toThrow('下载超时');
   });
 
+  it('桌面版 IPC 在 30s 后才成功返回时仍按下载超时处理', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveRequest!: (value: {
+        success: true;
+        status: number;
+        statusText: string;
+        body: string;
+      }) => void;
+      const webdavRequest = vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveRequest = resolve;
+          }),
+      );
+      window.electronAPI = { webdavRequest } as unknown as Window['electronAPI'];
+
+      const pending = davService().downloadFile('data.json');
+      const rejection = expect(pending).rejects.toThrow('下载超时');
+      await vi.advanceTimersByTimeAsync(30000);
+      resolveRequest({ success: true, status: 200, statusText: 'OK', body: '{}' });
+      await rejection;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('桌面版 PROPFIND 保留 207 状态与原始 XML', async () => {
     const xml =
       '<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>/backup/a.json</D:href></D:response></D:multistatus>';
@@ -1054,6 +1081,94 @@ describe('WebDAVService.listFileEntries', () => {
     } finally {
       parseSpy.mockRestore();
       stringifySpy.mockRestore();
+    }
+  });
+
+  it('downloadFile 在外部 AbortSignal 已中止时直接抛出 AbortError 且不发起网络请求', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(davService().downloadFile('data.json', controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(window.fetch).not.toHaveBeenCalled();
+  });
+
+  it('downloadFile 在请求进行中被外部 AbortSignal 取消时抛出 AbortError 而非超时错误', async () => {
+    const controller = new AbortController();
+    vi.mocked(window.fetch).mockImplementationOnce(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted', 'AbortError'));
+          });
+        }),
+    );
+
+    const pending = davService().downloadFile('data.json', controller.signal);
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(pending).rejects.not.toThrow(/下载超时/);
+  });
+
+  it('downloadFile 在读取响应体阶段仍响应外部 AbortSignal', async () => {
+    const controller = new AbortController();
+    let markBodyStarted!: () => void;
+    const bodyStarted = new Promise<void>((resolve) => {
+      markBodyStarted = resolve;
+    });
+    vi.mocked(window.fetch).mockImplementationOnce(async (_input, init) => {
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        text: () =>
+          new Promise<string>((_resolve, reject) => {
+            markBodyStarted();
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('The operation was aborted', 'AbortError'));
+            });
+          }),
+      } as Response;
+    });
+
+    const pending = davService().downloadFile('data.json', controller.signal);
+    await bodyStarted;
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('downloadFile 的 30s 超时覆盖响应体读取阶段', async () => {
+    vi.useFakeTimers();
+    try {
+      let markBodyStarted!: () => void;
+      const bodyStarted = new Promise<void>((resolve) => {
+        markBodyStarted = resolve;
+      });
+      vi.mocked(window.fetch).mockImplementationOnce(async (_input, init) => {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          text: () =>
+            new Promise<string>((_resolve, reject) => {
+              markBodyStarted();
+              init?.signal?.addEventListener('abort', () => {
+                reject(new DOMException('The operation was aborted', 'AbortError'));
+              });
+            }),
+        } as Response;
+      });
+
+      const pending = davService().downloadFile('data.json');
+      const rejection = expect(pending).rejects.toThrow('下载超时');
+      await bodyStarted;
+      await vi.advanceTimersByTimeAsync(30000);
+      await rejection;
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

@@ -1,7 +1,59 @@
-import type { AppStoreSlice } from '../types';
+import type { AppStoreSlice, AppStoreState } from '../types';
 import { defaultCategories } from '../schema';
 import { getCategoryNameVariants } from '../helpers/categoryHelpers';
 import { categoryName } from '../../constants/categoryI18n';
+
+function buildResetDefaultCategoryState(
+  state: AppStoreState,
+  id: string,
+  mode: 'full' | 'nameIcon',
+): Partial<AppStoreState> {
+  const defaultCat = defaultCategories.find((c) => c.id === id);
+  if (!defaultCat) return {};
+
+  const override = state.defaultCategoryOverrides[id];
+  if (!override) return {};
+
+  const overriddenName = override.name;
+  const originalName = defaultCat.name;
+
+  const nextOverrides = { ...state.defaultCategoryOverrides };
+  if (mode === 'full') {
+    delete nextOverrides[id];
+  } else {
+    const nextOverride = { ...override };
+    delete nextOverride.name;
+    delete nextOverride.icon;
+    if (Object.keys(nextOverride).length === 0) {
+      delete nextOverrides[id];
+    } else {
+      nextOverrides[id] = nextOverride;
+    }
+  }
+
+  if (!overriddenName || overriddenName === originalName) {
+    return { defaultCategoryOverrides: nextOverrides };
+  }
+
+  const overriddenNameVariants = getCategoryNameVariants(originalName, overriddenName);
+  const editedAt = new Date().toISOString();
+
+  const nextRepositories = state.repositories.map((repo) =>
+    overriddenNameVariants.includes(repo.custom_category || '')
+      ? { ...repo, custom_category: originalName, last_edited: editedAt }
+      : repo,
+  );
+
+  return {
+    defaultCategoryOverrides: nextOverrides,
+    repositories: nextRepositories,
+    searchResults: state.searchResults.map((repo) =>
+      overriddenNameVariants.includes(repo.custom_category || '')
+        ? { ...repo, custom_category: originalName, last_edited: editedAt }
+        : repo,
+    ),
+  };
+}
 
 export const createCategorySlice: AppStoreSlice<
   Pick<
@@ -20,7 +72,6 @@ export const createCategorySlice: AppStoreSlice<
     | 'addSmartView'
     | 'updateSmartView'
     | 'deleteSmartView'
-    | 'reorderSmartViews'
     | 'setActiveSmartViewId'
     | 'addLocalAutoRule'
     | 'updateLocalAutoRule'
@@ -156,86 +207,9 @@ export const createCategorySlice: AppStoreSlice<
         ),
       };
     }),
-  resetDefaultCategory: (id) =>
-    set((state) => {
-      const defaultCat = defaultCategories.find((c) => c.id === id);
-      if (!defaultCat) return {};
-
-      const override = state.defaultCategoryOverrides[id];
-      if (!override) return {};
-
-      const overriddenName = override.name;
-      const originalName = defaultCat.name;
-
-      const nextOverrides = { ...state.defaultCategoryOverrides };
-      delete nextOverrides[id];
-
-      if (!overriddenName || overriddenName === originalName) {
-        return { defaultCategoryOverrides: nextOverrides };
-      }
-
-      const overriddenNameVariants = getCategoryNameVariants(originalName, overriddenName);
-
-      const nextRepositories = state.repositories.map((repo) =>
-        overriddenNameVariants.includes(repo.custom_category || '')
-          ? { ...repo, custom_category: originalName, last_edited: new Date().toISOString() }
-          : repo,
-      );
-
-      return {
-        defaultCategoryOverrides: nextOverrides,
-        repositories: nextRepositories,
-        searchResults: state.searchResults.map((repo) =>
-          overriddenNameVariants.includes(repo.custom_category || '')
-            ? { ...repo, custom_category: originalName, last_edited: new Date().toISOString() }
-            : repo,
-        ),
-      };
-    }),
+  resetDefaultCategory: (id) => set((state) => buildResetDefaultCategoryState(state, id, 'full')),
   resetDefaultCategoryNameIcon: (id) =>
-    set((state) => {
-      const defaultCat = defaultCategories.find((c) => c.id === id);
-      if (!defaultCat) return {};
-
-      const override = state.defaultCategoryOverrides[id];
-      if (!override) return {};
-
-      const overriddenName = override.name;
-      const originalName = defaultCat.name;
-
-      const nextOverride = { ...override };
-      delete nextOverride.name;
-      delete nextOverride.icon;
-
-      const nextOverrides = { ...state.defaultCategoryOverrides };
-      if (Object.keys(nextOverride).length === 0) {
-        delete nextOverrides[id];
-      } else {
-        nextOverrides[id] = nextOverride;
-      }
-
-      if (!overriddenName || overriddenName === originalName) {
-        return { defaultCategoryOverrides: nextOverrides };
-      }
-
-      const overriddenNameVariants = getCategoryNameVariants(originalName, overriddenName);
-
-      const nextRepositories = state.repositories.map((repo) =>
-        overriddenNameVariants.includes(repo.custom_category || '')
-          ? { ...repo, custom_category: originalName, last_edited: new Date().toISOString() }
-          : repo,
-      );
-
-      return {
-        defaultCategoryOverrides: nextOverrides,
-        repositories: nextRepositories,
-        searchResults: state.searchResults.map((repo) =>
-          overriddenNameVariants.includes(repo.custom_category || '')
-            ? { ...repo, custom_category: originalName, last_edited: new Date().toISOString() }
-            : repo,
-        ),
-      };
-    }),
+    set((state) => buildResetDefaultCategoryState(state, id, 'nameIcon')),
   resetDefaultCategoryKeywords: (id) =>
     set((state) => {
       const override = state.defaultCategoryOverrides[id];
@@ -325,18 +299,6 @@ export const createCategorySlice: AppStoreSlice<
       smartViews: state.smartViews.filter((view) => view.id !== id),
       activeSmartViewId: state.activeSmartViewId === id ? null : state.activeSmartViewId,
     })),
-  reorderSmartViews: (orderedIds) =>
-    set((state) => {
-      const byId = new Map(state.smartViews.map((view) => [view.id, view]));
-      const reordered = orderedIds
-        .map((id) => byId.get(id))
-        .filter((v): v is NonNullable<typeof v> => Boolean(v));
-      const seen = new Set(reordered.map((v) => v.id));
-      for (const view of state.smartViews) {
-        if (!seen.has(view.id)) reordered.push(view);
-      }
-      return { smartViews: reordered };
-    }),
   setActiveSmartViewId: (activeSmartViewId) => set({ activeSmartViewId }),
 
   // Local Auto Rules actions (core shard, immutable updates)

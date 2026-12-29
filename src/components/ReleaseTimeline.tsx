@@ -1317,7 +1317,13 @@ export const ReleaseTimeline: React.FC = () => {
                               <span>{t('desktopDownloads.reveal-in-folder')}</span>
                             </Button>
                           </div>
-                          <DesktopAssetChecksumBadge task={task} />
+                          <DesktopAssetChecksumBadge
+                            task={task}
+                            onReverify={(taskId) =>
+                              void desktopDownloads.reverifyDownloadChecksum(taskId)
+                            }
+                            isReverifying={desktopDownloads.reverifyingTaskIds.has(task.id)}
+                          />
                         </div>
                       ) : (
                         <div className="space-y-1">

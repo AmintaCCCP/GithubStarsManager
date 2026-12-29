@@ -26,6 +26,9 @@ import {
 } from '../utils/releaseSummaryError';
 import { formatRpcDownloadError } from '../utils/rpcDownloadError';
 import { navigateToSettingsTab } from '../utils/settingsNavigation';
+import { useUserFacingError } from '../utils/userFacingError';
+import { createAbortError } from '../utils/abortUtils';
+import { logger } from '../services/logger';
 import { isTrustedGitHubAuthUrl, type ReleaseAssetWithDigest } from '../utils/releaseDownloadLinks';
 import {
   findChecksumManifestCandidates,
@@ -38,7 +41,30 @@ export type DesktopChecksumStatus = 'verified' | 'mismatch' | 'unverified' | 'fe
 
 const CHECKSUM_FILE_MAX_BYTES = 512 * 1024;
 const CHECKSUM_FETCH_TIMEOUT_MS = 5000;
+const CHECKSUM_PREFLIGHT_CONCURRENCY = 3;
 const MAX_CHECKSUM_MANIFEST_FETCHES = 5;
+
+/**
+ * Races a non-abortable promise (e.g. Electron IPC without a cancel channel)
+ * against an AbortSignal so shared-deadline / first-hit aborts settle promptly.
+ */
+function awaitWithAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(createAbortError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(createAbortError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
 
 export interface ExpectedSha256Resolution {
   expectedSha256?: string;
@@ -194,7 +220,12 @@ export interface DesktopDownloadStartRequest {
 export async function resolveExpectedSha256DetailsForAsset(
   release: Release | undefined,
   target: { name: string; assetId?: number; digest?: string | null },
-  options?: { authToken?: string | null },
+  options?: {
+    authToken?: string | null;
+    signal?: AbortSignal;
+    concurrency?: number;
+    totalTimeoutMs?: number;
+  },
 ): Promise<ExpectedSha256Resolution> {
   if (!release) {
     const syncOnly = resolveSyncExpectedSha256(
@@ -216,93 +247,138 @@ export async function resolveExpectedSha256DetailsForAsset(
   );
   if (syncMatch) return { expectedSha256: syncMatch.sha256, fetchFailed: false };
 
-  const candidates = findChecksumManifestCandidates(releaseAssets, target.name);
+  const candidates = findChecksumManifestCandidates(releaseAssets, target.name)
+    .slice(0, MAX_CHECKSUM_MANIFEST_FETCHES)
+    .filter(
+      (candidate) =>
+        candidate.asset.size <= CHECKSUM_FILE_MAX_BYTES &&
+        Boolean(candidate.asset.browser_download_url),
+    );
   if (candidates.length === 0) return { expectedSha256: undefined, fetchFailed: false };
+  if (options?.signal?.aborted) return { expectedSha256: undefined, fetchFailed: false };
 
   const bridge = getElectronDownloadsBridge();
+  const totalTimeoutMs =
+    typeof options?.totalTimeoutMs === 'number' && options.totalTimeoutMs > 0
+      ? options.totalTimeoutMs
+      : CHECKSUM_FETCH_TIMEOUT_MS;
+  const concurrency = Math.max(
+    1,
+    Math.min(
+      typeof options?.concurrency === 'number' && options.concurrency > 0
+        ? Math.floor(options.concurrency)
+        : CHECKSUM_PREFLIGHT_CONCURRENCY,
+      candidates.length,
+    ),
+  );
+  const deadline = Date.now() + totalTimeoutMs;
+  const preflightController = new AbortController();
+  const onExternalAbort = () => preflightController.abort();
+  options?.signal?.addEventListener('abort', onExternalAbort, { once: true });
+  const totalTimer = setTimeout(() => preflightController.abort(), totalTimeoutMs);
+
   let attemptedFetch = false;
   let anyFetchSucceeded = false;
+  let foundSha256: string | undefined;
+  let nextIndex = 0;
 
-  for (const candidate of candidates.slice(0, MAX_CHECKSUM_MANIFEST_FETCHES)) {
-    if (candidate.asset.size > CHECKSUM_FILE_MAX_BYTES) continue;
-    const downloadUrl = candidate.asset.browser_download_url;
-    if (!downloadUrl) continue;
+  const runWorker = async () => {
+    while (nextIndex < candidates.length) {
+      if (foundSha256 || preflightController.signal.aborted) return;
+      const candidate = candidates[nextIndex++];
+      const downloadUrl = candidate.asset.browser_download_url;
+      if (!downloadUrl) continue;
 
-    attemptedFetch = true;
-    const trustedToken =
-      options?.authToken && isTrustedGitHubAuthUrl(downloadUrl) ? options.authToken : undefined;
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        preflightController.abort();
+        return;
+      }
 
-    if (bridge?.fetchChecksumManifest) {
+      attemptedFetch = true;
+      const trustedToken =
+        options?.authToken && isTrustedGitHubAuthUrl(downloadUrl) ? options.authToken : undefined;
+
+      if (bridge?.fetchChecksumManifest) {
+        try {
+          const res = await awaitWithAbort(
+            bridge.fetchChecksumManifest({
+              url: downloadUrl,
+              ...(trustedToken ? { authToken: trustedToken } : {}),
+              maxBytes: CHECKSUM_FILE_MAX_BYTES,
+              timeoutMs: Math.max(100, remainingMs),
+            }),
+            preflightController.signal,
+          );
+          if (foundSha256 || preflightController.signal.aborted) return;
+          if (!res.success || typeof res.text !== 'string') {
+            continue;
+          }
+          anyFetchSucceeded = true;
+          const found = lookupSha256InChecksumText(
+            res.text,
+            target.name,
+            candidate.isDedicatedFile,
+          );
+          if (found && !foundSha256) {
+            foundSha256 = found;
+            preflightController.abort();
+            return;
+          }
+        } catch {
+          // IPC 异常时记录为拉取失败，继续尝试其余候选文件
+        }
+        continue;
+      }
+
       try {
-        const res = await bridge.fetchChecksumManifest({
-          url: downloadUrl,
-          ...(trustedToken ? { authToken: trustedToken } : {}),
-          maxBytes: CHECKSUM_FILE_MAX_BYTES,
-          timeoutMs: CHECKSUM_FETCH_TIMEOUT_MS,
+        const headers: Record<string, string> = {};
+        if (trustedToken) {
+          headers.Authorization = `Bearer ${trustedToken}`;
+        }
+        const response = await fetch(downloadUrl, {
+          signal: preflightController.signal,
+          headers,
         });
-        if (!res.success || typeof res.text !== 'string') {
+        if (!response.ok) {
+          await discardResponseBody(response);
           continue;
         }
+
+        const contentLength = Number(response.headers.get('content-length') ?? '0');
+        if (Number.isFinite(contentLength) && contentLength > CHECKSUM_FILE_MAX_BYTES) {
+          await discardResponseBody(response);
+          continue;
+        }
+
+        const text = await readResponseTextWithinLimit(response, CHECKSUM_FILE_MAX_BYTES);
+        if (text === null) continue;
+        if (foundSha256 || preflightController.signal.aborted) return;
+
         anyFetchSucceeded = true;
-        const found = lookupSha256InChecksumText(res.text, target.name, candidate.isDedicatedFile);
-        if (found) return { expectedSha256: found, fetchFailed: false };
+        const found = lookupSha256InChecksumText(text, target.name, candidate.isDedicatedFile);
+        if (found && !foundSha256) {
+          foundSha256 = found;
+          preflightController.abort();
+          return;
+        }
       } catch {
-        // IPC 异常时记录为拉取失败，继续尝试其余候选文件
+        // 拉取校验文件失败或被中止时安全降级，绝不阻塞主下载链路
       }
-      continue;
     }
+  };
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), CHECKSUM_FETCH_TIMEOUT_MS);
-    try {
-      const headers: Record<string, string> = {};
-      if (trustedToken) {
-        headers.Authorization = `Bearer ${trustedToken}`;
-      }
-      const response = await fetch(downloadUrl, {
-        signal: controller.signal,
-        headers,
-      });
-      if (!response.ok) {
-        await discardResponseBody(response);
-        continue;
-      }
-
-      const contentLength = Number(response.headers.get('content-length') ?? '0');
-      if (Number.isFinite(contentLength) && contentLength > CHECKSUM_FILE_MAX_BYTES) {
-        await discardResponseBody(response);
-        continue;
-      }
-
-      const text = await readResponseTextWithinLimit(response, CHECKSUM_FILE_MAX_BYTES);
-      if (text === null) continue;
-
-      anyFetchSucceeded = true;
-      const found = lookupSha256InChecksumText(text, target.name, candidate.isDedicatedFile);
-      if (found) return { expectedSha256: found, fetchFailed: false };
-    } catch {
-      // 拉取校验文件失败时安全降级，绝不阻塞主下载链路
-    } finally {
-      clearTimeout(timeoutId);
-    }
+  try {
+    await Promise.all(Array.from({ length: concurrency }, () => runWorker()));
+  } finally {
+    clearTimeout(totalTimer);
+    options?.signal?.removeEventListener('abort', onExternalAbort);
   }
 
   return {
-    expectedSha256: undefined,
-    fetchFailed: attemptedFetch && !anyFetchSucceeded,
+    expectedSha256: foundSha256,
+    fetchFailed: !foundSha256 && attemptedFetch && !anyFetchSucceeded && !options?.signal?.aborted,
   };
-}
-
-/**
- * 按优先级自动解析 Release 资产的期望 SHA-256（兼容旧调用方，只返回哈希值）。
- */
-export async function resolveExpectedSha256ForAsset(
-  release: Release | undefined,
-  target: { name: string; assetId?: number; digest?: string | null },
-  options?: { authToken?: string | null },
-): Promise<string | undefined> {
-  const details = await resolveExpectedSha256DetailsForAsset(release, target, options);
-  return details.expectedSha256;
 }
 
 export function getSyncExpectedSha256ForAsset(
@@ -364,7 +440,11 @@ interface ElectronDownloadsBridge {
   ) => Promise<{ success: boolean; error?: string; code?: string; errorCode?: string }>;
   retry: (
     taskId: string,
-    options?: { authToken?: string },
+    options?: {
+      authToken?: string;
+      expectedSha256?: string | null;
+      checksumFetchFailed?: boolean;
+    },
   ) => Promise<
     | { success: true; task: DesktopDownloadTask }
     | {
@@ -373,6 +453,18 @@ interface ElectronDownloadsBridge {
         code?: string;
         errorCode?: string;
         errorMeta?: Record<string, string | number>;
+      }
+  >;
+  updateChecksum?: (
+    taskId: string,
+    payload: { expectedSha256?: string | null; checksumFetchFailed?: boolean },
+  ) => Promise<
+    | { success: true; task: DesktopDownloadTask }
+    | {
+        success: false;
+        error?: string;
+        code?: string;
+        errorCode?: string;
       }
   >;
   list: () => Promise<DesktopDownloadTask[]>;
@@ -437,6 +529,15 @@ const EMPTY_PREPARING_KEYS: ReadonlySet<string> = new Set();
 let desktopDownloadTasks: DesktopDownloadTask[] = EMPTY_DESKTOP_DOWNLOADS;
 let desktopPreparingKeys: ReadonlySet<string> = EMPTY_PREPARING_KEYS;
 const desktopPreparingKeySet = new Set<string>();
+const desktopPreparingControllers = new Map<
+  string,
+  { controller: AbortController; mode: 'active' | 'canceled' | 'skipped'; started: boolean }
+>();
+
+function isPreparingEntryCanceled(entry: { mode: 'active' | 'canceled' | 'skipped' }): boolean {
+  return entry.mode === 'canceled';
+}
+
 const desktopDownloadListeners = new Set<() => void>();
 const desktopPreparingListeners = new Set<() => void>();
 let desktopDownloadUnsubscribe: (() => void) | null = null;
@@ -453,10 +554,6 @@ function emitDesktopPreparing() {
   for (const listener of desktopPreparingListeners) listener();
 }
 
-export function isDesktopDownloadPreparing(key: string): boolean {
-  return desktopPreparingKeySet.has(key);
-}
-
 export function beginDesktopDownloadPreparing(key: string): boolean {
   if (desktopPreparingKeySet.has(key)) return false;
   desktopPreparingKeySet.add(key);
@@ -465,6 +562,7 @@ export function beginDesktopDownloadPreparing(key: string): boolean {
 }
 
 export function endDesktopDownloadPreparing(key: string): void {
+  desktopPreparingControllers.delete(key);
   if (!desktopPreparingKeySet.delete(key)) return;
   emitDesktopPreparing();
 }
@@ -486,17 +584,6 @@ function ensureDesktopDownloadsSubscribed() {
       }
     })
     .catch(() => {});
-}
-
-export function resetDesktopDownloadsForTests() {
-  desktopDownloadUnsubscribe?.();
-  desktopDownloadUnsubscribe = null;
-  desktopDownloadHydratedBridge = null;
-  desktopDownloadTasks = EMPTY_DESKTOP_DOWNLOADS;
-  desktopPreparingKeySet.clear();
-  desktopPreparingKeys = EMPTY_PREPARING_KEYS;
-  for (const listener of desktopDownloadListeners) listener();
-  for (const listener of desktopPreparingListeners) listener();
 }
 
 export function useDesktopReleaseDownloads() {
@@ -545,35 +632,128 @@ export function useDesktopReleaseDownloads() {
       const bridge = getElectronDownloadsBridge();
       if (!bridge) return { success: false as const };
       ensureDesktopDownloadsSubscribed();
-      const result = await bridge.start(request);
-      if (!result.success && !result.canceled) {
-        const errorCode = result.errorCode ?? result.code;
-        const message = errorCode
-          ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
-          : result.error || t('desktopDownloads.start-failed');
-        toast(message, 'error');
+      try {
+        const result = await bridge.start(request);
+        if (!result.success && !result.canceled) {
+          const errorCode = result.errorCode ?? result.code;
+          const message = errorCode
+            ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
+            : result.error || t('desktopDownloads.start-failed');
+          toast(message, 'error');
+        }
+        return result;
+      } catch {
+        toast(t('desktopDownloads.start-failed'), 'error');
+        return { success: false as const };
       }
-      return result;
     },
     [t, toast],
+  );
+
+  const [reverifyingTaskIds, setReverifyingTaskIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
   );
 
   const prepareAndStartDownload = useCallback(
     async (
       key: string,
-      buildRequest: () =>
-        Promise<DesktopDownloadStartRequest | null> | DesktopDownloadStartRequest | null,
+      buildRequest: (context: {
+        signal: AbortSignal;
+      }) => Promise<DesktopDownloadStartRequest | null> | DesktopDownloadStartRequest | null,
     ) => {
       if (!beginDesktopDownloadPreparing(key)) {
         return { success: false as const, skipped: true as const };
       }
+      const entry: {
+        controller: AbortController;
+        mode: 'active' | 'canceled' | 'skipped';
+        started: boolean;
+      } = {
+        controller: new AbortController(),
+        mode: 'active',
+        started: false,
+      };
+      desktopPreparingControllers.set(key, entry);
       try {
-        const request = await buildRequest();
-        if (!request) return { success: false as const };
-        return await startDownload(request);
+        const request = await buildRequest({ signal: entry.controller.signal });
+        if (entry.mode === 'canceled' || entry.mode === 'skipped' || !request) {
+          return {
+            success: false as const,
+            ...(entry.mode === 'canceled' ? { canceled: true as const } : {}),
+          };
+        }
+        entry.started = true;
+        const result = await startDownload(request);
+        if (isPreparingEntryCanceled(entry) && result.success) {
+          const bridge = getElectronDownloadsBridge();
+          if (bridge) {
+            await bridge.cancel(result.task.id).catch(() => undefined);
+          }
+          return { success: false as const, canceled: true as const };
+        }
+        return result;
+      } catch {
+        if (entry.mode === 'active') {
+          toast(t('desktopDownloads.start-failed'), 'error');
+        }
+        return { success: false as const };
       } finally {
-        endDesktopDownloadPreparing(key);
+        if (desktopPreparingControllers.get(key) === entry) {
+          endDesktopDownloadPreparing(key);
+        }
       }
+    },
+    [startDownload, t, toast],
+  );
+
+  const cancelPreparing = useCallback((key: string) => {
+    const entry = desktopPreparingControllers.get(key);
+    if (entry) {
+      entry.mode = 'canceled';
+      entry.controller.abort();
+    }
+    endDesktopDownloadPreparing(key);
+  }, []);
+
+  const skipChecksumAndStart = useCallback(
+    async (
+      key: string,
+      request: Omit<DesktopDownloadStartRequest, 'expectedSha256' | 'checksumFetchFailed'>,
+      backfillChecksum?: () => Promise<ExpectedSha256Resolution>,
+    ) => {
+      const entry = desktopPreparingControllers.get(key);
+      if (!entry || entry.mode !== 'active' || entry.started) {
+        return { success: false as const, skipped: true as const };
+      }
+      entry.mode = 'skipped';
+      entry.controller.abort();
+      endDesktopDownloadPreparing(key);
+
+      const startResult = await startDownload({
+        ...request,
+        expectedSha256: undefined,
+        checksumFetchFailed: false,
+      });
+
+      if (startResult.success && backfillChecksum) {
+        const bridge = getElectronDownloadsBridge();
+        if (bridge?.updateChecksum) {
+          const startedTaskId = startResult.task.id;
+          void backfillChecksum()
+            .then((resolved) => {
+              if (resolved.expectedSha256 || resolved.fetchFailed) {
+                return bridge.updateChecksum?.(startedTaskId, {
+                  expectedSha256: resolved.expectedSha256 ?? null,
+                  checksumFetchFailed: resolved.fetchFailed,
+                });
+              }
+              return undefined;
+            })
+            .catch(() => undefined);
+        }
+      }
+
+      return startResult;
     },
     [startDownload],
   );
@@ -585,24 +765,148 @@ export function useDesktopReleaseDownloads() {
   }, []);
 
   const retryDownload = useCallback(
-    async (taskId: string) => {
+    async (
+      taskId: string,
+      options?: { resolveChecksum?: () => Promise<ExpectedSha256Resolution> },
+    ) => {
       const bridge = getElectronDownloadsBridge();
       if (!bridge) return;
       const existingTask = desktopDownloadTasks.find((task) => task.id === taskId);
-      const token = useAppStore.getState().githubToken;
+      const state = useAppStore.getState();
+      const token = state.githubToken;
       const shouldPassAuth =
         Boolean(token) &&
         (existingTask?.requiresAuth ||
           (existingTask?.url ? isTrustedGitHubAuthUrl(existingTask.url) : false));
-      const result = shouldPassAuth
-        ? await bridge.retry(taskId, { authToken: token! })
-        : await bridge.retry(taskId);
-      if (!result.success) {
-        const errorCode = result.errorCode ?? result.code;
-        const message = errorCode
-          ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
-          : result.error || t('desktopDownloads.retry-failed');
-        toast(message, 'error');
+
+      let checksumPatch:
+        { expectedSha256: string | null; checksumFetchFailed: boolean } | undefined;
+      if (options?.resolveChecksum) {
+        try {
+          const resolved = await options.resolveChecksum();
+          checksumPatch = {
+            expectedSha256: resolved.expectedSha256 ?? null,
+            checksumFetchFailed: resolved.fetchFailed,
+          };
+        } catch {
+          // Keep existing checksum metadata when refresh fails unexpectedly
+        }
+      } else if (
+        existingTask &&
+        (existingTask.checksumStatus === 'fetch_failed' || !existingTask.expectedSha256) &&
+        existingTask.repoFullName &&
+        existingTask.tagName &&
+        Array.isArray(state.releases)
+      ) {
+        const matchingRelease = state.releases.find(
+          (rel) =>
+            rel.repository?.full_name === existingTask.repoFullName &&
+            rel.tag_name === existingTask.tagName,
+        );
+        if (matchingRelease) {
+          const resolved = await resolveExpectedSha256DetailsForAsset(
+            matchingRelease,
+            { name: existingTask.fileName },
+            { authToken: token },
+          );
+          checksumPatch = {
+            expectedSha256: resolved.expectedSha256 ?? null,
+            checksumFetchFailed: resolved.fetchFailed,
+          };
+        }
+      }
+
+      const retryOptions =
+        shouldPassAuth || checksumPatch
+          ? {
+              ...(shouldPassAuth ? { authToken: token! } : {}),
+              ...(checksumPatch ?? {}),
+            }
+          : undefined;
+      try {
+        const result = retryOptions
+          ? await bridge.retry(taskId, retryOptions)
+          : await bridge.retry(taskId);
+        if (!result.success) {
+          const errorCode = result.errorCode ?? result.code;
+          const message = errorCode
+            ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
+            : result.error || t('desktopDownloads.retry-failed');
+          toast(message, 'error');
+        }
+      } catch {
+        toast(t('desktopDownloads.retry-failed'), 'error');
+      }
+    },
+    [t, toast],
+  );
+
+  const reverifyDownloadChecksum = useCallback(
+    async (taskId: string, resolveChecksum?: () => Promise<ExpectedSha256Resolution>) => {
+      const bridge = getElectronDownloadsBridge();
+      if (!bridge?.updateChecksum) return { success: false as const };
+      const existingTask = desktopDownloadTasks.find((task) => task.id === taskId);
+      if (!existingTask || existingTask.status !== 'completed') {
+        return { success: false as const };
+      }
+
+      setReverifyingTaskIds((prev) => {
+        const next = new Set(prev);
+        next.add(taskId);
+        return next;
+      });
+
+      try {
+        let resolved: ExpectedSha256Resolution | undefined;
+        if (resolveChecksum) {
+          resolved = await resolveChecksum();
+        } else {
+          const state = useAppStore.getState();
+          const matchingRelease = Array.isArray(state.releases)
+            ? state.releases.find(
+                (rel) =>
+                  rel.repository?.full_name === existingTask.repoFullName &&
+                  rel.tag_name === existingTask.tagName,
+              )
+            : undefined;
+          if (matchingRelease) {
+            resolved = await resolveExpectedSha256DetailsForAsset(
+              matchingRelease,
+              { name: existingTask.fileName },
+              { authToken: state.githubToken },
+            );
+          }
+        }
+
+        if (!resolved || (!resolved.expectedSha256 && resolved.fetchFailed)) {
+          toast(t('desktopDownloads.checksum-reverify-failed'), 'error');
+          return { success: false as const };
+        }
+
+        const updated = await bridge.updateChecksum(taskId, {
+          expectedSha256: resolved.expectedSha256 ?? null,
+          checksumFetchFailed: resolved.fetchFailed,
+        });
+        if (!updated.success) {
+          toast(t('desktopDownloads.checksum-reverify-failed'), 'error');
+          return updated;
+        }
+        if (updated.task.checksumStatus === 'verified') {
+          toast(t('desktopDownloads.checksum-reverify-verified'), 'success');
+        } else if (updated.task.checksumStatus === 'mismatch') {
+          toast(t('desktopDownloads.checksum-reverify-mismatch'), 'error');
+        }
+        return updated;
+      } catch {
+        toast(t('desktopDownloads.checksum-reverify-failed'), 'error');
+        return { success: false as const };
+      } finally {
+        setReverifyingTaskIds((prev) => {
+          if (!prev.has(taskId)) return prev;
+          const next = new Set(prev);
+          next.delete(taskId);
+          return next;
+        });
       }
     },
     [t, toast],
@@ -639,11 +943,15 @@ export function useDesktopReleaseDownloads() {
     tasks,
     tasksByKey,
     preparingKeys,
+    reverifyingTaskIds,
     activeCount,
     startDownload,
     prepareAndStartDownload,
+    cancelPreparing,
+    skipChecksumAndStart,
     cancelDownload,
     retryDownload,
+    reverifyDownloadChecksum,
     clearCompleted,
     revealInFolder,
   };
@@ -726,6 +1034,7 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
   );
   const { toast } = useDialog();
   const t = useT('app');
+  const formatUserFacingError = useUserFacingError();
 
   const [summaries, setSummaries] = useState<Record<number, ReleaseArtifactSummaryState>>({});
   const [rangeSummaries, setRangeSummaries] = useState<Record<string, ReleaseArtifactSummaryState>>(
@@ -970,7 +1279,8 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
         if ((error instanceof Error && error.name === 'AbortError') || controller.signal.aborted) {
           return;
         }
-        const message = error instanceof Error ? error.message : String(error);
+        logger.error('ai', 'Release summary generation failed', error);
+        const message = formatUserFacingError(error);
         const errorInfo = classifyReleaseSummaryError(error);
         setSummaries((previous) => ({
           ...previous,
@@ -988,7 +1298,16 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
         }
       }
     },
-    [activeAIConfig, aiCacheSettings, aiConfigs, language, summaries, toast, t],
+    [
+      activeAIConfig,
+      aiCacheSettings,
+      aiConfigs,
+      formatUserFacingError,
+      language,
+      summaries,
+      toast,
+      t,
+    ],
   );
 
   const generateRangeSummary = useCallback(
@@ -1072,7 +1391,8 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
         if ((error instanceof Error && error.name === 'AbortError') || controller.signal.aborted) {
           return;
         }
-        const message = error instanceof Error ? error.message : String(error);
+        logger.error('ai', 'Release range summary generation failed', error);
+        const message = formatUserFacingError(error);
         const errorInfo = classifyReleaseSummaryError(error);
         setRangeSummaries((previous) => ({
           ...previous,
@@ -1090,7 +1410,7 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
         }
       }
     },
-    [activeAIConfig, aiConfigs, language, rangeSummaries, toast, t],
+    [activeAIConfig, aiConfigs, formatUserFacingError, language, rangeSummaries, toast, t],
   );
 
   const aiConfigStatus = useAIConfigStatus();

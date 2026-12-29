@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "Anota por qué lo elegiste, detalles, comandos de despliegue o alternativas (compatible con Markdown)...",
     "notes-preview-label": "Vista previa en vivo",
     "notes-preview-empty": "Escribe Markdown a la izquierda para ver la vista previa en vivo aquí.",
-    "personal-notes-hint": "Se guarda por separado de la descripción y el resumen de IA; se indexa en la búsqueda y en las comparaciones."
+    "personal-notes-hint": "Se guarda por separado de la descripción y el resumen de IA; se indexa en la búsqueda y en las comparaciones.",
+    "tag-already-exists": "La etiqueta \"{{tag}}\" ya existe.",
+    "pending-tag-save-hint": "La etiqueta pendiente \"{{tag}}\" se añadirá al pulsar Guardar."
   },
   "repositoryList": {
     "opening-repository-chat": "Preguntas y respuestas sobre la apertura del almacén...",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "Se descartarán {{count}} borradores de IA pendientes sin afectar los repositorios guardados.",
     "discard-confirm-message-with-overrides_one": "Se descartará {{count}} borrador (incluido {{overrideCount}} cambio manual de categoría). No se puede deshacer.",
     "discard-confirm-message-with-overrides_other": "Se descartarán {{count}} borradores (incluidos {{overrideCount}} cambios manuales de categoría). No se puede deshacer.",
-    "filter-failed": "Fallidos ({{count}})",
+    "filter-failed": "Fallidos",
     "draft-persistence-hint": "Los borradores se guardan localmente para continuar tras recargar.",
     "retry-single": "Reintentar",
     "retry-failed": "Reintentar fallidos ({{count}})",
     "retry-complete-toast": "Reintento completado: {{success}} con éxito, {{failed}} fallidos.",
     "overwrite-drafts-warning_one": "Aún hay {{count}} borrador sin aplicar ({{overrideCount}} ajustado manualmente). Continuar lo sobrescribirá.",
-    "overwrite-drafts-warning_other": "Aún hay {{count}} borradores sin aplicar ({{overrideCount}} ajustados manualmente). Continuar los sobrescribirá."
+    "overwrite-drafts-warning_other": "Aún hay {{count}} borradores sin aplicar ({{overrideCount}} ajustados manualmente). Continuar los sobrescribirá.",
+    "busy-applying": "Aplicando cambios de revisión: los controles están bloqueados temporalmente.",
+    "busy-retrying": "Reintentando repositorios fallidos: los controles están bloqueados temporalmente.",
+    "busy-job-running": "El análisis por lotes con IA sigue en curso; espera a que finalice para editar."
   },
   "smartViews": {
     "icon-sparkles": "Icono de destellos",
@@ -646,7 +651,17 @@
     "related-repositories": "Repositorios relacionados",
     "no-related-repos": "No se encontraron repositorios relacionados.",
     "filter-by-category": "Filtrar por esta categoría",
-    "connected-repositories": "Repositorios conectados"
+    "connected-repositories": "Repositorios conectados",
+    "no-orphans-title": "No hay repositorios huérfanos",
+    "no-orphans-desc": "Todos los repositorios tienen al menos una conexión con las dimensiones actuales.",
+    "no-filter-nodes-title": "Ningún repositorio coincide con los filtros del grafo",
+    "no-filter-nodes-desc": "Prueba activar más dimensiones, desactivar Solo huérfanos o restablecer los filtros.",
+    "exit-orphan-filter": "Salir de Solo huérfanos",
+    "reset-graph-filters": "Restablecer filtros",
+    "folded-or-other-cluster": "Otro clúster o plegado",
+    "search-no-matches": "Sin coincidencias",
+    "search-prev": "Coincidencia anterior",
+    "search-next": "Siguiente coincidencia"
   },
   "localRules": {
     "cancel": "Cancelar",
@@ -702,7 +717,7 @@
     "value-placeholder": "Introduce un valor…",
     "value-comma-placeholder": "Separado por comas, ej. rust, cli",
     "error-unsafe-regex": "Los cuantificadores anidados pueden causar ReDoS; simplifica la expresión.",
-    "error-regex-too-long": "La expresión regular no puede superar 128 caracteres.",
+    "error-regex-too-long": "La expresión regular debe tener {{max}} caracteres o menos.",
     "error-invalid-regex": "Sintaxis de expresión regular no válida.",
     "actions-heading": "Acciones (ENTONCES)",
     "action-set-category": "Asignar categoría",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "Reglas locales aplicadas tras sincronizar ({{count}} actualizado).",
     "toast-auto-applied-after-sync_other": "Reglas locales aplicadas tras sincronizar ({{count}} actualizados).",
     "ai-prepass-handled_one": "Las reglas locales clasificaron {{count}} repositorio ahorrando tokens de IA.",
-    "ai-prepass-handled_other": "Las reglas locales clasificaron {{count}} repositorios ahorrando tokens de IA."
+    "ai-prepass-handled_other": "Las reglas locales clasificaron {{count}} repositorios ahorrando tokens de IA.",
+    "error-name-required": "El nombre de la regla es obligatorio.",
+    "error-condition-value-required": "El valor de la condición es obligatorio.",
+    "error-number-invalid": "Introduce un número válido no negativo.",
+    "error-between-max-required": "La coincidencia por rango requiere valores mínimo y máximo válidos.",
+    "error-action-required": "Configura al menos una acción (asignar categoría o añadir etiquetas).",
+    "stars-min-placeholder": "Estrellas mín., ej. 100",
+    "stars-max-placeholder": "Estrellas máx., ej. 1000",
+    "stars-min-label": "Número mínimo de estrellas",
+    "stars-max-label": "Número máximo de estrellas",
+    "ai-prepass-confirm-only": "Las reglas locales actualizarán directamente la categoría de {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) sin llamadas adicionales a la IA. ¿Continuar?",
+    "ai-prepass-confirm-summary": "Las reglas locales aplicarán primero cambios a {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) y quedarán {{remainingCount}} para el análisis con IA."
   },
   "localWorkspace": {
     "cancel": "Cancelar",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "Error al clonar el repositorio",
     "toast-clone-success": "{{name}} clonado en {{path}}",
     "toast-clone-cmd-copied": "Comando git clone copiado",
-    "toast-copy-failed": "Error al copiar; revisa los permisos del portapapeles"
+    "toast-copy-failed": "Error al copiar; revisa los permisos del portapapeles",
+    "toast-scan-failed": "Error al escanear el espacio de trabajo local. Comprueba las rutas y permisos.",
+    "save-error-banner": "No se pudo guardar la configuración. Revisa las carpetas y herramientas seleccionadas.",
+    "manual-path-hint": "Admite rutas absolutas o rutas con ~/. Cualquier ruta pendiente en el campo se añadirá al guardar.",
+    "root-status-valid_one": "Válida · {{count}} repo",
+    "root-status-valid_other": "Válida · {{count}} repos",
+    "root-status-missing": "Carpeta no encontrada",
+    "root-status-not-dir": "No es un directorio",
+    "root-status-permission-denied": "Permiso denegado",
+    "preview-summary_one": "La vista previa encontró {{count}} repositorio local",
+    "preview-summary_other": "La vista previa encontró {{count}} repositorios locales",
+    "preview-summary-with-invalid_one": "La vista previa encontró {{count}} repositorio local ({{invalid}} no válida)",
+    "preview-summary-with-invalid_other": "La vista previa encontró {{count}} repositorios locales ({{invalid}} no válidas)",
+    "preview-scan-draft": "Vista previa"
   }
 }

@@ -576,7 +576,13 @@
     "error-network": "Netzwerkfehler hat den Download unterbrochen",
     "error-http": "Download-Server antwortete mit HTTP {{status}}",
     "error-invalid-url": "Ungültige Download-URL",
-    "error-task-busy": "Dieser Download läuft bereits"
+    "error-task-busy": "Dieser Download läuft bereits",
+    "skip-checksum": "Prüfsumme überspringen",
+    "reverify-checksum": "Erneut prüfen",
+    "reverifying-checksum": "Prüfe…",
+    "checksum-reverify-verified": "SHA-256-Prüfsumme bestätigt",
+    "checksum-reverify-mismatch": "SHA-256-Prüfsumme stimmt nicht überein; erneuter Download empfohlen",
+    "checksum-reverify-failed": "Prüfsummen-Manifest weiterhin nicht abrufbar; bitte später erneut versuchen"
   },
   "releaseSummaryError": {
     "auth-title": "KI-Authentifizierung fehlgeschlagen",
