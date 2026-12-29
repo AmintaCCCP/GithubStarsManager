@@ -41,7 +41,9 @@
     "delete-this-conversation": "이 대화를 삭제하시겠습니까?",
     "this-only-deletes-the-conversation-and-tool-trac": "이 장치/계정에 저장된 대화 및 도구 트랙만 삭제됩니다. GitHub 저장소, Star, README 또는 기존 벡터 인덱스에는 영향을 미치지 않습니다.",
     "cancel": "취소",
-    "delete-conversation": "세션 삭제"
+    "delete-conversation": "세션 삭제",
+    "rename-conversation-label": "대화 제목",
+    "rename-conversation-placeholder": "대화 제목 입력"
   },
   "repositoryChatSheet": {
     "agent-execution-summary": "에이전트 요약",
@@ -160,7 +162,8 @@
     "global-activity-stopped_other": "중지됨 · {{count}}개 저장소 검색 · {{mode}} · {{duration}}",
     "global-recall-step-running": "스타 라이브러리에서 관련 저장소를 검색하는 중…",
     "global-recall-step-detail_one": "스타 저장소 {{count}}개 검색 · {{mode}}",
-    "global-recall-step-detail_other": "스타 저장소 {{count}}개 검색 · {{mode}}"
+    "global-recall-step-detail_other": "스타 저장소 {{count}}개 검색 · {{mode}}",
+    "history-sidebar-label": "대화 기록"
   },
   "citationBadge": {
     "open-source-path-linestart": "소스 보기 {{path}}:{{lineStart}}",

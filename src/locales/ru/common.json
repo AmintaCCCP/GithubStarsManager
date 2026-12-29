@@ -123,5 +123,9 @@
     "minutes-ago": "{{count}} мин назад",
     "hours-ago": "{{count}} ч назад",
     "days-ago": "{{count}} дн назад"
+  },
+  "landmarks": {
+    "settings-nav": "Навигация настроек",
+    "floating-status-dock": "Плавающая панель состояния"
   }
 }

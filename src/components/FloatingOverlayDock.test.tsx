@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FloatingOverlayDock } from './FloatingOverlayDock';
 import { DialogProvider } from '../hooks/useDialog';
 import { setBulkToolbarOffset } from '../hooks/useToastViewportOffset';
+import { assertUniqueNamedLandmarks } from '../test/landmarkHeadingHelpers';
 
 describe('FloatingOverlayDock', () => {
   beforeEach(() => {
@@ -65,5 +66,25 @@ describe('FloatingOverlayDock', () => {
       setBulkToolbarOffset(null);
     });
     expect(document.documentElement.style.getPropertyValue('--app-bulk-toolbar-offset')).toBe('');
+  });
+
+  it('exposes a default localized accessible name and allows overriding ariaLabel', () => {
+    const { container, rerender } = render(
+      <FloatingOverlayDock>
+        <div>Status item</div>
+      </FloatingOverlayDock>,
+    );
+
+    const dock = screen.getByRole('complementary');
+    expect(dock).toHaveAttribute('data-floating-overlay-dock', 'true');
+    expect(dock.getAttribute('aria-label')).toBeTruthy();
+    assertUniqueNamedLandmarks(container);
+
+    rerender(
+      <FloatingOverlayDock ariaLabel="Custom floating dock">
+        <div>Status item</div>
+      </FloatingOverlayDock>,
+    );
+    expect(screen.getByRole('complementary', { name: 'Custom floating dock' })).toBeInTheDocument();
   });
 });

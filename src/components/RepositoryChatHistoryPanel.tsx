@@ -134,6 +134,12 @@ export const RepositoryChatHistoryPanel: React.FC<RepositoryChatHistoryPanelProp
                               <Input
                                 value={editingTitle}
                                 onChange={(event) => setEditingTitle(event.target.value)}
+                                aria-label={t(
+                                  'repositoryChatHistoryPanel.rename-conversation-label',
+                                )}
+                                placeholder={t(
+                                  'repositoryChatHistoryPanel.rename-conversation-placeholder',
+                                )}
                                 className="h-control min-w-0 text-label-sm"
                                 autoFocus
                                 onKeyDown={(event) => {

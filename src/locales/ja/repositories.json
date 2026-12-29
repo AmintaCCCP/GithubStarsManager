@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "未適用のレビュー下書きが {{count}} 件あります（うち {{overrideCount}} 件は手動変更済み）。続行すると上書きされます。",
     "busy-applying": "レビュー結果を適用中です。フォームは一時的にロックされています。",
     "busy-retrying": "失敗したリポジトリを再試行中です。フォームは一時的にロックされています。",
-    "busy-job-running": "AI 一括分析が実行中です。完了するまで編集をお待ちください。"
+    "busy-job-running": "AI 一括分析が実行中です。完了するまで編集をお待ちください。",
+    "select-category-for-repo": "{{repo}} のカテゴリ"
   },
   "smartViews": {
     "icon-sparkles": "きらめきアイコン",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "別クラスタまたは折りたたみ中",
     "search-no-matches": "一致なし",
     "search-prev": "前の一致へ",
-    "search-next": "次の一致へ"
+    "search-next": "次の一致へ",
+    "canvas-label": "リポジトリ関係グラフ",
+    "keyboard-instructions": "矢印キーで移動、プラス・マイナスで拡大縮小、0 で全体表示、角括弧キーでノード切替、Enter または Space で選択、Escape で閉じます。",
+    "pan-up": "上に移動",
+    "pan-down": "下に移動",
+    "pan-left": "左に移動",
+    "pan-right": "右に移動",
+    "clusters-group": "クラスターで絞り込み",
+    "node-directory": "ノード一覧",
+    "node-directory-empty": "表示中のノードはありません",
+    "node-drawer-label": "ノードの詳細",
+    "announce-node-focused": "{{label}} にフォーカス中、{{connections}}",
+    "announce-node-selected": "{{label}} を選択しました",
+    "announce-zoom": "ズーム {{percent}}%",
+    "announce-fit": "グラフをキャンバスに合わせました"
   },
   "localRules": {
     "cancel": "キャンセル",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "ローカルルールで先に {{changedCount}} 件のリポジトリへ変更を適用し（{{skippedCount}} 件は AI 分析をスキップ）、残り {{remainingCount}} 件を AI 分析に送ります。",
     "field-adoption_status": "採用ステータス",
     "action-set-adoption-status": "採用ステータスを設定",
-    "action-adoption-none": "採用ステータスを変更しない"
+    "action-adoption-none": "採用ステータスを変更しない",
+    "condition-value-label": "条件値",
+    "adoption-status-value-label": "採用ステータスの値"
   },
   "localWorkspace": {
     "cancel": "キャンセル",
@@ -857,7 +874,8 @@
     "preview-summary_other": "下書きプレビューで {{count}} 件のローカルリポジトリを検出",
     "preview-summary-with-invalid_one": "下書きプレビューで {{count}} 件を検出（無効パス {{invalid}} 件）",
     "preview-summary-with-invalid_other": "下書きプレビューで {{count}} 件を検出（無効パス {{invalid}} 件）",
-    "preview-scan-draft": "プレビュースキャン"
+    "preview-scan-draft": "プレビュースキャン",
+    "manual-path-label": "ローカルワークスペースのフォルダーパス"
   },
   "adoption": {
     "status-inbox": "未評価",

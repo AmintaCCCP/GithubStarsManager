@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "아직 적용하지 않은 검토 초안이 {{count}}건 있습니다(수동 조정 {{overrideCount}}건). 계속하면 덮어씁니다.",
     "busy-applying": "검토 결과를 적용하는 중입니다. 양식이 일시적으로 잠겨 있습니다.",
     "busy-retrying": "실패한 저장소를 재시도하는 중입니다. 양식이 일시적으로 잠겨 있습니다.",
-    "busy-job-running": "AI 일괄 분석이 실행 중입니다. 완료된 후 편집해 주세요."
+    "busy-job-running": "AI 일괄 분석이 실행 중입니다. 완료된 후 편집해 주세요.",
+    "select-category-for-repo": "{{repo}} 카테고리"
   },
   "smartViews": {
     "icon-sparkles": "반짝임 아이콘",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "다른 클러스터 또는 접힘",
     "search-no-matches": "일치 없음",
     "search-prev": "이전 일치",
-    "search-next": "다음 일치"
+    "search-next": "다음 일치",
+    "canvas-label": "저장소 관계 그래프",
+    "keyboard-instructions": "방향키로 이동, 플러스/마이너스로 확대/축소, 0으로 맞춤, 대괄호 키로 노드 이동, Enter 또는 Space로 선택, Escape로 닫기.",
+    "pan-up": "위로 이동",
+    "pan-down": "아래로 이동",
+    "pan-left": "왼쪽으로 이동",
+    "pan-right": "오른쪽으로 이동",
+    "clusters-group": "클러스터별 필터",
+    "node-directory": "노드 디렉터리",
+    "node-directory-empty": "표시되는 노드가 없습니다",
+    "node-drawer-label": "노드 세부 정보",
+    "announce-node-focused": "{{label}} 포커스됨, {{connections}}",
+    "announce-node-selected": "{{label}} 선택됨",
+    "announce-zoom": "확대/축소 {{percent}}%",
+    "announce-fit": "그래프를 캔버스에 맞췄습니다"
   },
   "localRules": {
     "cancel": "취소",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "로컬 규칙으로 먼저 {{changedCount}}개 저장소에 변경 사항을 적용하고({{skippedCount}}개는 AI 분석 건너뜀), 나머지 {{remainingCount}}개는 AI 분석으로 진행합니다.",
     "field-adoption_status": "채택 상태",
     "action-set-adoption-status": "채택 상태 설정",
-    "action-adoption-none": "채택 상태 변경 안 함"
+    "action-adoption-none": "채택 상태 변경 안 함",
+    "condition-value-label": "조건 값",
+    "adoption-status-value-label": "채택 상태 값"
   },
   "localWorkspace": {
     "cancel": "취소",
@@ -857,7 +874,8 @@
     "preview-summary_other": "초안 미리보기에서 로컬 저장소 {{count}}개 발견",
     "preview-summary-with-invalid_one": "초안 미리보기에서 로컬 저장소 {{count}}개 발견(잘못된 경로 {{invalid}}개)",
     "preview-summary-with-invalid_other": "초안 미리보기에서 로컬 저장소 {{count}}개 발견(잘못된 경로 {{invalid}}개)",
-    "preview-scan-draft": "미리보기 스캔"
+    "preview-scan-draft": "미리보기 스캔",
+    "manual-path-label": "로컬 워크스페이스 폴더 경로"
   },
   "adoption": {
     "status-inbox": "검토 대기",

@@ -28,7 +28,9 @@ describe('RepositoryChatHistoryPanel', () => {
     );
 
     fireEvent.doubleClick(screen.getByRole('button', { name: 'Original title' }));
-    const input = screen.getByDisplayValue('Original title');
+    const input = screen.getByLabelText(/对话标题|Conversation title/i);
+    expect(input).toHaveValue('Original title');
+    expect(input).toHaveAttribute('placeholder');
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
     expect(onRename).not.toHaveBeenCalled();
 

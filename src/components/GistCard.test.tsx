@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GistCard } from './GistCard';
+import { assertContinuousHeadingHierarchy } from '../test/landmarkHeadingHelpers';
 import { useAppStore } from '../store/useAppStore';
 import type { Gist } from '../types';
 
@@ -59,9 +60,10 @@ describe('GistCard body fallback deduplication', () => {
       <GistCard gist={gist} isMine onOpen={vi.fn()} onEdit={vi.fn()} onUnstarred={vi.fn()} />,
     );
 
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
       'Playwright helper utilities',
     );
+    assertContinuousHeadingHierarchy(container, { parentLevel: 1 });
     const body = container.querySelector('.app-list-row-description');
     expect(body).toHaveTextContent('Reusable wait helpers for flaky selectors');
   });
@@ -77,7 +79,7 @@ describe('GistCard body fallback deduplication', () => {
       <GistCard gist={gist} isMine onOpen={vi.fn()} onEdit={vi.fn()} onUnstarred={vi.fn()} />,
     );
 
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
       'Playwright wait cheatsheet',
     );
     expect(screen.getAllByText('Playwright wait cheatsheet')).toHaveLength(1);
@@ -105,7 +107,7 @@ describe('GistCard body fallback deduplication', () => {
       <GistCard gist={gist} isMine onOpen={vi.fn()} onEdit={vi.fn()} onUnstarred={vi.fn()} />,
     );
 
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('idb-wrapper.ts');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('idb-wrapper.ts');
     expect(screen.getAllByText('idb-wrapper.ts')).toHaveLength(1);
     expect(container.querySelector('.app-list-row-description')).toBeNull();
   });
@@ -137,7 +139,7 @@ describe('GistCard body fallback deduplication', () => {
       <GistCard gist={gist} isMine onOpen={vi.fn()} onEdit={vi.fn()} onUnstarred={vi.fn()} />,
     );
 
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('theme-toggle.tsx');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('theme-toggle.tsx');
     const body = container.querySelector('.app-list-row-description');
     expect(body).toHaveTextContent('theme-toggle.tsx, tailwind.config.js');
   });
@@ -154,7 +156,7 @@ describe('GistCard body fallback deduplication', () => {
       <GistCard gist={gist} isMine onOpen={vi.fn()} onEdit={vi.fn()} onUnstarred={vi.fn()} />,
     );
 
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('gist:abcdef12');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('gist:abcdef12');
     const body = container.querySelector('.app-list-row-description');
     expect(body).toHaveTextContent('暂无描述');
   });
@@ -168,7 +170,7 @@ describe('GistCard body fallback deduplication', () => {
       <GistCard gist={baseGist} isMine onOpen={onOpen} onEdit={onEdit} onUnstarred={vi.fn()} />,
     );
 
-    const heading = screen.getByRole('heading', { level: 3 });
+    const heading = screen.getByRole('heading', { level: 2 });
     const primaryButton = heading.querySelector('button');
     expect(primaryButton).not.toBeNull();
     expect(primaryButton).toHaveTextContent('Helpful snippet');

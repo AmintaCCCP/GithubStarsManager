@@ -123,5 +123,9 @@
     "minutes-ago": "{{count}} 分鐘前",
     "hours-ago": "{{count}} 小時前",
     "days-ago": "{{count}} 日前"
+  },
+  "landmarks": {
+    "settings-nav": "設定導覽",
+    "floating-status-dock": "浮動狀態列"
   }
 }

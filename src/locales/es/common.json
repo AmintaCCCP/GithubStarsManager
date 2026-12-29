@@ -123,5 +123,9 @@
     "minutes-ago": "hace {{count}} min",
     "hours-ago": "hace {{count}} h",
     "days-ago": "hace {{count}} d"
+  },
+  "landmarks": {
+    "settings-nav": "Navegación de configuración",
+    "floating-status-dock": "Indicadores de estado flotantes"
   }
 }

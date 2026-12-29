@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { SettingsPanel } from './SettingsPanel';
+import { assertUniqueNamedLandmarks } from '../test/landmarkHeadingHelpers';
 import { isElectron } from '../services/electronProxy';
 import { useAppStore } from '../store/useAppStore';
 
@@ -858,5 +859,16 @@ describe('SettingsPanel desktop composite ARIA & keyboard navigation', () => {
     const appearanceOption = within(listbox).getByRole('option', { name: '外观设置' });
     // Title appears once (no duplicate subtitle with identical text)
     expect(within(appearanceOption).getAllByText('外观设置')).toHaveLength(1);
+  });
+
+  it('exposes named navigation landmarks in both page and modal modes', () => {
+    const { container, unmount } = render(<SettingsPanel isOpen />);
+    expect(screen.getByRole('navigation', { name: /设置导航|Settings navigation/i })).toBeTruthy();
+    assertUniqueNamedLandmarks(container);
+    unmount();
+
+    const modalResult = render(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
+    expect(screen.getByRole('navigation', { name: /设置导航|Settings navigation/i })).toBeTruthy();
+    assertUniqueNamedLandmarks(modalResult.baseElement);
   });
 });

@@ -1,10 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   ChevronDown,
   ChevronUp,
   Compass,
   ExternalLink,
   Info,
+  List,
   Maximize2,
   Network,
   RotateCcw,
@@ -51,6 +56,8 @@ interface ViewportTransform {
 const MIN_SCALE = 0.22;
 const MAX_SCALE = 3.2;
 const MAX_LAYOUT_TICKS = 180;
+const PAN_STEP = 64;
+const HOVER_HIDE_DELAY_MS = 220;
 
 export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
   repositories,
@@ -79,13 +86,22 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeMatchIndex, setActiveMatchIndex] = useState(0);
   const [showLegend, setShowLegend] = useState(false);
+  const [showNodeDirectory, setShowNodeDirectory] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
+
+  const canvasInstructionsId = useId();
+  const legendId = useId();
+  const nodeDirectoryId = useId();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const hoverPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const hoverHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isTooltipHoveredRef = useRef(false);
   const canvasRectRef = useRef<{ left: number; top: number } | null>(null);
   const viewportRef = useRef<ViewportTransform>({ x: 0, y: 0, scale: 1 });
   const sizeRef = useRef<{ width: number; height: number }>({ width: 960, height: 600 });
@@ -101,6 +117,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
   const renderRafRef = useRef<number | null>(null);
   const tickCountRef = useRef(0);
   const hoveredNodeIdRef = useRef<string | null>(null);
+  const focusedNodeIdRef = useRef<string | null>(null);
   const isDarkRef = useRef(isDark);
   const layoutContextRef = useRef<StarGraphLayoutContext | null>(null);
   const pendingFocusNodeIdRef = useRef<string | null>(null);
@@ -174,6 +191,11 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     } else {
       setSelectedNodeId((prev) => (prev && !map.has(prev) ? null : prev));
     }
+    setFocusedNodeId((prev) => (prev && !map.has(prev) ? null : prev));
+    if (hoveredNodeIdRef.current && !map.has(hoveredNodeIdRef.current)) {
+      hoveredNodeIdRef.current = null;
+      setHoveredNodeId(null);
+    }
   }, [graphData]);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -221,11 +243,12 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
 
   useEffect(() => {
     selectedNodeIdRef.current = selectedNodeId;
+    focusedNodeIdRef.current = focusedNodeId;
     matchedNodeIdsRef.current = matchedNodeIds;
     highlightNodeIdsRef.current = highlightNodeIds;
     edgesRef.current = graphData.edges;
     isDarkRef.current = isDark;
-  }, [selectedNodeId, matchedNodeIds, highlightNodeIds, graphData.edges, isDark]);
+  }, [selectedNodeId, focusedNodeId, matchedNodeIds, highlightNodeIds, graphData.edges, isDark]);
 
   const renderCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -314,22 +337,33 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     for (let i = 0; i < nodes.length; i += 1) {
       const node = nodes[i];
       const isSelected = node.id === activeSelectedNodeId;
+      const isFocused = node.id === focusedNodeIdRef.current;
       const isHovered = node.id === hoveredNodeIdRef.current;
       const isMatched = activeMatchedNodeIds.has(node.id);
       const isHighlighted = !hasFilterHighlight || activeHighlightNodeIds.has(node.id);
 
       ctx.globalAlpha = isHighlighted ? 1 : 0.16;
 
-      // Halo for selected / matched / hovered nodes
-      if (isSelected || isMatched || isHovered) {
+      // Halo for selected / focused / matched / hovered nodes
+      if (isSelected || isFocused || isMatched || isHovered) {
         ctx.beginPath();
         ctx.arc(node.x, node.y, node.radius + 4.5, 0, Math.PI * 2);
         ctx.fillStyle = isSelected
           ? 'rgba(59, 130, 246, 0.28)'
-          : isMatched
-            ? 'rgba(245, 158, 11, 0.32)'
-            : 'rgba(148, 163, 184, 0.25)';
+          : isFocused
+            ? 'rgba(245, 158, 11, 0.3)'
+            : isMatched
+              ? 'rgba(245, 158, 11, 0.32)'
+              : 'rgba(148, 163, 184, 0.25)';
         ctx.fill();
+      }
+
+      if (isFocused) {
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius + 6, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = dark ? '#fbbf24' : '#1d4ed8';
+        ctx.stroke();
       }
 
       ctx.beginPath();
@@ -353,6 +387,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
 
       const shouldDrawLabel =
         isSelected ||
+        isFocused ||
         isHovered ||
         isMatched ||
         node.kind === 'category' ||
@@ -382,14 +417,50 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     });
   }, [renderCanvas]);
 
+  const clearHoverHideTimer = useCallback(() => {
+    if (hoverHideTimerRef.current != null) {
+      clearTimeout(hoverHideTimerRef.current);
+      hoverHideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleHideHover = useCallback(() => {
+    clearHoverHideTimer();
+    hoverHideTimerRef.current = setTimeout(() => {
+      hoverHideTimerRef.current = null;
+      if (isTooltipHoveredRef.current) return;
+      if (hoveredNodeIdRef.current !== null) {
+        hoveredNodeIdRef.current = null;
+        setHoveredNodeId(null);
+        scheduleRender();
+      }
+    }, HOVER_HIDE_DELAY_MS);
+  }, [clearHoverHideTimer, scheduleRender]);
+
   useEffect(() => {
     return () => {
       if (renderRafRef.current != null) {
         cancelAnimationFrame(renderRafRef.current);
         renderRafRef.current = null;
       }
+      clearHoverHideTimer();
     };
-  }, []);
+  }, [clearHoverHideTimer]);
+
+  useEffect(() => {
+    if (!hoveredNodeId) return;
+    const handleWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        clearHoverHideTimer();
+        isTooltipHoveredRef.current = false;
+        hoveredNodeIdRef.current = null;
+        setHoveredNodeId(null);
+        scheduleRender();
+      }
+    };
+    window.addEventListener('keydown', handleWindowKeyDown);
+    return () => window.removeEventListener('keydown', handleWindowKeyDown);
+  }, [hoveredNodeId, clearHoverHideTimer, scheduleRender]);
 
   const fitToCanvas = useCallback(() => {
     const nodes = simNodesRef.current;
@@ -533,10 +604,10 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     };
   }, [graphData, orphansOnly, centerOnNode, fitToCanvas, renderCanvas]);
 
-  // Re-render when selection, search highlight, or theme changes
+  // Re-render when selection, focus, search highlight, or theme changes
   useEffect(() => {
     renderCanvas();
-  }, [renderCanvas, selectedNodeId, matchedNodeIds, highlightNodeIds, isDark]);
+  }, [renderCanvas, selectedNodeId, focusedNodeId, matchedNodeIds, highlightNodeIds, isDark]);
 
   const screenToWorld = useCallback((clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -594,21 +665,26 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     [scheduleRender, screenToWorld],
   );
 
-  const handlePointerDown = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (canvas) {
-      const measured = canvas.getBoundingClientRect();
-      canvasRectRef.current = { left: measured.left, top: measured.top };
-    }
-    isDraggingRef.current = true;
-    dragMovedRef.current = false;
-    dragStartRef.current = {
-      x: event.clientX,
-      y: event.clientY,
-      vx: viewportRef.current.x,
-      vy: viewportRef.current.y,
-    };
-  }, []);
+  const handlePointerDown = useCallback(
+    (event: React.PointerEvent<HTMLCanvasElement>) => {
+      clearHoverHideTimer();
+      isTooltipHoveredRef.current = false;
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const measured = canvas.getBoundingClientRect();
+        canvasRectRef.current = { left: measured.left, top: measured.top };
+      }
+      isDraggingRef.current = true;
+      dragMovedRef.current = false;
+      dragStartRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        vx: viewportRef.current.x,
+        vy: viewportRef.current.y,
+      };
+    },
+    [clearHoverHideTimer],
+  );
 
   const handlePointerMove = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -623,6 +699,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
           x: dragStartRef.current.vx + dx,
           y: dragStartRef.current.vy + dy,
         };
+        clearHoverHideTimer();
         if (hoveredNodeIdRef.current !== null) {
           hoveredNodeIdRef.current = null;
           setHoveredNodeId(null);
@@ -633,17 +710,26 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
 
       const { x, y, localX, localY } = screenToWorld(event.clientX, event.clientY);
       const hit = hitTestNode(x, y);
-      const nextHoveredId = hit ? hit.id : null;
       if (hit) {
+        clearHoverHideTimer();
         updateTooltipPosition(localX, localY);
-      }
-      if (nextHoveredId !== hoveredNodeIdRef.current) {
-        hoveredNodeIdRef.current = nextHoveredId;
-        setHoveredNodeId(nextHoveredId);
-        scheduleRender();
+        if (hit.id !== hoveredNodeIdRef.current) {
+          hoveredNodeIdRef.current = hit.id;
+          setHoveredNodeId(hit.id);
+          scheduleRender();
+        }
+      } else if (hoveredNodeIdRef.current !== null) {
+        scheduleHideHover();
       }
     },
-    [hitTestNode, scheduleRender, screenToWorld, updateTooltipPosition],
+    [
+      clearHoverHideTimer,
+      hitTestNode,
+      scheduleHideHover,
+      scheduleRender,
+      screenToWorld,
+      updateTooltipPosition,
+    ],
   );
 
   const handlePointerUp = useCallback(
@@ -671,6 +757,20 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     [hitTestNode, renderCanvas, screenToWorld],
   );
 
+  const panBy = useCallback(
+    (dx: number, dy: number) => {
+      if (simNodesRef.current.length === 0) return;
+      const vp = viewportRef.current;
+      viewportRef.current = {
+        ...vp,
+        x: vp.x + dx,
+        y: vp.y + dy,
+      };
+      scheduleRender();
+    },
+    [scheduleRender],
+  );
+
   const zoomBy = useCallback(
     (factor: number) => {
       const vp = viewportRef.current;
@@ -681,6 +781,155 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
       scheduleRender();
     },
     [scheduleRender],
+  );
+
+  const focusNodeByIndex = useCallback(
+    (nextIndex: number) => {
+      const nodes = simNodesRef.current;
+      if (nodes.length === 0) return;
+      const wrapped = ((nextIndex % nodes.length) + nodes.length) % nodes.length;
+      const target = nodes[wrapped];
+      focusedNodeIdRef.current = target.id;
+      setFocusedNodeId(target.id);
+      const { width, height } = sizeRef.current;
+      const { x: vx, y: vy, scale } = viewportRef.current;
+      const localX = width / 2 + vx + target.x * scale;
+      const localY = height / 2 + vy + target.y * scale;
+      clearHoverHideTimer();
+      updateTooltipPosition(localX, localY);
+      hoveredNodeIdRef.current = target.id;
+      setHoveredNodeId(target.id);
+      setLiveAnnouncement(
+        t('starGraph.announce-node-focused', {
+          label: target.label,
+          connections: t('starGraph.connections-count', { count: target.degree }),
+        }),
+      );
+      scheduleRender();
+    },
+    [clearHoverHideTimer, scheduleRender, t, updateTooltipPosition],
+  );
+
+  const handleCanvasKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+      const nodes = simNodesRef.current;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (hoveredNodeIdRef.current !== null) {
+          clearHoverHideTimer();
+          isTooltipHoveredRef.current = false;
+          hoveredNodeIdRef.current = null;
+          setHoveredNodeId(null);
+          scheduleRender();
+          return;
+        }
+        setSelectedNodeId(null);
+        setFocusedNodeId(null);
+        focusedNodeIdRef.current = null;
+        scheduleRender();
+        return;
+      }
+
+      if (nodes.length === 0) return;
+
+      switch (event.key) {
+        case 'ArrowUp':
+          event.preventDefault();
+          panBy(0, PAN_STEP);
+          break;
+        case 'ArrowDown':
+          event.preventDefault();
+          panBy(0, -PAN_STEP);
+          break;
+        case 'ArrowLeft':
+          event.preventDefault();
+          panBy(PAN_STEP, 0);
+          break;
+        case 'ArrowRight':
+          event.preventDefault();
+          panBy(-PAN_STEP, 0);
+          break;
+        case '+':
+        case '=':
+          event.preventDefault();
+          zoomBy(1.22);
+          setLiveAnnouncement(
+            t('starGraph.announce-zoom', {
+              percent: Math.round(viewportRef.current.scale * 100),
+            }),
+          );
+          break;
+        case '-':
+        case '_':
+          event.preventDefault();
+          zoomBy(0.82);
+          setLiveAnnouncement(
+            t('starGraph.announce-zoom', {
+              percent: Math.round(viewportRef.current.scale * 100),
+            }),
+          );
+          break;
+        case '0':
+          event.preventDefault();
+          fitToCanvas();
+          setLiveAnnouncement(t('starGraph.announce-fit'));
+          break;
+        case ']':
+        case 'PageDown': {
+          event.preventDefault();
+          const currentIdx = focusedNodeIdRef.current
+            ? nodes.findIndex((n) => n.id === focusedNodeIdRef.current)
+            : -1;
+          focusNodeByIndex(currentIdx + 1);
+          break;
+        }
+        case '[':
+        case 'PageUp': {
+          event.preventDefault();
+          const currentIdx = focusedNodeIdRef.current
+            ? nodes.findIndex((n) => n.id === focusedNodeIdRef.current)
+            : 0;
+          focusNodeByIndex(currentIdx - 1);
+          break;
+        }
+        case 'Home':
+          event.preventDefault();
+          focusNodeByIndex(0);
+          break;
+        case 'End':
+          event.preventDefault();
+          focusNodeByIndex(nodes.length - 1);
+          break;
+        case 'Enter':
+        case ' ': {
+          event.preventDefault();
+          const targetId = focusedNodeIdRef.current ?? nodes[0]?.id ?? null;
+          if (targetId) {
+            const target = simNodeMapRef.current.get(targetId);
+            setSelectedNodeId(targetId);
+            setFocusedNodeId(targetId);
+            focusedNodeIdRef.current = targetId;
+            centerOnNode(targetId);
+            if (target) {
+              setLiveAnnouncement(t('starGraph.announce-node-selected', { label: target.label }));
+            }
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    },
+    [
+      centerOnNode,
+      clearHoverHideTimer,
+      fitToCanvas,
+      focusNodeByIndex,
+      panBy,
+      scheduleRender,
+      t,
+      zoomBy,
+    ],
   );
 
   const selectedNode = useMemo(
@@ -932,13 +1181,61 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
           </Button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <span className="mr-1.5 text-caption text-tertiary tabular-nums">
             {t('starGraph.stats-summary', {
               repos: graphData.displayedRepositories,
               edges: graphData.edges.length,
             })}
           </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            disabled={graphData.nodes.length === 0}
+            onClick={() => panBy(0, PAN_STEP)}
+            aria-label={t('starGraph.pan-up')}
+            title={t('starGraph.pan-up')}
+          >
+            <ArrowUp className="size-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            disabled={graphData.nodes.length === 0}
+            onClick={() => panBy(0, -PAN_STEP)}
+            aria-label={t('starGraph.pan-down')}
+            title={t('starGraph.pan-down')}
+          >
+            <ArrowDown className="size-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            disabled={graphData.nodes.length === 0}
+            onClick={() => panBy(PAN_STEP, 0)}
+            aria-label={t('starGraph.pan-left')}
+            title={t('starGraph.pan-left')}
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            disabled={graphData.nodes.length === 0}
+            onClick={() => panBy(-PAN_STEP, 0)}
+            aria-label={t('starGraph.pan-right')}
+            title={t('starGraph.pan-right')}
+          >
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -974,11 +1271,27 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
           </Button>
           <Button
             type="button"
+            variant={showNodeDirectory ? 'secondary' : 'ghost'}
+            size="icon"
+            className="size-7"
+            onClick={() => setShowNodeDirectory((v) => !v)}
+            aria-label={t('starGraph.node-directory')}
+            aria-expanded={showNodeDirectory}
+            aria-controls={nodeDirectoryId}
+            title={t('starGraph.node-directory')}
+            data-testid="graph-node-directory-toggle"
+          >
+            <List className="size-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
             variant={showLegend ? 'secondary' : 'ghost'}
             size="icon"
             className="size-7"
             onClick={() => setShowLegend((v) => !v)}
             aria-label={t('starGraph.toggle-legend')}
+            aria-expanded={showLegend}
+            aria-controls={legendId}
             title={t('starGraph.toggle-legend')}
           >
             <Info className="size-3.5" aria-hidden="true" />
@@ -988,9 +1301,14 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
 
       {/* Cluster Pills */}
       {graphData.clusters.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label={t('starGraph.clusters-group')}
+        >
           <button
             type="button"
+            aria-pressed={selectedClusterId === null}
             onClick={() => setSelectedClusterId(null)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption transition-colors ${
               selectedClusterId === null
@@ -999,7 +1317,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
             }`}
           >
             <span>{t('starGraph.all-clusters')}</span>
-            <span className="tabular-nums opacity-75">{graphData.totalRepositories}</span>
+            <span className="text-tertiary tabular-nums">{graphData.totalRepositories}</span>
           </button>
           {graphData.clusters.slice(0, 12).map((cluster) => {
             const label = cluster.label || t('starGraph.uncategorized-cluster');
@@ -1008,6 +1326,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
               <button
                 key={cluster.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedClusterId(active ? null : cluster.id)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption transition-colors ${
                   active
@@ -1021,7 +1340,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
                   aria-hidden="true"
                 />
                 <span className="max-w-[120px] truncate">{label}</span>
-                <span className="tabular-nums opacity-75">{cluster.count}</span>
+                <span className="text-tertiary tabular-nums">{cluster.count}</span>
               </button>
             );
           })}
@@ -1058,10 +1377,26 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
           ref={containerRef}
           className="relative flex-1 overflow-hidden rounded-lg border border-subtle bg-paper"
         >
+          <p id={canvasInstructionsId} className="sr-only">
+            {t('starGraph.keyboard-instructions')}
+          </p>
+          <div
+            aria-live="polite"
+            aria-atomic="true"
+            className="sr-only"
+            data-testid="graph-live-announcement"
+          >
+            {liveAnnouncement}
+          </div>
           <canvas
             ref={canvasRef}
             data-testid="repository-graph-canvas"
-            className="block size-full cursor-grab active:cursor-grabbing"
+            tabIndex={0}
+            role="application"
+            aria-label={t('starGraph.canvas-label')}
+            aria-describedby={canvasInstructionsId}
+            className="block size-full cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onKeyDown={handleCanvasKeyDown}
             onWheel={handleWheel}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -1069,9 +1404,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
             onPointerLeave={() => {
               isDraggingRef.current = false;
               if (hoveredNodeIdRef.current !== null) {
-                hoveredNodeIdRef.current = null;
-                setHoveredNodeId(null);
-                scheduleRender();
+                scheduleHideHover();
               }
             }}
           />
@@ -1113,7 +1446,17 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
           {hoveredNode && (
             <div
               ref={tooltipRef}
-              className="pointer-events-none absolute z-20 max-w-xs rounded-lg border border-default bg-raised/95 px-2.5 py-2 text-caption shadow-elev-2 backdrop-blur-xs"
+              role="tooltip"
+              data-testid="graph-node-tooltip"
+              onMouseEnter={() => {
+                isTooltipHoveredRef.current = true;
+                clearHoverHideTimer();
+              }}
+              onMouseLeave={() => {
+                isTooltipHoveredRef.current = false;
+                scheduleHideHover();
+              }}
+              className="absolute z-20 max-w-xs rounded-lg border border-default bg-raised/95 px-2.5 py-2 text-caption shadow-elev-2 backdrop-blur-xs"
               style={{
                 left: Math.min(
                   Math.max(12, hoverPosRef.current.x + 14),
@@ -1129,6 +1472,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
                 <span
                   className="size-2 shrink-0 rounded-full"
                   style={{ backgroundColor: hoveredNode.color }}
+                  aria-hidden="true"
                 />
                 <span className="truncate">{hoveredNode.label}</span>
               </div>
@@ -1147,9 +1491,82 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
             </div>
           )}
 
+          {/* Accessible Node Directory Overlay */}
+          {showNodeDirectory && (
+            <div
+              id={nodeDirectoryId}
+              role="region"
+              aria-label={t('starGraph.node-directory')}
+              data-testid="graph-node-directory"
+              className="absolute right-3 top-3 z-20 flex max-h-80 w-64 flex-col rounded-lg border border-default bg-raised/95 p-2.5 text-caption shadow-elev-2"
+            >
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="font-medium text-foreground">{t('starGraph.node-directory')}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-5"
+                  onClick={() => setShowNodeDirectory(false)}
+                  aria-label={t('starGraph.close')}
+                >
+                  <X className="size-3" aria-hidden="true" />
+                </Button>
+              </div>
+              {graphData.nodes.length === 0 ? (
+                <p className="py-2 text-tertiary">{t('starGraph.node-directory-empty')}</p>
+              ) : (
+                <ul className="space-y-1 overflow-y-auto pr-0.5">
+                  {graphData.nodes.map((node) => {
+                    const isSelected = node.id === selectedNodeId;
+                    return (
+                      <li key={node.id}>
+                        <button
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            setSelectedNodeId(node.id);
+                            setFocusedNodeId(node.id);
+                            focusedNodeIdRef.current = node.id;
+                            centerOnNode(node.id);
+                            setLiveAnnouncement(
+                              t('starGraph.announce-node-selected', { label: node.label }),
+                            );
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1 text-left transition-colors ${
+                            isSelected
+                              ? 'border-accent-solid bg-accent-tint font-medium text-accent-text'
+                              : 'border-subtle bg-paper text-foreground hover:bg-sunken'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: node.color }}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{node.label}</span>
+                          </span>
+                          <span className="shrink-0 text-[11px] text-tertiary tabular-nums">
+                            {t('starGraph.connections-count', { count: node.degree })}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+
           {/* Optional Legend Overlay */}
           {showLegend && (
-            <div className="absolute bottom-3 left-3 z-10 rounded-lg border border-default bg-raised/95 p-2.5 text-caption shadow-elev-1">
+            <div
+              id={legendId}
+              role="region"
+              aria-label={t('starGraph.legend-title')}
+              className="absolute bottom-3 left-3 z-10 rounded-lg border border-default bg-raised/95 p-2.5 text-caption shadow-elev-1"
+            >
               <p className="mb-1.5 font-medium text-foreground">{t('starGraph.legend-title')}</p>
               <ul className="space-y-1 text-secondary">
                 <li className="flex items-center gap-2">
@@ -1177,6 +1594,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
         {selectedNode && (
           <aside
             data-testid="graph-node-drawer"
+            aria-label={t('starGraph.node-drawer-label')}
             className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-subtle bg-paper p-3.5"
           >
             <div className="flex items-start justify-between gap-2">
@@ -1185,10 +1603,11 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
                   <span
                     className="size-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: selectedNode.color }}
+                    aria-hidden="true"
                   />
-                  <h3 className="truncate text-body-sm font-semibold text-foreground">
+                  <h2 className="truncate text-body-sm font-semibold text-foreground">
                     {selectedNode.label}
-                  </h3>
+                  </h2>
                 </div>
                 {selectedNode.subtitle && (
                   <p className="mt-0.5 truncate text-caption text-tertiary">
@@ -1276,10 +1695,10 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
 
                 {/* Related Repositories */}
                 <div className="mt-1 border-t border-subtle pt-2.5">
-                  <h4 className="mb-2 flex items-center gap-1.5 text-caption font-semibold text-foreground">
+                  <h3 className="mb-2 flex items-center gap-1.5 text-caption font-semibold text-foreground">
                     <Compass className="size-3.5 text-accent-text" aria-hidden="true" />
                     <span>{t('starGraph.related-repositories')}</span>
-                  </h4>
+                  </h3>
                   {relatedRepos.length === 0 ? (
                     <p className="text-caption text-tertiary">{t('starGraph.no-related-repos')}</p>
                   ) : (
@@ -1344,9 +1763,9 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
                     </Button>
                   )}
                 <div className="border-t border-subtle pt-2.5">
-                  <h4 className="mb-2 text-caption font-semibold text-foreground">
+                  <h3 className="mb-2 text-caption font-semibold text-foreground">
                     {t('starGraph.connected-repositories')}
-                  </h4>
+                  </h3>
                   <ul className="space-y-1.5">
                     {connectedHubRepos.map((repo) => {
                       const targetNodeId = `repo:${repo.id}`;

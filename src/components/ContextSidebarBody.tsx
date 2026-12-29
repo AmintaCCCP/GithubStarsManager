@@ -2,9 +2,25 @@ import * as React from 'react';
 import { useScrollbarFlash } from '../hooks/useScrollbarFlash';
 import { cn } from '../lib/utils';
 
-type ContextSidebarBodyProps = React.HTMLAttributes<HTMLElement> & {
-  as?: 'div' | 'nav';
+type ContextSidebarBodyBaseProps = Omit<
+  React.HTMLAttributes<HTMLElement>,
+  'aria-label' | 'aria-labelledby'
+>;
+
+type ContextSidebarBodyDivProps = ContextSidebarBodyBaseProps & {
+  as?: 'div';
+  'aria-label'?: string;
+  'aria-labelledby'?: string;
 };
+
+type ContextSidebarBodyNavProps = ContextSidebarBodyBaseProps & {
+  as: 'nav';
+} & (
+    | { 'aria-label': string; 'aria-labelledby'?: string }
+    | { 'aria-label'?: string; 'aria-labelledby': string }
+  );
+
+export type ContextSidebarBodyProps = ContextSidebarBodyDivProps | ContextSidebarBodyNavProps;
 
 export const ContextSidebarBody: React.FC<ContextSidebarBodyProps> = ({
   as: Component = 'div',

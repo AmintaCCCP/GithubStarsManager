@@ -4,6 +4,10 @@ import type { Category, Repository } from '../../../types';
 import * as starGraph from '../application/starGraph';
 import type { StarGraphNode } from '../application/starGraph';
 import { RepositoryGraphView } from './RepositoryGraphView';
+import {
+  assertContinuousHeadingHierarchy,
+  assertUniqueNamedLandmarks,
+} from '../../../test/landmarkHeadingHelpers';
 
 interface RecordedFrame {
   translate: [number, number] | null;
@@ -266,14 +270,97 @@ describe('RepositoryGraphView viewport and simulation stability', () => {
     fireEvent.pointerUp(canvas, { clientX: 480, clientY: 300 });
 
     const drawer = screen.getByTestId('graph-node-drawer');
-    expect(within(drawer).getByRole('heading', { level: 3 })).toHaveTextContent('repo-1');
+    expect(within(drawer).getByRole('heading', { level: 2 })).toHaveTextContent('repo-1');
     expect(screen.getByTestId('related-repo-hidden-badge-2')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /acme\/repo-2/ }));
 
     expect(buildSpy.mock.calls.at(-1)?.[2]?.expandAll).toBe(true);
     expect(
-      within(screen.getByTestId('graph-node-drawer')).getByRole('heading', { level: 3 }),
+      within(screen.getByTestId('graph-node-drawer')).getByRole('heading', { level: 2 }),
     ).toHaveTextContent('repo-2');
+  });
+
+  it('supports keyboard navigation, single-pointer panning, node directory, ARIA toggle states, hoverable tooltip, and named drawer landmarks', () => {
+    const repoA = makeRepo(1, { name: 'alpha', full_name: 'acme/alpha', custom_category: 'cat-1' });
+    const repoB = makeRepo(2, { name: 'beta', full_name: 'acme/beta', custom_category: 'cat-2' });
+    const categories: Category[] = [
+      { id: 'cat-1', name: 'Frontend', icon: 'code', keywords: [] },
+      { id: 'cat-2', name: 'Backend', icon: 'server', keywords: [] },
+    ];
+
+    const { container } = render(
+      <div>
+        <h1>Stars</h1>
+        <RepositoryGraphView repositories={[repoA, repoB]} categories={categories} />
+      </div>,
+    );
+
+    const canvas = screen.getByTestId('repository-graph-canvas');
+    expect(canvas).toHaveAttribute('tabindex', '0');
+    expect(canvas).toHaveAttribute('role', 'application');
+    expect(canvas.getAttribute('aria-label')).toBeTruthy();
+    const describedBy = canvas.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy!)).not.toBeNull();
+
+    // Live region exists without role="status"
+    const liveRegion = screen.getByTestId('graph-live-announcement');
+    expect(liveRegion).toHaveAttribute('aria-live', 'polite');
+    expect(liveRegion).not.toHaveAttribute('role', 'status');
+
+    // Single-pointer pan buttons exist and are enabled
+    expect(screen.getByRole('button', { name: /向上平移|Pan up/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /向下平移|Pan down/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /向左平移|Pan left/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /向右平移|Pan right/i })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: /向右平移|Pan right/i }));
+
+    // Legend toggle button follows WAI-ARIA Disclosure pattern (aria-expanded + aria-controls, no aria-pressed)
+    const legendBtn = screen.getByRole('button', { name: /图例|legend/i });
+    expect(legendBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(legendBtn).not.toHaveAttribute('aria-pressed');
+    fireEvent.click(legendBtn);
+    expect(legendBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(legendBtn).not.toHaveAttribute('aria-pressed');
+    const legendControlsId = legendBtn.getAttribute('aria-controls');
+    expect(legendControlsId).toBeTruthy();
+    expect(document.getElementById(legendControlsId!)).toHaveAttribute('role', 'region');
+
+    // Cluster filter group & aria-pressed
+    const clusterGroup = screen.getByRole('group', { name: /按聚类筛选|Filter by cluster/i });
+    const allClustersBtn = within(clusterGroup).getByRole('button', {
+      name: /全部聚类|All clusters/i,
+    });
+    expect(allClustersBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Keyboard cycle node with ']', shows hoverable tooltip (without pointer-events-none) and announces
+    fireEvent.keyDown(canvas, { key: ']' });
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip.className).not.toContain('pointer-events-none');
+    expect(liveRegion.textContent).not.toBe('');
+
+    // Escape dismisses tooltip
+    fireEvent.keyDown(canvas, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Enter selects focused node and opens named drawer with h2/h3 hierarchy
+    fireEvent.keyDown(canvas, { key: ']' });
+    fireEvent.keyDown(canvas, { key: 'Enter' });
+    const drawer = screen.getByTestId('graph-node-drawer');
+    expect(drawer.getAttribute('aria-label')).toBeTruthy();
+    assertUniqueNamedLandmarks(container);
+    assertContinuousHeadingHierarchy(container);
+
+    // Node directory toggle follows WAI-ARIA Disclosure pattern (aria-expanded + aria-controls, no aria-pressed)
+    const dirBtn = screen.getByTestId('graph-node-directory-toggle');
+    expect(dirBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(dirBtn).not.toHaveAttribute('aria-pressed');
+    fireEvent.click(dirBtn);
+    expect(dirBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(dirBtn).not.toHaveAttribute('aria-pressed');
+    const directory = screen.getByTestId('graph-node-directory');
+    const nodeButtons = within(directory).getAllByRole('button');
+    expect(nodeButtons.length).toBeGreaterThan(1);
   });
 });

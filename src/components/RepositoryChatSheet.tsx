@@ -561,7 +561,10 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
                 aria-label={t('repositoryChatSheet.close-history')}
                 title={t('repositoryChatSheet.close-history')}
               />
-              <aside className="absolute inset-y-0 left-0 z-20 h-full w-64 shrink-0 border-r border-subtle bg-navigator p-3 shadow-elev-2 md:static md:z-auto md:shadow-none">
+              <aside
+                aria-label={t('repositoryChatSheet.history-sidebar-label')}
+                className="absolute inset-y-0 left-0 z-20 h-full w-64 shrink-0 border-r border-subtle bg-navigator p-3 shadow-elev-2 md:static md:z-auto md:shadow-none"
+              >
                 <RepositoryChatHistoryPanel
                   sessions={sessions}
                   activeSessionId={activeSession?.id}

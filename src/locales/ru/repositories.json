@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "Осталось {{count}} неприменённых черновиков (вручную изменено: {{overrideCount}}). Продолжение перезапишет их.",
     "busy-applying": "Применение результатов проверки — элементы формы временно заблокированы.",
     "busy-retrying": "Повторный анализ репозиториев с ошибкой — элементы формы временно заблокированы.",
-    "busy-job-running": "Пакетный ИИ-анализ ещё выполняется — дождитесь завершения перед редактированием."
+    "busy-job-running": "Пакетный ИИ-анализ ещё выполняется — дождитесь завершения перед редактированием.",
+    "select-category-for-repo": "Категория для {{repo}}"
   },
   "smartViews": {
     "icon-sparkles": "Значок искр",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "Другой кластер или свёрнуто",
     "search-no-matches": "Нет совпадений",
     "search-prev": "Предыдущее совпадение",
-    "search-next": "Следующее совпадение"
+    "search-next": "Следующее совпадение",
+    "canvas-label": "Граф связей репозиториев",
+    "keyboard-instructions": "Стрелки — перемещение, плюс и минус — масштаб, 0 — вписать в холст, квадратные скобки — переход между узлами, Enter или Пробел — выбор, Escape — закрыть.",
+    "pan-up": "Сдвинуть вверх",
+    "pan-down": "Сдвинуть вниз",
+    "pan-left": "Сдвинуть влево",
+    "pan-right": "Сдвинуть вправо",
+    "clusters-group": "Фильтр по кластерам",
+    "node-directory": "Список узлов",
+    "node-directory-empty": "Нет видимых узлов",
+    "node-drawer-label": "Сведения об узле",
+    "announce-node-focused": "В фокусе {{label}}, {{connections}}",
+    "announce-node-selected": "Выбрано: {{label}}",
+    "announce-zoom": "Масштаб {{percent}}%",
+    "announce-fit": "Граф вписан в холст"
   },
   "localRules": {
     "cancel": "Отмена",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "Локальные правила сначала применят изменения к {{changedCount}} репозиториям ({{skippedCount}} пропустят ИИ-анализ), а оставшиеся {{remainingCount}} перейдут к ИИ-анализу.",
     "field-adoption_status": "Статус использования",
     "action-set-adoption-status": "Установить статус использования",
-    "action-adoption-none": "Не менять статус использования"
+    "action-adoption-none": "Не менять статус использования",
+    "condition-value-label": "Значение условия",
+    "adoption-status-value-label": "Значение статуса внедрения"
   },
   "localWorkspace": {
     "cancel": "Отмена",
@@ -857,7 +874,8 @@
     "preview-summary_other": "Предпросмотр нашёл {{count}} локальных репозиториев",
     "preview-summary-with-invalid_one": "Предпросмотр нашёл {{count}} локальный репозиторий (недоступно: {{invalid}})",
     "preview-summary-with-invalid_other": "Предпросмотр нашёл {{count}} локальных репозиториев (недоступно: {{invalid}})",
-    "preview-scan-draft": "Предпросмотр"
+    "preview-scan-draft": "Предпросмотр",
+    "manual-path-label": "Путь к папке локального рабочего пространства"
   },
   "adoption": {
     "status-inbox": "Входящие",

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RepositoryChatSheet from './RepositoryChatSheet';
+import { assertUniqueNamedLandmarks } from '../test/landmarkHeadingHelpers';
 import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
 import { DialogProvider } from '../hooks/useDialog';
@@ -417,5 +418,17 @@ describe('RepositoryChatSheet', () => {
 
     expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('general');
     expect(setCurrentViewMock).toHaveBeenCalledWith('settings');
+  });
+
+  it('exposes a localized accessible name on the conversation history aside landmark', () => {
+    const { baseElement } = renderSheet();
+    const historyBtn = screen.getByRole('button', { name: /历史|History/i });
+    fireEvent.click(historyBtn);
+
+    const historyAside = screen.getByRole('complementary', {
+      name: /对话历史|Conversation history/i,
+    });
+    expect(historyAside).toBeInTheDocument();
+    assertUniqueNamedLandmarks(baseElement);
   });
 });

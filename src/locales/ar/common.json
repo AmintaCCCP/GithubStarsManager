@@ -123,5 +123,9 @@
     "minutes-ago": "منذ {{count}} د",
     "hours-ago": "منذ {{count}} س",
     "days-ago": "منذ {{count}} ي"
+  },
+  "landmarks": {
+    "settings-nav": "التنقل في الإعدادات",
+    "floating-status-dock": "تراكبات الحالة العائمة"
   }
 }

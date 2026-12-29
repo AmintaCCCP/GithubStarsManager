@@ -123,5 +123,9 @@
     "minutes-ago": "il y a {{count}} min",
     "hours-ago": "il y a {{count}} h",
     "days-ago": "il y a {{count}} j"
+  },
+  "landmarks": {
+    "settings-nav": "Navigation des paramètres",
+    "floating-status-dock": "Superpositions d’état flottantes"
   }
 }

@@ -60,6 +60,7 @@ import {
   SettingsPageStack,
   SettingsRow,
   SettingsSection,
+  SettingsSubheading,
 } from './SettingsPrimitives';
 import { SettingsConfigList, useModalOpenerFocus } from './SettingsConfigList';
 
@@ -1266,7 +1267,7 @@ Repository information:
         getItemAriaLabel={(config) => config.name || t('aIConfigPanel.ai-configuration')}
         renderItemContent={(config) => (
           <>
-            <h4 className="flex flex-wrap items-center gap-2 text-label font-medium text-foreground">
+            <SettingsSubheading className="flex flex-wrap items-center gap-2">
               <span className="truncate">{config.name}</span>
               {config.useCustomPrompt && (
                 <span className="inline-flex items-center gap-1 rounded-xs bg-fill-hover px-1.5 py-0.5 text-caption text-secondary">
@@ -1274,7 +1275,7 @@ Repository information:
                   {t('aIConfigPanel.custom-prompt')}
                 </span>
               )}
-            </h4>
+            </SettingsSubheading>
             <p className="mt-px truncate text-label-sm text-secondary">
               {(config.apiType || 'openai').toUpperCase()} • {config.baseUrl} • {config.model} •{' '}
               {t('aIConfigPanel.concurrency')}: {config.concurrency || 1}

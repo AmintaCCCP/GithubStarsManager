@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { SettingsNotice, SettingsSection } from './SettingsPrimitives';
+import { SettingsNotice, SettingsSection, SettingsSubheading } from './SettingsPrimitives';
+import { assertContinuousHeadingHierarchy } from '../../test/landmarkHeadingHelpers';
 
 describe('SettingsPrimitives', () => {
   describe('SettingsSection', () => {
@@ -21,6 +22,34 @@ describe('SettingsPrimitives', () => {
       );
 
       expect(screen.getByRole('heading', { level: 3, name: 'Nested' })).toBeInTheDocument();
+    });
+  });
+
+  describe('SettingsSubheading', () => {
+    it('renders h3 by default under SettingsSection h2 and supports as="h4"', () => {
+      const { container, rerender } = render(
+        <div>
+          <h1>Settings</h1>
+          <SettingsSection title="Backup">
+            <SettingsSubheading>Export Data</SettingsSubheading>
+          </SettingsSection>
+        </div>,
+      );
+
+      expect(screen.getByRole('heading', { level: 3, name: 'Export Data' })).toBeInTheDocument();
+      assertContinuousHeadingHierarchy(container);
+
+      rerender(
+        <div>
+          <h1>Settings</h1>
+          <SettingsSection title="Backup">
+            <SettingsSubheading>Export Data</SettingsSubheading>
+            <SettingsSubheading as="h4">Details</SettingsSubheading>
+          </SettingsSection>
+        </div>,
+      );
+      expect(screen.getByRole('heading', { level: 4, name: 'Details' })).toBeInTheDocument();
+      assertContinuousHeadingHierarchy(container);
     });
   });
 

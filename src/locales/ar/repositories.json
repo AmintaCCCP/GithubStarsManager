@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "لا تزال هناك {{count}} مسودات غير مطبقة (تم تعديل {{overrideCount}} يدويًا). المتابعة ستستبدلها.",
     "busy-applying": "جارٍ تطبيق تغييرات المراجعة — عناصر النموذج مقفلة مؤقتًا.",
     "busy-retrying": "جارٍ إعادة محاولة المستودعات الفاشلة — عناصر النموذج مقفلة مؤقتًا.",
-    "busy-job-running": "التحليل الجماعي بالذكاء الاصطناعي لا يزال قيد التشغيل — يرجى الانتظار حتى ينتهي قبل التعديل."
+    "busy-job-running": "التحليل الجماعي بالذكاء الاصطناعي لا يزال قيد التشغيل — يرجى الانتظار حتى ينتهي قبل التعديل.",
+    "select-category-for-repo": "فئة {{repo}}"
   },
   "smartViews": {
     "icon-sparkles": "أيقونة اللمعان",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "مجموعة أخرى أو مطوي",
     "search-no-matches": "لا توجد نتائج",
     "search-prev": "النتيجة السابقة",
-    "search-next": "النتيجة التالية"
+    "search-next": "النتيجة التالية",
+    "canvas-label": "مخطط علاقات المستودعات",
+    "keyboard-instructions": "استخدم مفاتيح الأسهم للتحريك، والزائد والناقص للتكبير والتصغير، و0 للملاءمة، والأقواس المربعة للتنقل بين العقد، وEnter أو Space للاختيار، وEscape للإغلاق.",
+    "pan-up": "تحريك لأعلى",
+    "pan-down": "تحريك لأسفل",
+    "pan-left": "تحريك لليسار",
+    "pan-right": "تحريك لليمين",
+    "clusters-group": "تصفية حسب المجموعة",
+    "node-directory": "دليل العقد",
+    "node-directory-empty": "لا توجد عقد مرئية",
+    "node-drawer-label": "تفاصيل العقدة",
+    "announce-node-focused": "التركيز على {{label}}، {{connections}}",
+    "announce-node-selected": "تم اختيار {{label}}",
+    "announce-zoom": "التكبير {{percent}}%",
+    "announce-fit": "تمت ملاءمة المخطط مع اللوحة"
   },
   "localRules": {
     "cancel": "إلغاء",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "ستقوم القواعد المحلية أولًا بتطبيق التغييرات على {{changedCount}} مستودعًا (وسيتخطى {{skippedCount}} منها تحليل الذكاء الاصطناعي)، ويتبقى {{remainingCount}} للتحليل بالذكاء الاصطناعي.",
     "field-adoption_status": "حالة الاعتماد",
     "action-set-adoption-status": "تعيين حالة الاعتماد",
-    "action-adoption-none": "عدم تغيير حالة الاعتماد"
+    "action-adoption-none": "عدم تغيير حالة الاعتماد",
+    "condition-value-label": "قيمة الشرط",
+    "adoption-status-value-label": "قيمة حالة الاعتماد"
   },
   "localWorkspace": {
     "cancel": "إلغاء",
@@ -857,7 +874,8 @@
     "preview-summary_other": "عثرت المعاينة على {{count}} مستودعات محلية",
     "preview-summary-with-invalid_one": "عثرت المعاينة على {{count}} مستودع محلي ({{invalid}} غير صالح)",
     "preview-summary-with-invalid_other": "عثرت المعاينة على {{count}} مستودعات محلية ({{invalid}} غير صالحة)",
-    "preview-scan-draft": "معاينة الفحص"
+    "preview-scan-draft": "معاينة الفحص",
+    "manual-path-label": "مسار مجلد مساحة العمل المحلية"
   },
   "adoption": {
     "status-inbox": "قيد الانتظار",

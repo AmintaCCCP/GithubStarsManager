@@ -56,6 +56,28 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   );
 };
 
+interface SettingsSubheadingProps {
+  as?: 'h3' | 'h4';
+  id?: string;
+  children: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * Semantic subheading inside a `SettingsSection` (`<h2>`), defaulting to `<h3>`
+ * so settings cards maintain a continuous heading outline without skipping levels.
+ */
+export const SettingsSubheading: React.FC<SettingsSubheadingProps> = ({
+  as: HeadingTag = 'h3',
+  id,
+  children,
+  className,
+}) => (
+  <HeadingTag id={id} className={cn('text-label font-medium text-foreground', className)}>
+    {children}
+  </HeadingTag>
+);
+
 interface SettingsCardProps {
   children: React.ReactNode;
   className?: string;

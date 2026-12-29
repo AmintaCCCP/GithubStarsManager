@@ -77,7 +77,8 @@ describe('PluginIconPickerDialog', () => {
 
     render(<PluginIconPickerDialog target={dummyPlugin} t={t} onClose={onClose} />);
 
-    const searchInput = screen.getByPlaceholderText('Search icons…');
+    const searchInput = screen.getByLabelText('Search icons…');
+    expect(searchInput.previousElementSibling).toHaveAttribute('aria-hidden', 'true');
     await user.type(searchInput, 'rocket');
 
     expect(screen.getByRole('button', { name: /火箭/i })).toBeInTheDocument();

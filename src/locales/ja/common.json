@@ -123,5 +123,9 @@
     "minutes-ago": "{{count}}分前",
     "hours-ago": "{{count}}時間前",
     "days-ago": "{{count}}日前"
+  },
+  "landmarks": {
+    "settings-nav": "設定ナビゲーション",
+    "floating-status-dock": "フローティングステータスバー"
   }
 }

@@ -41,7 +41,9 @@
     "delete-this-conversation": "Diese Konversation löschen?",
     "this-only-deletes-the-conversation-and-tool-trac": "Nur die von diesem Gerät/Konto gespeicherten Konversations- und Tool-Tracks werden gelöscht. Es hat keine Auswirkungen auf das GitHub-Repository, Star, README oder vorhandene Vektorindizes.",
     "cancel": "Stornieren",
-    "delete-conversation": "Sitzung löschen"
+    "delete-conversation": "Sitzung löschen",
+    "rename-conversation-label": "Gesprächstitel",
+    "rename-conversation-placeholder": "Gesprächstitel eingeben"
   },
   "repositoryChatSheet": {
     "agent-execution-summary": "Zusammenfassung des Agenten",
@@ -160,7 +162,8 @@
     "global-activity-stopped_other": "Gestoppt · {{count}} Repositories abgerufen · {{mode}} · {{duration}}",
     "global-recall-step-running": "Relevante Repositories aus deiner Stern-Bibliothek werden abgerufen…",
     "global-recall-step-detail_one": "{{count}} markiertes Repository abgerufen · {{mode}}",
-    "global-recall-step-detail_other": "{{count}} markierte Repositories abgerufen · {{mode}}"
+    "global-recall-step-detail_other": "{{count}} markierte Repositories abgerufen · {{mode}}",
+    "history-sidebar-label": "Gesprächsverlauf"
   },
   "citationBadge": {
     "open-source-path-linestart": "Quelle ansehen {{path}}:{{lineStart}}",

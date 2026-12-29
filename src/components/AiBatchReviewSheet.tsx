@@ -245,7 +245,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                         ? 'border-destructive/30 bg-destructive-tint/40'
                         : item.selected
                           ? 'border-accent-solid/40 bg-raised shadow-elev-0'
-                          : 'border-subtle bg-paper/60 opacity-80'
+                          : 'border-subtle bg-sunken'
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -321,7 +321,12 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                                       )
                                     }
                                   >
-                                    <SelectTrigger className="h-7 w-40 text-caption">
+                                    <SelectTrigger
+                                      className="h-7 w-40 text-caption"
+                                      aria-label={t('aiBatchReview.select-category-for-repo', {
+                                        repo: item.repoFullName,
+                                      })}
+                                    >
                                       <SelectValue
                                         placeholder={t('aiBatchReview.select-category')}
                                       />

@@ -3,6 +3,7 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Textarea } from './ui/textarea';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
+import { IconTooltipButton } from './ui/icon-tooltip';
 import { Checkbox } from './ui/checkbox';
 import { DocumentSkeleton } from './ui/skeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -835,17 +836,16 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
                         className="min-w-0 flex-1 font-mono"
                         placeholder={`file-${index + 1}.txt`}
                       />
-                      <Button
-                        type="button"
+                      <IconTooltipButton
+                        label={t('gistEditorModal.delete-file')}
                         variant="ghost"
                         size="icon-sm"
                         onClick={() => removeFile(file.id)}
                         disabled={visibleFiles.length === 1}
                         className="text-tertiary hover:bg-destructive-tint hover:text-destructive"
-                        title={t('gistEditorModal.delete-file')}
                       >
-                        <Trash2 className="size-4" />
-                      </Button>
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </IconTooltipButton>
                     </div>
                     {showFilenameEmptyError && (
                       <p id={filenameErrorId} className="text-label-sm text-destructive">

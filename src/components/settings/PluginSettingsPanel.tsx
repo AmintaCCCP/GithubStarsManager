@@ -44,6 +44,7 @@ import {
   SettingsNotice,
   SettingsPageStack,
   SettingsSection,
+  SettingsSubheading,
 } from './SettingsPrimitives';
 import { useSettingsDirtyGuard } from './SettingsDirtyContext';
 
@@ -332,9 +333,7 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                             pluginId={plugin.manifest.id}
                             className="size-4 shrink-0 text-tertiary"
                           />
-                          <h4 className="text-label font-medium text-foreground">
-                            {plugin.manifest.name}
-                          </h4>
+                          <SettingsSubheading>{plugin.manifest.name}</SettingsSubheading>
                           <span className="text-label-sm text-tertiary tabular-nums">
                             v{plugin.manifest.version}
                           </span>

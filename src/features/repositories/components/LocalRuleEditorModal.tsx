@@ -23,6 +23,7 @@ import {
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Checkbox } from '../../../components/ui/checkbox';
+import { FormField } from '../../../components/ui/form-field';
 
 export interface LocalRuleEditorModalProps {
   isOpen: boolean;
@@ -302,48 +303,52 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
         <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
           {/* Name & Match Mode */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-caption font-medium text-foreground">
-                {t('localRules.rule-name')}
-              </label>
-              <Input
-                value={draft.name}
-                onChange={(event) => setDraft((prev) => ({ ...prev, name: event.target.value }))}
-                placeholder={t('localRules.rule-name-placeholder')}
-                aria-invalid={submitAttempted && validation.nameError}
-                className={submitAttempted && validation.nameError ? 'border-danger' : undefined}
-                data-testid="local-rule-name-input"
-              />
-              {submitAttempted && validation.nameError && (
-                <p
-                  data-testid="local-rule-name-error"
-                  className="mt-1 flex items-center gap-1 text-[11px] text-danger"
-                >
-                  <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
-                  <span>{t('localRules.error-name-required')}</span>
-                </p>
+            <FormField
+              label={t('localRules.rule-name')}
+              labelClassName="text-caption"
+              error={
+                submitAttempted && validation.nameError
+                  ? t('localRules.error-name-required')
+                  : undefined
+              }
+              errorClassName="text-[11px] text-danger"
+              className="space-y-1"
+            >
+              {(controlProps) => (
+                <Input
+                  {...controlProps}
+                  value={draft.name}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, name: event.target.value }))}
+                  placeholder={t('localRules.rule-name-placeholder')}
+                  className={submitAttempted && validation.nameError ? 'border-danger' : undefined}
+                  data-testid="local-rule-name-input"
+                />
               )}
-            </div>
+            </FormField>
 
-            <div>
-              <label className="mb-1 block text-caption font-medium text-foreground">
-                {t('localRules.match-mode')}
-              </label>
-              <select
-                value={draft.combinator}
-                onChange={(event) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    combinator: event.target.value as LocalRuleCombinator,
-                  }))
-                }
-                className="h-control w-full rounded-md border border-default bg-paper px-2.5 text-label text-foreground"
-                data-testid="local-rule-match-mode"
-              >
-                <option value="ALL">{t('localRules.match-all')}</option>
-                <option value="ANY">{t('localRules.match-any')}</option>
-              </select>
-            </div>
+            <FormField
+              label={t('localRules.match-mode')}
+              labelClassName="text-caption"
+              className="space-y-1"
+            >
+              {(controlProps) => (
+                <select
+                  {...controlProps}
+                  value={draft.combinator}
+                  onChange={(event) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      combinator: event.target.value as LocalRuleCombinator,
+                    }))
+                  }
+                  className="h-control w-full rounded-md border border-default bg-paper px-2.5 text-label text-foreground"
+                  data-testid="local-rule-match-mode"
+                >
+                  <option value="ALL">{t('localRules.match-all')}</option>
+                  <option value="ANY">{t('localRules.match-any')}</option>
+                </select>
+              )}
+            </FormField>
           </div>
 
           {/* Conditions */}
@@ -422,6 +427,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                             onChange={(event) =>
                               handleConditionChange(idx, { value: event.target.value })
                             }
+                            aria-label={t('localRules.adoption-status-value-label')}
                             aria-invalid={showPrimaryError}
                             className={`h-8 flex-1 rounded-md border bg-raised px-2 text-caption text-foreground ${showPrimaryError ? 'border-danger' : 'border-default'}`}
                             data-testid={`local-rule-cond-value-${idx}`}
@@ -450,7 +456,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                             aria-label={
                               cond.field === 'stargazers_count' && cond.operator === 'between'
                                 ? t('localRules.stars-min-label')
-                                : undefined
+                                : t('localRules.condition-value-label')
                             }
                             aria-invalid={showPrimaryError}
                             className={`h-8 flex-1 text-caption ${showPrimaryError ? 'border-danger' : ''}`}
@@ -525,72 +531,84 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
             </span>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-caption text-secondary">
-                  {t('localRules.action-set-category')}
-                </label>
-                <select
-                  value={draft.actions.assignCategory ?? ''}
-                  onChange={(event) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      actions: {
-                        ...prev.actions,
-                        assignCategory: event.target.value || undefined,
-                      },
-                    }))
-                  }
-                  className="h-control w-full rounded-md border border-default bg-raised px-2.5 text-label text-foreground"
-                  data-testid="local-rule-action-category"
-                >
-                  <option value="">{t('localRules.action-category-none')}</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <FormField
+                label={t('localRules.action-set-category')}
+                labelClassName="text-caption font-normal text-secondary"
+                className="space-y-1"
+              >
+                {(controlProps) => (
+                  <select
+                    {...controlProps}
+                    value={draft.actions.assignCategory ?? ''}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        actions: {
+                          ...prev.actions,
+                          assignCategory: event.target.value || undefined,
+                        },
+                      }))
+                    }
+                    className="h-control w-full rounded-md border border-default bg-raised px-2.5 text-label text-foreground"
+                    data-testid="local-rule-action-category"
+                  >
+                    <option value="">{t('localRules.action-category-none')}</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </FormField>
 
-              <div>
-                <label className="mb-1 block text-caption text-secondary">
-                  {t('localRules.action-add-tags')}
-                </label>
-                <Input
-                  value={tagsInput}
-                  onChange={(event) => setTagsInput(event.target.value)}
-                  placeholder={t('localRules.action-add-tags-placeholder')}
-                  data-testid="local-rule-action-tags"
-                />
-              </div>
+              <FormField
+                label={t('localRules.action-add-tags')}
+                labelClassName="text-caption font-normal text-secondary"
+                className="space-y-1"
+              >
+                {(controlProps) => (
+                  <Input
+                    {...controlProps}
+                    value={tagsInput}
+                    onChange={(event) => setTagsInput(event.target.value)}
+                    placeholder={t('localRules.action-add-tags-placeholder')}
+                    data-testid="local-rule-action-tags"
+                  />
+                )}
+              </FormField>
 
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-caption text-secondary">
-                  {t('localRules.action-set-adoption-status')}
-                </label>
-                <select
-                  value={draft.actions.setAdoptionStatus ?? ''}
-                  onChange={(event) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      actions: {
-                        ...prev.actions,
-                        setAdoptionStatus: (event.target.value || undefined) as
-                          AdoptionStatus | undefined,
-                      },
-                    }))
-                  }
-                  className="h-control w-full rounded-md border border-default bg-raised px-2.5 text-label text-foreground"
-                  data-testid="local-rule-action-adoption-status"
-                >
-                  <option value="">{t('localRules.action-adoption-none')}</option>
-                  {ADOPTION_STATUSES.map((statusOption) => (
-                    <option key={statusOption} value={statusOption}>
-                      {t(`adoption.status-${statusOption}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <FormField
+                label={t('localRules.action-set-adoption-status')}
+                labelClassName="text-caption font-normal text-secondary"
+                className="space-y-1 sm:col-span-2"
+              >
+                {(controlProps) => (
+                  <select
+                    {...controlProps}
+                    value={draft.actions.setAdoptionStatus ?? ''}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        actions: {
+                          ...prev.actions,
+                          setAdoptionStatus: (event.target.value || undefined) as
+                            AdoptionStatus | undefined,
+                        },
+                      }))
+                    }
+                    className="h-control w-full rounded-md border border-default bg-raised px-2.5 text-label text-foreground"
+                    data-testid="local-rule-action-adoption-status"
+                  >
+                    <option value="">{t('localRules.action-adoption-none')}</option>
+                    {ADOPTION_STATUSES.map((statusOption) => (
+                      <option key={statusOption} value={statusOption}>
+                        {t(`adoption.status-${statusOption}`)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </FormField>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 pt-1">

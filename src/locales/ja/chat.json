@@ -41,7 +41,9 @@
     "delete-this-conversation": "この会話を削除しますか?",
     "this-only-deletes-the-conversation-and-tool-trac": "このデバイス/アカウントによって保存された会話とツールのトラックのみが削除されます。 GitHub リポジトリ、Star、README、または既存のベクター インデックスには影響しません。",
     "cancel": "キャンセル",
-    "delete-conversation": "セッションの削除"
+    "delete-conversation": "セッションの削除",
+    "rename-conversation-label": "会話タイトル",
+    "rename-conversation-placeholder": "会話タイトルを入力"
   },
   "repositoryChatSheet": {
     "agent-execution-summary": "エージェントの概要",
@@ -160,7 +162,8 @@
     "global-activity-stopped_other": "停止済み · {{count}} 件のリポジトリを抽出 · {{mode}} · {{duration}}",
     "global-recall-step-running": "スター済みライブラリから関連リポジトリを抽出中…",
     "global-recall-step-detail_one": "スター済みリポジトリ {{count}} 件を抽出 · {{mode}}",
-    "global-recall-step-detail_other": "スター済みリポジトリ {{count}} 件を抽出 · {{mode}}"
+    "global-recall-step-detail_other": "スター済みリポジトリ {{count}} 件を抽出 · {{mode}}",
+    "history-sidebar-label": "会話履歴"
   },
   "citationBadge": {
     "open-source-path-linestart": "ソースを表示 {{path}}:{{lineStart}}",

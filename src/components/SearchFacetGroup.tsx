@@ -6,6 +6,7 @@ import type { FacetBucket } from '../utils/repoSearch';
 
 interface SearchFacetGroupProps {
   title: string;
+  headingLevel?: 'h2' | 'h3' | 'h4';
   items: readonly FacetBucket[];
   selected: readonly string[];
   onToggle: (value: string) => void;
@@ -27,6 +28,7 @@ interface SearchFacetGroupProps {
  */
 export const SearchFacetGroup: React.FC<SearchFacetGroupProps> = ({
   title,
+  headingLevel = 'h2',
   items,
   selected,
   onToggle,
@@ -71,12 +73,14 @@ export const SearchFacetGroup: React.FC<SearchFacetGroupProps> = ({
     });
   };
 
+  const HeadingTag = headingLevel;
+
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h4 className="text-label-sm font-medium text-tertiary">
-          {title} <span className="opacity-70 tabular-nums">({items.length})</span>
-        </h4>
+        <HeadingTag className="text-label-sm font-medium text-tertiary">
+          {title} <span className="text-tertiary tabular-nums">({items.length})</span>
+        </HeadingTag>
         {expanded && (
           <div className="relative w-40 max-w-full shrink-0">
             <Input
@@ -120,7 +124,7 @@ export const SearchFacetGroup: React.FC<SearchFacetGroupProps> = ({
                 }`}
               >
                 <span className="truncate">{item.value}</span>
-                <span className="shrink-0 text-caption opacity-70 tabular-nums">
+                <span className="shrink-0 text-caption text-tertiary tabular-nums">
                   ({item.count})
                 </span>
               </Button>

@@ -86,12 +86,16 @@ export const PluginIconPickerDialog: React.FC<PluginIconPickerDialogProps> = ({
       <div className="space-y-3.5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-tertiary" />
+            <SearchIcon
+              className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-tertiary"
+              aria-hidden="true"
+            />
             <Input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('pluginSettingsPanel.search-icons')}
+              aria-label={t('pluginSettingsPanel.search-icons')}
               className="pl-8"
               autoFocus
             />
@@ -104,7 +108,7 @@ export const PluginIconPickerDialog: React.FC<PluginIconPickerDialogProps> = ({
               onClick={handleReset}
               className="shrink-0"
             >
-              <RotateCcw className="size-3.5" />
+              <RotateCcw className="size-3.5" aria-hidden="true" />
               <span>{t('pluginSettingsPanel.reset-icon')}</span>
             </Button>
           )}
