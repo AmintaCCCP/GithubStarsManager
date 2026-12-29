@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
-  BarChart3,
-  CheckCircle2,
+  ChartColumn,
+  CircleCheck,
+  CircleX,
   Clock,
   Download,
   ExternalLink,
@@ -11,7 +12,6 @@ import {
   Sparkles,
   Trash2,
   TriangleAlert,
-  XCircle,
 } from 'lucide-react';
 import type { Category, Repository } from '../types';
 import { useT } from '../i18n/useT';
@@ -394,9 +394,9 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
                     <LoaderCircle className="size-4 animate-spin text-accent-text" />
                   )}
                   {item.status === 'success' && (
-                    <CheckCircle2 className="size-4 text-status-green" />
+                    <CircleCheck className="size-4 text-status-green" />
                   )}
-                  {item.status === 'failed' && <XCircle className="size-4 text-destructive" />}
+                  {item.status === 'failed' && <CircleX className="size-4 text-destructive" />}
                   {item.status === 'cancelled' && <ShieldAlert className="size-4 text-tertiary" />}
                 </div>
               </div>
@@ -564,7 +564,7 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
       >
         <SheetHeader className="border-b border-subtle px-5 py-3.5 pr-12">
           <div className="flex items-center gap-2">
-            <BarChart3 className="size-4 text-accent-text" aria-hidden="true" />
+            <ChartColumn className="size-4 text-accent-text" aria-hidden="true" />
             <SheetTitle className="text-title font-semibold text-foreground">
               {t('starAnalytics.drawer-title')}
             </SheetTitle>
@@ -586,7 +586,7 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                 : 'bg-raised text-secondary hover:bg-fill-hover hover:text-foreground'
             }`}
           >
-            <BarChart3 className="size-3.5" aria-hidden="true" />
+            <ChartColumn className="size-3.5" aria-hidden="true" />
             <span>{t('starAnalytics.tab-profile')}</span>
           </button>
           <button

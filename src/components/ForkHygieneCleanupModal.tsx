@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
-  CheckCircle2,
+  CircleCheck,
+  CircleX,
   LoaderCircle,
   ShieldAlert,
   Trash2,
   TriangleAlert,
-  XCircle,
 } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { Modal } from './Modal';
@@ -392,8 +392,8 @@ export const ForkHygieneCleanupModal: React.FC<ForkHygieneCleanupModalProps> = (
                   {item.status === 'running' && (
                     <LoaderCircle className="size-4 animate-spin text-accent-text" />
                   )}
-                  {item.status === 'success' && <CheckCircle2 className="size-4 text-success" />}
-                  {item.status === 'failed' && <XCircle className="size-4 text-destructive" />}
+                  {item.status === 'success' && <CircleCheck className="size-4 text-success" />}
+                  {item.status === 'failed' && <CircleX className="size-4 text-destructive" />}
                   {item.status === 'cancelled' && (
                     <Badge variant="outline" className="text-[10px]">
                       {t('forkHygiene.status-cancelled')}

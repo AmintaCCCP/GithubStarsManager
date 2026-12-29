@@ -126,7 +126,21 @@
     "scheduler-mode-renderer": "Agendador em segundo plano: Aba ativa do navegador",
     "scheduler-next-run": "Próxima verificação {{time}}",
     "scheduler-paused": "Agendamento pausado",
-    "notification-permission-denied": "As notificações do sistema estão bloqueadas. Permita notificações nas configurações do navegador ou do sistema."
+    "notification-permission-denied": "As notificações do sistema estão bloqueadas. Permita notificações nas configurações do navegador ou do sistema.",
+    "backend-notification-unsupported": "O agendamento do backend local atualiza o status de sincronização em segundo plano e não envia notificações da área de trabalho.",
+    "scheduler-status-unsynced": "Não sincronizado",
+    "scheduler-status-pending-retry": "Aguardando tentativa",
+    "retry-sync": "Ressincronizar",
+    "retry-run": "Tentar novamente",
+    "sync-failed-backend": "As configurações foram salvas localmente, mas falhou a sincronização com o backend local ({{reason}}). O agendador continua usando a configuração anterior.",
+    "sync-failed-electron": "As configurações foram salvas localmente, mas falhou a sincronização com o agendador principal do desktop ({{reason}}). O agendador continua usando a configuração anterior.",
+    "sync-failed-fallback": "As configurações foram salvas localmente, mas falhou a sincronização com o agendador em segundo plano. Tente novamente.",
+    "run-failed-backend": "Falha na verificação manual pelo backend local ({{reason}}). Verifique o serviço de backend e tente novamente.",
+    "run-failed-electron": "Falha na verificação manual no processo principal do desktop ({{reason}}). Tente novamente.",
+    "run-failed-fallback": "Falha na verificação manual. Tente novamente.",
+    "error-reason-backend-unavailable": "serviço de backend indisponível",
+    "error-reason-electron-unavailable": "ponte do desktop indisponível",
+    "error-reason-unknown": "erro desconhecido"
   },
   "forkWorkflow": {
     "error-403": "Execução recusada (HTTP 403): o token pode não ter escopo workflow ou o GitHub Actions não está ativado neste fork.",

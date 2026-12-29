@@ -126,7 +126,21 @@
     "scheduler-mode-renderer": "백그라운드 스케줄러: 활성 브라우저 탭",
     "scheduler-next-run": "다음 확인 {{time}}",
     "scheduler-paused": "예약 일시 중지됨",
-    "notification-permission-denied": "시스템 알림 권한이 차단되었습니다. 알림을 받으려면 브라우저 또는 OS 설정에서 허용해 주세요."
+    "notification-permission-denied": "시스템 알림 권한이 차단되었습니다. 알림을 받으려면 브라우저 또는 OS 설정에서 허용해 주세요.",
+    "backend-notification-unsupported": "로컬 백엔드 스케줄 모드에서는 백그라운드에서 동기화 상태만 업데이트하며 데스크톱 알림을 보내지 않습니다.",
+    "scheduler-status-unsynced": "설정 미동기화",
+    "scheduler-status-pending-retry": "재시도 대기",
+    "retry-sync": "다시 동기화",
+    "retry-run": "지금 재시도",
+    "sync-failed-backend": "설정이 로컬에 저장되었지만 로컬 백엔드 서비스와 동기화하지 못했습니다({{reason}}). 스케줄러는 이전 설정으로 계속 실행됩니다.",
+    "sync-failed-electron": "설정이 로컬에 저장되었지만 데스크톱 메인 프로세스 스케줄러와 동기화하지 못했습니다({{reason}}). 스케줄러는 이전 설정으로 계속 실행됩니다.",
+    "sync-failed-fallback": "설정이 로컬에 저장되었지만 백그라운드 스케줄러와 동기화하지 못했습니다. 다시 시도해 주세요.",
+    "run-failed-backend": "로컬 백엔드 수동 점검에 실패했습니다({{reason}}). 백엔드 서비스 상태를 확인한 후 다시 시도해 주세요.",
+    "run-failed-electron": "데스크톱 메인 프로세스 수동 점검에 실패했습니다({{reason}}). 다시 시도해 주세요.",
+    "run-failed-fallback": "수동 점검에 실패했습니다. 다시 시도해 주세요.",
+    "error-reason-backend-unavailable": "백엔드 서비스를 사용할 수 없음",
+    "error-reason-electron-unavailable": "데스크톱 브리지를 사용할 수 없음",
+    "error-reason-unknown": "알 수 없는 오류"
   },
   "forkWorkflow": {
     "error-403": "실행이 거부되었습니다(HTTP 403): 토큰에 workflow 권한이 없거나 이 Fork에서 GitHub Actions가 활성화되지 않았습니다.",

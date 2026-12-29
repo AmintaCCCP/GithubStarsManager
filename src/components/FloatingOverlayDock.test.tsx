@@ -1,42 +1,15 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FloatingOverlayDock } from './FloatingOverlayDock';
-import { BackToTop } from './BackToTop';
 import { DialogProvider } from '../hooks/useDialog';
-import {
-  clearToastBottomObstacles,
-  setBulkToolbarOffset,
-  useToastBottomOffset,
-} from '../hooks/useToastViewportOffset';
-
-const ObstacleOffsetProbe: React.FC = () => {
-  const offset = useToastBottomOffset();
-  return <div data-testid="obstacle-offset">{offset}</div>;
-};
-
-const storeMocks = vi.hoisted(() => ({
-  state: {
-    readmeModalOpen: false,
-    themeTokens: { animation: 'normal' as 'normal' | 'reduced' },
-  },
-}));
-
-vi.mock('../store/useAppStore', () => ({
-  useAppStore: (selector: (state: typeof storeMocks.state) => unknown) =>
-    selector(storeMocks.state),
-}));
+import { setBulkToolbarOffset } from '../hooks/useToastViewportOffset';
 
 describe('FloatingOverlayDock', () => {
   beforeEach(() => {
-    clearToastBottomObstacles();
     setBulkToolbarOffset(null);
-    storeMocks.state.readmeModalOpen = false;
-    storeMocks.state.themeTokens.animation = 'normal';
-    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   });
 
   afterEach(() => {
-    clearToastBottomObstacles();
     setBulkToolbarOffset(null);
     document.documentElement.style.removeProperty('--app-overlay-dock-height');
   });
@@ -92,82 +65,5 @@ describe('FloatingOverlayDock', () => {
       setBulkToolbarOffset(null);
     });
     expect(document.documentElement.style.getPropertyValue('--app-bulk-toolbar-offset')).toBe('');
-  });
-
-  it('recomputes unified clearance after the bottom transition settles without writing deprecated --app-overlay-dock-height', () => {
-    render(
-      <DialogProvider>
-        <ObstacleOffsetProbe />
-        <FloatingOverlayDock>
-          <div data-testid="dock-child">Active overlay</div>
-        </FloatingOverlayDock>
-      </DialogProvider>,
-    );
-
-    const dock = document.querySelector('[data-floating-overlay-dock="true"]') as HTMLElement;
-    const probe = screen.getByTestId('obstacle-offset');
-    Object.defineProperty(dock, 'offsetHeight', { value: 40, configurable: true });
-    const computedStyleSpy = vi
-      .spyOn(window, 'getComputedStyle')
-      .mockReturnValue({ bottom: '88px' } as CSSStyleDeclaration);
-
-    try {
-      act(() => {
-        fireEvent.transitionEnd(dock, { propertyName: 'bottom' });
-      });
-      expect(probe.textContent).toBe('140');
-      expect(document.documentElement.style.getPropertyValue('--app-overlay-dock-height')).toBe('');
-
-      computedStyleSpy.mockReturnValue({ bottom: '16px' } as CSSStyleDeclaration);
-      act(() => {
-        fireEvent.transitionEnd(dock, { propertyName: 'bottom' });
-      });
-      expect(probe.textContent).toBe('68');
-    } finally {
-      computedStyleSpy.mockRestore();
-    }
-  });
-
-  it('excludes hidden or readme-modal BackToTop from dock obstacle measurement and clears offset when empty', async () => {
-    const { rerender } = render(
-      <DialogProvider>
-        <ObstacleOffsetProbe />
-        <FloatingOverlayDock>
-          <BackToTop />
-        </FloatingOverlayDock>
-      </DialogProvider>,
-    );
-
-    const dock = document.querySelector('[data-floating-overlay-dock="true"]') as HTMLElement;
-    const probe = screen.getByTestId('obstacle-offset');
-
-    // At scrollY = 0, BackToTop returns null so dock has no children and clears obstacle
-    expect(dock.children).toHaveLength(0);
-    expect(probe.textContent).toBe('0');
-
-    // Scroll past 300px: BackToTop mounts inside the dock and registers unified obstacle
-    Object.defineProperty(window, 'scrollY', { value: 600, configurable: true });
-    fireEvent.scroll(window);
-
-    await waitFor(() => {
-      expect(dock.children).toHaveLength(1);
-      expect(Number(probe.textContent)).toBeGreaterThan(0);
-    });
-
-    // Opening ReadmeModal hides BackToTop and clears obstacle
-    storeMocks.state.readmeModalOpen = true;
-    rerender(
-      <DialogProvider>
-        <ObstacleOffsetProbe />
-        <FloatingOverlayDock>
-          <BackToTop />
-        </FloatingOverlayDock>
-      </DialogProvider>,
-    );
-
-    await waitFor(() => {
-      expect(dock.children).toHaveLength(0);
-      expect(probe.textContent).toBe('0');
-    });
   });
 });

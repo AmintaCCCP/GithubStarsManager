@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, CheckCircle2, Lock, Bell } from 'lucide-react';
+import { ArrowRight, CircleCheck, Lock, Bell } from 'lucide-react';
 import type { Category } from '../../../types';
 import type { LocalRuleDryRunSummary } from '../../../types/localRule';
 import { useT } from '../../../i18n/useT';
@@ -71,7 +71,7 @@ export const LocalRuleDryRunModal: React.FC<LocalRuleDryRunModalProps> = ({
 
             {changedItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-lg border border-subtle bg-paper py-10 text-center">
-                <CheckCircle2 className="mb-2 size-8 text-tertiary" aria-hidden="true" />
+                <CircleCheck className="mb-2 size-8 text-tertiary" aria-hidden="true" />
                 <p className="text-body-sm font-medium text-foreground">
                   {t('localRules.dry-run-empty')}
                 </p>

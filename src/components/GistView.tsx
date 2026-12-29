@@ -13,7 +13,6 @@ import {
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
-  CheckSquare,
   ChevronDown,
   ChevronRight,
   Code2,
@@ -26,6 +25,7 @@ import {
   RefreshCw,
   Search,
   Square,
+  SquareCheckBig,
   Star,
   Tag,
   User,
@@ -962,7 +962,7 @@ export const GistView: React.FC = () => {
                   }}
                   className={`gap-1.5 ${isSelectionMode ? 'bg-accent-tint text-accent-text' : ''}`}
                 >
-                  <CheckSquare className="size-3.5" aria-hidden="true" />
+                  <SquareCheckBig className="size-3.5" aria-hidden="true" />
                   {t('gistBulk.toggle-selection')}
                 </Button>
                 <Button

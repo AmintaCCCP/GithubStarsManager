@@ -1,8 +1,17 @@
 import React, { useRef, useState } from 'react';
-import { CheckSquare, Download, LoaderCircle, Square, StarOff, Tag, Trash2, X } from 'lucide-react';
+import {
+  Download,
+  LoaderCircle,
+  Square,
+  SquareCheckBig,
+  StarOff,
+  Tag,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { useAppStore } from '../store/useAppStore';
-import { useBulkToolbarOffset, useToastBottomObstacle } from '../hooks/useToastViewportOffset';
+import { useBulkToolbarOffset } from '../hooks/useToastViewportOffset';
 import type { GistBulkOperationProgress } from '../types/gistExtensions';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -55,7 +64,6 @@ export const GistBulkActionToolbar: React.FC<GistBulkActionToolbarProps> = ({
   const [tagDraft, setTagDraft] = useState('');
 
   const active = isVisible && isGistsViewActive;
-  useToastBottomObstacle('gist-bulk-toolbar', active, toolbarRef, 72, 16);
   useBulkToolbarOffset(active, toolbarRef, 72);
 
   if (!isVisible) return null;
@@ -94,7 +102,7 @@ export const GistBulkActionToolbar: React.FC<GistBulkActionToolbarProps> = ({
           {allSelected ? (
             <Square className="size-3.5" aria-hidden="true" />
           ) : (
-            <CheckSquare className="size-3.5" aria-hidden="true" />
+            <SquareCheckBig className="size-3.5" aria-hidden="true" />
           )}
           {allSelected ? t('gistBulk.deselect-all') : t('gistBulk.select-all')}
         </Button>

@@ -36,7 +36,7 @@ import {
   EyeOff,
   ChevronUp,
   Save,
-  BarChart3,
+  ChartColumn,
   Network,
   FolderGit2,
 } from 'lucide-react';
@@ -581,7 +581,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
         className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
         data-testid="star-analytics-trigger"
       >
-        <BarChart3 className="size-3.5" aria-hidden="true" />
+        <ChartColumn className="size-3.5" aria-hidden="true" />
         <span>{t('repositories:starAnalytics.header-button')}</span>
         {hygieneBadgeCount > 0 && (
           <span className="rounded-full bg-warning-tint px-1.5 text-caption font-medium text-warning tabular-nums">
@@ -2661,7 +2661,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       ? repositoryT('repositoryList.show-ai-generated-analysis-summary')
                       : repositoryT('repositoryList.no-ai-analysis-content-available')
                   }
-                  className="app-segmented-control-item !w-auto !px-2.5 whitespace-nowrap text-label-sm"
+                  className="app-segmented-control-item w-auto! px-2.5! whitespace-nowrap text-label-sm"
                 >
                   {repositoryT('searchBar.ai-display-short')}
                 </Button>
@@ -2676,7 +2676,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   }}
                   aria-pressed={!effectiveShowAISummary}
                   title={repositoryT('repositoryList.show-repository-original-description')}
-                  className="app-segmented-control-item !w-auto !px-2.5 whitespace-nowrap text-label-sm"
+                  className="app-segmented-control-item w-auto! px-2.5! whitespace-nowrap text-label-sm"
                 >
                   {repositoryT('searchBar.original-display-short')}
                 </Button>
@@ -2759,7 +2759,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 title={overviewExpanded ? undefined : searchExplanation.overview}
                 className={
                   overviewExpanded
-                    ? 'whitespace-normal break-words text-foreground'
+                    ? 'whitespace-normal wrap-break-word text-foreground'
                     : 'truncate text-foreground'
                 }
               >

@@ -18,32 +18,42 @@
 
 ## 安全边界与信任模型
 
-| 插件形态                                         | 运行环境                                                                       | 信任假设                                                                                                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Worker 插件**（含 `main`）                     | 独立 `worker_threads.Worker`                                                   | **受信任的本地 Node.js 代码**。Worker 仅隔离生命周期、崩溃与超时，**不是安全沙箱**；插件代码仍可能直接访问本机文件、环境变量和网络。                |
-| **页面插件**（`contributes.pages`，可无 `main`） | `sandbox="allow-scripts allow-same-origin"` iframe + `plugin-page://<id>` 协议 | **不可信页面内容**。无 Node.js、无 Electron API、无凭据；`allow-same-origin` 仅保留独立协议源以便宿主校验来源并拒绝文档导航替换，与宿主仍属不同源。 |
+| 插件形态                                                     | 运行环境                                                                       | 信任假设                                                                                                                                                               |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **内置主进程插件（第一方）**（如 `builtin.local-workspace`） | Electron 主进程直通执行（随应用源码一同分发）                                  | **第一方受信任内置代码**。不经第三方 Manifest 安装流程，由 `electron/plugins/pluginManager.js` 在 `runAction` 中按内置 ID 惰性初始化并直连路由，仅服务特定桌面工作流。 |
+| **第三方 Worker 插件**（含 `main`）                          | 独立 `worker_threads.Worker`                                                   | **受信任的本地 Node.js 代码**。Worker 仅隔离生命周期、崩溃与超时，**不是安全沙箱**；插件代码仍可能直接访问本机文件、环境变量和网络。                                   |
+| **第三方页面插件**（`contributes.pages`，可无 `main`）       | `sandbox="allow-scripts allow-same-origin"` iframe + `plugin-page://<id>` 协议 | **不可信页面内容**。无 Node.js、无 Electron API、无凭据；`allow-same-origin` 仅保留独立协议源以便宿主校验来源并拒绝文档导航替换，与宿主仍属不同源。                    |
 
 > [!WARNING]
-> 宿主不会主动把 GitHub Token、AI Key、WebDAV 密码、Electron API、原始 IPC 或 Zustand Store 传给插件。若插件同时声明 `main` 与 `pages`，页面沙箱不会降低 Worker 的本地权限。
+> 宿主不会主动把 GitHub Token、AI Key、WebDAV 密码、Electron API、原始 IPC 或 Zustand Store 传给第三方插件。若插件同时声明 `main` 与 `pages`，页面沙箱不会降低 Worker 的本地权限。
 
 ```mermaid
 flowchart LR
+  subgraph RendererUI["渲染进程启用与管理门禁"]
+    RiskSort["三级权限风险分级与排序<br/>pluginPermissions.ts<br/>High / Medium / Low 降序徽章"]
+    EnableGate{"统一启用披露门禁<br/>pluginEnablePrompt.ts<br/>本地面板 &amp; 插件市场共用"}
+    RiskSort --> EnableGate
+  end
+
   subgraph Host["受信任宿主（Electron 主进程与宿主桥）"]
     Secrets["凭据与加密存储<br/>GitHub Token · AI Key · WebDAV"]
-    HostBridge["宿主能力路由与权限校验<br/>只读快照 · 隔离 storage · 白名单"]
+    HostBridge["宿主能力路由与权限校验<br/>pluginManager.js · 只读快照 · 隔离 storage · 白名单"]
+    BuiltinLW["第一方内置主进程插件<br/>builtin.local-workspace<br/>runAction 直连路由 · 9 项本地 Git 动作"]
     ConfirmGate{"逐次用户确认门禁<br/>ai:invoke · web:search"}
   end
 
-  subgraph WorkerZone["本地 Node.js 执行环境（非安全沙箱）"]
+  subgraph WorkerZone["第三方本地 Node.js 环境（非安全沙箱）"]
     Worker["worker_threads.Worker<br/>仅隔离崩溃/超时 · 可直接访问本机资源"]
   end
 
-  subgraph PageZone["不可信页面沙箱（独立协议源）"]
+  subgraph PageZone["第三方不可信页面沙箱（独立协议源）"]
     Iframe["plugin-page://&lt;id&gt; 受限 iframe<br/>无 Node/Electron API · 严格 CSP"]
   end
 
   External["外部服务<br/>AI Provider · SearXNG · api.github.com"]
 
+  EnableGate -->|"用户确认权限后启用"| HostBridge
+  HostBridge -->|"pluginId === builtin.local-workspace"| BuiltinLW
   Worker <-->|"隔离 storage / 只读快照"| HostBridge
   Iframe <-->|"postMessage 能力桥<br/>校验 origin 与一次性 token"| HostBridge
   HostBridge -->|"ai.generate / web.search"| ConfirmGate
@@ -80,25 +90,31 @@ my-plugin/
 - 无论本地安装还是市场安装，新插件默认**已禁用**，必须经用户确认 Manifest 中列出的全部权限后才会启用；通过市场更新时，若权限未变更且原插件已启用，原子替换后会保持启用状态，否则自动停用等待重新确认。
 - 卸载时宿主会删除安装目录，并让用户选择「保留数据并卸载」或「卸载并删除数据」（后者同时清理 `plugin-data/` 存储与 `plugin-logs/` 日志）。
 
-## 权限清单
+## 权限清单与三级风险分级
 
-未实现的预留权限可以出现在 Manifest 中，但不会解锁对应 Host API：
+渲染进程通过 [`src/plugins/pluginPermissions.ts`](../../src/plugins/pluginPermissions.ts) 对全部插件权限实施 **高（`high`）/ 中（`medium`）/ 低（`low`）三级风险分级**，并在 UI 展示与启用确认框中统一按高风险优先降序排列：
 
-| 权限                         | 适用范围                  | 行为与约束                                                                                                                                                                                                                                                                                                                    |
-| ---------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repositories:read`          | Worker + 页面             | 读取宿主已加载的仓库快照，**包含已收藏的私有仓库元数据**；启用时会有单独提示。                                                                                                                                                                                                                                                |
-| `privateRepositories:read`   | Worker + 页面             | 预留的独立过滤权限；当前与 `repositories:read` 同样覆盖私有仓库，也可单独满足仓库贡献校验。                                                                                                                                                                                                                                   |
-| `repositories:personal-read` | Worker 导出器             | 与 `repositories:read` 或 `privateRepositories:read` 配合使用，经 `sanitizeRepository` 按需解锁 8 项用户个人整理元数据字段（`custom_notes`、`custom_alias`、`custom_description`、`custom_tags`、`custom_category`、`ai_summary`、`ai_tags`、`starred_at`）；**仅在 Manifest 声明且用户显式授权后才暴露**，默认保持脱敏裁剪。 |
-| `releases:read`              | Worker + 页面             | 读取宿主已加载的 Release / Asset 快照（不含下载 URL）。                                                                                                                                                                                                                                                                       |
-| `storage`                    | Worker + 页面             | 按插件隔离的持久化 JSON 存储。                                                                                                                                                                                                                                                                                                |
-| `clipboard:write`            | Worker + 页面             | Worker Action 的 `copy` 建议，以及页面 Bridge 的 `clipboard.write` / `clipboard.writeImage`（V1.4）。                                                                                                                                                                                                                         |
-| `external:open`              | Worker + 页面             | Worker Action 的 `open-external`（仅无凭据 HTTPS），以及页面 Bridge 的 `shell.openExternal`（V1.6，http/https 白名单）。                                                                                                                                                                                                      |
-| `downloads:create`           | Worker + 页面             | Release 推荐显示「宿主下载」，以及页面 Bridge 的 `downloads.saveFile`（V1.4）；始终由用户在原生对话框中确认保存位置。                                                                                                                                                                                                         |
-| `ai:invoke`                  | **仅页面 Bridge**         | 逐次弹窗确认后调用当前激活的 AI Provider；Worker `context` 不提供此能力。                                                                                                                                                                                                                                                     |
-| `web:search`                 | **仅页面 Bridge**         | 逐次弹窗确认后查询用户配置的 SearXNG HTTPS 实例；Worker `context` 不提供此能力。                                                                                                                                                                                                                                              |
-| `network:<domain>`           | **仅页面 Bridge**（V1.5） | 按主机授权的只读 GET 代理；当前仅支持 `api.github.com` 且路径受白名单限制（见「V1.5 页面网络能力」）。域名须为公网主机名，禁止 `localhost`；Worker 不提供此能力。                                                                                                                                                             |
-| `repositories:write`         | 预留                      | V1 不提供写入仓库的 Host API。                                                                                                                                                                                                                                                                                                |
-| `gists:read`                 | 预留                      | V1 不提供 Gist 查询 API。                                                                                                                                                                                                                                                                                                     |
+- **风险排序（`sortPluginPermissionsByRisk`）**：按 `high (0) → medium (1) → low (2)` 稳定排序（同级别保留 Manifest 原声明顺序），确保高敏感权限始终位于列表最前。
+- **语义徽章样式（`getPluginPermissionBadgeClasses`）**：`high` 使用警示红语义（`border-destructive/30 bg-destructive-tint text-destructive`），`medium` 使用警告琥珀语义（`border-warning/30 bg-warning-tint text-warning`），`low` 使用中性次级样式（`border-subtle bg-fill-hover text-secondary`）。
+- **统一启用披露门禁（`src/plugins/pluginEnablePrompt.ts`）**：本地插件面板（`src/components/settings/PluginSettingsPanel.tsx`）与插件市场弹窗（`src/components/settings/PluginMarketplaceDialog.tsx`）共用 `buildPluginEnablePrompt`，按风险降序逐条列出权限名称、风险等级、说明与原始键名；当声明 `repositories:read` 或 `privateRepositories:read` 时自动附加**私有仓库元数据边界提示**，当声明 `network:*` 时自动附加**网络代理复用 GitHub Token 边界提示**。此外，插件设置面板对运行或安装错误提供**可折叠技术诊断详情**与**一键复制诊断信息**按钮，便于问题排查。
+
+未实现的预留权限可以出现在 Manifest 中，但不会解锁对应 Host API（任何未知权限默认归为中风险 `medium`）：
+
+| 权限                         | 风险等级 | 适用范围                  | 行为与约束                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | -------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repositories:write`         | **高**   | 预留                      | V1 不提供写入仓库的 Host API。                                                                                                                                                                                                                                                                                                |
+| `privateRepositories:read`   | **高**   | Worker + 页面             | 预留的独立过滤权限；当前与 `repositories:read` 同样覆盖私有仓库，也可单独满足仓库贡献校验。                                                                                                                                                                                                                                   |
+| `ai:invoke`                  | **高**   | **仅页面 Bridge**         | 逐次弹窗确认后调用当前激活的 AI Provider；Worker `context` 不提供此能力。                                                                                                                                                                                                                                                     |
+| `web:search`                 | **高**   | **仅页面 Bridge**         | 逐次弹窗确认后查询用户配置的 SearXNG 实例；Worker `context` 不提供此能力。                                                                                                                                                                                                                                                    |
+| `network:<domain>`           | **高**   | **仅页面 Bridge**（V1.5） | 按主机授权的只读 GET 代理；当前仅支持 `api.github.com` 且路径受白名单限制（见「V1.5 页面网络能力」）；所有 `network:*` 权限统一归为高风险；Worker 不提供此能力。                                                                                                                                                              |
+| `repositories:read`          | **中**   | Worker + 页面             | 读取宿主已加载的仓库快照，**包含已收藏的私有仓库元数据**；启用时会有单独提示。                                                                                                                                                                                                                                                |
+| `repositories:personal-read` | **中**   | Worker 导出器             | 与 `repositories:read` 或 `privateRepositories:read` 配合使用，经 `sanitizeRepository` 按需解锁 8 项用户个人整理元数据字段（`custom_notes`、`custom_alias`、`custom_description`、`custom_tags`、`custom_category`、`ai_summary`、`ai_tags`、`starred_at`）；**仅在 Manifest 声明且用户显式授权后才暴露**，默认保持脱敏裁剪。 |
+| `releases:read`              | **中**   | Worker + 页面             | 读取宿主已加载的 Release / Asset 快照（不含下载 URL）。                                                                                                                                                                                                                                                                       |
+| `gists:read`                 | **中**   | 预留                      | V1 不提供 Gist 查询 API。                                                                                                                                                                                                                                                                                                     |
+| `external:open`              | **中**   | Worker + 页面             | Worker Action 的 `open-external`（仅无凭据 HTTPS），以及页面 Bridge 的 `shell.openExternal`（V1.6，http/https 白名单）。                                                                                                                                                                                                      |
+| `downloads:create`           | **中**   | Worker + 页面             | Release 推荐显示「宿主下载」，以及页面 Bridge 的 `downloads.saveFile`（V1.4）；始终由用户在原生对话框中确认保存位置。                                                                                                                                                                                                         |
+| `storage`                    | **低**   | Worker + 页面             | 按插件隔离的持久化 JSON 存储。                                                                                                                                                                                                                                                                                                |
+| `clipboard:write`            | **低**   | Worker + 页面             | Worker Action 的 `copy` 建议，以及页面 Bridge 的 `clipboard.write` / `clipboard.writeImage`（V1.4）。                                                                                                                                                                                                                         |
 
 ## Manifest 规范
 
@@ -436,6 +452,73 @@ args: {
 | `web.search`（query / limit / 超时 / 响应） | 200 字符 / 1–10 / 8 秒 / 256 KiB                                 |
 | 剪贴板文本 / 宿主下载资源                   | 200,000 字符 / 8 GiB                                             |
 | 市场插件源 / 单源目录探测                   | 最多 50 个源 / 每源 200 个子目录                                 |
+
+## 迁移提供者扩展接口（`MigrationProviderRegistry`）
+
+[`src/plugins/migrationProviders.ts`](../../src/plugins/migrationProviders.ts) 提供前端可扩展的第三方星标导入/导出注册表单例 `migrationProviderRegistry`，允许内置迁移器与后续扩展以统一契约接入设置中心的迁移向导与快捷导出入口。
+
+### 核心类型与方法
+
+```ts
+export interface MigrationImportProvider {
+  id: string;
+  name: string;
+  extensions: string[];
+  /** 返回 [0, 100] 置信度评分；0 表示无法解析该输入 */
+  detect: (content: string, fileName: string) => number;
+  parse: (content: string, fileName: string) => MigrationImportResult;
+}
+
+export interface MigrationExportProvider {
+  id: string;
+  name: string;
+  extension: string;
+  mimeType: string;
+  exportRepositories: (
+    repositories: readonly Repository[],
+    options?: MigrationExportOptions,
+  ) => MigrationExportResult;
+}
+```
+
+`MigrationProviderRegistry` 暴露以下注册与查询方法：
+
+- `registerImportProvider(provider)` / `unregisterImportProvider(id)` / `getImportProviders()` / `getImportProvider(id)`：注册（返回注销函数）、移除与查询导入器。
+- `detectImportProvider(content, fileName)`：遍历所有已注册导入器执行 `detect`，异常安全捕获后返回得分最高（`score > 0`）的 `{ provider, score }` 或 `null`。
+- `registerExportProvider(provider)` / `unregisterExportProvider(id)` / `getExportProviders()` / `getExportProvider(id)`：注册（返回注销函数）、移除与查询导出器。
+- `subscribe(listener)`：订阅注册表变更通知（返回取消订阅函数）。
+
+### 内置参考实现
+
+应用启动时通过 `src/features/migration/registerBuiltinProviders.ts` 自动注册 6 种内置导入格式与 2 种内置快速导出格式（完整字段映射见 [WebDAV v2.0 原子备份与第三方无损迁移指南](../migration-and-backup.md)）：
+
+- **6 种内置导入器**（[`src/features/migration/builtinImporters.ts`](../../src/features/migration/builtinImporters.ts)）：浏览器书签 HTML（Netscape Bookmark）、Astral JSON、OhMyStar / Starcat JSON、Starfolio / GitHub Stars JSON、Awesome Markdown、CSV。
+- **2 种内置导出器**（[`src/features/migration/builtinExporters.ts`](../../src/features/migration/builtinExporters.ts)）：RFC 4180 CSV（`builtin-csv`，含 UTF-8 BOM 与表格公式注入转义）与 Markdown（`builtin-markdown`，支持按分类分组的 Awesome 清单与 GFM 表格两种布局）。
+
+## 内置主进程插件：`builtin.local-workspace`
+
+[`electron/plugins/localWorkspacePlugin.js`](../../electron/plugins/localWorkspacePlugin.js) 是随 Electron 桌面端分发的**第一方内置主进程插件**（插件 ID：`builtin.local-workspace`），用于将本机已克隆的 Git 仓库与星标库双向关联，在仓库卡片与全局命令面板展示本地分支状态并提供一键打开编辑器/终端/克隆能力。
+
+### 宿主直连路由与限制
+
+- **惰性初始化与直连路由**：[`electron/plugins/pluginManager.js`](../../electron/plugins/pluginManager.js) 在 `runAction(request)` 入口拦截 `request.pluginId === LOCAL_WORKSPACE_PLUGIN_ID`，通过 `getLocalWorkspacePlugin()` 惰性创建实例并直接转发，不启动独立 `worker_threads.Worker`，也不经过第三方 Manifest 权限安装流程。
+- **隔离配置存储**：配置以 `CONFIG_STORAGE_KEY = 'workspaceConfig'` 持久化在插件独立存储中，包含 `roots`（最多 **20** 个扫描根目录）、`preferredEditor`（默认 `vscode`）、`preferredTerminal`（默认 `default`）与 `defaultCloneDir`。
+- **目录扫描上限**：`scanWorkspaceDirectories` 默认扫描深度 `DEFAULT_MAX_SCAN_DEPTH = 3`（最高 `6`）、最多扫描 `MAX_SCANNED_REPOS = 1000` 个 Git 仓库；命中 Git 仓库后不再向下递归子目录，并自动跳过 `node_modules`、`.git`、`.cache`、`.Trash`、`.venv`、`venv`、`dist`、`build`、`target`、`__pycache__`、`.next`、`.nuxt`、`.idea`、`.vscode` 等目录。
+- **自动工具探测**：内置探测 6 款主流编辑器（`VS Code`、`Cursor`、`Windsurf`、`Zed`、`WebStorm`、`IntelliJ IDEA`）、跨平台系统终端（macOS `Terminal.app` / `iTerm2` / `Warp`、Windows `Windows Terminal / PowerShell`、Linux `System Terminal` / `GNOME Terminal` / `Konsole` / `Alacritty` / `Kitty`）以及本机 `git` CLI 可用性。
+
+### 全部 9 项动作契约
+
+| `actionId`        | 说明                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `getConfig`       | 读取当前 `workspaceConfig`（扫描根目录列表、首选编辑器、首选终端、默认克隆目录）。                                  |
+| `saveConfig`      | 校验并持久化配置（路径规范化去重、根目录上限 20 个）。                                                              |
+| `selectDirectory` | 调用 Electron 原生目录选择对话框返回用户选中的本地路径。                                                            |
+| `detectTools`     | 探测本机可用的编辑器、终端与 `git` 可执行程序清单。                                                                 |
+| `scan`            | 按配置的 `roots`（或入参 `payload.roots`、`payload.maxDepth`）异步扫描本地 Git 仓库，解析 `origin` 远程与当前分支。 |
+| `openInEditor`    | 使用指定或首选编辑器以 `spawn(..., { shell: false, detached: true })` 打开目标本地仓库目录。                        |
+| `openInTerminal`  | 使用指定或首选终端在目标本地仓库目录打开会话。                                                                      |
+| `revealInFolder`  | 在操作系统文件管理器中打开或定位目标本地仓库目录。                                                                  |
+| `cloneRepo`       | 校验克隆 URL 安全性（拒绝以 `-` 开头等异常参数）与目标路径后调用 `git clone` 克隆仓库并返回解析后的本地元数据。     |
 
 ## 官方示例
 
