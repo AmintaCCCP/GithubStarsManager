@@ -1751,14 +1751,17 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           count: versionEvolution.releasesSinceStarCount,
         });
 
+    const versionBadgeClassName =
+      'inline-flex h-5 max-w-[14rem] min-w-0 shrink items-center gap-1 overflow-hidden rounded-xs bg-fill-hover px-1.5 font-mono text-[11px] font-medium text-secondary tabular-nums';
+
     if (selectionMode) {
       return (
         <span
           data-testid="version-evolution-badge"
           title={tooltipText}
-          className="inline-flex h-5 max-w-full shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 font-mono text-[11px] font-medium text-secondary tabular-nums"
+          className={versionBadgeClassName}
         >
-          <span className="truncate">{deltaLabel}</span>
+          <span className="min-w-0 truncate">{deltaLabel}</span>
         </span>
       );
     }
@@ -1769,13 +1772,14 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           <button
             type="button"
             data-testid="version-evolution-badge"
+            title={tooltipText}
             onClick={(event) => {
               event.stopPropagation();
               openReleaseSheet('releases');
             }}
-            className="inline-flex h-5 max-w-full shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 font-mono text-[11px] font-medium text-secondary tabular-nums transition-colors hover:bg-fill-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className={`${versionBadgeClassName} transition-colors hover:bg-fill-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50`}
           >
-            <span className="truncate">{deltaLabel}</span>
+            <span className="min-w-0 truncate">{deltaLabel}</span>
           </button>
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-xs whitespace-normal">
@@ -1902,88 +1906,93 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
         {/* 拖拽按钮 - 右上角 - 手机和平板端隐藏 */}
         {viewMode === 'list' && (
-          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1.5">
-            {showAdoptionStatus && (
-              <AdoptionStatusPill
-                status={repository.adoption_status}
-                onChange={handleAdoptionStatusChange}
-                disabled={selectionMode}
-                size="sm"
-                align="end"
-              />
-            )}
-            {renderVersionEvolutionBadge()}
-            {repository.custom_notes?.trim() &&
-              (selectionMode ? (
-                <span
-                  title={repository.custom_notes.trim().slice(0, 180)}
-                  className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text"
-                >
-                  <StickyNote className="size-3" aria-hidden="true" />
-                  <span>{t('repositoryCard.notes-badge')}</span>
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-2">
+            <div
+              data-testid="list-status-badges"
+              className="flex min-w-0 flex-wrap items-center justify-end gap-1.5"
+            >
+              {showAdoptionStatus && (
+                <AdoptionStatusPill
+                  status={repository.adoption_status}
+                  onChange={handleAdoptionStatusChange}
+                  disabled={selectionMode}
+                  size="sm"
+                  align="end"
+                />
+              )}
+              {renderVersionEvolutionBadge()}
+              {repository.custom_notes?.trim() &&
+                (selectionMode ? (
+                  <span
+                    title={repository.custom_notes.trim().slice(0, 180)}
+                    className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text"
+                  >
+                    <StickyNote className="size-3" aria-hidden="true" />
+                    <span>{t('repositoryCard.notes-badge')}</span>
+                  </span>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditInitialSection('notes');
+                          setEditModalOpen(true);
+                        }}
+                        className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text transition-colors hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        aria-label={t('repositoryCard.open-personal-notes')}
+                      >
+                        <StickyNote className="size-3" aria-hidden="true" />
+                        <span>{t('repositoryCard.notes-badge')}</span>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="max-w-xs whitespace-pre-wrap">
+                      {repository.custom_notes.trim().slice(0, 180)}
+                    </TooltipContent>
+                  </Tooltip>
+                ))}
+              {renderLocalCloneBadge('list')}
+              {displayContent.isCustomized && (
+                <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
+                  <PenLine className="size-3" />
+                  {t('repositoryCard.customized')}
+                </span>
+              )}
+              {displayContent.isAnalysisFailed ? (
+                <AnalysisFailedPopover
+                  align="end"
+                  triggerLabel={t('repositoryCard.analysis-failed')}
+                  triggerAriaLabel={t('repositoryCard.ai-error-details')}
+                  errorMessage={
+                    repository.analysis_error ||
+                    t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')
+                  }
+                  retryLabel={t('repositoryCard.retry-analysis')}
+                  isAnalyzing={isAnalyzing}
+                  onRetry={() => {
+                    void handleAIAnalyze();
+                  }}
+                  triggerClassName="shrink-0"
+                  selectionMode={selectionMode}
+                />
+              ) : displayContent.isAnalyzed ? (
+                <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
+                  <Sparkles className="size-3" />
+                  {t('repositoryCard.analyzed')}
                 </span>
               ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditInitialSection('notes');
-                        setEditModalOpen(true);
-                      }}
-                      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text transition-colors hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                      aria-label={t('repositoryCard.open-personal-notes')}
-                    >
-                      <StickyNote className="size-3" aria-hidden="true" />
-                      <span>{t('repositoryCard.notes-badge')}</span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="max-w-xs whitespace-pre-wrap">
-                    {repository.custom_notes.trim().slice(0, 180)}
-                  </TooltipContent>
-                </Tooltip>
-              ))}
-            {renderLocalCloneBadge('list')}
-            {displayContent.isCustomized && (
-              <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                <PenLine className="size-3" />
-                {t('repositoryCard.customized')}
-              </span>
-            )}
-            {displayContent.isAnalysisFailed ? (
-              <AnalysisFailedPopover
-                align="end"
-                triggerLabel={t('repositoryCard.analysis-failed')}
-                triggerAriaLabel={t('repositoryCard.ai-error-details')}
-                errorMessage={
-                  repository.analysis_error ||
-                  t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')
-                }
-                retryLabel={t('repositoryCard.retry-analysis')}
-                isAnalyzing={isAnalyzing}
-                onRetry={() => {
-                  void handleAIAnalyze();
-                }}
-                triggerClassName="shrink-0"
-                selectionMode={selectionMode}
-              />
-            ) : displayContent.isAnalyzed ? (
-              <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
-                <Sparkles className="size-3" />
-                {t('repositoryCard.analyzed')}
-              </span>
-            ) : (
-              <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm text-tertiary">
-                <Bot className="size-3" />
-                {t('repositoryCard.not-analyzed')}
-              </span>
-            )}
+                <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm text-tertiary">
+                  <Bot className="size-3" />
+                  {t('repositoryCard.not-analyzed')}
+                </span>
+              )}
+            </div>
             {!selectionMode ? (
               <OverflowActionRow
                 {...sharedOverflowActionRowProps}
                 testId="list-action-row"
-                className="app-repository-actions flex min-w-0 flex-1 items-center justify-end gap-0.5 overflow-hidden opacity-100"
+                className="app-repository-actions flex shrink-0 items-center justify-end gap-0.5 overflow-hidden opacity-100"
                 menuAlign="end"
               />
             ) : null}
