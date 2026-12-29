@@ -264,7 +264,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('commandPalette.placeholder')}
             aria-label={t('commandPalette.placeholder')}
-            className="h-7 min-w-0 flex-1 border-0 bg-transparent text-copy text-foreground shadow-none outline-none ring-0 placeholder:text-tertiary focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
+            className="h-7 min-w-0 flex-1 rounded-xs border-0 bg-transparent px-1 text-copy text-foreground shadow-none outline-none ring-0 placeholder:text-tertiary focus:outline-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
           {hasQuery && (
             <IconTooltipButton

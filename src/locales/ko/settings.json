@@ -117,7 +117,11 @@
     "export-failed": "진단 로그 내보내기 실패: {{error}}",
     "export-bundle-success": "진단 번들을 내보냈습니다: {{fileName}}",
     "export-bundle-failed": "진단 번들 내보내기 실패: {{error}}",
-    "view-log-details-v1-v2": "로그 세부 정보 보기: {{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "로그 세부 정보 보기: {{v1}} - {{v2}}",
+    "detail-region": "로그 상세 내용",
+    "data-region": "구조화된 로그 데이터",
+    "network-ledger-region": "네트워크 요청 기록",
+    "logs-region": "진단 로그 목록"
   },
   "releaseDownloadDir": {
     "section": "Release 다운로드 디렉터리",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "채택 상태 배지",
     "card-field-versionDelta": "버전 변화 배지"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "작업 로그 기록",
+    "operation-logs-caption": "데이터 관리 작업 로그 표"
   }
 }

@@ -313,7 +313,9 @@
     "loading-readme": "Загрузка README…",
     "default-readme": "README по умолчанию",
     "cycle-font-size": "Переключить размер шрифта",
-    "translate-to-target": "Перевести на русский"
+    "translate-to-target": "Перевести на русский",
+    "toc-resizer": "Изменить ширину оглавления",
+    "content-region": "Содержимое документа README"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "прокрутить вниз"
@@ -1719,7 +1721,10 @@
   },
   "appShell": {
     "loading": "Загрузка…",
-    "sidebar-resizer": "Изменить ширину боковой панели"
+    "sidebar-resizer": "Изменить ширину боковой панели",
+    "resizer-narrow": "Сузить панель",
+    "resizer-widen": "Расширить панель",
+    "resizer-reset": "Сбросить ширину панели"
   },
   "aiAnalysisOverlay": {
     "title": "AI-анализ · {{view}}",
@@ -1830,5 +1835,10 @@
     "gist-no-content": "В этом Gist нет кода для копирования",
     "gist-file-count_one": "{{count}} файл",
     "gist-file-count_other": "{{count}} файлов"
+  },
+  "repositoryCompare": {
+    "table-caption": "Сравнительная матрица репозиториев",
+    "table-region": "Таблица сравнения репозиториев",
+    "personal-notes-region": "Личные заметки для {{name}}"
   }
 }

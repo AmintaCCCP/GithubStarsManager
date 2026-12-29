@@ -12,6 +12,8 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
+import { ScrollableRegion } from '../ui/scrollable-region';
+import { LiveStatusRegion } from '../ui/live-status-region';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   ScrollText,
@@ -326,6 +328,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
           <DataBlock
             data={entry.data}
             emptyText={t('settings:diagnosticLogsPanel.no-structured-data')}
+            regionLabel={t('settings:diagnosticLogsPanel.data-region')}
           />
         );
       case 'timing':
@@ -364,7 +367,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
               </Row>
             )}
             {entryData?.durationMs == null && entryData?.method == null && (
-              <p className="text-muted-foreground dark:text-muted-foreground/70 italic">
+              <p className="text-muted-foreground italic">
                 {t('diagnosticLogsPanel.no-timing-info-enable-debug-mode')}
               </p>
             )}
@@ -375,6 +378,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
           <DataBlock
             data={entryData?.requestHeaders}
             emptyText={t('diagnosticLogsPanel.no-request-header-data')}
+            regionLabel={t('settings:diagnosticLogsPanel.data-region')}
           />
         );
       case 'requestBody':
@@ -382,6 +386,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
           <DataBlock
             data={entryData?.requestBody}
             emptyText={t('diagnosticLogsPanel.no-request-body-data')}
+            regionLabel={t('settings:diagnosticLogsPanel.data-region')}
           />
         );
       case 'responseHeader':
@@ -389,6 +394,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
           <DataBlock
             data={entryData?.responseHeaders}
             emptyText={t('diagnosticLogsPanel.no-response-header-data')}
+            regionLabel={t('settings:diagnosticLogsPanel.data-region')}
           />
         );
       case 'responseBody':
@@ -396,6 +402,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
           <DataBlock
             data={entryData?.responseBody ?? entryData?.data}
             emptyText={t('diagnosticLogsPanel.no-response-body-data-see-general-tab')}
+            regionLabel={t('settings:diagnosticLogsPanel.data-region')}
           />
         );
       default:
@@ -471,7 +478,12 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose, onCo
           })}
         </div>
 
-        <div className="min-h-0 overflow-y-auto p-5">{renderTabContent()}</div>
+        <ScrollableRegion
+          aria-label={t('settings:diagnosticLogsPanel.detail-region')}
+          className="min-h-0 overflow-y-auto p-5"
+        >
+          {renderTabContent()}
+        </ScrollableRegion>
       </DialogContent>
     </Dialog>
   );
@@ -484,15 +496,23 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
   </div>
 );
 
-const DataBlock: React.FC<{ data: unknown; emptyText: string }> = ({ data, emptyText }) => {
+const DataBlock: React.FC<{ data: unknown; emptyText: string; regionLabel: string }> = ({
+  data,
+  emptyText,
+  regionLabel,
+}) => {
   if (data == null) {
     return <p className="text-label-sm italic text-tertiary">{emptyText}</p>;
   }
   const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
   return (
-    <pre className="max-h-[400px] overflow-auto whitespace-pre-wrap break-all rounded-md bg-sunken p-3 font-mono text-mono-ui text-secondary shadow-elev-0">
+    <ScrollableRegion
+      as="pre"
+      aria-label={regionLabel}
+      className="max-h-[400px] overflow-auto whitespace-pre-wrap break-all rounded-md bg-sunken p-3 font-mono text-mono-ui text-secondary shadow-elev-0"
+    >
       {text}
-    </pre>
+    </ScrollableRegion>
   );
 };
 
@@ -1297,6 +1317,19 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-label-sm text-secondary tabular-nums">
+              <LiveStatusRegion
+                debounceMs={300}
+                message={
+                  filteredEntries.length === 0
+                    ? totalCount === 0
+                      ? t('diagnosticLogsPanel.no-logs-yet')
+                      : t('diagnosticLogsPanel.no-matching-logs')
+                    : t('diagnosticLogsPanel.showing-v1-totalcount-entries', {
+                        v1: filteredEntries.length,
+                        totalCount,
+                      })
+                }
+              />
               <span>
                 {t('diagnosticLogsPanel.showing-v1-totalcount-entries', {
                   v1: filteredEntries.length,
@@ -1349,7 +1382,10 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                 )}
               </button>
               {showNetworkLedger && (
-                <div className="mt-3 max-h-[300px] divide-y divide-subtle overflow-y-auto">
+                <ScrollableRegion
+                  aria-label={t('settings:diagnosticLogsPanel.network-ledger-region')}
+                  className="mt-3 max-h-[300px] divide-y divide-subtle overflow-y-auto"
+                >
                   {networkEntries.length === 0 ? (
                     <p className="py-3 text-label-sm text-tertiary">
                       {t('diagnosticLogsPanel.no-logs-yet')}
@@ -1388,7 +1424,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                         );
                       })
                   )}
-                </div>
+                </ScrollableRegion>
               )}
             </SettingsCard>
           </SettingsSection>
@@ -1412,7 +1448,10 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
               </div>
             ) : (
               <>
-                <div className="max-h-[520px] overflow-y-auto">
+                <ScrollableRegion
+                  aria-label={t('settings:diagnosticLogsPanel.logs-region')}
+                  className="max-h-[520px] overflow-y-auto"
+                >
                   {visibleEntries.map((entry, index) => {
                     const eventType = inferEventType(entry.module, entry.message, entry.data);
                     const entryData =
@@ -1505,7 +1544,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                       </React.Fragment>
                     );
                   })}
-                </div>
+                </ScrollableRegion>
                 {visibleCount < filteredEntries.length && (
                   <>
                     <SettingsDivider />

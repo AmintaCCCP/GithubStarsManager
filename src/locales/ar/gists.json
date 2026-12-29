@@ -36,7 +36,10 @@
     "file-copied": "تم نسخ الملف",
     "copy-file": "نسخ الملف",
     "no-files": "لا توجد ملفات",
-    "load-failed": "فشل تحميل محتوى الملف. يرجى المحاولة مرة أخرى."
+    "load-failed": "فشل تحميل محتوى الملف. يرجى المحاولة مرة أخرى.",
+    "code-region": "محتوى الشيفرة لـ {{name}}",
+    "markdown-preview-region": "معاينة Markdown",
+    "mermaid-preview-region": "معاينة مخطط Mermaid"
   },
   "gistEditorModal": {
     "edit-gist": "تعديل Gist",
@@ -160,7 +163,19 @@
     "copy-revision": "نسخ الإصدار",
     "revision-copied": "تم نسخ محتوى الإصدار",
     "diff-truncated": "يتجاوز الملف حد المقارنة المباشرة. استخدم \"نسخ الإصدار\" أعلاه لعرض المحتوى الكامل.",
-    "refresh-history": "تحديث السجل"
+    "refresh-history": "تحديث السجل",
+    "unified-diff-region": "مقارنة المراجعة الموحدة",
+    "unified-diff-caption": "جدول المقارنة الموحدة",
+    "split-diff-region": "مقارنة المراجعة المقسمة",
+    "split-diff-caption": "جدول المقارنة المقسمة",
+    "col-old-line": "السطر القديم",
+    "col-new-line": "السطر الجديد",
+    "col-change": "التغيير",
+    "col-code": "الشيفرة",
+    "col-left-line": "السطر السابق",
+    "col-left-content": "المحتوى السابق",
+    "col-right-line": "السطر الحالي",
+    "col-right-content": "المحتوى الحالي"
   },
   "gistTags": {
     "sidebar-title": "الوسوم",

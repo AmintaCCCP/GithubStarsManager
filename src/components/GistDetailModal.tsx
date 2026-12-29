@@ -2,6 +2,17 @@ import { useT } from '../i18n/useT';
 import { formatDate, formatNumber, parseValidDate } from '../i18n/format';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { Textarea } from './ui/textarea';
+import { ScrollableRegion } from './ui/scrollable-region';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './ui/table';
 import { DocumentSkeleton } from './ui/skeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
@@ -183,14 +194,18 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({
   }
 
   return (
-    <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border border-subtle bg-sunken p-4 text-mono-ui leading-6">
+    <ScrollableRegion
+      as="pre"
+      aria-label={t('gistDetailModal.code-region', { name: file.filename })}
+      className="max-h-[60vh] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border border-subtle bg-sunken p-4 text-mono-ui leading-6"
+    >
       <code
         className={`language-${language} hljs whitespace-pre-wrap wrap-anywhere font-mono text-foreground`}
         dangerouslySetInnerHTML={highlightedHtml ? { __html: highlightedHtml } : undefined}
       >
         {highlightedHtml ? undefined : content || ''}
       </code>
-    </pre>
+    </ScrollableRegion>
   );
 };
 
@@ -917,7 +932,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                                 </button>
                               </div>
                               {isMultiline ? (
-                                <textarea
+                                <Textarea
                                   id={fieldId}
                                   rows={3}
                                   value={currentValue}
@@ -931,10 +946,10 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                                       event.target.value,
                                     )
                                   }
-                                  className="w-full min-w-0 resize-y rounded-sm border border-subtle bg-sunken/50 px-2.5 py-1.5 font-mono text-caption text-foreground outline-none transition-colors placeholder:text-tertiary/70 focus:border-accent-solid focus:bg-elevated"
+                                  className="min-h-0 min-w-0 resize-y rounded-sm px-2.5 py-1.5 font-mono text-caption"
                                 />
                               ) : (
-                                <input
+                                <Input
                                   id={fieldId}
                                   type="text"
                                   value={currentValue}
@@ -948,7 +963,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                                       event.target.value,
                                     )
                                   }
-                                  className="w-full min-w-0 rounded-sm border border-subtle bg-sunken/50 px-2.5 py-1.5 font-mono text-caption text-foreground outline-none transition-colors placeholder:text-tertiary/70 focus:border-accent-solid focus:bg-elevated"
+                                  className="h-auto min-w-0 rounded-sm px-2.5 py-1.5 font-mono text-caption"
                                 />
                               )}
                             </div>
@@ -963,13 +978,19 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                 templatePreview.previewKind &&
                 canCopyActiveFile ? (
                   templatePreview.previewKind === 'markdown' ? (
-                    <div className="max-h-[60vh] overflow-auto rounded-md border border-subtle bg-elevated p-6">
+                    <ScrollableRegion
+                      aria-label={t('gistDetailModal.markdown-preview-region')}
+                      className="max-h-[60vh] overflow-auto rounded-md border border-subtle bg-elevated p-6"
+                    >
                       <MarkdownRenderer content={templatePreview.renderedContent} />
-                    </div>
+                    </ScrollableRegion>
                   ) : templatePreview.previewKind === 'mermaid' ? (
-                    <div className="max-h-[60vh] overflow-auto rounded-md border border-subtle bg-elevated p-6">
+                    <ScrollableRegion
+                      aria-label={t('gistDetailModal.mermaid-preview-region')}
+                      className="max-h-[60vh] overflow-auto rounded-md border border-subtle bg-elevated p-6"
+                    >
                       <MermaidBlock code={templatePreview.renderedContent} />
-                    </div>
+                    </ScrollableRegion>
                   ) : (
                     <SandboxedSvgPreview
                       svgContent={templatePreview.renderedContent}
@@ -1212,80 +1233,106 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                           {t('gistHistory.diff-truncated')}
                         </div>
                       ) : diffComputation && diffMode === 'unified' ? (
-                        <div className="max-h-[52vh] overflow-auto rounded-md border border-subtle bg-sunken font-mono text-caption leading-5">
-                          <table className="w-full table-fixed border-collapse">
-                            <tbody>
-                              {diffComputation.unified.map((line, idx) => (
-                                <tr
-                                  key={idx}
-                                  className={
-                                    line.type === 'added'
-                                      ? 'bg-success-tint/50'
-                                      : line.type === 'removed'
-                                        ? 'bg-destructive-tint/50'
-                                        : ''
-                                  }
-                                >
-                                  <td className="w-10 select-none border-r border-subtle px-2 text-right text-tertiary tabular-nums">
-                                    {line.oldLineNumber ?? ''}
-                                  </td>
-                                  <td className="w-10 select-none border-r border-subtle px-2 text-right text-tertiary tabular-nums">
-                                    {line.newLineNumber ?? ''}
-                                  </td>
-                                  <td className="w-5 select-none px-1 text-center text-tertiary">
-                                    {line.type === 'added'
-                                      ? '+'
-                                      : line.type === 'removed'
-                                        ? '-'
-                                        : ' '}
-                                  </td>
-                                  <td className="whitespace-pre-wrap wrap-anywhere px-2 text-foreground">
-                                    {line.content}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                        <Table
+                          regionLabel={t('gistHistory.unified-diff-region')}
+                          containerClassName="max-h-[52vh] overflow-auto rounded-md border border-subtle bg-sunken font-mono text-caption leading-5"
+                          className="w-full table-fixed border-collapse text-caption"
+                        >
+                          <TableCaption srOnly>
+                            {t('gistHistory.unified-diff-caption')}
+                          </TableCaption>
+                          <TableHeader className="sr-only">
+                            <TableRow className="border-0 hover:bg-transparent">
+                              <TableHead scope="col">{t('gistHistory.col-old-line')}</TableHead>
+                              <TableHead scope="col">{t('gistHistory.col-new-line')}</TableHead>
+                              <TableHead scope="col">{t('gistHistory.col-change')}</TableHead>
+                              <TableHead scope="col">{t('gistHistory.col-code')}</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {diffComputation.unified.map((line, idx) => (
+                              <TableRow
+                                key={idx}
+                                className={
+                                  line.type === 'added'
+                                    ? 'border-0 bg-success-tint/50 hover:bg-success-tint/50'
+                                    : line.type === 'removed'
+                                      ? 'border-0 bg-destructive-tint/50 hover:bg-destructive-tint/50'
+                                      : 'border-0 hover:bg-transparent'
+                                }
+                              >
+                                <TableCell className="w-10 select-none border-r border-subtle px-2 py-0 text-right text-tertiary tabular-nums">
+                                  {line.oldLineNumber ?? ''}
+                                </TableCell>
+                                <TableCell className="w-10 select-none border-r border-subtle px-2 py-0 text-right text-tertiary tabular-nums">
+                                  {line.newLineNumber ?? ''}
+                                </TableCell>
+                                <TableCell className="w-5 select-none px-1 py-0 text-center text-tertiary">
+                                  {line.type === 'added'
+                                    ? '+'
+                                    : line.type === 'removed'
+                                      ? '-'
+                                      : ' '}
+                                </TableCell>
+                                <TableCell className="whitespace-pre-wrap wrap-anywhere px-2 py-0 text-foreground">
+                                  {line.content}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
                       ) : diffComputation ? (
-                        <div className="max-h-[52vh] overflow-auto rounded-md border border-subtle bg-sunken font-mono text-caption leading-5">
-                          <table className="w-full table-fixed border-collapse">
-                            <tbody>
-                              {diffComputation.split.map((row, idx) => (
-                                <tr key={idx}>
-                                  <td
-                                    className={`w-10 select-none border-r border-subtle px-1.5 text-right text-tertiary tabular-nums ${
-                                      row.left.type === 'removed' ? 'bg-destructive-tint/50' : ''
-                                    }`}
-                                  >
-                                    {row.left.lineNumber ?? ''}
-                                  </td>
-                                  <td
-                                    className={`w-1/2 whitespace-pre-wrap wrap-anywhere border-r border-subtle px-2 text-foreground ${
-                                      row.left.type === 'removed' ? 'bg-destructive-tint/40' : ''
-                                    }`}
-                                  >
-                                    {row.left.content}
-                                  </td>
-                                  <td
-                                    className={`w-10 select-none border-r border-subtle px-1.5 text-right text-tertiary tabular-nums ${
-                                      row.right.type === 'added' ? 'bg-success-tint/50' : ''
-                                    }`}
-                                  >
-                                    {row.right.lineNumber ?? ''}
-                                  </td>
-                                  <td
-                                    className={`w-1/2 whitespace-pre-wrap wrap-anywhere px-2 text-foreground ${
-                                      row.right.type === 'added' ? 'bg-success-tint/40' : ''
-                                    }`}
-                                  >
-                                    {row.right.content}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                        <Table
+                          regionLabel={t('gistHistory.split-diff-region')}
+                          containerClassName="max-h-[52vh] overflow-auto rounded-md border border-subtle bg-sunken font-mono text-caption leading-5"
+                          className="w-full table-fixed border-collapse text-caption"
+                        >
+                          <TableCaption srOnly>{t('gistHistory.split-diff-caption')}</TableCaption>
+                          <TableHeader className="sr-only">
+                            <TableRow className="border-0 hover:bg-transparent">
+                              <TableHead scope="col">{t('gistHistory.col-left-line')}</TableHead>
+                              <TableHead scope="col">{t('gistHistory.col-left-content')}</TableHead>
+                              <TableHead scope="col">{t('gistHistory.col-right-line')}</TableHead>
+                              <TableHead scope="col">
+                                {t('gistHistory.col-right-content')}
+                              </TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {diffComputation.split.map((row, idx) => (
+                              <TableRow key={idx} className="border-0 hover:bg-transparent">
+                                <TableCell
+                                  className={`w-10 select-none border-r border-subtle px-1.5 py-0 text-right text-tertiary tabular-nums ${
+                                    row.left.type === 'removed' ? 'bg-destructive-tint/50' : ''
+                                  }`}
+                                >
+                                  {row.left.lineNumber ?? ''}
+                                </TableCell>
+                                <TableCell
+                                  className={`w-1/2 whitespace-pre-wrap wrap-anywhere border-r border-subtle px-2 py-0 text-foreground ${
+                                    row.left.type === 'removed' ? 'bg-destructive-tint/40' : ''
+                                  }`}
+                                >
+                                  {row.left.content}
+                                </TableCell>
+                                <TableCell
+                                  className={`w-10 select-none border-r border-subtle px-1.5 py-0 text-right text-tertiary tabular-nums ${
+                                    row.right.type === 'added' ? 'bg-success-tint/50' : ''
+                                  }`}
+                                >
+                                  {row.right.lineNumber ?? ''}
+                                </TableCell>
+                                <TableCell
+                                  className={`w-1/2 whitespace-pre-wrap wrap-anywhere px-2 py-0 text-foreground ${
+                                    row.right.type === 'added' ? 'bg-success-tint/40' : ''
+                                  }`}
+                                >
+                                  {row.right.content}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
                       ) : (
                         <div className="rounded-md bg-sunken py-10 text-center text-label text-tertiary">
                           {t('gistDetailModal.no-files')}

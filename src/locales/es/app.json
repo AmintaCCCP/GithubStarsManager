@@ -313,7 +313,9 @@
     "loading-readme": "Cargando LÉAME…",
     "default-readme": "LÉAME predeterminado",
     "cycle-font-size": "Cambiar tamaño de fuente",
-    "translate-to-target": "Traducir al español"
+    "translate-to-target": "Traducir al español",
+    "toc-resizer": "Ajustar ancho de la tabla de contenidos",
+    "content-region": "Contenido del documento README"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "desplazarse hacia abajo"
@@ -1719,7 +1721,10 @@
   },
   "appShell": {
     "loading": "Cargando…",
-    "sidebar-resizer": "Redimensionar barra lateral"
+    "sidebar-resizer": "Redimensionar barra lateral",
+    "resizer-narrow": "Estrechar panel",
+    "resizer-widen": "Ensanchar panel",
+    "resizer-reset": "Restablecer ancho del panel"
   },
   "aiAnalysisOverlay": {
     "title": "Análisis IA · {{view}}",
@@ -1830,5 +1835,10 @@
     "gist-no-content": "Este Gist no tiene contenido de código para copiar",
     "gist-file-count_one": "{{count}} archivo",
     "gist-file-count_other": "{{count}} archivos"
+  },
+  "repositoryCompare": {
+    "table-caption": "Matriz de comparación de repositorios lado a lado",
+    "table-region": "Tabla de comparación de repositorios",
+    "personal-notes-region": "Notas personales de {{name}}"
   }
 }

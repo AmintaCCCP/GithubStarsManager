@@ -44,7 +44,7 @@ export const IconTooltipButton = ({
           size={size}
           aria-label={label}
           className={cn(
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             className,
           )}
           {...buttonProps}

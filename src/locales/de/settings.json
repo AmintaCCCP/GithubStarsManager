@@ -117,7 +117,11 @@
     "export-failed": "Export der Diagnoseprotokolle fehlgeschlagen: {{error}}",
     "export-bundle-success": "Diagnosepaket exportiert: {{fileName}}",
     "export-bundle-failed": "Export des Diagnosepakets fehlgeschlagen: {{error}}",
-    "view-log-details-v1-v2": "Protokolldetails anzeigen: {{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "Protokolldetails anzeigen: {{v1}} - {{v2}}",
+    "detail-region": "Details des Protokolleintrags",
+    "data-region": "Strukturierte Protokolldaten",
+    "network-ledger-region": "Netzwerkanfragen-Protokoll",
+    "logs-region": "Diagnoseprotokollliste"
   },
   "releaseDownloadDir": {
     "section": "Release-Downloadverzeichnis",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "Nutzungsstatus-Kapsel",
     "card-field-versionDelta": "Versionsentwicklungs-Abzeichen"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "Verlauf der Betriebsprotokolle",
+    "operation-logs-caption": "Betriebsprotokolle der Datenverwaltung"
   }
 }
