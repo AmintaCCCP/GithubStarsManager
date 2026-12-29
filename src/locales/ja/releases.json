@@ -625,7 +625,8 @@
   },
   "forkUpstreamPrs": {
     "filter-has-upstream-pr": "上流 PR あり",
-    "summary-badge": "上流 PR {{count}} 件",
+    "summary-badge_one": "上流 PR {{count}} 件",
+    "summary-badge_other": "上流 PR {{count}} 件",
     "section-title": "上流への貢献 PR",
     "state-open": "オープン",
     "state-draft": "ドラフト",

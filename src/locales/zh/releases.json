@@ -625,7 +625,8 @@
   },
   "forkUpstreamPrs": {
     "filter-has-upstream-pr": "有上游 PR",
-    "summary-badge": "{{count}} 个上游 PR",
+    "summary-badge_one": "{{count}} 个上游 PR",
+    "summary-badge_other": "{{count}} 个上游 PR",
     "section-title": "上游贡献 PR",
     "state-open": "开放中",
     "state-draft": "草稿",

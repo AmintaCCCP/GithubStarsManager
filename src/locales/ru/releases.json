@@ -625,7 +625,8 @@
   },
   "forkUpstreamPrs": {
     "filter-has-upstream-pr": "Есть PR в upstream",
-    "summary-badge": "{{count}} PR в upstream",
+    "summary-badge_one": "{{count}} PR в upstream",
+    "summary-badge_other": "{{count}} PR в upstream",
     "section-title": "Входящие PR в upstream",
     "state-open": "Открыт",
     "state-draft": "Черновик",

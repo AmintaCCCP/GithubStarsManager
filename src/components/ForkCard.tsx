@@ -644,7 +644,10 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                     const isDefaultHead = pr.headRefName === defaultBranch;
                     const cleanKey = `${fork.id}:${pr.headRefName}`;
                     const isCleaning = Boolean(cleaningPrBranches?.has(cleanKey));
-                    const isCleaned = Boolean(pr.branchCleaned || pr.headBranchExists === false);
+                    // headRef is null for every merged PR GitHub auto-deleted, so "branch gone"
+                    // only means cleaned when this session deleted it; otherwise deletion (404)
+                    // is an idempotent success.
+                    const isCleaned = Boolean(pr.branchCleaned);
                     const canCleanBranch =
                       pr.state === 'MERGED' &&
                       !isDefaultHead &&

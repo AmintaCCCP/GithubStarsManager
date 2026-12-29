@@ -4765,7 +4765,8 @@ export class GitHubApiService {
   ): Promise<{ deleted: boolean; alreadyDeleted?: boolean }> {
     const trimmedBranch = (branch || '').trim();
     const trimmedDefault = (options.defaultBranch || '').trim();
-    if (!trimmedBranch || (trimmedDefault && trimmedBranch === trimmedDefault)) {
+    // Fail closed: without a known default branch we cannot prove this is not it.
+    if (!trimmedBranch || !trimmedDefault || trimmedBranch === trimmedDefault) {
       throw new Error('CANNOT_DELETE_DEFAULT_BRANCH');
     }
 

@@ -300,6 +300,9 @@ export const useForkTimelineActions = () => {
       syncModalBranchCheckRef.current = null;
       syncModalBranchCheckIdRef.current += 1;
       setIsCheckingSyncPr(false);
+      // confirmSyncUpstream flips isOpen to false before writing branchSnapshots;
+      // a stale cached result here would make that write reuse the pre-sync snapshot.
+      setSyncModalBranchCheck(null);
     }
   }, [syncModal.isOpen]);
   const [syncModalBranches, setSyncModalBranches] = useState<string[]>([]);
@@ -964,6 +967,13 @@ export const useForkTimelineActions = () => {
       const requestSession = captureSession();
       let modalAbortController: AbortController | null = null;
       setRetryingForks((previous) => new Set(previous).add(fork.id));
+      const clearRetrying = () =>
+        setRetryingForks((previous) => {
+          if (!previous.has(fork.id)) return previous;
+          const next = new Set(previous);
+          next.delete(fork.id);
+          return next;
+        });
       try {
         const api = createGitHubApiService(githubToken);
         const [owner, repo] = fork.full_name.split('/');
@@ -1015,7 +1025,11 @@ export const useForkTimelineActions = () => {
             },
           );
           if (!isCurrentSession(requestSession)) return;
-          if (modalController?.signal.aborted) return;
+          if (modalController?.signal.aborted) {
+            clearRetrying();
+            return;
+          }
+          clearRetrying();
           const stampedBranch = stampSyncResult(branchResult, targetBranch);
           setForkBranchSyncMap((previous) => ({
             ...previous,
@@ -1188,6 +1202,7 @@ export const useForkTimelineActions = () => {
         ) {
           return;
         }
+        clearRetrying();
         logger.error('githubApi', 'Retry fork sync check failed', { repo: fork.full_name, error });
         const errorReason = formatUserFacingError(error);
         const defaultBranch = fork.default_branch || 'main';
@@ -1241,14 +1256,6 @@ export const useForkTimelineActions = () => {
         useAppStore.setState((current) => ({
           forks: applyForkSyncSnapshots(current.forks, new Map([[fork.id, failedSnapshot]])),
         }));
-      } finally {
-        if (isCurrentSession(requestSession)) {
-          setRetryingForks((previous) => {
-            const next = new Set(previous);
-            next.delete(fork.id);
-            return next;
-          });
-        }
       }
     },
     [captureSession, formatUserFacingError, isCurrentSession, t, toast],
@@ -2157,17 +2164,14 @@ export const useForkTimelineActions = () => {
         await api.deleteBranchRef(owner, repo, branch, { defaultBranch });
         if (!isCurrentSession(requestSession)) return;
 
+        // Branch is gone, so the merge-base check downstream cannot confirm "merged";
+        // keeping the PR listed would strand a forever-disabled "Clean branch" row.
         setUpstreamPrsMap((previous) => {
-          const list = previous[fork.id];
-          if (!list) return previous;
-          return {
-            ...previous,
-            [fork.id]: list.map((item) =>
-              item.headRefName === branch
-                ? { ...item, headBranchExists: false, branchCleaned: true }
-                : item,
-            ),
-          };
+          const remaining = (previous[fork.id] ?? []).filter((item) => item.headRefName !== branch);
+          const next = { ...previous };
+          if (remaining.length > 0) next[fork.id] = remaining;
+          else delete next[fork.id];
+          return next;
         });
         setForkBranchSyncMap((previous) => {
           const branchMap = previous[fork.id];
@@ -2321,7 +2325,10 @@ export const useForkTimelineActions = () => {
       if (!githubToken || !syncModal.forkId) return null;
       const fork = useAppStore.getState().forks.find((item) => item.id === syncModal.forkId);
       if (!fork) return null;
-      const syncResult = forkSyncMapRef.current[fork.id];
+      const syncResult =
+        syncModal.branch === (fork.default_branch || 'main')
+          ? forkSyncMapRef.current[fork.id]
+          : forkBranchSyncMapRef.current[fork.id]?.[syncModal.branch];
       const parentFullName =
         fork.parent?.full_name || fork.source?.full_name || syncResult?.parentFullName;
       if (!parentFullName) {

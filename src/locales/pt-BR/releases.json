@@ -625,7 +625,8 @@
   },
   "forkUpstreamPrs": {
     "filter-has-upstream-pr": "Com PR no upstream",
-    "summary-badge": "{{count}} PR upstream",
+    "summary-badge_one": "{{count}} PR upstream",
+    "summary-badge_other": "{{count}} PR upstream",
     "section-title": "PRs de contribuição ao upstream",
     "state-open": "Aberto",
     "state-draft": "Rascunho",

@@ -625,7 +625,8 @@
   },
   "forkUpstreamPrs": {
     "filter-has-upstream-pr": "يوجد PR في الأصل",
-    "summary-badge": "{{count}} PR في الأصل",
+    "summary-badge_one": "{{count}} PR في الأصل",
+    "summary-badge_other": "{{count}} PR في الأصل",
     "section-title": "طلبات السحب للمستودع الأصلي",
     "state-open": "مفتوح",
     "state-draft": "مسودة",

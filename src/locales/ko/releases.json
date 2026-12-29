@@ -625,7 +625,8 @@
   },
   "forkUpstreamPrs": {
     "filter-has-upstream-pr": "업스트림 PR 있음",
-    "summary-badge": "업스트림 PR {{count}}개",
+    "summary-badge_one": "업스트림 PR {{count}}개",
+    "summary-badge_other": "업스트림 PR {{count}}개",
     "section-title": "업스트림 기여 PR",
     "state-open": "열림",
     "state-draft": "초안",

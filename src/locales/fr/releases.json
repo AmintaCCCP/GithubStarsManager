@@ -625,7 +625,8 @@
   },
   "forkUpstreamPrs": {
     "filter-has-upstream-pr": "Avec PR amont",
-    "summary-badge": "{{count}} PR amont",
+    "summary-badge_one": "{{count}} PR amont",
+    "summary-badge_other": "{{count}} PR amont",
     "section-title": "PR de contribution amont",
     "state-open": "Ouverte",
     "state-draft": "Brouillon",

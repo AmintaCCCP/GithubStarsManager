@@ -2305,7 +2305,7 @@ describe('ForkTimeline pinned multi-branch monitoring and upstream PR tracking',
     expect(screen.getByText('Add pinned branch monitor')).toBeInTheDocument();
     expect(screen.getByText('feat/pinned-branches → main')).toBeInTheDocument();
 
-    // Click "清理分支" -> confirms -> calls deleteBranchRef -> switches badge to "已清理"
+    // Click "清理分支" -> confirms -> calls deleteBranchRef -> PR row drops out (its branch is gone)
     await user.click(screen.getByRole('button', { name: '清理分支' }));
 
     await waitFor(() => {
@@ -2315,8 +2315,9 @@ describe('ForkTimeline pinned multi-branch monitoring and upstream PR tracking',
     });
     expect(confirmMock).toHaveBeenCalledTimes(1);
     await waitFor(() => {
-      expect(screen.getByText('已清理')).toBeInTheDocument();
+      expect(screen.queryByText('Add pinned branch monitor')).not.toBeInTheDocument();
     });
+    expect(screen.queryByRole('button', { name: '清理分支' })).not.toBeInTheDocument();
   });
 
   it('switches branch in sync modal, auto-checks non-default branch diff, and toggles branch pinning', async () => {

@@ -625,7 +625,8 @@
   },
   "forkUpstreamPrs": {
     "filter-has-upstream-pr": "Mit Upstream-PR",
-    "summary-badge": "{{count}} Upstream-PR",
+    "summary-badge_one": "{{count}} Upstream-PR",
+    "summary-badge_other": "{{count}} Upstream-PR",
     "section-title": "Upstream-Beitrags-PRs",
     "state-open": "Offen",
     "state-draft": "Entwurf",
