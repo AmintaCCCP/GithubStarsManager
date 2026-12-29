@@ -54,6 +54,8 @@ import {
   subscribeAIPrivacySettings,
 } from '../../services/aiPrivacySettings';
 
+const DEFAULT_EMBED_CONCURRENCY = 3;
+
 interface VectorSearchSettingsProps {
   t: TranslateFn;
 }
@@ -116,7 +118,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const savedIndexMode: 'description' | 'readme' = vectorSearchConfig.indexMode || 'readme';
   const savedReadmeMaxChars = vectorSearchConfig.readmeMaxChars || 6000;
   const savedBatchSize = vectorSearchConfig.batchSize ?? 32;
-  const savedEmbedConcurrency = vectorSearchConfig.embedConcurrency ?? 1;
+  const savedEmbedConcurrency = vectorSearchConfig.embedConcurrency ?? DEFAULT_EMBED_CONCURRENCY;
   const savedSearchThreshold = vectorSearchConfig.searchThreshold ?? 0.35;
   const savedSearchTopK = vectorSearchConfig.searchTopK ?? 30;
   const savedEnableHyDE = vectorSearchConfig.enableHyDE ?? true;
@@ -246,7 +248,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     const nextBatchSize = vectorSearchConfig.batchSize ?? 32;
     setFormBatchSize(nextBatchSize);
     setFormBatchSizeInput(String(nextBatchSize));
-    const nextEmbedConcurrency = vectorSearchConfig.embedConcurrency ?? 1;
+    const nextEmbedConcurrency = vectorSearchConfig.embedConcurrency ?? DEFAULT_EMBED_CONCURRENCY;
     setFormEmbedConcurrency(nextEmbedConcurrency);
     setFormEmbedConcurrencyInput(String(nextEmbedConcurrency));
     setFormSearchThreshold(vectorSearchConfig.searchThreshold ?? 0.35);
@@ -325,7 +327,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     );
     const nextReadmeMaxChars = parseDraftInt(formReadmeMaxCharsInput, 6000, 500, 20000);
     const nextBatchSize = parseDraftInt(formBatchSizeInput, 32, 1, 128);
-    const nextEmbedConcurrency = parseDraftInt(formEmbedConcurrencyInput, 1, 1, 8);
+    const nextEmbedConcurrency = parseDraftInt(
+      formEmbedConcurrencyInput,
+      DEFAULT_EMBED_CONCURRENCY,
+      1,
+      8,
+    );
     const nextSearchTopK = parseDraftInt(formSearchTopKInput, 30, 5, 50);
 
     setFormDimensions(nextDimensions);
@@ -1349,7 +1356,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                   draftValue={formEmbedConcurrencyInput}
                   onDraftChange={setFormEmbedConcurrencyInput}
                   onDraftCommit={(parsed) => {
-                    const concurrency = parsed !== null && parsed > 0 ? Math.min(parsed, 8) : 1;
+                    const concurrency =
+                      parsed !== null && parsed > 0
+                        ? Math.min(parsed, 8)
+                        : DEFAULT_EMBED_CONCURRENCY;
                     setFormEmbedConcurrency(concurrency);
                     setFormEmbedConcurrencyInput(String(concurrency));
                   }}
