@@ -960,6 +960,8 @@
     "key-commits-heading_other": "Commits principais ({{count}})",
     "no-commits-available": "Nenhum commit disponível para exibição.",
     "unknown-time": "Horário desconhecido",
-    "unknown-date": "Data desconhecida"
+    "unknown-date": "Data desconhecida",
+    "rate-limit-paused": "Limite de taxa da API do GitHub atingido. As comparações restantes foram pausadas ({{done}} / {{total}} concluídas). Tente novamente mais tarde.",
+    "rate-limit-paused-with-reset": "Limite de taxa da API do GitHub atingido. As comparações restantes foram pausadas ({{done}} / {{total}} concluídas). Reinicia às {{resetTime}}."
   }
 }

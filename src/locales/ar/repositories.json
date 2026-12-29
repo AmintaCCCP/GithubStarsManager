@@ -960,6 +960,8 @@
     "key-commits-heading_other": "الالتزامات الرئيسية ({{count}})",
     "no-commits-available": "لا توجد التزامات للعرض.",
     "unknown-time": "وقت غير معروف",
-    "unknown-date": "تاريخ غير معروف"
+    "unknown-date": "تاريخ غير معروف",
+    "rate-limit-paused": "تم الوصول إلى حد معدل GitHub API. تم إيقاف المقارنات المتبقية مؤقتًا (اكتمل {{done}} / {{total}}). يرجى المحاولة لاحقًا.",
+    "rate-limit-paused-with-reset": "تم الوصول إلى حد معدل GitHub API. تم إيقاف المقارنات المتبقية مؤقتًا (اكتمل {{done}} / {{total}}). تتم إعادة التعيين عند {{resetTime}}."
   }
 }

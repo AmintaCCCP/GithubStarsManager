@@ -90,6 +90,16 @@ export const AheadForkExplorerModal: React.FC<AheadForkExplorerModalProps> = ({
     return formatDate(parsed, language, { year: 'numeric', month: '2-digit', day: '2-digit' });
   };
 
+  const formatResetTime = (resetAt: number | null | undefined): string | null => {
+    const parsed = parseValidDate(resetAt);
+    if (!parsed) return null;
+    return formatDate(parsed, language, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  };
+
   const formatRelayReason = (reason: CommunityRelayReason): string => {
     switch (reason) {
       case 'base-archived':
@@ -249,6 +259,34 @@ export const AheadForkExplorerModal: React.FC<AheadForkExplorerModalProps> = ({
                   : t('aheadForkExplorer.base-stale-banner', {
                       months: explorer.baseHealth.monthsSincePush ?? 12,
                     })}
+              </span>
+            </div>
+          )}
+
+          {/* Rate-Limit Circuit-Breaker Banner */}
+          {explorer.scanStats.rateLimited && (
+            <div
+              role="alert"
+              data-testid="ahead-fork-rate-limit-banner"
+              className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-caption text-destructive"
+            >
+              <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {(() => {
+                  const resetTime = formatResetTime(
+                    explorer.scanStats.rateLimitResetAt ?? explorer.rateLimit.resetAt,
+                  );
+                  return resetTime
+                    ? t('aheadForkExplorer.rate-limit-paused-with-reset', {
+                        done: explorer.scanStats.comparedCount,
+                        total: explorer.scanStats.candidateCount,
+                        resetTime,
+                      })
+                    : t('aheadForkExplorer.rate-limit-paused', {
+                        done: explorer.scanStats.comparedCount,
+                        total: explorer.scanStats.candidateCount,
+                      });
+                })()}
               </span>
             </div>
           )}

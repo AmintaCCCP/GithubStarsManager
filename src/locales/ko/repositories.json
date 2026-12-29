@@ -960,6 +960,8 @@
     "key-commits-heading_other": "주요 커밋 ({{count}})",
     "no-commits-available": "표시할 커밋이 없습니다.",
     "unknown-time": "알 수 없는 시간",
-    "unknown-date": "알 수 없는 날짜"
+    "unknown-date": "알 수 없는 날짜",
+    "rate-limit-paused": "GitHub API 속도 제한에 도달하여 남은 비교를 일시 중지했습니다 ({{done}} / {{total}} 완료). 잠시 후 다시 시도하세요.",
+    "rate-limit-paused-with-reset": "GitHub API 속도 제한에 도달하여 남은 비교를 일시 중지했습니다 ({{done}} / {{total}} 완료). {{resetTime}}에 초기화됩니다."
   }
 }

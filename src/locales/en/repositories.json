@@ -960,6 +960,8 @@
     "key-commits-heading_other": "Key Commits ({{count}})",
     "no-commits-available": "No commits available to display.",
     "unknown-time": "Unknown time",
-    "unknown-date": "Unknown date"
+    "unknown-date": "Unknown date",
+    "rate-limit-paused": "GitHub API rate limit reached. Remaining comparisons paused ({{done}} / {{total}} completed). Please try again later.",
+    "rate-limit-paused-with-reset": "GitHub API rate limit reached. Remaining comparisons paused ({{done}} / {{total}} completed). Quota resets at {{resetTime}}."
   }
 }

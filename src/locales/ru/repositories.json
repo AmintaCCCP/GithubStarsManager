@@ -960,6 +960,8 @@
     "key-commits-heading_other": "Ключевые коммиты ({{count}})",
     "no-commits-available": "Нет доступных коммитов.",
     "unknown-time": "Неизвестное время",
-    "unknown-date": "Неизвестная дата"
+    "unknown-date": "Неизвестная дата",
+    "rate-limit-paused": "Достигнут лимит запросов GitHub API. Оставшиеся сравнения приостановлены (выполнено {{done}} / {{total}}). Повторите попытку позже.",
+    "rate-limit-paused-with-reset": "Достигнут лимит запросов GitHub API. Оставшиеся сравнения приостановлены (выполнено {{done}} / {{total}}). Сброс лимита в {{resetTime}}."
   }
 }

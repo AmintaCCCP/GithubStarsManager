@@ -960,6 +960,8 @@
     "key-commits-heading_other": "主要コミット ({{count}})",
     "no-commits-available": "表示できるコミットはありません。",
     "unknown-time": "不明な時刻",
-    "unknown-date": "不明な日付"
+    "unknown-date": "不明な日付",
+    "rate-limit-paused": "GitHub API のレート制限に達したため、残りの比較を一時停止しました（{{done}} / {{total}} 件完了）。しばらくしてから再試行してください。",
+    "rate-limit-paused-with-reset": "GitHub API のレート制限に達したため、残りの比較を一時停止しました（{{done}} / {{total}} 件完了）。{{resetTime}} 頃にリセットされます。"
   }
 }

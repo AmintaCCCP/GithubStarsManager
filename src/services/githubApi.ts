@@ -5308,6 +5308,7 @@ export class GitHubApiService {
     htmlUrl: string;
     headSha: string;
     baseSha: string;
+    commitsTruncated: boolean;
     mergeBaseCommit: { sha: string; date: string | null } | null;
     commits: AheadForkCommitItem[];
     rateLimit: AheadForkRateLimitInfo;
@@ -5337,6 +5338,9 @@ export class GitHubApiService {
       behind_by?: number;
       total_commits?: number;
       html_url?: string;
+      head_commit?: {
+        sha?: string;
+      };
       base_commit?: {
         sha?: string;
         commit?: { author?: { date?: string }; committer?: { date?: string } };
@@ -5377,6 +5381,7 @@ export class GitHubApiService {
         };
       });
 
+    const aheadBy = typeof data.ahead_by === 'number' ? data.ahead_by : 0;
     const mergeBaseSha = data.merge_base_commit?.sha ?? data.base_commit?.sha ?? '';
     const mergeBaseDate =
       data.merge_base_commit?.commit?.committer?.date ??
@@ -5384,17 +5389,22 @@ export class GitHubApiService {
       data.base_commit?.commit?.committer?.date ??
       data.base_commit?.commit?.author?.date ??
       null;
-    const headSha = commits.length > 0 ? commits[commits.length - 1].sha : mergeBaseSha;
+    const explicitHeadSha =
+      typeof data.head_commit?.sha === 'string' ? data.head_commit.sha.trim() : '';
+    const commitsTruncated = !explicitHeadSha && aheadBy > commits.length;
+    const headSha =
+      explicitHeadSha || (commits.length > 0 ? commits[commits.length - 1].sha : mergeBaseSha);
     const baseSha = data.base_commit?.sha ?? mergeBaseSha;
 
     return {
       status: typeof data.status === 'string' ? data.status : 'unknown',
-      aheadBy: typeof data.ahead_by === 'number' ? data.ahead_by : 0,
+      aheadBy,
       behindBy: typeof data.behind_by === 'number' ? data.behind_by : 0,
       totalCommits: typeof data.total_commits === 'number' ? data.total_commits : commits.length,
       htmlUrl: typeof data.html_url === 'string' ? data.html_url : '',
       headSha,
       baseSha,
+      commitsTruncated,
       mergeBaseCommit: mergeBaseSha ? { sha: mergeBaseSha, date: mergeBaseDate } : null,
       commits,
       rateLimit: {

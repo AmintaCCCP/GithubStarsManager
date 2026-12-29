@@ -889,7 +889,7 @@
     "total-forks": "總 Fork: {{count}}",
     "perspective-group-label": "切換比較視角",
     "perspective-vs-upstream": "目前儲存庫 vs 上游",
-    "perspective-siblings": "檢視同源兄弟 Fork",
+    "perspective-siblings": "探索同源分支 Fork",
     "base-archived-banner": "原始儲存庫已封存，建議優先關注下方持續維護的活躍 Fork。",
     "base-stale-banner": "原始儲存庫已超過 {{months}} 個月未推送更新，可能已有社群接力維護分支。",
     "filter-only-ahead": "僅顯示領先提交的 Fork (ahead > 0)",
@@ -944,11 +944,11 @@
     "baseline-fork-evolution-hint": "相對於原倉的領先提交",
     "behind-commits-value": "-{{count}}",
     "ahead-commits-value": "+{{count}}",
-    "ai-summary-title": "結構化 AI 新特性總結",
+    "ai-summary-title": "結構化 AI 新功能總結",
     "ai-generate": "產生 AI 總結",
     "ai-regenerate": "重新產生",
     "ai-generating": "正在分析提交紀錄並產生結構化總結...",
-    "ai-not-configured": "尚未設定 AI 服務，請前往「設定 → AI 設定」完成模型與金鑰設定後即可一鍵總結 Fork 新特性。",
+    "ai-not-configured": "尚未設定 AI 服務，請前往「設定 → AI 設定」完成模型與金鑰設定後即可一鍵總結 Fork 新功能。",
     "ai-click-to-generate": "點擊右上角「產生 AI 總結」，或使用頂部「一鍵批次總結前 5 名」快速掌握改動重點。",
     "ai-summary-parse-failed": "無法解析 AI 回傳格式，請稍後再試",
     "ai-summary-failed": "產生 AI 總結失敗，請檢查 AI 服務設定",
@@ -960,6 +960,8 @@
     "key-commits-heading_other": "關鍵 Commit 清單 ({{count}})",
     "no-commits-available": "暫無可顯示的提交紀錄",
     "unknown-time": "未知時間",
-    "unknown-date": "日期不明"
+    "unknown-date": "日期不明",
+    "rate-limit-paused": "已達 GitHub API 速率上限，已暫停剩餘比對（已完成 {{done}} / {{total}}），請稍後再試。",
+    "rate-limit-paused-with-reset": "已達 GitHub API 速率上限，已暫停剩餘比對（已完成 {{done}} / {{total}}），預計於 {{resetTime}} 重設。"
   }
 }

@@ -6,6 +6,7 @@ import { useT } from '../../../i18n/useT';
 import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 import { useOptionalDialog } from '../../../hooks/useDialog';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
+import { isGitHubRateLimitError } from '../../../services/githubApi';
 import { AIService, isAbortError } from '../../../services/aiService';
 import {
   getCachedAheadForkSummary,
@@ -20,6 +21,7 @@ import {
   filterEmptyShellForks,
   isRepositoryStaleOrArchived,
   parseAheadForkAISummary,
+  resolveAheadForkCacheHeadKey,
   toAheadForkRepoSummary,
   toLocalStarredRepository,
   type AheadForkAISummary,
@@ -42,6 +44,8 @@ export interface AheadForkScanStats {
   candidateCount: number;
   comparedCount: number;
   errorMessage: string | null;
+  rateLimited?: boolean;
+  rateLimitResetAt?: number | null;
 }
 
 export interface UseAheadForkExplorerOptions {
@@ -110,6 +114,23 @@ function splitOwnerRepo(fullName: string): [string, string] | null {
   return [parts[0], parts[1]];
 }
 
+function getDefaultPerspectiveForRepo(repo: Repository | null): AheadForkExplorerPerspective {
+  return repo?.fork ? 'vs-upstream' : 'siblings';
+}
+
+function isCompareRateLimitError(error: unknown, snapshot: AheadForkRateLimitInfo | null): boolean {
+  if (snapshot?.remaining === 0) return true;
+  if (isGitHubRateLimitError(error)) return true;
+  if (!(error instanceof Error)) return false;
+  const status = (error as { status?: unknown }).status;
+  const githubMessage = (error as { githubMessage?: unknown }).githubMessage;
+  const combined = `${error.message} ${typeof githubMessage === 'string' ? githubMessage : ''}`;
+  if (status === 403 && /rate limit|abuse/i.test(combined)) {
+    return true;
+  }
+  return /secondary rate limit/i.test(combined);
+}
+
 async function copyTextToClipboard(text: string): Promise<boolean> {
   if (!text) return false;
   try {
@@ -153,7 +174,17 @@ export function useAheadForkExplorer({
   );
 
   const [upstreamContext, setUpstreamContext] = useState<AheadForkUpstreamContext | null>(null);
-  const [perspective, setPerspectiveState] = useState<AheadForkExplorerPerspective>('vs-upstream');
+  const [perspectiveState, setPerspectiveState] = useState<{
+    repoId: number | null;
+    value: AheadForkExplorerPerspective;
+  }>(() => ({
+    repoId: repository?.id ?? null,
+    value: getDefaultPerspectiveForRepo(repository),
+  }));
+  const perspective: AheadForkExplorerPerspective =
+    perspectiveState.repoId === (repository?.id ?? null)
+      ? perspectiveState.value
+      : getDefaultPerspectiveForRepo(repository);
   const [onlyAhead, setOnlyAhead] = useState<boolean>(true);
   const [sortBy, setSortBy] = useState<AheadForkSortBy>('ahead');
   const [forkFetchSort, setForkFetchSort] = useState<'stargazers' | 'newest'>('stargazers');
@@ -185,6 +216,7 @@ export function useAheadForkExplorer({
   const requestGenRef = useRef(0);
   const scanAbortRef = useRef<AbortController | null>(null);
   const aiAbortRef = useRef<AbortController | null>(null);
+  const singleAiControllersRef = useRef<Set<AbortController>>(new Set());
 
   const abortActiveWork = useCallback(() => {
     requestGenRef.current += 1;
@@ -192,21 +224,33 @@ export function useAheadForkExplorer({
     scanAbortRef.current = null;
     aiAbortRef.current?.abort();
     aiAbortRef.current = null;
+    for (const controller of singleAiControllersRef.current) {
+      controller.abort();
+    }
+    singleAiControllersRef.current.clear();
     setIsBatchSummarizing(false);
     setBatchProgress({ current: 0, total: 0 });
     setSummarizingForkIds(new Set());
   }, []);
 
-  // Reset perspective when switching to a different repository
+  // Ensure all in-flight scan and AI requests are aborted on unmount
   useEffect(() => {
-    if (!repository) return;
-    setPerspectiveState(repository.fork ? 'vs-upstream' : 'siblings');
+    return () => {
+      abortActiveWork();
+    };
+  }, [abortActiveWork]);
+
+  const repositoryId = repository?.id ?? null;
+
+  // Reset per-repository transient state when switching to a different repository
+  useEffect(() => {
+    if (repositoryId === null) return;
     setSelectedForkId(null);
     setSummariesByForkId({});
     setSummaryErrorsByForkId({});
     setRawItems([]);
     setUpstreamContext(null);
-  }, [repository?.id, repository?.fork, repository]);
+  }, [repositoryId]);
 
   const isCurrentRepoFork = useMemo(() => {
     if (upstreamContext) {
@@ -420,7 +464,13 @@ export function useAheadForkExplorer({
             aheadBy: compare.aheadBy,
             behindBy: compare.behindBy,
             totalCommits: compare.totalCommits,
-            headSha: compare.headSha,
+            headSha: resolveAheadForkCacheHeadKey({
+              headSha: compare.headSha,
+              aheadBy: compare.aheadBy,
+              commitsCount: compare.commits.length,
+              pushedAt: context.currentRepo.pushed_at,
+              commitsTruncated: compare.commitsTruncated,
+            }),
             baseSha: compare.baseSha,
             compareHtmlUrl: compare.htmlUrl || pendingItem.compareHtmlUrl,
             baseline,
@@ -513,13 +563,15 @@ export function useAheadForkExplorer({
           errorMessage: null,
         });
 
-        // Stage 2: Controlled concurrency Compare (limit = 4)
+        // Stage 2: Controlled concurrency Compare (limit = 4) with 403/429 rate-limit circuit breaker
         let nextIndex = 0;
         let completed = 0;
+        let rateLimited = false;
+        let rateLimitResetAt: number | null = null;
         const workerCount = Math.min(COMPARE_CONCURRENCY, initialItems.length);
 
         const runWorker = async () => {
-          while (isCurrent()) {
+          while (isCurrent() && !rateLimited) {
             const idx = nextIndex;
             nextIndex += 1;
             if (idx >= initialItems.length) break;
@@ -542,6 +594,10 @@ export function useAheadForkExplorer({
               if (!isCurrent()) return;
 
               setRateLimit(compare.rateLimit);
+              if (compare.rateLimit.remaining === 0) {
+                rateLimited = true;
+                rateLimitResetAt = compare.rateLimit.resetAt;
+              }
               const baseline = buildBaselineInfo(
                 compare.mergeBaseCommit,
                 compare.behindBy,
@@ -553,6 +609,13 @@ export function useAheadForkExplorer({
                 stargazers_count: target.repo.stargazers_count,
                 aheadBy: compare.aheadBy,
               });
+              const cacheHeadKey = resolveAheadForkCacheHeadKey({
+                headSha: compare.headSha,
+                aheadBy: compare.aheadBy,
+                commitsCount: compare.commits.length,
+                pushedAt: target.repo.pushed_at,
+                commitsTruncated: compare.commitsTruncated,
+              });
 
               setRawItems((prev) =>
                 prev.map((entry) =>
@@ -563,7 +626,7 @@ export function useAheadForkExplorer({
                         aheadBy: compare.aheadBy,
                         behindBy: compare.behindBy,
                         totalCommits: compare.totalCommits,
-                        headSha: compare.headSha,
+                        headSha: cacheHeadKey,
                         baseSha: compare.baseSha,
                         compareHtmlUrl: compare.htmlUrl || entry.compareHtmlUrl,
                         baseline,
@@ -575,6 +638,17 @@ export function useAheadForkExplorer({
               );
             } catch (error) {
               if (isAbortError(error) || !isCurrent()) return;
+              const snapshot =
+                typeof api.getRateLimitSnapshot === 'function' ? api.getRateLimitSnapshot() : null;
+              if (snapshot) {
+                setRateLimit(snapshot);
+              }
+              if (isCompareRateLimitError(error, snapshot)) {
+                rateLimited = true;
+                if (snapshot?.resetAt) {
+                  rateLimitResetAt = snapshot.resetAt;
+                }
+              }
               const message = error instanceof Error ? error.message : String(error);
               setRawItems((prev) =>
                 prev.map((entry) =>
@@ -601,7 +675,9 @@ export function useAheadForkExplorer({
         setScanStats((prev) => ({
           ...prev,
           stage: 'done',
-          comparedCount: candidates.length,
+          comparedCount: rateLimited ? completed : candidates.length,
+          rateLimited,
+          rateLimitResetAt,
         }));
       } catch (error) {
         if (isAbortError(error) || !isCurrent()) return;
@@ -655,9 +731,15 @@ export function useAheadForkExplorer({
     [items, selectedForkId],
   );
 
-  const setPerspective = useCallback((next: AheadForkExplorerPerspective) => {
-    setPerspectiveState(next);
-  }, []);
+  const setPerspective = useCallback(
+    (next: AheadForkExplorerPerspective) => {
+      setPerspectiveState({
+        repoId: repository?.id ?? null,
+        value: next,
+      });
+    },
+    [repository?.id],
+  );
 
   const refresh = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
@@ -734,22 +816,28 @@ export function useAheadForkExplorer({
 
   const generateSummaryInternal = useCallback(
     async (item: AheadForkItem, force: boolean, signal?: AbortSignal): Promise<void> => {
-      if (item.compareStatus !== 'ready' || !baseRepo) return;
+      const generation = requestGenRef.current;
+      const isActive = () => requestGenRef.current === generation && !signal?.aborted;
+      if (!isActive() || item.compareStatus !== 'ready' || !baseRepo) return;
 
       if (!force && item.headSha && item.baseSha) {
         const cached = getCachedAheadForkSummary(item.headSha, item.baseSha, language);
         if (cached) {
-          setSummariesByForkId((prev) => ({ ...prev, [item.id]: cached }));
+          if (isActive()) {
+            setSummariesByForkId((prev) => ({ ...prev, [item.id]: cached }));
+          }
           return;
         }
       }
 
       const aiService = buildAIService();
       if (!aiService) {
-        setSummaryErrorsByForkId((prev) => ({
-          ...prev,
-          [item.id]: t('aheadForkExplorer.ai-not-configured'),
-        }));
+        if (isActive()) {
+          setSummaryErrorsByForkId((prev) => ({
+            ...prev,
+            [item.id]: t('aheadForkExplorer.ai-not-configured'),
+          }));
+        }
         return;
       }
 
@@ -800,7 +888,7 @@ export function useAheadForkExplorer({
           purpose: 'internal-json',
         });
 
-        if (signal?.aborted) return;
+        if (!isActive()) return;
 
         const parsed = parseAheadForkAISummary(result.text);
         if (!parsed) {
@@ -810,20 +898,23 @@ export function useAheadForkExplorer({
         if (item.headSha && item.baseSha) {
           setCachedAheadForkSummary(item.headSha, item.baseSha, language, parsed);
         }
+        if (!isActive()) return;
         setSummariesByForkId((prev) => ({ ...prev, [item.id]: parsed }));
       } catch (error) {
-        if (isAbortError(error) || signal?.aborted) return;
+        if (isAbortError(error) || !isActive()) return;
         const message =
           error instanceof Error && error.message
             ? error.message
             : t('aheadForkExplorer.ai-summary-failed');
         setSummaryErrorsByForkId((prev) => ({ ...prev, [item.id]: message }));
       } finally {
-        setSummarizingForkIds((prev) => {
-          const next = new Set(prev);
-          next.delete(item.id);
-          return next;
-        });
+        if (isActive()) {
+          setSummarizingForkIds((prev) => {
+            const next = new Set(prev);
+            next.delete(item.id);
+            return next;
+          });
+        }
       }
     },
     [baseRepo, buildAIService, language, t],
@@ -832,7 +923,12 @@ export function useAheadForkExplorer({
   const generateSummaryForFork = useCallback(
     async (item: AheadForkItem, force: boolean = false) => {
       const controller = new AbortController();
-      await generateSummaryInternal(item, force, controller.signal);
+      singleAiControllersRef.current.add(controller);
+      try {
+        await generateSummaryInternal(item, force, controller.signal);
+      } finally {
+        singleAiControllersRef.current.delete(controller);
+      }
     },
     [generateSummaryInternal],
   );
@@ -856,6 +952,7 @@ export function useAheadForkExplorer({
     }
 
     aiAbortRef.current?.abort();
+    const generation = requestGenRef.current;
     const controller = new AbortController();
     aiAbortRef.current = controller;
 
@@ -864,16 +961,18 @@ export function useAheadForkExplorer({
 
     try {
       for (let i = 0; i < targets.length; i += 1) {
-        if (controller.signal.aborted) break;
+        if (controller.signal.aborted || requestGenRef.current !== generation) break;
         await generateSummaryInternal(targets[i], false, controller.signal);
-        if (controller.signal.aborted) break;
+        if (controller.signal.aborted || requestGenRef.current !== generation) break;
         setBatchProgress({ current: i + 1, total: targets.length });
       }
     } finally {
       if (aiAbortRef.current === controller) {
         aiAbortRef.current = null;
       }
-      setIsBatchSummarizing(false);
+      if (requestGenRef.current === generation) {
+        setIsBatchSummarizing(false);
+      }
     }
   }, [
     aiConfigStatus.isConfigured,

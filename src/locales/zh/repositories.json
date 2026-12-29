@@ -960,6 +960,8 @@
     "key-commits-heading_other": "关键 Commit 列表 ({{count}})",
     "no-commits-available": "暂无可展示的提交记录",
     "unknown-time": "未知时间",
-    "unknown-date": "未知日期"
+    "unknown-date": "未知日期",
+    "rate-limit-paused": "触发 GitHub API 速率限制，已暂停剩余比对（已完成 {{done}} / {{total}}），请稍后重试。",
+    "rate-limit-paused-with-reset": "触发 GitHub API 速率限制，已暂停剩余比对（已完成 {{done}} / {{total}}），预计重置时间 {{resetTime}}。"
   }
 }

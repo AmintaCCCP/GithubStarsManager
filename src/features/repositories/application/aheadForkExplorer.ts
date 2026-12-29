@@ -312,6 +312,30 @@ export function buildGitRemoteAddCommand(forkOwner: string, forkHtmlUrl: string)
   return `git remote add ${remoteName} ${gitUrl}`;
 }
 
+/**
+ * Resolve the cache version identifier for a fork's head state.
+ * GitHub Compare API returns at most 250 commits; when `aheadBy > commitsCount`
+ * without an explicit `head_commit.sha`, `headSha` is only the 250th commit and
+ * would not change on subsequent pushes. Include a truncation marker + `aheadBy`
+ * + `pushedAt` so cached AI summaries invalidate after new pushes.
+ */
+export function resolveAheadForkCacheHeadKey(params: {
+  headSha: string;
+  aheadBy: number;
+  commitsCount: number;
+  pushedAt?: string | null;
+  commitsTruncated?: boolean;
+}): string {
+  const baseHead = params.headSha.trim();
+  const isTruncated =
+    params.commitsTruncated ?? (params.aheadBy > params.commitsCount && params.commitsCount >= 0);
+  if (!isTruncated) {
+    return baseHead;
+  }
+  const pushedToken = params.pushedAt?.trim() || 'unknown-push';
+  return `${baseHead || 'truncated'}:truncated:${params.aheadBy}:${pushedToken}`;
+}
+
 export function buildAheadForkSummaryCacheKey(
   forkHeadSha: string,
   baseSha: string,

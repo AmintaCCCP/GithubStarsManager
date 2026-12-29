@@ -7,6 +7,7 @@ import {
   filterAndSortAheadForks,
   filterEmptyShellForks,
   parseAheadForkAISummary,
+  resolveAheadForkCacheHeadKey,
   type AheadForkItem,
 } from './aheadForkExplorer';
 
@@ -168,5 +169,47 @@ describe('aheadForkExplorer domain logic', () => {
       generatedAt: '2026-06-01T00:00:00Z',
     });
     expect(parseAheadForkAISummary('not json')).toBeNull();
+  });
+
+  it('appends truncation marker and pushed_at to cache head key when aheadBy exceeds returned commits', () => {
+    expect(
+      resolveAheadForkCacheHeadKey({
+        headSha: 'abc1234',
+        aheadBy: 12,
+        commitsCount: 12,
+        pushedAt: '2026-12-01T00:00:00Z',
+        commitsTruncated: false,
+      }),
+    ).toBe('abc1234');
+
+    // When explicit head_commit.sha was available, commitsTruncated is false even if aheadBy > 250
+    expect(
+      resolveAheadForkCacheHeadKey({
+        headSha: 'explicit-head-sha',
+        aheadBy: 320,
+        commitsCount: 250,
+        pushedAt: '2026-12-01T00:00:00Z',
+        commitsTruncated: false,
+      }),
+    ).toBe('explicit-head-sha');
+
+    const keyBeforePush = resolveAheadForkCacheHeadKey({
+      headSha: 'commit-250-sha',
+      aheadBy: 320,
+      commitsCount: 250,
+      pushedAt: '2026-12-01T00:00:00Z',
+      commitsTruncated: true,
+    });
+    const keyAfterPush = resolveAheadForkCacheHeadKey({
+      headSha: 'commit-250-sha',
+      aheadBy: 321,
+      commitsCount: 250,
+      pushedAt: '2026-12-15T12:00:00Z',
+      commitsTruncated: true,
+    });
+
+    expect(keyBeforePush).toBe('commit-250-sha:truncated:320:2026-12-01T00:00:00Z');
+    expect(keyAfterPush).toBe('commit-250-sha:truncated:321:2026-12-15T12:00:00Z');
+    expect(keyBeforePush).not.toBe(keyAfterPush);
   });
 });
