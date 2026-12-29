@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderPlus, RefreshCw, Trash2, FolderGit2, TriangleAlert } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
 import {
@@ -41,15 +41,26 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   const [previewScanning, setPreviewScanning] = useState(false);
   const [previewResult, setPreviewResult] = useState<LocalWorkspacePreviewScanResult | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const previewRequestIdRef = useRef(0);
 
   useEffect(() => {
+    previewRequestIdRef.current += 1;
+    setPreviewScanning(false);
     if (localWorkspace.configModalOpen) {
       setDraft(localWorkspace.config);
       setManualRootInput('');
       setPreviewResult(null);
       setInlineError(null);
     }
+    return () => {
+      previewRequestIdRef.current += 1;
+    };
   }, [localWorkspace.config, localWorkspace.configModalOpen]);
+
+  const invalidatePreviewScan = () => {
+    previewRequestIdRef.current += 1;
+    setPreviewScanning(false);
+  };
 
   const rootStatusByInput = useMemo(() => {
     const map = new Map<string, LocalWorkspaceRootStatus>();
@@ -65,6 +76,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   const handleBrowseAndAddRoot = async () => {
     const selected = await selectDirectory();
     if (!selected) return;
+    invalidatePreviewScan();
     setInlineError(null);
     setPreviewResult(null);
     setDraft((prev) => ({
@@ -76,6 +88,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   const handleAddManualRoot = () => {
     const trimmed = manualRootInput.trim();
     if (!trimmed) return;
+    invalidatePreviewScan();
     setInlineError(null);
     setPreviewResult(null);
     setDraft((prev) => ({
@@ -86,6 +99,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   };
 
   const handleRemoveRoot = (rootToRemove: string) => {
+    invalidatePreviewScan();
     setInlineError(null);
     setPreviewResult(null);
     setDraft((prev) => ({
@@ -97,17 +111,22 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   const handlePreviewScan = async () => {
     const dirsToScan = mergeDirsWithManualInput(draft.dirs, manualRootInput);
     if (dirsToScan.length === 0) return;
+    const requestId = previewRequestIdRef.current + 1;
+    previewRequestIdRef.current = requestId;
     setInlineError(null);
     setPreviewScanning(true);
     try {
       const result = await previewScanWorkspace(dirsToScan);
+      if (requestId !== previewRequestIdRef.current) return;
       if (!result.success) {
         setInlineError(result.errorMessage || t('localWorkspace.toast-scan-failed'));
         return;
       }
       setPreviewResult(result);
     } finally {
-      setPreviewScanning(false);
+      if (requestId === previewRequestIdRef.current) {
+        setPreviewScanning(false);
+      }
     }
   };
 

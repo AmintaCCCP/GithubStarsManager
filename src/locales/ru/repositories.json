@@ -766,7 +766,7 @@
     "stars-min-label": "Минимальное число звёзд",
     "stars-max-label": "Максимальное число звёзд",
     "ai-prepass-confirm-only": "Локальные правила напрямую обновят категории для {{changedCount}} репозиториев ({{skippedCount}} пропустят ИИ-анализ) без дополнительных запросов к ИИ. Продолжить?",
-    "ai-prepass-confirm-summary": "Локальные правила сначала обновят категории для {{changedCount}} репозиториев ({{skippedCount}} пропустят ИИ-анализ), а оставшиеся {{remainingCount}} перейдут к ИИ-анализу."
+    "ai-prepass-confirm-summary": "Локальные правила сначала применят изменения к {{changedCount}} репозиториям ({{skippedCount}} пропустят ИИ-анализ), а оставшиеся {{remainingCount}} перейдут к ИИ-анализу."
   },
   "localWorkspace": {
     "cancel": "Отмена",

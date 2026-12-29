@@ -766,7 +766,7 @@
     "stars-min-label": "最小 Stars 數",
     "stars-max-label": "最大 Stars 數",
     "ai-prepass-confirm-only": "本機規則將直接為 {{changedCount}} 個儲存庫更新分類（{{skippedCount}} 個儲存庫將略過 AI 分析），無需再呼叫 AI。確定執行嗎？",
-    "ai-prepass-confirm-summary": "本機規則將先為 {{changedCount}} 個儲存庫更新分類（{{skippedCount}} 個儲存庫將略過 AI 分析），其餘 {{remainingCount}} 個儲存庫將繼續進行 AI 分析。"
+    "ai-prepass-confirm-summary": "本機規則將先對 {{changedCount}} 個儲存庫套用變更（{{skippedCount}} 個儲存庫將略過 AI 分析），其餘 {{remainingCount}} 個儲存庫將繼續進行 AI 分析。"
   },
   "localWorkspace": {
     "cancel": "中止",

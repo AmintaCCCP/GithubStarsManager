@@ -766,7 +766,7 @@
     "stars-min-label": "최소 스타 수",
     "stars-max-label": "최대 스타 수",
     "ai-prepass-confirm-only": "로컬 규칙으로 {{changedCount}}개 저장소의 분류를 바로 업데이트합니다({{skippedCount}}개는 AI 분석 건너뜀). 추가 AI 호출은 없습니다. 계속할까요?",
-    "ai-prepass-confirm-summary": "로컬 규칙으로 먼저 {{changedCount}}개 저장소의 분류를 업데이트하고({{skippedCount}}개는 AI 분석 건너뜀), 나머지 {{remainingCount}}개는 AI 분석으로 진행합니다."
+    "ai-prepass-confirm-summary": "로컬 규칙으로 먼저 {{changedCount}}개 저장소에 변경 사항을 적용하고({{skippedCount}}개는 AI 분석 건너뜀), 나머지 {{remainingCount}}개는 AI 분석으로 진행합니다."
   },
   "localWorkspace": {
     "cancel": "취소",

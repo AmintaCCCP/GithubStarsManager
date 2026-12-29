@@ -766,7 +766,7 @@
     "stars-min-label": "最小 Stars 数量",
     "stars-max-label": "最大 Stars 数量",
     "ai-prepass-confirm-only": "本地规则将直接为 {{changedCount}} 个仓库更新分类（{{skippedCount}} 个仓库将跳过 AI 分析），无需再调用 AI。确认执行吗？",
-    "ai-prepass-confirm-summary": "本地规则将先为 {{changedCount}} 个仓库更新分类（{{skippedCount}} 个仓库将跳过 AI 分析），剩余 {{remainingCount}} 个仓库将继续进入 AI 分析。"
+    "ai-prepass-confirm-summary": "本地规则将先对 {{changedCount}} 个仓库应用变更（{{skippedCount}} 个仓库将跳过 AI 分析），剩余 {{remainingCount}} 个仓库将继续进入 AI 分析。"
   },
   "localWorkspace": {
     "cancel": "取消",

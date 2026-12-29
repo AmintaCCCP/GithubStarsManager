@@ -766,7 +766,7 @@
     "stars-min-label": "Número mínimo de estrellas",
     "stars-max-label": "Número máximo de estrellas",
     "ai-prepass-confirm-only": "Las reglas locales actualizarán directamente la categoría de {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) sin llamadas adicionales a la IA. ¿Continuar?",
-    "ai-prepass-confirm-summary": "Las reglas locales actualizarán primero la categoría de {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) y quedarán {{remainingCount}} para el análisis con IA."
+    "ai-prepass-confirm-summary": "Las reglas locales aplicarán primero cambios a {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) y quedarán {{remainingCount}} para el análisis con IA."
   },
   "localWorkspace": {
     "cancel": "Cancelar",

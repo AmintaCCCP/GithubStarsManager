@@ -27,6 +27,7 @@ import {
   buildStarGraphData,
   computeGraphBounds,
   createStarGraphLayoutContext,
+  DEFAULT_AUTO_FOLD_THRESHOLD,
   findRelatedRepositoriesInGraph,
   stepStarGraphLayout,
   type StarGraphLayoutContext,
@@ -744,9 +745,18 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
       pendingFocusNodeIdRef.current = targetNodeId;
       if (orphansOnly) setOrphansOnly(false);
       if (selectedClusterId !== null) setSelectedClusterId(null);
-      if (graphData.isFolded) setExpandAll(true);
+      if (graphData.isFolded || repositories.length > DEFAULT_AUTO_FOLD_THRESHOLD) {
+        setExpandAll(true);
+      }
     },
-    [centerOnNode, graphData.isFolded, graphNodeById, orphansOnly, selectedClusterId],
+    [
+      centerOnNode,
+      graphData.isFolded,
+      graphNodeById,
+      orphansOnly,
+      repositories.length,
+      selectedClusterId,
+    ],
   );
 
   const handleResetGraphFilters = useCallback(() => {

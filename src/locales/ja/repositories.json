@@ -766,7 +766,7 @@
     "stars-min-label": "最小スター数",
     "stars-max-label": "最大スター数",
     "ai-prepass-confirm-only": "ローカルルールで {{changedCount}} 件のリポジトリの分類を直接更新します（{{skippedCount}} 件は AI 分析をスキップ）。追加の AI 呼び出しは不要です。続行しますか？",
-    "ai-prepass-confirm-summary": "ローカルルールで先に {{changedCount}} 件の分類を更新し（{{skippedCount}} 件は AI 分析をスキップ）、残り {{remainingCount}} 件を AI 分析に送ります。"
+    "ai-prepass-confirm-summary": "ローカルルールで先に {{changedCount}} 件のリポジトリへ変更を適用し（{{skippedCount}} 件は AI 分析をスキップ）、残り {{remainingCount}} 件を AI 分析に送ります。"
   },
   "localWorkspace": {
     "cancel": "キャンセル",

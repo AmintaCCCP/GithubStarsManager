@@ -766,7 +766,7 @@
     "stars-min-label": "Minimum star count",
     "stars-max-label": "Maximum star count",
     "ai-prepass-confirm-only": "Local rules will directly update categories for {{changedCount}} repositories ({{skippedCount}} will skip AI analysis) with no remaining AI calls. Proceed?",
-    "ai-prepass-confirm-summary": "Local rules will update categories for {{changedCount}} repositories first ({{skippedCount}} will skip AI analysis), leaving {{remainingCount}} for AI analysis."
+    "ai-prepass-confirm-summary": "Local rules will apply changes to {{changedCount}} repositories first ({{skippedCount}} will skip AI analysis), leaving {{remainingCount}} for AI analysis."
   },
   "localWorkspace": {
     "cancel": "Cancel",

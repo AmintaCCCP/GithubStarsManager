@@ -766,7 +766,7 @@
     "stars-min-label": "Minimale Sternanzahl",
     "stars-max-label": "Maximale Sternanzahl",
     "ai-prepass-confirm-only": "Lokale Regeln aktualisieren direkt die Kategorien für {{changedCount}} Repositories ({{skippedCount}} überspringen die KI-Analyse), ohne weitere KI-Aufrufe. Fortfahren?",
-    "ai-prepass-confirm-summary": "Lokale Regeln aktualisieren zuerst die Kategorien für {{changedCount}} Repositories ({{skippedCount}} überspringen die KI-Analyse); {{remainingCount}} verbleiben für die KI-Analyse."
+    "ai-prepass-confirm-summary": "Lokale Regeln werden zuerst Änderungen an {{changedCount}} Repositories anwenden ({{skippedCount}} überspringen die KI-Analyse); {{remainingCount}} verbleiben für die KI-Analyse."
   },
   "localWorkspace": {
     "cancel": "Abbrechen",

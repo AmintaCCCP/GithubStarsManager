@@ -766,7 +766,7 @@
     "stars-min-label": "Quantidade mínima de estrelas",
     "stars-max-label": "Quantidade máxima de estrelas",
     "ai-prepass-confirm-only": "As regras locais atualizarão diretamente a categoria de {{changedCount}} repositórios ({{skippedCount}} pularão a análise de IA) sem novas chamadas de IA. Continuar?",
-    "ai-prepass-confirm-summary": "As regras locais atualizarão primeiro a categoria de {{changedCount}} repositórios ({{skippedCount}} pularão a análise de IA), restando {{remainingCount}} para análise de IA."
+    "ai-prepass-confirm-summary": "As regras locais aplicarão primeiro alterações em {{changedCount}} repositórios ({{skippedCount}} pularão a análise de IA), restando {{remainingCount}} para análise de IA."
   },
   "localWorkspace": {
     "cancel": "Cancelar",
