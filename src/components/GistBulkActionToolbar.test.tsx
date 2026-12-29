@@ -8,7 +8,6 @@ vi.mock('../store/useAppStore', () => ({
 }));
 
 vi.mock('../hooks/useToastViewportOffset', () => ({
-  useToastBottomObstacle: vi.fn(),
   useBulkToolbarOffset: vi.fn(),
 }));
 

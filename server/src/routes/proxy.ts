@@ -10,27 +10,16 @@ import {
   clearSocksProxyAgents,
 } from '../services/proxyService.js';
 import { logger } from '../services/logger.js';
+import {
+  getCachedAiConfig,
+  getCachedGitHubToken,
+  getCachedProxyConfig,
+  getCachedWebDavConfig,
+} from '../services/proxyConfigCache.js';
 import { bumpSyncRevisions, runInTransaction } from '../services/syncRevisions.js';
 
 function getProxyConfig(): ProxyConfig | null {
-  try {
-    const db = getDb();
-    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('proxy_config') as
-      { value: string } | undefined;
-    if (!row?.value) return null;
-    const parsed = JSON.parse(row.value);
-    if (parsed && parsed.enabled && parsed.host && parsed.port) {
-      // Decrypt password if encrypted - fail closed on decrypt error
-      if (parsed.password_encrypted) {
-        parsed.password = decrypt(parsed.password_encrypted, config.encryptionKey);
-        delete parsed.password_encrypted;
-      }
-      return parsed as ProxyConfig;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return getCachedProxyConfig(getDb(), config.encryptionKey);
 }
 
 const router = Router();
@@ -136,24 +125,20 @@ function completeOpenAiCompatibleUrl(baseUrl: string): string {
 }
 
 function resolveGitHubToken(res: import('express').Response): string | null {
-  const db = getDb();
-  const tokenRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('github_token') as
-    { value: string } | undefined;
-  if (!tokenRow?.value) {
+  const result = getCachedGitHubToken(getDb(), config.encryptionKey);
+  if (result.status === 'ok') {
+    return result.token;
+  }
+  if (result.status === 'not_configured') {
     res
       .status(400)
       .json({ error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
     return null;
   }
-
-  try {
-    return decrypt(tokenRow.value, config.encryptionKey);
-  } catch {
-    res
-      .status(500)
-      .json({ error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
-    return null;
-  }
+  res
+    .status(500)
+    .json({ error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
+  return null;
 }
 
 function createGitHubSearchHandler(githubPath: string, errorMessage: string): RequestHandler {
@@ -438,17 +423,16 @@ router.post('/api/proxy/ai', async (req, res) => {
       }
     } else if (configId) {
       // DB lookup path (for saved configs)
-      const aiConfig = db.prepare('SELECT * FROM ai_configs WHERE id = ?').get(configId) as
-        Record<string, unknown> | undefined;
+      const aiConfig = getCachedAiConfig(db, configId, config.encryptionKey);
       if (!aiConfig) {
         res.status(404).json({ error: 'AI config not found', code: 'AI_CONFIG_NOT_FOUND' });
         return;
       }
-      apiKey = decrypt(aiConfig.api_key_encrypted as string, config.encryptionKey);
-      apiType = (aiConfig.api_type as string) || 'openai';
-      baseUrl = aiConfig.base_url as string;
-      model = aiConfig.model as string;
-      reasoningEffort = normalizeReasoningEffort(aiConfig.reasoning_effort);
+      apiKey = aiConfig.apiKey;
+      apiType = aiConfig.apiType;
+      baseUrl = aiConfig.baseUrl;
+      model = aiConfig.model;
+      reasoningEffort = aiConfig.reasoningEffort;
       try {
         const parsed = new URL(baseUrl);
         if (parsed.protocol !== 'https:' && !isPrivateOrLoopback(parsed.hostname)) {
@@ -579,18 +563,17 @@ router.post('/api/proxy/webdav', async (req, res) => {
     }
 
     const webdavConfig = configId
-      ? (db.prepare('SELECT * FROM webdav_configs WHERE id = ?').get(configId) as
-          Record<string, unknown> | undefined)
-      : undefined;
+      ? getCachedWebDavConfig(db, configId, config.encryptionKey)
+      : null;
 
     let password: string;
     let username: string;
     let baseUrl: string;
 
     if (webdavConfig) {
-      password = decrypt(webdavConfig.password_encrypted as string, config.encryptionKey);
-      username = webdavConfig.username as string;
-      baseUrl = webdavConfig.url as string;
+      password = webdavConfig.password;
+      username = webdavConfig.username;
+      baseUrl = webdavConfig.baseUrl;
     } else if (inlineUrl && inlineUsername !== undefined && inlinePassword !== undefined) {
       // 配置尚未同步到后端（例如"测试连接"发生在保存之前）时，使用请求携带的凭据
       baseUrl = inlineUrl;
@@ -982,6 +965,89 @@ function classifyAria2RpcError(
   return { errorCode: 'aria2_rpc_error', ...(message ? { errorDetail: message } : {}) };
 }
 
+async function parseAria2RpcResponse(
+  response: Response,
+  res: import('express').Response,
+  options: { logTag: string; target: string },
+): Promise<Record<string, unknown> | null> {
+  const { logTag, target } = options;
+  if (!response.ok) {
+    let rpcErrMsg: string | undefined;
+    try {
+      const errBody = (await response.json()) as { error?: { message?: string } };
+      rpcErrMsg = errBody?.error?.message;
+    } catch {
+      /* ignore non-JSON body */
+    }
+    const classified = classifyAria2RpcError(rpcErrMsg, response.status);
+    logger.warn(logTag, `aria2 returned HTTP ${response.status}`);
+    res.json({
+      success: false,
+      error: rpcErrMsg || `aria2 returned HTTP ${response.status}`,
+      errorCode: classified.errorCode,
+      ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
+      target,
+      httpStatus: response.status,
+    });
+    return null;
+  }
+
+  const data = (await response.json()) as Record<string, unknown>;
+  if (data.error) {
+    const error = data.error as { message?: string };
+    const classified = classifyAria2RpcError(error.message);
+    logger.warn(logTag, 'aria2 RPC error', error);
+    res.json({
+      success: false,
+      error: error.message || 'RPC error',
+      errorCode: classified.errorCode,
+      ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
+      target,
+    });
+    return null;
+  }
+
+  return data;
+}
+
+function handleAria2RpcCatch(
+  err: unknown,
+  res: import('express').Response,
+  options: {
+    logTag: string;
+    logPrefix: string;
+    target: string;
+    logMeta?: Record<string, unknown>;
+  },
+): void {
+  const { logTag, logPrefix, target, logMeta } = options;
+  const message = err instanceof Error ? err.message : 'Connection failed';
+  const isAbort = err instanceof Error && err.name === 'AbortError';
+  const isConnRefused =
+    message.includes('ECONNREFUSED') ||
+    message.includes('fetch failed') ||
+    message.includes('ENOTFOUND') ||
+    message.includes('EHOSTUNREACH');
+  const errorCode = isAbort ? 'timeout' : isConnRefused ? 'service_unreachable' : 'unknown';
+  const errorMsg = isAbort
+    ? `Connection timeout (${target})`
+    : isConnRefused
+      ? 'RPC service not running'
+      : message;
+  if (logMeta !== undefined) {
+    logger.errorFromError(logTag, `${logPrefix}: ${errorMsg}`, err, logMeta);
+  } else {
+    logger.errorFromError(logTag, `${logPrefix}: ${errorMsg}`, err);
+  }
+  res.json({
+    success: false,
+    error: errorMsg,
+    errorCode,
+    errorDetail: message,
+    target,
+  });
+}
+
 function getRpcDownloadConfig(): { host: string; port: number; secret: string } | null {
   try {
     const db = getDb();
@@ -1153,41 +1219,9 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
       timeoutMs: 5000,
     });
 
-    if (!response.ok) {
-      let rpcErrMsg: string | undefined;
-      try {
-        const errBody = (await response.json()) as { error?: { message?: string } };
-        rpcErrMsg = errBody?.error?.message;
-      } catch {
-        /* ignore non-JSON body */
-      }
-      const classified = classifyAria2RpcError(rpcErrMsg, response.status);
-      logger.warn('rpc.test', `aria2 returned HTTP ${response.status}`);
-      res.json({
-        success: false,
-        error: rpcErrMsg || `aria2 returned HTTP ${response.status}`,
-        errorCode: classified.errorCode,
-        ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
-        target,
-        httpStatus: response.status,
-      });
-      return;
-    }
+    const data = await parseAria2RpcResponse(response, res, { logTag: 'rpc.test', target });
+    if (!data) return;
 
-    const data = (await response.json()) as Record<string, unknown>;
-    if (data.error) {
-      const error = data.error as { message?: string };
-      const classified = classifyAria2RpcError(error.message);
-      logger.warn('rpc.test', 'aria2 RPC error', error);
-      res.json({
-        success: false,
-        error: error.message || 'RPC error',
-        errorCode: classified.errorCode,
-        ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
-        target,
-      });
-      return;
-    }
     const result = data.result as Record<string, unknown> | undefined;
     logger.info('rpc.test', `Connected to aria2 v${result?.version || 'unknown'}`);
     res.json({
@@ -1195,26 +1229,11 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
       version: result?.version || 'unknown',
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Connection failed';
-    const isAbort = err instanceof Error && err.name === 'AbortError';
-    const isConnRefused =
-      message.includes('ECONNREFUSED') ||
-      message.includes('fetch failed') ||
-      message.includes('ENOTFOUND') ||
-      message.includes('EHOSTUNREACH');
-    const errorCode = isAbort ? 'timeout' : isConnRefused ? 'service_unreachable' : 'unknown';
-    const errorMsg = isAbort
-      ? `Connection timeout (${target})`
-      : isConnRefused
-        ? 'RPC service not running'
-        : message;
-    logger.errorFromError('rpc.test', `Test connection failed: ${errorMsg}`, err, { host, port });
-    res.json({
-      success: false,
-      error: errorMsg,
-      errorCode,
-      errorDetail: message,
+    handleAria2RpcCatch(err, res, {
+      logTag: 'rpc.test',
+      logPrefix: 'Test connection failed',
       target,
+      logMeta: { host, port },
     });
   }
 });
@@ -1311,63 +1330,15 @@ router.post('/api/download/rpc', async (req, res) => {
       timeoutMs: 10000,
     });
 
-    if (!response.ok) {
-      let rpcErrMsg: string | undefined;
-      try {
-        const errBody = (await response.json()) as { error?: { message?: string } };
-        rpcErrMsg = errBody?.error?.message;
-      } catch {
-        /* ignore non-JSON body */
-      }
-      const classified = classifyAria2RpcError(rpcErrMsg, response.status);
-      logger.warn('rpc.download', `aria2 returned HTTP ${response.status}`);
-      res.json({
-        success: false,
-        error: rpcErrMsg || `aria2 returned HTTP ${response.status}`,
-        errorCode: classified.errorCode,
-        ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
-        target,
-        httpStatus: response.status,
-      });
-      return;
-    }
+    const data = await parseAria2RpcResponse(response, res, { logTag: 'rpc.download', target });
+    if (!data) return;
 
-    const data = (await response.json()) as Record<string, unknown>;
-    if (data.error) {
-      const error = data.error as { message?: string };
-      const classified = classifyAria2RpcError(error.message);
-      logger.warn('rpc.download', 'aria2 RPC error', error);
-      res.json({
-        success: false,
-        error: error.message || 'RPC error',
-        errorCode: classified.errorCode,
-        ...(classified.errorDetail ? { errorDetail: classified.errorDetail } : {}),
-        target,
-      });
-      return;
-    }
     logger.info('rpc.download', `Download queued, GID: ${data.result}`);
     res.json({ success: true, gid: data.result });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Connection failed';
-    const isAbort = err instanceof Error && err.name === 'AbortError';
-    const isConnRefused =
-      message.includes('ECONNREFUSED') ||
-      message.includes('fetch failed') ||
-      message.includes('ENOTFOUND') ||
-      message.includes('EHOSTUNREACH');
-    const errorCode = isAbort ? 'timeout' : isConnRefused ? 'service_unreachable' : 'unknown';
-    const errorMsg = isAbort
-      ? `Connection timeout (${target})`
-      : isConnRefused
-        ? 'RPC service not running'
-        : message;
-    logger.errorFromError('rpc.download', `Download failed: ${errorMsg}`, err);
-    res.json({
-      success: false,
-      error: errorMsg,
-      errorCode,
-      errorDetail: message,
+    handleAria2RpcCatch(err, res, {
+      logTag: 'rpc.download',
+      logPrefix: 'Download failed',
       target,
     });
   }

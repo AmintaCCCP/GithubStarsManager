@@ -196,7 +196,7 @@ export const CategoryCombobox: React.FC<CategoryComboboxProps> = ({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[var(--radix-popover-trigger-width)] min-w-60 p-1.5"
+        className="w-(--radix-popover-trigger-width) min-w-60 p-1.5"
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <div className="relative mb-1.5">

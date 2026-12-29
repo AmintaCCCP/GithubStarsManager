@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearToastBottomObstacles, useToastBottomOffset } from '../hooks/useToastViewportOffset';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   state: {
@@ -15,23 +14,13 @@ vi.mock('../store/useAppStore', () => ({
 
 import { BackToTop } from './BackToTop';
 
-const ToastOffsetProbe = () => {
-  const offset = useToastBottomOffset();
-  return <output data-testid="toast-offset">{offset}</output>;
-};
-
 describe('BackToTop', () => {
   beforeEach(() => {
-    clearToastBottomObstacles();
     mocks.state.readmeModalOpen = false;
     mocks.state.themeTokens.animation = 'normal';
     Object.defineProperty(window, 'scrollY', { value: 400, configurable: true });
     window.scrollTo = vi.fn();
     window.matchMedia = vi.fn().mockReturnValue({ matches: false });
-  });
-
-  afterEach(() => {
-    clearToastBottomObstacles();
   });
 
   it('uses instant scrolling when reduced motion is enabled', () => {
@@ -58,20 +47,14 @@ describe('BackToTop', () => {
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
   });
 
-  it('renders as a flow item inside FloatingOverlayDock without fixed positioning or independent toast obstacle registration', () => {
-    render(
-      <>
-        <BackToTop />
-        <ToastOffsetProbe />
-      </>,
-    );
+  it('renders as a flow item inside FloatingOverlayDock without fixed positioning', () => {
+    render(<BackToTop />);
 
     const button = screen.getByRole('button', { name: /back to top|返回顶部/i });
     expect(button.className).toContain('pointer-events-auto');
     expect(button.className).not.toContain('fixed');
     expect(button.className).not.toContain('bottom-(--app-back-to-top-bottom)');
     expect(button.className).not.toContain('sm:right-6');
-    expect(screen.getByTestId('toast-offset')).toHaveTextContent('0');
   });
 
   it('returns null when below scroll threshold or when readmeModalOpen is true', () => {
