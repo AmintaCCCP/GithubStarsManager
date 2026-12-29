@@ -387,3 +387,48 @@ test('CLI main outputs promote or skip to stdout and diagnostics to stderr', asy
   assert.equal(out.trim(), 'promote');
   assert.match(err, /Promoting latest/);
 });
+
+test('fails closed without printing promote when the API errors or compare files are missing', async () => {
+  const env = { GITHUB_REPOSITORY: REPO, CANDIDATE_SHA, GH_TOKEN: 'test-token' };
+
+  async function run(fetchImpl) {
+    let out = '';
+    let err = '';
+    const code = await main(['--workflow', BACKEND_WORKFLOW], env, {
+      fetchImpl,
+      stdout: { write: (chunk) => (out += chunk) },
+      stderr: { write: (chunk) => (err += chunk) },
+    });
+    return { code, out: out.trim(), err };
+  }
+
+  // HTTP failure must never emit promote (the workflow step aborts before imagetools).
+  const httpError = await run(async () => ({
+    ok: false,
+    status: 500,
+    json: async () => ({ message: 'Server Error' }),
+  }));
+  assert.equal(httpError.code, 1);
+  assert.equal(httpError.out, '');
+  assert.match(httpError.err, /HTTP 500/);
+
+  // Network failure must never emit promote either.
+  const networkError = await run(async () => {
+    throw new Error('network down');
+  });
+  assert.equal(networkError.code, 1);
+  assert.equal(networkError.out, '');
+  assert.match(networkError.err, /network down/);
+
+  // Missing `files` in the compare payload degrades to compare-truncated-files, not promote.
+  const { fetchImpl: missingFiles } = createMockFetch([
+    [`https://api.github.com/repos/${REPO}/git/ref/heads/main`, { object: { sha: MAIN_HEAD_SHA } }],
+    [
+      `https://api.github.com/repos/${REPO}/compare/${CANDIDATE_SHA}...${MAIN_HEAD_SHA}`,
+      { status: 'ahead', ahead_by: 1 },
+    ],
+  ]);
+  const missingFilesResult = await run(missingFiles);
+  assert.equal(missingFilesResult.code, 0);
+  assert.equal(missingFilesResult.out, 'skip');
+});
