@@ -765,8 +765,8 @@
     "stars-max-placeholder": "最大 Stars（例: 1000）",
     "stars-min-label": "最小スター数",
     "stars-max-label": "最大スター数",
-    "ai-prepass-confirm-only": "ローカルルールで {{changedCount}} 件のリポジトリを直接分類します（ロック済み {{skippedCount}} 件はスキップ）。AI 呼び出しは不要です。続行しますか？",
-    "ai-prepass-confirm-summary": "ローカルルールで先に {{changedCount}} 件を分類し（ロック済み {{skippedCount}} 件はスキップ）、残り {{remainingCount}} 件を AI 分析に送ります。"
+    "ai-prepass-confirm-only": "ローカルルールで {{changedCount}} 件のリポジトリの分類を直接更新します（{{skippedCount}} 件は AI 分析をスキップ）。追加の AI 呼び出しは不要です。続行しますか？",
+    "ai-prepass-confirm-summary": "ローカルルールで先に {{changedCount}} 件の分類を更新し（{{skippedCount}} 件は AI 分析をスキップ）、残り {{remainingCount}} 件を AI 分析に送ります。"
   },
   "localWorkspace": {
     "cancel": "キャンセル",
@@ -814,6 +814,7 @@
     "root-status-valid_other": "有効 · {{count}} 件",
     "root-status-missing": "フォルダが見つかりません",
     "root-status-not-dir": "ディレクトリではありません",
+    "root-status-permission-denied": "アクセス権限がありません",
     "preview-summary_one": "下書きプレビューで {{count}} 件のローカルリポジトリを検出",
     "preview-summary_other": "下書きプレビューで {{count}} 件のローカルリポジトリを検出",
     "preview-summary-with-invalid_one": "下書きプレビューで {{count}} 件を検出（無効パス {{invalid}} 件）",

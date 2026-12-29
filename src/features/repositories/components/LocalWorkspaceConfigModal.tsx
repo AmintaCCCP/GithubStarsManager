@@ -274,7 +274,9 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                             >
                               {status.reason === 'not_directory'
                                 ? t('localWorkspace.root-status-not-dir')
-                                : t('localWorkspace.root-status-missing')}
+                                : status.reason === 'permission_denied'
+                                  ? t('localWorkspace.root-status-permission-denied')
+                                  : t('localWorkspace.root-status-missing')}
                             </span>
                           ))}
                         <Button

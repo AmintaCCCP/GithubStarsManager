@@ -216,24 +216,40 @@ test('scanWorkspaceDirectories detailed mode reports valid, missing, and non-dir
 
 test('openInEditor returns failure when spawn emits ENOENT error', async () => {
   const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'gsm-lws-enoent-'));
+  const store = new Map();
+  let spawnCalled = false;
+  let spawnCmd = null;
   try {
     const plugin = createLocalWorkspacePlugin({
-      dataDir: tmpRoot,
-      spawnFn: () => {
-        const proc = new EventEmitter();
-        proc.unref = () => {};
-        process.nextTick(() => {
-          const err = new Error('spawn code ENOENT');
-          err.code = 'ENOENT';
-          proc.emit('error', err);
-        });
-        return proc;
+      storage: {
+        get: async (key) => store.get(key) ?? null,
+        set: async (key, val) => {
+          store.set(key, val);
+        },
+      },
+      deps: {
+        platform: 'linux',
+        existsSync: (p) => fs.existsSync(p),
+        spawn: (cmd) => {
+          spawnCalled = true;
+          spawnCmd = cmd;
+          const proc = new EventEmitter();
+          proc.unref = () => {};
+          process.nextTick(() => {
+            const err = new Error('spawn code ENOENT');
+            err.code = 'ENOENT';
+            proc.emit('error', err);
+          });
+          return proc;
+        },
       },
     });
     const res = await plugin.runAction({
       actionId: 'openInEditor',
       payload: { localPath: tmpRoot, editorId: 'vscode' },
     });
+    assert.equal(spawnCalled, true);
+    assert.equal(spawnCmd, 'code');
     assert.equal(res.success, false);
     assert.match(res.error.message, /ENOENT/i);
   } finally {

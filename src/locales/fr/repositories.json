@@ -765,8 +765,8 @@
     "stars-max-placeholder": "Étoiles max., ex. 1000",
     "stars-min-label": "Nombre minimal d’étoiles",
     "stars-max-label": "Nombre maximal d’étoiles",
-    "ai-prepass-confirm-only": "Les règles locales catégoriseront directement {{changedCount}} dépôts ({{skippedCount}} verrouillés ignorés) sans appel IA supplémentaire. Continuer ?",
-    "ai-prepass-confirm-summary": "Les règles locales catégoriseront d’abord {{changedCount}} dépôts ({{skippedCount}} verrouillés ignorés), laissant {{remainingCount}} dépôts pour l’analyse IA."
+    "ai-prepass-confirm-only": "Les règles locales mettront directement à jour la catégorie de {{changedCount}} dépôts ({{skippedCount}} ignoreront l’analyse IA) sans appel IA supplémentaire. Continuer ?",
+    "ai-prepass-confirm-summary": "Les règles locales mettront d’abord à jour la catégorie de {{changedCount}} dépôts ({{skippedCount}} ignoreront l’analyse IA), laissant {{remainingCount}} dépôts pour l’analyse IA."
   },
   "localWorkspace": {
     "cancel": "Annuler",
@@ -814,6 +814,7 @@
     "root-status-valid_other": "Valide · {{count}} dépôts",
     "root-status-missing": "Dossier introuvable",
     "root-status-not-dir": "N’est pas un dossier",
+    "root-status-permission-denied": "Accès refusé",
     "preview-summary_one": "L’aperçu a détecté {{count}} dépôt local",
     "preview-summary_other": "L’aperçu a détecté {{count}} dépôts locaux",
     "preview-summary-with-invalid_one": "L’aperçu a détecté {{count}} dépôt local ({{invalid}} invalide)",

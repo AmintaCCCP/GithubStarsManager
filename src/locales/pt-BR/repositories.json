@@ -765,8 +765,8 @@
     "stars-max-placeholder": "Estrelas máx., ex.: 1000",
     "stars-min-label": "Quantidade mínima de estrelas",
     "stars-max-label": "Quantidade máxima de estrelas",
-    "ai-prepass-confirm-only": "As regras locais categorizarão diretamente {{changedCount}} repositórios ({{skippedCount}} bloqueados ignorados) sem novas chamadas de IA. Continuar?",
-    "ai-prepass-confirm-summary": "As regras locais categorizarão primeiro {{changedCount}} repositórios ({{skippedCount}} bloqueados ignorados), restando {{remainingCount}} para análise de IA."
+    "ai-prepass-confirm-only": "As regras locais atualizarão diretamente a categoria de {{changedCount}} repositórios ({{skippedCount}} pularão a análise de IA) sem novas chamadas de IA. Continuar?",
+    "ai-prepass-confirm-summary": "As regras locais atualizarão primeiro a categoria de {{changedCount}} repositórios ({{skippedCount}} pularão a análise de IA), restando {{remainingCount}} para análise de IA."
   },
   "localWorkspace": {
     "cancel": "Cancelar",
@@ -814,6 +814,7 @@
     "root-status-valid_other": "Válida · {{count}} repositórios",
     "root-status-missing": "Pasta não encontrada",
     "root-status-not-dir": "Não é um diretório",
+    "root-status-permission-denied": "Permissão negada",
     "preview-summary_one": "A prévia encontrou {{count}} repositório local",
     "preview-summary_other": "A prévia encontrou {{count}} repositórios locais",
     "preview-summary-with-invalid_one": "A prévia encontrou {{count}} repositório local ({{invalid}} inválida)",

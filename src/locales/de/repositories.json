@@ -765,8 +765,8 @@
     "stars-max-placeholder": "Max. Sterne, z. B. 1000",
     "stars-min-label": "Minimale Sternanzahl",
     "stars-max-label": "Maximale Sternanzahl",
-    "ai-prepass-confirm-only": "Lokale Regeln kategorisieren {{changedCount}} Repositories direkt ({{skippedCount}} gesperrte übersprungen), ohne weitere KI-Aufrufe. Fortfahren?",
-    "ai-prepass-confirm-summary": "Lokale Regeln kategorisieren zuerst {{changedCount}} Repositories ({{skippedCount}} gesperrte übersprungen); {{remainingCount}} verbleiben für die KI-Analyse."
+    "ai-prepass-confirm-only": "Lokale Regeln aktualisieren direkt die Kategorien für {{changedCount}} Repositories ({{skippedCount}} überspringen die KI-Analyse), ohne weitere KI-Aufrufe. Fortfahren?",
+    "ai-prepass-confirm-summary": "Lokale Regeln aktualisieren zuerst die Kategorien für {{changedCount}} Repositories ({{skippedCount}} überspringen die KI-Analyse); {{remainingCount}} verbleiben für die KI-Analyse."
   },
   "localWorkspace": {
     "cancel": "Abbrechen",
@@ -814,6 +814,7 @@
     "root-status-valid_other": "Gültig · {{count}} Repositories",
     "root-status-missing": "Ordner nicht gefunden",
     "root-status-not-dir": "Kein Verzeichnis",
+    "root-status-permission-denied": "Zugriff verweigert",
     "preview-summary_one": "Entwurfsvorschau fand {{count}} lokales Repository",
     "preview-summary_other": "Entwurfsvorschau fand {{count}} lokale Repositories",
     "preview-summary-with-invalid_one": "Entwurfsvorschau fand {{count}} lokales Repository ({{invalid}} ungültig)",

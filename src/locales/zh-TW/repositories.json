@@ -765,8 +765,8 @@
     "stars-max-placeholder": "最大 Stars，例如 1000",
     "stars-min-label": "最小 Stars 數",
     "stars-max-label": "最大 Stars 數",
-    "ai-prepass-confirm-only": "本機規則將直接更新 {{changedCount}} 個儲存庫的分類（{{skippedCount}} 個已鎖定儲存庫將維持原狀），無需再呼叫 AI。確定執行嗎？",
-    "ai-prepass-confirm-summary": "本機規則將先更新 {{changedCount}} 個儲存庫的分類（{{skippedCount}} 個已鎖定儲存庫將略過），其餘 {{remainingCount}} 個儲存庫將繼續進行 AI 分析。"
+    "ai-prepass-confirm-only": "本機規則將直接為 {{changedCount}} 個儲存庫更新分類（{{skippedCount}} 個儲存庫將略過 AI 分析），無需再呼叫 AI。確定執行嗎？",
+    "ai-prepass-confirm-summary": "本機規則將先為 {{changedCount}} 個儲存庫更新分類（{{skippedCount}} 個儲存庫將略過 AI 分析），其餘 {{remainingCount}} 個儲存庫將繼續進行 AI 分析。"
   },
   "localWorkspace": {
     "cancel": "中止",
@@ -814,6 +814,7 @@
     "root-status-valid_other": "有效 · {{count}} 個儲存庫",
     "root-status-missing": "資料夾不存在",
     "root-status-not-dir": "非有效資料夾",
+    "root-status-permission-denied": "無存取權限",
     "preview-summary_one": "目前草稿可偵測到 {{count}} 個本機儲存庫",
     "preview-summary_other": "目前草稿可偵測到 {{count}} 個本機儲存庫",
     "preview-summary-with-invalid_one": "目前草稿可偵測到 {{count}} 個本機儲存庫（{{invalid}} 個無效路徑）",

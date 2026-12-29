@@ -37,9 +37,9 @@ describe('commandRegistry pre-indexing and bounded Top-K ranking', () => {
         .map((item, order) => {
           const score = scoreCommandMatch(item, query);
           const penalty = item.priorityPenalty ?? 0;
-          return { item, score, penalty, effectiveScore: score - penalty * 5, order };
+          return { item, score, penalty, effectiveScore: score - penalty, order };
         })
-        .filter((entry) => entry.score >= 0)
+        .filter((entry) => entry.score > 0)
         .sort((a, b) =>
           query.trim() === ''
             ? a.penalty - b.penalty || a.order - b.order
@@ -50,5 +50,56 @@ describe('commandRegistry pre-indexing and bounded Top-K ranking', () => {
 
       expect(gotIds).toEqual(reference);
     }
+  });
+
+  it('ranks competing priorityPenalty items at the Top-K boundary using score - penalty', () => {
+    const rawItems: CommandPaletteItem[] = [
+      {
+        id: 'title-pen-3',
+        group: 'repositories',
+        title: 'my-react-app',
+        icon: 'code',
+        priorityPenalty: 3, // title includes 'react' => 75 - 3 = 72
+      },
+      {
+        id: 'badge-pen-0',
+        group: 'repositories',
+        title: 'other-project',
+        badge: 'react',
+        icon: 'code',
+        priorityPenalty: 0, // badge includes 'react' => 68 - 0 = 68
+      },
+      {
+        id: 'title-pen-4',
+        group: 'repositories',
+        title: 'z-react-kit',
+        icon: 'code',
+        priorityPenalty: 4, // title includes 'react' => 75 - 4 = 71
+      },
+      {
+        id: 'title-pen-8',
+        group: 'repositories',
+        title: 'a-react-core',
+        icon: 'code',
+        priorityPenalty: 8, // title includes 'react' => 75 - 8 = 67
+      },
+    ];
+
+    const grouped = filterAndGroupCommands(indexCommandPaletteItems(rawItems), 'react', {
+      repositories: 3,
+    });
+    expect(grouped[0]?.items.map((item) => item.id)).toEqual([
+      'title-pen-3',
+      'title-pen-4',
+      'badge-pen-0',
+    ]);
+  });
+
+  it('omits groups when no items match the query', () => {
+    const indexedItems = indexCommandPaletteItems(makeItems(20));
+    const grouped = filterAndGroupCommands(indexedItems, 'nonexistent-query-xyz', {
+      repositories: 8,
+    });
+    expect(grouped).toEqual([]);
   });
 });

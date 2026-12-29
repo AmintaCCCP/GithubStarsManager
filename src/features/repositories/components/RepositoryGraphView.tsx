@@ -499,6 +499,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
       pendingFocusNodeIdRef.current = null;
       centerOnNode(pendingId);
     } else {
+      pendingFocusNodeIdRef.current = null;
       fitToCanvas();
     }
 

@@ -765,8 +765,8 @@
     "stars-max-placeholder": "Estrellas máx., ej. 1000",
     "stars-min-label": "Número mínimo de estrellas",
     "stars-max-label": "Número máximo de estrellas",
-    "ai-prepass-confirm-only": "Las reglas locales categorizarán directamente {{changedCount}} repositorios ({{skippedCount}} bloqueados omitidos) sin llamadas adicionales a la IA. ¿Continuar?",
-    "ai-prepass-confirm-summary": "Las reglas locales categorizarán primero {{changedCount}} repositorios ({{skippedCount}} bloqueados omitidos) y quedarán {{remainingCount}} para el análisis con IA."
+    "ai-prepass-confirm-only": "Las reglas locales actualizarán directamente la categoría de {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) sin llamadas adicionales a la IA. ¿Continuar?",
+    "ai-prepass-confirm-summary": "Las reglas locales actualizarán primero la categoría de {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) y quedarán {{remainingCount}} para el análisis con IA."
   },
   "localWorkspace": {
     "cancel": "Cancelar",
@@ -814,6 +814,7 @@
     "root-status-valid_other": "Válida · {{count}} repos",
     "root-status-missing": "Carpeta no encontrada",
     "root-status-not-dir": "No es un directorio",
+    "root-status-permission-denied": "Permiso denegado",
     "preview-summary_one": "La vista previa encontró {{count}} repositorio local",
     "preview-summary_other": "La vista previa encontró {{count}} repositorios locales",
     "preview-summary-with-invalid_one": "La vista previa encontró {{count}} repositorio local ({{invalid}} no válida)",

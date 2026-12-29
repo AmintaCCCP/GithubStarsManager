@@ -765,8 +765,8 @@
     "stars-max-placeholder": "Max stars, e.g. 1000",
     "stars-min-label": "Minimum star count",
     "stars-max-label": "Maximum star count",
-    "ai-prepass-confirm-only": "Local rules will directly categorize {{changedCount}} repositories ({{skippedCount}} locked skipped) with no remaining AI calls. Proceed?",
-    "ai-prepass-confirm-summary": "Local rules will categorize {{changedCount}} repositories first ({{skippedCount}} locked skipped), leaving {{remainingCount}} for AI analysis."
+    "ai-prepass-confirm-only": "Local rules will directly update categories for {{changedCount}} repositories ({{skippedCount}} will skip AI analysis) with no remaining AI calls. Proceed?",
+    "ai-prepass-confirm-summary": "Local rules will update categories for {{changedCount}} repositories first ({{skippedCount}} will skip AI analysis), leaving {{remainingCount}} for AI analysis."
   },
   "localWorkspace": {
     "cancel": "Cancel",
@@ -814,6 +814,7 @@
     "root-status-valid_other": "Valid · {{count}} repos",
     "root-status-missing": "Folder not found",
     "root-status-not-dir": "Not a directory",
+    "root-status-permission-denied": "Permission denied",
     "preview-summary_one": "Draft preview found {{count}} local repository",
     "preview-summary_other": "Draft preview found {{count}} local repositories",
     "preview-summary-with-invalid_one": "Draft preview found {{count}} local repository ({{invalid}} invalid)",

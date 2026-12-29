@@ -765,8 +765,8 @@
     "stars-max-placeholder": "الحد الأقصى للنجوم، مثل 1000",
     "stars-min-label": "الحد الأدنى لعدد النجوم",
     "stars-max-label": "الحد الأقصى لعدد النجوم",
-    "ai-prepass-confirm-only": "ستصنف القواعد المحلية {{changedCount}} مستودعًا مباشرة (مع تخطي {{skippedCount}} مقفلة) دون الحاجة لاستدعاء الذكاء الاصطناعي. هل تريد المتابعة؟",
-    "ai-prepass-confirm-summary": "ستصنف القواعد المحلية أولًا {{changedCount}} مستودعًا (مع تخطي {{skippedCount}} مقفلة)، ويتبقى {{remainingCount}} للتحليل بالذكاء الاصطناعي."
+    "ai-prepass-confirm-only": "ستقوم القواعد المحلية بتحديث تصنيفات {{changedCount}} مستودعًا مباشرة (وسيتخطى {{skippedCount}} منها تحليل الذكاء الاصطناعي) دون الحاجة لمزيد من استدعاءات الذكاء الاصطناعي. هل تريد المتابعة؟",
+    "ai-prepass-confirm-summary": "ستقوم القواعد المحلية أولًا بتحديث تصنيفات {{changedCount}} مستودعًا (وسيتخطى {{skippedCount}} منها تحليل الذكاء الاصطناعي)، ويتبقى {{remainingCount}} للتحليل بالذكاء الاصطناعي."
   },
   "localWorkspace": {
     "cancel": "إلغاء",
@@ -814,6 +814,7 @@
     "root-status-valid_other": "صالح · {{count}} مستودعات",
     "root-status-missing": "المجلد غير موجود",
     "root-status-not-dir": "ليس مجلدًا صالحًا",
+    "root-status-permission-denied": "تم رفض الإذن",
     "preview-summary_one": "عثرت المعاينة على {{count}} مستودع محلي",
     "preview-summary_other": "عثرت المعاينة على {{count}} مستودعات محلية",
     "preview-summary-with-invalid_one": "عثرت المعاينة على {{count}} مستودع محلي ({{invalid}} غير صالح)",

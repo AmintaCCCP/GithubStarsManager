@@ -765,8 +765,8 @@
     "stars-max-placeholder": "최대 Stars, 예: 1000",
     "stars-min-label": "최소 스타 수",
     "stars-max-label": "최대 스타 수",
-    "ai-prepass-confirm-only": "로컬 규칙으로 {{changedCount}}개 저장소를 바로 분류합니다(잠긴 {{skippedCount}}개 건너뜀). 추가 AI 호출은 없습니다. 계속할까요?",
-    "ai-prepass-confirm-summary": "로컬 규칙으로 먼저 {{changedCount}}개 저장소를 분류하고(잠긴 {{skippedCount}}개 건너뜀), 나머지 {{remainingCount}}개는 AI 분석으로 진행합니다."
+    "ai-prepass-confirm-only": "로컬 규칙으로 {{changedCount}}개 저장소의 분류를 바로 업데이트합니다({{skippedCount}}개는 AI 분석 건너뜀). 추가 AI 호출은 없습니다. 계속할까요?",
+    "ai-prepass-confirm-summary": "로컬 규칙으로 먼저 {{changedCount}}개 저장소의 분류를 업데이트하고({{skippedCount}}개는 AI 분석 건너뜀), 나머지 {{remainingCount}}개는 AI 분석으로 진행합니다."
   },
   "localWorkspace": {
     "cancel": "취소",
@@ -814,6 +814,7 @@
     "root-status-valid_other": "유효 · {{count}}개 저장소",
     "root-status-missing": "폴더를 찾을 수 없음",
     "root-status-not-dir": "디렉터리가 아님",
+    "root-status-permission-denied": "접근 권한 없음",
     "preview-summary_one": "초안 미리보기에서 로컬 저장소 {{count}}개 발견",
     "preview-summary_other": "초안 미리보기에서 로컬 저장소 {{count}}개 발견",
     "preview-summary-with-invalid_one": "초안 미리보기에서 로컬 저장소 {{count}}개 발견(잘못된 경로 {{invalid}}개)",

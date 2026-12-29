@@ -443,12 +443,13 @@ export function useLocalWorkspacePlugin(options: { autoInit?: boolean } = {}) {
   const localWorkspace =
     useAppStore((state) => state.localWorkspace) ?? FALLBACK_LOCAL_WORKSPACE_STATE;
   const actions = useLocalWorkspaceActions();
+  const { initializeWorkspace } = actions;
 
   useEffect(() => {
     if (!autoInit || workspaceInitStarted) return;
     workspaceInitStarted = true;
-    void actions.initializeWorkspace();
-  }, [actions, autoInit]);
+    void initializeWorkspace();
+  }, [autoInit, initializeWorkspace]);
 
   return {
     localWorkspace,
