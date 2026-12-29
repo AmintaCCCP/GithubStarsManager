@@ -4,7 +4,7 @@ import type { WeeklySyncStatus } from '../types';
 import { logger } from './logger';
 import { backend } from './backendAdapter';
 import {
-  REST_ENRICH_THROTTLE_MS,
+  REST_ENRICH_CONCURRENCY,
   REPO_DETAIL_TTL_MS,
   UNAVAILABLE_RETRY_MS,
   RECENT_SYNC_SKIP_MS,
@@ -16,6 +16,7 @@ import {
   markStalledCursorError,
   isStalledCursorError,
   reposNeedingDetail,
+  runWithConcurrency,
   enrichRepos,
   enrichReposViaRest,
   createExclusiveSyncRunner,
@@ -199,7 +200,6 @@ describe('discoverySyncShared', () => {
     });
 
     it('falls back to REST for repos omitted from GraphQL or when GraphQL fails, recording changedRepoKeys and logging with category', async () => {
-      vi.useFakeTimers();
       const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
       const r1 = makeRepo('Owner/One');
       const r2 = makeRepo('Owner/Missing');
@@ -217,13 +217,10 @@ describe('discoverySyncShared', () => {
       } as unknown as GitHubApiService;
 
       const statuses: Array<WeeklySyncStatus | null> = [];
-      const promise = enrichRepos(api, [r1, r2], (s) => statuses.push(s), {
+      await enrichRepos(api, [r1, r2], (s) => statuses.push(s), {
         loggerCategory: 'xTweet',
         changedRepoKeys,
       });
-
-      await vi.advanceTimersByTimeAsync(REST_ENRICH_THROTTLE_MS * 3);
-      await promise;
 
       expect(r1.detail).toBe(detail1);
       expect(r1.lastFetchedAt).not.toBe('');
@@ -278,6 +275,85 @@ describe('discoverySyncShared', () => {
         }),
       ).rejects.toMatchObject({ name: 'AbortError' });
       expect(api.getRepositoryDetails).not.toHaveBeenCalled();
+    });
+
+    it('runs enrichReposViaRest with bounded concurrency (<= 5), monotonic progress, and fast rate-limit short-circuit', async () => {
+      const repos = Array.from({ length: 12 }, (_, i) => makeRepo(`org/repo-${i}`));
+      let active = 0;
+      let maxActive = 0;
+      const api = {
+        getRepositoryDetails: vi.fn(async (owner: string, name: string) => {
+          active += 1;
+          maxActive = Math.max(maxActive, active);
+          await new Promise((r) => setTimeout(r, 10));
+          active -= 1;
+          return makeDetail(`${owner}/${name}`);
+        }),
+      } as unknown as GitHubApiService;
+
+      const progressCounts: number[] = [];
+      await enrichReposViaRest(
+        api,
+        repos,
+        (s) => {
+          if (s?.phase === 'enriching') progressCounts.push(s.current);
+        },
+        { loggerCategory: 'telegram' },
+      );
+
+      expect(maxActive).toBe(REST_ENRICH_CONCURRENCY);
+      expect(progressCounts).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+      expect(repos.every((r) => r.detail !== null)).toBe(true);
+
+      // Rate-limit short-circuit: stops workers from claiming remaining repos
+      const rateLimitRepos = Array.from({ length: 20 }, (_, i) => makeRepo(`org/rl-${i}`));
+      const rlApi = {
+        getRepositoryDetails: vi.fn(async (_owner: string, name: string) => {
+          await new Promise((r) => setTimeout(r, 5));
+          if (name === 'rl-0') {
+            throw new Error('GitHub API rate limit exceeded');
+          }
+          return makeDetail(`org/${name}`);
+        }),
+      } as unknown as GitHubApiService;
+
+      await expect(
+        enrichReposViaRest(rlApi, rateLimitRepos, undefined, { loggerCategory: 'xTweet' }),
+      ).rejects.toThrow('GitHub API rate limit exceeded');
+      // At most initial worker pool (5) requests started before short-circuit stopped claiming new tasks
+      expect(
+        (rlApi.getRepositoryDetails as ReturnType<typeof vi.fn>).mock.calls.length,
+      ).toBeLessThanOrEqual(REST_ENRICH_CONCURRENCY + 1);
+    });
+
+    it('runWithConcurrency preserves input order and reduces 30-repo REST enrichment latency by >65% vs serial', async () => {
+      const ordered = await runWithConcurrency(
+        [30, 5, 15, 1],
+        async (delay) => {
+          await new Promise((r) => setTimeout(r, delay));
+          return delay * 2;
+        },
+        { concurrency: 3 },
+      );
+      expect(ordered).toEqual([60, 10, 30, 2]);
+
+      const PER_REPO_MS = 15;
+      const REPO_COUNT = 30;
+      const repos = Array.from({ length: REPO_COUNT }, (_, i) => makeRepo(`bench/repo-${i}`));
+      const api = {
+        getRepositoryDetails: vi.fn(async (owner: string, name: string) => {
+          await new Promise((r) => setTimeout(r, PER_REPO_MS));
+          return makeDetail(`${owner}/${name}`);
+        }),
+      } as unknown as GitHubApiService;
+
+      const start = performance.now();
+      await enrichReposViaRest(api, repos, undefined, { loggerCategory: 'weeklyIssues' });
+      const concurrentMs = performance.now() - start;
+      // Serial baseline was REPO_COUNT * (PER_REPO_MS + 80ms fixed sleep) = 2850ms;
+      // even without fixed sleep, serial would be REPO_COUNT * PER_REPO_MS = 450ms.
+      const serialNoSleepMs = REPO_COUNT * PER_REPO_MS;
+      expect(concurrentMs).toBeLessThan(serialNoSleepMs * 0.35);
     });
   });
 

@@ -33,12 +33,13 @@ import {
   fetchHtmlViaDesktopOrBackend,
   followsSignatureOf,
   isAbortError,
-  isPersistenceError,
   isRecentlySynced,
   isStalledCursorError,
+  isUpstreamRateLimitError,
   markPersistenceError,
   markStalledCursorError,
   reposNeedingDetail,
+  runWithConcurrency,
   sleep,
   type DiscoverySyncStatusCallback,
 } from './discoverySyncShared';
@@ -54,8 +55,10 @@ export { reposNeedingDetail };
 const TELEGRAM_CHANNEL: DiscoveryChannelId = 'telegram';
 /** 频道每页卡片数（UI 分页窗口） */
 export const TELEGRAM_CARD_PAGE_SIZE = 20;
-/** 逐频道抓取之间的节流间隔 */
-const CHANNEL_THROTTLE_MS = 500;
+/** 多频道抓取有界并发上限 */
+export const TELEGRAM_SYNC_CONCURRENCY = 3;
+/** 触发上游限流时的退避时长 */
+const RATE_LIMIT_BACKOFF_MS = 500;
 
 type StatusCallback = DiscoverySyncStatusCallback;
 
@@ -292,55 +295,39 @@ const channelsWithMore = (meta: TelegramSyncMeta, channels: string[]): string[] 
     return !state || !state.exhausted;
   });
 
+type TelegramChannelFetchResult =
+  | {
+      ok: true;
+      channel: string;
+      before: string | null;
+      parsed: { messages: TelegramStoredMessage[]; nextCursor: string | null; exhausted: boolean };
+    }
+  | {
+      ok: false;
+      channel: string;
+      error: unknown;
+    };
+
 /**
- * 单频道一页的抓取-解析-落盘（消息+仓库+游标同一事务）。返回本轮新增的
- * 仓库键。抓取/解析失败向上抛出，由调用方按"跳过该频道"处理。
+ * 单频道一页的网络抓取与解析（纯读无存储写入，供并发工作池调用）。
+ * 游标停滞与取消错误作为致命错误上抛；普通抓取/解析失败由调用方记录跳过。
  */
-async function fetchAndIngestChannelPage(
+async function fetchAndParseChannelPage(
   channel: string,
-  before: string | null | undefined,
-  meta: TelegramSyncMeta,
-  messages: Map<string, TelegramStoredMessage>,
-  repos: Map<string, TelegramStoredRepo>,
+  before: string | null,
   transport: TelegramChannelTransport,
   signal: AbortSignal,
-): Promise<Set<string>> {
+): Promise<{ messages: TelegramStoredMessage[]; nextCursor: string | null; exhausted: boolean }> {
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   const html = await transport(channel, before ?? undefined);
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   const parsed = parseTelegramChannelHtml(html, channel);
-  const key = channel.toLowerCase();
-  const known = meta.pages[key];
-  if (before === null || before === undefined) {
-    // page 1 刷新：游标只在从未翻过页时初始化，绝不回退已推进的位置
-    if (!known) {
-      meta.pages[key] = { cursor: parsed.nextCursor, exhausted: parsed.exhausted };
-    }
-  } else {
-    // 请求游标与下一页游标相同且非空：上游未前进，落盘会让 hasMore 永远为 true
-    if (before && parsed.nextCursor === before) {
-      throw markStalledCursorError(
-        new Error(`Telegram 分页游标未前进（@${channel} before=${before}）`),
-      );
-    }
-    meta.pages[key] = { cursor: parsed.nextCursor, exhausted: parsed.exhausted };
+  if (before && parsed.nextCursor === before) {
+    throw markStalledCursorError(
+      new Error(`Telegram 分页游标未前进（@${channel} before=${before}）`),
+    );
   }
-  const { newMessages, pendingRepoKeys } = ingestFeedMessages(parsed.messages, messages, repos);
-  // 逐频道原子落盘（消息+仓库+游标同一事务，水位此时不推进）。
-  // 写失败必须上抛中止整轮：内存合并态无法安全回滚，带着脏状态继续会让
-  // 未持久化的合并混入末轮落盘（调用方按 isPersistenceError 识别并直接抛出）
-  try {
-    await telegramStorage.saveSyncBatch({
-      messages: newMessages,
-      repos: [...pendingRepoKeys]
-        .map((repoKey) => repos.get(repoKey))
-        .filter((repo): repo is TelegramStoredRepo => Boolean(repo)),
-      meta,
-    });
-  } catch (error) {
-    if (isAbortError(error)) throw error;
-    throw markPersistenceError(error);
-  }
-  return pendingRepoKeys;
+  return parsed;
 }
 
 /**
@@ -399,48 +386,120 @@ export async function syncTelegramChannel(
       const repos = await telegramStorage.getAllRepos();
 
       const touchedRepoKeys = new Set<string>();
+      const mergedMessageById = new Map<string, TelegramStoredMessage>();
       let succeeded = 0;
       let firstError: unknown = null;
       // page N 只翻未取尽的频道；page 1 始终重抓全部频道最新页
       const targets = page <= 1 ? channels : channelsWithMore(meta, channels);
-      for (const channel of targets) {
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        onStatus?.({ phase: 'syncing', current: succeeded, total: targets.length });
-        const before = page <= 1 ? null : (meta.pages[channel.toLowerCase()]?.cursor ?? null);
-        try {
-          const pendingKeys = await fetchAndIngestChannelPage(
-            channel,
-            before,
-            meta,
+      const fetchedResults = new Array<TelegramChannelFetchResult | undefined>(targets.length);
+
+      const touchedRepos = () =>
+        [...touchedRepoKeys]
+          .map((key) => repos.get(key))
+          .filter((repo): repo is TelegramStoredRepo => Boolean(repo));
+
+      const mergeFetchedChannels = (): void => {
+        for (const item of fetchedResults) {
+          if (!item) continue;
+          if (!item.ok) {
+            firstError = firstError ?? item.error;
+            continue;
+          }
+          const key = item.channel.toLowerCase();
+          const known = meta.pages[key];
+          if (item.before === null) {
+            // page 1 刷新：游标只在从未翻过页时初始化，绝不回退已推进的位置
+            if (!known) {
+              meta.pages[key] = {
+                cursor: item.parsed.nextCursor,
+                exhausted: item.parsed.exhausted,
+              };
+            }
+          } else {
+            meta.pages[key] = {
+              cursor: item.parsed.nextCursor,
+              exhausted: item.parsed.exhausted,
+            };
+          }
+          const { newMessages, pendingRepoKeys } = ingestFeedMessages(
+            item.parsed.messages,
             messages,
             repos,
-            transport,
-            signal,
           );
-          for (const key of pendingKeys) touchedRepoKeys.add(key);
-        } catch (error) {
-          if (isAbortError(error) || isPersistenceError(error) || isStalledCursorError(error))
-            throw error;
-          // 抓取/解析失败只跳过该频道（频道不可达/网络抖动不拖垮整轮）
-          logger.warn('telegram', `Channel page fetch failed for @${channel}`, error);
-          firstError = firstError ?? error;
-          await sleep(CHANNEL_THROTTLE_MS);
-          continue;
+          for (const message of newMessages) mergedMessageById.set(message.messageId, message);
+          for (const repoKey of pendingRepoKeys) touchedRepoKeys.add(repoKey);
+          succeeded += 1;
         }
-        succeeded++;
-        await sleep(CHANNEL_THROTTLE_MS);
+      };
+
+      if (targets.length > 0) {
+        onStatus?.({ phase: 'syncing', current: 0, total: targets.length });
       }
+      const isFatalFetchError = (error: unknown): boolean =>
+        isAbortError(error) || isStalledCursorError(error);
+
+      try {
+        await runWithConcurrency(
+          targets,
+          async (channel, index) => {
+            const before = page <= 1 ? null : (meta.pages[channel.toLowerCase()]?.cursor ?? null);
+            try {
+              const parsed = await fetchAndParseChannelPage(channel, before, transport, signal);
+              fetchedResults[index] = { ok: true, channel, before, parsed };
+            } catch (error) {
+              if (isFatalFetchError(error)) throw error;
+              // 抓取/解析失败只跳过该频道（频道不可达/网络抖动不拖垮整轮）
+              logger.warn('telegram', `Channel page fetch failed for @${channel}`, error);
+              fetchedResults[index] = { ok: false, channel, error };
+              if (isUpstreamRateLimitError(error) && !signal.aborted) {
+                await sleep(RATE_LIMIT_BACKOFF_MS);
+              }
+            }
+          },
+          {
+            concurrency: TELEGRAM_SYNC_CONCURRENCY,
+            signal,
+            isFatalError: isFatalFetchError,
+            onItemSettled: (completed, total) => {
+              onStatus?.({ phase: 'syncing', current: completed, total });
+            },
+          },
+        );
+      } catch (error) {
+        if (isAbortError(error)) {
+          mergeFetchedChannels();
+          if (succeeded > 0) {
+            // 中止保底落盘：保留已完成抓取的频道数据与游标，但不推进 lastSyncedAt 水位
+            await telegramStorage.saveSyncBatch({
+              messages: [...mergedMessageById.values()],
+              repos: touchedRepos(),
+              meta,
+            });
+          }
+        }
+        throw error;
+      }
+
+      mergeFetchedChannels();
       if (succeeded === 0 && targets.length > 0) {
         throw firstError instanceof Error
           ? firstError
           : new Error('Telegram 频道抓取失败：所有频道均不可达');
       }
 
+      // 合并多频道抓取结果后单事务落盘（消息+仓库+游标，水位此时不推进）
+      try {
+        await telegramStorage.saveSyncBatch({
+          messages: [...mergedMessageById.values()],
+          repos: touchedRepos(),
+          meta,
+        });
+      } catch (error) {
+        if (isAbortError(error)) throw error;
+        throw markPersistenceError(error);
+      }
+
       const enrichTargets = reposNeedingDetail(repos, touchedRepoKeys, Date.now());
-      const touchedRepos = () =>
-        [...touchedRepoKeys]
-          .map((key) => repos.get(key))
-          .filter((repo): repo is TelegramStoredRepo => Boolean(repo));
       try {
         await enrichRepos(api, enrichTargets, onStatus, {
           loggerCategory: 'telegram',

@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import { DEFAULT_EMBEDDING_DIMENSIONS } from '../constants/embeddingApiTypes';
 import {
+  DEFAULT_EMBED_CONCURRENCY,
   EMBEDDING_FORMAT_VERSION,
   EmbeddingClient,
   indexAllRepos,
@@ -111,7 +112,7 @@ export function resolveSavedVectorIndexReadiness(
       indexMode: vectorConfig.indexMode || 'readme',
       readmeMaxChars: vectorConfig.readmeMaxChars || 6000,
       batchSize: vectorConfig.batchSize ?? 32,
-      embedConcurrency: vectorConfig.embedConcurrency ?? 1,
+      embedConcurrency: vectorConfig.embedConcurrency ?? DEFAULT_EMBED_CONCURRENCY,
     },
   };
 }
