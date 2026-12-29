@@ -126,7 +126,21 @@
     "scheduler-mode-renderer": "后台调度：当前浏览器标签页",
     "scheduler-next-run": "下次检测 {{time}}",
     "scheduler-paused": "定时检测已暂停",
-    "notification-permission-denied": "系统通知权限已被拒绝，请在浏览器或系统设置中重新允许通知以接收提醒。"
+    "notification-permission-denied": "系统通知权限已被拒绝，请在浏览器或系统设置中重新允许通知以接收提醒。",
+    "backend-notification-unsupported": "本地后端调度模式仅在后台更新同步状态，不发送桌面系统通知。",
+    "scheduler-status-unsynced": "配置未同步",
+    "scheduler-status-pending-retry": "等待重试",
+    "retry-sync": "重新同步",
+    "retry-run": "立即重试",
+    "sync-failed-backend": "配置已保存到本地，但同步至本地后端服务失败（{{reason}}）。调度器仍按旧配置运行。",
+    "sync-failed-electron": "配置已保存到本地，但同步至桌面主进程调度器失败（{{reason}}）。调度器仍按旧配置运行。",
+    "sync-failed-fallback": "配置已保存到本地，但同步至后台调度器失败，请稍后重试。",
+    "run-failed-backend": "本地后端手动巡检失败（{{reason}}），请检查后端服务状态后重试。",
+    "run-failed-electron": "桌面主进程手动巡检失败（{{reason}}），请稍后重试。",
+    "run-failed-fallback": "手动巡检失败，请稍后重试。",
+    "error-reason-backend-unavailable": "后端服务不可用",
+    "error-reason-electron-unavailable": "桌面桥接不可用",
+    "error-reason-unknown": "未知错误"
   },
   "forkWorkflow": {
     "error-403": "触发被拒绝（HTTP 403）：Token 可能缺少 workflow 权限，或该 Fork 尚未启用 GitHub Actions。",

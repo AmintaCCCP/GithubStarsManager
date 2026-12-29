@@ -126,7 +126,21 @@
     "scheduler-mode-renderer": "Programador en segundo plano: Pestaña activa del navegador",
     "scheduler-next-run": "Próxima comprobación {{time}}",
     "scheduler-paused": "Programación en pausa",
-    "notification-permission-denied": "Las notificaciones del sistema están bloqueadas. Permítelas en el navegador o en la configuración del sistema."
+    "notification-permission-denied": "Las notificaciones del sistema están bloqueadas. Permítelas en el navegador o en la configuración del sistema.",
+    "backend-notification-unsupported": "La programación del backend local actualiza el estado de sincronización en segundo plano y no envía notificaciones de escritorio.",
+    "scheduler-status-unsynced": "Sin sincronizar",
+    "scheduler-status-pending-retry": "Reintento pendiente",
+    "retry-sync": "Resincronizar",
+    "retry-run": "Reintentar ahora",
+    "sync-failed-backend": "La configuración se guardó localmente, pero falló la sincronización con el backend local ({{reason}}). El programador sigue usando la configuración anterior.",
+    "sync-failed-electron": "La configuración se guardó localmente, pero falló la sincronización con el programador principal de escritorio ({{reason}}). El programador sigue usando la configuración anterior.",
+    "sync-failed-fallback": "La configuración se guardó localmente, pero falló la sincronización con el programador en segundo plano. Inténtalo de nuevo.",
+    "run-failed-backend": "Falló la comprobación manual en el backend local ({{reason}}). Revisa el servicio backend e inténtalo de nuevo.",
+    "run-failed-electron": "Falló la comprobación manual en el proceso principal de escritorio ({{reason}}). Inténtalo de nuevo.",
+    "run-failed-fallback": "Falló la comprobación manual. Inténtalo de nuevo.",
+    "error-reason-backend-unavailable": "servicio backend no disponible",
+    "error-reason-electron-unavailable": "puente de escritorio no disponible",
+    "error-reason-unknown": "error desconocido"
   },
   "forkWorkflow": {
     "error-403": "Ejecución rechazada (HTTP 403): el token puede carecer del permiso workflow o GitHub Actions está desactivado en este fork.",

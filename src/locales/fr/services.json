@@ -126,7 +126,21 @@
     "scheduler-mode-renderer": "Planificateur d’arrière-plan : Onglet actif du navigateur",
     "scheduler-next-run": "Prochaine vérification {{time}}",
     "scheduler-paused": "Planification en pause",
-    "notification-permission-denied": "Les notifications système sont bloquées. Autorisez-les dans les paramètres du navigateur ou du système."
+    "notification-permission-denied": "Les notifications système sont bloquées. Autorisez-les dans les paramètres du navigateur ou du système.",
+    "backend-notification-unsupported": "La planification par le backend local met à jour le statut de synchronisation en arrière-plan sans envoyer de notifications système.",
+    "scheduler-status-unsynced": "Non synchronisé",
+    "scheduler-status-pending-retry": "Nouvel essai requis",
+    "retry-sync": "Resynchroniser",
+    "retry-run": "Réessayer",
+    "sync-failed-backend": "Les paramètres ont été enregistrés localement, mais la synchronisation avec le backend local a échoué ({{reason}}). Le planificateur utilise toujours la configuration précédente.",
+    "sync-failed-electron": "Les paramètres ont été enregistrés localement, mais la synchronisation avec le planificateur du processus principal a échoué ({{reason}}). Le planificateur utilise toujours la configuration précédente.",
+    "sync-failed-fallback": "Les paramètres ont été enregistrés localement, mais la synchronisation avec le planificateur en arrière-plan a échoué. Veuillez réessayer.",
+    "run-failed-backend": "La vérification manuelle via le backend local a échoué ({{reason}}). Vérifiez le service backend puis réessayez.",
+    "run-failed-electron": "La vérification manuelle dans le processus principal de bureau a échoué ({{reason}}). Veuillez réessayer.",
+    "run-failed-fallback": "La vérification manuelle a échoué. Veuillez réessayer.",
+    "error-reason-backend-unavailable": "service backend indisponible",
+    "error-reason-electron-unavailable": "pont de bureau indisponible",
+    "error-reason-unknown": "erreur inconnue"
   },
   "forkWorkflow": {
     "error-403": "Déclenchement refusé (HTTP 403) : le jeton manque peut-être du droit workflow ou GitHub Actions est désactivé sur ce fork.",
