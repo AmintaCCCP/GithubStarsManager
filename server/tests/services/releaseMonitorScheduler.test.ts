@@ -388,7 +388,7 @@ describe('releaseMonitorScheduler concurrency, dedupe, and circuit breaker', () 
 
     const completionOrder: string[] = [];
     proxyRequestMock.mockImplementation(async (req: { url: string }) => {
-      if (req.url.includes('slow.example.com')) {
+      if (new URL(req.url).hostname === 'slow.example.com') {
         await new Promise((resolve) => setTimeout(resolve, 60));
         completionOrder.push('slow');
       } else {
