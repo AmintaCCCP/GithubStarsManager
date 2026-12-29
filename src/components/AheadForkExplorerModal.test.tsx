@@ -718,4 +718,164 @@ describe('AheadForkExplorerModal', () => {
     });
     expect(aiMocks.generateChatTextDetailed).toHaveBeenCalledTimes(2);
   });
+
+  it('pauses remaining comparisons when the global rate-limit wait is cancelled', async () => {
+    const baseRepo = makeRepo({
+      id: 700,
+      full_name: 'acme/wait-cancel-repo',
+      name: 'wait-cancel-repo',
+    });
+    const forks = Array.from({ length: 6 }, (_, idx) => ({
+      id: 701 + idx,
+      name: 'wait-cancel-repo',
+      full_name: `forker${idx}/wait-cancel-repo`,
+      description: `Fork ${idx}`,
+      html_url: `https://github.com/forker${idx}/wait-cancel-repo`,
+      stargazers_count: 10 + idx,
+      forks_count: 0,
+      forks: 0,
+      language: 'TypeScript',
+      created_at: '2024-01-01T00:00:00Z',
+      updated_at: '2026-12-01T00:00:00Z',
+      pushed_at: '2026-12-01T00:00:00Z',
+      default_branch: 'main',
+      archived: false,
+      fork: true,
+      owner: { login: `forker${idx}`, avatar_url: '' },
+      topics: [],
+    }));
+
+    githubApiMocks.getRepositoryWithUpstream.mockResolvedValue({
+      context: {
+        currentRepo: { ...baseRepo, default_branch: 'main', archived: true, fork: false },
+        parent: null,
+        source: null,
+      },
+      rateLimit: { remaining: 99, limit: 5000, resetAt: null },
+    });
+    githubApiMocks.getRepositoryForksPage.mockResolvedValue({
+      forks,
+      rateLimit: { remaining: 99, limit: 5000, resetAt: null },
+    });
+    githubApiMocks.getRateLimitSnapshot.mockReturnValue({
+      remaining: 99,
+      limit: null,
+      resetAt: null,
+    });
+    const abortError = new Error('Aborted');
+    abortError.name = 'AbortError';
+    githubApiMocks.compareRepositoryRefs.mockRejectedValue(abortError);
+
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <AheadForkExplorerModal isOpen repository={baseRepo} onClose={vi.fn()} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ahead-fork-rate-limit-banner')).toBeInTheDocument();
+    });
+    expect(githubApiMocks.compareRepositoryRefs.mock.calls.length).toBeLessThanOrEqual(4);
+  });
+
+  it('drops summaries rendered in the previous language after switching language', async () => {
+    const baseRepo = makeRepo({ id: 800, full_name: 'acme/lang-repo', name: 'lang-repo' });
+    useAppStore.setState({
+      githubToken: 'test-token',
+      language: 'zh',
+      repositories: [baseRepo],
+      aiConfigs: [
+        {
+          id: 'cfg-1',
+          name: 'OpenAI',
+          baseUrl: 'https://api.example.com/v1',
+          apiKey: 'sk-test',
+          model: 'gpt-4o-mini',
+          isActive: true,
+        },
+      ],
+      activeAIConfig: 'cfg-1',
+    });
+    githubApiMocks.getRepositoryWithUpstream.mockResolvedValue({
+      context: {
+        currentRepo: { ...baseRepo, default_branch: 'main', archived: true, fork: false },
+        parent: null,
+        source: null,
+      },
+      rateLimit: { remaining: 4950, limit: 5000, resetAt: null },
+    });
+    githubApiMocks.getRepositoryForksPage.mockResolvedValue({
+      forks: [
+        {
+          id: 801,
+          name: 'lang-repo',
+          full_name: 'dev/lang-repo',
+          description: 'Active fork',
+          html_url: 'https://github.com/dev/lang-repo',
+          stargazers_count: 25,
+          forks_count: 2,
+          forks: 2,
+          language: 'TypeScript',
+          created_at: '2024-01-01T00:00:00Z',
+          updated_at: '2026-12-01T00:00:00Z',
+          pushed_at: '2026-12-01T00:00:00Z',
+          default_branch: 'main',
+          archived: false,
+          fork: true,
+          owner: { login: 'dev', avatar_url: '' },
+          topics: [],
+        },
+      ],
+      rateLimit: { remaining: 4949, limit: 5000, resetAt: null },
+    });
+    githubApiMocks.compareRepositoryRefs.mockResolvedValue({
+      status: 'ahead',
+      aheadBy: 6,
+      behindBy: 0,
+      totalCommits: 6,
+      htmlUrl: 'https://github.com/acme/lang-repo/compare/main...dev:main',
+      headSha: 'head801',
+      baseSha: 'base800',
+      commitsTruncated: false,
+      mergeBaseCommit: { sha: 'base800', date: '2024-08-15T00:00:00Z' },
+      commits: [],
+      rateLimit: { remaining: 4948, limit: 5000, resetAt: null },
+    });
+    aiMocks.generateChatTextDetailed.mockResolvedValue({
+      text: JSON.stringify({
+        oneLiner: '中文摘要：提供 Wayland 支持',
+        coreFeatures: ['Wayland'],
+        bugFixesAndCompatibility: [],
+        dependencyAndArchitecture: [],
+      }),
+    });
+
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <AheadForkExplorerModal isOpen repository={baseRepo} onClose={vi.fn()} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ahead-fork-generate-ai-btn')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId('ahead-fork-generate-ai-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('ahead-fork-ai-summary-card')).toHaveTextContent(
+        '中文摘要：提供 Wayland 支持',
+      );
+    });
+
+    useAppStore.setState({ language: 'en' });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ahead-fork-ai-summary-card')).not.toHaveTextContent(
+        '中文摘要：提供 Wayland 支持',
+      );
+    });
+  });
 });

@@ -115,7 +115,7 @@ function splitOwnerRepo(fullName: string): [string, string] | null {
 }
 
 function getDefaultPerspectiveForRepo(repo: Repository | null): AheadForkExplorerPerspective {
-  return repo?.fork ? 'vs-upstream' : 'siblings';
+  return repo?.fork === false ? 'siblings' : 'vs-upstream';
 }
 
 function isCompareRateLimitError(error: unknown, snapshot: AheadForkRateLimitInfo | null): boolean {
@@ -217,6 +217,7 @@ export function useAheadForkExplorer({
   const scanAbortRef = useRef<AbortController | null>(null);
   const aiAbortRef = useRef<AbortController | null>(null);
   const singleAiControllersRef = useRef<Set<AbortController>>(new Set());
+  const summaryLanguageRef = useRef(language);
 
   const abortActiveWork = useCallback(() => {
     requestGenRef.current += 1;
@@ -303,10 +304,11 @@ export function useAheadForkExplorer({
 
   // Hydrate cached AI summaries whenever rawItems or language changes
   useEffect(() => {
-    if (rawItems.length === 0) return;
+    const languageChanged = summaryLanguageRef.current !== language;
+    summaryLanguageRef.current = language;
     setSummariesByForkId((prev) => {
-      let changed = false;
-      const next = { ...prev };
+      let changed = languageChanged;
+      const next = languageChanged ? {} : { ...prev };
       for (const item of rawItems) {
         if (item.compareStatus !== 'ready' || !item.headSha || !item.baseSha) continue;
         const cached = getCachedAheadForkSummary(item.headSha, item.baseSha, language);
@@ -637,11 +639,22 @@ export function useAheadForkExplorer({
                 ),
               );
             } catch (error) {
-              if (isAbortError(error) || !isCurrent()) return;
+              if (!isCurrent()) return;
               const snapshot =
                 typeof api.getRateLimitSnapshot === 'function' ? api.getRateLimitSnapshot() : null;
               if (snapshot) {
                 setRateLimit(snapshot);
+              }
+              if (isAbortError(error)) {
+                // Cancelling the global rate-limit wait aborts this request without aborting the scan.
+                rateLimited = true;
+                rateLimitResetAt = snapshot?.resetAt ?? rateLimitResetAt;
+                setRawItems((prev) =>
+                  prev.map((entry) =>
+                    entry.id === target.id ? { ...entry, compareStatus: 'error' } : entry,
+                  ),
+                );
+                return;
               }
               if (isCompareRateLimitError(error, snapshot)) {
                 rateLimited = true;

@@ -46,6 +46,22 @@ function writeCacheMap(map: AheadForkSummaryCacheMap, profileId: string = ACTIVE
   }
 }
 
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+function isValidSummary(value: unknown): value is AheadForkAISummary {
+  if (!value || typeof value !== 'object') return false;
+  const summary = value as Record<string, unknown>;
+  return (
+    typeof summary.oneLiner === 'string' &&
+    typeof summary.generatedAt === 'string' &&
+    isStringArray(summary.coreFeatures) &&
+    isStringArray(summary.bugFixesAndCompatibility) &&
+    isStringArray(summary.dependencyAndArchitecture)
+  );
+}
+
 export function getCachedAheadForkSummary(
   forkHeadSha: string,
   baseSha: string,
@@ -56,7 +72,7 @@ export function getCachedAheadForkSummary(
   const cacheKey = buildAheadForkSummaryCacheKey(forkHeadSha, baseSha, language);
   const map = readCacheMap(profileId);
   const entry = map[cacheKey];
-  if (!entry?.summary || typeof entry.summary !== 'object') return null;
+  if (!entry || !isValidSummary(entry.summary)) return null;
   return entry.summary;
 }
 

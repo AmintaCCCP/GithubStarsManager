@@ -29,6 +29,20 @@ describe('aheadForkSummaryCache', () => {
     expect(getCachedAheadForkSummary('head1', 'base2', 'zh', 'default')).toBeNull();
   });
 
+  it('ignores malformed cached summaries instead of returning an invalid shape', () => {
+    window.localStorage.setItem(
+      scopedKey(AHEAD_FORK_SUMMARY_CACHE_BASE_KEY, 'default'),
+      JSON.stringify({
+        'head1::base1::zh': {
+          summary: { oneLiner: 'partial', generatedAt: '2026-06-01T00:00:00Z' },
+          updatedAt: Date.now(),
+        },
+      }),
+    );
+
+    expect(getCachedAheadForkSummary('head1', 'base1', 'zh', 'default')).toBeNull();
+  });
+
   it('isolates cache across multi-account profiles via scopedKey and cleans up in clearProfileLocalStorage', () => {
     setCachedAheadForkSummary('head1', 'base1', 'zh', sampleSummary, 'default');
     setCachedAheadForkSummary(
