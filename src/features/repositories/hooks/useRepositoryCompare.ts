@@ -9,6 +9,8 @@ import { useDialog } from '../../../hooks/useDialog';
 import { AIService, AIStreamUnsupportedError, isAbortError } from '../../../services/aiService';
 import { getExcludePersonalNotesFromRemoteAI } from '../../../services/aiPrivacySettings';
 import { safeWriteText } from '../../../utils/clipboardUtils';
+import { useUserFacingError } from '../../../utils/userFacingError';
+import { logger } from '../../../services/logger';
 import {
   buildCompareMarkdownReport,
   buildComparePromptContext,
@@ -52,6 +54,7 @@ export function useRepositoryCompare(
   );
   const t = useT('repositories');
   const { toast } = useDialog();
+  const formatUserFacingError = useUserFacingError();
 
   const [turns, setTurns] = useState<CompareChatTurn[]>([]);
   const [streamingText, setStreamingText] = useState('');
@@ -291,7 +294,8 @@ export function useRepositoryCompare(
         if (isAbortError(err) || controller.signal.aborted || requestIdRef.current !== requestId) {
           return;
         }
-        const message = err instanceof Error ? err.message : t('compareSheet.ai-failed');
+        logger.error('ai', 'Repository compare generation failed', err);
+        const message = formatUserFacingError(err, { fallback: t('compareSheet.ai-failed') });
         setTurns((prev) => [
           ...prev,
           {
@@ -315,7 +319,7 @@ export function useRepositoryCompare(
         }
       }
     },
-    [activeConfig, columns, language, t, toast],
+    [activeConfig, columns, formatUserFacingError, language, t, toast],
   );
 
   const generateSummary = useCallback(

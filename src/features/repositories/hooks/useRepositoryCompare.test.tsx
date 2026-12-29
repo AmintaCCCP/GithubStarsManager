@@ -162,7 +162,9 @@ describe('useRepositoryCompare', () => {
     expect(result.current.turns).toHaveLength(2);
     expect(result.current.turns[0]?.role).toBe('user');
     expect(result.current.turns[1]?.status).toBe('error');
-    expect(result.current.turns[1]?.errorMessage).toBe('Network timeout');
+    expect(result.current.turns[1]?.errorMessage).toBe(
+      'The request timed out. Check your network connection and try again.',
+    );
 
     const failedId = result.current.turns[1]!.id;
     await act(async () => {

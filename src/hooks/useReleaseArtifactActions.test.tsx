@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AI_CACHE_SETTINGS, type AICacheSettings, type Release } from '../types';
 import type { AppLanguage } from '../i18n/languages';
 import {
@@ -9,7 +9,8 @@ import {
 import {
   computeReleaseRangeSummaryKey,
   computeRpcDownloadKey,
-  resolveExpectedSha256ForAsset,
+  resolveExpectedSha256DetailsForAsset,
+  useDesktopReleaseDownloads,
   useReleaseArtifactActions,
 } from './useReleaseArtifactActions';
 
@@ -108,7 +109,7 @@ describe('computeRpcDownloadKey', () => {
   });
 });
 
-describe('resolveExpectedSha256ForAsset', () => {
+describe('resolveExpectedSha256DetailsForAsset', () => {
   it('rejects streamed checksum manifests over 512 KB and continues to the next candidate', async () => {
     const hash = 'a'.repeat(64);
     const oversizedChunk = new Uint8Array(300 * 1024);
@@ -136,14 +137,132 @@ describe('resolveExpectedSha256ForAsset', () => {
       };
 
       await expect(
-        resolveExpectedSha256ForAsset(releaseWithManifests, { name: 'app.dmg' }),
-      ).resolves.toBe(hash);
+        resolveExpectedSha256DetailsForAsset(
+          releaseWithManifests,
+          { name: 'app.dmg' },
+          { concurrency: 1 },
+        ),
+      ).resolves.toEqual({ expectedSha256: hash, fetchFailed: false });
     } finally {
       vi.unstubAllGlobals();
     }
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(oversizedBodyCanceled).toBe(true);
+  });
+
+  it('fetches checksum manifests in parallel and aborts slower candidates on first hit', async () => {
+    const hash = 'b'.repeat(64);
+    let slowAborted = false;
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.includes('SHA256SUMS')) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            slowAborted = true;
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        });
+      }
+      return Promise.resolve(new Response(`${hash}  app.dmg\n`, { status: 200 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const releaseWithManifests: Release = {
+        ...release,
+        body: '',
+        assets: [makeReleaseAsset(1, 'SHA256SUMS'), makeReleaseAsset(2, 'checksums.txt')],
+      };
+
+      await expect(
+        resolveExpectedSha256DetailsForAsset(releaseWithManifests, { name: 'app.dmg' }),
+      ).resolves.toEqual({ expectedSha256: hash, fetchFailed: false });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(slowAborted).toBe(true);
+  });
+
+  it('respects external AbortSignal without reporting fetchFailed', async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const releaseWithManifests: Release = {
+        ...release,
+        body: '',
+        assets: [makeReleaseAsset(1, 'SHA256SUMS')],
+      };
+      const promise = resolveExpectedSha256DetailsForAsset(
+        releaseWithManifests,
+        { name: 'app.dmg' },
+        { signal: controller.signal },
+      );
+      controller.abort();
+      await expect(promise).resolves.toEqual({ expectedSha256: undefined, fetchFailed: false });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('settles promptly on first hit even when another Electron manifest IPC is still pending', async () => {
+    const hash = 'c'.repeat(64);
+    const pending = new Promise<{ success: boolean; text?: string }>(() => {});
+    const fetchChecksumManifest = vi.fn((request: { url: string }) => {
+      if (request.url.includes('SHA256SUMS')) return pending;
+      return Promise.resolve({ success: true, text: `${hash}  app.dmg\n` });
+    });
+    (window as unknown as { electronAPI?: unknown }).electronAPI = {
+      downloads: { fetchChecksumManifest },
+    };
+    try {
+      const releaseWithManifests: Release = {
+        ...release,
+        body: '',
+        assets: [makeReleaseAsset(1, 'SHA256SUMS'), makeReleaseAsset(2, 'checksums.txt')],
+      };
+      const started = Date.now();
+      await expect(
+        resolveExpectedSha256DetailsForAsset(releaseWithManifests, { name: 'app.dmg' }),
+      ).resolves.toEqual({ expectedSha256: hash, fetchFailed: false });
+      expect(Date.now() - started).toBeLessThan(1000);
+    } finally {
+      delete (window as unknown as { electronAPI?: unknown }).electronAPI;
+    }
+  });
+
+  it('settles at the shared deadline when an Electron manifest IPC never resolves', async () => {
+    const fetchChecksumManifest = vi.fn(() => new Promise(() => {}));
+    (window as unknown as { electronAPI?: unknown }).electronAPI = {
+      downloads: { fetchChecksumManifest },
+    };
+    try {
+      const releaseWithManifests: Release = {
+        ...release,
+        body: '',
+        assets: [makeReleaseAsset(1, 'SHA256SUMS')],
+      };
+      const started = Date.now();
+      await expect(
+        resolveExpectedSha256DetailsForAsset(
+          releaseWithManifests,
+          { name: 'app.dmg' },
+          { totalTimeoutMs: 50 },
+        ),
+      ).resolves.toEqual({ expectedSha256: undefined, fetchFailed: true });
+      expect(Date.now() - started).toBeLessThan(1000);
+    } finally {
+      delete (window as unknown as { electronAPI?: unknown }).electronAPI;
+    }
   });
 });
 
@@ -438,10 +557,13 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     });
     expect(result.current.summaries[100]).toMatchObject({
       status: 'error',
-      error: 'model offline',
+      error: '网络连接失败，请检查网络设置后重试。',
       errorInfo: { kind: 'unknown', detail: 'model offline' },
     });
-    expect(mocks.toast).toHaveBeenCalledWith('总结生成失败：model offline', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '总结生成失败：网络连接失败，请检查网络设置后重试。',
+      'error',
+    );
   });
 
   it('stays silent on AbortError', async () => {
@@ -715,11 +837,14 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     });
     expect(firstMount.result.current.summaries[100]).toMatchObject({
       status: 'error',
-      error: 'upstream timeout',
+      error: '请求超时，请检查网络连接后重试。',
       retryForce: true,
       errorInfo: { kind: 'timeout', detail: 'upstream timeout' },
     });
-    expect(mocks.toast).toHaveBeenCalledWith('总结生成失败：upstream timeout', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '总结生成失败：请求超时，请检查网络连接后重试。',
+      'error',
+    );
 
     // Clicking "Retry" (calls generateSummary without force) must bypass the old cache and invoke AI
     await act(async () => {
@@ -895,5 +1020,103 @@ describe('useReleaseArtifactActions.generateRangeSummary', () => {
       content: '# Range summary B',
       fromCache: false,
     });
+  });
+});
+
+describe('useDesktopReleaseDownloads', () => {
+  const makeBridge = (overrides: Record<string, unknown> = {}) => ({
+    start: vi.fn(),
+    cancel: vi.fn().mockResolvedValue({ success: true }),
+    retry: vi.fn(),
+    updateChecksum: vi.fn().mockResolvedValue({
+      success: true,
+      task: { id: 'dl-1', checksumStatus: 'verified' },
+    }),
+    list: vi.fn().mockResolvedValue([]),
+    onUpdated: vi.fn(() => () => {}),
+    ...overrides,
+  });
+
+  const setBridge = (bridge: Record<string, unknown>) => {
+    (window as unknown as { electronAPI?: unknown }).electronAPI = { downloads: bridge };
+  };
+
+  afterEach(() => {
+    delete (window as unknown as { electronAPI?: unknown }).electronAPI;
+  });
+
+  it('cancels the in-flight download when preparing is canceled after start was requested', async () => {
+    let resolveStart!: (value: unknown) => void;
+    const startPromise = new Promise((resolve) => {
+      resolveStart = resolve;
+    });
+    const bridge = makeBridge({ start: vi.fn(() => startPromise) });
+    setBridge(bridge);
+
+    const { result } = renderHook(() => useDesktopReleaseDownloads());
+    const preparing = result.current.prepareAndStartDownload('asset-key', () => ({
+      url: 'https://github.com/o/r/releases/download/v1/app.dmg',
+      fileName: 'app.dmg',
+      key: 'asset-key',
+    }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.preparingKeys.has('asset-key')).toBe(true);
+
+    act(() => {
+      result.current.cancelPreparing('asset-key');
+    });
+    expect(result.current.preparingKeys.has('asset-key')).toBe(false);
+
+    await act(async () => {
+      resolveStart({ success: true, task: { id: 'dl-race', key: 'asset-key' } });
+      await preparing;
+    });
+    expect(bridge.cancel).toHaveBeenCalledWith('dl-race');
+  });
+
+  it('starts without checksum when skipping and backfills the resolved checksum afterwards', async () => {
+    const bridge = makeBridge({
+      start: vi.fn().mockResolvedValue({ success: true, task: { id: 'dl-skip' } }),
+    });
+    setBridge(bridge);
+    const { result } = renderHook(() => useDesktopReleaseDownloads());
+
+    const buildRequest = vi.fn(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise<null>((resolve) => {
+          signal.addEventListener('abort', () => resolve(null));
+        }),
+    );
+    const preparing = result.current.prepareAndStartDownload('asset-key', buildRequest);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.preparingKeys.has('asset-key')).toBe(true);
+
+    const hash = 'b'.repeat(64);
+    await act(async () => {
+      await result.current.skipChecksumAndStart(
+        'asset-key',
+        {
+          url: 'https://github.com/o/r/releases/download/v1/app.dmg',
+          fileName: 'app.dmg',
+          key: 'asset-key',
+        },
+        async () => ({ expectedSha256: hash, fetchFailed: false }),
+      );
+      await preparing;
+    });
+
+    expect(bridge.start).toHaveBeenCalledTimes(1);
+    expect(bridge.start.mock.calls[0][0]).toMatchObject({ key: 'asset-key' });
+    expect(bridge.start.mock.calls[0][0].expectedSha256).toBeUndefined();
+    await vi.waitFor(() =>
+      expect(bridge.updateChecksum).toHaveBeenCalledWith('dl-skip', {
+        expectedSha256: hash,
+        checksumFetchFailed: false,
+      }),
+    );
   });
 });

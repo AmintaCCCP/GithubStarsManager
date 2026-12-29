@@ -3,22 +3,20 @@ import { isElectron } from '../services/electronProxy';
 import { logger } from '../services/logger';
 import { pluginClient } from './pluginClient';
 import { pluginRegistry } from './pluginRegistry';
+import { createPluginSnapshotTracker, type PluginSnapshotNeeds } from './pluginSnapshotTracker';
 import type { InstalledPlugin } from './types';
 
-interface SnapshotNeeds {
-  repositories: boolean;
-  releases: boolean;
-}
-
-const EMPTY_NEEDS: SnapshotNeeds = { repositories: false, releases: false };
+const EMPTY_NEEDS: PluginSnapshotNeeds = { repositories: false, releases: false };
 
 let started = false;
 let unsubscribeStore: (() => void) | null = null;
 let unsubscribeRegistry: (() => void) | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let chain: Promise<void> = Promise.resolve();
-let lastNeeds: SnapshotNeeds = EMPTY_NEEDS;
+let lastNeeds: PluginSnapshotNeeds = EMPTY_NEEDS;
 let hasPushedSnapshot = false;
+let bridgeGeneration = 0;
+const tracker = createPluginSnapshotTracker();
 
 function pluginPermissions(plugin: InstalledPlugin): string[] {
   return plugin.grantedPermissions.length > 0
@@ -26,7 +24,7 @@ function pluginPermissions(plugin: InstalledPlugin): string[] {
     : plugin.manifest.permissions;
 }
 
-function getSnapshotNeeds(): SnapshotNeeds {
+function getSnapshotNeeds(): PluginSnapshotNeeds {
   let repositories = false;
   let releases = false;
   for (const plugin of pluginRegistry.getSnapshot().plugins) {
@@ -50,17 +48,60 @@ function getSnapshotNeeds(): SnapshotNeeds {
   return { repositories, releases };
 }
 
-function enqueuePush(needs: SnapshotNeeds): void {
-  const state = useAppStore.getState();
-  const payload = {
-    repositories: needs.repositories ? state.repositories : [],
-    releases: needs.releases ? state.releases : [],
-  };
-  hasPushedSnapshot = needs.repositories || needs.releases;
+function supportsPatch(): boolean {
+  return (
+    typeof pluginClient.supportsPatchSnapshot === 'function' &&
+    pluginClient.supportsPatchSnapshot() &&
+    typeof pluginClient.patchSnapshot === 'function'
+  );
+}
+
+function enqueueSync(needs: PluginSnapshotNeeds): void {
+  const generation = bridgeGeneration;
   chain = chain
     .then(async () => {
-      const result = await pluginClient.pushSnapshot(payload);
+      if (generation !== bridgeGeneration) return;
+      const state = useAppStore.getState();
+      const allowPatch = supportsPatch();
+      const plan = tracker.planSync({
+        repositories: state.repositories,
+        releases: state.releases,
+        needs,
+        allowPatch,
+      });
+
+      if (plan.kind === 'noop') return;
+
+      if (plan.kind === 'patch') {
+        const result = await pluginClient.patchSnapshot(plan.patch);
+        if (generation !== bridgeGeneration) return;
+        if (result.success) {
+          plan.commit();
+          hasPushedSnapshot = needs.repositories || needs.releases;
+          return;
+        }
+        if (result.needsFullSync) {
+          tracker.reset();
+          const full = tracker.buildFullSync({
+            repositories: state.repositories,
+            releases: state.releases,
+            needs,
+          });
+          const fallbackResult = await pluginClient.pushSnapshot(full.snapshot);
+          if (generation !== bridgeGeneration) return;
+          if (!fallbackResult.success) throw new Error(fallbackResult.error.message);
+          full.commit();
+          hasPushedSnapshot = needs.repositories || needs.releases;
+          return;
+        }
+        throw new Error(result.error.message);
+      }
+
+      const result = await pluginClient.pushSnapshot(plan.snapshot);
+      if (generation !== bridgeGeneration) return;
       if (!result.success) throw new Error(result.error.message);
+      plan.commit();
+      hasPushedSnapshot = needs.repositories || needs.releases;
     })
     .catch((error) => {
       logger.warn('plugins.snapshot', 'Failed to update the plugin Host data snapshot', {
@@ -87,7 +128,7 @@ function schedule(): void {
     timer = null;
     const currentNeeds = getSnapshotNeeds();
     if (!currentNeeds.repositories && !currentNeeds.releases) return;
-    enqueuePush(currentNeeds);
+    enqueueSync(currentNeeds);
   }, 300);
 }
 
@@ -102,7 +143,7 @@ function handleRegistryChange(): void {
   if (!nextAny) {
     cancelPending();
     if (prevAny || hasPushedSnapshot) {
-      enqueuePush(EMPTY_NEEDS);
+      enqueueSync(EMPTY_NEEDS);
     }
     return;
   }
@@ -112,16 +153,18 @@ function handleRegistryChange(): void {
     prevNeeds.releases !== nextNeeds.releases
   ) {
     cancelPending();
-    enqueuePush(nextNeeds);
+    enqueueSync(nextNeeds);
   }
 }
 
 export function startPluginSnapshotBridge(): void {
   if (started || !isElectron() || !window.electronAPI?.plugins) return;
   started = true;
+  bridgeGeneration += 1;
+  tracker.reset();
   lastNeeds = getSnapshotNeeds();
   if (lastNeeds.repositories || lastNeeds.releases) {
-    enqueuePush(lastNeeds);
+    enqueueSync(lastNeeds);
   }
   unsubscribeRegistry = pluginRegistry.subscribe(handleRegistryChange);
   unsubscribeStore = useAppStore.subscribe((state, previous) => {
@@ -136,6 +179,7 @@ export function startPluginSnapshotBridge(): void {
 }
 
 export function stopPluginSnapshotBridge(): void {
+  bridgeGeneration += 1;
   cancelPending();
   unsubscribeStore?.();
   unsubscribeStore = null;
@@ -143,5 +187,6 @@ export function stopPluginSnapshotBridge(): void {
   unsubscribeRegistry = null;
   lastNeeds = EMPTY_NEEDS;
   hasPushedSnapshot = false;
+  tracker.reset();
   started = false;
 }

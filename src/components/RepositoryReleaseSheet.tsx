@@ -111,6 +111,10 @@ const ReleaseAssetsTable: React.FC<{
   desktopTasksByKey?: Map<string, DesktopDownloadTask>;
   preparingKeys?: ReadonlySet<string>;
   onCancelDesktopDownload?: (taskId: string) => void;
+  onCancelPreparingDesktopDownload?: (key: string) => void;
+  onSkipChecksumDesktopDownload?: (link: ReleaseDownloadLink) => void;
+  onReverifyDesktopChecksum?: (taskId: string) => void;
+  reverifyingTaskIds?: ReadonlySet<string>;
   onRetryDesktopDownload?: (taskId: string) => void;
   onRevealDesktopDownload?: (taskId: string) => void;
   language: AppLanguage;
@@ -123,6 +127,10 @@ const ReleaseAssetsTable: React.FC<{
   desktopTasksByKey,
   preparingKeys,
   onCancelDesktopDownload,
+  onCancelPreparingDesktopDownload,
+  onSkipChecksumDesktopDownload,
+  onReverifyDesktopChecksum,
+  reverifyingTaskIds,
   onRetryDesktopDownload,
   onRevealDesktopDownload,
 }) => {
@@ -215,6 +223,10 @@ const ReleaseAssetsTable: React.FC<{
                     <DesktopAssetChecksumBadge
                       task={desktopTask}
                       knownExpectedSha256={knownExpectedSha256}
+                      onReverify={onReverifyDesktopChecksum}
+                      isReverifying={Boolean(
+                        desktopTask && reverifyingTaskIds?.has(desktopTask.id),
+                      )}
                     />
                   </div>
                 </TableCell>
@@ -226,6 +238,8 @@ const ReleaseAssetsTable: React.FC<{
                     task={desktopTask}
                     isPreparing={isPreparing}
                     compact
+                    onCancelPreparing={() => onCancelPreparingDesktopDownload?.(key)}
+                    onSkipChecksum={() => onSkipChecksumDesktopDownload?.(link)}
                     onCancel={onCancelDesktopDownload}
                     onRetry={onRetryDesktopDownload}
                     onReveal={onRevealDesktopDownload}
@@ -283,6 +297,10 @@ const ReleaseContent: React.FC<{
   desktopTasksByKey?: Map<string, DesktopDownloadTask>;
   preparingKeys?: ReadonlySet<string>;
   onCancelDesktopDownload?: (taskId: string) => void;
+  onCancelPreparingDesktopDownload?: (key: string) => void;
+  onSkipChecksumDesktopDownload?: (link: ReleaseDownloadLink) => void;
+  onReverifyDesktopChecksum?: (taskId: string) => void;
+  reverifyingTaskIds?: ReadonlySet<string>;
   onRetryDesktopDownload?: (taskId: string) => void;
   onRevealDesktopDownload?: (taskId: string) => void;
   summary: ReleaseArtifactSummaryState | undefined;
@@ -299,6 +317,10 @@ const ReleaseContent: React.FC<{
   desktopTasksByKey,
   preparingKeys,
   onCancelDesktopDownload,
+  onCancelPreparingDesktopDownload,
+  onSkipChecksumDesktopDownload,
+  onReverifyDesktopChecksum,
+  reverifyingTaskIds,
   onRetryDesktopDownload,
   onRevealDesktopDownload,
   summary,
@@ -336,6 +358,10 @@ const ReleaseContent: React.FC<{
           desktopTasksByKey={desktopTasksByKey}
           preparingKeys={preparingKeys}
           onCancelDesktopDownload={onCancelDesktopDownload}
+          onCancelPreparingDesktopDownload={onCancelPreparingDesktopDownload}
+          onSkipChecksumDesktopDownload={onSkipChecksumDesktopDownload}
+          onReverifyDesktopChecksum={onReverifyDesktopChecksum}
+          reverifyingTaskIds={reverifyingTaskIds}
           onRetryDesktopDownload={onRetryDesktopDownload}
           onRevealDesktopDownload={onRevealDesktopDownload}
         />
@@ -348,6 +374,10 @@ const ReleaseContent: React.FC<{
           desktopTasksByKey={desktopTasksByKey}
           preparingKeys={preparingKeys}
           onCancelDesktopDownload={onCancelDesktopDownload}
+          onCancelPreparingDesktopDownload={onCancelPreparingDesktopDownload}
+          onSkipChecksumDesktopDownload={onSkipChecksumDesktopDownload}
+          onReverifyDesktopChecksum={onReverifyDesktopChecksum}
+          reverifyingTaskIds={reverifyingTaskIds}
           onRetryDesktopDownload={onRetryDesktopDownload}
           onRevealDesktopDownload={onRevealDesktopDownload}
           language={language}
@@ -462,6 +492,8 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
     desktopDownloads,
     loadReleases,
     downloadAsset,
+    skipChecksumDownload,
+    reverifyDesktopChecksum,
     generateSummary,
     generateRangeSummary,
     aggregateRange,
@@ -897,6 +929,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                     {targetCompareAssets.map((link) => {
                       const key = computeRpcDownloadKey(link);
                       const desktopTask = desktopDownloads?.tasksByKey.get(key);
+                      const isPreparing = desktopDownloads?.preparingKeys?.has(key) ?? false;
                       const downloadState = downloadStates[key] ?? 'idle';
                       const isSending = downloadState === 'sending';
                       const isSent = downloadState === 'sent';
@@ -925,11 +958,21 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                               task={desktopTask}
                               knownExpectedSha256={knownExpectedSha256}
                               showUnverifiedWhenIdle
+                              onReverify={(taskId) => void reverifyDesktopChecksum(taskId)}
+                              isReverifying={Boolean(
+                                desktopTask &&
+                                desktopDownloads?.reverifyingTaskIds?.has(desktopTask.id),
+                              )}
                             />
                           </div>
                           <DesktopAssetDownloadControl
                             task={desktopTask}
+                            isPreparing={isPreparing}
                             compact
+                            onCancelPreparing={() => desktopDownloads?.cancelPreparing(key)}
+                            onSkipChecksum={() =>
+                              void skipChecksumDownload(link, aggregatedRange.toRelease)
+                            }
                             onCancel={(taskId) => void desktopDownloads?.cancelDownload(taskId)}
                             onRetry={(taskId) => void desktopDownloads?.retryDownload(taskId)}
                             onReveal={(taskId) => void desktopDownloads?.revealInFolder(taskId)}
@@ -1084,6 +1127,14 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                         onCancelDesktopDownload={(taskId) =>
                           void desktopDownloads?.cancelDownload(taskId)
                         }
+                        onCancelPreparingDesktopDownload={(key) =>
+                          desktopDownloads?.cancelPreparing(key)
+                        }
+                        onSkipChecksumDesktopDownload={(link) =>
+                          void skipChecksumDownload(link, release)
+                        }
+                        onReverifyDesktopChecksum={(taskId) => void reverifyDesktopChecksum(taskId)}
+                        reverifyingTaskIds={desktopDownloads?.reverifyingTaskIds}
                         onRetryDesktopDownload={(taskId) =>
                           void desktopDownloads?.retryDownload(taskId)
                         }

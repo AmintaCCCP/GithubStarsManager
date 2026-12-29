@@ -220,4 +220,44 @@ describe('DesktopAssetDownloadControl', () => {
 
     expect(screen.getByText('desktopDownloads.error-disk-full')).toBeTruthy();
   });
+
+  it('exposes skip-checksum and cancel buttons while preparing', () => {
+    const onSkipChecksum = vi.fn();
+    const onCancelPreparing = vi.fn();
+    render(
+      <DesktopAssetDownloadControl
+        task={undefined}
+        isPreparing
+        onSkipChecksum={onSkipChecksum}
+        onCancelPreparing={onCancelPreparing}
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('desktop-download-skip-checksum-btn'));
+    expect(onSkipChecksum).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('desktop-download-cancel-preparing-btn'));
+    expect(onCancelPreparing).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders inline re-verify button on completed fetch_failed badge', () => {
+    const onReverify = vi.fn();
+    render(
+      <DesktopAssetChecksumBadge
+        task={makeTask({
+          id: 'task-reverify',
+          status: 'completed',
+          checksumStatus: 'fetch_failed',
+          sha256: HASH_OK,
+          expectedSha256: null,
+        })}
+        onReverify={onReverify}
+      />,
+    );
+
+    const reverifyBtn = screen.getByTestId('checksum-reverify-btn');
+    fireEvent.click(reverifyBtn);
+    expect(onReverify).toHaveBeenCalledWith('task-reverify');
+  });
 });

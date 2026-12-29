@@ -9,6 +9,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { Checkbox } from './ui/checkbox';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { getAICategory } from '../utils/categoryUtils';
+import { InlineErrorState } from './ui/inline-error-state';
+import { useUserFacingError } from '../utils/userFacingError';
+import { logger } from '../services/logger';
 
 type RestoreTarget = 'original' | 'ai';
 
@@ -141,6 +144,7 @@ export const BulkRestoreModal: React.FC<BulkRestoreModalProps> = ({
   }, [config, stats]);
 
   const t = useT('app');
+  const formatUserFacingError = useUserFacingError();
 
   const handleRestore = async () => {
     if (!hasEnabledField) return;
@@ -150,7 +154,8 @@ export const BulkRestoreModal: React.FC<BulkRestoreModalProps> = ({
       await onRestore(config);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('bulkRestoreModal.restore-failed'));
+      logger.error('ui', 'Bulk restore failed', err);
+      setError(formatUserFacingError(err, { fallback: t('bulkRestoreModal.restore-failed') }));
     } finally {
       setIsProcessing(false);
     }
@@ -498,9 +503,12 @@ export const BulkRestoreModal: React.FC<BulkRestoreModalProps> = ({
         </div>
 
         {error && (
-          <div className="rounded-md bg-destructive-tint px-3 py-2">
-            <p className="text-label-sm text-destructive">{error}</p>
-          </div>
+          <InlineErrorState
+            variant="compact"
+            message={error}
+            onRetry={() => void handleRestore()}
+            retrying={isProcessing}
+          />
         )}
       </div>
     </Modal>

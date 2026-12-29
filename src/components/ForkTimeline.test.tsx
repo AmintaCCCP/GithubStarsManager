@@ -1504,11 +1504,11 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
     );
     expect(byName.get('tamina/batch-fork-4')).toMatchObject({
       status: 'conflict',
-      error: 'MERGE_CONFLICT',
+      error: '操作失败，请稍后重试。',
     });
     expect(byName.get('tamina/batch-fork-11')).toMatchObject({
       status: 'failed',
-      error: 'GitHub API error: 500',
+      error: '网络连接失败，请检查网络设置后重试。',
     });
     expect(
       result.current.batchSyncState.items.filter((item) => item.status === 'updated'),

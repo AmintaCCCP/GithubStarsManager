@@ -576,7 +576,13 @@
     "error-network": "網路連線異常導致下載中斷",
     "error-http": "下載伺服器回應 HTTP {{status}}",
     "error-invalid-url": "無效的下載網址",
-    "error-task-busy": "此下載工作仍在進行中"
+    "error-task-busy": "此下載工作仍在進行中",
+    "skip-checksum": "略過校驗",
+    "reverify-checksum": "重新校驗",
+    "reverifying-checksum": "校驗中…",
+    "checksum-reverify-verified": "SHA-256 校驗通過",
+    "checksum-reverify-mismatch": "SHA-256 校驗不符，建議重新下載",
+    "checksum-reverify-failed": "仍無法取得校驗清單，請稍後重試"
   },
   "releaseSummaryError": {
     "auth-title": "AI 驗證失敗",

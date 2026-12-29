@@ -89,7 +89,6 @@ const GITHUB_SEARCH_INTERVAL_MS = 2100;
 // 已完成的仓库结果照常返回，跳过的仓库不推进 watermark、下次刷新重试。
 const REFRESH_BATCH_BUDGET_MS = 10 * 60_000;
 const RELEASE_GRAPHQL_BATCH_SIZE = 40;
-const DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES = 1;
 const MAX_PRERELEASE_SCAN_PAGES = 5;
 const DEFAULT_PAGINATION_CONCURRENCY = 4;
 const GIST_PAGINATION_CONCURRENCY = 3;
@@ -1979,16 +1978,24 @@ export class GitHubApiService {
     return this.mergeGistMetadata(existing, gist, existing?.starred);
   }
 
-  async deleteGist(gistId: string): Promise<void> {
-    await this.makeRequest<void>(`/gists/${encodeURIComponent(gistId)}`, {
-      method: 'DELETE',
-    });
+  async deleteGist(gistId: string, signal?: AbortSignal): Promise<void> {
+    await this.makeRequest<void>(
+      `/gists/${encodeURIComponent(gistId)}`,
+      {
+        method: 'DELETE',
+      },
+      signal,
+    );
   }
 
-  async unstarGist(gistId: string): Promise<void> {
-    await this.makeRequest<void>(`/gists/${encodeURIComponent(gistId)}/star`, {
-      method: 'DELETE',
-    });
+  async unstarGist(gistId: string, signal?: AbortSignal): Promise<void> {
+    await this.makeRequest<void>(
+      `/gists/${encodeURIComponent(gistId)}/star`,
+      {
+        method: 'DELETE',
+      },
+      signal,
+    );
   }
 
   async getGistCommits(
@@ -2033,16 +2040,6 @@ export class GitHubApiService {
       })
       .join('\n\n')
       .slice(0, maxChars);
-  }
-
-  async getWatchedRepositories(page = 1, perPage = 100): Promise<Repository[]> {
-    // GitHub 对 watched repos 同样返回原始 license 对象，这里统一归一化为 SPDX id / null，
-    // 与 /user/starred 路径保持一致，避免下游 normalizeLicense 拿到对象时崩溃。
-    // 空响应体（204）会被 makeRequest 归一化为 null，这里按空列表处理，避免 .map 抛错拖垮同步。
-    const repos = await this.makeRequest<Repository[] | null>(
-      `/user/subscriptions?page=${page}&per_page=${perPage}`,
-    );
-    return (repos ?? []).map((repo) => ({ ...repo, license: toLicenseSpdxId(repo.license) }));
   }
 
   async getAllWatchedRepositories(signal?: AbortSignal): Promise<Repository[]> {
@@ -2440,48 +2437,6 @@ export class GitHubApiService {
   }
 
   /**
-   * Fetch initial releases for a newly subscribed repository with bounded pagination.
-   * Defaults to 1 page of 30 releases; older releases remain loadable on demand.
-   */
-  async fetchAllReleasesForRepo(
-    owner: string,
-    repo: string,
-    options: { maxPages?: number; batchDeadline?: number; signal?: AbortSignal } = {},
-  ): Promise<Release[]> {
-    const maxPages = Math.max(1, options.maxPages ?? DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES);
-    const allReleases: Release[] = [];
-    let page = 1;
-
-    while (page <= maxPages) {
-      if (options.batchDeadline !== undefined && performance.now() >= options.batchDeadline) {
-        break;
-      }
-
-      const { releases, hasMore } = await this.getRepositoryReleasesPage(
-        owner,
-        repo,
-        page,
-        30,
-        options.signal,
-      );
-
-      allReleases.push(...releases);
-
-      if (!hasMore || page >= maxPages) break;
-      page++;
-
-      if (options.batchDeadline !== undefined && performance.now() >= options.batchDeadline) {
-        break;
-      }
-
-      // Rate limiting protection between pages
-      await delayWithAbort(100, options.signal);
-    }
-
-    return allReleases;
-  }
-
-  /**
    * 按关键词搜索仓库 Issue（open + closed，best-match 排序）。
    * 供仓库问答的 search_issues 工具使用：search API 有独立限速（认证后
    * 30 次/分钟），调用方每轮最多发起一次。
@@ -2636,6 +2591,125 @@ export class GitHubApiService {
   }
 
   /**
+   * Shared GraphQL alias-batch runner for repository-level queries.
+   * Handles full_name validation, optional lowercase deduplication, chunking,
+   * deadline/AbortSignal checks, 150ms inter-batch throttling, and response validation.
+   */
+  private async executeGraphQLRepoBatch(options: {
+    fullNames: string[];
+    batchSize: number;
+    queryName: string;
+    fragmentName: string;
+    fragmentBody: string;
+    operationTag: string;
+    errorPrefix: string;
+    signal?: AbortSignal;
+    batchDeadline?: number;
+    dedupeByLowercaseKey?: boolean;
+    onBatchDone?: (doneBatches: number, totalBatches: number) => void;
+    onInvalidFullName?: (fullName: string) => void;
+    onBatchData: (
+      batch: string[],
+      data: Record<string, unknown>,
+      errors: Array<{ message?: string; type?: string; path?: Array<string | number> }> | undefined,
+    ) => void;
+    onBatchError?: (batch: string[], error: unknown) => void;
+  }): Promise<void> {
+    const {
+      fullNames,
+      batchSize,
+      queryName,
+      fragmentName,
+      fragmentBody,
+      operationTag,
+      errorPrefix,
+      signal,
+      batchDeadline,
+      dedupeByLowercaseKey = false,
+      onBatchDone,
+      onInvalidFullName,
+      onBatchData,
+      onBatchError,
+    } = options;
+
+    const validFullNames: string[] = [];
+    const seenKeys = dedupeByLowercaseKey ? new Set<string>() : null;
+    for (const fullName of fullNames) {
+      if (!GRAPHQL_FULL_NAME_PATTERN.test(fullName)) {
+        onInvalidFullName?.(fullName);
+        continue;
+      }
+      if (seenKeys) {
+        const key = fullName.toLowerCase();
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+      }
+      validFullNames.push(fullName);
+    }
+
+    const batches: string[][] = [];
+    for (let i = 0; i < validFullNames.length; i += batchSize) {
+      batches.push(validFullNames.slice(i, i + batchSize));
+    }
+
+    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+      if (signal?.aborted) {
+        throw new Error('Aborted');
+      }
+      if (batchDeadline !== undefined && performance.now() >= batchDeadline) {
+        break;
+      }
+      const batch = batches[batchIndex];
+      const aliases = batch.map((fullName, idx) => {
+        const [owner, name] = fullName.split('/');
+        return `a${idx}: repository(owner: "${escapeGraphQlString(owner)}", name: "${escapeGraphQlString(name)}") { ...${fragmentName} }`;
+      });
+      const query = `query ${queryName} {\n${aliases.join('\n')}\n}\n${fragmentBody}`;
+
+      try {
+        const response = await this.makeRequest<{
+          data?: Record<string, unknown> | null;
+          errors?: Array<{ message?: string; type?: string; path?: Array<string | number> }>;
+        }>(
+          '/graphql',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query }),
+            operationTag,
+          },
+          signal,
+        );
+        if (!response.data || typeof response.data !== 'object') {
+          const message = response.errors
+            ?.map((e) => e.message ?? '')
+            .filter(Boolean)
+            .join('; ');
+          throw new Error(message ? `${errorPrefix}: ${message}` : `${errorPrefix}: empty data`);
+        }
+        onBatchData(batch, response.data, response.errors);
+        onBatchDone?.(batchIndex + 1, batches.length);
+      } catch (err) {
+        if (onBatchError) {
+          if (signal?.aborted || isGitHubAbortError(err)) {
+            throw new Error('Aborted');
+          }
+          onBatchError(batch, err);
+        } else {
+          throw err;
+        }
+      }
+
+      if (batchIndex < batches.length - 1) {
+        if (batchDeadline !== undefined && performance.now() >= batchDeadline) {
+          break;
+        }
+        await delayWithAbort(150, signal);
+      }
+    }
+  }
+
+  /**
    * 批量抓取仓库详情（GraphQL alias 批处理，默认 100 个/请求，每批间隔 150ms）。
    * 返回 Map 以调用方传入的 full_name 小写为键；仓库不存在/不可访问时值为 null。
    * 整批请求失败（网络/代理不支持/鉴权）时抛错，由调用方决定是否回退 REST 逐仓补全。
@@ -2650,62 +2724,35 @@ export class GitHubApiService {
     } = {},
   ): Promise<Map<string, GitHubRepoDetailRead | null>> {
     const result = new Map<string, GitHubRepoDetailRead | null>();
-    const validFullNames = fullNames.filter((fullName) => GRAPHQL_FULL_NAME_PATTERN.test(fullName));
-    const validSet = new Set(validFullNames);
-    for (const fullName of fullNames) {
-      if (!validSet.has(fullName)) result.set(fullName.toLowerCase(), null);
-    }
     const batchSize = Math.min(100, Math.max(1, options.batchSize ?? 100));
-    const batches: string[][] = [];
-    for (let i = 0; i < validFullNames.length; i += batchSize) {
-      batches.push(validFullNames.slice(i, i + batchSize));
-    }
     const viewerHasStarredField = options.includeViewerHasStarred ? '\n  viewerHasStarred' : '';
-    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
-      const batch = batches[batchIndex];
-      const aliases = batch.map((fullName, idx) => {
-        const [owner, name] = fullName.split('/');
-        return `a${idx}: repository(owner: "${escapeGraphQlString(owner)}", name: "${escapeGraphQlString(name)}") { ...WeeklyRepoDetailFragment }`;
-      });
-      // 注意：GitHub schema 已移除 openIssues 字段（实测报 undefinedField），改用语义等价的
-      // issues(states: OPEN) { totalCount }，mapGraphqlRepoDetail 消费端同步改为读 node.issues
-      const query = `query WeeklyRepoBatch {\n${aliases.join('\n')}\n}\nfragment WeeklyRepoDetailFragment on Repository {\n  databaseId\n  name\n  nameWithOwner\n  description\n  url\n  stargazerCount\n  forkCount\n  primaryLanguage { name }\n  createdAt\n  updatedAt\n  pushedAt\n  repositoryTopics(first: 20) { nodes { topic { name } } }\n  owner { login avatarUrl }\n  licenseInfo { spdxId }\n  isArchived\n  isDisabled\n  isFork\n  isTemplate\n  issues(states: OPEN) { totalCount }\n  defaultBranchRef { name }${viewerHasStarredField}\n}`;
-      const response = await this.makeRequest<{
-        data?: Record<string, unknown> | null;
-        errors?: Array<{ message?: string }>;
-      }>(
-        '/graphql',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query }),
-          operationTag: 'graphql-repo-batch',
-        },
-        options.signal,
-      );
-      if (!response.data || typeof response.data !== 'object') {
-        const message = response.errors
-          ?.map((e) => e.message ?? '')
-          .filter(Boolean)
-          .join('; ');
-        throw new Error(
-          message ? `GraphQL batch failed: ${message}` : 'GraphQL batch failed: empty data',
-        );
-      }
-      batch.forEach((fullName, idx) => {
-        const node = response.data![`a${idx}`];
-        result.set(
-          fullName.toLowerCase(),
-          node && typeof node === 'object'
-            ? mapGraphqlRepoDetail(node as Record<string, unknown>)
-            : null,
-        );
-      });
-      options.onBatchDone?.(batchIndex + 1, batches.length);
-      if (batchIndex < batches.length - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 150));
-      }
-    }
+    // 注意：GitHub schema 已移除 openIssues 字段（实测报 undefinedField），改用语义等价的
+    // issues(states: OPEN) { totalCount }，mapGraphqlRepoDetail 消费端同步改为读 node.issues
+    const fragmentBody = `fragment WeeklyRepoDetailFragment on Repository {\n  databaseId\n  name\n  nameWithOwner\n  description\n  url\n  stargazerCount\n  forkCount\n  primaryLanguage { name }\n  createdAt\n  updatedAt\n  pushedAt\n  repositoryTopics(first: 20) { nodes { topic { name } } }\n  owner { login avatarUrl }\n  licenseInfo { spdxId }\n  isArchived\n  isDisabled\n  isFork\n  isTemplate\n  issues(states: OPEN) { totalCount }\n  defaultBranchRef { name }${viewerHasStarredField}\n}`;
+
+    await this.executeGraphQLRepoBatch({
+      fullNames,
+      batchSize,
+      queryName: 'WeeklyRepoBatch',
+      fragmentName: 'WeeklyRepoDetailFragment',
+      fragmentBody,
+      operationTag: 'graphql-repo-batch',
+      errorPrefix: 'GraphQL batch failed',
+      signal: options.signal,
+      onBatchDone: options.onBatchDone,
+      onInvalidFullName: (fullName) => result.set(fullName.toLowerCase(), null),
+      onBatchData: (batch, data) => {
+        batch.forEach((fullName, idx) => {
+          const node = data[`a${idx}`];
+          result.set(
+            fullName.toLowerCase(),
+            node && typeof node === 'object'
+              ? mapGraphqlRepoDetail(node as Record<string, unknown>)
+              : null,
+          );
+        });
+      },
+    });
     return result;
   }
 
@@ -2749,11 +2796,6 @@ export class GitHubApiService {
 
     if (this.canUseGraphQL()) {
       const chunkSize = Math.min(32, Math.max(1, options.batchSize ?? 32));
-      const chunks: string[][] = [];
-      for (let i = 0; i < validFullNames.length; i += chunkSize) {
-        chunks.push(validFullNames.slice(i, i + chunkSize));
-      }
-
       const standardBlobFields = [
         'readmeMd',
         'readmeLowerMd',
@@ -2762,48 +2804,21 @@ export class GitHubApiService {
         'readmePlain',
       ] as const;
       const readmeEntryPattern = /^readme(?:[._-].*)?$/i;
+      const fragmentBody = `fragment VectorRepoReadmeFragment on Repository {\n  readmeMd: object(expression: "HEAD:README.md") { ... on Blob { text } }\n  readmeLowerMd: object(expression: "HEAD:readme.md") { ... on Blob { text } }\n  readmeUpperMd: object(expression: "HEAD:README.MD") { ... on Blob { text } }\n  readmeRst: object(expression: "HEAD:README.rst") { ... on Blob { text } }\n  readmePlain: object(expression: "HEAD:README") { ... on Blob { text } }\n  rootTree: object(expression: "HEAD:") { ... on Tree { entries { name type } } }\n}`;
 
-      for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
-        if (signal?.aborted) {
-          throw new Error('Aborted');
-        }
-        const chunk = chunks[chunkIndex];
-        const aliases = chunk.map((fullName, idx) => {
-          const [owner, name] = fullName.split('/');
-          return `a${idx}: repository(owner: "${escapeGraphQlString(owner)}", name: "${escapeGraphQlString(name)}") { ...VectorRepoReadmeFragment }`;
-        });
-        const query = `query VectorRepoReadmeBatch {\n${aliases.join('\n')}\n}\nfragment VectorRepoReadmeFragment on Repository {\n  readmeMd: object(expression: "HEAD:README.md") { ... on Blob { text } }\n  readmeLowerMd: object(expression: "HEAD:readme.md") { ... on Blob { text } }\n  readmeUpperMd: object(expression: "HEAD:README.MD") { ... on Blob { text } }\n  readmeRst: object(expression: "HEAD:README.rst") { ... on Blob { text } }\n  readmePlain: object(expression: "HEAD:README") { ... on Blob { text } }\n  rootTree: object(expression: "HEAD:") { ... on Tree { entries { name type } } }\n}`;
-
-        try {
-          const response = await this.makeRequest<{
-            data?: Record<string, unknown> | null;
-            errors?: Array<{ message?: string; type?: string; path?: Array<string | number> }>;
-          }>(
-            '/graphql',
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ query }),
-              operationTag: 'graphql-readme-batch',
-            },
-            signal,
-          );
-
-          if (!response.data || typeof response.data !== 'object') {
-            const message = response.errors
-              ?.map((e) => e.message ?? '')
-              .filter(Boolean)
-              .join('; ');
-            throw new Error(
-              message
-                ? `GraphQL README batch failed: ${message}`
-                : 'GraphQL README batch failed: empty data',
-            );
-          }
-
+      await this.executeGraphQLRepoBatch({
+        fullNames: validFullNames,
+        batchSize: chunkSize,
+        queryName: 'VectorRepoReadmeBatch',
+        fragmentName: 'VectorRepoReadmeFragment',
+        fragmentBody,
+        operationTag: 'graphql-readme-batch',
+        errorPrefix: 'GraphQL README batch failed',
+        signal,
+        onBatchData: (chunk, data, errors) => {
           const failedAliases = new Set<string>();
-          if (Array.isArray(response.errors)) {
-            for (const err of response.errors) {
+          if (Array.isArray(errors)) {
+            for (const err of errors) {
               if (
                 err &&
                 err.type !== 'NOT_FOUND' &&
@@ -2817,7 +2832,7 @@ export class GitHubApiService {
 
           chunk.forEach((fullName, idx) => {
             const alias = `a${idx}`;
-            const node = response.data![alias];
+            const node = data[alias];
             if (!node || typeof node !== 'object') {
               if (failedAliases.has(alias)) {
                 queueRestFallback(fullName);
@@ -2851,10 +2866,8 @@ export class GitHubApiService {
               result.set(fullName, '');
             }
           });
-        } catch (err) {
-          if (signal?.aborted || isGitHubAbortError(err)) {
-            throw new Error('Aborted');
-          }
+        },
+        onBatchError: (chunk, err) => {
           logger.warn('githubApi', 'GraphQL README batch failed, falling back to REST', {
             chunkSize: chunk.length,
             error: err instanceof Error ? err.message : String(err),
@@ -2862,12 +2875,8 @@ export class GitHubApiService {
           for (const fullName of chunk) {
             queueRestFallback(fullName);
           }
-        }
-
-        if (chunkIndex < chunks.length - 1) {
-          await delayWithAbort(150, signal);
-        }
-      }
+        },
+      });
     } else {
       for (const fullName of validFullNames) {
         queueRestFallback(fullName);
@@ -2918,79 +2927,34 @@ export class GitHubApiService {
       throw new Error('Aborted');
     }
     const result = new Map<string, GraphQLRepositoryReleaseSnapshot | null>();
-    const validFullNames: string[] = [];
-    const seenKeys = new Set<string>();
-    for (const fullName of fullNames) {
-      const key = fullName.toLowerCase();
-      if (!GRAPHQL_FULL_NAME_PATTERN.test(fullName)) {
-        result.set(key, null);
-        continue;
-      }
-      if (seenKeys.has(key)) continue;
-      seenKeys.add(key);
-      validFullNames.push(fullName);
-    }
-
     const batchSize = Math.min(50, Math.max(1, options.batchSize ?? RELEASE_GRAPHQL_BATCH_SIZE));
-    const batches: string[][] = [];
-    for (let i = 0; i < validFullNames.length; i += batchSize) {
-      batches.push(validFullNames.slice(i, i + batchSize));
-    }
+    const fragmentBody = `fragment ReleaseSnapshotFields on Release {\n  databaseId\n  tagName\n  name\n  description\n  publishedAt\n  updatedAt\n  isDraft\n  isPrerelease\n  releaseAssets(first: 50) {\n    totalCount\n    nodes {\n      name\n      size\n      updatedAt\n    }\n  }\n}\nfragment ReleaseSnapshotRepoFragment on Repository {\n  latestRelease {\n    ...ReleaseSnapshotFields\n  }\n  releases(first: 10, orderBy: { field: CREATED_AT, direction: DESC }) {\n    nodes {\n      ...ReleaseSnapshotFields\n    }\n  }\n}`;
 
-    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
-      if (options.signal?.aborted) {
-        throw new Error('Aborted');
-      }
-      if (options.batchDeadline !== undefined && performance.now() >= options.batchDeadline) {
-        break;
-      }
-      const batch = batches[batchIndex];
-      const aliases = batch.map((fullName, idx) => {
-        const [owner, name] = fullName.split('/');
-        return `a${idx}: repository(owner: "${escapeGraphQlString(owner)}", name: "${escapeGraphQlString(name)}") { ...ReleaseSnapshotRepoFragment }`;
-      });
-      const query = `query ReleaseSnapshotBatch {\n${aliases.join('\n')}\n}\nfragment ReleaseSnapshotFields on Release {\n  databaseId\n  tagName\n  name\n  description\n  publishedAt\n  updatedAt\n  isDraft\n  isPrerelease\n  releaseAssets(first: 50) {\n    totalCount\n    nodes {\n      name\n      size\n      updatedAt\n    }\n  }\n}\nfragment ReleaseSnapshotRepoFragment on Repository {\n  latestRelease {\n    ...ReleaseSnapshotFields\n  }\n  releases(first: 10, orderBy: { field: CREATED_AT, direction: DESC }) {\n    nodes {\n      ...ReleaseSnapshotFields\n    }\n  }\n}`;
-      const response = await this.makeRequest<{
-        data?: Record<string, unknown> | null;
-        errors?: Array<{ message?: string }>;
-      }>(
-        '/graphql',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query }),
-          operationTag: 'graphql-release-batch',
-        },
-        options.signal,
-      );
-      if (!response.data || typeof response.data !== 'object') {
-        const message = response.errors
-          ?.map((e) => e.message ?? '')
-          .filter(Boolean)
-          .join('; ');
-        throw new Error(
-          message
-            ? `GraphQL release batch failed: ${message}`
-            : 'GraphQL release batch failed: empty data',
-        );
-      }
-      batch.forEach((fullName, idx) => {
-        const node = response.data![`a${idx}`];
-        result.set(
-          fullName.toLowerCase(),
-          node && typeof node === 'object'
-            ? mapGraphqlReleaseSnapshot(node as Record<string, unknown>)
-            : null,
-        );
-      });
-      options.onBatchDone?.(batchIndex + 1, batches.length);
-      if (batchIndex < batches.length - 1) {
-        if (options.batchDeadline !== undefined && performance.now() >= options.batchDeadline) {
-          break;
-        }
-        await delayWithAbort(150, options.signal);
-      }
-    }
+    await this.executeGraphQLRepoBatch({
+      fullNames,
+      batchSize,
+      queryName: 'ReleaseSnapshotBatch',
+      fragmentName: 'ReleaseSnapshotRepoFragment',
+      fragmentBody,
+      operationTag: 'graphql-release-batch',
+      errorPrefix: 'GraphQL release batch failed',
+      signal: options.signal,
+      batchDeadline: options.batchDeadline,
+      dedupeByLowercaseKey: true,
+      onBatchDone: options.onBatchDone,
+      onInvalidFullName: (fullName) => result.set(fullName.toLowerCase(), null),
+      onBatchData: (batch, data) => {
+        batch.forEach((fullName, idx) => {
+          const node = data[`a${idx}`];
+          result.set(
+            fullName.toLowerCase(),
+            node && typeof node === 'object'
+              ? mapGraphqlReleaseSnapshot(node as Record<string, unknown>)
+              : null,
+          );
+        });
+      },
+    });
     return result;
   }
 
