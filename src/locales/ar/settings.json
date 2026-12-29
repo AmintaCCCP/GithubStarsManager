@@ -117,7 +117,11 @@
     "export-failed": "فشل تصدير السجلات: {{error}}",
     "export-bundle-success": "تم تصدير حزمة التشخيص: {{fileName}}",
     "export-bundle-failed": "فشل تصدير حزمة التشخيص: {{error}}",
-    "view-log-details-v1-v2": "عرض تفاصيل السجل: {{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "عرض تفاصيل السجل: {{v1}} - {{v2}}",
+    "detail-region": "تفاصيل سجل التشخيص",
+    "data-region": "بيانات السجل المهيكلة",
+    "network-ledger-region": "سجل طلبات الشبكة",
+    "logs-region": "قائمة سجلات التشخيص"
   },
   "releaseDownloadDir": {
     "section": "مجلد تنزيل الإصدارات",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "شارة حالة الاعتماد",
     "card-field-versionDelta": "شارة تطور الإصدار"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "سجل تاريخ العمليات",
+    "operation-logs-caption": "سجل عمليات إدارة البيانات"
   }
 }

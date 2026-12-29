@@ -100,10 +100,13 @@ const PaginatedRepoList: React.FC<PaginatedRepoListProps> = ({
               {visibleRepos.map((repo) => (
                 <div
                   key={normalizeRepoKey(repo.full_name)}
-                  className={`flex min-h-[52px] items-center justify-between gap-3 px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant ${repo.release_hidden ? 'opacity-60' : ''}`}
+                  data-release-hidden={repo.release_hidden ? 'true' : undefined}
+                  className={`flex min-h-[52px] items-center justify-between gap-3 px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant ${repo.release_hidden ? 'bg-sunken border-l-2 border-l-border-strong' : 'bg-raised'}`}
                 >
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="truncate text-label font-medium text-foreground">
+                    <div
+                      className={`truncate text-label font-medium ${repo.release_hidden ? 'text-secondary' : 'text-foreground'}`}
+                    >
                       {repo.full_name}
                     </div>
                     <div className="truncate text-label-sm text-tertiary font-mono">

@@ -117,7 +117,11 @@
     "export-failed": "Не удалось экспортировать журналы: {{error}}",
     "export-bundle-success": "Пакет диагностики экспортирован: {{fileName}}",
     "export-bundle-failed": "Не удалось экспортировать пакет диагностики: {{error}}",
-    "view-log-details-v1-v2": "Показать подробности журнала: {{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "Показать подробности журнала: {{v1}} - {{v2}}",
+    "detail-region": "Подробности записи журнала",
+    "data-region": "Структурированные данные журнала",
+    "network-ledger-region": "Журнал сетевых запросов",
+    "logs-region": "Список диагностических журналов"
   },
   "releaseDownloadDir": {
     "section": "Каталог загрузок Release",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "Капсула статуса использования",
     "card-field-versionDelta": "Значок эволюции версий"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "История журнала операций",
+    "operation-logs-caption": "Журнал операций управления данными"
   }
 }

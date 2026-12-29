@@ -521,14 +521,17 @@ const SemanticSearchProgress: React.FC<{ phase: string; detail: string | null }>
         return (
           <span
             key={step}
-            className={`flex items-center gap-1.5 ${active ? 'font-medium text-accent-text' : ''} ${!done && !active ? 'opacity-50' : ''}`}
+            className={`flex items-center gap-1.5 ${active ? 'font-medium text-accent-text' : !done ? 'text-tertiary' : ''}`}
           >
             {done ? (
-              <Check className="size-3 text-status-green" />
+              <Check className="size-3 text-status-green" aria-hidden="true" />
             ) : active ? (
-              <LoaderCircle className="size-3 animate-spin" />
+              <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
             ) : (
-              <span className="size-1.5 rounded-full bg-current" />
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full border border-current bg-transparent"
+              />
             )}
             <span>{t(`discoveryView.search-phase-${step}`)}</span>
             {active && detail && <span className="tabular-nums">({detail})</span>}
@@ -2230,22 +2233,33 @@ export const DiscoveryView: React.FC = React.memo(() => {
                 )}
 
                 {currentIsLoading && allRepos.length > 0 && (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    data-testid="discovery-list-refreshing"
-                    className="flex items-center gap-2 px-1 text-label-sm text-secondary"
-                  >
-                    <LoaderCircle className="size-3.5 animate-spin text-accent-text" />
-                    <span>{t('discoveryView.fetching-data')}</span>
+                  <div className="space-y-1.5">
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      data-testid="discovery-list-refreshing"
+                      className="flex items-center gap-2 px-1 text-label-sm text-secondary"
+                    >
+                      <LoaderCircle
+                        className="size-3.5 animate-spin text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span>{t('discoveryView.fetching-data')}</span>
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="h-0.5 w-full overflow-hidden rounded-full bg-fill-hover"
+                    >
+                      <div className="h-full w-1/3 animate-pulse rounded-full bg-accent-solid" />
+                    </div>
                   </div>
                 )}
 
                 {filteredRepos.length > 0 && (
                   <div
                     aria-busy={currentIsLoading || undefined}
-                    className={`app-flat-list app-discovery-list transition-opacity duration-base ${
-                      currentIsLoading ? 'opacity-60 pointer-events-none' : ''
+                    className={`app-flat-list app-discovery-list ${
+                      currentIsLoading ? 'pointer-events-none' : ''
                     }`}
                   >
                     {filteredRepos.map((repo, index) => {

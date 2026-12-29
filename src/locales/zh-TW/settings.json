@@ -117,7 +117,11 @@
     "export-failed": "匯出診斷日誌失敗：{{error}}",
     "export-bundle-success": "診斷包已匯出：{{fileName}}",
     "export-bundle-failed": "匯出診斷包失敗：{{error}}",
-    "view-log-details-v1-v2": "檢視日誌詳情：{{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "檢視日誌詳情：{{v1}} - {{v2}}",
+    "detail-region": "日誌詳情內容",
+    "data-region": "結構化日誌資料",
+    "network-ledger-region": "網路請求紀錄清單",
+    "logs-region": "診斷日誌清單"
   },
   "releaseDownloadDir": {
     "section": "Release 下載目錄",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "採用狀態膠囊",
     "card-field-versionDelta": "版本演進徽章"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "操作日誌歷史紀錄",
+    "operation-logs-caption": "資料管理操作日誌表"
   }
 }

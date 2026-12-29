@@ -117,7 +117,11 @@
     "export-failed": "导出诊断日志失败：{{error}}",
     "export-bundle-success": "诊断包已导出：{{fileName}}",
     "export-bundle-failed": "导出诊断包失败：{{error}}",
-    "view-log-details-v1-v2": "查看日志详情：{{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "查看日志详情：{{v1}} - {{v2}}",
+    "detail-region": "日志详情内容",
+    "data-region": "结构化日志数据",
+    "network-ledger-region": "网络请求台账列表",
+    "logs-region": "诊断日志列表"
   },
   "releaseDownloadDir": {
     "section": "Release 下载目录",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "采用状态胶囊",
     "card-field-versionDelta": "版本演进徽章"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "操作日志历史记录",
+    "operation-logs-caption": "数据管理操作日志表"
   }
 }

@@ -313,7 +313,9 @@
     "loading-readme": "Chargement du fichier README…",
     "default-readme": "README par défaut",
     "cycle-font-size": "Changer la taille de la police",
-    "translate-to-target": "Traduire en français"
+    "translate-to-target": "Traduire en français",
+    "toc-resizer": "Redimensionner la table des matières",
+    "content-region": "Contenu du document README"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "faire défiler vers le bas"
@@ -1719,7 +1721,10 @@
   },
   "appShell": {
     "loading": "Chargement…",
-    "sidebar-resizer": "Redimensionner la barre latérale"
+    "sidebar-resizer": "Redimensionner la barre latérale",
+    "resizer-narrow": "Réduire le volet",
+    "resizer-widen": "Élargir le volet",
+    "resizer-reset": "Réinitialiser la largeur du volet"
   },
   "aiAnalysisOverlay": {
     "title": "Analyse IA · {{view}}",
@@ -1830,5 +1835,10 @@
     "gist-no-content": "Ce Gist ne contient aucun code à copier",
     "gist-file-count_one": "{{count}} fichier",
     "gist-file-count_other": "{{count}} fichiers"
+  },
+  "repositoryCompare": {
+    "table-caption": "Matrice de comparaison côte à côte des dépôts",
+    "table-region": "Tableau de comparaison des dépôts",
+    "personal-notes-region": "Notes personnelles pour {{name}}"
   }
 }

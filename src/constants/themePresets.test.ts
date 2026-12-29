@@ -242,34 +242,76 @@ describe('themePresets registry', () => {
     }
   });
 
-  it('enforces >= 3:1 non-text contrast for --focus-ring and --border-control across all 32 palettes', () => {
-    const focusSurfaces = ['background', 'card', 'popover', 'muted'] as const;
-    const borderSurfaces = ['background', 'card', 'popover'] as const;
+  it('enforces >= 3:1 non-text contrast for --focus-ring-opaque, --border-control, and --border-control-hover across all 32 palettes', () => {
+    const controlSurfaces = ['background', 'card', 'popover', 'secondary', 'muted'] as const;
     for (const preset of THEME_PRESETS) {
       for (const [mode, palette] of [
         ['light', preset.lightColors],
         ['dark', preset.darkColors],
       ] as const) {
         const ringRgb = tripletToRgb(palette.ring);
-        for (const surface of focusSurfaces) {
-          expect(
-            contrastRgb(ringRgb, tripletToRgb(palette[surface])),
-            `${preset.id}/${mode}: --focus-ring vs ${surface}`,
-          ).toBeGreaterThanOrEqual(3);
-        }
+        const fgRgb = tripletToRgb(palette.foreground);
+        const bgRgb = tripletToRgb(palette.background);
 
-        // Mirrors --border-control: color-mix(in srgb, hsl(var(--foreground)) 68%, hsl(var(--background)))
-        const borderControlRgb = mixRgb(
-          tripletToRgb(palette.foreground),
-          tripletToRgb(palette.background),
-          0.68,
-        );
-        for (const surface of borderSurfaces) {
+        // Mirrors --border-control (68%) and --border-control-hover (82%)
+        const borderControlRgb = mixRgb(fgRgb, bgRgb, 0.68);
+        const borderControlHoverRgb = mixRgb(fgRgb, bgRgb, 0.82);
+
+        for (const surface of controlSurfaces) {
+          const surfaceRgb = tripletToRgb(palette[surface]);
           expect(
-            contrastRgb(borderControlRgb, tripletToRgb(palette[surface])),
+            contrastRgb(ringRgb, surfaceRgb),
+            `${preset.id}/${mode}: --focus-ring-opaque vs ${surface}`,
+          ).toBeGreaterThanOrEqual(3);
+
+          const restContrast = contrastRgb(borderControlRgb, surfaceRgb);
+          const hoverContrast = contrastRgb(borderControlHoverRgb, surfaceRgb);
+          expect(
+            restContrast,
             `${preset.id}/${mode}: --border-control vs ${surface}`,
           ).toBeGreaterThanOrEqual(3);
+          expect(
+            hoverContrast,
+            `${preset.id}/${mode}: --border-control-hover vs ${surface}`,
+          ).toBeGreaterThanOrEqual(3);
+          expect(
+            hoverContrast,
+            `${preset.id}/${mode}: --border-control-hover > --border-control on ${surface}`,
+          ).toBeGreaterThan(restContrast);
         }
+      }
+    }
+  });
+
+  it('enforces >= 4.5:1 contrast for text-tertiary on surface-sunken and lightbox auxiliary text on overlay/80 across all 32 palettes', () => {
+    const overlayRgb = tripletToRgb('0 0% 0%');
+    const overlayFgRgb = tripletToRgb('0 0% 100%');
+    for (const preset of THEME_PRESETS) {
+      for (const [mode, palette] of [
+        ['light', preset.lightColors],
+        ['dark', preset.darkColors],
+      ] as const) {
+        const fgRgb = tripletToRgb(palette.foreground);
+        const bgRgb = tripletToRgb(palette.background);
+        const cardRgb = tripletToRgb(palette.card);
+        const mutedFgRgb = tripletToRgb(palette['muted-foreground']);
+
+        // Mirrors --surface-sunken in src/index.css:
+        // light: 3% foreground on card; dark: 2.5% foreground on background
+        const sunkenRgb =
+          mode === 'light' ? mixRgb(fgRgb, cardRgb, 0.03) : mixRgb(fgRgb, bgRgb, 0.025);
+        expect(
+          contrastRgb(mutedFgRgb, sunkenRgb),
+          `${preset.id}/${mode}: text-tertiary vs surface-sunken`,
+        ).toBeGreaterThanOrEqual(4.5);
+
+        // Mirrors lightbox toolbar/footer: text-overlay-foreground/85 over bg-overlay/80 composited on background
+        const overlayBgRgb = mixRgb(overlayRgb, bgRgb, 0.8);
+        const lightboxAuxTextRgb = mixRgb(overlayFgRgb, overlayBgRgb, 0.85);
+        expect(
+          contrastRgb(lightboxAuxTextRgb, overlayBgRgb),
+          `${preset.id}/${mode}: lightbox auxiliary text vs overlay/80`,
+        ).toBeGreaterThanOrEqual(4.5);
       }
     }
   });

@@ -117,7 +117,11 @@
     "export-failed": "診断ログのエクスポートに失敗しました：{{error}}",
     "export-bundle-success": "診断バンドルをエクスポートしました：{{fileName}}",
     "export-bundle-failed": "診断バンドルのエクスポートに失敗しました：{{error}}",
-    "view-log-details-v1-v2": "ログの詳細を表示：{{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "ログの詳細を表示：{{v1}} - {{v2}}",
+    "detail-region": "ログ詳細エリア",
+    "data-region": "構造化ログデータ",
+    "network-ledger-region": "ネットワークリクエスト台帳",
+    "logs-region": "診断ログ一覧"
   },
   "releaseDownloadDir": {
     "section": "Release ダウンロード先",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "採用ステータスピル",
     "card-field-versionDelta": "バージョン推移バッジ"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "操作ログ履歴",
+    "operation-logs-caption": "データ管理の操作ログ表"
   }
 }

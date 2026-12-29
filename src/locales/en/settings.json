@@ -117,7 +117,11 @@
     "export-failed": "Failed to export diagnostic logs: {{error}}",
     "export-bundle-success": "Diagnostics bundle exported: {{fileName}}",
     "export-bundle-failed": "Failed to export diagnostics bundle: {{error}}",
-    "view-log-details-v1-v2": "View log details: {{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "View log details: {{v1}} - {{v2}}",
+    "detail-region": "Log entry details",
+    "data-region": "Structured log payload",
+    "network-ledger-region": "Network request ledger",
+    "logs-region": "Diagnostic logs list"
   },
   "releaseDownloadDir": {
     "section": "Release Download Directory",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "Adoption status pill",
     "card-field-versionDelta": "Version evolution badge"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "Operation logs history",
+    "operation-logs-caption": "Data management operation logs"
   }
 }

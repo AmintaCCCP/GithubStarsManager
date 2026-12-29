@@ -36,7 +36,10 @@
     "file-copied": "文件内容已复制",
     "copy-file": "复制文件",
     "no-files": "没有文件",
-    "load-failed": "加载文件内容失败，请重试。"
+    "load-failed": "加载文件内容失败，请重试。",
+    "code-region": "{{name}} 代码内容",
+    "markdown-preview-region": "Markdown 预览区",
+    "mermaid-preview-region": "Mermaid 图表预览区"
   },
   "gistEditorModal": {
     "edit-gist": "编辑 Gist",
@@ -160,7 +163,19 @@
     "copy-revision": "复制该版本",
     "revision-copied": "已复制该历史版本内容",
     "diff-truncated": "该文件体积或行数超出前端 Diff 上限，请点击右上角「复制该版本」查看完整内容",
-    "refresh-history": "刷新历史"
+    "refresh-history": "刷新历史",
+    "unified-diff-region": "单栏差异对比区",
+    "unified-diff-caption": "单栏差异对比表格",
+    "split-diff-region": "分栏差异对比区",
+    "split-diff-caption": "分栏差异对比表格",
+    "col-old-line": "旧行号",
+    "col-new-line": "新行号",
+    "col-change": "变更符号",
+    "col-code": "代码内容",
+    "col-left-line": "左侧行号",
+    "col-left-content": "左侧内容",
+    "col-right-line": "右侧行号",
+    "col-right-content": "右侧内容"
   },
   "gistTags": {
     "sidebar-title": "标签",

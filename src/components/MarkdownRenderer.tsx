@@ -860,11 +860,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
         <span className="text-muted-foreground dark:text-muted-foreground">
           {t('markdownRenderer.image-failed')}
         </span>
-        {alt && (
-          <span className="text-muted-foreground dark:text-muted-foreground/70 truncate max-w-[120px]">
-            {alt}
-          </span>
-        )}
+        {alt && <span className="text-muted-foreground truncate max-w-[120px]">{alt}</span>}
         <Button
           variant="ghost"
           onClick={handleRetry}
@@ -921,9 +917,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                   d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
                 />
               </svg>
-              <span className="text-xs text-muted-foreground dark:text-muted-foreground/70">
-                {t('markdownRenderer.loading')}
-              </span>
+              <span className="text-xs text-muted-foreground">{t('markdownRenderer.loading')}</span>
             </span>
           )}
 
@@ -1081,7 +1075,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                     </DialogPrimitive.Title>
                   )}
                   {naturalWidth > 0 && (
-                    <span className="text-xs font-mono tabular-nums text-overlay-foreground/60 shrink-0 whitespace-nowrap">
+                    <span className="text-xs font-mono tabular-nums text-overlay-foreground/85 shrink-0 whitespace-nowrap">
                       {naturalWidth} × {naturalHeight}
                     </span>
                   )}
@@ -1313,9 +1307,11 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                   <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 </Button>
               </div>
-              <div className="hidden sm:flex items-center gap-3 text-overlay-foreground/50 text-xs pointer-events-none">
+              <div className="hidden sm:flex items-center gap-3 text-overlay-foreground/85 text-xs pointer-events-none">
                 <span>{t('markdownRenderer.scroll-to-zoom-drag-to-pan')}</span>
-                <span className="text-overlay-foreground/30">|</span>
+                <span aria-hidden="true" className="text-overlay-foreground/30">
+                  |
+                </span>
                 <span>{t('markdownRenderer.esc-or-click-background-to-close')}</span>
               </div>
             </div>
