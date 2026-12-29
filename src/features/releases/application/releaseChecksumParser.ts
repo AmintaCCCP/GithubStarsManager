@@ -1,9 +1,5 @@
 import type { ReleaseAsset } from '../../../types';
 
-export type ReleaseAssetWithOptionalDigest = ReleaseAsset & {
-  digest?: string | null;
-};
-
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 const CHECKSUM_FILE_SUFFIX_RE = /\.(?:sha256|sha256sum|sha256sums|sha256\.txt|sha256sum\.txt)$/i;
 const CHECKSUM_MANIFEST_NAME_RE =

@@ -576,7 +576,13 @@
     "error-network": "Erro de rede interrompeu o download",
     "error-http": "O servidor de download retornou HTTP {{status}}",
     "error-invalid-url": "URL de download inválida",
-    "error-task-busy": "Este download já está em andamento"
+    "error-task-busy": "Este download já está em andamento",
+    "skip-checksum": "Pular verificação",
+    "reverify-checksum": "Verificar novamente",
+    "reverifying-checksum": "Verificando…",
+    "checksum-reverify-verified": "Soma SHA-256 verificada",
+    "checksum-reverify-mismatch": "Soma SHA-256 divergente; considere baixar novamente",
+    "checksum-reverify-failed": "Não foi possível obter o manifesto de verificação; tente novamente mais tarde"
   },
   "releaseSummaryError": {
     "auth-title": "Falha na autenticação de IA",

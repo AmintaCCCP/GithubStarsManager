@@ -123,6 +123,8 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
       start: (request) => ipcRenderer.invoke('downloads:start', request),
       cancel: (taskId) => ipcRenderer.invoke('downloads:cancel', taskId),
       retry: (taskId, options) => ipcRenderer.invoke('downloads:retry', taskId, options),
+      updateChecksum: (taskId, payload) =>
+        ipcRenderer.invoke('downloads:updateChecksum', taskId, payload),
       list: () => ipcRenderer.invoke('downloads:list'),
       clearCompleted: () => ipcRenderer.invoke('downloads:clearCompleted'),
       revealInFolder: (taskId) => ipcRenderer.invoke('downloads:revealInFolder', taskId),
@@ -164,6 +166,7 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
       runAction: (request) => ipcRenderer.invoke('plugins:runAction', request),
       runProcessor: (request) => ipcRenderer.invoke('plugins:runProcessor', request),
       pushSnapshot: (snapshot) => ipcRenderer.invoke('plugins:pushSnapshot', snapshot),
+      patchSnapshot: (patch) => ipcRenderer.invoke('plugins:patchSnapshot', patch),
       runReleaseProcessor: (request) => ipcRenderer.invoke('plugins:runReleaseProcessor', request),
       downloadReleaseAsset: (request) =>
         ipcRenderer.invoke('plugins:downloadReleaseAsset', request),

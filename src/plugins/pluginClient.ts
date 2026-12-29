@@ -61,6 +61,18 @@ export const pluginClient = {
     if (!pluginApi) return unavailableError();
     return pluginApi.pushSnapshot(snapshot);
   },
+  supportsPatchSnapshot(): boolean {
+    return typeof api()?.patchSnapshot === 'function';
+  },
+  async patchSnapshot(
+    patch: Parameters<NonNullable<ElectronPluginAPI['patchSnapshot']>>[0],
+  ): ReturnType<NonNullable<ElectronPluginAPI['patchSnapshot']>> {
+    const pluginApi = api();
+    if (!pluginApi?.patchSnapshot) {
+      return { ...unavailableError(), needsFullSync: true };
+    }
+    return pluginApi.patchSnapshot(patch);
+  },
   async runReleaseProcessor(
     request: Parameters<ElectronPluginAPI['runReleaseProcessor']>[0],
   ): ReturnType<ElectronPluginAPI['runReleaseProcessor']> {

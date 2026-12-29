@@ -2,15 +2,35 @@ import { useCallback } from 'react';
 import { getCurrentAppLanguage } from '../i18n/index';
 import type { AppLanguage } from '../i18n/languages';
 import { makeT, useT, type TranslateFn } from '../i18n/useT';
+import { useDialog } from '../hooks/useDialog';
+import { logger } from '../services/logger';
+import { navigateToSettingsTab } from './settingsNavigation';
+import type { SettingsTabId } from './webHashRoute';
 
 export type ErrorCategory =
   'network' | 'timeout' | 'auth' | 'rate_limit' | 'not_found' | 'plugin' | 'storage' | 'unknown';
+
+export type ErrorRecoveryAction = 'retry' | 'open-settings';
+
+export interface UserFacingErrorDetail {
+  message: string;
+  category: ErrorCategory;
+  recoveryAction?: ErrorRecoveryAction;
+}
 
 export interface UserFacingErrorOptions {
   /** Contextual localized fallback used when the error classifies as `unknown`. */
   fallback?: string;
   /** Hints classification when an unknown error originates from a plugin surface. */
   domain?: 'default' | 'plugin';
+}
+
+export interface ErrorFeedbackReportOptions extends UserFacingErrorOptions {
+  scope?: string;
+  context?: string;
+  onRetry?: () => void;
+  settingsTab?: SettingsTabId;
+  silent?: boolean;
 }
 
 const BACKEND_ERROR_CODES = new Set<string>([
@@ -355,6 +375,47 @@ function resolveWithTranslator(
   return translateCategory(t, category);
 }
 
+function resolveRecoveryAction(category: ErrorCategory): ErrorRecoveryAction | undefined {
+  switch (category) {
+    case 'auth':
+      return 'open-settings';
+    case 'network':
+    case 'timeout':
+    case 'rate_limit':
+      return 'retry';
+    default:
+      return undefined;
+  }
+}
+
+function resolveDetailWithTranslator(
+  t: TranslateFn,
+  error: unknown,
+  options?: UserFacingErrorOptions,
+): UserFacingErrorDetail {
+  const category = classifyError(error, { domain: options?.domain });
+  const message = resolveWithTranslator(t, error, options);
+  const recoveryAction = resolveRecoveryAction(category);
+  return {
+    message,
+    category,
+    ...(recoveryAction ? { recoveryAction } : {}),
+  };
+}
+
+/**
+ * Converts any unknown error into a structured, localized user-facing error detail
+ * including category and recommended recovery action.
+ */
+export function toUserFacingErrorDetail(
+  error: unknown,
+  language: AppLanguage = getCurrentAppLanguage(),
+  options?: UserFacingErrorOptions,
+): UserFacingErrorDetail {
+  const t = makeT(language, 'errors');
+  return resolveDetailWithTranslator(t, error, options);
+}
+
 /**
  * Converts any unknown error into a localized, plain-language user-facing message.
  * Never returns raw `err.message`, stack traces, internal error codes, or tokens.
@@ -378,4 +439,56 @@ export function useUserFacingError(): (error: unknown, options?: UserFacingError
     (error: unknown, options?: UserFacingErrorOptions) => resolveWithTranslator(t, error, options),
     [t],
   );
+}
+
+/**
+ * Unified error feedback hook: logs full diagnostics via `logger.error`, maps
+ * the error to localized user-facing copy + recovery action, and optionally
+ * dispatches a toast with an actionable button (Retry / Open Settings).
+ */
+export function useErrorFeedback() {
+  const t = useT('errors');
+  const { toast } = useDialog();
+
+  const formatError = useCallback(
+    (error: unknown, options?: UserFacingErrorOptions): string =>
+      resolveWithTranslator(t, error, options),
+    [t],
+  );
+
+  const describeError = useCallback(
+    (error: unknown, options?: UserFacingErrorOptions): UserFacingErrorDetail =>
+      resolveDetailWithTranslator(t, error, options),
+    [t],
+  );
+
+  const reportError = useCallback(
+    (error: unknown, options?: ErrorFeedbackReportOptions): UserFacingErrorDetail => {
+      logger.error(options?.scope ?? 'ui', options?.context ?? 'Operation failed', error);
+      const detail = resolveDetailWithTranslator(t, error, options);
+      if (!options?.silent) {
+        if (detail.recoveryAction === 'open-settings') {
+          toast(detail.message, 'error', {
+            action: {
+              label: t('actions.openSettings'),
+              onClick: () => navigateToSettingsTab(options?.settingsTab ?? 'general'),
+            },
+          });
+        } else if (detail.recoveryAction === 'retry' && options?.onRetry) {
+          toast(detail.message, 'error', {
+            action: {
+              label: t('actions.retry'),
+              onClick: options.onRetry,
+            },
+          });
+        } else {
+          toast(detail.message, 'error');
+        }
+      }
+      return detail;
+    },
+    [t, toast],
+  );
+
+  return { formatError, describeError, reportError };
 }

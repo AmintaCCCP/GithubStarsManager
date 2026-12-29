@@ -16,8 +16,16 @@ import {
   isAbortError,
   isGitHubRateLimitError,
   isGitHubTokenInvalidError,
+  useUserFacingError,
 } from '../../../utils/userFacingError';
+import { logger } from '../../../services/logger';
 import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
+import {
+  createConcurrencySemaphore,
+  DEFAULT_BULK_CONCURRENCY,
+  runBulkPool,
+} from '../../../utils/bulkConcurrency';
+import { applyBatchGistDeletions, applyBatchGistUpdates } from '../../../store/slices/gistSlice';
 import { accountIdKey } from '../../../store/helpers/accountWorkspace';
 import type {
   GistBulkOperationProgress,
@@ -86,6 +94,7 @@ export const useGistActions = () => {
     setIsSearching(false);
     bulkControllerRef.current?.abort();
     bulkControllerRef.current = null;
+    setIsMutating(false);
     setBulkProgress(null);
     setTagSnapshot(loadGistTagSnapshot(currentAccountId));
     commitsCacheRef.current.clear();
@@ -100,6 +109,7 @@ export const useGistActions = () => {
     [analyzingGistIds],
   );
   const t = useT('gists');
+  const formatUserFacingError = useUserFacingError();
 
   useEffect(
     () => () => {
@@ -168,8 +178,9 @@ export const useGistActions = () => {
       } else if (isGitHubRateLimitError(error)) {
         toast(t('common:githubStatus.rate-limit-exceeded-toast'), 'error');
       } else {
+        logger.error('githubApi', 'Failed to sync gists', error);
         toast(
-          error instanceof Error ? error.message : t('useGistActions.failed-to-sync-gists'),
+          formatUserFacingError(error, { fallback: t('useGistActions.failed-to-sync-gists') }),
           'error',
         );
       }
@@ -179,7 +190,7 @@ export const useGistActions = () => {
         setIsRefreshing(false);
       }
     }
-  }, [state, t, toast]);
+  }, [formatUserFacingError, state, t, toast]);
 
   const aiSearch = useCallback(
     async (
@@ -307,24 +318,18 @@ export const useGistActions = () => {
         state.updateGist(detail);
         return detail;
       } catch (error) {
-        const message = error instanceof Error ? error.message : '';
-        if (/5\d{2}/.test(message)) {
+        logger.error('githubApi', 'Failed to load gist details', { gistId: gist.id, error });
+        const rawMessage = error instanceof Error ? error.message : '';
+        if (/5\d{2}/.test(rawMessage)) {
           toast(t('useGistActions.github-gist-api-is-temporarily-unavailable-openi'), 'warning');
           return null;
         }
-        toast(
-          t(
-            message
-              ? 'useGistActions.failed-to-load-gist-details'
-              : 'useGistActions.failed-to-load-gist-details-empty',
-            { message },
-          ),
-          'error',
-        );
+        const userMessage = formatUserFacingError(error);
+        toast(t('useGistActions.failed-to-load-gist-details', { message: userMessage }), 'error');
         return null;
       }
     },
-    [state, t, toast],
+    [formatUserFacingError, state, t, toast],
   );
 
   const submitGist = useCallback(
@@ -360,19 +365,24 @@ export const useGistActions = () => {
         toast(t('useGistActions.gist-created'), 'success');
         return { ok: true };
       } catch (error) {
-        const message = error instanceof Error ? error.message : '';
-        const isPermission = /403|404|forbidden|scope|permission/i.test(message);
+        logger.error(
+          'githubApi',
+          editingGist ? 'Failed to update gist' : 'Failed to create gist',
+          error,
+        );
+        const rawMessage = error instanceof Error ? error.message : '';
+        const isPermission = /403|404|forbidden|scope|permission/i.test(rawMessage);
         const errorMessage = t(
           editingGist ? 'useGistActions.gist-update-failed' : 'useGistActions.gist-create-failed',
           {
-            message: message || t('useGistActions.unknown-error'),
+            message: formatUserFacingError(error, { fallback: t('useGistActions.unknown-error') }),
             permissionNote: isPermission ? t('useGistActions.gist-permission-note') : '',
           },
         );
         return { ok: false, error: errorMessage };
       }
     },
-    [state, t, toast],
+    [formatUserFacingError, state, t, toast],
   );
 
   // 单卡 AI 分析（原 GistCard.handleAnalyze）：无 Abort、无 forceSync；
@@ -415,19 +425,16 @@ export const useGistActions = () => {
         state.updateGist(applyGistAnalysisSuccess(detail, summary, new Date().toISOString()));
         toast(t('useGistActions.gist-ai-analysis-completed'), 'success');
       } catch (error) {
+        logger.error('ai', 'Gist AI analysis failed', { gistId: gist.id, error });
         state.updateGist(
-          applyGistAnalysisFailure(
-            gist,
-            error instanceof Error ? error.message : String(error),
-            new Date().toISOString(),
-          ),
+          applyGistAnalysisFailure(gist, formatUserFacingError(error), new Date().toISOString()),
         );
         toast(t('useGistActions.gist-ai-analysis-failed'), 'error');
       } finally {
         state.setAnalyzingGist(gist.id, false);
       }
     },
-    [state, t, toast, confirm],
+    [formatUserFacingError, state, t, toast, confirm],
   );
 
   const unstarGist = useCallback(
@@ -475,25 +482,21 @@ export const useGistActions = () => {
         onDeleted?.(gist.id);
         toast(t('useGistActions.gist-deleted'), 'success');
       } catch (error) {
-        const msg = error instanceof Error ? error.message : '';
-        const isPermission = /403|404|forbidden|scope|permission/i.test(msg);
+        logger.error('githubApi', 'Failed to delete gist', { gistId: gist.id, error });
+        const rawMsg = error instanceof Error ? error.message : '';
+        const isPermission = /403|404|forbidden|scope|permission/i.test(rawMsg);
         toast(
-          t(
-            msg
-              ? 'useGistActions.failed-to-delete-gist'
-              : 'useGistActions.failed-to-delete-gist-empty',
-            {
-              message: msg,
-              permissionNote: isPermission ? t('useGistActions.gist-permission-note') : '',
-            },
-          ),
+          t('useGistActions.failed-to-delete-gist', {
+            message: formatUserFacingError(error),
+            permissionNote: isPermission ? t('useGistActions.gist-permission-note') : '',
+          }),
           'error',
         );
       } finally {
         setIsMutating(false);
       }
     },
-    [state, t, toast, confirm],
+    [formatUserFacingError, state, t, toast, confirm],
   );
 
   // 大文件按需拉取（原 GistDetailModal.HighlightedCode effect 的服务调用部分）。
@@ -641,7 +644,9 @@ export const useGistActions = () => {
       let completed = 0;
       let succeeded = 0;
       let failed = 0;
+      let currentGistTitle: string | undefined;
       const unstarredIds = new Set<string>();
+      const unstarredGists: Gist[] = [];
 
       setBulkProgress({
         action: 'unstar',
@@ -654,34 +659,57 @@ export const useGistActions = () => {
       });
 
       try {
-        for (const gist of starredTargets) {
-          if (controller.signal.aborted || !isSameAccount()) break;
-          setBulkProgress({
-            action: 'unstar',
-            total: starredTargets.length,
-            completed,
-            succeeded,
-            failed,
-            skipped: skippedCount,
-            cancelled: false,
-            currentGistTitle: getGistTitle(gist),
-          });
-          try {
-            await api.unstarGist(gist.id);
-            if (!isSameAccount()) break;
-            unstarredIds.add(gist.id);
-            state.updateGist({ ...gist, starred: false });
-            succeeded += 1;
-          } catch {
-            if (!isSameAccount()) break;
-            failed += 1;
-          }
-          completed += 1;
-        }
+        await runBulkPool(
+          starredTargets,
+          async (gist, _idx, signal) => {
+            await api.unstarGist(gist.id, signal);
+          },
+          {
+            concurrency: DEFAULT_BULK_CONCURRENCY,
+            signal: controller.signal,
+            isActive: isSameAccount,
+            onItemStart: (gist) => {
+              currentGistTitle = getGistTitle(gist);
+            },
+            onItemSuccess: (gist) => {
+              unstarredIds.add(gist.id);
+              unstarredGists.push({ ...gist, starred: false });
+              succeeded += 1;
+              completed += 1;
+            },
+            onItemError: () => {
+              failed += 1;
+              completed += 1;
+            },
+            onProgress: () => {
+              setBulkProgress({
+                action: 'unstar',
+                total: starredTargets.length,
+                completed,
+                succeeded,
+                failed,
+                skipped: skippedCount,
+                cancelled: false,
+                currentGistTitle,
+              });
+            },
+          },
+        );
 
         if (isSameAccount() && unstarredIds.size > 0) {
-          const latestStarred = useAppStore.getState().starredGists;
-          state.setStarredGists(latestStarred.filter((item) => !unstarredIds.has(item.id)));
+          if (typeof useAppStore.setState === 'function') {
+            useAppStore.setState((current) =>
+              applyBatchGistUpdates(current, unstarredGists, {
+                removeFromStarredIds: unstarredIds,
+              }),
+            );
+          } else {
+            for (const updated of unstarredGists) {
+              state.updateGist(updated);
+            }
+            const latestStarred = useAppStore.getState().starredGists;
+            state.setStarredGists(latestStarred.filter((item) => !unstarredIds.has(item.id)));
+          }
         }
 
         if (isSameAccount()) {
@@ -698,9 +726,9 @@ export const useGistActions = () => {
       } finally {
         if (bulkControllerRef.current === controller) {
           bulkControllerRef.current = null;
+          setIsMutating(false);
+          setBulkProgress(null);
         }
-        setIsMutating(false);
-        setBulkProgress(null);
       }
     },
     [state, confirm, t, toast],
@@ -744,6 +772,8 @@ export const useGistActions = () => {
       let completed = 0;
       let succeeded = 0;
       let failed = 0;
+      let currentGistTitle: string | undefined;
+      const deletedIds = new Set<string>();
 
       setBulkProgress({
         action: 'delete',
@@ -756,28 +786,50 @@ export const useGistActions = () => {
       });
 
       try {
-        for (const gist of ownedTargets) {
-          if (controller.signal.aborted || !isSameAccount()) break;
-          setBulkProgress({
-            action: 'delete',
-            total: ownedTargets.length,
-            completed,
-            succeeded,
-            failed,
-            skipped: skippedCount,
-            cancelled: false,
-            currentGistTitle: getGistTitle(gist),
-          });
-          try {
-            await api.deleteGist(gist.id);
-            if (!isSameAccount()) break;
-            state.deleteGist(gist.id);
-            succeeded += 1;
-          } catch {
-            if (!isSameAccount()) break;
-            failed += 1;
+        await runBulkPool(
+          ownedTargets,
+          async (gist, _idx, signal) => {
+            await api.deleteGist(gist.id, signal);
+          },
+          {
+            concurrency: DEFAULT_BULK_CONCURRENCY,
+            signal: controller.signal,
+            isActive: isSameAccount,
+            onItemStart: (gist) => {
+              currentGistTitle = getGistTitle(gist);
+            },
+            onItemSuccess: (gist) => {
+              deletedIds.add(gist.id);
+              succeeded += 1;
+              completed += 1;
+            },
+            onItemError: () => {
+              failed += 1;
+              completed += 1;
+            },
+            onProgress: () => {
+              setBulkProgress({
+                action: 'delete',
+                total: ownedTargets.length,
+                completed,
+                succeeded,
+                failed,
+                skipped: skippedCount,
+                cancelled: false,
+                currentGistTitle,
+              });
+            },
+          },
+        );
+
+        if (isSameAccount() && deletedIds.size > 0) {
+          if (typeof useAppStore.setState === 'function') {
+            useAppStore.setState((current) => applyBatchGistDeletions(current, deletedIds));
+          } else {
+            for (const id of deletedIds) {
+              state.deleteGist(id);
+            }
           }
-          completed += 1;
         }
 
         if (isSameAccount()) {
@@ -794,9 +846,9 @@ export const useGistActions = () => {
       } finally {
         if (bulkControllerRef.current === controller) {
           bulkControllerRef.current = null;
+          setIsMutating(false);
+          setBulkProgress(null);
         }
-        setIsMutating(false);
-        setBulkProgress(null);
       }
     },
     [state, confirm, t, toast],
@@ -907,7 +959,9 @@ export const useGistActions = () => {
           let completed = 0;
           let succeeded = 0;
           let failed = 0;
-          let nextIndex = 0;
+          let currentGistTitle: string | undefined = getGistTitle(gistsToHydrate[0]);
+          const hydratedGistsToCache: Gist[] = [];
+          const rawFileSemaphore = createConcurrencySemaphore(EXPORT_HYDRATION_CONCURRENCY);
 
           setBulkProgress({
             action: 'export',
@@ -917,67 +971,62 @@ export const useGistActions = () => {
             failed: 0,
             skipped: targets.length - gistsToHydrate.length,
             cancelled: false,
-            currentGistTitle: getGistTitle(gistsToHydrate[0]),
+            currentGistTitle,
           });
 
-          const hydrateOneGist = async (target: Gist) => {
-            if (controller.signal.aborted || !isSameAccount()) return;
-            const title = getGistTitle(target);
-            setBulkProgress((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    completed,
-                    succeeded,
-                    failed,
-                    currentGistTitle: title,
-                  }
-                : null,
-            );
+          const hydrateOneGist = async (target: Gist, signal?: AbortSignal) => {
+            if (signal?.aborted || !isSameAccount()) return;
 
             let workingGist: Gist = target;
             let gistHadAnyHydration = false;
             let gistHasFailure = false;
 
             try {
-              workingGist = await api.getGistForAnalysis(target.id, target, controller.signal);
-              if (controller.signal.aborted || !isSameAccount()) return;
+              workingGist = await api.getGistForAnalysis(target.id, target, signal);
+              if (signal?.aborted || !isSameAccount()) return;
               gistHadAnyHydration = true;
             } catch (error) {
-              if (controller.signal.aborted || isAbortError(error) || !isSameAccount()) return;
-              // 详情接口失败时保留元数据，交由下方 raw_url 循环兜底补拉缺失正文
+              if (signal?.aborted || isAbortError(error) || !isSameAccount()) return;
+              // 详情接口失败时保留元数据，交由下方 raw_url 并发池兜底补拉缺失正文
               workingGist = target;
             }
 
-            // 对仍缺失或被截断的文件通过 raw_url 拉取完整正文
+            // 对仍缺失或被截断的文件通过共享并发信号量拉取完整正文
             const hydratedFiles = { ...workingGist.files };
-            for (const [key, file] of Object.entries(hydratedFiles)) {
-              if (controller.signal.aborted || !isSameAccount()) return;
-              if (!isGistFileContentMissing(file)) continue;
-              if (!file.raw_url) {
-                gistHasFailure = true;
-                recordFailedFile(target.id, file.filename);
-                continue;
-              }
-              try {
-                const rawText = await api.getGistFileRaw(file.raw_url, controller.signal);
-                if (controller.signal.aborted || !isSameAccount()) return;
-                hydratedFiles[key] = { ...file, content: rawText, truncated: false };
-                gistHadAnyHydration = true;
-              } catch (rawErr) {
-                if (controller.signal.aborted || isAbortError(rawErr) || !isSameAccount()) return;
-                gistHasFailure = true;
-                recordFailedFile(target.id, file.filename);
-              }
-            }
+            const missingEntries = Object.entries(hydratedFiles).filter(([, file]) =>
+              isGistFileContentMissing(file),
+            );
+            await Promise.all(
+              missingEntries.map(async ([key, file]) => {
+                if (signal?.aborted || !isSameAccount()) return;
+                if (!file.raw_url) {
+                  gistHasFailure = true;
+                  recordFailedFile(target.id, file.filename);
+                  return;
+                }
+                try {
+                  const rawText = await rawFileSemaphore.run(
+                    () => api.getGistFileRaw(file.raw_url!, signal),
+                    signal,
+                  );
+                  if (signal?.aborted || !isSameAccount()) return;
+                  hydratedFiles[key] = { ...file, content: rawText, truncated: false };
+                  gistHadAnyHydration = true;
+                } catch (rawErr) {
+                  if (signal?.aborted || isAbortError(rawErr) || !isSameAccount()) return;
+                  gistHasFailure = true;
+                  recordFailedFile(target.id, file.filename);
+                }
+              }),
+            );
 
-            if (controller.signal.aborted || !isSameAccount()) return;
+            if (signal?.aborted || !isSameAccount()) return;
 
             const finalGist: Gist = { ...workingGist, files: hydratedFiles };
             resolvedById.set(target.id, finalGist);
 
             if (gistHadAnyHydration) {
-              state.updateGist(finalGist);
+              hydratedGistsToCache.push(finalGist);
             }
 
             if (gistHasFailure) {
@@ -986,43 +1035,59 @@ export const useGistActions = () => {
               succeeded += 1;
             }
             completed += 1;
-
-            setBulkProgress((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    completed,
-                    succeeded,
-                    failed,
-                    currentGistTitle: title,
-                  }
-                : null,
-            );
           };
 
           try {
-            const workerCount = Math.min(EXPORT_HYDRATION_CONCURRENCY, gistsToHydrate.length);
-            const workers = Array.from({ length: workerCount }, async () => {
-              while (nextIndex < gistsToHydrate.length) {
-                if (controller.signal.aborted || !isSameAccount()) break;
-                const current = gistsToHydrate[nextIndex];
-                nextIndex += 1;
-                await hydrateOneGist(current);
-              }
-            });
-            await Promise.all(workers);
+            await runBulkPool(
+              gistsToHydrate,
+              async (target, _idx, signal) => {
+                await hydrateOneGist(target, signal);
+              },
+              {
+                concurrency: EXPORT_HYDRATION_CONCURRENCY,
+                signal: controller.signal,
+                isActive: isSameAccount,
+                onItemStart: (target) => {
+                  currentGistTitle = getGistTitle(target);
+                },
+                onProgress: () => {
+                  setBulkProgress((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          completed,
+                          succeeded,
+                          failed,
+                          currentGistTitle,
+                        }
+                      : null,
+                  );
+                },
+              },
+            );
 
             if (!isSameAccount()) return;
             if (controller.signal.aborted) {
               toast(t('gistBulk.export-cancelled'), 'info');
               return;
             }
+            if (hydratedGistsToCache.length > 0) {
+              if (typeof useAppStore.setState === 'function') {
+                useAppStore.setState((current) =>
+                  applyBatchGistUpdates(current, hydratedGistsToCache),
+                );
+              } else {
+                for (const hydrated of hydratedGistsToCache) {
+                  state.updateGist(hydrated);
+                }
+              }
+            }
           } finally {
             if (bulkControllerRef.current === controller) {
               bulkControllerRef.current = null;
+              setIsMutating(false);
+              setBulkProgress(null);
             }
-            setIsMutating(false);
-            setBulkProgress(null);
           }
         }
       }

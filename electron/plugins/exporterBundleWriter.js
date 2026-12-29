@@ -11,6 +11,12 @@ const {
 
 const GSM_AUTO_START = '<!-- GSM:AUTO-START -->';
 const GSM_AUTO_END = '<!-- GSM:AUTO-END -->';
+const DEFAULT_EXPORTER_CONCURRENCY = 16;
+const EVENT_LOOP_YIELD_BATCH = 500;
+
+function yieldToEventLoop() {
+  return new Promise((resolve) => setImmediate(resolve));
+}
 
 function isPathInsideRoot(rootDir, candidatePath, pathModule = path) {
   const relative = pathModule.relative(rootDir, candidatePath);
@@ -44,9 +50,14 @@ function preserveManualSuffix(existingContent, nextContent) {
   return `${nextContent.slice(0, insertAt)}${suffix}${nextContent.slice(insertAt)}`;
 }
 
-function assertSafeFinalPath(fsModule, finalPath, relativePath) {
-  if (!fsModule.existsSync(finalPath)) return null;
-  const lstat = fsModule.lstatSync(finalPath);
+async function assertSafeFinalPath(fsp, finalPath, relativePath) {
+  let lstat;
+  try {
+    lstat = await fsp.lstat(finalPath);
+  } catch (error) {
+    if (error && error.code === 'ENOENT') return null;
+    throw error;
+  }
   if (lstat.isSymbolicLink() || !lstat.isFile()) {
     throw protocolError(
       'PLUGIN_EXPORT_UNSAFE_PATH',
@@ -54,6 +65,28 @@ function assertSafeFinalPath(fsModule, finalPath, relativePath) {
     );
   }
   return lstat;
+}
+
+async function runWithConcurrency(items, concurrency, worker) {
+  const limit = Math.max(1, Math.min(concurrency, items.length || 1));
+  let nextIndex = 0;
+  let firstError = null;
+
+  const workers = Array.from({ length: limit }, async () => {
+    while (nextIndex < items.length && !firstError) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      try {
+        await worker(items[currentIndex], currentIndex);
+      } catch (error) {
+        if (!firstError) firstError = error;
+        return;
+      }
+    }
+  });
+
+  await Promise.all(workers);
+  if (firstError) throw firstError;
 }
 
 /**
@@ -71,33 +104,81 @@ function validateExporterBundleFiles(files) {
 /**
  * Safely write a validated multi-file exporter bundle into a user-selected directory.
  * Rejects path traversal and symlink escapes at every directory and file segment.
+ * Uses asynchronous fs.promises I/O with bounded concurrency and per-export directory caching
+ * so large exports never block the Electron main-process event loop.
  *
- * @param {{ targetDir: string, files: unknown, fsModule?: typeof fs, pathModule?: typeof path }} options
- * @returns {{ targetDir: string, fileCount: number, totalBytes: number }}
+ * @param {{ targetDir: string, files: unknown, fsModule?: typeof fs, pathModule?: typeof path, concurrency?: number }} options
+ * @returns {Promise<{ targetDir: string, fileCount: number, totalBytes: number }>}
  */
-function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathModule = path }) {
+async function writeExporterBundleToDirectory({
+  targetDir,
+  files,
+  fsModule = fs,
+  pathModule = path,
+  concurrency = DEFAULT_EXPORTER_CONCURRENCY,
+}) {
   if (typeof targetDir !== 'string' || !targetDir.trim()) {
     throw protocolError('PLUGIN_EXPORT_INVALID_DIR', 'Target directory must be a non-empty string');
   }
 
   const validatedFiles = validateExporterBundleFiles(files);
+  const fsp = fsModule.promises || fs.promises;
 
   let realTargetDir;
   try {
-    realTargetDir = fsModule.realpathSync(targetDir);
+    realTargetDir = await fsp.realpath(targetDir);
   } catch {
     throw protocolError('PLUGIN_EXPORT_INVALID_DIR', 'Target directory does not exist');
   }
 
-  const rootStat = fsModule.statSync(realTargetDir);
+  const rootStat = await fsp.stat(realTargetDir);
   if (!rootStat.isDirectory()) {
     throw protocolError('PLUGIN_EXPORT_INVALID_DIR', 'Target path is not a directory');
   }
 
+  const effectiveConcurrency = Math.max(
+    1,
+    Math.min(32, Math.floor(concurrency) || DEFAULT_EXPORTER_CONCURRENCY),
+  );
+
+  // Deduplicated directory segment validation cache for Phase 1.
+  const validatedSegmentPromises = new Map();
+  function validateParentSegmentOnce(dirPath, relativePath) {
+    let pending = validatedSegmentPromises.get(dirPath);
+    if (!pending) {
+      pending = (async () => {
+        if (!isPathInsideRoot(realTargetDir, dirPath, pathModule)) {
+          throw protocolError(
+            'PLUGIN_EXPORT_UNSAFE_PATH',
+            `Unsafe export path outside target directory: ${relativePath}`,
+          );
+        }
+        try {
+          const lstat = await fsp.lstat(dirPath);
+          if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
+            throw protocolError(
+              'PLUGIN_EXPORT_UNSAFE_PATH',
+              `Refusing to traverse symbolic link or non-directory: ${relativePath}`,
+            );
+          }
+        } catch (error) {
+          if (error && error.code === 'ENOENT') return;
+          throw error;
+        }
+      })();
+      validatedSegmentPromises.set(dirPath, pending);
+    }
+    return pending;
+  }
+
   // First pass: validate every destination path, parent segment, and overwrite
   // eligibility before writing any file so conflicts never leave partial output.
-  const writePlan = [];
-  for (const file of validatedFiles) {
+  const writePlan = new Array(validatedFiles.length);
+  await runWithConcurrency(validatedFiles, effectiveConcurrency, async (file, index) => {
+    if (index > 0 && index % EVENT_LOOP_YIELD_BATCH === 0) {
+      await yieldToEventLoop();
+    }
+
     const segments = file.relativePath.split('/');
     const parentSegments = segments.slice(0, -1);
     const fileName = segments[segments.length - 1];
@@ -105,21 +186,7 @@ function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathM
     let cursorDir = realTargetDir;
     for (const seg of parentSegments) {
       const nextDir = pathModule.join(cursorDir, seg);
-      if (!isPathInsideRoot(realTargetDir, nextDir, pathModule)) {
-        throw protocolError(
-          'PLUGIN_EXPORT_UNSAFE_PATH',
-          `Unsafe export path outside target directory: ${file.relativePath}`,
-        );
-      }
-      if (fsModule.existsSync(nextDir)) {
-        const lstat = fsModule.lstatSync(nextDir);
-        if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
-          throw protocolError(
-            'PLUGIN_EXPORT_UNSAFE_PATH',
-            `Refusing to traverse symbolic link or non-directory: ${file.relativePath}`,
-          );
-        }
-      }
+      await validateParentSegmentOnce(nextDir, file.relativePath);
       cursorDir = nextDir;
     }
 
@@ -133,7 +200,7 @@ function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathM
 
     let nextContent = file.content;
     let existingMode = null;
-    const existingStat = assertSafeFinalPath(fsModule, finalPath, file.relativePath);
+    const existingStat = await assertSafeFinalPath(fsp, finalPath, file.relativePath);
     if (existingStat) {
       if (existingStat.size > MAX_EXPORTER_BUNDLE_BYTES) {
         throw protocolError(
@@ -141,7 +208,7 @@ function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathM
           `Refusing to overwrite existing unmanaged file: ${file.relativePath}`,
         );
       }
-      const existingContent = fsModule.readFileSync(finalPath, 'utf8');
+      const existingContent = await fsp.readFile(finalPath, 'utf8');
       if (!isManagedExportContent(existingContent)) {
         throw protocolError(
           'PLUGIN_EXPORT_OVERWRITE_BLOCKED',
@@ -152,36 +219,74 @@ function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathM
       existingMode = existingStat.mode & 0o777;
     }
 
-    writePlan.push({
+    writePlan[index] = {
       parentSegments,
+      parentDir: cursorDir,
       finalPath,
       relativePath: file.relativePath,
       content: nextContent,
       existingMode,
-    });
+    };
+  });
+
+  // Deduplicated directory creation & verification cache for Phase 2.
+  const ensuredDirPromises = new Map();
+  function ensureDirectorySegmentOnce(dirPath, relativePath) {
+    let pending = ensuredDirPromises.get(dirPath);
+    if (!pending) {
+      pending = (async () => {
+        if (!isPathInsideRoot(realTargetDir, dirPath, pathModule)) {
+          throw protocolError(
+            'PLUGIN_EXPORT_UNSAFE_PATH',
+            `Unsafe export path outside target directory: ${relativePath}`,
+          );
+        }
+        try {
+          const lstat = await fsp.lstat(dirPath);
+          if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
+            throw protocolError(
+              'PLUGIN_EXPORT_UNSAFE_PATH',
+              `Refusing to traverse symbolic link or non-directory: ${relativePath}`,
+            );
+          }
+          return;
+        } catch (error) {
+          if (!error || error.code !== 'ENOENT') throw error;
+        }
+
+        try {
+          await fsp.mkdir(dirPath);
+        } catch (mkdirError) {
+          if (!mkdirError || mkdirError.code !== 'EEXIST') throw mkdirError;
+          const lstat = await fsp.lstat(dirPath);
+          if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
+            throw protocolError(
+              'PLUGIN_EXPORT_UNSAFE_PATH',
+              `Refusing to traverse symbolic link or non-directory: ${relativePath}`,
+            );
+          }
+        }
+      })();
+      ensuredDirPromises.set(dirPath, pending);
+    }
+    return pending;
   }
 
   // Second pass: create directories and atomically replace files via same-dir temp files.
   let totalBytes = 0;
-  for (const entry of writePlan) {
+  await runWithConcurrency(writePlan, effectiveConcurrency, async (entry, index) => {
+    if (index > 0 && index % EVENT_LOOP_YIELD_BATCH === 0) {
+      await yieldToEventLoop();
+    }
+
     let cursorDir = realTargetDir;
     for (const seg of entry.parentSegments) {
       const nextDir = pathModule.join(cursorDir, seg);
-      if (!fsModule.existsSync(nextDir)) {
-        fsModule.mkdirSync(nextDir);
-      } else {
-        const lstat = fsModule.lstatSync(nextDir);
-        if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
-          throw protocolError(
-            'PLUGIN_EXPORT_UNSAFE_PATH',
-            `Refusing to traverse symbolic link or non-directory: ${entry.relativePath}`,
-          );
-        }
-      }
+      await ensureDirectorySegmentOnce(nextDir, entry.relativePath);
       cursorDir = nextDir;
     }
 
-    const resolvedParent = fsModule.realpathSync(cursorDir);
+    const resolvedParent = await fsp.realpath(cursorDir);
     if (!isPathInsideRoot(realTargetDir, resolvedParent, pathModule)) {
       throw protocolError(
         'PLUGIN_EXPORT_UNSAFE_PATH',
@@ -190,27 +295,27 @@ function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathM
     }
 
     // Re-check right before writing to narrow the symlink-swap window.
-    assertSafeFinalPath(fsModule, entry.finalPath, entry.relativePath);
+    await assertSafeFinalPath(fsp, entry.finalPath, entry.relativePath);
 
     const tempPath = pathModule.join(cursorDir, `.gsm-export-${randomUUID()}.tmp`);
     try {
-      fsModule.writeFileSync(tempPath, entry.content, {
+      await fsp.writeFile(tempPath, entry.content, {
         encoding: 'utf8',
         flag: 'wx',
         ...(entry.existingMode !== null ? { mode: entry.existingMode } : {}),
       });
-      const verifiedParent = fsModule.realpathSync(cursorDir);
+      const verifiedParent = await fsp.realpath(cursorDir);
       if (!isPathInsideRoot(realTargetDir, verifiedParent, pathModule)) {
         throw protocolError(
           'PLUGIN_EXPORT_UNSAFE_PATH',
           `Resolved parent directory escapes target root: ${entry.relativePath}`,
         );
       }
-      assertSafeFinalPath(fsModule, entry.finalPath, entry.relativePath);
-      fsModule.renameSync(tempPath, entry.finalPath);
+      await assertSafeFinalPath(fsp, entry.finalPath, entry.relativePath);
+      await fsp.rename(tempPath, entry.finalPath);
     } catch (error) {
       try {
-        if (fsModule.existsSync(tempPath)) fsModule.unlinkSync(tempPath);
+        await fsp.unlink(tempPath);
       } catch {
         /* best-effort temp cleanup */
       }
@@ -218,7 +323,7 @@ function writeExporterBundleToDirectory({ targetDir, files, fsModule = fs, pathM
     }
 
     totalBytes += Buffer.byteLength(entry.content, 'utf8');
-  }
+  });
 
   return {
     targetDir: realTargetDir,

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ReleaseCard from './ReleaseCard';
+import { computeRpcDownloadKey } from '../hooks/useReleaseArtifactActions';
 import {
   hashReleaseBody,
   releaseSummaryCacheStorage,
@@ -19,9 +20,15 @@ const desktopDownloadMock = vi.hoisted(() => ({
   supported: false,
   tasks: [] as Array<Record<string, unknown>>,
   tasksByKey: new Map<string, Record<string, unknown>>(),
+  preparingKeys: new Set<string>(),
+  reverifyingTaskIds: new Set<string>(),
   startDownload: vi.fn(),
+  prepareAndStartDownload: vi.fn(),
+  cancelPreparing: vi.fn(),
+  skipChecksumAndStart: vi.fn(),
   cancelDownload: vi.fn(),
   retryDownload: vi.fn(),
+  reverifyDownloadChecksum: vi.fn(),
   revealInFolder: vi.fn(),
   clearCompleted: vi.fn(),
 }));
@@ -789,6 +796,62 @@ describe('ReleaseCard asset updated indicator', () => {
         desktopDownloadMock.supported = false;
         desktopDownloadMock.tasks = [];
         desktopDownloadMock.tasksByKey = new Map();
+      }
+    });
+
+    it('wires cancel/skip during preparing and re-verify on fetch_failed checksum badges', () => {
+      const prevRpc = storeState.rpcDownloadConfig;
+      storeState.rpcDownloadConfig = { enabled: false, host: '', port: 6800 };
+      desktopDownloadMock.supported = true;
+      desktopDownloadMock.tasks = [];
+      desktopDownloadMock.tasksByKey = new Map();
+      desktopDownloadMock.preparingKeys = new Set<string>();
+      desktopDownloadMock.reverifyingTaskIds = new Set<string>();
+      desktopDownloadMock.cancelPreparing.mockReset();
+      desktopDownloadMock.skipChecksumAndStart.mockReset();
+      desktopDownloadMock.reverifyDownloadChecksum.mockReset();
+      try {
+        const rpcKey = computeRpcDownloadKey({ url: 'https://example.com/app.dmg' });
+        const { rerender } = renderCard();
+
+        desktopDownloadMock.preparingKeys = new Set([rpcKey]);
+        rerender(<ReleaseCard {...buildCardProps()} />);
+        fireEvent.click(screen.getByTestId('desktop-download-skip-checksum-btn'));
+        expect(desktopDownloadMock.skipChecksumAndStart).toHaveBeenCalledTimes(1);
+        expect(desktopDownloadMock.skipChecksumAndStart.mock.calls[0]?.[0]).toBe(rpcKey);
+
+        fireEvent.click(screen.getByTestId('desktop-download-cancel-preparing-btn'));
+        expect(desktopDownloadMock.cancelPreparing).toHaveBeenCalledWith(rpcKey);
+
+        const fetchFailedTask = {
+          id: 'dl-reverify',
+          key: rpcKey,
+          fileName: 'app.dmg',
+          url: 'https://example.com/app.dmg',
+          status: 'completed',
+          checksumStatus: 'fetch_failed',
+          receivedBytes: 1000,
+          totalBytes: 1000,
+        };
+        desktopDownloadMock.preparingKeys = new Set<string>();
+        desktopDownloadMock.tasks = [fetchFailedTask];
+        desktopDownloadMock.tasksByKey = new Map([[rpcKey, fetchFailedTask]]);
+        rerender(<ReleaseCard {...buildCardProps()} />);
+
+        fireEvent.click(screen.getByTestId('checksum-reverify-btn'));
+        expect(desktopDownloadMock.reverifyDownloadChecksum).toHaveBeenCalledTimes(1);
+        expect(desktopDownloadMock.reverifyDownloadChecksum.mock.calls[0]?.[0]).toBe('dl-reverify');
+
+        desktopDownloadMock.reverifyingTaskIds = new Set(['dl-reverify']);
+        rerender(<ReleaseCard {...buildCardProps()} />);
+        expect(screen.getByTestId('checksum-reverify-btn')).toBeDisabled();
+      } finally {
+        storeState.rpcDownloadConfig = prevRpc;
+        desktopDownloadMock.supported = false;
+        desktopDownloadMock.tasks = [];
+        desktopDownloadMock.tasksByKey = new Map();
+        desktopDownloadMock.preparingKeys = new Set<string>();
+        desktopDownloadMock.reverifyingTaskIds = new Set<string>();
       }
     });
   });

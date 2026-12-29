@@ -254,7 +254,7 @@ describe('useGistActions card actions', () => {
       const patch = storeState.updateGist.mock.calls[0][0] as Gist;
       expect(patch.analyzed_at).toEqual(expect.any(String));
       expect(patch.analysis_failed).toBe(true);
-      expect(patch.analysis_error).toBe('boom');
+      expect(patch.analysis_error).toBe('操作失败，请稍后重试。');
       expect(mocks.toast).toHaveBeenCalledWith('Gist AI分析失败', 'error');
       expect(storeState.setAnalyzingGist).toHaveBeenLastCalledWith('gist-1', false);
     });
@@ -368,7 +368,7 @@ describe('useGistActions card actions', () => {
       });
 
       expect(mocks.toast).toHaveBeenCalledWith(
-        '删除 Gist 失败：403 forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
+        '删除 Gist 失败：身份验证失败或权限不足，请检查令牌或 API 密钥后重试。（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
         'error',
       );
     });
@@ -490,7 +490,7 @@ describe('useGistActions card actions', () => {
 
       expect(submitResult).toEqual({
         ok: false,
-        error: 'Gist 创建失败：Network down',
+        error: 'Gist 创建失败：未知错误',
       });
       expect(storeState.updateGist).not.toHaveBeenCalled();
       expect(mocks.toast).not.toHaveBeenCalled();
@@ -513,7 +513,7 @@ describe('useGistActions card actions', () => {
       expect(submitResult).toEqual({
         ok: false,
         error:
-          'Gist 更新失败：403 Forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
+          'Gist 更新失败：身份验证失败或权限不足，请检查令牌或 API 密钥后重试。（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
       });
       expect(storeState.updateGist).not.toHaveBeenCalled();
       expect(mocks.toast).not.toHaveBeenCalled();
@@ -527,6 +527,67 @@ describe('useGistActions card actions', () => {
       expect(result.current.isAnalyzingGist('gist-1')).toBe(true);
       expect(result.current.isAnalyzingGist('gist-2')).toBe(false);
     });
+  });
+});
+
+describe('useGistActions bulk cancellation races', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    mocks.confirm.mockResolvedValue(true);
+  });
+
+  it('keeps the newer bulk operation state when a superseded run unwinds', async () => {
+    const gist1: Gist = { ...gist, id: 'gist-1', starred: true };
+    const gist2: Gist = { ...gist, id: 'gist-2', starred: true };
+    storeState.gists = [gist1, gist2] as unknown as never[];
+    storeState.starredGists = [gist1, gist2] as unknown as never[];
+
+    let resolveSecond!: () => void;
+    let call = 0;
+    mocks.unstarGist.mockImplementation((_id: string, signal?: AbortSignal) => {
+      call += 1;
+      if (call === 1) {
+        return new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        });
+      }
+      return new Promise<void>((resolve) => {
+        resolveSecond = resolve;
+      });
+    });
+
+    const { result } = renderHook(() => useGistActions());
+
+    let firstPromise!: Promise<{ succeeded: number; failed: number; skipped: number }>;
+    let secondPromise!: Promise<{ succeeded: number; failed: number; skipped: number }>;
+    await act(async () => {
+      firstPromise = result.current.bulkUnstarGists([gist1]);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      secondPromise = result.current.bulkUnstarGists([gist2]);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      await firstPromise;
+    });
+    expect(result.current.isMutating).toBe(true);
+    expect(result.current.bulkProgress?.action).toBe('unstar');
+
+    await act(async () => {
+      resolveSecond();
+      await secondPromise;
+    });
+    expect(result.current.isMutating).toBe(false);
+    expect(result.current.bulkProgress).toBeNull();
   });
 });
 

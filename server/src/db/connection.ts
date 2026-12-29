@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../config.js';
 import { logger } from '../services/logger.js';
-import { initializeSchema } from './schema.js';
+import { clearProxyConfigCache } from '../services/proxyConfigCache.js';
 import { runMigrations } from './migrations.js';
 
 export const PROFILE_ID_REGEX = /^p_[a-z0-9_-]{1,32}$/;
@@ -74,11 +74,14 @@ function evictIdleProfileDbs(maxSize: number): void {
     }
     const oldestDb = profileDbPool.get(evictKey);
     profileDbPool.delete(evictKey);
-    if (oldestDb && oldestDb.open) {
-      try {
-        oldestDb.close();
-      } catch (closeErr) {
-        logger.warn('db.connection', `Failed to close evicted profile DB ${evictKey}`, closeErr);
+    if (oldestDb) {
+      clearProxyConfigCache(oldestDb);
+      if (oldestDb.open) {
+        try {
+          oldestDb.close();
+        } catch (closeErr) {
+          logger.warn('db.connection', `Failed to close evicted profile DB ${evictKey}`, closeErr);
+        }
       }
     }
   }
@@ -146,7 +149,6 @@ function getProfileDb(profileId: string): Database.Database {
   let instance: Database.Database | null = null;
   try {
     instance = openSqliteFile(dbPath);
-    initializeSchema(instance);
     runMigrations(instance);
     profileDbPool.set(profileId, instance);
     return instance;
@@ -311,6 +313,7 @@ export function deleteProfileDb(profileId: string): boolean {
   const cached = profileDbPool.get(profileId);
   if (cached) {
     profileDbPool.delete(profileId);
+    clearProxyConfigCache(cached);
     if (cached.open) {
       try {
         cached.close();
@@ -341,6 +344,7 @@ export function getOpenProfileCount(): number {
 
 export function closeDb(): void {
   if (defaultDb) {
+    clearProxyConfigCache(defaultDb);
     try {
       if (defaultDb.open) {
         defaultDb.close();
@@ -352,6 +356,7 @@ export function closeDb(): void {
   }
 
   for (const [profileId, instance] of profileDbPool.entries()) {
+    clearProxyConfigCache(instance);
     try {
       if (instance.open) {
         instance.close();

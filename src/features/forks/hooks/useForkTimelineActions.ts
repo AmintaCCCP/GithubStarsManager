@@ -28,6 +28,7 @@ import {
   useUserFacingError,
 } from '../../../utils/userFacingError';
 import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
+import { DEFAULT_BULK_CONCURRENCY, runBulkPool } from '../../../utils/bulkConcurrency';
 import {
   createFailedForkResult,
   createSyncedForkResult,
@@ -226,7 +227,6 @@ export const useForkTimelineActions = () => {
   const [isHygieneModalOpen, setIsHygieneModalOpen] = useState(false);
   const [hygieneRunState, setHygieneRunState] =
     useState<HygieneCleanupRunState>(INITIAL_HYGIENE_RUN_STATE);
-  const hygieneCancelRequestedRef = useRef(false);
   const hygieneControllerRef = useRef<AbortController | null>(null);
   const t = useT('common');
   const formatUserFacingError = useUserFacingError();
@@ -266,7 +266,6 @@ export const useForkTimelineActions = () => {
     workflowLoadInFlightRef.current.clear();
     setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
     setIsBatchSyncOpen(false);
-    hygieneCancelRequestedRef.current = true;
     hygieneControllerRef.current?.abort();
     hygieneControllerRef.current = null;
     setHygieneRunState(INITIAL_HYGIENE_RUN_STATE);
@@ -287,7 +286,6 @@ export const useForkTimelineActions = () => {
       batchCancelRequestedRef.current = true;
       batchSyncControllerRef.current?.abort();
       batchSyncControllerRef.current = null;
-      hygieneCancelRequestedRef.current = true;
       hygieneControllerRef.current?.abort();
       hygieneControllerRef.current = null;
     };
@@ -621,7 +619,8 @@ export const useForkTimelineActions = () => {
               }
             } catch (error) {
               if (isAbortError(error, controller.signal) || !isActiveRefresh()) return;
-              const errorReason = error instanceof Error ? error.message : String(error);
+              logger.error('githubApi', 'Check fork sync failed', { repo: fork.full_name, error });
+              const errorReason = formatUserFacingError(error);
               pendingSyncUpdates.set(
                 fork.id,
                 stampSyncResult(
@@ -706,7 +705,7 @@ export const useForkTimelineActions = () => {
         }
       }
     },
-    [captureSession, isCurrentSession, state, personalOwnerLogin, t, toast],
+    [captureSession, formatUserFacingError, isCurrentSession, state, personalOwnerLogin, t, toast],
   );
 
   const handleCancelRefresh = useCallback(() => {
@@ -769,7 +768,8 @@ export const useForkTimelineActions = () => {
         });
       } catch (error) {
         if (!isCurrentSession(requestSession)) return;
-        const errorReason = error instanceof Error ? error.message : String(error);
+        logger.error('githubApi', 'Retry fork sync check failed', { repo: fork.full_name, error });
+        const errorReason = formatUserFacingError(error);
         const failedSnapshot = stampSyncResult(
           createFailedForkResult(errorReason, {
             parentFullName: fork.parent?.full_name || fork.source?.full_name,
@@ -793,7 +793,7 @@ export const useForkTimelineActions = () => {
         }
       }
     },
-    [captureSession, isCurrentSession, t, toast],
+    [captureSession, formatUserFacingError, isCurrentSession, t, toast],
   );
 
   const handleForkOwnerChange = useCallback(
@@ -980,20 +980,22 @@ export const useForkTimelineActions = () => {
     } catch (error) {
       if (!isCurrentSession(requestSession)) return;
       console.error('Sync failed:', error);
-      const message = error instanceof Error ? error.message : String(error);
+      const rawCode = error instanceof Error ? error.message : '';
       logger.error('githubApi', 'Sync fork failed', {
         repo: fork.full_name,
-        error: message,
+        error,
         durationMs: Date.now() - syncStartTime,
       });
       const userMessage =
-        message === 'NOT_A_FORK'
+        rawCode === 'NOT_A_FORK'
           ? t('useForkTimelineActions.v1-is-not-a-fork-cannot-sync-upstream', { v1: fork.name })
-          : message === 'MERGE_CONFLICT'
+          : rawCode === 'MERGE_CONFLICT'
             ? t('useForkTimelineActions.sync-failed-v1-has-merge-conflicts-with-upstream', {
                 v1: fork.name,
               })
-            : t('useForkTimelineActions.sync-failed-message', { message: message });
+            : t('useForkTimelineActions.sync-failed-message', {
+                message: formatUserFacingError(error),
+              });
       toast(userMessage, 'error');
     } finally {
       if (isCurrentSession(requestSession)) {
@@ -1004,7 +1006,7 @@ export const useForkTimelineActions = () => {
         });
       }
     }
-  }, [captureSession, isCurrentSession, syncModal, t, toast]);
+  }, [captureSession, formatUserFacingError, isCurrentSession, syncModal, t, toast]);
 
   const openBatchSync = useCallback(() => {
     setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
@@ -1177,15 +1179,15 @@ export const useForkTimelineActions = () => {
                   workingItems[index] = { ...workingItems[index], status: 'cancelled' };
                   return;
                 }
-                const message = error instanceof Error ? error.message : String(error);
+                const rawCode = error instanceof Error ? error.message : '';
                 logger.error('githubApi', 'Batch sync fork failed', {
                   repo: fork.full_name,
-                  error: message,
+                  error,
                 });
                 workingItems[index] = {
                   ...workingItems[index],
-                  status: message === 'MERGE_CONFLICT' ? 'conflict' : 'failed',
-                  error: message,
+                  status: rawCode === 'MERGE_CONFLICT' ? 'conflict' : 'failed',
+                  error: formatUserFacingError(error),
                 };
                 completedCount += 1;
                 completedSinceFlush += 1;
@@ -1277,7 +1279,7 @@ export const useForkTimelineActions = () => {
         }
       }
     },
-    [captureSession, isCurrentSession, t, toast],
+    [captureSession, formatUserFacingError, isCurrentSession, t, toast],
   );
 
   const dismissWorkflowTriggerError = useCallback((forkId: number) => {
@@ -1447,8 +1449,11 @@ export const useForkTimelineActions = () => {
         return pr;
       } catch (error) {
         if (!isCurrentSession(requestSession)) return null;
-        const message = error instanceof Error ? error.message : String(error);
-        toast(t('releases:forkSyncPr.create-failed', { error: message }), 'error');
+        logger.error('githubApi', 'Create fork sync PR failed', { repo: fork.full_name, error });
+        toast(
+          t('releases:forkSyncPr.create-failed', { error: formatUserFacingError(error) }),
+          'error',
+        );
         return null;
       } finally {
         if (isCurrentSession(requestSession)) {
@@ -1456,18 +1461,16 @@ export const useForkTimelineActions = () => {
         }
       }
     },
-    [captureSession, isCurrentSession, syncModal, t, toast],
+    [captureSession, formatUserFacingError, isCurrentSession, syncModal, t, toast],
   );
 
   const openHygieneModal = useCallback(() => {
     setHygieneRunState(INITIAL_HYGIENE_RUN_STATE);
-    hygieneCancelRequestedRef.current = false;
     setIsHygieneModalOpen(true);
   }, []);
 
   const closeHygieneModal = useCallback(() => {
     if (hygieneRunState.isRunning) {
-      hygieneCancelRequestedRef.current = true;
       hygieneControllerRef.current?.abort();
       return;
     }
@@ -1476,7 +1479,6 @@ export const useForkTimelineActions = () => {
   }, [hygieneRunState.isRunning]);
 
   const cancelHygieneCleanup = useCallback(() => {
-    hygieneCancelRequestedRef.current = true;
     hygieneControllerRef.current?.abort();
   }, []);
 
@@ -1497,9 +1499,9 @@ export const useForkTimelineActions = () => {
         .filter((f): f is ForkRepo => f !== undefined);
       if (targets.length === 0) return;
 
+      hygieneControllerRef.current?.abort();
       const controller = new AbortController();
       hygieneControllerRef.current = controller;
-      hygieneCancelRequestedRef.current = false;
 
       const workingItems: ForkHygieneItemResult[] = targets.map((fork) => ({
         forkId: fork.id,
@@ -1518,87 +1520,86 @@ export const useForkTimelineActions = () => {
 
       const api = createGitHubApiService(githubToken);
       let completedCount = 0;
+      const succeededForkIds = new Set<number>();
 
-      for (let i = 0; i < targets.length; i += 1) {
-        if (
-          !isCurrentSession(requestSession) ||
-          hygieneCancelRequestedRef.current ||
-          controller.signal.aborted
-        ) {
-          for (let j = i; j < workingItems.length; j += 1) {
-            if (workingItems[j].status === 'pending') {
-              workingItems[j] = { ...workingItems[j], status: 'cancelled' };
-            }
-          }
-          break;
-        }
-
-        const fork = targets[i];
-        const [owner, repo] = fork.full_name.split('/');
-        workingItems[i] = { ...workingItems[i], status: 'running' };
-        setHygieneRunState({
-          isRunning: true,
-          isCancelled: false,
-          mode,
-          items: workingItems.map((item) => ({ ...item })),
-          completedCount,
-          totalCount: targets.length,
-        });
-
-        try {
+      await runBulkPool(
+        targets,
+        async (fork, _idx, signal) => {
+          const [owner, repo] = fork.full_name.split('/');
           if (mode === 'archive') {
-            await api.archiveRepository(owner, repo, controller.signal);
-            if (isCurrentSession(requestSession)) {
-              useAppStore.setState((current) => ({
-                forks: current.forks.map((item) =>
-                  item.id === fork.id ? { ...item, archived: true } : item,
-                ),
-              }));
-            }
+            await api.archiveRepository(owner, repo, signal);
           } else {
-            await api.deleteRepository(owner, repo, controller.signal);
-            if (isCurrentSession(requestSession)) {
-              useAppStore.setState((current) => ({
-                forks: current.forks.filter((item) => item.id !== fork.id),
-              }));
+            await api.deleteRepository(owner, repo, signal);
+          }
+        },
+        {
+          concurrency: DEFAULT_BULK_CONCURRENCY,
+          signal: controller.signal,
+          isActive: () => isCurrentSession(requestSession) && !controller.signal.aborted,
+          onItemStart: (_fork, idx) => {
+            workingItems[idx] = { ...workingItems[idx], status: 'running' };
+          },
+          onItemSuccess: (fork, idx) => {
+            succeededForkIds.add(fork.id);
+            workingItems[idx] = { ...workingItems[idx], status: 'success' };
+            completedCount += 1;
+          },
+          onItemError: (fork, idx, error) => {
+            const permissionMissing = error instanceof GitHubRepositoryPermissionError;
+            logger.error('githubApi', 'Fork hygiene action failed', {
+              repo: fork.full_name,
+              mode,
+              error,
+            });
+            workingItems[idx] = {
+              ...workingItems[idx],
+              status: 'failed',
+              error: formatUserFacingError(error),
+              permissionMissing,
+            };
+            completedCount += 1;
+          },
+          onItemCancelled: (_fork, idx) => {
+            if (workingItems[idx].status === 'pending' || workingItems[idx].status === 'running') {
+              workingItems[idx] = { ...workingItems[idx], status: 'cancelled' };
             }
-          }
-          workingItems[i] = { ...workingItems[i], status: 'success' };
-          completedCount += 1;
-        } catch (error) {
-          if (isAbortError(error, controller.signal)) {
-            workingItems[i] = { ...workingItems[i], status: 'cancelled' };
-            break;
-          }
-          const permissionMissing = error instanceof GitHubRepositoryPermissionError;
-          const message = error instanceof Error ? error.message : String(error);
-          workingItems[i] = {
-            ...workingItems[i],
-            status: 'failed',
-            error: message,
-            permissionMissing,
-          };
-          completedCount += 1;
-        }
+          },
+          onProgress: () => {
+            if (hygieneControllerRef.current === controller && isCurrentSession(requestSession)) {
+              setHygieneRunState({
+                isRunning: true,
+                isCancelled: false,
+                mode,
+                items: workingItems.map((item) => ({ ...item })),
+                completedCount,
+                totalCount: targets.length,
+              });
+            }
+          },
+        },
+      );
 
-        if (isCurrentSession(requestSession)) {
-          setHygieneRunState({
-            isRunning: true,
-            isCancelled: false,
-            mode,
-            items: workingItems.map((item) => ({ ...item })),
-            completedCount,
-            totalCount: targets.length,
-          });
-        }
-      }
-
-      if (hygieneControllerRef.current === controller) {
+      const isLatestRun = hygieneControllerRef.current === controller;
+      if (isLatestRun) {
         hygieneControllerRef.current = null;
       }
-      if (!isCurrentSession(requestSession)) return;
+      if (!isLatestRun || !isCurrentSession(requestSession)) return;
 
-      const wasCancelled = hygieneCancelRequestedRef.current || controller.signal.aborted;
+      if (succeededForkIds.size > 0) {
+        if (mode === 'archive') {
+          useAppStore.setState((current) => ({
+            forks: current.forks.map((item) =>
+              succeededForkIds.has(item.id) ? { ...item, archived: true } : item,
+            ),
+          }));
+        } else {
+          useAppStore.setState((current) => ({
+            forks: current.forks.filter((item) => !succeededForkIds.has(item.id)),
+          }));
+        }
+      }
+
+      const wasCancelled = controller.signal.aborted;
       const successCount = workingItems.filter((item) => item.status === 'success').length;
       const failedCount = workingItems.filter((item) => item.status === 'failed').length;
 
@@ -1619,7 +1620,7 @@ export const useForkTimelineActions = () => {
         failedCount > 0 ? 'info' : 'success',
       );
     },
-    [captureSession, isCurrentSession, t, toast],
+    [captureSession, formatUserFacingError, isCurrentSession, t, toast],
   );
 
   return {

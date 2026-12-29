@@ -320,37 +320,66 @@ export function isServerInQuietHours(
   return start < end ? cur >= start && cur < end : cur >= start || cur < end;
 }
 
+export interface CompiledServerRepoRule {
+  allowPre: boolean;
+  includeRegex: RegExp | null;
+  excludeRegex: RegExp | null;
+}
+
+export function compileServerRepoRule(
+  globalIncludePreRelease: boolean,
+  rule?: ServerRepoReleaseRule,
+): CompiledServerRepoRule {
+  const mode = rule?.prerelease_mode ?? 'inherit';
+  const allowPre = mode === 'include' ? true : mode === 'exclude' ? false : globalIncludePreRelease;
+
+  let includeRegex: RegExp | null = null;
+  if (rule?.version_include_regex?.trim()) {
+    const pattern = rule.version_include_regex.trim();
+    if (isSafeVersionRegex(pattern)) {
+      try {
+        includeRegex = new RegExp(pattern);
+      } catch {
+        /* ignore invalid regex */
+      }
+    }
+  }
+
+  let excludeRegex: RegExp | null = null;
+  if (rule?.version_exclude_regex?.trim()) {
+    const pattern = rule.version_exclude_regex.trim();
+    if (isSafeVersionRegex(pattern)) {
+      try {
+        excludeRegex = new RegExp(pattern);
+      } catch {
+        /* ignore invalid regex */
+      }
+    }
+  }
+
+  return { allowPre, includeRegex, excludeRegex };
+}
+
+export function matchesCompiledServerRepoRule(
+  release: { tag_name: string; name?: string; prerelease?: boolean },
+  compiled: CompiledServerRepoRule,
+): boolean {
+  if (release.prerelease && !compiled.allowPre) return false;
+  const target = release.tag_name || release.name || '';
+  if (compiled.includeRegex && !compiled.includeRegex.test(target)) return false;
+  if (compiled.excludeRegex && compiled.excludeRegex.test(target)) return false;
+  return true;
+}
+
 export function matchesServerRepoRule(
   release: { tag_name: string; name?: string; prerelease?: boolean },
   globalIncludePreRelease: boolean,
   rule?: ServerRepoReleaseRule,
 ): boolean {
-  const mode = rule?.prerelease_mode ?? 'inherit';
-  const allowPre = mode === 'include' ? true : mode === 'exclude' ? false : globalIncludePreRelease;
-  if (release.prerelease && !allowPre) return false;
-
-  const target = release.tag_name || release.name || '';
-  if (rule?.version_include_regex?.trim()) {
-    const pattern = rule.version_include_regex.trim();
-    if (isSafeVersionRegex(pattern)) {
-      try {
-        if (!new RegExp(pattern).test(target)) return false;
-      } catch {
-        /* ignore invalid regex */
-      }
-    }
-  }
-  if (rule?.version_exclude_regex?.trim()) {
-    const pattern = rule.version_exclude_regex.trim();
-    if (isSafeVersionRegex(pattern)) {
-      try {
-        if (new RegExp(pattern).test(target)) return false;
-      } catch {
-        /* ignore invalid regex */
-      }
-    }
-  }
-  return true;
+  return matchesCompiledServerRepoRule(
+    release,
+    compileServerRepoRule(globalIncludePreRelease, rule),
+  );
 }
 
 export function renderServerPlaceholders(template: string, payload: ServerReleasePayload): string {
@@ -682,6 +711,38 @@ export function saveServerMonitorHealth(health: Record<string, ServerRepoMonitor
   ).run(HEALTH_SETTING_KEY, JSON.stringify(health));
 }
 
+const RELEASE_POLL_CONCURRENCY = 5;
+const WEBHOOK_CHANNEL_CONCURRENCY = 4;
+const EXISTING_RELEASE_QUERY_CHUNK_SIZE = 500;
+
+function isGitHubRateLimitResponse(res: Response): boolean {
+  return (
+    res.status === 429 ||
+    (res.status === 403 &&
+      (res.headers.get('x-ratelimit-remaining') === '0' || Boolean(res.headers.get('retry-after'))))
+  );
+}
+
+function queryExistingReleaseIds(
+  db: ReturnType<typeof getDb>,
+  candidateIds: readonly number[],
+): Set<number> {
+  const existing = new Set<number>();
+  if (candidateIds.length === 0) return existing;
+
+  for (let i = 0; i < candidateIds.length; i += EXISTING_RELEASE_QUERY_CHUNK_SIZE) {
+    const chunk = candidateIds.slice(i, i + EXISTING_RELEASE_QUERY_CHUNK_SIZE);
+    const placeholders = chunk.map(() => '?').join(', ');
+    const rows = db
+      .prepare(`SELECT id FROM releases WHERE id IN (${placeholders})`)
+      .all(...chunk) as Array<{ id: number }>;
+    for (const row of rows) {
+      existing.add(row.id);
+    }
+  }
+  return existing;
+}
+
 class ReleaseMonitorScheduler {
   private timer: ReturnType<typeof setInterval> | null = null;
   private isRunning = false;
@@ -748,17 +809,17 @@ class ReleaseMonitorScheduler {
       const cfg = loadServerMonitorConfig();
       const health = loadServerMonitorHealth();
       const db = getDb();
-      const existingRows = db.prepare('SELECT id FROM releases').all() as Array<{ id: number }>;
-      const existingIds = new Set(existingRows.map((row) => row.id));
-      const discovered: Array<Record<string, unknown>> = [];
+      const candidates: Array<{ id: number; record: Record<string, unknown> }> = [];
+      const seenCandidateIds = new Set<number>();
       const nowIso = new Date().toISOString();
+      let rateLimited = false;
 
-      for (const repo of cfg.repos) {
-        if (this.stopped) break;
+      const checkOne = async (repo: ServerReleaseMonitorConfig['repos'][number]): Promise<void> => {
+        if (this.stopped || rateLimited) return;
         const parts = repo.full_name.split('/');
-        if (parts.length !== 2) continue;
+        if (parts.length !== 2) return;
         const [owner, name] = parts;
-        if (!isValidRepoSegment(owner) || !isValidRepoSegment(name)) continue;
+        if (!isValidRepoSegment(owner) || !isValidRepoSegment(name)) return;
         checkedCount++;
         const repoKey = repo.full_name.toLowerCase();
         const prevEtag = health[repoKey]?.last_etag;
@@ -787,9 +848,12 @@ class ReleaseMonitorScheduler {
               last_etag: nextEtag,
               last_checked_at: nowIso,
             };
-            continue;
+            return;
           }
           if (!res.ok) {
+            if (isGitHubRateLimitResponse(res)) {
+              rateLimited = true;
+            }
             errorCount++;
             health[repoKey] = {
               monitor_status: 'error',
@@ -797,7 +861,7 @@ class ReleaseMonitorScheduler {
               last_checked_at: nowIso,
               last_error_message: `HTTP ${res.status} ${res.statusText}`,
             };
-            continue;
+            return;
           }
           const rawList = (await res.json()) as Array<{
             id: number;
@@ -815,10 +879,8 @@ class ReleaseMonitorScheduler {
           const valid = (Array.isArray(rawList) ? rawList : []).filter(
             (item) => item.draft !== true && typeof item.published_at === 'string',
           );
-          const rule = cfg.repoRules[repoKey];
-          const matched = valid.filter((item) =>
-            matchesServerRepoRule(item, cfg.includePreRelease, rule),
-          );
+          const compiledRule = compileServerRepoRule(cfg.includePreRelease, cfg.repoRules[repoKey]);
+          const matched = valid.filter((item) => matchesCompiledServerRepoRule(item, compiledRule));
 
           health[repoKey] = {
             monitor_status: valid.length > 0 ? 'ok' : 'no_releases',
@@ -827,25 +889,28 @@ class ReleaseMonitorScheduler {
           };
 
           for (const rel of matched) {
-            if (!existingIds.has(rel.id)) {
-              existingIds.add(rel.id);
-              discovered.push({
+            if (!seenCandidateIds.has(rel.id)) {
+              seenCandidateIds.add(rel.id);
+              candidates.push({
                 id: rel.id,
-                tag_name: rel.tag_name,
-                name: rel.name || rel.tag_name,
-                body: rel.body || '',
-                html_url: rel.html_url,
-                published_at: rel.published_at,
-                prerelease: Boolean(rel.prerelease),
-                draft: false,
-                is_read: false,
-                assets: rel.assets || [],
-                zipball_url: rel.zipball_url,
-                tarball_url: rel.tarball_url,
-                repository: {
-                  id: repo.id,
-                  full_name: repo.full_name,
-                  name,
+                record: {
+                  id: rel.id,
+                  tag_name: rel.tag_name,
+                  name: rel.name || rel.tag_name,
+                  body: rel.body || '',
+                  html_url: rel.html_url,
+                  published_at: rel.published_at,
+                  prerelease: Boolean(rel.prerelease),
+                  draft: false,
+                  is_read: false,
+                  assets: rel.assets || [],
+                  zipball_url: rel.zipball_url,
+                  tarball_url: rel.tarball_url,
+                  repository: {
+                    id: repo.id,
+                    full_name: repo.full_name,
+                    name,
+                  },
                 },
               });
             }
@@ -859,53 +924,87 @@ class ReleaseMonitorScheduler {
             last_error_message: err instanceof Error ? err.message : String(err),
           };
         }
+      };
+
+      let repoCursor = 0;
+      const pollWorkers = Array.from(
+        { length: Math.min(RELEASE_POLL_CONCURRENCY, cfg.repos.length) },
+        async () => {
+          while (repoCursor < cfg.repos.length && !this.stopped && !rateLimited) {
+            const repo = cfg.repos[repoCursor];
+            repoCursor += 1;
+            await checkOne(repo);
+          }
+        },
+      );
+      await Promise.all(pollWorkers);
+
+      if (!this.stopped) {
+        saveServerMonitorHealth(health);
       }
 
-      saveServerMonitorHealth(health);
+      if (candidates.length > 0 && !this.stopped) {
+        const existingIds = queryExistingReleaseIds(
+          db,
+          candidates.map((item) => item.id),
+        );
+        const discovered = candidates
+          .filter((item) => !existingIds.has(item.id))
+          .map((item) => item.record);
 
-      if (discovered.length > 0 && !this.stopped) {
-        newReleaseCount = discovered.length;
-        db.transaction(() =>
-          upsertReleases(db, discovered, {
-            allowStringifiedAssets: false,
-            repoFieldPrecedence: 'nestedFirst',
-          }),
-        )();
+        if (discovered.length > 0) {
+          newReleaseCount = discovered.length;
+          db.transaction(() =>
+            upsertReleases(db, discovered, {
+              allowStringifiedAssets: false,
+              repoFieldPrecedence: 'nestedFirst',
+            }),
+          )();
 
-        if (!isServerInQuietHours(cfg.quietHours)) {
-          const enabledChannels = cfg.webhooks.filter((ch) => ch.enabled && ch.url.trim());
-          const payloads: ServerReleasePayload[] =
-            cfg.aggregateSummary && discovered.length > 1
-              ? [
-                  {
-                    repo: `${(discovered[0].repository as { full_name: string }).full_name} (+${discovered.length - 1})`,
-                    tag: `${discovered.length} releases`,
-                    name: `${discovered.length} new GitHub releases`,
-                    url: String(discovered[0].html_url || ''),
-                    published_at: String(discovered[0].published_at || nowIso),
-                    summary: discovered
-                      .slice(0, 10)
-                      .map(
-                        (item) =>
-                          `- ${(item.repository as { full_name: string }).full_name} ${String(item.tag_name)}`,
-                      )
-                      .join('\n'),
-                  },
-                ]
-              : discovered.map((item) => ({
-                  repo: (item.repository as { full_name: string }).full_name,
-                  tag: String(item.tag_name || ''),
-                  name: String(item.name || item.tag_name || ''),
-                  url: String(item.html_url || ''),
-                  published_at: String(item.published_at || nowIso),
-                  summary: String(item.body || '').slice(0, 260),
-                }));
+          if (!isServerInQuietHours(cfg.quietHours)) {
+            const enabledChannels = cfg.webhooks.filter((ch) => ch.enabled && ch.url.trim());
+            const payloads: ServerReleasePayload[] =
+              cfg.aggregateSummary && discovered.length > 1
+                ? [
+                    {
+                      repo: `${(discovered[0].repository as { full_name: string }).full_name} (+${discovered.length - 1})`,
+                      tag: `${discovered.length} releases`,
+                      name: `${discovered.length} new GitHub releases`,
+                      url: String(discovered[0].html_url || ''),
+                      published_at: String(discovered[0].published_at || nowIso),
+                      summary: discovered
+                        .slice(0, 10)
+                        .map(
+                          (item) =>
+                            `- ${(item.repository as { full_name: string }).full_name} ${String(item.tag_name)}`,
+                        )
+                        .join('\n'),
+                    },
+                  ]
+                : discovered.map((item) => ({
+                    repo: (item.repository as { full_name: string }).full_name,
+                    tag: String(item.tag_name || ''),
+                    name: String(item.name || item.tag_name || ''),
+                    url: String(item.html_url || ''),
+                    published_at: String(item.published_at || nowIso),
+                    summary: String(item.body || '').slice(0, 260),
+                  }));
 
-          for (const channel of enabledChannels) {
-            for (const payload of payloads) {
-              if (this.stopped) break;
-              await sendServerWebhook(channel, payload);
-            }
+            let channelCursor = 0;
+            const webhookWorkers = Array.from(
+              { length: Math.min(WEBHOOK_CHANNEL_CONCURRENCY, enabledChannels.length) },
+              async () => {
+                while (channelCursor < enabledChannels.length && !this.stopped) {
+                  const channel = enabledChannels[channelCursor];
+                  channelCursor += 1;
+                  for (const payload of payloads) {
+                    if (this.stopped) break;
+                    await sendServerWebhook(channel, payload);
+                  }
+                }
+              },
+            );
+            await Promise.all(webhookWorkers);
           }
         }
       }

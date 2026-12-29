@@ -55,8 +55,10 @@ describe('useStarHygieneCleanup', () => {
 
   function mockStoreState(overrides: { githubToken?: string | null; repositories?: Repository[] }) {
     const state = {
+      language: 'zh',
       repositories: overrides.repositories ?? [makeRepo(1, 'org/a'), makeRepo(2, 'org/b')],
       githubToken: overrides.githubToken === undefined ? 'tok_test' : overrides.githubToken,
+      user: { id: 1, login: 'tester' },
       updateRepository,
       deleteRepositories,
     };
@@ -108,7 +110,7 @@ describe('useStarHygieneCleanup', () => {
 
     expect(result.current.runState.items[0].status).toBe('success');
     expect(result.current.runState.items[1].status).toBe('failed');
-    expect(result.current.runState.items[1].errorReason).toContain('rate limit');
+    expect(result.current.runState.items[1].errorReason).toContain('限流');
     expect(mockToast).toHaveBeenCalledWith(expect.any(String), 'warning');
 
     mockToast.mockClear();

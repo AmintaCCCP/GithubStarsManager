@@ -15,7 +15,8 @@ import { backend, getBackendAuthHeaders } from './backendAdapter';
 import { logger } from './logger';
 import type { GitHubApiService, GitHubRepoDetailRead } from './githubApi';
 
-export const REST_ENRICH_THROTTLE_MS = 80;
+/** REST 详情补全有界并发度（与 githubApi 趋势页 REST 兜底保持一致） */
+export const REST_ENRICH_CONCURRENCY = 5;
 /** 仓库详情的刷新周期：30 天内的快照视为新鲜 */
 export const REPO_DETAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** 不可用仓库（404/私有）的重试周期 */
@@ -60,8 +61,21 @@ export const sleep = (ms: number): Promise<void> =>
 
 export { isAbortError };
 
-export const isRateLimitError = (error: unknown): boolean =>
-  error instanceof Error && error.message.startsWith('GitHub API rate limit exceeded');
+export const isRateLimitError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  if ((error as { status?: unknown }).status === 429) return true;
+  const githubMessage = (error as { githubMessage?: unknown }).githubMessage;
+  const message =
+    typeof githubMessage === 'string' && githubMessage.trim()
+      ? `${error.message} ${githubMessage}`
+      : error.message;
+  return (
+    /GitHub API error:\s*429\b/i.test(message) ||
+    /rate[\s_-]*limit exceeded|secondary rate limit|abuse detection|too many requests/i.test(
+      message,
+    )
+  );
+};
 
 export const isTokenInvalidError = (error: unknown): boolean =>
   error instanceof Error && error.message.includes('token expired or invalid');
@@ -111,7 +125,93 @@ export function reposNeedingDetail<T extends DiscoveryStoredRepoBase>(
   return targets;
 }
 
-/** REST 逐仓补全回退路径（GraphQL 不可用时），限流/鉴权错误直接上抛中止本轮。 */
+export interface RunWithConcurrencyOptions<T> {
+  concurrency: number;
+  signal?: AbortSignal;
+  /** 返回 true 时视为致命错误：停止所有 worker 领取新任务，等待在途任务结束后上抛首错。默认所有未捕获异常均为致命错误。 */
+  isFatalError?: (error: unknown) => boolean;
+  /** 每完成一个非致命任务后单调递增触发（completed 从 1 到 total）。 */
+  onItemSettled?: (completed: number, total: number, item: T) => void;
+}
+
+/**
+ * 通用有界并发执行器：
+ * - 严格将并发 worker 数限制在 [1, min(concurrency, items.length)]；
+ * - 监听取消信号与致命错误，一旦触发立即停止领取新任务并等待在途 worker 收敛后上抛首错；
+ * - 按输入下标顺序返回结果数组，确保调用方可按确定顺序合并落盘。
+ */
+export async function runWithConcurrency<T, R>(
+  items: readonly T[],
+  worker: (item: T, index: number) => Promise<R>,
+  options: RunWithConcurrencyOptions<T>,
+): Promise<R[]> {
+  const { concurrency, signal, isFatalError, onItemSettled } = options;
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  if (items.length === 0) return [];
+
+  const limit = Math.min(Math.max(1, Math.floor(concurrency)), items.length);
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  let completed = 0;
+  let stopped = false;
+  let hasFatalError = false;
+  let fatalError: unknown = null;
+
+  const stopWithError = (error: unknown): void => {
+    if (!hasFatalError) {
+      hasFatalError = true;
+      fatalError = error;
+    }
+    stopped = true;
+  };
+
+  const runWorker = async (): Promise<void> => {
+    while (!stopped) {
+      if (signal?.aborted) {
+        stopWithError(new DOMException('Aborted', 'AbortError'));
+        return;
+      }
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      const item = items[index];
+      try {
+        results[index] = await worker(item, index);
+      } catch (error) {
+        if (signal?.aborted || isAbortError(error) || (isFatalError?.(error) ?? true)) {
+          stopWithError(
+            signal?.aborted && !isAbortError(error)
+              ? new DOMException('Aborted', 'AbortError')
+              : error,
+          );
+          return;
+        }
+      }
+      completed += 1;
+      onItemSettled?.(completed, items.length, item);
+    }
+  };
+
+  await Promise.all(Array.from({ length: limit }, () => runWorker()));
+  if (hasFatalError) throw fatalError;
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  return results;
+}
+
+/** 上游源限流信号（HTTP 429 / rate limit 文案），用于仅在受限时退避。 */
+export const isUpstreamRateLimitError = (error: unknown): boolean => {
+  if (
+    error !== null &&
+    typeof error === 'object' &&
+    (error as { status?: unknown }).status === 429
+  ) {
+    return true;
+  }
+  return /\b429\b|rate[- ]?limit|too many requests/i.test(
+    error instanceof Error ? error.message : String(error),
+  );
+};
+
+/** REST 有界并发补全回退路径（GraphQL 不可用或部分缺失时），限流/鉴权/取消错误立即短路并上抛中止本轮。 */
 export async function enrichReposViaRest<T extends DiscoveryStoredRepoBase>(
   api: GitHubApiService,
   targets: T[],
@@ -119,24 +219,34 @@ export async function enrichReposViaRest<T extends DiscoveryStoredRepoBase>(
   options: EnrichReposViaRestOptions,
 ): Promise<void> {
   const { loggerCategory, changedRepoKeys, signal } = options;
-  for (let i = 0; i < targets.length; i++) {
-    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    const repo = targets[i];
-    const key = repo.fullName.toLowerCase();
-    const [owner, name] = key.split('/');
-    try {
-      repo.detail = await api.getRepositoryDetails(owner, name, signal);
-      repo.lastFetchedAt = new Date().toISOString();
-    } catch (error) {
-      if (isAbortError(error) || isRateLimitError(error) || isTokenInvalidError(error)) throw error;
-      // 404/410/其他 4xx：标记不可用，到期重试（makeRequest 已做过网络/5xx 重试）
-      logger.warn(loggerCategory, `Repo details unavailable: ${repo.fullName}`, error);
-      repo.lastFetchedAt = new Date().toISOString();
-    }
-    changedRepoKeys?.add(key);
-    onStatus?.({ phase: 'enriching', current: i + 1, total: targets.length });
-    await sleep(REST_ENRICH_THROTTLE_MS);
-  }
+  const isFatal = (error: unknown): boolean =>
+    isAbortError(error) || isRateLimitError(error) || isTokenInvalidError(error);
+
+  await runWithConcurrency(
+    targets,
+    async (repo) => {
+      const key = repo.fullName.toLowerCase();
+      const [owner, name] = key.split('/');
+      try {
+        repo.detail = await api.getRepositoryDetails(owner, name, signal);
+        repo.lastFetchedAt = new Date().toISOString();
+      } catch (error) {
+        if (isFatal(error)) throw error;
+        // 404/410/其他 4xx：标记不可用，到期重试（makeRequest 已做过网络/5xx 重试）
+        logger.warn(loggerCategory, `Repo details unavailable: ${repo.fullName}`, error);
+        repo.lastFetchedAt = new Date().toISOString();
+      }
+      changedRepoKeys?.add(key);
+    },
+    {
+      concurrency: REST_ENRICH_CONCURRENCY,
+      signal,
+      isFatalError: isFatal,
+      onItemSettled: (completed, total) => {
+        onStatus?.({ phase: 'enriching', current: completed, total });
+      },
+    },
+  );
 }
 
 /** GraphQL 批量补全；部分批次失败时仅对未成功的仓库回退 REST。 */
@@ -302,7 +412,15 @@ export async function fetchHtmlViaDesktopOrBackend(
       signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) {
-      throw new Error(options.backendFailedMessage(response.status));
+      const baseMessage = options.backendFailedMessage(response.status);
+      let detail = '';
+      try {
+        const payload = (await response.clone().json()) as { error?: unknown } | null;
+        if (typeof payload?.error === 'string') detail = payload.error.trim();
+      } catch {
+        // 非 JSON 错误体：只报告外层状态
+      }
+      throw new Error(detail ? `${baseMessage}: ${detail}` : baseMessage);
     }
     const data = await response.json();
     if (typeof data?.html === 'string') return data.html;

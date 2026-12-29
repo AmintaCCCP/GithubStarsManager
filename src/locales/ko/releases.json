@@ -576,7 +576,13 @@
     "error-network": "네트워크 오류로 다운로드가 중단되었습니다",
     "error-http": "다운로드 서버가 HTTP {{status}} 상태를 반환했습니다",
     "error-invalid-url": "잘못된 다운로드 URL입니다",
-    "error-task-busy": "이 다운로드 작업이 이미 진행 중입니다"
+    "error-task-busy": "이 다운로드 작업이 이미 진행 중입니다",
+    "skip-checksum": "검증 건너뛰기",
+    "reverify-checksum": "다시 검증",
+    "reverifying-checksum": "검증 중…",
+    "checksum-reverify-verified": "SHA-256 체크섬이 확인되었습니다",
+    "checksum-reverify-mismatch": "SHA-256 체크섬이 일치하지 않습니다. 다시 다운로드하세요",
+    "checksum-reverify-failed": "체크섬 매니페스트를 가져올 수 없습니다. 나중에 다시 시도하세요"
   },
   "releaseSummaryError": {
     "auth-title": "AI 인증 실패",

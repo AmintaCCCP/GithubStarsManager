@@ -6,10 +6,12 @@
 
 - [前端五层依赖边界与持久化决策（ADR 0001）](./adr/0001-frontend-layering.md)
 - [后端 REST API、多账号同步与 SQLite 迁移](./backend-api-and-sync.md)
-- [Electron 桌面端架构、IPC 与 URL Scheme](./desktop-architecture.md)
+- [Electron 桌面端架构、IPC 与 URL Scheme](./desktop-architecture.md)（含崩溃恢复与独立恢复门控、Fork Monitor 三模式巡检与内置本地工作区插件）
 - [CI/CD 工作流、质量门禁与测试矩阵](./ci-and-testing.md)
 - [发现页订阅源格式规范](./discovery-feed-format.md)
-- [插件 v1 开发指南](./plugins/v1-development.md)
+- [插件 v1 开发指南](./plugins/v1-development.md)（含三级权限风险分级、统一启用披露门禁、`MigrationProviderRegistry` 与内置本地工作区插件 `builtin.local-workspace`）
+- [WebDAV v2.0 原子备份与第三方无损迁移指南](./migration-and-backup.md)
+- [进阶工作流指南（关系图谱、本地自动规则、本地工作区与命令面板）](./power-user-workflows.md)
 
 ---
 
@@ -29,19 +31,19 @@
 
 ## 2. 顶层目录职责分工
 
-| 目录 / 文件                                                 | 职责说明                                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`                                                      | React 前端源码，严格遵循 [ADR 0001](./adr/0001-frontend-layering.md) 的五层依赖方向（`components/`、`features/` 含 `command-palette/` 等特性目录、`hooks/`、`services/`、`store/`、`locales/`、`types/` 含 `repositoryCardActions.ts`、`utils/`）。                 |
-| `server/`                                                   | 可选的 Express 5 + SQLite 后端服务，提供多账号 Profile 隔离存储、ETag 同步修订检测、批量 REST API、出站代理、MCP 服务端以及全栈模式下的静态前端托管。详见 [后端同步与迁移文档](./backend-api-and-sync.md)。                                                         |
-| `electron/`                                                 | Electron 45 桌面端主进程与预加载脚本，提供窗口与托盘生命周期管理、多网络栈出站代理、`safeStorage` 加密凭据、滚动诊断日志、内置 Release 流式下载器、本地 MCP 服务、插件宿主及 `github-stars-manager://` 深链协议。详见 [桌面端架构文档](./desktop-architecture.md)。 |
-| `cloudflare-worker/`                                        | 部署在 Cloudflare Workers 上的语义向量检索服务，通过 `VECTORIZE` 绑定（索引名 `github-stars`）与 `AUTH_TOKEN` Secret 为前端和 MCP 提供向量索引与相似度检索。                                                                                                        |
-| `scripts/`                                                  | 工程质量门禁、版本同步、CI 变更范围识别（`ci-scope.cjs`）、动态 macOS Runner 选择（`select-macos-runner.cjs`）及打包体积检查脚本。详见 [CI/CD 与测试文档](./ci-and-testing.md)。                                                                                    |
-| `docs/`                                                     | 架构决策记录（`docs/adr/`）、子系统技术参考、发现源规范与插件开发文档。                                                                                                                                                                                             |
-| `registry/`                                                 | 社区插件只读注册表清单，由 `scripts/check-plugin-registry.cjs` 校验其 Schema 与语义合法性。                                                                                                                                                                         |
-| `tests/`                                                    | 独立于 `src/` 的前端契约/集成测试目录，由 `tsconfig.tests.json` 覆盖类型检查。                                                                                                                                                                                      |
-| `versions/`                                                 | 应用版本更新元数据（如 `versions/version-info.xml`），由 `scripts/check-pr-release-files.cjs` 保护，仅限维护者在发布流程中更新。                                                                                                                                    |
-| `Dockerfile` / `docker-compose.yml` / `nginx.conf.template` | 前后端分离 Docker 部署方案（Nginx 托管静态资源并反向代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages` 到 `backend:3000`）。                                                                                                                                        |
-| `Dockerfile.fullstack` / `docker-compose.fullstack.yml`     | 单容器全栈 Docker 部署方案，由 Express 后端通过 `STATIC_DIR` 直接托管前端静态产物。                                                                                                                                                                                 |
+| 目录 / 文件                                                 | 职责说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`                                                      | React 前端源码，严格遵循 [ADR 0001](./adr/0001-frontend-layering.md) 的五层依赖方向（`components/`、`features/` 含 `command-palette/` 等特性目录、`hooks/`、`services/`、`store/`、`locales/`、`types/` 含 `repositoryCardActions.ts`、`utils/`）。                                                                                                                                                                                                                                               |
+| `server/`                                                   | 可选的 Express 5 + SQLite 后端服务，提供多账号 Profile 隔离存储、ETag 同步修订检测、批量 REST API、出站代理、MCP 服务端以及全栈模式下的静态前端托管。详见 [后端同步与迁移文档](./backend-api-and-sync.md)。                                                                                                                                                                                                                                                                                       |
+| `electron/`                                                 | Electron 45 桌面端主进程与预加载脚本，提供窗口与托盘生命周期管理（含主题感知背景色与下载退出保护）、崩溃恢复协调器与隔离恢复页（`crashRecovery.js` / `recovery.html`）、多网络栈出站代理、`safeStorage` 加密凭据、滚动诊断日志、Release Monitor 与 Fork Monitor 后台巡检引擎、内置 Release 流式下载器（4 态校验与历史持久化）、本地 MCP 服务、插件宿主（含内置本地工作区插件 `builtin.local-workspace`）及 `github-stars-manager://` 深链协议。详见 [桌面端架构文档](./desktop-architecture.md)。 |
+| `cloudflare-worker/`                                        | 部署在 Cloudflare Workers 上的语义向量检索服务，通过 `VECTORIZE` 绑定（索引名 `github-stars`）与 `AUTH_TOKEN` Secret 为前端和 MCP 提供向量索引与相似度检索。                                                                                                                                                                                                                                                                                                                                      |
+| `scripts/`                                                  | 工程质量门禁、版本同步、CI 变更范围识别（`ci-scope.cjs`）、动态 macOS Runner 选择（`select-macos-runner.cjs`）及打包体积检查脚本。详见 [CI/CD 与测试文档](./ci-and-testing.md)。                                                                                                                                                                                                                                                                                                                  |
+| `docs/`                                                     | 架构决策记录（`docs/adr/`）、子系统技术参考、发现源规范与插件开发文档。                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `registry/`                                                 | 社区插件只读注册表清单，由 `scripts/check-plugin-registry.cjs` 校验其 Schema 与语义合法性。                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `tests/`                                                    | 独立于 `src/` 的前端契约/集成测试目录，由 `tsconfig.tests.json` 覆盖类型检查。                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `versions/`                                                 | 应用版本更新元数据（如 `versions/version-info.xml`），由 `scripts/check-pr-release-files.cjs` 保护，仅限维护者在发布流程中更新。                                                                                                                                                                                                                                                                                                                                                                  |
+| `Dockerfile` / `docker-compose.yml` / `nginx.conf.template` | 前后端分离 Docker 部署方案（Nginx 托管静态资源并反向代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages` 到 `backend:3000`）。                                                                                                                                                                                                                                                                                                                                                                      |
+| `Dockerfile.fullstack` / `docker-compose.fullstack.yml`     | 单容器全栈 Docker 部署方案，由 Express 后端通过 `STATIC_DIR` 直接托管前端静态产物。                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ---
 
@@ -75,7 +77,7 @@ flowchart TD
 
 ### 3.2 单一持久化 Store 与 v18 分片机制
 
-`src/store/useAppStore.ts` 通过单一 `create<AppStoreState>()(persist(...))` 壳层聚合 8 个领域 Slice：`authSlice`、`repositorySlice`、`gistSlice`、`configurationSlice`、`timelineSlice`、`categorySlice`、`preferenceSlice`、`discoverySlice`。所有持久化配置集中于 `src/store/persistence/options.ts`（当前 `version: 18`，存储键由 `scopedKey('github-stars-manager')` 按当前多账号 Profile 作用域隔离）。
+`src/store/useAppStore.ts` 通过单一 `create<AppStoreState>()(persist(...))` 壳层聚合 9 个领域 Slice：`authSlice`、`repositorySlice`、`gistSlice`、`configurationSlice`、`timelineSlice`、`categorySlice`、`preferenceSlice`、`localWorkspaceSlice`、`discoverySlice`。所有持久化配置集中于 `src/store/persistence/options.ts`（当前 `version: 18`，存储键由 `scopedKey('github-stars-manager')` 按当前多账号 Profile 作用域隔离）。
 
 `src/store/persistence/storage.ts` 实现的 `debouncedPersistStorage` 采用**分片持久化**策略：
 
@@ -123,8 +125,8 @@ flowchart LR
     Ren4 --> IDB4[("IndexedDB v18 分片")]
     Ren4 -.->|"可选同步"| RemoteBE4["远端 / 自托管后端"]
     Main4 --> Net4["多栈出站代理 (undici / Node fetch / net.fetch / net.request 手动重定向)"]
-    Main4 --> Sec4["safeStorage (x-auth.enc) · 滚动诊断日志"]
-    Main4 --> Cap4["本地只读 MCP · 插件宿主 · Release Monitor · 内置 Release 流式下载器 · 全局快捷搜索 · 深链协议"]
+    Main4 --> Sec4["safeStorage (x-auth.enc) · 滚动诊断日志 · 崩溃恢复与隔离恢复页 (recovery.html)"]
+    Main4 --> Cap4["本地只读 MCP · 插件宿主与内置本地工作区 (builtin.local-workspace) · Release / Fork Monitor · 内置 Release 流式下载器 · 全局快捷搜索 · 深链协议"]
   end
 ```
 

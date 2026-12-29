@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_LANGUAGES } from '../i18n/languages';
 import {
   classifyError,
@@ -6,9 +7,35 @@ import {
   isGitHubRateLimitError,
   isGitHubTokenInvalidError,
   toUserFacingError,
+  toUserFacingErrorDetail,
   translateBackendErrorCode,
+  useErrorFeedback,
   type ErrorCategory,
 } from './userFacingError';
+
+const feedbackMocks = vi.hoisted(() => ({
+  toast: vi.fn(),
+  loggerError: vi.fn(),
+  navigateToSettingsTab: vi.fn(),
+}));
+
+vi.mock('../hooks/useDialog', () => ({
+  useDialog: () => ({ toast: feedbackMocks.toast }),
+}));
+
+vi.mock('../services/logger', () => ({
+  logger: {
+    error: (...args: unknown[]) => feedbackMocks.loggerError(...args),
+  },
+}));
+
+vi.mock('./settingsNavigation', () => ({
+  navigateToSettingsTab: (...args: unknown[]) => feedbackMocks.navigateToSettingsTab(...args),
+}));
+
+vi.mock('../store/useAppStore', () => ({
+  useAppStore: (selector: (s: { language: string }) => unknown) => selector({ language: 'en' }),
+}));
 
 describe('isAbortError', () => {
   it('detects AbortError instances and abort-named objects', () => {
@@ -168,5 +195,100 @@ describe('toUserFacingError', () => {
     expect(isGitHubRateLimitError({ status: 429, message: 'Too many requests' })).toBe(true);
     expect(isGitHubRateLimitError({ status: 403, message: 'API rate limit exceeded' })).toBe(true);
     expect(isGitHubRateLimitError(new Error('Network error'))).toBe(false);
+  });
+});
+
+describe('toUserFacingErrorDetail', () => {
+  it('returns structured category and recovery action for auth/network/timeout/not_found errors', () => {
+    const authDetail = toUserFacingErrorDetail(
+      Object.assign(new Error('Unauthorized'), { status: 401 }),
+      'en',
+    );
+    expect(authDetail.category).toBe('auth');
+    expect(authDetail.recoveryAction).toBe('open-settings');
+    expect(authDetail.message).not.toContain('Unauthorized');
+
+    const networkDetail = toUserFacingErrorDetail(new Error('Failed to fetch'), 'en');
+    expect(networkDetail.category).toBe('network');
+    expect(networkDetail.recoveryAction).toBe('retry');
+
+    const timeoutDetail = toUserFacingErrorDetail(new Error('Request timed out'), 'en');
+    expect(timeoutDetail.category).toBe('timeout');
+    expect(timeoutDetail.recoveryAction).toBe('retry');
+
+    const notFoundDetail = toUserFacingErrorDetail(
+      Object.assign(new Error('Not Found'), { status: 404 }),
+      'en',
+    );
+    expect(notFoundDetail.category).toBe('not_found');
+    expect(notFoundDetail.recoveryAction).toBeUndefined();
+  });
+});
+
+describe('useErrorFeedback', () => {
+  beforeEach(() => {
+    feedbackMocks.toast.mockReset();
+    feedbackMocks.loggerError.mockReset();
+    feedbackMocks.navigateToSettingsTab.mockReset();
+  });
+
+  it('logs raw error via logger.error and shows localized toast with Retry action for retryable errors', () => {
+    const onRetry = vi.fn();
+    const { result } = renderHook(() => useErrorFeedback());
+
+    const rawError = new Error('Failed to fetch /internal/secret');
+    let detail: ReturnType<typeof result.current.reportError> | undefined;
+    act(() => {
+      detail = result.current.reportError(rawError, {
+        scope: 'sync',
+        context: 'sync:repos',
+        onRetry,
+      });
+    });
+
+    expect(detail?.category).toBe('network');
+    expect(detail?.recoveryAction).toBe('retry');
+    expect(feedbackMocks.loggerError).toHaveBeenCalledWith('sync', 'sync:repos', rawError);
+    expect(feedbackMocks.toast).toHaveBeenCalledTimes(1);
+    const [message, type, options] = feedbackMocks.toast.mock.calls[0];
+    expect(type).toBe('error');
+    expect(message).not.toContain('/internal/secret');
+    expect(options?.action?.label).toBe('Retry');
+    options.action.onClick();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows Open Settings toast action for auth errors and navigates to the requested settings tab', () => {
+    const { result } = renderHook(() => useErrorFeedback());
+
+    act(() => {
+      result.current.reportError(Object.assign(new Error('401 Unauthorized'), { status: 401 }), {
+        context: 'gist:delete',
+        settingsTab: 'ai',
+      });
+    });
+
+    expect(feedbackMocks.toast).toHaveBeenCalledTimes(1);
+    const [, type, options] = feedbackMocks.toast.mock.calls[0];
+    expect(type).toBe('error');
+    expect(options?.action?.label).toBe('Open Settings');
+    options.action.onClick();
+    expect(feedbackMocks.navigateToSettingsTab).toHaveBeenCalledWith('ai');
+  });
+
+  it('skips toast when silent is true while still logging and returning structured detail', () => {
+    const { result } = renderHook(() => useErrorFeedback());
+
+    let detail: ReturnType<typeof result.current.reportError> | undefined;
+    act(() => {
+      detail = result.current.reportError(new Error('Request timed out'), {
+        context: 'modal:save',
+        silent: true,
+      });
+    });
+
+    expect(detail?.category).toBe('timeout');
+    expect(feedbackMocks.loggerError).toHaveBeenCalledTimes(1);
+    expect(feedbackMocks.toast).not.toHaveBeenCalled();
   });
 });

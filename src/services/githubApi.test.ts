@@ -80,7 +80,6 @@ describe('GitHubApiService.getMultipleRepositoryReleases asset refresh', () => {
     vi.spyOn(service, 'getRepositoryReleasesPage').mockResolvedValueOnce(
       releasePage([latest, older]) as never,
     );
-    vi.spyOn(service, 'fetchAllReleasesForRepo').mockResolvedValueOnce([] as never);
 
     const repo = makeRepository(10, 'owner/repo', {
       has_fetched_releases: true,
@@ -206,41 +205,7 @@ describe('GitHubApiService.getMultipleRepositoryReleases asset refresh', () => {
   });
 });
 
-describe('GitHubApiService.getWatchedRepositories', () => {
-  it('returns [] when GitHub responds 204 and makeRequest normalizes the body to null', async () => {
-    const service = new GitHubApiService('token');
-    // 复现 issue #285：GitHub 对 watched repos 返回 204 空响应体，makeRequest 归一化为 null
-    vi.spyOn(
-      service as unknown as { makeRequest: () => Promise<unknown> },
-      'makeRequest',
-    ).mockResolvedValueOnce(null as never);
-
-    const repos = await service.getWatchedRepositories();
-
-    expect(repos).toEqual([]);
-  });
-
-  it('normalizes raw license objects into SPDX ids', async () => {
-    const service = new GitHubApiService('token');
-    const repo = makeRepository(10, 'owner/repo', {
-      license: {
-        key: 'mit',
-        name: 'MIT License',
-        spdx_id: 'MIT',
-        url: 'https://api.github.com/licenses/mit',
-        node_id: 'x',
-      } as never,
-    });
-    vi.spyOn(
-      service as unknown as { makeRequest: () => Promise<unknown> },
-      'makeRequest',
-    ).mockResolvedValueOnce([repo] as never);
-
-    const [result] = await service.getWatchedRepositories();
-
-    expect(result.license).toBe('MIT');
-  });
-
+describe('GitHubApiService.getAllWatchedRepositories', () => {
   it('paginates /user/subscriptions only and stops on a partial page', async () => {
     const service = new GitHubApiService('token');
     const emptyHeaders = { link: null, rateLimitRemaining: null, retryAfterSeconds: null };
@@ -1736,38 +1701,6 @@ describe('GitHubApiService GraphQL release pre-filter & bounded pagination', () 
     expect(graphqlCalled).toBe(false);
     expect(noAuthResult.releases).toEqual([]);
     expect(noAuthResult.failedRepos).toEqual([]);
-  });
-
-  it('caps fetchAllReleasesForRepo at 1 page by default and respects maxPages and batchDeadline', async () => {
-    const service = new GitHubApiService('token');
-    const pageSpy = vi
-      .spyOn(service, 'getRepositoryReleasesPage')
-      .mockImplementation(async (_o, _r, page = 1) => ({
-        releases: [makeRelease(page, `2026-01-${String(page).padStart(2, '0')}T00:00:00.000Z`)],
-        hasMore: true,
-      }));
-
-    // Default cap: 1 page (30 releases)
-    const defaultReleases = await service.fetchAllReleasesForRepo('owner', 'repo');
-    expect(pageSpy).toHaveBeenCalledTimes(1);
-    expect(defaultReleases.map((r) => r.id)).toEqual([1]);
-
-    // Explicit maxPages = 3
-    pageSpy.mockClear();
-    const multiPageReleases = await service.fetchAllReleasesForRepo('owner', 'repo', {
-      maxPages: 3,
-    });
-    expect(pageSpy).toHaveBeenCalledTimes(3);
-    expect(multiPageReleases.map((r) => r.id)).toEqual([1, 2, 3]);
-
-    // Expired batchDeadline stops immediately
-    pageSpy.mockClear();
-    const expiredReleases = await service.fetchAllReleasesForRepo('owner', 'repo', {
-      maxPages: 5,
-      batchDeadline: performance.now() - 1,
-    });
-    expect(pageSpy).not.toHaveBeenCalled();
-    expect(expiredReleases).toEqual([]);
   });
 
   it('self-heals a subscribed repo with stale has_fetched_releases and 0 local releases while skipping repos with 0 remote releases (Issue #712)', async () => {

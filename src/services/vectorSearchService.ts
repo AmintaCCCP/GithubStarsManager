@@ -835,6 +835,91 @@ export async function embedWithFallback(
   return results;
 }
 
+/** 默认向量嵌入并发批次数（1-8 可配，默认 3 提升大星标库建库吞吐） */
+export const DEFAULT_EMBED_CONCURRENCY = 3;
+/** 单次索引任务中 GraphQL README 批量拉取的最大并发上限 */
+const MAX_README_BATCH_CONCURRENCY = 2;
+/** REST README 降级拉取的跨 worker 全局并发上限 */
+const GLOBAL_REST_README_CONCURRENCY = 5;
+
+function createSemaphore(maxConcurrency: number) {
+  const limit = Math.max(1, Math.floor(maxConcurrency));
+  let active = 0;
+  type QueueEntry = {
+    resolve: () => void;
+    reject: (error: Error) => void;
+    signal?: AbortSignal;
+    onAbort?: () => void;
+  };
+  const queue: QueueEntry[] = [];
+
+  const release = (): void => {
+    active = Math.max(0, active - 1);
+    while (queue.length > 0 && active < limit) {
+      const next = queue.shift()!;
+      if (next.signal && next.onAbort) {
+        next.signal.removeEventListener('abort', next.onAbort);
+      }
+      if (next.signal?.aborted) {
+        next.reject(new Error('Aborted'));
+        continue;
+      }
+      active += 1;
+      next.resolve();
+      return;
+    }
+  };
+
+  const acquire = (signal?: AbortSignal, shouldStop?: () => boolean): Promise<void> => {
+    if (signal?.aborted) return Promise.reject(new Error('Aborted'));
+    if (shouldStop?.()) return Promise.reject(new Error('Stopped'));
+    if (active < limit) {
+      active += 1;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve, reject) => {
+      const entry: QueueEntry = { resolve, reject, signal };
+      if (signal) {
+        const onAbort = () => {
+          const idx = queue.indexOf(entry);
+          if (idx >= 0) queue.splice(idx, 1);
+          reject(new Error('Aborted'));
+        };
+        entry.onAbort = onAbort;
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+      queue.push(entry);
+    });
+  };
+
+  const run = async <T>(
+    fn: () => Promise<T>,
+    signal?: AbortSignal,
+    shouldStop?: () => boolean,
+  ): Promise<T> => {
+    await acquire(signal, shouldStop);
+    try {
+      if (signal?.aborted) throw new Error('Aborted');
+      if (shouldStop?.()) throw new Error('Stopped');
+      return await fn();
+    } finally {
+      release();
+    }
+  };
+
+  const rejectWaiting = (reason: Error): void => {
+    while (queue.length > 0) {
+      const next = queue.shift()!;
+      if (next.signal && next.onAbort) {
+        next.signal.removeEventListener('abort', next.onAbort);
+      }
+      next.reject(reason);
+    }
+  };
+
+  return { run, rejectWaiting };
+}
+
 export async function indexAllRepos(
   repos: Repository[],
   embeddingClient: EmbeddingClient,
@@ -852,7 +937,7 @@ export async function indexAllRepos(
     readmeMaxChars?: number;
     incremental?: boolean;
     onRepoIndexed?: (repoId: number) => void;
-    /** 同时进行的 batch 数量，默认 1（串行，行为与旧版一致） */
+    /** 同时进行的 batch 数量，默认 3（合法范围 1-8） */
     embedConcurrency?: number;
     /** 当前存储的格式版本号 */
     formatVersion?: number;
@@ -884,7 +969,7 @@ export async function indexAllRepos(
   const embedConcurrency =
     Number.isInteger(options.embedConcurrency) && (options.embedConcurrency ?? 0) > 0
       ? Math.min(options.embedConcurrency as number, 8)
-      : 1;
+      : DEFAULT_EMBED_CONCURRENCY;
 
   const indexable = selectIndexableRepos(repos, {
     incremental,
@@ -900,28 +985,46 @@ export async function indexAllRepos(
   const shouldFetchReadme = indexMode === 'readme' && Boolean(readmeBatchFetcher || readmeFetcher);
   let fetchedReadmes = 0;
   let uploadStarted = false;
-  let readmeFetchChain: Promise<void> = Promise.resolve();
+  // 限流熔断：退避重试耗尽后停止发送剩余批次，避免 429 雪崩。
+  let stopRequested = false;
+  // 有界 README 并发信号量：最多允许 Math.min(2, embedConcurrency) 个批次同时拉取 GraphQL README
+  const readmeBatchSemaphore = createSemaphore(
+    Math.min(MAX_README_BATCH_CONCURRENCY, embedConcurrency),
+  );
+  // REST 降级跨 worker 共享并发池（全局上限 5），防止多 worker 同时降级时并发放大
+  const restReadmeSemaphore = createSemaphore(GLOBAL_REST_README_CONCURRENCY);
 
   const isAbortReason = (err: unknown): boolean =>
     Boolean(signal?.aborted) ||
     (err instanceof Error && (err.name === 'AbortError' || err.message === 'Aborted'));
+
+  const isStoppedReason = (err: unknown): boolean =>
+    err instanceof Error && err.message === 'Stopped';
 
   const fetchBatchReadmes = async (batch: Repository[]): Promise<Map<string, string>> => {
     if (!shouldFetchReadme || batch.length === 0) {
       return new Map();
     }
     if (signal?.aborted) throw new Error('Aborted');
+    if (stopRequested) throw new Error('Stopped');
 
     if (readmeBatchFetcher) {
       try {
-        const fetched = await readmeBatchFetcher(
-          batch.map((repo) => repo.full_name),
+        const fetched = await readmeBatchSemaphore.run(
+          () =>
+            readmeBatchFetcher(
+              batch.map((repo) => repo.full_name),
+              signal,
+            ),
           signal,
+          () => stopRequested,
         );
         if (signal?.aborted) throw new Error('Aborted');
+        if (stopRequested) throw new Error('Stopped');
         return fetched;
       } catch (err) {
         if (isAbortReason(err)) throw new Error('Aborted');
+        if (isStoppedReason(err)) throw err;
         if (!readmeFetcher) {
           return new Map();
         }
@@ -931,49 +1034,59 @@ export async function indexAllRepos(
     const batchReadmes = new Map<string, string>();
     if (!readmeFetcher) return batchReadmes;
 
-    const REST_CONCURRENCY = 5;
     let cursor = 0;
-    const workers = Array.from({ length: Math.min(REST_CONCURRENCY, batch.length) }, async () => {
-      while (cursor < batch.length) {
-        if (signal?.aborted) throw new Error('Aborted');
-        const repo = batch[cursor++];
-        const [owner, name] = repo.full_name.split('/');
-        try {
-          const readme = await readmeFetcher(owner, name, signal);
+    const workers = Array.from(
+      { length: Math.min(GLOBAL_REST_README_CONCURRENCY, batch.length) },
+      async () => {
+        while (cursor < batch.length) {
           if (signal?.aborted) throw new Error('Aborted');
-          if (readme) {
-            batchReadmes.set(repo.full_name, readme);
+          if (stopRequested) throw new Error('Stopped');
+          const repo = batch[cursor++];
+          const [owner, name] = repo.full_name.split('/');
+          try {
+            const readme = await restReadmeSemaphore.run(
+              () => readmeFetcher(owner, name, signal),
+              signal,
+              () => stopRequested,
+            );
+            if (signal?.aborted) throw new Error('Aborted');
+            if (readme) {
+              batchReadmes.set(repo.full_name, readme);
+            }
+          } catch (err) {
+            if (isAbortReason(err)) throw new Error('Aborted');
+            if (isStoppedReason(err)) throw err;
           }
-        } catch (err) {
-          if (isAbortReason(err)) throw new Error('Aborted');
         }
-      }
-    });
+      },
+    );
     await Promise.all(workers);
     return batchReadmes;
   };
 
-  const fetchBatchReadmesSerialized = (batch: Repository[]): Promise<Map<string, string>> => {
-    const run = readmeFetchChain.then(() => fetchBatchReadmes(batch));
-    readmeFetchChain = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
-  };
-
   const totalBatches = Math.ceil(indexable.length / batchSize);
   let completedBatches = 0;
-  // 限流熔断：退避重试耗尽后停止发送剩余批次，避免 429 雪崩。
-  let stopRequested = false;
   let attemptedRepos = 0;
 
   const runBatch = async (start: number): Promise<void> => {
     const batch = indexable.slice(start, start + batchSize);
     let texts: string[];
     if (shouldFetchReadme) {
-      const batchReadmes = await fetchBatchReadmesSerialized(batch);
+      let batchReadmes: Map<string, string>;
+      try {
+        batchReadmes = await fetchBatchReadmes(batch);
+      } catch (err) {
+        if (isStoppedReason(err)) {
+          attemptedRepos -= batch.length;
+          return;
+        }
+        throw err;
+      }
       if (signal?.aborted) throw new Error('Aborted');
+      if (stopRequested) {
+        attemptedRepos -= batch.length;
+        return;
+      }
       fetchedReadmes = Math.min(fetchedReadmes + batch.length, indexable.length);
       if (!uploadStarted) {
         onProgress?.({ phase: 'readme', done: fetchedReadmes, total: indexable.length });
@@ -1050,8 +1163,11 @@ export async function indexAllRepos(
       console.error(`Batch ${start}-${start + batch.length} failed:`, err);
       errors += batch.length;
       if (isRateLimitError(err)) {
-        // 退避重试仍被限流：暂停队例，不再向后续批次发请求
+        // 退避重试仍被限流：暂停队列并唤醒正在等待 README 信号量的批次，不再向后续批次发请求
         stopRequested = true;
+        const stopErr = new Error('Stopped');
+        readmeBatchSemaphore.rejectWaiting(stopErr);
+        restReadmeSemaphore.rejectWaiting(stopErr);
       }
     } finally {
       completedBatches++;

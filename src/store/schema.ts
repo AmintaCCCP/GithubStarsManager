@@ -20,7 +20,10 @@ import {
   defaultRepositoryChatAgentBudget,
   defaultRepositoryChatSettings,
 } from '../types/repositoryChat';
-import { EMBEDDING_FORMAT_VERSION } from '../services/vectorSearchService';
+import {
+  DEFAULT_EMBED_CONCURRENCY,
+  EMBEDDING_FORMAT_VERSION,
+} from '../services/vectorSearchService';
 import { MCP_DEFAULT_HOST, MCP_DEFAULT_PORT, normalizeMcpHost } from '../utils/mcpHost';
 import { PRESET_FILTERS } from '../constants/presetFilters';
 
@@ -283,7 +286,7 @@ export const defaultVectorSearchConfig: VectorSearchConfig = {
   indexMode: 'readme',
   readmeMaxChars: 6000,
   batchSize: 32,
-  embedConcurrency: 1,
+  embedConcurrency: DEFAULT_EMBED_CONCURRENCY,
   searchThreshold: 0.35,
   searchTopK: 30,
   enableHyDE: true,
