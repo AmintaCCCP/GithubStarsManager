@@ -9,7 +9,10 @@ import {
 } from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
 import type { MigrationImportHook } from '../../../features/settings/hooks/useMigrationImport';
-import { resolveEffectiveMigrationPlan } from '../../../features/migration/migrationDiffEngine';
+import {
+  buildMigrationDiffPlan,
+  resolveEffectiveMigrationPlan,
+} from '../../../features/migration/migrationDiffEngine';
 import { useAppStore } from '../../../store/useAppStore';
 import { cn } from '../../../lib/utils';
 import { Badge } from '../../ui/badge';
@@ -41,6 +44,7 @@ export const MigrationImportWizardModal: React.FC<MigrationImportWizardModalProp
   migration,
 }) => {
   const fileInputId = useId();
+  const repositories = useAppStore((state) => state.repositories);
   const customCategories = useAppStore((state) => state.customCategories);
   const [selectedProviderId, setSelectedProviderId] = useState<string>('auto');
   const [addNewRepositories, setAddNewRepositories] = useState(true);
@@ -104,8 +108,13 @@ export const MigrationImportWizardModal: React.FC<MigrationImportWizardModalProp
 
   const effectivePlan = useMemo(() => {
     if (!migration.preview) return null;
+    const livePlan = buildMigrationDiffPlan(
+      repositories,
+      customCategories,
+      migration.preview.result.items,
+    );
     return resolveEffectiveMigrationPlan(
-      migration.preview.plan,
+      livePlan,
       {
         addNewRepositories,
         mergeTags,
@@ -116,6 +125,7 @@ export const MigrationImportWizardModal: React.FC<MigrationImportWizardModalProp
     );
   }, [
     migration.preview,
+    repositories,
     addNewRepositories,
     mergeTags,
     mergeCategories,

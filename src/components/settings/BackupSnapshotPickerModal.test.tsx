@@ -45,6 +45,41 @@ const VALID_RESULT: Extract<SnapshotInspectionResult, { status: 'ready' }> = {
 };
 
 describe('BackupSnapshotPickerModal', () => {
+  it('disables restore while snapshot validation is still in progress', async () => {
+    let resolveInspection!: (result: SnapshotInspectionResult) => void;
+    const onInspectSnapshot = vi.fn(
+      () =>
+        new Promise<SnapshotInspectionResult>((resolve) => {
+          resolveInspection = resolve;
+        }),
+    );
+
+    render(
+      <BackupSnapshotPickerModal
+        open={true}
+        snapshots={[SNAPSHOT_A]}
+        selectedFilename={SNAPSHOT_A.filename}
+        language="en"
+        isRestoring={false}
+        t={t}
+        onSelectFilename={vi.fn()}
+        onOpenChange={vi.fn()}
+        onInspectSnapshot={onInspectSnapshot}
+        onConfirmRestore={vi.fn()}
+      />,
+    );
+
+    const restoreBtn = screen.getByRole('button', {
+      name: t('backupPanel.restore-selected'),
+    });
+    expect(restoreBtn).toBeDisabled();
+
+    resolveInspection(VALID_RESULT);
+    await waitFor(() => {
+      expect(restoreBtn).toBeEnabled();
+    });
+  });
+
   it('aborts the previous inspection AbortSignal when rapidly switching snapshots', async () => {
     const capturedSignals: Array<AbortSignal | undefined> = [];
     const onInspectSnapshot = vi.fn(

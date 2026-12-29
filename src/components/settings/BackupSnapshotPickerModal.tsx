@@ -162,6 +162,8 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
   inspectRef.current = onInspectSnapshot;
   const tRef = useRef(t);
   tRef.current = t;
+  const inspectionCacheRef = useRef(inspectionCache);
+  inspectionCacheRef.current = inspectionCache;
 
   useEffect(() => {
     if (!open) {
@@ -181,7 +183,7 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
     if (!open || !selectedSnapshot || !inspectRef.current) return;
     const filename = selectedSnapshot.filename;
     const shouldForceRefresh = forceRefreshFilenameRef.current === filename;
-    if (hasCachedSelected && !shouldForceRefresh) return;
+    if (Object.hasOwn(inspectionCacheRef.current, filename) && !shouldForceRefresh) return;
     forceRefreshFilenameRef.current = null;
 
     const controller = new AbortController();
@@ -200,7 +202,9 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
         setLoadingSummaryFilename((current) => (current === filename ? null : current));
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted || isAbortError(error)) return;
+        if (controller.signal.aborted) return;
+        setLoadingSummaryFilename((current) => (current === filename ? null : current));
+        if (isAbortError(error)) return;
         setInspectionCache((prev) => ({
           ...prev,
           [filename]: {
@@ -213,14 +217,13 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
             blocksRestore: false,
           },
         }));
-        setLoadingSummaryFilename((current) => (current === filename ? null : current));
       });
 
     return () => {
       controller.abort();
       setLoadingSummaryFilename((current) => (current === filename ? null : current));
     };
-  }, [open, selectedSnapshot, hasCachedSelected, reloadNonce]);
+  }, [open, selectedSnapshot, reloadNonce]);
 
   const selectedInspection = selectedSnapshot
     ? inspectionCache[selectedSnapshot.filename]
@@ -231,6 +234,9 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
   const isLoadingSelectedSummary =
     Boolean(selectedSnapshot) && loadingSummaryFilename === selectedSnapshot?.filename;
   const isRestoreBlocked = Boolean(selectedError?.blocksRestore);
+  const isRestoreLoadingBlocked = Boolean(
+    onInspectSnapshot && selectedSnapshot && (!hasCachedSelected || isLoadingSelectedSummary),
+  );
 
   const handleReloadPreview = () => {
     if (!selectedSnapshot) return;
@@ -246,7 +252,7 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
   };
 
   const handleRestoreClick = () => {
-    if (!selectedSnapshot || isRestoreBlocked) return;
+    if (!selectedSnapshot || isRestoring || isRestoreBlocked || isRestoreLoadingBlocked) return;
     const formattedTimestamp = formatSnapshotTimestamp(selectedSnapshot, language) ?? undefined;
     onConfirmRestore(selectedSnapshot, formattedTimestamp, { keepCurrentWebDAV });
   };
@@ -519,7 +525,9 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
               type="button"
               variant="primary"
               size="md"
-              disabled={!selectedSnapshot || isRestoring || isRestoreBlocked}
+              disabled={
+                !selectedSnapshot || isRestoring || isRestoreBlocked || isRestoreLoadingBlocked
+              }
               onClick={handleRestoreClick}
             >
               {t('backupPanel.restore-selected')}

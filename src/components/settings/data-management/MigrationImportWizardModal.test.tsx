@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MigrationImportWizardModal } from './MigrationImportWizardModal';
 import { buildMigrationDiffPlan } from '../../../features/migration/migrationDiffEngine';
@@ -155,5 +155,58 @@ describe('MigrationImportWizardModal', () => {
     expect(
       screen.getByText(t('settings:migrationImport.no-effective-changes-title')),
     ).toBeInTheDocument();
+  });
+
+  it('recomputes the live preview when repositories change after parsing', () => {
+    const incomingItem = {
+      fullName: 'vitejs/vite',
+      url: 'https://github.com/vitejs/vite',
+      tags: [],
+      category: 'Build Tools',
+    };
+    const plan = buildMigrationDiffPlan([EXISTING_REPO], [], [incomingItem]);
+    const migration = makeHook({
+      preview: {
+        fileName: 'stars.csv',
+        provider: makeHook().importProviders[0],
+        result: {
+          sourceId: 'builtin-csv',
+          sourceName: 'CSV',
+          items: [incomingItem],
+          warnings: [],
+          ignoredCount: 0,
+        },
+        plan,
+      },
+    });
+
+    render(
+      <MigrationImportWizardModal open={true} onOpenChange={vi.fn()} t={t} migration={migration} />,
+    );
+
+    expect(screen.getByTestId('stat-new-repos-value')).toHaveTextContent('1');
+    const applyBtn = screen.getByRole('button', {
+      name: t('settings:migrationImport.apply-import-button'),
+    });
+    expect(applyBtn).toBeEnabled();
+
+    act(() => {
+      useAppStore.setState({
+        repositories: [
+          EXISTING_REPO,
+          {
+            ...EXISTING_REPO,
+            id: 202,
+            name: 'vite',
+            full_name: 'vitejs/vite',
+            custom_category: 'Build Tools',
+            category_locked: true,
+          },
+        ],
+      });
+    });
+
+    expect(screen.getByTestId('stat-new-repos-value')).toHaveTextContent('0');
+    expect(applyBtn).toBeDisabled();
   });
 });

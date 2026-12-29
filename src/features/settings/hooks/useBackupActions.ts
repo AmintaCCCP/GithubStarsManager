@@ -75,6 +75,12 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
+function createAbortError(message = 'Snapshot inspection aborted'): Error {
+  const abortError = new Error(message);
+  abortError.name = 'AbortError';
+  return abortError;
+}
+
 function classifyDownloadError(error: unknown): SnapshotInspectionErrorCode {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const lower = message.toLowerCase();
@@ -112,8 +118,22 @@ function classifyDownloadError(error: unknown): SnapshotInspectionErrorCode {
   return 'unknown';
 }
 
-function getSnapshotCacheKey(configId: string, filename: string): string {
-  return `${configId}:${filename}`;
+type SnapshotConnectionConfig = Pick<WebDAVConfig, 'id' | 'url' | 'username' | 'path'>;
+
+function getSnapshotCacheKey(config: SnapshotConnectionConfig, filename: string): string {
+  return JSON.stringify([config.id, config.url, config.username, config.path, filename]);
+}
+
+function isSameWebDAVConnection(a: WebDAVConfig, b: WebDAVConfig): boolean {
+  return a.id === b.id && a.url === b.url && a.username === b.username && a.path === b.path;
+}
+
+function isActiveWebDAVConnection(config: WebDAVConfig): boolean {
+  const state = useAppStore.getState();
+  const activeConfig = state.webdavConfigs.find(
+    (candidate) => candidate.id === state.activeWebDAVConfig,
+  );
+  return Boolean(activeConfig && isSameWebDAVConnection(activeConfig, config));
 }
 
 /**
@@ -137,23 +157,28 @@ export const useBackupActions = (): BackupActions => {
   const backupInFlightRef = useRef(false);
   const restoreInFlightRef = useRef(false);
   const snapshotCacheRef = useRef<Map<string, CachedSnapshotEntry>>(new Map());
+  const inspectRequestIdRef = useRef(0);
+  const latestInspectRequestByKeyRef = useRef<Map<string, number>>(new Map());
   const activeConfig = useMemo(
     () => state.webdavConfigs.find((config) => config.id === state.activeWebDAVConfig),
     [state.activeWebDAVConfig, state.webdavConfigs],
   );
-  const activeConfigId = activeConfig?.id ?? null;
+  const activeConfigScopeKey = activeConfig ? getSnapshotCacheKey(activeConfig, '') : '';
 
   const clearSnapshotCache = useCallback(() => {
     snapshotCacheRef.current.clear();
+    inspectRequestIdRef.current += 1;
+    latestInspectRequestByKeyRef.current.clear();
   }, []);
 
   useEffect(() => {
-    snapshotCacheRef.current.clear();
-  }, [activeConfigId]);
+    clearSnapshotCache();
+  }, [activeConfigScopeKey, clearSnapshotCache]);
 
   useEffect(
     () => () => {
       snapshotCacheRef.current.clear();
+      latestInspectRequestByKeyRef.current.clear();
     },
     [],
   );
@@ -207,7 +232,7 @@ export const useBackupActions = (): BackupActions => {
     try {
       const service = new WebDAVService(resolvedConfig);
       const entries = await service.listFileEntries();
-      if (useAppStore.getState().activeWebDAVConfig !== resolvedConfig.id) {
+      if (!isActiveWebDAVConnection(resolvedConfig)) {
         return null;
       }
       const snapshots = buildBackupSnapshots(entries);
@@ -217,7 +242,7 @@ export const useBackupActions = (): BackupActions => {
       }
       return snapshots;
     } catch (error) {
-      if (useAppStore.getState().activeWebDAVConfig !== resolvedConfig.id) {
+      if (!isActiveWebDAVConnection(resolvedConfig)) {
         return null;
       }
       console.error('List backup snapshots failed:', error);
@@ -242,8 +267,11 @@ export const useBackupActions = (): BackupActions => {
         };
       }
 
-      const configId = activeConfig.id;
-      const cacheKey = getSnapshotCacheKey(configId, snapshot.filename);
+      if (options?.signal?.aborted) {
+        throw createAbortError();
+      }
+
+      const cacheKey = getSnapshotCacheKey(activeConfig, snapshot.filename);
       if (!options?.forceRefresh) {
         const cached = snapshotCacheRef.current.get(cacheKey);
         if (cached) {
@@ -257,6 +285,9 @@ export const useBackupActions = (): BackupActions => {
         snapshotCacheRef.current.delete(cacheKey);
       }
 
+      const requestId = ++inspectRequestIdRef.current;
+      latestInspectRequestByKeyRef.current.set(cacheKey, requestId);
+
       try {
         const service = new WebDAVService(activeConfig);
         const content = options?.signal
@@ -264,9 +295,10 @@ export const useBackupActions = (): BackupActions => {
           : await service.downloadFile(snapshot.filename);
 
         if (options?.signal?.aborted) {
-          const abortError = new Error('Snapshot inspection aborted');
-          abortError.name = 'AbortError';
-          throw abortError;
+          throw createAbortError();
+        }
+        if (!isActiveWebDAVConnection(activeConfig)) {
+          throw createAbortError();
         }
 
         if (content === null) {
@@ -310,7 +342,10 @@ export const useBackupActions = (): BackupActions => {
           };
         }
 
-        if (useAppStore.getState().activeWebDAVConfig === configId) {
+        if (
+          latestInspectRequestByKeyRef.current.get(cacheKey) === requestId &&
+          isActiveWebDAVConnection(activeConfig)
+        ) {
           snapshotCacheRef.current.set(cacheKey, {
             payload: validation.payload,
             summary,
@@ -323,8 +358,14 @@ export const useBackupActions = (): BackupActions => {
           cached: true,
         };
       } catch (error) {
-        if (options?.signal?.aborted || isAbortError(error)) {
+        if (options?.signal?.aborted) {
+          throw createAbortError();
+        }
+        if (isAbortError(error)) {
           throw error;
+        }
+        if (!isActiveWebDAVConnection(activeConfig)) {
+          throw createAbortError();
         }
         const errorCode = classifyDownloadError(error);
         const fallbackMessage =
@@ -385,11 +426,11 @@ export const useBackupActions = (): BackupActions => {
         const latestConfig = latestState.webdavConfigs.find(
           (config) => config.id === latestState.activeWebDAVConfig,
         );
-        if (!latestConfig || latestConfig.id !== resolvedConfig.id) {
+        if (!latestConfig || !isSameWebDAVConnection(latestConfig, resolvedConfig)) {
           return false;
         }
 
-        const cacheKey = getSnapshotCacheKey(latestConfig.id, snapshot.filename);
+        const cacheKey = getSnapshotCacheKey(latestConfig, snapshot.filename);
         const cachedEntry = snapshotCacheRef.current.get(cacheKey);
 
         let rawBackupData: unknown;
@@ -398,6 +439,9 @@ export const useBackupActions = (): BackupActions => {
         } else {
           const service = new WebDAVService(latestConfig);
           const content = await service.downloadFile(snapshot.filename);
+          if (!isActiveWebDAVConnection(latestConfig)) {
+            return false;
+          }
           if (!content || !content.trim()) {
             toast(t('useBackupActions.backup-file-is-empty-cannot-restore'), 'error');
             return false;

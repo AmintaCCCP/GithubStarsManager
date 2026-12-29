@@ -828,10 +828,13 @@ export class WebDAVService {
     if (!isSafeSingleSegmentFilename(filename)) {
       throw new Error('非法文件名：仅允许安全的单个文件名。');
     }
-    if (signal?.aborted) {
+    const createAbortError = () => {
       const abortError = new Error('下载已取消');
       abortError.name = 'AbortError';
-      throw abortError;
+      return abortError;
+    };
+    if (signal?.aborted) {
+      throw createAbortError();
     }
     try {
       const controller = new AbortController();
@@ -856,13 +859,11 @@ export class WebDAVService {
           timeoutMs: 30000,
         });
 
-        clearTimeout(timeoutId);
-        signal?.removeEventListener('abort', onExternalAbort);
-
         if (signal?.aborted) {
-          const abortError = new Error('下载已取消');
-          abortError.name = 'AbortError';
-          throw abortError;
+          throw createAbortError();
+        }
+        if (timedOut) {
+          throw new Error('下载超时。请检查网络连接。');
         }
 
         if (logger.isDebugMode()) {
@@ -877,9 +878,10 @@ export class WebDAVService {
         if (response.ok) {
           const text = await response.text();
           if (signal?.aborted) {
-            const abortError = new Error('下载已取消');
-            abortError.name = 'AbortError';
-            throw abortError;
+            throw createAbortError();
+          }
+          if (timedOut) {
+            throw new Error('下载超时。请检查网络连接。');
           }
           return text;
         }
@@ -894,13 +896,8 @@ export class WebDAVService {
 
         throw new Error(`下载失败，HTTP状态码 ${response.status}: ${response.statusText}`);
       } catch (fetchError: unknown) {
-        clearTimeout(timeoutId);
-        signal?.removeEventListener('abort', onExternalAbort);
-
         if (signal?.aborted) {
-          const abortError = new Error('下载已取消');
-          abortError.name = 'AbortError';
-          throw abortError;
+          throw createAbortError();
         }
 
         if ((fetchError as Error).name === 'AbortError' || timedOut) {
@@ -908,6 +905,9 @@ export class WebDAVService {
         }
 
         throw fetchError;
+      } finally {
+        clearTimeout(timeoutId);
+        signal?.removeEventListener('abort', onExternalAbort);
       }
     } catch (error: unknown) {
       const err = error as Error;

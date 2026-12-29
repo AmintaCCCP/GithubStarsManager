@@ -33,22 +33,27 @@ export interface AtomicRestoreOptions {
 
 const BACKUP_VERSION_RE = /^\d+(?:\.\d+)*$/;
 
-const BACKUP_ARRAY_FIELDS = [
+const BACKUP_RECORD_ARRAY_FIELDS = [
   'repositories',
   'releases',
   'customCategories',
-  'hiddenDefaultCategoryIds',
-  'categoryOrder',
   'assetFilters',
-  'releaseSubscriptions',
-  'readReleases',
   'subscriptionChannels',
   'aiConfigs',
   'webdavConfigs',
   'headerMenuConfig',
+] as const;
+
+const BACKUP_SCALAR_ARRAY_FIELDS = [
+  'hiddenDefaultCategoryIds',
+  'categoryOrder',
+  'releaseSubscriptions',
+  'readReleases',
   'releaseSelectedFilters',
   'releaseExpandedRepositories',
 ] as const;
+
+const BACKUP_ARRAY_FIELDS = [...BACKUP_RECORD_ARRAY_FIELDS, ...BACKUP_SCALAR_ARRAY_FIELDS] as const;
 
 const BACKUP_RECORD_FIELDS = [
   'defaultCategoryOverrides',
@@ -60,7 +65,7 @@ const BACKUP_RECORD_FIELDS = [
   'pluginCustomIcons',
 ] as const;
 
-const BACKUP_SCALAR_PREFERENCE_FIELDS = [
+const BACKUP_STRING_PREFERENCE_FIELDS = [
   'theme',
   'themeMode',
   'themePreset',
@@ -68,10 +73,11 @@ const BACKUP_SCALAR_PREFERENCE_FIELDS = [
   'themePresetDark',
   'language',
   'routeMode',
-  'isSidebarCollapsed',
   'releaseViewMode',
   'releaseSearchQuery',
 ] as const;
+
+const BACKUP_BOOLEAN_PREFERENCE_FIELDS = ['isSidebarCollapsed'] as const;
 
 export type WorkspaceBackupValidationResult =
   | { valid: true; payload: Record<string, unknown> }
@@ -94,12 +100,10 @@ export function validateWorkspaceBackupPayload(raw: unknown): WorkspaceBackupVal
     return { valid: false, reason: 'not_object' };
   }
 
-  let hasValidVersion = false;
   if (raw.version !== undefined) {
     if (typeof raw.version !== 'string' || !BACKUP_VERSION_RE.test(raw.version.trim())) {
       return { valid: false, reason: 'invalid_version' };
     }
-    hasValidVersion = true;
   }
 
   let hasRecognizedCoreField = false;
@@ -113,6 +117,13 @@ export function validateWorkspaceBackupPayload(raw: unknown): WorkspaceBackupVal
     }
   }
 
+  for (const field of BACKUP_RECORD_ARRAY_FIELDS) {
+    const value = raw[field];
+    if (Array.isArray(value) && !value.every(isRecord)) {
+      return { valid: false, reason: 'invalid_field_type' };
+    }
+  }
+
   for (const field of BACKUP_RECORD_FIELDS) {
     if (raw[field] !== undefined) {
       if (!isRecord(raw[field])) {
@@ -122,13 +133,25 @@ export function validateWorkspaceBackupPayload(raw: unknown): WorkspaceBackupVal
     }
   }
 
-  for (const field of BACKUP_SCALAR_PREFERENCE_FIELDS) {
+  for (const field of BACKUP_STRING_PREFERENCE_FIELDS) {
     if (raw[field] !== undefined) {
+      if (typeof raw[field] !== 'string') {
+        return { valid: false, reason: 'invalid_field_type' };
+      }
       hasRecognizedCoreField = true;
     }
   }
 
-  if (!hasValidVersion && !hasRecognizedCoreField) {
+  for (const field of BACKUP_BOOLEAN_PREFERENCE_FIELDS) {
+    if (raw[field] !== undefined) {
+      if (typeof raw[field] !== 'boolean') {
+        return { valid: false, reason: 'invalid_field_type' };
+      }
+      hasRecognizedCoreField = true;
+    }
+  }
+
+  if (!hasRecognizedCoreField) {
     return { valid: false, reason: 'empty_payload' };
   }
 

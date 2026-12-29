@@ -221,8 +221,14 @@ describe('workspaceBackup (v2.0 & atomic restore)', () => {
       [],
       {},
       { foo: 'bar' },
+      { version: '2.0' },
+      { version: '2.0', foo: 'bar' },
       { repositories: 'not-an-array' },
       { version: '2.0', customCategories: { bad: true } },
+      { version: '2.0', repositories: [null] },
+      { version: '2.0', releases: ['not-an-object'] },
+      { version: '2.0', repositories: [], routeMode: { invalid: true } },
+      { version: '2.0', repositories: [], isSidebarCollapsed: 'false' },
     ];
 
     for (const payload of invalidPayloads) {

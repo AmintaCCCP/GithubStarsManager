@@ -412,6 +412,207 @@ describe('useBackupActions', () => {
     }
   });
 
+  it('does not reuse cached snapshot when the same config id points to a different account or path', async () => {
+    mocks.confirm.mockResolvedValue(true);
+    mocks.downloadFile
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          version: '2.0',
+          repositories: [{ id: 10, name: 'old-account-repo' }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          version: '2.0',
+          repositories: [{ id: 20, name: 'new-account-repo' }],
+        }),
+      );
+
+    const snapshot: BackupSnapshot = {
+      filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+      timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+      isDateOnly: false,
+      size: 1024,
+    };
+
+    const { result } = renderHook(() => useBackupActions());
+    await act(async () => {
+      await result.current.inspectSnapshot(snapshot);
+    });
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      useAppStore.setState({
+        webdavConfigs: [
+          { ...activeWebDAV, url: 'https://other.example.com', username: 'bob', path: '/other' },
+        ],
+        activeWebDAVConfig: 'dav-1',
+      });
+    });
+
+    let restored = false;
+    await act(async () => {
+      restored = await result.current.restoreSnapshot(snapshot, 'Dec 20, 2026');
+    });
+
+    expect(restored).toBe(true);
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(2);
+    expect(useAppStore.getState().repositories[0].name).toBe('new-account-repo');
+  });
+
+  it('clears cached snapshots after same-id connection changes even when switching back', async () => {
+    mocks.downloadFile.mockResolvedValue(
+      JSON.stringify({
+        version: '2.0',
+        repositories: [{ id: 10, name: 'cached-repo' }],
+      }),
+    );
+    const snapshot: BackupSnapshot = {
+      filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+      timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+      isDateOnly: false,
+      size: 1024,
+    };
+
+    const { result } = renderHook(() => useBackupActions());
+    await act(async () => {
+      await result.current.inspectSnapshot(snapshot);
+    });
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      useAppStore.setState({
+        webdavConfigs: [{ ...activeWebDAV, url: 'https://other.example.com' }],
+      });
+    });
+    act(() => {
+      useAppStore.setState({ webdavConfigs: [activeWebDAV] });
+    });
+
+    let inspected!: Awaited<ReturnType<typeof result.current.inspectSnapshot>>;
+    await act(async () => {
+      inspected = await result.current.inspectSnapshot(snapshot);
+    });
+
+    expect(inspected.status).toBe('ready');
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('honors an already-aborted inspection signal even when the snapshot is cached', async () => {
+    mocks.downloadFile.mockResolvedValue(
+      JSON.stringify({
+        version: '2.0',
+        repositories: [{ id: 10, name: 'cached-repo' }],
+      }),
+    );
+    const snapshot: BackupSnapshot = {
+      filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+      timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+      isDateOnly: false,
+      size: 1024,
+    };
+
+    const { result } = renderHook(() => useBackupActions());
+    await act(async () => {
+      await result.current.inspectSnapshot(snapshot);
+    });
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      result.current.inspectSnapshot(snapshot, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not apply a downloaded snapshot if connection details change mid-download', async () => {
+    mocks.confirm.mockResolvedValue(true);
+    let resolveDownload!: (value: string) => void;
+    let markDownloadStarted!: () => void;
+    const downloadStarted = new Promise<void>((resolve) => {
+      markDownloadStarted = resolve;
+    });
+    mocks.downloadFile.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveDownload = resolve;
+          markDownloadStarted();
+        }),
+    );
+
+    const { result } = renderHook(() => useBackupActions());
+    let restorePromise!: Promise<boolean>;
+    act(() => {
+      restorePromise = result.current.restoreSnapshot({
+        filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+        timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+        isDateOnly: false,
+        size: 1024,
+      });
+    });
+    await act(async () => {
+      await downloadStarted;
+    });
+
+    act(() => {
+      useAppStore.setState({
+        webdavConfigs: [{ ...activeWebDAV, path: '/other' }],
+      });
+    });
+
+    let restored = true;
+    await act(async () => {
+      resolveDownload(
+        JSON.stringify({
+          version: '2.0',
+          repositories: [{ id: 20, name: 'remote-repo' }],
+        }),
+      );
+      restored = await restorePromise;
+    });
+
+    expect(restored).toBe(false);
+    expect(useAppStore.getState().repositories[0].name).toBe('initial-repo');
+  });
+
+  it('aborts restore if the same config id changes connection details while confirmation is open', async () => {
+    let resolveConfirm!: (value: boolean) => void;
+    mocks.confirm.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useBackupActions());
+    let restorePromise!: Promise<boolean>;
+    act(() => {
+      restorePromise = result.current.restoreSnapshot({
+        filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+        timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+        isDateOnly: false,
+        size: 1024,
+      });
+    });
+
+    act(() => {
+      useAppStore.setState({
+        webdavConfigs: [{ ...activeWebDAV, url: 'https://other.example.com' }],
+        activeWebDAVConfig: 'dav-1',
+      });
+    });
+
+    let restored = true;
+    await act(async () => {
+      resolveConfirm(true);
+      restored = await restorePromise;
+    });
+
+    expect(restored).toBe(false);
+    expect(mocks.downloadFile).not.toHaveBeenCalled();
+    expect(useAppStore.getState().repositories[0].name).toBe('initial-repo');
+  });
+
   it('blocks restoring an empty or malformed backup payload and leaves local routeMode untouched', async () => {
     useAppStore.setState({ routeMode: 'backend' });
     mocks.confirm.mockResolvedValue(true);
