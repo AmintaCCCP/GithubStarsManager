@@ -32,7 +32,8 @@
     "data-restored-from-backup-repositories-v1-releas": "Datos restaurados desde la copia de seguridad: Almacén {{v1}}, Versión {{v2}}, Clasificación personalizada {{v3}}.",
     "restore-failed": "La recuperación falló",
     "restoring-snapshot-will-overwrite-all-current-data": "Restaurar la instantánea «{{snapshot}}» sobrescribirá todos los datos locales actuales. ¿Continuar?",
-    "restore-and-overwrite": "Restaurar y sobrescribir"
+    "restore-and-overwrite": "Restaurar y sobrescribir",
+    "backup-file-invalid-cannot-restore": "El archivo de respaldo no es válido o está dañado. Se bloqueó la restauración para proteger la configuración local."
   },
   "useDesktopActions": {
     "load-failed": "Error al cargar",
@@ -149,7 +150,32 @@
     "keep-current-webdav-label": "Mantener la conexión WebDAV actual",
     "keep-current-webdav-hint": "Recomendado: conserva tu perfil WebDAV activo y contraseña tras restaurar.",
     "backup-includes-workspace-prefs": "Tema, idioma, menú de navegación y preferencias del espacio de trabajo (v2.0)",
-    "backup-includes-filters-and-channels": "Orden de categorías, filtros de activos y canales de suscripción (v2.0)"
+    "backup-includes-filters-and-channels": "Orden de categorías, filtros de activos y canales de suscripción (v2.0)",
+    "snapshot-verified-badge": "Verificado",
+    "snapshot-cached-hint": "En caché; no se volverá a descargar al restaurar.",
+    "snapshot-reload-button": "Recargar",
+    "snapshot-preview-cache-note": "Al cambiar de instantánea se cancela la descarga en curso y se guarda en caché el contenido verificado para restaurar con una sola descarga.",
+    "snapshot-invalid-cannot-restore": "Instantánea no válida; no se puede restaurar",
+    "snapshot-error-badge-invalid-structure": "Estructura inválida",
+    "snapshot-error-invalid-structure-title": "Archivo de respaldo vacío o dañado",
+    "snapshot-error-invalid-structure-desc": "Esta instantánea carece de campos válidos de repositorios o espacio de trabajo. Se bloqueó la restauración para proteger la configuración local.",
+    "snapshot-error-badge-invalid-json": "JSON inválido",
+    "snapshot-error-invalid-json-title": "No se pudo analizar el JSON",
+    "snapshot-error-invalid-json-desc": "El archivo remoto está truncado o contiene JSON mal formado. Se bloqueó la restauración para proteger los datos locales.",
+    "snapshot-error-badge-auth": "Error de auth",
+    "snapshot-error-auth-title": "Error de autenticación WebDAV",
+    "snapshot-error-auth-desc": "El servidor rechazó las credenciales actuales. Verifica tu usuario, contraseña y permisos de WebDAV y recarga.",
+    "snapshot-error-badge-timeout": "Tiempo agotado",
+    "snapshot-error-timeout-title": "Tiempo de descarga agotado",
+    "snapshot-error-timeout-desc": "El servidor WebDAV tardó demasiado en responder. Comprueba tu conexión y haz clic en Recargar.",
+    "snapshot-error-badge-not-found": "No encontrado",
+    "snapshot-error-not-found-title": "Archivo de instantánea no encontrado",
+    "snapshot-error-not-found-desc": "Es posible que esta instantánea haya sido eliminada o movida en el servidor WebDAV.",
+    "snapshot-error-badge-network": "Error de red",
+    "snapshot-error-network-title": "Error de conexión de red",
+    "snapshot-error-network-desc": "No se puede conectar al servidor WebDAV. Revisa la red o el proxy e inténtalo de nuevo.",
+    "snapshot-error-badge-unknown": "Error de carga",
+    "snapshot-error-unknown-title": "No se pudo cargar la vista previa"
   },
   "migrationImport": {
     "quick-export-formats-label": "Formatos de exportación portátiles",
@@ -193,6 +219,14 @@
     "undo-success-toast": "Se ha deshecho el lote de migración.",
     "export-empty-warning": "No hay repositorios disponibles para exportar.",
     "export-success-toast_one": "Se exportó {{count}} repositorio a {{fileName}}.",
-    "export-success-toast_other": "Se exportaron {{count}} repositorios a {{fileName}}."
+    "export-success-toast_other": "Se exportaron {{count}} repositorios a {{fileName}}.",
+    "drag-drop-or-select-hint": "Arrastra y suelta un archivo exportado aquí o usa el botón inferior para seleccionarlo",
+    "zero-changes-banner": "Las opciones actuales no generan cambios efectivos en repositorios ni categorías locales. Ajusta las opciones para continuar.",
+    "no-effective-changes-title": "Sin cambios efectivos",
+    "no-effective-changes-desc": "Activa al menos una opción de combinación con diferencias o permite agregar repositorios nuevos.",
+    "no-effective-changes-toast": "No hay cambios efectivos con las opciones elegidas; no se registró ningún lote.",
+    "badge-tags-added": "+{{n}} etiquetas",
+    "badge-note": "Añadir nota",
+    "preview-truncated-hint": "Mostrando los primeros {{shown}} de {{total}} cambios efectivos."
   }
 }

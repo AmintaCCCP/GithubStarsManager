@@ -1,6 +1,6 @@
 import { useT } from '../../../i18n/useT';
 import { useUserFacingError } from '../../../utils/userFacingError';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { WebDAVConfig } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
@@ -15,10 +15,37 @@ import {
   buildAtomicRestorePatch,
   buildWorkspaceBackupPayload,
   parseWorkspaceBackupSummary,
+  validateWorkspaceBackupPayload,
   type AtomicRestoreOptions,
   type WorkspaceBackupSummary,
 } from '../application/workspaceBackup';
 import { requireActiveWebDAVConfig } from '../../../utils/configGuards';
+
+export type SnapshotInspectionErrorCode =
+  'auth' | 'timeout' | 'not_found' | 'network' | 'invalid_json' | 'invalid_structure' | 'unknown';
+
+export type SnapshotInspectionResult =
+  | {
+      status: 'ready';
+      summary: WorkspaceBackupSummary;
+      cached: boolean;
+    }
+  | {
+      status: 'error';
+      errorCode: SnapshotInspectionErrorCode;
+      message: string;
+      blocksRestore: boolean;
+    };
+
+export interface InspectSnapshotOptions {
+  signal?: AbortSignal;
+  forceRefresh?: boolean;
+}
+
+interface CachedSnapshotEntry {
+  payload: Record<string, unknown>;
+  summary: WorkspaceBackupSummary;
+}
 
 export interface BackupActions {
   activeConfig: WebDAVConfig | undefined;
@@ -27,12 +54,86 @@ export interface BackupActions {
   isRestoring: boolean;
   backup: () => Promise<void>;
   listSnapshots: () => Promise<BackupSnapshot[] | null>;
-  inspectSnapshot: (snapshot: BackupSnapshot) => Promise<WorkspaceBackupSummary | null>;
+  inspectSnapshot: (
+    snapshot: BackupSnapshot,
+    options?: InspectSnapshotOptions,
+  ) => Promise<SnapshotInspectionResult>;
+  clearSnapshotCache: () => void;
   restoreSnapshot: (
     snapshot: BackupSnapshot,
     displayTimestamp?: string,
     options?: AtomicRestoreOptions,
   ) => Promise<boolean>;
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    (error as { name?: unknown }).name === 'AbortError'
+  );
+}
+
+function createAbortError(message = 'Snapshot inspection aborted'): Error {
+  const abortError = new Error(message);
+  abortError.name = 'AbortError';
+  return abortError;
+}
+
+function classifyDownloadError(error: unknown): SnapshotInspectionErrorCode {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const lower = message.toLowerCase();
+
+  if (
+    message.includes('身份验证失败') ||
+    lower.includes('401') ||
+    lower.includes('403') ||
+    lower.includes('unauthorized') ||
+    lower.includes('authentication')
+  ) {
+    return 'auth';
+  }
+  if (
+    message.includes('下载超时') ||
+    message.includes('超时') ||
+    lower.includes('timeout') ||
+    lower.includes('timed out')
+  ) {
+    return 'timeout';
+  }
+  if (lower.includes('404') || message.includes('未找到') || lower.includes('not found')) {
+    return 'not_found';
+  }
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('network') ||
+    lower.includes('cors') ||
+    lower.includes('econn') ||
+    message.includes('网络')
+  ) {
+    return 'network';
+  }
+  return 'unknown';
+}
+
+type SnapshotConnectionConfig = Pick<WebDAVConfig, 'id' | 'url' | 'username' | 'path'>;
+
+function getSnapshotCacheKey(config: SnapshotConnectionConfig, filename: string): string {
+  return JSON.stringify([config.id, config.url, config.username, config.path, filename]);
+}
+
+function isSameWebDAVConnection(a: WebDAVConfig, b: WebDAVConfig): boolean {
+  return a.id === b.id && a.url === b.url && a.username === b.username && a.path === b.path;
+}
+
+function isActiveWebDAVConnection(config: WebDAVConfig): boolean {
+  const state = useAppStore.getState();
+  const activeConfig = state.webdavConfigs.find(
+    (candidate) => candidate.id === state.activeWebDAVConfig,
+  );
+  return Boolean(activeConfig && isSameWebDAVConnection(activeConfig, config));
 }
 
 /**
@@ -55,9 +156,31 @@ export const useBackupActions = (): BackupActions => {
   const [isRestoring, setIsRestoring] = useState(false);
   const backupInFlightRef = useRef(false);
   const restoreInFlightRef = useRef(false);
+  const snapshotCacheRef = useRef<Map<string, CachedSnapshotEntry>>(new Map());
+  const inspectRequestIdRef = useRef(0);
+  const latestInspectRequestByKeyRef = useRef<Map<string, number>>(new Map());
   const activeConfig = useMemo(
     () => state.webdavConfigs.find((config) => config.id === state.activeWebDAVConfig),
     [state.activeWebDAVConfig, state.webdavConfigs],
+  );
+  const activeConfigScopeKey = activeConfig ? getSnapshotCacheKey(activeConfig, '') : '';
+
+  const clearSnapshotCache = useCallback(() => {
+    snapshotCacheRef.current.clear();
+    inspectRequestIdRef.current += 1;
+    latestInspectRequestByKeyRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    clearSnapshotCache();
+  }, [activeConfigScopeKey, clearSnapshotCache]);
+
+  useEffect(
+    () => () => {
+      snapshotCacheRef.current.clear();
+      latestInspectRequestByKeyRef.current.clear();
+    },
+    [],
   );
 
   const backup = useCallback(async () => {
@@ -104,11 +227,12 @@ export const useBackupActions = (): BackupActions => {
       return null;
     }
 
+    snapshotCacheRef.current.clear();
     setIsLoadingSnapshots(true);
     try {
       const service = new WebDAVService(resolvedConfig);
       const entries = await service.listFileEntries();
-      if (useAppStore.getState().activeWebDAVConfig !== resolvedConfig.id) {
+      if (!isActiveWebDAVConnection(resolvedConfig)) {
         return null;
       }
       const snapshots = buildBackupSnapshots(entries);
@@ -118,7 +242,7 @@ export const useBackupActions = (): BackupActions => {
       }
       return snapshots;
     } catch (error) {
-      if (useAppStore.getState().activeWebDAVConfig !== resolvedConfig.id) {
+      if (!isActiveWebDAVConnection(resolvedConfig)) {
         return null;
       }
       console.error('List backup snapshots failed:', error);
@@ -130,19 +254,139 @@ export const useBackupActions = (): BackupActions => {
   }, [activeConfig, resolveError, t, toast]);
 
   const inspectSnapshot = useCallback(
-    async (snapshot: BackupSnapshot): Promise<WorkspaceBackupSummary | null> => {
-      if (!activeConfig) return null;
+    async (
+      snapshot: BackupSnapshot,
+      options?: InspectSnapshotOptions,
+    ): Promise<SnapshotInspectionResult> => {
+      if (!activeConfig) {
+        return {
+          status: 'error',
+          errorCode: 'auth',
+          message: t('useBackupActions.please-configure-and-activate-webdav-service-fir'),
+          blocksRestore: true,
+        };
+      }
+
+      if (options?.signal?.aborted) {
+        throw createAbortError();
+      }
+
+      const cacheKey = getSnapshotCacheKey(activeConfig, snapshot.filename);
+      if (!options?.forceRefresh) {
+        const cached = snapshotCacheRef.current.get(cacheKey);
+        if (cached) {
+          return {
+            status: 'ready',
+            summary: cached.summary,
+            cached: true,
+          };
+        }
+      } else {
+        snapshotCacheRef.current.delete(cacheKey);
+      }
+
+      const requestId = ++inspectRequestIdRef.current;
+      latestInspectRequestByKeyRef.current.set(cacheKey, requestId);
+
       try {
         const service = new WebDAVService(activeConfig);
-        const content = await service.downloadFile(snapshot.filename);
-        if (!content) return null;
-        const parsed = JSON.parse(content) as unknown;
-        return parseWorkspaceBackupSummary(parsed);
-      } catch {
-        return null;
+        const content = options?.signal
+          ? await service.downloadFile(snapshot.filename, options.signal)
+          : await service.downloadFile(snapshot.filename);
+
+        if (options?.signal?.aborted) {
+          throw createAbortError();
+        }
+        if (!isActiveWebDAVConnection(activeConfig)) {
+          throw createAbortError();
+        }
+
+        if (content === null) {
+          return {
+            status: 'error',
+            errorCode: 'not_found',
+            message: t('backupPanel.snapshot-error-not-found-desc'),
+            blocksRestore: true,
+          };
+        }
+
+        if (!content.trim()) {
+          return {
+            status: 'error',
+            errorCode: 'invalid_structure',
+            message: t('backupPanel.snapshot-error-invalid-structure-desc'),
+            blocksRestore: true,
+          };
+        }
+
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(content) as unknown;
+        } catch {
+          return {
+            status: 'error',
+            errorCode: 'invalid_json',
+            message: t('backupPanel.snapshot-error-invalid-json-desc'),
+            blocksRestore: true,
+          };
+        }
+
+        const validation = validateWorkspaceBackupPayload(parsed);
+        const summary = validation.valid ? parseWorkspaceBackupSummary(validation.payload) : null;
+        if (!validation.valid || !summary) {
+          return {
+            status: 'error',
+            errorCode: 'invalid_structure',
+            message: t('backupPanel.snapshot-error-invalid-structure-desc'),
+            blocksRestore: true,
+          };
+        }
+
+        if (
+          latestInspectRequestByKeyRef.current.get(cacheKey) === requestId &&
+          isActiveWebDAVConnection(activeConfig)
+        ) {
+          snapshotCacheRef.current.set(cacheKey, {
+            payload: validation.payload,
+            summary,
+          });
+        }
+
+        return {
+          status: 'ready',
+          summary,
+          cached: true,
+        };
+      } catch (error) {
+        if (options?.signal?.aborted) {
+          throw createAbortError();
+        }
+        if (isAbortError(error)) {
+          throw error;
+        }
+        if (!isActiveWebDAVConnection(activeConfig)) {
+          throw createAbortError();
+        }
+        const errorCode = classifyDownloadError(error);
+        const fallbackMessage =
+          errorCode === 'auth'
+            ? t('backupPanel.snapshot-error-auth-desc')
+            : errorCode === 'timeout'
+              ? t('backupPanel.snapshot-error-timeout-desc')
+              : errorCode === 'not_found'
+                ? t('backupPanel.snapshot-error-not-found-desc')
+                : errorCode === 'network'
+                  ? t('backupPanel.snapshot-error-network-desc')
+                  : resolveError(error);
+        return {
+          status: 'error',
+          errorCode,
+          message: fallbackMessage,
+          blocksRestore: errorCode === 'not_found',
+        };
       }
     },
-    [activeConfig],
+    [activeConfig, resolveError, t],
   );
 
   const restoreSnapshot = useCallback(
@@ -182,23 +426,49 @@ export const useBackupActions = (): BackupActions => {
         const latestConfig = latestState.webdavConfigs.find(
           (config) => config.id === latestState.activeWebDAVConfig,
         );
-        if (!latestConfig || latestConfig.id !== resolvedConfig.id) {
+        if (!latestConfig || !isSameWebDAVConnection(latestConfig, resolvedConfig)) {
           return false;
         }
 
-        const service = new WebDAVService(latestConfig);
-        const content = await service.downloadFile(snapshot.filename);
-        if (!content) {
-          toast(t('useBackupActions.backup-file-is-empty-cannot-restore'), 'error');
+        const cacheKey = getSnapshotCacheKey(latestConfig, snapshot.filename);
+        const cachedEntry = snapshotCacheRef.current.get(cacheKey);
+
+        let rawBackupData: unknown;
+        if (cachedEntry) {
+          rawBackupData = cachedEntry.payload;
+        } else {
+          const service = new WebDAVService(latestConfig);
+          const content = await service.downloadFile(snapshot.filename);
+          if (!isActiveWebDAVConnection(latestConfig)) {
+            return false;
+          }
+          if (!content || !content.trim()) {
+            toast(t('useBackupActions.backup-file-is-empty-cannot-restore'), 'error');
+            return false;
+          }
+          try {
+            rawBackupData = JSON.parse(content) as unknown;
+          } catch {
+            toast(t('useBackupActions.backup-file-invalid-cannot-restore'), 'error');
+            return false;
+          }
+        }
+
+        const validation = validateWorkspaceBackupPayload(rawBackupData);
+        if (!validation.valid) {
+          snapshotCacheRef.current.delete(cacheKey);
+          toast(t('useBackupActions.backup-file-invalid-cannot-restore'), 'error');
           return false;
         }
-        const backupData = JSON.parse(content) as Record<string, unknown>;
+
+        const backupData = validation.payload;
         const patch = buildAtomicRestorePatch(useAppStore.getState(), backupData, {
           keepCurrentWebDAV: options?.keepCurrentWebDAV ?? true,
         });
 
         // Single atomic store update: avoids intermediate renders and category-deletion side-effects.
         useAppStore.setState(patch);
+        snapshotCacheRef.current.clear();
 
         toast(
           t('useBackupActions.data-restored-from-backup-repositories-v1-releas', {
@@ -229,6 +499,7 @@ export const useBackupActions = (): BackupActions => {
     backup,
     listSnapshots,
     inspectSnapshot,
+    clearSnapshotCache,
     restoreSnapshot,
   };
 };

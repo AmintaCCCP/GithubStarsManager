@@ -31,8 +31,135 @@ export interface AtomicRestoreOptions {
   keepCurrentWebDAV?: boolean;
 }
 
+const BACKUP_VERSION_RE = /^\d+(?:\.\d+)*$/;
+
+const BACKUP_RECORD_ARRAY_FIELDS = [
+  'repositories',
+  'releases',
+  'customCategories',
+  'assetFilters',
+  'subscriptionChannels',
+  'aiConfigs',
+  'webdavConfigs',
+  'headerMenuConfig',
+] as const;
+
+const BACKUP_SCALAR_ARRAY_FIELDS = [
+  'hiddenDefaultCategoryIds',
+  'categoryOrder',
+  'releaseSubscriptions',
+  'readReleases',
+  'releaseSelectedFilters',
+  'releaseExpandedRepositories',
+] as const;
+
+const BACKUP_ARRAY_FIELDS = [...BACKUP_RECORD_ARRAY_FIELDS, ...BACKUP_SCALAR_ARRAY_FIELDS] as const;
+
+const BACKUP_RECORD_FIELDS = [
+  'defaultCategoryOverrides',
+  'releaseSourceSettings',
+  'searchFilters',
+  'aiCacheSettings',
+  'proxyConfig',
+  'rpcDownloadConfig',
+  'pluginCustomIcons',
+] as const;
+
+const BACKUP_STRING_PREFERENCE_FIELDS = [
+  'theme',
+  'themeMode',
+  'themePreset',
+  'themePresetLight',
+  'themePresetDark',
+  'language',
+  'routeMode',
+  'releaseViewMode',
+  'releaseSearchQuery',
+] as const;
+
+const BACKUP_BOOLEAN_PREFERENCE_FIELDS = ['isSidebarCollapsed'] as const;
+
+export type WorkspaceBackupValidationResult =
+  | { valid: true; payload: Record<string, unknown> }
+  | {
+      valid: false;
+      reason: 'not_object' | 'invalid_version' | 'invalid_field_type' | 'empty_payload';
+    };
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Validates that a parsed JSON value is a structurally valid workspace backup payload
+ * (v1.x or v2.x). Rejects primitives, arrays, empty objects, arbitrary non-backup
+ * objects, invalid version formats, and corrupted core field types.
+ */
+export function validateWorkspaceBackupPayload(raw: unknown): WorkspaceBackupValidationResult {
+  if (!isRecord(raw)) {
+    return { valid: false, reason: 'not_object' };
+  }
+
+  if (raw.version !== undefined) {
+    if (typeof raw.version !== 'string' || !BACKUP_VERSION_RE.test(raw.version.trim())) {
+      return { valid: false, reason: 'invalid_version' };
+    }
+  }
+
+  let hasRecognizedCoreField = false;
+
+  for (const field of BACKUP_ARRAY_FIELDS) {
+    if (raw[field] !== undefined) {
+      if (!Array.isArray(raw[field])) {
+        return { valid: false, reason: 'invalid_field_type' };
+      }
+      hasRecognizedCoreField = true;
+    }
+  }
+
+  for (const field of BACKUP_RECORD_ARRAY_FIELDS) {
+    const value = raw[field];
+    if (Array.isArray(value) && !value.every(isRecord)) {
+      return { valid: false, reason: 'invalid_field_type' };
+    }
+  }
+
+  for (const field of BACKUP_RECORD_FIELDS) {
+    if (raw[field] !== undefined) {
+      if (!isRecord(raw[field])) {
+        return { valid: false, reason: 'invalid_field_type' };
+      }
+      hasRecognizedCoreField = true;
+    }
+  }
+
+  for (const field of BACKUP_STRING_PREFERENCE_FIELDS) {
+    if (raw[field] !== undefined) {
+      if (typeof raw[field] !== 'string') {
+        return { valid: false, reason: 'invalid_field_type' };
+      }
+      hasRecognizedCoreField = true;
+    }
+  }
+
+  for (const field of BACKUP_BOOLEAN_PREFERENCE_FIELDS) {
+    if (raw[field] !== undefined) {
+      if (typeof raw[field] !== 'boolean') {
+        return { valid: false, reason: 'invalid_field_type' };
+      }
+      hasRecognizedCoreField = true;
+    }
+  }
+
+  if (!hasRecognizedCoreField) {
+    return { valid: false, reason: 'empty_payload' };
+  }
+
+  return { valid: true, payload: raw };
+}
+
+export function isValidWorkspaceBackupPayload(raw: unknown): raw is Record<string, unknown> {
+  return validateWorkspaceBackupPayload(raw).valid;
 }
 
 function isRealSecret(value: unknown): value is string {
@@ -124,37 +251,43 @@ export function buildWorkspaceBackupPayload(
  * (supports both v2.0 and legacy v1.2 payloads).
  */
 export function parseWorkspaceBackupSummary(raw: unknown): WorkspaceBackupSummary | null {
-  if (!isRecord(raw)) return null;
+  const validation = validateWorkspaceBackupPayload(raw);
+  if (!validation.valid) return null;
+  const payload = validation.payload;
 
   const version =
-    typeof raw.version === 'string' && raw.version.trim() ? raw.version.trim() : '1.0';
+    typeof payload.version === 'string' && payload.version.trim() ? payload.version.trim() : '1.0';
   const isV2 = version.startsWith('2.');
-  const exportedAt = typeof raw.exportedAt === 'string' ? raw.exportedAt : null;
+  const exportedAt = typeof payload.exportedAt === 'string' ? payload.exportedAt : null;
   const includeKeysInBackup =
-    typeof raw.includeKeysInBackup === 'boolean' ? raw.includeKeysInBackup : true;
+    typeof payload.includeKeysInBackup === 'boolean' ? payload.includeKeysInBackup : true;
 
-  const repositoryCount = Array.isArray(raw.repositories) ? raw.repositories.length : 0;
-  const releaseCount = Array.isArray(raw.releases) ? raw.releases.length : 0;
-  const customCategoryCount = Array.isArray(raw.customCategories) ? raw.customCategories.length : 0;
-  const aiConfigCount = Array.isArray(raw.aiConfigs) ? raw.aiConfigs.length : 0;
-  const webdavConfigCount = Array.isArray(raw.webdavConfigs) ? raw.webdavConfigs.length : 0;
-  const assetFilterCount = Array.isArray(raw.assetFilters) ? raw.assetFilters.length : 0;
-  const subscriptionChannelCount = Array.isArray(raw.subscriptionChannels)
-    ? raw.subscriptionChannels.length
+  const repositoryCount = Array.isArray(payload.repositories) ? payload.repositories.length : 0;
+  const releaseCount = Array.isArray(payload.releases) ? payload.releases.length : 0;
+  const customCategoryCount = Array.isArray(payload.customCategories)
+    ? payload.customCategories.length
+    : 0;
+  const aiConfigCount = Array.isArray(payload.aiConfigs) ? payload.aiConfigs.length : 0;
+  const webdavConfigCount = Array.isArray(payload.webdavConfigs) ? payload.webdavConfigs.length : 0;
+  const assetFilterCount = Array.isArray(payload.assetFilters) ? payload.assetFilters.length : 0;
+  const subscriptionChannelCount = Array.isArray(payload.subscriptionChannels)
+    ? payload.subscriptionChannels.length
     : 0;
 
   const hasUiPreferences =
-    raw.theme !== undefined ||
-    raw.themeMode !== undefined ||
-    raw.themePreset !== undefined ||
-    raw.language !== undefined ||
-    raw.headerMenuConfig !== undefined ||
-    raw.pluginCustomIcons !== undefined;
+    payload.theme !== undefined ||
+    payload.themeMode !== undefined ||
+    payload.themePreset !== undefined ||
+    payload.themePresetLight !== undefined ||
+    payload.themePresetDark !== undefined ||
+    payload.language !== undefined ||
+    payload.headerMenuConfig !== undefined ||
+    payload.pluginCustomIcons !== undefined;
 
   const hasReleaseState =
-    Array.isArray(raw.releaseSubscriptions) ||
-    Array.isArray(raw.readReleases) ||
-    isRecord(raw.releaseSourceSettings);
+    Array.isArray(payload.releaseSubscriptions) ||
+    Array.isArray(payload.readReleases) ||
+    isRecord(payload.releaseSourceSettings);
 
   return {
     version,
@@ -183,6 +316,11 @@ export function buildAtomicRestorePatch(
   backupData: Record<string, unknown>,
   options: AtomicRestoreOptions = {},
 ): Partial<AppState> {
+  const validation = validateWorkspaceBackupPayload(backupData);
+  if (!validation.valid) {
+    throw new Error(`Invalid workspace backup payload (${validation.reason})`);
+  }
+
   const keepCurrentWebDAV = options.keepCurrentWebDAV ?? true;
   const backupIncludedKeys =
     typeof backupData.includeKeysInBackup === 'boolean' ? backupData.includeKeysInBackup : true;
@@ -385,12 +523,13 @@ export function buildAtomicRestorePatch(
   }
 
   const restoredRouteMode = backupData.routeMode;
-  patch.routeMode =
+  if (
     restoredRouteMode === 'backend' ||
     restoredRouteMode === 'browser' ||
     restoredRouteMode === 'auto'
-      ? restoredRouteMode
-      : 'auto';
+  ) {
+    patch.routeMode = restoredRouteMode;
+  }
 
   if (
     backupIncludedKeys &&

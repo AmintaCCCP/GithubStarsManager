@@ -4,7 +4,9 @@ import {
   WORKSPACE_BACKUP_VERSION,
   buildAtomicRestorePatch,
   buildWorkspaceBackupPayload,
+  isValidWorkspaceBackupPayload,
   parseWorkspaceBackupSummary,
+  validateWorkspaceBackupPayload,
 } from './workspaceBackup';
 
 function makeBaseState(overrides: Partial<AppState> = {}): AppState {
@@ -207,5 +209,62 @@ describe('workspaceBackup (v2.0 & atomic restore)', () => {
     expect(patch.webdavConfigs?.find((c) => c.id === 'wd-backup')?.password).toBe(
       'backup-password',
     );
+  });
+
+  it('rejects empty objects, arrays, primitives, arbitrary JSON, and invalid field types in validateWorkspaceBackupPayload and parseWorkspaceBackupSummary', () => {
+    const invalidPayloads: unknown[] = [
+      null,
+      undefined,
+      'string',
+      123,
+      true,
+      [],
+      {},
+      { foo: 'bar' },
+      { version: '2.0' },
+      { version: '2.0', foo: 'bar' },
+      { repositories: 'not-an-array' },
+      { version: '2.0', customCategories: { bad: true } },
+      { version: '2.0', repositories: [null] },
+      { version: '2.0', releases: ['not-an-object'] },
+      { version: '2.0', repositories: [], routeMode: { invalid: true } },
+      { version: '2.0', repositories: [], isSidebarCollapsed: 'false' },
+    ];
+
+    for (const payload of invalidPayloads) {
+      expect(isValidWorkspaceBackupPayload(payload)).toBe(false);
+      expect(validateWorkspaceBackupPayload(payload).valid).toBe(false);
+      expect(parseWorkspaceBackupSummary(payload)).toBeNull();
+    }
+
+    const currentState = makeBaseState({ routeMode: 'backend' });
+    expect(() => buildAtomicRestorePatch(currentState, {})).toThrow();
+    expect(() =>
+      buildAtomicRestorePatch(currentState, [] as unknown as Record<string, unknown>),
+    ).toThrow();
+  });
+
+  it('preserves local routeMode when backup omits routeMode or contains an invalid value', () => {
+    const currentState = makeBaseState({ routeMode: 'backend' });
+
+    const missingRoutePatch = buildAtomicRestorePatch(currentState, {
+      version: '2.0',
+      repositories: [],
+    });
+    expect(missingRoutePatch.routeMode).toBeUndefined();
+
+    const invalidRoutePatch = buildAtomicRestorePatch(currentState, {
+      version: '2.0',
+      repositories: [],
+      routeMode: 'invalid-mode',
+    });
+    expect(invalidRoutePatch.routeMode).toBeUndefined();
+
+    const validRoutePatch = buildAtomicRestorePatch(currentState, {
+      version: '2.0',
+      repositories: [],
+      routeMode: 'browser',
+    });
+    expect(validRoutePatch.routeMode).toBe('browser');
   });
 });

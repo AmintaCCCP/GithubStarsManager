@@ -179,6 +179,79 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     setIsSaving(true);
     const refreshId = ++refreshCounterRef.current;
 
+    const commitOfflineSave = async (options?: {
+      rollback?: boolean;
+      checkRaceBeforeRollback?: boolean;
+      checkRaceAfterRollback?: boolean;
+    }): Promise<BackendTestResult> => {
+      if (options?.checkRaceBeforeRollback && refreshCounterRef.current !== refreshId) {
+        return { ok: false };
+      }
+      if (options?.rollback) {
+        restorePreviousSecret();
+        if (previousUrl) await backend.init(previousUrl);
+        if (options.checkRaceAfterRollback && refreshCounterRef.current !== refreshId) {
+          return { ok: false };
+        }
+      }
+      if (typeof backend.saveConfiguredUrl === 'function') {
+        backend.saveConfiguredUrl(trimmedUrl);
+      }
+      persistPendingCandidate();
+      setSavedUrl(trimmedUrl);
+      setStatus('disconnected');
+      setHealth(null);
+      setSavedOfflineNotice(true);
+      setAuthError(null);
+      toast(t('app:backendPanel.saved-offline-notice'), 'info');
+      return { ok: true };
+    };
+
+    const commitOnlineSave = (healthData?: {
+      version: string;
+      timestamp: string;
+    }): BackendTestResult => {
+      if (typeof backend.saveConfiguredUrl === 'function') {
+        backend.saveConfiguredUrl(trimmedUrl);
+      }
+      clearPendingBackendSecret();
+      setSavedUrl(trimmedUrl);
+      setSavedSecret(secretInput);
+      setSavedOfflineNotice(false);
+      setAuthError(null);
+      if (healthData) {
+        setStatus('connected');
+        setHealth({
+          version: healthData.version,
+          timestamp: healthData.timestamp,
+        });
+      }
+      toast(t('useBackendSettingsActions.backend-settings-saved'), 'success');
+      if (!hadSessionAtStart) void tryRestoreAuthFromBackend();
+      void syncLocalGitHubTokenToBackend();
+      return { ok: true };
+    };
+
+    const commitAuthFailure = async (
+      code: string | undefined,
+      rollbackConnection = false,
+    ): Promise<BackendTestResult> => {
+      restorePreviousSecret();
+      if (rollbackConnection) {
+        if (previousUrl) await backend.init(previousUrl);
+        if (refreshCounterRef.current !== refreshId) {
+          return { ok: false };
+        }
+      }
+      const message = authFailureMessage(code, secretInput);
+      setStatus('auth_failed');
+      setHealth(null);
+      setSavedOfflineNotice(false);
+      setAuthError(message);
+      toast(message, 'error');
+      return { ok: false, fieldErrors: { secret: message } };
+    };
+
     try {
       if (!trimmedUrl) {
         // Unbinding the backend URL also unbinds its API secret atomically.
@@ -215,29 +288,12 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
         if (!probeResult.ok) {
           if (probeResult.code === 'BACKEND_UNAVAILABLE') {
             // Offline atomic save: commit URL + pending secret, reset status to disconnected.
-            if (typeof backend.saveConfiguredUrl === 'function') {
-              backend.saveConfiguredUrl(trimmedUrl);
-            }
-            persistPendingCandidate();
-            setSavedUrl(trimmedUrl);
-            setStatus('disconnected');
-            setHealth(null);
-            setSavedOfflineNotice(true);
-            setAuthError(null);
-            toast(t('app:backendPanel.saved-offline-notice'), 'info');
-            return { ok: true };
+            return await commitOfflineSave();
           }
 
           // Auth failure (UNAUTHORIZED / AUTH_NOT_CONFIGURED): abort transaction,
           // keep previously persisted URL and live secret intact.
-          restorePreviousSecret();
-          const message = authFailureMessage(probeResult.code, secretInput);
-          setStatus('auth_failed');
-          setHealth(null);
-          setSavedOfflineNotice(false);
-          setAuthError(message);
-          toast(message, 'error');
-          return { ok: false, fieldErrors: { secret: message } };
+          return await commitAuthFailure(probeResult.code, false);
         }
 
         // Probe passed: commit runtime auth first so init listeners see the new secret.
@@ -253,41 +309,10 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
         }
         if (!backend.backendUrl || backend.backendUrl !== expectedUrl) {
           // init() failed to attach: keep URL + pending secret saved offline.
-          restorePreviousSecret();
-          if (previousUrl) await backend.init(previousUrl);
-          if (refreshCounterRef.current !== refreshId) {
-            return { ok: false };
-          }
-          if (typeof backend.saveConfiguredUrl === 'function') {
-            backend.saveConfiguredUrl(trimmedUrl);
-          }
-          persistPendingCandidate();
-          setSavedUrl(trimmedUrl);
-          setStatus('disconnected');
-          setHealth(null);
-          setSavedOfflineNotice(true);
-          setAuthError(null);
-          toast(t('app:backendPanel.saved-offline-notice'), 'info');
-          return { ok: true };
+          return await commitOfflineSave({ rollback: true, checkRaceAfterRollback: true });
         }
 
-        if (typeof backend.saveConfiguredUrl === 'function') {
-          backend.saveConfiguredUrl(trimmedUrl);
-        }
-        clearPendingBackendSecret();
-        setSavedUrl(trimmedUrl);
-        setSavedSecret(secretInput);
-        setSavedOfflineNotice(false);
-        setAuthError(null);
-        setStatus('connected');
-        setHealth({
-          version: probeResult.health.version,
-          timestamp: probeResult.health.timestamp,
-        });
-        toast(t('useBackendSettingsActions.backend-settings-saved'), 'success');
-        if (!hadSessionAtStart) void tryRestoreAuthFromBackend();
-        void syncLocalGitHubTokenToBackend();
-        return { ok: true };
+        return commitOnlineSave(probeResult.health);
       }
 
       // Fallback for environments without probeConnection: synchronously await check + auth.
@@ -296,22 +321,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
         return { ok: false };
       }
       if (!connected) {
-        restorePreviousSecret();
-        if (previousUrl) await backend.init(previousUrl);
-        if (refreshCounterRef.current !== refreshId) {
-          return { ok: false };
-        }
-        if (typeof backend.saveConfiguredUrl === 'function') {
-          backend.saveConfiguredUrl(trimmedUrl);
-        }
-        persistPendingCandidate();
-        setSavedUrl(trimmedUrl);
-        setStatus('disconnected');
-        setHealth(null);
-        setSavedOfflineNotice(true);
-        setAuthError(null);
-        toast(t('app:backendPanel.saved-offline-notice'), 'info');
-        return { ok: true };
+        return await commitOfflineSave({ rollback: true, checkRaceAfterRollback: true });
       }
 
       isVerifyingAuthRef.current = true;
@@ -336,49 +346,15 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       }
 
       if (authResult.ok) {
-        if (typeof backend.saveConfiguredUrl === 'function') {
-          backend.saveConfiguredUrl(trimmedUrl);
-        }
-        clearPendingBackendSecret();
-        setSavedUrl(trimmedUrl);
-        setSavedSecret(secretInput);
-        setSavedOfflineNotice(false);
-        setAuthError(null);
-        toast(t('useBackendSettingsActions.backend-settings-saved'), 'success');
-        if (!hadSessionAtStart) void tryRestoreAuthFromBackend();
-        void syncLocalGitHubTokenToBackend();
-        return { ok: true };
+        return commitOnlineSave();
       }
 
-      restorePreviousSecret();
-      if (previousUrl) await backend.init(previousUrl);
-      if (refreshCounterRef.current !== refreshId) {
-        return { ok: false };
-      }
-      const message = authFailureMessage(authResult.code, secretInput);
-      setStatus('auth_failed');
-      setHealth(null);
-      setSavedOfflineNotice(false);
-      setAuthError(message);
-      toast(message, 'error');
-      return { ok: false, fieldErrors: { secret: message } };
+      return await commitAuthFailure(authResult.code, true);
     } catch {
-      if (refreshCounterRef.current === refreshId) {
-        restorePreviousSecret();
-        if (previousUrl) await backend.init(previousUrl);
-        if (typeof backend.saveConfiguredUrl === 'function') {
-          backend.saveConfiguredUrl(trimmedUrl);
-        }
-        persistPendingCandidate();
-        setSavedUrl(trimmedUrl);
-        setStatus('disconnected');
-        setHealth(null);
-        setSavedOfflineNotice(true);
-        setAuthError(null);
-        toast(t('app:backendPanel.saved-offline-notice'), 'info');
-        return { ok: true };
-      }
-      return { ok: false };
+      return await commitOfflineSave({
+        rollback: true,
+        checkRaceBeforeRollback: true,
+      });
     } finally {
       setIsSaving(false);
     }

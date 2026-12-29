@@ -824,13 +824,29 @@ export class WebDAVService {
     }
   }
 
-  async downloadFile(filename: string): Promise<string | null> {
+  async downloadFile(filename: string, signal?: AbortSignal): Promise<string | null> {
     if (!isSafeSingleSegmentFilename(filename)) {
       throw new Error('非法文件名：仅允许安全的单个文件名。');
     }
+    const createAbortError = () => {
+      const abortError = new Error('下载已取消');
+      abortError.name = 'AbortError';
+      return abortError;
+    };
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30秒超时
+      let timedOut = false;
+      const onExternalAbort = () => {
+        controller.abort(signal?.reason);
+      };
+      signal?.addEventListener('abort', onExternalAbort, { once: true });
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 30000); // 30秒超时
       const sanitizedPath = this.getFullPath(filename).replace(/^https?:\/\/[^/]+/, '');
       const startTime = Date.now();
 
@@ -843,7 +859,12 @@ export class WebDAVService {
           timeoutMs: 30000,
         });
 
-        clearTimeout(timeoutId);
+        if (signal?.aborted) {
+          throw createAbortError();
+        }
+        if (timedOut) {
+          throw new Error('下载超时。请检查网络连接。');
+        }
 
         if (logger.isDebugMode()) {
           logger.debug('webdav', 'WebDAV request', {
@@ -855,7 +876,14 @@ export class WebDAVService {
         }
 
         if (response.ok) {
-          return await response.text();
+          const text = await response.text();
+          if (signal?.aborted) {
+            throw createAbortError();
+          }
+          if (timedOut) {
+            throw new Error('下载超时。请检查网络连接。');
+          }
+          return text;
         }
 
         if (response.status === 404) {
@@ -868,16 +896,24 @@ export class WebDAVService {
 
         throw new Error(`下载失败，HTTP状态码 ${response.status}: ${response.statusText}`);
       } catch (fetchError: unknown) {
-        clearTimeout(timeoutId);
+        if (signal?.aborted) {
+          throw createAbortError();
+        }
 
-        if ((fetchError as Error).name === 'AbortError') {
+        if ((fetchError as Error).name === 'AbortError' || timedOut) {
           throw new Error('下载超时。请检查网络连接。');
         }
 
         throw fetchError;
+      } finally {
+        clearTimeout(timeoutId);
+        signal?.removeEventListener('abort', onExternalAbort);
       }
     } catch (error: unknown) {
       const err = error as Error;
+      if (err.name === 'AbortError') {
+        throw error;
+      }
       if (err.message.includes('身份验证失败') || err.message.includes('下载超时')) {
         throw error;
       }
