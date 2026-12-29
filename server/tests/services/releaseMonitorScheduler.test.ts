@@ -317,6 +317,55 @@ describe('releaseMonitorScheduler concurrency, dedupe, and circuit breaker', () 
     }
   });
 
+  it('circuit-breaks remaining repository polls on secondary rate-limit 403 with retry-after', async () => {
+    createMemorySettingsDb();
+    saveServerMonitorConfig({
+      enabled: true,
+      repos: Array.from({ length: 20 }, (_, idx) => ({
+        id: idx + 1,
+        full_name: `owner/repo-${idx + 1}`,
+      })),
+    });
+
+    let calls = 0;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls += 1;
+      return new Response('secondary rate limit', {
+        status: 403,
+        statusText: 'Forbidden',
+        headers: { 'retry-after': '60' },
+      });
+    });
+
+    try {
+      const result = await releaseMonitorScheduler.runOnce();
+      expect(result.errorCount).toBeGreaterThan(0);
+      expect(calls).toBeLessThanOrEqual(5);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('skips persisting monitor health when stopped during an in-flight poll', async () => {
+    const rows = createMemorySettingsDb();
+    saveServerMonitorConfig({
+      enabled: true,
+      repos: [{ id: 1, full_name: 'owner/repo-1' }],
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      releaseMonitorScheduler.stop();
+      return new Response(null, { status: 304, headers: { etag: '"etag-1"' } });
+    });
+
+    try {
+      await releaseMonitorScheduler.runOnce();
+      expect(rows.has('release_monitor_health')).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('queries only candidate IDs with WHERE id IN (...) and dispatches webhook channels concurrently', async () => {
     const releaseSelectQueries: Array<{ sql: string; args: unknown[] }> = [];
     const rows = new Map<string, string>();

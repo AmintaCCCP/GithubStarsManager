@@ -2277,7 +2277,9 @@ function matchesCompiledElectronReleaseRule(release, compiled) {
 
 function isElectronGitHubRateLimited(res) {
   return (
-    res.status === 429 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0')
+    res.status === 429 ||
+    (res.status === 403 &&
+      (res.headers.get('x-ratelimit-remaining') === '0' || Boolean(res.headers.get('retry-after'))))
   );
 }
 

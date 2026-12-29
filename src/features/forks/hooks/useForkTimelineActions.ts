@@ -227,7 +227,6 @@ export const useForkTimelineActions = () => {
   const [isHygieneModalOpen, setIsHygieneModalOpen] = useState(false);
   const [hygieneRunState, setHygieneRunState] =
     useState<HygieneCleanupRunState>(INITIAL_HYGIENE_RUN_STATE);
-  const hygieneCancelRequestedRef = useRef(false);
   const hygieneControllerRef = useRef<AbortController | null>(null);
   const t = useT('common');
   const formatUserFacingError = useUserFacingError();
@@ -267,7 +266,6 @@ export const useForkTimelineActions = () => {
     workflowLoadInFlightRef.current.clear();
     setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
     setIsBatchSyncOpen(false);
-    hygieneCancelRequestedRef.current = true;
     hygieneControllerRef.current?.abort();
     hygieneControllerRef.current = null;
     setHygieneRunState(INITIAL_HYGIENE_RUN_STATE);
@@ -288,7 +286,6 @@ export const useForkTimelineActions = () => {
       batchCancelRequestedRef.current = true;
       batchSyncControllerRef.current?.abort();
       batchSyncControllerRef.current = null;
-      hygieneCancelRequestedRef.current = true;
       hygieneControllerRef.current?.abort();
       hygieneControllerRef.current = null;
     };
@@ -1469,13 +1466,11 @@ export const useForkTimelineActions = () => {
 
   const openHygieneModal = useCallback(() => {
     setHygieneRunState(INITIAL_HYGIENE_RUN_STATE);
-    hygieneCancelRequestedRef.current = false;
     setIsHygieneModalOpen(true);
   }, []);
 
   const closeHygieneModal = useCallback(() => {
     if (hygieneRunState.isRunning) {
-      hygieneCancelRequestedRef.current = true;
       hygieneControllerRef.current?.abort();
       return;
     }
@@ -1484,7 +1479,6 @@ export const useForkTimelineActions = () => {
   }, [hygieneRunState.isRunning]);
 
   const cancelHygieneCleanup = useCallback(() => {
-    hygieneCancelRequestedRef.current = true;
     hygieneControllerRef.current?.abort();
   }, []);
 
@@ -1505,9 +1499,9 @@ export const useForkTimelineActions = () => {
         .filter((f): f is ForkRepo => f !== undefined);
       if (targets.length === 0) return;
 
+      hygieneControllerRef.current?.abort();
       const controller = new AbortController();
       hygieneControllerRef.current = controller;
-      hygieneCancelRequestedRef.current = false;
 
       const workingItems: ForkHygieneItemResult[] = targets.map((fork) => ({
         forkId: fork.id,
@@ -1541,7 +1535,7 @@ export const useForkTimelineActions = () => {
         {
           concurrency: DEFAULT_BULK_CONCURRENCY,
           signal: controller.signal,
-          isActive: () => isCurrentSession(requestSession) && !hygieneCancelRequestedRef.current,
+          isActive: () => isCurrentSession(requestSession) && !controller.signal.aborted,
           onItemStart: (_fork, idx) => {
             workingItems[idx] = { ...workingItems[idx], status: 'running' };
           },
@@ -1571,7 +1565,7 @@ export const useForkTimelineActions = () => {
             }
           },
           onProgress: () => {
-            if (isCurrentSession(requestSession)) {
+            if (hygieneControllerRef.current === controller && isCurrentSession(requestSession)) {
               setHygieneRunState({
                 isRunning: true,
                 isCancelled: false,
@@ -1585,10 +1579,11 @@ export const useForkTimelineActions = () => {
         },
       );
 
-      if (hygieneControllerRef.current === controller) {
+      const isLatestRun = hygieneControllerRef.current === controller;
+      if (isLatestRun) {
         hygieneControllerRef.current = null;
       }
-      if (!isCurrentSession(requestSession)) return;
+      if (!isLatestRun || !isCurrentSession(requestSession)) return;
 
       if (succeededForkIds.size > 0) {
         if (mode === 'archive') {
@@ -1604,7 +1599,7 @@ export const useForkTimelineActions = () => {
         }
       }
 
-      const wasCancelled = hygieneCancelRequestedRef.current || controller.signal.aborted;
+      const wasCancelled = controller.signal.aborted;
       const successCount = workingItems.filter((item) => item.status === 'success').length;
       const failedCount = workingItems.filter((item) => item.status === 'failed').length;
 

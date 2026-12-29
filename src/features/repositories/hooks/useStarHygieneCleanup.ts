@@ -4,9 +4,12 @@ import { useAppStore } from '../../../store/useAppStore';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { useOptionalDialog } from '../../../hooks/useDialog';
+import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
 import { useT } from '../../../i18n/useT';
+import { logger } from '../../../services/logger';
 import { formatTombstoneNotesMarkdown } from '../application/starAnalytics';
 import { DEFAULT_BULK_CONCURRENCY, runBulkPool } from '../../../utils/bulkConcurrency';
+import { useUserFacingError } from '../../../utils/userFacingError';
 import type { Repository } from '../../../types';
 
 export const MAX_STAR_HYGIENE_BATCH_SIZE = 100;
@@ -38,16 +41,20 @@ const INITIAL_RUN_STATE: StarHygieneCleanupRunState = {
 };
 
 export function useStarHygieneCleanup() {
-  const { repositories, githubToken, updateRepository, deleteRepositories } = useAppStore(
+  const { repositories, githubToken, user, updateRepository, deleteRepositories } = useAppStore(
     useShallow((state) => ({
       repositories: state.repositories,
       githubToken: state.githubToken,
+      user: state.user,
       updateRepository: state.updateRepository,
       deleteRepositories: state.deleteRepositories,
     })),
   );
   const dialog = useOptionalDialog();
   const t = useT('repositories');
+  const formatUserFacingError = useUserFacingError();
+  const authSessionIdentity = `${githubToken ?? ''}\u0000${user?.id ?? ''}`;
+  const { captureSession, isCurrentSession } = useAuthSessionGeneration(authSessionIdentity);
 
   const [runState, setRunState] = useState<StarHygieneCleanupRunState>(INITIAL_RUN_STATE);
   const cancelControllerRef = useRef<AbortController | null>(null);
@@ -85,6 +92,9 @@ export function useStarHygieneCleanup() {
       cancelControllerRef.current?.abort();
       const controller = new AbortController();
       cancelControllerRef.current = controller;
+      const requestSession = captureSession();
+      const isRunCurrent = () =>
+        cancelControllerRef.current === controller && isCurrentSession(requestSession);
 
       const initialItems: StarHygieneRunItem[] = targets.map((repo) => ({
         repoId: repo.id,
@@ -120,6 +130,7 @@ export function useStarHygieneCleanup() {
         {
           concurrency: DEFAULT_BULK_CONCURRENCY,
           signal: controller.signal,
+          isActive: () => isCurrentSession(requestSession),
           rateLimitBackoffMs: 0,
           onItemStart: (_repo, idx) => {
             results[idx] = { ...results[idx], status: 'running' };
@@ -138,11 +149,15 @@ export function useStarHygieneCleanup() {
               deleteIds.push(repo.id);
             }
           },
-          onItemError: (_repo, idx, error) => {
+          onItemError: (repo, idx, error) => {
+            logger.error('githubApi', 'Star hygiene unstar failed', {
+              repo: repo.full_name,
+              error,
+            });
             results[idx] = {
               ...results[idx],
               status: 'failed',
-              errorReason: error instanceof Error ? error.message : String(error),
+              errorReason: formatUserFacingError(error),
             };
             completedCount += 1;
           },
@@ -150,6 +165,7 @@ export function useStarHygieneCleanup() {
             results[idx] = { ...results[idx], status: 'cancelled' };
           },
           onProgress: () => {
+            if (!isRunCurrent()) return;
             setRunState({
               isRunning: true,
               preserveLocalNotes,
@@ -163,7 +179,10 @@ export function useStarHygieneCleanup() {
 
       if (cancelControllerRef.current === controller) {
         cancelControllerRef.current = null;
+      } else {
+        return;
       }
+      if (!isCurrentSession(requestSession)) return;
 
       if (archivedRepos.length > 0) {
         if (typeof useAppStore.setState === 'function') {
@@ -240,7 +259,17 @@ export function useStarHygieneCleanup() {
         );
       }
     },
-    [deleteRepositories, dialog, githubToken, repositories, t, updateRepository],
+    [
+      captureSession,
+      deleteRepositories,
+      dialog,
+      formatUserFacingError,
+      githubToken,
+      isCurrentSession,
+      repositories,
+      t,
+      updateRepository,
+    ],
   );
 
   const removeTombstonesPermanently = useCallback(

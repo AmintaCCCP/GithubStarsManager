@@ -717,7 +717,9 @@ const EXISTING_RELEASE_QUERY_CHUNK_SIZE = 500;
 
 function isGitHubRateLimitResponse(res: Response): boolean {
   return (
-    res.status === 429 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0')
+    res.status === 429 ||
+    (res.status === 403 &&
+      (res.headers.get('x-ratelimit-remaining') === '0' || Boolean(res.headers.get('retry-after'))))
   );
 }
 
@@ -937,7 +939,9 @@ class ReleaseMonitorScheduler {
       );
       await Promise.all(pollWorkers);
 
-      saveServerMonitorHealth(health);
+      if (!this.stopped) {
+        saveServerMonitorHealth(health);
+      }
 
       if (candidates.length > 0 && !this.stopped) {
         const existingIds = queryExistingReleaseIds(

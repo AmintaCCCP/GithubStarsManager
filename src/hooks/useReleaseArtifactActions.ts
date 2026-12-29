@@ -27,6 +27,7 @@ import {
 import { formatRpcDownloadError } from '../utils/rpcDownloadError';
 import { navigateToSettingsTab } from '../utils/settingsNavigation';
 import { useUserFacingError } from '../utils/userFacingError';
+import { createAbortError } from '../utils/abortUtils';
 import { logger } from '../services/logger';
 import { isTrustedGitHubAuthUrl, type ReleaseAssetWithDigest } from '../utils/releaseDownloadLinks';
 import {
@@ -42,6 +43,28 @@ const CHECKSUM_FILE_MAX_BYTES = 512 * 1024;
 const CHECKSUM_FETCH_TIMEOUT_MS = 5000;
 const CHECKSUM_PREFLIGHT_CONCURRENCY = 3;
 const MAX_CHECKSUM_MANIFEST_FETCHES = 5;
+
+/**
+ * Races a non-abortable promise (e.g. Electron IPC without a cancel channel)
+ * against an AbortSignal so shared-deadline / first-hit aborts settle promptly.
+ */
+function awaitWithAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(createAbortError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(createAbortError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
 
 export interface ExpectedSha256Resolution {
   expectedSha256?: string;
@@ -278,12 +301,15 @@ export async function resolveExpectedSha256DetailsForAsset(
 
       if (bridge?.fetchChecksumManifest) {
         try {
-          const res = await bridge.fetchChecksumManifest({
-            url: downloadUrl,
-            ...(trustedToken ? { authToken: trustedToken } : {}),
-            maxBytes: CHECKSUM_FILE_MAX_BYTES,
-            timeoutMs: Math.max(100, remainingMs),
-          });
+          const res = await awaitWithAbort(
+            bridge.fetchChecksumManifest({
+              url: downloadUrl,
+              ...(trustedToken ? { authToken: trustedToken } : {}),
+              maxBytes: CHECKSUM_FILE_MAX_BYTES,
+              timeoutMs: Math.max(100, remainingMs),
+            }),
+            preflightController.signal,
+          );
           if (foundSha256 || preflightController.signal.aborted) return;
           if (!res.success || typeof res.text !== 'string') {
             continue;
@@ -505,8 +531,13 @@ let desktopPreparingKeys: ReadonlySet<string> = EMPTY_PREPARING_KEYS;
 const desktopPreparingKeySet = new Set<string>();
 const desktopPreparingControllers = new Map<
   string,
-  { controller: AbortController; mode: 'active' | 'canceled' | 'skipped' }
+  { controller: AbortController; mode: 'active' | 'canceled' | 'skipped'; started: boolean }
 >();
+
+function isPreparingEntryCanceled(entry: { mode: 'active' | 'canceled' | 'skipped' }): boolean {
+  return entry.mode === 'canceled';
+}
+
 const desktopDownloadListeners = new Set<() => void>();
 const desktopPreparingListeners = new Set<() => void>();
 let desktopDownloadUnsubscribe: (() => void) | null = null;
@@ -601,15 +632,20 @@ export function useDesktopReleaseDownloads() {
       const bridge = getElectronDownloadsBridge();
       if (!bridge) return { success: false as const };
       ensureDesktopDownloadsSubscribed();
-      const result = await bridge.start(request);
-      if (!result.success && !result.canceled) {
-        const errorCode = result.errorCode ?? result.code;
-        const message = errorCode
-          ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
-          : result.error || t('desktopDownloads.start-failed');
-        toast(message, 'error');
+      try {
+        const result = await bridge.start(request);
+        if (!result.success && !result.canceled) {
+          const errorCode = result.errorCode ?? result.code;
+          const message = errorCode
+            ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
+            : result.error || t('desktopDownloads.start-failed');
+          toast(message, 'error');
+        }
+        return result;
+      } catch {
+        toast(t('desktopDownloads.start-failed'), 'error');
+        return { success: false as const };
       }
-      return result;
     },
     [t, toast],
   );
@@ -628,9 +664,14 @@ export function useDesktopReleaseDownloads() {
       if (!beginDesktopDownloadPreparing(key)) {
         return { success: false as const, skipped: true as const };
       }
-      const entry: { controller: AbortController; mode: 'active' | 'canceled' | 'skipped' } = {
+      const entry: {
+        controller: AbortController;
+        mode: 'active' | 'canceled' | 'skipped';
+        started: boolean;
+      } = {
         controller: new AbortController(),
         mode: 'active',
+        started: false,
       };
       desktopPreparingControllers.set(key, entry);
       try {
@@ -641,14 +682,28 @@ export function useDesktopReleaseDownloads() {
             ...(entry.mode === 'canceled' ? { canceled: true as const } : {}),
           };
         }
-        return await startDownload(request);
+        entry.started = true;
+        const result = await startDownload(request);
+        if (isPreparingEntryCanceled(entry) && result.success) {
+          const bridge = getElectronDownloadsBridge();
+          if (bridge) {
+            await bridge.cancel(result.task.id).catch(() => undefined);
+          }
+          return { success: false as const, canceled: true as const };
+        }
+        return result;
+      } catch {
+        if (entry.mode === 'active') {
+          toast(t('desktopDownloads.start-failed'), 'error');
+        }
+        return { success: false as const };
       } finally {
         if (desktopPreparingControllers.get(key) === entry) {
           endDesktopDownloadPreparing(key);
         }
       }
     },
-    [startDownload],
+    [startDownload, t, toast],
   );
 
   const cancelPreparing = useCallback((key: string) => {
@@ -667,10 +722,11 @@ export function useDesktopReleaseDownloads() {
       backfillChecksum?: () => Promise<ExpectedSha256Resolution>,
     ) => {
       const entry = desktopPreparingControllers.get(key);
-      if (entry) {
-        entry.mode = 'skipped';
-        entry.controller.abort();
+      if (!entry || entry.mode !== 'active' || entry.started) {
+        return { success: false as const, skipped: true as const };
       }
+      entry.mode = 'skipped';
+      entry.controller.abort();
       endDesktopDownloadPreparing(key);
 
       const startResult = await startDownload({
@@ -767,15 +823,19 @@ export function useDesktopReleaseDownloads() {
               ...(checksumPatch ?? {}),
             }
           : undefined;
-      const result = retryOptions
-        ? await bridge.retry(taskId, retryOptions)
-        : await bridge.retry(taskId);
-      if (!result.success) {
-        const errorCode = result.errorCode ?? result.code;
-        const message = errorCode
-          ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
-          : result.error || t('desktopDownloads.retry-failed');
-        toast(message, 'error');
+      try {
+        const result = retryOptions
+          ? await bridge.retry(taskId, retryOptions)
+          : await bridge.retry(taskId);
+        if (!result.success) {
+          const errorCode = result.errorCode ?? result.code;
+          const message = errorCode
+            ? formatDesktopDownloadError(errorCode, result.errorMeta, result.error, t)
+            : result.error || t('desktopDownloads.retry-failed');
+          toast(message, 'error');
+        }
+      } catch {
+        toast(t('desktopDownloads.retry-failed'), 'error');
       }
     },
     [t, toast],
@@ -837,6 +897,9 @@ export function useDesktopReleaseDownloads() {
           toast(t('desktopDownloads.checksum-reverify-mismatch'), 'error');
         }
         return updated;
+      } catch {
+        toast(t('desktopDownloads.checksum-reverify-failed'), 'error');
+        return { success: false as const };
       } finally {
         setReverifyingTaskIds((prev) => {
           if (!prev.has(taskId)) return prev;

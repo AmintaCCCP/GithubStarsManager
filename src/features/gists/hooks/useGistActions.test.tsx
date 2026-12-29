@@ -530,6 +530,67 @@ describe('useGistActions card actions', () => {
   });
 });
 
+describe('useGistActions bulk cancellation races', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    mocks.confirm.mockResolvedValue(true);
+  });
+
+  it('keeps the newer bulk operation state when a superseded run unwinds', async () => {
+    const gist1: Gist = { ...gist, id: 'gist-1', starred: true };
+    const gist2: Gist = { ...gist, id: 'gist-2', starred: true };
+    storeState.gists = [gist1, gist2] as unknown as never[];
+    storeState.starredGists = [gist1, gist2] as unknown as never[];
+
+    let resolveSecond!: () => void;
+    let call = 0;
+    mocks.unstarGist.mockImplementation((_id: string, signal?: AbortSignal) => {
+      call += 1;
+      if (call === 1) {
+        return new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        });
+      }
+      return new Promise<void>((resolve) => {
+        resolveSecond = resolve;
+      });
+    });
+
+    const { result } = renderHook(() => useGistActions());
+
+    let firstPromise!: Promise<{ succeeded: number; failed: number; skipped: number }>;
+    let secondPromise!: Promise<{ succeeded: number; failed: number; skipped: number }>;
+    await act(async () => {
+      firstPromise = result.current.bulkUnstarGists([gist1]);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      secondPromise = result.current.bulkUnstarGists([gist2]);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      await firstPromise;
+    });
+    expect(result.current.isMutating).toBe(true);
+    expect(result.current.bulkProgress?.action).toBe('unstar');
+
+    await act(async () => {
+      resolveSecond();
+      await secondPromise;
+    });
+    expect(result.current.isMutating).toBe(false);
+    expect(result.current.bulkProgress).toBeNull();
+  });
+});
+
 describe('useGistActions AI search', () => {
   beforeEach(() => {
     vi.clearAllMocks();

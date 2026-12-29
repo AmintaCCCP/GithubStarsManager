@@ -94,6 +94,7 @@ export const useGistActions = () => {
     setIsSearching(false);
     bulkControllerRef.current?.abort();
     bulkControllerRef.current = null;
+    setIsMutating(false);
     setBulkProgress(null);
     setTagSnapshot(loadGistTagSnapshot(currentAccountId));
     commitsCacheRef.current.clear();
@@ -725,9 +726,9 @@ export const useGistActions = () => {
       } finally {
         if (bulkControllerRef.current === controller) {
           bulkControllerRef.current = null;
+          setIsMutating(false);
+          setBulkProgress(null);
         }
-        setIsMutating(false);
-        setBulkProgress(null);
       }
     },
     [state, confirm, t, toast],
@@ -845,9 +846,9 @@ export const useGistActions = () => {
       } finally {
         if (bulkControllerRef.current === controller) {
           bulkControllerRef.current = null;
+          setIsMutating(false);
+          setBulkProgress(null);
         }
-        setIsMutating(false);
-        setBulkProgress(null);
       }
     },
     [state, confirm, t, toast],
@@ -1066,6 +1067,10 @@ export const useGistActions = () => {
             );
 
             if (!isSameAccount()) return;
+            if (controller.signal.aborted) {
+              toast(t('gistBulk.export-cancelled'), 'info');
+              return;
+            }
             if (hydratedGistsToCache.length > 0) {
               if (typeof useAppStore.setState === 'function') {
                 useAppStore.setState((current) =>
@@ -1077,16 +1082,12 @@ export const useGistActions = () => {
                 }
               }
             }
-            if (controller.signal.aborted) {
-              toast(t('gistBulk.export-cancelled'), 'info');
-              return;
-            }
           } finally {
             if (bulkControllerRef.current === controller) {
               bulkControllerRef.current = null;
+              setIsMutating(false);
+              setBulkProgress(null);
             }
-            setIsMutating(false);
-            setBulkProgress(null);
           }
         }
       }
