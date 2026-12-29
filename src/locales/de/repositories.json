@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "Es gibt noch {{count}} ungespeicherte Entwürfe ({{overrideCount}} manuell angepasst). Fortfahren überschreibt sie.",
     "busy-applying": "Prüfänderungen werden angewendet — Eingabefelder sind vorübergehend gesperrt.",
     "busy-retrying": "Fehlgeschlagene Repositories werden erneut versucht — Eingabefelder sind vorübergehend gesperrt.",
-    "busy-job-running": "Die KI-Stapelanalyse läuft noch — bitte warten Sie bis zum Abschluss."
+    "busy-job-running": "Die KI-Stapelanalyse läuft noch — bitte warten Sie bis zum Abschluss.",
+    "select-category-for-repo": "Kategorie für {{repo}}"
   },
   "smartViews": {
     "icon-sparkles": "Funken-Symbol",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "Anderer Cluster oder eingeklappt",
     "search-no-matches": "Keine Treffer",
     "search-prev": "Vorheriger Treffer",
-    "search-next": "Nächster Treffer"
+    "search-next": "Nächster Treffer",
+    "canvas-label": "Repository-Beziehungsgraph",
+    "keyboard-instructions": "Pfeiltasten zum Verschieben, Plus und Minus zum Zoomen, 0 zum Einpassen, eckige Klammern zum Wechseln zwischen Knoten, Enter oder Leertaste zum Auswählen, Escape zum Schließen.",
+    "pan-up": "Nach oben verschieben",
+    "pan-down": "Nach unten verschieben",
+    "pan-left": "Nach links verschieben",
+    "pan-right": "Nach rechts verschieben",
+    "clusters-group": "Nach Cluster filtern",
+    "node-directory": "Knotenverzeichnis",
+    "node-directory-empty": "Keine sichtbaren Knoten",
+    "node-drawer-label": "Knotendetails",
+    "announce-node-focused": "Fokussiert: {{label}}, {{connections}}",
+    "announce-node-selected": "Ausgewählt: {{label}}",
+    "announce-zoom": "Zoom {{percent}}%",
+    "announce-fit": "Graph an Zeichenfläche angepasst"
   },
   "localRules": {
     "cancel": "Abbrechen",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "Lokale Regeln werden zuerst Änderungen an {{changedCount}} Repositories anwenden ({{skippedCount}} überspringen die KI-Analyse); {{remainingCount}} verbleiben für die KI-Analyse.",
     "field-adoption_status": "Nutzungsstatus",
     "action-set-adoption-status": "Nutzungsstatus festlegen",
-    "action-adoption-none": "Nutzungsstatus nicht ändern"
+    "action-adoption-none": "Nutzungsstatus nicht ändern",
+    "condition-value-label": "Bedingungswert",
+    "adoption-status-value-label": "Übernahmestatuswert"
   },
   "localWorkspace": {
     "cancel": "Abbrechen",
@@ -857,7 +874,8 @@
     "preview-summary_other": "Entwurfsvorschau fand {{count}} lokale Repositories",
     "preview-summary-with-invalid_one": "Entwurfsvorschau fand {{count}} lokales Repository ({{invalid}} ungültig)",
     "preview-summary-with-invalid_other": "Entwurfsvorschau fand {{count}} lokale Repositories ({{invalid}} ungültig)",
-    "preview-scan-draft": "Vorschau-Scan"
+    "preview-scan-draft": "Vorschau-Scan",
+    "manual-path-label": "Lokaler Arbeitsbereich-Ordnerpfad"
   },
   "adoption": {
     "status-inbox": "Posteingang",

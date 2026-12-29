@@ -123,5 +123,9 @@
     "minutes-ago": "há {{count}} min",
     "hours-ago": "há {{count}} h",
     "days-ago": "há {{count}} d"
+  },
+  "landmarks": {
+    "settings-nav": "Navegação de configurações",
+    "floating-status-dock": "Sobreposições de status flutuantes"
   }
 }

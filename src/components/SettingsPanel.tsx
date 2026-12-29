@@ -1371,7 +1371,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               </div>
               {renderDesktopSearch()}
               {!desktopSearchHasQuery && (
-                <nav className="context-sidebar-body">{renderSidebarRows()}</nav>
+                <ContextSidebarBody as="nav" aria-label={t('common:landmarks.settings-nav')}>
+                  {renderSidebarRows()}
+                </ContextSidebarBody>
               )}
             </div>
 
@@ -1442,7 +1444,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           </div>
           {renderDesktopSearch()}
           {!desktopSearchHasQuery && (
-            <ContextSidebarBody as="nav">{renderSidebarRows()}</ContextSidebarBody>
+            <ContextSidebarBody as="nav" aria-label={t('common:landmarks.settings-nav')}>
+              {renderSidebarRows()}
+            </ContextSidebarBody>
           )}
         </aside>
 

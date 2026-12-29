@@ -41,7 +41,9 @@
     "delete-this-conversation": "刪除此會話？",
     "this-only-deletes-the-conversation-and-tool-trac": "僅刪除此裝置/帳號儲存的對話與工具軌跡，不會影響 GitHub 倉庫、Star、README 或既有向量索引。",
     "cancel": "取消",
-    "delete-conversation": "刪除會話"
+    "delete-conversation": "刪除會話",
+    "rename-conversation-label": "對話標題",
+    "rename-conversation-placeholder": "輸入對話標題"
   },
   "repositoryChatSheet": {
     "agent-execution-summary": "Agent 執行摘要",
@@ -160,7 +162,8 @@
     "global-activity-stopped_other": "已停止 · 召回 {{count}} 個儲存庫 · {{mode}} · {{duration}}",
     "global-recall-step-running": "正在從星標庫召回相關儲存庫…",
     "global-recall-step-detail_one": "召回 {{count}} 個星標儲存庫 · {{mode}}",
-    "global-recall-step-detail_other": "召回 {{count}} 個星標儲存庫 · {{mode}}"
+    "global-recall-step-detail_other": "召回 {{count}} 個星標儲存庫 · {{mode}}",
+    "history-sidebar-label": "對話歷史"
   },
   "citationBadge": {
     "open-source-path-linestart": "看來源 {{path}}:{{lineStart}}",

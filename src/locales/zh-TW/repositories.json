@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "目前仍有 {{count}} 筆未提交的審核草稿（其中 {{overrideCount}} 筆已手動調整分類），繼續將會覆蓋這些草稿。",
     "busy-applying": "正在套用審核結果，表單目前已暫時鎖定。",
     "busy-retrying": "正在重試失敗的儲存庫，表單目前已暫時鎖定。",
-    "busy-job-running": "AI 批次分析作業仍在進行中，請待完成後再編輯。"
+    "busy-job-running": "AI 批次分析作業仍在進行中，請待完成後再編輯。",
+    "select-category-for-repo": "{{repo}} 的分類"
   },
   "smartViews": {
     "icon-sparkles": "星芒圖示",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "其他叢集或已摺疊",
     "search-no-matches": "無相符項",
     "search-prev": "上一個相符節點",
-    "search-next": "下一個相符節點"
+    "search-next": "下一個相符節點",
+    "canvas-label": "儲存庫關係圖譜",
+    "keyboard-instructions": "使用方向鍵平移，加減號縮放，0 適配畫布，左右方括號鍵切換節點，Enter 或空白鍵選取，Escape 關閉提示或清除選取。",
+    "pan-up": "向上平移",
+    "pan-down": "向下平移",
+    "pan-left": "向左平移",
+    "pan-right": "向右平移",
+    "clusters-group": "依叢集篩選",
+    "node-directory": "節點目錄",
+    "node-directory-empty": "暫無可見節點",
+    "node-drawer-label": "節點詳情",
+    "announce-node-focused": "目前聚焦 {{label}}，{{connections}}",
+    "announce-node-selected": "已選取 {{label}}",
+    "announce-zoom": "縮放至 {{percent}}%",
+    "announce-fit": "已將圖譜適配至畫布"
   },
   "localRules": {
     "cancel": "中止",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "本機規則將先對 {{changedCount}} 個儲存庫套用變更（{{skippedCount}} 個儲存庫將略過 AI 分析），其餘 {{remainingCount}} 個儲存庫將繼續進行 AI 分析。",
     "field-adoption_status": "採用狀態",
     "action-set-adoption-status": "設定採用狀態",
-    "action-adoption-none": "不變更採用狀態"
+    "action-adoption-none": "不變更採用狀態",
+    "condition-value-label": "條件值",
+    "adoption-status-value-label": "採用狀態值"
   },
   "localWorkspace": {
     "cancel": "中止",
@@ -857,7 +874,8 @@
     "preview-summary_other": "目前草稿可偵測到 {{count}} 個本機儲存庫",
     "preview-summary-with-invalid_one": "目前草稿可偵測到 {{count}} 個本機儲存庫（{{invalid}} 個無效路徑）",
     "preview-summary-with-invalid_other": "目前草稿可偵測到 {{count}} 個本機儲存庫（{{invalid}} 個無效路徑）",
-    "preview-scan-draft": "預覽掃描"
+    "preview-scan-draft": "預覽掃描",
+    "manual-path-label": "本機工作區目錄路徑"
   },
   "adoption": {
     "status-inbox": "待評估",

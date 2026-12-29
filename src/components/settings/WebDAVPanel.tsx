@@ -12,7 +12,7 @@ import { useWebDAVActions, type WebDAVField } from '../../features/settings/hook
 import { useDialog } from '../../hooks/useDialog';
 import { useFormValidation } from '../../hooks/useFormValidation';
 import { Modal } from '../Modal';
-import { SettingsPageStack } from './SettingsPrimitives';
+import { SettingsPageStack, SettingsSubheading } from './SettingsPrimitives';
 import { SettingsConfigList, useModalOpenerFocus } from './SettingsConfigList';
 
 interface WebDAVPanelProps {
@@ -151,7 +151,7 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
         getItemAriaLabel={(config) => config.name || t('webDAVPanel.webdav-configuration-2')}
         renderItemContent={(config) => (
           <>
-            <h4 className="truncate text-label font-medium text-foreground">{config.name}</h4>
+            <SettingsSubheading className="truncate">{config.name}</SettingsSubheading>
             <p className="mt-px truncate text-label-sm text-secondary">
               {config.url} • {config.path}
             </p>

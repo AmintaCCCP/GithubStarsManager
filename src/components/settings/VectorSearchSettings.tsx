@@ -33,6 +33,7 @@ import {
   SettingsPageStack,
   SettingsRow,
   SettingsSection,
+  SettingsSubheading,
 } from './SettingsPrimitives';
 import { useSettingsDirtyGuard } from './SettingsDirtyContext';
 import type { EmbeddingApiType } from '../../types';
@@ -774,12 +775,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       <SettingsSection title={t('vectorSearchSettings.embedding-model-configuration')}>
         <SettingsCard className="space-y-4 p-3.5">
           <div>
-            <h4
-              id="embedding-model-source-label"
-              className="mb-2 block text-label font-medium text-foreground"
-            >
+            <SettingsSubheading id="embedding-model-source-label" className="mb-2 block">
               {t('vectorSearchSettings.model-source')}
-            </h4>
+            </SettingsSubheading>
             <div
               role="group"
               aria-labelledby="embedding-model-source-label"

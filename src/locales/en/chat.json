@@ -41,7 +41,9 @@
     "delete-this-conversation": "Delete this conversation?",
     "this-only-deletes-the-conversation-and-tool-trac": "This only deletes the conversation and tool trace saved for this device/account. It does not affect the GitHub repository, stars, README, or existing vector index.",
     "cancel": "Cancel",
-    "delete-conversation": "Delete conversation"
+    "delete-conversation": "Delete conversation",
+    "rename-conversation-label": "Conversation title",
+    "rename-conversation-placeholder": "Enter conversation title"
   },
   "repositoryChatSheet": {
     "agent-execution-summary": "Agent execution summary",
@@ -160,7 +162,8 @@
     "global-activity-stopped_other": "Stopped · Recalled {{count}} repositories · {{mode}} · {{duration}}",
     "global-recall-step-running": "Recalling relevant repositories from your starred library…",
     "global-recall-step-detail_one": "Recalled {{count}} starred repository · {{mode}}",
-    "global-recall-step-detail_other": "Recalled {{count}} starred repositories · {{mode}}"
+    "global-recall-step-detail_other": "Recalled {{count}} starred repositories · {{mode}}",
+    "history-sidebar-label": "Conversation history"
   },
   "citationBadge": {
     "open-source-path-linestart": "Open source {{path}}:{{lineStart}}",

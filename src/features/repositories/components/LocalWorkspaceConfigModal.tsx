@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FolderPlus, RefreshCw, Trash2, FolderGit2, TriangleAlert } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../../../components/ui/dialog';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
+import { FormField } from '../../../components/ui/form-field';
 
 function mergeDirsWithManualInput(dirs: string[], manualInput: string): string[] {
   const trimmed = manualInput.trim();
@@ -42,6 +43,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   const [previewResult, setPreviewResult] = useState<LocalWorkspacePreviewScanResult | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const previewRequestIdRef = useRef(0);
+  const manualPathHintId = useId();
 
   useEffect(() => {
     previewRequestIdRef.current += 1;
@@ -213,9 +215,9 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
           {/* Workspace Root Directories */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-caption font-semibold text-foreground">
+              <span className="text-caption font-semibold text-foreground">
                 {t('localWorkspace.roots-label')}
-              </label>
+              </span>
               <Button
                 type="button"
                 variant="outline"
@@ -242,6 +244,8 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                   }
                 }}
                 placeholder={t('localWorkspace.manual-path-placeholder')}
+                aria-label={t('localWorkspace.manual-path-label')}
+                aria-describedby={manualPathHintId}
                 className="h-8 flex-1 font-mono text-caption"
                 data-testid="local-workspace-manual-input"
               />
@@ -256,7 +260,9 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                 {t('localWorkspace.add-path-btn')}
               </Button>
             </div>
-            <p className="text-[11px] text-tertiary">{t('localWorkspace.manual-path-hint')}</p>
+            <p id={manualPathHintId} className="text-[11px] text-tertiary">
+              {t('localWorkspace.manual-path-hint')}
+            </p>
 
             {draft.dirs.length === 0 ? (
               <div className="rounded-md border border-dashed border-subtle bg-paper px-3 py-4 text-center text-caption text-tertiary">
@@ -317,44 +323,52 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
 
           {/* Preferred Editor & Terminal */}
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-caption font-medium text-foreground">
-                {t('localWorkspace.preferred-editor')}
-              </label>
-              <select
-                value={draft.defaultEditor}
-                onChange={(event) =>
-                  setDraft((prev) => ({ ...prev, defaultEditor: event.target.value }))
-                }
-                className="h-control w-full rounded-md border border-default bg-paper px-2.5 text-label text-foreground"
-              >
-                {editorOptions.map((editor) => (
-                  <option key={editor.id} value={editor.id}>
-                    {editor.name}
-                    {editor.available ? '' : ` (${t('localWorkspace.not-detected')})`}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <FormField
+              label={t('localWorkspace.preferred-editor')}
+              labelClassName="text-caption"
+              className="space-y-1"
+            >
+              {(controlProps) => (
+                <select
+                  {...controlProps}
+                  value={draft.defaultEditor}
+                  onChange={(event) =>
+                    setDraft((prev) => ({ ...prev, defaultEditor: event.target.value }))
+                  }
+                  className="h-control w-full rounded-md border border-default bg-paper px-2.5 text-label text-foreground"
+                >
+                  {editorOptions.map((editor) => (
+                    <option key={editor.id} value={editor.id}>
+                      {editor.name}
+                      {editor.available ? '' : ` (${t('localWorkspace.not-detected')})`}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </FormField>
 
-            <div>
-              <label className="mb-1 block text-caption font-medium text-foreground">
-                {t('localWorkspace.preferred-terminal')}
-              </label>
-              <select
-                value={draft.defaultTerminal}
-                onChange={(event) =>
-                  setDraft((prev) => ({ ...prev, defaultTerminal: event.target.value }))
-                }
-                className="h-control w-full rounded-md border border-default bg-paper px-2.5 text-label text-foreground"
-              >
-                {terminalOptions.map((term) => (
-                  <option key={term.id} value={term.id}>
-                    {term.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <FormField
+              label={t('localWorkspace.preferred-terminal')}
+              labelClassName="text-caption"
+              className="space-y-1"
+            >
+              {(controlProps) => (
+                <select
+                  {...controlProps}
+                  value={draft.defaultTerminal}
+                  onChange={(event) =>
+                    setDraft((prev) => ({ ...prev, defaultTerminal: event.target.value }))
+                  }
+                  className="h-control w-full rounded-md border border-default bg-paper px-2.5 text-label text-foreground"
+                >
+                  {terminalOptions.map((term) => (
+                    <option key={term.id} value={term.id}>
+                      {term.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </FormField>
           </div>
 
           {/* Draft Sandbox Preview Scan Bar */}

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextSidebarBody } from './ContextSidebarBody';
+import { assertUniqueNamedLandmarks } from '../test/landmarkHeadingHelpers';
 
 describe('ContextSidebarBody', () => {
   beforeEach(() => {
@@ -29,5 +30,16 @@ describe('ContextSidebarBody', () => {
       vi.advanceTimersByTime(700);
     });
     expect(body).not.toHaveClass('scrolling');
+  });
+
+  it('renders a named navigation landmark when as="nav" with aria-label', () => {
+    const { container } = render(
+      <ContextSidebarBody as="nav" aria-label="Settings navigation">
+        <div>nav items</div>
+      </ContextSidebarBody>,
+    );
+
+    expect(screen.getByRole('navigation', { name: 'Settings navigation' })).toBeInTheDocument();
+    assertUniqueNamedLandmarks(container);
   });
 });

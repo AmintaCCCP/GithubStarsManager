@@ -164,7 +164,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <h3 className="app-list-row-title min-w-0">
+            <h2 className="app-list-row-title min-w-0">
               <CardPrimaryTrigger
                 onClick={(event) => {
                   if (selectionMode && onToggleSelect) {
@@ -177,7 +177,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
               >
                 {title}
               </CardPrimaryTrigger>
-            </h3>
+            </h2>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-label-sm text-tertiary tabular-nums">
               <span className="inline-flex items-center gap-1.5">
                 <User className="size-3.5 shrink-0" />

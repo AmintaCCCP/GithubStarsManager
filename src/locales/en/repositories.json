@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "You still have {{count}} uncommitted review drafts ({{overrideCount}} manually adjusted). Continuing will overwrite them.",
     "busy-applying": "Applying review changes — form controls are temporarily locked.",
     "busy-retrying": "Retrying failed repositories — form controls are temporarily locked.",
-    "busy-job-running": "AI batch analysis is still running — wait until it finishes to edit."
+    "busy-job-running": "AI batch analysis is still running — wait until it finishes to edit.",
+    "select-category-for-repo": "Category for {{repo}}"
   },
   "smartViews": {
     "icon-sparkles": "Sparkles icon",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "Other cluster or folded",
     "search-no-matches": "No matches",
     "search-prev": "Previous match",
-    "search-next": "Next match"
+    "search-next": "Next match",
+    "canvas-label": "Repository relationship graph",
+    "keyboard-instructions": "Use arrow keys to pan, plus and minus to zoom, 0 to fit canvas, left and right brackets to move between nodes, Enter or Space to select, and Escape to dismiss.",
+    "pan-up": "Pan up",
+    "pan-down": "Pan down",
+    "pan-left": "Pan left",
+    "pan-right": "Pan right",
+    "clusters-group": "Filter by cluster",
+    "node-directory": "Node directory",
+    "node-directory-empty": "No visible nodes",
+    "node-drawer-label": "Node details",
+    "announce-node-focused": "Focused {{label}}, {{connections}}",
+    "announce-node-selected": "Selected {{label}}",
+    "announce-zoom": "Zoom {{percent}}%",
+    "announce-fit": "Graph fitted to canvas"
   },
   "localRules": {
     "cancel": "Cancel",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "Local rules will apply changes to {{changedCount}} repositories first ({{skippedCount}} will skip AI analysis), leaving {{remainingCount}} for AI analysis.",
     "field-adoption_status": "Adoption Status",
     "action-set-adoption-status": "Set Adoption Status",
-    "action-adoption-none": "Do not change adoption status"
+    "action-adoption-none": "Do not change adoption status",
+    "condition-value-label": "Condition value",
+    "adoption-status-value-label": "Adoption status value"
   },
   "localWorkspace": {
     "cancel": "Cancel",
@@ -857,7 +874,8 @@
     "preview-summary_other": "Draft preview found {{count}} local repositories",
     "preview-summary-with-invalid_one": "Draft preview found {{count}} local repository ({{invalid}} invalid)",
     "preview-summary-with-invalid_other": "Draft preview found {{count}} local repositories ({{invalid}} invalid)",
-    "preview-scan-draft": "Preview Scan"
+    "preview-scan-draft": "Preview Scan",
+    "manual-path-label": "Local workspace folder path"
   },
   "adoption": {
     "status-inbox": "Inbox",

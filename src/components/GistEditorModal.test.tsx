@@ -140,7 +140,8 @@ describe('GistEditorModal unsaved-changes guard', () => {
       </DialogProvider>,
     );
 
-    const deleteButtons = screen.getAllByTitle('Delete file');
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete file' });
+    expect(deleteButtons[1].querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     await user.click(deleteButtons[1]);
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));

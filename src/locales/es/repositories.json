@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "Aún hay {{count}} borradores sin aplicar ({{overrideCount}} ajustados manualmente). Continuar los sobrescribirá.",
     "busy-applying": "Aplicando cambios de revisión: los controles están bloqueados temporalmente.",
     "busy-retrying": "Reintentando repositorios fallidos: los controles están bloqueados temporalmente.",
-    "busy-job-running": "El análisis por lotes con IA sigue en curso; espera a que finalice para editar."
+    "busy-job-running": "El análisis por lotes con IA sigue en curso; espera a que finalice para editar.",
+    "select-category-for-repo": "Categoría para {{repo}}"
   },
   "smartViews": {
     "icon-sparkles": "Icono de destellos",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "Otro clúster o plegado",
     "search-no-matches": "Sin coincidencias",
     "search-prev": "Coincidencia anterior",
-    "search-next": "Siguiente coincidencia"
+    "search-next": "Siguiente coincidencia",
+    "canvas-label": "Gráfico de relaciones de repositorios",
+    "keyboard-instructions": "Usa las flechas para desplazarte, más y menos para acercar o alejar, 0 para ajustar, corchetes para moverte entre nodos, Enter o Espacio para seleccionar y Escape para cerrar.",
+    "pan-up": "Desplazar hacia arriba",
+    "pan-down": "Desplazar hacia abajo",
+    "pan-left": "Desplazar hacia la izquierda",
+    "pan-right": "Desplazar hacia la derecha",
+    "clusters-group": "Filtrar por clúster",
+    "node-directory": "Directorio de nodos",
+    "node-directory-empty": "No hay nodos visibles",
+    "node-drawer-label": "Detalles del nodo",
+    "announce-node-focused": "Enfocado {{label}}, {{connections}}",
+    "announce-node-selected": "Seleccionado {{label}}",
+    "announce-zoom": "Zoom {{percent}}%",
+    "announce-fit": "Gráfico ajustado al lienzo"
   },
   "localRules": {
     "cancel": "Cancelar",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "Las reglas locales aplicarán primero cambios a {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) y quedarán {{remainingCount}} para el análisis con IA.",
     "field-adoption_status": "Estado de adopción",
     "action-set-adoption-status": "Establecer estado de adopción",
-    "action-adoption-none": "No cambiar estado de adopción"
+    "action-adoption-none": "No cambiar estado de adopción",
+    "condition-value-label": "Valor de condición",
+    "adoption-status-value-label": "Valor del estado de adopción"
   },
   "localWorkspace": {
     "cancel": "Cancelar",
@@ -857,7 +874,8 @@
     "preview-summary_other": "La vista previa encontró {{count}} repositorios locales",
     "preview-summary-with-invalid_one": "La vista previa encontró {{count}} repositorio local ({{invalid}} no válida)",
     "preview-summary-with-invalid_other": "La vista previa encontró {{count}} repositorios locales ({{invalid}} no válidas)",
-    "preview-scan-draft": "Vista previa"
+    "preview-scan-draft": "Vista previa",
+    "manual-path-label": "Ruta de carpeta del espacio de trabajo local"
   },
   "adoption": {
     "status-inbox": "Bandeja",

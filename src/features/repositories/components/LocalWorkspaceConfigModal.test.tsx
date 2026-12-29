@@ -120,4 +120,16 @@ describe('LocalWorkspaceConfigModal', () => {
     expect(mocks.setConfigModalOpen).not.toHaveBeenCalledWith(false);
     expect(screen.getByText('~/workspace-c')).toBeInTheDocument();
   });
+
+  it('exposes programmatic accessible names for editor, terminal, and manual path inputs', () => {
+    renderModal();
+
+    expect(screen.getByLabelText(/默认编辑器|Preferred editor/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/默认终端|Preferred terminal/i)).toBeInTheDocument();
+
+    const manualInput = screen.getByLabelText(/本地工作区目录路径|Local workspace folder path/i);
+    const describedBy = manualInput.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy!)).not.toBeNull();
+  });
 });

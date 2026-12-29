@@ -32,6 +32,7 @@ import {
   SettingsPageStack,
   SettingsRow,
   SettingsSection,
+  SettingsSubheading,
 } from './SettingsPrimitives';
 import { useSettingsDirtyGuard } from './SettingsDirtyContext';
 
@@ -510,9 +511,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                   <FolderOpen className="size-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <h4 className="text-label font-medium text-foreground">
-                    {t('settings:releaseDownloadDir.title')}
-                  </h4>
+                  <SettingsSubheading>{t('settings:releaseDownloadDir.title')}</SettingsSubheading>
                   <p className="text-label-sm text-secondary">
                     {t('settings:releaseDownloadDir.description')}
                   </p>

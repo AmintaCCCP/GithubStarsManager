@@ -123,5 +123,9 @@
     "minutes-ago": "{{count}}m ago",
     "hours-ago": "{{count}}h ago",
     "days-ago": "{{count}}d ago"
+  },
+  "landmarks": {
+    "settings-nav": "Settings navigation",
+    "floating-status-dock": "Floating status overlays"
   }
 }

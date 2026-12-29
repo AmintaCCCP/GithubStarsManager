@@ -41,7 +41,9 @@
     "delete-this-conversation": "حذف هذه المحادثة؟",
     "this-only-deletes-the-conversation-and-tool-trac": "هذا يحذف المحادثة وسجل الأدوات المحفوظ لهذا الجهاز أو الحساب فقط. لا يؤثر على مستودع GitHub، أو النجوم، أو README، أو الفهرس المتجهي الحالي.",
     "cancel": "إلغاء",
-    "delete-conversation": "حذف المحادثة"
+    "delete-conversation": "حذف المحادثة",
+    "rename-conversation-label": "عنوان المحادثة",
+    "rename-conversation-placeholder": "أدخل عنوان المحادثة"
   },
   "repositoryChatSheet": {
     "agent-execution-summary": "ملخص تنفيذ الوكيل",
@@ -160,7 +162,8 @@
     "global-activity-stopped_other": "متوقف · استرجاع {{count}} مستودعات · {{mode}} · {{duration}}",
     "global-recall-step-running": "جارٍ استرجاع المستودعات ذات الصلة من مكتبة النجوم…",
     "global-recall-step-detail_one": "تم استرجاع مستودع مميز واحد ({{count}}) · {{mode}}",
-    "global-recall-step-detail_other": "تم استرجاع {{count}} مستودعات مميزة · {{mode}}"
+    "global-recall-step-detail_other": "تم استرجاع {{count}} مستودعات مميزة · {{mode}}",
+    "history-sidebar-label": "سجل المحادثات"
   },
   "citationBadge": {
     "open-source-path-linestart": "فتح المصدر {{path}}:{{lineStart}}",

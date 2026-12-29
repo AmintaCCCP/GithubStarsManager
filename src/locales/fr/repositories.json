@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "Vous avez encore {{count}} brouillons non appliqués ({{overrideCount}} modifiés manuellement). Continuer les écrasera.",
     "busy-applying": "Application des modifications en cours — les contrôles sont temporairement verrouillés.",
     "busy-retrying": "Nouvelle tentative sur les dépôts en échec — les contrôles sont temporairement verrouillés.",
-    "busy-job-running": "L’analyse IA par lot est en cours — attendez la fin avant de modifier."
+    "busy-job-running": "L’analyse IA par lot est en cours — attendez la fin avant de modifier.",
+    "select-category-for-repo": "Catégorie pour {{repo}}"
   },
   "smartViews": {
     "icon-sparkles": "Icône étincelles",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "Autre cluster ou replié",
     "search-no-matches": "Aucun résultat",
     "search-prev": "Résultat précédent",
-    "search-next": "Résultat suivant"
+    "search-next": "Résultat suivant",
+    "canvas-label": "Graphe des relations entre dépôts",
+    "keyboard-instructions": "Utilisez les flèches pour déplacer, plus et moins pour zoomer, 0 pour ajuster, les crochets pour parcourir les nœuds, Entrée ou Espace pour sélectionner, et Échap pour fermer.",
+    "pan-up": "Déplacer vers le haut",
+    "pan-down": "Déplacer vers le bas",
+    "pan-left": "Déplacer vers la gauche",
+    "pan-right": "Déplacer vers la droite",
+    "clusters-group": "Filtrer par groupe",
+    "node-directory": "Répertoire des nœuds",
+    "node-directory-empty": "Aucun nœud visible",
+    "node-drawer-label": "Détails du nœud",
+    "announce-node-focused": "Focus sur {{label}}, {{connections}}",
+    "announce-node-selected": "{{label}} sélectionné",
+    "announce-zoom": "Zoom {{percent}} %",
+    "announce-fit": "Graphe ajusté au canevas"
   },
   "localRules": {
     "cancel": "Annuler",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "Les règles locales appliqueront d’abord des modifications à {{changedCount}} dépôts ({{skippedCount}} ignoreront l’analyse IA), laissant {{remainingCount}} dépôts pour l’analyse IA.",
     "field-adoption_status": "Statut d’adoption",
     "action-set-adoption-status": "Définir le statut d’adoption",
-    "action-adoption-none": "Ne pas modifier le statut d’adoption"
+    "action-adoption-none": "Ne pas modifier le statut d’adoption",
+    "condition-value-label": "Valeur de condition",
+    "adoption-status-value-label": "Valeur du statut d’adoption"
   },
   "localWorkspace": {
     "cancel": "Annuler",
@@ -857,7 +874,8 @@
     "preview-summary_other": "L’aperçu a détecté {{count}} dépôts locaux",
     "preview-summary-with-invalid_one": "L’aperçu a détecté {{count}} dépôt local ({{invalid}} invalide)",
     "preview-summary-with-invalid_other": "L’aperçu a détecté {{count}} dépôts locaux ({{invalid}} invalides)",
-    "preview-scan-draft": "Aperçu du scan"
+    "preview-scan-draft": "Aperçu du scan",
+    "manual-path-label": "Chemin du dossier de l’espace de travail local"
   },
   "adoption": {
     "status-inbox": "À trier",

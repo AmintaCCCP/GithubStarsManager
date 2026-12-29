@@ -552,7 +552,8 @@
     "overwrite-drafts-warning_other": "当前仍有 {{count}} 条未提交的审核草稿（其中 {{overrideCount}} 条已手动调整分类），继续将会覆盖这些草稿。",
     "busy-applying": "正在应用审核结果，当前表单已暂时锁定。",
     "busy-retrying": "正在重试失败仓库，当前表单已暂时锁定。",
-    "busy-job-running": "AI 批量分析任务正在运行，请等待完成后再修改。"
+    "busy-job-running": "AI 批量分析任务正在运行，请等待完成后再修改。",
+    "select-category-for-repo": "{{repo}} 的分类"
   },
   "smartViews": {
     "icon-sparkles": "闪耀图标",
@@ -696,7 +697,21 @@
     "folded-or-other-cluster": "其他聚类或已折叠",
     "search-no-matches": "无匹配",
     "search-prev": "上一个匹配节点",
-    "search-next": "下一个匹配节点"
+    "search-next": "下一个匹配节点",
+    "canvas-label": "仓库关系图谱",
+    "keyboard-instructions": "使用方向键平移，加减号缩放，0 适配画布，左右方括号键切换节点，回车或空格选中，Escape 关闭提示或清除选中。",
+    "pan-up": "向上平移",
+    "pan-down": "向下平移",
+    "pan-left": "向左平移",
+    "pan-right": "向右平移",
+    "clusters-group": "按聚类筛选",
+    "node-directory": "节点目录",
+    "node-directory-empty": "暂无可见节点",
+    "node-drawer-label": "节点详情",
+    "announce-node-focused": "当前聚焦 {{label}}，{{connections}}",
+    "announce-node-selected": "已选中 {{label}}",
+    "announce-zoom": "缩放至 {{percent}}%",
+    "announce-fit": "已将图谱适配到画布"
   },
   "localRules": {
     "cancel": "取消",
@@ -804,7 +819,9 @@
     "ai-prepass-confirm-summary": "本地规则将先对 {{changedCount}} 个仓库应用变更（{{skippedCount}} 个仓库将跳过 AI 分析），剩余 {{remainingCount}} 个仓库将继续进入 AI 分析。",
     "field-adoption_status": "采用状态",
     "action-set-adoption-status": "设置采用状态",
-    "action-adoption-none": "不更改采用状态"
+    "action-adoption-none": "不更改采用状态",
+    "condition-value-label": "条件值",
+    "adoption-status-value-label": "采用状态值"
   },
   "localWorkspace": {
     "cancel": "取消",
@@ -857,7 +874,8 @@
     "preview-summary_other": "当前草稿可发现 {{count}} 个本地仓库",
     "preview-summary-with-invalid_one": "当前草稿可发现 {{count}} 个本地仓库（{{invalid}} 个无效路径）",
     "preview-summary-with-invalid_other": "当前草稿可发现 {{count}} 个本地仓库（{{invalid}} 个无效路径）",
-    "preview-scan-draft": "预览扫描"
+    "preview-scan-draft": "预览扫描",
+    "manual-path-label": "本地工作区目录路径"
   },
   "adoption": {
     "status-inbox": "待评估",

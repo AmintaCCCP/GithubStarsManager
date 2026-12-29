@@ -123,5 +123,9 @@
     "minutes-ago": "vor {{count}} Min.",
     "hours-ago": "vor {{count}} Std.",
     "days-ago": "vor {{count}} T."
+  },
+  "landmarks": {
+    "settings-nav": "Einstellungsnavigation",
+    "floating-status-dock": "Schwebende Statusleiste"
   }
 }

@@ -49,6 +49,7 @@ import {
   SettingsNotice,
   SettingsPageStack,
   SettingsSection,
+  SettingsSubheading,
 } from '../SettingsPrimitives';
 import { DataOverviewSection } from './DataStatSharedViews';
 import { MigrationImportWizardModal } from './MigrationImportWizardModal';
@@ -474,9 +475,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                   <Download className="size-4" />
                 </span>
                 <div className="min-w-0">
-                  <h4 className="text-label font-medium text-foreground">
-                    {t('dataManagementPanel.export-data-2')}
-                  </h4>
+                  <SettingsSubheading>{t('dataManagementPanel.export-data-2')}</SettingsSubheading>
                   <p className="text-label-sm text-secondary">
                     {t('dataManagementPanel.export-data-to-json-file')}
                   </p>
@@ -595,9 +594,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                 <Upload className="size-4" />
               </span>
               <div className="min-w-0">
-                <h4 className="text-label font-medium text-foreground">
-                  {t('dataManagementPanel.import-data-2')}
-                </h4>
+                <SettingsSubheading>{t('dataManagementPanel.import-data-2')}</SettingsSubheading>
                 <p className="text-label-sm text-secondary">
                   {t('dataManagementPanel.import-data-from-json-file')}
                 </p>
@@ -713,9 +710,9 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                 <Package className="size-4" />
               </span>
               <div className="min-w-0">
-                <h4 className="text-label font-medium text-foreground">
+                <SettingsSubheading>
                   {t('plugins:knowledgeBaseExport.protocol-title')}
-                </h4>
+                </SettingsSubheading>
                 <p className="text-label-sm text-secondary">
                   {t('plugins:knowledgeBaseExport.protocol-description')}
                 </p>

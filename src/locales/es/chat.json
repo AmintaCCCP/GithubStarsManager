@@ -41,7 +41,9 @@
     "delete-this-conversation": "¿Eliminar esta conversación?",
     "this-only-deletes-the-conversation-and-tool-trac": "Solo se eliminarán las conversaciones y las pistas de herramientas guardadas por este dispositivo/cuenta. No afectará el repositorio de GitHub, Star, README ni los índices vectoriales existentes.",
     "cancel": "Cancelar",
-    "delete-conversation": "Eliminar sesión"
+    "delete-conversation": "Eliminar sesión",
+    "rename-conversation-label": "Título de la conversación",
+    "rename-conversation-placeholder": "Ingresa el título de la conversación"
   },
   "repositoryChatSheet": {
     "agent-execution-summary": "Resumen ejecutivo del agente",
@@ -160,7 +162,8 @@
     "global-activity-stopped_other": "Detenido · {{count}} repositorios recuperados · {{mode}} · {{duration}}",
     "global-recall-step-running": "Recuperando repositorios relevantes de tu biblioteca con estrella…",
     "global-recall-step-detail_one": "{{count}} repositorio destacado recuperado · {{mode}}",
-    "global-recall-step-detail_other": "{{count}} repositorios destacados recuperados · {{mode}}"
+    "global-recall-step-detail_other": "{{count}} repositorios destacados recuperados · {{mode}}",
+    "history-sidebar-label": "Historial de conversaciones"
   },
   "citationBadge": {
     "open-source-path-linestart": "Ver fuente {{path}}:{{lineStart}}",

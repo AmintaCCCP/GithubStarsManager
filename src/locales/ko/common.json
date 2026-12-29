@@ -123,5 +123,9 @@
     "minutes-ago": "{{count}}분 전",
     "hours-ago": "{{count}}시간 전",
     "days-ago": "{{count}}일 전"
+  },
+  "landmarks": {
+    "settings-nav": "설정 탐색",
+    "floating-status-dock": "플로팅 상태 표시줄"
   }
 }

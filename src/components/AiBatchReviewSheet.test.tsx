@@ -228,4 +228,39 @@ describe('AiBatchReviewSheet retry toast interpolation', () => {
     expect(screen.getByText('acme/repo-202')).toBeInTheDocument();
     expect(screen.queryByText('acme/repo-201')).not.toBeInTheDocument();
   });
+
+  it('exposes repo-scoped aria-label on category override trigger and uses opaque bg-sunken on unselected rows', () => {
+    const unselectedDraft = {
+      ...makeFailedDraft(301),
+      failed: false,
+      errorMessage: undefined,
+      selected: false,
+    };
+
+    mocks.useAiBatchReview.mockReturnValue({
+      drafts: [unselectedDraft],
+      isOpen: true,
+      setOpen: vi.fn(),
+      hasUndoAvailable: false,
+      isApplying: false,
+      updateDraft: vi.fn(),
+      toggleAllDrafts: vi.fn(),
+      applySelectedDrafts: vi.fn(),
+      discardDrafts: vi.fn(),
+      undoLatestBatch: vi.fn(),
+    });
+
+    render(
+      <TooltipProvider>
+        <AiBatchReviewSheet allCategories={categories} />
+      </TooltipProvider>,
+    );
+
+    const trigger = screen.getByRole('combobox', { name: /acme\/repo-301/i });
+    expect(trigger).toBeInTheDocument();
+
+    const draftCard = screen.getByTestId('ai-batch-draft-301');
+    expect(draftCard.className).toContain('bg-sunken');
+    expect(draftCard.className).not.toContain('opacity-80');
+  });
 });
