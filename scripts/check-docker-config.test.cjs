@@ -153,11 +153,21 @@ test('all Docker publish workflows have push path filters, least-privilege valid
   for (const { file, publishJob, expectedAttestations } of workflows) {
     const content = readRepoFile(file);
 
-    // Push trigger has both tags: ['v*'] and paths filter
+    // Push trigger has both tags: ['v*'] and paths filter, and both push & pull_request include the latest eligibility script
     const pushBlock = content.match(/^ {2}push:\r?\n([\s\S]*?)^ {2}pull_request:/m);
+    const prBlock = content.match(/^ {2}pull_request:\r?\n([\s\S]*?)^ {2}workflow_dispatch:/m);
     assert.ok(pushBlock, `${file} must have on.push block`);
+    assert.ok(prBlock, `${file} must have on.pull_request block`);
     assert.match(pushBlock[1], /^\s+tags:\s*\['v\*'\]/m, `${file} on.push must keep v* tags`);
     assert.match(pushBlock[1], /^\s+paths:/m, `${file} on.push must include paths filter`);
+    assert.ok(
+      pushBlock[1].includes("- 'scripts/check-docker-latest-eligibility.cjs'"),
+      `${file} on.push.paths must include scripts/check-docker-latest-eligibility.cjs`,
+    );
+    assert.ok(
+      prBlock[1].includes("- 'scripts/check-docker-latest-eligibility.cjs'"),
+      `${file} on.pull_request.paths must include scripts/check-docker-latest-eligibility.cjs`,
+    );
 
     // Validate job keeps permissions at contents: read only
     const validateBlock = content.match(
@@ -197,6 +207,17 @@ test('all Docker publish workflows have push path filters, least-privilege valid
       attestSteps.length,
       expectedAttestations,
       `${file} must have ${expectedAttestations} SHA-pinned actions/attest-build-provenance step(s)`,
+    );
+
+    // Move latest step delegates path-aware eligibility to the shared script
+    const moveLatestIndex = publishBlock.indexOf('- name: Move latest');
+    assert.ok(moveLatestIndex !== -1, `${file} ${publishJob} job must have Move latest step`);
+    const moveLatestBlock = publishBlock.slice(moveLatestIndex);
+    assert.ok(
+      moveLatestBlock.includes(
+        `node scripts/check-docker-latest-eligibility.cjs --workflow ${file}`,
+      ),
+      `${file} Move latest step must call scripts/check-docker-latest-eligibility.cjs with --workflow ${file}`,
     );
   }
 });

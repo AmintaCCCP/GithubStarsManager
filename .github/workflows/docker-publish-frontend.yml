@@ -18,6 +18,7 @@ on:
       - 'src/**'
       - 'public/**'
       - 'scripts/check-bundle-size.cjs'
+      - 'scripts/check-docker-latest-eligibility.cjs'
       - 'nginx.conf.template'
       - '.github/workflows/docker-publish-frontend.yml'
   pull_request:
@@ -36,6 +37,7 @@ on:
       - 'src/**'
       - 'public/**'
       - 'scripts/check-bundle-size.cjs'
+      - 'scripts/check-docker-latest-eligibility.cjs'
       - 'nginx.conf.template'
       - '.github/workflows/docker-publish-frontend.yml'
   workflow_dispatch:
@@ -188,9 +190,8 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
-          current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
-          if [ "$current_sha" != "$CANDIDATE_SHA" ]; then
-            echo "Skipping latest: $CANDIDATE_SHA is not the current main head ($current_sha)."
+          decision="$(node scripts/check-docker-latest-eligibility.cjs --workflow .github/workflows/docker-publish-frontend.yml)"
+          if [ "$decision" != "promote" ]; then
             exit 0
           fi
           test -n "$DIGEST"
