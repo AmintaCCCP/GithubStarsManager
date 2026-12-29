@@ -638,7 +638,7 @@ describe('syncXTweetChannel', () => {
 });
 
 describe('落盘失败传播', () => {
-  it('第一个博主落盘成功、第二个博主写失败时中止整轮：不持久化缺原贴的仓库，也不推进水位', async () => {
+  it('合并落盘事务写失败时中止整轮：不写入任一博主的脏数据，也不推进水位', async () => {
     const ghostHtml = [
       'client:urt:server:TimelineTimelineEntry:tweet-8888888888888888888:content',
       'client:VHdlZXQ6' +
@@ -656,12 +656,9 @@ describe('落盘失败传播', () => {
       'sync batch tx failed',
     );
 
-    // 首批（geekbb）已原子持久化且原贴齐全；ghost 的脏合并未混入
-    expect(storage.reposStore.has('ghost/repo')).toBe(false);
-    for (const [key, repo] of storage.reposStore) {
-      expect(storage.tweetsStore.has((repo as XStoredRepo).sourceTweetId)).toBe(true);
-      expect(key.length).toBeGreaterThan(0);
-    }
+    // 合并事务失败后整体回滚：不留下缺原贴的仓库，也不留下半批推文
+    expect(storage.reposStore.size).toBe(0);
+    expect(storage.tweetsStore.size).toBe(0);
     expect(storage.metaRef.current.lastSyncedAt).toBeNull();
   });
 });

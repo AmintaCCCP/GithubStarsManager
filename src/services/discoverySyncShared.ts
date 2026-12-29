@@ -61,8 +61,21 @@ export const sleep = (ms: number): Promise<void> =>
 
 export { isAbortError };
 
-export const isRateLimitError = (error: unknown): boolean =>
-  error instanceof Error && error.message.startsWith('GitHub API rate limit exceeded');
+export const isRateLimitError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  if ((error as { status?: unknown }).status === 429) return true;
+  const githubMessage = (error as { githubMessage?: unknown }).githubMessage;
+  const message =
+    typeof githubMessage === 'string' && githubMessage.trim()
+      ? `${error.message} ${githubMessage}`
+      : error.message;
+  return (
+    /GitHub API error:\s*429\b/i.test(message) ||
+    /rate[\s_-]*limit exceeded|secondary rate limit|abuse detection|too many requests/i.test(
+      message,
+    )
+  );
+};
 
 export const isTokenInvalidError = (error: unknown): boolean =>
   error instanceof Error && error.message.includes('token expired or invalid');
@@ -132,9 +145,9 @@ export async function runWithConcurrency<T, R>(
   worker: (item: T, index: number) => Promise<R>,
   options: RunWithConcurrencyOptions<T>,
 ): Promise<R[]> {
-  if (items.length === 0) return [];
   const { concurrency, signal, isFatalError, onItemSettled } = options;
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  if (items.length === 0) return [];
 
   const limit = Math.min(Math.max(1, Math.floor(concurrency)), items.length);
   const results = new Array<R>(items.length);
@@ -180,14 +193,23 @@ export async function runWithConcurrency<T, R>(
 
   await Promise.all(Array.from({ length: limit }, () => runWorker()));
   if (hasFatalError) throw fatalError;
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   return results;
 }
 
 /** 上游源限流信号（HTTP 429 / rate limit 文案），用于仅在受限时退避。 */
-export const isUpstreamRateLimitError = (error: unknown): boolean =>
-  /\b429\b|rate[- ]?limit|too many requests/i.test(
+export const isUpstreamRateLimitError = (error: unknown): boolean => {
+  if (
+    error !== null &&
+    typeof error === 'object' &&
+    (error as { status?: unknown }).status === 429
+  ) {
+    return true;
+  }
+  return /\b429\b|rate[- ]?limit|too many requests/i.test(
     error instanceof Error ? error.message : String(error),
   );
+};
 
 /** REST 有界并发补全回退路径（GraphQL 不可用或部分缺失时），限流/鉴权/取消错误立即短路并上抛中止本轮。 */
 export async function enrichReposViaRest<T extends DiscoveryStoredRepoBase>(
@@ -390,7 +412,15 @@ export async function fetchHtmlViaDesktopOrBackend(
       signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) {
-      throw new Error(options.backendFailedMessage(response.status));
+      const baseMessage = options.backendFailedMessage(response.status);
+      let detail = '';
+      try {
+        const payload = (await response.clone().json()) as { error?: unknown } | null;
+        if (typeof payload?.error === 'string') detail = payload.error.trim();
+      } catch {
+        // 非 JSON 错误体：只报告外层状态
+      }
+      throw new Error(detail ? `${baseMessage}: ${detail}` : baseMessage);
     }
     const data = await response.json();
     if (typeof data?.html === 'string') return data.html;
