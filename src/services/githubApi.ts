@@ -4363,8 +4363,12 @@ export class GitHubApiService {
         parentArchived = Boolean(repoData.parent.archived);
       }
 
+      const encodedBranch = branch
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/');
       const compareData = await this.makeRequest<CompareApiPayload>(
-        `/repos/${owner}/${repo}/compare/${parentOwner}:${branch}...${owner}:${branch}`,
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedBranch}...${encodeURIComponent(owner)}:${encodedBranch}`,
         { operationTag: 'fork' },
         signal,
       );
@@ -4517,6 +4521,7 @@ export class GitHubApiService {
     options: {
       signal?: AbortSignal;
       first?: number;
+      maxPages?: number;
     } = {},
   ): Promise<UpstreamContributionPrMap> {
     if (!Array.isArray(ownerForks) || ownerForks.length === 0) {
@@ -4537,14 +4542,20 @@ export class GitHubApiService {
     }
 
     const first = Math.min(100, Math.max(1, options.first ?? 50));
-    const query = `query ViewerUpstreamPullRequests($first: Int!) {
+    const maxPages = Math.min(5, Math.max(1, options.maxPages ?? 3));
+    const query = `query ViewerUpstreamPullRequests($first: Int!, $after: String) {
   viewer {
-    pullRequests(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
+    pullRequests(first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       nodes {
         number
         title
         url
         state
+        isDraft
         reviewDecision
         headRefName
         baseRefName
@@ -4573,38 +4584,6 @@ export class GitHubApiService {
   }
 }`;
 
-    const response = await this.makeRequest<{
-      data?: {
-        viewer?: {
-          pullRequests?: {
-            nodes?: Array<Record<string, unknown> | null>;
-          } | null;
-        } | null;
-      } | null;
-      errors?: Array<{ message?: string }>;
-    }>(
-      '/graphql',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, variables: { first } }),
-        operationTag: 'fork-upstream-pr-graphql',
-      },
-      options.signal,
-    );
-
-    const nodes = response?.data?.viewer?.pullRequests?.nodes;
-    if (!Array.isArray(nodes)) {
-      if (Array.isArray(response?.errors) && response.errors.length > 0) {
-        const message = response.errors
-          .map((e) => e.message ?? '')
-          .filter(Boolean)
-          .join('; ');
-        throw new Error(message || 'GraphQL viewer.pullRequests returned empty data');
-      }
-      return {};
-    }
-
     const VALID_STATES = new Set<UpstreamContributionPrState>(['OPEN', 'MERGED', 'CLOSED']);
     const VALID_REVIEWS = new Set<Exclude<UpstreamContributionPrReviewDecision, null>>([
       'APPROVED',
@@ -4620,81 +4599,152 @@ export class GitHubApiService {
     ]);
 
     const grouped: UpstreamContributionPrMap = {};
+    const seenPrKeys = new Set<string>();
+    let afterCursor: string | null = null;
 
-    for (const rawNode of nodes) {
-      if (!rawNode || typeof rawNode !== 'object') continue;
-      const headRepo = rawNode.headRepository as { nameWithOwner?: unknown } | null | undefined;
-      const baseRepo = rawNode.baseRepository as { nameWithOwner?: unknown } | null | undefined;
-      const headRepoFullName =
-        typeof headRepo?.nameWithOwner === 'string' ? headRepo.nameWithOwner.trim() : '';
-      const baseRepoFullName =
-        typeof baseRepo?.nameWithOwner === 'string' ? baseRepo.nameWithOwner.trim() : '';
-      if (!headRepoFullName || !baseRepoFullName) continue;
+    for (let page = 0; page < maxPages; page += 1) {
+      if (options.signal?.aborted) {
+        throw new DOMException('The operation was aborted.', 'AbortError');
+      }
 
-      const headKey = headRepoFullName.toLowerCase();
-      const baseKey = baseRepoFullName.toLowerCase();
-      if (headKey === baseKey) continue;
+      const variables: { first: number; after?: string } = { first };
+      if (afterCursor) {
+        variables.after = afterCursor;
+      }
 
-      const matched = forkLookup.get(headKey);
-      if (!matched || !matched.upstreamNames.has(baseKey)) continue;
+      const response = await this.makeRequest<{
+        data?: {
+          viewer?: {
+            pullRequests?: {
+              pageInfo?: {
+                hasNextPage?: boolean;
+                endCursor?: string | null;
+              } | null;
+              nodes?: Array<Record<string, unknown> | null>;
+            } | null;
+          } | null;
+        } | null;
+        errors?: Array<{ message?: string }>;
+      }>(
+        '/graphql',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, variables }),
+          operationTag: 'fork-upstream-pr-graphql',
+        },
+        options.signal,
+      );
 
-      const rawState = typeof rawNode.state === 'string' ? rawNode.state.toUpperCase() : '';
-      if (!VALID_STATES.has(rawState as UpstreamContributionPrState)) continue;
-
-      const number =
-        typeof rawNode.number === 'number' && Number.isFinite(rawNode.number) ? rawNode.number : 0;
-      const title = typeof rawNode.title === 'string' ? rawNode.title : '';
-      const url = typeof rawNode.url === 'string' ? rawNode.url : '';
-      const headRefName = typeof rawNode.headRefName === 'string' ? rawNode.headRefName : '';
-      const baseRefName = typeof rawNode.baseRefName === 'string' ? rawNode.baseRefName : '';
-      if (!number || !url || !headRefName) continue;
-
-      const rawReview =
-        typeof rawNode.reviewDecision === 'string' ? rawNode.reviewDecision.toUpperCase() : '';
-      const reviewDecision: UpstreamContributionPrReviewDecision = VALID_REVIEWS.has(
-        rawReview as Exclude<UpstreamContributionPrReviewDecision, null>,
-      )
-        ? (rawReview as UpstreamContributionPrReviewDecision)
-        : null;
-
-      const commitsObj = rawNode.commits as
-        | {
-            nodes?: Array<{
-              commit?: { statusCheckRollup?: { state?: unknown } | null } | null;
-            } | null>;
+      const pullRequestsConnection = response?.data?.viewer?.pullRequests;
+      const nodes = pullRequestsConnection?.nodes;
+      if (!Array.isArray(nodes)) {
+        if (page === 0) {
+          if (Array.isArray(response?.errors) && response.errors.length > 0) {
+            const message = response.errors
+              .map((e) => e.message ?? '')
+              .filter(Boolean)
+              .join('; ');
+            throw new Error(message || 'GraphQL viewer.pullRequests returned empty data');
           }
-        | null
-        | undefined;
-      const rawCi = commitsObj?.nodes?.[0]?.commit?.statusCheckRollup?.state;
-      const upperCi = typeof rawCi === 'string' ? rawCi.toUpperCase() : '';
-      const ciStatus: UpstreamContributionPrCiStatus = VALID_CI.has(
-        upperCi as Exclude<UpstreamContributionPrCiStatus, null>,
-      )
-        ? (upperCi as UpstreamContributionPrCiStatus)
-        : null;
+          return {};
+        }
+        break;
+      }
 
-      const headRef = rawNode.headRef as { name?: unknown } | null | undefined;
-      const headBranchExists = typeof headRef?.name === 'string' && headRef.name.trim().length > 0;
+      for (const rawNode of nodes) {
+        if (!rawNode || typeof rawNode !== 'object') continue;
+        const headRepo = rawNode.headRepository as { nameWithOwner?: unknown } | null | undefined;
+        const baseRepo = rawNode.baseRepository as { nameWithOwner?: unknown } | null | undefined;
+        const headRepoFullName =
+          typeof headRepo?.nameWithOwner === 'string' ? headRepo.nameWithOwner.trim() : '';
+        const baseRepoFullName =
+          typeof baseRepo?.nameWithOwner === 'string' ? baseRepo.nameWithOwner.trim() : '';
+        if (!headRepoFullName || !baseRepoFullName) continue;
 
-      const pr: UpstreamContributionPr = {
-        number,
-        title,
-        url,
-        state: rawState as UpstreamContributionPrState,
-        reviewDecision,
-        ciStatus,
-        headRefName,
-        baseRefName,
-        headRepoFullName,
-        baseRepoFullName,
-        mergedAt: typeof rawNode.mergedAt === 'string' ? rawNode.mergedAt : null,
-        updatedAt: typeof rawNode.updatedAt === 'string' ? rawNode.updatedAt : '',
-        headBranchExists,
-      };
+        const headKey = headRepoFullName.toLowerCase();
+        const baseKey = baseRepoFullName.toLowerCase();
+        if (headKey === baseKey) continue;
 
-      const forkId = matched.fork.id;
-      if (!grouped[forkId]) grouped[forkId] = [];
-      grouped[forkId].push(pr);
+        const matched = forkLookup.get(headKey);
+        if (!matched || !matched.upstreamNames.has(baseKey)) continue;
+
+        const rawState = typeof rawNode.state === 'string' ? rawNode.state.toUpperCase() : '';
+        if (!VALID_STATES.has(rawState as UpstreamContributionPrState)) continue;
+
+        const number =
+          typeof rawNode.number === 'number' && Number.isFinite(rawNode.number)
+            ? rawNode.number
+            : 0;
+        const title = typeof rawNode.title === 'string' ? rawNode.title : '';
+        const url = typeof rawNode.url === 'string' ? rawNode.url : '';
+        const headRefName = typeof rawNode.headRefName === 'string' ? rawNode.headRefName : '';
+        const baseRefName = typeof rawNode.baseRefName === 'string' ? rawNode.baseRefName : '';
+        if (!number || !url || !headRefName) continue;
+
+        const dedupeKey = `${baseKey}#${number}`;
+        if (seenPrKeys.has(dedupeKey)) continue;
+        seenPrKeys.add(dedupeKey);
+
+        const rawReview =
+          typeof rawNode.reviewDecision === 'string' ? rawNode.reviewDecision.toUpperCase() : '';
+        const reviewDecision: UpstreamContributionPrReviewDecision = VALID_REVIEWS.has(
+          rawReview as Exclude<UpstreamContributionPrReviewDecision, null>,
+        )
+          ? (rawReview as UpstreamContributionPrReviewDecision)
+          : null;
+
+        const commitsObj = rawNode.commits as
+          | {
+              nodes?: Array<{
+                commit?: { statusCheckRollup?: { state?: unknown } | null } | null;
+              } | null>;
+            }
+          | null
+          | undefined;
+        const rawCi = commitsObj?.nodes?.[0]?.commit?.statusCheckRollup?.state;
+        const upperCi = typeof rawCi === 'string' ? rawCi.toUpperCase() : '';
+        const ciStatus: UpstreamContributionPrCiStatus = VALID_CI.has(
+          upperCi as Exclude<UpstreamContributionPrCiStatus, null>,
+        )
+          ? (upperCi as UpstreamContributionPrCiStatus)
+          : null;
+
+        const headRef = rawNode.headRef as { name?: unknown } | null | undefined;
+        const headBranchExists =
+          typeof headRef?.name === 'string' && headRef.name.trim().length > 0;
+
+        const pr: UpstreamContributionPr = {
+          number,
+          title,
+          url,
+          state: rawState as UpstreamContributionPrState,
+          isDraft: Boolean(rawNode.isDraft),
+          reviewDecision,
+          ciStatus,
+          headRefName,
+          baseRefName,
+          headRepoFullName,
+          baseRepoFullName,
+          mergedAt: typeof rawNode.mergedAt === 'string' ? rawNode.mergedAt : null,
+          updatedAt: typeof rawNode.updatedAt === 'string' ? rawNode.updatedAt : '',
+          headBranchExists,
+        };
+
+        const forkId = matched.fork.id;
+        if (!grouped[forkId]) grouped[forkId] = [];
+        grouped[forkId].push(pr);
+      }
+
+      const pageInfo = pullRequestsConnection?.pageInfo;
+      const nextCursor =
+        typeof pageInfo?.endCursor === 'string' && pageInfo.endCursor.trim().length > 0
+          ? pageInfo.endCursor.trim()
+          : null;
+      if (!pageInfo?.hasNextPage || !nextCursor) {
+        break;
+      }
+      afterCursor = nextCursor;
     }
 
     return grouped;

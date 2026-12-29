@@ -347,14 +347,16 @@ export const normalizeTrackedBranches = (
 
 export const normalizeBranchSnapshots = (
   value: unknown,
+  defaultBranch?: string,
 ): Record<string, ForkSyncSnapshot> | undefined => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const normalizedDefault = typeof defaultBranch === 'string' ? defaultBranch.trim() : '';
   const raw = value as Record<string, unknown>;
   const normalized: Record<string, ForkSyncSnapshot> = {};
   let count = 0;
   for (const [rawBranch, rawSnapshot] of Object.entries(raw)) {
     const branch = rawBranch.trim();
-    if (!branch) continue;
+    if (!branch || (normalizedDefault && branch === normalizedDefault)) continue;
     const snap = normalizeForkSyncSnapshot(rawSnapshot, branch);
     if (!snap) continue;
     normalized[branch] = { ...snap, checkedBranch: branch };
@@ -416,7 +418,10 @@ export const getForkTrackedBranches = (fork: ForkRepo): string[] =>
   ) ?? [];
 
 export const getForkBranchSnapshots = (fork: ForkRepo): Record<string, ForkSyncSnapshot> =>
-  normalizeBranchSnapshots((fork as ForkRepoWithSyncSnapshot).branchSnapshots) ?? {};
+  normalizeBranchSnapshots(
+    (fork as ForkRepoWithSyncSnapshot).branchSnapshots,
+    fork.default_branch || 'main',
+  ) ?? {};
 
 export const normalizePersistedForks = (forks: unknown): ForkRepo[] => {
   if (!Array.isArray(forks)) return [];
@@ -460,7 +465,7 @@ export const normalizePersistedForks = (forks: unknown): ForkRepo[] => {
     }
 
     if (hasBranchSnapshots) {
-      const normalizedBranches = normalizeBranchSnapshots(record.branchSnapshots);
+      const normalizedBranches = normalizeBranchSnapshots(record.branchSnapshots, defaultBranch);
       if (!normalizedBranches) {
         itemChanged = true;
         const rest = { ...updated };

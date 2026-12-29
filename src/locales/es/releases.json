@@ -628,6 +628,7 @@
     "summary-badge": "{{count}} PR upstream",
     "section-title": "PRs de contribución a upstream",
     "state-open": "Abierto",
+    "state-draft": "Borrador",
     "state-merged": "Fusionado",
     "state-closed": "Cerrado",
     "review-approved": "Aprobado",

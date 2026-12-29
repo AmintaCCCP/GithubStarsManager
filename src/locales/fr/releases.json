@@ -628,6 +628,7 @@
     "summary-badge": "{{count}} PR amont",
     "section-title": "PR de contribution amont",
     "state-open": "Ouverte",
+    "state-draft": "Brouillon",
     "state-merged": "Fusionnée",
     "state-closed": "Fermée",
     "review-approved": "Approuvée",

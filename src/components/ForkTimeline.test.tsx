@@ -2427,4 +2427,215 @@ describe('ForkTimeline pinned multi-branch monitoring and upstream PR tracking',
       { forkId: fork.id, branch: 'dev' },
     ]);
   });
+
+  it('updates sync modal immediately when retrying a failed non-default branch check', async () => {
+    const user = userEvent.setup();
+    const fork = {
+      ...createFork(230, 'tamina', 'retry-branch-fork'),
+      syncSnapshot: {
+        ...makeSyncResult('behind'),
+        checkedAt: '2026-09-01T10:00:00Z',
+        checkedBranch: 'main',
+      },
+    };
+    const checkForkSyncNeeded = vi
+      .fn()
+      .mockResolvedValueOnce(
+        makeSyncResult('check_failed', {
+          errorReason: 'Temporary upstream timeout',
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeSyncResult('behind', {
+          behindBy: 3,
+          aheadBy: 0,
+          diffPreview: {
+            commits: [
+              {
+                sha: 'abc1234567890',
+                shortSha: 'abc1234',
+                message: 'feat: upstream sync commit on dev',
+              },
+            ],
+            totalCommits: 1,
+            commitsTruncated: false,
+            files: [
+              {
+                filename: 'src/dev.ts',
+                status: 'modified',
+                additions: 5,
+                deletions: 1,
+                changes: 6,
+              },
+            ],
+            totalFiles: 1,
+            filesTruncated: false,
+          },
+        }),
+      );
+
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getBranches: vi.fn().mockResolvedValue(['main', 'dev']),
+        checkForkSyncNeeded,
+      } as unknown as GitHubApiService;
+    });
+
+    storeState = createStoreState({ forks: [fork] });
+    render(<ForkTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '更新分支' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox')).toBeInTheDocument();
+    });
+
+    // Switch to non-default branch "dev" -> first check fails (no diffPreview)
+    await user.click(within(dialog).getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: 'dev' }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByText('检查失败')).toBeInTheDocument();
+    });
+    const retryBtn = await within(dialog).findByRole('button', { name: '重新检查' });
+    expect(within(dialog).queryByText('feat: upstream sync commit on dev')).not.toBeInTheDocument();
+
+    // Click Retry inside modal -> second check succeeds and replaces stale failed snapshot
+    await user.click(retryBtn);
+
+    await waitFor(() => {
+      expect(within(dialog).queryByText('检查失败')).not.toBeInTheDocument();
+      expect(within(dialog).getByText('有更新')).toBeInTheDocument();
+      expect(within(dialog).getByText('落后 3 个提交')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: /差异预览/ })).toBeInTheDocument();
+    });
+    expect(checkForkSyncNeeded).toHaveBeenCalledTimes(2);
+    expect(
+      (storeState.forks[0] as ForkRepo & { branchSnapshots?: Record<string, { status: string }> })
+        .branchSnapshots?.dev?.status,
+    ).toBe('behind');
+  });
+
+  it('discards stale findOpenSyncPullRequest response when switching away from default branch', async () => {
+    const fork = {
+      ...createFork(231, 'tamina', 'race-pr-fork'),
+      syncSnapshot: {
+        ...makeSyncResult('diverged', { behindBy: 2, aheadBy: 1 }),
+        checkedAt: '2026-09-01T10:00:00Z',
+        checkedBranch: 'main',
+      },
+    };
+
+    let resolveDefaultPrCheck!: (
+      value: {
+        number: number;
+        title: string;
+        html_url: string;
+        state: string;
+      } | null,
+    ) => void;
+
+    const findOpenSyncPullRequest = vi.fn().mockImplementation(
+      (_owner: string, _repo: string, _parentOwner: string, branch: string) =>
+        new Promise((resolve) => {
+          if (branch === 'main') {
+            resolveDefaultPrCheck = resolve;
+          } else {
+            resolve(null);
+          }
+        }),
+    );
+
+    const checkForkSyncNeeded = vi
+      .fn()
+      .mockResolvedValue(makeSyncResult('behind', { behindBy: 1, aheadBy: 0 }));
+
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getBranches: vi.fn().mockResolvedValue(['main', 'dev']),
+        checkForkSyncNeeded,
+        findOpenSyncPullRequest,
+      } as unknown as GitHubApiService;
+    });
+
+    storeState = createStoreState({ forks: [fork] });
+    const { result } = renderHook(() => useForkTimelineActions());
+
+    // Open modal directly on non-default branch "dev"
+    await act(async () => {
+      await result.current.handleSyncUpstream(fork, 'dev');
+    });
+
+    // Switch back to default branch "main" (diverged) -> starts findOpenSyncPullRequest
+    act(() => {
+      result.current.handleSyncModalBranchChange('main');
+    });
+    expect(findOpenSyncPullRequest).toHaveBeenCalledTimes(1);
+
+    // Immediately switch away to "dev" before the default-branch PR lookup resolves
+    act(() => {
+      result.current.handleSyncModalBranchChange('dev');
+    });
+
+    // Resolve the stale default-branch PR lookup
+    await act(async () => {
+      resolveDefaultPrCheck({
+        number: 99,
+        title: 'Stale default branch sync PR',
+        html_url: 'https://github.com/tamina/race-pr-fork/pull/99',
+        state: 'open',
+      });
+    });
+
+    expect(result.current.existingSyncPr).toBeNull();
+  });
+
+  it('renders Draft state badge for open draft upstream PRs in ForkCard', async () => {
+    const user = userEvent.setup();
+    const forkWithDraftPr = createFork(232, 'tamina', 'draft-pr-fork');
+    const graphqlFetchViewerUpstreamPullRequests = vi.fn().mockResolvedValue({
+      [forkWithDraftPr.id]: [
+        {
+          number: 88,
+          title: 'WIP: Draft upstream feature',
+          state: 'OPEN',
+          isDraft: true,
+          url: 'https://github.com/upstream/draft-pr-fork/pull/88',
+          headRefName: 'feat/draft-ui',
+          baseRefName: 'main',
+          headRepoFullName: 'tamina/draft-pr-fork',
+          baseRepoFullName: 'upstream/draft-pr-fork',
+          reviewDecision: null,
+          ciStatus: 'PENDING',
+          updatedAt: '2026-09-02T10:00:00Z',
+          mergedAt: null,
+          headBranchExists: true,
+        },
+      ],
+    });
+
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([forkWithDraftPr]),
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+        graphqlFetchViewerUpstreamPullRequests,
+      } as unknown as GitHubApiService;
+    });
+
+    storeState = createStoreState({ forks: [forkWithDraftPr] });
+    render(<ForkTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '刷新' }));
+    await waitFor(() => {
+      expect(graphqlFetchViewerUpstreamPullRequests).toHaveBeenCalled();
+    });
+
+    await user.click(screen.getByRole('button', { name: /1 个上游 PR/ }));
+    expect(screen.getByText('WIP: Draft upstream feature')).toBeInTheDocument();
+    expect(screen.getByText('草稿')).toBeInTheDocument();
+  });
 });

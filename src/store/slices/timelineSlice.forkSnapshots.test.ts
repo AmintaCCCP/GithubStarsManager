@@ -177,8 +177,9 @@ describe('timelineSlice fork sync snapshot helpers', () => {
     ]);
     expect(getForkTrackedBranches(normalized[0])).toHaveLength(MAX_TRACKED_FORK_BRANCHES);
     expect(extractForkBranchSnapshotsMap(normalized)).toEqual({
-      1: { main: validSnapshot, dev: devSnapshot },
+      1: { dev: devSnapshot },
     });
+    expect((normalized[0] as ForkRepoWithSyncSnapshot).branchSnapshots?.main).toBeUndefined();
   });
 
   it('toggles tracked branches with max 5 limit and removes branch records cleanly', () => {

@@ -2946,7 +2946,15 @@ async function runForkMonitorPoll() {
 
         for (const item of branchesToCompare) {
           if (forkMonitorStopped || rateLimited) return;
-          const compareUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(`${parentOwner}:${item.compareParentBranch}`)}...${encodeURIComponent(item.branchName)}`;
+          const encodedParentBranch = item.compareParentBranch
+            .split('/')
+            .map((segment) => encodeURIComponent(segment))
+            .join('/');
+          const encodedBranch = item.branchName
+            .split('/')
+            .map((segment) => encodeURIComponent(segment))
+            .join('/');
+          const compareUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedParentBranch}...${encodeURIComponent(owner)}:${encodedBranch}`;
           const cmpRes = await undiciFetchTapped(compareUrl, {
             headers,
             ...(dispatcher ? { dispatcher } : {}),

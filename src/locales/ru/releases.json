@@ -628,6 +628,7 @@
     "summary-badge": "{{count}} PR в upstream",
     "section-title": "Входящие PR в upstream",
     "state-open": "Открыт",
+    "state-draft": "Черновик",
     "state-merged": "Слит",
     "state-closed": "Закрыт",
     "review-approved": "Одобрен",

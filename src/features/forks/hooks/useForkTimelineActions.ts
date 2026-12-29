@@ -292,6 +292,16 @@ export const useForkTimelineActions = () => {
     branch: 'main',
     full_name: '',
   });
+  const syncModalRef = useRef(syncModal);
+  syncModalRef.current = syncModal;
+  useEffect(() => {
+    if (!syncModal.isOpen) {
+      syncModalBranchCheckRef.current?.controller.abort();
+      syncModalBranchCheckRef.current = null;
+      syncModalBranchCheckIdRef.current += 1;
+      setIsCheckingSyncPr(false);
+    }
+  }, [syncModal.isOpen]);
   const [syncModalBranches, setSyncModalBranches] = useState<string[]>([]);
   const [isFetchingBranches, setIsFetchingBranches] = useState(false);
   const [existingSyncPr, setExistingSyncPr] = useState<GitHubSyncPullRequestSummary | null>(null);
@@ -952,6 +962,7 @@ export const useForkTimelineActions = () => {
         return;
       }
       const requestSession = captureSession();
+      let modalAbortController: AbortController | null = null;
       setRetryingForks((previous) => new Set(previous).add(fork.id));
       try {
         const api = createGitHubApiService(githubToken);
@@ -963,12 +974,40 @@ export const useForkTimelineActions = () => {
         let resolvedParentArchived = fork.parent?.archived ?? fork.source?.archived;
 
         if (targetBranch && targetBranch !== defaultBranch) {
+          const isActiveModalBranch = () =>
+            syncModalRef.current.isOpen &&
+            syncModalRef.current.forkId === fork.id &&
+            syncModalRef.current.branch === targetBranch;
+          const modalRequestId = isActiveModalBranch() ? ++syncModalBranchCheckIdRef.current : null;
+          const modalController = modalRequestId !== null ? new AbortController() : null;
+          modalAbortController = modalController;
+
+          if (modalRequestId !== null && modalController) {
+            syncModalBranchCheckRef.current?.controller.abort();
+            syncModalBranchCheckRef.current = {
+              id: modalRequestId,
+              forkId: fork.id,
+              branch: targetBranch,
+              session: requestSession,
+              controller: modalController,
+            };
+            const cachedBranchResult = forkBranchSyncMapRef.current[fork.id]?.[targetBranch];
+            setSyncModalBranchCheck({
+              branch: targetBranch,
+              isLoading: true,
+              ...(cachedBranchResult ? { result: cachedBranchResult } : {}),
+            });
+            setExistingSyncPr(null);
+            setCreatedSyncPr(null);
+            setIsCheckingSyncPr(false);
+          }
+
           const branchResult = await api.checkForkSyncNeeded(
             owner,
             repo,
             targetBranch,
             resolvedParentFullName,
-            undefined,
+            modalController?.signal,
             {
               forkArchived: fork.archived,
               parentArchived: resolvedParentArchived,
@@ -976,6 +1015,7 @@ export const useForkTimelineActions = () => {
             },
           );
           if (!isCurrentSession(requestSession)) return;
+          if (modalController?.signal.aborted) return;
           const stampedBranch = stampSyncResult(branchResult, targetBranch);
           setForkBranchSyncMap((previous) => ({
             ...previous,
@@ -989,6 +1029,59 @@ export const useForkTimelineActions = () => {
               { forkId: fork.id, branch: targetBranch, snapshot: stampedBranch },
             ]),
           }));
+          if (
+            isActiveModalBranch() &&
+            (modalRequestId === null || syncModalBranchCheckIdRef.current === modalRequestId)
+          ) {
+            setSyncModalBranchCheck({
+              branch: targetBranch,
+              isLoading: false,
+              result: stampedBranch,
+            });
+            const resolvedParent = branchResult.parentFullName || resolvedParentFullName;
+            if (
+              stampedBranch.status === 'diverged' &&
+              resolvedParent &&
+              typeof api.findOpenSyncPullRequest === 'function'
+            ) {
+              const prCheckId = modalRequestId ?? ++syncModalBranchCheckIdRef.current;
+              const prController = modalController ?? new AbortController();
+              const isCurrentPrCheck = () =>
+                syncModalBranchCheckIdRef.current === prCheckId &&
+                isCurrentSession(requestSession) &&
+                !prController.signal.aborted &&
+                syncModalRef.current.isOpen &&
+                syncModalRef.current.forkId === fork.id &&
+                syncModalRef.current.branch === targetBranch;
+              const [parentOwner] = resolvedParent.split('/');
+              setIsCheckingSyncPr(true);
+              void api
+                .findOpenSyncPullRequest(
+                  owner,
+                  repo,
+                  parentOwner,
+                  targetBranch,
+                  targetBranch,
+                  prController.signal,
+                )
+                .then((existing) => {
+                  if (isCurrentPrCheck()) {
+                    setExistingSyncPr(existing);
+                  }
+                })
+                .catch(() => {
+                  // Non-blocking check
+                })
+                .finally(() => {
+                  if (isCurrentPrCheck()) {
+                    setIsCheckingSyncPr(false);
+                  }
+                });
+            }
+          }
+          if (modalRequestId !== null && syncModalBranchCheckRef.current?.id === modalRequestId) {
+            syncModalBranchCheckRef.current = null;
+          }
           return;
         }
 
@@ -1089,7 +1182,12 @@ export const useForkTimelineActions = () => {
           return { forks: nextForks };
         });
       } catch (error) {
-        if (!isCurrentSession(requestSession)) return;
+        if (
+          !isCurrentSession(requestSession) ||
+          (modalAbortController && isAbortError(error, modalAbortController.signal))
+        ) {
+          return;
+        }
         logger.error('githubApi', 'Retry fork sync check failed', { repo: fork.full_name, error });
         const errorReason = formatUserFacingError(error);
         const defaultBranch = fork.default_branch || 'main';
@@ -1116,6 +1214,18 @@ export const useForkTimelineActions = () => {
               { forkId: fork.id, branch: targetBranch, snapshot: failedBranchSnapshot },
             ]),
           }));
+          if (
+            syncModalRef.current.isOpen &&
+            syncModalRef.current.forkId === fork.id &&
+            syncModalRef.current.branch === targetBranch
+          ) {
+            setSyncModalBranchCheck({
+              branch: targetBranch,
+              isLoading: false,
+              result: failedBranchSnapshot,
+              error: errorReason,
+            });
+          }
           return;
         }
         const failedSnapshot = stampSyncResult(
@@ -1262,12 +1372,19 @@ export const useForkTimelineActions = () => {
           resolvedParent &&
           typeof api.findOpenSyncPullRequest === 'function'
         ) {
+          const isCurrentPrCheck = () =>
+            syncModalBranchCheckIdRef.current === request.id &&
+            isCurrentSession(request.session) &&
+            !controller.signal.aborted &&
+            syncModalRef.current.isOpen &&
+            syncModalRef.current.forkId === fork.id &&
+            syncModalRef.current.branch === branch;
           const [parentOwner] = resolvedParent.split('/');
           setIsCheckingSyncPr(true);
           void api
-            .findOpenSyncPullRequest(owner, repo, parentOwner, branch, branch)
+            .findOpenSyncPullRequest(owner, repo, parentOwner, branch, branch, controller.signal)
             .then((existing) => {
-              if (isCurrentCheck()) {
+              if (isCurrentPrCheck()) {
                 setExistingSyncPr(existing);
               }
             })
@@ -1275,7 +1392,7 @@ export const useForkTimelineActions = () => {
               // Non-blocking check
             })
             .finally(() => {
-              if (isCurrentCheck()) {
+              if (isCurrentPrCheck()) {
                 setIsCheckingSyncPr(false);
               }
             });
@@ -1309,6 +1426,7 @@ export const useForkTimelineActions = () => {
 
   const handleSyncModalBranchChange = useCallback(
     (branch: string) => {
+      syncModalRef.current = { ...syncModalRef.current, branch };
       setSyncModal((previous) => ({ ...previous, branch }));
       setExistingSyncPr(null);
       setCreatedSyncPr(null);
@@ -1320,6 +1438,8 @@ export const useForkTimelineActions = () => {
       if (branch === defaultBranch) {
         syncModalBranchCheckRef.current?.controller.abort();
         syncModalBranchCheckRef.current = null;
+        const prCheckId = ++syncModalBranchCheckIdRef.current;
+        const requestSession = captureSession();
         setSyncModalBranchCheck(null);
         const syncResult = forkSyncMapRef.current[fork.id];
         const parentFullName =
@@ -1330,19 +1450,54 @@ export const useForkTimelineActions = () => {
           const [parentOwner] = parentFullName.split('/');
           const api = createGitHubApiService(githubToken);
           if (typeof api.findOpenSyncPullRequest === 'function') {
+            const controller = new AbortController();
+            syncModalBranchCheckRef.current = {
+              id: prCheckId,
+              forkId: fork.id,
+              branch: defaultBranch,
+              session: requestSession,
+              controller,
+            };
+            const isCurrentPrCheck = () =>
+              syncModalBranchCheckIdRef.current === prCheckId &&
+              isCurrentSession(requestSession) &&
+              !controller.signal.aborted &&
+              syncModalRef.current.isOpen &&
+              syncModalRef.current.forkId === fork.id &&
+              syncModalRef.current.branch === defaultBranch;
             setIsCheckingSyncPr(true);
             void api
-              .findOpenSyncPullRequest(owner, repo, parentOwner, defaultBranch, defaultBranch)
-              .then((existing) => setExistingSyncPr(existing))
-              .catch(() => {})
-              .finally(() => setIsCheckingSyncPr(false));
+              .findOpenSyncPullRequest(
+                owner,
+                repo,
+                parentOwner,
+                defaultBranch,
+                defaultBranch,
+                controller.signal,
+              )
+              .then((existing) => {
+                if (isCurrentPrCheck()) {
+                  setExistingSyncPr(existing);
+                }
+              })
+              .catch(() => {
+                // Non-blocking check
+              })
+              .finally(() => {
+                if (isCurrentPrCheck()) {
+                  setIsCheckingSyncPr(false);
+                }
+                if (syncModalBranchCheckRef.current?.id === prCheckId) {
+                  syncModalBranchCheckRef.current = null;
+                }
+              });
           }
         }
         return;
       }
       void checkSyncModalBranch(fork, branch);
     },
-    [checkSyncModalBranch, syncModal.forkId],
+    [captureSession, checkSyncModalBranch, isCurrentSession, syncModal.forkId],
   );
 
   const handleSyncUpstream = useCallback(
@@ -1367,14 +1522,16 @@ export const useForkTimelineActions = () => {
       const defaultBranch = fork.default_branch || 'main';
       const targetBranch = initialBranch?.trim() || defaultBranch;
       const [owner, repo] = fork.full_name.split('/');
-      setSyncModal({
+      const nextSyncModal: SyncModalState = {
         isOpen: true,
         forkId: fork.id,
         owner,
         repo,
         branch: targetBranch,
         full_name: fork.full_name,
-      });
+      };
+      syncModalRef.current = nextSyncModal;
+      setSyncModal(nextSyncModal);
       setSyncModalBranches([]);
       setExistingSyncPr(null);
       setCreatedSyncPr(null);

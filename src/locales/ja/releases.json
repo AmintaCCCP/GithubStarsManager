@@ -628,6 +628,7 @@
     "summary-badge": "上流 PR {{count}} 件",
     "section-title": "上流への貢献 PR",
     "state-open": "オープン",
+    "state-draft": "ドラフト",
     "state-merged": "マージ済み",
     "state-closed": "クローズ",
     "review-approved": "承認済み",

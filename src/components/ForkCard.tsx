@@ -177,6 +177,14 @@ const ForkCard: React.FC<ForkCardProps> = memo(
         case 'CLOSED':
           return <Badge variant="secondary">{t('forkUpstreamPrs.state-closed')}</Badge>;
         default:
+          if (pr.isDraft) {
+            return (
+              <Badge variant="secondary" className="gap-1">
+                <GitPullRequest className="size-3" aria-hidden="true" />
+                <span>{t('forkUpstreamPrs.state-draft')}</span>
+              </Badge>
+            );
+          }
           return (
             <Badge variant="default" className="gap-1">
               <GitPullRequest className="size-3" aria-hidden="true" />

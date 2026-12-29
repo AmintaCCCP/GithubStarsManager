@@ -277,7 +277,7 @@ test('main.js forkMonitor IPC handlers match renderer input/output contract, not
   assert.equal(runRes.summary.behindCount, 1);
   assert.deepEqual(Array.from(runRes.summary.newlyDetectedRepos), ['alice/demo-fork']);
   assert.equal(fetchedUrls.length, 1);
-  assert.ok(fetchedUrls[0].includes('/repos/alice/demo-fork/compare/upstream%3Amain...main'));
+  assert.ok(fetchedUrls[0].includes('/repos/alice/demo-fork/compare/upstream:main...alice:main'));
   assert.equal(authHeaders[0], 'Bearer tok_renderer_secret');
 
   // Result event sent to renderer on forkMonitor:onResult

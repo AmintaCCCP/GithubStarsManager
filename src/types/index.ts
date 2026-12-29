@@ -357,6 +357,7 @@ export interface UpstreamContributionPr {
   title: string;
   url: string;
   state: UpstreamContributionPrState;
+  isDraft?: boolean;
   reviewDecision: UpstreamContributionPrReviewDecision;
   ciStatus: UpstreamContributionPrCiStatus;
   headRefName: string;

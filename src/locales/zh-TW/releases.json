@@ -628,6 +628,7 @@
     "summary-badge": "{{count}} 個上游 PR",
     "section-title": "上游貢獻 PR",
     "state-open": "開啟中",
+    "state-draft": "草稿中",
     "state-merged": "已合併",
     "state-closed": "已關閉",
     "review-approved": "已核准",

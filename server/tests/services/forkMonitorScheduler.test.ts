@@ -212,7 +212,7 @@ describe('forkMonitorScheduler', () => {
           data: { status: 'behind', behind_by: 4, ahead_by: 0 },
         };
       }
-      if (req.url.includes('release%2F1.x')) {
+      if (req.url.includes('upstream:release/1.x...alice:release/1.x')) {
         return {
           status: 200,
           headers: {},

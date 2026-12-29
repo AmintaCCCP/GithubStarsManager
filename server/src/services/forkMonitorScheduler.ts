@@ -450,8 +450,12 @@ export class ForkMonitorScheduler {
             const isDefaultBranch = branch === defaultBranch;
 
             try {
+              const encodedBranch = branch
+                .split('/')
+                .map((segment) => encodeURIComponent(segment))
+                .join('/');
               const compareResp = await proxyRequest({
-                url: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodeURIComponent(branch)}...${encodeURIComponent(owner)}:${encodeURIComponent(branch)}`,
+                url: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedBranch}...${encodeURIComponent(owner)}:${encodedBranch}`,
                 method: 'GET',
                 headers,
                 timeout: GITHUB_POLL_TIMEOUT_MS,

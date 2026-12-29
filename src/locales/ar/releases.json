@@ -628,6 +628,7 @@
     "summary-badge": "{{count}} PR في الأصل",
     "section-title": "طلبات السحب للمستودع الأصلي",
     "state-open": "مفتوح",
+    "state-draft": "مسودة",
     "state-merged": "مدمج",
     "state-closed": "مغلق",
     "review-approved": "موافق عليه",
