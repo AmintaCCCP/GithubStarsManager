@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "이 탭으로 전환하면 현재 AI 구성을 사용하여 요약이 생성됩니다.",
     "retry-summary": "재시도 요약",
     "generate-summary": "요약 생성",
-    "close-release-sheet": "릴리스 사이드바 닫기",
-    "repository-releases": "릴리스 보기",
+    "close-release-sheet": "저장소 상세 닫기",
+    "repository-releases": "저장소 상세",
     "refresh": "새로 고치다",
     "loading-latest-releases": "최신 릴리스를 받는 중…",
     "retry": "다시 시도해 보세요",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "빌드 산출물 {{count}}개",
     "compare-assets-count_other": "빌드 산출물 {{count}}개",
     "compare-intermediate-versions": "중간 버전 변경 내역",
-    "compare-newest-first": "최신순"
+    "compare-newest-first": "최신순",
+    "tab-overview": "개요 및 상태",
+    "tab-releases": "릴리스",
+    "drawer-tabs-aria": "저장소 상세 탭"
   },
   "subscriptionRepoCard": {
     "no-description": "아직 설명이 없습니다",

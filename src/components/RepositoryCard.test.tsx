@@ -66,9 +66,17 @@ vi.mock('./ReadmeModal', () => ({
 }));
 
 vi.mock('./RepositoryReleaseSheet', () => ({
-  RepositoryReleaseSheet: ({ isOpen }: { isOpen: boolean }) => {
+  RepositoryReleaseSheet: ({
+    isOpen,
+    initialTab,
+  }: {
+    isOpen: boolean;
+    initialTab?: 'overview' | 'releases';
+  }) => {
     if (actionMocks.releaseSheet.suspend) throw actionMocks.releaseSheet.suspend;
-    return isOpen ? <div data-testid="repository-release-sheet" /> : null;
+    return isOpen ? (
+      <div data-testid="repository-release-sheet" data-initial-tab={initialTab ?? 'overview'} />
+    ) : null;
   },
 }));
 
@@ -191,7 +199,11 @@ const mockUseAppStore = vi.mocked(useAppStore);
 
 const renderRepositoryCard = (
   viewMode: 'list' | 'grid',
-  options: { onAskRepository?: (repository: Repository) => void; selectionMode?: boolean } = {},
+  options: {
+    onAskRepository?: (repository: Repository) => void;
+    selectionMode?: boolean;
+    versionEvolution?: React.ComponentProps<typeof RepositoryCard>['versionEvolution'];
+  } = {},
 ) =>
   render(
     <DialogProvider>
@@ -677,24 +689,46 @@ describe('RepositoryCard view modes', () => {
     const user = userEvent.setup();
     renderRepositoryCard('grid');
 
-    const releaseButton = screen.getByRole('button', { name: '查看 Release' });
+    const releaseButton = screen.getByRole('button', { name: '仓库详情' });
     const zreadLink = screen.getByRole('link', { name: '在Zread中查看' });
     expect(
       releaseButton.compareDocumentPosition(zreadLink) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
     await user.click(releaseButton);
-    expect(await screen.findByTestId('repository-release-sheet')).toBeInTheDocument();
+    const sheet = await screen.findByTestId('repository-release-sheet');
+    expect(sheet).toBeInTheDocument();
+    expect(sheet).toHaveAttribute('data-initial-tab', 'overview');
   });
 
   it('opens the release sheet from the list action menu without opening README', async () => {
     const user = userEvent.setup();
     renderRepositoryCard('list');
 
-    await user.click(screen.getByRole('button', { name: '查看 Release' }));
+    await user.click(screen.getByRole('button', { name: '仓库详情' }));
 
-    expect(screen.getByTestId('repository-release-sheet')).toBeInTheDocument();
+    expect(screen.getByTestId('repository-release-sheet')).toHaveAttribute(
+      'data-initial-tab',
+      'overview',
+    );
     expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
+  });
+
+  it('opens the details sheet directly on releases tab when clicking version evolution badge', async () => {
+    const user = userEvent.setup();
+    renderRepositoryCard('grid', {
+      versionEvolution: {
+        baselineVersion: 'v1.0.0',
+        latestVersion: 'v2.0.0',
+        releasesSinceStarCount: 3,
+        majorUpgradeDetected: true,
+        baselineFromManual: false,
+      },
+    });
+
+    await user.click(screen.getByTestId('version-evolution-badge'));
+    const sheet = await screen.findByTestId('repository-release-sheet');
+    expect(sheet).toHaveAttribute('data-initial-tab', 'releases');
   });
 
   it('does not open README when an outside click closes the lazy release-sheet fallback', async () => {
@@ -703,7 +737,7 @@ describe('RepositoryCard view modes', () => {
     const { container } = renderRepositoryCard('grid');
     const card = container.firstElementChild as HTMLElement;
 
-    await user.click(screen.getByRole('button', { name: '查看 Release' }));
+    await user.click(screen.getByRole('button', { name: '仓库详情' }));
     expect(await screen.findByText('正在加载发布版本…')).toBeInTheDocument();
 
     const overlay = document.querySelector('.app-dialog-overlay') as HTMLElement;
@@ -828,7 +862,7 @@ describe('RepositoryCard view modes', () => {
     });
 
     // 250px at a 20px root fits 6 slots, so one slot stays reserved for More.
-    expect(screen.getByRole('button', { name: '查看 Release' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '仓库详情' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '在Zread中查看' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '在GitHub上查看' })).not.toBeInTheDocument();
 

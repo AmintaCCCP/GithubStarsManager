@@ -1180,6 +1180,13 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   const [editInitialSection, setEditInitialSection] = useState<'notes' | undefined>(undefined);
   const [readmeModalOpen, setReadmeModalOpen] = useState(false);
   const [releaseSheetOpen, setReleaseSheetOpen] = useState(false);
+  const [releaseSheetInitialTab, setReleaseSheetInitialTab] = useState<'overview' | 'releases'>(
+    'overview',
+  );
+  const openReleaseSheet = useCallback((tab: 'overview' | 'releases') => {
+    setReleaseSheetInitialTab(tab);
+    setReleaseSheetOpen(true);
+  }, []);
   const [showDragHint, setShowDragHint] = useState(false);
   const dragHintTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
@@ -1764,7 +1771,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
             data-testid="version-evolution-badge"
             onClick={(event) => {
               event.stopPropagation();
-              setReleaseSheetOpen(true);
+              openReleaseSheet('releases');
             }}
             className="inline-flex h-5 max-w-full shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 font-mono text-[11px] font-medium text-secondary tabular-nums transition-colors hover:bg-fill-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
@@ -1820,7 +1827,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     editButtonTitle: displayContent.isCustomized
       ? t('repositoryCard.customized-edit-repository-info')
       : t('repositoryCard.edit-repository-info'),
-    onViewReleases: () => setReleaseSheetOpen(true),
+    onViewReleases: () => openReleaseSheet('overview'),
     onCopyLink: handleCopyLink,
     isLinkCopied,
     onUnstar: handleUnstar,
@@ -2438,7 +2445,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                   onViewReleases: () => {
                     suppressReadmeFocusRestoreRef.current = true;
                     setReadmeModalOpen(false);
-                    setReleaseSheetOpen(true);
+                    openReleaseSheet('releases');
                   },
                   onAskAI: onAskRepository
                     ? () => {
@@ -2473,6 +2480,8 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 onClose={() => setReleaseSheetOpen(false)}
                 onCloseAutoFocus={restoreReadmeTriggerFocus}
                 repository={repository}
+                initialTab={releaseSheetInitialTab}
+                onAdoptionStatusChange={handleAdoptionStatusChange}
               />
             </Suspense>
           </ErrorBoundary>,

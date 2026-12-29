@@ -14,7 +14,7 @@ import {
   Scale,
   GitBranch,
 } from 'lucide-react';
-import type { Release, Repository } from '../types';
+import type { AdoptionStatus, Release, Repository } from '../types';
 import type {
   LicenseComplianceCategory,
   RepositoryHealthEnrichment,
@@ -26,7 +26,6 @@ import type {
   SecurityAdvisorySeverity,
   VersionEvolutionSinceStar,
 } from '../types/health';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { formatNumber, getDateFnsLocale } from '../i18n/format';
@@ -37,6 +36,7 @@ import {
   groupRepositoryHealthFacts,
   NO_RECENT_ACTIVITY_DAYS,
 } from '../utils/repositoryHealth';
+import { AdoptionStatusPill } from './AdoptionStatusPill';
 import { RepositoryCommitSparkline } from './RepositoryCommitSparkline';
 
 /**
@@ -62,8 +62,8 @@ export interface RepositoryHealthPanelProps {
   licenseChange?: RepositoryLicenseChange | null;
   /** 星标后的版本演进摘要（纯函数离线推导）。 */
   versionEvolution?: VersionEvolutionSinceStar | null;
-  /** 展开/收起状态回调，用于按需触发联网补全。 */
-  onExpandedChange?: (expanded: boolean) => void;
+  /** 采用状态快捷切换回调（提供时可交互切换，否则以只读胶囊展示当前状态）。 */
+  onAdoptionStatusChange?: (status: AdoptionStatus) => void;
 }
 
 /** 分组标题的 i18n key。 */
@@ -223,7 +223,7 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
   onRefreshEnrichment,
   licenseChange,
   versionEvolution,
-  onExpandedChange,
+  onAdoptionStatusChange,
 }) => {
   const t = useT('repositories');
   const [showAllAdvisories, setShowAllAdvisories] = useState(false);
@@ -265,288 +265,288 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
     snapshot.daysSinceLastPush >= NO_RECENT_ACTIVITY_DAYS;
 
   return (
-    <section className="mb-3 rounded-lg bg-raised shadow-elev-0" aria-label={title}>
-      <Accordion
-        type="single"
-        collapsible
-        onValueChange={(value) => onExpandedChange?.(value === 'facts')}
+    <section
+      className="space-y-3 rounded-lg border border-subtle bg-raised p-3 shadow-elev-0"
+      aria-label={title}
+      data-testid="repository-health-panel"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          <span className="text-label-sm font-medium text-foreground">{title}</span>
+          {snapshot.signals.map((signal) => {
+            const Icon = SIGNAL_ICONS[signal.id];
+            return (
+              <Badge
+                key={signal.id}
+                variant="secondary"
+                className="h-5 gap-1 rounded-xs bg-fill-hover px-1.5 text-caption font-normal text-secondary"
+              >
+                <Icon className="size-3 text-tertiary" aria-hidden="true" />
+                {t(SIGNAL_KEYS[signal.id])}
+              </Badge>
+            );
+          })}
+        </div>
+        {onRefreshEnrichment && (
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-caption text-tertiary">
+              {isEnrichmentLoading
+                ? t('repositoryHealthPanel.enrichment-loading')
+                : enrichment?.fetchedAt
+                  ? t('repositoryHealthPanel.enrichment-updated-at', {
+                      time: formatAbsoluteDate(enrichment.fetchedAt),
+                    })
+                  : t('repositoryHealthPanel.enrichment-offline-hint')}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isEnrichmentLoading}
+              onClick={onRefreshEnrichment}
+              data-testid="health-panel-refresh-enrichment"
+              className="h-6 gap-1 px-2 text-caption text-secondary hover:text-foreground"
+            >
+              <RefreshCw
+                className={`size-3 ${isEnrichmentLoading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{t('repositoryHealthPanel.refresh-enrichment')}</span>
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Adoption status quick switch */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-sunken/50 px-2.5 py-1.5 text-caption"
+        data-testid="health-panel-adoption-status"
       >
-        <AccordionItem value="facts" className="border-0">
-          <AccordionTrigger className="px-3 py-2 text-label-sm hover:no-underline">
-            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-              <span className="font-medium text-foreground">{title}</span>
-              {snapshot.signals.map((signal) => {
-                const Icon = SIGNAL_ICONS[signal.id];
-                return (
-                  <Badge
-                    key={signal.id}
-                    variant="secondary"
-                    className="h-5 gap-1 rounded-xs bg-fill-hover px-1.5 text-caption font-normal text-secondary"
-                  >
-                    <Icon className="size-3 text-tertiary" aria-hidden="true" />
-                    {t(SIGNAL_KEYS[signal.id])}
-                  </Badge>
-                );
+        <span className="text-secondary">{t('adoption.filter-heading')}</span>
+        <AdoptionStatusPill
+          status={repository.adoption_status}
+          onChange={onAdoptionStatusChange ?? (() => undefined)}
+          disabled={!onAdoptionStatusChange}
+          size="sm"
+          align="end"
+        />
+      </div>
+
+      {licenseChange && (
+        <div
+          className="flex items-start gap-2 rounded-md border border-amber-300/70 bg-amber-50/70 px-2.5 py-2 text-caption text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200"
+          data-testid="health-panel-license-change"
+        >
+          <Scale className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <span className="font-medium">
+              {t('repositoryHealthPanel.license-change-notice', {
+                previous: licenseChange.previousLicense,
+                current: licenseChange.currentLicense,
+                date: formatAbsoluteDate(licenseChange.detectedAt),
               })}
             </span>
-          </AccordionTrigger>
-          <AccordionContent className="px-3 pb-3">
-            {onRefreshEnrichment && (
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-caption text-tertiary">
-                  {isEnrichmentLoading
-                    ? t('repositoryHealthPanel.enrichment-loading')
-                    : enrichment?.fetchedAt
-                      ? t('repositoryHealthPanel.enrichment-updated-at', {
-                          time: formatAbsoluteDate(enrichment.fetchedAt),
-                        })
-                      : t('repositoryHealthPanel.enrichment-offline-hint')}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isEnrichmentLoading}
-                  onClick={onRefreshEnrichment}
-                  data-testid="health-panel-refresh-enrichment"
-                  className="h-6 gap-1 px-2 text-caption text-secondary hover:text-foreground"
+          </div>
+        </div>
+      )}
+
+      {versionEvolution && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-sunken/50 px-2.5 py-1.5 text-caption"
+          data-testid="health-panel-version-evolution"
+        >
+          <span className="flex items-center gap-1.5 text-secondary">
+            <GitBranch className="size-3.5 text-tertiary" aria-hidden="true" />
+            <span>{t('repositoryHealthPanel.version-evolution-label')}</span>
+          </span>
+          <span className="font-mono text-foreground tabular-nums">
+            {versionEvolution.baselineVersion && versionEvolution.latestVersion
+              ? `${versionEvolution.baselineVersion} → ${versionEvolution.latestVersion}`
+              : (versionEvolution.baselineVersion ?? versionEvolution.latestVersion ?? '—')}
+            {versionEvolution.releasesSinceStarCount > 0
+              ? ` · ${t('versionEvolution.plus-releases', {
+                  count: versionEvolution.releasesSinceStarCount,
+                })}`
+              : ''}
+          </span>
+        </div>
+      )}
+
+      {showInUseStaleNotice && (
+        <p
+          className="rounded-md border border-subtle bg-sunken/50 px-2.5 py-1.5 text-caption text-secondary"
+          data-testid="health-panel-in-use-stale-notice"
+        >
+          {t('repositoryHealthPanel.in-use-no-recent-push-notice')}
+        </p>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {views.map(({ group, facts }) => (
+          <div key={group}>
+            <p className="mb-1 text-label-sm font-medium text-tertiary">{t(GROUP_KEYS[group])}</p>
+            <dl className="space-y-0.5">
+              {facts.map((fact) => {
+                const formatted = formatFactValue(fact, t, language);
+                const showLicenseCategory =
+                  fact.id === 'license' &&
+                  snapshot.licenseCategory !== undefined &&
+                  fact.value !== undefined;
+                return (
+                  <div
+                    key={fact.id}
+                    className="flex items-baseline justify-between gap-2 text-label-sm"
+                  >
+                    <dt className="truncate text-secondary">{t(FACT_KEYS[fact.id])}</dt>
+                    <dd
+                      className={`shrink-0 text-right tabular-nums ${formatted.muted ? 'text-tertiary' : 'text-foreground'}`}
+                      title={formatted.title}
+                    >
+                      {showLicenseCategory && snapshot.licenseCategory ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="rounded-xs border border-subtle bg-sunken px-1 py-0.2 text-[10px] font-normal text-secondary">
+                            {t(LICENSE_CATEGORY_KEYS[snapshot.licenseCategory])}
+                          </span>
+                          <span>{formatted.text}</span>
+                        </span>
+                      ) : (
+                        formatted.text
+                      )}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </div>
+        ))}
+      </div>
+
+      {/* Security Advisories (GHSA / CVE) */}
+      <div
+        className="rounded-md border border-subtle bg-sunken/40 p-2.5"
+        data-testid="health-panel-security-advisories"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-caption font-medium text-secondary">
+            {Array.isArray(snapshot.securityAdvisories) &&
+            snapshot.securityAdvisories.length > 0 ? (
+              <ShieldAlert
+                className="size-3.5 text-amber-600 dark:text-amber-400"
+                aria-hidden="true"
+              />
+            ) : (
+              <ShieldCheck className="size-3.5 text-tertiary" aria-hidden="true" />
+            )}
+            <span>{t('repositoryHealthPanel.security-advisories-title')}</span>
+          </span>
+          {Array.isArray(snapshot.securityAdvisories) && advisoryCounts ? (
+            <div className="flex flex-wrap items-center gap-1 text-[11px] tabular-nums">
+              <span className="text-tertiary">
+                {t('repositoryHealthPanel.advisories-total', {
+                  count: formatCount(snapshot.securityAdvisories.length, language),
+                })}
+              </span>
+              {SEVERITY_ORDER.filter((sev) => advisoryCounts[sev] > 0).map((sev) => (
+                <span
+                  key={sev}
+                  className={`rounded-xs border px-1.5 py-0.2 ${SEVERITY_BADGE_CLASSES[sev]}`}
                 >
-                  <RefreshCw
-                    className={`size-3 ${isEnrichmentLoading ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>{t('repositoryHealthPanel.refresh-enrichment')}</span>
-                </Button>
-              </div>
-            )}
-
-            {licenseChange && (
-              <div
-                className="mb-3 flex items-start gap-2 rounded-md border border-amber-300/70 bg-amber-50/70 px-2.5 py-2 text-caption text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200"
-                data-testid="health-panel-license-change"
-              >
-                <Scale className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <span className="font-medium">
-                    {t('repositoryHealthPanel.license-change-notice', {
-                      previous: licenseChange.previousLicense,
-                      current: licenseChange.currentLicense,
-                      date: formatAbsoluteDate(licenseChange.detectedAt),
-                    })}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {versionEvolution && (
-              <div
-                className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-sunken/50 px-2.5 py-1.5 text-caption"
-                data-testid="health-panel-version-evolution"
-              >
-                <span className="flex items-center gap-1.5 text-secondary">
-                  <GitBranch className="size-3.5 text-tertiary" aria-hidden="true" />
-                  <span>{t('repositoryHealthPanel.version-evolution-label')}</span>
+                  {t(SEVERITY_KEYS[sev])} {formatCount(advisoryCounts[sev], language)}
                 </span>
-                <span className="font-mono text-foreground tabular-nums">
-                  {versionEvolution.baselineVersion && versionEvolution.latestVersion
-                    ? `${versionEvolution.baselineVersion} → ${versionEvolution.latestVersion}`
-                    : (versionEvolution.baselineVersion ?? versionEvolution.latestVersion ?? '—')}
-                  {versionEvolution.releasesSinceStarCount > 0
-                    ? ` · ${t('versionEvolution.plus-releases', {
-                        count: versionEvolution.releasesSinceStarCount,
-                      })}`
-                    : ''}
-                </span>
-              </div>
-            )}
-
-            {showInUseStaleNotice && (
-              <p
-                className="mb-3 rounded-md border border-subtle bg-sunken/50 px-2.5 py-1.5 text-caption text-secondary"
-                data-testid="health-panel-in-use-stale-notice"
-              >
-                {t('repositoryHealthPanel.in-use-no-recent-push-notice')}
-              </p>
-            )}
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {views.map(({ group, facts }) => (
-                <div key={group}>
-                  <p className="mb-1 text-label-sm font-medium text-tertiary">
-                    {t(GROUP_KEYS[group])}
-                  </p>
-                  <dl className="space-y-0.5">
-                    {facts.map((fact) => {
-                      const formatted = formatFactValue(fact, t, language);
-                      const showLicenseCategory =
-                        fact.id === 'license' &&
-                        snapshot.licenseCategory !== undefined &&
-                        fact.value !== undefined;
-                      return (
-                        <div
-                          key={fact.id}
-                          className="flex items-baseline justify-between gap-2 text-label-sm"
-                        >
-                          <dt className="truncate text-secondary">{t(FACT_KEYS[fact.id])}</dt>
-                          <dd
-                            className={`shrink-0 text-right tabular-nums ${formatted.muted ? 'text-tertiary' : 'text-foreground'}`}
-                            title={formatted.title}
-                          >
-                            {showLicenseCategory && snapshot.licenseCategory ? (
-                              <span className="inline-flex items-center gap-1.5">
-                                <span className="rounded-xs border border-subtle bg-sunken px-1 py-0.2 text-[10px] font-normal text-secondary">
-                                  {t(LICENSE_CATEGORY_KEYS[snapshot.licenseCategory])}
-                                </span>
-                                <span>{formatted.text}</span>
-                              </span>
-                            ) : (
-                              formatted.text
-                            )}
-                          </dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
-                </div>
               ))}
             </div>
+          ) : (
+            <span className="text-caption text-tertiary">{t('repositoryHealthPanel.unknown')}</span>
+          )}
+        </div>
 
-            {/* Security Advisories (GHSA / CVE) */}
-            <div
-              className="mt-3 rounded-md border border-subtle bg-sunken/40 p-2.5"
-              data-testid="health-panel-security-advisories"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-caption font-medium text-secondary">
-                  {Array.isArray(snapshot.securityAdvisories) &&
-                  snapshot.securityAdvisories.length > 0 ? (
-                    <ShieldAlert
-                      className="size-3.5 text-amber-600 dark:text-amber-400"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <ShieldCheck className="size-3.5 text-tertiary" aria-hidden="true" />
-                  )}
-                  <span>{t('repositoryHealthPanel.security-advisories-title')}</span>
-                </span>
-                {Array.isArray(snapshot.securityAdvisories) && advisoryCounts ? (
-                  <div className="flex flex-wrap items-center gap-1 text-[11px] tabular-nums">
-                    <span className="text-tertiary">
-                      {t('repositoryHealthPanel.advisories-total', {
-                        count: formatCount(snapshot.securityAdvisories.length, language),
-                      })}
-                    </span>
-                    {SEVERITY_ORDER.filter((sev) => advisoryCounts[sev] > 0).map((sev) => (
-                      <span
-                        key={sev}
-                        className={`rounded-xs border px-1.5 py-0.2 ${SEVERITY_BADGE_CLASSES[sev]}`}
-                      >
-                        {t(SEVERITY_KEYS[sev])} {formatCount(advisoryCounts[sev], language)}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="text-caption text-tertiary">
-                    {t('repositoryHealthPanel.unknown')}
-                  </span>
-                )}
-              </div>
+        {Array.isArray(snapshot.securityAdvisories) && snapshot.securityAdvisories.length === 0 && (
+          <p className="mt-1.5 text-caption text-tertiary">
+            {t('repositoryHealthPanel.no-public-security-advisories')}
+          </p>
+        )}
 
-              {Array.isArray(snapshot.securityAdvisories) &&
-                snapshot.securityAdvisories.length === 0 && (
-                  <p className="mt-1.5 text-caption text-tertiary">
-                    {t('repositoryHealthPanel.no-public-security-advisories')}
-                  </p>
-                )}
-
-              {visibleAdvisories.length > 0 && (
-                <ul className="mt-2 space-y-1.5">
-                  {visibleAdvisories.map((advisory) => (
-                    <li
-                      key={advisory.ghsaId}
-                      className="flex items-start justify-between gap-2 rounded-sm border border-subtle bg-raised px-2 py-1.5 text-caption"
+        {visibleAdvisories.length > 0 && (
+          <ul className="mt-2 space-y-1.5">
+            {visibleAdvisories.map((advisory) => (
+              <li
+                key={advisory.ghsaId}
+                className="flex items-start justify-between gap-2 rounded-sm border border-subtle bg-raised px-2 py-1.5 text-caption"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded-xs border px-1 py-0.2 text-[10px] font-medium ${SEVERITY_BADGE_CLASSES[advisory.severity]}`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`rounded-xs border px-1 py-0.2 text-[10px] font-medium ${SEVERITY_BADGE_CLASSES[advisory.severity]}`}
-                          >
-                            {t(SEVERITY_KEYS[advisory.severity])}
-                          </span>
-                          <span className="font-mono text-[11px] text-foreground">
-                            {advisory.cveId ?? advisory.ghsaId}
-                          </span>
-                          {advisory.publishedAt && (
-                            <span className="text-[11px] text-tertiary tabular-nums">
-                              {formatAbsoluteDate(advisory.publishedAt)}
-                            </span>
-                          )}
-                        </div>
-                        {advisory.summary && (
-                          <p
-                            className="mt-0.5 line-clamp-1 text-secondary"
-                            title={advisory.summary}
-                          >
-                            {advisory.summary}
-                          </p>
-                        )}
-                      </div>
-                      <a
-                        href={advisory.htmlUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={t('repositoryHealthPanel.open-advisory-aria', {
-                          id: advisory.ghsaId,
-                        })}
-                        className="mt-0.5 shrink-0 text-tertiary transition-colors hover:text-foreground"
-                      >
-                        <ExternalLink className="size-3.5" aria-hidden="true" />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {Array.isArray(snapshot.securityAdvisories) &&
-                snapshot.securityAdvisories.length > 3 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllAdvisories((prev) => !prev)}
-                    className="mt-1.5 inline-flex items-center gap-1 text-caption text-accent-text hover:underline"
-                  >
-                    {showAllAdvisories ? (
-                      <>
-                        <ChevronUp className="size-3" aria-hidden="true" />
-                        <span>{t('repositoryHealthPanel.collapse-advisories')}</span>
-                      </>
-                    ) : (
-                      <>
-                        <ChevronDown className="size-3" aria-hidden="true" />
-                        <span>
-                          {t('repositoryHealthPanel.show-all-advisories', {
-                            count: snapshot.securityAdvisories.length,
-                          })}
-                        </span>
-                      </>
+                      {t(SEVERITY_KEYS[advisory.severity])}
+                    </span>
+                    <span className="font-mono text-[11px] text-foreground">
+                      {advisory.cveId ?? advisory.ghsaId}
+                    </span>
+                    {advisory.publishedAt && (
+                      <span className="text-[11px] text-tertiary tabular-nums">
+                        {formatAbsoluteDate(advisory.publishedAt)}
+                      </span>
                     )}
-                  </button>
-                )}
-            </div>
+                  </div>
+                  {advisory.summary && (
+                    <p className="mt-0.5 line-clamp-1 text-secondary" title={advisory.summary}>
+                      {advisory.summary}
+                    </p>
+                  )}
+                </div>
+                <a
+                  href={advisory.htmlUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t('repositoryHealthPanel.open-advisory-aria', {
+                    id: advisory.ghsaId,
+                  })}
+                  className="mt-0.5 shrink-0 text-tertiary transition-colors hover:text-foreground"
+                >
+                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
 
-            {/* 52-week Commit Activity Sparkline */}
-            <RepositoryCommitSparkline
-              weeks={snapshot.commitActivity52w}
-              status={snapshot.commitActivityStatus}
-              language={language}
-              isLoading={isEnrichmentLoading}
-            />
+        {Array.isArray(snapshot.securityAdvisories) && snapshot.securityAdvisories.length > 3 && (
+          <button
+            type="button"
+            onClick={() => setShowAllAdvisories((prev) => !prev)}
+            className="mt-1.5 inline-flex items-center gap-1 text-caption text-accent-text hover:underline"
+          >
+            {showAllAdvisories ? (
+              <>
+                <ChevronUp className="size-3" aria-hidden="true" />
+                <span>{t('repositoryHealthPanel.collapse-advisories')}</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="size-3" aria-hidden="true" />
+                <span>
+                  {t('repositoryHealthPanel.show-all-advisories', {
+                    count: snapshot.securityAdvisories.length,
+                  })}
+                </span>
+              </>
+            )}
+          </button>
+        )}
+      </div>
 
-            <p className="mt-2.5 text-caption text-tertiary">
-              {t('repositoryHealthPanel.these-are-objective-facts-with-no-overall-score')}
-            </p>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+      {/* 52-week Commit Activity Sparkline */}
+      <RepositoryCommitSparkline
+        weeks={snapshot.commitActivity52w}
+        status={snapshot.commitActivityStatus}
+        language={language}
+        isLoading={isEnrichmentLoading}
+      />
+
+      <p className="text-caption text-tertiary">
+        {t('repositoryHealthPanel.these-are-objective-facts-with-no-overall-score')}
+      </p>
     </section>
   );
 };

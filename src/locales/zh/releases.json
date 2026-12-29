@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "切换到此标签时会使用当前 AI 配置生成总结。",
     "retry-summary": "重试总结",
     "generate-summary": "生成总结",
-    "close-release-sheet": "关闭 Release 侧栏",
-    "repository-releases": "查看 Release",
+    "close-release-sheet": "关闭仓库详情",
+    "repository-releases": "仓库详情",
     "refresh": "刷新",
     "loading-latest-releases": "正在获取最新 Release…",
     "retry": "重试",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "{{count}} 个构建产物",
     "compare-assets-count_other": "{{count}} 个构建产物",
     "compare-intermediate-versions": "中间版本变更记录",
-    "compare-newest-first": "按时间倒序"
+    "compare-newest-first": "按时间倒序",
+    "tab-overview": "概览与健康",
+    "tab-releases": "版本发布",
+    "drawer-tabs-aria": "仓库详情标签页"
   },
   "subscriptionRepoCard": {
     "no-description": "暂无描述",

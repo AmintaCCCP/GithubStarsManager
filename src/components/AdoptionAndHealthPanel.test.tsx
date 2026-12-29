@@ -97,7 +97,7 @@ describe('RepositoryHealthPanel enriched sections', () => {
     }));
     const weeks = Array.from({ length: 52 }, (_, idx) => idx + 1);
 
-    const { container } = render(
+    render(
       <RepositoryHealthPanel
         repository={repo}
         language="en"
@@ -122,11 +122,7 @@ describe('RepositoryHealthPanel enriched sections', () => {
       />,
     );
 
-    // Expand accordion panel
-    const trigger = container.querySelector('button[data-state="closed"]');
-    expect(trigger).not.toBeNull();
-    fireEvent.click(trigger!);
-
+    expect(screen.getByTestId('health-panel-adoption-status')).toBeInTheDocument();
     expect(screen.getByTestId('health-panel-license-change')).toBeInTheDocument();
     expect(screen.getByTestId('health-panel-version-evolution')).toHaveTextContent(
       'v1.2.0 → v2.0.0',

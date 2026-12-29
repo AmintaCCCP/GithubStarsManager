@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "This tab uses the current AI configuration to generate a summary.",
     "retry-summary": "Retry summary",
     "generate-summary": "Generate summary",
-    "close-release-sheet": "Close release sheet",
-    "repository-releases": "Repository releases",
+    "close-release-sheet": "Close repository details",
+    "repository-releases": "Repository Details",
     "refresh": "Refresh",
     "loading-latest-releases": "Loading latest releases…",
     "retry": "Retry",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "{{count}} artifact",
     "compare-assets-count_other": "{{count}} artifacts",
     "compare-intermediate-versions": "Intermediate Version Changes",
-    "compare-newest-first": "Newest first"
+    "compare-newest-first": "Newest first",
+    "tab-overview": "Overview & Health",
+    "tab-releases": "Releases",
+    "drawer-tabs-aria": "Repository details tabs"
   },
   "subscriptionRepoCard": {
     "no-description": "No description available",

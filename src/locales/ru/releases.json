@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "При переключении на эту вкладку будет создана сводка с использованием текущей конфигурации AI.",
     "retry-summary": "Повторить сводку",
     "generate-summary": "Создать сводку",
-    "close-release-sheet": "Закройте боковую панель «Выпуск»",
-    "repository-releases": "Посмотреть выпуск",
+    "close-release-sheet": "Закрыть детали репозитория",
+    "repository-releases": "Детали репозитория",
     "refresh": "обновить",
     "loading-latest-releases": "Получение последней версии…",
     "retry": "Попробуйте еще раз",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "{{count}} артефакт",
     "compare-assets-count_other": "{{count}} артефактов",
     "compare-intermediate-versions": "Изменения промежуточных версий",
-    "compare-newest-first": "Сначала новые"
+    "compare-newest-first": "Сначала новые",
+    "tab-overview": "Обзор и состояние",
+    "tab-releases": "Релизы",
+    "drawer-tabs-aria": "Вкладки деталей репозитория"
   },
   "subscriptionRepoCard": {
     "no-description": "Описания пока нет",
