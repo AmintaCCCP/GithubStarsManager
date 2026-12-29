@@ -45,6 +45,7 @@ export interface ElectronForkMonitorConfigPayload {
     full_name: string;
     default_branch?: string;
     tracked_branches?: string[];
+    parent_default_branch?: string;
     archived?: boolean;
     parent?: { full_name?: string; html_url?: string; archived?: boolean } | null;
     source?: { full_name?: string; html_url?: string; archived?: boolean } | null;

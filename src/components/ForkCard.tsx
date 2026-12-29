@@ -135,9 +135,11 @@ const ForkCard: React.FC<ForkCardProps> = memo(
             ? t('forkCard.already-up-to-date')
             : status === 'detached'
               ? t('forkCard.status-detached')
-              : status === 'check_failed'
-                ? t('forkCard.status-check-failed')
-                : t('forkTimeline.check-pending');
+              : status === 'upstream_missing'
+                ? t('forkCard.status-upstream-missing')
+                : status === 'check_failed'
+                  ? t('forkCard.status-check-failed')
+                  : t('forkTimeline.check-pending');
 
     const renderStatusBadge = (
       branchStatus: ForkSyncCheckResult['status'] | 'unchecked' = status,
@@ -154,6 +156,8 @@ const ForkCard: React.FC<ForkCardProps> = memo(
           return <Badge variant="success">{t('forkCard.status-up-to-date')}</Badge>;
         case 'detached':
           return <Badge variant="outline">{t('forkCard.status-detached')}</Badge>;
+        case 'upstream_missing':
+          return <Badge variant="outline">{t('forkCard.status-upstream-missing')}</Badge>;
         case 'check_failed':
           return (
             <Badge variant="destructive" title={errorReason}>
@@ -598,7 +602,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                           type="button"
                           variant={rowCanSync ? 'secondary' : 'ghost'}
                           size="sm"
-                          disabled={isSyncing || isArchived}
+                          disabled={isSyncing || isArchived || rowStatus === 'upstream_missing'}
                           onClick={(e) => {
                             e.stopPropagation();
                             onSyncBranch(branchName);

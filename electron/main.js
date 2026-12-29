@@ -2890,7 +2890,15 @@ async function runForkMonitorPoll() {
           typeof rawParentFullName === 'string' && rawParentFullName.includes('/')
             ? rawParentFullName.split('/')[0]
             : undefined;
-        let parentBranch = branch;
+        const parentRepo =
+          typeof rawParentFullName === 'string' && rawParentFullName.includes('/')
+            ? rawParentFullName.split('/')[1]
+            : undefined;
+        const configuredParentBranch =
+          typeof target.parent_default_branch === 'string' && target.parent_default_branch.trim()
+            ? target.parent_default_branch.trim()
+            : undefined;
+        let parentBranch = configuredParentBranch || branch;
         if (!parentOwner) {
           const repoRes = await undiciFetchTapped(
             `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
@@ -2931,7 +2939,32 @@ async function runForkMonitorPoll() {
             return;
           }
           parentOwner = parentFullName.split('/')[0];
-          parentBranch = repoData?.parent?.default_branch || branch;
+          parentBranch =
+            repoData?.parent?.default_branch || repoData?.source?.default_branch || branch;
+        } else if (!configuredParentBranch && parentRepo) {
+          // Legacy configs predate parent_default_branch; resolve it once per poll.
+          const parentRes = await undiciFetchTapped(
+            `https://api.github.com/repos/${encodeURIComponent(parentOwner)}/${encodeURIComponent(parentRepo)}`,
+            {
+              headers,
+              ...(dispatcher ? { dispatcher } : {}),
+              signal: AbortSignal.timeout(FORK_MONITOR_TIMEOUT_MS),
+            },
+          );
+          if (isElectronRateLimitResponse(parentRes)) {
+            rateLimited = true;
+            failedCount += 1;
+            return;
+          }
+          if (parentRes.ok) {
+            const parentData = await parentRes.json();
+            if (
+              typeof parentData?.default_branch === 'string' &&
+              parentData.default_branch.trim()
+            ) {
+              parentBranch = parentData.default_branch.trim();
+            }
+          }
         }
 
         const trackedBranches = sanitizeElectronTrackedBranches(target.tracked_branches, branch);
@@ -2966,15 +2999,28 @@ async function runForkMonitorPoll() {
             return;
           }
           if (!cmpRes.ok) {
-            failedCount += 1;
-            const failedSnap = {
-              status: 'check_failed',
-              behindBy: 0,
-              aheadBy: 0,
-              checkedAt: nowIso,
-              checkedBranch: item.branchName,
-              errorReason: `HTTP ${cmpRes.status}`,
-            };
+            const isMissingUpstream = !item.isDefault && cmpRes.status === 404;
+            if (isMissingUpstream) {
+              checkedCount += 1;
+            } else {
+              failedCount += 1;
+            }
+            const failedSnap = isMissingUpstream
+              ? {
+                  status: 'upstream_missing',
+                  behindBy: 0,
+                  aheadBy: 0,
+                  checkedAt: nowIso,
+                  checkedBranch: item.branchName,
+                }
+              : {
+                  status: 'check_failed',
+                  behindBy: 0,
+                  aheadBy: 0,
+                  checkedAt: nowIso,
+                  checkedBranch: item.branchName,
+                  errorReason: `HTTP ${cmpRes.status}`,
+                };
             if (item.isDefault) {
               snapshots[target.id] = failedSnap;
             } else {

@@ -223,6 +223,7 @@ export interface ForkRepo {
     stargazers_count: number;
     forks_count: number;
     updated_at: string;
+    default_branch?: string;
     archived?: boolean;
     owner: {
       login: string;
@@ -234,6 +235,7 @@ export interface ForkRepo {
     full_name: string;
     name: string;
     html_url: string;
+    default_branch?: string;
     archived?: boolean;
   };
   has_unread?: boolean;
@@ -241,7 +243,14 @@ export interface ForkRepo {
 }
 
 export type ForkSyncStatus =
-  'behind' | 'diverged' | 'ahead' | 'identical' | 'detached' | 'check_failed' | 'unchecked';
+  | 'behind'
+  | 'diverged'
+  | 'ahead'
+  | 'identical'
+  | 'detached'
+  | 'upstream_missing'
+  | 'check_failed'
+  | 'unchecked';
 
 export interface ForkSyncRiskSignals {
   totalChangedFiles: number;
@@ -290,6 +299,7 @@ export interface ForkSyncCheckResult {
   compareUrl?: string;
   parentFullName?: string;
   parentHtmlUrl?: string;
+  parentDefaultBranch?: string;
   parentArchived?: boolean;
   riskSignals: ForkSyncRiskSignals;
   diffPreview?: ForkSyncDiffPreview;

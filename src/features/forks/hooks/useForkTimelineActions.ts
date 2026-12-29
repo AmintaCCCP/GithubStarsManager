@@ -137,6 +137,9 @@ const stampSyncResult = (result: ForkSyncCheckResult, branch: string): ForkSyncS
   checkedBranch: branch,
 });
 
+const getUpstreamDefaultBranch = (fork: ForkRepo): string | undefined =>
+  fork.parent?.default_branch?.trim() || fork.source?.default_branch?.trim() || undefined;
+
 /** Owns ForkTimeline's remote GitHub workflows while the view remains presentational. */
 export const useForkTimelineActions = () => {
   const state = useAppStore(useShallow(selectForkTimelineState));
@@ -733,8 +736,10 @@ export const useForkTimelineActions = () => {
             const fork = checkQueue[nextIndex++];
             const [owner, repo] = fork.full_name.split('/');
             const defaultBranch = fork.default_branch || 'main';
+            const upstreamDefaultBranch = getUpstreamDefaultBranch(fork) || defaultBranch;
             let resolvedParentFullName = fork.parent?.full_name || fork.source?.full_name;
             let resolvedParentHtmlUrl = fork.parent?.html_url || fork.source?.html_url;
+            let resolvedParentDefaultBranch = upstreamDefaultBranch;
             let resolvedParentArchived = fork.parent?.archived ?? fork.source?.archived;
             try {
               const result = await api.checkForkSyncNeeded(
@@ -747,12 +752,17 @@ export const useForkTimelineActions = () => {
                   forkArchived: fork.archived,
                   parentArchived: resolvedParentArchived,
                   parentHtmlUrl: resolvedParentHtmlUrl,
+                  parentDefaultBranch: upstreamDefaultBranch,
+                  upstreamBranch: upstreamDefaultBranch,
                 },
               );
               if (!isActiveRefresh()) return;
               pendingSyncUpdates.set(fork.id, stampSyncResult(result, defaultBranch));
               if (result.parentFullName) resolvedParentFullName = result.parentFullName;
               if (result.parentHtmlUrl) resolvedParentHtmlUrl = result.parentHtmlUrl;
+              if (result.parentDefaultBranch) {
+                resolvedParentDefaultBranch = result.parentDefaultBranch;
+              }
               if (result.parentArchived !== undefined) {
                 resolvedParentArchived = result.parentArchived;
               }
@@ -762,6 +772,7 @@ export const useForkTimelineActions = () => {
                   full_name: result.parentFullName,
                   name: result.parentFullName.split('/')[1] || result.parentFullName,
                   html_url: result.parentHtmlUrl,
+                  default_branch: result.parentDefaultBranch,
                   archived: result.parentArchived,
                 });
               }
@@ -775,6 +786,7 @@ export const useForkTimelineActions = () => {
                   createFailedForkResult(errorReason, {
                     parentFullName: resolvedParentFullName,
                     parentHtmlUrl: resolvedParentHtmlUrl,
+                    parentDefaultBranch: resolvedParentDefaultBranch,
                     forkArchived: fork.archived,
                     parentArchived: resolvedParentArchived,
                   }),
@@ -797,6 +809,9 @@ export const useForkTimelineActions = () => {
                     forkArchived: fork.archived,
                     parentArchived: resolvedParentArchived,
                     parentHtmlUrl: resolvedParentHtmlUrl,
+                    parentDefaultBranch: resolvedParentDefaultBranch,
+                    upstreamBranch: branch,
+                    isNonDefaultBranch: true,
                   },
                 );
                 if (!isActiveRefresh()) return;
@@ -978,9 +993,11 @@ export const useForkTimelineActions = () => {
         const api = createGitHubApiService(githubToken);
         const [owner, repo] = fork.full_name.split('/');
         const defaultBranch = fork.default_branch || 'main';
+        const upstreamDefaultBranch = getUpstreamDefaultBranch(fork) || defaultBranch;
         const targetBranch = specificBranch?.trim();
         let resolvedParentFullName = fork.parent?.full_name || fork.source?.full_name;
         let resolvedParentHtmlUrl = fork.parent?.html_url || fork.source?.html_url;
+        let resolvedParentDefaultBranch = upstreamDefaultBranch;
         let resolvedParentArchived = fork.parent?.archived ?? fork.source?.archived;
 
         if (targetBranch && targetBranch !== defaultBranch) {
@@ -1022,6 +1039,9 @@ export const useForkTimelineActions = () => {
               forkArchived: fork.archived,
               parentArchived: resolvedParentArchived,
               parentHtmlUrl: resolvedParentHtmlUrl,
+              parentDefaultBranch: resolvedParentDefaultBranch,
+              upstreamBranch: targetBranch,
+              isNonDefaultBranch: true,
             },
           );
           if (!isCurrentSession(requestSession)) return;
@@ -1109,12 +1129,17 @@ export const useForkTimelineActions = () => {
             forkArchived: fork.archived,
             parentArchived: resolvedParentArchived,
             parentHtmlUrl: resolvedParentHtmlUrl,
+            parentDefaultBranch: upstreamDefaultBranch,
+            upstreamBranch: upstreamDefaultBranch,
           },
         );
         if (!isCurrentSession(requestSession)) return;
         const stamped = stampSyncResult(result, defaultBranch);
         if (result.parentFullName) resolvedParentFullName = result.parentFullName;
         if (result.parentHtmlUrl) resolvedParentHtmlUrl = result.parentHtmlUrl;
+        if (result.parentDefaultBranch) {
+          resolvedParentDefaultBranch = result.parentDefaultBranch;
+        }
         if (result.parentArchived !== undefined) resolvedParentArchived = result.parentArchived;
         setForkSyncMap((previous) => ({ ...previous, [fork.id]: stamped }));
 
@@ -1133,6 +1158,9 @@ export const useForkTimelineActions = () => {
                 forkArchived: fork.archived,
                 parentArchived: resolvedParentArchived,
                 parentHtmlUrl: resolvedParentHtmlUrl,
+                parentDefaultBranch: resolvedParentDefaultBranch,
+                upstreamBranch: branch,
+                isNonDefaultBranch: true,
               },
             );
             if (!isCurrentSession(requestSession)) return;
@@ -1150,6 +1178,7 @@ export const useForkTimelineActions = () => {
                 createFailedForkResult(formatUserFacingError(branchError), {
                   parentFullName: resolvedParentFullName,
                   parentHtmlUrl: resolvedParentHtmlUrl,
+                  parentDefaultBranch: resolvedParentDefaultBranch,
                   forkArchived: fork.archived,
                   parentArchived: resolvedParentArchived,
                 }),
@@ -1183,6 +1212,7 @@ export const useForkTimelineActions = () => {
                           full_name: result.parentFullName!,
                           name: result.parentFullName!.split('/')[1] || result.parentFullName!,
                           html_url: result.parentHtmlUrl!,
+                          default_branch: result.parentDefaultBranch,
                           archived: result.parentArchived,
                         },
                       }
@@ -1206,12 +1236,14 @@ export const useForkTimelineActions = () => {
         logger.error('githubApi', 'Retry fork sync check failed', { repo: fork.full_name, error });
         const errorReason = formatUserFacingError(error);
         const defaultBranch = fork.default_branch || 'main';
+        const upstreamDefaultBranch = getUpstreamDefaultBranch(fork) || defaultBranch;
         const targetBranch = specificBranch?.trim();
         if (targetBranch && targetBranch !== defaultBranch) {
           const failedBranchSnapshot = stampSyncResult(
             createFailedForkResult(errorReason, {
               parentFullName: fork.parent?.full_name || fork.source?.full_name,
               parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+              parentDefaultBranch: upstreamDefaultBranch,
               forkArchived: fork.archived,
               parentArchived: fork.parent?.archived ?? fork.source?.archived,
             }),
@@ -1247,6 +1279,7 @@ export const useForkTimelineActions = () => {
           createFailedForkResult(errorReason, {
             parentFullName: fork.parent?.full_name || fork.source?.full_name,
             parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+            parentDefaultBranch: upstreamDefaultBranch,
             forkArchived: fork.archived,
             parentArchived: fork.parent?.archived ?? fork.source?.archived,
           }),
@@ -1312,6 +1345,7 @@ export const useForkTimelineActions = () => {
 
       const defaultBranch = fork.default_branch || 'main';
       const isDefaultBranch = branch === defaultBranch;
+      const upstreamDefaultBranch = getUpstreamDefaultBranch(fork) || defaultBranch;
       const cached = isDefaultBranch
         ? forkSyncMapRef.current[fork.id]
         : forkBranchSyncMapRef.current[fork.id]?.[branch];
@@ -1343,6 +1377,9 @@ export const useForkTimelineActions = () => {
             forkArchived: fork.archived,
             parentArchived: fork.parent?.archived ?? fork.source?.archived,
             parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+            parentDefaultBranch: upstreamDefaultBranch,
+            upstreamBranch: isDefaultBranch ? upstreamDefaultBranch : branch,
+            isNonDefaultBranch: !isDefaultBranch,
           },
         );
         if (!isCurrentCheck()) return;
@@ -1411,6 +1448,7 @@ export const useForkTimelineActions = () => {
           createFailedForkResult(errorReason, {
             parentFullName,
             parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+            parentDefaultBranch: upstreamDefaultBranch,
             forkArchived: fork.archived,
             parentArchived: fork.parent?.archived ?? fork.source?.archived,
           }),

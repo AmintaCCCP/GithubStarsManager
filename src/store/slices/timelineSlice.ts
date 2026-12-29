@@ -46,6 +46,7 @@ const VALID_FORK_SYNC_STATUSES: ReadonlySet<ForkSyncStatus> = new Set([
   'ahead',
   'identical',
   'detached',
+  'upstream_missing',
   'check_failed',
   'unchecked',
 ]);
@@ -317,6 +318,9 @@ export const normalizeForkSyncSnapshot = (
     ...(typeof raw.compareUrl === 'string' ? { compareUrl: raw.compareUrl } : {}),
     ...(typeof raw.parentFullName === 'string' ? { parentFullName: raw.parentFullName } : {}),
     ...(typeof raw.parentHtmlUrl === 'string' ? { parentHtmlUrl: raw.parentHtmlUrl } : {}),
+    ...(typeof raw.parentDefaultBranch === 'string'
+      ? { parentDefaultBranch: raw.parentDefaultBranch }
+      : {}),
     ...(typeof raw.parentArchived === 'boolean' ? { parentArchived: raw.parentArchived } : {}),
     ...(typeof raw.errorReason === 'string' ? { errorReason: raw.errorReason } : {}),
     ...(diffPreview ? { diffPreview } : {}),
@@ -380,6 +384,7 @@ const areForkSnapshotsEqual = (
     left.compareUrl === right.compareUrl &&
     left.parentFullName === right.parentFullName &&
     left.parentHtmlUrl === right.parentHtmlUrl &&
+    left.parentDefaultBranch === right.parentDefaultBranch &&
     left.parentArchived === right.parentArchived &&
     left.errorReason === right.errorReason &&
     areRiskSignalsEqual(left.riskSignals, right.riskSignals) &&

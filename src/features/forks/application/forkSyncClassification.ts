@@ -74,6 +74,7 @@ export interface CompareApiPayload {
 export interface ForkSyncMetadata {
   parentFullName?: string;
   parentHtmlUrl?: string;
+  parentDefaultBranch?: string;
   forkArchived?: boolean;
   parentArchived?: boolean;
   workflows?: WorkflowDefinition[];
@@ -322,6 +323,7 @@ export function classifyCompareResponse(
     compareUrl: compareData.html_url,
     parentFullName: metadata.parentFullName,
     parentHtmlUrl: metadata.parentHtmlUrl,
+    parentDefaultBranch: metadata.parentDefaultBranch,
     parentArchived: metadata.parentArchived,
     riskSignals,
     ...(diffPreview ? { diffPreview } : {}),
@@ -353,9 +355,25 @@ export function createFailedForkResult(
     aheadBy: 0,
     parentFullName: metadata.parentFullName,
     parentHtmlUrl: metadata.parentHtmlUrl,
+    parentDefaultBranch: metadata.parentDefaultBranch,
     parentArchived: metadata.parentArchived,
     riskSignals: computeForkRiskSignals(undefined, metadata),
     errorReason,
+  };
+}
+
+export function createUpstreamMissingForkResult(
+  metadata: ForkSyncMetadata = {},
+): ForkSyncCheckResult {
+  return {
+    status: 'upstream_missing',
+    behindBy: 0,
+    aheadBy: 0,
+    parentFullName: metadata.parentFullName,
+    parentHtmlUrl: metadata.parentHtmlUrl,
+    parentDefaultBranch: metadata.parentDefaultBranch,
+    parentArchived: metadata.parentArchived,
+    riskSignals: computeForkRiskSignals(undefined, metadata),
   };
 }
 
@@ -426,6 +444,7 @@ export function getForkSidebarBucket(result: ForkSyncCheckResult | undefined): F
     case 'ahead':
       return 'current';
     case 'detached':
+    case 'upstream_missing':
       return 'detached';
     case 'check_failed':
       return 'failed';

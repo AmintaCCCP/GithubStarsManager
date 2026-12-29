@@ -16,6 +16,7 @@ export interface ServerForkMonitorTarget {
   default_branch?: string;
   tracked_branches?: string[];
   parent_full_name?: string;
+  parent_default_branch?: string;
 }
 
 export interface ServerForkMonitorConfig {
@@ -28,7 +29,14 @@ export interface ServerForkMonitorConfig {
 }
 
 export interface ServerForkSyncStatusEntry {
-  status: 'behind' | 'diverged' | 'ahead' | 'identical' | 'detached' | 'check_failed';
+  status:
+    | 'behind'
+    | 'diverged'
+    | 'ahead'
+    | 'identical'
+    | 'detached'
+    | 'upstream_missing'
+    | 'check_failed';
   behindBy: number;
   aheadBy: number;
   compareUrl?: string;
@@ -131,12 +139,17 @@ function sanitizeForkTargets(raw: unknown): ServerForkMonitorTarget[] {
       typeof rec.parent_full_name === 'string' && isValidRepoFullName(rec.parent_full_name.trim())
         ? rec.parent_full_name.trim()
         : undefined;
+    const parentDefaultBranch =
+      typeof rec.parent_default_branch === 'string' && rec.parent_default_branch.trim()
+        ? rec.parent_default_branch.trim()
+        : undefined;
     result.push({
       id,
       full_name: fullName,
       default_branch: defaultBranch,
       ...(trackedBranches.length > 0 ? { tracked_branches: trackedBranches } : {}),
       ...(parentFullName ? { parent_full_name: parentFullName } : {}),
+      ...(parentDefaultBranch ? { parent_default_branch: parentDefaultBranch } : {}),
     });
   }
   return result;
@@ -407,7 +420,9 @@ export class ForkMonitorScheduler {
         const nowIso = new Date().toISOString();
 
         try {
-          let parentOwner = target.parent_full_name?.split('/')[0];
+          let parentFullName = target.parent_full_name;
+          let parentOwner = parentFullName?.split('/')[0];
+          let parentDefaultBranch = target.parent_default_branch?.trim();
           if (!parentOwner) {
             const repoResp = await proxyRequest({
               url: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
@@ -431,7 +446,14 @@ export class ForkMonitorScheduler {
               };
               return;
             }
-            const repoData = repoResp.data as { parent?: { owner?: { login?: string } } } | null;
+            const repoData = repoResp.data as {
+              parent?: {
+                owner?: { login?: string };
+                full_name?: string;
+                default_branch?: string;
+              };
+              source?: { default_branch?: string };
+            } | null;
             parentOwner = repoData?.parent?.owner?.login;
             if (!parentOwner) {
               checkedCount += 1;
@@ -443,19 +465,50 @@ export class ForkMonitorScheduler {
               };
               return;
             }
+            parentFullName = repoData?.parent?.full_name;
+            parentDefaultBranch =
+              repoData?.parent?.default_branch || repoData?.source?.default_branch || undefined;
+          } else if (!parentDefaultBranch && parentFullName) {
+            // Legacy configs predate parent_default_branch; resolve it once per poll.
+            const [parentRepoOwner, parentRepoName] = parentFullName.split('/');
+            const parentResp = await proxyRequest({
+              url: `https://api.github.com/repos/${encodeURIComponent(parentRepoOwner)}/${encodeURIComponent(parentRepoName)}`,
+              method: 'GET',
+              headers,
+              timeout: GITHUB_POLL_TIMEOUT_MS,
+            });
+            if (isRateLimitResponse(parentResp)) {
+              rateLimited = true;
+              failedCount += 1;
+              return;
+            }
+            if (parentResp.status >= 200 && parentResp.status < 300) {
+              const parentData = parentResp.data as { default_branch?: string } | null;
+              if (
+                typeof parentData?.default_branch === 'string' &&
+                parentData.default_branch.trim()
+              ) {
+                parentDefaultBranch = parentData.default_branch.trim();
+              }
+            }
           }
 
           for (const branch of branchesToCheck) {
             if (this.stopped || rateLimited) return;
             const isDefaultBranch = branch === defaultBranch;
+            const upstreamBranch = isDefaultBranch ? parentDefaultBranch || defaultBranch : branch;
 
             try {
               const encodedBranch = branch
                 .split('/')
                 .map((segment) => encodeURIComponent(segment))
                 .join('/');
+              const encodedParentBranch = upstreamBranch
+                .split('/')
+                .map((segment) => encodeURIComponent(segment))
+                .join('/');
               const compareResp = await proxyRequest({
-                url: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedBranch}...${encodeURIComponent(owner)}:${encodedBranch}`,
+                url: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedParentBranch}...${encodeURIComponent(owner)}:${encodedBranch}`,
                 method: 'GET',
                 headers,
                 timeout: GITHUB_POLL_TIMEOUT_MS,
@@ -468,14 +521,26 @@ export class ForkMonitorScheduler {
               }
 
               if (compareResp.status < 200 || compareResp.status >= 300) {
-                failedCount += 1;
-                const failedRecord: ServerForkSyncStatusEntry = {
-                  status: 'check_failed',
-                  behindBy: 0,
-                  aheadBy: 0,
-                  checkedAt: nowIso,
-                  errorReason: `HTTP ${compareResp.status}`,
-                };
+                const isMissingUpstream = !isDefaultBranch && compareResp.status === 404;
+                if (isMissingUpstream) {
+                  checkedCount += 1;
+                } else {
+                  failedCount += 1;
+                }
+                const failedRecord: ServerForkSyncStatusEntry = isMissingUpstream
+                  ? {
+                      status: 'upstream_missing',
+                      behindBy: 0,
+                      aheadBy: 0,
+                      checkedAt: nowIso,
+                    }
+                  : {
+                      status: 'check_failed',
+                      behindBy: 0,
+                      aheadBy: 0,
+                      checkedAt: nowIso,
+                      errorReason: `HTTP ${compareResp.status}`,
+                    };
                 if (isDefaultBranch) {
                   statuses[target.full_name] = failedRecord;
                 } else {

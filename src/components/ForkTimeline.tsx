@@ -955,7 +955,12 @@ export const ForkTimeline: React.FC = () => {
                 <Button
                   variant="ghost"
                   onClick={confirmSyncUpstream}
-                  disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
+                  disabled={
+                    isFetchingBranches ||
+                    !syncModal.branch ||
+                    isCreatingSyncPr ||
+                    syncModalResult?.status === 'upstream_missing'
+                  }
                 >
                   {t('forkSyncPr.try-direct-merge')}
                 </Button>
@@ -974,7 +979,12 @@ export const ForkTimeline: React.FC = () => {
                   <Button
                     variant="primary"
                     onClick={() => void createSyncPr(syncPrTitle, syncPrBody)}
-                    disabled={isFetchingBranches || !syncModal.branch || isCreatingSyncPr}
+                    disabled={
+                      isFetchingBranches ||
+                      !syncModal.branch ||
+                      isCreatingSyncPr ||
+                      syncModalResult?.status === 'upstream_missing'
+                    }
                     className="gap-1.5"
                   >
                     {isCreatingSyncPr ? (
@@ -990,7 +1000,11 @@ export const ForkTimeline: React.FC = () => {
               <Button
                 variant="primary"
                 onClick={confirmSyncUpstream}
-                disabled={isFetchingBranches || !syncModal.branch}
+                disabled={
+                  isFetchingBranches ||
+                  !syncModal.branch ||
+                  syncModalResult?.status === 'upstream_missing'
+                }
               >
                 {t('forkTimeline.sync-branch')}
               </Button>
@@ -1024,7 +1038,8 @@ export const ForkTimeline: React.FC = () => {
                       ? 'destructive'
                       : syncModalResult.status === 'identical'
                         ? 'success'
-                        : syncModalResult.status === 'ahead'
+                        : syncModalResult.status === 'ahead' ||
+                            syncModalResult.status === 'upstream_missing'
                           ? 'outline'
                           : 'default'
                   }
@@ -1035,9 +1050,11 @@ export const ForkTimeline: React.FC = () => {
                       ? t('forkCard.status-up-to-date')
                       : syncModalResult.status === 'ahead'
                         ? t('forkCard.status-ahead')
-                        : syncModalResult.status === 'check_failed'
-                          ? t('forkCard.status-check-failed')
-                          : t('forkCard.status-behind')}
+                        : syncModalResult.status === 'upstream_missing'
+                          ? t('forkCard.status-upstream-missing')
+                          : syncModalResult.status === 'check_failed'
+                            ? t('forkCard.status-check-failed')
+                            : t('forkCard.status-behind')}
                 </Badge>
                 {syncModalResult.behindBy > 0 && (
                   <span className="text-secondary tabular-nums">
@@ -1055,6 +1072,17 @@ export const ForkTimeline: React.FC = () => {
                 <div className="flex items-start gap-1.5 text-destructive">
                   <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{t('forkTimeline.sync-modal-diverged-warning')}</span>
+                </div>
+              )}
+
+              {syncModalResult.status === 'upstream_missing' && (
+                <div className="flex items-start gap-1.5 text-secondary">
+                  <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t('forkTimeline.sync-modal-upstream-branch-missing', {
+                      branch: syncModal.branch,
+                    })}
+                  </span>
                 </div>
               )}
 

@@ -30,6 +30,7 @@ import {
   classifyCompareResponse,
   createDetachedForkResult,
   createFailedForkResult,
+  createUpstreamMissingForkResult,
   type CompareApiPayload,
 } from '../features/forks/application/forkSyncClassification';
 export {
@@ -4324,7 +4325,14 @@ export class GitHubApiService {
     branch: string,
     parentFullName?: string,
     signal?: AbortSignal,
-    options?: { forkArchived?: boolean; parentArchived?: boolean; parentHtmlUrl?: string },
+    options?: {
+      forkArchived?: boolean;
+      parentArchived?: boolean;
+      parentHtmlUrl?: string;
+      parentDefaultBranch?: string;
+      upstreamBranch?: string;
+      isNonDefaultBranch?: boolean;
+    },
   ): Promise<ForkSyncCheckResult> {
     if (signal?.aborted) {
       throw new DOMException('The operation was aborted.', 'AbortError');
@@ -4333,8 +4341,11 @@ export class GitHubApiService {
     let parentOwner = '';
     let resultParentFullName = parentFullName;
     let resultParentHtmlUrl: string | undefined = options?.parentHtmlUrl;
+    let resultParentDefaultBranch: string | undefined = options?.parentDefaultBranch?.trim();
     let forkArchived = Boolean(options?.forkArchived);
     let parentArchived: boolean | undefined = options?.parentArchived;
+    let compareParentBranch = options?.upstreamBranch?.trim() || branch;
+    let compareAttempted = false;
 
     try {
       if (parentFullName) {
@@ -4342,10 +4353,12 @@ export class GitHubApiService {
       } else {
         const repoData = await this.makeRequest<{
           archived?: boolean;
+          default_branch?: string;
           parent?: {
             owner: { login: string };
             full_name: string;
             html_url: string;
+            default_branch?: string;
             archived?: boolean;
           };
         }>(`/repos/${owner}/${repo}`, { operationTag: 'fork' }, signal);
@@ -4360,15 +4373,28 @@ export class GitHubApiService {
         parentOwner = repoData.parent.owner.login;
         resultParentFullName = repoData.parent.full_name;
         resultParentHtmlUrl = repoData.parent.html_url;
+        resultParentDefaultBranch = repoData.parent.default_branch?.trim();
         parentArchived = Boolean(repoData.parent.archived);
+        if (
+          !options?.upstreamBranch &&
+          resultParentDefaultBranch &&
+          branch === (repoData.default_branch?.trim() || branch)
+        ) {
+          compareParentBranch = resultParentDefaultBranch;
+        }
       }
 
       const encodedBranch = branch
         .split('/')
         .map((segment) => encodeURIComponent(segment))
         .join('/');
+      const encodedParentBranch = compareParentBranch
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/');
+      compareAttempted = true;
       const compareData = await this.makeRequest<CompareApiPayload>(
-        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedBranch}...${encodeURIComponent(owner)}:${encodedBranch}`,
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedParentBranch}...${encodeURIComponent(owner)}:${encodedBranch}`,
         { operationTag: 'fork' },
         signal,
       );
@@ -4376,6 +4402,7 @@ export class GitHubApiService {
       return classifyCompareResponse(compareData, {
         parentFullName: resultParentFullName,
         parentHtmlUrl: resultParentHtmlUrl,
+        parentDefaultBranch: resultParentDefaultBranch,
         forkArchived,
         parentArchived,
       });
@@ -4386,11 +4413,22 @@ export class GitHubApiService {
       ) {
         throw error;
       }
+      const errorStatus = (error as { status?: number } | null)?.status;
+      if (compareAttempted && errorStatus === 404 && options?.isNonDefaultBranch) {
+        return createUpstreamMissingForkResult({
+          parentFullName: resultParentFullName,
+          parentHtmlUrl: resultParentHtmlUrl,
+          parentDefaultBranch: resultParentDefaultBranch,
+          forkArchived,
+          parentArchived,
+        });
+      }
       logger.warn('githubApi', `Failed to check sync status for ${owner}/${repo}`, error);
       const errorReason = error instanceof Error ? error.message : String(error);
       return createFailedForkResult(errorReason, {
         parentFullName: resultParentFullName,
         parentHtmlUrl: resultParentHtmlUrl,
+        parentDefaultBranch: resultParentDefaultBranch,
         forkArchived,
         parentArchived,
       });

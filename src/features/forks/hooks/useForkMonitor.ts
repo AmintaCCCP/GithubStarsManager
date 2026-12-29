@@ -501,6 +501,10 @@ export const useForkMonitor = ({
             const parentFullName = fork.parent?.full_name || fork.source?.full_name;
             const parentHtmlUrl = fork.parent?.html_url || fork.source?.html_url;
             const parentArchived = Boolean(fork.parent?.archived || fork.source?.archived);
+            const upstreamDefaultBranch =
+              fork.parent?.default_branch?.trim() ||
+              fork.source?.default_branch?.trim() ||
+              defaultBranch;
 
             for (const branch of branchesToCheck) {
               if (controller.signal.aborted || !isCurrentSession(requestSession)) return;
@@ -516,6 +520,9 @@ export const useForkMonitor = ({
                     parentHtmlUrl,
                     forkArchived: Boolean(fork.archived),
                     parentArchived,
+                    parentDefaultBranch: upstreamDefaultBranch,
+                    upstreamBranch: isDefaultBranch ? upstreamDefaultBranch : branch,
+                    isNonDefaultBranch: !isDefaultBranch,
                   },
                 );
 

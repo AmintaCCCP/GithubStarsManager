@@ -116,6 +116,7 @@ const VALID_SYNC_STATUSES: ReadonlySet<ForkSyncStatus> = new Set([
   'ahead',
   'identical',
   'detached',
+  'upstream_missing',
   'check_failed',
   'unchecked',
 ]);
@@ -167,11 +168,14 @@ export const toElectronForkTargets = (
     .filter((fork) => fork.fork === true && !fork.archived)
     .map((fork) => {
       const trackedBranches = getForkTrackedBranches(fork);
+      const parentDefaultBranch =
+        fork.parent?.default_branch?.trim() || fork.source?.default_branch?.trim();
       return {
         id: fork.id,
         full_name: fork.full_name,
         default_branch: fork.default_branch || 'main',
         ...(trackedBranches.length > 0 ? { tracked_branches: trackedBranches } : {}),
+        ...(parentDefaultBranch ? { parent_default_branch: parentDefaultBranch } : {}),
         archived: Boolean(fork.archived),
         parent: fork.parent
           ? {
@@ -195,11 +199,14 @@ export const toBackendForkTargets = (forks: ForkRepo[]) =>
     .filter((fork) => fork.fork === true && !fork.archived)
     .map((fork) => {
       const trackedBranches = getForkTrackedBranches(fork);
+      const parentDefaultBranch =
+        fork.parent?.default_branch?.trim() || fork.source?.default_branch?.trim();
       return {
         id: fork.id,
         full_name: fork.full_name,
         default_branch: fork.default_branch || 'main',
         ...(trackedBranches.length > 0 ? { tracked_branches: trackedBranches } : {}),
+        ...(parentDefaultBranch ? { parent_default_branch: parentDefaultBranch } : {}),
         parent_full_name: fork.parent?.full_name || fork.source?.full_name,
       };
     });
@@ -225,6 +232,8 @@ export const convertElectronSnapshotsToMap = (
       errorReason: entry.errorReason,
       parentFullName: fork?.parent?.full_name || fork?.source?.full_name,
       parentHtmlUrl: fork?.parent?.html_url || fork?.source?.html_url,
+      parentDefaultBranch:
+        fork?.parent?.default_branch?.trim() || fork?.source?.default_branch?.trim(),
       parentArchived: Boolean(fork?.parent?.archived || fork?.source?.archived),
       riskSignals: createBaseRiskSignals(fork),
     });
@@ -254,6 +263,8 @@ export const convertBackendStatusesToMap = (
       errorReason: entry.errorReason,
       parentFullName: fork.parent?.full_name || fork.source?.full_name,
       parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+      parentDefaultBranch:
+        fork.parent?.default_branch?.trim() || fork.source?.default_branch?.trim(),
       parentArchived: Boolean(fork.parent?.archived || fork.source?.archived),
       riskSignals: createBaseRiskSignals(fork),
     });
@@ -288,6 +299,8 @@ export const convertElectronBranchSnapshotsToUpdates = (
           errorReason: entry.errorReason,
           parentFullName: fork?.parent?.full_name || fork?.source?.full_name,
           parentHtmlUrl: fork?.parent?.html_url || fork?.source?.html_url,
+          parentDefaultBranch:
+            fork?.parent?.default_branch?.trim() || fork?.source?.default_branch?.trim(),
           parentArchived: Boolean(fork?.parent?.archived || fork?.source?.archived),
           riskSignals: createBaseRiskSignals(fork),
         },
@@ -325,6 +338,8 @@ export const convertBackendBranchStatusesToUpdates = (
           errorReason: entry.errorReason,
           parentFullName: fork.parent?.full_name || fork.source?.full_name,
           parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+          parentDefaultBranch:
+            fork.parent?.default_branch?.trim() || fork.source?.default_branch?.trim(),
           parentArchived: Boolean(fork.parent?.archived || fork.source?.archived),
           riskSignals: createBaseRiskSignals(fork),
         },

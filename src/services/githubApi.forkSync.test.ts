@@ -47,6 +47,65 @@ describe('GitHubApiService.checkForkSyncNeeded', () => {
     expect(result.riskSignals.hasAnyRisk).toBe(false);
   });
 
+  it('compares against the upstream default branch when the fork renamed its default branch', async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const parsed = new URL(typeof input === 'string' ? input : input.toString());
+      if (parsed.pathname === '/repos/alice/demo') {
+        return jsonResponse({
+          archived: false,
+          default_branch: 'trunk',
+          parent: {
+            owner: { login: 'upstream' },
+            full_name: 'upstream/demo',
+            html_url: 'https://github.com/upstream/demo',
+            default_branch: 'master',
+            archived: false,
+          },
+        });
+      }
+      if (parsed.pathname === '/repos/alice/demo/compare/upstream:master...alice:trunk') {
+        return jsonResponse({
+          status: 'behind',
+          behind_by: 1,
+          ahead_by: 0,
+          html_url: 'https://github.com/alice/demo/compare/upstream:master...alice:trunk',
+          files: [],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const api = new GitHubApiService('test-token');
+    const result = await api.checkForkSyncNeeded('alice', 'demo', 'trunk');
+
+    expect(result.status).toBe('behind');
+    expect(result.parentDefaultBranch).toBe('master');
+    expect(String(fetchMock.mock.calls[1][0])).toContain(
+      '/repos/alice/demo/compare/upstream:master...alice:trunk',
+    );
+  });
+
+  it('reports upstream_missing when a non-default branch has no same-named upstream branch', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'Not Found' }, 404));
+
+    const api = new GitHubApiService('test-token');
+    const result = await api.checkForkSyncNeeded(
+      'alice',
+      'demo',
+      'feat/local-only',
+      'upstream/demo',
+      undefined,
+      {
+        upstreamBranch: 'feat/local-only',
+        isNonDefaultBranch: true,
+        parentDefaultBranch: 'main',
+      },
+    );
+
+    expect(result.status).toBe('upstream_missing');
+    expect(result.parentDefaultBranch).toBe('main');
+  });
+
   it('returns diverged, ahead, and identical statuses accurately', async () => {
     const api = new GitHubApiService('test-token');
 
