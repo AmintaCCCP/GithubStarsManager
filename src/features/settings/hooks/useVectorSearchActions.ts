@@ -23,7 +23,7 @@ export interface VectorIndexDraft extends EmbeddingDraft, VectorWorkerDraft {
   readmeMaxChars: number;
   /** 每个 embedding 请求的仓库数（缺省 32） */
   batchSize?: number;
-  /** 同时发送的 embedding 请求数（缺省 1） */
+  /** 同时发送的 embedding 请求数（缺省 3，1-8 可配） */
   embedConcurrency?: number;
 }
 

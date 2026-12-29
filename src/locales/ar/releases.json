@@ -576,7 +576,13 @@
     "error-network": "تسبب خطأ في الشبكة في انقطاع التنزيل",
     "error-http": "أعاد خادم التنزيل رمز HTTP {{status}}",
     "error-invalid-url": "رابط التنزيل غير صالح",
-    "error-task-busy": "هذا التنزيل قيد التقدم بالفعل"
+    "error-task-busy": "هذا التنزيل قيد التقدم بالفعل",
+    "skip-checksum": "تخطي التحقق",
+    "reverify-checksum": "إعادة التحقق",
+    "reverifying-checksum": "جارٍ التحقق…",
+    "checksum-reverify-verified": "تم التحقق من قيمة SHA-256 بنجاح",
+    "checksum-reverify-mismatch": "عدم تطابق قيمة SHA-256؛ يُنصح بإعادة التنزيل",
+    "checksum-reverify-failed": "تعذر جلب ملف التحقق؛ يرجى المحاولة لاحقاً"
   },
   "releaseSummaryError": {
     "auth-title": "فشلت مصادقة الذكاء الاصطناعي",

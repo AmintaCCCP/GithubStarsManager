@@ -40,6 +40,10 @@ interface InstallableAssetRecommendationProps {
   desktopTasksByKey?: Map<string, DesktopDownloadTask>;
   preparingKeys?: ReadonlySet<string>;
   onCancelDesktopDownload?: (taskId: string) => void;
+  onCancelPreparingDesktopDownload?: (key: string) => void;
+  onSkipChecksumDesktopDownload?: (link: ReleaseDownloadLink) => void;
+  onReverifyDesktopChecksum?: (taskId: string) => void;
+  reverifyingTaskIds?: ReadonlySet<string>;
   onRetryDesktopDownload?: (taskId: string) => void;
   onRevealDesktopDownload?: (taskId: string) => void;
 }
@@ -59,6 +63,10 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
   desktopTasksByKey,
   preparingKeys,
   onCancelDesktopDownload,
+  onCancelPreparingDesktopDownload,
+  onSkipChecksumDesktopDownload,
+  onReverifyDesktopChecksum,
+  reverifyingTaskIds,
   onRetryDesktopDownload,
   onRevealDesktopDownload,
 }) => {
@@ -164,6 +172,12 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
           isPreparing={bestKey ? preparingKeys?.has(bestKey) : false}
           showSpeed
           showInlineError={false}
+          onCancelPreparing={() => {
+            if (bestKey) onCancelPreparingDesktopDownload?.(bestKey);
+          }}
+          onSkipChecksum={() => {
+            if (bestLink) onSkipChecksumDesktopDownload?.(bestLink);
+          }}
           onCancel={onCancelDesktopDownload}
           onRetry={onRetryDesktopDownload}
           onReveal={onRevealDesktopDownload}
@@ -194,6 +208,8 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
               })
             : null
         }
+        onReverify={onReverifyDesktopChecksum}
+        isReverifying={Boolean(bestDesktopTask && reverifyingTaskIds?.has(bestDesktopTask.id))}
       />
 
       {bestDesktopTask?.status === 'downloading' && (
@@ -251,6 +267,12 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
                       isPreparing={altKey ? preparingKeys?.has(altKey) : false}
                       compact
                       showSpeed
+                      onCancelPreparing={() => {
+                        if (altKey) onCancelPreparingDesktopDownload?.(altKey);
+                      }}
+                      onSkipChecksum={() => {
+                        if (link) onSkipChecksumDesktopDownload?.(link);
+                      }}
                       onCancel={onCancelDesktopDownload}
                       onRetry={onRetryDesktopDownload}
                       onReveal={onRevealDesktopDownload}
@@ -279,6 +301,10 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
                           })
                         : null
                     }
+                    onReverify={onReverifyDesktopChecksum}
+                    isReverifying={Boolean(
+                      altDesktopTask && reverifyingTaskIds?.has(altDesktopTask.id),
+                    )}
                   />
                   {altDesktopTask?.status === 'downloading' && (
                     <div className="h-1 w-full overflow-hidden rounded-full bg-sunken">

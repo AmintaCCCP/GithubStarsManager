@@ -32,7 +32,8 @@
     "data-restored-from-backup-repositories-v1-releas": "Données restaurées à partir de la sauvegarde : entrepôt {{v1}}, version {{v2}}, classification personnalisée {{v3}}.",
     "restore-failed": "La récupération a échoué",
     "restoring-snapshot-will-overwrite-all-current-data": "La restauration de l’instantané « {{snapshot}} » écrasera toutes vos données locales actuelles. Continuer ?",
-    "restore-and-overwrite": "Restaurer et écraser"
+    "restore-and-overwrite": "Restaurer et écraser",
+    "backup-file-invalid-cannot-restore": "Le fichier de sauvegarde est invalide ou corrompu. La restauration a été bloquée pour protéger la configuration locale."
   },
   "useDesktopActions": {
     "load-failed": "Le chargement a échoué",
@@ -149,7 +150,32 @@
     "keep-current-webdav-label": "Conserver la connexion WebDAV actuelle",
     "keep-current-webdav-hint": "Recommandé : préserve votre profil WebDAV actif et son mot de passe après restauration.",
     "backup-includes-workspace-prefs": "Thème, langue, menu de navigation et préférences d’interface (v2.0)",
-    "backup-includes-filters-and-channels": "Ordre des catégories, filtres d’actifs et chaînes d’abonnement (v2.0)"
+    "backup-includes-filters-and-channels": "Ordre des catégories, filtres d’actifs et chaînes d’abonnement (v2.0)",
+    "snapshot-verified-badge": "Vérifié",
+    "snapshot-cached-hint": "Mis en cache ; aucun nouveau téléchargement lors de la restauration.",
+    "snapshot-reload-button": "Recharger",
+    "snapshot-preview-cache-note": "Changer d'instantané annule le téléchargement en cours et met en cache le contenu vérifié pour une restauration en un seul téléchargement.",
+    "snapshot-invalid-cannot-restore": "Instantané invalide, restauration impossible",
+    "snapshot-error-badge-invalid-structure": "Structure invalide",
+    "snapshot-error-invalid-structure-title": "Fichier de sauvegarde vide ou corrompu",
+    "snapshot-error-invalid-structure-desc": "Cet instantané ne contient pas de champs de sauvegarde valides. La restauration est bloquée pour protéger le routage et les réglages locaux.",
+    "snapshot-error-badge-invalid-json": "JSON invalide",
+    "snapshot-error-invalid-json-title": "Impossible d'analyser le JSON",
+    "snapshot-error-invalid-json-desc": "Le fichier distant est tronqué ou contient du JSON mal formé. La restauration a été bloquée.",
+    "snapshot-error-badge-auth": "Échec d'auth",
+    "snapshot-error-auth-title": "Échec d'authentification WebDAV",
+    "snapshot-error-auth-desc": "Le serveur a refusé les identifiants. Vérifiez le nom d'utilisateur, le mot de passe et les droits WebDAV puis rechargez.",
+    "snapshot-error-badge-timeout": "Délai dépassé",
+    "snapshot-error-timeout-title": "Délai de téléchargement dépassé",
+    "snapshot-error-timeout-desc": "Le serveur WebDAV distant met trop de temps à répondre. Vérifiez votre connexion et cliquez sur Recharger.",
+    "snapshot-error-badge-not-found": "Introuvable",
+    "snapshot-error-not-found-title": "Fichier d'instantané introuvable",
+    "snapshot-error-not-found-desc": "Cet instantané a peut-être été supprimé ou déplacé sur le serveur WebDAV.",
+    "snapshot-error-badge-network": "Erreur réseau",
+    "snapshot-error-network-title": "Échec de connexion réseau",
+    "snapshot-error-network-desc": "Impossible de joindre le serveur WebDAV. Vérifiez votre réseau ou votre proxy puis réessayez.",
+    "snapshot-error-badge-unknown": "Échec de lecture",
+    "snapshot-error-unknown-title": "Impossible de charger l'aperçu"
   },
   "migrationImport": {
     "quick-export-formats-label": "Formats d’export portables",
@@ -193,6 +219,14 @@
     "undo-success-toast": "Le lot de migration a été annulé.",
     "export-empty-warning": "Aucun dépôt disponible à exporter.",
     "export-success-toast_one": "{{count}} dépôt exporté vers {{fileName}}.",
-    "export-success-toast_other": "{{count}} dépôts exportés vers {{fileName}}."
+    "export-success-toast_other": "{{count}} dépôts exportés vers {{fileName}}.",
+    "drag-drop-or-select-hint": "Glissez-déposez un fichier exporté ici ou cliquez sur le bouton ci-dessous",
+    "zero-changes-banner": "Les options sélectionnées ne produisent aucune modification effective. Ajustez les options ci-dessus pour continuer.",
+    "no-effective-changes-title": "Aucune modification effective",
+    "no-effective-changes-desc": "Activez au moins une option contenant des différences ou autorisez l'ajout de nouveaux dépôts.",
+    "no-effective-changes-toast": "Aucune modification effective avec ces options ; aucun lot d'import n'a été enregistré.",
+    "badge-tags-added": "+{{n}} étiquettes",
+    "badge-note": "Ajouter note",
+    "preview-truncated-hint": "Affichage des {{shown}} premières modifications sur {{total}} au total."
   }
 }

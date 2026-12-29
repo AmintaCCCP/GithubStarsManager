@@ -10,6 +10,7 @@ import type {
   ElectronForkMonitorBridge,
   ElectronForkMonitorConfigPayload,
   ElectronForkMonitorRunEvent,
+  ElectronForkMonitorStatus,
 } from '../../../types/electron-desktop-extensions';
 import { backend } from '../../../services/backendAdapter';
 import { shouldBypassBackend } from '../../../services/routeMode';
@@ -23,6 +24,55 @@ import { useAppStore } from '../../../store/useAppStore';
 import { applyForkSyncSnapshots, type ForkSyncSnapshot } from '../../../store/slices/timelineSlice';
 
 export type ForkMonitorSchedulerMode = 'electron' | 'backend' | 'renderer';
+
+export type ForkMonitorOperationErrorCode =
+  | 'backend_unavailable'
+  | 'electron_unavailable'
+  | 'http_error'
+  | 'network_error'
+  | 'invalid_response'
+  | 'scheduler_error'
+  | 'missing_token'
+  | 'already_running'
+  | 'session_changed';
+
+export interface ForkMonitorOperationResult<T = undefined> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+  errorCode?: ForkMonitorOperationErrorCode;
+  statusCode?: number;
+}
+
+export interface ForkMonitorSchedulerCapabilities {
+  supportsDesktopNotification: boolean;
+  usesBrowserNotificationPermission: boolean;
+  requiresRemoteConfigSync: boolean;
+}
+
+export const FORK_MONITOR_SCHEDULER_CAPABILITIES: Readonly<
+  Record<ForkMonitorSchedulerMode, ForkMonitorSchedulerCapabilities>
+> = {
+  renderer: {
+    supportsDesktopNotification: true,
+    usesBrowserNotificationPermission: true,
+    requiresRemoteConfigSync: false,
+  },
+  electron: {
+    supportsDesktopNotification: true,
+    usesBrowserNotificationPermission: false,
+    requiresRemoteConfigSync: true,
+  },
+  backend: {
+    supportsDesktopNotification: false,
+    usesBrowserNotificationPermission: false,
+    requiresRemoteConfigSync: true,
+  },
+};
+
+export const getForkMonitorSchedulerCapabilities = (
+  mode: ForkMonitorSchedulerMode,
+): ForkMonitorSchedulerCapabilities => FORK_MONITOR_SCHEDULER_CAPABILITIES[mode];
 
 export interface BackendForkMonitorStatusResponse {
   enabled: boolean;
@@ -206,12 +256,64 @@ const buildBackendHeaders = (includeJsonContentType = false): Record<string, str
   };
 };
 
+const extractErrorMessage = (error: unknown): string | undefined => {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message.trim();
+  }
+  if (typeof error === 'string' && error.trim()) {
+    return error.trim();
+  }
+  return undefined;
+};
+
+const extractHttpErrorMessage = async (response: Response): Promise<string> => {
+  const statusFallback = response.statusText
+    ? `HTTP ${response.status} ${response.statusText}`
+    : `HTTP ${response.status}`;
+  try {
+    const text = (await response.text()).trim();
+    if (!text) return statusFallback;
+    try {
+      const parsed = JSON.parse(text) as { error?: unknown; message?: unknown };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim();
+      }
+      if (typeof parsed.message === 'string' && parsed.message.trim()) {
+        return parsed.message.trim();
+      }
+    } catch {
+      // Plain text error body
+    }
+    if (/^<!doctype\s+html|^<html[\s>]/i.test(text)) {
+      return statusFallback;
+    }
+    return text.slice(0, 200);
+  } catch {
+    return statusFallback;
+  }
+};
+
+const readJsonObjectResponse = async (
+  response: Response,
+): Promise<Record<string, unknown> | null> => {
+  try {
+    const data: unknown = await response.json();
+    return data !== null && typeof data === 'object' && !Array.isArray(data)
+      ? (data as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+};
+
 export const syncBackendForkMonitorConfig = async (
   config: ForkMonitorConfig,
   forks: ForkRepo[],
   githubToken: string | null,
-): Promise<boolean> => {
-  if (!backend.backendUrl || shouldBypassBackend() || !backend.isAvailable) return false;
+): Promise<ForkMonitorOperationResult> => {
+  if (!backend.backendUrl || shouldBypassBackend() || !backend.isAvailable) {
+    return { ok: false, errorCode: 'backend_unavailable' };
+  }
   try {
     const response = await fetch(`${backend.backendUrl}/api/fork-monitor/config`, {
       method: 'PUT',
@@ -225,10 +327,48 @@ export const syncBackendForkMonitorConfig = async (
         ...(githubToken ? { githubToken } : {}),
       }),
     });
-    return response.ok;
+    if (!response.ok) {
+      const detail = await extractHttpErrorMessage(response);
+      logger.warn('forkMonitor', 'Backend rejected fork monitor config sync', {
+        status: response.status,
+        detail,
+      });
+      return {
+        ok: false,
+        errorCode: 'http_error',
+        statusCode: response.status,
+        error: detail,
+      };
+    }
+    const data = await readJsonObjectResponse(response);
+    if (!data) {
+      logger.warn('forkMonitor', 'Backend returned invalid JSON for fork monitor config sync', {
+        status: response.status,
+      });
+      return {
+        ok: false,
+        errorCode: 'invalid_response',
+        statusCode: response.status,
+      };
+    }
+    const error =
+      typeof data.error === 'string' && data.error.trim() ? data.error.trim() : undefined;
+    if (data.ok === false || error) {
+      return {
+        ok: false,
+        errorCode: 'scheduler_error',
+        statusCode: response.status,
+        ...(error ? { error } : {}),
+      };
+    }
+    return { ok: true };
   } catch (error) {
     logger.warn('forkMonitor', 'Failed to sync fork monitor config to backend', error);
-    return false;
+    return {
+      ok: false,
+      errorCode: 'network_error',
+      error: extractErrorMessage(error),
+    };
   }
 };
 
@@ -248,21 +388,134 @@ export const fetchBackendForkMonitorStatus =
     }
   };
 
-export const triggerBackendForkMonitorRunNow =
-  async (): Promise<BackendForkMonitorRunResponse | null> => {
-    if (!backend.backendUrl || shouldBypassBackend() || !backend.isAvailable) return null;
-    try {
-      const response = await fetch(`${backend.backendUrl}/api/fork-monitor/run-now`, {
-        method: 'POST',
-        headers: buildBackendHeaders(true),
+export const triggerBackendForkMonitorRunNow = async (): Promise<
+  ForkMonitorOperationResult<BackendForkMonitorRunResponse>
+> => {
+  if (!backend.backendUrl || shouldBypassBackend() || !backend.isAvailable) {
+    return { ok: false, errorCode: 'backend_unavailable' };
+  }
+  try {
+    const response = await fetch(`${backend.backendUrl}/api/fork-monitor/run-now`, {
+      method: 'POST',
+      headers: buildBackendHeaders(true),
+    });
+    if (!response.ok) {
+      const detail = await extractHttpErrorMessage(response);
+      logger.warn('forkMonitor', 'Backend rejected fork monitor run-now', {
+        status: response.status,
+        detail,
       });
-      if (!response.ok) return null;
-      return (await response.json()) as BackendForkMonitorRunResponse;
-    } catch (error) {
-      logger.warn('forkMonitor', 'Failed to trigger backend fork monitor run-now', error);
-      return null;
+      return {
+        ok: false,
+        errorCode: 'http_error',
+        statusCode: response.status,
+        error: detail,
+      };
     }
-  };
+    const data = await readJsonObjectResponse(response);
+    if (!data) {
+      logger.warn('forkMonitor', 'Backend returned invalid JSON for fork monitor run-now', {
+        status: response.status,
+      });
+      return {
+        ok: false,
+        errorCode: 'invalid_response',
+        statusCode: response.status,
+      };
+    }
+    const error =
+      typeof data.error === 'string' && data.error.trim() ? data.error.trim() : undefined;
+    if (data.ok === false || error) {
+      return {
+        ok: false,
+        errorCode: 'scheduler_error',
+        statusCode: response.status,
+        ...(error ? { error } : {}),
+      };
+    }
+    const countKeys = ['checkedCount', 'behindCount', 'divergedCount', 'failedCount'] as const;
+    const hasValidCounts = countKeys.every((key) => {
+      const value = data[key];
+      return typeof value === 'number' && Number.isFinite(value);
+    });
+    const hasValidOptionalFields =
+      (data.ok === undefined || typeof data.ok === 'boolean') &&
+      (data.rateLimited === undefined || typeof data.rateLimited === 'boolean') &&
+      (data.checkedAt === undefined || typeof data.checkedAt === 'string');
+    if (!hasValidCounts || !hasValidOptionalFields) {
+      logger.warn('forkMonitor', 'Backend returned malformed fork monitor run-now payload', {
+        status: response.status,
+      });
+      return {
+        ok: false,
+        errorCode: 'invalid_response',
+        statusCode: response.status,
+      };
+    }
+    return { ok: true, data: data as unknown as BackendForkMonitorRunResponse };
+  } catch (error) {
+    logger.warn('forkMonitor', 'Failed to trigger backend fork monitor run-now', error);
+    return {
+      ok: false,
+      errorCode: 'network_error',
+      error: extractErrorMessage(error),
+    };
+  }
+};
+
+export const syncElectronForkMonitorConfig = async (
+  payload: ElectronForkMonitorConfigPayload,
+): Promise<ForkMonitorOperationResult<ElectronForkMonitorStatus | undefined>> => {
+  const bridge = getElectronForkMonitorBridge();
+  if (!bridge) {
+    return { ok: false, errorCode: 'electron_unavailable' };
+  }
+  try {
+    const res = await bridge.syncConfig(payload);
+    if (!res || !res.success) {
+      return {
+        ok: false,
+        errorCode: 'scheduler_error',
+        error: extractErrorMessage(res?.error),
+      };
+    }
+    return { ok: true, data: res.status };
+  } catch (error) {
+    logger.warn('forkMonitor', 'Failed to sync Electron fork monitor config', error);
+    return {
+      ok: false,
+      errorCode: 'scheduler_error',
+      error: extractErrorMessage(error),
+    };
+  }
+};
+
+export const triggerElectronForkMonitorRunNow = async (): Promise<
+  ForkMonitorOperationResult<NonNullable<ElectronForkMonitorStatus['lastSummary']>>
+> => {
+  const bridge = getElectronForkMonitorBridge();
+  if (!bridge) {
+    return { ok: false, errorCode: 'electron_unavailable' };
+  }
+  try {
+    const res = await bridge.runNow();
+    if (!res || !res.success || !res.summary) {
+      return {
+        ok: false,
+        errorCode: 'scheduler_error',
+        error: extractErrorMessage(res?.error),
+      };
+    }
+    return { ok: true, data: res.summary };
+  } catch (error) {
+    logger.warn('forkMonitor', 'Electron fork monitor runNow failed', error);
+    return {
+      ok: false,
+      errorCode: 'scheduler_error',
+      error: extractErrorMessage(error),
+    };
+  }
+};
 
 type ForkMonitorRunListener = (
   event: ElectronForkMonitorRunEvent,

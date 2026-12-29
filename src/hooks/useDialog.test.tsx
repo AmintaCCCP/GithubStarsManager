@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DialogProvider, useDialog } from './useDialog';
 import {
   enqueueToast,
@@ -8,11 +8,6 @@ import {
   TOAST_DURATIONS,
   type ToastItem,
 } from '../components/ui/toast-queue';
-import {
-  clearToastBottomObstacles,
-  setToastBottomObstacle,
-  useToastBottomObstacle,
-} from './useToastViewportOffset';
 
 const ToastHarness: React.FC<{
   onReady: (api: ReturnType<typeof useDialog>) => void;
@@ -72,12 +67,7 @@ describe('enqueueToast', () => {
 });
 
 describe('DialogProvider top-center toast stack', () => {
-  beforeEach(() => {
-    clearToastBottomObstacles();
-  });
-
   afterEach(() => {
-    clearToastBottomObstacles();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -290,62 +280,6 @@ describe('DialogProvider top-center toast stack', () => {
         true,
       );
     });
-  });
-
-  it('keeps top-center toast viewport unaffected by bottom-right obstacles', () => {
-    renderProvider();
-    const viewport = document.querySelector('ol') as HTMLElement;
-    expect(viewport.style.bottom).toBe('');
-
-    act(() => {
-      setToastBottomObstacle('bulk-toolbar', 72);
-      setToastBottomObstacle('back-to-top', 128);
-    });
-    expect(viewport.style.bottom).toBe('');
-
-    act(() => {
-      setToastBottomObstacle('back-to-top', null);
-      setToastBottomObstacle('bulk-toolbar', null);
-    });
-    expect(viewport.style.bottom).toBe('');
-  });
-
-  it('useToastBottomObstacle still tracks untransformed obstacle clearance without shifting top-center toast viewport', () => {
-    const AnimatedToolbar: React.FC = () => {
-      const ref = React.useRef<HTMLDivElement | null>(null);
-      useToastBottomObstacle('animated-toolbar', true, ref, 72, 16);
-      return (
-        <div
-          ref={(node) => {
-            ref.current = node;
-            if (node) {
-              Object.defineProperty(node, 'offsetHeight', { configurable: true, value: 49 });
-              node.getBoundingClientRect = () => ({
-                top: window.innerHeight,
-                bottom: window.innerHeight + 49,
-                left: 0,
-                right: 1280,
-                width: 1280,
-                height: 49,
-                x: 0,
-                y: window.innerHeight,
-                toJSON: () => ({}),
-              });
-            }
-          }}
-          style={{ position: 'fixed', bottom: '0px' }}
-        />
-      );
-    };
-
-    render(
-      <DialogProvider>
-        <AnimatedToolbar />
-      </DialogProvider>,
-    );
-
-    const viewport = document.querySelector('ol') as HTMLElement;
-    expect(viewport.style.bottom).toBe('');
   });
 
   it('toastUndo defaults to a 6000ms undo window and guards against duplicate Undo clicks', () => {

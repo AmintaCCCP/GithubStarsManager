@@ -179,7 +179,7 @@ describe('useBatchStarImport', () => {
     await act(() => result.current.preview('https://github.com/owner/repo'));
     await act(() => result.current.starSelected());
     expect(result.current.rows[0].status).toBe('starred');
-    expect(result.current.syncError).toBe('Offline');
+    expect(result.current.syncError).toBe('网络连接失败，请检查网络设置后重试。');
   });
 
   it('rejects empty extraction and oversized batches before network requests', async () => {
@@ -258,7 +258,7 @@ describe('useBatchStarImport', () => {
     await act(() => result.current.toggleTranslations());
     expect(result.current.translationsVisible).toBe(false);
     expect(result.current.translations).toEqual({});
-    expect(result.current.translationError).toBe('Translation failed: 429');
+    expect(result.current.translationError).toBe('请求过于频繁，已触发限流，请稍后再试。');
   });
 
   it('resets translation state when the preview is re-run or cleared', async () => {
@@ -384,7 +384,10 @@ describe('useBatchStarImport', () => {
     });
     expect(result.current.rows[8].status).toBe('failed');
     expect(result.current.rows[8].error).toMatch(/Starring|starring/i);
-    expect(result.current.rows[14]).toMatchObject({ status: 'failed', error: 'network timeout' });
+    expect(result.current.rows[14]).toMatchObject({
+      status: 'failed',
+      error: '请求超时，请检查网络连接后重试。',
+    });
     expect(result.current.rows.filter((r) => r.status === 'starred')).toHaveLength(ITEM_COUNT - 3);
   });
 

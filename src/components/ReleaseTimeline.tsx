@@ -42,9 +42,9 @@ import {
   CircleCheck,
   FolderGit2,
   Ellipsis,
-  AlertTriangle,
+  TriangleAlert,
   Radio,
-  Filter,
+  Funnel,
   Download,
   FolderOpen,
 } from 'lucide-react';
@@ -1317,7 +1317,13 @@ export const ReleaseTimeline: React.FC = () => {
                               <span>{t('desktopDownloads.reveal-in-folder')}</span>
                             </Button>
                           </div>
-                          <DesktopAssetChecksumBadge task={task} />
+                          <DesktopAssetChecksumBadge
+                            task={task}
+                            onReverify={(taskId) =>
+                              void desktopDownloads.reverifyDownloadChecksum(taskId)
+                            }
+                            isReverifying={desktopDownloads.reverifyingTaskIds.has(task.id)}
+                          />
                         </div>
                       ) : (
                         <div className="space-y-1">
@@ -1828,7 +1834,7 @@ export const ReleaseTimeline: React.FC = () => {
               onClick={() => setShowOnlyErrorSources((prev) => !prev)}
               className="inline-flex items-center gap-1 rounded-xs text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <AlertTriangle className="size-3 shrink-0" />
+              <TriangleAlert className="size-3 shrink-0" />
               <span>
                 {showOnlyErrorSources
                   ? t('releaseMonitor.showing-errors-only', { count: errorSourceCount })
@@ -1935,7 +1941,7 @@ export const ReleaseTimeline: React.FC = () => {
                         title={t('releaseMonitor.configure-repo-rule')}
                         aria-label={t('releaseMonitor.configure-repo-rule')}
                       >
-                        <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Funnel className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>
                       <Button
                         type="button"

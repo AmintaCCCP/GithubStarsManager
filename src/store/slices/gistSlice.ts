@@ -1,7 +1,126 @@
 import { logger } from '../../services/logger';
+import type { Gist } from '../../types';
 import type { AppStoreSlice } from '../types';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
 import { replaceGistInList } from '../helpers/repositoryRecords';
+
+export interface BatchGistUpdateStateSlice {
+  gists: Gist[];
+  starredGists: Gist[];
+  gistSearchResults: Gist[];
+  user: { login?: string } | null;
+}
+
+export interface BatchGistDeleteStateSlice {
+  gists: Gist[];
+  starredGists: Gist[];
+  gistSearchResults: Gist[];
+  analyzingGistIds: Set<string>;
+}
+
+/**
+ * Pure O(N) state transform that applies a batch of updated gists (and optional
+ * starred-list removals) in a single Zustand `setState` commit.
+ */
+export function applyBatchGistUpdates(
+  state: BatchGistUpdateStateSlice,
+  updatedGists: readonly Gist[],
+  options?: { removeFromStarredIds?: ReadonlySet<string> },
+): Partial<Pick<BatchGistUpdateStateSlice, 'gists' | 'starredGists' | 'gistSearchResults'>> {
+  const removeFromStarredIds = options?.removeFromStarredIds;
+  if (updatedGists.length === 0 && (!removeFromStarredIds || removeFromStarredIds.size === 0)) {
+    return {};
+  }
+
+  const byId = new Map<string, Gist>();
+  for (const gist of updatedGists) {
+    byId.set(gist.id, gist);
+  }
+
+  const matchedGistIds = new Set<string>();
+  let gistsChanged = false;
+  const nextGists = state.gists.map((existing) => {
+    const replacement = byId.get(existing.id);
+    if (!replacement) return existing;
+    matchedGistIds.add(existing.id);
+    gistsChanged = true;
+    return replacement;
+  });
+
+  const userLogin = state.user?.login;
+  const newOwnedGists: Gist[] = [];
+  if (userLogin) {
+    for (const gist of updatedGists) {
+      if (!matchedGistIds.has(gist.id) && gist.owner?.login === userLogin) {
+        newOwnedGists.push(gist);
+      }
+    }
+  }
+  const finalGists =
+    newOwnedGists.length > 0
+      ? [...newOwnedGists, ...nextGists]
+      : gistsChanged
+        ? nextGists
+        : state.gists;
+
+  let starredChanged = false;
+  const nextStarred: Gist[] = [];
+  for (const existing of state.starredGists) {
+    if (removeFromStarredIds?.has(existing.id)) {
+      starredChanged = true;
+      continue;
+    }
+    const replacement = byId.get(existing.id);
+    if (replacement) {
+      starredChanged = true;
+      nextStarred.push(replacement);
+    } else {
+      nextStarred.push(existing);
+    }
+  }
+
+  let searchChanged = false;
+  const nextSearch = state.gistSearchResults.map((existing) => {
+    const replacement = byId.get(existing.id);
+    if (!replacement) return existing;
+    searchChanged = true;
+    return replacement;
+  });
+
+  return {
+    gists: finalGists,
+    starredGists: starredChanged ? nextStarred : state.starredGists,
+    gistSearchResults: searchChanged ? nextSearch : state.gistSearchResults,
+  };
+}
+
+/**
+ * Pure O(N) state transform that deletes a batch of gist IDs across all gist
+ * collections and analyzing sets in a single Zustand `setState` commit.
+ */
+export function applyBatchGistDeletions(
+  state: BatchGistDeleteStateSlice,
+  deletedIds: ReadonlySet<string>,
+): Partial<BatchGistDeleteStateSlice> {
+  if (deletedIds.size === 0) return {};
+
+  let analyzingChanged = false;
+  const nextAnalyzingIds = new Set<string>();
+  for (const id of state.analyzingGistIds) {
+    if (deletedIds.has(id)) {
+      analyzingChanged = true;
+    } else {
+      nextAnalyzingIds.add(id);
+    }
+  }
+
+  return {
+    gists: state.gists.filter((gist) => !deletedIds.has(gist.id)),
+    starredGists: state.starredGists.filter((gist) => !deletedIds.has(gist.id)),
+    gistSearchResults: state.gistSearchResults.filter((gist) => !deletedIds.has(gist.id)),
+    analyzingGistIds: analyzingChanged ? nextAnalyzingIds : state.analyzingGistIds,
+  };
+}
 
 export const createGistSlice: AppStoreSlice<
   Pick<

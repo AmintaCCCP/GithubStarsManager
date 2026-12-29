@@ -260,6 +260,18 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
     [sendRpcDownload, rpcDownloadConfig.enabled],
   );
 
+  const resolveTargetRelease = useCallback(
+    (link: ReleaseDownloadLink, release?: Release): Release | undefined =>
+      release ??
+      releases.find(
+        (item) =>
+          (link.assetId !== undefined && item.assets.some((asset) => asset.id === link.assetId)) ||
+          item.zipball_url === link.url ||
+          item.tarball_url === link.url,
+      ),
+    [releases],
+  );
+
   const downloadAsset = useCallback(
     async (link: ReleaseDownloadLink, release?: Release) => {
       if (rpcDownloadConfig.enabled) {
@@ -274,20 +286,12 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
           : undefined;
 
       if (isDesktopDownloaderAvailable()) {
-        const targetRelease =
-          release ??
-          releases.find(
-            (item) =>
-              (link.assetId !== undefined &&
-                item.assets.some((asset) => asset.id === link.assetId)) ||
-              item.zipball_url === link.url ||
-              item.tarball_url === link.url,
-          );
-        await desktopDownloads.prepareAndStartDownload(downloadKey, async () => {
+        const targetRelease = resolveTargetRelease(link, release);
+        await desktopDownloads.prepareAndStartDownload(downloadKey, async ({ signal }) => {
           const details = await resolveExpectedSha256DetailsForAsset(
             targetRelease,
             { name: link.name, assetId: link.assetId, digest: link.digest },
-            { authToken: githubToken },
+            { authToken: githubToken, signal },
           );
           return {
             url: trustedAuthUrl ?? link.url,
@@ -343,13 +347,81 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
       browserDownloadStates,
       desktopDownloads,
       githubToken,
-      releases,
+      resolveTargetRelease,
       repository.full_name,
       rpcDownloadConfig.enabled,
       sendAssetToRpc,
       t,
       toast,
     ],
+  );
+
+  const skipChecksumDownload = useCallback(
+    async (link: ReleaseDownloadLink, release?: Release) => {
+      if (rpcDownloadConfig.enabled || !isDesktopDownloaderAvailable()) return;
+      const downloadKey = computeRpcDownloadKey(link);
+      const trustedAuthUrl =
+        githubToken && isTrustedGitHubAuthUrl(link.authenticatedUrl)
+          ? link.authenticatedUrl
+          : undefined;
+      const targetRelease = resolveTargetRelease(link, release);
+      return desktopDownloads.skipChecksumAndStart(
+        downloadKey,
+        {
+          url: trustedAuthUrl ?? link.url,
+          fileName: link.name,
+          key: downloadKey,
+          size: link.size ?? undefined,
+          repoFullName: repository.full_name,
+          ...(targetRelease ? { tagName: targetRelease.tag_name } : {}),
+          ...(trustedAuthUrl && githubToken ? { authToken: githubToken } : {}),
+        },
+        () =>
+          resolveExpectedSha256DetailsForAsset(
+            targetRelease,
+            { name: link.name, assetId: link.assetId, digest: link.digest },
+            { authToken: githubToken },
+          ),
+      );
+    },
+    [
+      desktopDownloads,
+      githubToken,
+      repository.full_name,
+      resolveTargetRelease,
+      rpcDownloadConfig.enabled,
+    ],
+  );
+
+  const reverifyDesktopChecksum = useCallback(
+    async (taskId: string) => {
+      const task = desktopDownloads.tasks.find((item) => item.id === taskId);
+      const targetRelease = task
+        ? releases.find(
+            (item) =>
+              item.repository?.full_name === task.repoFullName && item.tag_name === task.tagName,
+          )
+        : undefined;
+      const targetAsset = targetRelease?.assets.find(
+        (asset) => asset.name === (task?.fileName ?? ''),
+      ) as ReleaseAssetWithDigest | undefined;
+      return desktopDownloads.reverifyDownloadChecksum(
+        taskId,
+        targetRelease && task
+          ? () =>
+              resolveExpectedSha256DetailsForAsset(
+                targetRelease,
+                {
+                  name: task.fileName,
+                  assetId: targetAsset?.id,
+                  digest: targetAsset?.digest,
+                },
+                { authToken: githubToken },
+              )
+          : undefined,
+      );
+    },
+    [desktopDownloads, githubToken, releases],
   );
 
   const generateSummary = artifactActions.generateSummary;
@@ -375,6 +447,8 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
     loadReleases,
     sendAssetToRpc,
     downloadAsset,
+    skipChecksumDownload,
+    reverifyDesktopChecksum,
     generateSummary,
     generateRangeSummary,
     aggregateRange,

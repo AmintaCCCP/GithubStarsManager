@@ -26,10 +26,13 @@ vi.mock('../../src/services/proxyService.js', async (importOriginal) => {
 
 const {
   assertSafeWebhookUrl,
+  compileServerRepoRule,
   isSafeVersionRegex,
   isValidRepoSegment,
   loadServerMonitorConfig,
+  matchesCompiledServerRepoRule,
   redactServerMonitorConfig,
+  releaseMonitorScheduler,
   saveServerMonitorConfig,
   sendServerWebhook,
   matchesServerRepoRule,
@@ -228,5 +231,247 @@ describe('releaseMonitorScheduler security hardening', () => {
     expect(isValidRepoSegment('.')).toBe(false);
     expect(isValidRepoSegment('owner/repo')).toBe(false);
     expect(isValidRepoSegment('repo?x=1')).toBe(false);
+  });
+});
+
+describe('releaseMonitorScheduler concurrency, dedupe, and circuit breaker', () => {
+  it('bounds concurrent GitHub poll requests and skips releases DB query when all repos return 304', async () => {
+    const sqlQueries: string[] = [];
+    const rows = new Map<string, string>();
+    const db = {
+      prepare: (sql: string) => {
+        sqlQueries.push(sql);
+        return {
+          get: (key: string) => (rows.has(key) ? { value: rows.get(key) } : undefined),
+          run: (key: string, value: string) => {
+            rows.set(key, value);
+            return { changes: 1 };
+          },
+          all: () => [],
+        };
+      },
+      transaction: <T>(fn: () => T) => fn,
+    };
+    getDbMock.mockReturnValue(db);
+
+    saveServerMonitorConfig({
+      enabled: true,
+      repos: Array.from({ length: 12 }, (_, idx) => ({
+        id: idx + 1,
+        full_name: `owner/repo-${idx + 1}`,
+      })),
+    });
+
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      inFlight -= 1;
+      return new Response(null, { status: 304, headers: { etag: '"etag-1"' } });
+    });
+
+    try {
+      const result = await releaseMonitorScheduler.runOnce();
+      expect(result).toEqual({
+        checkedCount: 12,
+        notModifiedCount: 12,
+        newReleaseCount: 0,
+        errorCount: 0,
+      });
+      expect(maxInFlight).toBeGreaterThan(1);
+      expect(maxInFlight).toBeLessThanOrEqual(5);
+      // Zero SELECT queries against the releases table when all responses are 304.
+      expect(sqlQueries.some((sql) => sql.includes('FROM releases'))).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('circuit-breaks remaining repository polls on 429 or exhausted-quota 403', async () => {
+    createMemorySettingsDb();
+    saveServerMonitorConfig({
+      enabled: true,
+      repos: Array.from({ length: 20 }, (_, idx) => ({
+        id: idx + 1,
+        full_name: `owner/repo-${idx + 1}`,
+      })),
+    });
+
+    let calls = 0;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls += 1;
+      return new Response('rate limit', {
+        status: 429,
+        statusText: 'Too Many Requests',
+      });
+    });
+
+    try {
+      const result = await releaseMonitorScheduler.runOnce();
+      expect(result.errorCount).toBeGreaterThan(0);
+      expect(calls).toBeLessThanOrEqual(5);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('circuit-breaks remaining repository polls on secondary rate-limit 403 with retry-after', async () => {
+    createMemorySettingsDb();
+    saveServerMonitorConfig({
+      enabled: true,
+      repos: Array.from({ length: 20 }, (_, idx) => ({
+        id: idx + 1,
+        full_name: `owner/repo-${idx + 1}`,
+      })),
+    });
+
+    let calls = 0;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls += 1;
+      return new Response('secondary rate limit', {
+        status: 403,
+        statusText: 'Forbidden',
+        headers: { 'retry-after': '60' },
+      });
+    });
+
+    try {
+      const result = await releaseMonitorScheduler.runOnce();
+      expect(result.errorCount).toBeGreaterThan(0);
+      expect(calls).toBeLessThanOrEqual(5);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('skips persisting monitor health when stopped during an in-flight poll', async () => {
+    const rows = createMemorySettingsDb();
+    saveServerMonitorConfig({
+      enabled: true,
+      repos: [{ id: 1, full_name: 'owner/repo-1' }],
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      releaseMonitorScheduler.stop();
+      return new Response(null, { status: 304, headers: { etag: '"etag-1"' } });
+    });
+
+    try {
+      await releaseMonitorScheduler.runOnce();
+      expect(rows.has('release_monitor_health')).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('queries only candidate IDs with WHERE id IN (...) and dispatches webhook channels concurrently', async () => {
+    const releaseSelectQueries: Array<{ sql: string; args: unknown[] }> = [];
+    const rows = new Map<string, string>();
+    const db = {
+      prepare: (sql: string) => ({
+        get: (key: string) => (rows.has(key) ? { value: rows.get(key) } : undefined),
+        run: (key: string, value: string) => {
+          if (sql.includes('INTO settings')) {
+            rows.set(key, value);
+          }
+          return { changes: 1 };
+        },
+        all: (...args: unknown[]) => {
+          if (sql.includes('FROM releases')) {
+            releaseSelectQueries.push({ sql, args });
+            return [{ id: 101 }];
+          }
+          return [];
+        },
+      }),
+      transaction: <T>(fn: () => T) => fn,
+    };
+    getDbMock.mockReturnValue(db);
+
+    saveServerMonitorConfig({
+      enabled: true,
+      aggregateSummary: false,
+      quietHours: { enabled: false, start: '23:00', end: '07:00', webhookPolicy: 'skip' },
+      repos: [{ id: 1, full_name: 'owner/demo' }],
+      webhooks: [
+        {
+          id: 'slow-ch',
+          name: 'Slow',
+          enabled: true,
+          template: 'generic',
+          url: 'https://slow.example.com/hook',
+        },
+        {
+          id: 'fast-ch',
+          name: 'Fast',
+          enabled: true,
+          template: 'generic',
+          url: 'https://fast.example.com/hook',
+        },
+      ],
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify([
+          {
+            id: 101,
+            tag_name: 'v1.0.0',
+            name: 'Existing',
+            html_url: 'https://github.com/owner/demo/releases/tag/v1.0.0',
+            published_at: '2026-12-25T00:00:00Z',
+          },
+          {
+            id: 102,
+            tag_name: 'v1.1.0',
+            name: 'New Release',
+            html_url: 'https://github.com/owner/demo/releases/tag/v1.1.0',
+            published_at: '2026-12-26T00:00:00Z',
+          },
+        ]),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    const completionOrder: string[] = [];
+    proxyRequestMock.mockImplementation(async (req: { url: string }) => {
+      if (new URL(req.url).hostname === 'slow.example.com') {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        completionOrder.push('slow');
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        completionOrder.push('fast');
+      }
+      return { status: 200, headers: {}, data: 'ok' };
+    });
+
+    try {
+      const result = await releaseMonitorScheduler.runOnce();
+      expect(result.newReleaseCount).toBe(1);
+      expect(releaseSelectQueries).toHaveLength(1);
+      expect(releaseSelectQueries[0].sql).toContain('WHERE id IN (?, ?)');
+      expect(releaseSelectQueries[0].args).toEqual([101, 102]);
+      // Fast webhook must finish before slow webhook when channels run concurrently.
+      expect(completionOrder).toEqual(['fast', 'slow']);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('precompiles regex rules once and matches multiple releases consistently', () => {
+    const compiled = compileServerRepoRule(false, {
+      prerelease_mode: 'inherit',
+      version_include_regex: '^v\\d+\\.\\d+\\.\\d+$',
+      version_exclude_regex: 'beta',
+    });
+    expect(compiled.includeRegex).toBeInstanceOf(RegExp);
+    expect(compiled.excludeRegex).toBeInstanceOf(RegExp);
+    expect(matchesCompiledServerRepoRule({ tag_name: 'v1.2.3' }, compiled)).toBe(true);
+    expect(matchesCompiledServerRepoRule({ tag_name: 'v1.2.3-beta.1' }, compiled)).toBe(false);
+    expect(matchesCompiledServerRepoRule({ tag_name: 'v2.0.0', prerelease: true }, compiled)).toBe(
+      false,
+    );
   });
 });

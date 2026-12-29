@@ -576,7 +576,13 @@
     "error-network": "Сетевая ошибка прервала загрузку",
     "error-http": "Сервер загрузки вернул HTTP {{status}}",
     "error-invalid-url": "Некорректный URL загрузки",
-    "error-task-busy": "Эта загрузка уже выполняется"
+    "error-task-busy": "Эта загрузка уже выполняется",
+    "skip-checksum": "Пропустить проверку",
+    "reverify-checksum": "Проверить снова",
+    "reverifying-checksum": "Проверка…",
+    "checksum-reverify-verified": "Контрольная сумма SHA-256 подтверждена",
+    "checksum-reverify-mismatch": "Контрольная сумма SHA-256 не совпадает; рекомендуем скачать заново",
+    "checksum-reverify-failed": "Не удалось получить файл контрольных сумм; повторите попытку позже"
   },
   "releaseSummaryError": {
     "auth-title": "Ошибка аутентификации ИИ",

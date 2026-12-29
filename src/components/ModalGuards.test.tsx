@@ -448,7 +448,7 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
       await Promise.resolve();
     });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Categorize failed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Categorization failed');
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
 
     // Reopening clears the previous error

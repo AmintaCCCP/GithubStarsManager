@@ -238,3 +238,86 @@ test('rejects URLs with credentials, dot-segments, or non-github hosts even with
     });
   }
 });
+
+test('patch requests full sync before initial update and applies O(k) incremental mutations afterward', () => {
+  const catalog = createPluginCatalog();
+  assert.deepEqual(catalog.patch({ upsertRepositories: [repository()] }), {
+    ok: false,
+    needsFullSync: true,
+  });
+
+  catalog.update({ repositories: [repository()], releases: [release()] });
+
+  const repo2 = { ...repository(), id: 2, name: 'second', full_name: 'owner/second' };
+  const patchRes = catalog.patch({
+    upsertRepositories: [repo2],
+  });
+  assert.deepEqual(patchRes, {
+    ok: true,
+    counts: { repositories: 2, releases: 1 },
+  });
+  assert.equal(catalog.getRepository(2).full_name, 'owner/second');
+  assert.equal(catalog.getRelease(2).tag_name, 'v1.0.0');
+
+  const removeRes = catalog.patch({
+    removeRepositoryIds: [1],
+    clearReleases: true,
+  });
+  assert.deepEqual(removeRes, {
+    ok: true,
+    counts: { repositories: 1, releases: 0 },
+  });
+  assert.equal(catalog.getRepository(1), null);
+  assert.equal(catalog.getRepository(2).full_name, 'owner/second');
+  assert.equal(catalog.getRelease(2), null);
+});
+
+test('patch atomically rolls back on invalid asset URL or 64 MiB size overflow', () => {
+  const catalog = createPluginCatalog();
+  catalog.update({ repositories: [repository()], releases: [release()] });
+
+  const badRelease = release();
+  badRelease.id = 99;
+  badRelease.assets[0].browser_download_url = 'https://evil.example/malware.exe';
+
+  assert.throws(
+    () =>
+      catalog.patch({
+        upsertRepositories: [{ ...repository(), id: 5, full_name: 'owner/new' }],
+        removeRepositoryIds: [1],
+        upsertReleases: [badRelease],
+      }),
+    { code: 'PLUGIN_SNAPSHOT_INVALID' },
+  );
+  // Original catalog state must remain completely untouched.
+  assert.equal(catalog.getRepository(1).full_name, 'owner/project');
+  assert.equal(catalog.getRepository(5), null);
+  assert.equal(catalog.getRelease(2).tag_name, 'v1.0.0');
+  assert.equal(catalog.getRelease(99), null);
+
+  const hugeReleases = Array.from({ length: 300 }, (_, index) => ({
+    ...release(),
+    id: 5000 + index,
+    body: 'x'.repeat(300 * 1024),
+  }));
+  assert.throws(() => catalog.patch({ upsertReleases: hugeReleases }), {
+    code: 'PLUGIN_SNAPSHOT_INVALID',
+    message: 'Plugin data snapshot exceeds the size limit',
+  });
+  assert.equal(catalog.getRepository(1).full_name, 'owner/project');
+  assert.equal(catalog.getRelease(5000), null);
+});
+
+test('upsert keeps byte budget consistent for subsequent patches', () => {
+  const catalog = createPluginCatalog();
+  catalog.update({ repositories: [repository()], releases: [] });
+
+  const bigRelease = { ...release(), id: 42, body: 'b'.repeat(256 * 1024) };
+  catalog.upsert(repository(), bigRelease);
+  assert.equal(catalog.getRelease(42).body.length, 256 * 1024);
+
+  // Removing the upserted release should reclaim its bytes cleanly.
+  const removed = catalog.patch({ removeReleaseIds: [42] });
+  assert.deepEqual(removed, { ok: true, counts: { repositories: 1, releases: 0 } });
+  assert.equal(catalog.getRelease(42), null);
+});

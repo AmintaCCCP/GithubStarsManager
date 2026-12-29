@@ -20,11 +20,15 @@ import {
   convertBackendStatusesToMap,
   fetchBackendForkMonitorStatus,
   getElectronForkMonitorBridge,
+  getForkMonitorSchedulerCapabilities,
   getForkMonitorSchedulerMode,
   subscribeForkMonitorRunEvents,
   syncBackendForkMonitorConfig,
+  syncElectronForkMonitorConfig,
   toElectronForkTargets,
   triggerBackendForkMonitorRunNow,
+  triggerElectronForkMonitorRunNow,
+  type ForkMonitorOperationResult,
   type ForkMonitorSchedulerMode,
 } from './useForkMonitorBridge';
 
@@ -60,7 +64,9 @@ export const useForkMonitor = ({
   );
   const [isMonitoringNow, setIsMonitoringNow] = useState(false);
   const [nextRunAt, setNextRunAt] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const schedulerMode: ForkMonitorSchedulerMode = getForkMonitorSchedulerMode();
+  const schedulerCapabilities = getForkMonitorSchedulerCapabilities(schedulerMode);
 
   const githubToken = useAppStore((s) => s.githubToken);
   const userId = useAppStore((s) => s.user?.id ?? '');
@@ -75,6 +81,46 @@ export const useForkMonitor = ({
   const forkIsRefreshingRef = useRef(forkIsRefreshing);
   const configRef = useRef(config);
   const accountKeyRef = useRef(accountKey);
+  const skipNextEffectSyncConfigRef = useRef<ForkMonitorConfig | null>(null);
+
+  const resolveErrorReason = useCallback(
+    (result: ForkMonitorOperationResult<unknown>): string => {
+      if (result.error && result.error.trim()) {
+        return result.error.trim();
+      }
+      if (result.errorCode === 'backend_unavailable') {
+        return t('forkMonitor.error-reason-backend-unavailable');
+      }
+      if (result.errorCode === 'electron_unavailable') {
+        return t('forkMonitor.error-reason-electron-unavailable');
+      }
+      if (result.statusCode) {
+        return `HTTP ${result.statusCode}`;
+      }
+      return t('forkMonitor.error-reason-unknown');
+    },
+    [t],
+  );
+
+  const formatSyncError = useCallback(
+    (mode: 'backend' | 'electron', result: ForkMonitorOperationResult<unknown>): string => {
+      const reason = resolveErrorReason(result);
+      return mode === 'backend'
+        ? t('forkMonitor.sync-failed-backend', { reason })
+        : t('forkMonitor.sync-failed-electron', { reason });
+    },
+    [resolveErrorReason, t],
+  );
+
+  const formatRunError = useCallback(
+    (mode: 'backend' | 'electron', result: ForkMonitorOperationResult<unknown>): string => {
+      const reason = resolveErrorReason(result);
+      return mode === 'backend'
+        ? t('forkMonitor.run-failed-backend', { reason })
+        : t('forkMonitor.run-failed-electron', { reason });
+    },
+    [resolveErrorReason, t],
+  );
 
   useEffect(() => {
     ownerForksRef.current = ownerForks;
@@ -155,20 +201,26 @@ export const useForkMonitor = ({
   );
 
   const runMonitorNow = useCallback(
-    async (options: { manual?: boolean } = {}): Promise<ForkMonitorSummary | null> => {
+    async (
+      options: { manual?: boolean } = {},
+    ): Promise<ForkMonitorOperationResult<ForkMonitorSummary>> => {
       const manual = Boolean(options.manual);
-      if (isRunningRef.current) return null;
-      if (!manual && forkIsRefreshingRef.current) return null;
+      if (isRunningRef.current) {
+        return { ok: false, errorCode: 'already_running' };
+      }
+      if (!manual && forkIsRefreshingRef.current) {
+        return { ok: false, errorCode: 'already_running' };
+      }
 
       const currentToken = useAppStore.getState().githubToken;
       if (!currentToken) {
+        const message = t(
+          'common:useForkTimelineActions.github-token-not-found-please-login-again',
+        );
         if (manual) {
-          toast(
-            t('common:useForkTimelineActions.github-token-not-found-please-login-again'),
-            'error',
-          );
+          toast(message, 'error');
         }
-        return null;
+        return { ok: false, errorCode: 'missing_token', error: message };
       }
 
       const requestAccountKey = accountKeyRef.current;
@@ -181,7 +233,6 @@ export const useForkMonitor = ({
         isRunningRef.current = true;
         setIsMonitoringNow(true);
         try {
-          const bridge = electronBridge;
           const previousSyncMap: Record<number, { status?: string; behindBy?: number }> = {};
           for (const [idKey, snap] of Object.entries(forkSyncMapRef.current)) {
             previousSyncMap[Number(idKey)] = {
@@ -189,7 +240,7 @@ export const useForkMonitor = ({
               behindBy: snap.behindBy,
             };
           }
-          await bridge.syncConfig({
+          const syncRes = await syncElectronForkMonitorConfig({
             accountKey: requestAccountKey,
             enabled: requestConfig.enabled,
             intervalMinutes: requestConfig.intervalMinutes,
@@ -201,42 +252,76 @@ export const useForkMonitor = ({
             previousSyncMap,
             language,
           });
-          const res = await bridge.runNow();
-          if (!isCurrentSession(requestSession)) return null;
-          const status = await bridge.getStatus();
-          if (isCurrentSession(requestSession)) {
-            setNextRunAt(status.nextRunAt ?? null);
+          if (!isCurrentSession(requestSession)) {
+            return { ok: false, errorCode: 'session_changed' };
           }
-          if (res.success && res.summary) {
-            const summary: ForkMonitorSummary = {
-              checkedAt: res.summary.checkedAt,
-              checkedCount: res.summary.checkedCount,
-              behindCount: res.summary.behindCount,
-              divergedCount: res.summary.divergedCount,
-              failedCount: res.summary.failedCount,
-              newlyDetectedRepos: res.summary.newlyDetectedRepos ?? [],
-              ...(res.summary.rateLimited ? { rateLimited: true } : {}),
+          if (!syncRes.ok) {
+            const errorMessage = formatSyncError('electron', syncRes);
+            setSyncError(errorMessage);
+            if (manual) {
+              toast(errorMessage, 'error');
+            }
+            return {
+              ok: false,
+              errorCode: syncRes.errorCode,
+              error: errorMessage,
             };
-            if (accountKeyRef.current === requestAccountKey) {
-              setLastSummary(summary);
-            }
-            if (summary.rateLimited) {
-              toast(t('forkMonitor.rate-limited-notice'), 'warning');
-            } else if (manual && summary.newlyDetectedRepos.length === 0) {
-              toast(
-                t('forkMonitor.run-now-completed', {
-                  checked: summary.checkedCount,
-                  updates: summary.behindCount + summary.divergedCount,
-                }),
-                'success',
-              );
-            }
-            return summary;
           }
-          return null;
-        } catch (error) {
-          logger.warn('forkMonitor', 'Electron fork monitor runNow failed', error);
-          return null;
+          setSyncError(null);
+
+          const runRes = await triggerElectronForkMonitorRunNow();
+          if (!isCurrentSession(requestSession)) {
+            return { ok: false, errorCode: 'session_changed' };
+          }
+          try {
+            const status = await electronBridge.getStatus();
+            if (isCurrentSession(requestSession)) {
+              setNextRunAt(status.nextRunAt ?? null);
+            }
+          } catch (statusError) {
+            logger.warn(
+              'forkMonitor',
+              'Failed to refresh Electron fork monitor status',
+              statusError,
+            );
+          }
+
+          if (!runRes.ok || !runRes.data) {
+            const errorMessage = formatRunError('electron', runRes);
+            if (manual) {
+              toast(errorMessage, 'error');
+            }
+            return {
+              ok: false,
+              errorCode: runRes.errorCode,
+              error: errorMessage,
+            };
+          }
+
+          const summary: ForkMonitorSummary = {
+            checkedAt: runRes.data.checkedAt,
+            checkedCount: runRes.data.checkedCount,
+            behindCount: runRes.data.behindCount,
+            divergedCount: runRes.data.divergedCount,
+            failedCount: runRes.data.failedCount,
+            newlyDetectedRepos: runRes.data.newlyDetectedRepos ?? [],
+            ...(runRes.data.rateLimited ? { rateLimited: true } : {}),
+          };
+          if (accountKeyRef.current === requestAccountKey) {
+            setLastSummary(summary);
+          }
+          if (summary.rateLimited) {
+            toast(t('forkMonitor.rate-limited-notice'), 'warning');
+          } else if (manual) {
+            toast(
+              t('forkMonitor.run-now-completed', {
+                checked: summary.checkedCount,
+                updates: summary.behindCount + summary.divergedCount,
+              }),
+              'success',
+            );
+          }
+          return { ok: true, data: summary };
         } finally {
           isRunningRef.current = false;
           if (isCurrentSession(requestSession)) {
@@ -251,9 +336,45 @@ export const useForkMonitor = ({
         isRunningRef.current = true;
         setIsMonitoringNow(true);
         try {
-          await syncBackendForkMonitorConfig(requestConfig, ownerForksRef.current, currentToken);
+          const syncRes = await syncBackendForkMonitorConfig(
+            requestConfig,
+            ownerForksRef.current,
+            currentToken,
+          );
+          if (!isCurrentSession(requestSession)) {
+            return { ok: false, errorCode: 'session_changed' };
+          }
+          if (!syncRes.ok) {
+            const errorMessage = formatSyncError('backend', syncRes);
+            setSyncError(errorMessage);
+            if (manual) {
+              toast(errorMessage, 'error');
+            }
+            return {
+              ok: false,
+              errorCode: syncRes.errorCode,
+              statusCode: syncRes.statusCode,
+              error: errorMessage,
+            };
+          }
+          setSyncError(null);
+
           const runRes = await triggerBackendForkMonitorRunNow();
-          if (!isCurrentSession(requestSession) || !runRes) return null;
+          if (!isCurrentSession(requestSession)) {
+            return { ok: false, errorCode: 'session_changed' };
+          }
+          if (!runRes.ok || !runRes.data) {
+            const errorMessage = formatRunError('backend', runRes);
+            if (manual) {
+              toast(errorMessage, 'error');
+            }
+            return {
+              ok: false,
+              errorCode: runRes.errorCode,
+              statusCode: runRes.statusCode,
+              error: errorMessage,
+            };
+          }
 
           const statusRes = await fetchBackendForkMonitorStatus();
           if (isCurrentSession(requestSession) && statusRes) {
@@ -277,13 +398,13 @@ export const useForkMonitor = ({
           }
 
           const summary: ForkMonitorSummary = {
-            checkedAt: runRes.checkedAt || new Date().toISOString(),
-            checkedCount: runRes.checkedCount,
-            behindCount: runRes.behindCount,
-            divergedCount: runRes.divergedCount,
-            failedCount: runRes.failedCount,
+            checkedAt: runRes.data.checkedAt || new Date().toISOString(),
+            checkedCount: runRes.data.checkedCount,
+            behindCount: runRes.data.behindCount,
+            divergedCount: runRes.data.divergedCount,
+            failedCount: runRes.data.failedCount,
             newlyDetectedRepos: [],
-            ...(runRes.rateLimited ? { rateLimited: true } : {}),
+            ...(runRes.data.rateLimited ? { rateLimited: true } : {}),
           };
           saveForkMonitorSummary(requestAccountKey, summary);
           if (accountKeyRef.current === requestAccountKey) {
@@ -300,7 +421,7 @@ export const useForkMonitor = ({
               'success',
             );
           }
-          return summary;
+          return { ok: true, data: summary };
         } finally {
           isRunningRef.current = false;
           if (isCurrentSession(requestSession)) {
@@ -324,7 +445,7 @@ export const useForkMonitor = ({
         if (manual) {
           toast(t('forkMonitor.run-now-empty'), 'info');
         }
-        return emptySummary;
+        return { ok: true, data: emptySummary };
       }
 
       const requestSession = captureSession();
@@ -434,7 +555,9 @@ export const useForkMonitor = ({
         }
       }
 
-      if (!isCurrentSession(requestSession)) return null;
+      if (!isCurrentSession(requestSession)) {
+        return { ok: false, errorCode: 'session_changed' };
+      }
 
       if (updates.size > 0) {
         const latestForks = useAppStore.getState().forks;
@@ -475,10 +598,12 @@ export const useForkMonitor = ({
         );
       }
 
-      return summary;
+      return { ok: true, data: summary };
     },
     [
       captureSession,
+      formatRunError,
+      formatSyncError,
       isCurrentSession,
       language,
       onSnapshotsUpdated,
@@ -519,7 +644,9 @@ export const useForkMonitor = ({
         .catch(() => {});
     });
 
-    if (githubToken) {
+    if (skipNextEffectSyncConfigRef.current === config) {
+      skipNextEffectSyncConfigRef.current = null;
+    } else if (githubToken) {
       const previousSyncMap: Record<number, { status?: string; behindBy?: number }> = {};
       for (const [idKey, snap] of Object.entries(forkSyncMapRef.current)) {
         previousSyncMap[Number(idKey)] = {
@@ -527,38 +654,33 @@ export const useForkMonitor = ({
           behindBy: snap.behindBy,
         };
       }
-      void bridge
-        .syncConfig({
-          accountKey,
-          enabled: config.enabled,
-          intervalMinutes: config.intervalMinutes,
-          desktopNotificationEnabled: config.desktopNotificationEnabled,
-          aggregateSummary: config.aggregateSummary,
-          quietHours: config.quietHours,
-          forks: toElectronForkTargets(ownerForks),
-          authToken: githubToken,
-          previousSyncMap,
-          language,
-        })
-        .then((res) => {
-          if (!cancelled && res.status) {
-            setNextRunAt(res.status.nextRunAt ?? null);
-            if (res.status.lastSummary) {
-              setLastSummary({
-                checkedAt: res.status.lastSummary.checkedAt,
-                checkedCount: res.status.lastSummary.checkedCount,
-                behindCount: res.status.lastSummary.behindCount,
-                divergedCount: res.status.lastSummary.divergedCount,
-                failedCount: res.status.lastSummary.failedCount,
-                newlyDetectedRepos: res.status.lastSummary.newlyDetectedRepos ?? [],
-                ...(res.status.lastSummary.rateLimited ? { rateLimited: true } : {}),
-              });
-            }
+      void syncElectronForkMonitorConfig({
+        accountKey,
+        enabled: config.enabled,
+        intervalMinutes: config.intervalMinutes,
+        desktopNotificationEnabled: config.desktopNotificationEnabled,
+        aggregateSummary: config.aggregateSummary,
+        quietHours: config.quietHours,
+        forks: toElectronForkTargets(ownerForks),
+        authToken: githubToken,
+        previousSyncMap,
+        language,
+      }).then((res) => {
+        if (!cancelled && res.ok && res.data) {
+          setNextRunAt(res.data.nextRunAt ?? null);
+          if (res.data.lastSummary) {
+            setLastSummary({
+              checkedAt: res.data.lastSummary.checkedAt,
+              checkedCount: res.data.lastSummary.checkedCount,
+              behindCount: res.data.lastSummary.behindCount,
+              divergedCount: res.data.lastSummary.divergedCount,
+              failedCount: res.data.lastSummary.failedCount,
+              newlyDetectedRepos: res.data.lastSummary.newlyDetectedRepos ?? [],
+              ...(res.data.lastSummary.rateLimited ? { rateLimited: true } : {}),
+            });
           }
-        })
-        .catch((error) => {
-          logger.warn('forkMonitor', 'Failed to sync Electron fork monitor config', error);
-        });
+        }
+      });
     } else {
       setNextRunAt(null);
     }
@@ -577,9 +699,15 @@ export const useForkMonitor = ({
       return;
     }
 
+    if (skipNextEffectSyncConfigRef.current === config) {
+      skipNextEffectSyncConfigRef.current = null;
+      return;
+    }
+
     let cancelled = false;
     void (async () => {
-      await syncBackendForkMonitorConfig(config, ownerForks, githubToken);
+      const syncRes = await syncBackendForkMonitorConfig(config, ownerForks, githubToken);
+      if (cancelled || !syncRes.ok) return;
       const status = await fetchBackendForkMonitorStatus();
       if (cancelled || !status) return;
       const snapshotMap = convertBackendStatusesToMap(status.statuses, ownerForks);
@@ -629,9 +757,9 @@ export const useForkMonitor = ({
   }, [config.enabled, config.intervalMinutes, githubToken, runMonitorNow, schedulerMode]);
 
   const updateConfig = useCallback(
-    async (nextConfig: ForkMonitorConfig) => {
+    async (nextConfig: ForkMonitorConfig): Promise<ForkMonitorOperationResult> => {
       if (
-        schedulerMode === 'renderer' &&
+        schedulerCapabilities.usesBrowserNotificationPermission &&
         nextConfig.enabled &&
         nextConfig.desktopNotificationEnabled &&
         typeof Notification !== 'undefined' &&
@@ -644,12 +772,14 @@ export const useForkMonitor = ({
         }
       }
       const saved = saveForkMonitorConfig(accountKeyRef.current, nextConfig);
+      if (schedulerMode !== 'renderer') {
+        skipNextEffectSyncConfigRef.current = saved.config;
+      }
       setConfig(saved.config);
 
       const currentToken = useAppStore.getState().githubToken;
-      const electronBridge = getElectronForkMonitorBridge();
-      if (schedulerMode === 'electron' && electronBridge) {
-        const res = await electronBridge.syncConfig({
+      if (schedulerMode === 'electron') {
+        const syncRes = await syncElectronForkMonitorConfig({
           accountKey: accountKeyRef.current,
           enabled: saved.config.enabled,
           intervalMinutes: saved.config.intervalMinutes,
@@ -660,11 +790,38 @@ export const useForkMonitor = ({
           authToken: currentToken,
           language,
         });
-        if (res.status) {
-          setNextRunAt(res.status.nextRunAt ?? null);
+        if (!syncRes.ok) {
+          const errorMessage = formatSyncError('electron', syncRes);
+          setSyncError(errorMessage);
+          toast(errorMessage, 'error');
+          return {
+            ok: false,
+            errorCode: syncRes.errorCode,
+            error: errorMessage,
+          };
+        }
+        setSyncError(null);
+        if (syncRes.data) {
+          setNextRunAt(syncRes.data.nextRunAt ?? null);
         }
       } else if (schedulerMode === 'backend') {
-        await syncBackendForkMonitorConfig(saved.config, ownerForksRef.current, currentToken);
+        const syncRes = await syncBackendForkMonitorConfig(
+          saved.config,
+          ownerForksRef.current,
+          currentToken,
+        );
+        if (!syncRes.ok) {
+          const errorMessage = formatSyncError('backend', syncRes);
+          setSyncError(errorMessage);
+          toast(errorMessage, 'error');
+          return {
+            ok: false,
+            errorCode: syncRes.errorCode,
+            statusCode: syncRes.statusCode,
+            error: errorMessage,
+          };
+        }
+        setSyncError(null);
         if (saved.config.enabled) {
           setNextRunAt(
             new Date(Date.now() + saved.config.intervalMinutes * 60 * 1000).toISOString(),
@@ -672,11 +829,21 @@ export const useForkMonitor = ({
         } else {
           setNextRunAt(null);
         }
+      } else {
+        setSyncError(null);
       }
 
       toast(t('forkMonitor.settings-saved'), 'success');
+      return { ok: true };
     },
-    [language, schedulerMode, t, toast],
+    [
+      formatSyncError,
+      language,
+      schedulerCapabilities.usesBrowserNotificationPermission,
+      schedulerMode,
+      t,
+      toast,
+    ],
   );
 
   return {
@@ -684,6 +851,7 @@ export const useForkMonitor = ({
     monitorLastSummary: lastSummary,
     monitorNextRunAt: nextRunAt,
     monitorSchedulerMode: schedulerMode,
+    monitorSyncError: syncError,
     isMonitoringNow,
     updateMonitorConfig: updateConfig,
     runMonitorNow: () => runMonitorNow({ manual: true }),

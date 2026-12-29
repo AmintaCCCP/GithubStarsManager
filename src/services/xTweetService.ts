@@ -44,12 +44,13 @@ import {
   fetchHtmlViaDesktopOrBackend,
   followsSignatureOf,
   isAbortError,
-  isPersistenceError,
   isRecentlySynced,
   isStalledCursorError,
+  isUpstreamRateLimitError,
   markPersistenceError,
   markStalledCursorError,
   reposNeedingDetail,
+  runWithConcurrency,
   sleep,
   type DiscoverySyncStatusCallback,
 } from './discoverySyncShared';
@@ -65,7 +66,10 @@ export { reposNeedingDetail };
 const X_TWEET_CHANNEL: DiscoveryChannelId = 'x-tweet';
 /** 频道每页卡片数 */
 export const X_TWEET_CARD_PAGE_SIZE = 20;
-const HANDLE_THROTTLE_MS = 500;
+/** 多博主抓取有界并发上限（免登录与鉴权双路径共用） */
+export const X_SYNC_CONCURRENCY = 3;
+/** 触发上游限流时的退避时长 */
+const RATE_LIMIT_BACKOFF_MS = 500;
 
 type StatusCallback = DiscoverySyncStatusCallback;
 
@@ -253,37 +257,83 @@ export async function extractXGraphQLQueryIds(
   return ids;
 }
 
-/** queryId 解析：meta 缓存 → 线上 bundle 提取（成功后写缓存）→ 内置兜底。 */
-async function resolveXQueryIds(
+type XGraphQLOperation = (typeof X_GRAPHQL_OPERATIONS)[number];
+
+interface XQueryIdResolver {
+  get: () => Promise<Record<string, string>>;
+  refreshIfStale: (
+    operation: XGraphQLOperation,
+    staleQueryId: string,
+  ) => Promise<Record<string, string>>;
+}
+
+/**
+ * 并发安全的 queryId 解析与过期重提取协调器：
+ * - 多个 worker 同时遇到缓存缺失或旧 queryId 404 时，共享同一次 bundle 提取请求；
+ * - 若已有其他 worker 完成刷新并更新了对应 operation 的 queryId，直接复用最新值，不重复提取。
+ */
+function createXQueryIdResolver(
   meta: XTweetSyncMeta,
   auth: XTweetAuth,
   graphQL: XGraphQLTransport,
-): Promise<Record<string, string>> {
-  if (meta.queryIds.UserTweets && meta.queryIds.UserByScreenName) return meta.queryIds;
-  try {
-    const ids = await extractXGraphQLQueryIds(auth, graphQL);
-    meta.queryIds = { ...meta.queryIds, ...ids };
-    void xTweetStorage.saveSyncMeta(meta);
-    return meta.queryIds;
-  } catch (error) {
-    logger.warn('xTweet', 'queryId bundle extraction failed, using fallback', error);
-    return { ...FALLBACK_X_QUERY_IDS, ...meta.queryIds };
-  }
+  persistMetaOnExtract = false,
+): XQueryIdResolver {
+  let inFlightExtraction: Promise<Record<string, string>> | null = null;
+
+  const extractOnce = (): Promise<Record<string, string>> => {
+    if (inFlightExtraction) return inFlightExtraction;
+    const promise: Promise<Record<string, string>> = (async () => {
+      try {
+        const ids = await extractXGraphQLQueryIds(auth, graphQL);
+        meta.queryIds = { ...meta.queryIds, ...ids };
+        if (persistMetaOnExtract) {
+          void xTweetStorage.saveSyncMeta(meta);
+        }
+        return meta.queryIds;
+      } catch (error) {
+        logger.warn('xTweet', 'queryId bundle extraction failed, using fallback', error);
+        return { ...FALLBACK_X_QUERY_IDS, ...meta.queryIds };
+      } finally {
+        inFlightExtraction = null;
+      }
+    })();
+    inFlightExtraction = promise;
+    return promise;
+  };
+
+  return {
+    get: async () => {
+      if (inFlightExtraction) return inFlightExtraction;
+      if (meta.queryIds.UserTweets && meta.queryIds.UserByScreenName) return meta.queryIds;
+      return extractOnce();
+    },
+    refreshIfStale: async (operation, staleQueryId) => {
+      if (inFlightExtraction) return inFlightExtraction;
+      const current = meta.queryIds[operation];
+      if (current && current !== staleQueryId) {
+        return meta.queryIds;
+      }
+      delete meta.queryIds[operation];
+      return extractOnce();
+    },
+  };
 }
 
-/** 用户 ID 解析：meta 缓存 → UserByScreenName。queryId 404 时失效缓存并重提取一次后重试。 */
+/** 用户 ID 解析：meta 缓存 → UserByScreenName。queryId 404 时经去重锁重提取一次后重试。 */
 async function resolveXUserId(
   handle: string,
   meta: XTweetSyncMeta,
   auth: XTweetAuth,
   graphQL: XGraphQLTransport,
+  queryIdResolver: XQueryIdResolver,
 ): Promise<string> {
   const cached = meta.userIds[handle.toLowerCase()];
   if (cached) return cached;
-  const ids = await resolveXQueryIds(meta, auth, graphQL);
+  const ids = await queryIdResolver.get();
+  const usedQueryId = ids.UserByScreenName;
   let body: string;
   try {
-    body = await graphQL(buildUserByScreenNameUrl(handle, ids.UserByScreenName), auth);
+    body = await graphQL(buildUserByScreenNameUrl(handle, usedQueryId), auth);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes('401')) {
@@ -296,15 +346,13 @@ async function resolveXUserId(
     }
     if (!isUpstreamNotFound(error)) throw error;
     logger.warn('xTweet', 'UserByScreenName queryId stale, re-extracting from bundle');
-    delete meta.queryIds.UserByScreenName;
-    const fresh = await resolveXQueryIds(meta, auth, graphQL);
+    const fresh = await queryIdResolver.refreshIfStale('UserByScreenName', usedQueryId);
     body = await graphQL(buildUserByScreenNameUrl(handle, fresh.UserByScreenName), auth);
   }
   const restId = JSON.parse(body)?.data?.user?.result?.rest_id;
   if (typeof restId !== 'string' || !restId) {
     throw new Error(`无法解析 @${handle} 的用户 ID（账号可能不存在或已受限）`);
   }
-  meta.userIds[handle.toLowerCase()] = restId;
   return restId;
 }
 
@@ -450,17 +498,18 @@ interface XTimelinePayload {
   timeline?: { instructions?: Array<{ type?: string; entries?: unknown }> };
 }
 
-/** 单博主一页的鉴权抓取：queryId 404 时失效缓存并重提取一次后重试。 */
+/** 单博主一页的鉴权抓取：queryId 404 时经去重锁重提取一次后重试。 */
 async function fetchXUserTimelinePage(
   userId: string,
   cursor: string | null | undefined,
-  meta: XTweetSyncMeta,
   auth: XTweetAuth,
   graphQL: XGraphQLTransport,
+  queryIdResolver: XQueryIdResolver,
 ): Promise<string> {
-  const ids = await resolveXQueryIds(meta, auth, graphQL);
+  const ids = await queryIdResolver.get();
+  const usedQueryId = ids.UserTweets;
   try {
-    return await graphQL(buildUserTweetsUrl(userId, cursor, ids.UserTweets), auth);
+    return await graphQL(buildUserTweetsUrl(userId, cursor, usedQueryId), auth);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes('401')) {
@@ -473,8 +522,7 @@ async function fetchXUserTimelinePage(
     }
     if (!isUpstreamNotFound(error)) throw error;
     logger.warn('xTweet', 'UserTweets queryId stale, re-extracting from bundle');
-    delete meta.queryIds.UserTweets;
-    const fresh = await resolveXQueryIds(meta, auth, graphQL);
+    const fresh = await queryIdResolver.refreshIfStale('UserTweets', usedQueryId);
     return graphQL(buildUserTweetsUrl(userId, cursor, fresh.UserTweets), auth);
   }
 }
@@ -486,57 +534,49 @@ const handlesWithMore = (meta: XTweetSyncMeta, handles: string[]): string[] =>
     return !state || !state.exhausted;
   });
 
+type XAuthFetchResult =
+  | {
+      ok: true;
+      handle: string;
+      userId: string;
+      cursor: string | null;
+      parsed: { tweets: XStoredTweet[]; nextCursor: string | null; exhausted: boolean };
+    }
+  | {
+      ok: false;
+      handle: string;
+      error: unknown;
+    };
+
 /**
- * 单博主一页的抓取-解析-落盘（推文+仓库+游标/用户ID/queryId 同一事务），
- * 返回本轮触达的仓库键。抓取/解析失败向上抛出，由调用方按"跳过该博主"
- * 处理。cursor 为 null/undefined（page 1 或该博主从未翻过页）时拉最新页，
- * 且只在从未初始化过游标时写入——绝不回退已推进的位置。
+ * 单博主一页的鉴权网络抓取与解析（纯读无存储写入，供并发工作池调用）。
+ * 游标停滞与取消错误作为致命错误上抛；普通抓取/解析失败由调用方记录跳过。
  */
-async function fetchAndIngestXUserPage(
+async function fetchAndParseXUserPage(
   handle: string,
   page: number,
   meta: XTweetSyncMeta,
   auth: XTweetAuth,
-  tweets: Map<string, XStoredTweet>,
-  repos: Map<string, XStoredRepo>,
   graphQL: XGraphQLTransport,
+  queryIdResolver: XQueryIdResolver,
   signal: AbortSignal,
-): Promise<Set<string>> {
+): Promise<{
+  userId: string;
+  cursor: string | null;
+  parsed: { tweets: XStoredTweet[]; nextCursor: string | null; exhausted: boolean };
+}> {
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-  const userId = await resolveXUserId(handle, meta, auth, graphQL);
+  const userId = await resolveXUserId(handle, meta, auth, graphQL, queryIdResolver);
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   const key = handle.toLowerCase();
-  const known = meta.pages[key];
   const cursor = page <= 1 ? null : (meta.pages[key]?.cursor ?? null);
-  const body = await fetchXUserTimelinePage(userId, cursor, meta, auth, graphQL);
+  const body = await fetchXUserTimelinePage(userId, cursor, auth, graphQL, queryIdResolver);
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   const parsed = parseXUserTweetsJson(body, handle);
-  if (cursor === null || cursor === undefined) {
-    // 最新页：游标只在从未翻过页时初始化，绝不回退已推进的位置
-    if (!known) {
-      meta.pages[key] = { cursor: parsed.nextCursor, exhausted: parsed.exhausted };
-    }
-  } else {
-    // 请求游标与下一页游标相同且非空：上游未前进，落盘会让 hasMore 永远为 true
-    if (cursor && parsed.nextCursor === cursor) {
-      throw markStalledCursorError(new Error(`X 分页游标未前进（@${handle}）`));
-    }
-    meta.pages[key] = { cursor: parsed.nextCursor, exhausted: parsed.exhausted };
+  if (cursor && parsed.nextCursor === cursor) {
+    throw markStalledCursorError(new Error(`X 分页游标未前进（@${handle}）`));
   }
-  const { newTweets, pendingRepoKeys } = ingestFeedTweets(parsed.tweets, tweets, repos);
-  // 逐博主原子落盘（推文+仓库+meta 同一事务，水位此时不推进）
-  // 写失败标记后上抛中止整轮（调用方按 isPersistenceError 识别）
-  try {
-    await xTweetStorage.saveSyncBatch({
-      tweets: newTweets,
-      repos: [...pendingRepoKeys]
-        .map((repoKey) => repos.get(repoKey))
-        .filter((repo): repo is XStoredRepo => Boolean(repo)),
-      meta,
-    });
-  } catch (error) {
-    if (isAbortError(error)) throw error;
-    throw markPersistenceError(error);
-  }
-  return pendingRepoKeys;
+  return { userId, cursor, parsed };
 }
 
 /** 雪花 ID → 发布时间（Twitter epoch 1288834974657）。ID 超出 Number 安全范围，必须用 BigInt。 */
@@ -759,38 +799,95 @@ export async function syncXTweetChannel(
       const repos = await xTweetStorage.getAllRepos();
 
       const touchedRepoKeys = new Set<string>();
+      const mergedNewTweets: XStoredTweet[] = [];
       let succeeded = 0;
       let firstError: unknown = null;
-      for (const handle of handles) {
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        onStatus?.({ phase: 'syncing', current: succeeded, total: handles.length });
-        // 抓取/解析失败只跳过该博主（账号不存在/网络抖动不拖垮整轮）
-        let parsed: XStoredTweet[];
+      type AnonFetchResult =
+        | { ok: true; handle: string; parsed: XStoredTweet[] }
+        | { ok: false; handle: string; error: unknown };
+      const fetchedResults = new Array<AnonFetchResult | undefined>(handles.length);
+
+      const touchedRepos = () =>
+        [...touchedRepoKeys]
+          .map((key) => repos.get(key))
+          .filter((repo): repo is XStoredRepo => Boolean(repo));
+
+      const mergeFetchedHandles = (): void => {
+        for (const item of fetchedResults) {
+          if (!item) continue;
+          if (!item.ok) {
+            firstError = firstError ?? item.error;
+            continue;
+          }
+          const { newTweets, pendingRepoKeys } = ingestFeedTweets(item.parsed, tweets, repos);
+          mergedNewTweets.push(...newTweets);
+          for (const key of pendingRepoKeys) touchedRepoKeys.add(key);
+          succeeded += 1;
+        }
+      };
+
+      if (handles.length > 0) {
+        onStatus?.({ phase: 'syncing', current: 0, total: handles.length });
+      }
+      try {
+        await runWithConcurrency(
+          handles,
+          async (handle, index) => {
+            try {
+              const html = await transport(handle);
+              if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+              const parsed = parseXTimelineHtml(html, handle);
+              fetchedResults[index] = { ok: true, handle, parsed };
+            } catch (error) {
+              if (isAbortError(error)) throw error;
+              // 抓取/解析失败只跳过该博主（账号不存在/网络抖动不拖垮整轮）
+              logger.warn('xTweet', `Timeline fetch failed for @${handle}`, error);
+              fetchedResults[index] = { ok: false, handle, error };
+              if (isUpstreamRateLimitError(error) && !signal.aborted) {
+                await sleep(RATE_LIMIT_BACKOFF_MS);
+              }
+            }
+          },
+          {
+            concurrency: X_SYNC_CONCURRENCY,
+            signal,
+            isFatalError: isAbortError,
+            onItemSettled: (completed, total) => {
+              onStatus?.({ phase: 'syncing', current: completed, total });
+            },
+          },
+        );
+      } catch (error) {
+        if (isAbortError(error)) {
+          mergeFetchedHandles();
+          if (succeeded > 0) {
+            // 中止保底落盘：保留已完成抓取的博主推文与仓库，但不推进 lastSyncedAt 水位
+            await xTweetStorage.saveSyncBatch({
+              tweets: mergedNewTweets,
+              repos: touchedRepos(),
+              meta,
+            });
+          }
+        }
+        throw error;
+      }
+
+      mergeFetchedHandles();
+      if (succeeded > 0) {
+        // 合并多博主抓取结果后单事务落盘（推文+仓库+meta，水位此时不推进）。
+        // 写失败必须上抛中止整轮，避免未持久化的合并态混入末轮落盘。
         try {
-          const html = await transport(handle);
-          parsed = parseXTimelineHtml(html, handle);
+          await xTweetStorage.saveSyncBatch({
+            tweets: mergedNewTweets,
+            repos: touchedRepos(),
+            meta,
+          });
         } catch (error) {
           if (isAbortError(error)) throw error;
-          logger.warn('xTweet', `Timeline fetch failed for @${handle}`, error);
-          firstError = firstError ?? error;
-          await sleep(HANDLE_THROTTLE_MS);
-          continue;
+          throw markPersistenceError(error);
         }
-        const { newTweets, pendingRepoKeys } = ingestFeedTweets(parsed, tweets, repos);
-        for (const key of pendingRepoKeys) touchedRepoKeys.add(key);
-        // 逐博主原子落盘（推文+仓库同一事务，水位此时不推进）。
-        // 写失败必须上抛中止整轮：内存合并态（tweets/原贴指针）无法安全
-        // 回滚，带着脏状态继续会让未持久化的合并混入末轮落盘
-        await xTweetStorage.saveSyncBatch({
-          tweets: newTweets,
-          repos: [...pendingRepoKeys]
-            .map((key) => repos.get(key))
-            .filter((repo): repo is XStoredRepo => Boolean(repo)),
-          meta,
-        });
-        succeeded++;
-        await sleep(HANDLE_THROTTLE_MS);
       }
+
       await finalizeXTweetSyncBatch({
         api,
         repos,
@@ -883,37 +980,126 @@ async function syncXTweetChannelWithAuth(
     const repos = await xTweetStorage.getAllRepos();
 
     const touchedRepoKeys = new Set<string>();
+    const mergedNewTweets: XStoredTweet[] = [];
     let succeeded = 0;
     let firstError: unknown = null;
     // page N 只翻未取尽的博主；page 1 始终重抓全部博主最新页
     const targets = page <= 1 ? handles : handlesWithMore(meta, handles);
-    for (const handle of targets) {
-      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      onStatus?.({ phase: 'syncing', current: succeeded, total: targets.length });
-      try {
-        const pendingKeys = await fetchAndIngestXUserPage(
-          handle,
-          page,
-          meta,
-          auth,
-          tweets,
-          repos,
-          graphQL,
-          signal,
-        );
-        for (const key of pendingKeys) touchedRepoKeys.add(key);
-      } catch (error) {
-        if (isAbortError(error) || isPersistenceError(error) || isStalledCursorError(error))
-          throw error;
-        // 抓取/解析失败只跳过该博主（账号不存在/网络抖动不拖垮整轮）
-        logger.warn('xTweet', `Authenticated timeline fetch failed for @${handle}`, error);
-        firstError = firstError ?? error;
-        await sleep(HANDLE_THROTTLE_MS);
-        continue;
+    const fetchedResults = new Array<XAuthFetchResult | undefined>(targets.length);
+    const queryIdResolver = createXQueryIdResolver(meta, auth, graphQL, false);
+
+    const touchedRepos = () =>
+      [...touchedRepoKeys]
+        .map((key) => repos.get(key))
+        .filter((repo): repo is XStoredRepo => Boolean(repo));
+
+    const mergeFetchedUsers = (): void => {
+      for (const item of fetchedResults) {
+        if (!item) continue;
+        if (!item.ok) {
+          firstError = firstError ?? item.error;
+          continue;
+        }
+        const key = item.handle.toLowerCase();
+        meta.userIds[key] = item.userId;
+        const known = meta.pages[key];
+        if (item.cursor === null) {
+          // 最新页：游标只在从未翻过页时初始化，绝不回退已推进的位置
+          if (!known) {
+            meta.pages[key] = {
+              cursor: item.parsed.nextCursor,
+              exhausted: item.parsed.exhausted,
+            };
+          }
+        } else {
+          meta.pages[key] = {
+            cursor: item.parsed.nextCursor,
+            exhausted: item.parsed.exhausted,
+          };
+        }
+        const { newTweets, pendingRepoKeys } = ingestFeedTweets(item.parsed.tweets, tweets, repos);
+        mergedNewTweets.push(...newTweets);
+        for (const repoKey of pendingRepoKeys) touchedRepoKeys.add(repoKey);
+        succeeded += 1;
       }
-      succeeded++;
-      await sleep(HANDLE_THROTTLE_MS);
+    };
+
+    if (targets.length > 0) {
+      onStatus?.({ phase: 'syncing', current: 0, total: targets.length });
     }
+    const isFatalAuthFetchError = (error: unknown): boolean =>
+      isAbortError(error) || isStalledCursorError(error);
+
+    try {
+      await runWithConcurrency(
+        targets,
+        async (handle, index) => {
+          try {
+            const fetched = await fetchAndParseXUserPage(
+              handle,
+              page,
+              meta,
+              auth,
+              graphQL,
+              queryIdResolver,
+              signal,
+            );
+            fetchedResults[index] = {
+              ok: true,
+              handle,
+              userId: fetched.userId,
+              cursor: fetched.cursor,
+              parsed: fetched.parsed,
+            };
+          } catch (error) {
+            if (isFatalAuthFetchError(error)) throw error;
+            // 抓取/解析失败只跳过该博主（账号不存在/网络抖动不拖垮整轮）
+            logger.warn('xTweet', `Authenticated timeline fetch failed for @${handle}`, error);
+            fetchedResults[index] = { ok: false, handle, error };
+            if (isUpstreamRateLimitError(error) && !signal.aborted) {
+              await sleep(RATE_LIMIT_BACKOFF_MS);
+            }
+          }
+        },
+        {
+          concurrency: X_SYNC_CONCURRENCY,
+          signal,
+          isFatalError: isFatalAuthFetchError,
+          onItemSettled: (completed, total) => {
+            onStatus?.({ phase: 'syncing', current: completed, total });
+          },
+        },
+      );
+    } catch (error) {
+      if (isAbortError(error)) {
+        mergeFetchedUsers();
+        if (succeeded > 0) {
+          // 中止保底落盘：保留已完成抓取的博主数据与游标，但不推进 lastSyncedAt 水位
+          await xTweetStorage.saveSyncBatch({
+            tweets: mergedNewTweets,
+            repos: touchedRepos(),
+            meta,
+          });
+        }
+      }
+      throw error;
+    }
+
+    mergeFetchedUsers();
+    if (succeeded > 0) {
+      // 合并多博主抓取结果后单事务落盘（推文+仓库+meta 同一事务，水位此时不推进）
+      try {
+        await xTweetStorage.saveSyncBatch({
+          tweets: mergedNewTweets,
+          repos: touchedRepos(),
+          meta,
+        });
+      } catch (error) {
+        if (isAbortError(error)) throw error;
+        throw markPersistenceError(error);
+      }
+    }
+
     await finalizeXTweetSyncBatch({
       api,
       repos,
@@ -1018,8 +1204,9 @@ export async function probeXTweetSource(
   try {
     if (auth) {
       const meta = await xTweetStorage.getSyncMeta();
-      const userId = await resolveXUserId(handle, meta, auth, graphQL);
-      const body = await fetchXUserTimelinePage(userId, null, meta, auth, graphQL);
+      const queryIdResolver = createXQueryIdResolver(meta, auth, graphQL, true);
+      const userId = await resolveXUserId(handle, meta, auth, graphQL, queryIdResolver);
+      const body = await fetchXUserTimelinePage(userId, null, auth, graphQL, queryIdResolver);
       const parsed = parseXUserTweetsJson(body, handle);
       return {
         ok: true,

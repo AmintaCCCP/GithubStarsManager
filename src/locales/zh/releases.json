@@ -576,7 +576,13 @@
     "error-network": "网络异常导致下载中断",
     "error-http": "下载服务器返回 HTTP {{status}}",
     "error-invalid-url": "无效的下载地址",
-    "error-task-busy": "该下载任务正在进行中"
+    "error-task-busy": "该下载任务正在进行中",
+    "skip-checksum": "跳过校验",
+    "reverify-checksum": "重新校验",
+    "reverifying-checksum": "校验中…",
+    "checksum-reverify-verified": "SHA-256 校验通过",
+    "checksum-reverify-mismatch": "SHA-256 校验不匹配，建议重新下载",
+    "checksum-reverify-failed": "仍无法获取校验清单，请稍后重试"
   },
   "releaseSummaryError": {
     "auth-title": "AI 认证失败",

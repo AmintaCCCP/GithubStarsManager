@@ -576,7 +576,13 @@
     "error-network": "ネットワークエラーによりダウンロードが中断されました",
     "error-http": "ダウンロードサーバーが HTTP {{status}} を返しました",
     "error-invalid-url": "無効なダウンロード URL です",
-    "error-task-busy": "このダウンロードはすでに進行中です"
+    "error-task-busy": "このダウンロードはすでに進行中です",
+    "skip-checksum": "検証をスキップ",
+    "reverify-checksum": "再検証",
+    "reverifying-checksum": "検証中…",
+    "checksum-reverify-verified": "SHA-256 チェックサムを検証しました",
+    "checksum-reverify-mismatch": "SHA-256 チェックサムが一致しません。再ダウンロードをおすすめします",
+    "checksum-reverify-failed": "チェックサム一覧を取得できませんでした。しばらくしてから再試行してください"
   },
   "releaseSummaryError": {
     "auth-title": "AI 認証に失敗しました",
