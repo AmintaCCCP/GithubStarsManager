@@ -7,7 +7,8 @@ export type BuiltinRepositoryCardActionId =
   | 'docs'
   | 'github'
   | 'copyLink'
-  | 'findSimilar';
+  | 'findSimilar'
+  | 'exploreForks';
 
 export type RepositoryCardActionId =
   BuiltinRepositoryCardActionId | `plugin:${string}` | (string & {});
@@ -28,6 +29,7 @@ export const REPOSITORY_CARD_ACTION_IDS: readonly BuiltinRepositoryCardActionId[
   'github',
   'copyLink',
   'findSimilar',
+  'exploreForks',
 ];
 
 const DEFAULT_VISIBLE_REPOSITORY_CARD_ACTION_IDS: ReadonlySet<BuiltinRepositoryCardActionId> =

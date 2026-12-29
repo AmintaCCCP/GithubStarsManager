@@ -7,6 +7,7 @@ import {
   ChevronUp,
   PenLine,
   ExternalLink,
+  GitFork,
   GripVertical,
   Link2,
   MessageSquareText,
@@ -42,6 +43,7 @@ const ACTION_LABEL_KEYS: Record<BuiltinRepositoryCardActionId, string> = {
   github: 'repositoryCard.view-on-github',
   copyLink: 'repositoryCard.copy-repository-link',
   findSimilar: 'repositoryCard.find-similar-repositories',
+  exploreForks: 'repositoryCard.explore-active-forks',
 };
 
 const BUILTIN_ICONS: Record<BuiltinRepositoryCardActionId, LucideIcon> = {
@@ -54,6 +56,7 @@ const BUILTIN_ICONS: Record<BuiltinRepositoryCardActionId, LucideIcon> = {
   github: ExternalLink,
   copyLink: Link2,
   findSimilar: Search,
+  exploreForks: GitFork,
 };
 
 interface RepositoryCardActionsSettingsProps {

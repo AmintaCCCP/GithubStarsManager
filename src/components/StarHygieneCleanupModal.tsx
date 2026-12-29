@@ -7,7 +7,9 @@ import {
   Clock,
   Download,
   ExternalLink,
+  GitFork,
   LoaderCircle,
+  Search,
   ShieldAlert,
   Sparkles,
   Trash2,
@@ -24,6 +26,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Checkbox } from './ui/checkbox';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import {
   computeStarAnalytics,
   type StarHygieneCandidate,
@@ -424,6 +427,8 @@ export interface StarAnalyticsOverviewSheetProps {
   onOpenCleanupModal: (selectedIds?: number[]) => void;
   onExportTombstones: (tombstones: readonly Repository[]) => void;
   onDeleteTombstone: (repoId: number) => void;
+  onExploreForks?: (repo: Repository) => void;
+  onFindSimilar?: (repo: Repository) => void;
 }
 
 export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProps> = ({
@@ -441,6 +446,8 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
   onOpenCleanupModal,
   onExportTombstones,
   onDeleteTombstone,
+  onExploreForks,
+  onFindSimilar,
 }) => {
   const t = useT('repositories');
   const language = useAppStore((state) => state.language);
@@ -904,16 +911,19 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate font-mono text-label-sm font-medium text-foreground">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="min-w-0 flex-1 truncate font-mono text-label-sm font-medium text-foreground"
+                                title={repo.full_name}
+                              >
                                 {repo.full_name}
                               </span>
                               <Badge
                                 variant="outline"
                                 className={
                                   repo.star_status === 'missing_remote'
-                                    ? 'border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber'
-                                    : 'text-caption'
+                                    ? 'shrink-0 whitespace-nowrap border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber'
+                                    : 'shrink-0 whitespace-nowrap text-caption'
                                 }
                               >
                                 {repo.star_status === 'missing_remote'
@@ -927,7 +937,53 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                               </p>
                             )}
                           </div>
-                          <div className="flex shrink-0 items-center gap-2.5">
+                          <div className="flex shrink-0 items-center gap-1">
+                            {onExploreForks && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onExploreForks(repo);
+                                    }}
+                                    aria-label={t('starAnalytics.explore-active-forks')}
+                                    className="size-7 text-tertiary hover:bg-fill-hover hover:text-foreground"
+                                    data-testid={`tombstone-explore-forks-${repo.id}`}
+                                  >
+                                    <GitFork className="size-3.5" aria-hidden="true" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                  {t('starAnalytics.explore-active-forks')}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+                            {onFindSimilar && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onFindSimilar(repo);
+                                    }}
+                                    aria-label={t('starAnalytics.find-similar-repos')}
+                                    className="size-7 text-tertiary hover:bg-fill-hover hover:text-foreground"
+                                    data-testid={`tombstone-find-similar-${repo.id}`}
+                                  >
+                                    <Search className="size-3.5" aria-hidden="true" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                  {t('starAnalytics.find-similar-repos')}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
                             {repo.html_url && (
                               <>
                                 <a
@@ -940,7 +996,7 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                                   <ExternalLink className="size-3.5" aria-hidden="true" />
                                 </a>
                                 <span
-                                  className="h-4 w-px bg-subtle"
+                                  className="mx-0.5 h-4 w-px bg-subtle"
                                   aria-hidden="true"
                                   data-testid="tombstone-action-divider"
                                 />
@@ -998,38 +1054,96 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                 ) : (
                   <div className="space-y-1.5">
                     {analytics.hygieneCandidates.slice(0, visibleHygieneCount).map((candidate) => (
-                      <label
+                      <div
                         key={candidate.repo.id}
-                        className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-subtle bg-raised px-3 py-2 hover:bg-fill-hover"
+                        data-testid={`hygiene-candidate-row-${candidate.repo.id}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-subtle bg-raised px-3 py-2 transition-colors hover:bg-fill-hover"
                       >
-                        <div className="flex min-w-0 items-center gap-2">
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                           <Checkbox
                             checked={selectedHygieneIds.has(candidate.repo.id)}
                             onCheckedChange={() => toggleHygieneSelection(candidate.repo.id)}
                             aria-label={candidate.repo.full_name}
+                            className="shrink-0"
                           />
-                          <span className="truncate font-mono text-label-sm text-foreground">
+                          <span
+                            className="min-w-0 flex-1 truncate font-mono text-label-sm text-foreground"
+                            title={candidate.repo.full_name}
+                          >
                             {candidate.repo.full_name}
                           </span>
-                        </div>
+                        </label>
                         <div className="flex shrink-0 items-center gap-1.5">
                           {(candidate.reason === 'archived' || candidate.reason === 'both') && (
                             <Badge
                               variant="outline"
-                              className="border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber"
+                              className="shrink-0 whitespace-nowrap border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber"
                             >
                               {t('starAnalytics.badge-archived')}
                             </Badge>
                           )}
                           {(candidate.reason === 'stale' || candidate.reason === 'both') && (
-                            <Badge variant="outline" className="text-caption">
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 whitespace-nowrap text-caption"
+                            >
                               {t('starAnalytics.badge-stale-months', {
                                 months: candidate.monthsSincePush,
                               })}
                             </Badge>
                           )}
+                          {(onExploreForks || onFindSimilar) && (
+                            <div className="flex shrink-0 items-center gap-0.5 border-l border-subtle pl-1.5">
+                              {onExploreForks && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onExploreForks(candidate.repo);
+                                      }}
+                                      aria-label={t('starAnalytics.explore-active-forks')}
+                                      className="size-7 shrink-0 text-tertiary hover:bg-accent-tint/70 hover:text-accent-text"
+                                      data-testid={`hygiene-explore-forks-${candidate.repo.id}`}
+                                    >
+                                      <GitFork className="size-3.5" aria-hidden="true" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="top">
+                                    {t('starAnalytics.explore-active-forks')}
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                              {onFindSimilar && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onFindSimilar(candidate.repo);
+                                      }}
+                                      aria-label={t('starAnalytics.find-similar-repos')}
+                                      className="size-7 shrink-0 text-tertiary hover:bg-accent-tint/70 hover:text-accent-text"
+                                      data-testid={`hygiene-find-similar-${candidate.repo.id}`}
+                                    >
+                                      <Search className="size-3.5" aria-hidden="true" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="top">
+                                    {t('starAnalytics.find-similar-repos')}
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      </label>
+                      </div>
                     ))}
 
                     <div className="flex items-center justify-between pt-2 text-caption text-secondary tabular-nums">

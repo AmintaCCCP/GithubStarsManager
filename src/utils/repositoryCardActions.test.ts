@@ -49,6 +49,7 @@ describe('normalizeRepositoryCardActions', () => {
       ...legacyConfig,
       { id: 'copyLink', visible: false },
       { id: 'findSimilar', visible: false },
+      { id: 'exploreForks', visible: false },
     ]);
   });
 });

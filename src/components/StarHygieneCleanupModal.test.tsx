@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { StarAnalyticsOverviewSheet, StarHygieneCleanupModal } from './StarHygieneCleanupModal';
+import { TooltipProvider } from './ui/tooltip';
 import { DialogProvider } from '../hooks/useDialog';
 import type { Category, Repository } from '../types';
 import type { StarHygieneCandidate } from '../features/repositories/application/starAnalytics';
@@ -327,5 +328,56 @@ describe('StarHygieneCleanupModal', () => {
     await waitFor(() => {
       expect(onStartCleanup).toHaveBeenCalledWith([7], false);
     });
+  });
+
+  it('triggers Explore Active Forks and Find Similar quick actions in Hygiene list without toggling checkbox', () => {
+    const onExploreForks = vi.fn();
+    const onFindSimilar = vi.fn();
+    const longName =
+      'super-long-organization-name/very-long-archived-repository-name-for-layout-testing';
+    const longRepo = makeRepo({
+      id: 99,
+      full_name: longName,
+      archived: true,
+      pushed_at: '2021-01-01T00:00:00Z',
+    });
+
+    render(
+      <TooltipProvider>
+        <StarAnalyticsOverviewSheet
+          isOpen
+          initialTab="hygiene"
+          onOpenChange={vi.fn()}
+          repositories={[longRepo]}
+          allCategories={categories}
+          onFilterByLanguage={vi.fn()}
+          onFilterByLicense={vi.fn()}
+          onFilterByCategory={vi.fn()}
+          onFilterUnanalyzed={vi.fn()}
+          onOpenCleanupModal={vi.fn()}
+          onExportTombstones={vi.fn()}
+          onDeleteTombstone={vi.fn()}
+          onExploreForks={onExploreForks}
+          onFindSimilar={onFindSimilar}
+        />
+      </TooltipProvider>,
+    );
+
+    const checkbox = screen.getByRole('checkbox', { name: longName });
+    expect(checkbox).not.toBeChecked();
+
+    const nameEl = screen.getByText(longName);
+    expect(nameEl).toHaveAttribute('title', longName);
+    expect(nameEl).toHaveClass('truncate');
+
+    fireEvent.click(screen.getByTestId('hygiene-explore-forks-99'));
+    expect(onExploreForks).toHaveBeenCalledTimes(1);
+    expect(onExploreForks).toHaveBeenCalledWith(longRepo);
+    expect(checkbox).not.toBeChecked();
+
+    fireEvent.click(screen.getByTestId('hygiene-find-similar-99'));
+    expect(onFindSimilar).toHaveBeenCalledTimes(1);
+    expect(onFindSimilar).toHaveBeenCalledWith(longRepo);
+    expect(checkbox).not.toBeChecked();
   });
 });
