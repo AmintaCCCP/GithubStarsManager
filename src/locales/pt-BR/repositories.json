@@ -710,7 +710,7 @@
     "node-drawer-label": "Detalhes do nó",
     "announce-node-focused": "Em foco: {{label}}, {{connections}}",
     "announce-node-selected": "Selecionado: {{label}}",
-    "announce-zoom": "Zoom em {{percent}}%",
+    "announce-zoom": "Nível de zoom {{percent}}%",
     "announce-fit": "Grafo ajustado à tela"
   },
   "localRules": {

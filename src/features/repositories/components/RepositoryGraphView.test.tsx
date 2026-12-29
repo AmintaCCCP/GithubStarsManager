@@ -316,13 +316,13 @@ describe('RepositoryGraphView viewport and simulation stability', () => {
     expect(screen.getByRole('button', { name: /向右平移|Pan right/i })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: /向右平移|Pan right/i }));
 
-    // Legend toggle button exposes aria-expanded, aria-pressed, aria-controls
+    // Legend toggle button follows WAI-ARIA Disclosure pattern (aria-expanded + aria-controls, no aria-pressed)
     const legendBtn = screen.getByRole('button', { name: /图例|legend/i });
     expect(legendBtn).toHaveAttribute('aria-expanded', 'false');
-    expect(legendBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(legendBtn).not.toHaveAttribute('aria-pressed');
     fireEvent.click(legendBtn);
     expect(legendBtn).toHaveAttribute('aria-expanded', 'true');
-    expect(legendBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(legendBtn).not.toHaveAttribute('aria-pressed');
     const legendControlsId = legendBtn.getAttribute('aria-controls');
     expect(legendControlsId).toBeTruthy();
     expect(document.getElementById(legendControlsId!)).toHaveAttribute('role', 'region');
@@ -352,11 +352,13 @@ describe('RepositoryGraphView viewport and simulation stability', () => {
     assertUniqueNamedLandmarks(container);
     assertContinuousHeadingHierarchy(container);
 
-    // Node directory toggle & click selects node
+    // Node directory toggle follows WAI-ARIA Disclosure pattern (aria-expanded + aria-controls, no aria-pressed)
     const dirBtn = screen.getByTestId('graph-node-directory-toggle');
     expect(dirBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(dirBtn).not.toHaveAttribute('aria-pressed');
     fireEvent.click(dirBtn);
     expect(dirBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(dirBtn).not.toHaveAttribute('aria-pressed');
     const directory = screen.getByTestId('graph-node-directory');
     const nodeButtons = within(directory).getAllByRole('button');
     expect(nodeButtons.length).toBeGreaterThan(1);

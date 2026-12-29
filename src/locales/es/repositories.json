@@ -710,7 +710,7 @@
     "node-drawer-label": "Detalles del nodo",
     "announce-node-focused": "Enfocado {{label}}, {{connections}}",
     "announce-node-selected": "Seleccionado {{label}}",
-    "announce-zoom": "Zoom al {{percent}}%",
+    "announce-zoom": "Nivel de zoom {{percent}}%",
     "announce-fit": "Gráfico ajustado al lienzo"
   },
   "localRules": {

@@ -1277,7 +1277,6 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
             onClick={() => setShowNodeDirectory((v) => !v)}
             aria-label={t('starGraph.node-directory')}
             aria-expanded={showNodeDirectory}
-            aria-pressed={showNodeDirectory}
             aria-controls={nodeDirectoryId}
             title={t('starGraph.node-directory')}
             data-testid="graph-node-directory-toggle"
@@ -1292,7 +1291,6 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
             onClick={() => setShowLegend((v) => !v)}
             aria-label={t('starGraph.toggle-legend')}
             aria-expanded={showLegend}
-            aria-pressed={showLegend}
             aria-controls={legendId}
             title={t('starGraph.toggle-legend')}
           >
