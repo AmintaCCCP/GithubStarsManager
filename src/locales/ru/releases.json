@@ -609,5 +609,39 @@
     "retry": "Повторить",
     "show-details": "Показать подробности",
     "hide-details": "Скрыть подробности"
+  },
+  "forkPinnedBranches": {
+    "strip-title": "Мониторинг закреплённых веток",
+    "branch-count": "{{count}} веток",
+    "default-badge": "Основная",
+    "pinned-badge": "Закреплена",
+    "checking-branch-diff": "Проверка отличий от upstream для {{branch}}…",
+    "pin-toggle-label": "Закрепить ветку для мониторинга",
+    "pin-toggle-hint": "Закреплено {{count}} / {{max}} неосновных веток",
+    "limit-reached": "Для одного форка можно закрепить не более {{max}} неосновных веток.",
+    "pinned-toast": "Ветка {{branch}} закреплена для мониторинга.",
+    "unpinned-toast": "Ветка {{branch}} откреплена от мониторинга."
+  },
+  "forkUpstreamPrs": {
+    "filter-has-upstream-pr": "Есть PR в upstream",
+    "summary-badge": "{{count}} PR в upstream",
+    "section-title": "Входящие PR в upstream",
+    "state-open": "Открыт",
+    "state-merged": "Слит",
+    "state-closed": "Закрыт",
+    "review-approved": "Одобрен",
+    "review-changes-requested": "Нужны правки",
+    "review-required": "Требуется ревью",
+    "ci-success": "CI пройден",
+    "ci-failure": "CI с ошибкой",
+    "ci-pending": "CI выполняется",
+    "open-on-github": "Открыть на GitHub",
+    "clean-branch": "Удалить ветку",
+    "branch-cleaned": "Удалена",
+    "cannot-clean-default-branch": "Нельзя удалить основную ветку или ветку неслитого PR.",
+    "clean-branch-confirm-title": "Удалить слитую ветку?",
+    "clean-branch-confirm-message": "Удалить ветку «{{branch}}» из {{repo}}? Upstream PR #{{number}} уже слит.",
+    "clean-branch-success": "Ветка {{branch}} удалена.",
+    "clean-branch-failed": "Не удалось удалить ветку {{branch}}: {{error}}"
   }
 }

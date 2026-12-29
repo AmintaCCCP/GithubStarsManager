@@ -2788,6 +2788,23 @@ function isElectronRateLimitResponse(res, bodyText = '') {
   return /rate[\s_-]*limit|abuse detection|too many requests/i.test(bodyText);
 }
 
+const MAX_ELECTRON_TRACKED_BRANCHES = 5;
+
+function sanitizeElectronTrackedBranches(rawBranches, defaultBranch) {
+  if (!Array.isArray(rawBranches)) return [];
+  const seen = new Set([defaultBranch]);
+  const result = [];
+  for (const item of rawBranches) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+    if (result.length >= MAX_ELECTRON_TRACKED_BRANCHES) break;
+  }
+  return result;
+}
+
 async function runForkMonitorPoll() {
   if (forkMonitorRunning) {
     return {
@@ -2795,6 +2812,7 @@ async function runForkMonitorPoll() {
       skipped: true,
       summary: forkMonitorState.lastSummary,
       snapshots: {},
+      branchSnapshots: {},
       nextRunAt: forkMonitorNextRunAt,
     };
   }
@@ -2805,6 +2823,7 @@ async function runForkMonitorPoll() {
       error: 'GitHub token is not configured',
       summary: forkMonitorState.lastSummary,
       snapshots: {},
+      branchSnapshots: {},
       nextRunAt: forkMonitorNextRunAt,
     };
   }
@@ -2824,6 +2843,7 @@ async function runForkMonitorPoll() {
       success: true,
       summary: emptySummary,
       snapshots: {},
+      branchSnapshots: {},
       nextRunAt: forkMonitorNextRunAt,
     };
   }
@@ -2833,6 +2853,7 @@ async function runForkMonitorPoll() {
   const runAccountKey = forkMonitorState.accountKey;
   const token = forkMonitorState.githubToken;
   const snapshots = {};
+  const branchSnapshots = {};
   const newlyDetectedRepos = [];
   let checkedCount = 0;
   let behindCount = 0;
@@ -2913,57 +2934,80 @@ async function runForkMonitorPoll() {
           parentBranch = repoData?.parent?.default_branch || branch;
         }
 
-        const compareUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(`${parentOwner}:${parentBranch}`)}...${encodeURIComponent(branch)}`;
-        const cmpRes = await undiciFetchTapped(compareUrl, {
-          headers,
-          ...(dispatcher ? { dispatcher } : {}),
-          signal: AbortSignal.timeout(FORK_MONITOR_TIMEOUT_MS),
-        });
-        if (isElectronRateLimitResponse(cmpRes)) {
-          rateLimited = true;
-          failedCount += 1;
-          return;
-        }
-        if (!cmpRes.ok) {
-          failedCount += 1;
-          snapshots[target.id] = {
-            status: 'check_failed',
-            behindBy: 0,
-            aheadBy: 0,
+        const trackedBranches = sanitizeElectronTrackedBranches(target.tracked_branches, branch);
+        const branchesToCompare = [
+          { branchName: branch, compareParentBranch: parentBranch, isDefault: true },
+          ...trackedBranches.map((trackedBranch) => ({
+            branchName: trackedBranch,
+            compareParentBranch: trackedBranch,
+            isDefault: false,
+          })),
+        ];
+
+        for (const item of branchesToCompare) {
+          if (forkMonitorStopped || rateLimited) return;
+          const compareUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(`${parentOwner}:${item.compareParentBranch}`)}...${encodeURIComponent(item.branchName)}`;
+          const cmpRes = await undiciFetchTapped(compareUrl, {
+            headers,
+            ...(dispatcher ? { dispatcher } : {}),
+            signal: AbortSignal.timeout(FORK_MONITOR_TIMEOUT_MS),
+          });
+          if (isElectronRateLimitResponse(cmpRes)) {
+            rateLimited = true;
+            failedCount += 1;
+            return;
+          }
+          if (!cmpRes.ok) {
+            failedCount += 1;
+            const failedSnap = {
+              status: 'check_failed',
+              behindBy: 0,
+              aheadBy: 0,
+              checkedAt: nowIso,
+              checkedBranch: item.branchName,
+              errorReason: `HTTP ${cmpRes.status}`,
+            };
+            if (item.isDefault) {
+              snapshots[target.id] = failedSnap;
+            } else {
+              if (!branchSnapshots[target.id]) branchSnapshots[target.id] = {};
+              branchSnapshots[target.id][item.branchName] = failedSnap;
+            }
+            continue;
+          }
+          const cmpData = await cmpRes.json();
+          const behindBy = Number(cmpData?.behind_by) || 0;
+          const aheadBy = Number(cmpData?.ahead_by) || 0;
+          const status = classifyElectronForkCompare(cmpData?.status, behindBy, aheadBy);
+          checkedCount += 1;
+          if (status === 'behind') behindCount += 1;
+          else if (status === 'diverged') divergedCount += 1;
+
+          const snap = {
+            status,
+            behindBy,
+            aheadBy,
+            compareUrl: typeof cmpData?.html_url === 'string' ? cmpData.html_url : undefined,
             checkedAt: nowIso,
-            checkedBranch: branch,
-            errorReason: `HTTP ${cmpRes.status}`,
+            checkedBranch: item.branchName,
           };
-          return;
+          if (item.isDefault) {
+            snapshots[target.id] = snap;
+            const prev = forkMonitorState.previousStatuses[target.id];
+            const isNewlyBehindOrDiverged =
+              (status === 'behind' || status === 'diverged') &&
+              (!prev ||
+                (prev.status !== 'behind' && prev.status !== 'diverged') ||
+                behindBy > (prev.behindBy || 0));
+            if (isNewlyBehindOrDiverged) {
+              newlyDetectedRepos.push(target.full_name);
+            }
+            forkMonitorState.previousStatuses[target.id] = { status, behindBy };
+          } else {
+            if (!branchSnapshots[target.id]) branchSnapshots[target.id] = {};
+            branchSnapshots[target.id][item.branchName] = snap;
+          }
         }
-        const cmpData = await cmpRes.json();
-        const behindBy = Number(cmpData?.behind_by) || 0;
-        const aheadBy = Number(cmpData?.ahead_by) || 0;
-        const status = classifyElectronForkCompare(cmpData?.status, behindBy, aheadBy);
-        checkedCount += 1;
-        if (status === 'behind') behindCount += 1;
-        else if (status === 'diverged') divergedCount += 1;
-
-        const snap = {
-          status,
-          behindBy,
-          aheadBy,
-          compareUrl: typeof cmpData?.html_url === 'string' ? cmpData.html_url : undefined,
-          checkedAt: nowIso,
-          checkedBranch: branch,
-        };
-        snapshots[target.id] = snap;
-
-        const prev = forkMonitorState.previousStatuses[target.id];
-        const isNewlyBehindOrDiverged =
-          (status === 'behind' || status === 'diverged') &&
-          (!prev ||
-            (prev.status !== 'behind' && prev.status !== 'diverged') ||
-            behindBy > (prev.behindBy || 0));
-        if (isNewlyBehindOrDiverged) {
-          newlyDetectedRepos.push(target.full_name);
-        }
-        forkMonitorState.previousStatuses[target.id] = { status, behindBy };
       } catch (err) {
         failedCount += 1;
         snapshots[target.id] = {
@@ -3046,6 +3090,7 @@ async function runForkMonitorPoll() {
         accountKey: runAccountKey,
         summary,
         snapshots,
+        branchSnapshots,
       });
     }
 
@@ -3053,6 +3098,7 @@ async function runForkMonitorPoll() {
       success: true,
       summary,
       snapshots,
+      branchSnapshots,
       nextRunAt: forkMonitorNextRunAt,
     };
   } finally {

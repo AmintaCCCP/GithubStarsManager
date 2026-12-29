@@ -609,5 +609,39 @@
     "retry": "Erneut versuchen",
     "show-details": "Details anzeigen",
     "hide-details": "Details ausblenden"
+  },
+  "forkPinnedBranches": {
+    "strip-title": "Angepinnte Branch-Überwachung",
+    "branch-count": "{{count}} Branches",
+    "default-badge": "Standard",
+    "pinned-badge": "Angepinnt",
+    "checking-branch-diff": "Upstream-Differenz für {{branch}} wird geprüft…",
+    "pin-toggle-label": "Diesen Branch für Überwachung anpinnen",
+    "pin-toggle-hint": "{{count}} / {{max}} Nicht-Standard-Branches angepinnt",
+    "limit-reached": "Pro Fork können maximal {{max}} Nicht-Standard-Branches angepinnt werden.",
+    "pinned-toast": "Branch {{branch}} zur Überwachung angepinnt.",
+    "unpinned-toast": "Branch {{branch}} aus der Überwachung entfernt."
+  },
+  "forkUpstreamPrs": {
+    "filter-has-upstream-pr": "Mit Upstream-PR",
+    "summary-badge": "{{count}} Upstream-PR",
+    "section-title": "Upstream-Beitrags-PRs",
+    "state-open": "Offen",
+    "state-merged": "Gemergt",
+    "state-closed": "Geschlossen",
+    "review-approved": "Genehmigt",
+    "review-changes-requested": "Änderungen angefordert",
+    "review-required": "Review erforderlich",
+    "ci-success": "CI bestanden",
+    "ci-failure": "CI fehlgeschlagen",
+    "ci-pending": "CI läuft",
+    "open-on-github": "Auf GitHub öffnen",
+    "clean-branch": "Branch bereinigen",
+    "branch-cleaned": "Bereinigt",
+    "cannot-clean-default-branch": "Der Standard-Branch oder ein nicht gemergter PR-Branch kann nicht gelöscht werden.",
+    "clean-branch-confirm-title": "Gemergten Branch löschen?",
+    "clean-branch-confirm-message": "Branch \"{{branch}}\" aus {{repo}} löschen? Upstream-PR #{{number}} wurde bereits gemergt.",
+    "clean-branch-success": "Branch {{branch}} wurde gelöscht.",
+    "clean-branch-failed": "Löschen von Branch {{branch}} fehlgeschlagen: {{error}}"
   }
 }

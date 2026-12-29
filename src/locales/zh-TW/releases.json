@@ -609,5 +609,39 @@
     "retry": "重試",
     "show-details": "顯示詳細資訊",
     "hide-details": "隱藏詳細資訊"
+  },
+  "forkPinnedBranches": {
+    "strip-title": "已釘選分支監控",
+    "branch-count": "{{count}} 個分支",
+    "default-badge": "預設",
+    "pinned-badge": "已釘選",
+    "checking-branch-diff": "正在檢查分支 {{branch}} 的上游差異…",
+    "pin-toggle-label": "釘選此分支參與巡檢",
+    "pin-toggle-hint": "已釘選 {{count}} / {{max}} 個非預設分支",
+    "limit-reached": "每個 Fork 最多釘選 {{max}} 個非預設分支。",
+    "pinned-toast": "已釘選分支 {{branch}} 參與巡檢。",
+    "unpinned-toast": "已取消釘選分支 {{branch}}。"
+  },
+  "forkUpstreamPrs": {
+    "filter-has-upstream-pr": "有上游 PR",
+    "summary-badge": "{{count}} 個上游 PR",
+    "section-title": "上游貢獻 PR",
+    "state-open": "開啟中",
+    "state-merged": "已合併",
+    "state-closed": "已關閉",
+    "review-approved": "已核准",
+    "review-changes-requested": "需修改",
+    "review-required": "待審核",
+    "ci-success": "CI 通過",
+    "ci-failure": "CI 失敗",
+    "ci-pending": "CI 執行中",
+    "open-on-github": "前往 GitHub",
+    "clean-branch": "清理分支",
+    "branch-cleaned": "已清理",
+    "cannot-clean-default-branch": "禁止刪除預設分支或尚未合併 PR 的分支。",
+    "clean-branch-confirm-title": "確認刪除已合併分支？",
+    "clean-branch-confirm-message": "確定要從 {{repo}} 刪除分支「{{branch}}」嗎？關聯的上游 PR #{{number}} 已合併。",
+    "clean-branch-success": "已刪除分支 {{branch}}。",
+    "clean-branch-failed": "刪除分支 {{branch}} 失敗：{{error}}"
   }
 }

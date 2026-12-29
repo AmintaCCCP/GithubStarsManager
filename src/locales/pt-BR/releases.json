@@ -609,5 +609,39 @@
     "retry": "Tentar novamente",
     "show-details": "Mostrar detalhes",
     "hide-details": "Ocultar detalhes"
+  },
+  "forkPinnedBranches": {
+    "strip-title": "Monitoramento de branches fixadas",
+    "branch-count": "{{count}} branches",
+    "default-badge": "Padrão",
+    "pinned-badge": "Fixada",
+    "checking-branch-diff": "Verificando diferenças do upstream para {{branch}}…",
+    "pin-toggle-label": "Fixar esta branch para monitoramento",
+    "pin-toggle-hint": "{{count}} / {{max}} branches não padrão fixadas",
+    "limit-reached": "É possível fixar até {{max}} branches não padrão por fork.",
+    "pinned-toast": "Branch {{branch}} fixada para monitoramento.",
+    "unpinned-toast": "Branch {{branch}} removida do monitoramento."
+  },
+  "forkUpstreamPrs": {
+    "filter-has-upstream-pr": "Com PR no upstream",
+    "summary-badge": "{{count}} PR upstream",
+    "section-title": "PRs de contribuição ao upstream",
+    "state-open": "Aberto",
+    "state-merged": "Mesclado",
+    "state-closed": "Fechado",
+    "review-approved": "Aprovado",
+    "review-changes-requested": "Alterações solicitadas",
+    "review-required": "Revisão necessária",
+    "ci-success": "CI aprovada",
+    "ci-failure": "CI falhou",
+    "ci-pending": "CI pendente",
+    "open-on-github": "Abrir no GitHub",
+    "clean-branch": "Limpar branch",
+    "branch-cleaned": "Limpa",
+    "cannot-clean-default-branch": "Não é possível excluir a branch padrão ou uma branch de PR não mesclado.",
+    "clean-branch-confirm-title": "Excluir branch mesclada?",
+    "clean-branch-confirm-message": "Excluir a branch \"{{branch}}\" de {{repo}}? O PR upstream #{{number}} já foi mesclado.",
+    "clean-branch-success": "Branch {{branch}} excluída.",
+    "clean-branch-failed": "Falha ao excluir a branch {{branch}}: {{error}}"
   }
 }

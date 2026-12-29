@@ -248,4 +248,73 @@ describe('useForkMonitor', () => {
     });
     expect(checkForkSyncNeeded).toHaveBeenCalledTimes(1);
   });
+
+  it('polls tracked non-default branches and reports updates via onBranchSnapshotsUpdated', async () => {
+    saveForkMonitorConfig('alice', {
+      enabled: true,
+      intervalMinutes: 60,
+      desktopNotificationEnabled: false,
+      aggregateSummary: true,
+      quietHours: { enabled: false, start: '23:00', end: '08:00' },
+    });
+
+    const forkWithTracked = {
+      ...makeFork(1, 'alice', 'fork-a'),
+      trackedBranches: ['dev', 'release/2.x'],
+    };
+    const checkForkSyncNeeded = vi.fn(async (_owner: string, _repo: string, branch: string) =>
+      branch === 'dev' ? makeResult('behind') : makeResult('identical'),
+    );
+    mockCreateGitHubApiService.mockReturnValue({
+      checkForkSyncNeeded,
+    } as unknown as ReturnType<typeof createGitHubApiService>);
+
+    const onSnapshotsUpdated = vi.fn();
+    const onBranchSnapshotsUpdated = vi.fn();
+    const { result } = renderHook(() =>
+      useForkMonitor({
+        accountKey: 'alice',
+        ownerForks: [forkWithTracked],
+        forkSyncMap: {},
+        forkIsRefreshing: false,
+        onSnapshotsUpdated,
+        onBranchSnapshotsUpdated,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.runMonitorNow();
+    });
+
+    expect(checkForkSyncNeeded).toHaveBeenCalledWith(
+      'alice',
+      'fork-a',
+      'main',
+      'upstream/fork-a',
+      expect.any(AbortSignal),
+      expect.any(Object),
+    );
+    expect(checkForkSyncNeeded).toHaveBeenCalledWith(
+      'alice',
+      'fork-a',
+      'dev',
+      'upstream/fork-a',
+      expect.any(AbortSignal),
+      expect.any(Object),
+    );
+    expect(checkForkSyncNeeded).toHaveBeenCalledWith(
+      'alice',
+      'fork-a',
+      'release/2.x',
+      'upstream/fork-a',
+      expect.any(AbortSignal),
+      expect.any(Object),
+    );
+    expect(onBranchSnapshotsUpdated).toHaveBeenCalledOnce();
+    const updates = onBranchSnapshotsUpdated.mock.calls[0][0];
+    expect(updates).toHaveLength(2);
+    expect(updates.find((u: { branch: string }) => u.branch === 'dev')?.snapshot.status).toBe(
+      'behind',
+    );
+  });
 });

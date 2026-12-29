@@ -277,3 +277,141 @@ describe('GitHubApiService.getRepositoryWorkflows', () => {
     }
   });
 });
+
+describe('GitHubApiService.graphqlFetchViewerUpstreamPullRequests & deleteBranchRef', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('fetches viewer PRs via /graphql only (never /search/issues) and filters to matching fork -> upstream pairs', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        data: {
+          viewer: {
+            pullRequests: {
+              nodes: [
+                {
+                  number: 42,
+                  title: 'Fix multi-branch sync',
+                  state: 'OPEN',
+                  url: 'https://github.com/upstream/demo/pull/42',
+                  headRefName: 'feat/multi-branch',
+                  baseRefName: 'main',
+                  headRef: { name: 'feat/multi-branch' },
+                  headRepository: { nameWithOwner: 'alice/demo' },
+                  baseRepository: { nameWithOwner: 'upstream/demo' },
+                  reviewDecision: 'APPROVED',
+                  updatedAt: '2026-09-01T10:00:00Z',
+                  mergedAt: null,
+                  commits: {
+                    nodes: [
+                      {
+                        commit: {
+                          statusCheckRollup: { state: 'SUCCESS' },
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  number: 18,
+                  title: 'Merged docs fix',
+                  state: 'MERGED',
+                  url: 'https://github.com/upstream/demo/pull/18',
+                  headRefName: 'docs/typo',
+                  baseRefName: 'main',
+                  headRef: null,
+                  headRepository: { nameWithOwner: 'alice/demo' },
+                  baseRepository: { nameWithOwner: 'upstream/demo' },
+                  reviewDecision: 'APPROVED',
+                  updatedAt: '2026-08-20T10:00:00Z',
+                  mergedAt: '2026-08-21T10:00:00Z',
+                  commits: { nodes: [] },
+                },
+                {
+                  number: 99,
+                  title: 'Unrelated repo PR',
+                  state: 'OPEN',
+                  url: 'https://github.com/other/repo/pull/99',
+                  headRefName: 'fix/other',
+                  baseRefName: 'main',
+                  headRef: { name: 'fix/other' },
+                  headRepository: { nameWithOwner: 'alice/unrelated' },
+                  baseRepository: { nameWithOwner: 'other/repo' },
+                  reviewDecision: null,
+                  updatedAt: '2026-09-01T11:00:00Z',
+                  mergedAt: null,
+                  commits: { nodes: [] },
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
+
+    const api = new GitHubApiService('test-token');
+    const result = await api.graphqlFetchViewerUpstreamPullRequests([
+      {
+        id: 101,
+        fork: true,
+        full_name: 'alice/demo',
+        parent: { full_name: 'upstream/demo' },
+      } as unknown as import('../types').ForkRepo,
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [requestUrl] = fetchMock.mock.calls[0];
+    expect(String(requestUrl)).toContain('/graphql');
+    expect(String(requestUrl)).not.toContain('/search/issues');
+
+    expect(result[101]).toHaveLength(2);
+    expect(result[101][0]).toMatchObject({
+      number: 42,
+      state: 'OPEN',
+      reviewDecision: 'APPROVED',
+      ciStatus: 'SUCCESS',
+      headRefName: 'feat/multi-branch',
+      headBranchExists: true,
+    });
+    expect(result[101][1]).toMatchObject({
+      number: 18,
+      state: 'MERGED',
+      headRefName: 'docs/typo',
+      headBranchExists: false,
+    });
+  });
+
+  it('refuses to delete the default branch and treats 404/422 as idempotent success in deleteBranchRef', async () => {
+    const api = new GitHubApiService('test-token');
+
+    await expect(
+      api.deleteBranchRef('alice', 'demo', 'main', { defaultBranch: 'main' }),
+    ).rejects.toThrow(/CANNOT_DELETE_DEFAULT_BRANCH/);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const deleted = await api.deleteBranchRef('alice', 'demo', 'feat/old', {
+      defaultBranch: 'main',
+    });
+    expect(deleted.deleted).toBe(true);
+    expect(deleted.alreadyDeleted).toBeFalsy();
+    expect(String(fetchMock.mock.calls[0][0])).toContain(
+      '/repos/alice/demo/git/refs/heads/feat/old',
+    );
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('DELETE');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'Reference does not exist' }, 422));
+    const alreadyGone = await api.deleteBranchRef('alice', 'demo', 'feat/old', {
+      defaultBranch: 'main',
+    });
+    expect(alreadyGone).toEqual({ deleted: true, alreadyDeleted: true });
+  });
+});

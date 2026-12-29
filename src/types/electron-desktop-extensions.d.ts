@@ -44,6 +44,7 @@ export interface ElectronForkMonitorConfigPayload {
     id: number;
     full_name: string;
     default_branch?: string;
+    tracked_branches?: string[];
     archived?: boolean;
     parent?: { full_name?: string; html_url?: string; archived?: boolean } | null;
     source?: { full_name?: string; html_url?: string; archived?: boolean } | null;
@@ -70,21 +71,21 @@ export interface ElectronForkMonitorStatus {
   } | null;
 }
 
+export interface ElectronForkMonitorSnapshotEntry {
+  status: string;
+  behindBy: number;
+  aheadBy: number;
+  checkedAt: string;
+  checkedBranch: string;
+  compareUrl?: string;
+  errorReason?: string;
+}
+
 export interface ElectronForkMonitorRunEvent {
   accountKey: string;
   summary: NonNullable<ElectronForkMonitorStatus['lastSummary']>;
-  snapshots: Record<
-    number,
-    {
-      status: string;
-      behindBy: number;
-      aheadBy: number;
-      checkedAt: string;
-      checkedBranch: string;
-      compareUrl?: string;
-      errorReason?: string;
-    }
-  >;
+  snapshots: Record<number, ElectronForkMonitorSnapshotEntry>;
+  branchSnapshots?: Record<number, Record<string, ElectronForkMonitorSnapshotEntry>>;
 }
 
 export interface ElectronForkMonitorBridge {

@@ -609,5 +609,39 @@
     "retry": "Retry",
     "show-details": "Show details",
     "hide-details": "Hide details"
+  },
+  "forkPinnedBranches": {
+    "strip-title": "Pinned Branch Monitoring",
+    "branch-count": "{{count}} branches",
+    "default-badge": "Default",
+    "pinned-badge": "Pinned",
+    "checking-branch-diff": "Checking upstream diff for {{branch}}…",
+    "pin-toggle-label": "Pin this branch for monitoring",
+    "pin-toggle-hint": "{{count}} / {{max}} non-default branches pinned",
+    "limit-reached": "You can pin up to {{max}} non-default branches per fork.",
+    "pinned-toast": "Pinned branch {{branch}} for monitoring.",
+    "unpinned-toast": "Unpinned branch {{branch}} from monitoring."
+  },
+  "forkUpstreamPrs": {
+    "filter-has-upstream-pr": "Has Upstream PR",
+    "summary-badge": "{{count}} Upstream PR",
+    "section-title": "Upstream Contribution PRs",
+    "state-open": "Open",
+    "state-merged": "Merged",
+    "state-closed": "Closed",
+    "review-approved": "Approved",
+    "review-changes-requested": "Changes requested",
+    "review-required": "Review required",
+    "ci-success": "CI passed",
+    "ci-failure": "CI failed",
+    "ci-pending": "CI pending",
+    "open-on-github": "Open on GitHub",
+    "clean-branch": "Clean branch",
+    "branch-cleaned": "Cleaned",
+    "cannot-clean-default-branch": "Cannot delete the default branch or an unmerged PR branch.",
+    "clean-branch-confirm-title": "Delete merged branch?",
+    "clean-branch-confirm-message": "Delete branch \"{{branch}}\" from {{repo}}? Upstream PR #{{number}} has been merged.",
+    "clean-branch-success": "Deleted branch {{branch}}.",
+    "clean-branch-failed": "Failed to delete branch {{branch}}: {{error}}"
   }
 }

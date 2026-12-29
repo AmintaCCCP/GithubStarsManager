@@ -339,6 +339,38 @@ export interface ForkBatchSyncItemResult {
   error?: string;
 }
 
+export interface ForkBatchSyncTarget {
+  forkId: number;
+  branch: string;
+}
+
+export type UpstreamContributionPrState = 'OPEN' | 'MERGED' | 'CLOSED';
+
+export type UpstreamContributionPrReviewDecision =
+  'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null;
+
+export type UpstreamContributionPrCiStatus =
+  'SUCCESS' | 'FAILURE' | 'PENDING' | 'ERROR' | 'EXPECTED' | null;
+
+export interface UpstreamContributionPr {
+  number: number;
+  title: string;
+  url: string;
+  state: UpstreamContributionPrState;
+  reviewDecision: UpstreamContributionPrReviewDecision;
+  ciStatus: UpstreamContributionPrCiStatus;
+  headRefName: string;
+  baseRefName: string;
+  headRepoFullName: string;
+  baseRepoFullName: string;
+  mergedAt: string | null;
+  updatedAt: string;
+  headBranchExists?: boolean;
+  branchCleaned?: boolean;
+}
+
+export type UpstreamContributionPrMap = Record<number, UpstreamContributionPr[]>;
+
 export interface WorkflowDefinition {
   id: number;
   name: string;

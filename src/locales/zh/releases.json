@@ -609,5 +609,39 @@
     "retry": "重试",
     "show-details": "展开详情",
     "hide-details": "收起详情"
+  },
+  "forkPinnedBranches": {
+    "strip-title": "已钉选分支监控",
+    "branch-count": "{{count}} 个分支",
+    "default-badge": "默认",
+    "pinned-badge": "已钉选",
+    "checking-branch-diff": "正在检查分支 {{branch}} 的上游差异…",
+    "pin-toggle-label": "钉选此分支参与巡检",
+    "pin-toggle-hint": "已钉选 {{count}} / {{max}} 个非默认分支",
+    "limit-reached": "每个 Fork 最多钉选 {{max}} 个非默认分支。",
+    "pinned-toast": "已钉选分支 {{branch}} 参与巡检。",
+    "unpinned-toast": "已取消钉选分支 {{branch}}。"
+  },
+  "forkUpstreamPrs": {
+    "filter-has-upstream-pr": "有上游 PR",
+    "summary-badge": "{{count}} 个上游 PR",
+    "section-title": "上游贡献 PR",
+    "state-open": "开放中",
+    "state-merged": "已合并",
+    "state-closed": "已关闭",
+    "review-approved": "已批准",
+    "review-changes-requested": "需修改",
+    "review-required": "待评审",
+    "ci-success": "CI 通过",
+    "ci-failure": "CI 失败",
+    "ci-pending": "CI 运行中",
+    "open-on-github": "前往 GitHub",
+    "clean-branch": "清理分支",
+    "branch-cleaned": "已清理",
+    "cannot-clean-default-branch": "禁止删除默认分支或未合并 PR 的分支。",
+    "clean-branch-confirm-title": "确认删除已合并分支？",
+    "clean-branch-confirm-message": "确定要从 {{repo}} 删除分支「{{branch}}」吗？关联的上游 PR #{{number}} 已合并。",
+    "clean-branch-success": "已删除分支 {{branch}}。",
+    "clean-branch-failed": "删除分支 {{branch}} 失败：{{error}}"
   }
 }

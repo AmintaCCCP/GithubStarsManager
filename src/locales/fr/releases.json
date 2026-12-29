@@ -609,5 +609,39 @@
     "retry": "Réessayer",
     "show-details": "Afficher les détails",
     "hide-details": "Masquer les détails"
+  },
+  "forkPinnedBranches": {
+    "strip-title": "Surveillance des branches épinglées",
+    "branch-count": "{{count}} branches",
+    "default-badge": "Par défaut",
+    "pinned-badge": "Épinglée",
+    "checking-branch-diff": "Vérification des différences amont pour {{branch}}…",
+    "pin-toggle-label": "Épingler cette branche pour la surveillance",
+    "pin-toggle-hint": "{{count}} / {{max}} branches non par défaut épinglées",
+    "limit-reached": "Vous pouvez épingler jusqu'à {{max}} branches non par défaut par fork.",
+    "pinned-toast": "Branche {{branch}} épinglée pour la surveillance.",
+    "unpinned-toast": "Branche {{branch}} retirée de la surveillance."
+  },
+  "forkUpstreamPrs": {
+    "filter-has-upstream-pr": "Avec PR amont",
+    "summary-badge": "{{count}} PR amont",
+    "section-title": "PR de contribution amont",
+    "state-open": "Ouverte",
+    "state-merged": "Fusionnée",
+    "state-closed": "Fermée",
+    "review-approved": "Approuvée",
+    "review-changes-requested": "Modifications demandées",
+    "review-required": "Revue requise",
+    "ci-success": "CI réussie",
+    "ci-failure": "CI échouée",
+    "ci-pending": "CI en cours",
+    "open-on-github": "Ouvrir sur GitHub",
+    "clean-branch": "Nettoyer la branche",
+    "branch-cleaned": "Nettoyée",
+    "cannot-clean-default-branch": "Impossible de supprimer la branche par défaut ou une branche de PR non fusionnée.",
+    "clean-branch-confirm-title": "Supprimer la branche fusionnée ?",
+    "clean-branch-confirm-message": "Supprimer la branche « {{branch}} » de {{repo}} ? La PR amont #{{number}} a été fusionnée.",
+    "clean-branch-success": "Branche {{branch}} supprimée.",
+    "clean-branch-failed": "Échec de la suppression de la branche {{branch}} : {{error}}"
   }
 }

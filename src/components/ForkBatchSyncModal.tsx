@@ -14,9 +14,12 @@ import { Badge } from './ui/badge';
 import { Checkbox } from './ui/checkbox';
 import { SettingsDisclosure } from './settings/SettingsPrimitives';
 import { useT } from '../i18n/useT';
-import type { SafeBatchSyncCandidate } from '../features/forks/application/forkSyncClassification';
+import {
+  getBatchSyncCandidateKey,
+  type SafeBatchSyncCandidate,
+} from '../features/forks/application/forkSyncClassification';
 import type { BatchSyncRunState } from '../features/forks/hooks/useForkTimelineActions';
-import type { ForkBatchSyncItemStatus } from '../types';
+import type { ForkBatchSyncItemStatus, ForkBatchSyncTarget } from '../types';
 
 interface ForkBatchSyncModalProps {
   isOpen: boolean;
@@ -24,7 +27,7 @@ interface ForkBatchSyncModalProps {
   candidates: SafeBatchSyncCandidate[];
   excludedCount: number;
   batchSyncState: BatchSyncRunState;
-  onStartBatchSync: (forkIds: number[]) => void;
+  onStartBatchSync: (targets: ForkBatchSyncTarget[]) => void;
   onCancelBatchSync: () => void;
 }
 
@@ -38,7 +41,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
   onCancelBatchSync,
 }) => {
   const t = useT('releases');
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
 
   const isPreviewPhase = !batchSyncState.isRunning && batchSyncState.items.length === 0;
   const isSummaryPhase = !batchSyncState.isRunning && batchSyncState.items.length > 0;
@@ -52,22 +55,34 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
     }
     if (!wasPreviewOpenRef.current) {
       wasPreviewOpenRef.current = true;
-      setSelectedIds(
+      setSelectedKeys(
         new Set(
           candidates
             .filter((candidate) => candidate.preselected)
-            .map((candidate) => candidate.fork.id),
+            .map((candidate) =>
+              getBatchSyncCandidateKey(
+                candidate.fork.id,
+                candidate.branch || candidate.fork.default_branch || 'main',
+              ),
+            ),
         ),
       );
       return;
     }
-    const candidateIds = new Set(candidates.map((candidate) => candidate.fork.id));
-    setSelectedIds((previous) => {
+    const candidateKeys = new Set(
+      candidates.map((candidate) =>
+        getBatchSyncCandidateKey(
+          candidate.fork.id,
+          candidate.branch || candidate.fork.default_branch || 'main',
+        ),
+      ),
+    );
+    setSelectedKeys((previous) => {
       let changed = false;
-      const next = new Set<number>();
-      for (const id of previous) {
-        if (candidateIds.has(id)) {
-          next.add(id);
+      const next = new Set<string>();
+      for (const key of previous) {
+        if (candidateKeys.has(key)) {
+          next.add(key);
         } else {
           changed = true;
         }
@@ -76,21 +91,33 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
     });
   }, [isPreviewOpen, candidates]);
 
-  const selectedCandidateIds = useMemo(
-    () => candidates.filter((c) => selectedIds.has(c.fork.id)).map((c) => c.fork.id),
-    [candidates, selectedIds],
+  const selectedTargets = useMemo<ForkBatchSyncTarget[]>(
+    () =>
+      candidates
+        .filter((c) =>
+          selectedKeys.has(
+            getBatchSyncCandidateKey(c.fork.id, c.branch || c.fork.default_branch || 'main'),
+          ),
+        )
+        .map((c) => ({ forkId: c.fork.id, branch: c.branch || c.fork.default_branch || 'main' })),
+    [candidates, selectedKeys],
   );
 
-  const cleanCandidateIds = useMemo(
-    () => candidates.filter((c) => c.preselected).map((c) => c.fork.id),
+  const cleanCandidateKeys = useMemo(
+    () =>
+      candidates
+        .filter((c) => c.preselected)
+        .map((c) =>
+          getBatchSyncCandidateKey(c.fork.id, c.branch || c.fork.default_branch || 'main'),
+        ),
     [candidates],
   );
 
-  const toggleFork = (forkId: number, checked: boolean) => {
-    setSelectedIds((previous) => {
+  const toggleCandidate = (candidateKey: string, checked: boolean) => {
+    setSelectedKeys((previous) => {
       const next = new Set(previous);
-      if (checked) next.add(forkId);
-      else next.delete(forkId);
+      if (checked) next.add(candidateKey);
+      else next.delete(candidateKey);
       return next;
     });
   };
@@ -156,7 +183,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
     <div className="flex items-center justify-between gap-2">
       <span className="text-label-sm text-secondary tabular-nums">
         {t('forkBatchSync.selected-count', {
-          selected: selectedCandidateIds.length,
+          selected: selectedTargets.length,
           total: candidates.length,
         })}
       </span>
@@ -167,10 +194,10 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
         <Button
           type="button"
           variant="primary"
-          disabled={selectedCandidateIds.length === 0}
-          onClick={() => onStartBatchSync(selectedCandidateIds)}
+          disabled={selectedTargets.length === 0}
+          onClick={() => onStartBatchSync(selectedTargets)}
         >
-          {t('forkBatchSync.confirm-sync', { count: selectedCandidateIds.length })}
+          {t('forkBatchSync.confirm-sync', { count: selectedTargets.length })}
         </Button>
       </div>
     </div>
@@ -233,7 +260,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() => setSelectedIds(new Set(cleanCandidateIds))}
+                  onClick={() => setSelectedKeys(new Set(cleanCandidateKeys))}
                 >
                   {t('forkBatchSync.select-clean')}
                 </Button>
@@ -241,7 +268,18 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setSelectedIds(new Set(candidates.map((c) => c.fork.id)))}
+                  onClick={() =>
+                    setSelectedKeys(
+                      new Set(
+                        candidates.map((c) =>
+                          getBatchSyncCandidateKey(
+                            c.fork.id,
+                            c.branch || c.fork.default_branch || 'main',
+                          ),
+                        ),
+                      ),
+                    )
+                  }
                 >
                   {t('forkBatchSync.select-all')}
                 </Button>
@@ -249,35 +287,45 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setSelectedIds(new Set())}
+                  onClick={() => setSelectedKeys(new Set())}
                 >
                   {t('forkBatchSync.clear-selection')}
                 </Button>
               </div>
 
               <div className="ui-inset-surface divide-y divide-subtle">
-                {candidates.map(({ fork, syncResult }) => {
-                  const isChecked = selectedIds.has(fork.id);
+                {candidates.map(({ fork, branch: rawBranch, isDefaultBranch, syncResult }) => {
+                  const defaultBranch = fork.default_branch || 'main';
+                  const branch = rawBranch || defaultBranch;
+                  const isDefault = isDefaultBranch ?? branch === defaultBranch;
+                  const candidateKey = getBatchSyncCandidateKey(fork.id, branch);
+                  const checkboxId = `batch-fork-${fork.id}-${branch}`;
+                  const isChecked = selectedKeys.has(candidateKey);
                   const { riskSignals } = syncResult;
                   return (
-                    <div key={fork.id} className="flex items-start gap-3 px-3.5 py-3">
+                    <div key={candidateKey} className="flex items-start gap-3 px-3.5 py-3">
                       <Checkbox
-                        id={`batch-fork-${fork.id}`}
+                        id={checkboxId}
                         checked={isChecked}
-                        onCheckedChange={(checked) => toggleFork(fork.id, checked === true)}
-                        aria-label={fork.full_name}
+                        onCheckedChange={(checked) =>
+                          toggleCandidate(candidateKey, checked === true)
+                        }
+                        aria-label={isDefault ? fork.full_name : `${fork.full_name} (${branch})`}
                         className="mt-0.5"
                       />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <label
-                            htmlFor={`batch-fork-${fork.id}`}
+                            htmlFor={checkboxId}
                             className="font-mono text-label font-medium text-foreground cursor-pointer truncate"
                           >
                             {fork.full_name}
                           </label>
-                          <Badge variant="secondary" className="font-mono">
-                            {fork.default_branch || 'main'}
+                          <Badge
+                            variant={isDefault ? 'secondary' : 'outline'}
+                            className="font-mono"
+                          >
+                            {branch}
                           </Badge>
                           <Badge variant="default" className="tabular-nums">
                             {t('forkCard.commits-behind', { count: syncResult.behindBy })}
@@ -358,7 +406,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
           <div className="ui-inset-surface divide-y divide-subtle">
             {batchSyncState.items.map((item) => (
               <div
-                key={item.forkId}
+                key={`${item.forkId}:${item.branch}`}
                 className="flex items-center justify-between gap-3 px-3.5 py-2.5"
               >
                 <div className="min-w-0 flex-1">

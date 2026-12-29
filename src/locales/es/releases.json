@@ -609,5 +609,39 @@
     "retry": "Reintentar",
     "show-details": "Mostrar detalles",
     "hide-details": "Ocultar detalles"
+  },
+  "forkPinnedBranches": {
+    "strip-title": "Supervisión de ramas fijadas",
+    "branch-count": "{{count}} ramas",
+    "default-badge": "Predeterminada",
+    "pinned-badge": "Fijada",
+    "checking-branch-diff": "Comprobando diferencias con upstream para {{branch}}…",
+    "pin-toggle-label": "Fijar esta rama para supervisión",
+    "pin-toggle-hint": "{{count}} / {{max}} ramas no predeterminadas fijadas",
+    "limit-reached": "Puedes fijar hasta {{max}} ramas no predeterminadas por fork.",
+    "pinned-toast": "Rama {{branch}} fijada para supervisión.",
+    "unpinned-toast": "Rama {{branch}} desfijada de la supervisión."
+  },
+  "forkUpstreamPrs": {
+    "filter-has-upstream-pr": "Con PR en upstream",
+    "summary-badge": "{{count}} PR upstream",
+    "section-title": "PRs de contribución a upstream",
+    "state-open": "Abierto",
+    "state-merged": "Fusionado",
+    "state-closed": "Cerrado",
+    "review-approved": "Aprobado",
+    "review-changes-requested": "Cambios solicitados",
+    "review-required": "Revisión requerida",
+    "ci-success": "CI aprobada",
+    "ci-failure": "CI fallida",
+    "ci-pending": "CI pendiente",
+    "open-on-github": "Abrir en GitHub",
+    "clean-branch": "Limpiar rama",
+    "branch-cleaned": "Limpiada",
+    "cannot-clean-default-branch": "No se puede eliminar la rama predeterminada ni una rama de PR sin fusionar.",
+    "clean-branch-confirm-title": "¿Eliminar rama fusionada?",
+    "clean-branch-confirm-message": "¿Eliminar la rama \"{{branch}}\" de {{repo}}? El PR upstream #{{number}} ya fue fusionado.",
+    "clean-branch-success": "Rama {{branch}} eliminada.",
+    "clean-branch-failed": "Error al eliminar la rama {{branch}}: {{error}}"
   }
 }
