@@ -49,6 +49,7 @@ import { githubStatusStore } from './hooks/githubStatusStore';
 import type { AppState } from './types';
 import { PluginPageHost } from './components/PluginPageHost';
 import { DeepLinkHost } from './components/DeepLinkHost';
+import { AheadForkExplorerHost } from './components/AheadForkExplorerHost';
 import { GlobalCommandPalette } from './components/GlobalCommandPalette';
 import { useBackendLifecycle } from './features/lifecycle/hooks/useBackendLifecycle';
 import { useAICacheMaintenance } from './hooks/useAICacheMaintenance';
@@ -930,6 +931,7 @@ function App() {
       </FloatingOverlayDock>
       <PluginPageHost />
       <DeepLinkHost hasHydrated={hasHydrated} />
+      <AheadForkExplorerHost />
       <GlobalCommandPalette />
     </div>
   );

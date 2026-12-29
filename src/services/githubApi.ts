@@ -33,6 +33,12 @@ import {
   createUpstreamMissingForkResult,
   type CompareApiPayload,
 } from '../features/forks/application/forkSyncClassification';
+import type {
+  AheadForkCommitItem,
+  AheadForkRateLimitInfo,
+  AheadForkRepoSummary,
+  AheadForkUpstreamContext,
+} from '../features/repositories/application/aheadForkExplorer';
 export {
   normalizeWorkflowState,
   isWorkflowRunnable,
@@ -5176,5 +5182,263 @@ export class GitHubApiService {
 
     await Promise.allSettled(tasks);
     return result;
+  }
+
+  getRateLimitSnapshot(): AheadForkRateLimitInfo {
+    return {
+      remaining: this.rateLimitRemaining,
+      limit: null,
+      resetAt: this.rateLimitReset !== null ? this.rateLimitReset * 1000 : null,
+    };
+  }
+
+  private mapRawAheadForkRepo(raw: Record<string, unknown>): AheadForkRepoSummary {
+    const ownerRaw = (raw.owner ?? {}) as Record<string, unknown>;
+    const licenseRaw = raw.license as { spdx_id?: string | null; key?: string | null } | null;
+    const rawSpdx = licenseRaw?.spdx_id;
+    const license =
+      typeof rawSpdx === 'string' && rawSpdx && rawSpdx !== 'NOASSERTION' ? rawSpdx : null;
+    const forksCount =
+      typeof raw.forks_count === 'number'
+        ? raw.forks_count
+        : typeof raw.forks === 'number'
+          ? raw.forks
+          : 0;
+    return {
+      id: Number(raw.id ?? 0),
+      name: String(raw.name ?? ''),
+      full_name: String(raw.full_name ?? ''),
+      description: typeof raw.description === 'string' ? raw.description : null,
+      html_url: String(raw.html_url ?? ''),
+      stargazers_count: Number(raw.stargazers_count ?? 0),
+      forks_count: forksCount,
+      forks: forksCount,
+      language: typeof raw.language === 'string' ? raw.language : null,
+      created_at: typeof raw.created_at === 'string' ? raw.created_at : '',
+      updated_at: typeof raw.updated_at === 'string' ? raw.updated_at : '',
+      pushed_at: typeof raw.pushed_at === 'string' ? raw.pushed_at : '',
+      default_branch:
+        typeof raw.default_branch === 'string' && raw.default_branch.trim()
+          ? raw.default_branch.trim()
+          : 'main',
+      archived: Boolean(raw.archived),
+      fork: Boolean(raw.fork),
+      owner: {
+        login: String(ownerRaw.login ?? ''),
+        avatar_url: String(ownerRaw.avatar_url ?? ''),
+      },
+      topics: Array.isArray(raw.topics)
+        ? raw.topics.filter((topic): topic is string => typeof topic === 'string')
+        : [],
+      license,
+      open_issues_count:
+        typeof raw.open_issues_count === 'number' ? raw.open_issues_count : undefined,
+    };
+  }
+
+  async getRepositoryWithUpstream(
+    owner: string,
+    repo: string,
+    signal?: AbortSignal,
+  ): Promise<{ context: AheadForkUpstreamContext; rateLimit: AheadForkRateLimitInfo }> {
+    const encodedOwner = encodeURIComponent(owner);
+    const encodedRepo = encodeURIComponent(repo);
+    const { data, headers } = await this.makeRequestWithHeaders<Record<string, unknown>>(
+      `/repos/${encodedOwner}/${encodedRepo}`,
+      { operationTag: 'ahead-fork-explorer' },
+      signal,
+    );
+    const currentRepo = this.mapRawAheadForkRepo(data);
+    const parent =
+      data.parent && typeof data.parent === 'object'
+        ? this.mapRawAheadForkRepo(data.parent as Record<string, unknown>)
+        : null;
+    const source =
+      data.source && typeof data.source === 'object'
+        ? this.mapRawAheadForkRepo(data.source as Record<string, unknown>)
+        : null;
+    return {
+      context: { currentRepo, parent, source },
+      rateLimit: {
+        remaining: headers.rateLimitRemaining ?? this.rateLimitRemaining,
+        limit: null,
+        resetAt: this.rateLimitReset !== null ? this.rateLimitReset * 1000 : null,
+      },
+    };
+  }
+
+  async getRepositoryForksPage(
+    owner: string,
+    repo: string,
+    options: { sort?: 'stargazers' | 'newest'; perPage?: number; page?: number } = {},
+    signal?: AbortSignal,
+  ): Promise<{ forks: AheadForkRepoSummary[]; rateLimit: AheadForkRateLimitInfo }> {
+    const encodedOwner = encodeURIComponent(owner);
+    const encodedRepo = encodeURIComponent(repo);
+    const sort = options.sort ?? 'stargazers';
+    const perPage = Math.max(1, Math.min(100, options.perPage ?? 50));
+    const page = Math.max(1, options.page ?? 1);
+    const { data, headers } = await this.makeRequestWithHeaders<Array<Record<string, unknown>>>(
+      `/repos/${encodedOwner}/${encodedRepo}/forks?sort=${encodeURIComponent(sort)}&per_page=${perPage}&page=${page}`,
+      { operationTag: 'ahead-fork-explorer' },
+      signal,
+    );
+    const forks = Array.isArray(data) ? data.map((item) => this.mapRawAheadForkRepo(item)) : [];
+    return {
+      forks,
+      rateLimit: {
+        remaining: headers.rateLimitRemaining ?? this.rateLimitRemaining,
+        limit: null,
+        resetAt: this.rateLimitReset !== null ? this.rateLimitReset * 1000 : null,
+      },
+    };
+  }
+
+  async compareRepositoryRefs(
+    owner: string,
+    repo: string,
+    baseRef: string,
+    headRef: string,
+    signal?: AbortSignal,
+  ): Promise<{
+    status: string;
+    aheadBy: number;
+    behindBy: number;
+    totalCommits: number;
+    htmlUrl: string;
+    headSha: string;
+    baseSha: string;
+    commitsTruncated: boolean;
+    mergeBaseCommit: { sha: string; date: string | null } | null;
+    commits: AheadForkCommitItem[];
+    rateLimit: AheadForkRateLimitInfo;
+  }> {
+    const encodeRef = (ref: string): string => {
+      const colonIndex = ref.indexOf(':');
+      if (colonIndex >= 0) {
+        const refOwner = ref.slice(0, colonIndex);
+        const refBranch = ref.slice(colonIndex + 1);
+        const encodedBranch = refBranch
+          .split('/')
+          .map((segment) => encodeURIComponent(segment))
+          .join('/');
+        return `${encodeURIComponent(refOwner)}:${encodedBranch}`;
+      }
+      return ref
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/');
+    };
+
+    const encodedOwner = encodeURIComponent(owner);
+    const encodedRepo = encodeURIComponent(repo);
+    const { data, headers } = await this.makeRequestWithHeaders<{
+      status?: string;
+      ahead_by?: number;
+      behind_by?: number;
+      total_commits?: number;
+      html_url?: string;
+      head_commit?: {
+        sha?: string;
+      };
+      base_commit?: {
+        sha?: string;
+        commit?: { author?: { date?: string }; committer?: { date?: string } };
+      };
+      merge_base_commit?: {
+        sha?: string;
+        commit?: { author?: { date?: string }; committer?: { date?: string } };
+      };
+      commits?: Array<{
+        sha?: string;
+        html_url?: string;
+        commit?: {
+          message?: string;
+          author?: { name?: string; date?: string };
+          committer?: { name?: string; date?: string };
+        };
+      }>;
+    }>(
+      `/repos/${encodedOwner}/${encodedRepo}/compare/${encodeRef(baseRef)}...${encodeRef(headRef)}`,
+      { operationTag: 'ahead-fork-explorer' },
+      signal,
+    );
+
+    const rawCommits = Array.isArray(data.commits) ? data.commits : [];
+    const commits: AheadForkCommitItem[] = rawCommits
+      .filter((c): c is NonNullable<typeof c> => Boolean(c && typeof c.sha === 'string'))
+      .map((c) => {
+        const message = c.commit?.message ?? '';
+        const firstLine = message.split('\n')[0]?.trim() || '';
+        return {
+          sha: c.sha ?? '',
+          shortSha: (c.sha ?? '').slice(0, 7),
+          message,
+          firstLine,
+          authorName: c.commit?.author?.name ?? c.commit?.committer?.name ?? '',
+          date: c.commit?.author?.date ?? c.commit?.committer?.date ?? '',
+          htmlUrl: c.html_url ?? '',
+        };
+      });
+
+    const aheadBy = typeof data.ahead_by === 'number' ? data.ahead_by : 0;
+    const mergeBaseSha = data.merge_base_commit?.sha ?? data.base_commit?.sha ?? '';
+    const mergeBaseDate =
+      data.merge_base_commit?.commit?.committer?.date ??
+      data.merge_base_commit?.commit?.author?.date ??
+      data.base_commit?.commit?.committer?.date ??
+      data.base_commit?.commit?.author?.date ??
+      null;
+    const explicitHeadSha =
+      typeof data.head_commit?.sha === 'string' ? data.head_commit.sha.trim() : '';
+    const commitsTruncated = !explicitHeadSha && aheadBy > commits.length;
+    const headSha =
+      explicitHeadSha || (commits.length > 0 ? commits[commits.length - 1].sha : mergeBaseSha);
+    const baseSha = data.base_commit?.sha ?? mergeBaseSha;
+
+    return {
+      status: typeof data.status === 'string' ? data.status : 'unknown',
+      aheadBy,
+      behindBy: typeof data.behind_by === 'number' ? data.behind_by : 0,
+      totalCommits: typeof data.total_commits === 'number' ? data.total_commits : commits.length,
+      htmlUrl: typeof data.html_url === 'string' ? data.html_url : '',
+      headSha,
+      baseSha,
+      commitsTruncated,
+      mergeBaseCommit: mergeBaseSha ? { sha: mergeBaseSha, date: mergeBaseDate } : null,
+      commits,
+      rateLimit: {
+        remaining: headers.rateLimitRemaining ?? this.rateLimitRemaining,
+        limit: null,
+        resetAt: this.rateLimitReset !== null ? this.rateLimitReset * 1000 : null,
+      },
+    };
+  }
+
+  async getRepositoryTags(
+    owner: string,
+    repo: string,
+    perPage: number = 30,
+    signal?: AbortSignal,
+  ): Promise<Map<string, string>> {
+    const encodedOwner = encodeURIComponent(owner);
+    const encodedRepo = encodeURIComponent(repo);
+    const safePerPage = Math.max(1, Math.min(100, perPage));
+    const data = await this.makeRequest<Array<{ name?: string; commit?: { sha?: string } }>>(
+      `/repos/${encodedOwner}/${encodedRepo}/tags?per_page=${safePerPage}`,
+      { operationTag: 'ahead-fork-explorer' },
+      signal,
+    );
+    const map = new Map<string, string>();
+    if (Array.isArray(data)) {
+      for (const tag of data) {
+        const sha = tag?.commit?.sha?.trim();
+        const name = tag?.name?.trim();
+        if (sha && name && !map.has(sha)) {
+          map.set(sha, name);
+        }
+      }
+    }
+    return map;
   }
 }

@@ -105,6 +105,8 @@ import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 import { LiveStatusRegion } from './ui/live-status-region';
 import { composeAccessibleName } from '../utils/accessibleName';
 import { StarAnalyticsOverviewSheet, StarHygieneCleanupModal } from './StarHygieneCleanupModal';
+import { useSimilarRepositorySearch } from '../features/repositories/hooks/useSimilarRepositorySearch';
+import { openAheadForkExplorer } from '../features/repositories/hooks/aheadForkExplorerBus';
 import { useStarHygieneCleanup } from '../features/repositories/hooks/useStarHygieneCleanup';
 import {
   getStarHygieneCandidates,
@@ -440,6 +442,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     undoLatestBatch: undoLastAiBatchCommit,
   } = useAiBatchReview();
   const openAiBatchReview = () => setAiBatchReviewOpen(true);
+  const { findSimilarRepository, vectorSearchAvailable } = useSimilarRepositorySearch();
   const fallbackAIConfigStatus = useAIConfigStatus();
   const aiConfigStatus = analysisActions?.aiConfigStatus ?? fallbackAIConfigStatus;
 
@@ -822,6 +825,18 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
           }}
           onDeleteTombstone={(repoId) => {
             void removeTombstonesPermanently([repoId]);
+          }}
+          onExploreForks={(repo) => {
+            setAnalyticsOpen(false);
+            setAnalyticsFocusRepoId(null);
+            openAheadForkExplorer(repo);
+          }}
+          onFindSimilar={(repo) => {
+            if (vectorSearchAvailable) {
+              setAnalyticsOpen(false);
+              setAnalyticsFocusRepoId(null);
+            }
+            void findSimilarRepository(repo);
           }}
         />
       )}

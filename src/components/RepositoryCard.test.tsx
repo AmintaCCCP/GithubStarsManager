@@ -361,6 +361,7 @@ describe('RepositoryCard view modes', () => {
       '在 Zread 中查看',
       '复制仓库链接',
       '查找同类仓库',
+      '探索活跃 Fork',
       '取消 Star',
     ]);
   });
@@ -2240,5 +2241,28 @@ describe('RepositoryCard accessible article landmark and native title button', (
       expect.stringContaining('v2.4.0-rc.1+build.4829'),
     );
     expect(selectionVersionBadge.querySelector('span')).toHaveClass('min-w-0', 'truncate');
+  });
+
+  it('renders exploreForks action in both grid and list views and opens the Ahead Fork Explorer', async () => {
+    const { getAheadForkExplorerSession, closeAheadForkExplorer } =
+      await import('../features/repositories/hooks/aheadForkExplorerBus');
+    closeAheadForkExplorer();
+
+    storeState.repositoryCardActions = [
+      { id: 'exploreForks', visible: true },
+      ...DEFAULT_REPOSITORY_CARD_ACTIONS.filter((item) => item.id !== 'exploreForks'),
+    ];
+
+    for (const viewMode of ['grid', 'list'] as const) {
+      closeAheadForkExplorer();
+      const { unmount } = renderRepositoryCard(viewMode);
+      const exploreBtn = screen.getByRole('button', { name: '探索活跃 Fork' });
+      fireEvent.click(exploreBtn);
+      expect(getAheadForkExplorerSession().isOpen).toBe(true);
+      expect(getAheadForkExplorerSession().repository?.id).toBe(repository.id);
+      unmount();
+    }
+
+    closeAheadForkExplorer();
   });
 });

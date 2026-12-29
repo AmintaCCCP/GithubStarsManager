@@ -1710,6 +1710,7 @@ describe('useAppStore persistence contracts', () => {
       ...legacyActions,
       { id: 'copyLink', visible: false },
       { id: 'findSimilar', visible: false },
+      { id: 'exploreForks', visible: false },
     ]);
   });
 });

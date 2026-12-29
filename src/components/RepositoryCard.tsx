@@ -34,6 +34,7 @@ import {
   Check,
   FolderGit2,
   FolderOpen,
+  GitFork,
   Download,
   Copy,
 } from 'lucide-react';
@@ -70,6 +71,7 @@ import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { isArchivedRepository } from '../utils/repositoryHealth';
 import { formatNumber, getLanguageColor } from '../utils/repositoryDisplay';
 import { useRepositoryCardActions } from '../features/repositories/hooks/useRepositoryCardActions';
+import { openAheadForkExplorer } from '../features/repositories/hooks/aheadForkExplorerBus';
 import { useLocalWorkspaceActions } from '../features/repositories/hooks/useLocalWorkspacePlugin';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import type { AIConfigStatus } from '../utils/configGuards';
@@ -376,6 +378,7 @@ interface OverflowActionRowProps {
   vectorSearchAvailable?: boolean;
   isFindingSimilar?: boolean;
   onFindSimilar?: () => void;
+  onExploreForks?: () => void;
   pluginActions: RegisteredPluginAction[];
   pluginActionRunsRef: React.RefObject<Map<string, PluginActionRun>>;
   runningPluginActionIds: Set<string>;
@@ -421,6 +424,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   vectorSearchAvailable = false,
   isFindingSimilar = false,
   onFindSimilar,
+  onExploreForks,
   pluginActions,
   pluginActionRunsRef,
   runningPluginActionIds,
@@ -807,6 +811,23 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         </TooltipContent>
       </Tooltip>
     ),
+    exploreForks: (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">
+            <SelectionAwareButton
+              onClick={() => onExploreForks?.()}
+              selectionMode={selectionMode}
+              className={mutedIconButtonClass}
+              aria-label={t('repositoryCard.explore-active-forks')}
+            >
+              <GitFork className="size-3.5" aria-hidden="true" />
+            </SelectionAwareButton>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t('repositoryCard.explore-active-forks')}</TooltipContent>
+      </Tooltip>
+    ),
   };
   const menuActionNodes: Record<BuiltinRepositoryCardActionId, React.ReactNode> = {
     analyze: aiConfigStatus.isConfigured ? (
@@ -891,6 +912,12 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         {isFindingSimilar
           ? t('repositoryCard.finding-similar-repositories')
           : t('repositoryCard.find-similar-repositories')}
+      </DropdownMenuItem>
+    ),
+    exploreForks: (
+      <DropdownMenuItem onSelect={() => onExploreForks?.()}>
+        <GitFork className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+        {t('repositoryCard.explore-active-forks')}
       </DropdownMenuItem>
     ),
   };
@@ -1814,6 +1841,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     vectorSearchAvailable,
     isFindingSimilar,
     onFindSimilar: handleFindSimilar,
+    onExploreForks: () => openAheadForkExplorer(repository),
     pluginActions: pluginActions.actions,
     pluginActionRunsRef,
     runningPluginActionIds,

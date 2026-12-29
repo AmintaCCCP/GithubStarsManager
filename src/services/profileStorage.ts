@@ -566,6 +566,7 @@ export const clearProfileLocalStorage = (profileId: string = ACTIVE_PROFILE_ID):
     scopedKey('gsm:following-radar-cache', profileId),
     scopedKey('gsm_repository_license_history_v1', profileId),
     scopedKey('gsm_repo_health_enrichment_cache_v1', profileId),
+    scopedKey('gsm:ahead-fork-ai-summaries-v1', profileId),
   ]);
 
   try {

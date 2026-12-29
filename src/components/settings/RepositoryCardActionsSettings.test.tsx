@@ -111,16 +111,16 @@ describe('RepositoryCardActionsSettings', () => {
     const pluginIndex = lastCall.findIndex(
       (a) => a.id === 'plugin:com.example.insights:view-insights',
     );
-    // Originally at index 9 (after 9 built-ins), should now be at index 8
-    expect(pluginIndex).toBe(8);
+    // Originally at index 10 (after 10 built-ins), should now be at index 9
+    expect(pluginIndex).toBe(9);
   });
 
   it('renders a drag handle for every action row', () => {
     renderComponent();
 
     const handles = screen.getAllByRole('button', { name: /拖拽.+排序/ });
-    // 9 built-ins + 1 enabled plugin action
-    expect(handles).toHaveLength(10);
+    // 10 built-ins + 1 enabled plugin action
+    expect(handles).toHaveLength(11);
   });
 
   it('reorders actions when a row is dragged onto another row', () => {
