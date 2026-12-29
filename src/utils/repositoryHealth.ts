@@ -412,10 +412,11 @@ function parseMajorVersion(tag: string | null | undefined): number | null {
 /**
  * 纯函数推导星标后的版本演进摘要（离线，仅依赖 `Repository` 与本地 `Release[]`）。
  *
- * - 若用户已手动校准 `repository.starred_version`，优先作为基线版本；
+ * - 若用户已手动校准 `repository.starred_version`，优先作为基线版本；能在本地 releases
+ *   中定位该 tag 时，按该基线发布时间之后统计新增发布数，否则回退按星标时间统计；
  * - 否则按 `repository.starred_at` 从本地 releases 中回溯最接近且不晚于星标时间的稳定版
  *   （无稳定版时回退至任意不晚于星标时间的 release）；
- * - 统计自星标时间之后（或基线发布之后）的新增发布数，并检测是否发生主版本升级。
+ * - 统计基线发布之后（或星标时间之后）的新增发布数，并检测是否发生主版本升级。
  */
 export function deriveVersionEvolutionSinceStar(
   repository: Pick<Repository, 'id' | 'starred_at' | 'starred_version'>,
@@ -460,20 +461,30 @@ export function deriveVersionEvolutionSinceStar(
   }
 
   const baselineVersion = manualBaseline ?? baselineRelease?.tag_name?.trim() ?? null;
+  const manualBaselineRelease = manualBaseline
+    ? (ownReleases.find(
+        (release) => release.tag_name?.trim().toLowerCase() === manualBaseline.toLowerCase(),
+      ) ?? null)
+    : null;
+  const manualBaselineTimestamp = manualBaselineRelease
+    ? toTimestamp(manualBaselineRelease.published_at)
+    : null;
 
   let releasesSinceStarCount = 0;
-  if (starredTimestamp !== null) {
+  if (manualBaselineTimestamp !== null) {
+    for (const release of ownReleases) {
+      const ts = toTimestamp(release.published_at);
+      if (ts !== null && ts > manualBaselineTimestamp) {
+        releasesSinceStarCount += 1;
+      }
+    }
+  } else if (starredTimestamp !== null) {
     for (const release of ownReleases) {
       const ts = toTimestamp(release.published_at);
       if (ts !== null && ts > starredTimestamp) {
         releasesSinceStarCount += 1;
       }
     }
-  } else if (manualBaseline) {
-    const idx = ownReleases.findIndex(
-      (release) => release.tag_name?.trim().toLowerCase() === manualBaseline.toLowerCase(),
-    );
-    releasesSinceStarCount = idx > 0 ? idx : 0;
   }
 
   if (!baselineVersion && releasesSinceStarCount === 0) {

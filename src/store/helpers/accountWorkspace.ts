@@ -1,5 +1,6 @@
 import type {
   AccountWorkspace,
+  AdoptionStatus,
   AiBatchDraftItem,
   Category,
   ForkRepo,
@@ -12,7 +13,7 @@ import type {
   SmartView,
   SyncMode,
 } from '../../types';
-import { defaultReleaseSourceSettings } from '../../types';
+import { ADOPTION_STATUSES, defaultReleaseSourceSettings } from '../../types';
 import {
   DEFAULT_LOCAL_RULE_SETTINGS,
   type LocalAutoRule,
@@ -176,6 +177,11 @@ const filterPreservingRef = <T>(value: unknown, predicate: (item: unknown) => it
   return filtered.length === value.length ? (value as T[]) : filtered;
 };
 
+const ADOPTION_STATUS_VALUE_SET: ReadonlySet<string> = new Set(ADOPTION_STATUSES);
+
+const isAdoptionStatus = (value: unknown): value is AdoptionStatus =>
+  typeof value === 'string' && ADOPTION_STATUS_VALUE_SET.has(value);
+
 const isValidSmartView = (item: unknown): item is SmartView => {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
   const record = item as Record<string, unknown>;
@@ -207,6 +213,9 @@ export const normalizeSmartViews = (value: unknown): SmartView[] => {
       !Array.isArray(rawFilters.languages) ||
       !Array.isArray(rawFilters.platforms) ||
       (rawFilters.licenses !== undefined && !Array.isArray(rawFilters.licenses)) ||
+      (rawFilters.adoptionStatuses !== undefined &&
+        (!Array.isArray(rawFilters.adoptionStatuses) ||
+          rawFilters.adoptionStatuses.some((status) => !isAdoptionStatus(status)))) ||
       typeof item.icon !== 'string' ||
       typeof item.categoryId !== 'string';
     if (!needsFilterFix) {
@@ -235,6 +244,9 @@ export const normalizeSmartViews = (value: unknown): SmartView[] => {
           : [],
         licenses: Array.isArray(rawFilters.licenses)
           ? rawFilters.licenses.filter((l): l is string => typeof l === 'string')
+          : [],
+        adoptionStatuses: Array.isArray(rawFilters.adoptionStatuses)
+          ? rawFilters.adoptionStatuses.filter(isAdoptionStatus)
           : [],
         sortBy: (rawFilters.sortBy as SmartView['filters']['sortBy']) || 'stars',
         sortOrder: rawFilters.sortOrder === 'asc' ? 'asc' : 'desc',

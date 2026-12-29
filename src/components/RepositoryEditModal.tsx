@@ -436,7 +436,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       updatedRepo.adoption_updated_at = new Date().toISOString();
     }
     const trimmedStarredVersion = formData.starredVersion.trim();
-    updatedRepo.starred_version = trimmedStarredVersion ? trimmedStarredVersion : undefined;
+    updatedRepo.starred_version = trimmedStarredVersion ? trimmedStarredVersion : null;
 
     updatedRepo.last_edited = new Date().toISOString();
 

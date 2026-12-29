@@ -614,4 +614,23 @@ describe('RepositoryEditModal', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
+
+  it('clears a manual starred_version with an explicit null on save', async () => {
+    render(
+      <RepositoryEditModal
+        isOpen
+        onClose={vi.fn()}
+        repository={{ ...repository, starred_version: 'v1.0.0' }}
+      />,
+    );
+
+    fireEvent.change(screen.getByTestId('edit-starred-version-input'), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+
+    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
+    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
+    expect(saved.starred_version).toBeNull();
+  });
 });

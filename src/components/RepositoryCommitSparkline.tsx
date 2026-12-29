@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { CommitActivity52wStatus } from '../types/health';
 import type { AppLanguage } from '../i18n/languages';
-import { formatNumber } from '../i18n/format';
+import { formatDate, formatNumber } from '../i18n/format';
 import { useT } from '../i18n/useT';
 
 export interface RepositoryCommitSparklineProps {
@@ -15,6 +15,13 @@ const SVG_WIDTH = 364;
 const SVG_HEIGHT = 64;
 const PAD_X = 4;
 const PAD_Y = 6;
+
+const getWeekStart = (date: Date): Date => {
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - start.getDay());
+  return start;
+};
 
 export const RepositoryCommitSparkline: React.FC<RepositoryCommitSparklineProps> = ({
   weeks,
@@ -33,11 +40,14 @@ export const RepositoryCommitSparkline: React.FC<RepositoryCommitSparklineProps>
     const innerW = SVG_WIDTH - PAD_X * 2;
     const innerH = SVG_HEIGHT - PAD_Y * 2;
     const stepX = weeks.length > 1 ? innerW / (weeks.length - 1) : innerW;
+    const latestWeekStart = getWeekStart(new Date());
 
     const points = weeks.map((count, index) => {
       const x = PAD_X + index * stepX;
       const y = PAD_Y + innerH - (count / maxCount) * innerH;
-      return { x, y, count, index };
+      const weekStart = new Date(latestWeekStart);
+      weekStart.setDate(weekStart.getDate() - (weeks.length - 1 - index) * 7);
+      return { x, y, count, index, weekStart };
     });
 
     const linePath = points
@@ -66,7 +76,7 @@ export const RepositoryCommitSparkline: React.FC<RepositoryCommitSparklineProps>
           <span className="text-tertiary tabular-nums">
             {hoveredPoint
               ? t('repositoryHealthPanel.commit-week-tooltip', {
-                  date: `W${hoveredPoint.index + 1}`,
+                  date: formatDate(hoveredPoint.weekStart, language),
                   count: hoveredPoint.count,
                 })
               : t('repositoryHealthPanel.commit-activity-summary', {

@@ -125,4 +125,87 @@ describeIfDb('SQLite adoption lifecycle columns & PATCH persistence', () => {
     expect(getRes2.body.repositories[0].adoption_updated_at).toBe('2026-02-10T08:30:00.000Z');
     expect(getRes2.body.repositories[0].starred_version).toBe('v2.0.0');
   });
+
+  it('migrates a v7 database without adoption columns and accepts PUT/PATCH against it', async () => {
+    const Database = (await import('better-sqlite3')).default;
+    const { initializeSchema } = await import('../../src/db/schema.js');
+    const { runMigrations } = await import('../../src/db/migrations.js');
+    const { default: repositoriesRouter } = await import('../../src/routes/repositories.js');
+    const legacyDb = new Database(':memory:');
+
+    try {
+      initializeSchema(legacyDb);
+      for (const column of [
+        'adoption_status',
+        'adoption_updated_at',
+        'starred_version',
+        'adoption_note_version',
+      ]) {
+        legacyDb.exec(`ALTER TABLE repositories DROP COLUMN ${column}`);
+      }
+      legacyDb.prepare('INSERT OR REPLACE INTO schema_version (version) VALUES (?)').run(7);
+      legacyDb.pragma('user_version = 7');
+
+      runMigrations(legacyDb);
+
+      expect(legacyDb.pragma('user_version', { simple: true })).toBe(8);
+      const schemaVersionRow = legacyDb
+        .prepare('SELECT MAX(version) as version FROM schema_version')
+        .get() as { version: number };
+      expect(schemaVersionRow.version).toBe(8);
+      const columns = (legacyDb.pragma('table_info(repositories)') as Array<{ name: string }>).map(
+        (column) => column.name,
+      );
+      expect(columns).toEqual(
+        expect.arrayContaining([
+          'adoption_status',
+          'adoption_updated_at',
+          'starred_version',
+          'adoption_note_version',
+        ]),
+      );
+
+      const migrationApp = express();
+      migrationApp.use(express.json({ limit: '50mb' }));
+      migrationApp.use((_req, _res, next) => {
+        conn.runWithDbInstance(legacyDb, next);
+      });
+      migrationApp.use(repositoriesRouter);
+
+      await request(migrationApp)
+        .put('/api/repositories')
+        .send({
+          repositories: [
+            makeRepo(1, {
+              adoption_status: 'evaluating',
+              adoption_updated_at: '2026-02-01T12:00:00.000Z',
+              starred_version: 'v1.4.0',
+              adoption_note_version: 'v1.4.0',
+            }),
+          ],
+        })
+        .expect(200);
+      const putRes = await request(migrationApp).get('/api/repositories').expect(200);
+      expect(putRes.body.repositories[0]).toMatchObject({
+        adoption_status: 'evaluating',
+        adoption_updated_at: '2026-02-01T12:00:00.000Z',
+        starred_version: 'v1.4.0',
+        adoption_note_version: 'v1.4.0',
+      });
+
+      const patchRes = await request(migrationApp)
+        .patch('/api/repositories/1')
+        .send({
+          adoption_status: 'in_use',
+          starred_version: 'v2.0.0',
+        })
+        .expect(200);
+      expect(patchRes.body).toMatchObject({
+        adoption_status: 'in_use',
+        starred_version: 'v2.0.0',
+      });
+    } finally {
+      legacyDb.close();
+    }
+  });
 });

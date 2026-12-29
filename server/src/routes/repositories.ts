@@ -274,10 +274,11 @@ router.put('/api/repositories', (req, res) => {
         -- 旧客户端/旧备份不含 license 字段时（@licenseProvided = 0）保留已存储值；
         -- 显式提供时（@licenseProvided = 1）采用归一化后的 excluded.license（含 null 清空）。
         license = CASE WHEN @licenseProvided IS 1 THEN excluded.license ELSE repositories.license END,
-        adoption_status = excluded.adoption_status,
-        adoption_updated_at = CASE WHEN excluded.adoption_updated_at IS NOT NULL AND excluded.adoption_updated_at != '' THEN excluded.adoption_updated_at ELSE repositories.adoption_updated_at END,
-        starred_version = excluded.starred_version,
-        adoption_note_version = excluded.adoption_note_version
+        -- 采纳元数据同样区分省略与显式提供（含 null 清空），避免同步/旧客户端误清空。
+        adoption_status = CASE WHEN @adoptionStatusProvided IS 1 THEN excluded.adoption_status ELSE repositories.adoption_status END,
+        adoption_updated_at = CASE WHEN @adoptionUpdatedAtProvided IS 1 THEN excluded.adoption_updated_at ELSE repositories.adoption_updated_at END,
+        starred_version = CASE WHEN @starredVersionProvided IS 1 THEN excluded.starred_version ELSE repositories.starred_version END,
+        adoption_note_version = CASE WHEN @adoptionNoteVersionProvided IS 1 THEN excluded.adoption_note_version ELSE repositories.adoption_note_version END
       WHERE
         repositories.name IS NOT excluded.name OR
         repositories.full_name IS NOT excluded.full_name OR
@@ -310,10 +311,10 @@ router.put('/api/repositories', (req, res) => {
         repositories.vector_indexed_at IS NOT excluded.vector_indexed_at OR
         repositories.vector_indexed_license IS NOT COALESCE(repositories.vector_indexed_license, excluded.vector_indexed_license) OR
         repositories.license IS NOT (CASE WHEN @licenseProvided IS 1 THEN excluded.license ELSE repositories.license END) OR
-        repositories.adoption_status IS NOT excluded.adoption_status OR
-        repositories.adoption_updated_at IS NOT (CASE WHEN excluded.adoption_updated_at IS NOT NULL AND excluded.adoption_updated_at != '' THEN excluded.adoption_updated_at ELSE repositories.adoption_updated_at END) OR
-        repositories.starred_version IS NOT excluded.starred_version OR
-        repositories.adoption_note_version IS NOT excluded.adoption_note_version
+        repositories.adoption_status IS NOT (CASE WHEN @adoptionStatusProvided IS 1 THEN excluded.adoption_status ELSE repositories.adoption_status END) OR
+        repositories.adoption_updated_at IS NOT (CASE WHEN @adoptionUpdatedAtProvided IS 1 THEN excluded.adoption_updated_at ELSE repositories.adoption_updated_at END) OR
+        repositories.starred_version IS NOT (CASE WHEN @starredVersionProvided IS 1 THEN excluded.starred_version ELSE repositories.starred_version END) OR
+        repositories.adoption_note_version IS NOT (CASE WHEN @adoptionNoteVersionProvided IS 1 THEN excluded.adoption_note_version ELSE repositories.adoption_note_version END)
     `);
 
     const deleteAllReleases = db.prepare('DELETE FROM releases');
@@ -368,6 +369,10 @@ router.put('/api/repositories', (req, res) => {
         const owner = repo.owner as { login?: string; avatar_url?: string } | undefined;
         // 仅当 payload 显式提供 license 字段时才覆盖已存储值；省略（旧客户端/旧备份）则保留。
         const licenseProvided = Object.hasOwn(repo, 'license') ? 1 : 0;
+        const adoptionStatusProvided = Object.hasOwn(repo, 'adoption_status') ? 1 : 0;
+        const adoptionUpdatedAtProvided = Object.hasOwn(repo, 'adoption_updated_at') ? 1 : 0;
+        const starredVersionProvided = Object.hasOwn(repo, 'starred_version') ? 1 : 0;
+        const adoptionNoteVersionProvided = Object.hasOwn(repo, 'adoption_note_version') ? 1 : 0;
         const result = stmt.run(
           repo.id,
           repo.name,
@@ -413,7 +418,13 @@ router.put('/api/repositories', (req, res) => {
           toTrimmedNullableText(repo.adoption_updated_at),
           toTrimmedNullableText(repo.starred_version),
           toTrimmedNullableText(repo.adoption_note_version),
-          { licenseProvided },
+          {
+            licenseProvided,
+            adoptionStatusProvided,
+            adoptionUpdatedAtProvided,
+            starredVersionProvided,
+            adoptionNoteVersionProvided,
+          },
         );
         repoChanges += result.changes;
         count++;

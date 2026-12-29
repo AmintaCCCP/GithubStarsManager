@@ -34,6 +34,12 @@ const migrations: Record<number, (db: Database.Database) => void> = {
     addColumnIfMissing(db, 'repositories', 'custom_alias', 'TEXT');
     addColumnIfMissing(db, 'repositories', 'custom_notes', 'TEXT');
   },
+  8: (db) => {
+    addColumnIfMissing(db, 'repositories', 'adoption_status', 'TEXT');
+    addColumnIfMissing(db, 'repositories', 'adoption_updated_at', 'TEXT');
+    addColumnIfMissing(db, 'repositories', 'starred_version', 'TEXT');
+    addColumnIfMissing(db, 'repositories', 'adoption_note_version', 'TEXT');
+  },
 };
 
 const TARGET_SCHEMA_VERSION = Math.max(...Object.keys(migrations).map(Number));

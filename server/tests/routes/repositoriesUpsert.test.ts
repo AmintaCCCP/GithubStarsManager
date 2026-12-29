@@ -221,6 +221,100 @@ describeIfDb('Incremental and full sync SQLite behavior (repositories & releases
     expect(res2.body.repositories[0].vector_indexed_license).toBe('Apache-2.0');
   });
 
+  it('preserves omitted adoption metadata, clears it on explicit null, and skips no-op normalized writes', async () => {
+    const db = conn.getDb();
+    const seeded = makeRepo(1, {
+      adoption_status: 'in_use',
+      adoption_updated_at: '2026-02-01T00:00:00.000Z',
+      starred_version: 'v1.0.0',
+      adoption_note_version: 'notes-v1',
+    });
+
+    await request(app)
+      .put('/api/repositories')
+      .send({ repositories: [seeded], isFullSync: false })
+      .expect(200);
+    const revAfterSeed = syncRev.getSyncRevisions(db).repos;
+
+    // Omitting adoption fields preserves stored values and is a no-op.
+    await request(app)
+      .put('/api/repositories')
+      .send({ repositories: [makeRepo(1)], isFullSync: false })
+      .expect(200);
+    expect(syncRev.getSyncRevisions(db).repos).toBe(revAfterSeed);
+
+    const afterOmit = await request(app).get('/api/repositories?limit=10').expect(200);
+    expect(afterOmit.body.repositories[0]).toMatchObject({
+      adoption_status: 'in_use',
+      adoption_updated_at: '2026-02-01T00:00:00.000Z',
+      starred_version: 'v1.0.0',
+      adoption_note_version: 'notes-v1',
+    });
+
+    // Values that normalize to the stored values must not trigger a physical write.
+    await request(app)
+      .put('/api/repositories')
+      .send({
+        repositories: [
+          makeRepo(1, {
+            adoption_status: 'in_use',
+            adoption_updated_at: ' 2026-02-01T00:00:00.000Z ',
+            starred_version: ' v1.0.0 ',
+            adoption_note_version: ' notes-v1 ',
+          }),
+        ],
+        isFullSync: false,
+      })
+      .expect(200);
+    expect(syncRev.getSyncRevisions(db).repos).toBe(revAfterSeed);
+
+    // Explicit null clears all four fields.
+    await request(app)
+      .put('/api/repositories')
+      .send({
+        repositories: [
+          makeRepo(1, {
+            adoption_status: null,
+            adoption_updated_at: null,
+            starred_version: null,
+            adoption_note_version: null,
+          }),
+        ],
+        isFullSync: false,
+      })
+      .expect(200);
+    expect(syncRev.getSyncRevisions(db).repos).toBe(revAfterSeed + 1);
+
+    const clearedRow = db
+      .prepare(
+        'SELECT adoption_status, adoption_updated_at, starred_version, adoption_note_version FROM repositories WHERE id = 1',
+      )
+      .get();
+    expect(clearedRow).toEqual({
+      adoption_status: null,
+      adoption_updated_at: null,
+      starred_version: null,
+      adoption_note_version: null,
+    });
+
+    const patchRes = await request(app)
+      .patch('/api/repositories/1')
+      .send({
+        adoption_status: 'reference',
+        adoption_updated_at: '2026-03-01T00:00:00.000Z',
+        starred_version: 'v2.0.0',
+        adoption_note_version: 'v2.0.0',
+      })
+      .expect(200);
+    expect(patchRes.body).toMatchObject({
+      adoption_status: 'reference',
+      adoption_updated_at: '2026-03-01T00:00:00.000Z',
+      starred_version: 'v2.0.0',
+      adoption_note_version: 'v2.0.0',
+    });
+    expect(syncRev.getSyncRevisions(db).repos).toBe(revAfterSeed + 2);
+  });
+
   it('completes full sync (isFullSync: true) with 33,000+ repository IDs without SQLite variable-limit error', async () => {
     const db = conn.getDb();
 

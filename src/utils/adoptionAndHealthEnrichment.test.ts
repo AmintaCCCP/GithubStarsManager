@@ -122,7 +122,25 @@ describe('deriveVersionEvolutionSinceStar & buildVersionEvolutionMap', () => {
     const result = deriveVersionEvolutionSinceStar(repo, releases);
     expect(result?.baselineVersion).toBe('v1.0.0');
     expect(result?.latestVersion).toBe('v1.5.0');
+    expect(result?.releasesSinceStarCount).toBe(2);
     expect(result?.majorUpgradeDetected).toBe(false);
+    expect(result?.baselineFromManual).toBe(true);
+  });
+
+  it('falls back to starred_at counts when the manual baseline tag is not available locally', () => {
+    const repo = makeRepo({
+      starred_at: '2024-06-15T00:00:00Z',
+      starred_version: 'v9.9.9',
+    });
+    const releases: Release[] = [
+      makeRelease({ id: 1, tag_name: 'v1.0.0', published_at: '2024-01-01T00:00:00Z' }),
+      makeRelease({ id: 2, tag_name: 'v1.2.0', published_at: '2024-06-01T00:00:00Z' }),
+      makeRelease({ id: 3, tag_name: 'v1.5.0', published_at: '2024-10-01T00:00:00Z' }),
+    ];
+
+    const result = deriveVersionEvolutionSinceStar(repo, releases);
+    expect(result?.baselineVersion).toBe('v9.9.9');
+    expect(result?.releasesSinceStarCount).toBe(1);
     expect(result?.baselineFromManual).toBe(true);
   });
 
@@ -292,8 +310,10 @@ describe('repositoryHealthEnrichmentCache', () => {
     expect(getCachedHealthEnrichment(77, t0, 'p_222')?.enrichment.hasSecurityPolicy).toBe(false);
 
     clearProfileLocalStorage('default');
+    clearHealthEnrichmentCache('default');
     expect(localStorage.getItem(getHealthEnrichmentCacheKey('default'))).toBeNull();
     expect(localStorage.getItem(getHealthEnrichmentCacheKey('p_222'))).not.toBeNull();
+    expect(getCachedHealthEnrichment(77, t0, 'default')).toBeNull();
     expect(getCachedHealthEnrichment(77, t0, 'p_222')?.enrichment.hasSecurityPolicy).toBe(false);
 
     clearHealthEnrichmentCache('p_222');

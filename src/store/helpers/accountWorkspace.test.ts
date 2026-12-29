@@ -7,12 +7,14 @@ import {
   captureAccountWorkspace,
   emptyAccountWorkspace,
   normalizeAccountWorkspaces,
+  normalizeSmartViews,
   shouldPreserveExisting,
   switchAccountWorkspace,
   workspaceHasData,
   type AccountWorkspace,
   type AccountWorkspaceSource,
 } from './accountWorkspace';
+import { initialSearchFilters } from '../schema';
 
 const repo = (id: number): Repository => ({
   id,
@@ -126,6 +128,51 @@ describe('account workspace capture and restore', () => {
     const restored = applyAccountWorkspace(undefined);
     expect(restored).toMatchObject(applyAccountWorkspace(emptyAccountWorkspace()));
     expect(restored.repositories).toEqual([]);
+  });
+});
+
+describe('smart view normalization', () => {
+  const validView = {
+    id: 'sv-valid',
+    name: 'In use',
+    icon: 'sparkles',
+    categoryId: 'all',
+    filters: { ...initialSearchFilters, adoptionStatuses: ['in_use' as const] },
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  it('normalizes non-array and invalid adoptionStatuses from persisted smart views', () => {
+    const normalized = normalizeAccountWorkspaces({
+      '1': {
+        smartViews: [
+          {
+            ...validView,
+            id: 'sv-non-array',
+            filters: { ...validView.filters, adoptionStatuses: 'in_use' },
+          },
+          {
+            ...validView,
+            id: 'sv-invalid-entries',
+            filters: { ...validView.filters, adoptionStatuses: ['in_use', 'bogus', 42, 'inbox'] },
+          },
+        ],
+      },
+    });
+
+    expect(normalized['1']?.smartViews.map((view) => view.filters.adoptionStatuses)).toEqual([
+      [],
+      ['in_use', 'inbox'],
+    ]);
+  });
+
+  it('preserves valid smart view and adoptionStatuses arrays by reference', () => {
+    const views = [validView];
+    const normalized = normalizeSmartViews(views);
+
+    expect(normalized).toBe(views);
+    expect(normalized[0]).toBe(validView);
+    expect(normalized[0].filters.adoptionStatuses).toBe(validView.filters.adoptionStatuses);
   });
 });
 

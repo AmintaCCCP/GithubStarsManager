@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { Repository } from '../types';
+import { formatDate } from '../i18n/format';
 import { AdoptionStatusPill } from './AdoptionStatusPill';
 import { RepositoryCommitSparkline } from './RepositoryCommitSparkline';
 import { RepositoryHealthPanel } from './RepositoryHealthPanel';
@@ -81,6 +82,25 @@ describe('RepositoryCommitSparkline', () => {
   it('renders empty fallback when status is unavailable', () => {
     render(<RepositoryCommitSparkline weeks={[]} status="unavailable" language="en" />);
     expect(screen.getByTestId('commit-sparkline-empty')).toBeInTheDocument();
+  });
+
+  it('shows the formatted week-start date in the hovered week tooltip', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
+      const weeks = Array.from({ length: 52 }, (_, idx) => (idx === 51 ? 5 : 1));
+      render(<RepositoryCommitSparkline weeks={weeks} status="ready" language="en" />);
+
+      const sparkline = screen.getByTestId('repository-commit-sparkline');
+      const rects = sparkline.querySelectorAll('rect');
+      expect(rects).toHaveLength(52);
+      fireEvent.mouseEnter(rects[51]);
+
+      expect(sparkline).toHaveTextContent(formatDate(new Date(2026, 11, 27), 'en'));
+      expect(sparkline).not.toHaveTextContent('W52');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
