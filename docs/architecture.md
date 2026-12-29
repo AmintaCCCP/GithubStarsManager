@@ -77,7 +77,7 @@ flowchart TD
 
 ### 3.2 单一持久化 Store 与 v18 分片机制
 
-`src/store/useAppStore.ts` 通过单一 `create<AppStoreState>()(persist(...))` 壳层聚合 8 个领域 Slice：`authSlice`、`repositorySlice`、`gistSlice`、`configurationSlice`、`timelineSlice`、`categorySlice`、`preferenceSlice`、`discoverySlice`。所有持久化配置集中于 `src/store/persistence/options.ts`（当前 `version: 18`，存储键由 `scopedKey('github-stars-manager')` 按当前多账号 Profile 作用域隔离）。
+`src/store/useAppStore.ts` 通过单一 `create<AppStoreState>()(persist(...))` 壳层聚合 9 个领域 Slice：`authSlice`、`repositorySlice`、`gistSlice`、`configurationSlice`、`timelineSlice`、`categorySlice`、`preferenceSlice`、`localWorkspaceSlice`、`discoverySlice`。所有持久化配置集中于 `src/store/persistence/options.ts`（当前 `version: 18`，存储键由 `scopedKey('github-stars-manager')` 按当前多账号 Profile 作用域隔离）。
 
 `src/store/persistence/storage.ts` 实现的 `debouncedPersistStorage` 采用**分片持久化**策略：
 

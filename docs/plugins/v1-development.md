@@ -501,7 +501,7 @@ export interface MigrationExportProvider {
 
 ### 宿主直连路由与限制
 
-- **惰性初始化与直连路由**：[`electron/plugins/pluginManager.js`](../../electron/plugins/pluginManager.js) 在 `runAction(request)` 入口拦截 `request.pluginId === LOCAL_WORKSPACE_PLUGIN_ID`，通过 `getBuiltinLocalWorkspacePlugin()` 惰性创建实例并直接转发，不启动独立 `worker_threads.Worker`，也不经过第三方 Manifest 权限安装流程。
+- **惰性初始化与直连路由**：[`electron/plugins/pluginManager.js`](../../electron/plugins/pluginManager.js) 在 `runAction(request)` 入口拦截 `request.pluginId === LOCAL_WORKSPACE_PLUGIN_ID`，通过 `getLocalWorkspacePlugin()` 惰性创建实例并直接转发，不启动独立 `worker_threads.Worker`，也不经过第三方 Manifest 权限安装流程。
 - **隔离配置存储**：配置以 `CONFIG_STORAGE_KEY = 'workspaceConfig'` 持久化在插件独立存储中，包含 `roots`（最多 **20** 个扫描根目录）、`preferredEditor`（默认 `vscode`）、`preferredTerminal`（默认 `default`）与 `defaultCloneDir`。
 - **目录扫描上限**：`scanWorkspaceDirectories` 默认扫描深度 `DEFAULT_MAX_SCAN_DEPTH = 3`（最高 `6`）、最多扫描 `MAX_SCANNED_REPOS = 1000` 个 Git 仓库；命中 Git 仓库后不再向下递归子目录，并自动跳过 `node_modules`、`.git`、`.cache`、`.Trash`、`.venv`、`venv`、`dist`、`build`、`target`、`__pycache__`、`.next`、`.nuxt`、`.idea`、`.vscode` 等目录。
 - **自动工具探测**：内置探测 6 款主流编辑器（`VS Code`、`Cursor`、`Windsurf`、`Zed`、`WebStorm`、`IntelliJ IDEA`）、跨平台系统终端（macOS `Terminal.app` / `iTerm2` / `Warp`、Windows `Windows Terminal / PowerShell`、Linux `System Terminal` / `GNOME Terminal` / `Konsole` / `Alacritty` / `Kitty`）以及本机 `git` CLI 可用性。
