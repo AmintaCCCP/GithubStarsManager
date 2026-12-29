@@ -1,7 +1,11 @@
 import type { Category, ReleaseSourceSettings, Repository, SearchFilters } from '../types';
 import { isRepoCustomized } from './repoUtils';
 import { normalizeLicense } from './licenseFilter';
-import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from './releaseSources';
+import {
+  getCachedActiveReleaseSourceIndex,
+  isRepositoryTrackedInIndex,
+  type ActiveReleaseSourceIndex,
+} from './releaseSources';
 import { hasDeclaredLicense, hasRecentActivity, isArchivedRepository } from './repositoryHealth';
 
 /** Partial filters used by MCP and UI search (all fields optional except when provided). */
@@ -11,6 +15,27 @@ export type RepoSearchFilterInput = Partial<SearchFilters> & {
   offset?: number;
 };
 
+export function buildRepoSearchableText(repo: Repository): string {
+  return [
+    repo.name,
+    repo.full_name,
+    repo.custom_alias || '',
+    repo.custom_notes || '',
+    repo.description || '',
+    repo.custom_description || '',
+    repo.language || '',
+    ...(repo.topics || []),
+    repo.ai_summary || '',
+    ...(repo.ai_tags || []),
+    ...(repo.ai_platforms || []),
+    ...(repo.custom_tags || []),
+    repo.custom_category || '',
+    normalizeLicense(repo.license),
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
 export function performBasicTextSearch<T extends Repository>(repos: T[], query: string): T[] {
   const normalizedQuery = query.toLowerCase().trim();
   if (!normalizedQuery) return repos;
@@ -18,25 +43,7 @@ export function performBasicTextSearch<T extends Repository>(repos: T[], query: 
   const queryWords = normalizedQuery.split(/\s+/).filter(Boolean);
 
   return repos.filter((repo) => {
-    const searchableText = [
-      repo.name,
-      repo.full_name,
-      repo.custom_alias || '',
-      repo.custom_notes || '',
-      repo.description || '',
-      repo.custom_description || '',
-      repo.language || '',
-      ...(repo.topics || []),
-      repo.ai_summary || '',
-      ...(repo.ai_tags || []),
-      ...(repo.ai_platforms || []),
-      ...(repo.custom_tags || []),
-      repo.custom_category || '',
-      normalizeLicense(repo.license),
-    ]
-      .join(' ')
-      .toLowerCase();
-
+    const searchableText = buildRepoSearchableText(repo);
     return queryWords.every((word) => searchableText.includes(word));
   });
 }
@@ -232,9 +239,147 @@ export function sortRepositories<T extends Repository>(
 export interface ApplyFiltersOptions {
   releaseSubscriptions?: Set<number> | number[];
   releaseSourceSettings?: ReleaseSourceSettings;
+  activeReleaseSourceIndex?: ActiveReleaseSourceIndex;
   allCategories?: Category[];
   /** When true, skip isEdited filter that needs categories */
   skipEditedFilter?: boolean;
+}
+
+/**
+ * Compile a single-pass predicate for facet filters without allocating intermediate arrays or sorting.
+ */
+export function createRepoFilterPredicate(
+  searchFilters: Partial<SearchFilters>,
+  options: ApplyFiltersOptions = {},
+): (repo: Repository) => boolean {
+  const rawReleaseSubscriptions = options.releaseSubscriptions;
+  const releaseSubscriptions = rawReleaseSubscriptions
+    ? rawReleaseSubscriptions instanceof Set
+      ? rawReleaseSubscriptions
+      : new Set(rawReleaseSubscriptions)
+    : new Set<number>();
+  const allCategories = options.allCategories ?? [];
+
+  const languages = searchFilters.languages ?? [];
+  const languageSet = languages.length > 0 ? new Set(languages) : null;
+
+  const tags = searchFilters.tags ?? [];
+  const tagSet = tags.length > 0 ? new Set(tags) : null;
+
+  const platforms = searchFilters.platforms ?? [];
+  const platformSet = platforms.length > 0 ? new Set(platforms) : null;
+
+  const licenses = searchFilters.licenses ?? [];
+  const licenseSet = licenses.length > 0 ? new Set(licenses) : null;
+
+  const checkAnalyzed =
+    searchFilters.isAnalyzed !== undefined && searchFilters.analysisFailed === undefined;
+  const isAnalyzedFlag = searchFilters.isAnalyzed;
+
+  const checkSubscribed = searchFilters.isSubscribed !== undefined;
+  const isSubscribedFlag = searchFilters.isSubscribed;
+  const releaseSourceIndex =
+    checkSubscribed && (options.activeReleaseSourceIndex || options.releaseSourceSettings)
+      ? (options.activeReleaseSourceIndex ??
+        getCachedActiveReleaseSourceIndex({
+          releaseSubscriptions: rawReleaseSubscriptions ?? releaseSubscriptions,
+          releaseSourceSettings: options.releaseSourceSettings,
+        }))
+      : null;
+
+  const checkEdited = searchFilters.isEdited !== undefined && !options.skipEditedFilter;
+  const isEditedFlag = searchFilters.isEdited;
+
+  const checkCategoryLocked = searchFilters.isCategoryLocked !== undefined;
+  const isCategoryLockedFlag = searchFilters.isCategoryLocked;
+
+  const checkAnalysisFailed =
+    searchFilters.analysisFailed !== undefined && searchFilters.isAnalyzed === undefined;
+  const analysisFailedFlag = searchFilters.analysisFailed;
+
+  const minStars = searchFilters.minStars;
+  const maxStars = searchFilters.maxStars;
+  const healthArchived = searchFilters.healthArchived;
+  const healthRecentActivity = searchFilters.healthRecentActivity;
+  const healthHasLicense = searchFilters.healthHasLicense;
+
+  return (repo: Repository): boolean => {
+    if (languageSet && !(repo.language && languageSet.has(repo.language))) {
+      return false;
+    }
+
+    if (
+      tagSet &&
+      !(
+        (repo.ai_tags?.some((tag) => tagSet.has(tag)) ?? false) ||
+        (repo.topics?.some((tag) => tagSet.has(tag)) ?? false) ||
+        (repo.custom_tags?.some((tag) => tagSet.has(tag)) ?? false)
+      )
+    ) {
+      return false;
+    }
+
+    if (
+      platformSet &&
+      !(repo.ai_platforms?.some((platform) => platformSet.has(platform)) ?? false)
+    ) {
+      return false;
+    }
+
+    if (licenseSet && !licenseSet.has(normalizeLicense(repo.license))) {
+      return false;
+    }
+
+    if (checkAnalyzed) {
+      const analyzedMatch = isAnalyzedFlag
+        ? !!repo.analyzed_at && !repo.analysis_failed
+        : !repo.analyzed_at;
+      if (!analyzedMatch) return false;
+    }
+
+    if (checkSubscribed) {
+      const isTracked = releaseSourceIndex
+        ? isRepositoryTrackedInIndex(repo, releaseSourceIndex)
+        : releaseSubscriptions.has(repo.id);
+      if (isSubscribedFlag ? !isTracked : isTracked) return false;
+    }
+
+    if (checkEdited) {
+      const customized = isRepoCustomized(repo, allCategories);
+      if (isEditedFlag ? !customized : customized) return false;
+    }
+
+    if (checkCategoryLocked) {
+      const isLocked = !!repo.category_locked;
+      if (isCategoryLockedFlag ? !isLocked : isLocked) return false;
+    }
+
+    if (checkAnalysisFailed) {
+      const hasFailed = !!(repo.analyzed_at && repo.analysis_failed);
+      if (analysisFailedFlag ? !hasFailed : hasFailed) return false;
+    }
+
+    if (minStars !== undefined && repo.stargazers_count < minStars) {
+      return false;
+    }
+    if (maxStars !== undefined && repo.stargazers_count > maxStars) {
+      return false;
+    }
+
+    // Repository Health 客观事实筛选。三态：undefined = 不筛选，true/false = 要求成立/不成立。
+    // 判定逻辑集中在 src/utils/repositoryHealth.ts，避免与 Health 面板的口径分裂。
+    if (healthArchived !== undefined && isArchivedRepository(repo) !== healthArchived) {
+      return false;
+    }
+    if (healthRecentActivity !== undefined && hasRecentActivity(repo) !== healthRecentActivity) {
+      return false;
+    }
+    if (healthHasLicense !== undefined && hasDeclaredLicense(repo) !== healthHasLicense) {
+      return false;
+    }
+
+    return true;
+  };
 }
 
 /**
@@ -246,117 +391,8 @@ export function applyRepoFilters<T extends Repository>(
   searchFilters: Partial<SearchFilters>,
   options: ApplyFiltersOptions = {},
 ): T[] {
-  let filtered: T[] = repos;
-  const releaseSubscriptions = options.releaseSubscriptions
-    ? options.releaseSubscriptions instanceof Set
-      ? options.releaseSubscriptions
-      : new Set(options.releaseSubscriptions)
-    : new Set<number>();
-  const allCategories = options.allCategories ?? [];
-
-  const languages = searchFilters.languages ?? [];
-  if (languages.length > 0) {
-    const languageSet = new Set(languages);
-    filtered = filtered.filter((repo) => Boolean(repo.language && languageSet.has(repo.language)));
-  }
-
-  const tags = searchFilters.tags ?? [];
-  if (tags.length > 0) {
-    const tagSet = new Set(tags);
-    filtered = filtered.filter(
-      (repo) =>
-        (repo.ai_tags?.some((tag) => tagSet.has(tag)) ?? false) ||
-        (repo.topics?.some((tag) => tagSet.has(tag)) ?? false) ||
-        (repo.custom_tags?.some((tag) => tagSet.has(tag)) ?? false),
-    );
-  }
-
-  const platforms = searchFilters.platforms ?? [];
-  if (platforms.length > 0) {
-    const platformSet = new Set(platforms);
-    filtered = filtered.filter(
-      (repo) => repo.ai_platforms?.some((platform) => platformSet.has(platform)) ?? false,
-    );
-  }
-
-  const licenses = searchFilters.licenses ?? [];
-  if (licenses.length > 0) {
-    const licenseSet = new Set(licenses);
-    // 归一化后比对：SPDX id 精确匹配，无 license（含 NOASSERTION/Other/null）落入 NO_LICENSE_SENTINEL
-    filtered = filtered.filter((repo) => licenseSet.has(normalizeLicense(repo.license)));
-  }
-
-  if (searchFilters.isAnalyzed !== undefined && searchFilters.analysisFailed === undefined) {
-    filtered = filtered.filter((repo) =>
-      searchFilters.isAnalyzed ? !!repo.analyzed_at && !repo.analysis_failed : !repo.analyzed_at,
-    );
-  }
-
-  if (searchFilters.isSubscribed !== undefined) {
-    if (options.releaseSourceSettings) {
-      const releaseSourceIndex = buildActiveReleaseSourceIndex({
-        releaseSubscriptions,
-        releaseSourceSettings: options.releaseSourceSettings,
-      });
-      filtered = filtered.filter((repo) => {
-        const isTracked = isRepositoryTrackedInIndex(repo, releaseSourceIndex);
-        return searchFilters.isSubscribed ? isTracked : !isTracked;
-      });
-    } else {
-      filtered = filtered.filter((repo) =>
-        searchFilters.isSubscribed
-          ? releaseSubscriptions.has(repo.id)
-          : !releaseSubscriptions.has(repo.id),
-      );
-    }
-  }
-
-  if (searchFilters.isEdited !== undefined && !options.skipEditedFilter) {
-    filtered = filtered.filter((repo) => {
-      const customized = isRepoCustomized(repo, allCategories);
-      return searchFilters.isEdited ? customized : !customized;
-    });
-  }
-
-  if (searchFilters.isCategoryLocked !== undefined) {
-    filtered = filtered.filter((repo) => {
-      const isLocked = !!repo.category_locked;
-      return searchFilters.isCategoryLocked ? isLocked : !isLocked;
-    });
-  }
-
-  if (searchFilters.analysisFailed !== undefined && searchFilters.isAnalyzed === undefined) {
-    filtered = filtered.filter((repo) => {
-      const hasFailed = !!(repo.analyzed_at && repo.analysis_failed);
-      return searchFilters.analysisFailed ? hasFailed : !hasFailed;
-    });
-  }
-
-  if (searchFilters.minStars !== undefined) {
-    filtered = filtered.filter((repo) => repo.stargazers_count >= searchFilters.minStars!);
-  }
-  if (searchFilters.maxStars !== undefined) {
-    filtered = filtered.filter((repo) => repo.stargazers_count <= searchFilters.maxStars!);
-  }
-
-  // Repository Health 客观事实筛选。三态：undefined = 不筛选，true/false = 要求成立/不成立。
-  // 判定逻辑集中在 src/utils/repositoryHealth.ts，避免与 Health 面板的口径分裂。
-  if (searchFilters.healthArchived !== undefined) {
-    filtered = filtered.filter(
-      (repo) => isArchivedRepository(repo) === searchFilters.healthArchived,
-    );
-  }
-  if (searchFilters.healthRecentActivity !== undefined) {
-    filtered = filtered.filter(
-      (repo) => hasRecentActivity(repo) === searchFilters.healthRecentActivity,
-    );
-  }
-  if (searchFilters.healthHasLicense !== undefined) {
-    filtered = filtered.filter(
-      (repo) => hasDeclaredLicense(repo) === searchFilters.healthHasLicense,
-    );
-  }
-
+  const predicate = createRepoFilterPredicate(searchFilters, options);
+  const filtered = repos.filter(predicate);
   const sortBy = searchFilters.sortBy ?? 'stars';
   const sortOrder = searchFilters.sortOrder ?? 'desc';
   return sortRepositories(filtered, sortBy, sortOrder, searchFilters.query);

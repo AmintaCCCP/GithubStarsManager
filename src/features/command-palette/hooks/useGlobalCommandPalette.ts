@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../../../i18n/useT';
 import { useAppStore } from '../../../store/useAppStore';
@@ -26,8 +26,10 @@ import {
 } from '../application/pendingCommandQueue';
 import {
   filterAndGroupCommands,
+  indexCommandPaletteItem,
   type CommandPaletteGroup,
   type CommandPaletteItem,
+  type IndexedCommandPaletteItem,
 } from '../application/commandRegistry';
 import { desktopBridge } from '../../../services/electronProxy';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
@@ -273,7 +275,7 @@ export function useGlobalCommandPalette(
     }
   }, [isOpen]);
 
-  const allItems = useMemo<CommandPaletteItem[]>(() => {
+  const actionAndNavItems = useMemo<IndexedCommandPaletteItem[]>(() => {
     if (!isOpen) return [];
     const items: CommandPaletteItem[] = [];
 
@@ -407,23 +409,6 @@ export function useGlobalCommandPalette(
         : []),
     );
 
-    // 2. Smart views
-    for (const view of smartViews) {
-      items.push({
-        id: `smart-view:${view.id}`,
-        group: 'smart-views',
-        title: view.name,
-        subtitle: view.filters.query || undefined,
-        icon: view.icon || 'sparkles',
-        keywords: [
-          view.name,
-          view.filters.query || '',
-          ...(view.filters.languages || []),
-          ...(view.filters.tags || []),
-        ],
-      });
-    }
-
     // 3. Primary views & settings sub-tabs
     const navViews: ReadonlyArray<{
       id: typeof currentView;
@@ -491,8 +476,39 @@ export function useGlobalCommandPalette(
       });
     }
 
-    // 4. Repositories (fuzzy search across name, alias, description, summary, notes)
-    for (const repo of repositories) {
+    return items.map(indexCommandPaletteItem);
+  }, [
+    currentView,
+    isOpen,
+    isVectorIndexing,
+    localWorkspace?.supported,
+    releaseIsRefreshing,
+    t,
+    themeMode,
+  ]);
+
+  const smartViewItems = useMemo<IndexedCommandPaletteItem[]>(() => {
+    if (!isOpen) return [];
+    return smartViews.map((view) =>
+      indexCommandPaletteItem({
+        id: `smart-view:${view.id}`,
+        group: 'smart-views',
+        title: view.name,
+        subtitle: view.filters.query || undefined,
+        icon: view.icon || 'sparkles',
+        keywords: [
+          view.name,
+          view.filters.query || '',
+          ...(view.filters.languages || []),
+          ...(view.filters.tags || []),
+        ],
+      }),
+    );
+  }, [isOpen, smartViews]);
+
+  const repositoryItems = useMemo<IndexedCommandPaletteItem[]>(() => {
+    if (!isOpen) return [];
+    return repositories.map((repo) => {
       const isTombstone = isTombstonedRepository(repo);
       const isMissingRemote = repo.star_status === 'missing_remote';
       const tombstoneLabel = isTombstone
@@ -501,7 +517,7 @@ export function useGlobalCommandPalette(
           : t('repositories:starAnalytics.status-local-archived')
         : null;
       const localClone = localWorkspace?.repoPathMap?.[repo.full_name.toLowerCase()] ?? undefined;
-      items.push({
+      return indexCommandPaletteItem({
         id: `repo:${repo.id}`,
         group: 'repositories',
         title: repo.full_name,
@@ -551,9 +567,12 @@ export function useGlobalCommandPalette(
           (repo.custom_notes || '').slice(0, 160),
         ],
       });
-    }
+    });
+  }, [isOpen, localWorkspace?.repoPathMap, repositories, t]);
 
-    // 5. Gists
+  const gistItems = useMemo<IndexedCommandPaletteItem[]>(() => {
+    if (!isOpen) return [];
+    const items: IndexedCommandPaletteItem[] = [];
     const allGists = [...gists, ...starredGists];
     const seenGistIds = new Set<string>();
     for (const gist of allGists) {
@@ -569,49 +588,46 @@ export function useGlobalCommandPalette(
       if (fileEntries.length > 1) {
         subtitleParts.push(t('commandPalette.gist-file-count', { count: fileEntries.length }));
       }
-      items.push({
-        id: `gist:${gist.id}`,
-        group: 'gists',
-        title: gist.description?.trim() || firstFileName,
-        subtitle: subtitleParts.join(' · '),
-        icon: 'code',
-        copyAction: {
-          kind: 'gist-code',
-          labelKey: 'commandPalette.copy-gist-code',
-        },
-        keywords: [
-          firstFileName,
-          ...fileEntries.map(([name]) => name),
-          gist.description || '',
-          ...fileEntries.map(([, f]) => f.language || ''),
-        ],
-      });
+      items.push(
+        indexCommandPaletteItem({
+          id: `gist:${gist.id}`,
+          group: 'gists',
+          title: gist.description?.trim() || firstFileName,
+          subtitle: subtitleParts.join(' · '),
+          icon: 'code',
+          copyAction: {
+            kind: 'gist-code',
+            labelKey: 'commandPalette.copy-gist-code',
+          },
+          keywords: [
+            firstFileName,
+            ...fileEntries.map(([name]) => name),
+            gist.description || '',
+            ...fileEntries.map(([, f]) => f.language || ''),
+          ],
+        }),
+      );
     }
-
     return items;
-  }, [
-    currentView,
-    gists,
-    isOpen,
-    isVectorIndexing,
-    localWorkspace?.repoPathMap,
-    localWorkspace?.supported,
-    releaseIsRefreshing,
-    repositories,
-    smartViews,
-    starredGists,
-    t,
-    themeMode,
-  ]);
+  }, [gists, isOpen, starredGists, t]);
 
-  const groups = useMemo(() => filterAndGroupCommands(allItems, query), [allItems, query]);
+  const allItems = useMemo<IndexedCommandPaletteItem[]>(
+    () => [...actionAndNavItems, ...smartViewItems, ...repositoryItems, ...gistItems],
+    [actionAndNavItems, smartViewItems, repositoryItems, gistItems],
+  );
+
+  const deferredQuery = useDeferredValue(query);
+  const groups = useMemo(
+    () => filterAndGroupCommands(allItems, deferredQuery),
+    [allItems, deferredQuery],
+  );
   const flatItems = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const safeActiveIndex =
     flatItems.length === 0 ? 0 : Math.min(Math.max(activeIndex, 0), flatItems.length - 1);
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [query]);
+  }, [deferredQuery]);
 
   const navigateToView = useCallback(
     async (targetView: typeof currentView): Promise<boolean> => {

@@ -9,7 +9,8 @@ import type {
 import { getAICategory, getDefaultCategory } from '../../../utils/categoryUtils';
 import { applyAnalysisSuccess } from './repositoryPatches';
 
-export type AiBatchReviewFilter = 'all' | 'category-changed' | 'low-confidence' | 'locked';
+export type AiBatchReviewFilter =
+  'all' | 'category-changed' | 'low-confidence' | 'failed' | 'locked';
 
 export interface AiBatchRawResult {
   repo: Repository;
@@ -134,7 +135,9 @@ export function filterAiBatchDrafts(
     case 'category-changed':
       return drafts.filter((item) => !item.failed && item.categoryChanged);
     case 'low-confidence':
-      return drafts.filter((item) => item.confidence === 'low' || item.failed);
+      return drafts.filter((item) => !item.failed && item.confidence === 'low');
+    case 'failed':
+      return drafts.filter((item) => Boolean(item.failed));
     case 'locked':
       return drafts.filter((item) => item.categoryLocked);
     case 'all':
@@ -147,17 +150,20 @@ export function countAiBatchDraftBuckets(drafts: readonly AiBatchDraftItem[]): {
   all: number;
   categoryChanged: number;
   lowConfidence: number;
+  failed: number;
   locked: number;
   selected: number;
 } {
   let categoryChanged = 0;
   let lowConfidence = 0;
+  let failed = 0;
   let locked = 0;
   let selected = 0;
 
   for (const item of drafts) {
     if (!item.failed && item.categoryChanged) categoryChanged += 1;
-    if (item.confidence === 'low' || item.failed) lowConfidence += 1;
+    if (!item.failed && item.confidence === 'low') lowConfidence += 1;
+    if (item.failed) failed += 1;
     if (item.categoryLocked) locked += 1;
     if (item.selected && !item.failed) selected += 1;
   }
@@ -166,6 +172,7 @@ export function countAiBatchDraftBuckets(drafts: readonly AiBatchDraftItem[]): {
     all: drafts.length,
     categoryChanged,
     lowConfidence,
+    failed,
     locked,
     selected,
   };

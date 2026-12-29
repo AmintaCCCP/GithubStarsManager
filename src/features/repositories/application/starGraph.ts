@@ -65,6 +65,56 @@ export interface StarGraphLayoutStepResult {
   energy: number;
 }
 
+export interface StarGraphLayoutContext {
+  nodeCount: number;
+  edgeCount: number;
+  edgeSourceIdx: Int32Array;
+  edgeTargetIdx: Int32Array;
+  edgeWeights: Float32Array;
+  grid: Map<number, StarGraphNode[]>;
+  bucketPool: StarGraphNode[][];
+}
+
+function encodeGridKey(cx: number, cy: number): number {
+  return (cx + 32768) * 65536 + (cy + 32768);
+}
+
+export function createStarGraphLayoutContext(
+  nodes: readonly StarGraphNode[],
+  edges: readonly StarGraphEdge[],
+): StarGraphLayoutContext {
+  const indexById = new Map<string, number>();
+  for (let i = 0; i < nodes.length; i += 1) {
+    indexById.set(nodes[i].id, i);
+  }
+
+  const edgeSourceIdx = new Int32Array(edges.length);
+  const edgeTargetIdx = new Int32Array(edges.length);
+  const edgeWeights = new Float32Array(edges.length);
+  let edgeCount = 0;
+
+  for (let i = 0; i < edges.length; i += 1) {
+    const edge = edges[i];
+    const sIdx = indexById.get(edge.source);
+    const tIdx = indexById.get(edge.target);
+    if (sIdx === undefined || tIdx === undefined) continue;
+    edgeSourceIdx[edgeCount] = sIdx;
+    edgeTargetIdx[edgeCount] = tIdx;
+    edgeWeights[edgeCount] = edge.weight;
+    edgeCount += 1;
+  }
+
+  return {
+    nodeCount: nodes.length,
+    edgeCount,
+    edgeSourceIdx,
+    edgeTargetIdx,
+    edgeWeights,
+    grid: new Map<number, StarGraphNode[]>(),
+    bucketPool: [],
+  };
+}
+
 export interface StarGraphBounds {
   minX: number;
   maxX: number;
@@ -460,12 +510,17 @@ export function buildStarGraphData(
     neighborsByNodeId[edge.target].push(edge.source);
   }
 
+  const displayedRepositories = nodes.reduce(
+    (count, node) => count + (node.kind === 'repository' ? 1 : 0),
+    0,
+  );
+
   return {
     nodes,
     edges: finalEdges,
     clusters,
     totalRepositories,
-    displayedRepositories: workingRepos.length,
+    displayedRepositories,
     isFolded,
     orphanCount,
     neighborsByNodeId,
@@ -482,6 +537,7 @@ export function stepStarGraphLayout(
     gravity?: number;
     damping?: number;
     maxSpeed?: number;
+    context?: StarGraphLayoutContext;
   } = {},
 ): StarGraphLayoutStepResult {
   const n = nodes.length;
@@ -496,24 +552,30 @@ export function stepStarGraphLayout(
     gravity = 0.012,
     damping = 0.82,
     maxSpeed = 18,
+    context,
   } = options;
 
-  const nodeById = new Map<string, StarGraphNode>();
-  for (let i = 0; i < n; i += 1) {
-    nodeById.set(nodes[i].id, nodes[i]);
-  }
+  const layoutCtx =
+    context && context.nodeCount === n ? context : createStarGraphLayoutContext(nodes, edges);
 
-  // Spatial grid hashing for fast approximate repulsion
+  // Spatial grid hashing with numeric keys & pooled buckets (zero string/array churn per tick)
   const cellSize = 140;
-  const grid = new Map<string, StarGraphNode[]>();
+  const grid = layoutCtx.grid;
+  const pool = layoutCtx.bucketPool;
+  for (const bucket of grid.values()) {
+    bucket.length = 0;
+    pool.push(bucket);
+  }
+  grid.clear();
+
   for (let i = 0; i < n; i += 1) {
     const node = nodes[i];
     const cx = Math.floor(node.x / cellSize);
     const cy = Math.floor(node.y / cellSize);
-    const key = `${cx},${cy}`;
+    const key = encodeGridKey(cx, cy);
     let bucket = grid.get(key);
     if (!bucket) {
-      bucket = [];
+      bucket = pool.pop() ?? [];
       grid.set(key, bucket);
     }
     bucket.push(node);
@@ -528,7 +590,7 @@ export function stepStarGraphLayout(
 
     for (let dxCell = -1; dxCell <= 1; dxCell += 1) {
       for (let dyCell = -1; dyCell <= 1; dyCell += 1) {
-        const neighbors = grid.get(`${cx + dxCell},${cy + dyCell}`);
+        const neighbors = grid.get(encodeGridKey(cx + dxCell, cy + dyCell));
         if (!neighbors) continue;
         for (let j = 0; j < neighbors.length; j += 1) {
           const b = neighbors[j];
@@ -550,19 +612,19 @@ export function stepStarGraphLayout(
     a.vy = (a.vy + fy) * damping;
   }
 
-  // Spring attraction along edges
-  for (let i = 0; i < edges.length; i += 1) {
-    const edge = edges[i];
-    const source = nodeById.get(edge.source);
-    const target = nodeById.get(edge.target);
-    if (!source || !target) continue;
+  // Spring attraction along pre-indexed edges (zero Map lookups per tick)
+  const { edgeCount, edgeSourceIdx, edgeTargetIdx, edgeWeights } = layoutCtx;
+  for (let i = 0; i < edgeCount; i += 1) {
+    const source = nodes[edgeSourceIdx[i]];
+    const target = nodes[edgeTargetIdx[i]];
+    const weight = edgeWeights[i];
 
     const dx = target.x - source.x;
     const dy = target.y - source.y;
     const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-    const desired = springLength / Math.max(0.6, edge.weight);
+    const desired = springLength / Math.max(0.6, weight);
     const diff = dist - desired;
-    const force = diff * springStrength * edge.weight;
+    const force = diff * springStrength * weight;
     const fx = (dx / dist) * force;
     const fy = (dy / dist) * force;
 
@@ -645,6 +707,7 @@ export function findRelatedRepositoriesInGraph(
   anchor: Repository,
   repositories: Repository[],
   limit = 6,
+  categoryNameById?: ReadonlyMap<string, string>,
 ): RelatedGraphRepository[] {
   const anchorTags = new Set(
     (anchor.custom_tags ?? []).map((tag) => tag.trim().toLowerCase()).filter(Boolean),
@@ -662,7 +725,7 @@ export function findRelatedRepositoriesInGraph(
 
     if (anchor.custom_category && candidate.custom_category === anchor.custom_category) {
       score += 3;
-      sharedReasons.push(anchor.custom_category);
+      sharedReasons.push(categoryNameById?.get(anchor.custom_category) ?? anchor.custom_category);
     }
 
     for (const tag of candidate.custom_tags ?? []) {
