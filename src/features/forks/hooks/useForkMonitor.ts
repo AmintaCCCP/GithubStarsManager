@@ -772,7 +772,9 @@ export const useForkMonitor = ({
         }
       }
       const saved = saveForkMonitorConfig(accountKeyRef.current, nextConfig);
-      skipNextEffectSyncConfigRef.current = saved.config;
+      if (schedulerMode !== 'renderer') {
+        skipNextEffectSyncConfigRef.current = saved.config;
+      }
       setConfig(saved.config);
 
       const currentToken = useAppStore.getState().githubToken;

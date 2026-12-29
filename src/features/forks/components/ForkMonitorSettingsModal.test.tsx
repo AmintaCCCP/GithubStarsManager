@@ -93,6 +93,8 @@ describe('ForkMonitorSettingsModal', () => {
       /当前浏览器标签页/,
     );
     expect(document.getElementById('fork-monitor-desktop-notification')).toBeInTheDocument();
+    expect(document.getElementById('fork-monitor-aggregate')).toBeInTheDocument();
+    expect(document.getElementById('fork-monitor-quiet-hours')).toBeInTheDocument();
     expect(screen.getByTestId('fork-monitor-notification-denied')).toBeInTheDocument();
   });
 
@@ -120,6 +122,9 @@ describe('ForkMonitorSettingsModal', () => {
 
     expect(screen.getByTestId('fork-monitor-scheduler-status')).toHaveTextContent(/本地后端服务/);
     expect(document.getElementById('fork-monitor-desktop-notification')).not.toBeInTheDocument();
+    expect(document.getElementById('fork-monitor-aggregate')).not.toBeInTheDocument();
+    expect(document.getElementById('fork-monitor-quiet-hours')).not.toBeInTheDocument();
+    expect(document.getElementById('fork-monitor-quiet-start')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fork-monitor-notification-denied')).not.toBeInTheDocument();
     expect(screen.getByTestId('fork-monitor-backend-notification-note')).toHaveTextContent(
       /不发送桌面系统通知/,
@@ -149,6 +154,8 @@ describe('ForkMonitorSettingsModal', () => {
 
     expect(screen.getByTestId('fork-monitor-scheduler-status')).toHaveTextContent(/桌面主进程/);
     expect(document.getElementById('fork-monitor-desktop-notification')).toBeInTheDocument();
+    expect(document.getElementById('fork-monitor-aggregate')).toBeInTheDocument();
+    expect(document.getElementById('fork-monitor-quiet-hours')).toBeInTheDocument();
     expect(screen.queryByTestId('fork-monitor-notification-denied')).not.toBeInTheDocument();
   });
 

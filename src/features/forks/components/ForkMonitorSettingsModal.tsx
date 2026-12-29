@@ -361,101 +361,107 @@ export const ForkMonitorSettingsModal: React.FC<ForkMonitorSettingsModalProps> =
                 </div>
               )}
 
-              {/* Aggregate summary */}
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <label
-                    htmlFor="fork-monitor-aggregate"
-                    className="block text-label font-medium text-foreground"
-                  >
-                    {t('forkMonitor.aggregate-label')}
-                  </label>
-                  <p className="text-caption text-tertiary">{t('forkMonitor.aggregate-desc')}</p>
-                </div>
-                <Switch
-                  id="fork-monitor-aggregate"
-                  checked={draft.aggregateSummary}
-                  disabled={subControlsDisabled}
-                  onCheckedChange={(checked) =>
-                    setDraft((prev) => ({ ...prev, aggregateSummary: checked }))
-                  }
-                />
-              </div>
-
-              {/* Quiet hours */}
-              <div className="space-y-2 rounded-lg border border-subtle bg-sunken p-3">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="fork-monitor-quiet-hours"
-                      className="block text-label font-medium text-foreground"
-                    >
-                      {t('forkMonitor.quiet-hours-label')}
-                    </label>
-                    <p className="text-caption text-tertiary">
-                      {t('forkMonitor.quiet-hours-desc')}
-                    </p>
-                  </div>
-                  <Switch
-                    id="fork-monitor-quiet-hours"
-                    checked={draft.quietHours.enabled}
-                    disabled={subControlsDisabled}
-                    onCheckedChange={(checked) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        quietHours: { ...prev.quietHours, enabled: checked },
-                      }))
-                    }
-                  />
-                </div>
-
-                {draft.quietHours.enabled && (
-                  <div className="flex items-center gap-3 pt-1">
-                    <div className="flex-1 space-y-1">
+              {capabilities.supportsDesktopNotification && (
+                <>
+                  {/* Aggregate summary */}
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
                       <label
-                        htmlFor="fork-monitor-quiet-start"
-                        className="block text-caption text-secondary"
+                        htmlFor="fork-monitor-aggregate"
+                        className="block text-label font-medium text-foreground"
                       >
-                        {t('forkMonitor.quiet-start')}
+                        {t('forkMonitor.aggregate-label')}
                       </label>
-                      <Input
-                        id="fork-monitor-quiet-start"
-                        type="time"
+                      <p className="text-caption text-tertiary">
+                        {t('forkMonitor.aggregate-desc')}
+                      </p>
+                    </div>
+                    <Switch
+                      id="fork-monitor-aggregate"
+                      checked={draft.aggregateSummary}
+                      disabled={subControlsDisabled}
+                      onCheckedChange={(checked) =>
+                        setDraft((prev) => ({ ...prev, aggregateSummary: checked }))
+                      }
+                    />
+                  </div>
+
+                  {/* Quiet hours */}
+                  <div className="space-y-2 rounded-lg border border-subtle bg-sunken p-3">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <label
+                          htmlFor="fork-monitor-quiet-hours"
+                          className="block text-label font-medium text-foreground"
+                        >
+                          {t('forkMonitor.quiet-hours-label')}
+                        </label>
+                        <p className="text-caption text-tertiary">
+                          {t('forkMonitor.quiet-hours-desc')}
+                        </p>
+                      </div>
+                      <Switch
+                        id="fork-monitor-quiet-hours"
+                        checked={draft.quietHours.enabled}
                         disabled={subControlsDisabled}
-                        value={draft.quietHours.start}
-                        onChange={(e) =>
+                        onCheckedChange={(checked) =>
                           setDraft((prev) => ({
                             ...prev,
-                            quietHours: { ...prev.quietHours, start: e.target.value },
+                            quietHours: { ...prev.quietHours, enabled: checked },
                           }))
                         }
-                        className="tabular-nums"
                       />
                     </div>
-                    <div className="flex-1 space-y-1">
-                      <label
-                        htmlFor="fork-monitor-quiet-end"
-                        className="block text-caption text-secondary"
-                      >
-                        {t('forkMonitor.quiet-end')}
-                      </label>
-                      <Input
-                        id="fork-monitor-quiet-end"
-                        type="time"
-                        disabled={subControlsDisabled}
-                        value={draft.quietHours.end}
-                        onChange={(e) =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            quietHours: { ...prev.quietHours, end: e.target.value },
-                          }))
-                        }
-                        className="tabular-nums"
-                      />
-                    </div>
+
+                    {draft.quietHours.enabled && (
+                      <div className="flex items-center gap-3 pt-1">
+                        <div className="flex-1 space-y-1">
+                          <label
+                            htmlFor="fork-monitor-quiet-start"
+                            className="block text-caption text-secondary"
+                          >
+                            {t('forkMonitor.quiet-start')}
+                          </label>
+                          <Input
+                            id="fork-monitor-quiet-start"
+                            type="time"
+                            disabled={subControlsDisabled}
+                            value={draft.quietHours.start}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                quietHours: { ...prev.quietHours, start: e.target.value },
+                              }))
+                            }
+                            className="tabular-nums"
+                          />
+                        </div>
+                        <div className="flex-1 space-y-1">
+                          <label
+                            htmlFor="fork-monitor-quiet-end"
+                            className="block text-caption text-secondary"
+                          >
+                            {t('forkMonitor.quiet-end')}
+                          </label>
+                          <Input
+                            id="fork-monitor-quiet-end"
+                            type="time"
+                            disabled={subControlsDisabled}
+                            value={draft.quietHours.end}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                quietHours: { ...prev.quietHours, end: e.target.value },
+                              }))
+                            }
+                            className="tabular-nums"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                </>
+              )}
             </div>
           </div>
 

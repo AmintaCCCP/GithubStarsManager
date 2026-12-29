@@ -531,6 +531,126 @@ describe('useForkMonitor scheduler delegation', () => {
     );
   });
 
+  it('does not suppress a later backend sync after saving in renderer mode', async () => {
+    vi.restoreAllMocks();
+    const isAvailable = vi.spyOn(backend, 'isAvailable', 'get').mockReturnValue(false);
+    const backendUrl = vi.spyOn(backend, 'backendUrl', 'get').mockReturnValue(null);
+    let putCalls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/fork-monitor/config') && init?.method === 'PUT') {
+        putCalls += 1;
+        return new Response(JSON.stringify({ enabled: true }), { status: 200 });
+      }
+      if (url.endsWith('/api/fork-monitor/status')) {
+        return new Response(
+          JSON.stringify({
+            enabled: true,
+            intervalMinutes: 60,
+            isRunning: false,
+            lastRunAt: null,
+            lastRateLimited: false,
+            forkCount: 1,
+            statuses: {},
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    const ownerForks = [sampleFork];
+    const onSnapshotsUpdated = vi.fn();
+    const { result, rerender } = renderHook(() =>
+      useForkMonitor({
+        accountKey: 'alice',
+        ownerForks,
+        forkSyncMap: {},
+        forkIsRefreshing: false,
+        onSnapshotsUpdated,
+      }),
+    );
+
+    expect(result.current.monitorSchedulerMode).toBe('renderer');
+    await act(async () => {
+      await result.current.updateMonitorConfig({
+        enabled: true,
+        intervalMinutes: 60,
+        desktopNotificationEnabled: true,
+        aggregateSummary: true,
+        quietHours: { enabled: false, start: '23:00', end: '08:00' },
+      });
+    });
+    expect(putCalls).toBe(0);
+
+    isAvailable.mockReturnValue(true);
+    backendUrl.mockReturnValue('http://127.0.0.1:3001');
+    rerender();
+
+    await waitFor(() => {
+      expect(putCalls).toBe(1);
+    });
+  });
+
+  it('returns invalid_response without forging nextRunAt when backend config PUT returns 200 HTML', async () => {
+    vi.spyOn(backend, 'isAvailable', 'get').mockReturnValue(true);
+    vi.spyOn(backend, 'backendUrl', 'get').mockReturnValue('http://127.0.0.1:3001');
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/fork-monitor/config') && init?.method === 'PUT') {
+        return new Response('<html><body>SPA fallback</body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
+      if (url.endsWith('/api/fork-monitor/status')) {
+        return new Response(
+          JSON.stringify({
+            enabled: false,
+            intervalMinutes: 60,
+            isRunning: false,
+            lastRunAt: null,
+            lastRateLimited: false,
+            forkCount: 1,
+            statuses: {},
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    const { result } = renderHook(() =>
+      useForkMonitor({
+        accountKey: 'alice',
+        ownerForks: [sampleFork],
+        forkSyncMap: {},
+        forkIsRefreshing: false,
+        onSnapshotsUpdated: vi.fn(),
+      }),
+    );
+
+    let saveRes: Awaited<ReturnType<typeof result.current.updateMonitorConfig>> | undefined;
+    await act(async () => {
+      saveRes = await result.current.updateMonitorConfig({
+        enabled: true,
+        intervalMinutes: 30,
+        desktopNotificationEnabled: true,
+        aggregateSummary: true,
+        quietHours: { enabled: false, start: '23:00', end: '08:00' },
+      });
+    });
+
+    expect(saveRes?.ok).toBe(false);
+    expect(saveRes?.errorCode).toBe('invalid_response');
+    expect(saveRes?.statusCode).toBe(200);
+    expect(saveRes?.error).toContain('HTTP 200');
+    expect(result.current.monitorNextRunAt).toBeNull();
+    expect(result.current.monitorSyncError).toContain('HTTP 200');
+    expect(toastMock).not.toHaveBeenCalledWith(expect.any(String), 'success');
+  });
+
   it('returns invalid_response when backend POST /api/fork-monitor/run-now returns 200 with non-JSON body', async () => {
     vi.spyOn(backend, 'isAvailable', 'get').mockReturnValue(true);
     vi.spyOn(backend, 'backendUrl', 'get').mockReturnValue('http://127.0.0.1:3001');
@@ -582,5 +702,55 @@ describe('useForkMonitor scheduler delegation', () => {
     expect(runResult?.errorCode).toBe('invalid_response');
     expect(runResult?.statusCode).toBe(200);
     expect(toastMock).toHaveBeenCalledWith(expect.any(String), 'error');
+  });
+
+  it('returns invalid_response when backend POST /api/fork-monitor/run-now returns 200 with an empty object', async () => {
+    vi.spyOn(backend, 'isAvailable', 'get').mockReturnValue(true);
+    vi.spyOn(backend, 'backendUrl', 'get').mockReturnValue('http://127.0.0.1:3001');
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/fork-monitor/config')) {
+        return new Response(JSON.stringify({ enabled: true }), { status: 200 });
+      }
+      if (url.endsWith('/api/fork-monitor/status')) {
+        return new Response(
+          JSON.stringify({
+            enabled: true,
+            intervalMinutes: 60,
+            isRunning: false,
+            lastRunAt: null,
+            lastRateLimited: false,
+            forkCount: 1,
+            statuses: {},
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/api/fork-monitor/run-now')) {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    const { result } = renderHook(() =>
+      useForkMonitor({
+        accountKey: 'alice',
+        ownerForks: [sampleFork],
+        forkSyncMap: {},
+        forkIsRefreshing: false,
+        onSnapshotsUpdated: vi.fn(),
+      }),
+    );
+
+    let runResult: Awaited<ReturnType<typeof result.current.runMonitorNow>> | undefined;
+    await act(async () => {
+      runResult = await result.current.runMonitorNow();
+    });
+
+    expect(runResult?.ok).toBe(false);
+    expect(runResult?.errorCode).toBe('invalid_response');
+    expect(runResult?.statusCode).toBe(200);
+    expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('HTTP 200'), 'error');
   });
 });

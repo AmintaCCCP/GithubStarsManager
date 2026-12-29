@@ -293,6 +293,19 @@ const extractHttpErrorMessage = async (response: Response): Promise<string> => {
   }
 };
 
+const readJsonObjectResponse = async (
+  response: Response,
+): Promise<Record<string, unknown> | null> => {
+  try {
+    const data: unknown = await response.json();
+    return data !== null && typeof data === 'object' && !Array.isArray(data)
+      ? (data as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+};
+
 export const syncBackendForkMonitorConfig = async (
   config: ForkMonitorConfig,
   forks: ForkRepo[],
@@ -325,6 +338,27 @@ export const syncBackendForkMonitorConfig = async (
         errorCode: 'http_error',
         statusCode: response.status,
         error: detail,
+      };
+    }
+    const data = await readJsonObjectResponse(response);
+    if (!data) {
+      logger.warn('forkMonitor', 'Backend returned invalid JSON for fork monitor config sync', {
+        status: response.status,
+      });
+      return {
+        ok: false,
+        errorCode: 'invalid_response',
+        statusCode: response.status,
+      };
+    }
+    const error =
+      typeof data.error === 'string' && data.error.trim() ? data.error.trim() : undefined;
+    if (data.ok === false || error) {
+      return {
+        ok: false,
+        errorCode: 'scheduler_error',
+        statusCode: response.status,
+        ...(error ? { error } : {}),
       };
     }
     return { ok: true };
@@ -378,30 +412,47 @@ export const triggerBackendForkMonitorRunNow = async (): Promise<
         error: detail,
       };
     }
-    let data: (BackendForkMonitorRunResponse & { error?: string }) | null;
-    try {
-      data = (await response.json()) as BackendForkMonitorRunResponse & { error?: string };
-    } catch (parseError) {
-      logger.warn(
-        'forkMonitor',
-        'Backend returned invalid JSON for fork monitor run-now',
-        parseError,
-      );
+    const data = await readJsonObjectResponse(response);
+    if (!data) {
+      logger.warn('forkMonitor', 'Backend returned invalid JSON for fork monitor run-now', {
+        status: response.status,
+      });
       return {
         ok: false,
         errorCode: 'invalid_response',
         statusCode: response.status,
-        error: extractErrorMessage(parseError),
       };
     }
-    if (!data || data.ok === false) {
+    const error =
+      typeof data.error === 'string' && data.error.trim() ? data.error.trim() : undefined;
+    if (data.ok === false || error) {
       return {
         ok: false,
         errorCode: 'scheduler_error',
-        error: typeof data?.error === 'string' && data.error.trim() ? data.error.trim() : undefined,
+        statusCode: response.status,
+        ...(error ? { error } : {}),
       };
     }
-    return { ok: true, data };
+    const countKeys = ['checkedCount', 'behindCount', 'divergedCount', 'failedCount'] as const;
+    const hasValidCounts = countKeys.every((key) => {
+      const value = data[key];
+      return typeof value === 'number' && Number.isFinite(value);
+    });
+    const hasValidOptionalFields =
+      (data.ok === undefined || typeof data.ok === 'boolean') &&
+      (data.rateLimited === undefined || typeof data.rateLimited === 'boolean') &&
+      (data.checkedAt === undefined || typeof data.checkedAt === 'string');
+    if (!hasValidCounts || !hasValidOptionalFields) {
+      logger.warn('forkMonitor', 'Backend returned malformed fork monitor run-now payload', {
+        status: response.status,
+      });
+      return {
+        ok: false,
+        errorCode: 'invalid_response',
+        statusCode: response.status,
+      };
+    }
+    return { ok: true, data: data as unknown as BackendForkMonitorRunResponse };
   } catch (error) {
     logger.warn('forkMonitor', 'Failed to trigger backend fork monitor run-now', error);
     return {
