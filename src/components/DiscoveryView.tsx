@@ -14,6 +14,7 @@ import {
   Check,
   LoaderCircle,
   Rocket,
+  Radar,
   Tag,
   Search,
   Crown,
@@ -58,6 +59,7 @@ import { DiscoverySidebar } from './DiscoverySidebar';
 import { DiscoveryChannelMenu } from './DiscoveryChannelMenu';
 import { TrendingHistoryPanel } from '../features/discovery/components/TrendingHistoryPanel';
 import { useTrendingSnapshotCapture } from '../features/discovery/hooks/useTrendingSnapshotCapture';
+import { useFollowingRadarPrefs } from '../features/discovery/hooks/useFollowingRadarPrefs';
 import { SubscriptionRepoCard } from './SubscriptionRepoCard';
 import { CodeSearchView } from './CodeSearchView';
 import { SortAlgorithmTooltip } from './SortAlgorithmTooltip';
@@ -81,6 +83,8 @@ import type {
   DiscoveryChannelIcon,
   DiscoveryPlatform,
   DiscoveryRepo,
+  FollowingRadarSortBy,
+  FollowingRadarWindowDays,
   ProgrammingLanguage,
   SortBy,
   SortOrder,
@@ -91,6 +95,7 @@ import type {
 const discoveryChannelIconMap: Record<DiscoveryChannelIcon, React.ReactNode> = {
   trending: <TrendingUp className="size-4 text-tertiary" />,
   rocket: <Rocket className="size-4 text-tertiary" />,
+  radar: <Radar className="size-4 text-tertiary" />,
   star: <Crown className="size-4 text-tertiary" />,
   tag: <Tag className="size-4 text-tertiary" />,
   tweet: <SiX className="size-4 text-tertiary" />,
@@ -102,6 +107,7 @@ const discoveryChannelIconMap: Record<DiscoveryChannelIcon, React.ReactNode> = {
 const discoveryChannelEmptyIconMap: Record<DiscoveryChannelIcon, React.ReactNode> = {
   trending: <TrendingUp className="size-10 stroke-[1.5] text-tertiary" />,
   rocket: <Rocket className="size-10 stroke-[1.5] text-tertiary" />,
+  radar: <Radar className="size-10 stroke-[1.5] text-tertiary" />,
   star: <Crown className="size-10 stroke-[1.5] text-tertiary" />,
   tag: <Tag className="size-10 stroke-[1.5] text-tertiary" />,
   tweet: <SiX className="size-9 text-tertiary" />,
@@ -1175,6 +1181,22 @@ export const DiscoveryView: React.FC = React.memo(() => {
     }
   }, [telegramFollowsSignature, selectedDiscoveryChannel, refreshChannel]);
 
+  const radarWindowDays = useFollowingRadarPrefs((s) => s.windowDays);
+  const radarSortBy = useFollowingRadarPrefs((s) => s.sortBy);
+  const radarFollowedCount = useFollowingRadarPrefs((s) => s.followedCount);
+  const setRadarWindowDays = useFollowingRadarPrefs((s) => s.setWindowDays);
+  const setRadarSortBy = useFollowingRadarPrefs((s) => s.setSortBy);
+
+  const radarPrefsSignature = `${radarWindowDays}|${radarSortBy}`;
+  const prevRadarPrefsRef = useRef(radarPrefsSignature);
+  useEffect(() => {
+    if (prevRadarPrefsRef.current === radarPrefsSignature) return;
+    prevRadarPrefsRef.current = radarPrefsSignature;
+    if (selectedDiscoveryChannel === 'following-radar') {
+      refreshChannel('following-radar', 1, false);
+    }
+  }, [radarPrefsSignature, selectedDiscoveryChannel, refreshChannel]);
+
   const formatLastRefresh = useCallback(
     (timestamp: string | null) => {
       const date = parseValidDate(timestamp);
@@ -1559,7 +1581,68 @@ export const DiscoveryView: React.FC = React.memo(() => {
                         {t('discoveryView.channel-list')}
                       </Button>
                     )}
+                    {selectedDiscoveryChannel === 'following-radar' && (
+                      <>
+                        <div
+                          role="group"
+                          aria-label={t('followingRadar.window-label')}
+                          data-testid="following-radar-window-group"
+                          className="inline-flex h-control items-center rounded-md border border-subtle bg-sunken p-0.5"
+                        >
+                          {([30, 60, 90] as FollowingRadarWindowDays[]).map((days) => {
+                            const active = radarWindowDays === days;
+                            return (
+                              <button
+                                key={days}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setRadarWindowDays(days)}
+                                className={`h-control-sm rounded-sm px-2.5 text-label-sm font-medium transition-colors ${
+                                  active
+                                    ? 'bg-floating text-foreground shadow-elev-0'
+                                    : 'text-secondary hover:text-foreground'
+                                }`}
+                              >
+                                {t(`followingRadar.window-${days}d`)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <Select
+                          value={radarSortBy}
+                          onValueChange={(value) => setRadarSortBy(value as FollowingRadarSortBy)}
+                        >
+                          <SelectTrigger
+                            aria-label={t('followingRadar.sort-label')}
+                            data-testid="following-radar-sort-select"
+                            className="h-control w-auto min-w-32 px-2.5 text-label font-medium"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="resonance">
+                              {t('followingRadar.sort-resonance')}
+                            </SelectItem>
+                            <SelectItem value="recent">
+                              {t('followingRadar.sort-recent')}
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                        {radarFollowedCount > 0 && (
+                          <span
+                            data-testid="following-radar-followed-count"
+                            className="inline-flex items-center gap-1 rounded-md border border-subtle bg-sunken/70 px-2 py-1 text-caption text-secondary tabular-nums"
+                          >
+                            <Users className="size-3 text-tertiary" aria-hidden="true" />
+                            <span>
+                              {t('followingRadar.tracking-count', { count: radarFollowedCount })}
+                            </span>
+                          </span>
+                        )}
+                      </>
+                    )}
                     {!currentChannel?.sourceUrl &&
+                      selectedDiscoveryChannel !== 'following-radar' &&
                       selectedDiscoveryChannel !== 'weekly' &&
                       selectedDiscoveryChannel !== 'x-tweet' &&
                       selectedDiscoveryChannel !== 'telegram' && (

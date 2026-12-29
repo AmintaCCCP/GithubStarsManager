@@ -30,6 +30,12 @@ export const SortAlgorithmTooltip: React.FC<SortAlgorithmTooltipProps> = ({ chan
           highlight: t('sortAlgorithmTooltip.track-latest-project-updates'),
           description: t('sortAlgorithmTooltip.features-time-range-updated-in-last-14-days-star'),
         };
+      case 'following-radar':
+        return {
+          title: t('discovery:discoveryChannel.following-radar'),
+          highlight: t('discovery:followingRadar.tooltip-highlight'),
+          description: t('discovery:followingRadar.tooltip-description'),
+        };
       case 'most-popular':
         return {
           title: t('sortAlgorithmTooltip.most-popular'),

@@ -76,6 +76,8 @@
     "initial-sync-scope-hint": "Você pode confirmar ou alterar isso a qualquer momento nas Configurações.",
     "local-storage-short": "Armazenado localmente apenas neste dispositivo.",
     "keep-local-and-sign-in": "Manter dados locais e entrar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "token-permissions-feature-notifications": "Caixa de notificações",
+    "token-permissions-classic-notifications": "escopo `notifications`"
   }
 }

@@ -20,6 +20,7 @@ import {
   UserPlus,
   ArrowLeftRight,
   Search,
+  Bell,
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Avatar } from './ui/avatar';
@@ -52,6 +53,9 @@ import {
   COMMAND_PALETTE_OPEN_ACCOUNT_SWITCHER_EVENT,
   OPEN_COMMAND_PALETTE_EVENT,
 } from '../features/command-palette/hooks/useGlobalCommandPalette';
+import { useWatchInbox } from '../features/notifications/hooks/useWatchInbox';
+import { formatUnreadBadgeCount } from '../features/notifications/application/watchInboxFilters';
+import { WatchInboxSheet } from './WatchInboxSheet';
 
 const LazyAddAccountModal = React.lazy(() =>
   import('./AddAccountModal').then((module) => ({ default: module.AddAccountModal })),
@@ -134,6 +138,12 @@ export const Header: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const {
+    isOpen: inboxOpen,
+    setOpen: setInboxOpen,
+    unreadCount: inboxUnreadCount,
+  } = useWatchInbox({ enablePolling: Boolean(user) });
+  const inboxBadgeText = formatUnreadBadgeCount(inboxUnreadCount);
 
   useEffect(() => {
     const handleOpenAccountSwitcher = () => {
@@ -464,6 +474,39 @@ export const Header: React.FC = () => {
               <TooltipContent>{t('commandPalette.open-trigger')}</TooltipContent>
             </Tooltip>
 
+            {/* Watch Inbox Bell Trigger */}
+            {user && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setInboxOpen(!inboxOpen)}
+                    aria-label={t('common:watchInbox.open-trigger')}
+                    aria-expanded={inboxOpen}
+                    data-testid="header-watch-inbox-trigger"
+                    className={`relative size-control rounded-md transition-colors ${
+                      inboxOpen
+                        ? 'bg-accent-tint text-accent-text'
+                        : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                    }`}
+                  >
+                    <Bell className="size-4" aria-hidden="true" />
+                    {inboxBadgeText && (
+                      <span
+                        data-testid="header-watch-inbox-badge"
+                        className="pointer-events-none absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-white tabular-nums"
+                      >
+                        {inboxBadgeText}
+                      </span>
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('common:watchInbox.open-trigger')}</TooltipContent>
+              </Tooltip>
+            )}
+
             {/* Theme Toggle */}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -594,6 +637,7 @@ export const Header: React.FC = () => {
           </div>
         </div>
       </div>
+      {user && <WatchInboxSheet />}
       {addAccountOpen && (
         <Suspense fallback={null}>
           <LazyAddAccountModal

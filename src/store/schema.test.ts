@@ -97,12 +97,12 @@ describe('normalizeAICacheSettings', () => {
 });
 
 describe('defaultDiscoveryChannels', () => {
-  it('enables only the 4 core channels by default and marks the other 5 as opt-in while preserving all channel IDs', () => {
+  it('enables only the 5 core channels by default and marks the other 5 as opt-in while preserving all channel IDs', () => {
     const enabledIds = defaultDiscoveryChannels.filter((ch) => ch.enabled).map((ch) => ch.id);
     const disabledIds = defaultDiscoveryChannels.filter((ch) => !ch.enabled).map((ch) => ch.id);
 
-    expect(enabledIds).toEqual(['trending', 'hot-release', 'topic', 'search']);
+    expect(enabledIds).toEqual(['trending', 'hot-release', 'following-radar', 'topic', 'search']);
     expect(disabledIds).toEqual(['most-popular', 'x-tweet', 'telegram', 'weekly', 'code-search']);
-    expect(defaultDiscoveryChannels).toHaveLength(9);
+    expect(defaultDiscoveryChannels).toHaveLength(10);
   });
 });

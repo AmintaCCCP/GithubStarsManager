@@ -76,6 +76,8 @@
     "initial-sync-scope-hint": "يمكنك تأكيد هذا الإعداد أو تغييره في أي وقت من الإعدادات.",
     "local-storage-short": "يُخزَّن محليًا على هذا الجهاز فقط.",
     "keep-local-and-sign-in": "الاحتفاظ بالبيانات المحلية وتسجيل الدخول",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "token-permissions-feature-notifications": "صندوق الإشعارات",
+    "token-permissions-classic-notifications": "نطاق `notifications`"
   }
 }

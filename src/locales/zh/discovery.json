@@ -213,7 +213,8 @@
     "x-tweet": "X 推文",
     "telegram": "Telegram 频道",
     "weekly": "阮一峰周刊",
-    "search": "仓库搜索"
+    "search": "仓库搜索",
+    "following-radar": "关注雷达"
   },
   "discoveryPlatform": {
     "All": "全部平台"
@@ -244,5 +245,19 @@
     "open-in-repositories": "在仓库库中打开",
     "save": "保存",
     "saved": "已保存仓库归类"
+  },
+  "followingRadar": {
+    "window-label": "关注雷达时间窗",
+    "window-30d": "30天",
+    "window-60d": "60天",
+    "window-90d": "90天",
+    "sort-label": "关注雷达排序",
+    "sort-resonance": "按共鸣排序",
+    "sort-recent": "按最近星标排序",
+    "tracking-count": "已追踪 {{count}} 位关注者",
+    "stargazers-badge": "{{count}} 位关注者近期 Star",
+    "stargazers-tooltip": "近期 Star 的关注者：{{users}}",
+    "tooltip-highlight": "聚合你关注的开发者近期 Star 行为",
+    "tooltip-description": "支持 30 / 60 / 90 天时间窗切换，并可按关注者共鸣人数或最近星标时间排序，优先命中按账号隔离的本地增量缓存。"
   }
 }

@@ -213,7 +213,8 @@
     "x-tweet": "X-Tweet",
     "telegram": "Telegram-Kanal",
     "weekly": "Ruan Yifeng Weekly",
-    "search": "Lagersuche"
+    "search": "Lagersuche",
+    "following-radar": "Folge-Radar"
   },
   "discoveryPlatform": {
     "All": "Alle Plattformen"
@@ -244,5 +245,19 @@
     "open-in-repositories": "In Repositories öffnen",
     "save": "Speichern",
     "saved": "Repository-Einordnung gespeichert"
+  },
+  "followingRadar": {
+    "window-label": "Zeitfenster für Folge-Radar",
+    "window-30d": "30 T",
+    "window-60d": "60 T",
+    "window-90d": "90 T",
+    "sort-label": "Sortierung des Folge-Radars",
+    "sort-resonance": "Nach Resonanz",
+    "sort-recent": "Nach neuestem Stern",
+    "tracking-count": "{{count}} gefolgte Konten",
+    "stargazers-badge": "Von {{count}} Gefolgten markiert",
+    "stargazers-tooltip": "Kürzlich markiert von: {{users}}",
+    "tooltip-highlight": "Bündelt aktuelle Sterne gefolgter Entwickler",
+    "tooltip-description": "Wechseln Sie zwischen 30-, 60- und 90-Tage-Fenstern und sortieren Sie nach Resonanz oder Datum mit profilisoliertem inkrementellem Cache."
   }
 }

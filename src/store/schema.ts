@@ -585,6 +585,14 @@ export const defaultDiscoveryChannels: DiscoveryChannel[] = [
     enabled: true,
   },
   {
+    id: 'following-radar',
+    name: '关注雷达',
+    nameEn: 'Following Radar',
+    icon: 'radar',
+    description: '基于你关注的开发者近 30/60/90 天 Star 行为聚合的高共鸣项目',
+    enabled: true,
+  },
+  {
     id: 'most-popular',
     name: '最受欢迎',
     nameEn: 'Most Popular',

@@ -213,7 +213,8 @@
     "x-tweet": "X tweet",
     "telegram": "Chaîne de télégramme",
     "weekly": "Ruan Yifeng Hebdomadaire",
-    "search": "Recherche d'entrepôt"
+    "search": "Recherche d'entrepôt",
+    "following-radar": "Radar des suivis"
   },
   "discoveryPlatform": {
     "All": "Toutes les plateformes"
@@ -244,5 +245,19 @@
     "open-in-repositories": "Ouvrir dans les dépôts",
     "save": "Enregistrer",
     "saved": "Classement du dépôt enregistré"
+  },
+  "followingRadar": {
+    "window-label": "Fenêtre temporelle du radar",
+    "window-30d": "30 j",
+    "window-60d": "60 j",
+    "window-90d": "90 j",
+    "sort-label": "Tri du radar",
+    "sort-resonance": "Par résonance",
+    "sort-recent": "Par étoile récente",
+    "tracking-count": "{{count}} comptes suivis",
+    "stargazers-badge": "Mis en favori par {{count}} suivis",
+    "stargazers-tooltip": "Récemment mis en favori par : {{users}}",
+    "tooltip-highlight": "Agrège les étoiles récentes de vos abonnements",
+    "tooltip-description": "Basculez entre 30, 60 et 90 jours et triez par résonance ou date récente grâce au cache incrémental isolé par profil."
   }
 }

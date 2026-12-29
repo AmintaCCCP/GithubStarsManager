@@ -213,7 +213,8 @@
     "x-tweet": "تغريدات X",
     "telegram": "قنوات Telegram",
     "weekly": "النشرة الأسبوعية لـ Ruanyifeng",
-    "search": "بحث المستودعات"
+    "search": "بحث المستودعات",
+    "following-radar": "رادار المتابَعين"
   },
   "discoveryPlatform": {
     "All": "جميع المنصات"
@@ -244,5 +245,19 @@
     "open-in-repositories": "فتح في المستودعات",
     "save": "حفظ",
     "saved": "تم حفظ تنظيم المستودع"
+  },
+  "followingRadar": {
+    "window-label": "نطاق وقت رادار المتابَعين",
+    "window-30d": "30 ي",
+    "window-60d": "60 ي",
+    "window-90d": "90 ي",
+    "sort-label": "ترتيب رادار المتابَعين",
+    "sort-resonance": "حسب التوافق",
+    "sort-recent": "حسب أحدث نجمة",
+    "tracking-count": "متابعة {{count}} حساب",
+    "stargazers-badge": "أعجب به {{count}} من المتابَعين",
+    "stargazers-tooltip": "أضاف نجمة مؤخراً: {{users}}",
+    "tooltip-highlight": "يجمع النجوم الحديثة للمطورين الذين تتابعهم",
+    "tooltip-description": "بدّل بين 30 و60 و90 يوماً ورتّب حسب التوافق أو أحدث نجمة مع ذاكرة تخزين محلية تزايدية معزولة لكل ملف."
   }
 }

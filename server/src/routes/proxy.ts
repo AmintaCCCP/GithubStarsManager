@@ -48,6 +48,9 @@ const UPSTREAM_RATE_LIMIT_HEADERS = new Set([
   'anthropic-ratelimit-output-tokens-reset',
   'x-should-retry',
   'etag',
+  'last-modified',
+  'x-poll-interval',
+  'x-oauth-scopes',
 ]);
 
 function relayRateLimitHeaders(
@@ -260,6 +263,11 @@ router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
     if (typeof ifNoneMatch === 'string' && ifNoneMatch.trim()) {
       headers['If-None-Match'] = ifNoneMatch.replace(/[\r\n]+/g, ' ').trim();
     }
+    const ifModifiedSince =
+      body.headers?.['If-Modified-Since'] || body.headers?.['if-modified-since'];
+    if (typeof ifModifiedSince === 'string' && ifModifiedSince.trim()) {
+      headers['If-Modified-Since'] = ifModifiedSince.replace(/[\r\n]+/g, ' ').trim();
+    }
 
     const proxyConfig = getProxyConfig();
     const result = await proxyRequest({
@@ -270,8 +278,8 @@ router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
       proxyConfig,
     });
     relayRateLimitHeaders(res, result.headers);
-    if (result.status === 304) {
-      res.status(304).end();
+    if (result.status === 304 || result.status === 204 || result.status === 205) {
+      res.status(result.status).end();
       return;
     }
     res.status(result.status).json(result.data);

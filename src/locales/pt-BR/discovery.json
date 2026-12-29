@@ -213,7 +213,8 @@
     "x-tweet": "X tweet",
     "telegram": "Canal de telegrama",
     "weekly": "Ruan Yifeng semanalmente",
-    "search": "Pesquisa de armazém"
+    "search": "Pesquisa de armazém",
+    "following-radar": "Radar de seguidos"
   },
   "discoveryPlatform": {
     "All": "Todas as plataformas"
@@ -244,5 +245,19 @@
     "open-in-repositories": "Abrir em Repositórios",
     "save": "Salvar",
     "saved": "Organização do repositório salva"
+  },
+  "followingRadar": {
+    "window-label": "Janela de tempo do radar",
+    "window-30d": "30 d",
+    "window-60d": "60 d",
+    "window-90d": "90 d",
+    "sort-label": "Ordenação do radar",
+    "sort-resonance": "Por ressonância",
+    "sort-recent": "Por estrela recente",
+    "tracking-count": "Acompanhando {{count}} seguidos",
+    "stargazers-badge": "Favoritado por {{count}} seguidos",
+    "stargazers-tooltip": "Favoritado recentemente por: {{users}}",
+    "tooltip-highlight": "Agrega estrelas recentes de quem você segue",
+    "tooltip-description": "Alterne entre janelas de 30, 60 ou 90 dias e ordene por ressonância ou data recente com cache incremental isolado por perfil."
   }
 }

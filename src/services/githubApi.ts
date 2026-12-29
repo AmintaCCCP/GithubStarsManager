@@ -17,6 +17,9 @@ import {
   ForkRepo,
   ForkSyncCheckResult,
   WorkflowDefinition,
+  GitHubNotificationThread,
+  GitHubFollowingUser,
+  GitHubStarredWithTimestamp,
 } from '../types';
 import {
   classifyCompareResponse,
@@ -95,13 +98,91 @@ const GIST_PAGINATION_CONCURRENCY = 3;
 const ADAPTIVE_RATE_LIMIT_THRESHOLD = 200;
 const MAX_ADAPTIVE_RETRY_AFTER_MS = 5000;
 
-interface GitHubResponseHeaders {
+export interface GitHubResponseHeaders {
   link: string | null;
   rateLimitRemaining: number | null;
   retryAfterSeconds: number | null;
   etag?: string | null;
+  lastModified?: string | null;
+  pollIntervalSeconds?: number | null;
+  oauthScopes?: string[] | null;
   status?: number;
   notModified?: boolean;
+}
+
+export interface GitHubNotificationsPageResult {
+  notifications: GitHubNotificationThread[];
+  notModified: boolean;
+  lastModified: string | null;
+  pollIntervalSeconds: number;
+  oauthScopes: string[] | null;
+  hasNotificationsScope: boolean | null;
+  rateLimitRemaining: number | null;
+}
+
+export const MIN_NOTIFICATION_POLL_INTERVAL_SECONDS = 60;
+
+export function parseOAuthScopes(raw: string | null | undefined): string[] | null {
+  if (raw == null) return null;
+  return raw
+    .split(',')
+    .map((scope) => scope.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * 判断 `X-OAuth-Scopes` 是否具备通知接口所需权限（`notifications` 或 `repo`）。
+ * 响应头缺失（如 Fine-grained PAT 或被代理剥离）时返回 `null` 表示无法仅凭响应头判定。
+ */
+export function hasNotificationsScope(scopes: string[] | null | undefined): boolean | null {
+  if (scopes == null) return null;
+  return scopes.includes('notifications') || scopes.includes('repo');
+}
+
+export function resolveNotificationPollIntervalSeconds(
+  pollIntervalHeaderSeconds: number | null | undefined,
+  minSeconds = MIN_NOTIFICATION_POLL_INTERVAL_SECONDS,
+): number {
+  const floor = Math.max(MIN_NOTIFICATION_POLL_INTERVAL_SECONDS, Math.trunc(minSeconds));
+  if (
+    typeof pollIntervalHeaderSeconds === 'number' &&
+    Number.isFinite(pollIntervalHeaderSeconds) &&
+    pollIntervalHeaderSeconds > 0
+  ) {
+    return Math.max(floor, Math.trunc(pollIntervalHeaderSeconds));
+  }
+  return floor;
+}
+
+/**
+ * 将 GitHub Notification API 返回的 `subject.url` 转换为网页可打开的 GitHub 链接。
+ */
+export function toNotificationHtmlUrl(thread: GitHubNotificationThread): string {
+  const repoHtmlUrl = thread.repository?.html_url || 'https://github.com/notifications';
+  const apiUrl = thread.subject?.url;
+  if (!apiUrl) return repoHtmlUrl;
+  try {
+    const parsed = new URL(apiUrl);
+    if (parsed.hostname !== 'api.github.com') return repoHtmlUrl;
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    // /repos/{owner}/{repo}/{resource}/{id}
+    if (segments[0] === 'repos' && segments.length >= 5) {
+      const owner = segments[1];
+      const repo = segments[2];
+      const resource = segments[3];
+      const id = segments[4];
+      if (resource === 'pulls') return `https://github.com/${owner}/${repo}/pull/${id}`;
+      if (resource === 'issues') return `https://github.com/${owner}/${repo}/issues/${id}`;
+      if (resource === 'commits') return `https://github.com/${owner}/${repo}/commit/${id}`;
+      if (resource === 'discussions') {
+        return `https://github.com/${owner}/${repo}/discussions/${id}`;
+      }
+      if (resource === 'releases') return `https://github.com/${owner}/${repo}/releases`;
+    }
+  } catch {
+    // Fall back to repository URL
+  }
+  return repoHtmlUrl;
 }
 
 function parseOptionalInt(raw: string | null): number | null {
@@ -1180,10 +1261,13 @@ export class GitHubApiService {
             requestHeaders?.['Content-Type'] || requestHeaders?.['content-type'];
           const ifNoneMatchHeader =
             requestHeaders?.['If-None-Match'] || requestHeaders?.['if-none-match'];
+          const ifModifiedSinceHeader =
+            requestHeaders?.['If-Modified-Since'] || requestHeaders?.['if-modified-since'];
           const proxyHeaders: Record<string, string> = {};
           if (acceptHeader) proxyHeaders.Accept = acceptHeader;
           if (contentTypeHeader) proxyHeaders['Content-Type'] = contentTypeHeader;
           if (ifNoneMatchHeader) proxyHeaders['If-None-Match'] = ifNoneMatchHeader;
+          if (ifModifiedSinceHeader) proxyHeaders['If-Modified-Since'] = ifModifiedSinceHeader;
           if (Object.keys(proxyHeaders).length > 0) proxyBody.headers = proxyHeaders;
           if (fetchOptions.body) proxyBody.body = fetchOptions.body;
 
@@ -1266,7 +1350,14 @@ export class GitHubApiService {
 
       if (response.ok) {
         try {
-          data = response.status === 204 ? null : ((await response.json()) as T);
+          if (response.status === 204 || response.status === 205) {
+            data = null;
+          } else if (response.status === 202) {
+            const rawText = await response.text();
+            data = rawText.trim() ? (JSON.parse(rawText) as T) : null;
+          } else {
+            data = (await response.json()) as T;
+          }
           break;
         } catch (bodyError) {
           const timedOut = isTimeoutAbort(bodyError, signal);
@@ -1342,7 +1433,20 @@ export class GitHubApiService {
           .clone()
           .json()
           .catch(() => null)) as { message?: string } | null;
-        if (body403?.message === 'Resource not accessible by personal access token') {
+        const oauthScopes403 = parseOAuthScopes(
+          response.headers.get('X-OAuth-Scopes') ?? response.headers.get('x-oauth-scopes'),
+        );
+        const isNotificationScopeMissing =
+          endpoint.startsWith('/notifications') &&
+          (hasNotificationsScope(oauthScopes403) === false ||
+            (typeof body403?.message === 'string' &&
+              /notifications|personal access token|scope|permission|forbidden/i.test(
+                body403.message,
+              )));
+        if (
+          body403?.message === 'Resource not accessible by personal access token' ||
+          isNotificationScopeMissing
+        ) {
           this.log403Failure('API request failed: token permission', {
             method,
             endpoint,
@@ -1461,6 +1565,15 @@ export class GitHubApiService {
       rateLimitRemaining: parseOptionalInt(finalResponse.headers.get('X-RateLimit-Remaining')),
       retryAfterSeconds: parseRetryAfterSeconds(finalResponse.headers.get('Retry-After')),
       etag: finalResponse.headers.get('ETag') || finalResponse.headers.get('etag'),
+      lastModified:
+        finalResponse.headers.get('Last-Modified') || finalResponse.headers.get('last-modified'),
+      pollIntervalSeconds: parseOptionalInt(
+        finalResponse.headers.get('X-Poll-Interval') ||
+          finalResponse.headers.get('x-poll-interval'),
+      ),
+      oauthScopes: parseOAuthScopes(
+        finalResponse.headers.get('X-OAuth-Scopes') ?? finalResponse.headers.get('x-oauth-scopes'),
+      ),
       status: finalResponse.status,
       notModified: finalResponse.status === 304,
     };
@@ -2060,6 +2173,183 @@ export class GitHubApiService {
       signal,
       getKey: (repo) => repo.id,
     });
+  }
+
+  /**
+   * 拉取 GitHub 通知收件箱（支持 If-Modified-Since 条件请求与 X-Poll-Interval 节流）。
+   * 304 Not Modified 时返回 `notModified: true` 与空列表，调用方应保留本地列表且不触发重绘。
+   */
+  async getNotifications(
+    options: {
+      all?: boolean;
+      participating?: boolean;
+      perPage?: number;
+      page?: number;
+      ifModifiedSince?: string | null;
+      signal?: AbortSignal;
+    } = {},
+  ): Promise<GitHubNotificationsPageResult> {
+    const params = new URLSearchParams();
+    params.set('all', options.all ? 'true' : 'false');
+    if (options.participating) {
+      params.set('participating', 'true');
+    }
+    params.set('per_page', String(Math.min(Math.max(options.perPage ?? 50, 1), 100)));
+    if (options.page && options.page > 1) {
+      params.set('page', String(options.page));
+    }
+
+    const requestHeaders: Record<string, string> = {};
+    if (options.ifModifiedSince && options.ifModifiedSince.trim()) {
+      requestHeaders['If-Modified-Since'] = options.ifModifiedSince.trim();
+    }
+
+    const { data, headers } = await this.makeRequestWithHeaders<GitHubNotificationThread[] | null>(
+      `/notifications?${params.toString()}`,
+      {
+        method: 'GET',
+        headers: requestHeaders,
+        operationTag: 'notifications',
+      },
+      options.signal,
+    );
+
+    const scopes = headers.oauthScopes ?? null;
+    return {
+      notifications: headers.notModified ? [] : Array.isArray(data) ? data : [],
+      notModified: Boolean(headers.notModified),
+      lastModified: headers.lastModified ?? options.ifModifiedSince ?? null,
+      pollIntervalSeconds: resolveNotificationPollIntervalSeconds(headers.pollIntervalSeconds),
+      oauthScopes: scopes,
+      hasNotificationsScope: hasNotificationsScope(scopes),
+      rateLimitRemaining: headers.rateLimitRemaining,
+    };
+  }
+
+  async markNotificationThreadRead(threadId: string, signal?: AbortSignal): Promise<void> {
+    await this.makeRequestWithHeaders<null>(
+      `/notifications/threads/${encodeURIComponent(threadId)}`,
+      {
+        method: 'PATCH',
+        operationTag: 'notifications',
+      },
+      signal,
+    );
+  }
+
+  async markNotificationThreadDone(threadId: string, signal?: AbortSignal): Promise<void> {
+    await this.makeRequestWithHeaders<null>(
+      `/notifications/threads/${encodeURIComponent(threadId)}`,
+      {
+        method: 'DELETE',
+        operationTag: 'notifications',
+      },
+      signal,
+    );
+  }
+
+  async markAllNotificationsRead(lastReadAt?: string, signal?: AbortSignal): Promise<void> {
+    const payload = {
+      last_read_at: lastReadAt || new Date().toISOString(),
+      read: true,
+    };
+    await this.makeRequestWithHeaders<null>(
+      '/notifications',
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        operationTag: 'notifications',
+      },
+      signal,
+    );
+  }
+
+  /**
+   * 获取当前登录用户关注的开发者列表（带最大页数保护，默认最多 5 页 = 500 人）。
+   */
+  async getUserFollowing(
+    options: {
+      perPage?: number;
+      maxPages?: number;
+      signal?: AbortSignal;
+    } = {},
+  ): Promise<GitHubFollowingUser[]> {
+    const perPage = Math.min(Math.max(options.perPage ?? 100, 1), 100);
+    const maxPages = Math.min(Math.max(options.maxPages ?? 5, 1), 10);
+    const seen = new Set<string>();
+    const results: GitHubFollowingUser[] = [];
+
+    for (let page = 1; page <= maxPages; page++) {
+      const { data } = await this.makeRequestWithHeaders<GitHubFollowingUser[] | null>(
+        `/user/following?per_page=${perPage}&page=${page}`,
+        {
+          method: 'GET',
+          operationTag: 'following-radar',
+        },
+        options.signal,
+      );
+      const list = Array.isArray(data) ? data : [];
+      for (const user of list) {
+        if (!user?.login) continue;
+        const key = user.login.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        results.push({
+          id: user.id,
+          login: user.login,
+          avatar_url: user.avatar_url || '',
+          html_url: user.html_url || `https://github.com/${encodeURIComponent(user.login)}`,
+        });
+      }
+      if (list.length < perPage) break;
+    }
+
+    return results;
+  }
+
+  /**
+   * 获取指定关注开发者最近 Star 的仓库（携带 `Accept: application/vnd.github.star+json` 以返回 `starred_at`）。
+   */
+  async getUserStarredWithTimestamps(
+    username: string,
+    options: {
+      page?: number;
+      perPage?: number;
+      signal?: AbortSignal;
+    } = {},
+  ): Promise<{ items: GitHubStarredWithTimestamp[]; headers: GitHubResponseHeaders }> {
+    const page = Math.max(1, options.page ?? 1);
+    const perPage = Math.min(Math.max(options.perPage ?? 30, 1), 100);
+    const { data, headers } = await this.makeRequestWithHeaders<GitHubStarredItem[] | null>(
+      `/users/${encodeURIComponent(username)}/starred?sort=created&direction=desc&per_page=${perPage}&page=${page}`,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/vnd.github.star+json',
+        },
+        operationTag: 'following-radar',
+      },
+      options.signal,
+    );
+
+    const rawList = Array.isArray(data) ? data : [];
+    const items: GitHubStarredWithTimestamp[] = [];
+    for (const entry of rawList) {
+      if (entry && entry.repo && typeof entry.starred_at === 'string') {
+        items.push({
+          starred_at: entry.starred_at,
+          repo: {
+            ...entry.repo,
+            license: toLicenseSpdxId(entry.repo.license),
+            starred_at: entry.starred_at,
+          },
+        });
+      }
+    }
+    return { items, headers };
   }
 
   private decodeContentResponse(response: GitHubContentResponse): string {

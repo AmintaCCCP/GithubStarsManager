@@ -2,6 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import {
   TriangleAlert,
   ArrowRight,
+  Bell,
   ChevronDown,
   FileText,
   GitFork,
@@ -20,7 +21,7 @@ const CODE_SPAN_RE = /`([^`]+)`/g;
 type TokenMode = 'fine-grained' | 'classic';
 
 export const CLASSIC_TOKEN_URL =
-  'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user';
+  'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user,notifications';
 const FINE_GRAINED_TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
 
 const MODE_TABS: Array<{ mode: TokenMode; labelKey: string }> = [
@@ -71,6 +72,11 @@ const CLASSIC_ROWS = [
     icon: GitFork,
     featureKey: 'loginScreen.token-permissions-feature-fork-workflows',
     valueKey: 'loginScreen.token-permissions-classic-fork-workflows',
+  },
+  {
+    icon: Bell,
+    featureKey: 'loginScreen.token-permissions-feature-notifications',
+    valueKey: 'loginScreen.token-permissions-classic-notifications',
   },
 ] as const;
 

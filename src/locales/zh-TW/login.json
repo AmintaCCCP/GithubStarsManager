@@ -76,6 +76,8 @@
     "initial-sync-scope-hint": "登入後可確認同步，也可隨時在設定中修改。",
     "local-storage-short": "僅儲存在目前裝置本機。",
     "keep-local-and-sign-in": "保留本機資料並登入",
-    "cancel": "取消登入"
+    "cancel": "取消登入",
+    "token-permissions-feature-notifications": "通知收件匣",
+    "token-permissions-classic-notifications": "`notifications` 通知範圍"
   }
 }

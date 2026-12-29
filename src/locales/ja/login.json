@@ -76,6 +76,8 @@
     "initial-sync-scope-hint": "設定からいつでも確認・変更できます。",
     "local-storage-short": "このデバイス内にのみ保存されます。",
     "keep-local-and-sign-in": "ローカルデータを保持してサインイン",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "token-permissions-feature-notifications": "通知受信トレイ",
+    "token-permissions-classic-notifications": "`notifications` スコープ"
   }
 }

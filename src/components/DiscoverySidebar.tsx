@@ -8,6 +8,7 @@ import {
   LoaderCircle,
   TrendingUp,
   Rocket,
+  Radar,
   Crown,
   Tag,
   Search,
@@ -26,6 +27,7 @@ const discoveryChannelIconMap: Record<
 > = {
   trending: TrendingUp,
   rocket: Rocket,
+  radar: Radar,
   star: Crown,
   tag: Tag,
   tweet: SiX,
