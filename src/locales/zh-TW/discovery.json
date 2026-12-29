@@ -248,9 +248,9 @@
   },
   "followingRadar": {
     "window-label": "關注雷達時間窗",
-    "window-30d": "30天",
-    "window-60d": "60天",
-    "window-90d": "90天",
+    "window-30d": "30 日",
+    "window-60d": "60 日",
+    "window-90d": "90 日",
     "sort-label": "關注雷達排序",
     "sort-resonance": "依共鳴排序",
     "sort-recent": "依最近星標排序",

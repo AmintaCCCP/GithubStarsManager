@@ -95,17 +95,17 @@
     "mark-all-read": "全部已讀",
     "read-filter-label": "閱讀狀態篩選",
     "tab-unread": "未讀",
-    "tab-all": "全部",
+    "tab-all": "所有",
     "filter-by-repo": "依儲存庫篩選",
     "all-repos": "全部儲存庫",
     "grouped-by-repo": "依儲存庫分組",
-    "reason-all": "全部原因",
-    "reason-mention": "@提及",
+    "reason-all": "所有原因",
+    "reason-mention": "被提及",
     "reason-review-requested": "PR 審查",
     "reason-assign": "指派給我",
     "reason-security-alert": "安全性警示",
     "reason-subscribed": "已訂閱",
-    "reason-other": "其他通知",
+    "reason-other": "其他類型",
     "permission-missing-title": "目前的權杖缺少通知權限",
     "permission-missing-desc": "你的 GitHub 權杖未包含 notifications 權限，無法讀取或更新通知收件匣。請建立包含 notifications 權限的新權杖後重新登入。",
     "permission-missing-radar-note": "提示：探索頁的「關注雷達」僅使用公開追蹤與星標資料，不受此權限影響，可繼續獨立使用。",
@@ -122,6 +122,6 @@
     "just-now": "剛剛",
     "minutes-ago": "{{count}} 分鐘前",
     "hours-ago": "{{count}} 小時前",
-    "days-ago": "{{count}} 天前"
+    "days-ago": "{{count}} 日前"
   }
 }

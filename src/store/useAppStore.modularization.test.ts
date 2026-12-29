@@ -618,6 +618,7 @@ describe('PR-07 Store modularization compatibility', () => {
       weekly: [],
       search: [],
       'code-search': [],
+      'following-radar': [],
     });
     expect(normalized.discoveryIsLoading).toEqual({
       trending: false,
@@ -629,6 +630,7 @@ describe('PR-07 Store modularization compatibility', () => {
       weekly: false,
       search: false,
       'code-search': false,
+      'following-radar': false,
     });
     expect(normalized.repositories?.[0]).toMatchObject({
       has_fetched_releases: true,

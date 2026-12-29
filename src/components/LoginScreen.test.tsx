@@ -88,7 +88,7 @@ describe('LoginScreen token guidance', () => {
     const directLink = screen.getByRole('link', { name: '在GitHub上创建token →' });
     expect(directLink).toHaveAttribute(
       'href',
-      'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user',
+      'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user,notifications',
     );
 
     const disclosureBtn = screen.getByRole('button', { name: 'Token 权限与细粒度令牌说明' });
@@ -174,11 +174,11 @@ describe('LoginScreen token guidance', () => {
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute(
       'href',
-      'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user',
+      'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user,notifications',
     );
     expect(links[1]).toHaveAttribute(
       'href',
-      'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user',
+      'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user,notifications',
     );
 
     fireEvent.click(screen.getByRole('tab', { name: '细粒度 Token' }));
