@@ -228,5 +228,9 @@
     "badge-tags-added": "+{{n}} وسوم",
     "badge-note": "إلحاق ملاحظة",
     "preview-truncated-hint": "عرض أول {{shown}} من أصل {{total}} تغيير فعلي."
+  },
+  "themeSettingsCard": {
+    "card-field-adoptionStatus": "شارة حالة الاعتماد",
+    "card-field-versionDelta": "شارة تطور الإصدار"
   }
 }

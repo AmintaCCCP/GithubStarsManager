@@ -6,7 +6,14 @@
  */
 
 export type RepositoryCardFieldId =
-  'description' | 'tags' | 'language' | 'stars' | 'license' | 'lastUpdated';
+  | 'description'
+  | 'tags'
+  | 'language'
+  | 'stars'
+  | 'license'
+  | 'lastUpdated'
+  | 'adoptionStatus'
+  | 'versionDelta';
 
 export const REPOSITORY_CARD_FIELD_IDS: readonly RepositoryCardFieldId[] = [
   'description',
@@ -15,6 +22,8 @@ export const REPOSITORY_CARD_FIELD_IDS: readonly RepositoryCardFieldId[] = [
   'stars',
   'license',
   'lastUpdated',
+  'adoptionStatus',
+  'versionDelta',
 ];
 
 export type RepositoryCardFields = Record<RepositoryCardFieldId, boolean>;
@@ -27,4 +36,6 @@ export const DEFAULT_REPOSITORY_CARD_FIELDS: RepositoryCardFields = {
   stars: true,
   license: true,
   lastUpdated: true,
+  adoptionStatus: true,
+  versionDelta: true,
 };

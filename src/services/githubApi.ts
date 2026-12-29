@@ -44,6 +44,12 @@ import { createCombinedAbortController, isAbortError } from '../utils/abortUtils
 import { translateBackendError } from '../utils/backendErrors';
 import { githubStatusStore, type GitHubSyncSource } from '../hooks/githubStatusStore';
 import type { GistRevisionSnapshot, GistRevisionSummary } from '../types/gistExtensions';
+import type {
+  CommitActivity52wStatus,
+  RepositoryHealthEnrichment,
+  RepositorySecurityAdvisory,
+  SecurityAdvisorySeverity,
+} from '../types/health';
 import type { RepoMonitorHealth, RepoReleaseRule } from '../types/releaseMonitor';
 import { shouldIncludeRelease } from '../features/releases/application/releaseRuleEngine';
 
@@ -4544,5 +4550,292 @@ export class GitHubApiService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Fetches repository community profile (`GET /repos/{owner}/{repo}/community/profile`).
+   * Returns objective presence flags for README, Security Policy, and Docs/Contributing.
+   */
+  async getRepositoryCommunityProfile(
+    owner: string,
+    repo: string,
+    signal?: AbortSignal,
+  ): Promise<{ hasReadme?: boolean; hasSecurityPolicy?: boolean; hasDocs?: boolean }> {
+    const data = await this.makeRequest<{
+      documentation?: string | null;
+      files?: {
+        readme?: unknown;
+        contributing?: unknown;
+        code_of_conduct?: unknown;
+        security?: unknown;
+      };
+    }>(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/community/profile`,
+      { method: 'GET' },
+      signal,
+    );
+    const files = data?.files ?? {};
+    return {
+      hasReadme: Boolean(files.readme),
+      hasSecurityPolicy: Boolean(files.security),
+      hasDocs: Boolean(data?.documentation) || Boolean(files.contributing),
+    };
+  }
+
+  /**
+   * Fetches published public security advisories (`GET /repos/{owner}/{repo}/security-advisories`).
+   * Returns `null` when unavailable (e.g. 404/403).
+   */
+  async getRepositorySecurityAdvisories(
+    owner: string,
+    repo: string,
+    signal?: AbortSignal,
+  ): Promise<RepositorySecurityAdvisory[] | null> {
+    try {
+      const data = await this.makeRequest<
+        Array<{
+          ghsa_id?: string;
+          cve_id?: string | null;
+          severity?: string;
+          summary?: string;
+          published_at?: string | null;
+          html_url?: string;
+        }>
+      >(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/security-advisories?per_page=20`,
+        { method: 'GET' },
+        signal,
+      );
+      if (!Array.isArray(data)) return null;
+      const normalizeSeverity = (raw?: string): SecurityAdvisorySeverity => {
+        const lower = (raw ?? '').toLowerCase();
+        if (lower === 'critical' || lower === 'high' || lower === 'medium' || lower === 'low') {
+          return lower;
+        }
+        return 'unknown';
+      };
+      return data
+        .filter((item) => typeof item?.ghsa_id === 'string' && item.ghsa_id.trim() !== '')
+        .map((item) => ({
+          ghsaId: item.ghsa_id!.trim(),
+          cveId: typeof item.cve_id === 'string' && item.cve_id.trim() ? item.cve_id.trim() : null,
+          severity: normalizeSeverity(item.severity),
+          summary: typeof item.summary === 'string' ? item.summary.trim() : '',
+          publishedAt: typeof item.published_at === 'string' ? item.published_at : null,
+          htmlUrl:
+            typeof item.html_url === 'string' && item.html_url
+              ? item.html_url
+              : `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/security/advisories/${encodeURIComponent(item.ghsa_id!)}`,
+        }));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Fetches 52-week weekly commit counts (`GET /repos/{owner}/{repo}/stats/commit_activity`).
+   * Retries once after a short delay when GitHub returns HTTP 202 (statistics computing).
+   */
+  async getRepositoryCommitActivity(
+    owner: string,
+    repo: string,
+    signal?: AbortSignal,
+    retryDelayMs = 1500,
+  ): Promise<{ weeks: number[] | null; status: CommitActivity52wStatus }> {
+    const endpoint = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stats/commit_activity`;
+    const attempt = async (): Promise<{
+      weeks: number[] | null;
+      status: CommitActivity52wStatus;
+    }> => {
+      const { data, headers } = await this.makeRequestWithHeaders<Array<{ total?: number }> | null>(
+        endpoint,
+        { method: 'GET' },
+        signal,
+      );
+      if (headers.status === 202 || !Array.isArray(data)) {
+        return { weeks: null, status: 'computing' };
+      }
+      const weeks = data.map((bucket) =>
+        typeof bucket?.total === 'number' && Number.isFinite(bucket.total) && bucket.total >= 0
+          ? Math.floor(bucket.total)
+          : 0,
+      );
+      return { weeks, status: 'ready' };
+    };
+
+    try {
+      const first = await attempt();
+      if (first.status !== 'computing') return first;
+
+      await new Promise<void>((resolve, reject) => {
+        if (signal?.aborted) {
+          reject(createAbortError());
+          return;
+        }
+        const timer = setTimeout(() => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve();
+        }, retryDelayMs);
+        const onAbort = () => {
+          clearTimeout(timer);
+          reject(createAbortError());
+        };
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
+
+      return await attempt();
+    } catch (error) {
+      if (isAbortError(error)) throw error;
+      return { weeks: null, status: 'unavailable' };
+    }
+  }
+
+  /**
+   * On-demand enrichment orchestrator for RepositoryHealthPanel.
+   * All sub-requests are best-effort and isolated via Promise.allSettled so partial failures
+   * leave only those specific facts undefined ("Unknown").
+   */
+  async getRepositoryHealthEnrichment(
+    owner: string,
+    repo: string,
+    options?: {
+      defaultBranch?: string;
+      signal?: AbortSignal;
+      includeBase?: boolean;
+      includeAdvisories?: boolean;
+      commitActivityRetryDelayMs?: number;
+    },
+  ): Promise<RepositoryHealthEnrichment> {
+    const signal = options?.signal;
+    const includeBase = options?.includeBase ?? true;
+    const includeAdvisories = options?.includeAdvisories ?? true;
+    const encodedOwner = encodeURIComponent(owner);
+    const encodedRepo = encodeURIComponent(repo);
+
+    const parseLastPageCount = (linkHeader: string | null, itemCount: number): number => {
+      if (linkHeader) {
+        const match = linkHeader.match(/[?&]page=(\d+)>;\s*rel="last"/);
+        if (match) {
+          const parsed = Number.parseInt(match[1], 10);
+          if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+        }
+      }
+      return itemCount;
+    };
+
+    const result: RepositoryHealthEnrichment = {
+      fetchedAt: new Date().toISOString(),
+    };
+
+    const tasks: Promise<void>[] = [];
+
+    if (includeBase) {
+      tasks.push(
+        this.getRepositoryCommunityProfile(owner, repo, signal)
+          .then((profile) => {
+            if (profile.hasReadme !== undefined) result.hasReadme = profile.hasReadme;
+            if (profile.hasSecurityPolicy !== undefined) {
+              result.hasSecurityPolicy = profile.hasSecurityPolicy;
+            }
+            if (profile.hasDocs !== undefined) result.hasDocs = profile.hasDocs;
+          })
+          .catch(() => undefined),
+      );
+
+      tasks.push(
+        this.getRepositoryCommitActivity(owner, repo, signal, options?.commitActivityRetryDelayMs)
+          .then(({ weeks, status }) => {
+            result.commitActivity52w = weeks;
+            result.commitActivityStatus = status;
+            if (Array.isArray(weeks) && weeks.length > 0) {
+              const last4 = weeks.slice(-4);
+              result.recentCommitCount = last4.reduce((sum, n) => sum + n, 0);
+            }
+          })
+          .catch(() => {
+            result.commitActivity52w = null;
+            result.commitActivityStatus = 'unavailable';
+          }),
+      );
+
+      const branchQuery = options?.defaultBranch
+        ? `&sha=${encodeURIComponent(options.defaultBranch)}`
+        : '';
+      tasks.push(
+        this.makeRequest<
+          Array<{ commit?: { committer?: { date?: string }; author?: { date?: string } } }>
+        >(
+          `/repos/${encodedOwner}/${encodedRepo}/commits?per_page=1${branchQuery}`,
+          { method: 'GET' },
+          signal,
+        )
+          .then((commits) => {
+            if (Array.isArray(commits) && commits.length > 0) {
+              const latest = commits[0];
+              result.latestCommitAt =
+                latest?.commit?.committer?.date ?? latest?.commit?.author?.date ?? null;
+            } else if (Array.isArray(commits)) {
+              result.latestCommitAt = null;
+            }
+          })
+          .catch(() => undefined),
+      );
+
+      tasks.push(
+        this.makeRequestWithHeaders<unknown[]>(
+          `/repos/${encodedOwner}/${encodedRepo}/contributors?per_page=1&anon=1`,
+          { method: 'GET' },
+          signal,
+        )
+          .then(({ data, headers }) => {
+            const count = Array.isArray(data) ? data.length : 0;
+            result.contributors = parseLastPageCount(headers.link, count);
+          })
+          .catch(() => undefined),
+      );
+
+      tasks.push(
+        this.makeRequest<{ total_count?: number }>(
+          `/repos/${encodedOwner}/${encodedRepo}/actions/workflows?per_page=1`,
+          { method: 'GET' },
+          signal,
+        )
+          .then((workflows) => {
+            if (typeof workflows?.total_count === 'number') {
+              result.hasCI = workflows.total_count > 0;
+            }
+          })
+          .catch(() => undefined),
+      );
+
+      tasks.push(
+        this.makeRequest<{ total_count?: number }>(
+          `/search/issues?q=${encodeURIComponent(`repo:${owner}/${repo} is:issue is:closed`)}&per_page=1`,
+          { method: 'GET' },
+          signal,
+        )
+          .then((searchData) => {
+            if (typeof searchData?.total_count === 'number') {
+              result.closedIssues = searchData.total_count;
+            }
+          })
+          .catch(() => undefined),
+      );
+    }
+
+    if (includeAdvisories) {
+      tasks.push(
+        this.getRepositorySecurityAdvisories(owner, repo, signal)
+          .then((advisories) => {
+            result.securityAdvisories = advisories;
+          })
+          .catch(() => {
+            result.securityAdvisories = null;
+          }),
+      );
+    }
+
+    await Promise.allSettled(tasks);
+    return result;
   }
 }

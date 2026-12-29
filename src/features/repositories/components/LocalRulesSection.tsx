@@ -302,6 +302,11 @@ export const LocalRulesSection: React.FC<LocalRulesSectionProps> = ({ categories
                           +{rule.actions.addTags.length} {t('localRules.badge-tags')}
                         </Badge>
                       )}
+                      {rule.actions.setAdoptionStatus && (
+                        <Badge variant="secondary" className="text-[11px]">
+                          {t(`adoption.status-${rule.actions.setAdoptionStatus}`)}
+                        </Badge>
+                      )}
                     </div>
                     <p className="mt-0.5 truncate text-caption text-tertiary">
                       {t('localRules.conditions-summary', { count: rule.conditions.length })}

@@ -1,4 +1,9 @@
-import type { Category, Repository } from '../../../types';
+import {
+  ADOPTION_STATUSES,
+  type AdoptionStatus,
+  type Category,
+  type Repository,
+} from '../../../types';
 import { getAICategory, getDefaultCategory } from '../../../utils/categoryUtils';
 
 export interface DistributionBucket {
@@ -44,6 +49,7 @@ export interface StarAnalyticsSummary {
   topics: DistributionBucket[];
   licenses: DistributionBucket[];
   categories: DistributionBucket[];
+  adoptionDistribution: DistributionBucket[];
   monthlyGrowth: MonthlyStarPoint[];
   tombstones: Repository[];
   hygieneCandidates: StarHygieneCandidate[];
@@ -184,6 +190,9 @@ export function computeStarAnalytics(
   const topicCounts = new Map<string, number>();
   const licenseCounts = new Map<string, number>();
   const categoryCounts = new Map<string, number>();
+  const adoptionCounts = new Map<AdoptionStatus, number>(
+    ADOPTION_STATUSES.map((status) => [status, 0]),
+  );
   const categoryIdByName = new Map<string, Category>();
   for (const cat of allCategories) {
     if (cat.id !== 'all') {
@@ -219,6 +228,8 @@ export function computeStarAnalytics(
     if (repo.archived === true) {
       archivedCount += 1;
     }
+    const adoptionStatus: AdoptionStatus = repo.adoption_status ?? 'inbox';
+    adoptionCounts.set(adoptionStatus, (adoptionCounts.get(adoptionStatus) ?? 0) + 1);
 
     const resolvedCategoryName =
       repo.custom_category && repo.custom_category.trim() !== ''
@@ -264,6 +275,15 @@ export function computeStarAnalytics(
       8,
       (key) => categoryNameById.get(key) ?? key,
     ),
+    adoptionDistribution: ADOPTION_STATUSES.map((status) => {
+      const count = adoptionCounts.get(status) ?? 0;
+      return {
+        key: status,
+        label: status,
+        count,
+        ratio: totalActive > 0 ? count / totalActive : 0,
+      };
+    }),
     monthlyGrowth: buildLast12MonthsSeries(activeRepos, now),
     tombstones: tombstones.sort((a, b) =>
       (b.tombstoned_at || '').localeCompare(a.tombstoned_at || ''),

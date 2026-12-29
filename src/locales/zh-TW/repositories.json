@@ -230,7 +230,8 @@
     "archived-repositories-skipped_one": "\n已略過 {{count}} 個已封存倉庫（GitHub 限制了對其的 Star/Unstar 操作）：\n{{repos}}",
     "archived-repositories-skipped_other": "\n已略過 {{count}} 個已封存倉庫（GitHub 限制了對其的 Star/Unstar 操作）：\n{{repos}}",
     "failed-archived-reason": "{{repo}}（已封存，GitHub 限制 Star/Unstar）",
-    "bulk-unstar-stopped": "已停止批次取消星標：成功 {{unstarred}} 個，失敗 {{failed}} 個，剩餘 {{remaining}} 個{{failures}}"
+    "bulk-unstar-stopped": "已停止批次取消星標：成功 {{unstarred}} 個，失敗 {{failed}} 個，剩餘 {{remaining}} 個{{failures}}",
+    "successfully-updated-adoption-status": "已將 {{successCount}} 個儲存庫的採用狀態更新為「{{status}}」{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "停止AI分析",
@@ -350,7 +351,37 @@
     "v1-year": "{{v1}} 次/年",
     "v1-days-years-years": "{{v1}} 天（約 {{years}} 年）",
     "repository-health-facts": "倉庫概況",
-    "these-are-objective-facts-with-no-overall-score": "以上為客觀事實，不含健康總分。「未知」表示尚未取得該事實。"
+    "these-are-objective-facts-with-no-overall-score": "以上為客觀事實，不含健康總分。「未知」表示尚未取得該事實。",
+    "enrichment-loading": "正在擷取最新健康事實…",
+    "enrichment-updated-at": "更新於 {{time}}",
+    "enrichment-offline-hint": "本機離線快照",
+    "refresh-enrichment": "重新整理健康事實",
+    "license-category-permissive": "寬鬆授權",
+    "license-category-weak-copyleft": "弱傳染性授權",
+    "license-category-strong-copyleft": "強傳染性授權",
+    "license-category-unknown-or-custom": "未知或自訂",
+    "license-change-notice": "偵測到授權條款變更：{{previous}} → {{current}}（{{date}}）",
+    "version-evolution-label": "收藏以來版本演進",
+    "in-use-no-recent-push-notice": "此專案標記為「正式使用中」，但近 12 個月未偵測到新的程式碼推送。",
+    "security-advisories-title": "公開安全公告",
+    "no-public-security-advisories": "未發現公開安全公告",
+    "advisories-total": "共 {{count}} 則",
+    "severity-critical": "嚴重",
+    "severity-high": "高風險",
+    "severity-medium": "中風險",
+    "severity-low": "低風險",
+    "severity-unknown": "不明",
+    "open-advisory-aria": "在 GitHub 上檢視安全公告 {{id}}",
+    "collapse-advisories": "收合安全公告",
+    "commit-activity-52w": "近 52 週提交活躍度",
+    "commit-activity-summary": "近 52 週共 {{total}} 次提交（高峰 {{peak}}/週）",
+    "commit-activity-computing": "GitHub 正在背景計算提交統計，請稍後重新整理。",
+    "commit-activity-unavailable": "暫無 52 週提交統計資料。",
+    "commit-activity-aria": "近 52 週提交走勢圖，總計 {{total}} 次提交",
+    "show-all-advisories_one": "展開全部 {{count}} 則公告",
+    "show-all-advisories_other": "展開全部 {{count}} 則公告",
+    "commit-week-tooltip_one": "{{date}} 當週：{{count}} 次提交",
+    "commit-week-tooltip_other": "{{date}} 當週：{{count}} 次提交"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "所選倉庫均已封存，無法取消 Star（GitHub 限制）",
@@ -615,7 +646,8 @@
     "hygiene-load-more": "載入更多",
     "batch-limit-reached": "已達單次最多清理 {{limit}} 個儲存庫的上限，請先執行此批次或取消部分勾選後再選取其他項目。",
     "batch-limit-item-disabled": "已達單次 {{limit}} 個上限，無法繼續勾選",
-    "command-view-archive": "檢視封存"
+    "command-view-archive": "檢視封存",
+    "section-adoption-status": "採用狀態分佈"
   },
   "starGraph": {
     "loading": "正在載入星標關係圖譜…",
@@ -766,7 +798,10 @@
     "stars-min-label": "最小 Stars 數",
     "stars-max-label": "最大 Stars 數",
     "ai-prepass-confirm-only": "本機規則將直接為 {{changedCount}} 個儲存庫更新分類（{{skippedCount}} 個儲存庫將略過 AI 分析），無需再呼叫 AI。確定執行嗎？",
-    "ai-prepass-confirm-summary": "本機規則將先對 {{changedCount}} 個儲存庫套用變更（{{skippedCount}} 個儲存庫將略過 AI 分析），其餘 {{remainingCount}} 個儲存庫將繼續進行 AI 分析。"
+    "ai-prepass-confirm-summary": "本機規則將先對 {{changedCount}} 個儲存庫套用變更（{{skippedCount}} 個儲存庫將略過 AI 分析），其餘 {{remainingCount}} 個儲存庫將繼續進行 AI 分析。",
+    "field-adoption_status": "採用狀態",
+    "action-set-adoption-status": "設定採用狀態",
+    "action-adoption-none": "不變更採用狀態"
   },
   "localWorkspace": {
     "cancel": "中止",
@@ -820,5 +855,28 @@
     "preview-summary-with-invalid_one": "目前草稿可偵測到 {{count}} 個本機儲存庫（{{invalid}} 個無效路徑）",
     "preview-summary-with-invalid_other": "目前草稿可偵測到 {{count}} 個本機儲存庫（{{invalid}} 個無效路徑）",
     "preview-scan-draft": "預覽掃描"
+  },
+  "adoption": {
+    "status-inbox": "待評估",
+    "status-evaluating": "試用中",
+    "status-in_use": "正式使用中",
+    "status-reference": "僅供參考",
+    "status-deprecated": "已棄用",
+    "switch-aria": "切換採用狀態（目前：{{status}}）",
+    "menu-label": "選擇採用狀態",
+    "section-title": "採用狀態與基準版本",
+    "starred-version-label": "收藏時基準版本（選填）",
+    "starred-version-placeholder": "例如 v1.2.0（留空將自動推斷）",
+    "bulk-set-status": "採用狀態",
+    "filter-heading": "採用狀態"
+  },
+  "versionEvolution": {
+    "badge-with-count": "{{base}} · +{{count}} 個版本",
+    "plus-releases_one": "+{{count}} 個版本",
+    "plus-releases_other": "+{{count}} 個版本",
+    "tooltip-since-star_one": "收藏時為 {{starred}}，目前最新 {{latest}}（期間發布 {{count}} 個版本）",
+    "tooltip-since-star_other": "收藏時為 {{starred}}，目前最新 {{latest}}（期間發布 {{count}} 個版本）",
+    "tooltip-latest-only_one": "目前最新版本 {{latest}}（收藏後發布 {{count}} 個版本）",
+    "tooltip-latest-only_other": "目前最新版本 {{latest}}（收藏後發布 {{count}} 個版本）"
   }
 }

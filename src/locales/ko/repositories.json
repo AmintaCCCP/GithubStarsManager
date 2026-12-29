@@ -230,7 +230,8 @@
     "archived-repositories-skipped_one": "\n보관된 저장소 {{count}}개를 건너뛰었습니다 (GitHub에서 Star/Unstar 작업을 제한함):\n{{repos}}",
     "archived-repositories-skipped_other": "\n보관된 저장소 {{count}}개를 건너뛰었습니다 (GitHub에서 Star/Unstar 작업을 제한함):\n{{repos}}",
     "failed-archived-reason": "{{repo}} (보관됨, GitHub에서 Star/Unstar 제한)",
-    "bulk-unstar-stopped": "일괄 스타 해제가 중지되었습니다: 성공 {{unstarred}}개, 실패 {{failed}}개, 남음 {{remaining}}개{{failures}}"
+    "bulk-unstar-stopped": "일괄 스타 해제가 중지되었습니다: 성공 {{unstarred}}개, 실패 {{failed}}개, 남음 {{remaining}}개{{failures}}",
+    "successfully-updated-adoption-status": "{{successCount}}개 저장소의 채택 상태를 \"{{status}}\"(으)로 업데이트했습니다{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "AI 분석 중지",
@@ -350,7 +351,37 @@
     "v1-year": "{{v1}} / 년",
     "v1-days-years-years": "{{v1}}일 (약 {{years}}년)",
     "repository-health-facts": "저장소 개요",
-    "these-are-objective-facts-with-no-overall-score": "이는 객관적 사실이며 종합 점수는 없습니다. “알 수 없음”은 아직 해당 사실을 얻지 못했음을 의미합니다."
+    "these-are-objective-facts-with-no-overall-score": "이는 객관적 사실이며 종합 점수는 없습니다. “알 수 없음”은 아직 해당 사실을 얻지 못했음을 의미합니다.",
+    "enrichment-loading": "최신 상태 정보를 불러오는 중…",
+    "enrichment-updated-at": "{{time}}에 업데이트됨",
+    "enrichment-offline-hint": "로컬 오프라인 스냅샷",
+    "refresh-enrichment": "상태 정보 새로고침",
+    "license-category-permissive": "허용적 라이선스",
+    "license-category-weak-copyleft": "약한 카피레프트",
+    "license-category-strong-copyleft": "강한 카피레프트",
+    "license-category-unknown-or-custom": "알 수 없음 / 사용자 지정",
+    "license-change-notice": "라이선스 변경 감지: {{previous}} → {{current}} ({{date}})",
+    "version-evolution-label": "스타 이후 버전 변화",
+    "in-use-no-recent-push-notice": "\"사용 중\"으로 표시되어 있으나 최근 12개월 동안 새 코드 푸시가 감지되지 않았습니다.",
+    "security-advisories-title": "공개 보안 권고",
+    "no-public-security-advisories": "공개 보안 권고가 발견되지 않았습니다",
+    "advisories-total": "총 {{count}}건",
+    "severity-critical": "심각",
+    "severity-high": "높음",
+    "severity-medium": "보통",
+    "severity-low": "낮음",
+    "severity-unknown": "알 수 없음",
+    "open-advisory-aria": "GitHub에서 보안 권고 {{id}} 보기",
+    "collapse-advisories": "보안 권고 접기",
+    "commit-activity-52w": "최근 52주 커밋 활동",
+    "commit-activity-summary": "52주간 총 {{total}}회 커밋(최대 {{peak}}/주)",
+    "commit-activity-computing": "GitHub에서 커밋 통계를 계산 중입니다. 잠시 후 새로고침해 주세요.",
+    "commit-activity-unavailable": "52주 커밋 통계를 사용할 수 없습니다.",
+    "commit-activity-aria": "최근 52주 커밋 추이 그래프, 총 {{total}}회 커밋",
+    "show-all-advisories_one": "전체 {{count}}건 모두 보기",
+    "show-all-advisories_other": "전체 {{count}}건 모두 보기",
+    "commit-week-tooltip_one": "{{date}} 주간: {{count}}회 커밋",
+    "commit-week-tooltip_other": "{{date}} 주간: {{count}}회 커밋"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "선택한 저장소가 모두 보관되어 Star를 취소할 수 없습니다 (GitHub 제한)",
@@ -615,7 +646,8 @@
     "hygiene-load-more": "더 보기",
     "batch-limit-reached": "회당 최대 {{limit}}개 정리 한도에 도달했습니다. 현재 배치를 실행하거나 일부 선택을 해제한 뒤 다른 항목을 선택하세요.",
     "batch-limit-item-disabled": "회당 {{limit}}개 한도에 도달했습니다",
-    "command-view-archive": "아카이브 보기"
+    "command-view-archive": "아카이브 보기",
+    "section-adoption-status": "채택 상태 분포"
   },
   "starGraph": {
     "loading": "스타 관계 그래프를 불러오는 중…",
@@ -766,7 +798,10 @@
     "stars-min-label": "최소 스타 수",
     "stars-max-label": "최대 스타 수",
     "ai-prepass-confirm-only": "로컬 규칙으로 {{changedCount}}개 저장소의 분류를 바로 업데이트합니다({{skippedCount}}개는 AI 분석 건너뜀). 추가 AI 호출은 없습니다. 계속할까요?",
-    "ai-prepass-confirm-summary": "로컬 규칙으로 먼저 {{changedCount}}개 저장소에 변경 사항을 적용하고({{skippedCount}}개는 AI 분석 건너뜀), 나머지 {{remainingCount}}개는 AI 분석으로 진행합니다."
+    "ai-prepass-confirm-summary": "로컬 규칙으로 먼저 {{changedCount}}개 저장소에 변경 사항을 적용하고({{skippedCount}}개는 AI 분석 건너뜀), 나머지 {{remainingCount}}개는 AI 분석으로 진행합니다.",
+    "field-adoption_status": "채택 상태",
+    "action-set-adoption-status": "채택 상태 설정",
+    "action-adoption-none": "채택 상태 변경 안 함"
   },
   "localWorkspace": {
     "cancel": "취소",
@@ -820,5 +855,28 @@
     "preview-summary-with-invalid_one": "초안 미리보기에서 로컬 저장소 {{count}}개 발견(잘못된 경로 {{invalid}}개)",
     "preview-summary-with-invalid_other": "초안 미리보기에서 로컬 저장소 {{count}}개 발견(잘못된 경로 {{invalid}}개)",
     "preview-scan-draft": "미리보기 스캔"
+  },
+  "adoption": {
+    "status-inbox": "검토 대기",
+    "status-evaluating": "평가 중",
+    "status-in_use": "사용 중",
+    "status-reference": "참고용",
+    "status-deprecated": "더 이상 안 씀",
+    "switch-aria": "채택 상태 변경(현재: {{status}})",
+    "menu-label": "채택 상태 선택",
+    "section-title": "채택 상태 및 기준 버전",
+    "starred-version-label": "스타 당시 기준 버전(선택)",
+    "starred-version-placeholder": "예: v1.2.0",
+    "bulk-set-status": "채택 상태",
+    "filter-heading": "채택 상태"
+  },
+  "versionEvolution": {
+    "badge-with-count": "{{base}} · +{{count}}개",
+    "plus-releases_one": "+{{count}} 릴리스",
+    "plus-releases_other": "+{{count}} 릴리스",
+    "tooltip-since-star_one": "스타 당시 {{starred}}, 최신 {{latest}}(이후 {{count}}개 릴리스)",
+    "tooltip-since-star_other": "스타 당시 {{starred}}, 최신 {{latest}}(이후 {{count}}개 릴리스)",
+    "tooltip-latest-only_one": "최신 릴리스 {{latest}}(스타 이후 {{count}}개 릴리스)",
+    "tooltip-latest-only_other": "최신 릴리스 {{latest}}(스타 이후 {{count}}개 릴리스)"
   }
 }

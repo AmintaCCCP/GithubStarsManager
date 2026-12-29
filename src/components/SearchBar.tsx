@@ -41,6 +41,8 @@ import {
   FolderGit2,
 } from 'lucide-react';
 import type { MobileRepositoryAnalysisActions } from './RepositoryList';
+import { ADOPTION_STATUSES, type AdoptionStatus } from '../types';
+import { ADOPTION_STATUS_META } from './adoptionStatusMeta';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { getPlatformDisplayName, getPlatformIcon } from './platformMeta';
 import { useAppStore, getOrderedCategories, type StarSyncProgress } from '../store/useAppStore';
@@ -800,6 +802,11 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
               orderedCategories.find((category) => category.id === categoryId)?.name ?? categoryId;
             applyAnalyticsDrilldown(categoryLabel, { selectedCategory: categoryId });
           }}
+          onFilterByAdoptionStatus={(status) => {
+            applyAnalyticsDrilldown(t(`repositories:adoption.status-${status}`), {
+              searchFilters: { adoptionStatuses: [status] },
+            });
+          }}
           onFilterUnanalyzed={() => {
             applyAnalyticsDrilldown(t('repositories:starAnalytics.unanalyzed-filter-label'), {
               searchFilters: { isAnalyzed: false },
@@ -1316,6 +1323,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     searchFilters.healthArchived,
     searchFilters.healthRecentActivity,
     searchFilters.healthHasLicense,
+    searchFilters.adoptionStatuses,
     searchCommitNonce,
     repositories,
     releaseSubscriptions,
@@ -1745,6 +1753,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     setSearchFilters({ licenses: newLicenses });
   };
 
+  const handleAdoptionStatusToggle = (status: AdoptionStatus) => {
+    const current = searchFilters.adoptionStatuses ?? [];
+    const next = current.includes(status)
+      ? current.filter((item) => item !== status)
+      : [...current, status];
+    setSearchFilters({ adoptionStatuses: next });
+  };
+
   const clearFilters = () => {
     cancelActiveAiSearch();
     clearRealTimeDebounce();
@@ -1856,6 +1872,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         languages: [...searchFilters.languages],
         platforms: [...searchFilters.platforms],
         licenses: [...(searchFilters.licenses ?? [])],
+        adoptionStatuses: [...(searchFilters.adoptionStatuses ?? [])],
       },
       categoryId: selectedCategory,
     });
@@ -3322,6 +3339,38 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   ≥{preset.label}
                 </Button>
               ))}
+            </div>
+          </div>
+
+          {/* Adoption Status Multi-Select Filter */}
+          <div>
+            <h4 className="mb-2 text-label-sm font-medium text-tertiary">
+              {t('repositories:adoption.filter-heading')}
+            </h4>
+            <div className="flex flex-wrap gap-1.5" data-testid="filter-adoption-statuses">
+              {ADOPTION_STATUSES.map((statusOption) => {
+                const isSelected = (searchFilters.adoptionStatuses ?? []).includes(statusOption);
+                const meta = ADOPTION_STATUS_META[statusOption];
+                return (
+                  <Button
+                    key={statusOption}
+                    type="button"
+                    onClick={() => handleAdoptionStatusToggle(statusOption)}
+                    aria-pressed={isSelected}
+                    variant="ghost"
+                    data-testid={`filter-adoption-${statusOption}`}
+                    className={`${filterChipBaseClass} ${
+                      isSelected ? filterChipActiveClass : filterChipInactiveClass
+                    }`}
+                  >
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${meta.dotClassName}`}
+                      aria-hidden="true"
+                    />
+                    <span>{t(`repositories:adoption.status-${statusOption}`)}</span>
+                  </Button>
+                );
+              })}
             </div>
           </div>
 

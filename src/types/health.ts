@@ -81,6 +81,36 @@ export interface RepositoryHealthSignal {
   detail?: string | null;
 }
 
+export type SecurityAdvisorySeverity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+
+export interface RepositorySecurityAdvisory {
+  ghsaId: string;
+  cveId: string | null;
+  severity: SecurityAdvisorySeverity;
+  summary: string;
+  publishedAt: string | null;
+  htmlUrl: string;
+}
+
+export type LicenseComplianceCategory =
+  'permissive' | 'weak-copyleft' | 'strong-copyleft' | 'unknown-or-custom';
+
+export interface RepositoryLicenseChange {
+  previousLicense: string;
+  currentLicense: string;
+  detectedAt: string;
+}
+
+export type CommitActivity52wStatus = 'ready' | 'computing' | 'unavailable';
+
+export interface VersionEvolutionSinceStar {
+  baselineVersion: string | null;
+  latestVersion: string | null;
+  releasesSinceStarCount: number;
+  majorUpgradeDetected: boolean;
+  baselineFromManual: boolean;
+}
+
 /**
  * 需要联网补全的事实。
  * 未提供 enrichment 时，快照中对应字段保持 `undefined`（未知）。
@@ -94,6 +124,14 @@ export interface RepositoryHealthEnrichment {
   hasCI?: boolean;
   hasReadme?: boolean;
   hasDocs?: boolean;
+  /** 公开安全公告列表；`null` 表示无权限/不可获取，`undefined` 表示尚未拉取。 */
+  securityAdvisories?: RepositorySecurityAdvisory[] | null;
+  /** 近 52 周每周提交数数组（按时间升序）；`null` 表示不可用或生成中。 */
+  commitActivity52w?: number[] | null;
+  /** `/stats/commit_activity` 拉取状态（区分 HTTP 202 生成中与不可用）。 */
+  commitActivityStatus?: CommitActivity52wStatus;
+  /** 最近一次拉取时间戳（ISO 字符串） */
+  fetchedAt?: string;
 }
 
 /**
@@ -135,10 +173,15 @@ export interface RepositoryHealthSnapshot {
   contributors?: number;
 
   license?: string | null;
+  licenseCategory?: LicenseComplianceCategory;
+  licenseChange?: RepositoryLicenseChange | null;
   hasSecurityPolicy?: boolean;
   hasCI?: boolean;
   hasReadme?: boolean;
   hasDocs?: boolean;
+  securityAdvisories?: RepositorySecurityAdvisory[] | null;
+  commitActivity52w?: number[] | null;
+  commitActivityStatus?: CommitActivity52wStatus;
 
   /** 仓库年龄（天）。createdAt 不可解析时为 null。 */
   ageDays: number | null;

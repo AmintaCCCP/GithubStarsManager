@@ -1,4 +1,4 @@
-import type { Repository } from './index';
+import type { AdoptionStatus, Repository } from './index';
 
 export type LocalRuleCombinator = 'ALL' | 'ANY';
 
@@ -10,7 +10,8 @@ export type LocalRuleConditionField =
   | 'stargazers_count'
   | 'archived'
   | 'license'
-  | 'description';
+  | 'description'
+  | 'adoption_status';
 
 export type LocalRuleOperator =
   | 'equals'
@@ -42,6 +43,7 @@ export interface LocalRuleActionSet {
   addTags?: string[];
   lockCategory?: boolean;
   subscribeRelease?: boolean;
+  setAdoptionStatus?: AdoptionStatus | null;
 }
 
 export interface LocalAutoRule {
@@ -79,6 +81,9 @@ export interface LocalRuleDryRunDiffItem {
   addedTags: string[];
   willLockCategory: boolean;
   willSubscribeRelease: boolean;
+  oldAdoptionStatus?: AdoptionStatus;
+  newAdoptionStatus?: AdoptionStatus;
+  adoptionStatusChanged?: boolean;
   hasAnyChange: boolean;
 }
 
@@ -93,7 +98,15 @@ export interface LocalRuleDryRunSummary {
 
 export interface LocalRuleRepoUndoEntry {
   repoId: number;
-  before: Pick<Repository, 'custom_category' | 'custom_tags' | 'category_locked' | 'last_edited'>;
+  before: Pick<
+    Repository,
+    | 'custom_category'
+    | 'custom_tags'
+    | 'category_locked'
+    | 'last_edited'
+    | 'adoption_status'
+    | 'adoption_updated_at'
+  >;
 }
 
 export interface LocalRuleUndoSnapshot {

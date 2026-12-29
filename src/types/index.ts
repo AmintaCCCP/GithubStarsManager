@@ -39,6 +39,16 @@ export type {
   RepositoryHealthSnapshot,
 } from './health';
 
+export type AdoptionStatus = 'inbox' | 'evaluating' | 'in_use' | 'reference' | 'deprecated';
+
+export const ADOPTION_STATUSES: readonly AdoptionStatus[] = [
+  'inbox',
+  'evaluating',
+  'in_use',
+  'reference',
+  'deprecated',
+];
+
 export interface Repository {
   id: number;
   name: string;
@@ -103,6 +113,14 @@ export interface Repository {
   tombstoned_at?: string;
   /** 墓碑化原因：remote_missing=远端消失/404/转私，manual_unstar=手动批量清理取消星标 */
   tombstone_reason?: 'remote_missing' | 'manual_unstar';
+  /** 个人采纳生命周期阶段：未设置时界面默认视为 inbox（待评估） */
+  adoption_status?: AdoptionStatus;
+  /** 最近一次采纳状态更新时间（ISO 字符串） */
+  adoption_updated_at?: string;
+  /** 星标时的基线版本（可自动推导或手动校准） */
+  starred_version?: string | null;
+  /** 采纳笔记对应的版本快照标识 */
+  adoption_note_version?: string | null;
 }
 
 export interface ReleaseAsset {
@@ -550,6 +568,8 @@ export interface SearchFilters {
   analysisFailed?: boolean; // 新增：分析是否失败
   /** SPDX id 过滤；过滤面板可采用 `NO_LICENSE_SENTINEL` 表示「无/未声明 license」。 */
   licenses: string[]; // 新增：开源许可过滤
+  /** 个人采纳状态过滤（仅依赖 Repository 标量字段，不引入 Release[]） */
+  adoptionStatuses?: AdoptionStatus[];
   /**
    * Repository Health 客观事实施加的筛选（见 `src/utils/repositoryHealth.ts`）。
    * 仅使用本地已存在的 `Repository` 字段，不触发额外网络请求；

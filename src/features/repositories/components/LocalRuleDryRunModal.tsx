@@ -126,6 +126,17 @@ export const LocalRuleDryRunModal: React.FC<LocalRuleDryRunModalProps> = ({
                             {t('localRules.badge-subscribe')}
                           </span>
                         )}
+                        {item.adoptionStatusChanged && item.newAdoptionStatus && (
+                          <span className="inline-flex items-center gap-1">
+                            <span className="rounded bg-sunken px-1.5 py-0.5">
+                              {t(`adoption.status-${item.oldAdoptionStatus ?? 'inbox'}`)}
+                            </span>
+                            <ArrowRight className="size-3 text-tertiary" aria-hidden="true" />
+                            <span className="rounded bg-accent-tint px-1.5 py-0.5 font-medium text-accent-text">
+                              {t(`adoption.status-${item.newAdoptionStatus}`)}
+                            </span>
+                          </span>
+                        )}
                       </div>
                     </div>
                   );

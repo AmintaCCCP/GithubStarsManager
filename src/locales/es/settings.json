@@ -228,5 +228,9 @@
     "badge-tags-added": "+{{n}} etiquetas",
     "badge-note": "Añadir nota",
     "preview-truncated-hint": "Mostrando los primeros {{shown}} de {{total}} cambios efectivos."
+  },
+  "themeSettingsCard": {
+    "card-field-adoptionStatus": "Cápsula de estado de adopción",
+    "card-field-versionDelta": "Insignia de evolución de versión"
   }
 }

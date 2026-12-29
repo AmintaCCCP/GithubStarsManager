@@ -32,6 +32,10 @@ const LOCAL_REPOSITORY_FIELDS: Array<keyof Repository> = [
   'star_status',
   'tombstoned_at',
   'tombstone_reason',
+  'adoption_status',
+  'adoption_updated_at',
+  'starred_version',
+  'adoption_note_version',
 ];
 
 /**
@@ -89,6 +93,18 @@ export function mergeRepositoriesPreservingLocalMetadata(
     }
     if (incomingRepository.subscribed_to_releases !== undefined) {
       mergedRepository.subscribed_to_releases = incomingRepository.subscribed_to_releases;
+    }
+    if (incomingRepository.adoption_status !== undefined) {
+      mergedRepository.adoption_status = incomingRepository.adoption_status;
+    }
+    if (incomingRepository.adoption_updated_at !== undefined) {
+      mergedRepository.adoption_updated_at = incomingRepository.adoption_updated_at;
+    }
+    if (incomingRepository.starred_version !== undefined) {
+      mergedRepository.starred_version = incomingRepository.starred_version;
+    }
+    if (incomingRepository.adoption_note_version !== undefined) {
+      mergedRepository.adoption_note_version = incomingRepository.adoption_note_version;
     }
 
     return mergedRepository;

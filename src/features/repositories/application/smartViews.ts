@@ -40,6 +40,7 @@ export function cloneSearchFilters(filters: SearchFilters): SearchFilters {
     languages: [...(filters.languages ?? [])],
     platforms: [...(filters.platforms ?? [])],
     licenses: [...(filters.licenses ?? [])],
+    adoptionStatuses: [...(filters.adoptionStatuses ?? [])],
   };
 }
 
@@ -108,6 +109,14 @@ export function isSmartViewModified(
     !arraysEqual(
       normalizeStringArray(saved.licenses),
       normalizeStringArray(currentFilters.licenses),
+    )
+  ) {
+    return true;
+  }
+  if (
+    !arraysEqual(
+      normalizeStringArray(saved.adoptionStatuses),
+      normalizeStringArray(currentFilters.adoptionStatuses),
     )
   ) {
     return true;

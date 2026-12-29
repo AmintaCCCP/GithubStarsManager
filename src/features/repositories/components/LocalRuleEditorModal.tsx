@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, TriangleAlert } from 'lucide-react';
-import type { Category } from '../../../types';
+import { ADOPTION_STATUSES, type AdoptionStatus, type Category } from '../../../types';
 import type {
   LocalAutoRule,
   LocalRuleCombinator,
@@ -41,6 +41,7 @@ const FIELDS: LocalRuleConditionField[] = [
   'license',
   'stargazers_count',
   'archived',
+  'adoption_status',
 ];
 
 const OPERATORS_BY_FIELD: Record<LocalRuleConditionField, LocalRuleOperator[]> = {
@@ -52,6 +53,7 @@ const OPERATORS_BY_FIELD: Record<LocalRuleConditionField, LocalRuleOperator[]> =
   license: ['equals', 'in_list', 'contains'],
   stargazers_count: ['gte', 'lte', 'between'],
   archived: ['is_true', 'is_false'],
+  adoption_status: ['equals', 'not_equals', 'in_list'],
 };
 
 function createConditionId(): string {
@@ -154,7 +156,8 @@ function validateRuleDraft(rule: LocalAutoRule): RuleValidationResult {
     Boolean(rule.actions.assignCategory) ||
     Boolean(rule.actions.addTags && rule.actions.addTags.length > 0) ||
     Boolean(rule.actions.lockCategory) ||
-    Boolean(rule.actions.subscribeRelease);
+    Boolean(rule.actions.subscribeRelease) ||
+    Boolean(rule.actions.setAdoptionStatus);
   const actionError = !hasAction;
 
   return {
@@ -225,6 +228,8 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
           }
           if (patch.field === 'archived') {
             merged.value = '';
+          } else if (patch.field === 'adoption_status') {
+            merged.value = 'inbox';
           }
         }
         return merged;
@@ -410,31 +415,48 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                         ))}
                       </select>
 
-                      {!isBooleanOp && (
-                        <Input
-                          value={cond.value}
-                          onChange={(event) =>
-                            handleConditionChange(idx, { value: event.target.value })
-                          }
-                          placeholder={
-                            cond.field === 'stargazers_count'
-                              ? cond.operator === 'between'
-                                ? t('localRules.stars-min-placeholder')
-                                : '1000'
-                              : isListOp
-                                ? t('localRules.value-comma-placeholder')
-                                : t('localRules.value-placeholder')
-                          }
-                          aria-label={
-                            cond.field === 'stargazers_count' && cond.operator === 'between'
-                              ? t('localRules.stars-min-label')
-                              : undefined
-                          }
-                          aria-invalid={showPrimaryError}
-                          className={`h-8 flex-1 text-caption ${showPrimaryError ? 'border-danger' : ''}`}
-                          data-testid={`local-rule-cond-value-${idx}`}
-                        />
-                      )}
+                      {!isBooleanOp &&
+                        (cond.field === 'adoption_status' && cond.operator !== 'in_list' ? (
+                          <select
+                            value={cond.value || 'inbox'}
+                            onChange={(event) =>
+                              handleConditionChange(idx, { value: event.target.value })
+                            }
+                            aria-invalid={showPrimaryError}
+                            className={`h-8 flex-1 rounded-md border bg-raised px-2 text-caption text-foreground ${showPrimaryError ? 'border-danger' : 'border-default'}`}
+                            data-testid={`local-rule-cond-value-${idx}`}
+                          >
+                            {ADOPTION_STATUSES.map((statusOption) => (
+                              <option key={statusOption} value={statusOption}>
+                                {t(`adoption.status-${statusOption}`)}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <Input
+                            value={cond.value}
+                            onChange={(event) =>
+                              handleConditionChange(idx, { value: event.target.value })
+                            }
+                            placeholder={
+                              cond.field === 'stargazers_count'
+                                ? cond.operator === 'between'
+                                  ? t('localRules.stars-min-placeholder')
+                                  : '1000'
+                                : isListOp
+                                  ? t('localRules.value-comma-placeholder')
+                                  : t('localRules.value-placeholder')
+                            }
+                            aria-label={
+                              cond.field === 'stargazers_count' && cond.operator === 'between'
+                                ? t('localRules.stars-min-label')
+                                : undefined
+                            }
+                            aria-invalid={showPrimaryError}
+                            className={`h-8 flex-1 text-caption ${showPrimaryError ? 'border-danger' : ''}`}
+                            data-testid={`local-rule-cond-value-${idx}`}
+                          />
+                        ))}
 
                       {cond.operator === 'between' && (
                         <Input
@@ -540,6 +562,34 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                   placeholder={t('localRules.action-add-tags-placeholder')}
                   data-testid="local-rule-action-tags"
                 />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-caption text-secondary">
+                  {t('localRules.action-set-adoption-status')}
+                </label>
+                <select
+                  value={draft.actions.setAdoptionStatus ?? ''}
+                  onChange={(event) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      actions: {
+                        ...prev.actions,
+                        setAdoptionStatus: (event.target.value || undefined) as
+                          AdoptionStatus | undefined,
+                      },
+                    }))
+                  }
+                  className="h-control w-full rounded-md border border-default bg-raised px-2.5 text-label text-foreground"
+                  data-testid="local-rule-action-adoption-status"
+                >
+                  <option value="">{t('localRules.action-adoption-none')}</option>
+                  {ADOPTION_STATUSES.map((statusOption) => (
+                    <option key={statusOption} value={statusOption}>
+                      {t(`adoption.status-${statusOption}`)}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 

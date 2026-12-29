@@ -230,7 +230,8 @@
     "archived-repositories-skipped_one": "\n{{count}} repositório arquivado ignorado (o GitHub restringe operações de Star/Unstar):\n{{repos}}",
     "archived-repositories-skipped_other": "\n{{count}} repositórios arquivados ignorados (o GitHub restringe operações de Star/Unstar):\n{{repos}}",
     "failed-archived-reason": "{{repo}} (arquivado, o GitHub restringe Star/Unstar)",
-    "bulk-unstar-stopped": "Remoção em lote interrompida: {{unstarred}} removidos, {{failed}} falhas, {{remaining}} restantes{{failures}}"
+    "bulk-unstar-stopped": "Remoção em lote interrompida: {{unstarred}} removidos, {{failed}} falhas, {{remaining}} restantes{{failures}}",
+    "successfully-updated-adoption-status": "Status de adoção de {{successCount}} repositórios atualizado para \"{{status}}\"{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Pare a análise de IA",
@@ -350,7 +351,37 @@
     "v1-year": "{{v1}} / ano",
     "v1-days-years-years": "{{v1}} dias (~{{years}} anos)",
     "repository-health-facts": "Visão geral do repositório",
-    "these-are-objective-facts-with-no-overall-score": "São fatos objetivos, sem pontuação geral. “Desconhecido” significa que o fato ainda não foi obtido."
+    "these-are-objective-facts-with-no-overall-score": "São fatos objetivos, sem pontuação geral. “Desconhecido” significa que o fato ainda não foi obtido.",
+    "enrichment-loading": "Buscando dados de integridade…",
+    "enrichment-updated-at": "Atualizado {{time}}",
+    "enrichment-offline-hint": "Snapshot local offline",
+    "refresh-enrichment": "Atualizar dados de integridade",
+    "license-category-permissive": "Permissiva",
+    "license-category-weak-copyleft": "Copyleft fraco",
+    "license-category-strong-copyleft": "Copyleft forte",
+    "license-category-unknown-or-custom": "Desconhecida / Personalizada",
+    "license-change-notice": "Alteração de licença detectada: {{previous}} → {{current}} ({{date}})",
+    "version-evolution-label": "Evolução de versão desde o favorito",
+    "in-use-no-recent-push-notice": "Marcado como \"Em uso\", sem novos pushes detectados nos últimos 12 meses.",
+    "security-advisories-title": "Alertas públicos de segurança",
+    "no-public-security-advisories": "Nenhum alerta público de segurança encontrado",
+    "advisories-total": "{{count}} no total",
+    "severity-critical": "Crítica",
+    "severity-high": "Alta",
+    "severity-medium": "Média",
+    "severity-low": "Baixa",
+    "severity-unknown": "Desconhecida",
+    "open-advisory-aria": "Ver alerta de segurança {{id}} no GitHub",
+    "collapse-advisories": "Recolher alertas",
+    "commit-activity-52w": "Atividade de commits (52 semanas)",
+    "commit-activity-summary": "{{total}} commits em 52 sem. (pico {{peak}}/sem.)",
+    "commit-activity-computing": "O GitHub está calculando as estatísticas de commits; atualize em breve.",
+    "commit-activity-unavailable": "Estatísticas de commits de 52 semanas indisponíveis.",
+    "commit-activity-aria": "Gráfico de commits de 52 semanas, {{total}} commits no total",
+    "show-all-advisories_one": "Mostrar {{count}} aviso",
+    "show-all-advisories_other": "Mostrar todos os {{count}} avisos",
+    "commit-week-tooltip_one": "Semana de {{date}}: {{count}} commit",
+    "commit-week-tooltip_other": "Semana de {{date}}: {{count}} commits"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Todos os repositórios selecionados estão arquivados e não é possível remover a estrela (restrição do GitHub)",
@@ -615,7 +646,8 @@
     "hygiene-load-more": "Carregar mais",
     "batch-limit-reached": "Limite máximo de {{limit}} repositórios por lote atingido. Execute este lote ou desmarque itens para selecionar outros.",
     "batch-limit-item-disabled": "Limite de {{limit}} por lote atingido",
-    "command-view-archive": "Ver arquivo"
+    "command-view-archive": "Ver arquivo",
+    "section-adoption-status": "Distribuição de status de adoção"
   },
   "starGraph": {
     "loading": "Carregando grafo de relações…",
@@ -766,7 +798,10 @@
     "stars-min-label": "Quantidade mínima de estrelas",
     "stars-max-label": "Quantidade máxima de estrelas",
     "ai-prepass-confirm-only": "As regras locais atualizarão diretamente a categoria de {{changedCount}} repositórios ({{skippedCount}} pularão a análise de IA) sem novas chamadas de IA. Continuar?",
-    "ai-prepass-confirm-summary": "As regras locais aplicarão primeiro alterações em {{changedCount}} repositórios ({{skippedCount}} pularão a análise de IA), restando {{remainingCount}} para análise de IA."
+    "ai-prepass-confirm-summary": "As regras locais aplicarão primeiro alterações em {{changedCount}} repositórios ({{skippedCount}} pularão a análise de IA), restando {{remainingCount}} para análise de IA.",
+    "field-adoption_status": "Status de adoção",
+    "action-set-adoption-status": "Definir status de adoção",
+    "action-adoption-none": "Não alterar status de adoção"
   },
   "localWorkspace": {
     "cancel": "Cancelar",
@@ -820,5 +855,28 @@
     "preview-summary-with-invalid_one": "A prévia encontrou {{count}} repositório local ({{invalid}} inválida)",
     "preview-summary-with-invalid_other": "A prévia encontrou {{count}} repositórios locais ({{invalid}} inválidas)",
     "preview-scan-draft": "Pré-escanear"
+  },
+  "adoption": {
+    "status-inbox": "A avaliar",
+    "status-evaluating": "Avaliando",
+    "status-in_use": "Em uso",
+    "status-reference": "Referência",
+    "status-deprecated": "Descontinuado",
+    "switch-aria": "Alterar status de adoção (atual: {{status}})",
+    "menu-label": "Selecionar status de adoção",
+    "section-title": "Status de adoção e versão base",
+    "starred-version-label": "Versão base ao favoritar (opcional)",
+    "starred-version-placeholder": "ex.: v1.2.0",
+    "bulk-set-status": "Adoção",
+    "filter-heading": "Status de adoção"
+  },
+  "versionEvolution": {
+    "badge-with-count": "{{base}} · +{{count}} ver.",
+    "plus-releases_one": "+{{count}} lançamento",
+    "plus-releases_other": "+{{count}} lançamentos",
+    "tooltip-since-star_one": "Na estrela: {{starred}}, mais recente: {{latest}} ({{count}} lançamento desde então)",
+    "tooltip-since-star_other": "Na estrela: {{starred}}, mais recente: {{latest}} ({{count}} lançamentos desde então)",
+    "tooltip-latest-only_one": "Versão mais recente {{latest}} ({{count}} lançamento desde a estrela)",
+    "tooltip-latest-only_other": "Versão mais recente {{latest}} ({{count}} lançamentos desde a estrela)"
   }
 }

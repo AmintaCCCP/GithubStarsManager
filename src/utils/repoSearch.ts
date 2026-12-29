@@ -272,6 +272,9 @@ export function createRepoFilterPredicate(
   const licenses = searchFilters.licenses ?? [];
   const licenseSet = licenses.length > 0 ? new Set(licenses) : null;
 
+  const adoptionStatuses = searchFilters.adoptionStatuses ?? [];
+  const adoptionStatusSet = adoptionStatuses.length > 0 ? new Set(adoptionStatuses) : null;
+
   const checkAnalyzed =
     searchFilters.isAnalyzed !== undefined && searchFilters.analysisFailed === undefined;
   const isAnalyzedFlag = searchFilters.isAnalyzed;
@@ -327,6 +330,10 @@ export function createRepoFilterPredicate(
     }
 
     if (licenseSet && !licenseSet.has(normalizeLicense(repo.license))) {
+      return false;
+    }
+
+    if (adoptionStatusSet && !adoptionStatusSet.has(repo.adoption_status ?? 'inbox')) {
       return false;
     }
 
@@ -461,6 +468,7 @@ export function createResetSearchFilters(): SearchFilters {
     languages: [],
     platforms: [],
     licenses: [],
+    adoptionStatuses: [],
     sortBy: 'stars',
     sortOrder: 'desc',
     minStars: undefined,
@@ -487,6 +495,7 @@ export function countActiveFilters(filters?: Partial<SearchFilters> | null): num
     (filters.tags?.length ?? 0) +
     (filters.platforms?.length ?? 0) +
     (filters.licenses?.length ?? 0) +
+    (filters.adoptionStatuses?.length ?? 0) +
     (filters.minStars !== undefined ? 1 : 0) +
     (filters.maxStars !== undefined ? 1 : 0) +
     (filters.isAnalyzed !== undefined ? 1 : 0) +

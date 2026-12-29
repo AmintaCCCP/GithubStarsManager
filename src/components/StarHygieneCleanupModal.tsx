@@ -13,7 +13,8 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import type { Category, Repository } from '../types';
+import type { AdoptionStatus, Category, Repository } from '../types';
+import { ADOPTION_STATUS_META } from './adoptionStatusMeta';
 import { useT } from '../i18n/useT';
 import { formatList } from '../i18n/format';
 import { useOptionalDialog } from '../hooks/useDialog';
@@ -418,6 +419,7 @@ export interface StarAnalyticsOverviewSheetProps {
   onFilterByLanguage: (language: string) => void;
   onFilterByLicense: (license: string) => void;
   onFilterByCategory: (categoryId: string) => void;
+  onFilterByAdoptionStatus?: (status: AdoptionStatus) => void;
   onFilterUnanalyzed: () => void;
   onOpenCleanupModal: (selectedIds?: number[]) => void;
   onExportTombstones: (tombstones: readonly Repository[]) => void;
@@ -434,6 +436,7 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
   onFilterByLanguage,
   onFilterByLicense,
   onFilterByCategory,
+  onFilterByAdoptionStatus,
   onFilterUnanalyzed,
   onOpenCleanupModal,
   onExportTombstones,
@@ -691,6 +694,55 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                   })}
                 </div>
               </div>
+
+              {/* Adoption Status Distribution */}
+              {analytics.adoptionDistribution.length > 0 && (
+                <div
+                  className="space-y-2 rounded-lg border border-subtle bg-raised p-3.5"
+                  data-testid="star-analytics-adoption-distribution"
+                >
+                  <div className="text-label font-medium text-foreground">
+                    {t('starAnalytics.section-adoption-status')}
+                  </div>
+                  <div className="space-y-1.5">
+                    {analytics.adoptionDistribution.map((item) => {
+                      const statusKey = item.key as AdoptionStatus;
+                      const meta = ADOPTION_STATUS_META[statusKey];
+                      const pct = Math.round(item.ratio * 100);
+                      return (
+                        <button
+                          key={statusKey}
+                          type="button"
+                          disabled={!onFilterByAdoptionStatus}
+                          onClick={() => {
+                            if (!onFilterByAdoptionStatus) return;
+                            onFilterByAdoptionStatus(statusKey);
+                            onOpenChange(false);
+                          }}
+                          className="group flex w-full items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-fill-hover disabled:cursor-default disabled:hover:bg-transparent"
+                        >
+                          <span
+                            className={`size-2 shrink-0 rounded-full ${meta.dotClassName}`}
+                            aria-hidden="true"
+                          />
+                          <span className="w-24 shrink-0 truncate text-caption font-medium text-foreground">
+                            {t(`adoption.status-${statusKey}`)}
+                          </span>
+                          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-sunken">
+                            <div
+                              className={`h-full rounded-full transition-all ${meta.dotClassName}`}
+                              style={{ width: `${Math.max(item.count > 0 ? 4 : 0, pct)}%` }}
+                            />
+                          </div>
+                          <span className="w-16 shrink-0 text-right text-caption text-secondary tabular-nums">
+                            {item.count} ({pct}%)
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Language Distribution */}
               {analytics.languages.length > 0 && (

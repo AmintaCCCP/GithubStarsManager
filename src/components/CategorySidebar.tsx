@@ -14,7 +14,8 @@ import {
   Ellipsis,
   RefreshCw,
 } from 'lucide-react';
-import { Category, Repository, type SmartView } from '../types';
+import { Category, Repository, type AdoptionStatus, type SmartView } from '../types';
+import { ADOPTION_STATUS_META } from './adoptionStatusMeta';
 import { useAppStore, getOrderedCategories } from '../store/useAppStore';
 import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -327,6 +328,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     (searchFilters?.tags?.length ?? 0) > 0 ||
     (searchFilters?.platforms?.length ?? 0) > 0 ||
     (searchFilters?.licenses?.length ?? 0) > 0 ||
+    (searchFilters?.adoptionStatuses?.length ?? 0) > 0 ||
     searchFilters?.minStars !== undefined ||
     searchFilters?.maxStars !== undefined ||
     searchFilters?.isEdited !== undefined ||
@@ -335,6 +337,29 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     searchFilters?.healthRecentActivity !== undefined ||
     searchFilters?.healthHasLicense !== undefined,
   );
+
+  const adoptionQuickCounts = useMemo(() => {
+    let inUse = 0;
+    let evaluating = 0;
+    let inbox = 0;
+    for (const repo of repositories) {
+      if (!isActiveStarredRepository(repo)) continue;
+      const status = repo.adoption_status ?? 'inbox';
+      if (status === 'in_use') inUse++;
+      else if (status === 'evaluating') evaluating++;
+      else if (status === 'inbox') inbox++;
+    }
+    return { in_use: inUse, evaluating, inbox };
+  }, [repositories]);
+
+  const activeAdoptionQuickView: AdoptionStatus | null = useMemo(() => {
+    if (activeSmartViewId) return null;
+    const statuses = searchFilters?.adoptionStatuses ?? [];
+    if (statuses.length !== 1) return null;
+    const only = statuses[0];
+    if (only !== 'in_use' && only !== 'evaluating' && only !== 'inbox') return null;
+    return only;
+  }, [activeSmartViewId, searchFilters?.adoptionStatuses]);
 
   const activeQuickAccess = activeSmartViewId
     ? null
@@ -518,6 +543,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       healthArchived: undefined,
       healthRecentActivity: undefined,
       healthHasLicense: undefined,
+      adoptionStatuses: [],
     };
     if (mode === 'all') {
       setSearchFilters?.(resetFilters);
@@ -530,6 +556,33 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     setSearchFilters?.({
       ...resetFilters,
       ...(mode === 'subscribed' ? { isSubscribed: true } : { isAnalyzed: false }),
+    });
+    onCategorySelect('all');
+    if (isMobile) {
+      setMobileDrawerOpen(false);
+    }
+  };
+
+  const handleQuickAdoptionView = (status: AdoptionStatus) => {
+    cancelActiveAiSearch();
+    setActiveSmartViewId?.(null);
+    setSearchFilters?.({
+      query: '',
+      tags: [],
+      languages: [],
+      platforms: [],
+      licenses: [],
+      minStars: undefined,
+      maxStars: undefined,
+      isAnalyzed: undefined,
+      isSubscribed: undefined,
+      isEdited: undefined,
+      isCategoryLocked: undefined,
+      analysisFailed: undefined,
+      healthArchived: undefined,
+      healthRecentActivity: undefined,
+      healthHasLicense: undefined,
+      adoptionStatuses: [status],
     });
     onCategorySelect('all');
     if (isMobile) {
@@ -820,6 +873,37 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                     <span className="app-side-count tabular-nums">{needsReviewCount}</span>
                   )}
                 </Button>
+                {(['in_use', 'evaluating', 'inbox'] as const).map((statusOption) => {
+                  const meta = ADOPTION_STATUS_META[statusOption];
+                  const count = adoptionQuickCounts[statusOption];
+                  const isActive = activeAdoptionQuickView === statusOption;
+                  return (
+                    <Button
+                      key={statusOption}
+                      variant="ghost"
+                      onClick={() => handleQuickAdoptionView(statusOption)}
+                      aria-pressed={isActive}
+                      data-testid={`sidebar-adoption-${statusOption}`}
+                      className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between ${
+                        isActive
+                          ? 'bg-fill-selected! text-foreground!'
+                          : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                      }`}
+                      title={t(`repositories:adoption.status-${statusOption}`)}
+                    >
+                      <span className="app-side-item-label">
+                        <span
+                          className={`mx-1 size-2 shrink-0 rounded-full ${meta.dotClassName}`}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">
+                          {t(`repositories:adoption.status-${statusOption}`)}
+                        </span>
+                      </span>
+                      {count > 0 && <span className="app-side-count tabular-nums">{count}</span>}
+                    </Button>
+                  );
+                })}
               </div>
             </section>
 

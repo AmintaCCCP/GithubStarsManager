@@ -43,6 +43,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { ReleasePluginRecommendations } from './ReleasePluginRecommendations';
 import { RepositoryHealthPanel } from './RepositoryHealthPanel';
+import { useRepositoryHealthEnrichment } from '../features/repositories/hooks/useRepositoryHealthEnrichment';
+import { getRepositoryLicenseChange } from '../services/licenseHistoryStorage';
+import { deriveVersionEvolutionSinceStar } from '../utils/repositoryHealth';
 import { InstallableAssetRecommendation } from './InstallableAssetRecommendation';
 import {
   DesktopAssetChecksumBadge,
@@ -592,6 +595,27 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, repository.id, repository.full_name]);
 
+  const [healthPanelExpanded, setHealthPanelExpanded] = useState(false);
+
+  const {
+    enrichment: healthEnrichment,
+    isLoading: isHealthEnrichmentLoading,
+    refresh: refreshHealthEnrichment,
+  } = useRepositoryHealthEnrichment(repository, isOpen && healthPanelExpanded);
+
+  const licenseChange = useMemo(() => getRepositoryLicenseChange(repository.id), [repository.id]);
+
+  const versionEvolution = useMemo(
+    () => deriveVersionEvolutionSinceStar(repository, isLoading || error ? undefined : releases),
+    [error, isLoading, releases, repository],
+  );
+
+  useEffect(() => {
+    if (!isOpen) {
+      setHealthPanelExpanded(false);
+    }
+  }, [isOpen, repository.id]);
+
   useEffect(() => {
     if (releasePage !== currentReleasePage) setReleasePage(currentReleasePage);
   }, [currentReleasePage, releasePage]);
@@ -688,6 +712,12 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
           // 误报成「该仓库没有 Release」。此时相关事实显示为「未知」。
           releases={isLoading || error ? undefined : releases}
           language={language}
+          enrichment={healthEnrichment}
+          isEnrichmentLoading={isHealthEnrichmentLoading}
+          onRefreshEnrichment={refreshHealthEnrichment}
+          licenseChange={licenseChange}
+          versionEvolution={versionEvolution}
+          onExpandedChange={setHealthPanelExpanded}
         />
         <div className="-mx-5 min-h-0 flex-1 overflow-y-auto px-5" data-testid="release-list">
           {isLoading ? (

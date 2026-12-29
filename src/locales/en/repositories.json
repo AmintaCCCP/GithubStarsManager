@@ -230,7 +230,8 @@
     "archived-repositories-skipped_one": "\nSkipped {{count}} archived repository (GitHub restricts Star/Unstar operations):\n{{repos}}",
     "archived-repositories-skipped_other": "\nSkipped {{count}} archived repositories (GitHub restricts Star/Unstar operations):\n{{repos}}",
     "failed-archived-reason": "{{repo}} (archived, GitHub restricts Star/Unstar)",
-    "bulk-unstar-stopped": "Bulk unstar stopped: {{unstarred}} unstarred, {{failed}} failed, {{remaining}} remaining{{failures}}"
+    "bulk-unstar-stopped": "Bulk unstar stopped: {{unstarred}} unstarred, {{failed}} failed, {{remaining}} remaining{{failures}}",
+    "successfully-updated-adoption-status": "Updated adoption status of {{successCount}} repositories to \"{{status}}\"{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Stop AI Analysis",
@@ -350,7 +351,37 @@
     "v1-year": "{{v1}} / year",
     "v1-days-years-years": "{{v1}} days (~{{years}} years)",
     "repository-health-facts": "Repository overview",
-    "these-are-objective-facts-with-no-overall-score": "These are objective facts with no overall score. “Unknown” means the fact has not been obtained yet."
+    "these-are-objective-facts-with-no-overall-score": "These are objective facts with no overall score. “Unknown” means the fact has not been obtained yet.",
+    "enrichment-loading": "Fetching latest health facts…",
+    "enrichment-updated-at": "Updated {{time}}",
+    "enrichment-offline-hint": "Offline local snapshot",
+    "refresh-enrichment": "Refresh health facts",
+    "license-category-permissive": "Permissive",
+    "license-category-weak-copyleft": "Weak Copyleft",
+    "license-category-strong-copyleft": "Strong Copyleft",
+    "license-category-unknown-or-custom": "Unknown / Custom",
+    "license-change-notice": "License change detected: {{previous}} → {{current}} ({{date}})",
+    "version-evolution-label": "Version evolution since star",
+    "in-use-no-recent-push-notice": "Marked as \"In Use\", with no code pushes detected in the past 12 months.",
+    "security-advisories-title": "Public Security Advisories",
+    "no-public-security-advisories": "No public security advisories found",
+    "advisories-total": "{{count}} total",
+    "severity-critical": "Critical",
+    "severity-high": "High",
+    "severity-medium": "Medium",
+    "severity-low": "Low",
+    "severity-unknown": "Unknown",
+    "open-advisory-aria": "View security advisory {{id}} on GitHub",
+    "collapse-advisories": "Collapse advisories",
+    "commit-activity-52w": "52-Week Commit Activity",
+    "commit-activity-summary": "{{total}} commits in 52w (peak {{peak}}/wk)",
+    "commit-activity-computing": "GitHub is computing commit statistics; please refresh shortly.",
+    "commit-activity-unavailable": "52-week commit statistics unavailable.",
+    "commit-activity-aria": "52-week commit sparkline, {{total}} total commits",
+    "show-all-advisories_one": "Show {{count}} advisory",
+    "show-all-advisories_other": "Show all {{count}} advisories",
+    "commit-week-tooltip_one": "Week of {{date}}: {{count}} commit",
+    "commit-week-tooltip_other": "Week of {{date}}: {{count}} commits"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "All selected repositories are archived and cannot be unstarred (GitHub restriction)",
@@ -615,7 +646,8 @@
     "hygiene-load-more": "Load more",
     "batch-limit-reached": "Reached the maximum batch limit of {{limit}} repositories per run. Run this batch or deselect items to choose others.",
     "batch-limit-item-disabled": "Batch limit of {{limit}} reached",
-    "command-view-archive": "View archive"
+    "command-view-archive": "View archive",
+    "section-adoption-status": "Adoption Status Distribution"
   },
   "starGraph": {
     "loading": "Loading star relationship graph…",
@@ -766,7 +798,10 @@
     "stars-min-label": "Minimum star count",
     "stars-max-label": "Maximum star count",
     "ai-prepass-confirm-only": "Local rules will directly update categories for {{changedCount}} repositories ({{skippedCount}} will skip AI analysis) with no remaining AI calls. Proceed?",
-    "ai-prepass-confirm-summary": "Local rules will apply changes to {{changedCount}} repositories first ({{skippedCount}} will skip AI analysis), leaving {{remainingCount}} for AI analysis."
+    "ai-prepass-confirm-summary": "Local rules will apply changes to {{changedCount}} repositories first ({{skippedCount}} will skip AI analysis), leaving {{remainingCount}} for AI analysis.",
+    "field-adoption_status": "Adoption Status",
+    "action-set-adoption-status": "Set Adoption Status",
+    "action-adoption-none": "Do not change adoption status"
   },
   "localWorkspace": {
     "cancel": "Cancel",
@@ -820,5 +855,28 @@
     "preview-summary-with-invalid_one": "Draft preview found {{count}} local repository ({{invalid}} invalid)",
     "preview-summary-with-invalid_other": "Draft preview found {{count}} local repositories ({{invalid}} invalid)",
     "preview-scan-draft": "Preview Scan"
+  },
+  "adoption": {
+    "status-inbox": "Inbox",
+    "status-evaluating": "Evaluating",
+    "status-in_use": "In Use",
+    "status-reference": "Reference",
+    "status-deprecated": "Deprecated",
+    "switch-aria": "Switch adoption status (current: {{status}})",
+    "menu-label": "Select adoption status",
+    "section-title": "Adoption Status & Baseline Version",
+    "starred-version-label": "Baseline Version When Starred (Optional)",
+    "starred-version-placeholder": "e.g. v1.2.0",
+    "bulk-set-status": "Adoption",
+    "filter-heading": "Adoption Status"
+  },
+  "versionEvolution": {
+    "badge-with-count": "{{base}} · +{{count}} rel",
+    "plus-releases_one": "+{{count}} release",
+    "plus-releases_other": "+{{count}} releases",
+    "tooltip-since-star_one": "Starred at {{starred}}, latest {{latest}} ({{count}} release since star)",
+    "tooltip-since-star_other": "Starred at {{starred}}, latest {{latest}} ({{count}} releases since star)",
+    "tooltip-latest-only_one": "Latest release {{latest}} ({{count}} release since star)",
+    "tooltip-latest-only_other": "Latest release {{latest}} ({{count}} releases since star)"
   }
 }

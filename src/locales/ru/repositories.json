@@ -230,7 +230,8 @@
     "archived-repositories-skipped_one": "\nПропущен {{count}} архивный репозиторий (GitHub ограничивает операции Star/Unstar):\n{{repos}}",
     "archived-repositories-skipped_other": "\nПропущено архивных репозиториев: {{count}} (GitHub ограничивает операции Star/Unstar):\n{{repos}}",
     "failed-archived-reason": "{{repo}} (в архиве, GitHub ограничивает Star/Unstar)",
-    "bulk-unstar-stopped": "Массовое снятие звёзд остановлено: снято {{unstarred}}, ошибок {{failed}}, осталось {{remaining}}{{failures}}"
+    "bulk-unstar-stopped": "Массовое снятие звёзд остановлено: снято {{unstarred}}, ошибок {{failed}}, осталось {{remaining}}{{failures}}",
+    "successfully-updated-adoption-status": "Статус использования {{successCount}} репозиториев изменён на «{{status}}»{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Остановить анализ ИИ",
@@ -350,7 +351,37 @@
     "v1-year": "{{v1}} / год",
     "v1-days-years-years": "{{v1}} дн. (~{{years}} лет)",
     "repository-health-facts": "Обзор репозитория",
-    "these-are-objective-facts-with-no-overall-score": "Это объективные факты без общей оценки. «Неизвестно» означает, что факт ещё не получен."
+    "these-are-objective-facts-with-no-overall-score": "Это объективные факты без общей оценки. «Неизвестно» означает, что факт ещё не получен.",
+    "enrichment-loading": "Загрузка актуальных фактов…",
+    "enrichment-updated-at": "Обновлено {{time}}",
+    "enrichment-offline-hint": "Локальный офлайн-снимок",
+    "refresh-enrichment": "Обновить факты состояния",
+    "license-category-permissive": "Пермиссивная",
+    "license-category-weak-copyleft": "Слабый копилефт",
+    "license-category-strong-copyleft": "Сильный копилефт",
+    "license-category-unknown-or-custom": "Неизвестна / Своя",
+    "license-change-notice": "Обнаружена смена лицензии: {{previous}} → {{current}} ({{date}})",
+    "version-evolution-label": "Эволюция версий с момента добавления",
+    "in-use-no-recent-push-notice": "Отмечено как «В работе», но за последние 12 месяцев не обнаружено новых пушей.",
+    "security-advisories-title": "Публичные бюллетени безопасности",
+    "no-public-security-advisories": "Публичные бюллетени безопасности не найдены",
+    "advisories-total": "Всего {{count}}",
+    "severity-critical": "Критический",
+    "severity-high": "Высокий",
+    "severity-medium": "Средний",
+    "severity-low": "Низкий",
+    "severity-unknown": "Неизвестно",
+    "open-advisory-aria": "Открыть бюллетень безопасности {{id}} на GitHub",
+    "collapse-advisories": "Свернуть бюллетени",
+    "commit-activity-52w": "Активность коммитов за 52 недели",
+    "commit-activity-summary": "{{total}} коммитов за 52 нед. (пик {{peak}}/нед.)",
+    "commit-activity-computing": "GitHub вычисляет статистику коммитов; обновите чуть позже.",
+    "commit-activity-unavailable": "Статистика коммитов за 52 недели недоступна.",
+    "commit-activity-aria": "График коммитов за 52 недели, всего {{total}} коммитов",
+    "show-all-advisories_one": "Показать все {{count}} бюллетеней",
+    "show-all-advisories_other": "Показать все {{count}} бюллетеней",
+    "commit-week-tooltip_one": "Неделя {{date}}: {{count}} коммитов",
+    "commit-week-tooltip_other": "Неделя {{date}}: {{count}} коммитов"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Все выбранные репозитории находятся в архиве, отмена звезды невозможна (ограничение GitHub)",
@@ -615,7 +646,8 @@
     "hygiene-load-more": "Показать ещё",
     "batch-limit-reached": "Достигнут лимит {{limit}} репозиториев за один запуск. Выполните этот пакет или снимите часть отметок.",
     "batch-limit-item-disabled": "Достигнут лимит пакета ({{limit}})",
-    "command-view-archive": "Открыть архив"
+    "command-view-archive": "Открыть архив",
+    "section-adoption-status": "Распределение по статусам использования"
   },
   "starGraph": {
     "loading": "Загрузка графа связей…",
@@ -766,7 +798,10 @@
     "stars-min-label": "Минимальное число звёзд",
     "stars-max-label": "Максимальное число звёзд",
     "ai-prepass-confirm-only": "Локальные правила напрямую обновят категории для {{changedCount}} репозиториев ({{skippedCount}} пропустят ИИ-анализ) без дополнительных запросов к ИИ. Продолжить?",
-    "ai-prepass-confirm-summary": "Локальные правила сначала применят изменения к {{changedCount}} репозиториям ({{skippedCount}} пропустят ИИ-анализ), а оставшиеся {{remainingCount}} перейдут к ИИ-анализу."
+    "ai-prepass-confirm-summary": "Локальные правила сначала применят изменения к {{changedCount}} репозиториям ({{skippedCount}} пропустят ИИ-анализ), а оставшиеся {{remainingCount}} перейдут к ИИ-анализу.",
+    "field-adoption_status": "Статус использования",
+    "action-set-adoption-status": "Установить статус использования",
+    "action-adoption-none": "Не менять статус использования"
   },
   "localWorkspace": {
     "cancel": "Отмена",
@@ -820,5 +855,28 @@
     "preview-summary-with-invalid_one": "Предпросмотр нашёл {{count}} локальный репозиторий (недоступно: {{invalid}})",
     "preview-summary-with-invalid_other": "Предпросмотр нашёл {{count}} локальных репозиториев (недоступно: {{invalid}})",
     "preview-scan-draft": "Предпросмотр"
+  },
+  "adoption": {
+    "status-inbox": "Входящие",
+    "status-evaluating": "Оценка",
+    "status-in_use": "В работе",
+    "status-reference": "Справка",
+    "status-deprecated": "Устарело",
+    "switch-aria": "Изменить статус использования (сейчас: {{status}})",
+    "menu-label": "Выберите статус использования",
+    "section-title": "Статус использования и базовая версия",
+    "starred-version-label": "Базовая версия при добавлении (необязательно)",
+    "starred-version-placeholder": "напр., v1.2.0",
+    "bulk-set-status": "Статус",
+    "filter-heading": "Статус использования"
+  },
+  "versionEvolution": {
+    "badge-with-count": "{{base}} · +{{count}} рел.",
+    "plus-releases_one": "+{{count}} релизов",
+    "plus-releases_other": "+{{count}} релизов",
+    "tooltip-since-star_one": "При добавлении {{starred}}, последний {{latest}} ({{count}} релизов с тех пор)",
+    "tooltip-since-star_other": "При добавлении {{starred}}, последний {{latest}} ({{count}} релизов с тех пор)",
+    "tooltip-latest-only_one": "Последний релиз {{latest}} ({{count}} релизов после добавления)",
+    "tooltip-latest-only_other": "Последний релиз {{latest}} ({{count}} релизов после добавления)"
   }
 }

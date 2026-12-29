@@ -879,6 +879,7 @@ export function useGlobalCommandPalette(
               healthArchived: undefined,
               healthRecentActivity: undefined,
               healthHasLicense: undefined,
+              adoptionStatuses: [],
             });
           });
         }

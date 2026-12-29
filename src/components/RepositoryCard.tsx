@@ -37,7 +37,11 @@ import {
   Download,
   Copy,
 } from 'lucide-react';
-import { Repository, Category, type ReleaseSourceId } from '../types';
+import { Repository, Category, type AdoptionStatus, type ReleaseSourceId } from '../types';
+import type { VersionEvolutionSinceStar } from '../types/health';
+import { AdoptionStatusPill } from './AdoptionStatusPill';
+import { applyAdoptionStatus } from '../features/repositories/application/repositoryPatches';
+import { useCategorySyncActions } from '../features/repositories/hooks/useCategorySyncActions';
 import { formatReleaseSourceLabels } from '../utils/releaseSources';
 import { useAppStore } from '../store/useAppStore';
 import { isRepositoryCardFieldVisible } from '../utils/repositoryCardFields';
@@ -288,6 +292,7 @@ interface RepositoryCardProps {
   allCategories: Category[];
   viewMode?: 'grid' | 'list';
   onAskRepository?: (repository: Repository) => void;
+  versionEvolution?: VersionEvolutionSinceStar | null;
 }
 
 const MAX_CACHE_SIZE = 500;
@@ -1101,10 +1106,13 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   allCategories,
   viewMode = 'grid',
   onAskRepository,
+  versionEvolution = null,
 }) => {
   const t = useT('repositories');
   const isViewActive = useKeepAliveViewActive();
   const language = useAppStore((state) => state.language);
+  const updateRepository = useAppStore((state) => state.updateRepository);
+  const { forceSyncToBackend } = useCategorySyncActions();
   // 卡片可见字段（开发守则 §14）：未提供时按默认（显示）处理
   const cardFields = useAppStore((state) => state.repositoryCardFields);
   const savedActionPreferences = useAppStore((state) => state.repositoryCardActions);
@@ -1118,6 +1126,18 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     [savedActionPreferences, pluginActions.actions],
   );
   const showDescription = isRepositoryCardFieldVisible(cardFields, 'description');
+  const showAdoptionStatus = isRepositoryCardFieldVisible(cardFields, 'adoptionStatus');
+  const showVersionDelta =
+    isRepositoryCardFieldVisible(cardFields, 'versionDelta') && Boolean(versionEvolution);
+  const handleAdoptionStatusChange = useCallback(
+    (nextStatus: AdoptionStatus) => {
+      if ((repository.adoption_status ?? 'inbox') === nextStatus) return;
+      const updated = applyAdoptionStatus(repository, nextStatus, new Date().toISOString());
+      updateRepository(updated);
+      void forceSyncToBackend();
+    },
+    [repository, updateRepository, forceSyncToBackend],
+  );
   // 「自动翻译仓库描述」：仅当卡片实际展示原始描述时才翻译
   // （字段开关关闭 / 自定义描述 / AI 总结优先级更高时不发起翻译），翻译中/失败回退原文。
   const descriptionDisplay = repository.description_display ?? 'follow';
@@ -1701,6 +1721,63 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     );
   };
 
+  const renderVersionEvolutionBadge = () => {
+    if (!showVersionDelta || !versionEvolution || !versionEvolution.latestVersion) return null;
+    const baseLabel = versionEvolution.baselineVersion
+      ? `${versionEvolution.baselineVersion} → ${versionEvolution.latestVersion}`
+      : versionEvolution.latestVersion;
+    const deltaLabel =
+      versionEvolution.releasesSinceStarCount > 0
+        ? t('versionEvolution.badge-with-count', {
+            base: baseLabel,
+            count: versionEvolution.releasesSinceStarCount,
+          })
+        : baseLabel;
+    const tooltipText = versionEvolution.baselineVersion
+      ? t('versionEvolution.tooltip-since-star', {
+          starred: versionEvolution.baselineVersion,
+          latest: versionEvolution.latestVersion,
+          count: versionEvolution.releasesSinceStarCount,
+        })
+      : t('versionEvolution.tooltip-latest-only', {
+          latest: versionEvolution.latestVersion,
+          count: versionEvolution.releasesSinceStarCount,
+        });
+
+    if (selectionMode) {
+      return (
+        <span
+          data-testid="version-evolution-badge"
+          title={tooltipText}
+          className="inline-flex h-5 max-w-full shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 font-mono text-[11px] font-medium text-secondary tabular-nums"
+        >
+          <span className="truncate">{deltaLabel}</span>
+        </span>
+      );
+    }
+
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            data-testid="version-evolution-badge"
+            onClick={(event) => {
+              event.stopPropagation();
+              setReleaseSheetOpen(true);
+            }}
+            className="inline-flex h-5 max-w-full shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 font-mono text-[11px] font-medium text-secondary tabular-nums transition-colors hover:bg-fill-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <span className="truncate">{deltaLabel}</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-xs whitespace-normal">
+          {tooltipText}
+        </TooltipContent>
+      </Tooltip>
+    );
+  };
+
   const sharedOverflowActionRowProps: Omit<
     OverflowActionRowProps,
     'testId' | 'className' | 'menuAlign'
@@ -1819,6 +1896,16 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
         {/* 拖拽按钮 - 右上角 - 手机和平板端隐藏 */}
         {viewMode === 'list' && (
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1.5">
+            {showAdoptionStatus && (
+              <AdoptionStatusPill
+                status={repository.adoption_status}
+                onChange={handleAdoptionStatusChange}
+                disabled={selectionMode}
+                size="sm"
+                align="end"
+              />
+            )}
+            {renderVersionEvolutionBadge()}
             {repository.custom_notes?.trim() &&
               (selectionMode ? (
                 <span
@@ -1966,7 +2053,9 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
       {(showDescription ||
         Boolean(matchReason) ||
         (viewMode === 'grid' &&
-          (displayContent.isCustomized ||
+          (showAdoptionStatus ||
+            showVersionDelta ||
+            displayContent.isCustomized ||
             displayContent.isAnalysisFailed ||
             displayContent.isAnalyzed ||
             Boolean(repository.custom_notes?.trim()) ||
@@ -2011,12 +2100,24 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
           {/* Restrained Status Indicators */}
           {viewMode === 'grid' &&
-            (displayContent.isCustomized ||
+            (showAdoptionStatus ||
+              showVersionDelta ||
+              displayContent.isCustomized ||
               displayContent.isAnalysisFailed ||
               displayContent.isAnalyzed ||
               Boolean(repository.custom_notes?.trim()) ||
               Boolean(localRepo)) && (
               <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+                {showAdoptionStatus && (
+                  <AdoptionStatusPill
+                    status={repository.adoption_status}
+                    onChange={handleAdoptionStatusChange}
+                    disabled={selectionMode}
+                    size="sm"
+                    align="start"
+                  />
+                )}
+                {renderVersionEvolutionBadge()}
                 {repository.custom_notes?.trim() &&
                   (selectionMode ? (
                     <span
@@ -2422,6 +2523,12 @@ export const RepositoryCard = React.memo(RepositoryCardComponent, (prevProps, ne
     prevProps.repository.language === nextProps.repository.language &&
     prevProps.repository.updated_at === nextProps.repository.updated_at &&
     prevProps.repository.archived === nextProps.repository.archived &&
+    prevProps.repository.adoption_status === nextProps.repository.adoption_status &&
+    prevProps.repository.starred_version === nextProps.repository.starred_version &&
+    prevProps.versionEvolution?.baselineVersion === nextProps.versionEvolution?.baselineVersion &&
+    prevProps.versionEvolution?.latestVersion === nextProps.versionEvolution?.latestVersion &&
+    prevProps.versionEvolution?.releasesSinceStarCount ===
+      nextProps.versionEvolution?.releasesSinceStarCount &&
     prevProps.showAISummary === nextProps.showAISummary &&
     prevProps.searchQuery === nextProps.searchQuery &&
     prevProps.matchReason === nextProps.matchReason &&

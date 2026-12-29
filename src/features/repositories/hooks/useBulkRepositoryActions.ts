@@ -2,7 +2,7 @@ import { makeT, useT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import { useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { Category, Repository } from '../../../types';
+import type { AdoptionStatus, Category, Repository } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useBatchJob, type BatchJobProgress } from '../../../hooks/useBatchJob';
 import { useDialog } from '../../../hooks/useDialog';
@@ -18,6 +18,7 @@ import {
   getDefaultCategory,
 } from '../../../utils/categoryUtils';
 import {
+  applyAdoptionStatus,
   applyCategoryAssignment,
   lockRepositoryCategory,
   restoreRepositoryFields,
@@ -46,6 +47,10 @@ export interface BulkRepositoryActions {
   unsubscribe: (repositories: Repository[]) => Promise<boolean>;
   lockCategory: (repositories: Repository[]) => Promise<boolean>;
   unlockCategory: (repositories: Repository[]) => Promise<boolean>;
+  setAdoptionStatus: (
+    repositories: Repository[],
+    adoptionStatus: AdoptionStatus,
+  ) => Promise<boolean>;
 }
 
 const BULK_UNSTAR_CONCURRENCY = 3;
@@ -461,6 +466,45 @@ export const useBulkRepositoryActions = ({
     [language, toast, updateRepositoriesMetadata, t],
   );
 
+  const setAdoptionStatus = useCallback(
+    async (repositories: Repository[], adoptionStatus: AdoptionStatus) => {
+      if (repositories.length === 0) return false;
+      const now = new Date().toISOString();
+      const updates: Array<{ id: number; patch: Partial<Repository> }> = [];
+      const failedRepositories: string[] = [];
+
+      for (const repository of repositories) {
+        try {
+          updates.push({
+            id: repository.id,
+            patch: applyAdoptionStatus(repository, adoptionStatus, now),
+          });
+        } catch (error) {
+          console.error(`Failed to update adoption status for ${repository.full_name}:`, error);
+          failedRepositories.push(repository.full_name);
+        }
+      }
+
+      if (updates.length > 0) {
+        updateRepositoriesMetadata(updates);
+      }
+
+      await forceSyncToBackend();
+      const successCount = repositories.length - failedRepositories.length;
+      const failures = formatFailures(language, failedRepositories);
+      toast(
+        t('useBulkRepositoryActions.successfully-updated-adoption-status', {
+          successCount,
+          status: t(`adoption.status-${adoptionStatus}`),
+          failures,
+        }),
+        failedRepositories.length > 0 ? 'error' : 'success',
+      );
+      return true;
+    },
+    [language, t, toast, updateRepositoriesMetadata],
+  );
+
   return {
     unstar,
     isUnstarring: unstarJob.isRunning,
@@ -472,5 +516,6 @@ export const useBulkRepositoryActions = ({
     unsubscribe,
     lockCategory,
     unlockCategory,
+    setAdoptionStatus,
   };
 };
