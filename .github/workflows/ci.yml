@@ -148,13 +148,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/eslint
-          key: eslint-${{ runner.os }}-${{ hashFiles('eslint.config.*', 'package-lock.json') }}-${{ github.sha }}
+          key: eslint-content-${{ runner.os }}-${{ hashFiles('eslint.config.*', 'package-lock.json') }}-${{ github.sha }}
           restore-keys: |
-            eslint-${{ runner.os }}-${{ hashFiles('eslint.config.*', 'package-lock.json') }}-
+            eslint-content-${{ runner.os }}-${{ hashFiles('eslint.config.*', 'package-lock.json') }}-
 
       - name: Lint
         if: needs.changes.outputs.run == 'true'
-        run: npx eslint --max-warnings=0 --cache --cache-location node_modules/.cache/eslint/.eslintcache .
+        run: npx eslint --max-warnings=0 --cache --cache-strategy content --cache-location node_modules/.cache/eslint/.eslintcache .
 
       - name: Cache TypeScript incremental build info
         if: needs.changes.outputs.run == 'true'
