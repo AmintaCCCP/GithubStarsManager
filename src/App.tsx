@@ -59,6 +59,7 @@ import { hasActiveSearchFilters } from './utils/repoSearch';
 import { isElectron, loadEncryptedXAuthViaDesktop } from './services/electronProxy';
 import { useT } from './i18n/useT';
 import { AppShellSkeleton, ViewContentSkeleton } from './components/ui/skeleton';
+import { SplitPaneResizer } from './components/ui/SplitPaneResizer';
 import { filterRepositoriesByCategory } from './utils/categoryUtils';
 
 const LazyLoginScreen = React.lazy(() =>
@@ -215,10 +216,7 @@ const RepositoriesView = React.memo(
     }, [similarView?.active, hasActiveQueryOrFilter, exitSimilarView]);
 
     const [sidebarWidth, setSidebarWidth] = useState<number>(readPersistedSidebarWidth);
-    const sidebarWidthRef = useRef<number>(sidebarWidth);
     const workspaceRef = useRef<HTMLDivElement | null>(null);
-    const separatorRef = useRef<HTMLDivElement | null>(null);
-    const resizeCleanupRef = useRef<(() => void) | null>(null);
     const isMobile = useIsMobile();
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
     const [showAISummary, setShowAISummary] = useState(true);
@@ -232,13 +230,6 @@ const RepositoriesView = React.memo(
       }
     }, [isMobile, mobileDrawerOpen]);
 
-    useEffect(
-      () => () => {
-        resizeCleanupRef.current?.();
-      },
-      [],
-    );
-
     const persistSidebarWidth = useCallback((width: number) => {
       try {
         localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width));
@@ -248,9 +239,7 @@ const RepositoriesView = React.memo(
     }, []);
 
     const applySidebarWidthToDom = useCallback((width: number) => {
-      sidebarWidthRef.current = width;
       workspaceRef.current?.style.setProperty('--app-sidebar-width', `${width}px`);
-      separatorRef.current?.setAttribute('aria-valuenow', String(width));
     }, []);
 
     const setResizingVisualState = useCallback((active: boolean) => {
@@ -264,21 +253,10 @@ const RepositoriesView = React.memo(
           workspace.classList.remove('select-none');
         }
       }
-      const separator = separatorRef.current;
-      if (separator) {
-        if (active) {
-          separator.dataset.resizing = 'true';
-        } else {
-          delete separator.dataset.resizing;
-        }
-      }
     }, []);
 
     const commitSidebarWidth = useCallback(
       (nextWidth: number) => {
-        // End any in-flight drag first so its deferred persist (stopResizing) cannot
-        // overwrite the value we are about to commit.
-        resizeCleanupRef.current?.();
         const clamped = Math.min(
           MAX_SIDEBAR_WIDTH,
           Math.max(MIN_SIDEBAR_WIDTH, Math.round(nextWidth)),
@@ -288,104 +266,6 @@ const RepositoriesView = React.memo(
         persistSidebarWidth(clamped);
       },
       [applySidebarWidthToDom, persistSidebarWidth],
-    );
-
-    const handleSidebarResizeStart = useCallback(
-      (event: React.PointerEvent<HTMLDivElement>) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        resizeCleanupRef.current?.();
-        const startX = event.clientX;
-        // In RTL the sidebar sits on the right, so dragging left must widen it.
-        const directionSign = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
-        const startWidth = sidebarWidthRef.current;
-        let latestWidth = startWidth;
-        let rafId: number | null = null;
-        let cleanedUp = false;
-        setResizingVisualState(true);
-
-        const flushWidth = () => {
-          rafId = null;
-          applySidebarWidthToDom(latestWidth);
-        };
-
-        const handlePointerMove = (moveEvent: PointerEvent) => {
-          const next = Math.min(
-            MAX_SIDEBAR_WIDTH,
-            Math.max(
-              MIN_SIDEBAR_WIDTH,
-              Math.round(startWidth + directionSign * (moveEvent.clientX - startX)),
-            ),
-          );
-          if (next === latestWidth) return;
-          latestWidth = next;
-          if (rafId === null) {
-            rafId = window.requestAnimationFrame(flushWidth);
-          }
-        };
-
-        const stopResizing = () => {
-          if (cleanedUp) return;
-          cleanedUp = true;
-          if (rafId !== null) {
-            window.cancelAnimationFrame(rafId);
-            rafId = null;
-          }
-          applySidebarWidthToDom(latestWidth);
-          setResizingVisualState(false);
-          window.removeEventListener('pointermove', handlePointerMove);
-          window.removeEventListener('pointerup', stopResizing);
-          window.removeEventListener('pointercancel', stopResizing);
-          resizeCleanupRef.current = null;
-          setSidebarWidth(latestWidth);
-          persistSidebarWidth(latestWidth);
-        };
-
-        window.addEventListener('pointermove', handlePointerMove);
-        window.addEventListener('pointerup', stopResizing);
-        window.addEventListener('pointercancel', stopResizing);
-        resizeCleanupRef.current = stopResizing;
-      },
-      [applySidebarWidthToDom, persistSidebarWidth, setResizingVisualState],
-    );
-
-    const handleSidebarResizeReset = useCallback(() => {
-      commitSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
-    }, [commitSidebarWidth]);
-
-    const handleSidebarResizeKeyDown = useCallback(
-      (event: React.KeyboardEvent<HTMLDivElement>) => {
-        // Arrow keys follow the visual side: in RTL the sidebar is on the right.
-        const step =
-          (event.shiftKey ? 32 : 16) *
-          (getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1);
-        switch (event.key) {
-          case 'ArrowLeft':
-            event.preventDefault();
-            commitSidebarWidth(sidebarWidthRef.current - step);
-            break;
-          case 'ArrowRight':
-            event.preventDefault();
-            commitSidebarWidth(sidebarWidthRef.current + step);
-            break;
-          case 'Home':
-            event.preventDefault();
-            commitSidebarWidth(MIN_SIDEBAR_WIDTH);
-            break;
-          case 'End':
-            event.preventDefault();
-            commitSidebarWidth(MAX_SIDEBAR_WIDTH);
-            break;
-          case 'Enter':
-          case '0':
-            event.preventDefault();
-            commitSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
-            break;
-          default:
-            break;
-        }
-      },
-      [commitSidebarWidth],
     );
 
     // 相似仓库视图激活时，列表数据源切换为相似结果，且忽略分类过滤
@@ -436,22 +316,20 @@ const RepositoriesView = React.memo(
           mobileOpen={mobileDrawerOpen}
           onMobileOpenChange={setMobileDrawerOpen}
         />
-        <div
-          ref={separatorRef}
-          role="separator"
-          tabIndex={0}
-          aria-orientation="vertical"
-          aria-label={t('appShell.sidebar-resizer')}
-          aria-valuenow={sidebarWidth}
-          aria-valuemin={MIN_SIDEBAR_WIDTH}
-          aria-valuemax={MAX_SIDEBAR_WIDTH}
-          onPointerDown={handleSidebarResizeStart}
-          onDoubleClick={handleSidebarResizeReset}
-          onKeyDown={handleSidebarResizeKeyDown}
-          className="group hidden w-2 shrink-0 cursor-col-resize items-stretch justify-center self-stretch rounded-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
-        >
-          <div className="w-px bg-border transition-[width,background-color] duration-micro ease-out-subtle group-hover:w-[2px] group-hover:bg-accent-solid/70 group-focus-visible:w-[2px] group-focus-visible:bg-accent-solid/70 group-data-[resizing=true]:w-[2px] group-data-[resizing=true]:bg-accent-solid/70" />
-        </div>
+        <SplitPaneResizer
+          value={sidebarWidth}
+          min={MIN_SIDEBAR_WIDTH}
+          max={MAX_SIDEBAR_WIDTH}
+          defaultValue={DEFAULT_SIDEBAR_WIDTH}
+          label={t('appShell.sidebar-resizer')}
+          decreaseLabel={t('appShell.resizer-narrow')}
+          increaseLabel={t('appShell.resizer-widen')}
+          resetLabel={t('appShell.resizer-reset')}
+          onChange={applySidebarWidthToDom}
+          onCommit={commitSidebarWidth}
+          onResizingChange={setResizingVisualState}
+          className="hidden self-stretch lg:flex"
+        />
         <div
           id={isViewActive ? 'main-content' : undefined}
           tabIndex={-1}

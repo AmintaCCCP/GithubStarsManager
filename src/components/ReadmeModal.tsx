@@ -2,8 +2,11 @@ import { i18n } from '../i18n';
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
+import { IconTooltipButton } from './ui/icon-tooltip';
+import { ScrollableRegion } from './ui/scrollable-region';
+import { SplitPaneResizer } from './ui/SplitPaneResizer';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo, useId } from 'react';
 import {
   X,
   LoaderCircle,
@@ -132,9 +135,8 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
   const defaultReadmeVariant = useMemo(() => getDefaultReadmeVariant(language), [language]);
 
   const contentRef = useRef<HTMLDivElement>(null);
-  const isResizingRef = useRef(false);
-  const startXRef = useRef(0);
-  const startWidthRef = useRef(0);
+  const tocRef = useRef<HTMLDivElement>(null);
+  const tocHeadingId = useId();
 
   // README 抓取（backend 优先 → GitHub 兜底）由共享 hook 承担；
   // abort 实体在 hook（每次 fetch 前中止上一个，unmount 自动取消），关闭 modal 时调 cancelFetches。
@@ -300,7 +302,7 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
 
     const timer = setTimeout(() => {
       const container = contentRef.current;
-      if (!container) return;
+      if (!container || typeof IntersectionObserver === 'undefined') return;
 
       if (observer) observer.disconnect();
 
@@ -349,26 +351,6 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
     };
   }, [tocItems, readmeContent, translateStatus, displayMode]);
 
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isResizingRef.current) return;
-      const delta = e.clientX - startXRef.current;
-      setTocWidth(Math.max(150, Math.min(500, startWidthRef.current + delta)));
-    };
-    const handleMouseUp = () => {
-      if (!isResizingRef.current) return;
-      isResizingRef.current = false;
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, []);
-
   const scrollToTop = useCallback(() => {
     if (contentRef.current) {
       try {
@@ -383,16 +365,21 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
     setFontSizeIndex((prev) => (prev + 1) % FONT_SIZES.length);
   }, []);
 
-  const handleResizeMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault();
-      isResizingRef.current = true;
-      startXRef.current = e.clientX;
-      startWidthRef.current = tocWidth;
-      document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
+  const applyTocWidthToDom = useCallback((width: number) => {
+    tocRef.current?.style.setProperty('--readme-toc-width', `${width}px`);
+  }, []);
+
+  const handleTocResizingChange = useCallback((active: boolean) => {
+    document.body.style.cursor = active ? 'col-resize' : '';
+    document.body.style.userSelect = active ? 'none' : '';
+  }, []);
+
+  const handleTocWidthCommit = useCallback(
+    (nextWidth: number) => {
+      applyTocWidthToDom(nextWidth);
+      setTocWidth(nextWidth);
     },
-    [tocWidth],
+    [applyTocWidthToDom],
   );
 
   const t = useT('app');
@@ -572,9 +559,6 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
       setTranslateProgress({ current: 0, total: 0 });
       setTranslateError(null);
       setTranslatedHeadingMap(new Map());
-      isResizingRef.current = false;
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
     } else {
       setShowToc(shouldOpenTocByDefault());
     }
@@ -869,16 +853,14 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                       <Languages className="size-3.5" />
                       <span className="hidden sm:inline">{t('readmeModal.retry')}</span>
                     </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
+                    <IconTooltipButton
+                      label={t('readmeModal.close-translation')}
+                      side="bottom"
                       onClick={handleRevertTranslation}
                       className="size-control rounded-md text-secondary hover:text-foreground"
-                      title={t('readmeModal.close-translation')}
                     >
-                      <X className="size-4" />
-                    </Button>
+                      <X className="size-4" aria-hidden="true" />
+                    </IconTooltipButton>
                   </>
                 ) : (
                   <Button
@@ -973,13 +955,17 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
             {showToc && tocItems.length > 0 && (
               <>
                 <div
+                  ref={tocRef}
                   className="app-readme-toc shrink-0 overflow-y-auto border-r border-subtle bg-navigator p-3 readme-scrollbar md:w-(--readme-toc-width)"
                   style={{ '--readme-toc-width': `${tocWidth}px` } as React.CSSProperties}
                 >
-                  <h4 className="mb-2 px-2 text-label-sm font-medium text-tertiary">
+                  <h3
+                    id={tocHeadingId}
+                    className="mb-2 px-2 text-label-sm font-medium text-tertiary"
+                  >
                     {t('readmeModal.contents')}
-                  </h4>
-                  <nav className="space-y-px">
+                  </h3>
+                  <nav aria-labelledby={tocHeadingId} className="space-y-px">
                     {tocItems.map((item) => {
                       const displayText = translatedHeadingMap.get(item.id) || item.text;
                       return (
@@ -1005,17 +991,27 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                     })}
                   </nav>
                 </div>
-                <div
-                  onMouseDown={handleResizeMouseDown}
-                  className="app-readme-resize-handle group relative w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-ring"
-                >
-                  <div className="absolute inset-y-0 -left-1 -right-1" />
-                </div>
+                <SplitPaneResizer
+                  value={tocWidth}
+                  min={150}
+                  max={500}
+                  defaultValue={224}
+                  label={t('readmeModal.toc-resizer')}
+                  decreaseLabel={t('appShell.resizer-narrow')}
+                  increaseLabel={t('appShell.resizer-widen')}
+                  resetLabel={t('appShell.resizer-reset')}
+                  onChange={applyTocWidthToDom}
+                  onCommit={handleTocWidthCommit}
+                  onResizingChange={handleTocResizingChange}
+                  className="app-readme-resize-handle"
+                  separatorClassName="w-1.5"
+                />
               </>
             )}
 
-            <div
+            <ScrollableRegion
               ref={contentRef}
+              aria-label={t('readmeModal.content-region')}
               className={`app-readme-content relative min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto p-6 ${currentFontSize} select-text readme-scrollbar`}
               onScroll={handleScroll}
             >
@@ -1051,7 +1047,7 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                   </p>
                 </div>
               )}
-            </div>
+            </ScrollableRegion>
 
             {showBackToTop && (
               <Button

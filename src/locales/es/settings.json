@@ -117,7 +117,11 @@
     "export-failed": "Error al exportar los registros: {{error}}",
     "export-bundle-success": "Paquete de diagnóstico exportado: {{fileName}}",
     "export-bundle-failed": "Error al exportar el paquete de diagnóstico: {{error}}",
-    "view-log-details-v1-v2": "Ver detalles del registro: {{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "Ver detalles del registro: {{v1}} - {{v2}}",
+    "detail-region": "Detalles de la entrada de registro",
+    "data-region": "Datos estructurados del registro",
+    "network-ledger-region": "Registro de solicitudes de red",
+    "logs-region": "Lista de registros de diagnóstico"
   },
   "releaseDownloadDir": {
     "section": "Directorio de descargas de Release",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "Cápsula de estado de adopción",
     "card-field-versionDelta": "Insignia de evolución de versión"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "Historial de registros de operaciones",
+    "operation-logs-caption": "Registros de operaciones de gestión de datos"
   }
 }

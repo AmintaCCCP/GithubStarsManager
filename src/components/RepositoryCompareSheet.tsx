@@ -29,6 +29,16 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Button } from './ui/button';
 import { Avatar } from './ui/avatar';
 import { Input } from './ui/input';
+import { ScrollableRegion } from './ui/scrollable-region';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './ui/table';
 import MarkdownRenderer from './MarkdownRenderer';
 import { AISetupPopover } from './AISetupPopover';
 import { RepositoryEditModal } from './RepositoryEditModal';
@@ -233,212 +243,245 @@ export const RepositoryCompareSheet: React.FC<RepositoryCompareSheetProps> = ({
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-auto">
             {/* Upper Section: Side-by-Side Comparison Matrix */}
             <div className="border-b border-subtle bg-paper/40 p-5">
-              <div className="overflow-x-auto rounded-lg border border-subtle bg-raised shadow-elev-0">
-                <table className="w-full min-w-[680px] border-collapse text-left">
-                  <thead>
-                    <tr className="border-b border-subtle bg-sunken/70">
-                      <th className="sticky left-0 z-10 w-36 bg-sunken/95 px-3.5 py-3 text-label-sm font-medium text-secondary">
-                        {t('repositoryCompare.dimension')}
-                      </th>
-                      {columns.map((col) => (
-                        <th
-                          key={col.repo.id}
-                          className="min-w-[200px] border-l border-subtle px-3.5 py-3 align-top"
-                        >
-                          <div className="flex items-start gap-2.5">
-                            <Avatar
-                              src={col.repo.owner.avatar_url}
-                              alt={col.repo.owner.login}
-                              fallbackName={col.repo.owner.login}
-                              className="mt-0.5 size-7 shrink-0 rounded-sm shadow-elev-0"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <a
-                                  href={col.repo.html_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex min-w-0 items-center gap-1 text-label font-semibold text-foreground hover:text-accent-text"
-                                >
-                                  <span className="truncate">{col.repo.name}</span>
-                                  <ExternalLink className="size-3 shrink-0 text-tertiary" />
-                                </a>
-                              </div>
-                              <p className="truncate font-mono text-caption text-tertiary">
-                                {col.repo.owner.login}
-                              </p>
-                              {col.alias && (
-                                <span className="mt-1 inline-flex max-w-full items-center truncate rounded-xs bg-accent-tint/80 px-1.5 py-0.5 text-caption font-medium text-accent-text">
-                                  {col.alias}
-                                </span>
-                              )}
+              <Table
+                regionLabel={t('app:repositoryCompare.table-region')}
+                containerClassName="overflow-x-auto rounded-lg border border-subtle bg-raised shadow-elev-0"
+                className="w-full min-w-[680px] border-collapse text-left"
+              >
+                <TableCaption srOnly>{t('app:repositoryCompare.table-caption')}</TableCaption>
+                <TableHeader>
+                  <TableRow className="border-b border-subtle bg-sunken/70 hover:bg-sunken/70">
+                    <TableHead
+                      scope="col"
+                      className="sticky left-0 z-10 h-auto w-36 bg-sunken/95 px-3.5 py-3 text-label-sm font-medium text-secondary"
+                    >
+                      {t('repositoryCompare.dimension')}
+                    </TableHead>
+                    {columns.map((col) => (
+                      <TableHead
+                        key={col.repo.id}
+                        scope="col"
+                        className="h-auto min-w-[200px] border-l border-subtle px-3.5 py-3 align-top font-normal text-foreground"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <Avatar
+                            src={col.repo.owner.avatar_url}
+                            alt={col.repo.owner.login}
+                            fallbackName={col.repo.owner.login}
+                            className="mt-0.5 size-7 shrink-0 rounded-sm shadow-elev-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <a
+                                href={col.repo.html_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-w-0 items-center gap-1 text-label font-semibold text-foreground hover:text-accent-text"
+                              >
+                                <span className="truncate">{col.repo.name}</span>
+                                <ExternalLink className="size-3 shrink-0 text-tertiary" />
+                              </a>
                             </div>
-                          </div>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-subtle text-label-sm">
-                    {/* Language */}
-                    <tr>
-                      <td className="sticky left-0 z-10 bg-raised px-3.5 py-2.5 font-medium text-secondary">
-                        {t('repositoryCompare.row-language')}
-                      </td>
-                      {columns.map((col) => (
-                        <td
-                          key={col.repo.id}
-                          className="border-l border-subtle px-3.5 py-2.5 text-foreground"
-                        >
-                          {col.language ? (
-                            <span className="inline-flex items-center gap-1.5">
-                              <span
-                                className="size-2 shrink-0 rounded-full"
-                                style={{ backgroundColor: getLanguageColor(col.language) }}
-                              />
-                              <span>{col.language}</span>
-                            </span>
-                          ) : (
-                            <span className="text-tertiary">—</span>
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-
-                    {/* Stars & Forks */}
-                    <tr>
-                      <td className="sticky left-0 z-10 bg-raised px-3.5 py-2.5 font-medium text-secondary">
-                        {t('repositoryCompare.row-stars-forks')}
-                      </td>
-                      {columns.map((col) => (
-                        <td
-                          key={col.repo.id}
-                          className="border-l border-subtle px-3.5 py-2.5 tabular-nums text-foreground"
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className="inline-flex items-center gap-1">
-                              <Star className="size-3.5 text-tertiary" aria-hidden="true" />
-                              {formatNumber(col.stars)}
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-secondary">
-                              <GitFork className="size-3.5 text-tertiary" aria-hidden="true" />
-                              {formatNumber(col.forks)}
-                            </span>
-                          </div>
-                        </td>
-                      ))}
-                    </tr>
-
-                    {/* Last Pushed */}
-                    <tr>
-                      <td className="sticky left-0 z-10 bg-raised px-3.5 py-2.5 font-medium text-secondary">
-                        {t('repositoryCompare.row-last-pushed')}
-                      </td>
-                      {columns.map((col) => (
-                        <td
-                          key={col.repo.id}
-                          className="border-l border-subtle px-3.5 py-2.5 tabular-nums text-secondary"
-                        >
-                          <span className="inline-flex items-center gap-1.5">
-                            <Calendar className="size-3.5 text-tertiary" aria-hidden="true" />
-                            <span>
-                              {col.pushedAt ? formatDate(new Date(col.pushedAt), language) : '—'}
-                            </span>
-                          </span>
-                        </td>
-                      ))}
-                    </tr>
-
-                    {/* License */}
-                    <tr>
-                      <td className="sticky left-0 z-10 bg-raised px-3.5 py-2.5 font-medium text-secondary">
-                        {t('repositoryCompare.row-license')}
-                      </td>
-                      {columns.map((col) => (
-                        <td
-                          key={col.repo.id}
-                          className="border-l border-subtle px-3.5 py-2.5 text-secondary"
-                        >
-                          {col.license ? (
-                            <span className="inline-flex items-center gap-1.5">
-                              <Scale className="size-3.5 text-tertiary" aria-hidden="true" />
-                              <span>{col.license}</span>
-                            </span>
-                          ) : (
-                            <span className="text-tertiary">—</span>
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-
-                    {/* Objective Health Facts */}
-                    <tr>
-                      <td className="sticky left-0 z-10 bg-raised px-3.5 py-2.5 align-top font-medium text-secondary">
-                        {t('repositoryCompare.row-health-facts')}
-                      </td>
-                      {columns.map((col) => (
-                        <td
-                          key={col.repo.id}
-                          className="border-l border-subtle px-3.5 py-2.5 align-top"
-                        >
-                          {renderHealthFacts(col)}
-                        </td>
-                      ))}
-                    </tr>
-
-                    {/* AI Summary / Description */}
-                    <tr>
-                      <td className="sticky left-0 z-10 bg-raised px-3.5 py-2.5 align-top font-medium text-secondary">
-                        {t('repositoryCompare.row-summary')}
-                      </td>
-                      {columns.map((col) => (
-                        <td
-                          key={col.repo.id}
-                          className="border-l border-subtle px-3.5 py-2.5 align-top text-secondary"
-                        >
-                          <p className="leading-relaxed whitespace-pre-wrap wrap-break-word">
-                            {col.aiSummary || col.description || t('repositoryCompare.no-summary')}
-                          </p>
-                        </td>
-                      ))}
-                    </tr>
-
-                    {/* Personal Notes */}
-                    <tr>
-                      <td className="sticky left-0 z-10 bg-raised px-3.5 py-2.5 align-top font-medium text-secondary">
-                        {t('repositoryCompare.row-personal-notes')}
-                      </td>
-                      {columns.map((col) => (
-                        <td
-                          key={col.repo.id}
-                          className="border-l border-subtle px-3.5 py-2.5 align-top"
-                        >
-                          <div className="space-y-2">
-                            {col.notes ? (
-                              <div className="max-h-40 overflow-y-auto scrollbar-auto rounded-md bg-sunken/60 p-2">
-                                <MarkdownRenderer content={col.notes} fontSize="small" breaks />
-                              </div>
-                            ) : (
-                              <p className="text-caption text-tertiary">
-                                {t('repositoryCompare.no-personal-notes')}
-                              </p>
+                            <p className="truncate font-mono text-caption text-tertiary">
+                              {col.repo.owner.login}
+                            </p>
+                            {col.alias && (
+                              <span className="mt-1 inline-flex max-w-full items-center truncate rounded-xs bg-accent-tint/80 px-1.5 py-0.5 text-caption font-medium text-accent-text">
+                                {col.alias}
+                              </span>
                             )}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setEditingNotesRepo(col.repo)}
-                              className="h-6 gap-1 rounded-sm px-2 text-caption text-accent-text hover:bg-accent-tint/70"
-                            >
-                              <PenLine className="size-3" aria-hidden="true" />
-                              <span>{t('repositoryCompare.edit-notes')}</span>
-                            </Button>
                           </div>
-                        </td>
-                      ))}
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                        </div>
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-subtle text-label-sm">
+                  {/* Language */}
+                  <TableRow className="border-0 hover:bg-transparent">
+                    <TableHead
+                      scope="row"
+                      className="sticky left-0 z-10 h-auto bg-raised px-3.5 py-2.5 text-label-sm font-medium text-secondary"
+                    >
+                      {t('repositoryCompare.row-language')}
+                    </TableHead>
+                    {columns.map((col) => (
+                      <TableCell
+                        key={col.repo.id}
+                        className="border-l border-subtle px-3.5 py-2.5 text-foreground"
+                      >
+                        {col.language ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: getLanguageColor(col.language) }}
+                            />
+                            <span>{col.language}</span>
+                          </span>
+                        ) : (
+                          <span className="text-tertiary">—</span>
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+
+                  {/* Stars & Forks */}
+                  <TableRow className="border-0 hover:bg-transparent">
+                    <TableHead
+                      scope="row"
+                      className="sticky left-0 z-10 h-auto bg-raised px-3.5 py-2.5 text-label-sm font-medium text-secondary"
+                    >
+                      {t('repositoryCompare.row-stars-forks')}
+                    </TableHead>
+                    {columns.map((col) => (
+                      <TableCell
+                        key={col.repo.id}
+                        className="border-l border-subtle px-3.5 py-2.5 tabular-nums text-foreground"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="inline-flex items-center gap-1">
+                            <Star className="size-3.5 text-tertiary" aria-hidden="true" />
+                            {formatNumber(col.stars)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-secondary">
+                            <GitFork className="size-3.5 text-tertiary" aria-hidden="true" />
+                            {formatNumber(col.forks)}
+                          </span>
+                        </div>
+                      </TableCell>
+                    ))}
+                  </TableRow>
+
+                  {/* Last Pushed */}
+                  <TableRow className="border-0 hover:bg-transparent">
+                    <TableHead
+                      scope="row"
+                      className="sticky left-0 z-10 h-auto bg-raised px-3.5 py-2.5 text-label-sm font-medium text-secondary"
+                    >
+                      {t('repositoryCompare.row-last-pushed')}
+                    </TableHead>
+                    {columns.map((col) => (
+                      <TableCell
+                        key={col.repo.id}
+                        className="border-l border-subtle px-3.5 py-2.5 tabular-nums text-secondary"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="size-3.5 text-tertiary" aria-hidden="true" />
+                          <span>
+                            {col.pushedAt ? formatDate(new Date(col.pushedAt), language) : '—'}
+                          </span>
+                        </span>
+                      </TableCell>
+                    ))}
+                  </TableRow>
+
+                  {/* License */}
+                  <TableRow className="border-0 hover:bg-transparent">
+                    <TableHead
+                      scope="row"
+                      className="sticky left-0 z-10 h-auto bg-raised px-3.5 py-2.5 text-label-sm font-medium text-secondary"
+                    >
+                      {t('repositoryCompare.row-license')}
+                    </TableHead>
+                    {columns.map((col) => (
+                      <TableCell
+                        key={col.repo.id}
+                        className="border-l border-subtle px-3.5 py-2.5 text-secondary"
+                      >
+                        {col.license ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Scale className="size-3.5 text-tertiary" aria-hidden="true" />
+                            <span>{col.license}</span>
+                          </span>
+                        ) : (
+                          <span className="text-tertiary">—</span>
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+
+                  {/* Objective Health Facts */}
+                  <TableRow className="border-0 hover:bg-transparent">
+                    <TableHead
+                      scope="row"
+                      className="sticky left-0 z-10 h-auto bg-raised px-3.5 py-2.5 align-top text-label-sm font-medium text-secondary"
+                    >
+                      {t('repositoryCompare.row-health-facts')}
+                    </TableHead>
+                    {columns.map((col) => (
+                      <TableCell
+                        key={col.repo.id}
+                        className="border-l border-subtle px-3.5 py-2.5 align-top"
+                      >
+                        {renderHealthFacts(col)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+
+                  {/* AI Summary / Description */}
+                  <TableRow className="border-0 hover:bg-transparent">
+                    <TableHead
+                      scope="row"
+                      className="sticky left-0 z-10 h-auto bg-raised px-3.5 py-2.5 align-top text-label-sm font-medium text-secondary"
+                    >
+                      {t('repositoryCompare.row-summary')}
+                    </TableHead>
+                    {columns.map((col) => (
+                      <TableCell
+                        key={col.repo.id}
+                        className="border-l border-subtle px-3.5 py-2.5 align-top text-secondary"
+                      >
+                        <p className="leading-relaxed whitespace-pre-wrap wrap-break-word">
+                          {col.aiSummary || col.description || t('repositoryCompare.no-summary')}
+                        </p>
+                      </TableCell>
+                    ))}
+                  </TableRow>
+
+                  {/* Personal Notes */}
+                  <TableRow className="border-0 hover:bg-transparent">
+                    <TableHead
+                      scope="row"
+                      className="sticky left-0 z-10 h-auto bg-raised px-3.5 py-2.5 align-top text-label-sm font-medium text-secondary"
+                    >
+                      {t('repositoryCompare.row-personal-notes')}
+                    </TableHead>
+                    {columns.map((col) => (
+                      <TableCell
+                        key={col.repo.id}
+                        className="border-l border-subtle px-3.5 py-2.5 align-top"
+                      >
+                        <div className="space-y-2">
+                          {col.notes ? (
+                            <ScrollableRegion
+                              aria-label={t('app:repositoryCompare.personal-notes-region', {
+                                name: col.repo.name,
+                              })}
+                              className="max-h-40 overflow-y-auto scrollbar-auto rounded-md bg-sunken/60 p-2"
+                            >
+                              <MarkdownRenderer content={col.notes} fontSize="small" breaks />
+                            </ScrollableRegion>
+                          ) : (
+                            <p className="text-caption text-tertiary">
+                              {t('repositoryCompare.no-personal-notes')}
+                            </p>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setEditingNotesRepo(col.repo)}
+                            className="h-6 gap-1 rounded-sm px-2 text-caption text-accent-text hover:bg-accent-tint/70"
+                          >
+                            <PenLine className="size-3" aria-hidden="true" />
+                            <span>{t('repositoryCompare.edit-notes')}</span>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableBody>
+              </Table>
             </div>
 
             {/* Lower Section: AI Selection Advice & Streaming Follow-up Q&A */}

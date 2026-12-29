@@ -313,7 +313,9 @@
     "loading-readme": "正在載入 README…",
     "default-readme": "預設 README",
     "cycle-font-size": "切換字號",
-    "translate-to-target": "翻譯為繁體中文"
+    "translate-to-target": "翻譯為繁體中文",
+    "toc-resizer": "調整目錄寬度",
+    "content-region": "README 文件閱讀區"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "滾動到底部"
@@ -1719,7 +1721,10 @@
   },
   "appShell": {
     "loading": "載入中…",
-    "sidebar-resizer": "調整側邊欄寬度"
+    "sidebar-resizer": "調整側邊欄寬度",
+    "resizer-narrow": "縮小欄寬",
+    "resizer-widen": "加寬欄寬",
+    "resizer-reset": "重設欄寬"
   },
   "aiAnalysisOverlay": {
     "title": "AI 智慧分析 · {{view}}",
@@ -1830,5 +1835,10 @@
     "gist-no-content": "此 Gist 沒有可複製的程式碼內容",
     "gist-file-count_one": "{{count}} 個檔案",
     "gist-file-count_other": "{{count}} 個檔案"
+  },
+  "repositoryCompare": {
+    "table-caption": "多儲存庫橫向比較矩陣",
+    "table-region": "儲存庫比較表格",
+    "personal-notes-region": "{{name}} 的個人備註"
   }
 }

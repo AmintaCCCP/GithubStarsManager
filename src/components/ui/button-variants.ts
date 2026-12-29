@@ -17,9 +17,9 @@ export const buttonVariants = cva(
         danger:
           'text-destructive hover:bg-destructive-tint active:bg-destructive-tint focus-visible:ring-ring focus-visible:ring-offset-2',
         outline:
-          'bg-raised text-foreground shadow-elev-1 hover:bg-fill-hover active:bg-fill-pressed',
+          'border border-control bg-raised text-foreground shadow-elev-1 hover:border-control-hover hover:bg-fill-hover active:bg-fill-pressed',
         secondary:
-          'bg-secondary text-secondary-foreground shadow-elev-0 hover:bg-fill-hover active:bg-fill-pressed',
+          'border border-control bg-secondary text-secondary-foreground shadow-elev-0 hover:border-control-hover hover:bg-fill-hover active:bg-fill-pressed',
         ghost:
           'text-foreground hover:bg-fill-hover active:bg-fill-pressed data-[state=open]:bg-fill-hover',
         link: 'text-primary underline-offset-4 hover:underline',

@@ -117,7 +117,11 @@
     "export-failed": "Échec de l’exportation des journaux : {{error}}",
     "export-bundle-success": "Archive de diagnostic exportée : {{fileName}}",
     "export-bundle-failed": "Échec de l’exportation de l’archive de diagnostic : {{error}}",
-    "view-log-details-v1-v2": "Afficher les détails du journal : {{v1}} - {{v2}}"
+    "view-log-details-v1-v2": "Afficher les détails du journal : {{v1}} - {{v2}}",
+    "detail-region": "Détails de l'entrée de journal",
+    "data-region": "Données structurées du journal",
+    "network-ledger-region": "Registre des requêtes réseau",
+    "logs-region": "Liste des journaux de diagnostic"
   },
   "releaseDownloadDir": {
     "section": "Dossier de téléchargement des Releases",
@@ -232,5 +236,9 @@
   "themeSettingsCard": {
     "card-field-adoptionStatus": "Pastille de statut d’adoption",
     "card-field-versionDelta": "Badge d’évolution de version"
+  },
+  "dataManagementPanel": {
+    "operation-logs-region": "Historique des journaux d'opérations",
+    "operation-logs-caption": "Journaux d'opérations de gestion des données"
   }
 }

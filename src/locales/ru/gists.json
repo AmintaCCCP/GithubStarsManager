@@ -36,7 +36,10 @@
     "file-copied": "Содержимое файла скопировано",
     "copy-file": "Копировать файлы",
     "no-files": "нет файла",
-    "load-failed": "Не удалось загрузить содержимое файла. Повторите попытку."
+    "load-failed": "Не удалось загрузить содержимое файла. Повторите попытку.",
+    "code-region": "Содержимое кода {{name}}",
+    "markdown-preview-region": "Предпросмотр Markdown",
+    "mermaid-preview-region": "Предпросмотр диаграммы Mermaid"
   },
   "gistEditorModal": {
     "edit-gist": "Изменить суть",
@@ -160,7 +163,19 @@
     "copy-revision": "Копировать версию",
     "revision-copied": "Содержимое версии скопировано",
     "diff-truncated": "Файл превышает лимит встроенного diff. Используйте «Копировать версию» для полного текста.",
-    "refresh-history": "Обновить историю"
+    "refresh-history": "Обновить историю",
+    "unified-diff-region": "Единое сравнение ревизий",
+    "unified-diff-caption": "Таблица единого сравнения",
+    "split-diff-region": "Раздельное сравнение ревизий",
+    "split-diff-caption": "Таблица раздельного сравнения",
+    "col-old-line": "Старая строка",
+    "col-new-line": "Новая строка",
+    "col-change": "Изменение",
+    "col-code": "Код",
+    "col-left-line": "Левая строка",
+    "col-left-content": "Левое содержимое",
+    "col-right-line": "Правая строка",
+    "col-right-content": "Правое содержимое"
   },
   "gistTags": {
     "sidebar-title": "Теги",
