@@ -234,5 +234,70 @@ describe('BackupSnapshotPickerModal', () => {
       name: t('backupPanel.restore-selected'),
     });
     expect(restoreBtn).toBeEnabled();
+
+    // Error is announced solely via existing role="alert" card, not duplicated in polite LiveStatusRegion
+    const politeRegion = document.querySelector<HTMLElement>('[aria-live="polite"]')!;
+    expect(politeRegion).toBeInTheDocument();
+    expect(politeRegion).not.toHaveAttribute('role');
+    await waitFor(() => {
+      expect(politeRegion).toBeEmptyDOMElement();
+    });
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('politely announces snapshot preview loading and ready states via LiveStatusRegion', async () => {
+    let resolveInspect!: (value: SnapshotInspectionResult) => void;
+    const onInspectSnapshot = vi.fn(
+      () =>
+        new Promise<SnapshotInspectionResult>((resolve) => {
+          resolveInspect = resolve;
+        }),
+    );
+
+    render(
+      <BackupSnapshotPickerModal
+        open={true}
+        snapshots={[SNAPSHOT_A]}
+        selectedFilename={SNAPSHOT_A.filename}
+        language="en"
+        isRestoring={false}
+        t={t}
+        onSelectFilename={vi.fn()}
+        onOpenChange={vi.fn()}
+        onInspectSnapshot={onInspectSnapshot}
+        onConfirmRestore={vi.fn()}
+      />,
+    );
+
+    const politeRegion = document.querySelector<HTMLElement>('[aria-live="polite"]')!;
+    expect(politeRegion).toBeInTheDocument();
+    expect(politeRegion).not.toHaveAttribute('role');
+    expect(politeRegion).toHaveTextContent(t('settings:backupPanel.snapshot-preview-loading'));
+
+    resolveInspect({
+      status: 'ready',
+      cached: false,
+      summary: {
+        version: '2.0',
+        isV2: true,
+        exportedAt: '2026-12-28T00:00:00.000Z',
+        repositoryCount: 12,
+        releaseCount: 4,
+        customCategoryCount: 2,
+        aiConfigCount: 1,
+        webdavConfigCount: 1,
+        subscriptionChannelCount: 0,
+        assetFilterCount: 0,
+        hasUiPreferences: true,
+        hasReleaseState: true,
+        includeKeysInBackup: false,
+      },
+    });
+
+    await waitFor(() => {
+      expect(politeRegion).toHaveTextContent(
+        `${t('settings:backupPanel.snapshot-preview-title')} v2.0`,
+      );
+    });
   });
 });

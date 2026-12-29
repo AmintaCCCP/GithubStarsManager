@@ -2,6 +2,7 @@ import { getDateFnsLocale } from '../i18n/format';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
+import { LiveStatusRegion } from './ui/live-status-region';
 import { PaginationBar } from './ui/PaginationBar';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
@@ -393,6 +394,40 @@ export const ForkTimeline: React.FC = () => {
     syncModalResult?.aheadBy,
   ]);
 
+  const sidebarStatusText = monitorLastSummary?.checkedAt
+    ? t('services:forkMonitor.sidebar-last-check', {
+        time: formatDistanceToNow(new Date(monitorLastSummary.checkedAt), {
+          addSuffix: true,
+          locale: getDateFnsLocale(language),
+        }),
+      })
+    : lastRefreshTime
+      ? `${t('forkTimeline.last-refresh')} ${formatDistanceToNow(new Date(lastRefreshTime), { addSuffix: true, locale: getDateFnsLocale(language) })}`
+      : t('forkTimeline.status');
+
+  const refreshStatusAnnouncement = forkIsRefreshing
+    ? t('forkTimeline.refreshing')
+    : isLoadingOrganizations
+      ? t('forkTimeline.loading-organizations')
+      : sidebarStatusText;
+
+  const filterStatusAnnouncement = useMemo(() => {
+    const parts = [
+      t('forkTimeline.showing-displaystart-displayend-of-v3-forks', {
+        displayStart,
+        displayEnd,
+        v3: filteredForks.length,
+      }),
+    ];
+    if (hasActiveFilter) {
+      parts.push(t('forkTimeline.filtered'));
+    }
+    if (batchSyncDisabledReason) {
+      parts.push(batchSyncDisabledReason);
+    }
+    return parts.join(' ');
+  }, [displayStart, displayEnd, filteredForks.length, hasActiveFilter, batchSyncDisabledReason, t]);
+
   const forkContextSidebar = (
     <aside
       id={isViewActive ? 'workspace-sidebar' : undefined}
@@ -577,18 +612,7 @@ export const ForkTimeline: React.FC = () => {
       <div className="context-sidebar-foot">
         <div className="app-side-foot-status">
           <span className="app-status-dot" aria-hidden="true" />
-          <span>
-            {monitorLastSummary?.checkedAt
-              ? t('services:forkMonitor.sidebar-last-check', {
-                  time: formatDistanceToNow(new Date(monitorLastSummary.checkedAt), {
-                    addSuffix: true,
-                    locale: getDateFnsLocale(language),
-                  }),
-                })
-              : lastRefreshTime
-                ? `${t('forkTimeline.last-refresh')} ${formatDistanceToNow(new Date(lastRefreshTime), { addSuffix: true, locale: getDateFnsLocale(language) })}`
-                : t('forkTimeline.status')}
-          </span>
+          <span>{sidebarStatusText}</span>
         </div>
         {monitorConfig.enabled && monitorNextRunAt && (
           <div className="text-caption text-tertiary truncate">
@@ -610,6 +634,8 @@ export const ForkTimeline: React.FC = () => {
 
   return (
     <>
+      <LiveStatusRegion message={refreshStatusAnnouncement} silentOnMount />
+      <LiveStatusRegion message={filterStatusAnnouncement} debounceMs={300} silentOnMount />
       <div className="route-workspace">
         {forkContextSidebar}
         <div

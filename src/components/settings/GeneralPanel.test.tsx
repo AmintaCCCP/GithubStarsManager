@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GeneralPanel } from './GeneralPanel';
 import { SettingsDirtyContext, type SettingsDirtyRegistration } from './SettingsDirtyContext';
 import { makeT } from '../../i18n/useT';
+import { expectLabelInAccessibleName } from '../../test/accessibleNameHelpers';
 
 const mocks = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -368,7 +369,13 @@ describe('GeneralPanel', () => {
 
     try {
       render(<GeneralPanel t={t} />);
-      expect(screen.getByTestId('global-quick-search-recorder')).toHaveTextContent('⌘ + ⇧ + K');
+      const recorder = screen.getByTestId('global-quick-search-recorder');
+      expect(recorder).toHaveTextContent('⌘ + ⇧ + K');
+      expectLabelInAccessibleName(recorder, '⌘ + ⇧ + K');
+
+      fireEvent.click(recorder);
+      expect(recorder).toHaveAttribute('aria-pressed', 'true');
+      expectLabelInAccessibleName(recorder);
     } finally {
       Object.defineProperty(navigator, 'userAgentData', {
         value: originalUserAgentData,

@@ -68,6 +68,7 @@ vi.mock('./AddAccountModal', () => ({
 
 import { TooltipProvider } from './ui/tooltip';
 import { Header } from './Header';
+import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
 import {
   _resetSettingsDirtyRegistryForTests,
   setGlobalSettingsDirtyEntry,
@@ -416,5 +417,19 @@ describe('Header', () => {
       expect.any(String),
       expect.objectContaining({ type: 'warning' }),
     );
+  });
+
+  it('hides decorative kbd and unread badge from accessible name computation while preserving shortcut and unread semantics', () => {
+    renderHeader();
+
+    const commandPaletteBtn = screen.getByRole('button', { name: 'Command Palette' });
+    expect(commandPaletteBtn).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+    const kbd = commandPaletteBtn.querySelector('kbd');
+    expect(kbd).toHaveAttribute('aria-hidden', 'true');
+    expectLabelInAccessibleName(commandPaletteBtn, 'Command Palette');
+
+    const inboxTrigger = screen.getByTestId('header-watch-inbox-trigger');
+    expect(inboxTrigger).toHaveAttribute('aria-label', expect.stringContaining('Watch Inbox'));
+    expectLabelInAccessibleName(inboxTrigger, 'Watch Inbox');
   });
 });

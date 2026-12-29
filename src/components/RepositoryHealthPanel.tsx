@@ -28,6 +28,7 @@ import type {
 } from '../types/health';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
+import { LiveStatusRegion } from './ui/live-status-region';
 import { formatNumber, getDateFnsLocale } from '../i18n/format';
 import { useT, type TranslateFn } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
@@ -264,12 +265,21 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
     snapshot.daysSinceLastPush !== null &&
     snapshot.daysSinceLastPush >= NO_RECENT_ACTIVITY_DAYS;
 
+  const enrichmentStatusText = isEnrichmentLoading
+    ? t('repositoryHealthPanel.enrichment-loading')
+    : enrichment?.fetchedAt
+      ? t('repositoryHealthPanel.enrichment-updated-at', {
+          time: formatAbsoluteDate(enrichment.fetchedAt),
+        })
+      : t('repositoryHealthPanel.enrichment-offline-hint');
+
   return (
     <section
       className="space-y-3 rounded-lg border border-subtle bg-raised p-3 shadow-elev-0"
       aria-label={title}
       data-testid="repository-health-panel"
     >
+      <LiveStatusRegion message={onRefreshEnrichment ? enrichmentStatusText : ''} silentOnMount />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span className="text-label-sm font-medium text-foreground">{title}</span>
@@ -289,15 +299,7 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
         </div>
         {onRefreshEnrichment && (
           <div className="flex shrink-0 items-center gap-2">
-            <span className="text-caption text-tertiary">
-              {isEnrichmentLoading
-                ? t('repositoryHealthPanel.enrichment-loading')
-                : enrichment?.fetchedAt
-                  ? t('repositoryHealthPanel.enrichment-updated-at', {
-                      time: formatAbsoluteDate(enrichment.fetchedAt),
-                    })
-                  : t('repositoryHealthPanel.enrichment-offline-hint')}
-            </span>
+            <span className="text-caption text-tertiary">{enrichmentStatusText}</span>
             <Button
               type="button"
               variant="ghost"

@@ -1,8 +1,16 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { ADOPTION_STATUSES, type AdoptionStatus } from '../types';
 import { useT } from '../i18n/useT';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { composeAccessibleName } from '../utils/accessibleName';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import { ADOPTION_STATUS_META } from './adoptionStatusMeta';
 
 export interface AdoptionStatusPillProps {
@@ -26,6 +34,7 @@ export const AdoptionStatusPill: React.FC<AdoptionStatusPillProps> = ({
 }) => {
   const t = useT('repositories');
   const [open, setOpen] = useState(false);
+  const pointerDownHandledRef = useRef(false);
   const currentStatus: AdoptionStatus = status ?? 'inbox';
   const meta = ADOPTION_STATUS_META[currentStatus];
   const label = t(`adoption.status-${currentStatus}`);
@@ -46,14 +55,25 @@ export const AdoptionStatusPill: React.FC<AdoptionStatusPillProps> = ({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
         <button
           type="button"
           data-testid="adoption-status-pill"
           data-adoption-status={currentStatus}
-          onClick={(e) => e.stopPropagation()}
-          aria-label={t('adoption.switch-aria', { status: label })}
+          onPointerDown={(e) => {
+            pointerDownHandledRef.current = true;
+            e.stopPropagation();
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (pointerDownHandledRef.current) {
+              pointerDownHandledRef.current = false;
+              return;
+            }
+            setOpen((prev) => !prev);
+          }}
+          aria-label={composeAccessibleName(label, t('adoption.menu-label'))}
           className={`inline-flex shrink-0 items-center gap-1 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
             isCompact ? 'h-5 px-1.5 text-[11px]' : 'h-5.5 px-2 text-caption'
           } font-medium ${meta.pillClass}${open ? ' ring-2 ring-ring/30' : ''}${className ? ` ${className}` : ''}`}
@@ -65,39 +85,39 @@ export const AdoptionStatusPill: React.FC<AdoptionStatusPillProps> = ({
             <ChevronDown className="size-3 opacity-80" aria-hidden="true" />
           )}
         </button>
-      </PopoverTrigger>
-      <PopoverContent
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
         align={align}
         side="bottom"
         sideOffset={6}
+        aria-label={t('adoption.menu-label')}
         onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
         className="w-44 p-1"
       >
-        <div role="menu" aria-label={t('adoption.menu-label')}>
+        <DropdownMenuRadioGroup
+          value={currentStatus}
+          onValueChange={(nextValue) => {
+            const nextStatus = nextValue as AdoptionStatus;
+            if (nextStatus !== currentStatus) {
+              onChange(nextStatus);
+            }
+          }}
+        >
           {ADOPTION_STATUSES.map((itemStatus) => {
             const itemMeta = ADOPTION_STATUS_META[itemStatus];
             const ItemIcon = itemMeta.Icon;
             const isSelected = itemStatus === currentStatus;
             return (
               <React.Fragment key={itemStatus}>
-                {itemStatus === 'deprecated' && (
-                  <div className="my-1 border-t border-subtle" role="separator" />
-                )}
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={isSelected}
+                {itemStatus === 'deprecated' && <DropdownMenuSeparator />}
+                <DropdownMenuRadioItem
+                  value={itemStatus}
                   data-testid={`adoption-status-option-${itemStatus}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setOpen(false);
-                    if (itemStatus !== currentStatus) {
-                      onChange(itemStatus);
-                    }
-                  }}
-                  className={`flex w-full items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-label-sm transition-colors ${
+                  onClick={(e) => e.stopPropagation()}
+                  className={`flex w-full cursor-pointer items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-label-sm [&>span:first-child]:hidden ${
                     isSelected
-                      ? 'bg-accent-tint font-medium text-accent-text'
+                      ? 'bg-accent-tint font-medium text-accent-text focus:bg-accent-tint focus:text-accent-text'
                       : itemMeta.menuItemClass
                   }`}
                 >
@@ -106,13 +126,13 @@ export const AdoptionStatusPill: React.FC<AdoptionStatusPillProps> = ({
                     <span>{t(`adoption.status-${itemStatus}`)}</span>
                   </span>
                   {isSelected && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-                </button>
+                </DropdownMenuRadioItem>
               </React.Fragment>
             );
           })}
-        </div>
-      </PopoverContent>
-    </Popover>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };
 

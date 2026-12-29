@@ -17,6 +17,7 @@ import type {
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { LiveStatusRegion } from '../ui/live-status-region';
 import {
   Dialog,
   DialogContent,
@@ -351,6 +352,19 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
 
           {onInspectSnapshot && (
             <div className="flex flex-col justify-between gap-3 bg-sunken/40 p-4 text-label-sm">
+              <LiveStatusRegion
+                message={
+                  isLoadingSelectedSummary
+                    ? t('settings:backupPanel.snapshot-preview-loading')
+                    : selectedSummary
+                      ? `${t('settings:backupPanel.snapshot-preview-title')} v${selectedSummary.version}${
+                          selectedInspection?.status === 'ready' && selectedInspection.cached
+                            ? ` (${t('settings:backupPanel.snapshot-cached-hint')})`
+                            : ''
+                        }`
+                      : ''
+                }
+              />
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-foreground">

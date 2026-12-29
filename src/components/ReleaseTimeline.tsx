@@ -73,6 +73,7 @@ import {
 } from '../hooks/useReleaseArtifactActions';
 import { DesktopAssetChecksumBadge } from './DesktopAssetDownloadControl';
 import { navigateToSettingsTab } from '../utils/settingsNavigation';
+import { composeAccessibleName } from '../utils/accessibleName';
 import { ReleaseSourceSettingsModal } from './ReleaseSourceSettingsModal';
 import { ReleaseSourceUnsubscribeModal } from './ReleaseSourceUnsubscribeModal';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
@@ -1431,10 +1432,14 @@ export const ReleaseTimeline: React.FC = () => {
     <div className="ui-toolbar app-page-toolbar app-release-toolbar mt-3!">
       <div className="app-release-search-row">
         <div className="relative app-release-search-field">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary" />
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary"
+            aria-hidden="true"
+          />
           <Input
             ref={searchInputRef}
             type="text"
+            aria-label={t('releaseTimeline.search-releases')}
             placeholder={t('releaseTimeline.search-releases')}
             value={searchQuery}
             onChange={(e) => {
@@ -1873,6 +1878,20 @@ export const ReleaseTimeline: React.FC = () => {
                     : sourceLabels
                       ? `${repoName} · ${sourceLabels}`
                       : repoName;
+                const statusBadgeText =
+                  health?.monitor_status === 'no_releases'
+                    ? t('releaseMonitor.status-no-releases')
+                    : health?.monitor_status === 'error'
+                      ? t('releaseMonitor.status-error')
+                      : null;
+                const visibleRepoLabel = statusBadgeText
+                  ? `${repoName} ${statusBadgeText}`
+                  : repoName;
+                const repoContextDetail =
+                  health?.monitor_status === 'error' && health.last_error_message
+                    ? health.last_error_message
+                    : sourceLabels || null;
+                const repoAriaLabel = composeAccessibleName(visibleRepoLabel, repoContextDetail);
                 const isSelected =
                   !!releaseSourceRepoFilter &&
                   normalizeRepoKey(releaseSourceRepoFilter) === repoKey;
@@ -1893,7 +1912,7 @@ export const ReleaseTimeline: React.FC = () => {
                       aria-pressed={isSelected}
                       className="app-side-item w-full min-w-0 justify-between"
                       title={healthTooltip}
-                      aria-label={healthTooltip}
+                      aria-label={repoAriaLabel}
                     >
                       <span className="app-side-item-label min-w-0 flex-1">
                         <span
@@ -1929,7 +1948,9 @@ export const ReleaseTimeline: React.FC = () => {
                           </span>
                         )}
                       </span>
-                      <span className="app-side-count app-side-source-count">{count}</span>
+                      <span className="app-side-count app-side-source-count" aria-hidden="true">
+                        {count}
+                      </span>
                     </Button>
                     <div className="app-side-source-actions">
                       <Button
