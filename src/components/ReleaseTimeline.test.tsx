@@ -5,6 +5,8 @@ import { create } from 'zustand';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReleaseTimeline } from './ReleaseTimeline';
 import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
+import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
+import { updateRepoMonitorHealthBatch } from '../services/releaseMonitorStorage';
 import { useAppStore } from '../store/useAppStore';
 import { forceSyncToBackend } from '../services/autoSync';
 import { GitHubApiService } from '../services/githubApi';
@@ -2659,5 +2661,53 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
     // Click the empty-state Clear Search button (last one, inside empty state)
     await user.click(clearButtons[clearButtons.length - 1]);
     expect(storeState.setReleaseSearchQuery).toHaveBeenCalledWith('');
+  });
+
+  it('provides accessible search input label and WCAG 2.5.3 Label-in-Name on source repository filter buttons', () => {
+    const prevStorage = window.localStorage.getItem('gsm_release_monitor_v1:default');
+    try {
+      updateRepoMonitorHealthBatch('default', {
+        'owner/alpha': {
+          monitor_status: 'no_releases',
+          last_checked_at: '2026-12-28T00:00:00Z',
+        },
+        'owner/beta': {
+          monitor_status: 'error',
+          last_checked_at: '2026-12-28T00:00:00Z',
+          last_error_message: 'API rate limit exceeded',
+        },
+      });
+
+      render(<ReleaseTimeline />);
+
+      // Search input has an accessible name
+      const searchInput = screen.getByRole('textbox', { name: /搜索/ });
+      expect(searchInput).toBeInTheDocument();
+
+      // Source repository filter buttons start with visible repo name + status badge and hide decorative count
+      const alphaBtn = screen.getByRole('button', { name: /^owner\/alpha/ });
+      expectLabelInAccessibleName(alphaBtn, 'owner/alpha 无发布');
+      expect(alphaBtn.querySelector('.app-side-source-count')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+
+      const betaBtn = screen.getByRole('button', { name: /^owner\/beta/ });
+      expectLabelInAccessibleName(betaBtn, 'owner/beta 拉取异常');
+      expect(betaBtn).toHaveAttribute(
+        'aria-label',
+        expect.stringContaining('API rate limit exceeded'),
+      );
+      expect(betaBtn.querySelector('.app-side-source-count')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+    } finally {
+      if (prevStorage === null) {
+        window.localStorage.removeItem('gsm_release_monitor_v1:default');
+      } else {
+        window.localStorage.setItem('gsm_release_monitor_v1:default', prevStorage);
+      }
+    }
   });
 });

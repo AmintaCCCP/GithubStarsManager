@@ -30,6 +30,7 @@ import {
   keyboardEventToAccelerator,
 } from '../../features/command-palette/application/shortcutUtils';
 import { detectDevicePlatformSync } from '../../utils/deviceTarget';
+import { composeAccessibleName } from '../../utils/accessibleName';
 import {
   useGitHubTokenActions,
   type GitHubTokenField,
@@ -299,7 +300,12 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 <button
                   type="button"
                   data-testid="global-quick-search-recorder"
-                  aria-label={t('generalPanel.global-quick-search-shortcut')}
+                  aria-label={composeAccessibleName(
+                    isRecordingShortcut
+                      ? t('generalPanel.quick-search-press-keys')
+                      : formatAcceleratorForDisplay(activeShortcut, isMac),
+                    t('generalPanel.global-quick-search-shortcut'),
+                  )}
                   aria-pressed={isRecordingShortcut}
                   disabled={desktop.loading || desktop.saving}
                   onClick={() => {

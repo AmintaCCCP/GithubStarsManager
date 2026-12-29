@@ -142,4 +142,52 @@ describe('RepositoryHealthPanel', () => {
 
     expect(screen.getByText('无 Release')).toBeInTheDocument();
   });
+
+  it('announces on-demand enrichment status transitions via persistent polite LiveStatusRegion without role="status"', () => {
+    const onRefreshEnrichment = vi.fn();
+    const { container, rerender } = render(
+      <RepositoryHealthPanel
+        repository={makeRepo()}
+        releases={[release]}
+        language="zh"
+        isEnrichmentLoading={false}
+        onRefreshEnrichment={onRefreshEnrichment}
+      />,
+    );
+
+    const liveRegion = container.querySelector<HTMLElement>('[aria-live="polite"]')!;
+    expect(liveRegion).toBeInTheDocument();
+    expect(liveRegion).not.toHaveAttribute('role');
+    expect(liveRegion).toHaveClass('sr-only');
+    // Silent on initial mount
+    expect(liveRegion).toHaveTextContent('');
+
+    // Transition to loading announces loading state
+    rerender(
+      <RepositoryHealthPanel
+        repository={makeRepo()}
+        releases={[release]}
+        language="zh"
+        isEnrichmentLoading
+        onRefreshEnrichment={onRefreshEnrichment}
+      />,
+    );
+    expect(liveRegion.textContent?.length).toBeGreaterThan(0);
+
+    // Transition to updated announces updated timestamp
+    rerender(
+      <RepositoryHealthPanel
+        repository={makeRepo()}
+        releases={[release]}
+        language="zh"
+        isEnrichmentLoading={false}
+        enrichment={{
+          fetchedAt: '2026-12-28T00:00:00.000Z',
+          hasSecurityPolicy: true,
+        }}
+        onRefreshEnrichment={onRefreshEnrichment}
+      />,
+    );
+    expect(liveRegion).toHaveTextContent('2026-12-28');
+  });
 });

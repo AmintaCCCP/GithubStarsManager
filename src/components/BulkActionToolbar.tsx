@@ -460,7 +460,6 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                 type="button"
                 variant="outline"
                 size="md"
-                aria-label={t('bulkActionToolbar.generate-ai-summaries')}
                 onClick={() => void executeAction('ai-summary')}
                 disabled={isBusy}
                 className="h-control shrink-0 gap-1.5 rounded-md px-2.5 text-label text-secondary hover:text-foreground"

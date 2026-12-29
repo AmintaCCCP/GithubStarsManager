@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
 import { CodeSearchView } from './CodeSearchView';
 import { useAppStore } from '../store/useAppStore';
 import { searchGrepApp, type GrepSearchResult } from '../services/grepAppService';
@@ -194,10 +195,16 @@ describe('CodeSearchView', () => {
     // Persistent active filters bar remains visible with both chips and Clear filters
     const activeBar = screen.getByTestId('code-search-active-filters');
     expect(activeBar).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: '移除仓库筛选：facebook/react' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '移除语言筛选：TypeScript' })).toBeInTheDocument();
+    const repoChipBtn = screen.getByRole('button', {
+      name: '仓库: facebook/react, 移除仓库筛选：facebook/react',
+    });
+    const langChipBtn = screen.getByRole('button', {
+      name: '语言: TypeScript, 移除语言筛选：TypeScript',
+    });
+    expect(repoChipBtn).toBeInTheDocument();
+    expect(langChipBtn).toBeInTheDocument();
+    expectLabelInAccessibleName(repoChipBtn, '仓库: facebook/react');
+    expectLabelInAccessibleName(langChipBtn, '语言: TypeScript');
     expect(screen.getByRole('button', { name: '清空筛选' })).toBeInTheDocument();
 
     // Clicking "清空分面筛选" in the empty state clears all facets and re-searches
@@ -242,7 +249,9 @@ describe('CodeSearchView', () => {
 
     // Remove only the repo chip
     mockedSearch.mockResolvedValueOnce(mockResult);
-    fireEvent.click(screen.getByRole('button', { name: '移除仓库筛选：facebook/react' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: '仓库: facebook/react, 移除仓库筛选：facebook/react' }),
+    );
 
     await waitFor(() =>
       expect(mockedSearch).toHaveBeenLastCalledWith(
@@ -255,9 +264,11 @@ describe('CodeSearchView', () => {
       ),
     );
     expect(
-      screen.queryByRole('button', { name: '移除仓库筛选：facebook/react' }),
+      screen.queryByRole('button', { name: '仓库: facebook/react, 移除仓库筛选：facebook/react' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '移除语言筛选：TypeScript' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '语言: TypeScript, 移除语言筛选：TypeScript' }),
+    ).toBeInTheDocument();
   });
 
   it('preserves the active facet bar when clearing the search input via clear button or Escape', async () => {
@@ -276,7 +287,9 @@ describe('CodeSearchView', () => {
 
     // Active filter bar stays visible in idle state
     expect(screen.getByTestId('code-search-active-filters')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '移除语言筛选：TypeScript' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '语言: TypeScript, 移除语言筛选：TypeScript' }),
+    ).toBeInTheDocument();
 
     // Typing again and pressing Escape also preserves active filters
     fireEvent.change(input, { target: { value: 'world' } });
@@ -325,7 +338,9 @@ describe('CodeSearchView', () => {
     // Turning off Starred only reveals the non-starred hit while keeping the TypeScript facet active
     fireEvent.click(screen.getByRole('button', { name: '关闭收藏过滤' }));
     expect(await screen.findByRole('link', { name: 'other/repo' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '移除语言筛选：TypeScript' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '语言: TypeScript, 移除语言筛选：TypeScript' }),
+    ).toBeInTheDocument();
   });
 
   it('preserves loaded hits on load-more failure and retries only the next page in place', async () => {

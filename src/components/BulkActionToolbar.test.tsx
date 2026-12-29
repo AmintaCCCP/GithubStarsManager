@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BulkActionToolbar } from './BulkActionToolbar';
 import { TooltipProvider } from './ui/tooltip';
+import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
 import type { Repository } from '../types';
 import type { RegisteredPluginAction } from '../plugins/types';
 
@@ -160,7 +161,8 @@ describe('BulkActionToolbar primary actions and More dropdown', () => {
     await user.click(categorizeButton);
     expect(onBulkAction).toHaveBeenCalledWith('categorize', [repo]);
 
-    const summarizeButton = screen.getByRole('button', { name: 'AI总结' });
+    const summarizeButton = screen.getByRole('button', { name: 'AI 总结' });
+    expectLabelInAccessibleName(summarizeButton, 'AI 总结');
     await user.click(summarizeButton);
     expect(onBulkAction).toHaveBeenCalledWith('ai-summary', [repo]);
   });
