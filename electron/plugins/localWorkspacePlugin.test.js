@@ -191,3 +191,68 @@ test('createLocalWorkspacePlugin persists config, launches with shell:false, and
     await fsp.rm(tmpRoot, { recursive: true, force: true });
   }
 });
+
+test('scanWorkspaceDirectories detailed mode reports valid, missing, and non-directory roots and expands tilde paths', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'gsm-lws-detail-'));
+  const filePath = path.join(tmpRoot, 'not-a-dir.txt');
+  const missingPath = path.join(tmpRoot, 'does-not-exist');
+  try {
+    await fsp.writeFile(filePath, 'hello', 'utf8');
+    const result = await scanWorkspaceDirectories([tmpRoot, filePath, missingPath], {
+      detailed: true,
+    });
+    assert.ok(Array.isArray(result.repos));
+    assert.equal(result.rootStatuses.length, 3);
+    assert.equal(result.rootStatuses[0].valid, true);
+    assert.equal(result.rootStatuses[1].valid, false);
+    assert.equal(result.rootStatuses[1].reason, 'not_directory');
+    assert.equal(result.rootStatuses[2].valid, false);
+    assert.equal(result.rootStatuses[2].reason, 'not_found');
+    assert.equal(result.invalidRoots.length, 2);
+  } finally {
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('openInEditor returns failure when spawn emits ENOENT error', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'gsm-lws-enoent-'));
+  const store = new Map();
+  let spawnCalled = false;
+  let spawnCmd = null;
+  try {
+    const plugin = createLocalWorkspacePlugin({
+      storage: {
+        get: async (key) => store.get(key) ?? null,
+        set: async (key, val) => {
+          store.set(key, val);
+        },
+      },
+      deps: {
+        platform: 'linux',
+        existsSync: (p) => fs.existsSync(p),
+        spawn: (cmd) => {
+          spawnCalled = true;
+          spawnCmd = cmd;
+          const proc = new EventEmitter();
+          proc.unref = () => {};
+          process.nextTick(() => {
+            const err = new Error('spawn code ENOENT');
+            err.code = 'ENOENT';
+            proc.emit('error', err);
+          });
+          return proc;
+        },
+      },
+    });
+    const res = await plugin.runAction({
+      actionId: 'openInEditor',
+      payload: { localPath: tmpRoot, editorId: 'vscode' },
+    });
+    assert.equal(spawnCalled, true);
+    assert.equal(spawnCmd, 'code');
+    assert.equal(res.success, false);
+    assert.match(res.error.message, /ENOENT/i);
+  } finally {
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});

@@ -234,5 +234,38 @@ describe('localRuleEngine', () => {
       const plan = buildLocalRuleCommitPlan(summary.diffs, [repo], [rule], extensions);
       expect(plan.patches[0].patch.custom_notes).toBe('Tagged by plugin');
     });
+
+    it('parses Chinese comma/semicolon separated lists and rejects empty or negative stargazers_count values', () => {
+      const repo = makeRepo(20, { language: 'Rust', stargazers_count: 0 });
+      const zhListRule = makeRule('zh-list', {
+        conditions: [
+          { id: 'c1', field: 'language', operator: 'in_list', value: 'Go，Rust；Python' },
+        ],
+      });
+      expect(matchesLocalRule(repo, zhListRule)).toBe(true);
+
+      const emptyStarRule = makeRule('empty-stars', {
+        conditions: [{ id: 'c1', field: 'stargazers_count', operator: 'gte', value: '' }],
+      });
+      expect(matchesLocalRule(repo, emptyStarRule)).toBe(false);
+
+      const negativeStarRule = makeRule('neg-stars', {
+        conditions: [{ id: 'c1', field: 'stargazers_count', operator: 'gte', value: '-5' }],
+      });
+      expect(matchesLocalRule(repo, negativeStarRule)).toBe(false);
+
+      const badBetweenRule = makeRule('bad-between', {
+        conditions: [
+          {
+            id: 'c1',
+            field: 'stargazers_count',
+            operator: 'between',
+            value: '0',
+            secondaryValue: '',
+          },
+        ],
+      });
+      expect(matchesLocalRule(repo, badBetweenRule)).toBe(false);
+    });
   });
 });

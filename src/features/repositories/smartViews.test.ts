@@ -6,6 +6,7 @@ import {
   type CommandPaletteItem,
 } from '../command-palette/application/commandRegistry';
 import {
+  countAllSmartViewMatches,
   countSmartViewMatches,
   createSmartViewRecord,
   isSmartViewModified,
@@ -113,5 +114,23 @@ describe('Feature 3: Command Registry & Smart Views', () => {
       allCategories: sampleCategories,
     });
     expect(count).toBe(1);
+
+    const view2 = createSmartViewRecord({
+      name: 'All Repos',
+      icon: 'bookmark',
+      categoryId: 'all',
+      filters: initialSearchFilters,
+    });
+    const batchCounts = countAllSmartViewMatches([view, view2], {
+      repositories: sampleRepos,
+      allCategories: sampleCategories,
+    });
+    expect(batchCounts.get(view.id)).toBe(count);
+    expect(batchCounts.get(view2.id)).toBe(
+      countSmartViewMatches(view2, {
+        repositories: sampleRepos,
+        allCategories: sampleCategories,
+      }),
+    );
   });
 });

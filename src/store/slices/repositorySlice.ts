@@ -186,7 +186,6 @@ export const createRepositorySlice: AppStoreSlice<
     | 'toggleAllAiBatchDrafts'
     | 'commitAiBatchReview'
     | 'undoLastAiBatchReview'
-    | 'clearAiBatchUndoHistory'
   > & {
     starSyncProgress: StarSyncProgress | null;
     setStarSyncProgress: (progress: StarSyncProgress | null) => void;
@@ -1138,5 +1137,4 @@ export const createRepositorySlice: AppStoreSlice<
     });
     return latest;
   },
-  clearAiBatchUndoHistory: () => set({ aiBatchUndoHistory: [] }),
 });

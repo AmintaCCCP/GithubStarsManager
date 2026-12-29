@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "Record why you starred it, caveats, setup commands, or alternatives (Markdown supported)...",
     "notes-preview-label": "Live preview",
     "notes-preview-empty": "Start typing Markdown on the left to see a live preview here.",
-    "personal-notes-hint": "Stored independently from repository descriptions and AI summaries; indexed in search and included in comparison reports."
+    "personal-notes-hint": "Stored independently from repository descriptions and AI summaries; indexed in search and included in comparison reports.",
+    "tag-already-exists": "Tag \"{{tag}}\" already exists.",
+    "pending-tag-save-hint": "Pending tag \"{{tag}}\" will be added when you click Save."
   },
   "repositoryList": {
     "opening-repository-chat": "Opening repository chat…",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "This will discard {{count}} pending AI drafts without affecting saved repository data.",
     "discard-confirm-message-with-overrides_one": "This will discard {{count}} pending draft (including {{overrideCount}} manual category edit). This cannot be undone.",
     "discard-confirm-message-with-overrides_other": "This will discard {{count}} pending drafts (including {{overrideCount}} with manual category edits). This cannot be undone.",
-    "filter-failed": "Failed ({{count}})",
+    "filter-failed": "Failed",
     "draft-persistence-hint": "Drafts are automatically saved locally so you can resume reviewing after reload.",
     "retry-single": "Retry",
     "retry-failed": "Retry failed ({{count}})",
     "retry-complete-toast": "Retry completed: {{success}} succeeded, {{failed}} failed.",
     "overwrite-drafts-warning_one": "You still have {{count}} uncommitted review draft ({{overrideCount}} manually adjusted). Continuing will overwrite it.",
-    "overwrite-drafts-warning_other": "You still have {{count}} uncommitted review drafts ({{overrideCount}} manually adjusted). Continuing will overwrite them."
+    "overwrite-drafts-warning_other": "You still have {{count}} uncommitted review drafts ({{overrideCount}} manually adjusted). Continuing will overwrite them.",
+    "busy-applying": "Applying review changes — form controls are temporarily locked.",
+    "busy-retrying": "Retrying failed repositories — form controls are temporarily locked.",
+    "busy-job-running": "AI batch analysis is still running — wait until it finishes to edit."
   },
   "smartViews": {
     "icon-sparkles": "Sparkles icon",
@@ -646,7 +651,17 @@
     "related-repositories": "Related repositories",
     "no-related-repos": "No directly related repositories found.",
     "filter-by-category": "Filter list by category",
-    "connected-repositories": "Connected repositories"
+    "connected-repositories": "Connected repositories",
+    "no-orphans-title": "No orphan repositories",
+    "no-orphans-desc": "Every repository has at least one connection under the current edge dimensions.",
+    "no-filter-nodes-title": "No repositories match the current graph filters",
+    "no-filter-nodes-desc": "Try enabling more edge dimensions, turning off Orphans Only, or resetting filters.",
+    "exit-orphan-filter": "Exit Orphans Only",
+    "reset-graph-filters": "Reset Graph Filters",
+    "folded-or-other-cluster": "Other cluster or folded",
+    "search-no-matches": "No matches",
+    "search-prev": "Previous match",
+    "search-next": "Next match"
   },
   "localRules": {
     "cancel": "Cancel",
@@ -702,7 +717,7 @@
     "value-placeholder": "Enter value…",
     "value-comma-placeholder": "Comma-separated, e.g. rust, cli",
     "error-unsafe-regex": "Nested quantifiers may cause ReDoS backtracking; please simplify the regex.",
-    "error-regex-too-long": "Regex pattern must be 128 characters or fewer.",
+    "error-regex-too-long": "Regex pattern must be {{max}} characters or fewer.",
     "error-invalid-regex": "Invalid regular expression syntax.",
     "actions-heading": "Actions (THEN)",
     "action-set-category": "Assign category",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "Auto-applied local rules after sync ({{count}} repository updated).",
     "toast-auto-applied-after-sync_other": "Auto-applied local rules after sync ({{count}} repositories updated).",
     "ai-prepass-handled_one": "Local rules pre-categorized {{count}} repository, saving AI tokens.",
-    "ai-prepass-handled_other": "Local rules pre-categorized {{count}} repositories, saving AI tokens."
+    "ai-prepass-handled_other": "Local rules pre-categorized {{count}} repositories, saving AI tokens.",
+    "error-name-required": "Rule name is required.",
+    "error-condition-value-required": "Condition value is required.",
+    "error-number-invalid": "Enter a valid non-negative number.",
+    "error-between-max-required": "Range matching requires valid minimum and maximum values.",
+    "error-action-required": "Configure at least one action (assign a category or add tags).",
+    "stars-min-placeholder": "Min stars, e.g. 100",
+    "stars-max-placeholder": "Max stars, e.g. 1000",
+    "stars-min-label": "Minimum star count",
+    "stars-max-label": "Maximum star count",
+    "ai-prepass-confirm-only": "Local rules will directly update categories for {{changedCount}} repositories ({{skippedCount}} will skip AI analysis) with no remaining AI calls. Proceed?",
+    "ai-prepass-confirm-summary": "Local rules will apply changes to {{changedCount}} repositories first ({{skippedCount}} will skip AI analysis), leaving {{remainingCount}} for AI analysis."
   },
   "localWorkspace": {
     "cancel": "Cancel",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "Failed to clone repository",
     "toast-clone-success": "Cloned {{name}} to {{path}}",
     "toast-clone-cmd-copied": "Copied git clone command",
-    "toast-copy-failed": "Copy failed; check clipboard permissions"
+    "toast-copy-failed": "Copy failed; check clipboard permissions",
+    "toast-scan-failed": "Failed to scan local workspace. Check folder paths and permissions.",
+    "save-error-banner": "Failed to save configuration. Check your selected folders and tool settings.",
+    "manual-path-hint": "Supports absolute paths or ~/ paths. Any pending path in the input is also merged on Save.",
+    "root-status-valid_one": "Valid · {{count}} repo",
+    "root-status-valid_other": "Valid · {{count}} repos",
+    "root-status-missing": "Folder not found",
+    "root-status-not-dir": "Not a directory",
+    "root-status-permission-denied": "Permission denied",
+    "preview-summary_one": "Draft preview found {{count}} local repository",
+    "preview-summary_other": "Draft preview found {{count}} local repositories",
+    "preview-summary-with-invalid_one": "Draft preview found {{count}} local repository ({{invalid}} invalid)",
+    "preview-summary-with-invalid_other": "Draft preview found {{count}} local repositories ({{invalid}} invalid)",
+    "preview-scan-draft": "Preview Scan"
   }
 }

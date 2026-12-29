@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "選定理由、注意点、導入コマンド、代替案などを記録（Markdown 対応）...",
     "notes-preview-label": "リアルタイムプレビュー",
     "notes-preview-empty": "左側で Markdown を入力すると、ここにリアルタイムでプレビューが表示されます。",
-    "personal-notes-hint": "リポジトリ説明や AI 要約とは独立して保存され、検索や比較レポートに活用されます。"
+    "personal-notes-hint": "リポジトリ説明や AI 要約とは独立して保存され、検索や比較レポートに活用されます。",
+    "tag-already-exists": "タグ「{{tag}}」はすでに存在します。",
+    "pending-tag-save-hint": "入力中のタグ「{{tag}}」は保存時に自動で追加されます。"
   },
   "repositoryList": {
     "opening-repository-chat": "倉庫開設に関するQ&A...",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "{{count}} 件の未適用 AI 下書きを破棄します。保存済みのリポジトリには影響しません。",
     "discard-confirm-message-with-overrides_one": "{{count}} 件の下書き（手動カテゴリ変更 {{overrideCount}} 件を含む）を破棄します。元に戻せません。",
     "discard-confirm-message-with-overrides_other": "{{count}} 件の下書き（手動カテゴリ変更 {{overrideCount}} 件を含む）を破棄します。元に戻せません。",
-    "filter-failed": "失敗 ({{count}})",
+    "filter-failed": "失敗",
     "draft-persistence-hint": "下書きはローカルに自動保存され、再読み込み後もレビューを再開できます。",
     "retry-single": "再試行",
     "retry-failed": "失敗を再試行 ({{count}})",
     "retry-complete-toast": "再試行が完了しました：成功 {{success}} 件、失敗 {{failed}} 件。",
     "overwrite-drafts-warning_one": "未適用のレビュー下書きが {{count}} 件あります（うち {{overrideCount}} 件は手動変更済み）。続行すると上書きされます。",
-    "overwrite-drafts-warning_other": "未適用のレビュー下書きが {{count}} 件あります（うち {{overrideCount}} 件は手動変更済み）。続行すると上書きされます。"
+    "overwrite-drafts-warning_other": "未適用のレビュー下書きが {{count}} 件あります（うち {{overrideCount}} 件は手動変更済み）。続行すると上書きされます。",
+    "busy-applying": "レビュー結果を適用中です。フォームは一時的にロックされています。",
+    "busy-retrying": "失敗したリポジトリを再試行中です。フォームは一時的にロックされています。",
+    "busy-job-running": "AI 一括分析が実行中です。完了するまで編集をお待ちください。"
   },
   "smartViews": {
     "icon-sparkles": "きらめきアイコン",
@@ -646,7 +651,17 @@
     "related-repositories": "関連リポジトリ",
     "no-related-repos": "直接関連するリポジトリはありません。",
     "filter-by-category": "このカテゴリで絞り込む",
-    "connected-repositories": "接続されているリポジトリ"
+    "connected-repositories": "接続されているリポジトリ",
+    "no-orphans-title": "孤立したリポジトリはありません",
+    "no-orphans-desc": "現在の関連軸では、すべてのリポジトリに少なくとも 1 つの接続があります。",
+    "no-filter-nodes-title": "現在のフィルタ条件に一致するノードがありません",
+    "no-filter-nodes-desc": "関連軸を変更するか、「孤立のみ」を解除するか、フィルタをリセットしてください。",
+    "exit-orphan-filter": "孤立フィルタを解除",
+    "reset-graph-filters": "グラフフィルタをリセット",
+    "folded-or-other-cluster": "別クラスタまたは折りたたみ中",
+    "search-no-matches": "一致なし",
+    "search-prev": "前の一致へ",
+    "search-next": "次の一致へ"
   },
   "localRules": {
     "cancel": "キャンセル",
@@ -702,7 +717,7 @@
     "value-placeholder": "値を入力…",
     "value-comma-placeholder": "カンマ区切り（例: rust, cli）",
     "error-unsafe-regex": "ReDoS の恐れがある入れ子量指定子が検出されました。簡略化してください。",
-    "error-regex-too-long": "正規表現は 128 文字以内にしてください。",
+    "error-regex-too-long": "正規表現は {{max}} 文字以内で入力してください。",
     "error-invalid-regex": "無効な正規表現構文です。",
     "actions-heading": "アクション (THEN)",
     "action-set-category": "カテゴリを割り当て",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "同期後にローカルルールを自動適用し、{{count}} 件を更新しました。",
     "toast-auto-applied-after-sync_other": "同期後にローカルルールを自動適用し、{{count}} 件を更新しました。",
     "ai-prepass-handled_one": "ローカルルールで {{count}} 件を事前分類し、AI トークンを節約しました。",
-    "ai-prepass-handled_other": "ローカルルールで {{count}} 件を事前分類し、AI トークンを節約しました。"
+    "ai-prepass-handled_other": "ローカルルールで {{count}} 件を事前分類し、AI トークンを節約しました。",
+    "error-name-required": "ルール名を入力してください。",
+    "error-condition-value-required": "条件の値を入力してください。",
+    "error-number-invalid": "0 以上の有効な数値を入力してください。",
+    "error-between-max-required": "範囲指定では有効な最小値と最大値の両方が必要です。",
+    "error-action-required": "少なくとも 1 つのアクション（カテゴリ設定またはタグ追加）を指定してください。",
+    "stars-min-placeholder": "最小 Stars（例: 100）",
+    "stars-max-placeholder": "最大 Stars（例: 1000）",
+    "stars-min-label": "最小スター数",
+    "stars-max-label": "最大スター数",
+    "ai-prepass-confirm-only": "ローカルルールで {{changedCount}} 件のリポジトリの分類を直接更新します（{{skippedCount}} 件は AI 分析をスキップ）。追加の AI 呼び出しは不要です。続行しますか？",
+    "ai-prepass-confirm-summary": "ローカルルールで先に {{changedCount}} 件のリポジトリへ変更を適用し（{{skippedCount}} 件は AI 分析をスキップ）、残り {{remainingCount}} 件を AI 分析に送ります。"
   },
   "localWorkspace": {
     "cancel": "キャンセル",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "リポジトリのクローンに失敗しました",
     "toast-clone-success": "{{name}} を {{path}} にクローンしました",
     "toast-clone-cmd-copied": "git clone コマンドをコピーしました",
-    "toast-copy-failed": "コピーに失敗しました。クリップボード権限を確認してください"
+    "toast-copy-failed": "コピーに失敗しました。クリップボード権限を確認してください",
+    "toast-scan-failed": "ローカルワークスペースのスキャンに失敗しました。パスと権限を確認してください。",
+    "save-error-banner": "設定の保存に失敗しました。フォルダパスとツール設定を確認してください。",
+    "manual-path-hint": "絶対パスまたは ~ で始まるパスに対応しています。保存時に未追加の入力パスも自動で取り込まれます。",
+    "root-status-valid_one": "有効 · {{count}} 件",
+    "root-status-valid_other": "有効 · {{count}} 件",
+    "root-status-missing": "フォルダが見つかりません",
+    "root-status-not-dir": "ディレクトリではありません",
+    "root-status-permission-denied": "アクセス権限がありません",
+    "preview-summary_one": "下書きプレビューで {{count}} 件のローカルリポジトリを検出",
+    "preview-summary_other": "下書きプレビューで {{count}} 件のローカルリポジトリを検出",
+    "preview-summary-with-invalid_one": "下書きプレビューで {{count}} 件を検出（無効パス {{invalid}} 件）",
+    "preview-summary-with-invalid_other": "下書きプレビューで {{count}} 件を検出（無効パス {{invalid}} 件）",
+    "preview-scan-draft": "プレビュースキャン"
   }
 }

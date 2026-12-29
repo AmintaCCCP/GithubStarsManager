@@ -30,7 +30,8 @@ import {
   useGlobalCommandPalette,
   useGlobalCommandPaletteTrigger,
 } from '../features/command-palette/hooks/useGlobalCommandPalette';
-import { useLocalWorkspacePlugin } from '../features/repositories/hooks/useLocalWorkspacePlugin';
+import { useLocalWorkspaceActions } from '../features/repositories/hooks/useLocalWorkspacePlugin';
+import { detectDevicePlatformSync } from '../utils/deviceTarget';
 import { SmartViewIcon } from './SmartViewIcon';
 import type {
   CommandPaletteGroupId,
@@ -127,7 +128,7 @@ const GROUP_LABEL_KEY: Record<CommandPaletteGroupId, string> = {
 
 const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const t = useT('app');
-  const { openInEditor, openInTerminal } = useLocalWorkspacePlugin();
+  const { openInEditor, openInTerminal } = useLocalWorkspaceActions();
   const {
     query,
     setQuery,
@@ -139,8 +140,7 @@ const GlobalCommandPaletteDialog: React.FC<{ onClose: () => void }> = ({ onClose
     copyItemPrimaryPayload,
     copyingItemId,
   } = useGlobalCommandPalette(true, onClose);
-  const isMac =
-    typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || '');
+  const isMac = detectDevicePlatformSync() === 'macos';
   const copyShortcutLabel = isMac ? '⌘C' : 'Ctrl+C';
 
   const inputRef = useRef<HTMLInputElement | null>(null);

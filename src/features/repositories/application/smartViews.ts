@@ -6,8 +6,9 @@ import type {
   SearchFilters,
   SmartView,
 } from '../../../types';
-import { filterRepositoriesByCategory } from '../../../utils/categoryUtils';
-import { applyRepoFilters, performBasicTextSearch } from '../../../utils/repoSearch';
+import { matchesCategory } from '../../../utils/categoryUtils';
+import { buildRepoSearchableText, createRepoFilterPredicate } from '../../../utils/repoSearch';
+import { getCachedActiveReleaseSourceIndex } from '../../../utils/releaseSources';
 
 export const SMART_VIEW_ICON_OPTIONS = [
   'sparkles',
@@ -22,7 +23,6 @@ export const SMART_VIEW_ICON_OPTIONS = [
   'tag',
 ] as const;
 
-export type SmartViewIconId = (typeof SMART_VIEW_ICON_OPTIONS)[number];
 export const SMART_VIEW_ICONS = SMART_VIEW_ICON_OPTIONS;
 
 export interface SmartViewCountContext {
@@ -129,31 +129,97 @@ export function isSmartViewModified(
   );
 }
 
-/**
- * Computes the live matching repository count for a saved smart view using the canonical repoSearch engine.
- */
-export function countSmartViewMatches(view: SmartView, context: SmartViewCountContext): number {
+interface CompiledSmartViewMatcher {
+  id: string;
+  matchedCategory: Category | undefined;
+  queryWords: string[];
+  predicate: (repo: Repository) => boolean;
+}
+
+function compileSmartViewMatcher(
+  view: SmartView,
+  context: SmartViewCountContext,
+  sharedReleaseSourceIndex: ReturnType<typeof getCachedActiveReleaseSourceIndex> | undefined,
+): CompiledSmartViewMatcher {
   const matchedCategory =
     view.categoryId && view.categoryId !== 'all'
       ? context.allCategories.find((category) => category.id === view.categoryId)
       : undefined;
-  const baseRepos = matchedCategory
-    ? filterRepositoriesByCategory(
-        [...context.repositories],
-        matchedCategory,
-        context.categoryMatchMode ?? 'effective',
-      )
-    : [...context.repositories];
-
-  const afterQuery = view.filters.query?.trim()
-    ? performBasicTextSearch(baseRepos, view.filters.query)
-    : baseRepos;
-
-  const filtered = applyRepoFilters(afterQuery, view.filters, {
+  const normalizedQuery = view.filters.query?.toLowerCase().trim() ?? '';
+  const queryWords = normalizedQuery ? normalizedQuery.split(/\s+/).filter(Boolean) : [];
+  const predicate = createRepoFilterPredicate(view.filters, {
     allCategories: context.allCategories,
     releaseSubscriptions: context.releaseSubscriptions,
     releaseSourceSettings: context.releaseSourceSettings,
+    activeReleaseSourceIndex: sharedReleaseSourceIndex,
+  });
+  return {
+    id: view.id,
+    matchedCategory,
+    queryWords,
+    predicate,
+  };
+}
+
+/**
+ * Computes live matching repository counts for all smart views in a single pass over repositories
+ * without copying or sorting arrays, sharing release source index and lazily building searchable text.
+ */
+export function countAllSmartViewMatches(
+  views: readonly SmartView[],
+  context: SmartViewCountContext,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  if (views.length === 0) return counts;
+
+  const sharedReleaseSourceIndex = context.releaseSourceSettings
+    ? getCachedActiveReleaseSourceIndex({
+        releaseSubscriptions: context.releaseSubscriptions ?? new Set<number>(),
+        releaseSourceSettings: context.releaseSourceSettings,
+      })
+    : undefined;
+
+  const categoryMatchMode = context.categoryMatchMode ?? 'effective';
+  const matchers = views.map((view) => {
+    counts.set(view.id, 0);
+    return compileSmartViewMatcher(view, context, sharedReleaseSourceIndex);
   });
 
-  return filtered.length;
+  for (const repo of context.repositories) {
+    let searchableText: string | null = null;
+    for (const matcher of matchers) {
+      if (
+        matcher.matchedCategory &&
+        !matchesCategory(repo, matcher.matchedCategory, categoryMatchMode)
+      ) {
+        continue;
+      }
+      if (!matcher.predicate(repo)) {
+        continue;
+      }
+      if (matcher.queryWords.length > 0) {
+        if (searchableText === null) {
+          searchableText = buildRepoSearchableText(repo);
+        }
+        let allWordsMatch = true;
+        for (const word of matcher.queryWords) {
+          if (!searchableText.includes(word)) {
+            allWordsMatch = false;
+            break;
+          }
+        }
+        if (!allWordsMatch) continue;
+      }
+      counts.set(matcher.id, (counts.get(matcher.id) ?? 0) + 1);
+    }
+  }
+
+  return counts;
+}
+
+/**
+ * Computes the live matching repository count for a saved smart view without copying or sorting.
+ */
+export function countSmartViewMatches(view: SmartView, context: SmartViewCountContext): number {
+  return countAllSmartViewMatches([view], context).get(view.id) ?? 0;
 }

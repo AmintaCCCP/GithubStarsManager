@@ -345,8 +345,16 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       }
     }
 
-    // Tags
-    switch (modes.tags) {
+    // Tags (auto-merge any pending newTag draft so clicking Save never silently discards it)
+    const pendingTagToMerge = newTag.trim();
+    const shouldMergePendingTag =
+      pendingTagToMerge.length > 0 && !formData.tags.includes(pendingTagToMerge);
+    const effectiveTagsMode: FieldMode = shouldMergePendingTag ? 'custom' : modes.tags;
+    const effectiveTagsList = shouldMergePendingTag
+      ? [...formData.tags, pendingTagToMerge]
+      : formData.tags;
+
+    switch (effectiveTagsMode) {
       case 'auto':
         updatedRepo.custom_tags = undefined;
         if (resetFlags.tags) {
@@ -361,7 +369,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       case 'custom': {
         const aiTags = repository.ai_tags || [];
         const topics = repository.topics || [];
-        const currentTags = formData.tags;
+        const currentTags = effectiveTagsList;
 
         if (currentTags.length === 0) {
           // Removing all Custom tags restores Auto tags from the list-page Display switch.
@@ -417,6 +425,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     updatedRepo.last_edited = new Date().toISOString();
 
     updateRepository(updatedRepo);
+    setNewTag('');
     await forceSyncToBackend();
     onClose();
   };
@@ -504,6 +513,10 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
 
   const t = useT('repositories');
 
+  const pendingTag = newTag.trim();
+  const isDuplicatePendingTag = pendingTag.length > 0 && formData.tags.includes(pendingTag);
+  const hasPendingNewTag = pendingTag.length > 0 && !isDuplicatePendingTag;
+
   const hasChanges = useMemo(() => {
     const formChanged =
       formData.alias !== initialDataRef.current.alias ||
@@ -520,8 +533,8 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
 
     const resetTriggered = resetFlags.description || resetFlags.tags;
 
-    return formChanged || modeChanged || resetTriggered;
-  }, [formData, modes, resetFlags]);
+    return formChanged || modeChanged || resetTriggered || hasPendingNewTag;
+  }, [formData, modes, resetFlags, hasPendingNewTag]);
 
   if (!repository) return null;
 
@@ -573,7 +586,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      hasUnsavedChanges={hasChanges || newTag.trim().length > 0}
+      hasUnsavedChanges={hasChanges}
       title={t('repositoryEditModal.edit-repository-info')}
       maxWidth="max-w-[780px]"
       scrollable
@@ -1078,11 +1091,28 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
                 e.stopPropagation();
                 handleAddTag();
               }}
-              disabled={!newTag.trim()}
+              disabled={!pendingTag || isDuplicatePendingTag}
             >
               <Plus className="size-4" />
             </IconTooltipButton>
           </div>
+          {isDuplicatePendingTag ? (
+            <p
+              data-testid="edit-tag-duplicate-hint"
+              className="flex items-center gap-1.5 text-label-sm text-warning"
+            >
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('repositoryEditModal.tag-already-exists', { tag: pendingTag })}</span>
+            </p>
+          ) : hasPendingNewTag ? (
+            <p
+              data-testid="edit-tag-pending-hint"
+              className="flex items-center gap-1.5 text-label-sm text-accent-text"
+            >
+              <Info className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('repositoryEditModal.pending-tag-save-hint', { tag: pendingTag })}</span>
+            </p>
+          ) : null}
         </section>
       </div>
     </Modal>

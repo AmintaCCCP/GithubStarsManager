@@ -20,7 +20,7 @@ import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useCategoryMutationActions } from '../features/categories/hooks/useCategoryMutationActions';
 import { cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
-import { countSmartViewMatches } from '../features/repositories/application/smartViews';
+import { countAllSmartViewMatches } from '../features/repositories/application/smartViews';
 import { isActiveStarredRepository } from '../features/repositories/application/starAnalytics';
 import {
   getAICategory,
@@ -28,7 +28,10 @@ import {
   computeCustomCategory,
   countRepositoriesByCategory,
 } from '../utils/categoryUtils';
-import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
+import {
+  getCachedActiveReleaseSourceIndex,
+  isRepositoryTrackedInIndex,
+} from '../utils/releaseSources';
 import { useDialog } from '../hooks/useDialog';
 import { CategoryGlyph } from './CategoryGlyph';
 import { SmartViewIcon } from './SmartViewIcon';
@@ -212,43 +215,46 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     [activeRepositories, allCategories, categoryMatchMode],
   );
 
-  const subscribedRepoCount = useMemo(() => {
-    const releaseSourceIndex = buildActiveReleaseSourceIndex({
+  const activeReleaseSourceIndex = useMemo(() => {
+    if (!releaseSubscriptions || !releaseSourceSettings) {
+      return undefined;
+    }
+    return getCachedActiveReleaseSourceIndex({
       releaseSubscriptions,
       releaseSourceSettings,
     });
-    return activeRepositories.filter((repo) => isRepositoryTrackedInIndex(repo, releaseSourceIndex))
-      .length;
-  }, [activeRepositories, releaseSubscriptions, releaseSourceSettings]);
+  }, [releaseSubscriptions, releaseSourceSettings]);
+
+  const subscribedRepoCount = useMemo(() => {
+    if (!activeReleaseSourceIndex) return 0;
+    return activeRepositories.filter((repo) =>
+      isRepositoryTrackedInIndex(repo, activeReleaseSourceIndex),
+    ).length;
+  }, [activeRepositories, activeReleaseSourceIndex]);
 
   const needsReviewCount = useMemo(
     () => activeRepositories.filter((repo) => !repo.analyzed_at).length,
     [activeRepositories],
   );
 
-  const smartViewCounts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const view of smartViews) {
-      map.set(
-        view.id,
-        countSmartViewMatches(view, {
-          repositories: activeRepositories,
-          allCategories,
-          categoryMatchMode,
-          releaseSubscriptions,
-          releaseSourceSettings,
-        }),
-      );
-    }
-    return map;
-  }, [
-    smartViews,
-    activeRepositories,
-    allCategories,
-    categoryMatchMode,
-    releaseSubscriptions,
-    releaseSourceSettings,
-  ]);
+  const smartViewCounts = useMemo(
+    () =>
+      countAllSmartViewMatches(smartViews, {
+        repositories: activeRepositories,
+        allCategories,
+        categoryMatchMode,
+        releaseSubscriptions,
+        releaseSourceSettings,
+      }),
+    [
+      smartViews,
+      activeRepositories,
+      allCategories,
+      categoryMatchMode,
+      releaseSubscriptions,
+      releaseSourceSettings,
+    ],
+  );
 
   const handleSelectSmartView = (view: SmartView) => {
     cancelActiveAiSearch();

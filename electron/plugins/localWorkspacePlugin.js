@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
+const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 
@@ -175,6 +176,24 @@ async function readLocalGitMetadata(repoDir) {
   }
 }
 
+function expandHomePath(rawPath, homedirFn = os.homedir) {
+  if (typeof rawPath !== 'string') return '';
+  const trimmed = rawPath.trim();
+  if (!trimmed) return '';
+  if (trimmed === '~') {
+    return homedirFn();
+  }
+  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) {
+    return path.join(homedirFn(), trimmed.slice(2));
+  }
+  return trimmed;
+}
+
+function resolveUserPath(rawPath, homedirFn = os.homedir) {
+  const expanded = expandHomePath(rawPath, homedirFn);
+  return expanded ? path.resolve(expanded) : '';
+}
+
 async function scanWorkspaceDirectories(roots, options = {}) {
   const maxDepth =
     typeof options.maxDepth === 'number' && options.maxDepth >= 0
@@ -184,19 +203,26 @@ async function scanWorkspaceDirectories(roots, options = {}) {
     typeof options.maxRepos === 'number' && options.maxRepos > 0
       ? options.maxRepos
       : MAX_SCANNED_REPOS;
+  const homedirFn = typeof options.homedir === 'function' ? options.homedir : os.homedir;
+  const detailed = Boolean(options.detailed);
 
-  const uniqueRoots = Array.from(
-    new Set(
-      (Array.isArray(roots) ? roots : [])
-        .filter((root) => typeof root === 'string' && root.trim().length > 0)
-        .map((root) => path.resolve(root.trim())),
-    ),
-  );
+  const uniqueRootEntries = [];
+  const seenResolvedRoots = new Set();
+  for (const rawRoot of Array.isArray(roots) ? roots : []) {
+    if (typeof rawRoot !== 'string' || rawRoot.trim().length === 0) continue;
+    const trimmed = rawRoot.trim();
+    const resolved = resolveUserPath(trimmed, homedirFn);
+    if (!resolved || seenResolvedRoots.has(resolved)) continue;
+    seenResolvedRoots.add(resolved);
+    uniqueRootEntries.push({ input: trimmed, resolvedPath: resolved });
+  }
 
   const results = [];
   const seenFullNames = new Set();
+  const rootStatuses = [];
+  const invalidRoots = [];
 
-  async function walk(dirPath, depth) {
+  async function walk(dirPath, depth, onMatch) {
     if (results.length >= maxRepos) return;
 
     const meta = await readLocalGitMetadata(dirPath);
@@ -204,6 +230,7 @@ async function scanWorkspaceDirectories(roots, options = {}) {
       if (!seenFullNames.has(meta.fullName)) {
         seenFullNames.add(meta.fullName);
         results.push(meta);
+        onMatch();
       }
       // Do not descend into git repositories (avoids submodules/nested clutter)
       return;
@@ -222,19 +249,59 @@ async function scanWorkspaceDirectories(roots, options = {}) {
       if (results.length >= maxRepos) break;
       if (!entry.isDirectory()) continue;
       if (entry.name.startsWith('.') || IGNORED_DIRS.has(entry.name)) continue;
-      await walk(path.join(dirPath, entry.name), depth + 1);
+      await walk(path.join(dirPath, entry.name), depth + 1, onMatch);
     }
   }
 
-  for (const root of uniqueRoots) {
-    if (results.length >= maxRepos) break;
+  for (const entry of uniqueRootEntries) {
     try {
-      const stat = await fsp.stat(root);
-      if (!stat.isDirectory()) continue;
-    } catch {
+      const stat = await fsp.stat(entry.resolvedPath);
+      if (!stat.isDirectory()) {
+        const status = {
+          input: entry.input,
+          resolvedPath: entry.resolvedPath,
+          valid: false,
+          reason: 'not_directory',
+          repoCount: 0,
+        };
+        rootStatuses.push(status);
+        invalidRoots.push(status);
+        continue;
+      }
+    } catch (error) {
+      const code = error && typeof error === 'object' ? error.code : undefined;
+      const status = {
+        input: entry.input,
+        resolvedPath: entry.resolvedPath,
+        valid: false,
+        reason: code === 'EACCES' || code === 'EPERM' ? 'permission_denied' : 'not_found',
+        repoCount: 0,
+      };
+      rootStatuses.push(status);
+      invalidRoots.push(status);
       continue;
     }
-    await walk(root, 0);
+
+    let rootRepoCount = 0;
+    if (results.length < maxRepos) {
+      await walk(entry.resolvedPath, 0, () => {
+        rootRepoCount += 1;
+      });
+    }
+    rootStatuses.push({
+      input: entry.input,
+      resolvedPath: entry.resolvedPath,
+      valid: true,
+      repoCount: rootRepoCount,
+    });
+  }
+
+  if (detailed) {
+    return {
+      repos: results,
+      rootStatuses,
+      invalidRoots,
+    };
   }
 
   return results;
@@ -316,6 +383,21 @@ async function detectAvailableTools(deps = {}) {
 
 function spawnDetachedSafe(command, args, options = {}, spawnFn = spawn) {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const settleResolve = (child) => {
+      if (settled) return;
+      settled = true;
+      if (child && typeof child.unref === 'function') {
+        child.unref();
+      }
+      resolve();
+    };
+    const settleReject = (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
     try {
       const child = spawnFn(command, args, {
         ...options,
@@ -323,13 +405,30 @@ function spawnDetachedSafe(command, args, options = {}, spawnFn = spawn) {
         detached: true,
         stdio: 'ignore',
       });
-      child.on('error', reject);
-      if (typeof child.unref === 'function') {
-        child.unref();
+      if (!child || typeof child.on !== 'function') {
+        settleResolve(child);
+        return;
       }
-      resolve();
+      const onError = (error) => settleReject(error);
+      const onSpawn = () => settleResolve(child);
+      const onClose = (code) => {
+        if (code === 0 || code == null) {
+          settleResolve(child);
+        } else {
+          settleReject(new Error(`${command} exited with code ${code}`));
+        }
+      };
+      if (typeof child.once === 'function') {
+        child.once('error', onError);
+        child.once('spawn', onSpawn);
+        child.once('close', onClose);
+      } else {
+        child.on('error', onError);
+        child.on('spawn', onSpawn);
+        child.on('close', onClose);
+      }
     } catch (error) {
-      reject(error);
+      settleReject(error);
     }
   });
 }
@@ -345,14 +444,15 @@ function isSafeCloneUrl(url) {
   );
 }
 
-function normalizeConfig(raw) {
+function normalizeConfig(raw, homedirFn = os.homedir) {
   const input = raw && typeof raw === 'object' ? raw : {};
   const roots = Array.isArray(input.roots)
     ? Array.from(
         new Set(
           input.roots
             .filter((item) => typeof item === 'string' && item.trim().length > 0)
-            .map((item) => path.resolve(item.trim())),
+            .map((item) => resolveUserPath(item, homedirFn))
+            .filter(Boolean),
         ),
       ).slice(0, 20)
     : [];
@@ -368,7 +468,7 @@ function normalizeConfig(raw) {
         : DEFAULT_CONFIG.preferredTerminal,
     defaultCloneDir:
       typeof input.defaultCloneDir === 'string' && input.defaultCloneDir.trim()
-        ? path.resolve(input.defaultCloneDir.trim())
+        ? resolveUserPath(input.defaultCloneDir, homedirFn)
         : roots[0] || '',
   };
 }
@@ -386,15 +486,16 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
   const platform = deps.platform || process.platform;
   const spawnFn = deps.spawn || spawn;
   const existsSync = deps.existsSync || fs.existsSync;
+  const homedirFn = typeof deps.homedir === 'function' ? deps.homedir : os.homedir;
 
   async function loadConfig() {
     if (!storage) return { ...DEFAULT_CONFIG };
     const stored = await storage.get(CONFIG_STORAGE_KEY);
-    return normalizeConfig(stored);
+    return normalizeConfig(stored, homedirFn);
   }
 
   async function saveConfig(nextRaw) {
-    const normalized = normalizeConfig(nextRaw);
+    const normalized = normalizeConfig(nextRaw, homedirFn);
     if (storage) {
       await storage.set(CONFIG_STORAGE_KEY, normalized);
     }
@@ -405,7 +506,7 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
     if (typeof localPath !== 'string' || !localPath.trim()) {
       throw new Error('localPath is required');
     }
-    const resolved = path.resolve(localPath);
+    const resolved = resolveUserPath(localPath, homedirFn);
     if (!existsSync(resolved)) {
       throw new Error('Local repository directory does not exist');
     }
@@ -427,7 +528,7 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
     if (typeof localPath !== 'string' || !localPath.trim()) {
       throw new Error('localPath is required');
     }
-    const resolved = path.resolve(localPath);
+    const resolved = resolveUserPath(localPath, homedirFn);
     if (!existsSync(resolved)) {
       throw new Error('Local repository directory does not exist');
     }
@@ -468,7 +569,7 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
     if (typeof localPath !== 'string' || !localPath.trim()) {
       throw new Error('localPath is required');
     }
-    const resolved = path.resolve(localPath);
+    const resolved = resolveUserPath(localPath, homedirFn);
     if (!existsSync(resolved)) {
       throw new Error('Local repository directory does not exist');
     }
@@ -499,8 +600,9 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
       throw new Error('Invalid git clone URL');
     }
     const config = await loadConfig();
-    const parentDir = path.resolve(
+    const parentDir = resolveUserPath(
       targetParentDir || config.defaultCloneDir || config.roots[0] || '',
+      homedirFn,
     );
     if (!parentDir || !existsSync(parentDir)) {
       throw new Error('Target workspace directory is not configured or does not exist');
@@ -577,14 +679,21 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
           case 'scan': {
             const config = await loadConfig();
             const roots = Array.isArray(payload.roots) ? payload.roots : config.roots;
-            const repos = await scanWorkspaceDirectories(roots, {
+            const scanResult = await scanWorkspaceDirectories(roots, {
               maxDepth: payload.maxDepth,
+              homedir: homedirFn,
+              detailed: true,
             });
             return {
               success: true,
               result: {
                 type: 'json',
-                data: { repos, scannedAt: new Date().toISOString() },
+                data: {
+                  repos: scanResult.repos,
+                  rootStatuses: scanResult.rootStatuses,
+                  invalidRoots: scanResult.invalidRoots,
+                  scannedAt: new Date().toISOString(),
+                },
               },
             };
           }
@@ -628,6 +737,7 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
 
 module.exports = {
   LOCAL_WORKSPACE_PLUGIN_ID,
+  expandHomePath,
   parseGitRemoteFullName,
   parseGitConfigOrigin,
   parseGitHeadBranch,

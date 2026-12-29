@@ -66,7 +66,7 @@ import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { isArchivedRepository } from '../utils/repositoryHealth';
 import { formatNumber, getLanguageColor } from '../utils/repositoryDisplay';
 import { useRepositoryCardActions } from '../features/repositories/hooks/useRepositoryCardActions';
-import { useLocalWorkspacePlugin } from '../features/repositories/hooks/useLocalWorkspacePlugin';
+import { useLocalWorkspaceActions } from '../features/repositories/hooks/useLocalWorkspacePlugin';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import type { AIConfigStatus } from '../utils/configGuards';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
@@ -443,7 +443,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     (state) => state.localWorkspace?.repoPathMap?.[repository.full_name.toLowerCase()] ?? null,
   );
   const { openInEditor, openInTerminal, revealInFolder, cloneRepo, copyCloneCommand } =
-    useLocalWorkspacePlugin();
+    useLocalWorkspaceActions();
   const pluginActionMap = useMemo(() => {
     const map = new Map<string, RegisteredPluginAction>();
     for (const action of pluginActions) {
@@ -1111,7 +1111,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   const localRepo = useAppStore(
     (state) => state.localWorkspace?.repoPathMap?.[repository.full_name.toLowerCase()] ?? null,
   );
-  const { openInEditor: openLocalRepoInEditor } = useLocalWorkspacePlugin();
+  const { openInEditor: openLocalRepoInEditor } = useLocalWorkspaceActions();
   const pluginActions = usePluginActions('repository-card');
   const actionPreferences = useMemo(
     () => normalizeRepositoryCardActions(savedActionPreferences, pluginActions.actions),
