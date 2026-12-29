@@ -968,3 +968,81 @@ test('all error returns include canonical errorCode aligned with renderer format
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('retry refreshes expectedSha256/checksumFetchFailed and updateChecksum verifies or flags mismatch in-place', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-reverify-'));
+  const payload = Buffer.from('reverify-payload-bytes');
+  const expectedSha = crypto.createHash('sha256').update(payload).digest('hex');
+  const wrongSha = 'f'.repeat(64);
+  let failFirst = true;
+
+  try {
+    const downloader = createReleaseDownloader({
+      getDefaultDownloadDir: () => tempDir,
+      fetchImpl: async () => {
+        if (failFirst) {
+          failFirst = false;
+          return { ok: false, status: 503, headers: new Headers(), body: null };
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-length': String(payload.length) }),
+          body: makeReadableStream([payload]),
+        };
+      },
+    });
+
+    const started = await downloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v1.0.0/app.bin',
+      fileName: 'app.bin',
+      key: 'reverify-key',
+      checksumFetchFailed: true,
+    });
+    assert.equal(started.success, true);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    // Retry with refreshed expectedSha256 and checksumFetchFailed=false
+    const retried = downloader.retry(started.task.id, {
+      expectedSha256: expectedSha,
+      checksumFetchFailed: false,
+    });
+    assert.equal(retried.success, true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const [verifiedTask] = downloader.list();
+    assert.equal(verifiedTask.status, 'completed');
+    assert.equal(verifiedTask.checksumStatus, 'verified');
+    assert.equal(verifiedTask.expectedSha256, expectedSha);
+
+    // Start another download with checksumFetchFailed=true, then updateChecksum in-place
+    const second = await downloader.start({
+      url: 'https://github.com/owner/repo/releases/download/v1.0.0/app2.bin',
+      fileName: 'app2.bin',
+      key: 'reverify-key-2',
+      checksumFetchFailed: true,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const beforeReverify = downloader.list().find((t) => t.id === second.task.id);
+    assert.equal(beforeReverify.status, 'completed');
+    assert.equal(beforeReverify.checksumStatus, 'fetch_failed');
+
+    const verifiedRes = downloader.updateChecksum(second.task.id, {
+      expectedSha256: expectedSha,
+      checksumFetchFailed: false,
+    });
+    assert.equal(verifiedRes.success, true);
+    assert.equal(verifiedRes.task.checksumStatus, 'verified');
+
+    const mismatchRes = downloader.updateChecksum(second.task.id, {
+      expectedSha256: wrongSha,
+      checksumFetchFailed: false,
+    });
+    assert.equal(mismatchRes.success, true);
+    assert.equal(mismatchRes.task.checksumStatus, 'mismatch');
+    assert.equal(mismatchRes.task.status, 'failed');
+    assert.equal(mismatchRes.task.errorCode, 'CHECKSUM_MISMATCH');
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

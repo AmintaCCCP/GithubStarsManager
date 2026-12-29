@@ -254,7 +254,7 @@ describe('useGistActions card actions', () => {
       const patch = storeState.updateGist.mock.calls[0][0] as Gist;
       expect(patch.analyzed_at).toEqual(expect.any(String));
       expect(patch.analysis_failed).toBe(true);
-      expect(patch.analysis_error).toBe('boom');
+      expect(patch.analysis_error).toBe('操作失败，请稍后重试。');
       expect(mocks.toast).toHaveBeenCalledWith('Gist AI分析失败', 'error');
       expect(storeState.setAnalyzingGist).toHaveBeenLastCalledWith('gist-1', false);
     });
@@ -368,7 +368,7 @@ describe('useGistActions card actions', () => {
       });
 
       expect(mocks.toast).toHaveBeenCalledWith(
-        '删除 Gist 失败：403 forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
+        '删除 Gist 失败：身份验证失败或权限不足，请检查令牌或 API 密钥后重试。（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
         'error',
       );
     });
@@ -490,7 +490,7 @@ describe('useGistActions card actions', () => {
 
       expect(submitResult).toEqual({
         ok: false,
-        error: 'Gist 创建失败：Network down',
+        error: 'Gist 创建失败：未知错误',
       });
       expect(storeState.updateGist).not.toHaveBeenCalled();
       expect(mocks.toast).not.toHaveBeenCalled();
@@ -513,7 +513,7 @@ describe('useGistActions card actions', () => {
       expect(submitResult).toEqual({
         ok: false,
         error:
-          'Gist 更新失败：403 Forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
+          'Gist 更新失败：身份验证失败或权限不足，请检查令牌或 API 密钥后重试。（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
       });
       expect(storeState.updateGist).not.toHaveBeenCalled();
       expect(mocks.toast).not.toHaveBeenCalled();

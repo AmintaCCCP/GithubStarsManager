@@ -113,6 +113,22 @@ const BANNED_UI_I18N_SYNTAX_SELECTORS = [
   ...BANNED_BARE_LOCALE_METHOD_SELECTORS,
 ];
 
+const BANNED_RAW_ERROR_MESSAGE =
+  'Do not pass raw error.message or String(error) directly to toast() or setError(). Use useUserFacingError() / useErrorFeedback() / toUserFacingError() from src/utils/userFacingError.ts and log full details via logger.error().';
+
+const BANNED_RAW_ERROR_EXPOSURE_SELECTORS = [
+  {
+    selector:
+      "CallExpression[callee.name=/^(toast|setError)$/] MemberExpression[object.name=/^(err|error)$/][property.name='message']",
+    message: BANNED_RAW_ERROR_MESSAGE,
+  },
+  {
+    selector:
+      "CallExpression[callee.name=/^(toast|setError)$/] CallExpression[callee.name='String'][arguments.0.name=/^(err|error)$/]",
+    message: BANNED_RAW_ERROR_MESSAGE,
+  },
+];
+
 export default defineConfig([
   globalIgnores(['dist', 'server/dist']),
   {
@@ -267,6 +283,7 @@ export default defineConfig([
       'src/features/*/components/**/*.{ts,tsx}',
       'src/features/*/hooks/**/*.{ts,tsx}',
       'src/features/*/application/**/*.{ts,tsx}',
+      'src/hooks/**/*.{ts,tsx}',
       'src/App.tsx',
     ],
     rules: {
@@ -340,16 +357,44 @@ export default defineConfig([
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
         ...BANNED_UI_I18N_SYNTAX_SELECTORS,
+        ...BANNED_RAW_ERROR_EXPOSURE_SELECTORS,
         BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },
   },
   {
     /**
-     * Route-mode & i18n formatting guardrails for feature hooks:
+     * Legacy / parser-diagnostic components exempted from the raw error exposure guard
+     * while preserving all layering, i18n, and React 19 rules.
+     */
+    files: [
+      'src/components/MermaidBlock.tsx',
+      'src/components/ReleasePluginRecommendations.tsx',
+      'src/components/RepositoryList.tsx',
+      'src/components/settings/DiagnosticLogsPanel.tsx',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...BANNED_COMPONENT_SERVICE_DYNAMIC_SELECTORS.map((selector) => ({
+          selector,
+          message:
+            'View components must not dynamically import() business services. Move the call into a hook in src/features/.../hooks/**. See docs/adr/0001-frontend-layering.md.',
+        })),
+        BANNED_GITHUB_API_NEW_SELECTOR,
+        BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+        ...BANNED_UI_I18N_SYNTAX_SELECTORS,
+        BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
+      ],
+    },
+  },
+  {
+    /**
+     * Route-mode, i18n, and user-facing error guardrails for feature hooks:
      * - No direct date-fns/locale imports (use src/i18n/format.ts).
      * - No bare .toLocaleString() / .toLocaleDateString() / .toLocaleTimeString() calls.
      * - No direct new GitHubApiService(...).
+     * - No raw error.message / String(error) passed directly to toast() or setError().
      */
     files: ['src/features/*/hooks/**/*.{ts,tsx}'],
     ignores: ['src/features/*/hooks/**/*.test.{ts,tsx}'],
@@ -365,6 +410,29 @@ export default defineConfig([
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
         ...BANNED_UI_I18N_SYNTAX_SELECTORS,
+        ...BANNED_RAW_ERROR_EXPOSURE_SELECTORS,
+        BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
+      ],
+    },
+  },
+  {
+    /**
+     * Route-mode & user-facing error guardrails for shared hooks in src/hooks/.
+     */
+    files: ['src/hooks/**/*.{ts,tsx}'],
+    ignores: ['src/hooks/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [BANNED_DATE_FNS_LOCALE_IMPORT_PATTERN],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        BANNED_GITHUB_API_NEW_SELECTOR,
+        BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+        ...BANNED_RAW_ERROR_EXPOSURE_SELECTORS,
         BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },

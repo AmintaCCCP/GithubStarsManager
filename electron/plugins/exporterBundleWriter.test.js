@@ -6,18 +6,18 @@ const test = require('node:test');
 
 const { writeExporterBundleToDirectory } = require('./exporterBundleWriter');
 
-function withTempDir(fn) {
+async function withTempDir(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-exporter-bundle-'));
   try {
-    return fn(dir);
+    return await fn(dir);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
-test('writes nested multi-file Vault structure safely into target directory', () => {
-  withTempDir((targetDir) => {
-    const result = writeExporterBundleToDirectory({
+test('writes nested multi-file Vault structure safely into target directory', async () => {
+  await withTempDir(async (targetDir) => {
+    const result = await writeExporterBundleToDirectory({
       targetDir,
       files: [
         { relativePath: 'index.md', content: '# My Stars\n' },
@@ -41,9 +41,9 @@ test('writes nested multi-file Vault structure safely into target directory', ()
   });
 });
 
-test('rejects path traversal and absolute paths without writing any files', () => {
-  withTempDir((targetDir) => {
-    assert.throws(
+test('rejects path traversal and absolute paths without writing any files', async () => {
+  await withTempDir(async (targetDir) => {
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir,
@@ -56,7 +56,7 @@ test('rejects path traversal and absolute paths without writing any files', () =
     );
     assert.equal(fs.existsSync(path.join(targetDir, 'safe.md')), false);
 
-    assert.throws(
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir,
@@ -67,15 +67,15 @@ test('rejects path traversal and absolute paths without writing any files', () =
   });
 });
 
-test('rejects symlink escape targets inside Vault directory without writing outside', () => {
-  withTempDir((baseDir) => {
+test('rejects symlink escape targets inside Vault directory without writing outside', async () => {
+  await withTempDir(async (baseDir) => {
     const vaultDir = path.join(baseDir, 'vault');
     const outsideDir = path.join(baseDir, 'outside');
     fs.mkdirSync(vaultDir);
     fs.mkdirSync(outsideDir);
     fs.symlinkSync(outsideDir, path.join(vaultDir, 'linked'));
 
-    assert.throws(
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir: vaultDir,
@@ -87,12 +87,12 @@ test('rejects symlink escape targets inside Vault directory without writing outs
   });
 });
 
-test('rejects missing/non-directory targetDir and empty or duplicate bundles', () => {
-  withTempDir((baseDir) => {
+test('rejects missing/non-directory targetDir and empty or duplicate bundles', async () => {
+  await withTempDir(async (baseDir) => {
     const filePath = path.join(baseDir, 'not-a-dir.txt');
     fs.writeFileSync(filePath, 'hello', 'utf8');
 
-    assert.throws(
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir: filePath,
@@ -101,7 +101,7 @@ test('rejects missing/non-directory targetDir and empty or duplicate bundles', (
       { code: 'PLUGIN_EXPORT_INVALID_DIR' },
     );
 
-    assert.throws(
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir: baseDir,
@@ -110,7 +110,7 @@ test('rejects missing/non-directory targetDir and empty or duplicate bundles', (
       { code: 'PLUGIN_EXPORT_BUNDLE_EMPTY' },
     );
 
-    assert.throws(
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir: baseDir,
@@ -124,11 +124,11 @@ test('rejects missing/non-directory targetDir and empty or duplicate bundles', (
   });
 });
 
-test('blocks overwriting unmanaged files and leaves no partial output', () => {
-  withTempDir((targetDir) => {
+test('blocks overwriting unmanaged files and leaves no partial output', async () => {
+  await withTempDir(async (targetDir) => {
     fs.writeFileSync(path.join(targetDir, 'notes.md'), 'my personal notes', 'utf8');
 
-    assert.throws(
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir,
@@ -145,8 +145,8 @@ test('blocks overwriting unmanaged files and leaves no partial output', () => {
   });
 });
 
-test('preserves manual notes after GSM:AUTO-END when overwriting managed files', () => {
-  withTempDir((targetDir) => {
+test('preserves manual notes after GSM:AUTO-END when overwriting managed files', async () => {
+  await withTempDir(async (targetDir) => {
     const existing = [
       '---',
       'gsm_managed: true',
@@ -170,7 +170,7 @@ test('preserves manual notes after GSM:AUTO-END when overwriting managed files',
       '<!-- GSM:AUTO-END -->',
       '',
     ].join('\n');
-    writeExporterBundleToDirectory({
+    await writeExporterBundleToDirectory({
       targetDir,
       files: [{ relativePath: 'index.md', content: next }],
     });
@@ -182,15 +182,15 @@ test('preserves manual notes after GSM:AUTO-END when overwriting managed files',
   });
 });
 
-test('accepts gsm_managed frontmatter without auto markers as managed', () => {
-  withTempDir((targetDir) => {
+test('accepts gsm_managed frontmatter without auto markers as managed', async () => {
+  await withTempDir(async (targetDir) => {
     fs.writeFileSync(
       path.join(targetDir, 'managed.md'),
       '---\ngsm_managed: true\n---\nold body\n',
       'utf8',
     );
 
-    writeExporterBundleToDirectory({
+    await writeExporterBundleToDirectory({
       targetDir,
       files: [{ relativePath: 'managed.md', content: '---\ngsm_managed: true\n---\nnew body\n' }],
     });
@@ -202,16 +202,20 @@ test('accepts gsm_managed frontmatter without auto markers as managed', () => {
   });
 });
 
-test('keeps the original managed file and removes temp files when atomic rename fails', () => {
-  withTempDir((targetDir) => {
+test('keeps the original managed file and removes temp files when atomic rename fails', async () => {
+  await withTempDir(async (targetDir) => {
     const original = '---\ngsm_managed: true\n---\nold\n';
     fs.writeFileSync(path.join(targetDir, 'index.md'), original, 'utf8');
-    const failingFs = Object.create(fs);
-    failingFs.renameSync = () => {
-      throw new Error('simulated rename failure');
+    const failingFs = {
+      promises: {
+        ...fs.promises,
+        rename: async () => {
+          throw new Error('simulated rename failure');
+        },
+      },
     };
 
-    assert.throws(
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir,
@@ -229,15 +233,15 @@ test('keeps the original managed file and removes temp files when atomic rename 
   });
 });
 
-test('rejects final symlink targets and file/directory conflicts', () => {
-  withTempDir((baseDir) => {
+test('rejects final symlink targets and file/directory conflicts', async () => {
+  await withTempDir(async (baseDir) => {
     const vaultDir = path.join(baseDir, 'vault');
     const outsideFile = path.join(baseDir, 'outside.md');
     fs.mkdirSync(vaultDir);
     fs.writeFileSync(outsideFile, 'outside', 'utf8');
     fs.symlinkSync(outsideFile, path.join(vaultDir, 'linked.md'));
 
-    assert.throws(
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir: vaultDir,
@@ -247,7 +251,7 @@ test('rejects final symlink targets and file/directory conflicts', () => {
     );
     assert.equal(fs.readFileSync(outsideFile, 'utf8'), 'outside');
 
-    assert.throws(
+    await assert.rejects(
       () =>
         writeExporterBundleToDirectory({
           targetDir: vaultDir,
@@ -259,5 +263,46 @@ test('rejects final symlink targets and file/directory conflicts', () => {
       { code: 'PLUGIN_RESULT_INVALID' },
     );
     assert.equal(fs.existsSync(path.join(vaultDir, 'foo')), false);
+  });
+});
+
+test('writes hundreds of files in shared directories concurrently without EEXIST races or blocking timers', async () => {
+  await withTempDir(async (targetDir) => {
+    const files = Array.from({ length: 400 }, (_, index) => ({
+      relativePath: `repos/group-${index % 4}/repo-${index}.md`,
+      content: `---\ngsm_managed: true\n---\n# Repo ${index}\n`,
+    }));
+
+    let timerTicks = 0;
+    const interval = setInterval(() => {
+      timerTicks += 1;
+    }, 1);
+
+    let mkdirCount = 0;
+    const countingFs = {
+      promises: {
+        ...fs.promises,
+        mkdir: async (...args) => {
+          mkdirCount += 1;
+          return fs.promises.mkdir(...args);
+        },
+      },
+    };
+
+    try {
+      const result = await writeExporterBundleToDirectory({
+        targetDir,
+        files,
+        fsModule: countingFs,
+        concurrency: 16,
+      });
+      assert.equal(result.fileCount, 400);
+      assert.ok(result.totalBytes > 0);
+      // 1 for 'repos' + 4 for 'group-0..3' = 5 deduplicated mkdir calls instead of 400+
+      assert.equal(mkdirCount, 5);
+      assert.ok(timerTicks > 0, 'event loop timer should tick during async export');
+    } finally {
+      clearInterval(interval);
+    }
   });
 });

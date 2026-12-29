@@ -576,7 +576,13 @@
     "error-network": "Une erreur réseau a interrompu le téléchargement",
     "error-http": "Le serveur de téléchargement a renvoyé HTTP {{status}}",
     "error-invalid-url": "URL de téléchargement invalide",
-    "error-task-busy": "Ce téléchargement est déjà en cours"
+    "error-task-busy": "Ce téléchargement est déjà en cours",
+    "skip-checksum": "Ignorer la vérification",
+    "reverify-checksum": "Revérifier",
+    "reverifying-checksum": "Vérification…",
+    "checksum-reverify-verified": "Somme SHA-256 vérifiée",
+    "checksum-reverify-mismatch": "Somme SHA-256 incohérente ; envisagez de retélécharger",
+    "checksum-reverify-failed": "Impossible de récupérer le manifeste de somme ; réessayez plus tard"
   },
   "releaseSummaryError": {
     "auth-title": "Échec de l'authentification IA",

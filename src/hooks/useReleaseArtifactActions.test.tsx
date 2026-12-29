@@ -9,7 +9,7 @@ import {
 import {
   computeReleaseRangeSummaryKey,
   computeRpcDownloadKey,
-  resolveExpectedSha256ForAsset,
+  resolveExpectedSha256DetailsForAsset,
   useReleaseArtifactActions,
 } from './useReleaseArtifactActions';
 
@@ -108,7 +108,7 @@ describe('computeRpcDownloadKey', () => {
   });
 });
 
-describe('resolveExpectedSha256ForAsset', () => {
+describe('resolveExpectedSha256DetailsForAsset', () => {
   it('rejects streamed checksum manifests over 512 KB and continues to the next candidate', async () => {
     const hash = 'a'.repeat(64);
     const oversizedChunk = new Uint8Array(300 * 1024);
@@ -136,14 +136,81 @@ describe('resolveExpectedSha256ForAsset', () => {
       };
 
       await expect(
-        resolveExpectedSha256ForAsset(releaseWithManifests, { name: 'app.dmg' }),
-      ).resolves.toBe(hash);
+        resolveExpectedSha256DetailsForAsset(
+          releaseWithManifests,
+          { name: 'app.dmg' },
+          { concurrency: 1 },
+        ),
+      ).resolves.toEqual({ expectedSha256: hash, fetchFailed: false });
     } finally {
       vi.unstubAllGlobals();
     }
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(oversizedBodyCanceled).toBe(true);
+  });
+
+  it('fetches checksum manifests in parallel and aborts slower candidates on first hit', async () => {
+    const hash = 'b'.repeat(64);
+    let slowAborted = false;
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.includes('SHA256SUMS')) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            slowAborted = true;
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        });
+      }
+      return Promise.resolve(new Response(`${hash}  app.dmg\n`, { status: 200 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const releaseWithManifests: Release = {
+        ...release,
+        body: '',
+        assets: [makeReleaseAsset(1, 'SHA256SUMS'), makeReleaseAsset(2, 'checksums.txt')],
+      };
+
+      await expect(
+        resolveExpectedSha256DetailsForAsset(releaseWithManifests, { name: 'app.dmg' }),
+      ).resolves.toEqual({ expectedSha256: hash, fetchFailed: false });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(slowAborted).toBe(true);
+  });
+
+  it('respects external AbortSignal without reporting fetchFailed', async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const releaseWithManifests: Release = {
+        ...release,
+        body: '',
+        assets: [makeReleaseAsset(1, 'SHA256SUMS')],
+      };
+      const promise = resolveExpectedSha256DetailsForAsset(
+        releaseWithManifests,
+        { name: 'app.dmg' },
+        { signal: controller.signal },
+      );
+      controller.abort();
+      await expect(promise).resolves.toEqual({ expectedSha256: undefined, fetchFailed: false });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -438,10 +505,13 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     });
     expect(result.current.summaries[100]).toMatchObject({
       status: 'error',
-      error: 'model offline',
+      error: '网络连接失败，请检查网络设置后重试。',
       errorInfo: { kind: 'unknown', detail: 'model offline' },
     });
-    expect(mocks.toast).toHaveBeenCalledWith('总结生成失败：model offline', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '总结生成失败：网络连接失败，请检查网络设置后重试。',
+      'error',
+    );
   });
 
   it('stays silent on AbortError', async () => {
@@ -715,11 +785,14 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     });
     expect(firstMount.result.current.summaries[100]).toMatchObject({
       status: 'error',
-      error: 'upstream timeout',
+      error: '请求超时，请检查网络连接后重试。',
       retryForce: true,
       errorInfo: { kind: 'timeout', detail: 'upstream timeout' },
     });
-    expect(mocks.toast).toHaveBeenCalledWith('总结生成失败：upstream timeout', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '总结生成失败：请求超时，请检查网络连接后重试。',
+      'error',
+    );
 
     // Clicking "Retry" (calls generateSummary without force) must bypass the old cache and invoke AI
     await act(async () => {

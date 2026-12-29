@@ -576,7 +576,13 @@
     "error-network": "Un error de red interrumpió la descarga",
     "error-http": "El servidor de descargas devolvió HTTP {{status}}",
     "error-invalid-url": "URL de descarga no válida",
-    "error-task-busy": "Esta descarga ya está en curso"
+    "error-task-busy": "Esta descarga ya está en curso",
+    "skip-checksum": "Omitir verificación",
+    "reverify-checksum": "Reverificar",
+    "reverifying-checksum": "Verificando…",
+    "checksum-reverify-verified": "Suma SHA-256 verificada",
+    "checksum-reverify-mismatch": "La suma SHA-256 no coincide; considera volver a descargar",
+    "checksum-reverify-failed": "No se pudo obtener el manifiesto de suma; inténtalo más tarde"
   },
   "releaseSummaryError": {
     "auth-title": "Error de autenticación de IA",

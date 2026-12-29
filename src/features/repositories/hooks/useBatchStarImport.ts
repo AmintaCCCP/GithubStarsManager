@@ -17,6 +17,8 @@ import type { ImportedRepositoryCandidate } from '../../../types/repositoryImpor
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
 import { extractRepositoryCandidates } from '../../../utils/repositoryImport';
 import { isLikelySameLanguage } from '../../../utils/textLanguage';
+import { toUserFacingError } from '../../../utils/userFacingError';
+import { logger } from '../../../services/logger';
 
 const MAX_CANDIDATES = 50;
 const RESOLVE_BATCH_SIZE = 5;
@@ -31,7 +33,7 @@ function formatBatchStarError(error: unknown, language: AppLanguage): string {
   if (isGitHubArchivedRepositoryError(error)) {
     return t('useRepositoryCardActions.archived-repository-star-restricted');
   }
-  return error instanceof Error ? error.message : String(error);
+  return toUserFacingError(error, language);
 }
 
 export interface BatchStarRow {
@@ -333,7 +335,8 @@ export function useBatchStarImport() {
           return next;
         });
       } catch (error) {
-        setTranslationError(error instanceof Error ? error.message : String(error));
+        logger.error('translate', 'Batch star translation failed', error);
+        setTranslationError(toUserFacingError(error, language));
         return;
       } finally {
         translatingRef.current = false;
@@ -439,7 +442,8 @@ export function useBatchStarImport() {
         try {
           await forceSyncToBackend({ reportFailures: true });
         } catch (error) {
-          setSyncError(error instanceof Error ? error.message : String(error));
+          logger.error('sync', 'Batch star backend sync failed', error);
+          setSyncError(toUserFacingError(error, language));
         }
       }
     } finally {

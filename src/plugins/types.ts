@@ -119,6 +119,76 @@ export interface RunPluginActionRequest {
   repositories: Repository[];
 }
 
+export interface PluginSnapshotRepository {
+  id: number;
+  name: string;
+  full_name: string;
+  description: string | null;
+  html_url: string;
+  stargazers_count: number;
+  forks_count: number;
+  language: string | null;
+  created_at: string;
+  updated_at: string;
+  pushed_at: string;
+  owner: { login: string };
+  topics: string[];
+  license: string | null;
+  archived: boolean | null;
+  disabled: boolean | null;
+  fork: boolean | null;
+  is_template: boolean | null;
+  open_issues_count: number | null;
+  default_branch: string | null;
+  has_fetched_releases: boolean;
+}
+
+export interface PluginSnapshotReleaseAsset {
+  id: number;
+  name: string;
+  size: number;
+  download_count: number;
+  browser_download_url: string;
+  content_type: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PluginSnapshotRelease {
+  id: number;
+  tag_name: string;
+  name: string | null;
+  body: string | null;
+  published_at: string;
+  html_url: string;
+  prerelease: boolean;
+  repository: {
+    id: number;
+    full_name: string;
+    name: string;
+  };
+  assets: PluginSnapshotReleaseAsset[];
+}
+
+export interface PluginDataSnapshot {
+  repositories: PluginSnapshotRepository[];
+  releases: PluginSnapshotRelease[];
+}
+
+export interface PluginDataSnapshotPatch {
+  upsertRepositories?: PluginSnapshotRepository[];
+  removeRepositoryIds?: number[];
+  clearRepositories?: boolean;
+  upsertReleases?: PluginSnapshotRelease[];
+  removeReleaseIds?: number[];
+  clearReleases?: boolean;
+}
+
+export type PluginSnapshotPatchResult = PluginOperationResult & {
+  counts?: { repositories: number; releases: number };
+  needsFullSync?: boolean;
+};
+
 export interface ElectronPluginAPI {
   list: () => Promise<PluginListResult>;
   installFromDirectory: () => Promise<
@@ -143,9 +213,10 @@ export interface ElectronPluginAPI {
     | { success: false; error: PluginError }
   >;
   pushSnapshot: (snapshot: {
-    repositories: Repository[];
-    releases: Release[];
+    repositories: Array<Repository | PluginSnapshotRepository>;
+    releases: Array<Release | PluginSnapshotRelease>;
   }) => Promise<PluginOperationResult & { counts?: { repositories: number; releases: number } }>;
+  patchSnapshot?: (patch: PluginDataSnapshotPatch) => Promise<PluginSnapshotPatchResult>;
   runReleaseProcessor: (request: {
     pluginId: string;
     processorId: string;
