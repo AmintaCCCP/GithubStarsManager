@@ -183,6 +183,9 @@ export function createApp(): express.Express {
     cors({
       exposedHeaders: [
         'ETag',
+        'Last-Modified',
+        'X-Poll-Interval',
+        'X-OAuth-Scopes',
         'X-Log-Count',
         'Mcp-Session-Id',
         'mcp-session-id',
