@@ -418,6 +418,8 @@ export const createCategorySlice: AppStoreSlice<
           custom_tags: before.custom_tags,
           category_locked: before.category_locked,
           last_edited: before.last_edited,
+          adoption_status: before.adoption_status,
+          adoption_updated_at: before.adoption_updated_at,
         };
       });
       return { list: changed ? next : list, changed };

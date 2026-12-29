@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "Mudar para esta guia gerará um resumo usando a configuração atual do AI.",
     "retry-summary": "Resumo de nova tentativa",
     "generate-summary": "Gerar resumo",
-    "close-release-sheet": "Feche a barra lateral de lançamento",
-    "repository-releases": "Ver versão",
+    "close-release-sheet": "Fechar detalhes do repositório",
+    "repository-releases": "Detalhes do repositório",
     "refresh": "atualizar",
     "loading-latest-releases": "Obtendo o lançamento mais recente…",
     "retry": "Tente novamente",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "{{count}} artefato",
     "compare-assets-count_other": "{{count}} artefatos",
     "compare-intermediate-versions": "Alterações das versões intermediárias",
-    "compare-newest-first": "Mais recentes primeiro"
+    "compare-newest-first": "Mais recentes primeiro",
+    "tab-overview": "Visão geral e saúde",
+    "tab-releases": "Lançamentos",
+    "drawer-tabs-aria": "Abas de detalhes do repositório"
   },
   "subscriptionRepoCard": {
     "no-description": "Ainda não há descrição",

@@ -66,7 +66,7 @@
     "subscribe-to-releases": "Suscríbete al lanzamiento",
     "find-similar-repositories": "Encuentra almacenes similares",
     "plugin-actions": "Operación de complemento",
-    "view-releases": "Ver lanzamiento",
+    "view-releases": "Detalles del repositorio",
     "view-on-deepwiki": "Ver en Zread",
     "view-on-github": "Ver en GitHub",
     "unstar": "Cancelar estrella",
@@ -230,7 +230,8 @@
     "archived-repositories-skipped_one": "\nSe omitió {{count}} repositorio archivado (GitHub restringe las operaciones de Star/Unstar):\n{{repos}}",
     "archived-repositories-skipped_other": "\nSe omitieron {{count}} repositorios archivados (GitHub restringe las operaciones de Star/Unstar):\n{{repos}}",
     "failed-archived-reason": "{{repo}} (archivado, GitHub restringe Star/Unstar)",
-    "bulk-unstar-stopped": "Eliminación masiva detenida: {{unstarred}} sin estrella, {{failed}} fallidos, {{remaining}} restantes{{failures}}"
+    "bulk-unstar-stopped": "Eliminación masiva detenida: {{unstarred}} sin estrella, {{failed}} fallidos, {{remaining}} restantes{{failures}}",
+    "successfully-updated-adoption-status": "Estado de adopción de {{successCount}} repositorios actualizado a \"{{status}}\"{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Detener el análisis de IA",
@@ -350,7 +351,37 @@
     "v1-year": "{{v1}} / año",
     "v1-days-years-years": "{{v1}} días (~{{years}} años)",
     "repository-health-facts": "Resumen del repositorio",
-    "these-are-objective-facts-with-no-overall-score": "Son hechos objetivos, sin puntuación global. “Desconocido” significa que el dato aún no se ha obtenido."
+    "these-are-objective-facts-with-no-overall-score": "Son hechos objetivos, sin puntuación global. “Desconocido” significa que el dato aún no se ha obtenido.",
+    "enrichment-loading": "Obteniendo datos de estado…",
+    "enrichment-updated-at": "Actualizado {{time}}",
+    "enrichment-offline-hint": "Instantánea local sin conexión",
+    "refresh-enrichment": "Actualizar datos de estado",
+    "license-category-permissive": "Permisiva",
+    "license-category-weak-copyleft": "Copyleft débil",
+    "license-category-strong-copyleft": "Copyleft fuerte",
+    "license-category-unknown-or-custom": "Desconocida / Personalizada",
+    "license-change-notice": "Cambio de licencia detectado: {{previous}} → {{current}} ({{date}})",
+    "version-evolution-label": "Evolución de versión desde estrella",
+    "in-use-no-recent-push-notice": "Marcado como \"En uso\", sin nuevos push detectados en los últimos 12 meses.",
+    "security-advisories-title": "Avisos públicos de seguridad",
+    "no-public-security-advisories": "No se encontraron avisos públicos de seguridad",
+    "advisories-total": "{{count}} en total",
+    "severity-critical": "Crítica",
+    "severity-high": "Alta",
+    "severity-medium": "Media",
+    "severity-low": "Baja",
+    "severity-unknown": "Desconocida",
+    "open-advisory-aria": "Ver aviso de seguridad {{id}} en GitHub",
+    "collapse-advisories": "Contraer avisos",
+    "commit-activity-52w": "Actividad de commits (52 semanas)",
+    "commit-activity-summary": "{{total}} commits en 52 sem. (pico {{peak}}/sem.)",
+    "commit-activity-computing": "GitHub está calculando las estadísticas de commits; actualiza en breve.",
+    "commit-activity-unavailable": "Estadísticas de commits de 52 semanas no disponibles.",
+    "commit-activity-aria": "Gráfico de commits de 52 semanas, {{total}} commits en total",
+    "show-all-advisories_one": "Mostrar {{count}} aviso",
+    "show-all-advisories_other": "Mostrar los {{count}} avisos",
+    "commit-week-tooltip_one": "Semana del {{date}}: {{count}} commit",
+    "commit-week-tooltip_other": "Semana del {{date}}: {{count}} commits"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Todos los repositorios seleccionados están archivados y no se les puede quitar la estrella (restricción de GitHub)",
@@ -615,7 +646,8 @@
     "hygiene-load-more": "Cargar más",
     "batch-limit-reached": "Se alcanzó el límite máximo de {{limit}} repositorios por lote. Ejecuta este lote o desmarca elementos para elegir otros.",
     "batch-limit-item-disabled": "Límite de {{limit}} por lote alcanzado",
-    "command-view-archive": "Ver archivo"
+    "command-view-archive": "Ver archivo",
+    "section-adoption-status": "Distribución de estado de adopción"
   },
   "starGraph": {
     "loading": "Cargando grafo de relaciones…",
@@ -766,7 +798,10 @@
     "stars-min-label": "Número mínimo de estrellas",
     "stars-max-label": "Número máximo de estrellas",
     "ai-prepass-confirm-only": "Las reglas locales actualizarán directamente la categoría de {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) sin llamadas adicionales a la IA. ¿Continuar?",
-    "ai-prepass-confirm-summary": "Las reglas locales aplicarán primero cambios a {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) y quedarán {{remainingCount}} para el análisis con IA."
+    "ai-prepass-confirm-summary": "Las reglas locales aplicarán primero cambios a {{changedCount}} repositorios ({{skippedCount}} omitirán el análisis con IA) y quedarán {{remainingCount}} para el análisis con IA.",
+    "field-adoption_status": "Estado de adopción",
+    "action-set-adoption-status": "Establecer estado de adopción",
+    "action-adoption-none": "No cambiar estado de adopción"
   },
   "localWorkspace": {
     "cancel": "Cancelar",
@@ -820,5 +855,28 @@
     "preview-summary-with-invalid_one": "La vista previa encontró {{count}} repositorio local ({{invalid}} no válida)",
     "preview-summary-with-invalid_other": "La vista previa encontró {{count}} repositorios locales ({{invalid}} no válidas)",
     "preview-scan-draft": "Vista previa"
+  },
+  "adoption": {
+    "status-inbox": "Bandeja",
+    "status-evaluating": "Evaluando",
+    "status-in_use": "En uso",
+    "status-reference": "Referencia",
+    "status-deprecated": "Obsoleto",
+    "switch-aria": "Cambiar estado de adopción (actual: {{status}})",
+    "menu-label": "Seleccionar estado de adopción",
+    "section-title": "Estado de adopción y versión base",
+    "starred-version-label": "Versión base al marcar estrella (opcional)",
+    "starred-version-placeholder": "p. ej. v1.2.0",
+    "bulk-set-status": "Adopción",
+    "filter-heading": "Estado de adopción"
+  },
+  "versionEvolution": {
+    "badge-with-count": "{{base}} · +{{count}} ver.",
+    "plus-releases_one": "+{{count}} versión",
+    "plus-releases_other": "+{{count}} versiones",
+    "tooltip-since-star_one": "Al marcar estrella: {{starred}}, última: {{latest}} ({{count}} versión desde entonces)",
+    "tooltip-since-star_other": "Al marcar estrella: {{starred}}, última: {{latest}} ({{count}} versiones desde entonces)",
+    "tooltip-latest-only_one": "Última versión {{latest}} ({{count}} versión desde estrella)",
+    "tooltip-latest-only_other": "Última versión {{latest}} ({{count}} versiones desde estrella)"
   }
 }

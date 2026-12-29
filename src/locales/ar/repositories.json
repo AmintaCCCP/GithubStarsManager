@@ -66,7 +66,7 @@
     "subscribe-to-releases": "الاشتراك في الإصدارات",
     "find-similar-repositories": "البحث عن مستودعات مشابهة",
     "plugin-actions": "إجراءات الإضافات",
-    "view-releases": "عرض الإصدارات",
+    "view-releases": "تفاصيل المستودع",
     "view-on-deepwiki": "عرض على DeepWiki",
     "view-on-github": "عرض على GitHub",
     "unstar": "إزالة النجمة",
@@ -230,7 +230,8 @@
     "archived-repositories-skipped_one": "\nالمستودعات المؤرشفة المتخطاة: {{count}} (يقيّد GitHub عمليات إضافة النجمة وإزالتها):\n{{repos}}",
     "archived-repositories-skipped_other": "\nالمستودعات المؤرشفة المتخطاة: {{count}} (يقيّد GitHub عمليات إضافة النجمة وإزالتها):\n{{repos}}",
     "failed-archived-reason": "{{repo}} (مؤرشف، يقيّد GitHub عمليات إضافة النجمة وإزالتها)",
-    "bulk-unstar-stopped": "تم إيقاف إزالة النجوم المجمّعة: تمت إزالة {{unstarred}}، فشل {{failed}}، متبقٍ {{remaining}}{{failures}}"
+    "bulk-unstar-stopped": "تم إيقاف إزالة النجوم المجمّعة: تمت إزالة {{unstarred}}، فشل {{failed}}، متبقٍ {{remaining}}{{failures}}",
+    "successfully-updated-adoption-status": "تم تحديث حالة الاعتماد لـ {{successCount}} مستودعات إلى \"{{status}}\"{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "إيقاف تحليل الذكاء الاصطناعي",
@@ -350,7 +351,37 @@
     "v1-year": "{{v1}} / سنة",
     "v1-days-years-years": "{{v1}} ي (~{{years}} س)",
     "repository-health-facts": "نظرة عامة على المستودع",
-    "these-are-objective-facts-with-no-overall-score": "هذه حقائق موضوعية بدون تقييم عام. «غير معروف» يعني أن المعلومة لم يتم الحصول عليها بعد."
+    "these-are-objective-facts-with-no-overall-score": "هذه حقائق موضوعية بدون تقييم عام. «غير معروف» يعني أن المعلومة لم يتم الحصول عليها بعد.",
+    "enrichment-loading": "جارٍ جلب أحدث حقائق الحالة…",
+    "enrichment-updated-at": "تم التحديث {{time}}",
+    "enrichment-offline-hint": "لقطة محلية دون اتصال",
+    "refresh-enrichment": "تحديث حقائق الحالة",
+    "license-category-permissive": "ترخيص متساهل",
+    "license-category-weak-copyleft": "حقوق متروكة ضعيفة",
+    "license-category-strong-copyleft": "حقوق متروكة قوية",
+    "license-category-unknown-or-custom": "غير معروف / مخصص",
+    "license-change-notice": "تم رصد تغيير في الترخيص: {{previous}} ← {{current}} ({{date}})",
+    "version-evolution-label": "تطور الإصدارات منذ النجمة",
+    "in-use-no-recent-push-notice": "مُعلَّم كـ \"قيد الاستخدام\"، ولم يُرصد أي دفع برمجي خلال آخر 12 شهرًا.",
+    "security-advisories-title": "تنبيهات الأمان العامة",
+    "no-public-security-advisories": "لم يتم العثور على تنبيهات أمان عامة",
+    "advisories-total": "الإجمالي {{count}}",
+    "severity-critical": "حرج",
+    "severity-high": "مرتفع",
+    "severity-medium": "متوسط",
+    "severity-low": "منخفض",
+    "severity-unknown": "غير معروف",
+    "open-advisory-aria": "عرض تنبيه الأمان {{id}} على GitHub",
+    "collapse-advisories": "طي التنبيهات",
+    "commit-activity-52w": "نشاط الإيداعات خلال 52 أسبوعًا",
+    "commit-activity-summary": "{{total}} إيداعًا في 52 أسبوعًا (الذروة {{peak}}/أسبوع)",
+    "commit-activity-computing": "يقوم GitHub بحساب إحصاءات الإيداعات؛ يرجى التحديث قريبًا.",
+    "commit-activity-unavailable": "إحصاءات الإيداعات لـ 52 أسبوعًا غير متاحة.",
+    "commit-activity-aria": "مخطط إيداعات 52 أسبوعًا، بإجمالي {{total}} إيداعًا",
+    "show-all-advisories_one": "عرض جميع التنبيهات ({{count}})",
+    "show-all-advisories_other": "عرض جميع التنبيهات ({{count}})",
+    "commit-week-tooltip_one": "أسبوع {{date}}: {{count}} إيداعات",
+    "commit-week-tooltip_other": "أسبوع {{date}}: {{count}} إيداعات"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "جميع المستودعات المحددة مؤرشفة ولا يمكن إزالة النجمة عنها (قيود GitHub)",
@@ -615,7 +646,8 @@
     "hygiene-load-more": "تحميل المزيد",
     "batch-limit-reached": "تم الوصول إلى الحد الأقصى للدفعة ({{limit}} مستودع). نفّذ هذه الدفعة أو ألغِ تحديد بعض العناصر لاختيار غيرها.",
     "batch-limit-item-disabled": "تم بلوغ حد الدفعة ({{limit}})",
-    "command-view-archive": "عرض الأرشيف"
+    "command-view-archive": "عرض الأرشيف",
+    "section-adoption-status": "توزيع حالات الاعتماد"
   },
   "starGraph": {
     "loading": "جارٍ تحميل مخطط علاقات النجوم…",
@@ -766,7 +798,10 @@
     "stars-min-label": "الحد الأدنى لعدد النجوم",
     "stars-max-label": "الحد الأقصى لعدد النجوم",
     "ai-prepass-confirm-only": "ستقوم القواعد المحلية بتحديث تصنيفات {{changedCount}} مستودعًا مباشرة (وسيتخطى {{skippedCount}} منها تحليل الذكاء الاصطناعي) دون الحاجة لمزيد من استدعاءات الذكاء الاصطناعي. هل تريد المتابعة؟",
-    "ai-prepass-confirm-summary": "ستقوم القواعد المحلية أولًا بتطبيق التغييرات على {{changedCount}} مستودعًا (وسيتخطى {{skippedCount}} منها تحليل الذكاء الاصطناعي)، ويتبقى {{remainingCount}} للتحليل بالذكاء الاصطناعي."
+    "ai-prepass-confirm-summary": "ستقوم القواعد المحلية أولًا بتطبيق التغييرات على {{changedCount}} مستودعًا (وسيتخطى {{skippedCount}} منها تحليل الذكاء الاصطناعي)، ويتبقى {{remainingCount}} للتحليل بالذكاء الاصطناعي.",
+    "field-adoption_status": "حالة الاعتماد",
+    "action-set-adoption-status": "تعيين حالة الاعتماد",
+    "action-adoption-none": "عدم تغيير حالة الاعتماد"
   },
   "localWorkspace": {
     "cancel": "إلغاء",
@@ -820,5 +855,28 @@
     "preview-summary-with-invalid_one": "عثرت المعاينة على {{count}} مستودع محلي ({{invalid}} غير صالح)",
     "preview-summary-with-invalid_other": "عثرت المعاينة على {{count}} مستودعات محلية ({{invalid}} غير صالحة)",
     "preview-scan-draft": "معاينة الفحص"
+  },
+  "adoption": {
+    "status-inbox": "قيد الانتظار",
+    "status-evaluating": "قيد التقييم",
+    "status-in_use": "قيد الاستخدام",
+    "status-reference": "للمرجع فقط",
+    "status-deprecated": "مهمل",
+    "switch-aria": "تبديل حالة الاعتماد (الحالية: {{status}})",
+    "menu-label": "اختر حالة الاعتماد",
+    "section-title": "حالة الاعتماد والإصدار الأساسي",
+    "starred-version-label": "الإصدار الأساسي عند التمييز بنجمة (اختياري)",
+    "starred-version-placeholder": "مثال: v1.2.0",
+    "bulk-set-status": "حالة الاعتماد",
+    "filter-heading": "حالة الاعتماد"
+  },
+  "versionEvolution": {
+    "badge-with-count": "{{base}} · +{{count}} إصدار",
+    "plus-releases_one": "+{{count}} إصدارات",
+    "plus-releases_other": "+{{count}} إصدارات",
+    "tooltip-since-star_one": "عند النجمة {{starred}}، الأحدث {{latest}} ({{count}} إصدارات منذ ذلك الحين)",
+    "tooltip-since-star_other": "عند النجمة {{starred}}، الأحدث {{latest}} ({{count}} إصدارات منذ ذلك الحين)",
+    "tooltip-latest-only_one": "أحدث إصدار {{latest}} ({{count}} إصدارات منذ النجمة)",
+    "tooltip-latest-only_other": "أحدث إصدار {{latest}} ({{count}} إصدارات منذ النجمة)"
   }
 }

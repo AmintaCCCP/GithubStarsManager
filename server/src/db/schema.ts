@@ -181,6 +181,10 @@ export function initializeSchema(db: Database.Database): void {
   addColumnIfMissing(db, 'repositories', 'vector_indexed_license', 'TEXT');
   addColumnIfMissing(db, 'repositories', 'custom_alias', 'TEXT');
   addColumnIfMissing(db, 'repositories', 'custom_notes', 'TEXT');
+  addColumnIfMissing(db, 'repositories', 'adoption_status', 'TEXT');
+  addColumnIfMissing(db, 'repositories', 'adoption_updated_at', 'TEXT');
+  addColumnIfMissing(db, 'repositories', 'starred_version', 'TEXT');
+  addColumnIfMissing(db, 'repositories', 'adoption_note_version', 'TEXT');
 
   ensureSyncRevisionsSchema(db);
   ensureSecondaryIndexes(db);

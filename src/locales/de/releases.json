@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "Wenn Sie zu dieser Registerkarte wechseln, wird eine Zusammenfassung mit der aktuellen AI-Konfiguration erstellt.",
     "retry-summary": "Zusammenfassung des Wiederholungsversuchs",
     "generate-summary": "Zusammenfassung erstellen",
-    "close-release-sheet": "Schließen Sie die Release-Seitenleiste",
-    "repository-releases": "Veröffentlichung anzeigen",
+    "close-release-sheet": "Repository-Details schließen",
+    "repository-releases": "Repository-Details",
     "refresh": "auffrischen",
     "loading-latest-releases": "Die neueste Version erhalten…",
     "retry": "Versuchen Sie es erneut",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "{{count}} Artefakt",
     "compare-assets-count_other": "{{count}} Artefakte",
     "compare-intermediate-versions": "Änderungen der Zwischenversionen",
-    "compare-newest-first": "Neueste zuerst"
+    "compare-newest-first": "Neueste zuerst",
+    "tab-overview": "Übersicht & Zustand",
+    "tab-releases": "Veröffentlichungen",
+    "drawer-tabs-aria": "Repository-Details-Tabs"
   },
   "subscriptionRepoCard": {
     "no-description": "Noch keine Beschreibung",

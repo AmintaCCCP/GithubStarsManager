@@ -228,5 +228,9 @@
     "badge-tags-added": "+{{n}} タグ",
     "badge-note": "メモ追記",
     "preview-truncated-hint": "全 {{total}} 件の有効な変更のうち先頭 {{shown}} 件を表示しています。"
+  },
+  "themeSettingsCard": {
+    "card-field-adoptionStatus": "採用ステータスピル",
+    "card-field-versionDelta": "バージョン推移バッジ"
   }
 }

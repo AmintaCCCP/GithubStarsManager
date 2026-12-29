@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "تستخدم علامة التبويب هذه تهيئة الذكاء الاصطناعي الحالية لإنشاء الملخص.",
     "retry-summary": "إعادة محاولة إنشاء الملخص",
     "generate-summary": "إنشاء ملخص",
-    "close-release-sheet": "إغلاق تفاصيل الإصدار",
-    "repository-releases": "إصدارات المستودع",
+    "close-release-sheet": "إغلاق تفاصيل المستودع",
+    "repository-releases": "تفاصيل المستودع",
     "refresh": "تحديث",
     "loading-latest-releases": "جارٍ تحميل أحدث الإصدارات…",
     "retry": "إعادة المحاولة",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "{{count}} ملف بناء",
     "compare-assets-count_other": "{{count}} ملفات بناء",
     "compare-intermediate-versions": "سجل تغييرات الإصدارات الوسيطة",
-    "compare-newest-first": "الأحدث أولاً"
+    "compare-newest-first": "الأحدث أولاً",
+    "tab-overview": "نظرة عامة والحالة",
+    "tab-releases": "الإصدارات",
+    "drawer-tabs-aria": "علامات تبويب تفاصيل المستودع"
   },
   "subscriptionRepoCard": {
     "no-description": "لا يوجد وصف متاح",

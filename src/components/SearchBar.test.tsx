@@ -121,6 +121,7 @@ const defaultSearchFilters: SearchFilters = {
   languages: [],
   platforms: [],
   licenses: [],
+  adoptionStatuses: [],
   sortBy: 'stars',
   sortOrder: 'desc',
 };

@@ -37,7 +37,11 @@ import {
   Download,
   Copy,
 } from 'lucide-react';
-import { Repository, Category, type ReleaseSourceId } from '../types';
+import { Repository, Category, type AdoptionStatus, type ReleaseSourceId } from '../types';
+import type { VersionEvolutionSinceStar } from '../types/health';
+import { AdoptionStatusPill } from './AdoptionStatusPill';
+import { applyAdoptionStatus } from '../features/repositories/application/repositoryPatches';
+import { useCategorySyncActions } from '../features/repositories/hooks/useCategorySyncActions';
 import { formatReleaseSourceLabels } from '../utils/releaseSources';
 import { useAppStore } from '../store/useAppStore';
 import { isRepositoryCardFieldVisible } from '../utils/repositoryCardFields';
@@ -288,6 +292,7 @@ interface RepositoryCardProps {
   allCategories: Category[];
   viewMode?: 'grid' | 'list';
   onAskRepository?: (repository: Repository) => void;
+  versionEvolution?: VersionEvolutionSinceStar | null;
 }
 
 const MAX_CACHE_SIZE = 500;
@@ -1101,10 +1106,13 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   allCategories,
   viewMode = 'grid',
   onAskRepository,
+  versionEvolution = null,
 }) => {
   const t = useT('repositories');
   const isViewActive = useKeepAliveViewActive();
   const language = useAppStore((state) => state.language);
+  const updateRepository = useAppStore((state) => state.updateRepository);
+  const { forceSyncToBackend } = useCategorySyncActions();
   // 卡片可见字段（开发守则 §14）：未提供时按默认（显示）处理
   const cardFields = useAppStore((state) => state.repositoryCardFields);
   const savedActionPreferences = useAppStore((state) => state.repositoryCardActions);
@@ -1118,6 +1126,18 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     [savedActionPreferences, pluginActions.actions],
   );
   const showDescription = isRepositoryCardFieldVisible(cardFields, 'description');
+  const showAdoptionStatus = isRepositoryCardFieldVisible(cardFields, 'adoptionStatus');
+  const showVersionDelta =
+    isRepositoryCardFieldVisible(cardFields, 'versionDelta') && Boolean(versionEvolution);
+  const handleAdoptionStatusChange = useCallback(
+    (nextStatus: AdoptionStatus) => {
+      if ((repository.adoption_status ?? 'inbox') === nextStatus) return;
+      const updated = applyAdoptionStatus(repository, nextStatus, new Date().toISOString());
+      updateRepository(updated);
+      void forceSyncToBackend();
+    },
+    [repository, updateRepository, forceSyncToBackend],
+  );
   // 「自动翻译仓库描述」：仅当卡片实际展示原始描述时才翻译
   // （字段开关关闭 / 自定义描述 / AI 总结优先级更高时不发起翻译），翻译中/失败回退原文。
   const descriptionDisplay = repository.description_display ?? 'follow';
@@ -1160,6 +1180,13 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   const [editInitialSection, setEditInitialSection] = useState<'notes' | undefined>(undefined);
   const [readmeModalOpen, setReadmeModalOpen] = useState(false);
   const [releaseSheetOpen, setReleaseSheetOpen] = useState(false);
+  const [releaseSheetInitialTab, setReleaseSheetInitialTab] = useState<'overview' | 'releases'>(
+    'overview',
+  );
+  const openReleaseSheet = useCallback((tab: 'overview' | 'releases') => {
+    setReleaseSheetInitialTab(tab);
+    setReleaseSheetOpen(true);
+  }, []);
   const [showDragHint, setShowDragHint] = useState(false);
   const dragHintTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
@@ -1701,6 +1728,67 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     );
   };
 
+  const renderVersionEvolutionBadge = () => {
+    if (!showVersionDelta || !versionEvolution || !versionEvolution.latestVersion) return null;
+    const baseLabel = versionEvolution.baselineVersion
+      ? `${versionEvolution.baselineVersion} → ${versionEvolution.latestVersion}`
+      : versionEvolution.latestVersion;
+    const deltaLabel =
+      versionEvolution.releasesSinceStarCount > 0
+        ? t('versionEvolution.badge-with-count', {
+            base: baseLabel,
+            count: versionEvolution.releasesSinceStarCount,
+          })
+        : baseLabel;
+    const tooltipText = versionEvolution.baselineVersion
+      ? t('versionEvolution.tooltip-since-star', {
+          starred: versionEvolution.baselineVersion,
+          latest: versionEvolution.latestVersion,
+          count: versionEvolution.releasesSinceStarCount,
+        })
+      : t('versionEvolution.tooltip-latest-only', {
+          latest: versionEvolution.latestVersion,
+          count: versionEvolution.releasesSinceStarCount,
+        });
+
+    const versionBadgeClassName =
+      'inline-flex h-5 max-w-[14rem] min-w-0 shrink items-center gap-1 overflow-hidden rounded-xs bg-fill-hover px-1.5 font-mono text-[11px] font-medium text-secondary tabular-nums';
+
+    if (selectionMode) {
+      return (
+        <span
+          data-testid="version-evolution-badge"
+          title={tooltipText}
+          className={versionBadgeClassName}
+        >
+          <span className="min-w-0 truncate">{deltaLabel}</span>
+        </span>
+      );
+    }
+
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            data-testid="version-evolution-badge"
+            title={tooltipText}
+            onClick={(event) => {
+              event.stopPropagation();
+              openReleaseSheet('releases');
+            }}
+            className={`${versionBadgeClassName} transition-colors hover:bg-fill-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50`}
+          >
+            <span className="min-w-0 truncate">{deltaLabel}</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-xs whitespace-normal">
+          {tooltipText}
+        </TooltipContent>
+      </Tooltip>
+    );
+  };
+
   const sharedOverflowActionRowProps: Omit<
     OverflowActionRowProps,
     'testId' | 'className' | 'menuAlign'
@@ -1743,7 +1831,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     editButtonTitle: displayContent.isCustomized
       ? t('repositoryCard.customized-edit-repository-info')
       : t('repositoryCard.edit-repository-info'),
-    onViewReleases: () => setReleaseSheetOpen(true),
+    onViewReleases: () => openReleaseSheet('overview'),
     onCopyLink: handleCopyLink,
     isLinkCopied,
     onUnstar: handleUnstar,
@@ -1818,78 +1906,93 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
         {/* 拖拽按钮 - 右上角 - 手机和平板端隐藏 */}
         {viewMode === 'list' && (
-          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1.5">
-            {repository.custom_notes?.trim() &&
-              (selectionMode ? (
-                <span
-                  title={repository.custom_notes.trim().slice(0, 180)}
-                  className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text"
-                >
-                  <StickyNote className="size-3" aria-hidden="true" />
-                  <span>{t('repositoryCard.notes-badge')}</span>
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-2">
+            <div
+              data-testid="list-status-badges"
+              className="flex min-w-0 flex-wrap items-center justify-end gap-1.5"
+            >
+              {showAdoptionStatus && (
+                <AdoptionStatusPill
+                  status={repository.adoption_status}
+                  onChange={handleAdoptionStatusChange}
+                  disabled={selectionMode}
+                  size="sm"
+                  align="end"
+                />
+              )}
+              {renderVersionEvolutionBadge()}
+              {repository.custom_notes?.trim() &&
+                (selectionMode ? (
+                  <span
+                    title={repository.custom_notes.trim().slice(0, 180)}
+                    className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text"
+                  >
+                    <StickyNote className="size-3" aria-hidden="true" />
+                    <span>{t('repositoryCard.notes-badge')}</span>
+                  </span>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditInitialSection('notes');
+                          setEditModalOpen(true);
+                        }}
+                        className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text transition-colors hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        aria-label={t('repositoryCard.open-personal-notes')}
+                      >
+                        <StickyNote className="size-3" aria-hidden="true" />
+                        <span>{t('repositoryCard.notes-badge')}</span>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="max-w-xs whitespace-pre-wrap">
+                      {repository.custom_notes.trim().slice(0, 180)}
+                    </TooltipContent>
+                  </Tooltip>
+                ))}
+              {renderLocalCloneBadge('list')}
+              {displayContent.isCustomized && (
+                <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
+                  <PenLine className="size-3" />
+                  {t('repositoryCard.customized')}
+                </span>
+              )}
+              {displayContent.isAnalysisFailed ? (
+                <AnalysisFailedPopover
+                  align="end"
+                  triggerLabel={t('repositoryCard.analysis-failed')}
+                  triggerAriaLabel={t('repositoryCard.ai-error-details')}
+                  errorMessage={
+                    repository.analysis_error ||
+                    t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')
+                  }
+                  retryLabel={t('repositoryCard.retry-analysis')}
+                  isAnalyzing={isAnalyzing}
+                  onRetry={() => {
+                    void handleAIAnalyze();
+                  }}
+                  triggerClassName="shrink-0"
+                  selectionMode={selectionMode}
+                />
+              ) : displayContent.isAnalyzed ? (
+                <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
+                  <Sparkles className="size-3" />
+                  {t('repositoryCard.analyzed')}
                 </span>
               ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditInitialSection('notes');
-                        setEditModalOpen(true);
-                      }}
-                      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint/70 px-1.5 text-label-sm font-medium text-accent-text transition-colors hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                      aria-label={t('repositoryCard.open-personal-notes')}
-                    >
-                      <StickyNote className="size-3" aria-hidden="true" />
-                      <span>{t('repositoryCard.notes-badge')}</span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="max-w-xs whitespace-pre-wrap">
-                    {repository.custom_notes.trim().slice(0, 180)}
-                  </TooltipContent>
-                </Tooltip>
-              ))}
-            {renderLocalCloneBadge('list')}
-            {displayContent.isCustomized && (
-              <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                <PenLine className="size-3" />
-                {t('repositoryCard.customized')}
-              </span>
-            )}
-            {displayContent.isAnalysisFailed ? (
-              <AnalysisFailedPopover
-                align="end"
-                triggerLabel={t('repositoryCard.analysis-failed')}
-                triggerAriaLabel={t('repositoryCard.ai-error-details')}
-                errorMessage={
-                  repository.analysis_error ||
-                  t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')
-                }
-                retryLabel={t('repositoryCard.retry-analysis')}
-                isAnalyzing={isAnalyzing}
-                onRetry={() => {
-                  void handleAIAnalyze();
-                }}
-                triggerClassName="shrink-0"
-                selectionMode={selectionMode}
-              />
-            ) : displayContent.isAnalyzed ? (
-              <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
-                <Sparkles className="size-3" />
-                {t('repositoryCard.analyzed')}
-              </span>
-            ) : (
-              <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm text-tertiary">
-                <Bot className="size-3" />
-                {t('repositoryCard.not-analyzed')}
-              </span>
-            )}
+                <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm text-tertiary">
+                  <Bot className="size-3" />
+                  {t('repositoryCard.not-analyzed')}
+                </span>
+              )}
+            </div>
             {!selectionMode ? (
               <OverflowActionRow
                 {...sharedOverflowActionRowProps}
                 testId="list-action-row"
-                className="app-repository-actions flex min-w-0 flex-1 items-center justify-end gap-0.5 overflow-hidden opacity-100"
+                className="app-repository-actions flex shrink-0 items-center justify-end gap-0.5 overflow-hidden opacity-100"
                 menuAlign="end"
               />
             ) : null}
@@ -1966,7 +2069,9 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
       {(showDescription ||
         Boolean(matchReason) ||
         (viewMode === 'grid' &&
-          (displayContent.isCustomized ||
+          (showAdoptionStatus ||
+            showVersionDelta ||
+            displayContent.isCustomized ||
             displayContent.isAnalysisFailed ||
             displayContent.isAnalyzed ||
             Boolean(repository.custom_notes?.trim()) ||
@@ -2011,12 +2116,24 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
           {/* Restrained Status Indicators */}
           {viewMode === 'grid' &&
-            (displayContent.isCustomized ||
+            (showAdoptionStatus ||
+              showVersionDelta ||
+              displayContent.isCustomized ||
               displayContent.isAnalysisFailed ||
               displayContent.isAnalyzed ||
               Boolean(repository.custom_notes?.trim()) ||
               Boolean(localRepo)) && (
               <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+                {showAdoptionStatus && (
+                  <AdoptionStatusPill
+                    status={repository.adoption_status}
+                    onChange={handleAdoptionStatusChange}
+                    disabled={selectionMode}
+                    size="sm"
+                    align="start"
+                  />
+                )}
+                {renderVersionEvolutionBadge()}
                 {repository.custom_notes?.trim() &&
                   (selectionMode ? (
                     <span
@@ -2337,7 +2454,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                   onViewReleases: () => {
                     suppressReadmeFocusRestoreRef.current = true;
                     setReadmeModalOpen(false);
-                    setReleaseSheetOpen(true);
+                    openReleaseSheet('releases');
                   },
                   onAskAI: onAskRepository
                     ? () => {
@@ -2372,6 +2489,8 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 onClose={() => setReleaseSheetOpen(false)}
                 onCloseAutoFocus={restoreReadmeTriggerFocus}
                 repository={repository}
+                initialTab={releaseSheetInitialTab}
+                onAdoptionStatusChange={handleAdoptionStatusChange}
               />
             </Suspense>
           </ErrorBoundary>,
@@ -2422,6 +2541,12 @@ export const RepositoryCard = React.memo(RepositoryCardComponent, (prevProps, ne
     prevProps.repository.language === nextProps.repository.language &&
     prevProps.repository.updated_at === nextProps.repository.updated_at &&
     prevProps.repository.archived === nextProps.repository.archived &&
+    prevProps.repository.adoption_status === nextProps.repository.adoption_status &&
+    prevProps.repository.starred_version === nextProps.repository.starred_version &&
+    prevProps.versionEvolution?.baselineVersion === nextProps.versionEvolution?.baselineVersion &&
+    prevProps.versionEvolution?.latestVersion === nextProps.versionEvolution?.latestVersion &&
+    prevProps.versionEvolution?.releasesSinceStarCount ===
+      nextProps.versionEvolution?.releasesSinceStarCount &&
     prevProps.showAISummary === nextProps.showAISummary &&
     prevProps.searchQuery === nextProps.searchQuery &&
     prevProps.matchReason === nextProps.matchReason &&

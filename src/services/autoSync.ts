@@ -4,6 +4,7 @@ import {
   CLIENT_ONLY_REPOSITORY_FIELDS,
   mergeRepositoriesPreservingLocalMetadata,
 } from '../utils/repositoryMerge';
+import { recordLicenseChangesFromSync } from './licenseHistoryStorage';
 import { normalizeAssetFilters } from '../utils/assetFilters';
 import { createGitHubApiService } from './githubApiFactory';
 import { logger } from './logger';
@@ -1065,6 +1066,7 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
           const mergedBase = options.force
             ? backendRepos
             : mergeRepositoriesPreservingLocalMetadata(backendRepos, localRepos);
+          recordLicenseChangesFromSync(localRepos, mergedBase);
           const mergedIds = new Set(mergedBase.map((repo) => repo.id));
           const preservedLocalTombstones = options.force
             ? []

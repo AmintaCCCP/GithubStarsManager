@@ -228,5 +228,9 @@
     "badge-tags-added": "+{{n}} Tags",
     "badge-note": "Notiz anhängen",
     "preview-truncated-hint": "Es werden die ersten {{shown}} von {{total}} wirksamen Änderungen angezeigt."
+  },
+  "themeSettingsCard": {
+    "card-field-adoptionStatus": "Nutzungsstatus-Kapsel",
+    "card-field-versionDelta": "Versionsentwicklungs-Abzeichen"
   }
 }

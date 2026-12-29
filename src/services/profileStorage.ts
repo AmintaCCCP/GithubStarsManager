@@ -564,6 +564,8 @@ export const clearProfileLocalStorage = (profileId: string = ACTIVE_PROFILE_ID):
     scopedKey('gsm-repository-chat-fallback-v1', profileId),
     scopedKey('gsm-repository-chat-use-fallback-v1', profileId),
     scopedKey('gsm:following-radar-cache', profileId),
+    scopedKey('gsm_repository_license_history_v1', profileId),
+    scopedKey('gsm_repo_health_enrichment_cache_v1', profileId),
   ]);
 
   try {

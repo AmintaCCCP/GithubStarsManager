@@ -66,7 +66,7 @@
     "subscribe-to-releases": "订阅 Release",
     "find-similar-repositories": "查找同类仓库",
     "plugin-actions": "插件操作",
-    "view-releases": "查看 Release",
+    "view-releases": "仓库详情",
     "view-on-deepwiki": "在 Zread 中查看",
     "view-on-github": "在 GitHub 中查看",
     "unstar": "取消 Star",
@@ -230,7 +230,8 @@
     "archived-repositories-skipped_one": "\n已跳过 {{count}} 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\n{{repos}}",
     "archived-repositories-skipped_other": "\n已跳过 {{count}} 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\n{{repos}}",
     "failed-archived-reason": "{{repo}}（已归档，GitHub 限制 Star/Unstar）",
-    "bulk-unstar-stopped": "已停止批量取消 Star：成功 {{unstarred}} 个，失败 {{failed}} 个，剩余 {{remaining}} 个{{failures}}"
+    "bulk-unstar-stopped": "已停止批量取消 Star：成功 {{unstarred}} 个，失败 {{failed}} 个，剩余 {{remaining}} 个{{failures}}",
+    "successfully-updated-adoption-status": "已将 {{successCount}} 个仓库的采用状态更新为「{{status}}」{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "停止AI分析",
@@ -350,7 +351,37 @@
     "v1-year": "{{v1}} 次/年",
     "v1-days-years-years": "{{v1}} 天（约 {{years}} 年）",
     "repository-health-facts": "仓库概况",
-    "these-are-objective-facts-with-no-overall-score": "以上为客观事实，不含健康总分。「未知」表示尚未获得该事实。"
+    "these-are-objective-facts-with-no-overall-score": "以上为客观事实，不含健康总分。「未知」表示尚未获得该事实。",
+    "enrichment-loading": "正在获取最新健康事实…",
+    "enrichment-updated-at": "更新于 {{time}}",
+    "enrichment-offline-hint": "本地离线快照",
+    "refresh-enrichment": "刷新健康事实",
+    "license-category-permissive": "宽松协议",
+    "license-category-weak-copyleft": "弱传染协议",
+    "license-category-strong-copyleft": "强传染协议",
+    "license-category-unknown-or-custom": "未知或自定义",
+    "license-change-notice": "检测到许可证变更：{{previous}} → {{current}}（{{date}}）",
+    "version-evolution-label": "收藏以来版本演进",
+    "in-use-no-recent-push-notice": "该项目标记为「生产在用」，但最近 12 个月未检测到新的代码推送。",
+    "security-advisories-title": "公开安全公告",
+    "no-public-security-advisories": "未发现公开安全公告",
+    "advisories-total": "共 {{count}} 条",
+    "severity-critical": "严重",
+    "severity-high": "高危",
+    "severity-medium": "中危",
+    "severity-low": "低危",
+    "severity-unknown": "未知",
+    "open-advisory-aria": "在 GitHub 上查看安全公告 {{id}}",
+    "collapse-advisories": "收起安全公告",
+    "commit-activity-52w": "近 52 周提交活跃度",
+    "commit-activity-summary": "近 52 周共 {{total}} 次提交（峰值 {{peak}}/周）",
+    "commit-activity-computing": "GitHub 正在后台统计提交数据，请稍后点击刷新。",
+    "commit-activity-unavailable": "暂无 52 周提交统计数据。",
+    "commit-activity-aria": "近 52 周提交趋势图，总计 {{total}} 次提交",
+    "show-all-advisories_one": "展开全部 {{count}} 条公告",
+    "show-all-advisories_other": "展开全部 {{count}} 条公告",
+    "commit-week-tooltip_one": "{{date}} 当周：{{count}} 次提交",
+    "commit-week-tooltip_other": "{{date}} 当周：{{count}} 次提交"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "所选仓库均已归档，无法取消 Star（GitHub 限制）",
@@ -615,7 +646,8 @@
     "hygiene-load-more": "加载更多",
     "batch-limit-reached": "已达到单次最多清理 {{limit}} 个仓库的上限，请先执行本批或取消部分勾选后再选择其他仓库。",
     "batch-limit-item-disabled": "已达单次 {{limit}} 个上限，无法继续勾选",
-    "command-view-archive": "查看归档"
+    "command-view-archive": "查看归档",
+    "section-adoption-status": "采用状态分布"
   },
   "starGraph": {
     "loading": "正在加载星标关系图谱…",
@@ -766,7 +798,10 @@
     "stars-min-label": "最小 Stars 数量",
     "stars-max-label": "最大 Stars 数量",
     "ai-prepass-confirm-only": "本地规则将直接为 {{changedCount}} 个仓库更新分类（{{skippedCount}} 个仓库将跳过 AI 分析），无需再调用 AI。确认执行吗？",
-    "ai-prepass-confirm-summary": "本地规则将先对 {{changedCount}} 个仓库应用变更（{{skippedCount}} 个仓库将跳过 AI 分析），剩余 {{remainingCount}} 个仓库将继续进入 AI 分析。"
+    "ai-prepass-confirm-summary": "本地规则将先对 {{changedCount}} 个仓库应用变更（{{skippedCount}} 个仓库将跳过 AI 分析），剩余 {{remainingCount}} 个仓库将继续进入 AI 分析。",
+    "field-adoption_status": "采用状态",
+    "action-set-adoption-status": "设置采用状态",
+    "action-adoption-none": "不更改采用状态"
   },
   "localWorkspace": {
     "cancel": "取消",
@@ -820,5 +855,28 @@
     "preview-summary-with-invalid_one": "当前草稿可发现 {{count}} 个本地仓库（{{invalid}} 个无效路径）",
     "preview-summary-with-invalid_other": "当前草稿可发现 {{count}} 个本地仓库（{{invalid}} 个无效路径）",
     "preview-scan-draft": "预览扫描"
+  },
+  "adoption": {
+    "status-inbox": "待评估",
+    "status-evaluating": "试用中",
+    "status-in_use": "生产在用",
+    "status-reference": "仅参考",
+    "status-deprecated": "已弃用",
+    "switch-aria": "切换采用状态（当前：{{status}}）",
+    "menu-label": "选择采用状态",
+    "section-title": "采用状态与基线版本",
+    "starred-version-label": "收藏时基线版本（可选）",
+    "starred-version-placeholder": "例如 v1.2.0",
+    "bulk-set-status": "采用状态",
+    "filter-heading": "采用状态"
+  },
+  "versionEvolution": {
+    "badge-with-count": "{{base}} · +{{count}} 版",
+    "plus-releases_one": "+{{count}} 版",
+    "plus-releases_other": "+{{count}} 版",
+    "tooltip-since-star_one": "收藏时为 {{starred}}，当前最新 {{latest}}（期间发布 {{count}} 个版本）",
+    "tooltip-since-star_other": "收藏时为 {{starred}}，当前最新 {{latest}}（期间发布 {{count}} 个版本）",
+    "tooltip-latest-only_one": "当前最新版本 {{latest}}（收藏后发布 {{count}} 个版本）",
+    "tooltip-latest-only_other": "当前最新版本 {{latest}}（收藏后发布 {{count}} 个版本）"
   }
 }

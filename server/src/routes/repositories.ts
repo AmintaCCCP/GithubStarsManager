@@ -30,6 +30,21 @@ function toLicenseSpdxId(license: unknown): string | null {
 
 export const DESCRIPTION_DISPLAY_VALUES: readonly string[] = ['follow', 'ai', 'original'];
 export const TAGS_DISPLAY_VALUES: readonly string[] = ['follow', 'ai', 'topics'];
+export const ADOPTION_STATUS_VALUES: readonly string[] = [
+  'inbox',
+  'evaluating',
+  'in_use',
+  'reference',
+  'deprecated',
+];
+
+export function toAdoptionStatus(value: unknown): string | null {
+  return typeof value === 'string' && ADOPTION_STATUS_VALUES.includes(value) ? value : null;
+}
+
+function toTrimmedNullableText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
 
 /** Normalize a per-repo display preference: only values allowed for the field are stored, anything else means "follow". */
 export function toDisplayPref(value: unknown, allowed: readonly string[]): string | null {
@@ -72,6 +87,10 @@ function transformRepo(row: Record<string, unknown>) {
     vector_indexed_at: row.vector_indexed_at ?? undefined,
     license: row.license ?? null,
     vector_indexed_license: row.vector_indexed_license ?? null,
+    adoption_status: row.adoption_status ?? undefined,
+    adoption_updated_at: row.adoption_updated_at ?? undefined,
+    starred_version: row.starred_version ?? undefined,
+    adoption_note_version: row.adoption_note_version ?? undefined,
   };
 }
 
@@ -212,8 +231,9 @@ router.put('/api/repositories', (req, res) => {
         ai_summary, ai_tags, ai_platforms, analyzed_at, analysis_failed,
         custom_description, custom_alias, custom_notes, custom_tags, custom_category, category_locked, last_edited,
         subscribed_to_releases, vector_indexed_at, license, vector_indexed_license,
-        description_display, tags_display
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        description_display, tags_display,
+        adoption_status, adoption_updated_at, starred_version, adoption_note_version
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
         full_name = excluded.full_name,
@@ -253,7 +273,12 @@ router.put('/api/repositories', (req, res) => {
         -- 区分「省略 license 字段」与「显式提供 null/对象」：
         -- 旧客户端/旧备份不含 license 字段时（@licenseProvided = 0）保留已存储值；
         -- 显式提供时（@licenseProvided = 1）采用归一化后的 excluded.license（含 null 清空）。
-        license = CASE WHEN @licenseProvided IS 1 THEN excluded.license ELSE repositories.license END
+        license = CASE WHEN @licenseProvided IS 1 THEN excluded.license ELSE repositories.license END,
+        -- 采纳元数据同样区分省略与显式提供（含 null 清空），避免同步/旧客户端误清空。
+        adoption_status = CASE WHEN @adoptionStatusProvided IS 1 THEN excluded.adoption_status ELSE repositories.adoption_status END,
+        adoption_updated_at = CASE WHEN @adoptionUpdatedAtProvided IS 1 THEN excluded.adoption_updated_at ELSE repositories.adoption_updated_at END,
+        starred_version = CASE WHEN @starredVersionProvided IS 1 THEN excluded.starred_version ELSE repositories.starred_version END,
+        adoption_note_version = CASE WHEN @adoptionNoteVersionProvided IS 1 THEN excluded.adoption_note_version ELSE repositories.adoption_note_version END
       WHERE
         repositories.name IS NOT excluded.name OR
         repositories.full_name IS NOT excluded.full_name OR
@@ -285,7 +310,11 @@ router.put('/api/repositories', (req, res) => {
         repositories.subscribed_to_releases IS NOT excluded.subscribed_to_releases OR
         repositories.vector_indexed_at IS NOT excluded.vector_indexed_at OR
         repositories.vector_indexed_license IS NOT COALESCE(repositories.vector_indexed_license, excluded.vector_indexed_license) OR
-        repositories.license IS NOT (CASE WHEN @licenseProvided IS 1 THEN excluded.license ELSE repositories.license END)
+        repositories.license IS NOT (CASE WHEN @licenseProvided IS 1 THEN excluded.license ELSE repositories.license END) OR
+        repositories.adoption_status IS NOT (CASE WHEN @adoptionStatusProvided IS 1 THEN excluded.adoption_status ELSE repositories.adoption_status END) OR
+        repositories.adoption_updated_at IS NOT (CASE WHEN @adoptionUpdatedAtProvided IS 1 THEN excluded.adoption_updated_at ELSE repositories.adoption_updated_at END) OR
+        repositories.starred_version IS NOT (CASE WHEN @starredVersionProvided IS 1 THEN excluded.starred_version ELSE repositories.starred_version END) OR
+        repositories.adoption_note_version IS NOT (CASE WHEN @adoptionNoteVersionProvided IS 1 THEN excluded.adoption_note_version ELSE repositories.adoption_note_version END)
     `);
 
     const deleteAllReleases = db.prepare('DELETE FROM releases');
@@ -340,6 +369,10 @@ router.put('/api/repositories', (req, res) => {
         const owner = repo.owner as { login?: string; avatar_url?: string } | undefined;
         // 仅当 payload 显式提供 license 字段时才覆盖已存储值；省略（旧客户端/旧备份）则保留。
         const licenseProvided = Object.hasOwn(repo, 'license') ? 1 : 0;
+        const adoptionStatusProvided = Object.hasOwn(repo, 'adoption_status') ? 1 : 0;
+        const adoptionUpdatedAtProvided = Object.hasOwn(repo, 'adoption_updated_at') ? 1 : 0;
+        const starredVersionProvided = Object.hasOwn(repo, 'starred_version') ? 1 : 0;
+        const adoptionNoteVersionProvided = Object.hasOwn(repo, 'adoption_note_version') ? 1 : 0;
         const result = stmt.run(
           repo.id,
           repo.name,
@@ -381,7 +414,17 @@ router.put('/api/repositories', (req, res) => {
             : null,
           toDisplayPref(repo.description_display, DESCRIPTION_DISPLAY_VALUES),
           toDisplayPref(repo.tags_display, TAGS_DISPLAY_VALUES),
-          { licenseProvided },
+          toAdoptionStatus(repo.adoption_status),
+          toTrimmedNullableText(repo.adoption_updated_at),
+          toTrimmedNullableText(repo.starred_version),
+          toTrimmedNullableText(repo.adoption_note_version),
+          {
+            licenseProvided,
+            adoptionStatusProvided,
+            adoptionUpdatedAtProvided,
+            starredVersionProvided,
+            adoptionNoteVersionProvided,
+          },
         );
         repoChanges += result.changes;
         count++;
@@ -435,6 +478,10 @@ router.patch('/api/repositories/:id', (req, res) => {
         v === null || v === undefined || v === '' || typeof v !== 'string' ? null : v,
       description: (v) => v,
       name: (v) => v,
+      adoption_status: (v) => toAdoptionStatus(v),
+      adoption_updated_at: (v) => toTrimmedNullableText(v),
+      starred_version: (v) => toTrimmedNullableText(v),
+      adoption_note_version: (v) => toTrimmedNullableText(v),
     };
 
     // 校验 vector_indexed_at 类型：只允许 null 或 ISO 8601 字符串，拒绝数字/布尔/对象/非日期字符串

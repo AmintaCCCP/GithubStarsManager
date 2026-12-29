@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "切換到此標籤時會使用目前 AI 配置產生總結。",
     "retry-summary": "重試總結",
     "generate-summary": "生成總結",
-    "close-release-sheet": "關閉 Release 側邊欄",
-    "repository-releases": "看 Release",
+    "close-release-sheet": "關閉儲存庫詳情",
+    "repository-releases": "儲存庫詳情",
     "refresh": "重新整理",
     "loading-latest-releases": "正在獲取最新 Release…",
     "retry": "重試",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "{{count}} 個建置產物",
     "compare-assets-count_other": "{{count}} 個建置產物",
     "compare-intermediate-versions": "中間版本變更記錄",
-    "compare-newest-first": "依時間倒序"
+    "compare-newest-first": "依時間倒序",
+    "tab-overview": "概覽與健康",
+    "tab-releases": "版本發行",
+    "drawer-tabs-aria": "儲存庫詳情分頁"
   },
   "subscriptionRepoCard": {
     "no-description": "暫無描述",

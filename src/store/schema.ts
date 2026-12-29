@@ -38,6 +38,7 @@ export const initialSearchFilters: SearchFilters = {
   languages: [],
   platforms: [],
   licenses: [],
+  adoptionStatuses: [],
   sortBy: 'stars',
   sortOrder: 'desc',
   isAnalyzed: undefined,

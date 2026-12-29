@@ -66,9 +66,17 @@ vi.mock('./ReadmeModal', () => ({
 }));
 
 vi.mock('./RepositoryReleaseSheet', () => ({
-  RepositoryReleaseSheet: ({ isOpen }: { isOpen: boolean }) => {
+  RepositoryReleaseSheet: ({
+    isOpen,
+    initialTab,
+  }: {
+    isOpen: boolean;
+    initialTab?: 'overview' | 'releases';
+  }) => {
     if (actionMocks.releaseSheet.suspend) throw actionMocks.releaseSheet.suspend;
-    return isOpen ? <div data-testid="repository-release-sheet" /> : null;
+    return isOpen ? (
+      <div data-testid="repository-release-sheet" data-initial-tab={initialTab ?? 'overview'} />
+    ) : null;
   },
 }));
 
@@ -191,7 +199,11 @@ const mockUseAppStore = vi.mocked(useAppStore);
 
 const renderRepositoryCard = (
   viewMode: 'list' | 'grid',
-  options: { onAskRepository?: (repository: Repository) => void; selectionMode?: boolean } = {},
+  options: {
+    onAskRepository?: (repository: Repository) => void;
+    selectionMode?: boolean;
+    versionEvolution?: React.ComponentProps<typeof RepositoryCard>['versionEvolution'];
+  } = {},
 ) =>
   render(
     <DialogProvider>
@@ -677,24 +689,46 @@ describe('RepositoryCard view modes', () => {
     const user = userEvent.setup();
     renderRepositoryCard('grid');
 
-    const releaseButton = screen.getByRole('button', { name: '查看 Release' });
+    const releaseButton = screen.getByRole('button', { name: '仓库详情' });
     const zreadLink = screen.getByRole('link', { name: '在Zread中查看' });
     expect(
       releaseButton.compareDocumentPosition(zreadLink) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
     await user.click(releaseButton);
-    expect(await screen.findByTestId('repository-release-sheet')).toBeInTheDocument();
+    const sheet = await screen.findByTestId('repository-release-sheet');
+    expect(sheet).toBeInTheDocument();
+    expect(sheet).toHaveAttribute('data-initial-tab', 'overview');
   });
 
   it('opens the release sheet from the list action menu without opening README', async () => {
     const user = userEvent.setup();
     renderRepositoryCard('list');
 
-    await user.click(screen.getByRole('button', { name: '查看 Release' }));
+    await user.click(screen.getByRole('button', { name: '仓库详情' }));
 
-    expect(screen.getByTestId('repository-release-sheet')).toBeInTheDocument();
+    expect(screen.getByTestId('repository-release-sheet')).toHaveAttribute(
+      'data-initial-tab',
+      'overview',
+    );
     expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
+  });
+
+  it('opens the details sheet directly on releases tab when clicking version evolution badge', async () => {
+    const user = userEvent.setup();
+    renderRepositoryCard('grid', {
+      versionEvolution: {
+        baselineVersion: 'v1.0.0',
+        latestVersion: 'v2.0.0',
+        releasesSinceStarCount: 3,
+        majorUpgradeDetected: true,
+        baselineFromManual: false,
+      },
+    });
+
+    await user.click(screen.getByTestId('version-evolution-badge'));
+    const sheet = await screen.findByTestId('repository-release-sheet');
+    expect(sheet).toHaveAttribute('data-initial-tab', 'releases');
   });
 
   it('does not open README when an outside click closes the lazy release-sheet fallback', async () => {
@@ -703,7 +737,7 @@ describe('RepositoryCard view modes', () => {
     const { container } = renderRepositoryCard('grid');
     const card = container.firstElementChild as HTMLElement;
 
-    await user.click(screen.getByRole('button', { name: '查看 Release' }));
+    await user.click(screen.getByRole('button', { name: '仓库详情' }));
     expect(await screen.findByText('正在加载发布版本…')).toBeInTheDocument();
 
     const overlay = document.querySelector('.app-dialog-overlay') as HTMLElement;
@@ -828,7 +862,7 @@ describe('RepositoryCard view modes', () => {
     });
 
     // 250px at a 20px root fits 6 slots, so one slot stays reserved for More.
-    expect(screen.getByRole('button', { name: '查看 Release' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '仓库详情' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '在Zread中查看' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '在GitHub上查看' })).not.toBeInTheDocument();
 
@@ -2090,5 +2124,121 @@ describe('RepositoryCard accessible article landmark and native title button', (
     expect(selectionBadge).not.toHaveClass('shrink-0');
     expect(selectionBadge).toHaveAttribute('title', `已克隆 · ${longBranch}\n${localPath}`);
     expect(selectionBadge.querySelector('span')).toHaveClass('min-w-0', 'truncate');
+  });
+
+  it('wraps list-view status badges and truncates long version evolution tags with full tooltip in grid and list views', () => {
+    const longRepoName =
+      'enterprise-distributed-observability-telemetry-orchestration-platform-monorepo';
+    const longVersionEvolution = {
+      baselineVersion: 'v1.12.0-alpha.20261101',
+      latestVersion: 'v2.4.0-rc.1+build.4829',
+      releasesSinceStarCount: 14,
+      majorUpgradeDetected: true,
+      baselineFromManual: true,
+    };
+    const fullRepo = {
+      ...repository,
+      name: longRepoName,
+      full_name: `enterprise-org/${longRepoName}`,
+      adoption_status: 'in_use' as const,
+      custom_description: '自定义企业级可观测性平台描述',
+      custom_notes: '核心生产环境依赖，升级前需验证指标兼容性',
+      analyzed_at: '2026-06-01T00:00:00Z',
+      ai_summary: 'AI 摘要',
+    };
+    storeState.localWorkspace = {
+      ...storeState.localWorkspace,
+      supported: true,
+      repoPathMap: {
+        [fullRepo.full_name.toLowerCase()]: {
+          repoFullName: fullRepo.full_name,
+          path: '/workspace/enterprise-org/observability',
+          branch: 'feat/otel-collector-v2-migration',
+          remoteUrl: fullRepo.html_url,
+          scannedAt: Date.now(),
+        },
+      },
+    };
+
+    const { unmount } = render(
+      <TooltipProvider>
+        <RepositoryCard
+          repository={fullRepo}
+          allCategories={[]}
+          viewMode="list"
+          versionEvolution={longVersionEvolution}
+        />
+      </TooltipProvider>,
+    );
+
+    const statusBadges = screen.getByTestId('list-status-badges');
+    expect(statusBadges).toHaveClass('min-w-0', 'flex-wrap');
+    expect(screen.getByTestId('adoption-status-pill')).toBeInTheDocument();
+    expect(screen.getByTestId('local-clone-badge')).toBeInTheDocument();
+    expect(screen.getByTestId('list-action-row')).toHaveClass('shrink-0');
+
+    const listVersionBadge = screen.getByTestId('version-evolution-badge');
+    expect(listVersionBadge.tagName).toBe('BUTTON');
+    expect(listVersionBadge).toHaveClass('max-w-[14rem]', 'min-w-0', 'shrink', 'overflow-hidden');
+    expect(listVersionBadge).not.toHaveClass('shrink-0');
+    expect(listVersionBadge).toHaveAttribute(
+      'title',
+      expect.stringContaining('v1.12.0-alpha.20261101'),
+    );
+    expect(listVersionBadge).toHaveAttribute(
+      'title',
+      expect.stringContaining('v2.4.0-rc.1+build.4829'),
+    );
+    expect(listVersionBadge.querySelector('span')).toHaveClass('min-w-0', 'truncate');
+
+    unmount();
+
+    const { unmount: unmountGrid } = render(
+      <TooltipProvider>
+        <RepositoryCard
+          repository={fullRepo}
+          allCategories={[]}
+          viewMode="grid"
+          versionEvolution={longVersionEvolution}
+        />
+      </TooltipProvider>,
+    );
+
+    const gridVersionBadge = screen.getByTestId('version-evolution-badge');
+    expect(gridVersionBadge.tagName).toBe('BUTTON');
+    expect(gridVersionBadge).toHaveClass('max-w-[14rem]', 'min-w-0', 'shrink', 'overflow-hidden');
+    expect(gridVersionBadge).toHaveAttribute(
+      'title',
+      expect.stringContaining('v2.4.0-rc.1+build.4829'),
+    );
+    expect(gridVersionBadge.querySelector('span')).toHaveClass('min-w-0', 'truncate');
+
+    unmountGrid();
+
+    render(
+      <TooltipProvider>
+        <RepositoryCard
+          repository={fullRepo}
+          allCategories={[]}
+          viewMode="list"
+          selectionMode
+          versionEvolution={longVersionEvolution}
+        />
+      </TooltipProvider>,
+    );
+
+    const selectionVersionBadge = screen.getByTestId('version-evolution-badge');
+    expect(selectionVersionBadge.tagName).toBe('SPAN');
+    expect(selectionVersionBadge).toHaveClass(
+      'max-w-[14rem]',
+      'min-w-0',
+      'shrink',
+      'overflow-hidden',
+    );
+    expect(selectionVersionBadge).toHaveAttribute(
+      'title',
+      expect.stringContaining('v2.4.0-rc.1+build.4829'),
+    );
+    expect(selectionVersionBadge.querySelector('span')).toHaveClass('min-w-0', 'truncate');
   });
 });

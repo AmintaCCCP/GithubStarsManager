@@ -21,6 +21,7 @@ import { weeklyIssuesStorage } from '../../../services/weeklyIssuesStorage';
 import { xTweetStorage } from '../../../services/xTweetStorage';
 import { telegramStorage } from '../../../services/telegramStorage';
 import { releaseSummaryCacheStorage } from '../../../services/releaseSummaryCacheStorage';
+import { clearHealthEnrichmentCache } from '../../../services/repositoryHealthEnrichmentCache';
 import { abortXTweetSync } from '../../../services/xTweetService';
 import { abortTelegramSync } from '../../../services/telegramService';
 import { clearEncryptedXAuthViaDesktop } from '../../../services/electronProxy';
@@ -279,6 +280,7 @@ export function useDataManagementActions(t: TranslateFn) {
     // Never wipe gsm:profiles, gsm:active-profile, gsm:pending-seed,
     // github-stars-manager-backend-url, or other profiles' data.
     clearProfileLocalStorage(ACTIVE_PROFILE_ID);
+    clearHealthEnrichmentCache(ACTIVE_PROFILE_ID);
 
     // Clear IndexedDB - only remove the active profile's persisted snapshot.
     // 走持久化层的串行删除：除磁盘清扫外，还会在串行写链上取消待写、完成删除并

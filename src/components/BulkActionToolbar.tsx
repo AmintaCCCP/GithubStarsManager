@@ -16,9 +16,11 @@ import {
   Ellipsis,
   Info,
   Scale,
+  Tag,
   type LucideIcon,
 } from 'lucide-react';
-import { Repository } from '../types';
+import { ADOPTION_STATUSES, Repository } from '../types';
+import { ADOPTION_STATUS_META } from './adoptionStatusMeta';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from './ui/button';
@@ -411,6 +413,47 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                 )}
                 <span>{t('repositories:bulkActionToolbar.categorize')}</span>
               </Button>
+
+              {/* Primary Action 1.5: Bulk Set Adoption Status */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    disabled={isBusy}
+                    aria-label={t('repositories:adoption.bulk-set-status')}
+                    data-testid="bulk-adoption-status-trigger"
+                    className="h-control shrink-0 gap-1.5 rounded-md px-2.5 text-label text-secondary hover:text-foreground"
+                  >
+                    {isProcessing && activeAction?.startsWith('adoption:') ? (
+                      <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Tag className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span>{t('repositories:adoption.bulk-set-status')}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" align="start" className="w-48">
+                  {ADOPTION_STATUSES.map((statusOption) => {
+                    const meta = ADOPTION_STATUS_META[statusOption];
+                    return (
+                      <DropdownMenuItem
+                        key={statusOption}
+                        disabled={isBusy}
+                        data-testid={`bulk-adoption-option-${statusOption}`}
+                        onSelect={() => void executeAction(`adoption:${statusOption}`)}
+                      >
+                        <span
+                          className={`mr-2 size-2 shrink-0 rounded-full ${meta.dotClassName}`}
+                          aria-hidden="true"
+                        />
+                        <span>{t(`repositories:adoption.status-${statusOption}`)}</span>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {/* Primary Action 2: AI Summary (single-click) */}
               <Button

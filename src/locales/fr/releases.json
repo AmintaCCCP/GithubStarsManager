@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "Le passage à cet onglet générera un résumé utilisant la configuration actuelle de l'IA.",
     "retry-summary": "Résumé de la nouvelle tentative",
     "generate-summary": "Générer un résumé",
-    "close-release-sheet": "Fermez la barre latérale Release",
-    "repository-releases": "Voir la version",
+    "close-release-sheet": "Fermer les détails du dépôt",
+    "repository-releases": "Détails du dépôt",
     "refresh": "rafraîchir",
     "loading-latest-releases": "Obtenir la dernière version…",
     "retry": "Essayer à nouveau",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "{{count}} artefact",
     "compare-assets-count_other": "{{count}} artefacts",
     "compare-intermediate-versions": "Changements des versions intermédiaires",
-    "compare-newest-first": "Plus récentes d’abord"
+    "compare-newest-first": "Plus récentes d’abord",
+    "tab-overview": "Aperçu et santé",
+    "tab-releases": "Versions",
+    "drawer-tabs-aria": "Onglets des détails du dépôt"
   },
   "subscriptionRepoCard": {
     "no-description": "Pas encore de description",

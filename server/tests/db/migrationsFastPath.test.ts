@@ -44,17 +44,17 @@ describeIfDb('SQLite PRAGMA user_version fast-path and profile DB DDL skip', () 
     vi.restoreAllMocks();
   });
 
-  it('initializes a brand-new profile DB with full schema, indexes, schema_version=7, and PRAGMA user_version=7', async () => {
+  it('initializes a brand-new profile DB with full schema, indexes, schema_version=8, and PRAGMA user_version=8', async () => {
     const conn = await import('../../src/db/connection.js');
     const profileDb = conn.acquireProfileDb('p_fresh_init');
     try {
       const userVersion = profileDb.pragma('user_version', { simple: true });
-      expect(userVersion).toBe(7);
+      expect(userVersion).toBe(8);
 
       const schemaVersionRow = profileDb
         .prepare('SELECT MAX(version) as version FROM schema_version')
         .get() as { version: number };
-      expect(schemaVersionRow.version).toBe(7);
+      expect(schemaVersionRow.version).toBe(8);
 
       const tables = (
         profileDb.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{
@@ -82,6 +82,10 @@ describeIfDb('SQLite PRAGMA user_version fast-path and profile DB DDL skip', () 
           'tags_display',
           'custom_alias',
           'custom_notes',
+          'adoption_status',
+          'adoption_updated_at',
+          'starred_version',
+          'adoption_note_version',
         ]),
       );
     } finally {
@@ -89,7 +93,7 @@ describeIfDb('SQLite PRAGMA user_version fast-path and profile DB DDL skip', () 
     }
   });
 
-  it('backfills PRAGMA user_version on legacy v7 DB (user_version=0) and short-circuits with 0 DDL on second call', async () => {
+  it('backfills PRAGMA user_version on legacy v8 DB (user_version=0) and short-circuits with 0 DDL on second call', async () => {
     const { initializeSchema } = await import('../../src/db/schema.js');
     const { runMigrations } = await import('../../src/db/migrations.js');
 
@@ -100,13 +104,13 @@ describeIfDb('SQLite PRAGMA user_version fast-path and profile DB DDL skip', () 
         version INTEGER PRIMARY KEY,
         applied_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
-      INSERT OR REPLACE INTO schema_version (version) VALUES (7);
+      INSERT OR REPLACE INTO schema_version (version) VALUES (8);
     `);
     expect(db.pragma('user_version', { simple: true })).toBe(0);
 
-    // First call checks schema_version and backfills user_version = 7
+    // First call checks schema_version and backfills user_version = 8
     runMigrations(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(7);
+    expect(db.pragma('user_version', { simple: true })).toBe(8);
 
     // Second call must hit PRAGMA user_version fast-path: zero exec and zero prepare calls
     const execSpy = vi.spyOn(db, 'exec');
@@ -168,13 +172,13 @@ describeIfDb('SQLite PRAGMA user_version fast-path and profile DB DDL skip', () 
       expect(execSpy).not.toHaveBeenCalled();
       const pragmaCalls = pragmaSpy.mock.calls.map(([sql]) => String(sql).toLowerCase());
       expect(pragmaCalls.some((s) => s.includes('table_info'))).toBe(false);
-      expect(afterEvictDb.pragma('user_version', { simple: true })).toBe(7);
+      expect(afterEvictDb.pragma('user_version', { simple: true })).toBe(8);
     } finally {
       conn.releaseProfileDb('p_reopen_zero_ddl');
     }
   });
 
-  it('upgrades a v6 database incrementally to v7 and updates both schema_version and user_version', async () => {
+  it('upgrades a v6 database incrementally to v8 and updates both schema_version and user_version', async () => {
     const { initializeSchema } = await import('../../src/db/schema.js');
     const { runMigrations } = await import('../../src/db/migrations.js');
 
@@ -194,8 +198,8 @@ describeIfDb('SQLite PRAGMA user_version fast-path and profile DB DDL skip', () 
     const schemaVersionRow = db
       .prepare('SELECT MAX(version) as version FROM schema_version')
       .get() as { version: number };
-    expect(schemaVersionRow.version).toBe(7);
-    expect(db.pragma('user_version', { simple: true })).toBe(7);
+    expect(schemaVersionRow.version).toBe(8);
+    expect(db.pragma('user_version', { simple: true })).toBe(8);
   });
 
   it('upgrades a legacy v1 database and backfills tables/columns that only initializeSchema creates', async () => {
@@ -233,7 +237,7 @@ describeIfDb('SQLite PRAGMA user_version fast-path and profile DB DDL skip', () 
 
     runMigrations(db);
 
-    expect(db.pragma('user_version', { simple: true })).toBe(7);
+    expect(db.pragma('user_version', { simple: true })).toBe(8);
     const tables = (
       db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{
         name: string;
@@ -252,6 +256,10 @@ describeIfDb('SQLite PRAGMA user_version fast-path and profile DB DDL skip', () 
         'vector_indexed_license',
         'custom_alias',
         'custom_notes',
+        'adoption_status',
+        'adoption_updated_at',
+        'starred_version',
+        'adoption_note_version',
       ]),
     );
     const releaseCols = (db.pragma('table_info(releases)') as Array<{ name: string }>).map(

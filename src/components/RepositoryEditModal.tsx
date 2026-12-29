@@ -33,7 +33,8 @@ import {
 } from 'lucide-react';
 import { Modal } from './Modal';
 import MarkdownRenderer from './MarkdownRenderer';
-import { Repository } from '../types';
+import { ADOPTION_STATUSES, Repository, type AdoptionStatus } from '../types';
+import { ADOPTION_STATUS_META } from './adoptionStatusMeta';
 import { useAppStore, getOrderedCategories } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useCategorySyncActions } from '../features/repositories/hooks/useCategorySyncActions';
@@ -99,6 +100,8 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     tags: [] as string[],
     category: '',
     categoryLocked: false,
+    adoptionStatus: 'inbox' as AdoptionStatus,
+    starredVersion: '',
   });
   const [newTag, setNewTag] = useState('');
   const notesTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -110,6 +113,8 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     tags: [] as string[],
     category: '',
     categoryLocked: false,
+    adoptionStatus: 'inbox' as AdoptionStatus,
+    starredVersion: '',
   });
 
   const [modes, setModes] = useState<SectionModes>({
@@ -279,6 +284,8 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       tags: effectiveTags,
       category: currentCategory.trim().toLowerCase() === 'none' ? '' : currentCategory,
       categoryLocked: !!repository.category_locked,
+      adoptionStatus: (repository.adoption_status ?? 'inbox') as AdoptionStatus,
+      starredVersion: repository.starred_version ?? '',
     };
 
     setFormData(initialData);
@@ -422,6 +429,15 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     updatedRepo.custom_alias = trimmedAlias ? trimmedAlias : undefined;
     updatedRepo.custom_notes = formData.notes.trim() ? formData.notes : undefined;
 
+    // Adoption status & Starred baseline version
+    const previousAdoption = (repository.adoption_status ?? 'inbox') as AdoptionStatus;
+    if (formData.adoptionStatus !== previousAdoption) {
+      updatedRepo.adoption_status = formData.adoptionStatus;
+      updatedRepo.adoption_updated_at = new Date().toISOString();
+    }
+    const trimmedStarredVersion = formData.starredVersion.trim();
+    updatedRepo.starred_version = trimmedStarredVersion ? trimmedStarredVersion : null;
+
     updatedRepo.last_edited = new Date().toISOString();
 
     updateRepository(updatedRepo);
@@ -438,6 +454,8 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       tags: [],
       category: '',
       categoryLocked: false,
+      adoptionStatus: 'inbox',
+      starredVersion: '',
     });
     setNewTag('');
     onClose();
@@ -524,7 +542,9 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       formData.description !== initialDataRef.current.description ||
       JSON.stringify(formData.tags) !== JSON.stringify(initialDataRef.current.tags) ||
       formData.category !== initialDataRef.current.category ||
-      formData.categoryLocked !== initialDataRef.current.categoryLocked;
+      formData.categoryLocked !== initialDataRef.current.categoryLocked ||
+      formData.adoptionStatus !== initialDataRef.current.adoptionStatus ||
+      formData.starredVersion !== initialDataRef.current.starredVersion;
 
     const modeChanged =
       modes.description !== initialModesRef.current.description ||
@@ -640,6 +660,67 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
             </div>
           )}
         </div>
+
+        {/* Adoption Status & Starred Baseline Version Section */}
+        <section className={sectionClass} data-testid="edit-section-adoption">
+          <div className={headerClass}>
+            <div className={headerLeftClass}>
+              <Bookmark className="size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+              <span className="text-label font-medium text-foreground">
+                {t('adoption.section-title')}
+              </span>
+            </div>
+          </div>
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="radiogroup"
+            aria-label={t('adoption.section-title')}
+          >
+            {ADOPTION_STATUSES.map((statusOption) => {
+              const meta = ADOPTION_STATUS_META[statusOption];
+              const isSelected = formData.adoptionStatus === statusOption;
+              return (
+                <button
+                  key={statusOption}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  data-testid={`edit-adoption-status-${statusOption}`}
+                  onClick={() => setFormData((prev) => ({ ...prev, adoptionStatus: statusOption }))}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-caption font-medium transition-colors ${
+                    isSelected
+                      ? meta.pillClassName
+                      : 'border-subtle bg-paper text-secondary hover:bg-fill-hover hover:text-foreground'
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 shrink-0 rounded-full ${meta.dotClassName}`}
+                    aria-hidden="true"
+                  />
+                  <span>{t(`adoption.status-${statusOption}`)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="pt-1">
+            <label
+              htmlFor="repo-edit-starred-version"
+              className="mb-1 block text-caption text-secondary"
+            >
+              {t('adoption.starred-version-label')}
+            </label>
+            <Input
+              id="repo-edit-starred-version"
+              value={formData.starredVersion}
+              onChange={(event) =>
+                setFormData((prev) => ({ ...prev, starredVersion: event.target.value }))
+              }
+              placeholder={t('adoption.starred-version-placeholder')}
+              className={`${inputClass} font-mono`}
+              data-testid="edit-starred-version-input"
+            />
+          </div>
+        </section>
 
         {/* Alias Section */}
         <section className={sectionClass} data-testid="edit-section-alias">

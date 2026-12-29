@@ -1,4 +1,4 @@
-import type { Repository } from '../../../types';
+import type { AdoptionStatus, Repository } from '../../../types';
 
 export interface AnalysisSuccessInput {
   summary: string | undefined;
@@ -145,4 +145,15 @@ export const setReleaseSubscriptionMarker = (
   ...repository,
   subscribed_to_releases: subscribed,
   ...(subscribed ? {} : { has_fetched_releases: false, last_release_fetch_time: undefined }),
+});
+
+export const applyAdoptionStatus = (
+  repository: Repository,
+  adoptionStatus: AdoptionStatus,
+  updatedAt: string,
+): Repository => ({
+  ...repository,
+  adoption_status: adoptionStatus,
+  adoption_updated_at: updatedAt,
+  last_edited: updatedAt,
 });

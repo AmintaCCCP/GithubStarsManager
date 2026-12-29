@@ -777,6 +777,7 @@ describe('RepositoryList empty-state full reset', () => {
           languages: [],
           platforms: [],
           licenses: [],
+          adoptionStatuses: [],
           sortBy: 'stars',
           sortOrder: 'desc',
           minStars: undefined,

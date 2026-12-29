@@ -12,7 +12,8 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { cn } from '../lib/utils';
 
-import { Repository } from '../types';
+import { ADOPTION_STATUSES, Repository, type AdoptionStatus } from '../types';
+import { buildVersionEvolutionMap } from '../utils/repositoryHealth';
 import { useAppStore, getOrderedCategories } from '../store/useAppStore';
 import { filterRepositoriesByCategory } from '../utils/categoryUtils';
 import { isArchivedRepository } from '../utils/repositoryHealth';
@@ -165,6 +166,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const isViewActive = useKeepAliveViewActive();
   const {
     storeRepositories = [],
+    releases = [],
     user,
     language,
     customCategories,
@@ -191,6 +193,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   } = useAppStore(
     useShallow((state) => ({
       storeRepositories: state.repositories,
+      releases: state.releases,
       user: state.user,
       language: state.language,
       customCategories: state.customCategories,
@@ -898,6 +901,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     setGlobalHistoryOpen(true);
   }, []);
 
+  const versionEvolutionByRepoId = useMemo(
+    () => buildVersionEvolutionMap(filteredRepositories, releases ?? []),
+    [filteredRepositories, releases],
+  );
+
   const handleBulkAction = async (action: string, targetRepositories: Repository[]) => {
     if (isBulkActionRunningRef.current) return;
     if (action === 'categorize') {
@@ -950,6 +958,13 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
           completed = await bulkActions.unlockCategory(batchSnapshot);
           break;
         default:
+          if (action.startsWith('adoption:')) {
+            const rawStatus = action.slice('adoption:'.length) as AdoptionStatus;
+            if ((ADOPTION_STATUSES as readonly string[]).includes(rawStatus)) {
+              completed = await bulkActions.setAdoptionStatus(batchSnapshot, rawStatus);
+              break;
+            }
+          }
           toast(t('repositoryList.unknown-action'), 'error');
           completed = true;
       }
@@ -1543,6 +1558,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                       allCategories={allCategories}
                       viewMode="list"
                       onAskRepository={handleAskRepository}
+                      versionEvolution={versionEvolutionByRepoId.get(repo.id) ?? null}
                     />
                   </div>
                 );
@@ -1578,6 +1594,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                       allCategories={allCategories}
                       viewMode="grid"
                       onAskRepository={handleAskRepository}
+                      versionEvolution={versionEvolutionByRepoId.get(repo.id) ?? null}
                     />
                   ))}
                 </div>

@@ -8,7 +8,12 @@ import type {
 } from '../hooks/useReleaseArtifactActions';
 import { computeRpcDownloadKey } from '../hooks/useReleaseArtifactActions';
 import { aggregateReleaseRange } from '../features/releases/application/releaseRangeAggregator';
-import { RepositoryReleaseSheet } from './RepositoryReleaseSheet';
+import { RepositoryReleaseSheet, type RepositorySheetTab } from './RepositoryReleaseSheet';
+
+const healthEnrichmentMock = vi.hoisted(() => ({
+  useRepositoryHealthEnrichment: vi.fn(),
+  refresh: vi.fn(),
+}));
 
 const hookMocks = vi.hoisted(() => ({
   loadReleases: vi.fn(),
@@ -67,6 +72,11 @@ vi.mock('../features/repositories/hooks/useRepositoryReleaseSheet', () => ({
   }),
 }));
 
+vi.mock('../features/repositories/hooks/useRepositoryHealthEnrichment', () => ({
+  useRepositoryHealthEnrichment: (...args: unknown[]) =>
+    healthEnrichmentMock.useRepositoryHealthEnrichment(...args),
+}));
+
 vi.mock('./MarkdownRenderer', () => ({
   default: ({ content, fontSize }: { content: string; fontSize?: string }) => (
     <div data-testid="markdown" data-font-size={fontSize}>
@@ -115,8 +125,15 @@ const createRelease = (id: number, assetCount = 0): Release => ({
   repository: { id: repository.id, name: repository.name, full_name: repository.full_name },
 });
 
-const renderSheet = () =>
-  render(<RepositoryReleaseSheet isOpen onClose={vi.fn()} repository={repository} />);
+const renderSheet = (initialTab: RepositorySheetTab = 'releases') =>
+  render(
+    <RepositoryReleaseSheet
+      isOpen
+      onClose={vi.fn()}
+      repository={repository}
+      initialTab={initialTab}
+    />,
+  );
 
 // 侧栏现在还会渲染 Repository Health 事实面板，面板里的「最新稳定版本」同样是 tag 名，
 // 因此针对 Release 条目的查询必须限定在 Release 列表容器内，避免与事实面板串台。
@@ -138,6 +155,13 @@ describe('RepositoryReleaseSheet', () => {
     hookMocks.aggregateRange.mockImplementation((fromTag: string, toTag: string) =>
       aggregateReleaseRange(hookMocks.state.releases, fromTag, toTag),
     );
+    healthEnrichmentMock.useRepositoryHealthEnrichment.mockReturnValue({
+      enrichment: undefined,
+      licenseChange: null,
+      isLoading: false,
+      error: null,
+      refresh: healthEnrichmentMock.refresh,
+    });
   });
 
   it('paginates releases and assets while including source code ZIP/TAR downloads', async () => {
@@ -178,7 +202,8 @@ describe('RepositoryReleaseSheet', () => {
     const compareMode = screen.getByTestId('release-sheet-mode-compare');
     expect(listMode).toHaveAttribute('aria-pressed', 'true');
     expect(compareMode).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('tablist')).toHaveLength(1);
+    expect(screen.getByRole('group', { name: '视图模式切换' })).toBeInTheDocument();
 
     await user.click(compareMode);
     expect(compareMode).toHaveAttribute('aria-pressed', 'true');
@@ -427,7 +452,14 @@ describe('RepositoryReleaseSheet', () => {
       retryDownload: hookMocks.retryDownload,
       revealInFolder: hookMocks.revealDownload,
     };
-    rerender(<RepositoryReleaseSheet isOpen onClose={vi.fn()} repository={repository} />);
+    rerender(
+      <RepositoryReleaseSheet
+        isOpen
+        onClose={vi.fn()}
+        repository={repository}
+        initialTab="releases"
+      />,
+    );
     await user.click(within(assetRow).getByText('release-mac.dmg'));
     expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(2);
     expect(hookMocks.cancelDownload).not.toHaveBeenCalled();
@@ -458,7 +490,14 @@ describe('RepositoryReleaseSheet', () => {
         ],
       ]),
     };
-    rerender(<RepositoryReleaseSheet isOpen onClose={vi.fn()} repository={repository} />);
+    rerender(
+      <RepositoryReleaseSheet
+        isOpen
+        onClose={vi.fn()}
+        repository={repository}
+        initialTab="releases"
+      />,
+    );
     await user.click(within(assetRow).getByText('release-mac.dmg'));
     expect(hookMocks.revealDownload).toHaveBeenCalledTimes(1);
     expect(hookMocks.revealDownload).toHaveBeenCalledWith('dl-done');
@@ -494,10 +533,116 @@ describe('RepositoryReleaseSheet', () => {
         ],
       ]),
     };
-    rerender(<RepositoryReleaseSheet isOpen onClose={vi.fn()} repository={repository} />);
+    rerender(
+      <RepositoryReleaseSheet
+        isOpen
+        onClose={vi.fn()}
+        repository={repository}
+        initialTab="releases"
+      />,
+    );
     await user.click(within(assetRow).getByText('release-mac.dmg'));
     expect(hookMocks.retryDownload).toHaveBeenCalledTimes(1);
     expect(hookMocks.retryDownload).toHaveBeenCalledWith('dl-failed');
     expect(hookMocks.downloadAsset).toHaveBeenCalledTimes(2);
+  });
+
+  it('defaults to Overview & Health tab with Repository Details title and lazy health enrichment', async () => {
+    const user = userEvent.setup();
+    render(
+      <RepositoryReleaseSheet
+        isOpen
+        onClose={vi.fn()}
+        repository={{
+          ...repository,
+          full_name: 'very-long-organization-name/extremely-long-repository-name-for-truncation',
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: '仓库详情' })).toBeInTheDocument();
+    const repoDesc = screen.getByText(
+      'very-long-organization-name/extremely-long-repository-name-for-truncation',
+    );
+    expect(repoDesc).toHaveClass('truncate');
+    expect(repoDesc).toHaveAttribute(
+      'title',
+      'very-long-organization-name/extremely-long-repository-name-for-truncation',
+    );
+
+    expect(screen.getByTestId('repository-sheet-tab-overview')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByTestId('repository-health-panel')).toBeVisible();
+    expect(healthEnrichmentMock.useRepositoryHealthEnrichment).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: repository.id }),
+      true,
+    );
+
+    await user.click(screen.getByTestId('repository-sheet-tab-releases'));
+    expect(screen.getByTestId('repository-sheet-tab-releases')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByTestId('release-list')).toBeVisible();
+  });
+
+  it('defers health enrichment when opened on releases tab and resets tab on repository switch', async () => {
+    const user = userEvent.setup();
+    const repoB: Repository = {
+      ...repository,
+      id: 2,
+      name: 'second-repo',
+      full_name: 'owner/second-repo',
+    };
+
+    const { rerender } = render(
+      <RepositoryReleaseSheet
+        isOpen
+        onClose={vi.fn()}
+        repository={repository}
+        initialTab="releases"
+      />,
+    );
+
+    expect(screen.getByTestId('repository-sheet-tab-releases')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    // Opened directly on Releases tab: health enrichment must remain disabled (false)
+    expect(healthEnrichmentMock.useRepositoryHealthEnrichment).toHaveBeenCalledWith(
+      expect.objectContaining({ id: repository.id }),
+      false,
+    );
+    expect(healthEnrichmentMock.useRepositoryHealthEnrichment).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: repository.id }),
+      true,
+    );
+
+    // Switching to Overview & Health enables lazy enrichment
+    await user.click(screen.getByTestId('repository-sheet-tab-overview'));
+    expect(healthEnrichmentMock.useRepositoryHealthEnrichment).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: repository.id }),
+      true,
+    );
+
+    // Switching to another repository with initialTab="releases" resets immediately without enabling enrichment for repoB
+    healthEnrichmentMock.useRepositoryHealthEnrichment.mockClear();
+    rerender(
+      <RepositoryReleaseSheet isOpen onClose={vi.fn()} repository={repoB} initialTab="releases" />,
+    );
+    expect(screen.getByTestId('repository-sheet-tab-releases')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(healthEnrichmentMock.useRepositoryHealthEnrichment).toHaveBeenCalledWith(
+      expect.objectContaining({ id: repoB.id }),
+      false,
+    );
+    expect(healthEnrichmentMock.useRepositoryHealthEnrichment).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: repoB.id }),
+      true,
+    );
   });
 });

@@ -19,6 +19,7 @@ import {
   GITHUB_LISTS_NAME_MAX_LENGTH,
 } from '../helpers/listsPushPlan';
 import { hasActiveSearchFilters } from '../../utils/repoSearch';
+import { recordLicenseChangesFromSync } from '../../services/licenseHistoryStorage';
 import { areRepositoryRecordsEqual, replaceRepositoryInList } from '../helpers/repositoryRecords';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
 import {
@@ -50,6 +51,14 @@ const mergeMatchedRepository = (existing: Repository, repo: Repository): Reposit
   category_locked: existing.category_locked,
   last_edited: existing.last_edited,
   subscribed_to_releases: existing.subscribed_to_releases,
+  adoption_status: repo.adoption_status ?? existing.adoption_status,
+  adoption_updated_at: repo.adoption_updated_at ?? existing.adoption_updated_at,
+  starred_version:
+    repo.starred_version !== undefined ? repo.starred_version : existing.starred_version,
+  adoption_note_version:
+    repo.adoption_note_version !== undefined
+      ? repo.adoption_note_version
+      : existing.adoption_note_version,
   // 保留已完成的 AI 分析：入参来自 GitHub 详情 / 发现页数据，
   // 不带这些字段，直接展开会把已有 AI 摘要与标签清空。
   // 用 `?? existing.x` 而非无条件回填：入参若显式带了新值则采用新值。
@@ -200,6 +209,9 @@ export const createRepositorySlice: AppStoreSlice<
       if (shouldPreserveExisting(repositories, state.repositories, options?.allowEmpty)) {
         logger.warn('store.setRepositories', 'Refusing empty overwrite of local repositories');
         return state;
+      }
+      if (state.repositories.length > 0 && repositories.length > 0) {
+        recordLicenseChangesFromSync(state.repositories, repositories);
       }
       return {
         repositories,

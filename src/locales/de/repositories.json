@@ -66,7 +66,7 @@
     "subscribe-to-releases": "Abonnieren Sie die Veröffentlichung",
     "find-similar-repositories": "Finden Sie ähnliche Lager",
     "plugin-actions": "Plug-in-Betrieb",
-    "view-releases": "Veröffentlichung anzeigen",
+    "view-releases": "Repository-Details",
     "view-on-deepwiki": "Ansicht in Zread",
     "view-on-github": "In GitHub ansehen",
     "unstar": "Stern abbrechen",
@@ -230,7 +230,8 @@
     "archived-repositories-skipped_one": "\n{{count}} archiviertes Repository übersprungen (GitHub schränkt Star/Unstar-Vorgänge ein):\n{{repos}}",
     "archived-repositories-skipped_other": "\n{{count}} archivierte Repositories übersprungen (GitHub schränkt Star/Unstar-Vorgänge ein):\n{{repos}}",
     "failed-archived-reason": "{{repo}} (archiviert, GitHub schränkt Star/Unstar ein)",
-    "bulk-unstar-stopped": "Massen-Entfernen gestoppt: {{unstarred}} entfernt, {{failed}} fehlgeschlagen, {{remaining}} verbleibend{{failures}}"
+    "bulk-unstar-stopped": "Massen-Entfernen gestoppt: {{unstarred}} entfernt, {{failed}} fehlgeschlagen, {{remaining}} verbleibend{{failures}}",
+    "successfully-updated-adoption-status": "Nutzungsstatus von {{successCount}} Repositories auf „{{status}}“ aktualisiert{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Stoppen Sie die KI-Analyse",
@@ -350,7 +351,37 @@
     "v1-year": "{{v1}} / Jahr",
     "v1-days-years-years": "{{v1}} Tage (~{{years}} Jahre)",
     "repository-health-facts": "Repository-Überblick",
-    "these-are-objective-facts-with-no-overall-score": "Das sind objektive Fakten ohne Gesamtpunktzahl. „Unbekannt“ bedeutet, dass der Fakt noch nicht vorliegt."
+    "these-are-objective-facts-with-no-overall-score": "Das sind objektive Fakten ohne Gesamtpunktzahl. „Unbekannt“ bedeutet, dass der Fakt noch nicht vorliegt.",
+    "enrichment-loading": "Aktuelle Zustandsdaten werden geladen…",
+    "enrichment-updated-at": "Aktualisiert {{time}}",
+    "enrichment-offline-hint": "Lokaler Offline-Schnappschuss",
+    "refresh-enrichment": "Zustandsdaten aktualisieren",
+    "license-category-permissive": "Permissiv",
+    "license-category-weak-copyleft": "Schwaches Copyleft",
+    "license-category-strong-copyleft": "Starkes Copyleft",
+    "license-category-unknown-or-custom": "Unbekannt / Benutzerdefiniert",
+    "license-change-notice": "Lizenzänderung erkannt: {{previous}} → {{current}} ({{date}})",
+    "version-evolution-label": "Versionsentwicklung seit Markierung",
+    "in-use-no-recent-push-notice": "Als „Im Einsatz“ markiert, aber in den letzten 12 Monaten wurden keine Code-Pushes erkannt.",
+    "security-advisories-title": "Öffentliche Sicherheitshinweise",
+    "no-public-security-advisories": "Keine öffentlichen Sicherheitshinweise gefunden",
+    "advisories-total": "{{count}} gesamt",
+    "severity-critical": "Kritisch",
+    "severity-high": "Hoch",
+    "severity-medium": "Mittel",
+    "severity-low": "Niedrig",
+    "severity-unknown": "Unbekannt",
+    "open-advisory-aria": "Sicherheitshinweis {{id}} auf GitHub anzeigen",
+    "collapse-advisories": "Hinweise einklappen",
+    "commit-activity-52w": "Commit-Aktivität (52 Wochen)",
+    "commit-activity-summary": "{{total}} Commits in 52 Wo. (Spitze {{peak}}/Wo.)",
+    "commit-activity-computing": "GitHub berechnet die Commit-Statistiken; bitte gleich aktualisieren.",
+    "commit-activity-unavailable": "52-Wochen-Commit-Statistiken nicht verfügbar.",
+    "commit-activity-aria": "52-Wochen-Commit-Verlauf, {{total}} Commits insgesamt",
+    "show-all-advisories_one": "{{count}} Hinweis anzeigen",
+    "show-all-advisories_other": "Alle {{count}} Hinweise anzeigen",
+    "commit-week-tooltip_one": "Woche ab {{date}}: {{count}} Commit",
+    "commit-week-tooltip_other": "Woche ab {{date}}: {{count}} Commits"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Alle ausgewählten Repositories sind archiviert; Star kann nicht entfernt werden (GitHub-Einschränkung)",
@@ -615,7 +646,8 @@
     "hygiene-load-more": "Mehr laden",
     "batch-limit-reached": "Maximales Batch-Limit von {{limit}} Repositories erreicht. Führe diesen Durchlauf aus oder hebe Auswahlen auf.",
     "batch-limit-item-disabled": "Batch-Limit von {{limit}} erreicht",
-    "command-view-archive": "Archiv anzeigen"
+    "command-view-archive": "Archiv anzeigen",
+    "section-adoption-status": "Verteilung nach Nutzungsstatus"
   },
   "starGraph": {
     "loading": "Stern-Beziehungsgraph wird geladen…",
@@ -766,7 +798,10 @@
     "stars-min-label": "Minimale Sternanzahl",
     "stars-max-label": "Maximale Sternanzahl",
     "ai-prepass-confirm-only": "Lokale Regeln aktualisieren direkt die Kategorien für {{changedCount}} Repositories ({{skippedCount}} überspringen die KI-Analyse), ohne weitere KI-Aufrufe. Fortfahren?",
-    "ai-prepass-confirm-summary": "Lokale Regeln werden zuerst Änderungen an {{changedCount}} Repositories anwenden ({{skippedCount}} überspringen die KI-Analyse); {{remainingCount}} verbleiben für die KI-Analyse."
+    "ai-prepass-confirm-summary": "Lokale Regeln werden zuerst Änderungen an {{changedCount}} Repositories anwenden ({{skippedCount}} überspringen die KI-Analyse); {{remainingCount}} verbleiben für die KI-Analyse.",
+    "field-adoption_status": "Nutzungsstatus",
+    "action-set-adoption-status": "Nutzungsstatus festlegen",
+    "action-adoption-none": "Nutzungsstatus nicht ändern"
   },
   "localWorkspace": {
     "cancel": "Abbrechen",
@@ -820,5 +855,28 @@
     "preview-summary-with-invalid_one": "Entwurfsvorschau fand {{count}} lokales Repository ({{invalid}} ungültig)",
     "preview-summary-with-invalid_other": "Entwurfsvorschau fand {{count}} lokale Repositories ({{invalid}} ungültig)",
     "preview-scan-draft": "Vorschau-Scan"
+  },
+  "adoption": {
+    "status-inbox": "Posteingang",
+    "status-evaluating": "In Prüfung",
+    "status-in_use": "Im Einsatz",
+    "status-reference": "Referenz",
+    "status-deprecated": "Veraltet",
+    "switch-aria": "Nutzungsstatus wechseln (aktuell: {{status}})",
+    "menu-label": "Nutzungsstatus auswählen",
+    "section-title": "Nutzungsstatus & Basisversion",
+    "starred-version-label": "Basisversion beim Markieren (optional)",
+    "starred-version-placeholder": "z. B. v1.2.0",
+    "bulk-set-status": "Nutzung",
+    "filter-heading": "Nutzungsstatus"
+  },
+  "versionEvolution": {
+    "badge-with-count": "{{base}} · +{{count}} Rel.",
+    "plus-releases_one": "+{{count}} Release",
+    "plus-releases_other": "+{{count}} Releases",
+    "tooltip-since-star_one": "Bei Stern: {{starred}}, aktuell: {{latest}} ({{count}} Release seitdem)",
+    "tooltip-since-star_other": "Bei Stern: {{starred}}, aktuell: {{latest}} ({{count}} Releases seitdem)",
+    "tooltip-latest-only_one": "Neuestes Release {{latest}} ({{count}} Release seit Stern)",
+    "tooltip-latest-only_other": "Neuestes Release {{latest}} ({{count}} Releases seit Stern)"
   }
 }

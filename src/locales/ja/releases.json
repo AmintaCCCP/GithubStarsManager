@@ -285,8 +285,8 @@
     "this-tab-uses-the-current-ai-configuration-to-ge": "このタブに切り替えると、現在の AI 構成を使用して概要が生成されます。",
     "retry-summary": "再試行の概要",
     "generate-summary": "概要の生成",
-    "close-release-sheet": "リリースサイドバーを閉じる",
-    "repository-releases": "リリースを見る",
+    "close-release-sheet": "リポジトリ詳細を閉じる",
+    "repository-releases": "リポジトリ詳細",
     "refresh": "リフレッシュする",
     "loading-latest-releases": "最新リリースを取得中…",
     "retry": "もう一度やり直してください",
@@ -314,7 +314,10 @@
     "compare-assets-count_one": "{{count}} 件の成果物",
     "compare-assets-count_other": "{{count}} 件の成果物",
     "compare-intermediate-versions": "中間バージョンの変更履歴",
-    "compare-newest-first": "新しい順"
+    "compare-newest-first": "新しい順",
+    "tab-overview": "概要と健全性",
+    "tab-releases": "リリース",
+    "drawer-tabs-aria": "リポジトリ詳細タブ"
   },
   "subscriptionRepoCard": {
     "no-description": "まだ説明がありません",

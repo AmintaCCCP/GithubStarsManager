@@ -228,5 +228,9 @@
     "badge-tags-added": "+{{n}} 标签",
     "badge-note": "追加备注",
     "preview-truncated-hint": "仅预览前 {{shown}} 条变更记录（共 {{total}} 条有效变更）。"
+  },
+  "themeSettingsCard": {
+    "card-field-adoptionStatus": "采用状态胶囊",
+    "card-field-versionDelta": "版本演进徽章"
   }
 }

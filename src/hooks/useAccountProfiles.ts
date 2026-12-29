@@ -4,6 +4,7 @@ import { flushAutoSyncBeforeSwitch, startAutoSync } from '../services/autoSync';
 import { createGitHubApiService } from '../services/githubApiFactory';
 import { clearEncryptedXAuthViaDesktop, isElectron } from '../services/electronProxy';
 import { deleteProfileIndexedDbs, flushPendingIdbWrites } from '../services/indexedDbStorage';
+import { clearHealthEnrichmentCache } from '../services/repositoryHealthEnrichmentCache';
 import {
   ACTIVE_PROFILE_ID,
   ACTIVE_PROFILE_KEY,
@@ -307,6 +308,7 @@ export const useAccountProfiles = (): AccountProfilesController => {
         // so the user can see the error and retry without leaving orphaned data.
         await deleteProfileIndexedDbs(targetProfileId);
         clearProfileLocalStorage(targetProfileId);
+        clearHealthEnrichmentCache(targetProfileId);
         clearPendingSeed(targetProfileId);
         const next = removeProfileFromRegistry(targetProfileId);
         await flushProfileRegistryWrites();

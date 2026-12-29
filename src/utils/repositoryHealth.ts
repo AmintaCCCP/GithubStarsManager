@@ -19,8 +19,9 @@ import type {
   RepositoryHealthGroupView,
   RepositoryHealthSignal,
   RepositoryHealthSnapshot,
+  VersionEvolutionSinceStar,
 } from '../types/health';
-import { NO_LICENSE_SENTINEL, normalizeLicense } from './licenseFilter';
+import { classifyLicense, NO_LICENSE_SENTINEL, normalizeLicense } from './licenseFilter';
 
 const MS_PER_DAY = 86_400_000;
 const DAYS_PER_YEAR = 365.25;
@@ -187,10 +188,15 @@ export function deriveRepositoryHealthSnapshot(
     contributors: enrichment?.contributors,
 
     license: repository.license,
+    licenseCategory:
+      repository.license !== undefined ? classifyLicense(repository.license) : undefined,
     hasSecurityPolicy: enrichment?.hasSecurityPolicy,
     hasCI: enrichment?.hasCI,
     hasReadme: enrichment?.hasReadme,
     hasDocs: enrichment?.hasDocs,
+    securityAdvisories: enrichment?.securityAdvisories,
+    commitActivity52w: enrichment?.commitActivity52w,
+    commitActivityStatus: enrichment?.commitActivityStatus,
 
     ageDays,
     daysSinceLastPush,
@@ -392,4 +398,149 @@ export function hasRecentActivity(
 /** 判断仓库是否声明了可识别的 license（复用既有归一化，保证与 license 过滤器一致）。 */
 export function hasDeclaredLicense(repository: Pick<Repository, 'license'>): boolean {
   return normalizeLicense(repository.license) !== NO_LICENSE_SENTINEL;
+}
+
+/** 从 tag 名称提取首个主版本号（如 `v2.1.0` / `release-3.4` -> `2` / `3`）；无法解析返回 null。 */
+function parseMajorVersion(tag: string | null | undefined): number | null {
+  if (!tag) return null;
+  const match = tag.trim().match(/(?:^|[^0-9])v?(\d+)(?:\.\d+)?/);
+  if (!match) return null;
+  const parsed = Number.parseInt(match[1], 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * 纯函数推导星标后的版本演进摘要（离线，仅依赖 `Repository` 与本地 `Release[]`）。
+ *
+ * - 若用户已手动校准 `repository.starred_version`，优先作为基线版本；能在本地 releases
+ *   中定位该 tag 时，按该基线发布时间之后统计新增发布数，否则回退按星标时间统计；
+ * - 否则按 `repository.starred_at` 从本地 releases 中回溯最接近且不晚于星标时间的稳定版
+ *   （无稳定版时回退至任意不晚于星标时间的 release）；
+ * - 统计基线发布之后（或星标时间之后）的新增发布数，并检测是否发生主版本升级。
+ */
+export function deriveVersionEvolutionSinceStar(
+  repository: Pick<Repository, 'id' | 'starred_at' | 'starred_version'>,
+  releases?: readonly Pick<Release, 'repository' | 'published_at' | 'tag_name' | 'prerelease'>[],
+): VersionEvolutionSinceStar | null {
+  const ownReleases = releasesForRepository(releases, repository.id);
+  const manualBaseline =
+    typeof repository.starred_version === 'string' && repository.starred_version.trim() !== ''
+      ? repository.starred_version.trim()
+      : null;
+
+  if (ownReleases.length === 0) {
+    if (!manualBaseline) return null;
+    return {
+      baselineVersion: manualBaseline,
+      latestVersion: null,
+      releasesSinceStarCount: 0,
+      majorUpgradeDetected: false,
+      baselineFromManual: true,
+    };
+  }
+
+  const latestStable = ownReleases.find((release) => !isPrereleaseRelease(release)) ?? null;
+  const latestRelease = latestStable ?? ownReleases[0];
+  const latestVersion = latestRelease?.tag_name?.trim() || null;
+
+  const starredTimestamp = toTimestamp(repository.starred_at);
+  let baselineRelease: Pick<
+    Release,
+    'repository' | 'published_at' | 'tag_name' | 'prerelease'
+  > | null = null;
+
+  if (starredTimestamp !== null) {
+    const releasesAtOrBeforeStar = ownReleases.filter((release) => {
+      const ts = toTimestamp(release.published_at);
+      return ts !== null && ts <= starredTimestamp;
+    });
+    baselineRelease =
+      releasesAtOrBeforeStar.find((release) => !isPrereleaseRelease(release)) ??
+      releasesAtOrBeforeStar[0] ??
+      null;
+  }
+
+  const baselineVersion = manualBaseline ?? baselineRelease?.tag_name?.trim() ?? null;
+  const manualBaselineRelease = manualBaseline
+    ? (ownReleases.find(
+        (release) => release.tag_name?.trim().toLowerCase() === manualBaseline.toLowerCase(),
+      ) ?? null)
+    : null;
+  const manualBaselineTimestamp = manualBaselineRelease
+    ? toTimestamp(manualBaselineRelease.published_at)
+    : null;
+
+  let releasesSinceStarCount = 0;
+  if (manualBaselineTimestamp !== null) {
+    for (const release of ownReleases) {
+      const ts = toTimestamp(release.published_at);
+      if (ts !== null && ts > manualBaselineTimestamp) {
+        releasesSinceStarCount += 1;
+      }
+    }
+  } else if (starredTimestamp !== null) {
+    for (const release of ownReleases) {
+      const ts = toTimestamp(release.published_at);
+      if (ts !== null && ts > starredTimestamp) {
+        releasesSinceStarCount += 1;
+      }
+    }
+  }
+
+  if (!baselineVersion && releasesSinceStarCount === 0) {
+    return null;
+  }
+
+  const baselineMajor = parseMajorVersion(baselineVersion);
+  const latestMajor = parseMajorVersion(latestVersion);
+  const majorUpgradeDetected =
+    baselineMajor !== null && latestMajor !== null && latestMajor > baselineMajor;
+
+  return {
+    baselineVersion,
+    latestVersion,
+    releasesSinceStarCount,
+    majorUpgradeDetected,
+    baselineFromManual: manualBaseline !== null,
+  };
+}
+
+/**
+ * 预聚合仓库 ID 到星标后版本演进的 O(1) 索引。
+ * 供列表卡片按 `repository.id` 直接读取，避免把 `Release[]` 传入 `applyRepoFilters`。
+ */
+export function buildVersionEvolutionMap(
+  repositories: readonly Pick<Repository, 'id' | 'starred_at' | 'starred_version'>[],
+  releases?: readonly Pick<Release, 'repository' | 'published_at' | 'tag_name' | 'prerelease'>[],
+): Map<number, VersionEvolutionSinceStar> {
+  const result = new Map<number, VersionEvolutionSinceStar>();
+  if (!Array.isArray(releases) || releases.length === 0) {
+    for (const repo of repositories) {
+      if (typeof repo.starred_version === 'string' && repo.starred_version.trim() !== '') {
+        const evo = deriveVersionEvolutionSinceStar(repo, []);
+        if (evo) result.set(repo.id, evo);
+      }
+    }
+    return result;
+  }
+
+  const releasesByRepoId = new Map<
+    number,
+    Array<Pick<Release, 'repository' | 'published_at' | 'tag_name' | 'prerelease'>>
+  >();
+  for (const release of releases) {
+    const repoId = Number(release.repository?.id);
+    if (!Number.isFinite(repoId)) continue;
+    const bucket = releasesByRepoId.get(repoId);
+    if (bucket) bucket.push(release);
+    else releasesByRepoId.set(repoId, [release]);
+  }
+
+  for (const repo of repositories) {
+    const repoReleases = releasesByRepoId.get(repo.id);
+    if (!repoReleases && !repo.starred_version) continue;
+    const evo = deriveVersionEvolutionSinceStar(repo, repoReleases ?? []);
+    if (evo) result.set(repo.id, evo);
+  }
+  return result;
 }

@@ -1,4 +1,5 @@
-import type { Repository } from '../../../types';
+import type { AdoptionStatus, Repository } from '../../../types';
+import { ADOPTION_STATUSES } from '../../../types';
 import type {
   LocalAutoRule,
   LocalRuleActionSet,
@@ -171,6 +172,10 @@ export function evaluateLocalRuleCondition(
       if (condition.operator === 'is_false') return !isArchived;
       return false;
     }
+    case 'adoption_status': {
+      const effectiveStatus = repo.adoption_status ?? 'inbox';
+      return evaluateTextCondition(effectiveStatus, condition);
+    }
     default:
       return false;
   }
@@ -223,6 +228,7 @@ export function evaluateLocalRulesDryRun(
     const tagsToAdd = new Set<string>();
     let shouldLock = false;
     let shouldSubscribe = false;
+    let targetAdoptionStatus: AdoptionStatus | undefined = undefined;
 
     for (const rule of enabledRules) {
       if (!matchesLocalRule(repo, rule, extensions)) continue;
@@ -247,6 +253,13 @@ export function evaluateLocalRulesDryRun(
       }
       if (rule.actions.subscribeRelease) {
         shouldSubscribe = true;
+      }
+      if (
+        targetAdoptionStatus === undefined &&
+        rule.actions.setAdoptionStatus &&
+        ADOPTION_STATUSES.includes(rule.actions.setAdoptionStatus)
+      ) {
+        targetAdoptionStatus = rule.actions.setAdoptionStatus;
       }
 
       if (rule.stopOnMatch !== false) {
@@ -275,9 +288,17 @@ export function evaluateLocalRulesDryRun(
     const willLockCategory = shouldLock && !isLocked;
     const alreadySubscribed = existingReleaseSubscriptions?.has(repo.id) === true;
     const willSubscribeRelease = shouldSubscribe && !alreadySubscribed;
+    const oldAdoptionStatus: AdoptionStatus = repo.adoption_status ?? 'inbox';
+    const newAdoptionStatus: AdoptionStatus = targetAdoptionStatus ?? oldAdoptionStatus;
+    const adoptionStatusChanged =
+      targetAdoptionStatus !== undefined && targetAdoptionStatus !== oldAdoptionStatus;
 
     const hasAnyChange =
-      categoryChanged || addedTags.length > 0 || willLockCategory || willSubscribeRelease;
+      categoryChanged ||
+      addedTags.length > 0 ||
+      willLockCategory ||
+      willSubscribeRelease ||
+      adoptionStatusChanged;
 
     if (categorySkippedBecauseLocked) lockedSkippedCount += 1;
     if (willSubscribeRelease) subscribeCount += 1;
@@ -295,6 +316,9 @@ export function evaluateLocalRulesDryRun(
       addedTags,
       willLockCategory,
       willSubscribeRelease,
+      oldAdoptionStatus,
+      newAdoptionStatus,
+      adoptionStatusChanged,
       hasAnyChange,
     });
   }
@@ -348,6 +372,11 @@ export function buildLocalRuleCommitPlan(
       patch.category_locked = true;
       hasRepoFieldPatch = true;
     }
+    if (diff.adoptionStatusChanged && diff.newAdoptionStatus) {
+      patch.adoption_status = diff.newAdoptionStatus;
+      patch.adoption_updated_at = now;
+      hasRepoFieldPatch = true;
+    }
 
     if (extensions?.actionExecutors) {
       const mergedActions: LocalRuleActionSet = {};
@@ -374,6 +403,8 @@ export function buildLocalRuleCommitPlan(
           custom_tags: repo.custom_tags ? [...repo.custom_tags] : undefined,
           category_locked: repo.category_locked,
           last_edited: repo.last_edited,
+          adoption_status: repo.adoption_status,
+          adoption_updated_at: repo.adoption_updated_at,
         },
       });
     }
