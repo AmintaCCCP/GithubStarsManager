@@ -32,7 +32,8 @@
     "data-restored-from-backup-repositories-v1-releas": "Aus der Sicherung wiederhergestellte Daten: Warehouse {{v1}}, Release {{v2}}, benutzerdefinierte Klassifizierung {{v3}}.",
     "restore-failed": "Die Wiederherstellung ist fehlgeschlagen",
     "restoring-snapshot-will-overwrite-all-current-data": "Das Wiederherstellen des Schnappschusses „{{snapshot}}“ überschreibt alle aktuellen lokalen Daten. Fortfahren?",
-    "restore-and-overwrite": "Wiederherstellen und überschreiben"
+    "restore-and-overwrite": "Wiederherstellen und überschreiben",
+    "backup-file-invalid-cannot-restore": "Die Sicherungsdatei ist ungültig oder beschädigt. Die Wiederherstellung wurde zum Schutz lokaler Einstellungen blockiert."
   },
   "useDesktopActions": {
     "load-failed": "Das Laden ist fehlgeschlagen",
@@ -149,7 +150,32 @@
     "keep-current-webdav-label": "Aktuelle WebDAV-Verbindung beibehalten",
     "keep-current-webdav-hint": "Empfohlen: Behält aktives WebDAV-Profil und Passwort nach der Wiederherstellung bei.",
     "backup-includes-workspace-prefs": "Design, Sprache, Navigationsmenü und Arbeitsbereichseinstellungen (v2.0)",
-    "backup-includes-filters-and-channels": "Kategoriereihenfolge, Asset-Filter und Abonnementkanäle (v2.0)"
+    "backup-includes-filters-and-channels": "Kategoriereihenfolge, Asset-Filter und Abonnementkanäle (v2.0)",
+    "snapshot-verified-badge": "Geprüft",
+    "snapshot-cached-hint": "Zwischengespeichert; kein erneuter Download beim Wiederherstellen.",
+    "snapshot-reload-button": "Neu laden",
+    "snapshot-preview-cache-note": "Beim Wechseln eines Schnappschusses werden laufende Downloads abgebrochen und geprüfte Daten für eine einmalige Wiederherstellung zwischengespeichert.",
+    "snapshot-invalid-cannot-restore": "Schnappschuss ungültig, Wiederherstellung gesperrt",
+    "snapshot-error-badge-invalid-structure": "Ungültige Struktur",
+    "snapshot-error-invalid-structure-title": "Sicherungsdatei ist leer oder beschädigt",
+    "snapshot-error-invalid-structure-desc": "Dem Schnappschuss fehlen gültige Repository- oder Arbeitsbereichsfelder. Die Wiederherstellung wurde blockiert, um lokale Einstellungen zu schützen.",
+    "snapshot-error-badge-invalid-json": "Ungültiges JSON",
+    "snapshot-error-invalid-json-title": "Schnappschuss-JSON konnte nicht gelesen werden",
+    "snapshot-error-invalid-json-desc": "Die entfernte Schnappschussdatei ist unvollständig oder enthält fehlerhaftes JSON. Wiederherstellung blockiert.",
+    "snapshot-error-badge-auth": "Auth fehlgeschlagen",
+    "snapshot-error-auth-title": "WebDAV-Authentifizierung fehlgeschlagen",
+    "snapshot-error-auth-desc": "Der Server hat die Zugangsdaten abgelehnt. Prüfen Sie WebDAV-Benutzername, Passwort und Rechte und laden Sie neu.",
+    "snapshot-error-badge-timeout": "Zeitüberschreitung",
+    "snapshot-error-timeout-title": "Zeitüberschreitung beim Herunterladen",
+    "snapshot-error-timeout-desc": "Der WebDAV-Server hat zu langsam geantwortet. Prüfen Sie die Verbindung und klicken Sie auf Neu laden.",
+    "snapshot-error-badge-not-found": "Nicht gefunden",
+    "snapshot-error-not-found-title": "Entfernte Schnappschussdatei nicht gefunden",
+    "snapshot-error-not-found-desc": "Dieser Schnappschuss wurde möglicherweise auf dem WebDAV-Server gelöscht oder verschoben.",
+    "snapshot-error-badge-network": "Netzwerkfehler",
+    "snapshot-error-network-title": "Netzwerkverbindung fehlgeschlagen",
+    "snapshot-error-network-desc": "WebDAV-Server nicht erreichbar. Prüfen Sie Netzwerk- oder Proxy-Einstellungen und versuchen Sie es erneut.",
+    "snapshot-error-badge-unknown": "Ladefehler",
+    "snapshot-error-unknown-title": "Schnappschuss-Vorschau konnte nicht geladen werden"
   },
   "migrationImport": {
     "quick-export-formats-label": "Portable Exportformate",
@@ -193,6 +219,14 @@
     "undo-success-toast": "Der Migrationsstapel wurde rückgängig gemacht.",
     "export-empty-warning": "Keine Repositories zum Exportieren vorhanden.",
     "export-success-toast_one": "{{count}} Repository nach {{fileName}} exportiert.",
-    "export-success-toast_other": "{{count}} Repositories nach {{fileName}} exportiert."
+    "export-success-toast_other": "{{count}} Repositories nach {{fileName}} exportiert.",
+    "drag-drop-or-select-hint": "Exportdatei hierher ziehen oder über die Schaltfläche unten auswählen",
+    "zero-changes-banner": "Die aktuellen Zusammenführungsoptionen bewirken keine Änderungen an lokalen Repositories oder Kategorien. Passen Sie die Optionen oben an.",
+    "no-effective-changes-title": "Keine wirksamen Änderungen",
+    "no-effective-changes-desc": "Aktivieren Sie mindestens eine Option mit vorhandenen Unterschieden oder das Hinzufügen neuer Repositories.",
+    "no-effective-changes-toast": "Keine wirksamen Änderungen bei den gewählten Optionen; kein Importstapel gespeichert.",
+    "badge-tags-added": "+{{n}} Tags",
+    "badge-note": "Notiz anhängen",
+    "preview-truncated-hint": "Es werden die ersten {{shown}} von {{total}} wirksamen Änderungen angezeigt."
   }
 }

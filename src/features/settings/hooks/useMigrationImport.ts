@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { useAppStore } from '../../../store/useAppStore';
 import { useOptionalDialog } from '../../../hooks/useDialog';
@@ -16,6 +16,7 @@ import {
   type MigrationDiffPlan,
 } from '../../migration/migrationDiffEngine';
 import { importBatchStorage, type ImportBatchRecord } from '../../../services/importBatchStorage';
+import { PROFILES_UPDATED_EVENT } from '../../../services/profileStorage';
 
 export interface ParsedMigrationPreview {
   fileName: string;
@@ -77,12 +78,40 @@ export function useMigrationImport(t: TranslateFn): MigrationImportHook {
   const [importProviders, setImportProviders] = useState<MigrationImportProvider[]>(() =>
     migrationProviderRegistry.getImportProviders(),
   );
+  const activeAccountScope = useAppStore((state) =>
+    state.user ? `${state.user.id}:${state.user.login}` : '',
+  );
+  const prevAccountScopeRef = useRef(activeAccountScope);
 
   useEffect(() => {
     setImportProviders(migrationProviderRegistry.getImportProviders());
     return migrationProviderRegistry.subscribe(() => {
       setImportProviders(migrationProviderRegistry.getImportProviders());
     });
+  }, []);
+
+  useEffect(() => {
+    if (prevAccountScopeRef.current !== activeAccountScope) {
+      prevAccountScopeRef.current = activeAccountScope;
+      setRecentBatches(importBatchStorage.listBatches());
+      setPreview(null);
+      setLastAppliedBatch(null);
+      setParseError(null);
+    }
+  }, [activeAccountScope]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleProfilesUpdated = () => {
+      setRecentBatches(importBatchStorage.listBatches());
+      setPreview(null);
+      setLastAppliedBatch(null);
+      setParseError(null);
+    };
+    window.addEventListener(PROFILES_UPDATED_EVENT, handleProfilesUpdated);
+    return () => {
+      window.removeEventListener(PROFILES_UPDATED_EVENT, handleProfilesUpdated);
+    };
   }, []);
 
   const resetPreview = useCallback(() => {
@@ -152,6 +181,16 @@ export function useMigrationImport(t: TranslateFn): MigrationImportHook {
           options,
         );
 
+        const updatedCount = Object.keys(applied.updatedRepoSnapshots).length;
+        if (
+          applied.addedRepoIds.length === 0 &&
+          updatedCount === 0 &&
+          applied.createdCategoryIds.length === 0
+        ) {
+          toast(t('settings:migrationImport.no-effective-changes-toast'), 'info');
+          return null;
+        }
+
         useAppStore.setState({
           repositories: applied.nextRepositories,
           customCategories: applied.nextCategories,
@@ -164,7 +203,7 @@ export function useMigrationImport(t: TranslateFn): MigrationImportHook {
           fileName: preview.fileName,
           importedAt: new Date().toISOString(),
           addedCount: applied.addedRepoIds.length,
-          updatedCount: Object.keys(applied.updatedRepoSnapshots).length,
+          updatedCount,
           addedRepoIds: applied.addedRepoIds,
           updatedRepoSnapshots: applied.updatedRepoSnapshots,
           createdCategoryIds: applied.createdCategoryIds,

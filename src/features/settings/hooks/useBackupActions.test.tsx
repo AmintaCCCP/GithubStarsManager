@@ -316,4 +316,191 @@ describe('useBackupActions', () => {
       stringifySpy.mockRestore();
     }
   });
+
+  it('reuses cached snapshot payload across inspectSnapshot and restoreSnapshot so downloadFile is only called once', async () => {
+    mocks.confirm.mockResolvedValue(true);
+    mocks.downloadFile.mockResolvedValue(
+      JSON.stringify({
+        version: '2.0',
+        repositories: [{ id: 10, name: 'cached-repo' }],
+        releases: [{ id: 100, tag_name: 'v2.0.0' }],
+        customCategories: [],
+        includeKeysInBackup: false,
+      }),
+    );
+
+    const snapshot: BackupSnapshot = {
+      filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+      timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+      isDateOnly: false,
+      size: 1024,
+    };
+
+    const { result } = renderHook(() => useBackupActions());
+    let inspected!: Awaited<ReturnType<typeof result.current.inspectSnapshot>>;
+    await act(async () => {
+      inspected = await result.current.inspectSnapshot(snapshot);
+    });
+
+    expect(inspected.status).toBe('ready');
+    if (inspected.status === 'ready') {
+      expect(inspected.cached).toBe(true);
+      expect(inspected.summary.repositoryCount).toBe(1);
+    }
+
+    // Second inspect hits cache without re-downloading
+    let inspectedAgain!: Awaited<ReturnType<typeof result.current.inspectSnapshot>>;
+    await act(async () => {
+      inspectedAgain = await result.current.inspectSnapshot(snapshot);
+    });
+    expect(inspectedAgain.status).toBe('ready');
+    if (inspectedAgain.status === 'ready') {
+      expect(inspectedAgain.cached).toBe(true);
+    }
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
+
+    // Restore reuses cached payload without re-downloading
+    let restored = false;
+    await act(async () => {
+      restored = await result.current.restoreSnapshot(snapshot, 'Dec 20, 2026');
+    });
+
+    expect(restored).toBe(true);
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().repositories).toHaveLength(1);
+    expect(useAppStore.getState().repositories[0].name).toBe('cached-repo');
+  });
+
+  it('clears cached snapshot when active WebDAV config changes', async () => {
+    mocks.downloadFile.mockResolvedValue(
+      JSON.stringify({
+        version: '2.0',
+        repositories: [{ id: 10, name: 'repo-from-dav-1' }],
+      }),
+    );
+
+    const snapshot: BackupSnapshot = {
+      filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+      timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+      isDateOnly: false,
+      size: 1024,
+    };
+
+    const { result } = renderHook(() => useBackupActions());
+    await act(async () => {
+      await result.current.inspectSnapshot(snapshot);
+    });
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
+
+    // Switch active WebDAV config
+    act(() => {
+      useAppStore.setState({
+        webdavConfigs: [activeWebDAV, { ...activeWebDAV, id: 'dav-2', name: 'Other NAS' }],
+        activeWebDAVConfig: 'dav-2',
+      });
+    });
+
+    let secondResult!: Awaited<ReturnType<typeof result.current.inspectSnapshot>>;
+    await act(async () => {
+      secondResult = await result.current.inspectSnapshot(snapshot);
+    });
+
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(2);
+    expect(secondResult.status).toBe('ready');
+    if (secondResult.status === 'ready') {
+      expect(secondResult.cached).toBe(true);
+    }
+  });
+
+  it('blocks restoring an empty or malformed backup payload and leaves local routeMode untouched', async () => {
+    useAppStore.setState({ routeMode: 'backend' });
+    mocks.confirm.mockResolvedValue(true);
+    mocks.downloadFile.mockResolvedValue('{}');
+
+    const snapshot: BackupSnapshot = {
+      filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+      timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+      isDateOnly: false,
+      size: 2,
+    };
+
+    const { result } = renderHook(() => useBackupActions());
+    let restored = true;
+    await act(async () => {
+      restored = await result.current.restoreSnapshot(snapshot);
+    });
+
+    expect(restored).toBe(false);
+    expect(useAppStore.getState().routeMode).toBe('backend');
+    expect(useAppStore.getState().repositories).toHaveLength(1);
+    expect(mocks.toast).toHaveBeenCalledWith(expect.any(String), 'error');
+  });
+
+  it('classifies inspectSnapshot errors accurately (invalid_json, invalid_structure, auth, timeout, not_found, network)', async () => {
+    const snapshot: BackupSnapshot = {
+      filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+      timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+      isDateOnly: false,
+      size: 100,
+    };
+    const { result } = renderHook(() => useBackupActions());
+
+    const cases: Array<{
+      mockImpl: () => Promise<string>;
+      expectedCode: string;
+      blocksRestore: boolean;
+    }> = [
+      {
+        mockImpl: async () => '{broken json',
+        expectedCode: 'invalid_json',
+        blocksRestore: true,
+      },
+      {
+        mockImpl: async () => '{}',
+        expectedCode: 'invalid_structure',
+        blocksRestore: true,
+      },
+      {
+        mockImpl: async () => {
+          throw new Error('401 Unauthorized');
+        },
+        expectedCode: 'auth',
+        blocksRestore: false,
+      },
+      {
+        mockImpl: async () => {
+          throw new Error('下载超时');
+        },
+        expectedCode: 'timeout',
+        blocksRestore: false,
+      },
+      {
+        mockImpl: async () => {
+          throw new Error('404 Not Found');
+        },
+        expectedCode: 'not_found',
+        blocksRestore: true,
+      },
+      {
+        mockImpl: async () => {
+          throw new Error('Failed to fetch');
+        },
+        expectedCode: 'network',
+        blocksRestore: false,
+      },
+    ];
+
+    for (const c of cases) {
+      mocks.downloadFile.mockImplementationOnce(c.mockImpl);
+      let res!: Awaited<ReturnType<typeof result.current.inspectSnapshot>>;
+      await act(async () => {
+        res = await result.current.inspectSnapshot(snapshot, { forceRefresh: true });
+      });
+      expect(res.status).toBe('error');
+      if (res.status === 'error') {
+        expect(res.errorCode).toBe(c.expectedCode);
+        expect(res.blocksRestore).toBe(c.blocksRestore);
+      }
+    }
+  });
 });

@@ -32,7 +32,8 @@
     "data-restored-from-backup-repositories-v1-releas": "バックアップから復元されたデータ: ウェアハウス {{v1}}、リリース {{v2}}、カスタム分類 {{v3}}。",
     "restore-failed": "回復に失敗しました",
     "restoring-snapshot-will-overwrite-all-current-data": "スナップショット「{{snapshot}}」を復元すると、現在のローカルデータがすべて上書きされます。続行しますか？",
-    "restore-and-overwrite": "復元して上書き"
+    "restore-and-overwrite": "復元して上書き",
+    "backup-file-invalid-cannot-restore": "バックアップファイルが無効または破損しているため、ローカル設定保護のため復元を中止しました。"
   },
   "useDesktopActions": {
     "load-failed": "読み込みに失敗しました",
@@ -149,7 +150,32 @@
     "keep-current-webdav-label": "現在の WebDAV 接続を維持する",
     "keep-current-webdav-hint": "推奨：復元後も現在有効な WebDAV 設定とパスワードを保持します。",
     "backup-includes-workspace-prefs": "テーマ、言語、ナビゲーションメニュー、ワークスペース設定（v2.0）",
-    "backup-includes-filters-and-channels": "カテゴリ順、既定の上書き、アセットフィルター、購読チャンネル（v2.0）"
+    "backup-includes-filters-and-channels": "カテゴリ順、既定の上書き、アセットフィルター、購読チャンネル（v2.0）",
+    "snapshot-verified-badge": "検証済み",
+    "snapshot-cached-hint": "キャッシュ済みのため、復元時の再ダウンロードは不要です。",
+    "snapshot-reload-button": "再読み込み",
+    "snapshot-preview-cache-note": "別のスナップショットへ切り替えると進行中のダウンロードをキャンセルし、検証済みデータをキャッシュして単一ダウンロードで復元します。",
+    "snapshot-invalid-cannot-restore": "スナップショットが無効なため復元できません",
+    "snapshot-error-badge-invalid-structure": "構造エラー",
+    "snapshot-error-invalid-structure-title": "バックアップ形式が破損または空です",
+    "snapshot-error-invalid-structure-desc": "有効なリポジトリまたはワークスペース設定フィールドが不足しています。ローカル設定の上書きを防ぐため復元をブロックしました。",
+    "snapshot-error-badge-invalid-json": "JSON破損",
+    "snapshot-error-invalid-json-title": "スナップショットのJSON解析に失敗しました",
+    "snapshot-error-invalid-json-desc": "リモートファイルが不完全または構文エラーを含んでいるため、復元をブロックしました。",
+    "snapshot-error-badge-auth": "認証エラー",
+    "snapshot-error-auth-title": "WebDAV認証に失敗しました",
+    "snapshot-error-auth-desc": "資格情報が拒否されました。WebDAVのユーザー名・パスワード・権限を確認して再読み込みしてください。",
+    "snapshot-error-badge-timeout": "タイムアウト",
+    "snapshot-error-timeout-title": "スナップショットのダウンロードがタイムアウトしました",
+    "snapshot-error-timeout-desc": "WebDAVサーバーの応答がありません。ネットワーク接続を確認して再読み込みしてください。",
+    "snapshot-error-badge-not-found": "未検出",
+    "snapshot-error-not-found-title": "リモートスナップショットが見つかりません",
+    "snapshot-error-not-found-desc": "このスナップショットはサーバー上で削除または移動された可能性があります。",
+    "snapshot-error-badge-network": "ネットワーク異常",
+    "snapshot-error-network-title": "ネットワーク接続に失敗しました",
+    "snapshot-error-network-desc": "WebDAVサーバーへ接続できません。ネットワークまたはプロキシ設定を確認してください。",
+    "snapshot-error-badge-unknown": "読み込み失敗",
+    "snapshot-error-unknown-title": "スナップショットのプレビュー読み込みに失敗しました"
   },
   "migrationImport": {
     "quick-export-formats-label": "ポータブルエクスポート形式",
@@ -193,6 +219,14 @@
     "undo-success-toast": "移行バッチを元に戻しました。",
     "export-empty-warning": "エクスポートできるリポジトリがありません。",
     "export-success-toast_one": "{{count}} 件のリポジトリを {{fileName}} にエクスポートしました。",
-    "export-success-toast_other": "{{count}} 件のリポジトリを {{fileName}} にエクスポートしました。"
+    "export-success-toast_other": "{{count}} 件のリポジトリを {{fileName}} にエクスポートしました。",
+    "drag-drop-or-select-hint": "エクスポートファイルをここにドラッグ＆ドロップするか、下のボタンから選択してください",
+    "zero-changes-banner": "現在のマージ設定では有効な変更が発生しません。上のオプションを調整してからインポートしてください。",
+    "no-effective-changes-title": "有効な変更はありません",
+    "no-effective-changes-desc": "差分のあるマージオプションを1つ以上有効にするか、未スターリポジトリの追加を有効にしてください。",
+    "no-effective-changes-toast": "選択されたオプションでは有効な変更がないため、インポート履歴は記録されませんでした。",
+    "badge-tags-added": "+{{n}} タグ",
+    "badge-note": "メモ追記",
+    "preview-truncated-hint": "全 {{total}} 件の有効な変更のうち先頭 {{shown}} 件を表示しています。"
   }
 }

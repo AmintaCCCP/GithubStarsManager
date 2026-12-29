@@ -353,4 +353,27 @@ describe('GeneralPanel', () => {
     expect(remountedInput).toHaveValue('ghp_brand_new_token');
     expect(holder.current?.isDirty).toBe(false);
   });
+
+  it('formats global quick search shortcut for macOS using detectDevicePlatformSync (userAgentData)', () => {
+    mocks.desktopState.supported = true;
+    mocks.desktopState.prefs.globalQuickSearchEnabled = true;
+    mocks.desktopState.prefs.globalQuickSearchShortcut = 'CommandOrControl+Shift+K';
+
+    const originalUserAgentData = (navigator as unknown as { userAgentData?: unknown })
+      .userAgentData;
+    Object.defineProperty(navigator, 'userAgentData', {
+      value: { platform: 'macOS' },
+      configurable: true,
+    });
+
+    try {
+      render(<GeneralPanel t={t} />);
+      expect(screen.getByTestId('global-quick-search-recorder')).toHaveTextContent('⌘ + ⇧ + K');
+    } finally {
+      Object.defineProperty(navigator, 'userAgentData', {
+        value: originalUserAgentData,
+        configurable: true,
+      });
+    }
+  });
 });

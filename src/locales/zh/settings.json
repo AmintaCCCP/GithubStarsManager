@@ -32,7 +32,8 @@
     "data-restored-from-backup-repositories-v1-releas": "已从备份恢复数据：仓库 {{v1}}，发布 {{v2}}，自定义分类 {{v3}}。",
     "restore-failed": "恢复失败",
     "restoring-snapshot-will-overwrite-all-current-data": "恢复快照“{{snapshot}}”将覆盖当前所有本地数据，确定继续吗？",
-    "restore-and-overwrite": "恢复并覆盖"
+    "restore-and-overwrite": "恢复并覆盖",
+    "backup-file-invalid-cannot-restore": "备份文件格式无效或已损坏，已拦截恢复以保护本地配置。"
   },
   "useDesktopActions": {
     "load-failed": "加载失败",
@@ -149,7 +150,32 @@
     "keep-current-webdav-label": "保留当前 WebDAV 连接",
     "keep-current-webdav-hint": "推荐开启：恢复后保持当前激活的 WebDAV 配置与密码不变。",
     "backup-includes-workspace-prefs": "主题、语言、导航菜单与工作区界面偏好（v2.0）",
-    "backup-includes-filters-and-channels": "分类排序、默认分类覆写、附件过滤器与订阅频道（v2.0）"
+    "backup-includes-filters-and-channels": "分类排序、默认分类覆写、附件过滤器与订阅频道（v2.0）",
+    "snapshot-verified-badge": "已校验",
+    "snapshot-cached-hint": "已缓存，恢复时无需重复下载。",
+    "snapshot-reload-button": "重新加载",
+    "snapshot-preview-cache-note": "切换其他有效快照时将自动取消在途请求，并在校验后缓存内容以供单次下载恢复。",
+    "snapshot-invalid-cannot-restore": "当前快照无效，无法恢复",
+    "snapshot-error-badge-invalid-structure": "结构无效",
+    "snapshot-error-invalid-structure-title": "备份文件格式损坏或为空",
+    "snapshot-error-invalid-structure-desc": "检测到该快照缺少有效的仓库或工作区备份字段，已拦截恢复以防止覆盖本地路由模式与配置。",
+    "snapshot-error-badge-invalid-json": "JSON 损坏",
+    "snapshot-error-invalid-json-title": "无法解析快照 JSON",
+    "snapshot-error-invalid-json-desc": "远程快照文件内容不完整或存在语法错误，已拦截恢复以保护本地数据。",
+    "snapshot-error-badge-auth": "鉴权失败",
+    "snapshot-error-auth-title": "WebDAV 身份验证失败",
+    "snapshot-error-auth-desc": "服务器拒绝了当前凭据，请核对 WebDAV 用户名、密码或访问权限后重试。",
+    "snapshot-error-badge-timeout": "请求超时",
+    "snapshot-error-timeout-title": "快照下载超时",
+    "snapshot-error-timeout-desc": "远程 WebDAV 服务器响应过慢，请检查网络连接后点击重新加载。",
+    "snapshot-error-badge-not-found": "文件缺失",
+    "snapshot-error-not-found-title": "未找到远程快照文件",
+    "snapshot-error-not-found-desc": "该快照可能已在远程目录中被删除或移动，无法继续恢复。",
+    "snapshot-error-badge-network": "网络异常",
+    "snapshot-error-network-title": "网络连接失败",
+    "snapshot-error-network-desc": "无法连接到 WebDAV 服务器，请检查网络或代理设置后重试。",
+    "snapshot-error-badge-unknown": "读取失败",
+    "snapshot-error-unknown-title": "读取快照预览失败"
   },
   "migrationImport": {
     "quick-export-formats-label": "便携格式导出",
@@ -193,6 +219,14 @@
     "undo-success-toast": "已撤销该迁移批次的变更。",
     "export-empty-warning": "当前没有可导出的仓库。",
     "export-success-toast_one": "已导出 {{count}} 个仓库至 {{fileName}}。",
-    "export-success-toast_other": "已导出 {{count}} 个仓库至 {{fileName}}。"
+    "export-success-toast_other": "已导出 {{count}} 个仓库至 {{fileName}}。",
+    "drag-drop-or-select-hint": "可直接将导出文件拖放到此处，或点击下方按钮选择文件",
+    "zero-changes-banner": "当前合并选项不会对本地仓库或分类产生任何有效变更，请调整上方选项后再执行导入。",
+    "no-effective-changes-title": "当前选项下无有效变更",
+    "no-effective-changes-desc": "请勾选至少一项包含实际差异的合并选项，或启用新增未星标仓库。",
+    "no-effective-changes-toast": "当前合并选项未产生任何有效变更，未写入迁移批次。",
+    "badge-tags-added": "+{{n}} 标签",
+    "badge-note": "追加备注",
+    "preview-truncated-hint": "仅预览前 {{shown}} 条变更记录（共 {{total}} 条有效变更）。"
   }
 }

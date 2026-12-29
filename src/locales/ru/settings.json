@@ -32,7 +32,8 @@
     "data-restored-from-backup-repositories-v1-releas": "Данные восстановлены из резервной копии: хранилище {{v1}}, выпуск {{v2}}, пользовательская классификация {{v3}}.",
     "restore-failed": "Восстановление не удалось",
     "restoring-snapshot-will-overwrite-all-current-data": "Восстановление снимка «{{snapshot}}» перезапишет все текущие локальные данные. Продолжить?",
-    "restore-and-overwrite": "Восстановить и перезаписать"
+    "restore-and-overwrite": "Восстановить и перезаписать",
+    "backup-file-invalid-cannot-restore": "Файл резервной копии повреждён или имеет неверный формат. Восстановление заблокировано для защиты локальных настроек."
   },
   "useDesktopActions": {
     "load-failed": "Загрузка не удалась",
@@ -149,7 +150,32 @@
     "keep-current-webdav-label": "Сохранить текущее подключение WebDAV",
     "keep-current-webdav-hint": "Рекомендуется: сохраняет активный профиль WebDAV и пароль после восстановления.",
     "backup-includes-workspace-prefs": "Тема, язык, меню навигации и настройки рабочего пространства (v2.0)",
-    "backup-includes-filters-and-channels": "Порядок категорий, фильтры файлов и каналы подписок (v2.0)"
+    "backup-includes-filters-and-channels": "Порядок категорий, фильтры файлов и каналы подписок (v2.0)",
+    "snapshot-verified-badge": "Проверено",
+    "snapshot-cached-hint": "Сохранено в кэше; повторная загрузка при восстановлении не потребуется.",
+    "snapshot-reload-button": "Повторить",
+    "snapshot-preview-cache-note": "Переключение снимка отменяет текущую загрузку и кэширует проверенные данные для восстановления за одну загрузку.",
+    "snapshot-invalid-cannot-restore": "Снимок повреждён, восстановление невозможно",
+    "snapshot-error-badge-invalid-structure": "Неверная структура",
+    "snapshot-error-invalid-structure-title": "Файл резервной копии пуст или повреждён",
+    "snapshot-error-invalid-structure-desc": "В снимке отсутствуют корректные поля репозиториев или настроек. Восстановление заблокировано для защиты локальной конфигурации.",
+    "snapshot-error-badge-invalid-json": "Ошибка JSON",
+    "snapshot-error-invalid-json-title": "Не удалось разобрать JSON снимка",
+    "snapshot-error-invalid-json-desc": "Удалённый файл снимка обрезан или содержит синтаксическую ошибку JSON. Восстановление заблокировано.",
+    "snapshot-error-badge-auth": "Ошибка входа",
+    "snapshot-error-auth-title": "Ошибка аутентификации WebDAV",
+    "snapshot-error-auth-desc": "Сервер отклонил текущие учётные данные. Проверьте логин, пароль и права доступа WebDAV и повторите.",
+    "snapshot-error-badge-timeout": "Тайм-аут",
+    "snapshot-error-timeout-title": "Превышено время загрузки снимка",
+    "snapshot-error-timeout-desc": "Сервер WebDAV не ответил вовремя. Проверьте соединение и нажмите «Повторить».",
+    "snapshot-error-badge-not-found": "Не найден",
+    "snapshot-error-not-found-title": "Удалённый файл снимка не найден",
+    "snapshot-error-not-found-desc": "Возможно, снимок был удалён или перемещён на сервере WebDAV.",
+    "snapshot-error-badge-network": "Ошибка сети",
+    "snapshot-error-network-title": "Сбой сетевого подключения",
+    "snapshot-error-network-desc": "Не удалось подключиться к серверу WebDAV. Проверьте сеть или настройки прокси.",
+    "snapshot-error-badge-unknown": "Ошибка загрузки",
+    "snapshot-error-unknown-title": "Не удалось загрузить предпросмотр снимка"
   },
   "migrationImport": {
     "quick-export-formats-label": "Портативные форматы экспорта",
@@ -193,6 +219,14 @@
     "undo-success-toast": "Пакет миграции отменён.",
     "export-empty-warning": "Нет репозиториев для экспорта.",
     "export-success-toast_one": "Экспортирован {{count}} репозиторий в {{fileName}}.",
-    "export-success-toast_other": "Экспортировано {{count}} репозиториев в {{fileName}}."
+    "export-success-toast_other": "Экспортировано {{count}} репозиториев в {{fileName}}.",
+    "drag-drop-or-select-hint": "Перетащите файл экспорта сюда или нажмите кнопку ниже для выбора",
+    "zero-changes-banner": "Текущие параметры объединения не вносят изменений в локальные репозитории или категории. Измените параметры выше.",
+    "no-effective-changes-title": "Нет фактических изменений",
+    "no-effective-changes-desc": "Включите хотя бы один параметр объединения с отличиями или разрешите добавление новых репозиториев.",
+    "no-effective-changes-toast": "Выбранные параметры не дают изменений; пакет импорта не создан.",
+    "badge-tags-added": "+{{n}} тег.",
+    "badge-note": "Добавить заметку",
+    "preview-truncated-hint": "Показаны первые {{shown}} из {{total}} фактических изменений."
   }
 }

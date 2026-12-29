@@ -32,7 +32,8 @@
     "data-restored-from-backup-repositories-v1-releas": "已從備份還原資料：倉庫 {{v1}}，發布 {{v2}}，自訂分類 {{v3}}。",
     "restore-failed": "恢復失敗",
     "restoring-snapshot-will-overwrite-all-current-data": "還原快照「{{snapshot}}」將會覆寫目前所有的本機資料，確定要繼續嗎？",
-    "restore-and-overwrite": "還原並覆寫"
+    "restore-and-overwrite": "還原並覆寫",
+    "backup-file-invalid-cannot-restore": "備份檔案格式無效或已損毀，已攔截還原以保護本機設定。"
   },
   "useDesktopActions": {
     "load-failed": "載入失敗",
@@ -149,7 +150,32 @@
     "keep-current-webdav-label": "保留目前的 WebDAV 連線",
     "keep-current-webdav-hint": "建議開啟：還原後維持目前啟用的 WebDAV 設定與密碼不變。",
     "backup-includes-workspace-prefs": "佈景主題、語言、導覽選單與工作區介面偏好（v2.0）",
-    "backup-includes-filters-and-channels": "分類排序、預設分類覆寫、附件篩選器與訂閱頻道（v2.0）"
+    "backup-includes-filters-and-channels": "分類排序、預設分類覆寫、附件篩選器與訂閱頻道（v2.0）",
+    "snapshot-verified-badge": "已驗證",
+    "snapshot-cached-hint": "已快取，還原時無需重複下載。",
+    "snapshot-reload-button": "重新載入",
+    "snapshot-preview-cache-note": "切換其他有效快照時將自動中止進行中的下載，並在驗證後快取內容以供單次下載還原。",
+    "snapshot-invalid-cannot-restore": "目前快照無效，無法還原",
+    "snapshot-error-badge-invalid-structure": "結構無效",
+    "snapshot-error-invalid-structure-title": "備份檔案格式損毀或為空",
+    "snapshot-error-invalid-structure-desc": "偵測到此快照缺少有效的儲存庫或工作區備份欄位，已攔截還原以防止覆寫本機路由模式與設定。",
+    "snapshot-error-badge-invalid-json": "JSON 損毀",
+    "snapshot-error-invalid-json-title": "無法解析快照 JSON",
+    "snapshot-error-invalid-json-desc": "遠端快照檔案內容不完整或含有語法錯誤，已攔截還原以保護本機資料。",
+    "snapshot-error-badge-auth": "驗證失敗",
+    "snapshot-error-auth-title": "WebDAV 身分驗證失敗",
+    "snapshot-error-auth-desc": "伺服器拒絕了目前的憑證，請確認 WebDAV 使用者名稱、密碼或權限後重試。",
+    "snapshot-error-badge-timeout": "連線逾時",
+    "snapshot-error-timeout-title": "快照下載逾時",
+    "snapshot-error-timeout-desc": "遠端 WebDAV 伺服器回應過慢，請檢查網路連線後點擊重新載入。",
+    "snapshot-error-badge-not-found": "找不到檔案",
+    "snapshot-error-not-found-title": "找不到遠端快照檔案",
+    "snapshot-error-not-found-desc": "此快照可能已在遠端目錄中被刪除或移動，無法繼續還原。",
+    "snapshot-error-badge-network": "網路異常",
+    "snapshot-error-network-title": "網路連線失敗",
+    "snapshot-error-network-desc": "無法連線至 WebDAV 伺服器，請檢查網路或代理設定後重試。",
+    "snapshot-error-badge-unknown": "讀取失敗",
+    "snapshot-error-unknown-title": "讀取快照預覽失敗"
   },
   "migrationImport": {
     "quick-export-formats-label": "可攜式匯出格式",
@@ -193,6 +219,14 @@
     "undo-success-toast": "已復原該移轉批次的變更。",
     "export-empty-warning": "目前沒有可匯出的儲存庫。",
     "export-success-toast_one": "已匯出 {{count}} 個儲存庫至 {{fileName}}。",
-    "export-success-toast_other": "已匯出 {{count}} 個儲存庫至 {{fileName}}。"
+    "export-success-toast_other": "已匯出 {{count}} 個儲存庫至 {{fileName}}。",
+    "drag-drop-or-select-hint": "可直接將匯出檔案拖放至此處，或點擊下方按鈕選取檔案",
+    "zero-changes-banner": "目前的合併選項不會對本機儲存庫或分類產生任何有效變更，請調整上方選項後再執行匯入。",
+    "no-effective-changes-title": "目前選項下無有效變更",
+    "no-effective-changes-desc": "請勾選至少一項包含實際差異的合併選項，或允許新增未加星標的儲存庫。",
+    "no-effective-changes-toast": "目前的合併選項未產生任何有效變更，未寫入遷移批次。",
+    "badge-tags-added": "+{{n}} 標籤",
+    "badge-note": "附加備註",
+    "preview-truncated-hint": "僅預覽前 {{shown}} 筆變更記錄（共 {{total}} 筆有效變更）。"
   }
 }

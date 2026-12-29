@@ -1056,6 +1056,34 @@ describe('WebDAVService.listFileEntries', () => {
       stringifySpy.mockRestore();
     }
   });
+
+  it('downloadFile 在外部 AbortSignal 已中止时直接抛出 AbortError 且不发起网络请求', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(davService().downloadFile('data.json', controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(window.fetch).not.toHaveBeenCalled();
+  });
+
+  it('downloadFile 在请求进行中被外部 AbortSignal 取消时抛出 AbortError 而非超时错误', async () => {
+    const controller = new AbortController();
+    vi.mocked(window.fetch).mockImplementationOnce(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted', 'AbortError'));
+          });
+        }),
+    );
+
+    const pending = davService().downloadFile('data.json', controller.signal);
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(pending).rejects.not.toThrow(/下载超时/);
+  });
 });
 
 describe('WebDAVService.validateConfig', () => {
