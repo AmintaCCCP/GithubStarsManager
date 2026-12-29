@@ -364,11 +364,15 @@ test('ci.yml wires format gate, safe fetch-depth, 5-shard Vitest, and standalone
     /quality:\s*\n\s*name:\s*Quality gates\s*\n\s*needs:\s*changes\s*\n\s*if:\s*needs\.changes\.outputs\.run == 'true' \|\| needs\.changes\.outputs\.format == 'true'/,
   );
 
-  // Prettier and ESLint use explicit cache locations.
+  // Prettier and ESLint use explicit cache locations, and ESLint uses content-based cache strategy with an isolated key prefix.
   assert.match(ciYml, /prettier --check --cache --cache-location node_modules\/\.cache\/prettier/);
   assert.match(
     ciYml,
-    /eslint --max-warnings=0 --cache --cache-location node_modules\/\.cache\/eslint/,
+    /name:\s*Cache ESLint[\s\S]*?key:\s*eslint-content-\$\{\{ runner\.os \}\}-\$\{\{ hashFiles\('eslint\.config\.\*', 'package-lock\.json'\) \}\}-\$\{\{ github\.sha \}\}[\s\S]*?restore-keys:\s*\|\r?\n\s+eslint-content-\$\{\{ runner\.os \}\}-\$\{\{ hashFiles\('eslint\.config\.\*', 'package-lock\.json'\) \}\}-/,
+  );
+  assert.match(
+    ciYml,
+    /eslint --max-warnings=0 --cache --cache-strategy content --cache-location node_modules\/\.cache\/eslint\/\.eslintcache/,
   );
 
   // Vitest runs across 5 shards and node_tests is a dedicated parallel job.

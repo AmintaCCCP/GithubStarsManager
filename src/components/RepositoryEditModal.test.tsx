@@ -530,9 +530,10 @@ describe('RepositoryEditModal', () => {
       </DialogProvider>,
     );
 
-    // Unsubmitted tag draft keeps Save disabled but prompts on close
+    // Unsubmitted non-duplicate tag draft enables Save, shows pending hint, and prompts on close
     fireEvent.change(screen.getByLabelText('添加自定义标签'), { target: { value: 'draft-tag' } });
-    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled();
+    expect(screen.getByText(/待添加标签「draft-tag」/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '取消' }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -541,6 +542,39 @@ describe('RepositoryEditModal', () => {
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('auto-merges pending newTag on save and warns/disables add on duplicate tag', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const repoWithTag: Repository = { ...repository, custom_tags: ['frontend'] };
+
+    render(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repoWithTag} />
+      </DialogProvider>,
+    );
+
+    // Typing an already-existing tag shows duplicate warning and keeps Save/Add disabled
+    fireEvent.change(screen.getByLabelText('添加自定义标签'), { target: { value: 'frontend' } });
+    expect(screen.getByText(/标签「frontend」已存在/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '添加标签' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+
+    // Typing a new tag enables Save and merges it into custom_tags on save without clicking +
+    fireEvent.change(screen.getByLabelText('添加自定义标签'), { target: { value: 'auto-merged' } });
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: repoWithTag.id,
+        custom_tags: ['frontend', 'auto-merged'],
+      }),
+    );
   });
 
   it('clears stale newTag draft after saving so reopening does not falsely prompt', async () => {

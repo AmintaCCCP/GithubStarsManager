@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, AlertTriangle } from 'lucide-react';
+import { Plus, Trash2, TriangleAlert } from 'lucide-react';
 import type { Category } from '../../../types';
 import type {
   LocalAutoRule,
@@ -8,7 +8,10 @@ import type {
   LocalRuleConditionField,
   LocalRuleOperator,
 } from '../../../types/localRule';
-import { validateSafeLocalRuleRegex } from '../application/localRuleEngine';
+import {
+  MAX_LOCAL_RULE_REGEX_LENGTH,
+  validateSafeLocalRuleRegex,
+} from '../application/localRuleEngine';
 import { useT } from '../../../i18n/useT';
 import {
   Dialog,
@@ -77,36 +80,91 @@ function createEmptyLocalAutoRule(): LocalAutoRule {
   };
 }
 
-function validateRuleDraft(rule: LocalAutoRule): string[] {
-  const errors: string[] = [];
-  if (!rule.name.trim()) {
-    errors.push('name_required');
-  }
-  if (rule.conditions.length === 0) {
-    errors.push('conditions_required');
-  }
-  for (const cond of rule.conditions) {
-    if (cond.operator === 'is_true' || cond.operator === 'is_false') continue;
+type ConditionErrorCode =
+  | 'value_required'
+  | 'number_invalid'
+  | 'secondary_required'
+  | 'secondary_invalid'
+  | 'regex_unsafe_redos'
+  | 'regex_too_long'
+  | 'regex_invalid_syntax';
+
+interface ConditionValidationErrors {
+  primary?: ConditionErrorCode;
+  secondary?: ConditionErrorCode;
+}
+
+interface RuleValidationResult {
+  nameError: boolean;
+  conditionsEmpty: boolean;
+  actionError: boolean;
+  conditionErrors: Record<number, ConditionValidationErrors>;
+  hasErrors: boolean;
+}
+
+function isValidNonNegativeNumber(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0;
+}
+
+function validateRuleDraft(rule: LocalAutoRule): RuleValidationResult {
+  const nameError = !rule.name.trim();
+  const conditionsEmpty = rule.conditions.length === 0;
+  const conditionErrors: Record<number, ConditionValidationErrors> = {};
+
+  rule.conditions.forEach((cond, idx) => {
+    if (cond.operator === 'is_true' || cond.operator === 'is_false') return;
+    const entry: ConditionValidationErrors = {};
+
     if (!cond.value.trim()) {
-      errors.push('condition_value_required');
-      continue;
-    }
-    if (cond.operator === 'regex') {
+      entry.primary = 'value_required';
+    } else if (cond.field === 'stargazers_count') {
+      if (!isValidNonNegativeNumber(cond.value)) {
+        entry.primary = 'number_invalid';
+      }
+    } else if (cond.operator === 'regex') {
       const res = validateSafeLocalRuleRegex(cond.value);
       if (!res.valid) {
-        errors.push(res.errorCode || 'invalid_regex');
+        entry.primary =
+          res.errorCode === 'unsafe_redos'
+            ? 'regex_unsafe_redos'
+            : res.errorCode === 'too_long'
+              ? 'regex_too_long'
+              : 'regex_invalid_syntax';
       }
     }
-  }
+
+    if (cond.field === 'stargazers_count' && cond.operator === 'between') {
+      const secondaryRaw = (cond.secondaryValue ?? '').trim();
+      if (!secondaryRaw) {
+        entry.secondary = 'secondary_required';
+      } else if (!isValidNonNegativeNumber(secondaryRaw)) {
+        entry.secondary = 'secondary_invalid';
+      }
+    }
+
+    if (entry.primary || entry.secondary) {
+      conditionErrors[idx] = entry;
+    }
+  });
+
   const hasAction =
     Boolean(rule.actions.assignCategory) ||
     Boolean(rule.actions.addTags && rule.actions.addTags.length > 0) ||
     Boolean(rule.actions.lockCategory) ||
     Boolean(rule.actions.subscribeRelease);
-  if (!hasAction) {
-    errors.push('action_required');
-  }
-  return errors;
+  const actionError = !hasAction;
+
+  return {
+    nameError,
+    conditionsEmpty,
+    actionError,
+    conditionErrors,
+    hasErrors:
+      nameError || conditionsEmpty || actionError || Object.keys(conditionErrors).length > 0,
+  };
 }
 
 export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
@@ -153,7 +211,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
     [draft, parsedTags],
   );
 
-  const validationErrors = useMemo(() => validateRuleDraft(ruleToValidate), [ruleToValidate]);
+  const validation = useMemo(() => validateRuleDraft(ruleToValidate), [ruleToValidate]);
 
   const handleConditionChange = (index: number, patch: Partial<LocalRuleCondition>) => {
     setDraft((prev) => {
@@ -199,13 +257,32 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
 
   const handleSave = () => {
     setSubmitAttempted(true);
-    if (validationErrors.length > 0) return;
+    if (validation.hasErrors) return;
     onSave({
       ...ruleToValidate,
       name: ruleToValidate.name.trim(),
       updatedAt: new Date().toISOString(),
     });
     onClose();
+  };
+
+  const renderConditionErrorText = (code: ConditionErrorCode): string => {
+    switch (code) {
+      case 'regex_unsafe_redos':
+        return t('localRules.error-unsafe-regex');
+      case 'regex_too_long':
+        return t('localRules.error-regex-too-long', { max: MAX_LOCAL_RULE_REGEX_LENGTH });
+      case 'regex_invalid_syntax':
+        return t('localRules.error-invalid-regex');
+      case 'number_invalid':
+      case 'secondary_invalid':
+        return t('localRules.error-number-invalid');
+      case 'secondary_required':
+        return t('localRules.error-between-max-required');
+      case 'value_required':
+      default:
+        return t('localRules.error-condition-value-required');
+    }
   };
 
   return (
@@ -228,8 +305,19 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                 value={draft.name}
                 onChange={(event) => setDraft((prev) => ({ ...prev, name: event.target.value }))}
                 placeholder={t('localRules.rule-name-placeholder')}
+                aria-invalid={submitAttempted && validation.nameError}
+                className={submitAttempted && validation.nameError ? 'border-danger' : undefined}
                 data-testid="local-rule-name-input"
               />
+              {submitAttempted && validation.nameError && (
+                <p
+                  data-testid="local-rule-name-error"
+                  className="mt-1 flex items-center gap-1 text-[11px] text-danger"
+                >
+                  <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
+                  <span>{t('localRules.error-name-required')}</span>
+                </p>
+              )}
             </div>
 
             <div>
@@ -275,10 +363,15 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
               {draft.conditions.map((cond, idx) => {
                 const allowedOps = OPERATORS_BY_FIELD[cond.field];
                 const isBooleanOp = cond.operator === 'is_true' || cond.operator === 'is_false';
-                const regexCheck =
-                  cond.operator === 'regex' && cond.value.trim()
-                    ? validateSafeLocalRuleRegex(cond.value)
-                    : null;
+                const condErr = validation.conditionErrors[idx];
+                const isRegexLiveError =
+                  condErr?.primary === 'regex_unsafe_redos' ||
+                  condErr?.primary === 'regex_too_long' ||
+                  condErr?.primary === 'regex_invalid_syntax';
+                const showPrimaryError =
+                  Boolean(condErr?.primary) && (submitAttempted || isRegexLiveError);
+                const showSecondaryError = Boolean(condErr?.secondary) && submitAttempted;
+                const isListOp = cond.operator === 'contains_any' || cond.operator === 'in_list';
 
                 return (
                   <div key={cond.id} className="space-y-1">
@@ -325,12 +418,20 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                           }
                           placeholder={
                             cond.field === 'stargazers_count'
-                              ? '1000'
-                              : cond.operator === 'contains_any' || cond.operator === 'in_list'
+                              ? cond.operator === 'between'
+                                ? t('localRules.stars-min-placeholder')
+                                : '1000'
+                              : isListOp
                                 ? t('localRules.value-comma-placeholder')
                                 : t('localRules.value-placeholder')
                           }
-                          className="h-8 flex-1 text-caption"
+                          aria-label={
+                            cond.field === 'stargazers_count' && cond.operator === 'between'
+                              ? t('localRules.stars-min-label')
+                              : undefined
+                          }
+                          aria-invalid={showPrimaryError}
+                          className={`h-8 flex-1 text-caption ${showPrimaryError ? 'border-danger' : ''}`}
                           data-testid={`local-rule-cond-value-${idx}`}
                         />
                       )}
@@ -341,8 +442,11 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                           onChange={(event) =>
                             handleConditionChange(idx, { secondaryValue: event.target.value })
                           }
-                          placeholder="5000"
-                          className="h-8 w-24 text-caption"
+                          placeholder={t('localRules.stars-max-placeholder')}
+                          aria-label={t('localRules.stars-max-label')}
+                          aria-invalid={showSecondaryError}
+                          className={`h-8 w-28 text-caption ${showSecondaryError ? 'border-danger' : ''}`}
+                          data-testid={`local-rule-cond-secondary-${idx}`}
                         />
                       )}
 
@@ -359,19 +463,27 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                       )}
                     </div>
 
-                    {regexCheck && !regexCheck.valid && (
+                    {showPrimaryError && condErr?.primary && (
                       <p
-                        data-testid={`local-rule-regex-error-${idx}`}
+                        data-testid={
+                          isRegexLiveError
+                            ? `local-rule-regex-error-${idx}`
+                            : `local-rule-cond-error-${idx}`
+                        }
                         className="flex items-center gap-1 text-[11px] text-danger"
                       >
-                        <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
-                        <span>
-                          {regexCheck.errorCode === 'unsafe_redos'
-                            ? t('localRules.error-unsafe-regex')
-                            : regexCheck.errorCode === 'too_long'
-                              ? t('localRules.error-regex-too-long')
-                              : t('localRules.error-invalid-regex')}
-                        </span>
+                        <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
+                        <span>{renderConditionErrorText(condErr.primary)}</span>
+                      </p>
+                    )}
+
+                    {showSecondaryError && condErr?.secondary && (
+                      <p
+                        data-testid={`local-rule-cond-secondary-error-${idx}`}
+                        className="flex items-center gap-1 text-[11px] text-danger"
+                      >
+                        <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
+                        <span>{renderConditionErrorText(condErr.secondary)}</span>
                       </p>
                     )}
                   </div>
@@ -381,7 +493,11 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
           </div>
 
           {/* Actions */}
-          <div className="space-y-3 rounded-lg border border-subtle bg-paper p-3">
+          <div
+            className={`space-y-3 rounded-lg border bg-paper p-3 ${
+              submitAttempted && validation.actionError ? 'border-danger/60' : 'border-subtle'
+            }`}
+          >
             <span className="block text-caption font-semibold text-foreground">
               {t('localRules.actions-heading')}
             </span>
@@ -464,9 +580,18 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                 <span>{t('localRules.stop-on-match')}</span>
               </label>
             </div>
+            {submitAttempted && validation.actionError && (
+              <p
+                data-testid="local-rule-action-error"
+                className="flex items-center gap-1 text-[11px] text-danger"
+              >
+                <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
+                <span>{t('localRules.error-action-required')}</span>
+              </p>
+            )}
           </div>
 
-          {submitAttempted && validationErrors.length > 0 && (
+          {submitAttempted && validation.hasErrors && (
             <div className="rounded-md border border-danger/30 bg-danger-tint/40 px-3 py-2 text-caption text-danger">
               {t('localRules.validation-failed')}
             </div>

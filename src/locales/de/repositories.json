@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "Auswahlgründe, Stolperfallen, Setup-Befehle oder Alternativen festhalten (Markdown unterstützt)...",
     "notes-preview-label": "Live-Vorschau",
     "notes-preview-empty": "Gib links Markdown ein, um hier eine Live-Vorschau zu sehen.",
-    "personal-notes-hint": "Unabhängig von Beschreibung und KI-Zusammenfassung gespeichert; wird durchsucht und in Vergleichen angezeigt."
+    "personal-notes-hint": "Unabhängig von Beschreibung und KI-Zusammenfassung gespeichert; wird durchsucht und in Vergleichen angezeigt.",
+    "tag-already-exists": "Das Tag „{{tag}}“ existiert bereits.",
+    "pending-tag-save-hint": "Das ausstehende Tag „{{tag}}“ wird beim Speichern hinzugefügt."
   },
   "repositoryList": {
     "opening-repository-chat": "Fragen und Antworten zur Lagereröffnung...",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "{{count}} ausstehende KI-Entwürfe werden verworfen. Gespeicherte Repository-Daten bleiben unberührt.",
     "discard-confirm-message-with-overrides_one": "{{count}} Entwurf (inkl. {{overrideCount}} manueller Kategorieänderung) wird verworfen. Dies kann nicht rückgängig gemacht werden.",
     "discard-confirm-message-with-overrides_other": "{{count}} Entwürfe (inkl. {{overrideCount}} manueller Kategorieänderungen) werden verworfen. Dies kann nicht rückgängig gemacht werden.",
-    "filter-failed": "Fehlgeschlagen ({{count}})",
+    "filter-failed": "Fehlgeschlagen",
     "draft-persistence-hint": "Entwürfe werden lokal gespeichert und bleiben nach dem Neuladen erhalten.",
     "retry-single": "Wiederholen",
     "retry-failed": "Fehlgeschlagene wiederholen ({{count}})",
     "retry-complete-toast": "Wiederholung abgeschlossen: {{success}} erfolgreich, {{failed}} fehlgeschlagen.",
     "overwrite-drafts-warning_one": "Es gibt noch {{count}} ungespeicherten Entwurf ({{overrideCount}} manuell angepasst). Fortfahren überschreibt ihn.",
-    "overwrite-drafts-warning_other": "Es gibt noch {{count}} ungespeicherte Entwürfe ({{overrideCount}} manuell angepasst). Fortfahren überschreibt sie."
+    "overwrite-drafts-warning_other": "Es gibt noch {{count}} ungespeicherte Entwürfe ({{overrideCount}} manuell angepasst). Fortfahren überschreibt sie.",
+    "busy-applying": "Prüfänderungen werden angewendet — Eingabefelder sind vorübergehend gesperrt.",
+    "busy-retrying": "Fehlgeschlagene Repositories werden erneut versucht — Eingabefelder sind vorübergehend gesperrt.",
+    "busy-job-running": "Die KI-Stapelanalyse läuft noch — bitte warten Sie bis zum Abschluss."
   },
   "smartViews": {
     "icon-sparkles": "Funken-Symbol",
@@ -646,7 +651,17 @@
     "related-repositories": "Verwandte Repositories",
     "no-related-repos": "Keine direkt verwandten Repositories gefunden.",
     "filter-by-category": "Nach dieser Kategorie filtern",
-    "connected-repositories": "Verbundene Repositories"
+    "connected-repositories": "Verbundene Repositories",
+    "no-orphans-title": "Keine verwaisten Repositories",
+    "no-orphans-desc": "Jedes Repository besitzt mindestens eine Verbindung in den aktiven Dimensionen.",
+    "no-filter-nodes-title": "Keine Repositories entsprechen den aktuellen Graph-Filtern",
+    "no-filter-nodes-desc": "Aktivieren Sie weitere Dimensionen, deaktivieren Sie Nur Verwaiste oder setzen Sie die Filter zurück.",
+    "exit-orphan-filter": "Verwaiste-Filter beenden",
+    "reset-graph-filters": "Graph-Filter zurücksetzen",
+    "folded-or-other-cluster": "Anderer Cluster oder eingeklappt",
+    "search-no-matches": "Keine Treffer",
+    "search-prev": "Vorheriger Treffer",
+    "search-next": "Nächster Treffer"
   },
   "localRules": {
     "cancel": "Abbrechen",
@@ -702,7 +717,7 @@
     "value-placeholder": "Wert eingeben…",
     "value-comma-placeholder": "Kommagetrennt, z. B. rust, cli",
     "error-unsafe-regex": "Verschachtelte Quantoren können ReDoS auslösen; bitte vereinfachen.",
-    "error-regex-too-long": "Regex darf maximal 128 Zeichen lang sein.",
+    "error-regex-too-long": "Der reguläre Ausdruck darf höchstens {{max}} Zeichen lang sein.",
     "error-invalid-regex": "Ungültige Regex-Syntax.",
     "actions-heading": "Aktionen (DANN)",
     "action-set-category": "Kategorie zuweisen",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "Nach dem Sync wurden lokale Regeln auf {{count}} Repo angewendet.",
     "toast-auto-applied-after-sync_other": "Nach dem Sync wurden lokale Regeln auf {{count}} Repos angewendet.",
     "ai-prepass-handled_one": "Lokale Regeln haben {{count}} Repo vorab kategorisiert und KI-Tokens gespart.",
-    "ai-prepass-handled_other": "Lokale Regeln haben {{count}} Repos vorab kategorisiert und KI-Tokens gespart."
+    "ai-prepass-handled_other": "Lokale Regeln haben {{count}} Repos vorab kategorisiert und KI-Tokens gespart.",
+    "error-name-required": "Ein Regelname ist erforderlich.",
+    "error-condition-value-required": "Ein Bedingungswert ist erforderlich.",
+    "error-number-invalid": "Geben Sie eine gültige nicht-negative Zahl ein.",
+    "error-between-max-required": "Für einen Bereich sind gültige Mindest- und Höchstwerte erforderlich.",
+    "error-action-required": "Konfigurieren Sie mindestens eine Aktion (Kategorie zuweisen oder Tags hinzufügen).",
+    "stars-min-placeholder": "Min. Sterne, z. B. 100",
+    "stars-max-placeholder": "Max. Sterne, z. B. 1000",
+    "stars-min-label": "Minimale Sternanzahl",
+    "stars-max-label": "Maximale Sternanzahl",
+    "ai-prepass-confirm-only": "Lokale Regeln aktualisieren direkt die Kategorien für {{changedCount}} Repositories ({{skippedCount}} überspringen die KI-Analyse), ohne weitere KI-Aufrufe. Fortfahren?",
+    "ai-prepass-confirm-summary": "Lokale Regeln werden zuerst Änderungen an {{changedCount}} Repositories anwenden ({{skippedCount}} überspringen die KI-Analyse); {{remainingCount}} verbleiben für die KI-Analyse."
   },
   "localWorkspace": {
     "cancel": "Abbrechen",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "Klonen des Repositories fehlgeschlagen",
     "toast-clone-success": "{{name}} nach {{path}} geklont",
     "toast-clone-cmd-copied": "git clone-Befehl kopiert",
-    "toast-copy-failed": "Kopieren fehlgeschlagen; Zwischenablage-Berechtigung prüfen"
+    "toast-copy-failed": "Kopieren fehlgeschlagen; Zwischenablage-Berechtigung prüfen",
+    "toast-scan-failed": "Lokaler Workspace-Scan fehlgeschlagen. Prüfen Sie Pfade und Berechtigungen.",
+    "save-error-banner": "Konfiguration konnte nicht gespeichert werden. Prüfen Sie Ordner und Werkzeugeinstellungen.",
+    "manual-path-hint": "Unterstützt absolute Pfade oder ~/ Pfade. Ein noch nicht hinzugefügter Pfad im Eingabefeld wird beim Speichern übernommen.",
+    "root-status-valid_one": "Gültig · {{count}} Repository",
+    "root-status-valid_other": "Gültig · {{count}} Repositories",
+    "root-status-missing": "Ordner nicht gefunden",
+    "root-status-not-dir": "Kein Verzeichnis",
+    "root-status-permission-denied": "Zugriff verweigert",
+    "preview-summary_one": "Entwurfsvorschau fand {{count}} lokales Repository",
+    "preview-summary_other": "Entwurfsvorschau fand {{count}} lokale Repositories",
+    "preview-summary-with-invalid_one": "Entwurfsvorschau fand {{count}} lokales Repository ({{invalid}} ungültig)",
+    "preview-summary-with-invalid_other": "Entwurfsvorschau fand {{count}} lokale Repositories ({{invalid}} ungültig)",
+    "preview-scan-draft": "Vorschau-Scan"
   }
 }

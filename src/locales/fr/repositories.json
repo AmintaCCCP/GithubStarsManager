@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "Notez les raisons du choix, les pièges, les commandes ou les alternatives (Markdown pris en charge)...",
     "notes-preview-label": "Aperçu en direct",
     "notes-preview-empty": "Saisissez du Markdown à gauche pour voir un aperçu en direct ici.",
-    "personal-notes-hint": "Stocké séparément de la description et du résumé IA ; indexé dans la recherche et inclus dans les comparaisons."
+    "personal-notes-hint": "Stocké séparément de la description et du résumé IA ; indexé dans la recherche et inclus dans les comparaisons.",
+    "tag-already-exists": "Le tag « {{tag}} » existe déjà.",
+    "pending-tag-save-hint": "Le tag en attente « {{tag}} » sera ajouté lors de l’enregistrement."
   },
   "repositoryList": {
     "opening-repository-chat": "Questions et réponses sur l'ouverture de l'entrepôt...",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "{{count}} brouillons IA en attente seront supprimés sans modifier les dépôts enregistrés.",
     "discard-confirm-message-with-overrides_one": "{{count}} brouillon (dont {{overrideCount}} modification manuelle de catégorie) sera supprimé. Action irréversible.",
     "discard-confirm-message-with-overrides_other": "{{count}} brouillons (dont {{overrideCount}} modifications manuelles de catégorie) seront supprimés. Action irréversible.",
-    "filter-failed": "Échecs ({{count}})",
+    "filter-failed": "Échecs",
     "draft-persistence-hint": "Les brouillons sont enregistrés localement et conservés après actualisation.",
     "retry-single": "Réessayer",
     "retry-failed": "Réessayer les échecs ({{count}})",
     "retry-complete-toast": "Nouvelle tentative terminée : {{success}} réussis, {{failed}} échoués.",
     "overwrite-drafts-warning_one": "Vous avez encore {{count}} brouillon non appliqué ({{overrideCount}} modifié manuellement). Continuer l'écrasera.",
-    "overwrite-drafts-warning_other": "Vous avez encore {{count}} brouillons non appliqués ({{overrideCount}} modifiés manuellement). Continuer les écrasera."
+    "overwrite-drafts-warning_other": "Vous avez encore {{count}} brouillons non appliqués ({{overrideCount}} modifiés manuellement). Continuer les écrasera.",
+    "busy-applying": "Application des modifications en cours — les contrôles sont temporairement verrouillés.",
+    "busy-retrying": "Nouvelle tentative sur les dépôts en échec — les contrôles sont temporairement verrouillés.",
+    "busy-job-running": "L’analyse IA par lot est en cours — attendez la fin avant de modifier."
   },
   "smartViews": {
     "icon-sparkles": "Icône étincelles",
@@ -646,7 +651,17 @@
     "related-repositories": "Dépôts associés",
     "no-related-repos": "Aucun dépôt directement associé.",
     "filter-by-category": "Filtrer par cette catégorie",
-    "connected-repositories": "Dépôts connectés"
+    "connected-repositories": "Dépôts connectés",
+    "no-orphans-title": "Aucun dépôt orphelin",
+    "no-orphans-desc": "Chaque dépôt possède au moins une liaison selon les dimensions actives.",
+    "no-filter-nodes-title": "Aucun dépôt ne correspond aux filtres du graphe",
+    "no-filter-nodes-desc": "Essayez d’activer d’autres dimensions, de quitter Orphelins uniquement ou de réinitialiser les filtres.",
+    "exit-orphan-filter": "Quitter Orphelins uniquement",
+    "reset-graph-filters": "Réinitialiser les filtres",
+    "folded-or-other-cluster": "Autre cluster ou replié",
+    "search-no-matches": "Aucun résultat",
+    "search-prev": "Résultat précédent",
+    "search-next": "Résultat suivant"
   },
   "localRules": {
     "cancel": "Annuler",
@@ -702,7 +717,7 @@
     "value-placeholder": "Saisir une valeur…",
     "value-comma-placeholder": "Séparés par des virgules, ex. rust, cli",
     "error-unsafe-regex": "Les quantificateurs imbriqués présentent un risque ReDoS ; simplifiez le motif.",
-    "error-regex-too-long": "L’expression régulière ne doit pas dépasser 128 caractères.",
+    "error-regex-too-long": "L’expression régulière ne doit pas dépasser {{max}} caractères.",
     "error-invalid-regex": "Syntaxe d’expression régulière invalide.",
     "actions-heading": "Actions (ALORS)",
     "action-set-category": "Attribuer une catégorie",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "Règles locales appliquées après synchronisation ({{count}} dépôt mis à jour).",
     "toast-auto-applied-after-sync_other": "Règles locales appliquées après synchronisation ({{count}} dépôts mis à jour).",
     "ai-prepass-handled_one": "Les règles locales ont pré-classé {{count}} dépôt en économisant des jetons IA.",
-    "ai-prepass-handled_other": "Les règles locales ont pré-classé {{count}} dépôts en économisant des jetons IA."
+    "ai-prepass-handled_other": "Les règles locales ont pré-classé {{count}} dépôts en économisant des jetons IA.",
+    "error-name-required": "Le nom de la règle est requis.",
+    "error-condition-value-required": "La valeur de la condition est requise.",
+    "error-number-invalid": "Saisissez un nombre valide supérieur ou égal à zéro.",
+    "error-between-max-required": "La correspondance par plage nécessite des valeurs minimale et maximale valides.",
+    "error-action-required": "Configurez au moins une action (attribuer une catégorie ou ajouter des tags).",
+    "stars-min-placeholder": "Étoiles min., ex. 100",
+    "stars-max-placeholder": "Étoiles max., ex. 1000",
+    "stars-min-label": "Nombre minimal d’étoiles",
+    "stars-max-label": "Nombre maximal d’étoiles",
+    "ai-prepass-confirm-only": "Les règles locales mettront directement à jour la catégorie de {{changedCount}} dépôts ({{skippedCount}} ignoreront l’analyse IA) sans appel IA supplémentaire. Continuer ?",
+    "ai-prepass-confirm-summary": "Les règles locales appliqueront d’abord des modifications à {{changedCount}} dépôts ({{skippedCount}} ignoreront l’analyse IA), laissant {{remainingCount}} dépôts pour l’analyse IA."
   },
   "localWorkspace": {
     "cancel": "Annuler",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "Échec du clonage du dépôt",
     "toast-clone-success": "{{name}} cloné dans {{path}}",
     "toast-clone-cmd-copied": "Commande git clone copiée",
-    "toast-copy-failed": "Échec de la copie ; vérifiez les permissions du presse-papiers"
+    "toast-copy-failed": "Échec de la copie ; vérifiez les permissions du presse-papiers",
+    "toast-scan-failed": "Échec de l’analyse de l’espace de travail local. Vérifiez les chemins et permissions.",
+    "save-error-banner": "Échec de l’enregistrement de la configuration. Vérifiez vos dossiers et outils.",
+    "manual-path-hint": "Prend en charge les chemins absolus ou ~/. Tout chemin saisi dans le champ sera aussi ajouté lors de l’enregistrement.",
+    "root-status-valid_one": "Valide · {{count}} dépôt",
+    "root-status-valid_other": "Valide · {{count}} dépôts",
+    "root-status-missing": "Dossier introuvable",
+    "root-status-not-dir": "N’est pas un dossier",
+    "root-status-permission-denied": "Accès refusé",
+    "preview-summary_one": "L’aperçu a détecté {{count}} dépôt local",
+    "preview-summary_other": "L’aperçu a détecté {{count}} dépôts locaux",
+    "preview-summary-with-invalid_one": "L’aperçu a détecté {{count}} dépôt local ({{invalid}} invalide)",
+    "preview-summary-with-invalid_other": "L’aperçu a détecté {{count}} dépôts locaux ({{invalid}} invalides)",
+    "preview-scan-draft": "Aperçu du scan"
   }
 }

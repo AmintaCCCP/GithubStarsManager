@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { useAppStore } from '../../../store/useAppStore';
 import { useOptionalDialog } from '../../../hooks/useDialog';
@@ -16,6 +16,7 @@ import {
   type MigrationDiffPlan,
 } from '../../migration/migrationDiffEngine';
 import { importBatchStorage, type ImportBatchRecord } from '../../../services/importBatchStorage';
+import { PROFILES_UPDATED_EVENT } from '../../../services/profileStorage';
 
 export interface ParsedMigrationPreview {
   fileName: string;
@@ -54,6 +55,10 @@ function triggerFileDownload(content: string, fileName: string, mimeType: string
   URL.revokeObjectURL(url);
 }
 
+function resolveAccountScope(user: { id: number; login: string } | null | undefined): string {
+  return user ? `${user.id}:${user.login}` : '';
+}
+
 export function useMigrationImport(t: TranslateFn): MigrationImportHook {
   ensureBuiltinMigrationProvidersRegistered();
 
@@ -77,27 +82,74 @@ export function useMigrationImport(t: TranslateFn): MigrationImportHook {
   const [importProviders, setImportProviders] = useState<MigrationImportProvider[]>(() =>
     migrationProviderRegistry.getImportProviders(),
   );
+  const activeAccountScope = useAppStore((state) => resolveAccountScope(state.user));
+  const prevAccountScopeRef = useRef(activeAccountScope);
+  const activeAccountScopeRef = useRef(activeAccountScope);
+  const parseRequestIdRef = useRef(0);
+  activeAccountScopeRef.current = activeAccountScope;
 
   useEffect(() => {
     setImportProviders(migrationProviderRegistry.getImportProviders());
-    return migrationProviderRegistry.subscribe(() => {
+    const unsubscribe = migrationProviderRegistry.subscribe(() => {
       setImportProviders(migrationProviderRegistry.getImportProviders());
     });
+    return () => {
+      parseRequestIdRef.current += 1;
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (prevAccountScopeRef.current !== activeAccountScope) {
+      prevAccountScopeRef.current = activeAccountScope;
+      parseRequestIdRef.current += 1;
+      setRecentBatches(importBatchStorage.listBatches());
+      setPreview(null);
+      setLastAppliedBatch(null);
+      setParseError(null);
+      setIsParsing(false);
+    }
+  }, [activeAccountScope]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleProfilesUpdated = () => {
+      parseRequestIdRef.current += 1;
+      setRecentBatches(importBatchStorage.listBatches());
+      setPreview(null);
+      setLastAppliedBatch(null);
+      setParseError(null);
+      setIsParsing(false);
+    };
+    window.addEventListener(PROFILES_UPDATED_EVENT, handleProfilesUpdated);
+    return () => {
+      window.removeEventListener(PROFILES_UPDATED_EVENT, handleProfilesUpdated);
+    };
   }, []);
 
   const resetPreview = useCallback(() => {
+    parseRequestIdRef.current += 1;
     setPreview(null);
     setLastAppliedBatch(null);
     setParseError(null);
+    setIsParsing(false);
   }, []);
 
   const parseMigrationFile = useCallback(
     async (file: File, forcedProviderId?: string): Promise<boolean> => {
+      const requestId = ++parseRequestIdRef.current;
+      const accountScopeAtStart = activeAccountScopeRef.current;
+      const isStaleRequest = () =>
+        requestId !== parseRequestIdRef.current ||
+        resolveAccountScope(useAppStore.getState().user) !== accountScopeAtStart;
+
       setIsParsing(true);
       setParseError(null);
       setLastAppliedBatch(null);
       try {
         const content = await file.text();
+        if (isStaleRequest()) return false;
+
         let provider: MigrationImportProvider | undefined;
         if (forcedProviderId && forcedProviderId !== 'auto') {
           provider = migrationProviderRegistry.getImportProvider(forcedProviderId);
@@ -130,10 +182,13 @@ export function useMigrationImport(t: TranslateFn): MigrationImportHook {
         });
         return true;
       } catch {
+        if (isStaleRequest()) return false;
         setParseError(t('settings:migrationImport.parse-failed'));
         return false;
       } finally {
-        setIsParsing(false);
+        if (requestId === parseRequestIdRef.current) {
+          setIsParsing(false);
+        }
       }
     },
     [t],
@@ -145,12 +200,27 @@ export function useMigrationImport(t: TranslateFn): MigrationImportHook {
       setIsApplying(true);
       try {
         const state = useAppStore.getState();
+        const currentPlan = buildMigrationDiffPlan(
+          state.repositories,
+          state.customCategories,
+          preview.result.items,
+        );
         const applied = applyMigrationPlan(
           state.repositories,
           state.customCategories,
-          preview.plan,
+          currentPlan,
           options,
         );
+
+        const updatedCount = Object.keys(applied.updatedRepoSnapshots).length;
+        if (
+          applied.addedRepoIds.length === 0 &&
+          updatedCount === 0 &&
+          applied.createdCategoryIds.length === 0
+        ) {
+          toast(t('settings:migrationImport.no-effective-changes-toast'), 'info');
+          return null;
+        }
 
         useAppStore.setState({
           repositories: applied.nextRepositories,
@@ -164,7 +234,7 @@ export function useMigrationImport(t: TranslateFn): MigrationImportHook {
           fileName: preview.fileName,
           importedAt: new Date().toISOString(),
           addedCount: applied.addedRepoIds.length,
-          updatedCount: Object.keys(applied.updatedRepoSnapshots).length,
+          updatedCount,
           addedRepoIds: applied.addedRepoIds,
           updatedRepoSnapshots: applied.updatedRepoSnapshots,
           createdCategoryIds: applied.createdCategoryIds,

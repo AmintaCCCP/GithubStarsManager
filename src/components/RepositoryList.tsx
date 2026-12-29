@@ -39,7 +39,7 @@ import {
   useSimilarRepositorySearch,
   cancelActiveSimilarSearch,
 } from '../features/repositories/hooks/useSimilarRepositorySearch';
-import { useLocalWorkspacePlugin } from '../features/repositories/hooks/useLocalWorkspacePlugin';
+import { useLocalWorkspaceAutoInit } from '../features/repositories/hooks/useLocalWorkspacePlugin';
 import { LocalWorkspaceConfigModal } from '../features/repositories/components/LocalWorkspaceConfigModal';
 import { useDialog } from '../hooks/useDialog';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -219,7 +219,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const fallbackAIConfigStatus = useAIConfigStatus();
   const { syncStars } = useSearchActions();
   const { findSimilarRepository } = useSimilarRepositorySearch();
-  useLocalWorkspacePlugin({ autoInit: true });
+  useLocalWorkspaceAutoInit();
   const [batchStarOpen, setBatchStarOpen] = useState(false);
 
   const similarViewStatus = similarView?.active ? (similarView.status ?? 'ready') : null;

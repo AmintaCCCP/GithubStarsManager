@@ -18,6 +18,7 @@ on:
       - 'postcss.config.js'
       - 'tailwind.config.js'
       - 'scripts/check-bundle-size.cjs'
+      - 'scripts/check-docker-latest-eligibility.cjs'
       - 'src/**'
       - 'public/**'
       - 'vite.config.ts'
@@ -39,6 +40,7 @@ on:
       - 'postcss.config.js'
       - 'tailwind.config.js'
       - 'scripts/check-bundle-size.cjs'
+      - 'scripts/check-docker-latest-eligibility.cjs'
       - 'src/**'
       - 'public/**'
       - 'vite.config.ts'
@@ -198,9 +200,8 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
-          current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
-          if [ "$current_sha" != "$CANDIDATE_SHA" ]; then
-            echo "Skipping latest: $CANDIDATE_SHA is not the current main head ($current_sha)."
+          decision="$(node scripts/check-docker-latest-eligibility.cjs --workflow .github/workflows/docker-publish-fullstack.yml)"
+          if [ "$decision" != "promote" ]; then
             exit 0
           fi
           test -n "$DIGEST"

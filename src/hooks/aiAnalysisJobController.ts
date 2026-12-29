@@ -367,9 +367,14 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
     return false;
   }
 
-  // Dual-engine synergy (Task 6): when enabled and running unanalyzed batch,
-  // let zero-cost local IF-THEN rules handle deterministic matches first.
+  // Dual-engine synergy (Task 6): evaluate zero-cost local IF-THEN rules read-only
+  // before confirmation so cancelling never mutates repository state or syncs.
   let targetRepositories = repositories;
+  let pendingLocalRulePrepass: {
+    dryRun: ReturnType<typeof evaluateLocalRulesDryRun>;
+    localRules: NonNullable<ReturnType<typeof useAppStore.getState>['localAutoRules']>;
+    skippedAiCount: number;
+  } | null = null;
   if (scope === 'unanalyzed') {
     const storeState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
     const localRules = storeState?.localAutoRules ?? [];
@@ -378,23 +383,20 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
       const dryRun = evaluateLocalRulesDryRun(repositories, localRules, {
         existingReleaseSubscriptions: storeState?.releaseSubscriptions,
       });
-      if (dryRun.changedCount > 0) {
-        const plan = buildLocalRuleCommitPlan(dryRun.diffs, repositories, localRules);
-        storeState?.applyLocalRuleBatch?.(plan.patches, plan.subscribeRepoIds, plan.snapshot);
-        await forceSyncToBackend();
+      // Only exclude repositories whose category was deterministically assigned by local rules.
+      // Tag-only, release-subscription-only, or locked-category-skipped repos still enter AI analysis.
+      const skippedAiRepoIds = new Set(
+        dryRun.diffs.filter((item) => item.categoryChanged === true).map((item) => item.repoId),
+      );
+      if (skippedAiRepoIds.size > 0) {
+        targetRepositories = repositories.filter((repo) => !skippedAiRepoIds.has(repo.id));
       }
-      const matchedRepoIds = new Set(dryRun.diffs.map((item) => item.repoId));
-      if (matchedRepoIds.size > 0) {
-        targetRepositories = repositories.filter((repo) => !matchedRepoIds.has(repo.id));
-        toast(
-          tRepo('localRules.ai-prepass-handled', {
-            count: matchedRepoIds.size,
-          }),
-          'info',
-        );
-        if (targetRepositories.length === 0) {
-          return true;
-        }
+      if (dryRun.changedCount > 0 || skippedAiRepoIds.size > 0) {
+        pendingLocalRulePrepass = {
+          dryRun,
+          localRules,
+          skippedAiCount: skippedAiRepoIds.size,
+        };
       }
     }
   }
@@ -406,18 +408,32 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
         ? tRepo('useRepositoryAnalysisJob.unanalyzed')
         : tRepo('useRepositoryAnalysisJob.all');
   const baseConfirmationMessage =
-    scope === 'selected'
-      ? tRepo('useRepositoryAnalysisJob.will-analyze-v1-repositories-with-ai-this-may-ta', {
-          v1: targetRepositories.length,
+    targetRepositories.length === 0 && pendingLocalRulePrepass
+      ? tRepo('localRules.ai-prepass-confirm-only', {
+          changedCount: pendingLocalRulePrepass.dryRun.changedCount,
+          skippedCount: pendingLocalRulePrepass.skippedAiCount,
         })
-      : tRepo('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-with-ai', {
-          v1: targetRepositories.length,
-          actionText,
-        });
+      : scope === 'selected'
+        ? tRepo('useRepositoryAnalysisJob.will-analyze-v1-repositories-with-ai-this-may-ta', {
+            v1: targetRepositories.length,
+          })
+        : tRepo('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-with-ai', {
+            v1: targetRepositories.length,
+            actionText,
+          });
+
+  const prepassSummaryNotice =
+    pendingLocalRulePrepass && targetRepositories.length > 0
+      ? `\n\n${tRepo('localRules.ai-prepass-confirm-summary', {
+          changedCount: pendingLocalRulePrepass.dryRun.changedCount,
+          skippedCount: pendingLocalRulePrepass.skippedAiCount,
+          remainingCount: targetRepositories.length,
+        })}`
+      : '';
 
   const isReviewMode = params.applyMode === 'review';
   const existingDrafts =
-    isReviewMode && typeof useAppStore.getState === 'function'
+    isReviewMode && targetRepositories.length > 0 && typeof useAppStore.getState === 'function'
       ? (useAppStore.getState().aiBatchDrafts ?? [])
       : [];
   const manualOverrideCount = existingDrafts.filter(
@@ -433,7 +449,11 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
           overrideCount: manualOverrideCount,
         })}`
       : '';
-  const confirmationMessage = `${baseConfirmationMessage}${overwriteWarning}\n\n${tRepo('useRepositoryAnalysisJob.foreground-execution-warning')}`;
+  const foregroundWarning =
+    targetRepositories.length > 0
+      ? `\n\n${tRepo('useRepositoryAnalysisJob.foreground-execution-warning')}`
+      : '';
+  const confirmationMessage = `${baseConfirmationMessage}${prepassSummaryNotice}${overwriteWarning}${foregroundWarning}`;
 
   const confirmed = await confirm(
     tRepo('useRepositoryAnalysisJob.ai-analysis-confirmation'),
@@ -443,6 +463,37 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
   if (!confirmed) return false;
 
   if (snapshot.repositories.isRunning) return false;
+
+  if (pendingLocalRulePrepass) {
+    const storeState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
+    if (pendingLocalRulePrepass.dryRun.changedCount > 0) {
+      const plan = buildLocalRuleCommitPlan(
+        pendingLocalRulePrepass.dryRun.diffs,
+        repositories,
+        pendingLocalRulePrepass.localRules,
+      );
+      storeState?.applyLocalRuleBatch?.(plan.patches, plan.subscribeRepoIds, plan.snapshot);
+      await forceSyncToBackend();
+      if (plan.patches.length > 0 && targetRepositories.length > 0) {
+        const patchByRepoId = new Map(plan.patches.map((entry) => [entry.id, entry.patch]));
+        targetRepositories = targetRepositories.map((repo) => {
+          const patch = patchByRepoId.get(repo.id);
+          return patch ? { ...repo, ...patch } : repo;
+        });
+      }
+    }
+    if (pendingLocalRulePrepass.skippedAiCount > 0) {
+      toast(
+        tRepo('localRules.ai-prepass-handled', {
+          count: pendingLocalRulePrepass.skippedAiCount,
+        }),
+        'info',
+      );
+    }
+    if (targetRepositories.length === 0) {
+      return true;
+    }
+  }
 
   const optimizer = createRepositoryOptimizer(
     activeConfig.concurrency,

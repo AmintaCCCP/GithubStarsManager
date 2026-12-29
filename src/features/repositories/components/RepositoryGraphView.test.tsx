@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Category, Repository } from '../../../types';
 import * as starGraph from '../application/starGraph';
+import type { StarGraphNode } from '../application/starGraph';
 import { RepositoryGraphView } from './RepositoryGraphView';
 
 interface RecordedFrame {
@@ -198,5 +199,81 @@ describe('RepositoryGraphView viewport and simulation stability', () => {
         ),
       ).toBe(true);
     }
+  });
+
+  it('expands a folded graph when jumping to a related repository hidden by the current filters', () => {
+    const makeGraphNode = (id: number): StarGraphNode => ({
+      id: `repo:${id}`,
+      kind: 'repository',
+      label: `repo-${id}`,
+      subtitle: `acme/repo-${id}`,
+      repoId: id,
+      color: '#3b82f6',
+      radius: 10,
+      degree: 1,
+      clusterId: 'cat-ai',
+      stars: 100 * id,
+      isOrphan: false,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+    });
+    const anchor = makeRepo(1, { custom_category: 'AI' });
+    const related = makeRepo(2, { custom_category: 'AI' });
+    const fillers = Array.from({ length: 1499 }, (_, index) =>
+      makeRepo(index + 3, {
+        custom_category: undefined,
+        custom_tags: [],
+        topics: [],
+        language: undefined,
+      }),
+    );
+    const repositories = [anchor, related, ...fillers];
+    expect(repositories).toHaveLength(starGraph.DEFAULT_AUTO_FOLD_THRESHOLD + 1);
+
+    const buildSpy = vi
+      .spyOn(starGraph, 'buildStarGraphData')
+      .mockImplementation((_repos, _categories, options) => ({
+        nodes: options?.expandAll ? [makeGraphNode(1), makeGraphNode(2)] : [makeGraphNode(1)],
+        edges: [],
+        clusters: [],
+        totalRepositories: repositories.length,
+        displayedRepositories: options?.expandAll ? 2 : 1,
+        isFolded: false,
+        orphanCount: 0,
+        neighborsByNodeId: {},
+      }));
+
+    render(<RepositoryGraphView repositories={repositories} categories={categories} />);
+
+    const canvas = screen.getByTestId('repository-graph-view').querySelector('canvas');
+    expect(canvas).not.toBeNull();
+    if (!canvas) return;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      bottom: 600,
+      right: 960,
+      width: 960,
+      height: 600,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.pointerDown(canvas, { clientX: 480, clientY: 300 });
+    fireEvent.pointerUp(canvas, { clientX: 480, clientY: 300 });
+
+    const drawer = screen.getByTestId('graph-node-drawer');
+    expect(within(drawer).getByRole('heading', { level: 3 })).toHaveTextContent('repo-1');
+    expect(screen.getByTestId('related-repo-hidden-badge-2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /acme\/repo-2/ }));
+
+    expect(buildSpy.mock.calls.at(-1)?.[2]?.expandAll).toBe(true);
+    expect(
+      within(screen.getByTestId('graph-node-drawer')).getByRole('heading', { level: 3 }),
+    ).toHaveTextContent('repo-2');
   });
 });

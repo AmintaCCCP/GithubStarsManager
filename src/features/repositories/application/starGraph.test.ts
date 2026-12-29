@@ -3,6 +3,7 @@ import type { Category, Repository } from '../../../types';
 import {
   buildStarGraphData,
   computeGraphBounds,
+  createStarGraphLayoutContext,
   findRelatedRepositoriesInGraph,
   stepStarGraphLayout,
 } from './starGraph';
@@ -178,5 +179,46 @@ describe('starGraph', () => {
     expect(related.map((r) => r.repository.id)).toEqual([2, 3]);
     expect(related[0].score).toBeGreaterThan(related[1].score);
     expect(related[0].sharedReasons.length).toBeGreaterThan(0);
+
+    // Passing categoryNameById resolves friendly display names instead of internal IDs
+    const categoryNameById = new Map([['cat-ai', 'AI & Agents']]);
+    const relatedNamed = findRelatedRepositoriesInGraph(
+      anchor,
+      [anchor, strongMatch],
+      5,
+      categoryNameById,
+    );
+    expect(relatedNamed[0].sharedReasons).toContain('AI & Agents');
+    expect(relatedNamed[0].sharedReasons).not.toContain('cat-ai');
+  });
+
+  it('reports displayedRepositories as 0 when orphansOnly filters out all connected repos and supports reusable layout context', () => {
+    const connectedRepos = [
+      makeRepo(1, { custom_category: 'cat-ai', language: 'Rust' }),
+      makeRepo(2, { custom_category: 'cat-ai', language: 'Rust' }),
+    ];
+    const cats: Category[] = [{ id: 'cat-ai', name: 'AI', icon: 'cpu', keywords: [] }];
+    const graph = buildStarGraphData(connectedRepos, cats, {
+      includeCategoryEdges: true,
+      includeLanguageEdges: true,
+      orphansOnly: true,
+    });
+    expect(graph.totalRepositories).toBe(2);
+    expect(graph.displayedRepositories).toBe(0);
+    expect(graph.nodes).toHaveLength(0);
+
+    const nonOrphanGraph = buildStarGraphData(connectedRepos, cats, {
+      includeCategoryEdges: true,
+      includeLanguageEdges: true,
+      orphansOnly: false,
+    });
+    expect(nonOrphanGraph.displayedRepositories).toBe(2);
+    const ctx = createStarGraphLayoutContext(nonOrphanGraph.nodes, nonOrphanGraph.edges);
+    stepStarGraphLayout(nonOrphanGraph.nodes, nonOrphanGraph.edges, {
+      context: ctx,
+    });
+    expect(nonOrphanGraph.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y))).toBe(
+      true,
+    );
   });
 });

@@ -32,7 +32,8 @@
     "data-restored-from-backup-repositories-v1-releas": "تمت استعادة البيانات من النسخة الاحتياطية. المستودعات: {{v1}}، والإصدارات: {{v2}}، والفئات المخصّصة: {{v3}}.",
     "restore-failed": "تعذّرت الاستعادة",
     "restoring-snapshot-will-overwrite-all-current-data": "ستؤدي استعادة اللقطة \"{{snapshot}}\" إلى الكتابة فوق جميع البيانات المحلية الحالية. هل تريد المتابعة؟",
-    "restore-and-overwrite": "استعادة واستبدال"
+    "restore-and-overwrite": "استعادة واستبدال",
+    "backup-file-invalid-cannot-restore": "ملف النسخة الاحتياطية غير صالح أو تالف. تم منع الاستعادة لحماية الإعدادات المحلية."
   },
   "useDesktopActions": {
     "load-failed": "تعذّر التحميل",
@@ -149,7 +150,32 @@
     "keep-current-webdav-label": "الاحتفاظ باتصال WebDAV الحالي",
     "keep-current-webdav-hint": "موصى به: يحافظ على إعداد WebDAV النشط وكلمة مروره بعد الاستعادة.",
     "backup-includes-workspace-prefs": "المظهر واللغة وقائمة التنقل وتفضيلات مساحة العمل (v2.0)",
-    "backup-includes-filters-and-channels": "ترتيب الفئات ومرشحات الملفات وقنوات الاشتراك (v2.0)"
+    "backup-includes-filters-and-channels": "ترتيب الفئات ومرشحات الملفات وقنوات الاشتراك (v2.0)",
+    "snapshot-verified-badge": "تم التحقق",
+    "snapshot-cached-hint": "تم التخزين مؤقتاً؛ لن يلزم إعادة التنزيل عند الاستعادة.",
+    "snapshot-reload-button": "إعادة التحميل",
+    "snapshot-preview-cache-note": "تبديل اللقطة يلغي التنزيل الجاري ويحفظ البيانات التي تم التحقق منها مؤقتاً للاستعادة بتنزيل واحد.",
+    "snapshot-invalid-cannot-restore": "اللقطة غير صالحة ولا يمكن استعادتها",
+    "snapshot-error-badge-invalid-structure": "بنية غير صالحة",
+    "snapshot-error-invalid-structure-title": "ملف النسخة الاحتياطية فارغ أو تالف",
+    "snapshot-error-invalid-structure-desc": "تفتقر هذه اللقطة إلى حقول مستودعات أو إعدادات صالحة. تم حظر الاستعادة لحماية التوجيه والإعدادات المحلية.",
+    "snapshot-error-badge-invalid-json": "JSON تالف",
+    "snapshot-error-invalid-json-title": "تعذر تحليل JSON للقطة",
+    "snapshot-error-invalid-json-desc": "ملف اللقطة البعيد غير مكتمل أو يحتوي على خطأ JSON. تم حظر الاستعادة لحماية البيانات المحلية.",
+    "snapshot-error-badge-auth": "فشل المصادقة",
+    "snapshot-error-auth-title": "فشلت مصادقة WebDAV",
+    "snapshot-error-auth-desc": "رفض الخادم بيانات الاعتماد الحالية. تحقق من اسم المستخدم وكلمة المرور والصلاحيات ثم أعد التحميل.",
+    "snapshot-error-badge-timeout": "انتهت المهلة",
+    "snapshot-error-timeout-title": "انتهت مهلة تنزيل اللقطة",
+    "snapshot-error-timeout-desc": "استغرق خادم WebDAV وقتاً طويلاً للاستجابة. تحقق من الاتصال واضغط إعادة التحميل.",
+    "snapshot-error-badge-not-found": "غير موجود",
+    "snapshot-error-not-found-title": "لم يتم العثور على ملف اللقطة البعيد",
+    "snapshot-error-not-found-desc": "ربما تم حذف هذه اللقطة أو نقلها من خادم WebDAV ولا يمكن استعادتها.",
+    "snapshot-error-badge-network": "خطأ في الشبكة",
+    "snapshot-error-network-title": "فشل الاتصال بالشبكة",
+    "snapshot-error-network-desc": "تعذر الوصول إلى خادم WebDAV. تحقق من الشبكة أو إعدادات الوكيل وحاول مجدداً.",
+    "snapshot-error-badge-unknown": "فشل التحميل",
+    "snapshot-error-unknown-title": "تعذر تحميل معاينة اللقطة"
   },
   "migrationImport": {
     "quick-export-formats-label": "صيغ التصدير المحمولة",
@@ -193,6 +219,14 @@
     "undo-success-toast": "تم التراجع عن دفعة الترحيل.",
     "export-empty-warning": "لا توجد مستودعات متاحة للتصدير.",
     "export-success-toast_one": "تم تصدير مستودع واحد ({{count}}) إلى {{fileName}}.",
-    "export-success-toast_other": "تم تصدير {{count}} مستودع إلى {{fileName}}."
+    "export-success-toast_other": "تم تصدير {{count}} مستودع إلى {{fileName}}.",
+    "drag-drop-or-select-hint": "اسحب ملف التصدير وأفلته هنا أو انقر على الزر أدناه لاختياره",
+    "zero-changes-banner": "خيارات الدمج الحالية لا تُحدث أي تغييرات فعلية على المستودعات أو التصنيفات المحلية. عدّل الخيارات للمتابعة.",
+    "no-effective-changes-title": "لا توجد تغييرات فعلية",
+    "no-effective-changes-desc": "فعّل خيار دمج واحد على الأقل يحتوي على فروقات أو اسمح بإضافة المستودعات الجديدة.",
+    "no-effective-changes-toast": "لا توجد تغييرات فعلية وفق الخيارات المحددة؛ لم يتم تسجيل دفعة استيراد.",
+    "badge-tags-added": "+{{n}} وسوم",
+    "badge-note": "إلحاق ملاحظة",
+    "preview-truncated-hint": "عرض أول {{shown}} من أصل {{total}} تغيير فعلي."
   }
 }

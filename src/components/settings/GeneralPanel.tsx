@@ -29,6 +29,7 @@ import {
   formatAcceleratorForDisplay,
   keyboardEventToAccelerator,
 } from '../../features/command-palette/application/shortcutUtils';
+import { detectDevicePlatformSync } from '../../utils/deviceTarget';
 import {
   useGitHubTokenActions,
   type GitHubTokenField,
@@ -65,8 +66,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
   const [guideOpen, setGuideOpen] = useState(false);
   const [isRecordingShortcut, setIsRecordingShortcut] = useState(false);
   const [shortcutHintError, setShortcutHintError] = useState<string | null>(null);
-  const isMac =
-    typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || '');
+  const isMac = detectDevicePlatformSync() === 'macos';
   const activeShortcut =
     desktop.prefs?.globalQuickSearchShortcut || DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT;
   const quickSearchEnabled = desktop.prefs?.globalQuickSearchEnabled !== false;

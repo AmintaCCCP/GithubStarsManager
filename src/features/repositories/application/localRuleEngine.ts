@@ -59,7 +59,7 @@ export function validateSafeLocalRuleRegex(pattern: string): RegexValidationResu
 
 function parseList(raw: string): string[] {
   return raw
-    .split(/[,;\n]+/)
+    .split(/[,，;；\n]+/)
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
 }
@@ -148,13 +148,17 @@ export function evaluateLocalRuleCondition(
     }
     case 'stargazers_count': {
       const stars = Number.isFinite(repo.stargazers_count) ? repo.stargazers_count : 0;
-      const primary = Number(condition.value);
-      if (!Number.isFinite(primary)) return false;
+      const primaryRaw = condition.value.trim();
+      if (!primaryRaw) return false;
+      const primary = Number(primaryRaw);
+      if (!Number.isFinite(primary) || primary < 0) return false;
       if (condition.operator === 'gte') return stars >= primary;
       if (condition.operator === 'lte') return stars <= primary;
       if (condition.operator === 'between') {
-        const secondary = Number(condition.secondaryValue ?? '');
-        if (!Number.isFinite(secondary)) return false;
+        const secondaryRaw = (condition.secondaryValue ?? '').trim();
+        if (!secondaryRaw) return false;
+        const secondary = Number(secondaryRaw);
+        if (!Number.isFinite(secondary) || secondary < 0) return false;
         const low = Math.min(primary, secondary);
         const high = Math.max(primary, secondary);
         return stars >= low && stars <= high;

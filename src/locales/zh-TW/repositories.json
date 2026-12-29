@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "記錄選型原因、踩坑細節、部署指令或替代方案（支援 Markdown 語法）...",
     "notes-preview-label": "即時預覽",
     "notes-preview-empty": "在左側輸入 Markdown 內容後，這裡會即時渲染預覽。",
-    "personal-notes-hint": "個人筆記與儲存庫描述、AI 摘要完全獨立儲存，並會參與搜尋與比較報告。"
+    "personal-notes-hint": "個人筆記與儲存庫描述、AI 摘要完全獨立儲存，並會參與搜尋與比較報告。",
+    "tag-already-exists": "標籤「{{tag}}」已存在。",
+    "pending-tag-save-hint": "待新增標籤「{{tag}}」將於點擊儲存時一併套用。"
   },
   "repositoryList": {
     "opening-repository-chat": "正在打開倉庫問答…",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "將捨棄 {{count}} 筆待審閱的 AI 分析草稿，不會影響已儲存的儲存庫資料。",
     "discard-confirm-message-with-overrides_one": "將捨棄 {{count}} 筆草稿（其中 {{overrideCount}} 筆包含您的手動分類調整），此操作無法復原。",
     "discard-confirm-message-with-overrides_other": "將捨棄 {{count}} 筆草稿（其中 {{overrideCount}} 筆包含您的手動分類調整），此操作無法復原。",
-    "filter-failed": "分析失敗 ({{count}})",
+    "filter-failed": "分析失敗",
     "draft-persistence-hint": "草稿已自動儲存於本機，重新整理頁面後仍可繼續審核。",
     "retry-single": "重試",
     "retry-failed": "重試失敗項 ({{count}})",
     "retry-complete-toast": "重試完成：成功 {{success}} 項，失敗 {{failed}} 項。",
     "overwrite-drafts-warning_one": "目前仍有 {{count}} 筆未提交的審核草稿（其中 {{overrideCount}} 筆已手動調整分類），繼續將會覆蓋此草稿。",
-    "overwrite-drafts-warning_other": "目前仍有 {{count}} 筆未提交的審核草稿（其中 {{overrideCount}} 筆已手動調整分類），繼續將會覆蓋這些草稿。"
+    "overwrite-drafts-warning_other": "目前仍有 {{count}} 筆未提交的審核草稿（其中 {{overrideCount}} 筆已手動調整分類），繼續將會覆蓋這些草稿。",
+    "busy-applying": "正在套用審核結果，表單目前已暫時鎖定。",
+    "busy-retrying": "正在重試失敗的儲存庫，表單目前已暫時鎖定。",
+    "busy-job-running": "AI 批次分析作業仍在進行中，請待完成後再編輯。"
   },
   "smartViews": {
     "icon-sparkles": "星芒圖示",
@@ -646,7 +651,17 @@
     "related-repositories": "圖譜關聯儲存庫",
     "no-related-repos": "暫無直接關聯的同類儲存庫。",
     "filter-by-category": "依此分類篩選清單",
-    "connected-repositories": "關聯的儲存庫"
+    "connected-repositories": "關聯的儲存庫",
+    "no-orphans-title": "目前沒有孤立儲存庫",
+    "no-orphans-desc": "在目前的關聯維度下，每個儲存庫都至少擁有一條關聯連線。",
+    "no-filter-nodes-title": "目前篩選條件下沒有可顯示的節點",
+    "no-filter-nodes-desc": "請嘗試調整關聯維度、關閉僅顯示孤立節點，或重設篩選條件。",
+    "exit-orphan-filter": "離開孤立節點篩選",
+    "reset-graph-filters": "重設圖譜篩選",
+    "folded-or-other-cluster": "其他叢集或已摺疊",
+    "search-no-matches": "無相符項",
+    "search-prev": "上一個相符節點",
+    "search-next": "下一個相符節點"
   },
   "localRules": {
     "cancel": "中止",
@@ -702,7 +717,7 @@
     "value-placeholder": "輸入比對值…",
     "value-comma-placeholder": "多個值用逗號分隔，如 rust, cli",
     "error-unsafe-regex": "偵測到可能導致 ReDoS 回溯風險的巢狀量詞，請簡化正規表示式。",
-    "error-regex-too-long": "正規表示式長度不可超過 128 個字元。",
+    "error-regex-too-long": "正規表達式長度不可超過 {{max}} 個字元。",
     "error-invalid-regex": "正規表示式語法無效。",
     "actions-heading": "執行動作 (THEN)",
     "action-set-category": "歸類至分類",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "同步後已自動套用本機規則，更新了 {{count}} 個儲存庫。",
     "toast-auto-applied-after-sync_other": "同步後已自動套用本機規則，更新了 {{count}} 個儲存庫。",
     "ai-prepass-handled_one": "本機規則已預先歸類 {{count}} 個儲存庫，已略過重複的 AI 分析以節省 Token。",
-    "ai-prepass-handled_other": "本機規則已預先歸類 {{count}} 個儲存庫，已略過重複的 AI 分析以節省 Token。"
+    "ai-prepass-handled_other": "本機規則已預先歸類 {{count}} 個儲存庫，已略過重複的 AI 分析以節省 Token。",
+    "error-name-required": "請輸入規則名稱。",
+    "error-condition-value-required": "請輸入比對條件數值。",
+    "error-number-invalid": "請輸入有效的非負整數。",
+    "error-between-max-required": "區間比對需同時填寫有效的最小值與最大值。",
+    "error-action-required": "請至少設定一項規則動作（指定分類或新增標籤）。",
+    "stars-min-placeholder": "最小 Stars，例如 100",
+    "stars-max-placeholder": "最大 Stars，例如 1000",
+    "stars-min-label": "最小 Stars 數",
+    "stars-max-label": "最大 Stars 數",
+    "ai-prepass-confirm-only": "本機規則將直接為 {{changedCount}} 個儲存庫更新分類（{{skippedCount}} 個儲存庫將略過 AI 分析），無需再呼叫 AI。確定執行嗎？",
+    "ai-prepass-confirm-summary": "本機規則將先對 {{changedCount}} 個儲存庫套用變更（{{skippedCount}} 個儲存庫將略過 AI 分析），其餘 {{remainingCount}} 個儲存庫將繼續進行 AI 分析。"
   },
   "localWorkspace": {
     "cancel": "中止",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "複製儲存庫失敗",
     "toast-clone-success": "已將 {{name}} 複製至 {{path}}",
     "toast-clone-cmd-copied": "已複製 git clone 指令",
-    "toast-copy-failed": "複製失敗，請檢查剪貼簿權限"
+    "toast-copy-failed": "複製失敗，請檢查剪貼簿權限",
+    "toast-scan-failed": "掃描本機工作區失敗，請確認目錄路徑與存取權限",
+    "save-error-banner": "儲存設定失敗，請檢查所選資料夾與工具設定後重試。",
+    "manual-path-hint": "支援絕對路徑或 ~ 開頭路徑；按下「儲存設定」時也會自動納入尚未加入的輸入路徑。",
+    "root-status-valid_one": "有效 · {{count}} 個儲存庫",
+    "root-status-valid_other": "有效 · {{count}} 個儲存庫",
+    "root-status-missing": "資料夾不存在",
+    "root-status-not-dir": "非有效資料夾",
+    "root-status-permission-denied": "無存取權限",
+    "preview-summary_one": "目前草稿可偵測到 {{count}} 個本機儲存庫",
+    "preview-summary_other": "目前草稿可偵測到 {{count}} 個本機儲存庫",
+    "preview-summary-with-invalid_one": "目前草稿可偵測到 {{count}} 個本機儲存庫（{{invalid}} 個無效路徑）",
+    "preview-summary-with-invalid_other": "目前草稿可偵測到 {{count}} 個本機儲存庫（{{invalid}} 個無效路徑）",
+    "preview-scan-draft": "預覽掃描"
   }
 }

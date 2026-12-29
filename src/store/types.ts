@@ -150,7 +150,6 @@ export interface AppActions {
     snapshot: AiBatchUndoSnapshot,
   ) => void;
   undoLastAiBatchReview: () => AiBatchUndoSnapshot | null;
-  clearAiBatchUndoHistory: () => void;
 
   // Release actions
   setReleases: (releases: Release[], options?: { allowEmpty?: boolean }) => void;
@@ -207,7 +206,6 @@ export interface AppActions {
   addSmartView: (view: SmartView) => void;
   updateSmartView: (id: string, updates: Partial<Omit<SmartView, 'id'>>) => void;
   deleteSmartView: (id: string) => void;
-  reorderSmartViews: (orderedIds: string[]) => void;
   setActiveSmartViewId: (id: string | null) => void;
 
   // Asset Filter actions

@@ -6,11 +6,13 @@ on:
     tags: ['v*']
     paths:
       - 'server/**'
+      - 'scripts/check-docker-latest-eligibility.cjs'
       - '.github/workflows/docker-publish.yml'
   pull_request:
     branches: [main]
     paths:
       - 'server/**'
+      - 'scripts/check-docker-latest-eligibility.cjs'
       - '.github/workflows/docker-publish.yml'
   workflow_dispatch:
 
@@ -181,9 +183,8 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
-          current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
-          if [ "$current_sha" != "$CANDIDATE_SHA" ]; then
-            echo "Skipping latest: $CANDIDATE_SHA is not the current main head ($current_sha)."
+          decision="$(node scripts/check-docker-latest-eligibility.cjs --workflow .github/workflows/docker-publish.yml)"
+          if [ "$decision" != "promote" ]; then
             exit 0
           fi
           test -n "$DIGEST"

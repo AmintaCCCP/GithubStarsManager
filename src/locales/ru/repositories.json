@@ -148,7 +148,9 @@
     "personal-notes-placeholder": "Запишите причины выбора, нюансы, команды запуска или альтернативы (поддержка Markdown)...",
     "notes-preview-label": "Предпросмотр",
     "notes-preview-empty": "Введите Markdown слева, чтобы увидеть предпросмотр здесь.",
-    "personal-notes-hint": "Хранится отдельно от описания и ИИ-сводки, участвует в поиске и отчётах сравнения."
+    "personal-notes-hint": "Хранится отдельно от описания и ИИ-сводки, участвует в поиске и отчётах сравнения.",
+    "tag-already-exists": "Тег «{{tag}}» уже существует.",
+    "pending-tag-save-hint": "Введённый тег «{{tag}}» будет добавлен при сохранении."
   },
   "repositoryList": {
     "opening-repository-chat": "Открытие склада вопросы и ответы...",
@@ -509,13 +511,16 @@
     "discard-confirm-message_other": "Будет удалено {{count}} ожидающих черновиков ИИ без изменения сохранённых репозиториев.",
     "discard-confirm-message-with-overrides_one": "Будет удалён {{count}} черновик (включая {{overrideCount}} ручную правку категории). Действие необратимо.",
     "discard-confirm-message-with-overrides_other": "Будет удалено {{count}} черновиков (включая {{overrideCount}} ручных правок категорий). Действие необратимо.",
-    "filter-failed": "С ошибкой ({{count}})",
+    "filter-failed": "Ошибки",
     "draft-persistence-hint": "Черновики сохраняются локально и остаются доступны после перезагрузки.",
     "retry-single": "Повторить",
     "retry-failed": "Повторить ошибки ({{count}})",
     "retry-complete-toast": "Повтор завершён: успешно {{success}}, с ошибкой {{failed}}.",
     "overwrite-drafts-warning_one": "Остался {{count}} неприменённый черновик (вручную изменено: {{overrideCount}}). Продолжение перезапишет его.",
-    "overwrite-drafts-warning_other": "Осталось {{count}} неприменённых черновиков (вручную изменено: {{overrideCount}}). Продолжение перезапишет их."
+    "overwrite-drafts-warning_other": "Осталось {{count}} неприменённых черновиков (вручную изменено: {{overrideCount}}). Продолжение перезапишет их.",
+    "busy-applying": "Применение результатов проверки — элементы формы временно заблокированы.",
+    "busy-retrying": "Повторный анализ репозиториев с ошибкой — элементы формы временно заблокированы.",
+    "busy-job-running": "Пакетный ИИ-анализ ещё выполняется — дождитесь завершения перед редактированием."
   },
   "smartViews": {
     "icon-sparkles": "Значок искр",
@@ -646,7 +651,17 @@
     "related-repositories": "Связанные репозитории",
     "no-related-repos": "Связанные репозитории не найдены.",
     "filter-by-category": "Фильтровать по категории",
-    "connected-repositories": "Подключённые репозитории"
+    "connected-repositories": "Подключённые репозитории",
+    "no-orphans-title": "Нет изолированных репозиториев",
+    "no-orphans-desc": "При текущих измерениях связей каждый репозиторий имеет хотя бы одну связь.",
+    "no-filter-nodes-title": "Нет узлов, соответствующих фильтрам графа",
+    "no-filter-nodes-desc": "Попробуйте включить больше измерений, отключить фильтр изолированных или сбросить фильтры.",
+    "exit-orphan-filter": "Отключить фильтр изолированных",
+    "reset-graph-filters": "Сбросить фильтры графа",
+    "folded-or-other-cluster": "Другой кластер или свёрнуто",
+    "search-no-matches": "Нет совпадений",
+    "search-prev": "Предыдущее совпадение",
+    "search-next": "Следующее совпадение"
   },
   "localRules": {
     "cancel": "Отмена",
@@ -702,7 +717,7 @@
     "value-placeholder": "Введите значение…",
     "value-comma-placeholder": "Через запятую, напр. rust, cli",
     "error-unsafe-regex": "Вложенные квантификаторы опасны (ReDoS); упростите выражение.",
-    "error-regex-too-long": "Длина регулярного выражения не должна превышать 128 символов.",
+    "error-regex-too-long": "Длина регулярного выражения не должна превышать {{max}} символов.",
     "error-invalid-regex": "Недопустимый синтаксис регулярного выражения.",
     "actions-heading": "Действия (ТО)",
     "action-set-category": "Назначить категорию",
@@ -740,7 +755,18 @@
     "toast-auto-applied-after-sync_one": "После синхронизации локальные правила обновили {{count}} репозиторий.",
     "toast-auto-applied-after-sync_other": "После синхронизации локальные правила обновили {{count}} репозиториев.",
     "ai-prepass-handled_one": "Локальные правила предварительно распределили {{count}} репозиторий, сэкономив токены ИИ.",
-    "ai-prepass-handled_other": "Локальные правила предварительно распределили {{count}} репо, сэкономив токены ИИ."
+    "ai-prepass-handled_other": "Локальные правила предварительно распределили {{count}} репо, сэкономив токены ИИ.",
+    "error-name-required": "Укажите название правила.",
+    "error-condition-value-required": "Укажите значение условия.",
+    "error-number-invalid": "Введите корректное неотрицательное число.",
+    "error-between-max-required": "Для диапазона нужны корректные минимальное и максимальное значения.",
+    "error-action-required": "Настройте хотя бы одно действие (категорию или теги).",
+    "stars-min-placeholder": "Мин. звёзд, напр. 100",
+    "stars-max-placeholder": "Макс. звёзд, напр. 1000",
+    "stars-min-label": "Минимальное число звёзд",
+    "stars-max-label": "Максимальное число звёзд",
+    "ai-prepass-confirm-only": "Локальные правила напрямую обновят категории для {{changedCount}} репозиториев ({{skippedCount}} пропустят ИИ-анализ) без дополнительных запросов к ИИ. Продолжить?",
+    "ai-prepass-confirm-summary": "Локальные правила сначала применят изменения к {{changedCount}} репозиториям ({{skippedCount}} пропустят ИИ-анализ), а оставшиеся {{remainingCount}} перейдут к ИИ-анализу."
   },
   "localWorkspace": {
     "cancel": "Отмена",
@@ -780,6 +806,19 @@
     "toast-clone-failed": "Не удалось клонировать репозиторий",
     "toast-clone-success": "{{name}} клонирован в {{path}}",
     "toast-clone-cmd-copied": "Команда git clone скопирована",
-    "toast-copy-failed": "Ошибка копирования; проверьте доступ к буферу обмена"
+    "toast-copy-failed": "Ошибка копирования; проверьте доступ к буферу обмена",
+    "toast-scan-failed": "Не удалось просканировать локальное рабочее пространство. Проверьте пути и права доступа.",
+    "save-error-banner": "Не удалось сохранить конфигурацию. Проверьте выбранные папки и настройки инструментов.",
+    "manual-path-hint": "Поддерживаются абсолютные пути и пути через ~/. Недобавленный путь в поле также будет учтён при сохранении.",
+    "root-status-valid_one": "Доступна · {{count}} репо",
+    "root-status-valid_other": "Доступна · {{count}} репо",
+    "root-status-missing": "Папка не найдена",
+    "root-status-not-dir": "Не является каталогом",
+    "root-status-permission-denied": "Доступ запрещён",
+    "preview-summary_one": "Предпросмотр нашёл {{count}} локальный репозиторий",
+    "preview-summary_other": "Предпросмотр нашёл {{count}} локальных репозиториев",
+    "preview-summary-with-invalid_one": "Предпросмотр нашёл {{count}} локальный репозиторий (недоступно: {{invalid}})",
+    "preview-summary-with-invalid_other": "Предпросмотр нашёл {{count}} локальных репозиториев (недоступно: {{invalid}})",
+    "preview-scan-draft": "Предпросмотр"
   }
 }

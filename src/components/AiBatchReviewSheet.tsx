@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   Check,
+  CircleX,
   LoaderCircle,
   Lock,
   RefreshCw,
@@ -10,8 +10,8 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  TriangleAlert,
   Undo2,
-  XCircle,
 } from 'lucide-react';
 import type { Category } from '../types';
 import { useT } from '../i18n/useT';
@@ -19,6 +19,7 @@ import { useOptionalDialog } from '../hooks/useDialog';
 import { aiAnalysisJobController, useAIAnalysisJobs } from '../hooks/aiAnalysisJobController';
 import { useAiBatchReview } from '../features/repositories/hooks/useAiBatchReview';
 import {
+  countAiBatchDraftBuckets,
   filterAiBatchDrafts,
   type AiBatchReviewFilter,
 } from '../features/repositories/application/aiBatchReview';
@@ -32,8 +33,6 @@ import { CategoryGlyph } from './CategoryGlyph';
 interface AiBatchReviewSheetProps {
   allCategories: Category[];
 }
-
-type ExtendedReviewFilter = AiBatchReviewFilter | 'failed';
 
 export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCategories }) => {
   const t = useT('repositories');
@@ -52,37 +51,19 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     undoLatestBatch,
   } = useAiBatchReview();
 
-  const [filter, setFilter] = useState<ExtendedReviewFilter>('all');
+  const [filter, setFilter] = useState<AiBatchReviewFilter>('all');
   const [retryingIds, setRetryingIds] = useState<Set<number>>(() => new Set());
 
   const isRetrying = retryingIds.size > 0;
   const isBusy = isApplying || isRetrying || jobsSnapshot.repositories.isRunning;
 
-  const counts = useMemo(
-    () => ({
-      total: drafts.length,
-      changed: drafts.filter((item) => item.categoryChanged).length,
-      lowConfidence: drafts.filter((item) => item.confidence === 'low' && !item.failed).length,
-      failed: drafts.filter((item) => item.failed).length,
-      locked: drafts.filter((item) => item.categoryLocked).length,
-    }),
-    [drafts],
-  );
-  const filteredDrafts = useMemo(
-    () =>
-      filter === 'failed'
-        ? drafts.filter((item) => item.failed)
-        : filterAiBatchDrafts(drafts, filter),
-    [drafts, filter],
-  );
+  const counts = useMemo(() => countAiBatchDraftBuckets(drafts), [drafts]);
+  const filteredDrafts = useMemo(() => filterAiBatchDrafts(drafts, filter), [drafts, filter]);
   const failedRepoIds = useMemo(
     () => drafts.filter((item) => item.failed).map((item) => item.repoId),
     [drafts],
   );
-  const selectedCount = useMemo(
-    () => drafts.filter((item) => item.selected && !item.failed).length,
-    [drafts],
-  );
+  const selectedCount = counts.selected;
 
   const handleRetryRepos = async (repoIds: number[]) => {
     if (isBusy || repoIds.length === 0) return;
@@ -128,12 +109,12 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     (cat) => cat.id !== 'all' && cat.name.trim().toLowerCase() !== 'none',
   );
 
-  const filterTabs: Array<{ id: ExtendedReviewFilter; label: string; count: number }> = [
-    { id: 'all', label: t('aiBatchReview.filter-all'), count: counts.total },
+  const filterTabs: Array<{ id: AiBatchReviewFilter; label: string; count: number }> = [
+    { id: 'all', label: t('aiBatchReview.filter-all'), count: counts.all },
     {
       id: 'category-changed',
       label: t('aiBatchReview.filter-category-changed'),
-      count: counts.changed,
+      count: counts.categoryChanged,
     },
     {
       id: 'low-confidence',
@@ -147,6 +128,14 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
     },
     { id: 'locked', label: t('aiBatchReview.filter-locked'), count: counts.locked },
   ];
+
+  const busyBannerMessage = isApplying
+    ? t('aiBatchReview.busy-applying')
+    : isRetrying
+      ? t('aiBatchReview.busy-retrying')
+      : jobsSnapshot.repositories.isRunning
+        ? t('aiBatchReview.busy-job-running')
+        : null;
 
   const selectableVisible = filteredDrafts.filter((item) => !item.failed);
   const allVisibleSelected =
@@ -219,6 +208,18 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
           <span>{t('aiBatchReview.draft-persistence-hint')}</span>
         </div>
 
+        {/* Busy state banner */}
+        {busyBannerMessage && (
+          <div
+            role="status"
+            data-testid="ai-batch-review-busy-banner"
+            className="flex items-center gap-2 border-b border-warning/30 bg-warning-tint/60 px-5 py-2 text-caption font-medium text-warning"
+          >
+            <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+            <span>{busyBannerMessage}</span>
+          </div>
+        )}
+
         {/* Draft List */}
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-auto p-4">
           {filteredDrafts.length === 0 ? (
@@ -270,12 +271,12 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                             )}
                             {item.failed ? (
                               <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-caption font-medium text-destructive">
-                                <XCircle className="size-3" aria-hidden="true" />
+                                <CircleX className="size-3" aria-hidden="true" />
                                 <span>{t('aiBatchReview.badge-failed')}</span>
                               </span>
                             ) : item.confidence === 'low' ? (
                               <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-warning-tint px-1.5 text-caption font-medium text-warning">
-                                <AlertTriangle className="size-3" aria-hidden="true" />
+                                <TriangleAlert className="size-3" aria-hidden="true" />
                                 <span>{t('aiBatchReview.badge-low-confidence')}</span>
                               </span>
                             ) : null}
@@ -311,7 +312,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                               ) : (
                                 <div className="flex items-center gap-1.5">
                                   <Select
-                                    disabled={isApplying}
+                                    disabled={isBusy}
                                     value={effectiveCategory || '__none__'}
                                     onValueChange={(val) =>
                                       setCategoryOverride(
@@ -351,7 +352,7 @@ export const AiBatchReviewSheet: React.FC<AiBatchReviewSheetProps> = ({ allCateg
                                       <IconTooltipButton
                                         label={t('aiBatchReview.reset-to-ai-suggestion')}
                                         side="top"
-                                        disabled={isApplying}
+                                        disabled={isBusy}
                                         onClick={() =>
                                           setCategoryOverride(
                                             item.repoId,

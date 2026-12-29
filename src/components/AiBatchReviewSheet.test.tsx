@@ -184,4 +184,48 @@ describe('AiBatchReviewSheet retry toast interpolation', () => {
     fireEvent.click(closeButton);
     expect(setOpen).toHaveBeenCalledWith(false);
   });
+
+  it('never leaks raw {{count}} placeholder in filter tabs, excludes failed items from low-confidence, and shows busy banner when running', () => {
+    mocks.repositoriesJobRunning = true;
+    const failedDraft = makeFailedDraft(201);
+    const lowConfDraft = {
+      ...makeFailedDraft(202),
+      failed: false,
+      errorMessage: undefined,
+      confidence: 'low' as const,
+      selected: true,
+    };
+
+    mocks.useAiBatchReview.mockReturnValue({
+      drafts: [failedDraft, lowConfDraft],
+      isOpen: true,
+      setOpen: vi.fn(),
+      hasUndoAvailable: false,
+      isApplying: false,
+      updateDraft: vi.fn(),
+      toggleAllDrafts: vi.fn(),
+      applySelectedDrafts: vi.fn(),
+      discardDrafts: vi.fn(),
+      undoLatestBatch: vi.fn(),
+    });
+
+    render(
+      <TooltipProvider>
+        <AiBatchReviewSheet allCategories={categories} />
+      </TooltipProvider>,
+    );
+
+    // Must not expose raw interpolation syntax anywhere in the sheet
+    expect(document.body.textContent).not.toContain('{{count}}');
+
+    // Busy banner is rendered when a repository job is running
+    expect(screen.getByTestId('ai-batch-review-busy-banner')).toBeInTheDocument();
+
+    // Low-confidence filter should show only the non-failed low-confidence draft (count 1)
+    const lowConfBtn = screen.getByRole('button', { name: /低置信度|Low confidence/i });
+    expect(lowConfBtn.textContent).toContain('1');
+    fireEvent.click(lowConfBtn);
+    expect(screen.getByText('acme/repo-202')).toBeInTheDocument();
+    expect(screen.queryByText('acme/repo-201')).not.toBeInTheDocument();
+  });
 });

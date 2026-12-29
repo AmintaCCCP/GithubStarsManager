@@ -1,7 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { FolderPlus, RefreshCw, Trash2, FolderGit2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FolderPlus, RefreshCw, Trash2, FolderGit2, TriangleAlert } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
-import { useLocalWorkspacePlugin } from '../hooks/useLocalWorkspacePlugin';
+import {
+  useLocalWorkspacePlugin,
+  type LocalWorkspacePreviewScanResult,
+  type LocalWorkspaceRootStatus,
+} from '../hooks/useLocalWorkspacePlugin';
 import type { LocalWorkspaceConfig } from '../../../store/slices/localWorkspaceSlice';
 import {
   Dialog,
@@ -13,30 +17,68 @@ import {
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 
+function mergeDirsWithManualInput(dirs: string[], manualInput: string): string[] {
+  const trimmed = manualInput.trim();
+  if (!trimmed || dirs.includes(trimmed)) {
+    return dirs;
+  }
+  return [...dirs, trimmed];
+}
+
 export const LocalWorkspaceConfigModal: React.FC = () => {
   const t = useT('repositories');
   const {
     localWorkspace,
     selectDirectory,
     saveWorkspaceConfig,
-    scanWorkspace,
+    previewScanWorkspace,
     setConfigModalOpen,
   } = useLocalWorkspacePlugin();
 
   const [draft, setDraft] = useState<LocalWorkspaceConfig>(localWorkspace.config);
   const [manualRootInput, setManualRootInput] = useState('');
   const [saving, setSaving] = useState(false);
+  const [previewScanning, setPreviewScanning] = useState(false);
+  const [previewResult, setPreviewResult] = useState<LocalWorkspacePreviewScanResult | null>(null);
+  const [inlineError, setInlineError] = useState<string | null>(null);
+  const previewRequestIdRef = useRef(0);
 
   useEffect(() => {
+    previewRequestIdRef.current += 1;
+    setPreviewScanning(false);
     if (localWorkspace.configModalOpen) {
       setDraft(localWorkspace.config);
       setManualRootInput('');
+      setPreviewResult(null);
+      setInlineError(null);
     }
+    return () => {
+      previewRequestIdRef.current += 1;
+    };
   }, [localWorkspace.config, localWorkspace.configModalOpen]);
+
+  const invalidatePreviewScan = () => {
+    previewRequestIdRef.current += 1;
+    setPreviewScanning(false);
+  };
+
+  const rootStatusByInput = useMemo(() => {
+    const map = new Map<string, LocalWorkspaceRootStatus>();
+    if (previewResult?.rootStatuses) {
+      for (const status of previewResult.rootStatuses) {
+        map.set(status.input, status);
+        map.set(status.resolvedPath, status);
+      }
+    }
+    return map;
+  }, [previewResult]);
 
   const handleBrowseAndAddRoot = async () => {
     const selected = await selectDirectory();
     if (!selected) return;
+    invalidatePreviewScan();
+    setInlineError(null);
+    setPreviewResult(null);
     setDraft((prev) => ({
       ...prev,
       dirs: prev.dirs.includes(selected) ? prev.dirs : [...prev.dirs, selected],
@@ -46,6 +88,9 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   const handleAddManualRoot = () => {
     const trimmed = manualRootInput.trim();
     if (!trimmed) return;
+    invalidatePreviewScan();
+    setInlineError(null);
+    setPreviewResult(null);
     setDraft((prev) => ({
       ...prev,
       dirs: prev.dirs.includes(trimmed) ? prev.dirs : [...prev.dirs, trimmed],
@@ -54,23 +99,69 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   };
 
   const handleRemoveRoot = (rootToRemove: string) => {
+    invalidatePreviewScan();
+    setInlineError(null);
+    setPreviewResult(null);
     setDraft((prev) => ({
       ...prev,
       dirs: prev.dirs.filter((dir) => dir !== rootToRemove),
     }));
   };
 
+  const handlePreviewScan = async () => {
+    const dirsToScan = mergeDirsWithManualInput(draft.dirs, manualRootInput);
+    if (dirsToScan.length === 0) return;
+    const requestId = previewRequestIdRef.current + 1;
+    previewRequestIdRef.current = requestId;
+    setInlineError(null);
+    setPreviewScanning(true);
+    try {
+      const result = await previewScanWorkspace(dirsToScan);
+      if (requestId !== previewRequestIdRef.current) return;
+      if (!result.success) {
+        setInlineError(result.errorMessage || t('localWorkspace.toast-scan-failed'));
+        return;
+      }
+      setPreviewResult(result);
+    } finally {
+      if (requestId === previewRequestIdRef.current) {
+        setPreviewScanning(false);
+      }
+    }
+  };
+
   const handleSave = async () => {
+    const mergedDirs = mergeDirsWithManualInput(draft.dirs, manualRootInput);
+    const nextDraft: LocalWorkspaceConfig = {
+      ...draft,
+      dirs: mergedDirs,
+    };
+    if (mergedDirs !== draft.dirs) {
+      setDraft(nextDraft);
+      setManualRootInput('');
+    }
+    setInlineError(null);
     setSaving(true);
     try {
-      await saveWorkspaceConfig(draft);
-      setConfigModalOpen(false);
+      const saved = await saveWorkspaceConfig(nextDraft);
+      if (saved) {
+        setConfigModalOpen(false);
+      } else {
+        setInlineError(t('localWorkspace.save-error-banner'));
+      }
+    } catch (error) {
+      setInlineError(
+        error instanceof Error && error.message
+          ? error.message
+          : t('localWorkspace.save-error-banner'),
+      );
     } finally {
       setSaving(false);
     }
   };
 
   const detectedRepoCount = Object.keys(localWorkspace.repoPathMap).length;
+  const effectiveDirCount = mergeDirsWithManualInput(draft.dirs, manualRootInput).length;
 
   const editorOptions =
     localWorkspace.detectedEditors.length > 0
@@ -108,6 +199,17 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
         <div className="space-y-4">
           <p className="text-caption text-secondary">{t('localWorkspace.modal-desc')}</p>
 
+          {inlineError && (
+            <div
+              role="alert"
+              data-testid="local-workspace-inline-error"
+              className="flex items-center gap-2 rounded-md border border-danger/30 bg-danger-tint/40 px-3 py-2 text-caption text-danger"
+            >
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{inlineError}</span>
+            </div>
+          )}
+
           {/* Workspace Root Directories */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -129,7 +231,10 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
             <div className="flex gap-1.5">
               <Input
                 value={manualRootInput}
-                onChange={(event) => setManualRootInput(event.target.value)}
+                onChange={(event) => {
+                  setManualRootInput(event.target.value);
+                  if (inlineError) setInlineError(null);
+                }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault();
@@ -137,7 +242,8 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                   }
                 }}
                 placeholder={t('localWorkspace.manual-path-placeholder')}
-                className="h-8 flex-1 text-caption"
+                className="h-8 flex-1 font-mono text-caption"
+                data-testid="local-workspace-manual-input"
               />
               <Button
                 type="button"
@@ -150,6 +256,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                 {t('localWorkspace.add-path-btn')}
               </Button>
             </div>
+            <p className="text-[11px] text-tertiary">{t('localWorkspace.manual-path-hint')}</p>
 
             {draft.dirs.length === 0 ? (
               <div className="rounded-md border border-dashed border-subtle bg-paper px-3 py-4 text-center text-caption text-tertiary">
@@ -157,31 +264,59 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
               </div>
             ) : (
               <ul className="divide-y divide-subtle rounded-md border border-subtle bg-paper">
-                {draft.dirs.map((dir) => (
-                  <li
-                    key={dir}
-                    className="flex items-center justify-between gap-2 px-3 py-2 text-caption"
-                  >
-                    <span className="truncate font-mono text-foreground" title={dir}>
-                      {dir}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => handleRemoveRoot(dir)}
-                      aria-label={t('localWorkspace.remove-folder')}
+                {draft.dirs.map((dir) => {
+                  const status = rootStatusByInput.get(dir);
+                  return (
+                    <li
+                      key={dir}
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-caption"
                     >
-                      <Trash2 className="size-3.5 text-danger" aria-hidden="true" />
-                    </Button>
-                  </li>
-                ))}
+                      <span
+                        className="min-w-0 flex-1 truncate font-mono text-foreground"
+                        title={dir}
+                      >
+                        {dir}
+                      </span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {status &&
+                          (status.valid ? (
+                            <span
+                              data-testid="local-workspace-root-valid"
+                              className="inline-flex h-5 items-center rounded-xs bg-success-tint px-1.5 text-[11px] font-medium text-success tabular-nums"
+                            >
+                              {t('localWorkspace.root-status-valid', { count: status.repoCount })}
+                            </span>
+                          ) : (
+                            <span
+                              data-testid="local-workspace-root-invalid"
+                              className="inline-flex h-5 items-center rounded-xs bg-danger-tint px-1.5 text-[11px] font-medium text-danger"
+                            >
+                              {status.reason === 'not_directory'
+                                ? t('localWorkspace.root-status-not-dir')
+                                : status.reason === 'permission_denied'
+                                  ? t('localWorkspace.root-status-permission-denied')
+                                  : t('localWorkspace.root-status-missing')}
+                            </span>
+                          ))}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => handleRemoveRoot(dir)}
+                          aria-label={t('localWorkspace.remove-folder')}
+                        >
+                          <Trash2 className="size-3.5 text-danger" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
 
           {/* Preferred Editor & Terminal */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-caption font-medium text-foreground">
                 {t('localWorkspace.preferred-editor')}
@@ -222,22 +357,34 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
             </div>
           </div>
 
-          {/* Scan Status */}
-          <div className="flex items-center justify-between rounded-md border border-subtle bg-paper px-3 py-2 text-caption text-secondary">
-            <span>{t('localWorkspace.scanned-count', { count: detectedRepoCount })}</span>
+          {/* Draft Sandbox Preview Scan Bar */}
+          <div className="flex items-center justify-between gap-2 rounded-md border border-subtle bg-paper px-3 py-2 text-caption text-secondary">
+            <span data-testid="local-workspace-preview-summary">
+              {previewResult
+                ? previewResult.invalidRoots.length > 0
+                  ? t('localWorkspace.preview-summary-with-invalid', {
+                      count: previewResult.matches.length,
+                      invalid: previewResult.invalidRoots.length,
+                    })
+                  : t('localWorkspace.preview-summary', {
+                      count: previewResult.matches.length,
+                    })
+                : t('localWorkspace.scanned-count', { count: detectedRepoCount })}
+            </span>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="h-7 gap-1.5 text-caption"
-              disabled={localWorkspace.isScanning || draft.dirs.length === 0}
-              onClick={() => void scanWorkspace(draft.dirs)}
+              className="h-7 shrink-0 gap-1.5 text-caption"
+              disabled={previewScanning || effectiveDirCount === 0}
+              onClick={() => void handlePreviewScan()}
+              data-testid="local-workspace-preview-btn"
             >
               <RefreshCw
-                className={`size-3.5 ${localWorkspace.isScanning ? 'animate-spin' : ''}`}
+                className={`size-3.5 ${previewScanning ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
-              <span>{t('localWorkspace.rescan-now')}</span>
+              <span>{t('localWorkspace.preview-scan-draft')}</span>
             </Button>
           </div>
         </div>
