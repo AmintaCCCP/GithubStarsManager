@@ -153,7 +153,10 @@ export function getCachedProxyConfig(
       const parsed = JSON.parse(row.value) as Record<string, unknown> | null;
       if (parsed && parsed.enabled && parsed.host && parsed.port) {
         // Decrypt password if encrypted - fail closed on decrypt error (do not cache failure)
-        if (typeof parsed.password_encrypted === 'string' && parsed.password_encrypted) {
+        if (parsed.password_encrypted) {
+          if (typeof parsed.password_encrypted !== 'string') {
+            throw new Error('Invalid encrypted proxy password format');
+          }
           parsed.password = decrypt(parsed.password_encrypted, encryptionKey);
           delete parsed.password_encrypted;
         }

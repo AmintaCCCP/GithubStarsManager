@@ -502,4 +502,37 @@ describeIfDb('Proxy config cache (unit + HTTP integration)', () => {
       token: 'tok-2',
     });
   });
+
+  it('fails closed on corrupt proxy passwords and never caches the failure', () => {
+    const memDb = new BetterSqlite3(':memory:');
+    try {
+      const key = 'f'.repeat(64);
+      memDb.exec(`
+        CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE sync_revisions (slice TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0);
+        INSERT INTO sync_revisions (slice, revision) VALUES ('settings', 0);
+      `);
+      const upsert = memDb.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+      const base = { enabled: true, type: 'http', host: '127.0.0.1', port: 7890 };
+
+      upsert.run('proxy_config', JSON.stringify({ ...base, password_encrypted: 'corrupt' }));
+      expect(cacheSvc.getCachedProxyConfig(memDb, key)).toBeNull();
+
+      upsert.run('proxy_config', JSON.stringify({ ...base, password_encrypted: 123 }));
+      expect(cacheSvc.getCachedProxyConfig(memDb, key)).toBeNull();
+
+      // Repair directly in DB without bumping sync_revisions -> recovers immediately
+      upsert.run(
+        'proxy_config',
+        JSON.stringify({ ...base, password_encrypted: cryptoSvc.encrypt('pw', key) }),
+      );
+      expect(cacheSvc.getCachedProxyConfig(memDb, key)).toMatchObject({
+        host: '127.0.0.1',
+        port: 7890,
+        password: 'pw',
+      });
+    } finally {
+      memDb.close();
+    }
+  });
 });

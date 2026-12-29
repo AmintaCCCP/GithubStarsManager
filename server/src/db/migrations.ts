@@ -66,6 +66,11 @@ export function runMigrations(db: Database.Database): void {
   }
 
   const applyMigration = db.transaction(() => {
+    // Legacy DBs may have skipped versions whose tables/columns were only added via
+    // initializeSchema (never given a dedicated migration); it is idempotent.
+    if (currentVersion >= 1) {
+      initializeSchema(db);
+    }
     for (let v = currentVersion + 1; v <= TARGET_SCHEMA_VERSION; v++) {
       const migration = migrations[v];
       if (migration) {

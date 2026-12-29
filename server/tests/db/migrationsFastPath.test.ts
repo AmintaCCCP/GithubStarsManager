@@ -197,4 +197,70 @@ describeIfDb('SQLite PRAGMA user_version fast-path and profile DB DDL skip', () 
     expect(schemaVersionRow.version).toBe(7);
     expect(db.pragma('user_version', { simple: true })).toBe(7);
   });
+
+  it('upgrades a legacy v1 database and backfills tables/columns that only initializeSchema creates', async () => {
+    const { runMigrations } = await import('../../src/db/migrations.js');
+
+    const db = openMemoryDb();
+    db.exec(`
+      CREATE TABLE schema_version (
+        version INTEGER PRIMARY KEY,
+        applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE TABLE repositories (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        full_name TEXT NOT NULL UNIQUE,
+        html_url TEXT NOT NULL,
+        stargazers_count INTEGER DEFAULT 0,
+        language TEXT,
+        owner_login TEXT NOT NULL,
+        custom_category TEXT
+      );
+      CREATE TABLE releases (
+        id INTEGER PRIMARY KEY,
+        tag_name TEXT NOT NULL,
+        published_at TEXT,
+        repo_id INTEGER NOT NULL,
+        repo_full_name TEXT NOT NULL,
+        repo_name TEXT NOT NULL,
+        is_read INTEGER DEFAULT 0
+      );
+      CREATE TABLE webdav_configs (id TEXT PRIMARY KEY);
+      CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
+      INSERT INTO schema_version (version) VALUES (1);
+    `);
+
+    runMigrations(db);
+
+    expect(db.pragma('user_version', { simple: true })).toBe(7);
+    const tables = (
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{
+        name: string;
+      }>
+    ).map((r) => r.name);
+    expect(tables).toEqual(
+      expect.arrayContaining(['embedding_configs', 'vector_search_configs', 'sync_revisions']),
+    );
+    const repoCols = (db.pragma('table_info(repositories)') as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    expect(repoCols).toEqual(
+      expect.arrayContaining([
+        'license',
+        'vector_indexed_at',
+        'vector_indexed_license',
+        'custom_alias',
+        'custom_notes',
+      ]),
+    );
+    const releaseCols = (db.pragma('table_info(releases)') as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    expect(releaseCols).toEqual(expect.arrayContaining(['zipball_url', 'tarball_url']));
+    const aiCols = (db.pragma('table_info(ai_configs)') as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    expect(aiCols).toEqual(expect.arrayContaining(['reasoning_effort', 'mimo_plan']));
+  });
 });
