@@ -612,7 +612,8 @@
   },
   "forkPinnedBranches": {
     "strip-title": "고정 브랜치 모니터링",
-    "branch-count": "{{count}}개 브랜치",
+    "branch-count_one": "{{count}}개 브랜치",
+    "branch-count_other": "{{count}}개 브랜치",
     "default-badge": "기본",
     "pinned-badge": "고정됨",
     "checking-branch-diff": "{{branch}} 브랜치의 업스트림 차이를 확인 중…",

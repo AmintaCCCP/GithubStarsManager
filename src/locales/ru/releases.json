@@ -612,7 +612,8 @@
   },
   "forkPinnedBranches": {
     "strip-title": "Мониторинг закреплённых веток",
-    "branch-count": "{{count}} веток",
+    "branch-count_one": "{{count}} ветка",
+    "branch-count_other": "{{count}} веток",
     "default-badge": "Основная",
     "pinned-badge": "Закреплена",
     "checking-branch-diff": "Проверка отличий от upstream для {{branch}}…",

@@ -612,7 +612,8 @@
   },
   "forkPinnedBranches": {
     "strip-title": "Surveillance des branches épinglées",
-    "branch-count": "{{count}} branches",
+    "branch-count_one": "{{count}} branche suivie",
+    "branch-count_other": "{{count}} branches suivies",
     "default-badge": "Par défaut",
     "pinned-badge": "Épinglée",
     "checking-branch-diff": "Vérification des différences amont pour {{branch}}…",

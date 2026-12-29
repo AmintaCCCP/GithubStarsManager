@@ -612,7 +612,8 @@
   },
   "forkPinnedBranches": {
     "strip-title": "ピン留めブランチ監視",
-    "branch-count": "{{count}} ブランチ",
+    "branch-count_one": "{{count}} ブランチ",
+    "branch-count_other": "{{count}} ブランチ",
     "default-badge": "デフォルト",
     "pinned-badge": "ピン留め",
     "checking-branch-diff": "ブランチ {{branch}} の上流差分を確認中…",

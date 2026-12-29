@@ -822,39 +822,7 @@ export const useForkTimelineActions = () => {
           }
         };
 
-        const upstreamPrPromise =
-          typeof api.graphqlFetchViewerUpstreamPullRequests === 'function' &&
-          updatedForks.length > 0
-            ? api
-                .graphqlFetchViewerUpstreamPullRequests(updatedForks, {
-                  signal: controller.signal,
-                })
-                .then((prMap) => {
-                  if (isActiveRefresh()) {
-                    setUpstreamPrsMap((previous) => {
-                      const next = { ...previous };
-                      for (const fork of updatedForks) {
-                        if (prMap[fork.id] && prMap[fork.id].length > 0) {
-                          next[fork.id] = prMap[fork.id];
-                        } else {
-                          delete next[fork.id];
-                        }
-                      }
-                      return next;
-                    });
-                  }
-                })
-                .catch((error) => {
-                  if (!isAbortError(error, controller.signal)) {
-                    logger.warn('githubApi', 'Fetch upstream contribution PRs failed', error);
-                  }
-                })
-            : Promise.resolve();
-
-        await Promise.all([
-          ...Array.from({ length: workerCount }, () => runWorker()),
-          upstreamPrPromise,
-        ]);
+        await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
         flushPendingUpdates();
         if (
           isActiveRefresh() &&
@@ -876,6 +844,40 @@ export const useForkTimelineActions = () => {
             }
             return { forks: nextForks };
           });
+        }
+
+        if (
+          isActiveRefresh() &&
+          typeof api.graphqlFetchViewerUpstreamPullRequests === 'function' &&
+          updatedForks.length > 0
+        ) {
+          const updatedForkIdSet = new Set(updatedForks.map((fork) => fork.id));
+          const latestStoreForks = useAppStore
+            .getState()
+            .forks.filter((fork) => updatedForkIdSet.has(fork.id));
+          const forksForUpstreamPrs = latestStoreForks.length > 0 ? latestStoreForks : updatedForks;
+          try {
+            const prMap = await api.graphqlFetchViewerUpstreamPullRequests(forksForUpstreamPrs, {
+              signal: controller.signal,
+            });
+            if (isActiveRefresh()) {
+              setUpstreamPrsMap((previous) => {
+                const next = { ...previous };
+                for (const fork of forksForUpstreamPrs) {
+                  if (prMap[fork.id] && prMap[fork.id].length > 0) {
+                    next[fork.id] = prMap[fork.id];
+                  } else {
+                    delete next[fork.id];
+                  }
+                }
+                return next;
+              });
+            }
+          } catch (error) {
+            if (!isAbortError(error, controller.signal)) {
+              logger.warn('githubApi', 'Fetch upstream contribution PRs failed', error);
+            }
+          }
         }
 
         if (!isActiveRefresh()) return;

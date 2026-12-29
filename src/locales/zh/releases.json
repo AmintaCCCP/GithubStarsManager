@@ -612,7 +612,8 @@
   },
   "forkPinnedBranches": {
     "strip-title": "已钉选分支监控",
-    "branch-count": "{{count}} 个分支",
+    "branch-count_one": "{{count}} 个分支",
+    "branch-count_other": "{{count}} 个分支",
     "default-badge": "默认",
     "pinned-badge": "已钉选",
     "checking-branch-diff": "正在检查分支 {{branch}} 的上游差异…",

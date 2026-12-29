@@ -612,7 +612,8 @@
   },
   "forkPinnedBranches": {
     "strip-title": "مراقبة الفروع المثبتة",
-    "branch-count": "{{count}} فروع",
+    "branch-count_one": "فرع واحد ({{count}})",
+    "branch-count_other": "{{count}} فروع",
     "default-badge": "افتراضي",
     "pinned-badge": "مثبت",
     "checking-branch-diff": "جارٍ فحص الفروقات مع المستودع الأصلي للفرع {{branch}}…",

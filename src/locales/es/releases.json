@@ -612,7 +612,8 @@
   },
   "forkPinnedBranches": {
     "strip-title": "Supervisión de ramas fijadas",
-    "branch-count": "{{count}} ramas",
+    "branch-count_one": "{{count}} rama",
+    "branch-count_other": "{{count}} ramas",
     "default-badge": "Predeterminada",
     "pinned-badge": "Fijada",
     "checking-branch-diff": "Comprobando diferencias con upstream para {{branch}}…",

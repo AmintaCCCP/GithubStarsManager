@@ -612,7 +612,8 @@
   },
   "forkPinnedBranches": {
     "strip-title": "Monitoramento de branches fixadas",
-    "branch-count": "{{count}} branches",
+    "branch-count_one": "{{count}} branch monitorada",
+    "branch-count_other": "{{count}} branches monitoradas",
     "default-badge": "Padrão",
     "pinned-badge": "Fixada",
     "checking-branch-diff": "Verificando diferenças do upstream para {{branch}}…",
