@@ -35,7 +35,7 @@ import { IconTooltipButton } from './ui/icon-tooltip';
 import { usePluginActions } from '../plugins/hooks/usePluginActions';
 import { applyPluginActionResult } from '../plugins/applyPluginActionResult';
 import { useDialog } from '../hooks/useDialog';
-import { useBulkToolbarOffset, useToastBottomObstacle } from '../hooks/useToastViewportOffset';
+import { useBulkToolbarOffset } from '../hooks/useToastViewportOffset';
 import { usePluginExporters } from '../plugins/hooks/usePluginExporters';
 import { pluginClient } from '../plugins/pluginClient';
 import { PluginIcon } from '../plugins/pluginIcons';
@@ -119,13 +119,6 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   const shakeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
 
-  useToastBottomObstacle(
-    'bulk-toolbar',
-    shouldRender && !isClosing && isRepositoriesViewActive,
-    toolbarRef,
-    72,
-    16,
-  );
   useBulkToolbarOffset(shouldRender && !isClosing && isRepositoriesViewActive, toolbarRef, 72);
 
   // 处理可见性变化，播放动画后再卸载

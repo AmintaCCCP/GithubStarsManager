@@ -3,7 +3,6 @@ import { useT } from '../i18n/useT';
 import React, { useMemo, useState } from 'react';
 import {
   Bot,
-  CheckSquare,
   ClipboardCopy,
   Clock,
   Copy,
@@ -12,6 +11,7 @@ import {
   FileCode2,
   LoaderCircle,
   Square,
+  SquareCheckBig,
   StarOff,
   Trash2,
   User,
@@ -157,7 +157,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
               className="relative z-10 mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {isSelected ? (
-                <CheckSquare className="size-4 text-accent-text" aria-hidden="true" />
+                <SquareCheckBig className="size-4 text-accent-text" aria-hidden="true" />
               ) : (
                 <Square className="size-4 text-tertiary" aria-hidden="true" />
               )}

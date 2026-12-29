@@ -438,7 +438,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                       <p className="text-label font-medium text-destructive">
                         {t('forkCard.workflows-load-failed')}
                       </p>
-                      <p className="text-label-sm text-secondary mt-0.5 break-words">
+                      <p className="text-label-sm text-secondary mt-0.5 wrap-break-word">
                         {workflowError}
                       </p>
                     </div>
@@ -492,7 +492,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                               name: workflowTriggerError.workflowName,
                             })}
                           </p>
-                          <p className="text-secondary mt-0.5 break-words">
+                          <p className="text-secondary mt-0.5 wrap-break-word">
                             {workflowTriggerError.message}
                           </p>
                         </div>

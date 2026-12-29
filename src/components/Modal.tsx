@@ -248,7 +248,7 @@ export const Modal: React.FC<ModalProps> = ({
           <div
             aria-hidden="true"
             data-testid="modal-scroll-overflow-indicator"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-floating via-floating/85 to-transparent shadow-[inset_0_-10px_10px_-10px_rgba(15,23,42,0.18)] dark:shadow-[inset_0_-10px_12px_-10px_rgba(0,0,0,0.45)]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-floating via-floating/85 to-transparent shadow-[inset_0_-10px_10px_-10px_rgba(15,23,42,0.18)] dark:shadow-[inset_0_-10px_12px_-10px_rgba(0,0,0,0.45)]"
           />
         )}
       </div>
