@@ -77,12 +77,12 @@ Use a GitHub [Personal Access Token](https://github.com/settings/tokens) with th
 
 All role images share the same tagging scheme (derived from root `package.json`, currently `0.9.6`):
 
-| Tag                 | Meaning                                                        |
-| ------------------- | -------------------------------------------------------------- |
-| `latest`            | Latest build from the `main` branch                            |
-| `v0.9.6`            | Exact release tag matching `v<version>` in root `package.json` |
-| `0.9.6`, `0.9`, `0` | Convenience semver tags derived from the same `v0.9.6` release |
-| `sha-<short-sha>`   | Specific commit build (e.g., `sha-abc1234`)                    |
+| Tag                 | Meaning                                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `latest`            | Latest `main` build that passed path-aware fail-closed CI promotion checks (`scripts/check-docker-latest-eligibility.cjs`) |
+| `v0.9.6`            | Exact release tag matching `v<version>` in root `package.json`                                                             |
+| `0.9.6`, `0.9`, `0` | Convenience semver tags derived from the same `v0.9.6` release                                                             |
+| `sha-<short-sha>`   | Specific commit build (e.g., `sha-abc1234`)                                                                                |
 
 > [!NOTE]
 > Root `package.json` is the single version source for desktop releases and Docker release builds. The release workflow enforces that Git tags match `v<version>` so desktop clients and Docker image tags stay in sync.
@@ -369,7 +369,7 @@ When running the backend (Split Compose, Full-Stack, or Standalone Backend), an 
 
 ### Background Fork Monitor (Read-Only Scheduled Checks)
 
-Alongside Release monitoring, an integrated `forkMonitorScheduler` runs independently of the browser to perform read-only upstream comparison checks for your forks (never mutating remote branches), with configurable 30–1440 minute intervals, max concurrency of 3, quiet hours, per-profile SQLite `settings` isolation (encrypted token storage), and automatic round abort on HTTP `403`/`429` rate limits:
+Alongside Release monitoring, an integrated `forkMonitorScheduler` runs independently of the browser to perform read-only upstream comparison checks for your forks (never mutating remote branches), supporting both the default branch and up to **5 pinned non-default branches** per fork (`tracked_branches`), `upstream_missing` detection when the parent repository is deleted/inaccessible, persisted branch snapshots (`fork_monitor_branch_statuses`), configurable 30–1440 minute intervals, max concurrency of 3, quiet hours, per-profile SQLite `settings` isolation (encrypted token storage), and automatic round abort on HTTP `403`/`429` rate limits:
 
 - `GET /api/fork-monitor/config` / `PUT /api/fork-monitor/config` — read redacted Fork monitor config or save config and restart the scheduler
 - `GET /api/fork-monitor/status` — inspect Fork monitor scheduler status and latest check summary
