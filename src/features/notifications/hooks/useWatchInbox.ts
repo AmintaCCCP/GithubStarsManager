@@ -214,8 +214,7 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
           if (!isCurrentFetch()) return;
 
           const latestSnapshot = useWatchInboxStore.getState();
-          const keepAllTabThreads =
-            !includeRead && latestSnapshot.isOpen && latestSnapshot.readFilter === 'all';
+          const keepAllTabThreads = !includeRead && latestSnapshot.readFilter === 'all';
 
           useWatchInboxStore.setState({
             threads: keepAllTabThreads ? latestSnapshot.threads : nextThreads,
@@ -302,6 +301,7 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
     void fetchNotifications({ force: false, includeRead: false }).finally(scheduleNext);
 
     const unsubscribeOpen = subscribeWatchInboxOpenThread((event) => {
+      if (cancelled) return;
       const targetThreadId = event.threadId ?? null;
       useWatchInboxStore.setState({
         isOpen: true,
@@ -310,22 +310,26 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
         repoFilter: null,
       });
       const currentReadFilter = useWatchInboxStore.getState().readFilter;
-      void fetchNotifications({ force: true, includeRead: currentReadFilter === 'all' }).then(
-        () => {
-          if (!targetThreadId) return;
-          const afterState = useWatchInboxStore.getState();
-          if (
-            !afterState.error &&
-            !afterState.permissionMissing &&
-            afterState.readFilter === 'unread' &&
-            afterState.highlightedThreadId === targetThreadId &&
-            !afterState.threads.some((t) => t.id === targetThreadId && t.unread)
-          ) {
-            useWatchInboxStore.setState({ readFilter: 'all' });
-            void fetchNotifications({ force: true, includeRead: true });
-          }
-        },
-      );
+      const fetchPromise = fetchNotifications({
+        force: true,
+        includeRead: currentReadFilter === 'all',
+      });
+      const expectedSeq = activeFetchSeq;
+      void fetchPromise.then(() => {
+        if (cancelled || activeFetchSeq !== expectedSeq || !targetThreadId) return;
+        const afterState = useWatchInboxStore.getState();
+        if (
+          afterState.sessionKey === sessionKey &&
+          !afterState.error &&
+          !afterState.permissionMissing &&
+          afterState.readFilter === 'unread' &&
+          afterState.highlightedThreadId === targetThreadId &&
+          !afterState.threads.some((t) => t.id === targetThreadId && t.unread)
+        ) {
+          useWatchInboxStore.setState({ readFilter: 'all' });
+          void fetchNotifications({ force: true, includeRead: true });
+        }
+      });
     });
 
     return () => {
@@ -336,7 +340,7 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
         clearPollTimer();
       }
     };
-  }, [enablePolling, githubToken, fetchNotifications]);
+  }, [enablePolling, githubToken, sessionKey, fetchNotifications]);
 
   const markThreadRead = useCallback(
     async (threadId: string) => {

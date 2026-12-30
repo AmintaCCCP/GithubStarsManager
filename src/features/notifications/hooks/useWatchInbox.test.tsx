@@ -290,6 +290,72 @@ describe('useWatchInbox concurrency and out-of-order guard', () => {
     }
   });
 
+  it('retains all-tab threads when a non-304 background poll completes while the drawer is closed', async () => {
+    vi.useFakeTimers();
+    try {
+      const initialUnread = [makeThread('u-1', 'Unread 1', true)];
+      const mixedAll = [
+        makeThread('m-1', 'Mixed unread', true),
+        makeThread('m-2', 'Mixed read', false),
+      ];
+      const polledUnread = [
+        makeThread('u-1', 'Unread 1', true),
+        makeThread('u-2', 'Unread 2', true),
+      ];
+
+      mocks.getNotifications
+        .mockResolvedValueOnce({
+          notifications: initialUnread,
+          notModified: false,
+          lastModified: 'Mon, 28 Dec 2026 12:00:00 GMT',
+          pollIntervalSeconds: 60,
+          hasNotificationsScope: true,
+        })
+        .mockResolvedValueOnce({
+          notifications: mixedAll,
+          notModified: false,
+          lastModified: 'Mon, 28 Dec 2026 12:01:00 GMT',
+          pollIntervalSeconds: 60,
+          hasNotificationsScope: true,
+        })
+        .mockResolvedValueOnce({
+          notifications: polledUnread,
+          notModified: false,
+          lastModified: 'Mon, 28 Dec 2026 12:02:00 GMT',
+          pollIntervalSeconds: 60,
+          hasNotificationsScope: true,
+        });
+
+      const { result, unmount } = renderHook(() => useWatchInbox({ enablePolling: true }));
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      // Switch to 'all' tab, then close drawer before the background poll fires
+      await act(async () => {
+        useWatchInboxStore.getState().setOpen(true);
+        result.current.setReadFilter('all');
+        await Promise.resolve();
+        useWatchInboxStore.getState().setOpen(false);
+      });
+
+      expect(useWatchInboxStore.getState().readFilter).toBe('all');
+      expect(useWatchInboxStore.getState().threads.map((t) => t.id)).toEqual(['m-1', 'm-2']);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+
+      expect(useWatchInboxStore.getState().threads.map((t) => t.id)).toEqual(['m-1', 'm-2']);
+      expect(useWatchInboxStore.getState().unreadCount).toBe(2);
+      expect(useWatchInboxStore.getState().lastModified).toBe('Mon, 28 Dec 2026 12:02:00 GMT');
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('resets conflicting filters on desktop notification click and switches to all tab when thread is not in unread list', async () => {
     let openHandler: ((event: { threadId?: string }) => void) | null = null;
     mocks.subscribeWatchInboxOpenThread.mockImplementation((cb) => {
@@ -353,6 +419,124 @@ describe('useWatchInbox concurrency and out-of-order guard', () => {
     expect(state.readFilter).toBe('all');
     expect(state.threads.some((t) => t.id === 'target-99')).toBe(true);
     unmount();
+  });
+
+  it('does not flip filter or issue duplicate fetch when open-thread fetch is superseded or unmounted', async () => {
+    let openHandler: ((event: { threadId?: string }) => void) | null = null;
+    mocks.subscribeWatchInboxOpenThread.mockImplementation((cb) => {
+      openHandler = cb;
+      return () => {
+        openHandler = null;
+      };
+    });
+
+    let resolveOpenFetch!: (value: unknown) => void;
+    let resolveManualRefresh!: (value: unknown) => void;
+    let resolveUnmountOpenFetch!: (value: unknown) => void;
+
+    mocks.getNotifications
+      .mockResolvedValueOnce({
+        notifications: [makeThread('1', 'Initial unread', true)],
+        notModified: false,
+        lastModified: 'Mon, 28 Dec 2026 12:00:00 GMT',
+        pollIntervalSeconds: 60,
+        hasNotificationsScope: true,
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveOpenFetch = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveManualRefresh = resolve;
+          }),
+      );
+
+    const { result, unmount } = renderHook(() => useWatchInbox({ enablePolling: true }));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Open thread starts forced fetch (call 2), then manual refresh supersedes it (call 3)
+    act(() => {
+      openHandler?.({ threadId: 'target-superseded' });
+    });
+    act(() => {
+      void result.current.refresh();
+    });
+
+    // Superseded open-thread fetch resolves — must NOT flip readFilter or fire call 4
+    await act(async () => {
+      resolveOpenFetch({
+        notifications: [makeThread('1', 'Initial unread', true)],
+        notModified: false,
+        lastModified: 'Mon, 28 Dec 2026 12:01:00 GMT',
+        pollIntervalSeconds: 60,
+        hasNotificationsScope: true,
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(useWatchInboxStore.getState().readFilter).toBe('unread');
+    expect(mocks.getNotifications).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      resolveManualRefresh({
+        notifications: [makeThread('1', 'Fresh unread', true)],
+        notModified: false,
+        lastModified: 'Mon, 28 Dec 2026 12:02:00 GMT',
+        pollIntervalSeconds: 60,
+        hasNotificationsScope: true,
+      });
+      await Promise.resolve();
+    });
+    unmount();
+
+    // Unmount case: resolving open-thread fetch after unmount must NOT flip filter or refetch
+    mocks.getNotifications
+      .mockResolvedValueOnce({
+        notifications: [makeThread('1', 'Initial unread', true)],
+        notModified: false,
+        lastModified: 'Mon, 28 Dec 2026 12:00:00 GMT',
+        pollIntervalSeconds: 60,
+        hasNotificationsScope: true,
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveUnmountOpenFetch = resolve;
+          }),
+      );
+
+    const secondMount = renderHook(() => useWatchInbox({ enablePolling: true }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      openHandler?.({ threadId: 'target-unmounted' });
+    });
+    secondMount.unmount();
+
+    const callsBeforeResolve = mocks.getNotifications.mock.calls.length;
+    await act(async () => {
+      resolveUnmountOpenFetch({
+        notifications: [makeThread('1', 'Initial unread', true)],
+        notModified: false,
+        lastModified: 'Mon, 28 Dec 2026 12:03:00 GMT',
+        pollIntervalSeconds: 60,
+        hasNotificationsScope: true,
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(useWatchInboxStore.getState().readFilter).toBe('unread');
+    expect(mocks.getNotifications).toHaveBeenCalledTimes(callsBeforeResolve);
   });
 
   it('supports clearError and sets/clears error on mutation failure and recovery', async () => {

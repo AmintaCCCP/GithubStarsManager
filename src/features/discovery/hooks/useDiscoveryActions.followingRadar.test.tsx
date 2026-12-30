@@ -66,6 +66,7 @@ describe('useDiscoveryActions following-radar forceRefresh', () => {
       syncedAt: null,
       budgetExhausted: false,
       stopReason: null,
+      ownerSessionIdentity: null,
     });
 
     useAppStore.setState({
@@ -164,5 +165,63 @@ describe('useDiscoveryActions following-radar forceRefresh', () => {
     expect(useFollowingRadarPrefs.getState().syncedAt).toBeNull();
     expect(useFollowingRadarPrefs.getState().budgetExhausted).toBe(false);
     expect(useFollowingRadarPrefs.getState().stopReason).toBeNull();
+  });
+
+  it('resets stale following-radar metadata when account switches while unmounted and preserves it on same-session remount', async () => {
+    mocks.syncFollowingRadarChannel.mockResolvedValueOnce({
+      repos: [],
+      hasMore: false,
+      nextPageIndex: 2,
+      totalCount: 0,
+      followedCount: 42,
+      coveredCount: 15,
+      syncedAt: '2026-12-28T12:00:00Z',
+      usedCacheOnly: false,
+      requestsUsed: 15,
+      budgetExhausted: true,
+      stopReason: 'request-budget',
+    });
+
+    const scrollContainerRef: RefObject<HTMLDivElement | null> = { current: null };
+    const first = renderHook(() => useDiscoveryActions(scrollContainerRef));
+
+    await act(async () => {
+      await first.result.current.refreshChannel('following-radar', 1, false);
+    });
+
+    expect(useFollowingRadarPrefs.getState().followedCount).toBe(42);
+    expect(useFollowingRadarPrefs.getState().coveredCount).toBe(15);
+
+    // Unmount and remount without switching accounts: metadata must persist
+    first.unmount();
+    const sameAccountRemount = renderHook(() => useDiscoveryActions(scrollContainerRef));
+    expect(useFollowingRadarPrefs.getState().followedCount).toBe(42);
+    expect(useFollowingRadarPrefs.getState().coveredCount).toBe(15);
+
+    // Unmount, switch account while unmounted, then remount: metadata must reset
+    sameAccountRemount.unmount();
+    act(() => {
+      useAppStore.setState({
+        githubToken: 'token-account-c',
+        user: {
+          id: 777,
+          login: 'account-c',
+          name: 'Account C',
+          email: 'c@example.com',
+          avatar_url: 'https://avatars/c',
+        },
+      });
+    });
+
+    renderHook(() => useDiscoveryActions(scrollContainerRef));
+
+    expect(useFollowingRadarPrefs.getState().followedCount).toBe(0);
+    expect(useFollowingRadarPrefs.getState().coveredCount).toBe(0);
+    expect(useFollowingRadarPrefs.getState().syncedAt).toBeNull();
+    expect(useFollowingRadarPrefs.getState().budgetExhausted).toBe(false);
+    expect(useFollowingRadarPrefs.getState().stopReason).toBeNull();
+    expect(useFollowingRadarPrefs.getState().ownerSessionIdentity).toBe(
+      'token-account-c\u0000777\u0000account-c',
+    );
   });
 });

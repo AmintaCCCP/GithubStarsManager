@@ -159,6 +159,7 @@ export const WatchInboxSheet: React.FC = () => {
   } = useWatchInbox();
 
   const threadRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const lastScrolledThreadIdRef = useRef<string | null>(null);
   const unreadTabRef = useRef<HTMLButtonElement>(null);
   const allTabRef = useRef<HTMLButtonElement>(null);
 
@@ -177,9 +178,14 @@ export const WatchInboxSheet: React.FC = () => {
   const repoGroups = useMemo(() => groupNotificationsByRepo(filteredThreads), [filteredThreads]);
 
   useEffect(() => {
-    if (!isOpen || !highlightedThreadId) return;
+    if (!isOpen || !highlightedThreadId) {
+      lastScrolledThreadIdRef.current = null;
+      return;
+    }
+    if (lastScrolledThreadIdRef.current === highlightedThreadId) return;
     const node = threadRefs.current.get(highlightedThreadId);
     if (node && typeof node.scrollIntoView === 'function') {
+      lastScrolledThreadIdRef.current = highlightedThreadId;
       node.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }, [isOpen, highlightedThreadId, repoGroups]);
@@ -192,30 +198,31 @@ export const WatchInboxSheet: React.FC = () => {
     return () => clearTimeout(timer);
   }, [isOpen, highlightedThreadId, setHighlightedThreadId]);
 
-  useEffect(() => {
-    if (!repoFilter || isLoading) return;
-    const exists = repoOptions.some((repo) => repo.toLowerCase() === repoFilter.toLowerCase());
-    if (!exists) {
-      setRepoFilter(null);
-    }
-  }, [repoFilter, repoOptions, isLoading, setRepoFilter]);
-
-  const selectRepoOptions = useMemo(() => {
-    if (!repoFilter) return repoOptions;
-    const exists = repoOptions.some((repo) => repo.toLowerCase() === repoFilter.toLowerCase());
-    return exists ? repoOptions : [repoFilter, ...repoOptions];
+  const canonicalRepoFilter = useMemo(() => {
+    if (!repoFilter) return null;
+    return repoOptions.find((repo) => repo.toLowerCase() === repoFilter.toLowerCase()) ?? null;
   }, [repoFilter, repoOptions]);
 
+  useEffect(() => {
+    if (!repoFilter || isLoading) return;
+    if (!canonicalRepoFilter) {
+      setRepoFilter(null);
+    }
+  }, [repoFilter, canonicalRepoFilter, isLoading, setRepoFilter]);
+
+  const selectRepoOptions = useMemo(() => {
+    if (!repoFilter || canonicalRepoFilter !== null) return repoOptions;
+    return [repoFilter, ...repoOptions];
+  }, [repoFilter, repoOptions, canonicalRepoFilter]);
+
+  const selectRepoValue = canonicalRepoFilter ?? repoFilter ?? ALL_REPOS_VALUE;
+
   const isFilteredEmpty =
-    repoGroups.length === 0 &&
-    (threads.length > 0 || reasonFilter !== 'all' || repoFilter !== null);
+    repoGroups.length === 0 && (reasonFilter !== 'all' || repoFilter !== null);
 
   const handleResetFilters = () => {
     setReasonFilter('all');
     setRepoFilter(null);
-    if (readFilter === 'unread' && threads.length > 0 && !threads.some((item) => item.unread)) {
-      setReadFilter('all');
-    }
   };
 
   const handleOpenThread = (thread: GitHubNotificationThread) => {
@@ -231,10 +238,12 @@ export const WatchInboxSheet: React.FC = () => {
       return `${t('watchInbox.permission-missing-title')}. ${t('watchInbox.permission-missing-desc')}`;
     }
     if (error) {
-      return `${t('watchInbox.load-failed')}: ${error}`;
+      return threads.length > 0
+        ? t('watchInbox.inline-error', { message: error })
+        : `${t('watchInbox.load-failed')}: ${error}`;
     }
     return '';
-  }, [isOpen, permissionMissing, error, t]);
+  }, [isOpen, permissionMissing, error, threads.length, t]);
 
   const statusAnnouncement = useMemo(() => {
     if (!isOpen || permissionMissing || (error && threads.length === 0)) return '';
@@ -356,7 +365,7 @@ export const WatchInboxSheet: React.FC = () => {
 
               {repoOptions.length > 1 || repoFilter !== null ? (
                 <Select
-                  value={repoFilter ?? ALL_REPOS_VALUE}
+                  value={selectRepoValue}
                   onValueChange={(val) => setRepoFilter(val === ALL_REPOS_VALUE ? null : val)}
                 >
                   <SelectTrigger
@@ -428,7 +437,7 @@ export const WatchInboxSheet: React.FC = () => {
                 </Button>
                 <button
                   type="button"
-                  onClick={() => clearError?.()}
+                  onClick={() => clearError()}
                   aria-label={t('watchInbox.dismiss-error')}
                   title={t('watchInbox.dismiss-error')}
                   className="flex size-6 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"

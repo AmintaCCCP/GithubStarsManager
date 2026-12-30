@@ -10,6 +10,7 @@ interface FollowingRadarPrefsState {
   syncedAt: string | null;
   budgetExhausted: boolean;
   stopReason: FollowingRadarStopReason;
+  ownerSessionIdentity: string | null;
   setWindowDays: (days: FollowingRadarWindowDays) => void;
   setSortBy: (sortBy: FollowingRadarSortBy) => void;
   setSyncMeta: (meta: {
@@ -18,8 +19,9 @@ interface FollowingRadarPrefsState {
     syncedAt: string | null;
     budgetExhausted: boolean;
     stopReason?: FollowingRadarStopReason;
+    ownerSessionIdentity?: string | null;
   }) => void;
-  resetMeta: () => void;
+  resetMeta: (ownerSessionIdentity?: string | null) => void;
 }
 
 export const useFollowingRadarPrefs = create<FollowingRadarPrefsState>((set) => ({
@@ -30,6 +32,7 @@ export const useFollowingRadarPrefs = create<FollowingRadarPrefsState>((set) => 
   syncedAt: null,
   budgetExhausted: false,
   stopReason: null,
+  ownerSessionIdentity: null,
   setWindowDays: (windowDays) => set({ windowDays }),
   setSortBy: (sortBy) => set({ sortBy }),
   setSyncMeta: ({
@@ -38,13 +41,24 @@ export const useFollowingRadarPrefs = create<FollowingRadarPrefsState>((set) => 
     syncedAt,
     budgetExhausted,
     stopReason = null,
-  }) => set({ followedCount, coveredCount, syncedAt, budgetExhausted, stopReason }),
-  resetMeta: () =>
+    ownerSessionIdentity,
+  }) =>
+    set((state) => ({
+      followedCount,
+      coveredCount,
+      syncedAt,
+      budgetExhausted,
+      stopReason,
+      ownerSessionIdentity:
+        ownerSessionIdentity === undefined ? state.ownerSessionIdentity : ownerSessionIdentity,
+    })),
+  resetMeta: (ownerSessionIdentity) =>
     set({
       followedCount: 0,
       coveredCount: 0,
       syncedAt: null,
       budgetExhausted: false,
       stopReason: null,
+      ownerSessionIdentity: ownerSessionIdentity ?? null,
     }),
 }));

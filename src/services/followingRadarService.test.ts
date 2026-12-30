@@ -300,6 +300,48 @@ describe('followingRadarService', () => {
     expect(mockApi.getUserFollowing).not.toHaveBeenCalled();
   });
 
+  it('persists freshly fetched following list before throwing when all star fetches fail', async () => {
+    const followingUsers: GitHubFollowingUser[] = [
+      { id: 1, login: 'alice', avatar_url: 'https://a', html_url: 'https://github.com/alice' },
+      { id: 2, login: 'bob', avatar_url: 'https://b', html_url: 'https://github.com/bob' },
+    ];
+    const mockApi = {
+      getUserFollowing: vi.fn().mockResolvedValue(followingUsers),
+      getUserStarredWithTimestamps: vi
+        .fn()
+        .mockRejectedValue(new Error('GitHub API rate limit exceeded (403)')),
+    } as unknown as GitHubApiService;
+
+    await expect(
+      syncFollowingRadarChannel(mockApi, {
+        windowDays: 30,
+        sortBy: 'resonance',
+        profileId: 'cold-all-fail-profile',
+        nowMs: NOW_MS,
+      }),
+    ).rejects.toThrow('GitHub API rate limit exceeded (403)');
+
+    const persisted = readFollowingRadarCache('cold-all-fail-profile');
+    expect(persisted.following).toEqual(followingUsers);
+    expect(persisted.followingSyncedAt).toBe(new Date(NOW_MS).toISOString());
+    expect(persisted.syncCursor).toBe(0);
+    expect(persisted.lastFullSyncedAt).toBeNull();
+
+    // Retry within TTL reuses persisted following list instead of re-fetching
+    mockApi.getUserStarredWithTimestamps = vi.fn().mockResolvedValue({
+      items: [{ starred_at: '2026-12-27T00:00:00Z', repo: makeRepo(401, 'acme/retry', 100) }],
+      headers: { link: null, rateLimitRemaining: 4500, retryAfterSeconds: null },
+    });
+
+    await syncFollowingRadarChannel(mockApi, {
+      windowDays: 30,
+      sortBy: 'resonance',
+      profileId: 'cold-all-fail-profile',
+      nowMs: NOW_MS + 60_000,
+    });
+    expect(mockApi.getUserFollowing).toHaveBeenCalledTimes(1);
+  });
+
   it('returns aggregated results when some users fail but at least one user succeeds', async () => {
     const followingUsers: GitHubFollowingUser[] = [
       { id: 1, login: 'alice', avatar_url: 'https://a', html_url: 'https://github.com/alice' },

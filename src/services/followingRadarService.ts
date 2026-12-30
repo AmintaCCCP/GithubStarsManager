@@ -316,6 +316,7 @@ export async function syncFollowingRadarChannel(
     nowMs - Date.parse(cache.followingSyncedAt) < FOLLOWING_LIST_TTL_MS &&
     cache.following.length > 0;
 
+  let followingFetched = false;
   if (options.forceRefresh || !isFollowingFresh) {
     usedCacheOnly = false;
     const following = await api.getUserFollowing({
@@ -323,6 +324,7 @@ export async function syncFollowingRadarChannel(
       maxPages: 3,
       signal: options.signal,
     });
+    followingFetched = true;
     requestsUsed += Math.max(1, Math.ceil(following.length / 100));
     cache.following = following;
     cache.followingSyncedAt = new Date(nowMs).toISOString();
@@ -410,6 +412,9 @@ export async function syncFollowingRadarChannel(
       );
 
       if (!options.signal?.aborted && succeededCount === 0 && failedCount > 0) {
+        if (followingFetched) {
+          writeFollowingRadarCache(cache, profileId);
+        }
         throw lastError instanceof Error ? lastError : new Error(String(lastError));
       }
 
