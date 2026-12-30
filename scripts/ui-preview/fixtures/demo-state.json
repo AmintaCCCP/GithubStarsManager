@@ -39,7 +39,11 @@
       "ai_tags": ["AI 推理", "本地部署", "开发者工具"],
       "ai_platforms": ["macOS", "Linux", "Windows"],
       "analyzed_at": "2026-10-02T14:30:00Z",
-      "license": "MIT"
+      "license": "MIT",
+      "adoption_status": "in_use",
+      "adoption_updated_at": "2026-10-20T09:00:00Z",
+      "starred_version": "v0.12.0",
+      "adoption_note_version": "v0.14.2"
     },
     {
       "id": 101002,
@@ -68,7 +72,11 @@
       "ai_tags": ["构建工具", "前端工程化"],
       "ai_platforms": ["Web"],
       "analyzed_at": "2026-09-20T11:02:00Z",
-      "license": "MIT"
+      "license": "MIT",
+      "adoption_status": "in_use",
+      "adoption_updated_at": "2026-10-18T11:00:00Z",
+      "starred_version": "v6.3.0",
+      "adoption_note_version": "v7.4.0"
     },
     {
       "id": 101003,
@@ -97,7 +105,10 @@
       "ai_tags": ["自动化测试", "浏览器自动化", "CI/CD"],
       "ai_platforms": ["macOS", "Linux", "Windows"],
       "analyzed_at": "2026-10-06T09:40:00Z",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "adoption_status": "evaluating",
+      "adoption_updated_at": "2026-10-22T15:30:00Z",
+      "starred_version": "v1.55.0"
     },
     {
       "id": 101004,
@@ -122,7 +133,9 @@
       "fork": false,
       "open_issues_count": 96,
       "default_branch": "master",
-      "license": "MIT"
+      "license": "MIT",
+      "adoption_status": "in_use",
+      "adoption_updated_at": "2026-10-10T08:00:00Z"
     },
     {
       "id": 101005,
@@ -151,7 +164,11 @@
       "ai_tags": ["CSS", "UI 开发"],
       "ai_platforms": ["Web"],
       "analyzed_at": "2026-08-30T15:12:00Z",
-      "license": "MIT"
+      "license": "MIT",
+      "adoption_status": "in_use",
+      "adoption_updated_at": "2026-10-15T12:00:00Z",
+      "starred_version": "v4.0.0",
+      "adoption_note_version": "v4.2.1"
     },
     {
       "id": 101006,
@@ -176,7 +193,9 @@
       "fork": false,
       "open_issues_count": 810,
       "default_branch": "master",
-      "license": "MIT"
+      "license": "MIT",
+      "adoption_status": "evaluating",
+      "adoption_updated_at": "2026-10-16T09:00:00Z"
     },
     {
       "id": 101007,
@@ -205,7 +224,9 @@
       "ai_tags": ["编辑器", "开发工具"],
       "ai_platforms": ["macOS", "Linux"],
       "analyzed_at": "2026-10-15T10:00:00Z",
-      "license": "GPL-3.0"
+      "license": "GPL-3.0",
+      "adoption_status": "evaluating",
+      "adoption_updated_at": "2026-10-25T10:00:00Z"
     },
     {
       "id": 101008,
@@ -230,7 +251,9 @@
       "fork": false,
       "open_issues_count": 980,
       "default_branch": "main",
-      "license": "MIT"
+      "license": "MIT",
+      "adoption_status": "reference",
+      "adoption_updated_at": "2026-10-01T08:00:00Z"
     },
     {
       "id": 101009,
@@ -259,7 +282,8 @@
       "ai_tags": ["AI 应用", "聊天机器人", "知识库"],
       "ai_platforms": ["Web", "Docker"],
       "analyzed_at": "2026-10-20T13:45:00Z",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "adoption_status": "inbox"
     },
     {
       "id": 101010,
@@ -765,7 +789,32 @@
         "html_url": "https://github.com/vitejs/vite"
       },
       "has_unread": true,
-      "upstream_updated_at": "2026-10-31T08:55:02Z"
+      "upstream_updated_at": "2026-10-31T08:55:02Z",
+      "syncSnapshot": {
+        "status": "behind",
+        "aheadBy": 0,
+        "behindBy": 14,
+        "checkedAt": "2026-10-31T09:00:00Z",
+        "checkedBranch": "main",
+        "compareUrl": "https://github.com/demo-reviewer/vite/compare/main...vitejs:main"
+      },
+      "trackedBranches": ["feat/custom-preset", "release/v7"],
+      "branchSnapshots": {
+        "feat/custom-preset": {
+          "status": "ahead",
+          "aheadBy": 3,
+          "behindBy": 0,
+          "checkedAt": "2026-10-31T09:00:00Z",
+          "checkedBranch": "feat/custom-preset"
+        },
+        "release/v7": {
+          "status": "diverged",
+          "aheadBy": 2,
+          "behindBy": 5,
+          "checkedAt": "2026-10-31T09:00:00Z",
+          "checkedBranch": "release/v7"
+        }
+      }
     },
     {
       "id": 201002,
@@ -807,7 +856,14 @@
         "html_url": "https://github.com/facebook/react"
       },
       "has_unread": false,
-      "upstream_updated_at": "2026-10-31T10:12:00Z"
+      "upstream_updated_at": "2026-10-31T10:12:00Z",
+      "syncSnapshot": {
+        "status": "identical",
+        "aheadBy": 0,
+        "behindBy": 0,
+        "checkedAt": "2026-10-31T09:00:00Z",
+        "checkedBranch": "main"
+      }
     },
     {
       "id": 201003,
@@ -849,7 +905,24 @@
         "html_url": "https://github.com/zed-industries/zed"
       },
       "has_unread": true,
-      "upstream_updated_at": "2026-10-31T09:58:20Z"
+      "upstream_updated_at": "2026-10-31T09:58:20Z",
+      "syncSnapshot": {
+        "status": "diverged",
+        "aheadBy": 4,
+        "behindBy": 11,
+        "checkedAt": "2026-10-31T09:00:00Z",
+        "checkedBranch": "main"
+      },
+      "trackedBranches": ["fix/ime-cursor"],
+      "branchSnapshots": {
+        "fix/ime-cursor": {
+          "status": "ahead",
+          "aheadBy": 2,
+          "behindBy": 0,
+          "checkedAt": "2026-10-31T09:00:00Z",
+          "checkedBranch": "fix/ime-cursor"
+        }
+      }
     },
     {
       "id": 201004,
@@ -891,7 +964,14 @@
         "html_url": "https://github.com/lobehub/lobe-chat"
       },
       "has_unread": false,
-      "upstream_updated_at": "2026-10-31T06:44:51Z"
+      "upstream_updated_at": "2026-10-31T06:44:51Z",
+      "syncSnapshot": {
+        "status": "ahead",
+        "aheadBy": 2,
+        "behindBy": 0,
+        "checkedAt": "2026-10-31T09:00:00Z",
+        "checkedBranch": "main"
+      }
     }
   ],
   "currentView": "repositories",
