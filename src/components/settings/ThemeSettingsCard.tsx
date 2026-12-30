@@ -817,7 +817,7 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                       'flex size-3.5 items-center justify-center rounded-xs',
                       visible
                         ? 'bg-accent-solid text-on-accent'
-                        : 'border border-control text-transparent',
+                        : 'border border-alpha-strong text-transparent',
                     )}
                   >
                     <Check className="size-2.5" strokeWidth={2.5} />

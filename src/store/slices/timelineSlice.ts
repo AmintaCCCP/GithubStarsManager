@@ -20,6 +20,7 @@ import {
 import type { AppStoreSlice } from '../types';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
 import { areRepositoryRecordsEqual } from '../helpers/repositoryRecords';
+import { compactRelease, compactReleasesIfNeeded } from '../../utils/releaseCompaction';
 
 export const MAX_TRACKED_FORK_BRANCHES = 5;
 
@@ -859,17 +860,19 @@ export const createTimelineSlice: AppStoreSlice<
         logger.warn('store.setReleases', 'Refusing empty overwrite of local releases');
         return state;
       }
-      return { releases };
+      return { releases: compactReleasesIfNeeded(releases) };
     }),
   addReleases: (newReleases) =>
     set((state) => {
       const existingIds = new Set(state.releases.map((r) => r.id));
-      const uniqueReleases = newReleases.filter((r) => !existingIds.has(r.id));
+      const uniqueReleases = newReleases
+        .filter((r) => !existingIds.has(r.id))
+        .map((r) => compactRelease(r));
       return { releases: [...state.releases, ...uniqueReleases] };
     }),
   upsertReleases: (updates) =>
     set((state) => {
-      const byId = new Map(updates.map((r) => [r.id, r]));
+      const byId = new Map(updates.map((r) => [r.id, compactRelease(r)]));
       const updatedIds = new Set<number>();
       const merged = state.releases.map((r) => {
         const update = byId.get(r.id);

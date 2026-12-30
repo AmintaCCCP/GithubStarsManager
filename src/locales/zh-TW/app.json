@@ -1419,6 +1419,8 @@
     "card-field-stars": "Star 數",
     "card-field-license": "授權條款",
     "card-field-lastUpdated": "最近推送時間",
+    "card-field-adoptionStatus": "採用狀態膠囊",
+    "card-field-versionDelta": "版本演進徽章",
     "preset-default": "預設",
     "preset-haze": "Haze 霧靄",
     "preset-nord": "Nord 極光藍",

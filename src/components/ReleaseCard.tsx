@@ -478,169 +478,194 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
               </div>
             </div>
 
-            {/* 元信息列不设固定上限：出现“资产已更新”徽标时整行向左扩展（min-w 保证
-              无徽标时仍维持 140px 栏宽对齐），否则 140px 内放不下徽标会把时间和
-              徽标文字都挤到换行；按钮区仍固定 344px 靠右，位置不受影响。 */}
-            <div className="flex items-center gap-6 shrink-0 self-center md:justify-end">
-              <div className="hidden md:flex md:min-w-[140px] shrink-0 flex-col justify-center gap-1 text-label-sm text-tertiary tabular-nums">
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
+            {/* 固定时间列与 5 列操作区栅格：保证不同行（有无资源/日志/AI 总结/资产更新徽标）
+              的时间与各个按钮在纵向上严格对齐。 */}
+            <div className="flex items-center gap-4 shrink-0 self-center md:justify-end">
+              <div className="hidden md:flex md:w-[168px] shrink-0 flex-col justify-center gap-1 text-label-sm text-tertiary tabular-nums">
+                <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
                   <Calendar className="size-3.5 shrink-0" />
-                  <span>
+                  <span className="truncate">
                     {formatDistanceToNow(new Date(effectiveTime), {
                       addSuffix: true,
                       locale: getDateFnsLocale(language),
                     })}
                   </span>
-                  {showAssetsUpdatedIndicator && (
-                    <span className="rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text">
-                      {t('releaseCard.assets-updated')}
-                    </span>
-                  )}
                 </div>
-                {downloadLinks.length > 0 && (
-                  <div className="flex items-center gap-1.5">
-                    <Download className="size-3.5 shrink-0" />
-                    <span>{visibleDownloadLinks.length}</span>
+                {(downloadLinks.length > 0 || showAssetsUpdatedIndicator) && (
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {downloadLinks.length > 0 && (
+                      <>
+                        <Download className="size-3.5 shrink-0" />
+                        <span>{visibleDownloadLinks.length}</span>
+                      </>
+                    )}
+                    {showAssetsUpdatedIndicator && (
+                      <span className="truncate rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text">
+                        {t('releaseCard.assets-updated')}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
-              {/* 固定宽度需容纳英文五控件（Assets/Notes/Summary+2图标，约340px），否则换行按钮会溢出头部 */}
-              <div className="app-row-actions relative z-10 flex items-center justify-end shrink-0 md:w-[344px] md:min-w-[344px]">
-                {downloadLinks.length > 0 && (
-                  <Button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleAssets(release.id);
-                    }}
-                    variant={isAssetsExpanded ? 'secondary' : 'ghost'}
-                    className="app-row-action app-row-action--label whitespace-nowrap"
-                    title={
-                      isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')
-                    }
-                    aria-label={`${t('releaseCard.assets')} (${isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')})`}
-                    aria-expanded={isAssetsExpanded}
-                  >
-                    {isAssetsExpanded ? (
-                      <FolderOpen className="size-3.5" />
-                    ) : (
-                      <Folder className="size-3.5" />
-                    )}
-                    <span className="text-label-sm font-medium">{t('releaseCard.assets')}</span>
-                    {isAssetsExpanded ? (
-                      <ChevronUp className="size-3" />
-                    ) : (
-                      <ChevronDown className="size-3" />
-                    )}
-                  </Button>
-                )}
+              {/* 固定 5 列栅格：资源 / 日志 / AI 总结 / 取消订阅 / GitHub 外链，缺项时保留占位 */}
+              <div className="app-row-actions relative z-10 flex items-center justify-end shrink-0 xl:grid xl:w-auto xl:grid-cols-[6.5rem_6.25rem_7.25rem_2rem_2rem] xl:items-center xl:justify-items-end">
+                <div className="flex items-center justify-end xl:w-full">
+                  {downloadLinks.length > 0 && (
+                    <Button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleAssets(release.id);
+                      }}
+                      variant={isAssetsExpanded ? 'secondary' : 'ghost'}
+                      className="app-row-action app-row-action--label min-w-0 max-w-full whitespace-nowrap"
+                      title={
+                        isAssetsExpanded
+                          ? t('releaseCard.hide-assets')
+                          : t('releaseCard.show-assets')
+                      }
+                      aria-label={`${t('releaseCard.assets')} (${isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')})`}
+                      data-release-action-label
+                      aria-expanded={isAssetsExpanded}
+                    >
+                      {isAssetsExpanded ? (
+                        <FolderOpen className="size-3.5 shrink-0" />
+                      ) : (
+                        <Folder className="size-3.5 shrink-0" />
+                      )}
+                      <span className="min-w-0 truncate text-label-sm font-medium">
+                        {t('releaseCard.assets')}
+                      </span>
+                      {isAssetsExpanded ? (
+                        <ChevronUp className="size-3 shrink-0" />
+                      ) : (
+                        <ChevronDown className="size-3 shrink-0" />
+                      )}
+                    </Button>
+                  )}
+                </div>
 
-                {release.body && (
-                  <Button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleReleaseNotes(release.id);
-                    }}
-                    variant={isReleaseNotesExpanded ? 'secondary' : 'ghost'}
-                    className="app-row-action app-row-action--label whitespace-nowrap"
-                    title={
-                      isReleaseNotesExpanded
-                        ? t('releaseCard.hide-changelog')
-                        : t('releaseCard.show-changelog')
-                    }
-                    aria-label={`${t('releaseCard.notes')} (${isReleaseNotesExpanded ? t('releaseCard.hide-changelog') : t('releaseCard.show-changelog')})`}
-                    aria-expanded={isReleaseNotesExpanded}
-                  >
-                    <BookOpen className="size-3.5" />
-                    <span className="text-label-sm font-medium">{t('releaseCard.notes')}</span>
-                    {isReleaseNotesExpanded ? (
-                      <ChevronUp className="size-3" />
-                    ) : (
-                      <ChevronDown className="size-3" />
-                    )}
-                  </Button>
-                )}
+                <div className="flex items-center justify-end xl:w-full">
+                  {release.body && (
+                    <Button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleReleaseNotes(release.id);
+                      }}
+                      variant={isReleaseNotesExpanded ? 'secondary' : 'ghost'}
+                      className="app-row-action app-row-action--label min-w-0 max-w-full whitespace-nowrap"
+                      title={
+                        isReleaseNotesExpanded
+                          ? t('releaseCard.hide-changelog')
+                          : t('releaseCard.show-changelog')
+                      }
+                      aria-label={`${t('releaseCard.notes')} (${isReleaseNotesExpanded ? t('releaseCard.hide-changelog') : t('releaseCard.show-changelog')})`}
+                      data-release-action-label
+                      aria-expanded={isReleaseNotesExpanded}
+                    >
+                      <BookOpen className="size-3.5 shrink-0" />
+                      <span className="min-w-0 truncate text-label-sm font-medium">
+                        {t('releaseCard.notes')}
+                      </span>
+                      {isReleaseNotesExpanded ? (
+                        <ChevronUp className="size-3 shrink-0" />
+                      ) : (
+                        <ChevronDown className="size-3 shrink-0" />
+                      )}
+                    </Button>
+                  )}
+                </div>
 
-                {release.body?.trim() &&
-                  (!aiConfigStatus.isConfigured && summary.status !== 'done' ? (
-                    <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
+                <div className="flex items-center justify-end xl:w-full">
+                  {release.body?.trim() &&
+                    (!aiConfigStatus.isConfigured && summary.status !== 'done' ? (
+                      <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
+                        <Button
+                          type="button"
+                          onClick={(e) => e.stopPropagation()}
+                          variant="ghost"
+                          className="app-row-action app-row-action--label min-w-0 max-w-full whitespace-nowrap"
+                          title={t('releaseCard.ai-summary-of-this-update')}
+                          aria-label={`${t('releaseCard.summary')} (${t('releaseCard.ai-summary-of-this-update')})`}
+                          data-release-action-label
+                        >
+                          <Sparkles className="size-3.5 shrink-0" />
+                          <span className="min-w-0 truncate text-label-sm font-medium">
+                            {t('releaseCard.summary')}
+                          </span>
+                          <AISetupIndicatorDot />
+                        </Button>
+                      </AISetupPopover>
+                    ) : (
                       <Button
-                        type="button"
-                        onClick={(e) => e.stopPropagation()}
-                        variant="ghost"
-                        className="app-row-action app-row-action--label whitespace-nowrap"
-                        title={t('releaseCard.ai-summary-of-this-update')}
-                        aria-label={`${t('releaseCard.summary')} (${t('releaseCard.ai-summary-of-this-update')})`}
+                        onClick={handleToggleSummary}
+                        disabled={summary.status === 'loading'}
+                        variant={isSummaryExpanded ? 'secondary' : 'ghost'}
+                        className="app-row-action app-row-action--label min-w-0 max-w-full whitespace-nowrap disabled:opacity-70"
+                        title={
+                          isSummaryExpanded
+                            ? t('releaseCard.hide-ai-summary')
+                            : summary.status === 'error'
+                              ? t('releaseCard.retry-ai-summary')
+                              : t('releaseCard.ai-summary-of-this-update')
+                        }
+                        aria-label={`${t('releaseCard.summary')} (${
+                          isSummaryExpanded
+                            ? t('releaseCard.hide-ai-summary')
+                            : summary.status === 'error'
+                              ? t('releaseCard.retry-ai-summary')
+                              : t('releaseCard.ai-summary-of-this-update')
+                        })`}
+                        data-release-action-label
+                        aria-expanded={isSummaryExpanded}
                       >
-                        <Sparkles className="size-3.5" />
-                        <span className="text-label-sm font-medium">
+                        {summary.status === 'loading' ? (
+                          <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+                        ) : (
+                          <Sparkles className="size-3.5 shrink-0" />
+                        )}
+                        <span className="min-w-0 truncate text-label-sm font-medium">
                           {t('releaseCard.summary')}
                         </span>
-                        <AISetupIndicatorDot />
+                        {summary.status !== 'loading' &&
+                          (isSummaryExpanded ? (
+                            <ChevronUp className="size-3 shrink-0" />
+                          ) : (
+                            <ChevronDown className="size-3 shrink-0" />
+                          ))}
                       </Button>
-                    </AISetupPopover>
-                  ) : (
-                    <Button
-                      onClick={handleToggleSummary}
-                      disabled={summary.status === 'loading'}
-                      variant={isSummaryExpanded ? 'secondary' : 'ghost'}
-                      className="app-row-action app-row-action--label whitespace-nowrap disabled:opacity-70"
-                      title={
-                        isSummaryExpanded
-                          ? t('releaseCard.hide-ai-summary')
-                          : summary.status === 'error'
-                            ? t('releaseCard.retry-ai-summary')
-                            : t('releaseCard.ai-summary-of-this-update')
-                      }
-                      aria-label={`${t('releaseCard.summary')} (${
-                        isSummaryExpanded
-                          ? t('releaseCard.hide-ai-summary')
-                          : summary.status === 'error'
-                            ? t('releaseCard.retry-ai-summary')
-                            : t('releaseCard.ai-summary-of-this-update')
-                      })`}
-                      aria-expanded={isSummaryExpanded}
-                    >
-                      {summary.status === 'loading' ? (
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      ) : (
-                        <Sparkles className="size-3.5" />
-                      )}
-                      <span className="text-label-sm font-medium">{t('releaseCard.summary')}</span>
-                      {summary.status !== 'loading' &&
-                        (isSummaryExpanded ? (
-                          <ChevronUp className="size-3" />
-                        ) : (
-                          <ChevronDown className="size-3" />
-                        ))}
-                    </Button>
-                  ))}
+                    ))}
+                </div>
 
-                <Button
-                  variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onUnsubscribe(release.repository.id);
-                  }}
-                  className="app-row-action"
-                  title={t('releaseCard.unsubscribe-from-releases')}
-                  aria-label={t('releaseCard.unsubscribe-from-releases')}
-                >
-                  <BellOff className="size-3.5" />
-                </Button>
-                <a
-                  href={release.html_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="app-row-action"
-                  title={t('releaseCard.view-on-github')}
-                  aria-label={t('releaseCard.view-on-github')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onMarkAsRead(release.id);
-                  }}
-                >
-                  <ExternalLink className="size-3.5" />
-                </a>
+                <div className="flex items-center justify-center xl:w-8">
+                  <Button
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUnsubscribe(release.repository.id);
+                    }}
+                    className="app-row-action"
+                    title={t('releaseCard.unsubscribe-from-releases')}
+                    aria-label={t('releaseCard.unsubscribe-from-releases')}
+                  >
+                    <BellOff className="size-3.5" />
+                  </Button>
+                </div>
+                <div className="flex items-center justify-center xl:w-8">
+                  <a
+                    href={release.html_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="app-row-action"
+                    title={t('releaseCard.view-on-github')}
+                    aria-label={t('releaseCard.view-on-github')}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onMarkAsRead(release.id);
+                    }}
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </div>
               </div>
             </div>
           </div>

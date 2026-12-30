@@ -1419,6 +1419,8 @@
     "card-field-stars": "스타 수",
     "card-field-license": "라이선스",
     "card-field-lastUpdated": "최근 푸시",
+    "card-field-adoptionStatus": "채택 상태 배지",
+    "card-field-versionDelta": "버전 변화 배지",
     "preset-default": "기본값",
     "preset-haze": "Haze",
     "preset-nord": "Nord",

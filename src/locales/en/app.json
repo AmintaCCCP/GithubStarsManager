@@ -1419,6 +1419,8 @@
     "card-field-stars": "Stars",
     "card-field-license": "License",
     "card-field-lastUpdated": "Last pushed",
+    "card-field-adoptionStatus": "Adoption status pill",
+    "card-field-versionDelta": "Version evolution badge",
     "preset-default": "Default",
     "preset-haze": "Haze",
     "preset-nord": "Nord",

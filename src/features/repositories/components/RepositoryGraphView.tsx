@@ -646,7 +646,7 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
   }, []);
 
   const handleWheel = useCallback(
-    (event: React.WheelEvent<HTMLCanvasElement>) => {
+    (event: WheelEvent) => {
       event.preventDefault();
       const { localX, localY } = screenToWorld(event.clientX, event.clientY);
       const { width, height } = sizeRef.current;
@@ -664,6 +664,18 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
     },
     [scheduleRender, screenToWorld],
   );
+
+  // React 18+ binds onWheel as passive on the document root, so calling
+  // preventDefault() inside JSX onWheel triggers Chromium passive-listener
+  // errors. Attach a native non-passive wheel listener directly on the canvas.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      canvas.removeEventListener('wheel', handleWheel);
+    };
+  }, [handleWheel]);
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1397,7 +1409,6 @@ export const RepositoryGraphView: React.FC<RepositoryGraphViewProps> = ({
             aria-describedby={canvasInstructionsId}
             className="block size-full cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onKeyDown={handleCanvasKeyDown}
-            onWheel={handleWheel}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}

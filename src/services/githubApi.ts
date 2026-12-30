@@ -33,6 +33,7 @@ import {
   createUpstreamMissingForkResult,
   type CompareApiPayload,
 } from '../features/forks/application/forkSyncClassification';
+import { compactReleaseAsset, truncateReleaseBody } from '../utils/releaseCompaction';
 import type {
   AheadForkCommitItem,
   AheadForkRateLimitInfo,
@@ -1182,7 +1183,11 @@ export class GitHubApiService {
 
   private async makeRequest<T>(
     endpoint: string,
-    options: RequestInit & { operationTag?: string } = {},
+    options: RequestInit & {
+      operationTag?: string;
+      maxRetries?: number;
+      expectedStatuses?: readonly number[];
+    } = {},
     signal?: AbortSignal,
   ): Promise<T> {
     const { data } = await this.makeRequestWithHeaders<T>(endpoint, options, signal);
@@ -1191,7 +1196,11 @@ export class GitHubApiService {
 
   private async makeRequestWithHeaders<T>(
     endpoint: string,
-    options: RequestInit & { operationTag?: string } = {},
+    options: RequestInit & {
+      operationTag?: string;
+      maxRetries?: number;
+      expectedStatuses?: readonly number[];
+    } = {},
     signal?: AbortSignal,
   ): Promise<{ data: T; headers: GitHubResponseHeaders }> {
     if (signal?.aborted) {
@@ -1199,7 +1208,12 @@ export class GitHubApiService {
     }
     const startTime = Date.now();
     const method = (options.method || 'GET') as string;
-    const { operationTag, ...fetchOptions } = options;
+    const {
+      operationTag,
+      maxRetries: customMaxRetries,
+      expectedStatuses,
+      ...fetchOptions
+    } = options;
     // Search API 有独立配额桶（认证态 30/min），核心桶的剩余量/重置时间对它不适用：
     // 共用状态会让多查询召回每条都等满一个重置窗口，也会让 search 的剩余量污染核心桶。
     const isSearchEndpoint = endpoint.startsWith('/search/');
@@ -1258,7 +1272,10 @@ export class GitHubApiService {
 
     // GitHub 的 gist 等端点偶发 502/503/504（网关瞬时故障），这里对 5xx 做指数退避重试，
     // 退避策略与 backendAdapter.fetchWithRetry 保持一致（1s/2s/4s，最多重试 3 次）。
-    const maxRetries = 3;
+    const maxRetries =
+      typeof customMaxRetries === 'number' && Number.isFinite(customMaxRetries)
+        ? Math.max(0, Math.floor(customMaxRetries))
+        : 3;
     const isSafeMethod = SAFE_METHODS.has(method.toUpperCase());
     let response: Response | undefined;
     let data: T | null | undefined;
@@ -1503,6 +1520,8 @@ export class GitHubApiService {
           // 与 log403Failure 的键约定一致：失败原因取响应体 message，不同成因各自 warn 一次。
           const failureMessage = githubMessage || 'API request failed';
           this.log403Failure(failureMessage, failureMeta);
+        } else if (expectedStatuses?.includes(response.status)) {
+          logger.debug('githubApi', 'API request returned expected status', failureMeta);
         } else {
           logger.warn('githubApi', 'API request failed', failureMeta);
         }
@@ -2019,14 +2038,11 @@ export class GitHubApiService {
       return response.text();
     }
 
-    const response = await fetch(rawUrl, {
-      signal,
-      headers: {
-        Authorization: `Bearer ${this.token}`,
-        Accept: 'application/vnd.github.v3+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-      },
-    });
+    // gist.githubusercontent.com rejects CORS preflight requests triggered by
+    // Authorization / X-GitHub-Api-Version headers in browser contexts. Its
+    // raw URLs already embed the unguessable gist hash/revision and support
+    // simple CORS GET requests without custom headers.
+    const response = await fetch(rawUrl, { signal });
     if (!response.ok) {
       throw new Error(`GitHub API error: ${response.status} ${response.statusText}`);
     }
@@ -2204,6 +2220,7 @@ export class GitHubApiService {
       perPage?: number;
       page?: number;
       ifModifiedSince?: string | null;
+      maxRetries?: number;
       signal?: AbortSignal;
     } = {},
   ): Promise<GitHubNotificationsPageResult> {
@@ -2228,6 +2245,7 @@ export class GitHubApiService {
         method: 'GET',
         headers: requestHeaders,
         operationTag: 'notifications',
+        maxRetries: options.maxRetries,
       },
       options.signal,
     );
@@ -2655,23 +2673,27 @@ export class GitHubApiService {
       rawCount: list.length,
       releases: list
         .filter((release) => release.draft !== true && typeof release.published_at === 'string')
-        .map((release) => ({
-          id: release.id,
-          tag_name: release.tag_name,
-          name: release.name || release.tag_name,
-          body: release.body || '',
-          published_at: release.published_at as string,
-          html_url: release.html_url,
-          assets: release.assets || [],
-          zipball_url: release.zipball_url,
-          tarball_url: release.tarball_url,
-          prerelease: release.prerelease ?? false,
-          repository: {
-            id: 0,
-            full_name: `${owner}/${repo}`,
-            name: repo,
-          },
-        })),
+        .map((release) => {
+          return {
+            id: release.id,
+            tag_name: release.tag_name,
+            name: release.name || release.tag_name,
+            body: truncateReleaseBody(release.body || ''),
+            published_at: release.published_at as string,
+            html_url: release.html_url,
+            assets: Array.isArray(release.assets)
+              ? release.assets.map((asset) => compactReleaseAsset(asset))
+              : [],
+            zipball_url: release.zipball_url,
+            tarball_url: release.tarball_url,
+            prerelease: release.prerelease ?? false,
+            repository: {
+              id: 0,
+              full_name: `${owner}/${repo}`,
+              name: repo,
+            },
+          };
+        }),
     };
   }
 
@@ -4401,7 +4423,7 @@ export class GitHubApiService {
       compareAttempted = true;
       const compareData = await this.makeRequest<CompareApiPayload>(
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(parentOwner)}:${encodedParentBranch}...${encodeURIComponent(owner)}:${encodedBranch}`,
-        { operationTag: 'fork' },
+        { operationTag: 'fork', expectedStatuses: [404] },
         signal,
       );
 
@@ -5488,7 +5510,7 @@ export class GitHubApiService {
       }>;
     }>(
       `/repos/${encodedOwner}/${encodedRepo}/compare/${encodeRef(baseRef)}...${encodeRef(headRef)}`,
-      { operationTag: 'ahead-fork-explorer' },
+      { operationTag: 'ahead-fork-explorer', expectedStatuses: [404] },
       signal,
     );
 

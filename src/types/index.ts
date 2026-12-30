@@ -132,6 +132,7 @@ export interface ReleaseAsset {
   content_type: string;
   created_at: string;
   updated_at: string;
+  digest?: string | null;
 }
 
 export interface Release {

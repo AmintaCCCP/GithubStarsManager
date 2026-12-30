@@ -233,10 +233,6 @@
     "badge-note": "Anexar nota",
     "preview-truncated-hint": "Exibindo as primeiras {{shown}} de {{total}} alterações efetivas."
   },
-  "themeSettingsCard": {
-    "card-field-adoptionStatus": "Pílula de status de adoção",
-    "card-field-versionDelta": "Selo de evolução de versão"
-  },
   "dataManagementPanel": {
     "operation-logs-region": "Histórico de registros de operações",
     "operation-logs-caption": "Registros de operações de gerenciamento de dados"

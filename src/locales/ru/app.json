@@ -1419,6 +1419,8 @@
     "card-field-stars": "Звёзды",
     "card-field-license": "Лицензия",
     "card-field-lastUpdated": "Последний push",
+    "card-field-adoptionStatus": "Капсула статуса использования",
+    "card-field-versionDelta": "Значок эволюции версий",
     "preset-default": "По умолчанию",
     "preset-haze": "Haze",
     "preset-nord": "Nord",

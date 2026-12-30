@@ -1419,6 +1419,8 @@
     "card-field-stars": "Star 数",
     "card-field-license": "许可证",
     "card-field-lastUpdated": "最近推送时间",
+    "card-field-adoptionStatus": "采用状态胶囊",
+    "card-field-versionDelta": "版本演进徽章",
     "preset-default": "默认",
     "preset-haze": "Haze 雾霭",
     "preset-nord": "Nord 极光蓝",

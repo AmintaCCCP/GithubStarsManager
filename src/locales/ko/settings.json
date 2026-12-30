@@ -233,10 +233,6 @@
     "badge-note": "메모 추가",
     "preview-truncated-hint": "총 {{total}}개의 유효 변경 중 처음 {{shown}}개만 미리 표시합니다."
   },
-  "themeSettingsCard": {
-    "card-field-adoptionStatus": "채택 상태 배지",
-    "card-field-versionDelta": "버전 변화 배지"
-  },
   "dataManagementPanel": {
     "operation-logs-region": "작업 로그 기록",
     "operation-logs-caption": "데이터 관리 작업 로그 표"

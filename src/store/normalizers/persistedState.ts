@@ -8,6 +8,7 @@ import { defaultHeaderMenuConfig, defaultSubscriptionChannels } from '../../type
 import { resolveThemePresetId } from '../../constants/themePresets';
 import { isAppLanguage } from '../../i18n/languages';
 import { normalizeReleaseSourceSettings } from '../../utils/releaseSources';
+import { compactReleasesIfNeeded } from '../../utils/releaseCompaction';
 import { normalizeAssetFilters } from '../../utils/assetFilters';
 import { normalizeThemeTokens } from '../../utils/themeTokens';
 import { normalizeTrendingSnapshots } from '../../utils/trendingSnapshots';
@@ -144,7 +145,9 @@ export const normalizePersistedState = (
   const repositories = Array.isArray(safePersisted.repositories) ? safePersisted.repositories : [];
   const gists = Array.isArray(safePersisted.gists) ? safePersisted.gists : [];
   const starredGists = Array.isArray(safePersisted.starredGists) ? safePersisted.starredGists : [];
-  const releases = Array.isArray(safePersisted.releases) ? safePersisted.releases : [];
+  const releases = Array.isArray(safePersisted.releases)
+    ? compactReleasesIfNeeded(safePersisted.releases)
+    : [];
 
   // Migration for old users: mark repos with existing releases as already synced.
   // 引用保留：无需回填时直接返回原数组——分片持久化按引用判脏，若 hydration

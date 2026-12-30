@@ -19,6 +19,7 @@ import {
   type WatchInboxReasonFilter,
 } from '../application/watchInboxFilters';
 import { logger } from '../../../services/logger';
+import { isAbortError } from '../../../utils/abortUtils';
 
 export interface WatchInboxState {
   isOpen: boolean;
@@ -83,10 +84,22 @@ export const useWatchInboxStore = create<WatchInboxState>((set) => ({
     }),
 }));
 
+const MAX_NOTIFICATION_BACKOFF_SECONDS = 900;
+
 let activePollTimer: ReturnType<typeof setTimeout> | null = null;
 let inFlightFetch: Promise<void> | null = null;
+let activeFetchController: AbortController | null = null;
 let activeFetchSeq = 0;
 let pollSubscribers = 0;
+let consecutiveFailures = 0;
+
+function abortActiveFetch(): void {
+  if (activeFetchController) {
+    activeFetchController.abort();
+    activeFetchController = null;
+  }
+  inFlightFetch = null;
+}
 
 function clearPollTimer(): void {
   if (activePollTimer !== null) {
@@ -130,7 +143,9 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
     const current = useWatchInboxStore.getState();
     if (current.sessionKey !== sessionKey) {
       activeFetchSeq += 1;
+      abortActiveFetch();
       inFlightFetch = null;
+      consecutiveFailures = 0;
       clearPollTimer();
       current.resetForSession(sessionKey);
     }
@@ -143,9 +158,18 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
         return inFlightFetch;
       }
 
+      if (opts.force) {
+        abortActiveFetch();
+        consecutiveFailures = 0;
+      }
+
       const seq = ++activeFetchSeq;
+      const controller = new AbortController();
+      activeFetchController = controller;
       const isCurrentFetch = () =>
-        seq === activeFetchSeq && useWatchInboxStore.getState().sessionKey === sessionKey;
+        seq === activeFetchSeq &&
+        !controller.signal.aborted &&
+        useWatchInboxStore.getState().sessionKey === sessionKey;
 
       const runFetch = async () => {
         const snapshot = useWatchInboxStore.getState();
@@ -167,10 +191,13 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
             all: includeRead,
             perPage: 50,
             ifModifiedSince: canUseConditional ? snapshot.lastModified : null,
+            maxRetries: opts.force ? undefined : 1,
+            signal: controller.signal,
           });
 
           // 会话在请求期间已切换或已有更新请求发出则丢弃结果
           if (!isCurrentFetch()) return;
+          consecutiveFailures = 0;
 
           if (result.hasNotificationsScope === false) {
             useWatchInboxStore.setState({
@@ -240,8 +267,9 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
             });
           }
         } catch (err) {
-          if (!isCurrentFetch()) return;
+          if (!isCurrentFetch() || isAbortError(err)) return;
           if (err instanceof GitHubTokenPermissionError) {
+            consecutiveFailures = 0;
             useWatchInboxStore.setState({
               permissionMissing: true,
               isLoading: false,
@@ -250,8 +278,10 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
             });
             return;
           }
+          consecutiveFailures += 1;
           logger.warn('watchInbox', 'Failed to fetch notifications', {
             error: err instanceof Error ? err.message : String(err),
+            consecutiveFailures,
           });
           useWatchInboxStore.setState({
             isLoading: false,
@@ -262,6 +292,9 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
       };
 
       const task = runFetch().finally(() => {
+        if (activeFetchController === controller) {
+          activeFetchController = null;
+        }
         if (inFlightFetch === task) {
           inFlightFetch = null;
         }
@@ -281,11 +314,17 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
     let cancelled = false;
 
     const scheduleNext = () => {
-      clearPollTimer();
       if (cancelled) return;
-      const intervalSec = Math.max(
+      clearPollTimer();
+      const baseIntervalSec = Math.max(
         MIN_NOTIFICATION_POLL_INTERVAL_SECONDS,
         useWatchInboxStore.getState().pollIntervalSeconds,
+      );
+      const backoffMultiplier =
+        consecutiveFailures > 0 ? Math.min(2 ** consecutiveFailures, 15) : 1;
+      const intervalSec = Math.min(
+        MAX_NOTIFICATION_BACKOFF_SECONDS,
+        baseIntervalSec * backoffMultiplier,
       );
       activePollTimer = setTimeout(() => {
         if (cancelled) return;
@@ -338,6 +377,7 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
       pollSubscribers = Math.max(0, pollSubscribers - 1);
       if (pollSubscribers === 0) {
         clearPollTimer();
+        abortActiveFetch();
       }
     };
   }, [enablePolling, githubToken, sessionKey, fetchNotifications]);

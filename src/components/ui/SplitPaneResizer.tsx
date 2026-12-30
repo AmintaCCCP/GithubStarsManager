@@ -341,7 +341,7 @@ export const SplitPaneResizer: React.FC<SplitPaneResizerProps> = ({
       >
         <div
           className={cn(
-            'sticky top-[45vh] flex -translate-y-1/2 flex-col items-center gap-0.5 rounded-md border border-control bg-floating p-0.5 shadow-elev-2 transition-opacity duration-micro',
+            'sticky top-[45vh] flex -translate-y-1/2 flex-col items-center gap-0.5 rounded-md border border-default bg-floating p-0.5 shadow-elev-2 transition-opacity duration-micro',
             controlsVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
           )}
         >

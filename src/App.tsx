@@ -771,7 +771,11 @@ function App() {
   return (
     <div className="ui-shell min-h-screen bg-navigator text-foreground transition-colors duration-200">
       <SkipLinks />
-      <div ref={topShellRef} className="sticky top-0 z-header" data-testid="app-top-shell">
+      <div
+        ref={topShellRef}
+        className="sticky top-0 z-header isolate bg-navigator"
+        data-testid="app-top-shell"
+      >
         <ProfileStatusBanners />
         <UpdateNotificationBanner />
         <Header />

@@ -404,10 +404,10 @@ const ForkCard: React.FC<ForkCardProps> = memo(
             </div>
 
             <div className="flex items-center gap-4 shrink-0 self-stretch">
-              <div className="hidden md:flex min-w-[140px] flex-col justify-center gap-1.5 text-label-sm text-tertiary tabular-nums">
-                <div className="flex items-center gap-1.5">
+              <div className="hidden md:flex md:w-[168px] shrink-0 flex-col justify-center gap-1.5 text-label-sm text-tertiary tabular-nums">
+                <div className="flex min-w-0 items-center gap-1.5">
                   <RefreshCw className="size-3.5 shrink-0" />
-                  <span>
+                  <span className="truncate">
                     {fork.updated_at
                       ? formatDistanceToNow(new Date(fork.updated_at), {
                           addSuffix: true,
@@ -417,9 +417,9 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   </span>
                 </div>
                 {fork.source?.updated_at && (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <GitFork className="size-3.5 shrink-0" />
-                    <span>
+                    <span className="truncate">
                       {formatDistanceToNow(new Date(fork.source.updated_at), {
                         addSuffix: true,
                         locale: getDateFnsLocale(language),
@@ -428,144 +428,161 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   </div>
                 )}
               </div>
-              <div className="app-row-actions relative z-10 flex items-center shrink-0">
-                {(status === 'check_failed' || status === 'unchecked') && onRetryCheck && (
+              <div className="app-row-actions relative z-10 flex items-center shrink-0 xl:grid xl:w-auto xl:grid-cols-[2rem_7.75rem_9.5rem_8.75rem_2rem] xl:items-center xl:justify-items-end">
+                <div className="flex items-center justify-center xl:w-8">
+                  {(status === 'check_failed' || status === 'unchecked') && onRetryCheck && (
+                    <Button
+                      variant="ghost"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRetryCheck();
+                        onMarkAsRead();
+                      }}
+                      disabled={isRetryingCheck}
+                      className="app-row-action"
+                      title={
+                        status === 'check_failed'
+                          ? t('forkCard.retry-check')
+                          : t('services:forkCard.check-status')
+                      }
+                      aria-label={
+                        status === 'check_failed'
+                          ? t('forkCard.retry-check')
+                          : t('services:forkCard.check-status')
+                      }
+                    >
+                      {isRetryingCheck ? (
+                        <LoaderCircle className="size-3.5 animate-spin" />
+                      ) : status === 'check_failed' ? (
+                        <RotateCcw className="size-3.5" />
+                      ) : (
+                        <GitCompare className="size-3.5" />
+                      )}
+                    </Button>
+                  )}
+                </div>
+
+                {/* Workflows dropdown */}
+                <div className="flex items-center justify-end xl:w-full">
                   <Button
+                    variant={isWorkflowsExpanded ? 'secondary' : 'ghost'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleWorkflows();
+                      onMarkAsRead();
+                    }}
+                    className="app-row-action app-row-action--label min-w-0 max-w-full shrink-0 whitespace-nowrap"
+                    title={
+                      isWorkflowsExpanded
+                        ? t('forkCard.hide-workflows')
+                        : t('forkCard.show-workflows')
+                    }
+                    aria-label={
+                      isWorkflowsExpanded
+                        ? t('forkCard.hide-workflows')
+                        : t('forkCard.show-workflows')
+                    }
+                    data-fork-action-label
+                    aria-expanded={isWorkflowsExpanded}
+                  >
+                    {isWorkflowsExpanded ? (
+                      <FolderOpen className="size-3.5 shrink-0" />
+                    ) : (
+                      <Folder className="size-3.5 shrink-0" />
+                    )}
+                    <span className="min-w-0 truncate text-label-sm font-medium">
+                      {t('forkCard.workflows')}
+                    </span>
+                    {isWorkflowsExpanded ? (
+                      <ChevronUp className="size-3 shrink-0" />
+                    ) : (
+                      <ChevronDown className="size-3 shrink-0" />
+                    )}
+                  </Button>
+                </div>
+
+                {/* Standalone Manage Branches button — always enabled when not archived or syncing */}
+                <div className="flex items-center justify-end xl:w-full">
+                  <Button
+                    type="button"
                     variant="ghost"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onRetryCheck();
+                      if (onManageBranches) {
+                        onManageBranches();
+                      } else {
+                        onSyncUpstream();
+                      }
                       onMarkAsRead();
                     }}
-                    disabled={isRetryingCheck}
-                    className="app-row-action"
+                    disabled={isSyncing || isArchived}
+                    className="app-row-action app-row-action--label min-w-0 max-w-full whitespace-nowrap disabled:cursor-not-allowed"
                     title={
-                      status === 'check_failed'
-                        ? t('forkCard.retry-check')
-                        : t('services:forkCard.check-status')
+                      isArchived
+                        ? fork.archived
+                          ? t('forkHygiene.badge-fork-archived')
+                          : t('forkHygiene.badge-parent-archived')
+                        : t('forkCard.manage-branches')
                     }
-                    aria-label={
-                      status === 'check_failed'
-                        ? t('forkCard.retry-check')
-                        : t('services:forkCard.check-status')
-                    }
+                    aria-label={t('forkCard.manage-branches')}
+                    data-fork-action-label
                   >
-                    {isRetryingCheck ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : status === 'check_failed' ? (
-                      <RotateCcw className="size-3.5" />
-                    ) : (
-                      <GitCompare className="size-3.5" />
-                    )}
+                    <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 truncate text-label-sm font-medium">
+                      {t('forkCard.manage-branches')}
+                    </span>
                   </Button>
-                )}
-
-                {/* Workflows dropdown */}
-                <Button
-                  variant={isWorkflowsExpanded ? 'secondary' : 'ghost'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleWorkflows();
-                    onMarkAsRead();
-                  }}
-                  className="app-row-action app-row-action--label shrink-0"
-                  title={
-                    isWorkflowsExpanded
-                      ? t('forkCard.hide-workflows')
-                      : t('forkCard.show-workflows')
-                  }
-                  aria-label={
-                    isWorkflowsExpanded
-                      ? t('forkCard.hide-workflows')
-                      : t('forkCard.show-workflows')
-                  }
-                  aria-expanded={isWorkflowsExpanded}
-                >
-                  {isWorkflowsExpanded ? (
-                    <FolderOpen className="size-3.5" />
-                  ) : (
-                    <Folder className="size-3.5" />
-                  )}
-                  <span className="text-label-sm font-medium">{t('forkCard.workflows')}</span>
-                  {isWorkflowsExpanded ? (
-                    <ChevronUp className="size-3" />
-                  ) : (
-                    <ChevronDown className="size-3" />
-                  )}
-                </Button>
-
-                {/* Standalone Manage Branches button — always enabled when not archived or syncing */}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (onManageBranches) {
-                      onManageBranches();
-                    } else {
-                      onSyncUpstream();
-                    }
-                    onMarkAsRead();
-                  }}
-                  disabled={isSyncing || isArchived}
-                  className="app-row-action app-row-action--label disabled:cursor-not-allowed"
-                  title={
-                    isArchived
-                      ? fork.archived
-                        ? t('forkHygiene.badge-fork-archived')
-                        : t('forkHygiene.badge-parent-archived')
-                      : t('forkCard.manage-branches')
-                  }
-                  aria-label={t('forkCard.manage-branches')}
-                >
-                  <GitBranch className="size-3.5" aria-hidden="true" />
-                  <span className="text-label-sm font-medium">{t('forkCard.manage-branches')}</span>
-                </Button>
+                </div>
 
                 {/* Sync Upstream / Create Sync PR button */}
-                <Button
-                  variant={canSync && isDiverged ? 'secondary' : 'ghost'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSyncUpstream();
-                    onMarkAsRead();
-                  }}
-                  disabled={isSyncing || !canSync}
-                  className={`app-row-action ${canSync && isDiverged ? 'app-row-action--label' : ''} disabled:cursor-not-allowed ${
-                    canSync ? '' : 'opacity-45'
-                  } ${isSyncing ? 'opacity-50' : ''}`}
-                  title={syncButtonLabel}
-                  aria-label={syncButtonLabel}
-                >
-                  {isSyncing ? (
-                    <LoaderCircle className="size-3.5 animate-spin" />
-                  ) : isDiverged && canSync ? (
-                    <>
-                      <GitPullRequest className="size-3.5" />
-                      <span className="text-label-sm font-medium">
-                        {t('forkSyncPr.create-sync-pr')}
-                      </span>
-                    </>
-                  ) : (
-                    <RefreshCw className="size-3.5" />
-                  )}
-                </Button>
+                <div className="flex items-center justify-end xl:w-full">
+                  <Button
+                    variant={canSync && isDiverged ? 'secondary' : 'ghost'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSyncUpstream();
+                      onMarkAsRead();
+                    }}
+                    disabled={isSyncing || !canSync}
+                    className={`app-row-action ${canSync && isDiverged ? 'app-row-action--label min-w-0 max-w-full whitespace-nowrap' : ''} disabled:cursor-not-allowed ${
+                      canSync ? '' : 'opacity-45'
+                    } ${isSyncing ? 'opacity-50' : ''}`}
+                    title={syncButtonLabel}
+                    aria-label={syncButtonLabel}
+                    data-fork-action-label
+                  >
+                    {isSyncing ? (
+                      <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+                    ) : isDiverged && canSync ? (
+                      <>
+                        <GitPullRequest className="size-3.5 shrink-0" />
+                        <span className="min-w-0 truncate text-label-sm font-medium">
+                          {t('forkSyncPr.create-sync-pr')}
+                        </span>
+                      </>
+                    ) : (
+                      <RefreshCw className="size-3.5" />
+                    )}
+                  </Button>
+                </div>
 
                 {/* View on GitHub link */}
-                <a
-                  href={fork.html_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="app-row-action"
-                  title={t('forkCard.view-on-github')}
-                  aria-label={t('forkCard.view-on-github')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onMarkAsRead();
-                  }}
-                >
-                  <ExternalLink className="size-3.5" />
-                </a>
+                <div className="flex items-center justify-center xl:w-8">
+                  <a
+                    href={fork.html_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="app-row-action"
+                    title={t('forkCard.view-on-github')}
+                    aria-label={t('forkCard.view-on-github')}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onMarkAsRead();
+                    }}
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </div>
               </div>
             </div>
           </div>
