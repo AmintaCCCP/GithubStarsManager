@@ -5,6 +5,9 @@ const path = require('node:path');
 const DEEP_LINK_SCHEME = 'github-stars-manager';
 const MAX_ADD_REPO_PARAM_LENGTH = 2048;
 const MAX_BATCH_STAR_CONTENT_LENGTH = 10 * 1024 * 1024;
+const MAX_SNIPPET_CONTENT_LENGTH = 1024 * 1024;
+const MAX_SNIPPET_TITLE_LENGTH = 512;
+const MAX_SNIPPET_FILENAME_LENGTH = 255;
 // Percent-encoding UTF-8 CJK text can expand each character up to 9 ASCII chars.
 const MAX_RAW_URL_LENGTH = MAX_BATCH_STAR_CONTENT_LENGTH * 9 + 4096;
 
@@ -19,10 +22,25 @@ const BATCH_STAR_ACTIONS = new Set([
   'import',
 ]);
 
-const ACCEPTED_ACTIONS = new Set([...ADD_REPO_ACTIONS, ...BATCH_STAR_ACTIONS]);
+const SAVE_SNIPPET_ACTIONS = new Set(['save-snippet', 'snippet', 'gist', 'save-gist']);
+const WATCH_RELEASE_ACTIONS = new Set(['watch-release', 'release', 'subscribe-release']);
+const OPEN_REPO_ACTIONS = new Set(['open-repo', 'open', 'view-repo']);
+
+const ACCEPTED_ACTIONS = new Set([
+  ...ADD_REPO_ACTIONS,
+  ...BATCH_STAR_ACTIONS,
+  ...SAVE_SNIPPET_ACTIONS,
+  ...WATCH_RELEASE_ACTIONS,
+  ...OPEN_REPO_ACTIONS,
+]);
 
 const REPO_PARAM_KEYS = ['repo', 'url', 'repository'];
 const CONTENT_PARAM_KEYS = ['content', 'text', 'body', 'markdown', 'article'];
+const SNIPPET_CONTENT_PARAM_KEYS = ['content', 'code', 'text', 'body'];
+const SNIPPET_GIST_URL_PARAM_KEYS = ['url', 'gist', 'gistUrl'];
+const SNIPPET_TITLE_PARAM_KEYS = ['title', 'description', 'name'];
+const SNIPPET_FILENAME_PARAM_KEYS = ['filename', 'file'];
+const SNIPPET_PUBLIC_PARAM_KEYS = ['public', 'isPublic'];
 const STAR_PARAM_KEYS = ['star', 'starred', 'addStar', 'autoStar'];
 
 const STAR_TRUE_VALUES = new Set(['true', '1', 'yes', 'y', 'on']);
@@ -96,6 +114,7 @@ const RESERVED_GITHUB_ROOTS = new Set([
 
 const GITHUB_OWNER_RE = /^(?=.{1,39}$)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/;
 const GITHUB_REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
+const GIST_ID_RE = /^[A-Fa-f0-9]{8,64}$/;
 const DOTS_ONLY_RE = /^\.+$/;
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+={0,2}$/;
@@ -176,6 +195,119 @@ function parseRepoValue(rawValue) {
   return {
     repositoryFullName: `${owner}/${cleanRepo}`,
     repoUrl: `https://github.com/${owner}/${cleanRepo}`,
+  };
+}
+
+function parseGistUrlValue(rawValue) {
+  if (typeof rawValue !== 'string') return null;
+  const trimmed = rawValue.trim();
+  if (!trimmed || trimmed.length > MAX_ADD_REPO_PARAM_LENGTH || /\s/.test(trimmed)) {
+    return null;
+  }
+
+  const hasScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed);
+  const isSchemelessGist = /^gist\.github\.com(?:\/|$)/i.test(trimmed);
+  if (!hasScheme && !isSchemelessGist) {
+    return null;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(hasScheme ? trimmed : `https://${trimmed}`);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null;
+  }
+  if (parsed.hostname.toLowerCase() !== 'gist.github.com') {
+    return null;
+  }
+  if (parsed.port !== '' || parsed.username !== '' || parsed.password !== '') {
+    return null;
+  }
+
+  const segments = parsed.pathname.split('/').filter(Boolean);
+  if (segments.length === 0) {
+    return null;
+  }
+
+  let owner = null;
+  let gistId;
+  if (segments.length === 1) {
+    if (!GIST_ID_RE.test(segments[0])) return null;
+    gistId = segments[0];
+  } else {
+    if (GITHUB_OWNER_RE.test(segments[0]) && GIST_ID_RE.test(segments[1])) {
+      owner = segments[0];
+      gistId = segments[1];
+    } else if (GIST_ID_RE.test(segments[0])) {
+      gistId = segments[0];
+    } else {
+      return null;
+    }
+  }
+
+  const gistUrl = owner
+    ? `https://gist.github.com/${owner}/${gistId}`
+    : `https://gist.github.com/${gistId}`;
+
+  return {
+    owner,
+    gistId,
+    gistUrl,
+  };
+}
+
+/**
+ * Detects a single GitHub repository or Gist URL from clipboard text.
+ * Only accepts explicit GitHub / Gist URLs (never bare `owner/repo` strings)
+ * so ordinary file paths copied by developers never trigger false positives.
+ */
+function detectClipboardLink(rawText) {
+  if (typeof rawText !== 'string') return null;
+  const trimmed = rawText.trim();
+  if (!trimmed || trimmed.length > MAX_ADD_REPO_PARAM_LENGTH || /\s/.test(trimmed)) {
+    return null;
+  }
+
+  const gist = parseGistUrlValue(trimmed);
+  if (gist) {
+    return {
+      kind: 'gist',
+      gistId: gist.gistId,
+      gistUrl: gist.gistUrl,
+      normalizedUrl: gist.gistUrl.toLowerCase(),
+      displayLabel: gist.owner ? `${gist.owner}/${gist.gistId}` : gist.gistId,
+    };
+  }
+
+  const hasScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed);
+  const isSchemelessGithub = /^(?:www\.)?github\.com(?:\/|$)/i.test(trimmed);
+  if (!hasScheme && !isSchemelessGithub) {
+    return null;
+  }
+
+  const repo = parseRepoValue(trimmed);
+  if (!repo) return null;
+
+  let isReleaseUrl;
+  try {
+    const parsed = new URL(hasScheme ? trimmed : `https://${trimmed}`);
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    isReleaseUrl = segments.length >= 3 && segments[2].toLowerCase() === 'releases';
+  } catch {
+    isReleaseUrl = false;
+  }
+
+  return {
+    kind: 'repo',
+    repositoryFullName: repo.repositoryFullName,
+    repoUrl: repo.repoUrl,
+    normalizedUrl: repo.repoUrl.toLowerCase(),
+    displayLabel: repo.repositoryFullName,
+    isReleaseUrl,
   };
 }
 
@@ -334,7 +466,7 @@ function parseBatchStarUrl(url) {
   };
 }
 
-function parseAddRepoUrl(url) {
+function parseRepoTarget(url) {
   let rawRepo = '';
   for (const key of REPO_PARAM_KEYS) {
     const candidate = url.searchParams.get(key);
@@ -355,6 +487,15 @@ function parseAddRepoUrl(url) {
     return fail('invalid-repo');
   }
 
+  return { ok: true, ...repoInfo };
+}
+
+function parseAddRepoUrl(url) {
+  const repoResult = parseRepoTarget(url);
+  if (!repoResult.ok) {
+    return repoResult;
+  }
+
   const starResult = parseStarParam(url.searchParams);
   if (!starResult.ok) {
     return starResult;
@@ -363,9 +504,126 @@ function parseAddRepoUrl(url) {
   return {
     ok: true,
     action: 'add-repo',
-    repositoryFullName: repoInfo.repositoryFullName,
-    repoUrl: repoInfo.repoUrl,
+    repositoryFullName: repoResult.repositoryFullName,
+    repoUrl: repoResult.repoUrl,
     star: starResult.star,
+  };
+}
+
+function parseWatchReleaseUrl(url) {
+  const repoResult = parseRepoTarget(url);
+  if (!repoResult.ok) {
+    return repoResult;
+  }
+  return {
+    ok: true,
+    action: 'watch-release',
+    repositoryFullName: repoResult.repositoryFullName,
+    repoUrl: repoResult.repoUrl,
+  };
+}
+
+function parseOpenRepoUrl(url) {
+  const repoResult = parseRepoTarget(url);
+  if (!repoResult.ok) {
+    return repoResult;
+  }
+  return {
+    ok: true,
+    action: 'open-repo',
+    repositoryFullName: repoResult.repositoryFullName,
+    repoUrl: repoResult.repoUrl,
+  };
+}
+
+function readFirstParam(searchParams, keys) {
+  for (const key of keys) {
+    const candidate = searchParams.get(key);
+    if (typeof candidate === 'string' && candidate.trim() !== '') {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function parseSaveSnippetUrl(url) {
+  const rawGistUrl = readFirstParam(url.searchParams, SNIPPET_GIST_URL_PARAM_KEYS);
+  let gistInfo = null;
+  if (rawGistUrl !== null) {
+    if (rawGistUrl.length > MAX_ADD_REPO_PARAM_LENGTH) {
+      return fail('invalid-content');
+    }
+    gistInfo = parseGistUrlValue(rawGistUrl);
+    if (!gistInfo) {
+      return fail('invalid-content');
+    }
+  }
+
+  const encoding = (url.searchParams.get('encoding') || '').trim().toLowerCase();
+  let content = '';
+  if (encoding === 'base64' || encoding === 'base64url') {
+    const rawResult = getRawQueryParamPreservingPlus(url.search, SNIPPET_CONTENT_PARAM_KEYS);
+    if (!rawResult.ok) {
+      return rawResult;
+    }
+    if (rawResult.value !== null) {
+      const decoded = decodeBase64Content(rawResult.value, encoding === 'base64url');
+      if (!decoded.ok) {
+        return decoded;
+      }
+      content = decoded.content;
+    }
+  } else if (PLAIN_ENCODINGS.has(encoding)) {
+    const rawContent = readFirstParam(url.searchParams, SNIPPET_CONTENT_PARAM_KEYS);
+    if (rawContent !== null) {
+      content = rawContent;
+    }
+  } else {
+    return fail('invalid-content');
+  }
+
+  if (content.length > MAX_SNIPPET_CONTENT_LENGTH) {
+    return fail('content-too-large');
+  }
+
+  const rawTitle = readFirstParam(url.searchParams, SNIPPET_TITLE_PARAM_KEYS);
+  if (rawTitle !== null && rawTitle.length > MAX_SNIPPET_TITLE_LENGTH) {
+    return fail('content-too-large');
+  }
+  const title = rawTitle ? rawTitle.trim() : '';
+
+  const rawFilename = readFirstParam(url.searchParams, SNIPPET_FILENAME_PARAM_KEYS);
+  if (rawFilename !== null && rawFilename.length > MAX_SNIPPET_FILENAME_LENGTH) {
+    return fail('content-too-large');
+  }
+  const filename = rawFilename ? rawFilename.trim().replace(/[\\/]/g, '_') : '';
+
+  let isPublic = false;
+  for (const key of SNIPPET_PUBLIC_PARAM_KEYS) {
+    if (url.searchParams.has(key)) {
+      const normalized = (url.searchParams.get(key) || '').trim().toLowerCase();
+      if (STAR_TRUE_VALUES.has(normalized)) {
+        isPublic = true;
+      } else if (normalized !== '' && !STAR_FALSE_VALUES.has(normalized)) {
+        return fail('invalid-content');
+      }
+      break;
+    }
+  }
+
+  if (!gistInfo && !content.trim()) {
+    return fail('missing-content');
+  }
+
+  return {
+    ok: true,
+    action: 'save-snippet',
+    gistUrl: gistInfo ? gistInfo.gistUrl : null,
+    gistId: gistInfo ? gistInfo.gistId : null,
+    title,
+    filename,
+    content,
+    isPublic,
   };
 }
 
@@ -402,6 +660,15 @@ function parseDeepLinkUrl(rawUrl) {
 
   if (BATCH_STAR_ACTIONS.has(action)) {
     return parseBatchStarUrl(url);
+  }
+  if (SAVE_SNIPPET_ACTIONS.has(action)) {
+    return parseSaveSnippetUrl(url);
+  }
+  if (WATCH_RELEASE_ACTIONS.has(action)) {
+    return parseWatchReleaseUrl(url);
+  }
+  if (OPEN_REPO_ACTIONS.has(action)) {
+    return parseOpenRepoUrl(url);
   }
   return parseAddRepoUrl(url);
 }
@@ -484,30 +751,55 @@ function createDeepLinkCoordinator({
     const parsed = parseDeepLinkUrl(rawUrl);
     const id = `dl-${++seq}-${Date.now()}`;
     const receivedAt = new Date().toISOString();
-    const event = parsed.ok
-      ? parsed.action === 'batch-star'
-        ? {
-            id,
-            ok: true,
-            action: 'batch-star',
-            content: parsed.content,
-            receivedAt,
-          }
-        : {
-            id,
-            ok: true,
-            action: parsed.action,
-            repositoryFullName: parsed.repositoryFullName,
-            repoUrl: parsed.repoUrl,
-            star: parsed.star,
-            receivedAt,
-          }
-      : {
-          id,
-          ok: false,
-          errorCode: parsed.errorCode,
-          receivedAt,
-        };
+    let event;
+    if (!parsed.ok) {
+      event = {
+        id,
+        ok: false,
+        errorCode: parsed.errorCode,
+        receivedAt,
+      };
+    } else if (parsed.action === 'batch-star') {
+      event = {
+        id,
+        ok: true,
+        action: 'batch-star',
+        content: parsed.content,
+        receivedAt,
+      };
+    } else if (parsed.action === 'save-snippet') {
+      event = {
+        id,
+        ok: true,
+        action: 'save-snippet',
+        gistUrl: parsed.gistUrl,
+        gistId: parsed.gistId,
+        title: parsed.title,
+        filename: parsed.filename,
+        content: parsed.content,
+        isPublic: parsed.isPublic,
+        receivedAt,
+      };
+    } else if (parsed.action === 'watch-release' || parsed.action === 'open-repo') {
+      event = {
+        id,
+        ok: true,
+        action: parsed.action,
+        repositoryFullName: parsed.repositoryFullName,
+        repoUrl: parsed.repoUrl,
+        receivedAt,
+      };
+    } else {
+      event = {
+        id,
+        ok: true,
+        action: parsed.action,
+        repositoryFullName: parsed.repositoryFullName,
+        repoUrl: parsed.repoUrl,
+        star: parsed.star,
+        receivedAt,
+      };
+    }
 
     if (!parsed.ok) {
       logSafe({
@@ -532,6 +824,29 @@ function createDeepLinkCoordinator({
           contentLength: parsed.content.length,
         },
       });
+    } else if (parsed.action === 'save-snippet') {
+      logSafe({
+        level: 'info',
+        module: 'electron.deepLink',
+        message: 'Accepted deep link',
+        data: {
+          id,
+          action: 'save-snippet',
+          hasGistUrl: Boolean(parsed.gistUrl),
+          contentLength: parsed.content.length,
+        },
+      });
+    } else if (parsed.action === 'watch-release' || parsed.action === 'open-repo') {
+      logSafe({
+        level: 'info',
+        module: 'electron.deepLink',
+        message: 'Accepted deep link',
+        data: {
+          id,
+          action: parsed.action,
+          repositoryFullName: parsed.repositoryFullName,
+        },
+      });
     } else {
       logSafe({
         level: 'info',
@@ -548,7 +863,10 @@ function createDeepLinkCoordinator({
 
     const shouldWakeWindow =
       parsed.ok &&
-      (parsed.action === 'batch-star' || (parsed.action === 'add-repo' && !parsed.star));
+      (parsed.action === 'batch-star' ||
+        parsed.action === 'save-snippet' ||
+        parsed.action === 'open-repo' ||
+        (parsed.action === 'add-repo' && !parsed.star));
     if (shouldWakeWindow) {
       if (typeof onWakeWindow === 'function') onWakeWindow(event);
     } else if (typeof onEnsureWindow === 'function') {
@@ -594,11 +912,20 @@ module.exports = {
   DEEP_LINK_SCHEME,
   MAX_ADD_REPO_PARAM_LENGTH,
   MAX_BATCH_STAR_CONTENT_LENGTH,
+  MAX_SNIPPET_CONTENT_LENGTH,
+  MAX_SNIPPET_TITLE_LENGTH,
+  MAX_SNIPPET_FILENAME_LENGTH,
   MAX_RAW_URL_LENGTH,
   ADD_REPO_ACTIONS,
   BATCH_STAR_ACTIONS,
+  SAVE_SNIPPET_ACTIONS,
+  WATCH_RELEASE_ACTIONS,
+  OPEN_REPO_ACTIONS,
   ACCEPTED_ACTIONS,
   RESERVED_GITHUB_ROOTS,
+  parseGistUrlValue,
+  detectClipboardLink,
+  sanitizeDeepLinkPreview,
   parseDeepLinkUrl,
   findDeepLinkInArgv,
   registerProtocolClient,

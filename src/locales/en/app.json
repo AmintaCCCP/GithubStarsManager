@@ -1135,7 +1135,18 @@
     "global-quick-search-shortcut-hint": "Press this system-wide shortcut from any app to bring the window to front and open the command palette for repositories and Gist snippets.",
     "quick-search-press-keys": "Press keys…",
     "quick-search-reset-default": "Reset default",
-    "quick-search-shortcut-invalid-hint": "Shortcut must include at least one modifier key (Ctrl/Cmd/Alt/Shift) and a primary key."
+    "quick-search-shortcut-invalid-hint": "Shortcut must include at least one modifier key (Ctrl/Cmd/Alt/Shift) and a primary key.",
+    "clipboard-focus-detect": "Detect GitHub/Gist links in clipboard on window focus",
+    "clipboard-focus-detect-hint": "Checks for newly copied repository or Gist URLs when returning to the main window (off by default)",
+    "bookmarklet-title": "Browser One-Click Capture (Bookmarklet)",
+    "bookmarklet-description": "Drag any button below to your browser bookmarks bar and click it on GitHub or Gist pages to trigger the desktop app",
+    "bookmarklet-auto": "Quick Capture to Stars Manager",
+    "bookmarklet-watch-release": "Watch Releases",
+    "bookmarklet-save-snippet": "Save Snippet",
+    "bookmarklet-open-repo": "Locate Repo",
+    "bookmarklet-copy-script": "Copy Script",
+    "bookmarklet-copied": "Copied",
+    "bookmarklet-steps": "1. Show bookmarks bar   2. Drag a button above   3. Click it on any GitHub page"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Include keys in backup/export",
@@ -1840,5 +1851,40 @@
     "table-caption": "Side-by-side repository comparison matrix",
     "table-region": "Repository comparison table",
     "personal-notes-region": "Personal notes for {{name}}"
+  },
+  "clipboardBanner": {
+    "detected-repo-prefix": "GitHub link detected in clipboard:",
+    "detected-gist-prefix": "Gist link detected in clipboard:",
+    "unstarred-repo-prefix": "Repository not starred yet:",
+    "star-and-sync": "Star & Sync",
+    "watch-release": "Watch Releases",
+    "locate-repo": "Locate Repo",
+    "save-as-snippet": "Save as Snippet",
+    "ignore": "Ignore",
+    "ignore-link": "Ignore this link"
+  },
+  "deepLinkActions": {
+    "release-subscribed": "Subscribed to releases for {{repo}}",
+    "release-already-subscribed": "Already watching releases for {{repo}}",
+    "release-subscribe-failed": "Failed to watch releases for {{repo}}: {{error}}",
+    "repo-located": "Located repository {{repo}}",
+    "repo-not-starred-yet": "{{repo}} is not starred yet. Use the banner above to star it in one click."
+  },
+  "quickSnippetDialog": {
+    "title": "Quick Save Code Snippet",
+    "subtitle": "Save the captured code or Gist directly as a GitHub Gist snippet.",
+    "gist-source-hint": "Source Gist: {{url}}",
+    "description-label": "Title / Description",
+    "description-placeholder": "Enter a short title or description",
+    "filename-label": "Filename",
+    "content-label": "Code Content",
+    "content-placeholder": "Paste or edit snippet content...",
+    "loading-gist": "Loading Gist content...",
+    "public-toggle": "Public Gist (off for secret snippet)",
+    "cancel": "Cancel",
+    "save": "Save as Gist",
+    "saving": "Saving...",
+    "saved-success": "Snippet saved to GitHub Gist",
+    "save-failed": "Failed to save snippet: {{error}}"
   }
 }

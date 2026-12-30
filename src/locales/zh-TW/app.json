@@ -1135,7 +1135,18 @@
     "global-quick-search-shortcut-hint": "在任意應用程式中按下快速鍵，立即喚起主視窗並開啟命令面板檢索儲存庫與 Gist 片段。",
     "quick-search-press-keys": "請按下組合鍵…",
     "quick-search-reset-default": "重設為預設值",
-    "quick-search-shortcut-invalid-hint": "快速鍵必須包含至少一個修飾鍵（Ctrl/Cmd/Alt/Shift）與一個主要按鍵。"
+    "quick-search-shortcut-invalid-hint": "快速鍵必須包含至少一個修飾鍵（Ctrl/Cmd/Alt/Shift）與一個主要按鍵。",
+    "clipboard-focus-detect": "視窗聚焦時辨識剪貼簿 GitHub/Gist 連結",
+    "clipboard-focus-detect-hint": "切回主視窗時自動偵測新複製的儲存庫或程式碼片段連結，預設關閉",
+    "bookmarklet-title": "瀏覽器一鍵速捕（書籤小工具）",
+    "bookmarklet-description": "將下方按鈕直接拖曳至瀏覽器書籤列，瀏覽 GitHub 或 Gist 時點擊即可一鍵喚起桌面端",
+    "bookmarklet-auto": "一鍵速捕至 Stars Manager",
+    "bookmarklet-watch-release": "訂閱版本發布",
+    "bookmarklet-save-snippet": "儲存程式碼片段",
+    "bookmarklet-open-repo": "定位儲存庫",
+    "bookmarklet-copy-script": "複製指令碼",
+    "bookmarklet-copied": "已複製到剪貼簿",
+    "bookmarklet-steps": "1. 顯示書籤列   2. 拖入上方按鈕   3. 在 GitHub 頁面點擊觸發"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "備份/匯出時包含金鑰",
@@ -1840,5 +1851,40 @@
     "table-caption": "多儲存庫橫向比較矩陣",
     "table-region": "儲存庫比較表格",
     "personal-notes-region": "{{name}} 的個人備註"
+  },
+  "clipboardBanner": {
+    "detected-repo-prefix": "偵測到剪貼簿中的 GitHub 連結：",
+    "detected-gist-prefix": "偵測到剪貼簿中的 Gist 連結：",
+    "unstarred-repo-prefix": "此儲存庫尚未收藏：",
+    "star-and-sync": "收藏並同步",
+    "watch-release": "訂閱版本發布",
+    "locate-repo": "定位儲存庫",
+    "save-as-snippet": "儲存為程式碼片段",
+    "ignore": "略過",
+    "ignore-link": "略過此連結"
+  },
+  "deepLinkActions": {
+    "release-subscribed": "已為 {{repo}} 開啟版本發布訂閱",
+    "release-already-subscribed": "{{repo}} 已在版本發布訂閱清單中",
+    "release-subscribe-failed": "訂閱 {{repo}} 版本發布失敗：{{error}}",
+    "repo-located": "已定位儲存庫 {{repo}}",
+    "repo-not-starred-yet": "{{repo}} 尚未收藏，可點擊頂部橫幅一鍵加星"
+  },
+  "quickSnippetDialog": {
+    "title": "快速儲存程式碼片段",
+    "subtitle": "將透過深層連結擷取的程式碼或 Gist 立即儲存為你的 GitHub Gist 片段。",
+    "gist-source-hint": "來源 Gist：{{url}}",
+    "description-label": "標題／說明",
+    "description-placeholder": "輸入程式碼片段標題或用途說明",
+    "filename-label": "檔案名稱",
+    "content-label": "程式碼內容",
+    "content-placeholder": "貼上或編輯程式碼內容…",
+    "loading-gist": "正在讀取 Gist 內容…",
+    "public-toggle": "公開 Gist（關閉則為私密片段）",
+    "cancel": "關閉視窗",
+    "save": "儲存為 Gist",
+    "saving": "儲存中…",
+    "saved-success": "程式碼片段已儲存至 GitHub Gist",
+    "save-failed": "儲存程式碼片段失敗：{{error}}"
   }
 }

@@ -1135,7 +1135,18 @@
     "global-quick-search-shortcut-hint": "どのアプリからでもこのショートカットを押すとウィンドウを前面に表示し、コマンドパレットでリポジトリや Gist を検索できます。",
     "quick-search-press-keys": "キーを押してください…",
     "quick-search-reset-default": "既定に戻す",
-    "quick-search-shortcut-invalid-hint": "ショートカットには修飾キー（Ctrl/Cmd/Alt/Shift）1つ以上と通常キー1つが必要です。"
+    "quick-search-shortcut-invalid-hint": "ショートカットには修飾キー（Ctrl/Cmd/Alt/Shift）1つ以上と通常キー1つが必要です。",
+    "clipboard-focus-detect": "ウィンドウ復帰時にクリップボードの GitHub/Gist リンクを検出",
+    "clipboard-focus-detect-hint": "メインウィンドウへフォーカスが戻った際、新しくコピーしたリポジトリや Gist の URL を検出します（既定ではオフ）",
+    "bookmarklet-title": "ブラウザワンクリック取得（ブックマークレット）",
+    "bookmarklet-description": "下のボタンをブラウザのブックマークバーへドラッグし、GitHub や Gist のページでクリックするとデスクトップアプリを起動できます",
+    "bookmarklet-auto": "Stars Manager にワンクリック取得",
+    "bookmarklet-watch-release": "リリースを購読",
+    "bookmarklet-save-snippet": "スニペットを保存",
+    "bookmarklet-open-repo": "リポジトリを表示",
+    "bookmarklet-copy-script": "スクリプトをコピー",
+    "bookmarklet-copied": "コピーしました",
+    "bookmarklet-steps": "1. ブックマークバーを表示   2. 上のボタンをドラッグ   3. GitHub ページでクリック"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "バックアップ/エクスポート時にキーを含める",
@@ -1840,5 +1851,40 @@
     "table-caption": "リポジトリの横並び比較マトリクス",
     "table-region": "リポジトリ比較テーブル",
     "personal-notes-region": "{{name}} の個人メモ"
+  },
+  "clipboardBanner": {
+    "detected-repo-prefix": "クリップボードから GitHub リンクを検出しました：",
+    "detected-gist-prefix": "クリップボードから Gist リンクを検出しました：",
+    "unstarred-repo-prefix": "未スターのリポジトリ：",
+    "star-and-sync": "スターして同期",
+    "watch-release": "リリースを購読",
+    "locate-repo": "リポジトリを表示",
+    "save-as-snippet": "スニペットとして保存",
+    "ignore": "無視",
+    "ignore-link": "このリンクを無視"
+  },
+  "deepLinkActions": {
+    "release-subscribed": "{{repo}} のリリース購読を有効にしました",
+    "release-already-subscribed": "{{repo}} はすでにリリース購読中です",
+    "release-subscribe-failed": "{{repo}} のリリース購読に失敗しました：{{error}}",
+    "repo-located": "リポジトリ {{repo}} を表示しました",
+    "repo-not-starred-yet": "{{repo}} はまだスターされていません。上部バナーからワンクリックで追加できます。"
+  },
+  "quickSnippetDialog": {
+    "title": "コードスニペットをクイック保存",
+    "subtitle": "ディープリンクで取得したコードまたは Gist をそのまま GitHub Gist として保存します。",
+    "gist-source-hint": "元の Gist：{{url}}",
+    "description-label": "タイトル / 説明",
+    "description-placeholder": "スニペットのタイトルや説明を入力",
+    "filename-label": "ファイル名",
+    "content-label": "コード内容",
+    "content-placeholder": "コードを貼り付けるか編集してください…",
+    "loading-gist": "Gist を読み込み中…",
+    "public-toggle": "公開 Gist（オフの場合はシークレット）",
+    "cancel": "キャンセル",
+    "save": "Gist として保存",
+    "saving": "保存中…",
+    "saved-success": "スニペットを GitHub Gist に保存しました",
+    "save-failed": "スニペットの保存に失敗しました：{{error}}"
   }
 }

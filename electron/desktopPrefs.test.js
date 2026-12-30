@@ -27,6 +27,7 @@ describe('desktopPrefs defaults (#345)', () => {
       DEFAULT_DESKTOP_PREFS.globalQuickSearchShortcut,
       DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
     );
+    assert.equal(DEFAULT_DESKTOP_PREFS.clipboardFocusDetectEnabled, false);
   });
 
   it('isValidGlobalShortcutAccelerator requires at least one modifier and one primary key', () => {
@@ -56,6 +57,7 @@ describe('desktopPrefs defaults (#345)', () => {
         language: 'en-US',
         globalQuickSearchEnabled: 'nope',
         globalQuickSearchShortcut: 'invalid-only-key',
+        clipboardFocusDetectEnabled: 'true',
       }),
       {
         autoLaunch: false,
@@ -64,6 +66,7 @@ describe('desktopPrefs defaults (#345)', () => {
         language: 'en',
         globalQuickSearchEnabled: true,
         globalQuickSearchShortcut: DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+        clipboardFocusDetectEnabled: false,
       },
     );
     assert.deepEqual(
@@ -71,6 +74,7 @@ describe('desktopPrefs defaults (#345)', () => {
         language: 'ja',
         globalQuickSearchEnabled: false,
         globalQuickSearchShortcut: 'Alt+Shift+P',
+        clipboardFocusDetectEnabled: true,
       }),
       {
         autoLaunch: false,
@@ -79,6 +83,7 @@ describe('desktopPrefs defaults (#345)', () => {
         language: 'ja',
         globalQuickSearchEnabled: false,
         globalQuickSearchShortcut: 'Alt+Shift+P',
+        clipboardFocusDetectEnabled: true,
       },
     );
   });

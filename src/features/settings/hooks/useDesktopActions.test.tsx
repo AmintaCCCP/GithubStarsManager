@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   setLanguage: vi.fn(),
   getGlobalQuickSearchStatus: vi.fn(),
   setGlobalQuickSearch: vi.fn(),
+  setClipboardFocusDetect: vi.fn(),
 }));
 
 vi.mock('../../../services/electronProxy', () => ({
@@ -29,6 +30,7 @@ vi.mock('../../../services/electronProxy', () => ({
     setLanguage: mocks.setLanguage,
     getGlobalQuickSearchStatus: mocks.getGlobalQuickSearchStatus,
     setGlobalQuickSearch: mocks.setGlobalQuickSearch,
+    setClipboardFocusDetect: mocks.setClipboardFocusDetect,
   },
 }));
 
@@ -200,5 +202,31 @@ describe('useDesktopActions', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.error).toContain('CommandOrControl+Shift+K');
     expect(result.current.error).not.toContain('{{shortcut}}');
+  });
+
+  it('persists toggleClipboardFocusDetect via desktopBridge', async () => {
+    mocks.isSupported.mockReturnValue(true);
+    mocks.getPrefs.mockResolvedValue({
+      autoLaunch: false,
+      closeToTray: true,
+      minimizeToTray: true,
+      clipboardFocusDetectEnabled: false,
+    });
+    mocks.setClipboardFocusDetect.mockResolvedValue({
+      success: true,
+      prefs: {
+        autoLaunch: false,
+        closeToTray: true,
+        minimizeToTray: true,
+        clipboardFocusDetectEnabled: true,
+      },
+    });
+    const { result } = renderHook(() => useDesktopActions());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      await result.current.toggleClipboardFocusDetect(true);
+    });
+    expect(mocks.setClipboardFocusDetect).toHaveBeenCalledWith(true);
+    expect(result.current.prefs.clipboardFocusDetectEnabled).toBe(true);
   });
 });

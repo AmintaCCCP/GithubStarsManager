@@ -1,4 +1,5 @@
 import type { ProxyConfig, Category, EmbeddingConfig, McpServiceConfig } from '../types';
+import type { ImportSource } from '../types/repositoryImport';
 import type { ElectronPluginAPI } from '../plugins/types';
 import type { LogEntry } from './logger';
 import { ACTIVE_PROFILE_ID } from './profileStorage';
@@ -169,6 +170,7 @@ export interface DesktopPrefs {
   language?: string;
   globalQuickSearchEnabled?: boolean;
   globalQuickSearchShortcut?: string;
+  clipboardFocusDetectEnabled?: boolean;
 }
 
 export interface GlobalQuickSearchStatus {
@@ -237,6 +239,37 @@ export interface DeepLinkBatchStarEvent {
   receivedAt: string;
 }
 
+export interface DeepLinkSaveSnippetEvent {
+  id: string;
+  ok: true;
+  action: 'save-snippet';
+  gistUrl: string | null;
+  gistId: string | null;
+  title: string;
+  filename: string;
+  content: string;
+  isPublic: boolean;
+  receivedAt: string;
+}
+
+export interface DeepLinkWatchReleaseEvent {
+  id: string;
+  ok: true;
+  action: 'watch-release';
+  repositoryFullName: string;
+  repoUrl: string;
+  receivedAt: string;
+}
+
+export interface DeepLinkOpenRepoEvent {
+  id: string;
+  ok: true;
+  action: 'open-repo';
+  repositoryFullName: string;
+  repoUrl: string;
+  receivedAt: string;
+}
+
 export interface DeepLinkErrorEvent {
   id: string;
   ok: false;
@@ -244,7 +277,38 @@ export interface DeepLinkErrorEvent {
   receivedAt: string;
 }
 
-export type DeepLinkEvent = DeepLinkAddRepoEvent | DeepLinkBatchStarEvent | DeepLinkErrorEvent;
+export type DeepLinkEvent =
+  | DeepLinkAddRepoEvent
+  | DeepLinkBatchStarEvent
+  | DeepLinkSaveSnippetEvent
+  | DeepLinkWatchReleaseEvent
+  | DeepLinkOpenRepoEvent
+  | DeepLinkErrorEvent;
+
+export type ClipboardDetectedLinkEvent =
+  | {
+      id: string;
+      source: Extract<ImportSource, 'clipboard'>;
+      kind: 'repo';
+      repositoryFullName: string;
+      repoUrl: string;
+      normalizedUrl: string;
+      displayLabel: string;
+      isReleaseUrl?: boolean;
+      contentHash: string;
+      detectedAt: string;
+    }
+  | {
+      id: string;
+      source: Extract<ImportSource, 'clipboard'>;
+      kind: 'gist';
+      gistId: string;
+      gistUrl: string;
+      normalizedUrl: string;
+      displayLabel: string;
+      contentHash: string;
+      detectedAt: string;
+    };
 
 export interface DeepLinkElectronAPI {
   consumePending: () => Promise<DeepLinkEvent[]>;
@@ -277,6 +341,8 @@ export interface DesktopElectronAPI {
   setLanguage: (language: string) => Promise<DesktopPrefsResult>;
   setGlobalQuickSearch?: (payload: GlobalQuickSearchUpdatePayload) => Promise<DesktopPrefsResult>;
   getGlobalQuickSearchStatus?: () => Promise<GlobalQuickSearchStatus>;
+  setClipboardFocusDetect?: (enabled: boolean) => Promise<DesktopPrefsResult>;
+  onClipboardLinkDetected?: (listener: (payload: ClipboardDetectedLinkEvent) => void) => () => void;
   onOpenCommandPalette?: (listener: (payload?: OpenCommandPaletteEvent) => void) => () => void;
   readLocaleBundle?: (language: string, tier: LocaleBundleTier) => Promise<LocaleBundleReadResult>;
   show: () => Promise<{ success: boolean }>;
@@ -489,6 +555,7 @@ export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = {
   language: 'zh',
   globalQuickSearchEnabled: true,
   globalQuickSearchShortcut: DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+  clipboardFocusDetectEnabled: false,
 };
 
 /** Desktop (auto-launch + tray + global quick search) bridge. No-op when not in the Electron client. */
@@ -576,6 +643,24 @@ export const desktopBridge = {
       return () => {};
     }
     return window.electronAPI.desktop.onOpenCommandPalette(listener);
+  },
+
+  async setClipboardFocusDetect(enabled: boolean): Promise<DesktopPrefsResult> {
+    if (!window.electronAPI?.desktop?.setClipboardFocusDetect) {
+      return { success: false, error: 'Not running in Electron' };
+    }
+    try {
+      return await window.electronAPI.desktop.setClipboardFocusDetect(enabled);
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  },
+
+  onClipboardLinkDetected(listener: (payload: ClipboardDetectedLinkEvent) => void): () => void {
+    if (!window.electronAPI?.desktop?.onClipboardLinkDetected) {
+      return () => {};
+    }
+    return window.electronAPI.desktop.onClipboardLinkDetected(listener);
   },
 
   async readLocaleBundle(

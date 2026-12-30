@@ -2,6 +2,7 @@ import { TranslateFn } from '../../i18n/useT';
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  ClipboardPaste,
   ExternalLink,
   EyeOff,
   Key,
@@ -46,6 +47,7 @@ import {
   SettingsSection,
 } from './SettingsPrimitives';
 import { useSettingsDirtyGuard } from './SettingsDirtyContext';
+import { BookmarkletWizardCard } from './BookmarkletWizardCard';
 
 interface GeneralPanelProps {
   t: TranslateFn;
@@ -353,12 +355,28 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 />
               </div>
             </SettingsRow>
+            <SettingsDivider />
+            <SettingsRow
+              icon={<ClipboardPaste />}
+              title={t('generalPanel.clipboard-focus-detect')}
+              description={t('generalPanel.clipboard-focus-detect-hint')}
+            >
+              <Switch
+                aria-label={t('generalPanel.clipboard-focus-detect')}
+                checked={Boolean(desktop.prefs.clipboardFocusDetectEnabled)}
+                disabled={desktop.loading || desktop.saving}
+                onCheckedChange={(checked) => {
+                  void desktop.toggleClipboardFocusDetect?.(checked);
+                }}
+              />
+            </SettingsRow>
           </SettingsCard>
           {(shortcutHintError || desktop.error) && (
             <SettingsNotice tone="destructive" role="alert">
               {shortcutHintError || desktop.error}
             </SettingsNotice>
           )}
+          <BookmarkletWizardCard t={t} />
         </SettingsSection>
       )}
 

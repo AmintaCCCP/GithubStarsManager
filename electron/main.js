@@ -27,6 +27,7 @@ if (process.platform === 'win32') {
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
+const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const isDev = process.env.NODE_ENV === 'development';
 const DEV_SERVER_URL = 'http://localhost:5173';
@@ -238,9 +239,19 @@ const {
   findDeepLinkInArgv,
   registerProtocolClient,
   createDeepLinkCoordinator,
+  detectClipboardLink,
 } = require('./deepLink');
+const {
+  MIN_WINDOW_WIDTH,
+  MIN_WINDOW_HEIGHT,
+  loadWindowState,
+  saveWindowState,
+  resolveInitialWindowState,
+  createWindowStateTracker,
+} = require('./windowState');
 
 let mainWindow;
+let windowStateTracker = null;
 let tray = null;
 // True only when the user explicitly quits (tray menu / Cmd+Q / before-quit).
 // Distinguishes "hide to tray" from "really exit" for close-to-tray (#345).
@@ -435,6 +446,38 @@ const startHidden = process.argv.includes('--hidden');
 // so `--hidden` does not suppress showing the BatchStarImportDialog preview.
 let wakeWindowOnInitialLoad = false;
 
+let clipboardDetectSeq = 0;
+
+function inspectClipboardOnWindowFocus() {
+  if (!desktopPrefs.clipboardFocusDetectEnabled) return;
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+  let rawText;
+  try {
+    rawText = clipboard.readText();
+  } catch {
+    return;
+  }
+  const detected = detectClipboardLink(rawText);
+  if (!detected) return;
+  const contentHash = crypto
+    .createHash('sha256')
+    .update(detected.normalizedUrl)
+    .digest('hex')
+    .slice(0, 16);
+  const payload = {
+    id: `cb-${++clipboardDetectSeq}-${Date.now()}`,
+    source: 'clipboard',
+    contentHash,
+    ...detected,
+    detectedAt: new Date().toISOString(),
+  };
+  try {
+    mainWindow.webContents.send('desktop:clipboardLinkDetected', payload);
+  } catch {
+    // Window may have closed between check and send
+  }
+}
+
 const deepLinkCoordinator = createDeepLinkCoordinator({
   onWakeWindow: () => {
     wakeWindowOnInitialLoad = true;
@@ -471,11 +514,38 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 function createWindow() {
+  if (windowStateTracker) {
+    windowStateTracker.dispose();
+    windowStateTracker = null;
+  }
+
+  const userDataPath = app.getPath('userData');
+  const savedWindowState = loadWindowState({
+    fs,
+    pathModule: path,
+    userDataPath,
+  });
+  let displays = [];
+  let primaryDisplay = null;
+  try {
+    displays = screen.getAllDisplays();
+    primaryDisplay = screen.getPrimaryDisplay();
+  } catch {
+    /* fall back to empty displays when screen API is unavailable */
+  }
+  const initialWindowState = resolveInitialWindowState(savedWindowState, {
+    displays,
+    primaryDisplay,
+  });
+
   mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    minWidth: 800,
-    minHeight: 600,
+    width: initialWindowState.width,
+    height: initialWindowState.height,
+    ...(typeof initialWindowState.x === 'number' && typeof initialWindowState.y === 'number'
+      ? { x: initialWindowState.x, y: initialWindowState.y }
+      : {}),
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -500,6 +570,26 @@ function createWindow() {
     titleBarOverlay: false, // 禁用标题栏覆盖
     trafficLightPosition: { x: 20, y: 20 }, // macOS 交通灯按钮位置
   });
+
+  windowStateTracker = createWindowStateTracker({
+    win: mainWindow,
+    initialState: initialWindowState,
+    onSave: (state) => {
+      saveWindowState({ fs, pathModule: path, userDataPath }, state);
+    },
+  });
+
+  let pendingMaximizeOnShow = Boolean(initialWindowState.isMaximized);
+  const showInitialMainWindow = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (pendingMaximizeOnShow) {
+      pendingMaximizeOnShow = false;
+      mainWindow.maximize();
+    }
+    if (!mainWindow.isVisible()) {
+      mainWindow.show();
+    }
+  };
 
   // 添加错误处理和加载事件（fallback 只尝试一次，失败后切入主题一致的静态兜底页）
   let fallbackAttempted = false;
@@ -550,7 +640,7 @@ function createWindow() {
     if (isDev) console.log('Page finished loading');
     // 页面加载完成后显示窗口（--hidden 自启常驻托盘时不闪现）
     if ((!startHidden || wakeWindowOnInitialLoad) && !mainWindow.isVisible()) {
-      mainWindow.show();
+      showInitialMainWindow();
     }
   });
   registerDidFinishLoadPaintProbe({
@@ -646,7 +736,9 @@ function createWindow() {
   }
 
   mainWindow.once('ready-to-show', () => {
-    if (!startHidden || wakeWindowOnInitialLoad) mainWindow.show();
+    if (!startHidden || wakeWindowOnInitialLoad) {
+      showInitialMainWindow();
+    }
   });
 
   // 提供稳定的菜单与编辑快捷键（生产环境）
@@ -741,6 +833,7 @@ function createWindow() {
   });
 
   mainWindow.on('close', (event) => {
+    windowStateTracker?.flush();
     // #345: 关闭默认常驻托盘（设置-通用可改）。真退出只走 isQuitting 路径。
     if (!isQuitting && desktopPrefs.closeToTray) {
       event.preventDefault();
@@ -757,9 +850,18 @@ function createWindow() {
     });
   });
 
-  mainWindow.on('show', () => scheduleWindowPaintProbe('show'));
+  mainWindow.on('show', () => {
+    if (pendingMaximizeOnShow && mainWindow && !mainWindow.isDestroyed()) {
+      pendingMaximizeOnShow = false;
+      mainWindow.maximize();
+    }
+    scheduleWindowPaintProbe('show');
+  });
   mainWindow.on('restore', () => scheduleWindowPaintProbe('restore'));
-  mainWindow.on('focus', () => scheduleWindowPaintProbe('focus'));
+  mainWindow.on('focus', () => {
+    scheduleWindowPaintProbe('focus');
+    inspectClipboardOnWindowFocus();
+  });
 
   const unresponsiveController = createUnresponsiveController({
     onTrigger: async () => {
@@ -810,6 +912,8 @@ function createWindow() {
   });
 
   mainWindow.on('closed', () => {
+    windowStateTracker?.dispose();
+    windowStateTracker = null;
     unresponsiveController.dispose();
     deepLinkCoordinator.markRendererNotReady();
     mainWindow = null;
@@ -1962,6 +2066,11 @@ handleTrustedIpc('desktop:setGlobalQuickSearch', (_e, payload) =>
 );
 
 handleTrustedIpc('desktop:getGlobalQuickSearchStatus', () => getGlobalQuickSearchStatus());
+
+handleTrustedIpc('desktop:setClipboardFocusDetect', (_e, enabled) => {
+  const prefs = persistDesktopPrefs({ clipboardFocusDetectEnabled: !!enabled });
+  return { success: true, prefs: { ...prefs } };
+});
 
 handleTrustedIpc('desktop:readLocaleBundle', (_e, language, tier) => {
   if (isDev) {
@@ -4265,6 +4374,7 @@ app.on('before-quit', (event) => {
 
   // Allow the real quit path to bypass the close-to-tray interceptor.
   isQuitting = true;
+  windowStateTracker?.flush();
   stopReleaseMonitorScheduler();
   stopForkMonitorScheduler();
   forkMonitorState.githubToken = '';

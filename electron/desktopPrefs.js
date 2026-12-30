@@ -127,6 +127,7 @@ const DEFAULT_DESKTOP_PREFS = Object.freeze({
   language: DEFAULT_LANGUAGE,
   globalQuickSearchEnabled: true,
   globalQuickSearchShortcut: DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT,
+  clipboardFocusDetectEnabled: false,
 });
 
 /**
@@ -134,7 +135,7 @@ const DEFAULT_DESKTOP_PREFS = Object.freeze({
  * Unknown/missing keys fall back to defaults; never throws.
  * @param {unknown} raw
  * @param {string} [fallbackLanguage]
- * @returns {{ autoLaunch: boolean, closeToTray: boolean, minimizeToTray: boolean, language: string, globalQuickSearchEnabled: boolean, globalQuickSearchShortcut: string }}
+ * @returns {{ autoLaunch: boolean, closeToTray: boolean, minimizeToTray: boolean, language: string, globalQuickSearchEnabled: boolean, globalQuickSearchShortcut: string, clipboardFocusDetectEnabled: boolean }}
  */
 function normalizeDesktopPrefs(raw, fallbackLanguage = DEFAULT_DESKTOP_PREFS.language) {
   const source = raw && typeof raw === 'object' ? raw : {};
@@ -164,6 +165,10 @@ function normalizeDesktopPrefs(raw, fallbackLanguage = DEFAULT_DESKTOP_PREFS.lan
     globalQuickSearchShortcut: isValidGlobalShortcutAccelerator(rawShortcut)
       ? rawShortcut
       : DEFAULT_DESKTOP_PREFS.globalQuickSearchShortcut,
+    clipboardFocusDetectEnabled:
+      typeof source.clipboardFocusDetectEnabled === 'boolean'
+        ? source.clipboardFocusDetectEnabled
+        : DEFAULT_DESKTOP_PREFS.clipboardFocusDetectEnabled,
   };
 }
 

@@ -1135,7 +1135,18 @@
     "global-quick-search-shortcut-hint": "Нажмите это сочетание клавиш в любом приложении, чтобы вывести окно на передний план и открыть палитру команд.",
     "quick-search-press-keys": "Нажмите клавиши…",
     "quick-search-reset-default": "Сбросить",
-    "quick-search-shortcut-invalid-hint": "Сочетание должно содержать хотя бы один модификатор (Ctrl/Cmd/Alt/Shift) и основную клавишу."
+    "quick-search-shortcut-invalid-hint": "Сочетание должно содержать хотя бы один модификатор (Ctrl/Cmd/Alt/Shift) и основную клавишу.",
+    "clipboard-focus-detect": "Распознавать ссылки GitHub/Gist из буфера обмена при фокусе окна",
+    "clipboard-focus-detect-hint": "Проверяет скопированные ссылки на репозитории и Gist при возврате в главное окно (по умолчанию выключено)",
+    "bookmarklet-title": "Быстрый захват из браузера (букмарклет)",
+    "bookmarklet-description": "Перетащите кнопку ниже на панель закладок браузера и нажмите её на странице GitHub или Gist для запуска клиента",
+    "bookmarklet-auto": "Быстрый захват в Stars Manager",
+    "bookmarklet-watch-release": "Отслеживать релизы",
+    "bookmarklet-save-snippet": "Сохранить сниппет",
+    "bookmarklet-open-repo": "Найти репозиторий",
+    "bookmarklet-copy-script": "Копировать скрипт",
+    "bookmarklet-copied": "Скопировано",
+    "bookmarklet-steps": "1. Покажите панель закладок   2. Перетащите кнопку выше   3. Нажмите на странице GitHub"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Включить ключи при резервном копировании/экспорте",
@@ -1840,5 +1851,40 @@
     "table-caption": "Сравнительная матрица репозиториев",
     "table-region": "Таблица сравнения репозиториев",
     "personal-notes-region": "Личные заметки для {{name}}"
+  },
+  "clipboardBanner": {
+    "detected-repo-prefix": "В буфере обмена найдена ссылка GitHub:",
+    "detected-gist-prefix": "В буфере обмена найдена ссылка Gist:",
+    "unstarred-repo-prefix": "Репозиторий ещё не в звёздах:",
+    "star-and-sync": "В звёзды и синхронизировать",
+    "watch-release": "Отслеживать релизы",
+    "locate-repo": "Найти репозиторий",
+    "save-as-snippet": "Сохранить как сниппет",
+    "ignore": "Пропустить",
+    "ignore-link": "Пропустить эту ссылку"
+  },
+  "deepLinkActions": {
+    "release-subscribed": "Подписка на релизы {{repo}} включена",
+    "release-already-subscribed": "Релизы {{repo}} уже отслеживаются",
+    "release-subscribe-failed": "Не удалось подписаться на релизы {{repo}}: {{error}}",
+    "repo-located": "Репозиторий {{repo}} найден",
+    "repo-not-starred-yet": "{{repo}} ещё не добавлен в звёзды. Нажмите кнопку на панели сверху."
+  },
+  "quickSnippetDialog": {
+    "title": "Быстрое сохранение сниппета",
+    "subtitle": "Сохраните полученный код или Gist напрямую в виде сниппета GitHub Gist.",
+    "gist-source-hint": "Исходный Gist: {{url}}",
+    "description-label": "Название / описание",
+    "description-placeholder": "Введите краткое название или описание",
+    "filename-label": "Имя файла",
+    "content-label": "Содержимое кода",
+    "content-placeholder": "Вставьте или отредактируйте код…",
+    "loading-gist": "Загрузка содержимого Gist…",
+    "public-toggle": "Публичный Gist (выкл. — приватный сниппет)",
+    "cancel": "Отмена",
+    "save": "Сохранить как Gist",
+    "saving": "Сохранение…",
+    "saved-success": "Сниппет сохранён в GitHub Gist",
+    "save-failed": "Не удалось сохранить сниппет: {{error}}"
   }
 }
