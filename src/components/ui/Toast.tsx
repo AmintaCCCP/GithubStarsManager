@@ -85,7 +85,7 @@ export const Toast: React.FC<ToastProps> = ({
           <button
             type="button"
             onClick={action.onClick}
-            className="motion-press inline-flex h-control-sm shrink-0 items-center justify-center rounded-sm border border-control bg-raised px-2.5 text-label-sm font-medium text-foreground whitespace-nowrap hover:border-control-hover hover:bg-fill-hover active:bg-fill-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="motion-press inline-flex h-control-sm shrink-0 items-center justify-center rounded-sm border border-default bg-raised px-2.5 text-label-sm font-medium text-foreground whitespace-nowrap hover:bg-fill-hover active:bg-fill-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {action.label}
           </button>

@@ -1399,7 +1399,7 @@ html[data-animation='reduced'] *::after {
   gap: 0.375rem;
   background: var(--surface-raised);
   color: var(--text);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   font-size: var(--fs-label);
   font-weight: 500;
@@ -1408,7 +1408,7 @@ html[data-animation='reduced'] *::after {
 
 .ui-button:hover:not(:disabled) {
   background: var(--fill-hover);
-  border-color: var(--border-control-hover);
+  border-color: var(--border-alpha-strong);
   transition-duration: var(--dur-instant);
 }
 
