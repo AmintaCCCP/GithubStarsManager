@@ -889,4 +889,24 @@
     </changelog>
     <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.6</downloadUrl>
   </version>
+  <version>
+    <number>0.9.7</number>
+    <releaseDate>2026-12-30</releaseDate>
+    <changelog>
+      <item>feat: 新增内置「领先 Fork 探索器」，可批量扫描停更仓库的活跃 Fork、按活跃度与更新时间排名、识别社区接力分支，并通过 AI 分析其与上游仓库的差异。(PR #956, #976)</item>
+      <item>feat: 新增顶栏通知收件箱与发现页「关注雷达」，支持未读/原因/仓库筛选、桌面系统通知、条件轮询及关注开发者共同 Star 仓库聚合。(PR #953, #971)</item>
+      <item>feat: 新增零重依赖星标关系图谱视图、本地 IF-THEN 自动规则引擎与本地工作区内置插件（本地 Git 仓库扫描与 IDE/终端直达）。(PR #942, #950)</item>
+      <item>feat: 新增仓库采用状态管理、收藏后版本演进徽章与健康面板按需补全，并将「查看 Release」升级为「仓库详情」双标签页（概览与健康 / 版本发布）。(PR #954, #976)</item>
+      <item>feat: Gist 工作区原生集成纯本地离线代码片段与最多 6 层嵌套文件夹树，支持离线编辑、搜索、AI 分析及一键发布为 GitHub Gist。(PR #979)</item>
+      <item>feat: Fork 新增多分支钉选巡检（每仓最多 5 个分支）与上游贡献 PR 追踪，支持已合并分支安全清理、独立分支管理与三种定时巡检模式统一错误契约。(PR #955, #975, #946)</item>
+      <item>feat: 新增零自建服务器 GitHub Secret Gist 多模块云同步、WebDAV v2.0 原子工作区备份与插件化第三方无损迁移导入（6 种导入 / CSV 与 Markdown 导出）。(PR #974, #941, #949)</item>
+      <item>feat: 桌面端新增渲染进程崩溃恢复页、下载队列持久化与 SHA-256 校验增强、扩展深链接动作、默认关闭的剪贴板链接检测、Bookmarklet 向导及窗口状态记忆。(PR #940, #948, #981)</item>
+      <item>feat: 发布时间线新增安全修复/破坏性变更风险徽章与周期 AI 简报，发布监控 Webhook 支持桌面端重试与结构化错误校验，新增统一配置弹窗未保存守卫。(PR #975, #972)</item>
+      <item>feat: 完成三轮 WCAG 2.2 AA 无障碍升级（32 套主题对比度与不透明焦点环、键盘可滚动区域与语义表格、无障碍分栏拖拽器、关系图谱键盘导航、Radix 菜单与 Live Region 播报）。(PR #957, #958, #959)</item>
+      <item>perf: 发现页与 Telegram/X 多源并发同步、向量索引并发度提升与 README 并发拉取、Electron 插件快照增量 Patch、有界并发批量执行、后端代理配置缓存与 SQLite 迁移短路、Release 数据紧凑化。(PR #944, #947, #948, #950, #982)</item>
+      <item>fix: 修复控件边框与顶部栏滚动、Fork/Release 列表对齐、超长分支名溢出、Gist 模板变量与 SVG 暗色预览、通知收件箱筛选自愈、发现页语义搜索控件、智能视图失效分类、健康面板错误恢复与多语言文案等问题。(PR #938, #939, #971, #976, #980, #982)</item>
+      <item>build: 强化桌面端全平台原子发布门禁与 macOS 运行器选池，补齐 Dependabot 错峰、UI 预览门控、ESLint 内容缓存与 Docker :latest 晋升校验，升级前端与服务端多项依赖。(PR #934-#937, #951, #952, #960-#970, #973, #977)</item>
+    </changelog>
+    <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.7</downloadUrl>
+  </version>
 </versions>
