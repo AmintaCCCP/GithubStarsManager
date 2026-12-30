@@ -1419,6 +1419,8 @@
     "card-field-stars": "スター数",
     "card-field-license": "ライセンス",
     "card-field-lastUpdated": "最終プッシュ",
+    "card-field-adoptionStatus": "採用ステータスピル",
+    "card-field-versionDelta": "バージョン推移バッジ",
     "preset-default": "デフォルト",
     "preset-haze": "Haze",
     "preset-nord": "Nord",

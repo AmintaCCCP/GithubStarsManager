@@ -233,10 +233,6 @@
     "badge-note": "Notiz anhängen",
     "preview-truncated-hint": "Es werden die ersten {{shown}} von {{total}} wirksamen Änderungen angezeigt."
   },
-  "themeSettingsCard": {
-    "card-field-adoptionStatus": "Nutzungsstatus-Kapsel",
-    "card-field-versionDelta": "Versionsentwicklungs-Abzeichen"
-  },
   "dataManagementPanel": {
     "operation-logs-region": "Verlauf der Betriebsprotokolle",
     "operation-logs-caption": "Betriebsprotokolle der Datenverwaltung"

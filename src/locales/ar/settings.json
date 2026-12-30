@@ -233,10 +233,6 @@
     "badge-note": "إلحاق ملاحظة",
     "preview-truncated-hint": "عرض أول {{shown}} من أصل {{total}} تغيير فعلي."
   },
-  "themeSettingsCard": {
-    "card-field-adoptionStatus": "شارة حالة الاعتماد",
-    "card-field-versionDelta": "شارة تطور الإصدار"
-  },
   "dataManagementPanel": {
     "operation-logs-region": "سجل تاريخ العمليات",
     "operation-logs-caption": "سجل عمليات إدارة البيانات"

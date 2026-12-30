@@ -148,21 +148,70 @@ class Logger {
     this.log('error', module, message, { ...sanitizeError(err), ...sanitizedExtra });
   }
 
+  private formatConsoleValue(
+    value: unknown,
+    depth = 0,
+    seen: WeakSet<object> = new WeakSet(),
+  ): string {
+    if (value === null) return 'null';
+    if (value === undefined) return 'undefined';
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+      return String(value);
+    }
+    if (typeof value !== 'object') return String(value);
+    if (seen.has(value)) return '[Circular]';
+    if (depth >= 3) return Array.isArray(value) ? '[Array]' : '[Object]';
+    seen.add(value);
+    try {
+      if (Array.isArray(value)) {
+        const items = value
+          .slice(0, 20)
+          .map((item) => this.formatConsoleValue(item, depth + 1, seen));
+        if (value.length > 20) items.push(`…(+${value.length - 20})`);
+        return `[${items.join(', ')}]`;
+      }
+      const entries = Object.entries(value as Record<string, unknown>);
+      const parts = entries.slice(0, 20).map(([k, v]) => {
+        const formatted =
+          typeof v === 'string'
+            ? `"${v.length > 200 ? `${v.slice(0, 200)}…` : v}"`
+            : this.formatConsoleValue(v, depth + 1, seen);
+        return `${k}: ${formatted}`;
+      });
+      if (entries.length > 20) parts.push(`…(+${entries.length - 20})`);
+      return `{${parts.join(', ')}}`;
+    } finally {
+      seen.delete(value);
+    }
+  }
+
+  private formatConsoleData(data: unknown): string {
+    if (data === undefined) return '';
+    if (typeof data === 'string') return data;
+    const serialized = this.formatConsoleValue(data);
+    return serialized.length > 1000 ? `${serialized.slice(0, 1000)}…` : serialized;
+  }
+
   private forwardToConsole(entry: LogEntry): void {
     const prefix = `[${entry.module}]`;
-    const dataStr = entry.data !== undefined ? entry.data : '';
+    const dataStr = this.formatConsoleData(entry.data);
     switch (entry.level) {
       case 'debug':
-        console.debug(prefix, entry.message, dataStr);
+        if (dataStr) console.debug(prefix, entry.message, dataStr);
+        else console.debug(prefix, entry.message);
         break;
       case 'info':
-        console.info(prefix, entry.message, dataStr);
+        if (dataStr) console.info(prefix, entry.message, dataStr);
+        else console.info(prefix, entry.message);
         break;
       case 'warn':
-        console.warn(prefix, entry.message, dataStr);
+        if (dataStr) console.warn(prefix, entry.message, dataStr);
+        else console.warn(prefix, entry.message);
         break;
       case 'error':
-        console.error(prefix, entry.message, dataStr);
+        if (dataStr) console.error(prefix, entry.message, dataStr);
+        else console.error(prefix, entry.message);
         break;
     }
   }

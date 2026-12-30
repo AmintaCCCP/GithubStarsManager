@@ -1419,6 +1419,8 @@
     "card-field-stars": "Stars",
     "card-field-license": "Licencia",
     "card-field-lastUpdated": "Último push",
+    "card-field-adoptionStatus": "Cápsula de estado de adopción",
+    "card-field-versionDelta": "Insignia de evolución de versión",
     "preset-default": "Predeterminado",
     "preset-haze": "Haze",
     "preset-nord": "Nord",

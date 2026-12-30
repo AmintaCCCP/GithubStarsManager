@@ -12,8 +12,115 @@ export interface PluginSnapshotNeeds {
 }
 
 const MAX_RELEASE_ASSETS = 500;
-const MAX_RELEASE_BODY_LENGTH = 256 * 1024;
+const MAX_RELEASE_BODY_LENGTH = 32 * 1024;
 const MAX_TOPICS = 100;
+/**
+ * Keep the serialized plugin snapshot safely below the main process 64 MiB
+ * `MAX_SNAPSHOT_BYTES` guard so large release histories never fail IPC sync.
+ */
+export const MAX_PLUGIN_SNAPSHOT_BYTES = 48 * 1024 * 1024;
+const RECENT_RELEASES_KEEP_BODIES = 200;
+const RECENT_RELEASES_KEEP_ASSETS = 500;
+
+const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+
+function measureUtf8Bytes(text: string): number {
+  if (utf8Encoder) return utf8Encoder.encode(text).byteLength;
+  return text.length * 2;
+}
+
+function estimateSnapshotBytes(
+  repositories: readonly PluginSnapshotRepository[],
+  releases: readonly PluginSnapshotRelease[],
+): number {
+  return measureUtf8Bytes(JSON.stringify({ repositories, releases }));
+}
+
+function sortIndicesByNewestRelease(releases: readonly PluginSnapshotRelease[]): number[] {
+  return releases
+    .map((release, index) => ({
+      index,
+      ts: Date.parse(release.published_at || '') || 0,
+    }))
+    .sort((a, b) => b.ts - a.ts)
+    .map((entry) => entry.index);
+}
+
+/**
+ * Enforce a hard serialized byte budget on a plugin data snapshot.
+ * Progressively trims older release bodies, then older release assets, and
+ * finally oldest release entries so the payload stays within `maxBytes`.
+ */
+export function enforcePluginSnapshotBudget(
+  repositories: PluginSnapshotRepository[],
+  releases: PluginSnapshotRelease[],
+  maxBytes: number = MAX_PLUGIN_SNAPSHOT_BYTES,
+): {
+  repositories: PluginSnapshotRepository[];
+  releases: PluginSnapshotRelease[];
+  trimmed: boolean;
+} {
+  if (releases.length === 0) {
+    return { repositories, releases, trimmed: false };
+  }
+  if (estimateSnapshotBytes(repositories, releases) <= maxBytes) {
+    return { repositories, releases, trimmed: false };
+  }
+
+  const newestOrder = sortIndicesByNewestRelease(releases);
+  const keepBodySet = new Set(newestOrder.slice(0, RECENT_RELEASES_KEEP_BODIES));
+
+  // Pass 1: strip release bodies from older releases first
+  let workingReleases = releases.map((release, index) =>
+    keepBodySet.has(index) || release.body === null ? release : { ...release, body: null },
+  );
+  if (estimateSnapshotBytes(repositories, workingReleases) <= maxBytes) {
+    return { repositories, releases: workingReleases, trimmed: true };
+  }
+
+  // Pass 2: strip all remaining release bodies
+  workingReleases = workingReleases.map((release) =>
+    release.body === null ? release : { ...release, body: null },
+  );
+  if (estimateSnapshotBytes(repositories, workingReleases) <= maxBytes) {
+    return { repositories, releases: workingReleases, trimmed: true };
+  }
+
+  // Pass 3: strip assets from older releases
+  const keepAssetsSet = new Set(newestOrder.slice(0, RECENT_RELEASES_KEEP_ASSETS));
+  workingReleases = workingReleases.map((release, index) =>
+    keepAssetsSet.has(index) || release.assets.length === 0 ? release : { ...release, assets: [] },
+  );
+  if (estimateSnapshotBytes(repositories, workingReleases) <= maxBytes) {
+    return { repositories, releases: workingReleases, trimmed: true };
+  }
+
+  // Pass 4: strip all release assets
+  workingReleases = workingReleases.map((release) =>
+    release.assets.length === 0 ? release : { ...release, assets: [] },
+  );
+  if (estimateSnapshotBytes(repositories, workingReleases) <= maxBytes) {
+    return { repositories, releases: workingReleases, trimmed: true };
+  }
+
+  // Pass 5: binary-search the maximum count of newest releases that fits in budget
+  const newestFirst = newestOrder.map((index) => workingReleases[index]);
+  let low = 0;
+  let high = newestFirst.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (estimateSnapshotBytes(repositories, newestFirst.slice(0, mid)) <= maxBytes) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return {
+    repositories,
+    releases: newestFirst.slice(0, low),
+    trimmed: true,
+  };
+}
 
 interface CachedProjection<T> {
   projected: T;
@@ -231,6 +338,13 @@ export function createPluginSnapshotTracker(): PluginSnapshotTracker {
       ? projectReleasesShard(input.releases)
       : { items: [] as PluginSnapshotRelease[], hashes: new Map<number, string>() };
 
+    const budgeted = enforcePluginSnapshotBudget(repoShard.items, releaseShard.items);
+    const finalReleaseHashes = budgeted.trimmed
+      ? new Map(
+          budgeted.releases.map((release) => [release.id, hashString(JSON.stringify(release))]),
+        )
+      : releaseShard.hashes;
+
     const nextNeeds = {
       repositories: input.needs.repositories,
       releases: input.needs.releases,
@@ -238,14 +352,14 @@ export function createPluginSnapshotTracker(): PluginSnapshotTracker {
 
     return {
       snapshot: {
-        repositories: repoShard.items,
-        releases: releaseShard.items,
+        repositories: budgeted.repositories,
+        releases: budgeted.releases,
       },
       commit: () => {
         initialized = nextNeeds.repositories || nextNeeds.releases;
         trackedNeeds = nextNeeds;
         trackedRepoHashes = repoShard.hashes;
-        trackedReleaseHashes = releaseShard.hashes;
+        trackedReleaseHashes = finalReleaseHashes;
       },
     };
   }

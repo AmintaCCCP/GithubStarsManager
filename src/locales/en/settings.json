@@ -233,10 +233,6 @@
     "badge-note": "Append note",
     "preview-truncated-hint": "Showing the first {{shown}} of {{total}} effective changes."
   },
-  "themeSettingsCard": {
-    "card-field-adoptionStatus": "Adoption status pill",
-    "card-field-versionDelta": "Version evolution badge"
-  },
   "dataManagementPanel": {
     "operation-logs-region": "Operation logs history",
     "operation-logs-caption": "Data management operation logs"

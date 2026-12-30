@@ -233,10 +233,6 @@
     "badge-note": "Ajouter note",
     "preview-truncated-hint": "Affichage des {{shown}} premières modifications sur {{total}} au total."
   },
-  "themeSettingsCard": {
-    "card-field-adoptionStatus": "Pastille de statut d’adoption",
-    "card-field-versionDelta": "Badge d’évolution de version"
-  },
   "dataManagementPanel": {
     "operation-logs-region": "Historique des journaux d'opérations",
     "operation-logs-caption": "Journaux d'opérations de gestion des données"

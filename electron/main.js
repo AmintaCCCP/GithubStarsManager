@@ -4157,7 +4157,10 @@ function attachDiagnosticsWebRequestObserver(targetSession) {
     };
     inflight.delete(details.id);
     if (shouldSkipDiagnosticsUrl(details.url)) return;
-    const failed = details.statusCode >= 400;
+    const isExpectedCompare404 =
+      details.statusCode === 404 &&
+      /^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/compare\//i.test(details.url);
+    const failed = details.statusCode >= 400 && !isExpectedCompare404;
     if (!diagDebug && !failed) return;
     try {
       diagLog.record({

@@ -233,10 +233,6 @@
     "badge-note": "メモ追記",
     "preview-truncated-hint": "全 {{total}} 件の有効な変更のうち先頭 {{shown}} 件を表示しています。"
   },
-  "themeSettingsCard": {
-    "card-field-adoptionStatus": "採用ステータスピル",
-    "card-field-versionDelta": "バージョン推移バッジ"
-  },
   "dataManagementPanel": {
     "operation-logs-region": "操作ログ履歴",
     "operation-logs-caption": "データ管理の操作ログ表"

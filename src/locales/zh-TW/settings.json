@@ -233,10 +233,6 @@
     "badge-note": "附加備註",
     "preview-truncated-hint": "僅預覽前 {{shown}} 筆變更記錄（共 {{total}} 筆有效變更）。"
   },
-  "themeSettingsCard": {
-    "card-field-adoptionStatus": "採用狀態膠囊",
-    "card-field-versionDelta": "版本演進徽章"
-  },
   "dataManagementPanel": {
     "operation-logs-region": "操作日誌歷史紀錄",
     "operation-logs-caption": "資料管理操作日誌表"

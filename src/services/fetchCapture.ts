@@ -307,6 +307,12 @@ function recordEntry(level: LogLevel, message: string, data: Record<string, unkn
   }
 }
 
+const GITHUB_COMPARE_URL_RE = /^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/compare\//i;
+
+function isExpectedGitHubCompare404(url: string, status: number): boolean {
+  return status === 404 && GITHUB_COMPARE_URL_RE.test(url);
+}
+
 function dispatchCompletion(
   response: Response,
   meta: {
@@ -318,7 +324,7 @@ function dispatchCompletion(
   },
   debug: boolean,
 ): void {
-  const failed = response.status >= 400;
+  const failed = response.status >= 400 && !isExpectedGitHubCompare404(meta.url, response.status);
   if (!debug && !failed) return;
   const record = (data: Record<string, unknown>): void => {
     recordEntry(

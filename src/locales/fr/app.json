@@ -1419,6 +1419,8 @@
     "card-field-stars": "Stars",
     "card-field-license": "Licence",
     "card-field-lastUpdated": "Dernier push",
+    "card-field-adoptionStatus": "Pastille de statut d’adoption",
+    "card-field-versionDelta": "Badge d’évolution de version",
     "preset-default": "Par défaut",
     "preset-haze": "Haze",
     "preset-nord": "Nord",

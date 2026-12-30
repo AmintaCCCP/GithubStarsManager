@@ -239,7 +239,7 @@
     background-color var(--dur-micro) var(--ease-out-subtle),
     border-color var(--dur-micro) var(--ease-out-subtle),
     color var(--dur-micro) var(--ease-out-subtle), box-shadow var(--dur-fast) var(--ease-out-subtle);
-  --app-z-header: 50;
+  --app-z-header: 45;
   --app-z-sidebar: 10;
   --app-z-popover: 50;
   --app-gist-help-popover-shift: -0.5rem;
@@ -425,7 +425,7 @@ html[data-vibrancy] {
 html {
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   overflow-y: scroll;
   scroll-padding-top: var(--app-scroll-padding-top);
   scrollbar-gutter: stable;
@@ -706,19 +706,25 @@ textarea::-webkit-resizer {
   background: var(--surface-sunken);
   color: var(--text);
   border: 0;
-  box-shadow: inset 0 0 0 1px var(--border-control);
+  box-shadow: inset 0 0 0 1px var(--border-default);
   transition:
     box-shadow var(--dur-micro) var(--ease-out-subtle),
     background-color var(--dur-micro) var(--ease-out-subtle);
 }
 
 .field-surface:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1px var(--border-control-hover);
+  box-shadow: inset 0 0 0 1px var(--border-alpha-strong);
 }
 
 .field-surface:focus,
-.field-surface:focus-visible,
 .field-surface[data-state='open'] {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px var(--border-alpha-strong),
+    0 0 0 3px var(--accent-tint);
+}
+
+.field-surface:focus-visible {
   outline: none;
   box-shadow:
     inset 0 0 0 1px var(--focus-ring),
@@ -1369,7 +1375,7 @@ html[data-animation='reduced'] *::after {
 .ui-field {
   background: var(--surface-sunken);
   color: var(--text);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   box-shadow: none;
   transition:
@@ -1382,10 +1388,15 @@ html[data-animation='reduced'] *::after {
 }
 
 .ui-field:hover {
-  border-color: var(--border-control-hover);
+  border-color: var(--border-alpha-strong);
 }
 
-.ui-field:focus,
+.ui-field:focus {
+  outline: none;
+  border-color: var(--border-alpha-strong);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
 .ui-field:focus-visible {
   outline: none;
   border-color: var(--focus-ring);
@@ -1543,7 +1554,7 @@ button.ui-switch {
   overflow: hidden;
   padding: var(--app-switch-padding);
   border-radius: 999px;
-  border: 1.5px solid var(--border-control);
+  border: 1.5px solid var(--border-alpha-strong);
   background: transparent;
   box-shadow: none;
   vertical-align: middle;
@@ -1563,7 +1574,7 @@ button.ui-switch .ui-switch-thumb {
   width: var(--app-switch-thumb-size);
   height: var(--app-switch-thumb-size);
   border-radius: 999px;
-  background: var(--border-control);
+  background: var(--text-tertiary);
   box-shadow: none;
   transform: translateX(0);
   transition:
@@ -2545,7 +2556,7 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
 .app-workspace-content .ui-field {
   height: var(--h-control-lg);
   min-height: var(--h-control-lg);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
   color: var(--text);

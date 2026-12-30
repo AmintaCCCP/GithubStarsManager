@@ -208,6 +208,7 @@
   --z-index-panel: 20;
   --z-index-floating: 30;
   --z-index-toolbar: 40;
+  --z-index-header: 45;
   --z-index-modal: 50;
   --z-index-dropdown: 55;
   --z-index-tooltip: 60;

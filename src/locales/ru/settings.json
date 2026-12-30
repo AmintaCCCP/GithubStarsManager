@@ -233,10 +233,6 @@
     "badge-note": "Добавить заметку",
     "preview-truncated-hint": "Показаны первые {{shown}} из {{total}} фактических изменений."
   },
-  "themeSettingsCard": {
-    "card-field-adoptionStatus": "Капсула статуса использования",
-    "card-field-versionDelta": "Значок эволюции версий"
-  },
   "dataManagementPanel": {
     "operation-logs-region": "История журнала операций",
     "operation-logs-caption": "Журнал операций управления данными"

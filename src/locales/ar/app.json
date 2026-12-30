@@ -1419,6 +1419,8 @@
     "card-field-stars": "النجوم",
     "card-field-license": "الترخيص",
     "card-field-lastUpdated": "آخر دفع",
+    "card-field-adoptionStatus": "شارة حالة الاعتماد",
+    "card-field-versionDelta": "شارة تطور الإصدار",
     "preset-default": "الافتراضي",
     "preset-haze": "Haze",
     "preset-nord": "Nord",

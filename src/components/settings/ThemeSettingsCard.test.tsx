@@ -39,7 +39,10 @@ vi.mock('../../store/useAppStore', async () => {
 import { makeT } from '../../i18n/useT';
 import { ThemeSettingsCard } from './ThemeSettingsCard';
 import { getThemePreset, THEME_PRESETS } from '../../constants/themePresets';
-import { DEFAULT_REPOSITORY_CARD_FIELDS } from '../../types/repositoryCardFields';
+import {
+  DEFAULT_REPOSITORY_CARD_FIELDS,
+  REPOSITORY_CARD_FIELD_IDS,
+} from '../../types/repositoryCardFields';
 import { DEFAULT_REPOSITORY_CARD_ACTIONS } from '../../types/repositoryCardActions';
 import { DEFAULT_THEME_TOKENS, hslTripletToHex } from '../../utils/themeTokens';
 import type { ThemeTokens } from '../../types/themeTokens';
@@ -122,6 +125,28 @@ describe('ThemeSettingsCard', () => {
 
     await user.click(screen.getByRole('button', { name: '描述' }));
     expect(mocks.state.setRepositoryCardField).toHaveBeenCalledWith('description', false);
+  });
+
+  it('renders localized labels for all repository card fields including adoptionStatus and versionDelta', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ThemeSettingsCard t={t} />);
+
+    for (const fieldId of REPOSITORY_CARD_FIELD_IDS) {
+      const label = t(`themeSettingsCard.card-field-${fieldId}`);
+      expect(label).not.toBe(`themeSettingsCard.card-field-${fieldId}`);
+      expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    }
+
+    await user.click(screen.getByRole('button', { name: '采用状态胶囊' }));
+    expect(mocks.state.setRepositoryCardField).toHaveBeenCalledWith('adoptionStatus', false);
+
+    await user.click(screen.getByRole('button', { name: '版本演进徽章' }));
+    expect(mocks.state.setRepositoryCardField).toHaveBeenCalledWith('versionDelta', false);
+
+    const tEn = makeT('en', 'app');
+    rerender(<ThemeSettingsCard t={tEn} />);
+    expect(screen.getByRole('button', { name: 'Adoption status pill' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Version evolution badge' })).toBeTruthy();
   });
 
   it('reorders and hides quick actions without removing them from the configuration', async () => {

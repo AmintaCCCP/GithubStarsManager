@@ -222,7 +222,7 @@ const RepoPickerPanel: React.FC<{
                   'flex size-4 shrink-0 items-center justify-center rounded-xs border transition-colors',
                   checked
                     ? 'border-primary bg-accent-solid text-on-accent'
-                    : 'border-control bg-transparent',
+                    : 'border-alpha-strong bg-transparent',
                 )}
               >
                 {checked && <Check className="size-3" strokeWidth={2.5} />}

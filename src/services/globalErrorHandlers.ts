@@ -13,6 +13,16 @@ import { sanitizeError } from '../utils/logSanitizer';
 
 let installed = false;
 
+const BENIGN_RESIZE_OBSERVER_ERROR_PREFIXES = [
+  'ResizeObserver loop completed with undelivered notifications',
+  'ResizeObserver loop limit exceeded',
+];
+
+export function isBenignResizeObserverError(message: string): boolean {
+  const trimmed = message.trim();
+  return BENIGN_RESIZE_OBSERVER_ERROR_PREFIXES.some((prefix) => trimmed.startsWith(prefix));
+}
+
 /**
  * Install global handlers (idempotent). Resources errors (img/script/link)
  * arrive as non-ErrorEvent 'error' events during the capture phase.
@@ -34,6 +44,9 @@ export function installGlobalErrorHandlers(): void {
           href?: string;
         } | null;
         if (typeof errEvent.message === 'string' && errEvent.message && !target?.tagName) {
+          if (isBenignResizeObserverError(errEvent.message)) {
+            return;
+          }
           // sanitizeError keeps the full stack AND inline-redacts it (Bearer /
           // token / email shapes embedded mid-line that the generic sanitizer's
           // whole-value string rules cannot see), capping it like other errors.

@@ -563,14 +563,14 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
                     </span>
                     <span
                       className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-fast ${
-                        checked ? 'bg-accent-solid' : 'border border-control bg-transparent'
+                        checked ? 'bg-accent-solid' : 'border border-alpha-strong bg-transparent'
                       }`}
                     >
                       <span
                         className={`inline-block size-3.5 transform rounded-full transition-transform duration-fast ${
                           checked
                             ? 'translate-x-[18px] bg-on-accent'
-                            : 'translate-x-[2px] bg-(--border-control)'
+                            : 'translate-x-[2px] bg-(--text-tertiary)'
                         }`}
                       />
                     </span>
