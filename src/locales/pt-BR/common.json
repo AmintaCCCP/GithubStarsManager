@@ -122,7 +122,12 @@
     "just-now": "Agora mesmo",
     "minutes-ago": "há {{count}} min",
     "hours-ago": "há {{count}} h",
-    "days-ago": "há {{count}} d"
+    "days-ago": "há {{count}} d",
+    "inline-error": "Falha na ação: {{message}}",
+    "dismiss-error": "Fechar aviso",
+    "filtered-empty-title": "Nenhuma notificação corresponde aos filtros atuais",
+    "filtered-empty-desc": "Redefina os filtros para ver todas as notificações carregadas.",
+    "reset-filters": "Redefinir filtros"
   },
   "landmarks": {
     "settings-nav": "Navegação de configurações",

@@ -122,7 +122,12 @@
     "just-now": "Gerade eben",
     "minutes-ago": "vor {{count}} Min.",
     "hours-ago": "vor {{count}} Std.",
-    "days-ago": "vor {{count}} T."
+    "days-ago": "vor {{count}} T.",
+    "inline-error": "Aktion fehlgeschlagen: {{message}}",
+    "dismiss-error": "Hinweis schließen",
+    "filtered-empty-title": "Keine Benachrichtigungen für die aktuellen Filter",
+    "filtered-empty-desc": "Setze die Filter zurück, um alle geladenen Benachrichtigungen anzuzeigen.",
+    "reset-filters": "Filter zurücksetzen"
   },
   "landmarks": {
     "settings-nav": "Einstellungsnavigation",

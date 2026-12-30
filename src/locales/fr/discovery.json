@@ -258,6 +258,9 @@
     "stargazers-badge": "Mis en favori par {{count}} suivis",
     "stargazers-tooltip": "Récemment mis en favori par : {{users}}",
     "tooltip-highlight": "Agrège les étoiles récentes de vos abonnements",
-    "tooltip-description": "Basculez entre 30, 60 et 90 jours et triez par résonance ou date récente grâce au cache incrémental isolé par profil."
+    "tooltip-description": "Basculez entre 30, 60 et 90 jours et triez par résonance ou date récente grâce au cache incrémental isolé par profil.",
+    "partial-scan-budget": "Analyse partielle : {{covered}} sur {{total}} comptes suivis analysés (budget de 25 requêtes par tour atteint). La reprise continue au point d’arrêt.",
+    "partial-scan-low-quota": "Analyse partielle : {{covered}} sur {{total}} comptes suivis analysés (mise en pause par quota API GitHub faible). La reprise continue au point d’arrêt.",
+    "continue-scan": "Analyser le lot suivant"
   }
 }

@@ -258,6 +258,9 @@
     "stargazers-badge": "Favoritado por {{count}} seguidos",
     "stargazers-tooltip": "Favoritado recentemente por: {{users}}",
     "tooltip-highlight": "Agrega estrelas recentes de quem você segue",
-    "tooltip-description": "Alterne entre janelas de 30, 60 ou 90 dias e ordene por ressonância ou data recente com cache incremental isolado por perfil."
+    "tooltip-description": "Alterne entre janelas de 30, 60 ou 90 dias e ordene por ressonância ou data recente com cache incremental isolado por perfil.",
+    "partial-scan-budget": "Varredura parcial: {{covered}} de {{total}} seguidos verificados (limite de 25 requisições por rodada). Continuar retoma de onde parou.",
+    "partial-scan-low-quota": "Varredura parcial: {{covered}} de {{total}} seguidos verificados (pausado por cota baixa da API do GitHub). Continuar retoma de onde parou.",
+    "continue-scan": "Escanear próximo lote"
   }
 }
