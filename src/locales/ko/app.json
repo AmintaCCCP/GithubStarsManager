@@ -1135,7 +1135,18 @@
     "global-quick-search-shortcut-hint": "어느 앱에서나 이 단축키를 누르면 창을 앞으로 가져오고 명령 팔레트를 열어 저장소와 Gist를 검색합니다.",
     "quick-search-press-keys": "키를 입력하세요…",
     "quick-search-reset-default": "기본값 복원",
-    "quick-search-shortcut-invalid-hint": "단축키에는 최소 하나의 보조 키(Ctrl/Cmd/Alt/Shift)와 일반 키가 포함되어야 합니다."
+    "quick-search-shortcut-invalid-hint": "단축키에는 최소 하나의 보조 키(Ctrl/Cmd/Alt/Shift)와 일반 키가 포함되어야 합니다.",
+    "clipboard-focus-detect": "창 포커스 시 클립보드 GitHub/Gist 링크 감지",
+    "clipboard-focus-detect-hint": "메인 창으로 돌아올 때 새로 복사한 저장소 또는 Gist URL을 자동으로 감지합니다(기본값 꺼짐)",
+    "bookmarklet-title": "브라우저 원클릭 캡처(북마클릿)",
+    "bookmarklet-description": "아래 버튼을 브라우저 북마크 바로 드래그한 뒤 GitHub 또는 Gist 페이지에서 클릭해 데스크톱 앱을 바로 호출하세요",
+    "bookmarklet-auto": "Stars Manager로 원클릭 캡처",
+    "bookmarklet-watch-release": "릴리스 구독",
+    "bookmarklet-save-snippet": "스니펫 저장",
+    "bookmarklet-open-repo": "저장소 위치 찾기",
+    "bookmarklet-copy-script": "스크립트 복사",
+    "bookmarklet-copied": "복사됨",
+    "bookmarklet-steps": "1. 북마크 바 표시   2. 위 버튼 드래그   3. GitHub 페이지에서 클릭"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "백업/내보내기 시 키 포함",
@@ -1840,5 +1851,40 @@
     "table-caption": "저장소 나란히 비교 매트릭스",
     "table-region": "저장소 비교 표",
     "personal-notes-region": "{{name}}의 개인 메모"
+  },
+  "clipboardBanner": {
+    "detected-repo-prefix": "클립보드에서 GitHub 링크를 감지했습니다:",
+    "detected-gist-prefix": "클립보드에서 Gist 링크를 감지했습니다:",
+    "unstarred-repo-prefix": "아직 별표 표시되지 않은 저장소:",
+    "star-and-sync": "별표 및 동기화",
+    "watch-release": "릴리스 구독",
+    "locate-repo": "저장소 위치 찾기",
+    "save-as-snippet": "스니펫으로 저장",
+    "ignore": "무시",
+    "ignore-link": "이 링크 무시"
+  },
+  "deepLinkActions": {
+    "release-subscribed": "{{repo}}의 릴리스 구독을 활성화했습니다",
+    "release-already-subscribed": "{{repo}}은(는) 이미 릴리스를 구독 중입니다",
+    "release-subscribe-failed": "{{repo}} 릴리스 구독에 실패했습니다: {{error}}",
+    "repo-located": "저장소 {{repo}} 위치로 이동했습니다",
+    "repo-not-starred-yet": "{{repo}}은(는) 아직 별표가 없습니다. 상단 배너에서 한 번에 추가할 수 있습니다."
+  },
+  "quickSnippetDialog": {
+    "title": "코드 스니펫 빠른 저장",
+    "subtitle": "딥링크로 가져온 코드나 Gist를 GitHub Gist 스니펫으로 바로 저장합니다.",
+    "gist-source-hint": "원본 Gist: {{url}}",
+    "description-label": "제목 / 설명",
+    "description-placeholder": "스니펫 제목이나 설명을 입력하세요",
+    "filename-label": "파일 이름",
+    "content-label": "코드 내용",
+    "content-placeholder": "코드 내용을 붙여넣거나 수정하세요…",
+    "loading-gist": "Gist 내용을 불러오는 중…",
+    "public-toggle": "공개 Gist(끄면 비밀 스니펫)",
+    "cancel": "취소",
+    "save": "Gist로 저장",
+    "saving": "저장 중…",
+    "saved-success": "스니펫을 GitHub Gist에 저장했습니다",
+    "save-failed": "스니펫 저장 실패: {{error}}"
   }
 }

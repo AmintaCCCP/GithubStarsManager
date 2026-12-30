@@ -70,6 +70,14 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
       setGlobalQuickSearch: (payload) =>
         ipcRenderer.invoke('desktop:setGlobalQuickSearch', payload),
       getGlobalQuickSearchStatus: () => ipcRenderer.invoke('desktop:getGlobalQuickSearchStatus'),
+      setClipboardFocusDetect: (enabled) =>
+        ipcRenderer.invoke('desktop:setClipboardFocusDetect', enabled),
+      onClipboardLinkDetected: (listener) => {
+        if (typeof listener !== 'function') return () => {};
+        const handler = (_event, payload) => listener(payload);
+        ipcRenderer.on('desktop:clipboardLinkDetected', handler);
+        return () => ipcRenderer.removeListener('desktop:clipboardLinkDetected', handler);
+      },
       onOpenCommandPalette: (listener) => {
         if (typeof listener !== 'function') return () => {};
         const handler = (_event, payload) => listener(payload);

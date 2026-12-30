@@ -1135,7 +1135,18 @@
     "global-quick-search-shortcut-hint": "Pressione este atalho global em qualquer aplicativo para trazer a janela para frente e abrir a paleta de comandos.",
     "quick-search-press-keys": "Pressione as teclas…",
     "quick-search-reset-default": "Restaurar padrão",
-    "quick-search-shortcut-invalid-hint": "O atalho deve incluir pelo menos uma tecla modificadora (Ctrl/Cmd/Alt/Shift) e uma tecla principal."
+    "quick-search-shortcut-invalid-hint": "O atalho deve incluir pelo menos uma tecla modificadora (Ctrl/Cmd/Alt/Shift) e uma tecla principal.",
+    "clipboard-focus-detect": "Detectar links do GitHub/Gist na área de transferência ao focar a janela",
+    "clipboard-focus-detect-hint": "Verifica URLs recém-copiadas de repositórios ou Gists ao voltar para a janela principal (desativado por padrão)",
+    "bookmarklet-title": "Captura rápida pelo navegador (Bookmarklet)",
+    "bookmarklet-description": "Arraste qualquer botão abaixo para a barra de favoritos do navegador e clique em páginas do GitHub ou Gist para acionar o app",
+    "bookmarklet-auto": "Captura rápida no Stars Manager",
+    "bookmarklet-watch-release": "Acompanhar releases",
+    "bookmarklet-save-snippet": "Salvar trecho",
+    "bookmarklet-open-repo": "Localizar repositório",
+    "bookmarklet-copy-script": "Copiar script",
+    "bookmarklet-copied": "Copiado",
+    "bookmarklet-steps": "1. Exiba a barra de favoritos   2. Arraste um botão acima   3. Clique em uma página do GitHub"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Incluir chaves ao fazer backup/exportar",
@@ -1840,5 +1851,40 @@
     "table-caption": "Matriz de comparação lado a lado de repositórios",
     "table-region": "Tabela de comparação de repositórios",
     "personal-notes-region": "Notas pessoais de {{name}}"
+  },
+  "clipboardBanner": {
+    "detected-repo-prefix": "Link do GitHub detectado na área de transferência:",
+    "detected-gist-prefix": "Link de Gist detectado na área de transferência:",
+    "unstarred-repo-prefix": "Repositório ainda não favoritado:",
+    "star-and-sync": "Favoritar e sincronizar",
+    "watch-release": "Acompanhar releases",
+    "locate-repo": "Localizar repositório",
+    "save-as-snippet": "Salvar como trecho",
+    "ignore": "Ignorar",
+    "ignore-link": "Ignorar este link"
+  },
+  "deepLinkActions": {
+    "release-subscribed": "Acompanhamento de releases ativado para {{repo}}",
+    "release-already-subscribed": "Você já acompanha os releases de {{repo}}",
+    "release-subscribe-failed": "Falha ao acompanhar releases de {{repo}}: {{error}}",
+    "repo-located": "Repositório {{repo}} localizado",
+    "repo-not-starred-yet": "{{repo}} ainda não está nos favoritos. Use a faixa acima para favoritar com um clique."
+  },
+  "quickSnippetDialog": {
+    "title": "Salvamento rápido de trecho",
+    "subtitle": "Salve o código ou Gist capturado diretamente como um trecho do GitHub Gist.",
+    "gist-source-hint": "Gist de origem: {{url}}",
+    "description-label": "Título / Descrição",
+    "description-placeholder": "Digite um título ou descrição breve",
+    "filename-label": "Nome do arquivo",
+    "content-label": "Conteúdo do código",
+    "content-placeholder": "Cole ou edite o conteúdo do trecho...",
+    "loading-gist": "Carregando conteúdo do Gist...",
+    "public-toggle": "Gist público (desativado para trecho secreto)",
+    "cancel": "Cancelar",
+    "save": "Salvar como Gist",
+    "saving": "Salvando...",
+    "saved-success": "Trecho salvo no GitHub Gist",
+    "save-failed": "Falha ao salvar o trecho: {{error}}"
   }
 }

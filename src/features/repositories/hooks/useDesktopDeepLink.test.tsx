@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../../../types';
-import type { DeepLinkEvent } from '../../../services/electronProxy';
+import type { ClipboardDetectedLinkEvent, DeepLinkEvent } from '../../../services/electronProxy';
 import { resetDesktopDeepLinkBufferForTests, useDesktopDeepLink } from './useDesktopDeepLink';
 
 const mocks = vi.hoisted(() => {
@@ -12,10 +12,18 @@ const mocks = vi.hoisted(() => {
     user: { id: 1001, login: 'alice' } as { id: number; login: string } | null,
     language: 'en',
     repositories: [] as Repository[],
+    releaseSubscriptions: new Set<number>(),
     addRepository: vi.fn(),
+    toggleReleaseSubscription: vi.fn(),
+    setCurrentView: vi.fn(),
+    setSelectedCategory: vi.fn(),
+    setActiveSmartViewId: vi.fn(),
+    setSearchFilters: vi.fn(),
+    updateGist: vi.fn(),
   };
 
   let openListener: ((event: DeepLinkEvent) => void) | null = null;
+  let clipboardListener: ((event: ClipboardDetectedLinkEvent) => void) | null = null;
 
   return {
     storeState,
@@ -32,6 +40,15 @@ const mocks = vi.hoisted(() => {
     emitOpen(event: DeepLinkEvent) {
       openListener?.(event);
     },
+    onClipboardLinkDetected: vi.fn((listener: (event: ClipboardDetectedLinkEvent) => void) => {
+      clipboardListener = listener;
+      return () => {
+        if (clipboardListener === listener) clipboardListener = null;
+      };
+    }),
+    emitClipboardLink(event: ClipboardDetectedLinkEvent) {
+      clipboardListener?.(event);
+    },
     notifyResult: vi.fn<
       (payload: { title: string; body: string }) => Promise<{ success: boolean }>
     >(async () => ({ success: true })),
@@ -39,6 +56,8 @@ const mocks = vi.hoisted(() => {
     getRepositoryDetails: vi.fn(),
     isRepositoryStarred: vi.fn(),
     starRepository: vi.fn(),
+    getGist: vi.fn(),
+    createGist: vi.fn(),
     forceSyncToBackend: vi.fn(async () => undefined),
     loggerWarn: vi.fn(),
     loggerErrorFromError: vi.fn(),
@@ -74,6 +93,8 @@ vi.mock('../../../services/electronProxy', () => ({
   },
   desktopBridge: {
     show: () => mocks.desktopShow(),
+    onClipboardLinkDetected: (listener: (event: ClipboardDetectedLinkEvent) => void) =>
+      mocks.onClipboardLinkDetected(listener),
   },
 }));
 
@@ -82,6 +103,8 @@ vi.mock('../../../services/githubApiFactory', () => ({
     getRepositoryDetails: mocks.getRepositoryDetails,
     isRepositoryStarred: mocks.isRepositoryStarred,
     starRepository: mocks.starRepository,
+    getGist: mocks.getGist,
+    createGist: mocks.createGist,
   }),
 }));
 
@@ -129,6 +152,7 @@ describe('useDesktopDeepLink', () => {
     mocks.storeState.user = { id: 1001, login: 'alice' };
     mocks.storeState.language = 'en';
     mocks.storeState.repositories = [];
+    mocks.storeState.releaseSubscriptions = new Set<number>();
     mocks.useOptionalDialog.mockImplementation(() => ({ toast: mocks.toast, confirm: vi.fn() }));
     mocks.deepLinkIsSupported.mockReturnValue(true);
     mocks.consumePending.mockResolvedValue([]);
@@ -659,5 +683,175 @@ describe('useDesktopDeepLink', () => {
     expect(mocks.getRepositoryDetails).toHaveBeenCalledTimes(1);
     expect(mocks.starRepository).not.toHaveBeenCalled();
     expect(mocks.storeState.addRepository).not.toHaveBeenCalled();
+  });
+
+  it('routes save-snippet to snippetRequest and creates Gist via saveQuickSnippet', async () => {
+    mocks.createGist.mockResolvedValue({
+      id: 'gist-123',
+      description: 'Demo',
+      public: false,
+      files: { 'demo.ts': { filename: 'demo.ts', content: 'export const n = 1;' } },
+    });
+
+    const { result } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    act(() => {
+      mocks.emitOpen({
+        id: 'dl-snippet-1',
+        ok: true,
+        action: 'save-snippet',
+        gistUrl: null,
+        gistId: null,
+        title: 'Demo',
+        filename: 'demo.ts',
+        content: 'export const n = 1;',
+        isPublic: false,
+        receivedAt: '2026-12-08T00:00:00.000Z',
+      });
+    });
+
+    expect(result.current.snippetRequest).toMatchObject({
+      id: 'dl-snippet-1',
+      title: 'Demo',
+      filename: 'demo.ts',
+      content: 'export const n = 1;',
+    });
+
+    await act(async () => {
+      const ok = await result.current.saveQuickSnippet({
+        description: 'Demo',
+        filename: 'demo.ts',
+        content: 'export const n = 1;',
+        isPublic: false,
+      });
+      expect(ok).toBe(true);
+    });
+
+    expect(mocks.createGist).toHaveBeenCalledTimes(1);
+    expect(mocks.storeState.updateGist).toHaveBeenCalledTimes(1);
+    expect(mocks.storeState.setCurrentView).toHaveBeenCalledWith('gists');
+    expect(result.current.snippetRequest).toBeNull();
+  });
+
+  it('routes watch-release for an existing local repository directly to toggleReleaseSubscription', async () => {
+    mocks.storeState.repositories = [
+      makeRepoDetail({ id: 77, full_name: 'vercel/ai', name: 'ai' }),
+    ];
+
+    renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    act(() => {
+      mocks.emitOpen({
+        id: 'dl-watch-1',
+        ok: true,
+        action: 'watch-release',
+        repositoryFullName: 'vercel/ai',
+        repoUrl: 'https://github.com/vercel/ai',
+        receivedAt: '2026-12-08T00:00:00.000Z',
+      });
+    });
+
+    await waitFor(() =>
+      expect(mocks.storeState.toggleReleaseSubscription).toHaveBeenCalledWith(77),
+    );
+    expect(mocks.forceSyncToBackend).toHaveBeenCalled();
+  });
+
+  it('routes open-repo to repositories view with search query when starred, or shows banner when unstarred', async () => {
+    mocks.storeState.repositories = [
+      makeRepoDetail({ id: 88, full_name: 'vuejs/core', name: 'core' }),
+    ];
+
+    const { result } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    act(() => {
+      mocks.emitOpen({
+        id: 'dl-open-1',
+        ok: true,
+        action: 'open-repo',
+        repositoryFullName: 'vuejs/core',
+        repoUrl: 'https://github.com/vuejs/core',
+        receivedAt: '2026-12-08T00:00:00.000Z',
+      });
+    });
+
+    expect(mocks.desktopShow).toHaveBeenCalled();
+    expect(mocks.storeState.setCurrentView).toHaveBeenCalledWith('repositories');
+    expect(mocks.storeState.setSearchFilters).toHaveBeenCalledWith(
+      expect.objectContaining({ query: 'vuejs/core' }),
+    );
+    expect(result.current.activeBanner).toBeNull();
+
+    act(() => {
+      mocks.emitOpen({
+        id: 'dl-open-2',
+        ok: true,
+        action: 'open-repo',
+        repositoryFullName: 'sveltejs/svelte',
+        repoUrl: 'https://github.com/sveltejs/svelte',
+        receivedAt: '2026-12-08T00:00:01.000Z',
+      });
+    });
+
+    expect(result.current.activeBanner).toMatchObject({
+      mode: 'unstarred-repo',
+      repositoryFullName: 'sveltejs/svelte',
+    });
+  });
+
+  it('shows clipboard banner on detection, deduplicates ignored links, and prompts for new links', async () => {
+    const { result } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.onClipboardLinkDetected).toHaveBeenCalled());
+
+    const linkEvent: ClipboardDetectedLinkEvent = {
+      id: 'cb-1',
+      source: 'clipboard',
+      kind: 'repo',
+      repositoryFullName: 'vercel/ai',
+      repoUrl: 'https://github.com/vercel/ai',
+      normalizedUrl: 'https://github.com/vercel/ai',
+      displayLabel: 'vercel/ai',
+      contentHash: 'abc12345',
+      detectedAt: '2026-12-08T00:00:00.000Z',
+    };
+
+    act(() => {
+      mocks.emitClipboardLink(linkEvent);
+    });
+    expect(result.current.activeBanner?.mode).toBe('clipboard');
+
+    // Ignore and dismiss
+    act(() => {
+      result.current.dismissBanner();
+    });
+    expect(result.current.activeBanner).toBeNull();
+
+    // Same link again on next window focus must NOT re-prompt
+    act(() => {
+      mocks.emitClipboardLink({ ...linkEvent, id: 'cb-2' });
+    });
+    expect(result.current.activeBanner).toBeNull();
+
+    // A brand new Gist link prompts normally
+    act(() => {
+      mocks.emitClipboardLink({
+        id: 'cb-3',
+        source: 'clipboard',
+        kind: 'gist',
+        gistId: 'aa5a315d61ae9438b18d',
+        gistUrl: 'https://gist.github.com/octocat/aa5a315d61ae9438b18d',
+        normalizedUrl: 'https://gist.github.com/octocat/aa5a315d61ae9438b18d',
+        displayLabel: 'octocat/aa5a315d61ae9438b18d',
+        contentHash: 'def67890',
+        detectedAt: '2026-12-08T00:00:02.000Z',
+      });
+    });
+    expect(result.current.activeBanner).toMatchObject({
+      mode: 'clipboard',
+      event: { kind: 'gist', gistId: 'aa5a315d61ae9438b18d' },
+    });
   });
 });

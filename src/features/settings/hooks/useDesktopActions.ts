@@ -22,6 +22,7 @@ export interface DesktopActions {
   toggleGlobalQuickSearch: (enabled: boolean) => Promise<void>;
   setGlobalQuickSearchShortcut: (shortcut: string) => Promise<boolean>;
   resetGlobalQuickSearchShortcut: () => Promise<boolean>;
+  toggleClipboardFocusDetect: (enabled: boolean) => Promise<void>;
 }
 
 const DEFAULT_QUICK_SEARCH_STATUS: GlobalQuickSearchStatus = {
@@ -209,6 +210,16 @@ export const useDesktopActions = (): DesktopActions => {
     [updateGlobalQuickSearch],
   );
 
+  const toggleClipboardFocusDetect = useCallback(
+    (enabled: boolean) =>
+      runToggle(
+        { clipboardFocusDetectEnabled: enabled },
+        (v) => desktopBridge.setClipboardFocusDetect(v),
+        enabled,
+      ),
+    [runToggle],
+  );
+
   return {
     supported,
     prefs,
@@ -222,5 +233,6 @@ export const useDesktopActions = (): DesktopActions => {
     toggleGlobalQuickSearch,
     setGlobalQuickSearchShortcut,
     resetGlobalQuickSearchShortcut,
+    toggleClipboardFocusDetect,
   };
 };

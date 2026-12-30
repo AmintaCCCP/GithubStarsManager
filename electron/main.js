@@ -27,6 +27,7 @@ if (process.platform === 'win32') {
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
+const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const isDev = process.env.NODE_ENV === 'development';
 const DEV_SERVER_URL = 'http://localhost:5173';
@@ -238,6 +239,7 @@ const {
   findDeepLinkInArgv,
   registerProtocolClient,
   createDeepLinkCoordinator,
+  detectClipboardLink,
 } = require('./deepLink');
 
 let mainWindow;
@@ -434,6 +436,38 @@ const startHidden = process.argv.includes('--hidden');
 // Set when a deep link with `star=false` arrives before or during cold launch
 // so `--hidden` does not suppress showing the BatchStarImportDialog preview.
 let wakeWindowOnInitialLoad = false;
+
+let clipboardDetectSeq = 0;
+
+function inspectClipboardOnWindowFocus() {
+  if (!desktopPrefs.clipboardFocusDetectEnabled) return;
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+  let rawText;
+  try {
+    rawText = clipboard.readText();
+  } catch {
+    return;
+  }
+  const detected = detectClipboardLink(rawText);
+  if (!detected) return;
+  const contentHash = crypto
+    .createHash('sha256')
+    .update(detected.normalizedUrl)
+    .digest('hex')
+    .slice(0, 16);
+  const payload = {
+    id: `cb-${++clipboardDetectSeq}-${Date.now()}`,
+    source: 'clipboard',
+    contentHash,
+    ...detected,
+    detectedAt: new Date().toISOString(),
+  };
+  try {
+    mainWindow.webContents.send('desktop:clipboardLinkDetected', payload);
+  } catch {
+    // Window may have closed between check and send
+  }
+}
 
 const deepLinkCoordinator = createDeepLinkCoordinator({
   onWakeWindow: () => {
@@ -759,7 +793,10 @@ function createWindow() {
 
   mainWindow.on('show', () => scheduleWindowPaintProbe('show'));
   mainWindow.on('restore', () => scheduleWindowPaintProbe('restore'));
-  mainWindow.on('focus', () => scheduleWindowPaintProbe('focus'));
+  mainWindow.on('focus', () => {
+    scheduleWindowPaintProbe('focus');
+    inspectClipboardOnWindowFocus();
+  });
 
   const unresponsiveController = createUnresponsiveController({
     onTrigger: async () => {
@@ -1962,6 +1999,11 @@ handleTrustedIpc('desktop:setGlobalQuickSearch', (_e, payload) =>
 );
 
 handleTrustedIpc('desktop:getGlobalQuickSearchStatus', () => getGlobalQuickSearchStatus());
+
+handleTrustedIpc('desktop:setClipboardFocusDetect', (_e, enabled) => {
+  const prefs = persistDesktopPrefs({ clipboardFocusDetectEnabled: !!enabled });
+  return { success: true, prefs: { ...prefs } };
+});
 
 handleTrustedIpc('desktop:readLocaleBundle', (_e, language, tier) => {
   if (isDev) {

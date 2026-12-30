@@ -1135,7 +1135,18 @@
     "global-quick-search-shortcut-hint": "Drücken Sie diesen globalen Kurzbefehl in beliebigen Apps, um das Fenster nach vorn zu holen und die Befehlspalette zu öffnen.",
     "quick-search-press-keys": "Tasten drücken…",
     "quick-search-reset-default": "Standard",
-    "quick-search-shortcut-invalid-hint": "Der Kurzbefehl muss mindestens eine Modifikatortaste (Ctrl/Cmd/Alt/Shift) und eine Haupttaste enthalten."
+    "quick-search-shortcut-invalid-hint": "Der Kurzbefehl muss mindestens eine Modifikatortaste (Ctrl/Cmd/Alt/Shift) und eine Haupttaste enthalten.",
+    "clipboard-focus-detect": "GitHub/Gist-Links in der Zwischenablage bei Fensterfokus erkennen",
+    "clipboard-focus-detect-hint": "Prüft beim Zurückkehren ins Hauptfenster auf neu kopierte Repository- oder Gist-URLs (standardmäßig aus)",
+    "bookmarklet-title": "Browser-Soforterfassung (Bookmarklet)",
+    "bookmarklet-description": "Ziehen Sie eine Schaltfläche in die Lesezeichenleiste Ihres Browsers und klicken Sie auf GitHub- oder Gist-Seiten zum sofortigen Auslösen",
+    "bookmarklet-auto": "Schnellerfassung in Stars Manager",
+    "bookmarklet-watch-release": "Releases abonnieren",
+    "bookmarklet-save-snippet": "Snippet speichern",
+    "bookmarklet-open-repo": "Repository finden",
+    "bookmarklet-copy-script": "Skript kopieren",
+    "bookmarklet-copied": "Kopiert",
+    "bookmarklet-steps": "1. Lesezeichenleiste anzeigen   2. Schaltfläche hineinziehen   3. Auf einer GitHub-Seite anklicken"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Beziehen Sie beim Sichern/Exportieren Schlüssel mit ein",
@@ -1840,5 +1851,40 @@
     "table-caption": "Direkte Repository-Vergleichsmatrix",
     "table-region": "Repository-Vergleichstabelle",
     "personal-notes-region": "Persönliche Notizen für {{name}}"
+  },
+  "clipboardBanner": {
+    "detected-repo-prefix": "GitHub-Link in der Zwischenablage erkannt:",
+    "detected-gist-prefix": "Gist-Link in der Zwischenablage erkannt:",
+    "unstarred-repo-prefix": "Repository noch nicht markiert:",
+    "star-and-sync": "Markieren & synchronisieren",
+    "watch-release": "Releases abonnieren",
+    "locate-repo": "Repository finden",
+    "save-as-snippet": "Als Snippet speichern",
+    "ignore": "Ignorieren",
+    "ignore-link": "Diesen Link ignorieren"
+  },
+  "deepLinkActions": {
+    "release-subscribed": "Release-Abo für {{repo}} aktiviert",
+    "release-already-subscribed": "Releases von {{repo}} werden bereits abonniert",
+    "release-subscribe-failed": "Release-Abo für {{repo}} fehlgeschlagen: {{error}}",
+    "repo-located": "Repository {{repo}} gefunden",
+    "repo-not-starred-yet": "{{repo}} ist noch nicht mit Stern markiert. Über das Banner oben können Sie es direkt hinzufügen."
+  },
+  "quickSnippetDialog": {
+    "title": "Code-Snippet schnell speichern",
+    "subtitle": "Speichern Sie den erfassten Code oder das Gist direkt als GitHub-Gist-Snippet.",
+    "gist-source-hint": "Quell-Gist: {{url}}",
+    "description-label": "Titel / Beschreibung",
+    "description-placeholder": "Kurzen Titel oder Beschreibung eingeben",
+    "filename-label": "Dateiname",
+    "content-label": "Code-Inhalt",
+    "content-placeholder": "Snippet-Inhalt einfügen oder bearbeiten...",
+    "loading-gist": "Gist-Inhalt wird geladen...",
+    "public-toggle": "Öffentliches Gist (aus für geheimes Snippet)",
+    "cancel": "Abbrechen",
+    "save": "Als Gist speichern",
+    "saving": "Wird gespeichert...",
+    "saved-success": "Snippet als GitHub Gist gespeichert",
+    "save-failed": "Snippet konnte nicht gespeichert werden: {{error}}"
   }
 }

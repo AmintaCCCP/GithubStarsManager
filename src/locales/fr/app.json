@@ -1135,7 +1135,18 @@
     "global-quick-search-shortcut-hint": "Appuyez sur ce raccourci depuis n’importe quelle application pour afficher la fenêtre et ouvrir la palette de commandes.",
     "quick-search-press-keys": "Appuyez sur les touches…",
     "quick-search-reset-default": "Réinitialiser",
-    "quick-search-shortcut-invalid-hint": "Le raccourci doit inclure au moins une touche de modification (Ctrl/Cmd/Alt/Shift) et une touche principale."
+    "quick-search-shortcut-invalid-hint": "Le raccourci doit inclure au moins une touche de modification (Ctrl/Cmd/Alt/Shift) et une touche principale.",
+    "clipboard-focus-detect": "Détecter les liens GitHub/Gist du presse-papiers au focus de la fenêtre",
+    "clipboard-focus-detect-hint": "Vérifie les URL de dépôt ou de Gist récemment copiées lorsque vous revenez sur la fenêtre principale (désactivé par défaut)",
+    "bookmarklet-title": "Capture en un clic depuis le navigateur (Bookmarklet)",
+    "bookmarklet-description": "Glissez un bouton ci-dessous dans la barre de favoris de votre navigateur puis cliquez dessus sur GitHub ou Gist pour lancer l’application",
+    "bookmarklet-auto": "Capture rapide vers Stars Manager",
+    "bookmarklet-watch-release": "Suivre les releases",
+    "bookmarklet-save-snippet": "Enregistrer l’extrait",
+    "bookmarklet-open-repo": "Localiser le dépôt",
+    "bookmarklet-copy-script": "Copier le script",
+    "bookmarklet-copied": "Copié",
+    "bookmarklet-steps": "1. Affichez la barre de favoris   2. Glissez un bouton ci-dessus   3. Cliquez sur une page GitHub"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "Inclure les clés lors de la sauvegarde/exportation",
@@ -1840,5 +1851,40 @@
     "table-caption": "Matrice de comparaison côte à côte des dépôts",
     "table-region": "Tableau de comparaison des dépôts",
     "personal-notes-region": "Notes personnelles pour {{name}}"
+  },
+  "clipboardBanner": {
+    "detected-repo-prefix": "Lien GitHub détecté dans le presse-papiers :",
+    "detected-gist-prefix": "Lien Gist détecté dans le presse-papiers :",
+    "unstarred-repo-prefix": "Dépôt non encore mis en favori :",
+    "star-and-sync": "Ajouter aux favoris et synchroniser",
+    "watch-release": "Suivre les releases",
+    "locate-repo": "Localiser le dépôt",
+    "save-as-snippet": "Enregistrer en extrait",
+    "ignore": "Ignorer",
+    "ignore-link": "Ignorer ce lien"
+  },
+  "deepLinkActions": {
+    "release-subscribed": "Suivi des releases activé pour {{repo}}",
+    "release-already-subscribed": "Les releases de {{repo}} sont déjà suivies",
+    "release-subscribe-failed": "Échec du suivi des releases pour {{repo}} : {{error}}",
+    "repo-located": "Dépôt {{repo}} localisé",
+    "repo-not-starred-yet": "{{repo}} n’est pas encore en favori. Utilisez la bannière ci-dessus pour l’ajouter en un clic."
+  },
+  "quickSnippetDialog": {
+    "title": "Enregistrement rapide d’extrait",
+    "subtitle": "Enregistrez le code ou le Gist capturé directement comme extrait GitHub Gist.",
+    "gist-source-hint": "Gist source : {{url}}",
+    "description-label": "Titre / Description",
+    "description-placeholder": "Saisissez un titre ou une courte description",
+    "filename-label": "Nom du fichier",
+    "content-label": "Contenu du code",
+    "content-placeholder": "Collez ou modifiez le contenu de l’extrait...",
+    "loading-gist": "Chargement du contenu du Gist...",
+    "public-toggle": "Gist public (désactivé pour un extrait privé)",
+    "cancel": "Annuler",
+    "save": "Enregistrer en Gist",
+    "saving": "Enregistrement...",
+    "saved-success": "Extrait enregistré dans GitHub Gist",
+    "save-failed": "Échec de l’enregistrement de l’extrait : {{error}}"
   }
 }

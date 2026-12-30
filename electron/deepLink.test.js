@@ -8,8 +8,12 @@ const {
   DEEP_LINK_SCHEME,
   MAX_ADD_REPO_PARAM_LENGTH,
   MAX_BATCH_STAR_CONTENT_LENGTH,
+  MAX_SNIPPET_CONTENT_LENGTH,
+  MAX_SNIPPET_TITLE_LENGTH,
   MAX_RAW_URL_LENGTH,
   RESERVED_GITHUB_ROOTS,
+  parseGistUrlValue,
+  detectClipboardLink,
   parseDeepLinkUrl,
   findDeepLinkInArgv,
   registerProtocolClient,
@@ -564,5 +568,167 @@ describe('createDeepLinkCoordinator', () => {
     assert.equal(logs[2].data.errorCode, 'unsupported-action');
     assert.ok(!JSON.stringify(logs[2]).includes('secret-action'));
     assert.ok(!JSON.stringify(logs[2]).includes('private-token'));
+  });
+
+  it('dispatches save-snippet, watch-release, and open-repo with proper window wake and redacted logs', () => {
+    const dispatched = [];
+    const woke = [];
+    const ensured = [];
+    const logs = [];
+    const coordinator = createDeepLinkCoordinator({
+      onDispatch: (evt) => dispatched.push(evt),
+      onWakeWindow: (evt) => woke.push(evt),
+      onEnsureWindow: (evt) => ensured.push(evt),
+      onLog: (entry) => logs.push(entry),
+    });
+    coordinator.consumePending();
+
+    const snippetEvt = coordinator.handleRawUrl(
+      'github-stars-manager://save-snippet?title=SecretTitle&content=SECRET_SNIPPET_CODE&filename=demo.ts',
+    );
+    assert.equal(snippetEvt.ok, true);
+    assert.equal(snippetEvt.action, 'save-snippet');
+    assert.equal(snippetEvt.content, 'SECRET_SNIPPET_CODE');
+    assert.equal(woke.length, 1);
+    assert.ok(!JSON.stringify(logs[0]).includes('SECRET_SNIPPET_CODE'));
+    assert.ok(!JSON.stringify(logs[0]).includes('SecretTitle'));
+
+    const watchEvt = coordinator.handleRawUrl(
+      'github-stars-manager://watch-release?repo=vercel/next.js',
+    );
+    assert.equal(watchEvt.ok, true);
+    assert.equal(watchEvt.action, 'watch-release');
+    assert.equal(watchEvt.repositoryFullName, 'vercel/next.js');
+    assert.equal(ensured.length, 1);
+
+    const openEvt = coordinator.handleRawUrl('github-stars-manager://open-repo?repo=vuejs/core');
+    assert.equal(openEvt.ok, true);
+    assert.equal(openEvt.action, 'open-repo');
+    assert.equal(openEvt.repositoryFullName, 'vuejs/core');
+    assert.equal(woke.length, 2);
+    assert.equal(dispatched.length, 3);
+  });
+});
+
+describe('parseDeepLinkUrl (save-snippet, watch-release, open-repo)', () => {
+  it('parses save-snippet and its aliases with gist URL or inline code', () => {
+    for (const action of ['save-snippet', 'snippet', 'gist', 'save-gist']) {
+      const parsed = parseDeepLinkUrl(
+        `github-stars-manager://${action}?url=${encodeURIComponent('https://gist.github.com/octocat/aa5a315d61ae9438b18d')}`,
+      );
+      assert.equal(parsed.ok, true, `expected ok for ${action}`);
+      assert.equal(parsed.action, 'save-snippet');
+      assert.equal(parsed.gistId, 'aa5a315d61ae9438b18d');
+      assert.equal(parsed.gistUrl, 'https://gist.github.com/octocat/aa5a315d61ae9438b18d');
+    }
+
+    const codeSnippet = parseDeepLinkUrl(
+      'github-stars-manager://save-snippet?title=My+Hook&filename=dir/useDemo.ts&content=export+const+x+%3D+1&public=true',
+    );
+    assert.equal(codeSnippet.ok, true);
+    assert.equal(codeSnippet.action, 'save-snippet');
+    assert.equal(codeSnippet.title, 'My Hook');
+    assert.equal(codeSnippet.filename, 'dir_useDemo.ts');
+    assert.equal(codeSnippet.content, 'export const x = 1');
+    assert.equal(codeSnippet.isPublic, true);
+
+    const b64 = Buffer.from('console.log("hi");', 'utf8').toString('base64');
+    const b64Parsed = parseDeepLinkUrl(
+      `github-stars-manager://snippet?encoding=base64&content=${b64}`,
+    );
+    assert.equal(b64Parsed.ok, true);
+    assert.equal(b64Parsed.content, 'console.log("hi");');
+  });
+
+  it('rejects invalid or oversized save-snippet payloads', () => {
+    assert.deepEqual(parseDeepLinkUrl('github-stars-manager://save-snippet'), {
+      ok: false,
+      errorCode: 'missing-content',
+    });
+    assert.deepEqual(
+      parseDeepLinkUrl('github-stars-manager://save-snippet?url=https://evil.com/abc'),
+      { ok: false, errorCode: 'invalid-content' },
+    );
+    assert.deepEqual(
+      parseDeepLinkUrl(
+        `github-stars-manager://save-snippet?content=${'a'.repeat(MAX_SNIPPET_CONTENT_LENGTH + 1)}`,
+      ),
+      { ok: false, errorCode: 'content-too-large' },
+    );
+    assert.deepEqual(
+      parseDeepLinkUrl(
+        `github-stars-manager://save-snippet?content=ok&title=${'t'.repeat(MAX_SNIPPET_TITLE_LENGTH + 1)}`,
+      ),
+      { ok: false, errorCode: 'content-too-large' },
+    );
+  });
+
+  it('parses watch-release and open-repo actions and aliases', () => {
+    for (const action of ['watch-release', 'release', 'subscribe-release']) {
+      const parsed = parseDeepLinkUrl(
+        `github-stars-manager://${action}?url=${encodeURIComponent('https://github.com/vercel/ai/releases/tag/v1.0.0')}`,
+      );
+      assert.equal(parsed.ok, true);
+      assert.equal(parsed.action, 'watch-release');
+      assert.equal(parsed.repositoryFullName, 'vercel/ai');
+      assert.equal(parsed.repoUrl, 'https://github.com/vercel/ai');
+    }
+
+    for (const action of ['open-repo', 'open', 'view-repo']) {
+      const parsed = parseDeepLinkUrl(`github-stars-manager://${action}?repo=facebook/react`);
+      assert.equal(parsed.ok, true);
+      assert.equal(parsed.action, 'open-repo');
+      assert.equal(parsed.repositoryFullName, 'facebook/react');
+      assert.equal(parsed.repoUrl, 'https://github.com/facebook/react');
+    }
+
+    assert.deepEqual(parseDeepLinkUrl('github-stars-manager://watch-release'), {
+      ok: false,
+      errorCode: 'missing-repo',
+    });
+    assert.deepEqual(parseDeepLinkUrl('github-stars-manager://open-repo?repo=invalid'), {
+      ok: false,
+      errorCode: 'invalid-repo',
+    });
+  });
+});
+
+describe('parseGistUrlValue & detectClipboardLink', () => {
+  it('parses valid gist URLs and detects GitHub repo & gist links from clipboard text', () => {
+    assert.deepEqual(parseGistUrlValue('https://gist.github.com/octocat/aa5a315d61ae9438b18d'), {
+      owner: 'octocat',
+      gistId: 'aa5a315d61ae9438b18d',
+      gistUrl: 'https://gist.github.com/octocat/aa5a315d61ae9438b18d',
+    });
+    assert.deepEqual(parseGistUrlValue('gist.github.com/aa5a315d61ae9438b18d'), {
+      owner: null,
+      gistId: 'aa5a315d61ae9438b18d',
+      gistUrl: 'https://gist.github.com/aa5a315d61ae9438b18d',
+    });
+
+    const repoHit = detectClipboardLink('  https://github.com/vercel/ai/releases/tag/v4.0.0  ');
+    assert.deepEqual(repoHit, {
+      kind: 'repo',
+      repositoryFullName: 'vercel/ai',
+      repoUrl: 'https://github.com/vercel/ai',
+      normalizedUrl: 'https://github.com/vercel/ai',
+      displayLabel: 'vercel/ai',
+      isReleaseUrl: true,
+    });
+
+    const gistHit = detectClipboardLink('https://gist.github.com/octocat/aa5a315d61ae9438b18d');
+    assert.deepEqual(gistHit, {
+      kind: 'gist',
+      gistId: 'aa5a315d61ae9438b18d',
+      gistUrl: 'https://gist.github.com/octocat/aa5a315d61ae9438b18d',
+      normalizedUrl: 'https://gist.github.com/octocat/aa5a315d61ae9438b18d',
+      displayLabel: 'octocat/aa5a315d61ae9438b18d',
+    });
+
+    // Rejects bare slugs, multi-line text, non-GitHub URLs, and reserved roots
+    assert.equal(detectClipboardLink('src/components'), null);
+    assert.equal(detectClipboardLink('https://github.com/vercel/ai\nextra'), null);
+    assert.equal(detectClipboardLink('https://gitlab.com/org/repo'), null);
+    assert.equal(detectClipboardLink('https://github.com/settings/tokens'), null);
   });
 });

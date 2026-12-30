@@ -38,8 +38,10 @@ const mocks = vi.hoisted(() => {
         minimizeToTray: true,
         globalQuickSearchEnabled: true,
         globalQuickSearchShortcut: 'CommandOrControl+Shift+K',
+        clipboardFocusDetectEnabled: false,
       },
     },
+    toggleClipboardFocusDetect: vi.fn(),
   };
 });
 
@@ -89,6 +91,7 @@ vi.mock('../../features/settings/hooks/useDesktopActions', () => ({
     toggleGlobalQuickSearch: vi.fn(),
     setGlobalQuickSearchShortcut: vi.fn(),
     resetGlobalQuickSearchShortcut: vi.fn(),
+    toggleClipboardFocusDetect: mocks.toggleClipboardFocusDetect,
   }),
 }));
 
@@ -382,5 +385,40 @@ describe('GeneralPanel', () => {
         configurable: true,
       });
     }
+  });
+
+  it('hides clipboard focus switch and Bookmarklet wizard on web, and renders both in desktop mode', async () => {
+    mocks.desktopState.supported = false;
+    const { rerender } = render(<GeneralPanel t={t} />);
+    expect(screen.queryByTestId('bookmarklet-wizard-card')).toBeNull();
+    expect(
+      screen.queryByRole('switch', { name: t('generalPanel.clipboard-focus-detect') }),
+    ).toBeNull();
+
+    mocks.desktopState.supported = true;
+    mocks.desktopState.prefs.clipboardFocusDetectEnabled = false;
+    rerender(<GeneralPanel t={t} />);
+
+    const clipboardSwitch = screen.getByRole('switch', {
+      name: t('generalPanel.clipboard-focus-detect'),
+    });
+    expect(clipboardSwitch).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(clipboardSwitch);
+    expect(mocks.toggleClipboardFocusDetect).toHaveBeenCalledWith(true);
+
+    expect(screen.getByTestId('bookmarklet-wizard-card')).toBeInTheDocument();
+    const autoLink = screen.getByTestId('bookmarklet-link-auto');
+    expect(autoLink).toHaveAttribute('draggable', 'true');
+    expect(autoLink.getAttribute('href')).toMatch(/^javascript:/);
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    fireEvent.click(screen.getByTestId('bookmarklet-link-watch-release'));
+    fireEvent.click(screen.getByTestId('bookmarklet-copy-script'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toContain('github-stars-manager://watch-release?url=');
   });
 });

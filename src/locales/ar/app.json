@@ -1135,7 +1135,18 @@
     "global-quick-search-shortcut-hint": "اضغط هذا الاختصار من أي تطبيق لإظهار النافذة وفتح لوحة الأوامر للبحث في المستودعات ومقتطفات Gist.",
     "quick-search-press-keys": "اضغط المفاتيح…",
     "quick-search-reset-default": "استعادة الافتراضي",
-    "quick-search-shortcut-invalid-hint": "يجب أن يتضمن الاختصار مفتاح تعديل واحدًا على الأقل (Ctrl/Cmd/Alt/Shift) ومفتاحًا أساسيًا."
+    "quick-search-shortcut-invalid-hint": "يجب أن يتضمن الاختصار مفتاح تعديل واحدًا على الأقل (Ctrl/Cmd/Alt/Shift) ومفتاحًا أساسيًا.",
+    "clipboard-focus-detect": "اكتشاف روابط GitHub/Gist في الحافظة عند التركيز على النافذة",
+    "clipboard-focus-detect-hint": "يتحقق من روابط المستودعات أو Gist المنسوخة حديثًا عند العودة إلى النافذة الرئيسية (معطّل افتراضيًا)",
+    "bookmarklet-title": "الالتقاط السريع من المتصفح (Bookmarklet)",
+    "bookmarklet-description": "اسحب أي زر أدناه إلى شريط الإشارات المرجعية في المتصفح ثم انقر عليه في صفحات GitHub أو Gist لتشغيل التطبيق فورًا",
+    "bookmarklet-auto": "التقاط سريع إلى Stars Manager",
+    "bookmarklet-watch-release": "متابعة الإصدارات",
+    "bookmarklet-save-snippet": "حفظ مقتطف برمجي",
+    "bookmarklet-open-repo": "تحديد موقع المستودع",
+    "bookmarklet-copy-script": "نسخ السكربت",
+    "bookmarklet-copied": "تم النسخ",
+    "bookmarklet-steps": "1. أظهر شريط الإشارات   2. اسحب الزر أعلاه   3. انقر عليه في أي صفحة GitHub"
   },
   "includeKeysToggle": {
     "include-keys-in-backup-export": "تضمين المفاتيح في النسخة الاحتياطية/التصدير",
@@ -1840,5 +1851,40 @@
     "table-caption": "مصفوفة مقارنة المستودعات جنباً إلى جنب",
     "table-region": "جدول مقارنة المستودعات",
     "personal-notes-region": "ملاحظات شخصية لـ {{name}}"
+  },
+  "clipboardBanner": {
+    "detected-repo-prefix": "تم اكتشاف رابط GitHub في الحافظة:",
+    "detected-gist-prefix": "تم اكتشاف رابط Gist في الحافظة:",
+    "unstarred-repo-prefix": "المستودع غير مميّز بنجمة بعد:",
+    "star-and-sync": "تمييز بنجمة ومزامنة",
+    "watch-release": "متابعة الإصدارات",
+    "locate-repo": "تحديد موقع المستودع",
+    "save-as-snippet": "حفظ كمقتطف برمجي",
+    "ignore": "تجاهل",
+    "ignore-link": "تجاهل هذا الرابط"
+  },
+  "deepLinkActions": {
+    "release-subscribed": "تم تفعيل متابعة إصدارات {{repo}}",
+    "release-already-subscribed": "أنت تتابع بالفعل إصدارات {{repo}}",
+    "release-subscribe-failed": "تعذّر تفعيل متابعة إصدارات {{repo}}: {{error}}",
+    "repo-located": "تم تحديد موقع المستودع {{repo}}",
+    "repo-not-starred-yet": "{{repo}} غير مميّز بنجمة بعد. يمكنك تمييزه بنقرة واحدة من الشريط العلوي."
+  },
+  "quickSnippetDialog": {
+    "title": "حفظ سريع لمقتطف برمجي",
+    "subtitle": "احفظ الشيفرة الملتقطة أو رابط Gist مباشرة كمقتطف في GitHub Gist.",
+    "gist-source-hint": "مصدر Gist: {{url}}",
+    "description-label": "العنوان / الوصف",
+    "description-placeholder": "أدخل عنوانًا أو وصفًا مختصرًا",
+    "filename-label": "اسم الملف",
+    "content-label": "محتوى الشيفرة",
+    "content-placeholder": "ألصق محتوى المقتطف أو عدّله…",
+    "loading-gist": "جارٍ تحميل محتوى Gist…",
+    "public-toggle": "Gist عام (عند التعطيل يصبح سريًا)",
+    "cancel": "إلغاء",
+    "save": "حفظ كـ Gist",
+    "saving": "جارٍ الحفظ…",
+    "saved-success": "تم حفظ المقتطف في GitHub Gist",
+    "save-failed": "فشل حفظ المقتطف: {{error}}"
   }
 }
