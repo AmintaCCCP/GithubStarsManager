@@ -5,6 +5,7 @@ import type { DiscoveryChannel, DiscoveryChannelId, DiscoveryRepo } from '../typ
 import { makeT } from '../i18n/useT';
 import { DiscoveryView } from './DiscoveryView';
 import { TooltipProvider } from './ui/tooltip';
+import { useFollowingRadarPrefs } from '../features/discovery/hooks/useFollowingRadarPrefs';
 
 const mockRefreshChannel = vi.fn();
 const mockUseDiscoveryActions = vi.fn();
@@ -143,5 +144,153 @@ describe('DiscoveryView inline error recovery', () => {
     const retryButton = screen.getByRole('button', { name: 'Retry' });
     await user.click(retryButton);
     expect(mockRefreshChannel).toHaveBeenCalledWith('weekly', 1, false);
+  });
+
+  it('renders Following Radar partial-scan banner and triggers non-forced continuation on click', async () => {
+    const user = userEvent.setup();
+    const radarChannels: DiscoveryChannel[] = [
+      {
+        id: 'following-radar',
+        name: '关注雷达',
+        nameEn: 'Following Radar',
+        icon: 'radar',
+        description: '',
+        enabled: true,
+      },
+    ];
+
+    useFollowingRadarPrefs.setState({
+      windowDays: 30,
+      sortBy: 'resonance',
+      followedCount: 86,
+      coveredCount: 25,
+      syncedAt: '2026-12-28T12:00:00Z',
+      budgetExhausted: true,
+      stopReason: 'request-budget',
+    });
+
+    const baseState = mockUseDiscoveryActions.mock.results[0]?.value ?? mockUseDiscoveryActions();
+    mockUseDiscoveryActions.mockReturnValue({
+      ...baseState,
+      discoveryChannels: radarChannels,
+      selectedDiscoveryChannel: 'following-radar' as DiscoveryChannelId,
+      discoveryRepos: { 'following-radar': [] } as unknown as Record<
+        DiscoveryChannelId,
+        DiscoveryRepo[]
+      >,
+      discoveryError: { 'following-radar': null } as unknown as Record<
+        DiscoveryChannelId,
+        string | null
+      >,
+      discoveryIsLoading: { 'following-radar': false } as unknown as Record<
+        DiscoveryChannelId,
+        boolean
+      >,
+      discoveryIsLoadingMore: { 'following-radar': false } as unknown as Record<
+        DiscoveryChannelId,
+        boolean
+      >,
+      discoveryLoadMoreError: { 'following-radar': null } as unknown as Record<
+        DiscoveryChannelId,
+        string | null
+      >,
+      discoveryHasMore: { 'following-radar': false } as unknown as Record<
+        DiscoveryChannelId,
+        boolean
+      >,
+      discoveryNextPage: { 'following-radar': 2 } as unknown as Record<DiscoveryChannelId, number>,
+      discoveryTotalCount: { 'following-radar': 0 } as unknown as Record<
+        DiscoveryChannelId,
+        number
+      >,
+      discoveryLastRefresh: { 'following-radar': '2026-12-28T12:00:00Z' } as unknown as Record<
+        DiscoveryChannelId,
+        string | null
+      >,
+    });
+
+    render(
+      <TooltipProvider>
+        <DiscoveryView />
+      </TooltipProvider>,
+    );
+
+    const banner = screen.getByTestId('following-radar-partial-banner');
+    expect(banner).toHaveTextContent('25');
+    expect(banner).toHaveTextContent('86');
+
+    await user.click(screen.getByTestId('following-radar-continue-scan'));
+    expect(mockRefreshChannel).toHaveBeenCalledWith('following-radar', 1, false, {
+      forceRefresh: false,
+    });
+  });
+
+  it('renders InlineErrorState for Following Radar when full batch fetch fails', async () => {
+    const user = userEvent.setup();
+    const radarChannels: DiscoveryChannel[] = [
+      {
+        id: 'following-radar',
+        name: '关注雷达',
+        nameEn: 'Following Radar',
+        icon: 'radar',
+        description: '',
+        enabled: true,
+      },
+    ];
+
+    useFollowingRadarPrefs.getState().resetMeta();
+
+    const baseState = mockUseDiscoveryActions();
+    mockUseDiscoveryActions.mockReturnValue({
+      ...baseState,
+      discoveryChannels: radarChannels,
+      selectedDiscoveryChannel: 'following-radar' as DiscoveryChannelId,
+      discoveryRepos: { 'following-radar': [] } as unknown as Record<
+        DiscoveryChannelId,
+        DiscoveryRepo[]
+      >,
+      discoveryError: {
+        'following-radar': 'GitHub API rate limit exceeded (403)',
+      } as unknown as Record<DiscoveryChannelId, string | null>,
+      discoveryIsLoading: { 'following-radar': false } as unknown as Record<
+        DiscoveryChannelId,
+        boolean
+      >,
+      discoveryIsLoadingMore: { 'following-radar': false } as unknown as Record<
+        DiscoveryChannelId,
+        boolean
+      >,
+      discoveryLoadMoreError: { 'following-radar': null } as unknown as Record<
+        DiscoveryChannelId,
+        string | null
+      >,
+      discoveryHasMore: { 'following-radar': false } as unknown as Record<
+        DiscoveryChannelId,
+        boolean
+      >,
+      discoveryNextPage: { 'following-radar': 2 } as unknown as Record<DiscoveryChannelId, number>,
+      discoveryTotalCount: { 'following-radar': 0 } as unknown as Record<
+        DiscoveryChannelId,
+        number
+      >,
+      discoveryLastRefresh: { 'following-radar': null } as unknown as Record<
+        DiscoveryChannelId,
+        string | null
+      >,
+    });
+
+    render(
+      <TooltipProvider>
+        <DiscoveryView />
+      </TooltipProvider>,
+    );
+
+    const alert = screen.getByTestId('discovery-channel-error');
+    expect(alert).toHaveTextContent('GitHub API rate limit exceeded (403)');
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mockRefreshChannel).toHaveBeenCalledWith('following-radar', 1, false, {
+      forceRefresh: true,
+    });
   });
 });

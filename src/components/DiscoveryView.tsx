@@ -1187,6 +1187,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
   const radarWindowDays = useFollowingRadarPrefs((s) => s.windowDays);
   const radarSortBy = useFollowingRadarPrefs((s) => s.sortBy);
   const radarFollowedCount = useFollowingRadarPrefs((s) => s.followedCount);
+  const radarCoveredCount = useFollowingRadarPrefs((s) => s.coveredCount);
+  const radarBudgetExhausted = useFollowingRadarPrefs((s) => s.budgetExhausted);
+  const radarStopReason = useFollowingRadarPrefs((s) => s.stopReason);
   const setRadarWindowDays = useFollowingRadarPrefs((s) => s.setWindowDays);
   const setRadarSortBy = useFollowingRadarPrefs((s) => s.setSortBy);
 
@@ -2199,6 +2202,48 @@ export const DiscoveryView: React.FC = React.memo(() => {
                     </div>
                   );
                 })()}
+
+                {selectedDiscoveryChannel === 'following-radar' &&
+                  radarBudgetExhausted &&
+                  radarFollowedCount > 0 && (
+                    <div
+                      role="status"
+                      data-testid="following-radar-partial-banner"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-tint px-3.5 py-2 text-foreground"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <TriangleAlert
+                          className="size-4 shrink-0 text-warning"
+                          aria-hidden="true"
+                        />
+                        <p className="text-label-sm leading-snug">
+                          {radarStopReason === 'low-quota'
+                            ? t('followingRadar.partial-scan-low-quota', {
+                                covered: radarCoveredCount,
+                                total: radarFollowedCount,
+                              })
+                            : t('followingRadar.partial-scan-budget', {
+                                covered: radarCoveredCount,
+                                total: radarFollowedCount,
+                              })}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          void refreshChannel('following-radar', 1, false, { forceRefresh: false })
+                        }
+                        disabled={currentIsLoading}
+                        data-testid="following-radar-continue-scan"
+                        className="h-7 shrink-0 gap-1.5 border border-warning/30 bg-paper px-2.5 text-label-sm font-medium text-foreground hover:bg-fill-hover"
+                      >
+                        <RefreshCw className={`size-3 ${currentIsLoading ? 'animate-spin' : ''}`} />
+                        <span>{t('followingRadar.continue-scan')}</span>
+                      </Button>
+                    </div>
+                  )}
 
                 {currentError && allRepos.length > 0 && (
                   <InlineErrorState

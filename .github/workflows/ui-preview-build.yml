@@ -8,10 +8,20 @@ name: UI preview build
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
+    paths-ignore:
+      - '.github/**'
+      - 'docs/**'
+      - '**.md'
+      - 'server/**'
+      - 'cloudflare-worker/**'
+      - 'electron/**'
+      - 'LandingPage/**'
+      - 'package.json'
+      - 'package-lock.json'
 
 concurrency:
-  group: ui-preview-build-${{ github.event.action == 'labeled' && github.event.label.name != 'ui-preview' && format('ignored-{0}', github.run_id) || github.event.pull_request.number }}
+  group: ui-preview-build-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -25,11 +35,6 @@ env:
 jobs:
   detect:
     name: Detect UI change
-    # The label gate only fires for the labeled action; every other event
-    # re-runs the detection so new UI commits refresh the previews.
-    if: >-
-      github.event.action != 'labeled' ||
-      github.event.label.name == 'ui-preview'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -82,7 +87,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Build app
         run: |

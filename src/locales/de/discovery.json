@@ -258,6 +258,9 @@
     "stargazers-badge": "Von {{count}} Gefolgten markiert",
     "stargazers-tooltip": "Kürzlich markiert von: {{users}}",
     "tooltip-highlight": "Bündelt aktuelle Sterne gefolgter Entwickler",
-    "tooltip-description": "Wechseln Sie zwischen 30-, 60- und 90-Tage-Fenstern und sortieren Sie nach Resonanz oder Datum mit profilisoliertem inkrementellem Cache."
+    "tooltip-description": "Wechseln Sie zwischen 30-, 60- und 90-Tage-Fenstern und sortieren Sie nach Resonanz oder Datum mit profilisoliertem inkrementellem Cache.",
+    "partial-scan-budget": "Teilweiser Scan: {{covered}} von {{total}} gefolgten Entwicklern erfasst (Budget von 25 Anfragen pro Runde erreicht). Fortsetzen knüpft am letzten Stand an.",
+    "partial-scan-low-quota": "Teilweiser Scan: {{covered}} von {{total}} gefolgten Entwicklern erfasst (wegen niedrigem GitHub-API-Kontingent pausiert). Fortsetzen knüpft am letzten Stand an.",
+    "continue-scan": "Nächsten Stapel scannen"
   }
 }

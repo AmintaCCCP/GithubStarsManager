@@ -258,6 +258,9 @@
     "stargazers-badge": "Destacado por {{count}} seguidos",
     "stargazers-tooltip": "Estrella reciente de: {{users}}",
     "tooltip-highlight": "Agrupa estrellas recientes de quienes sigues",
-    "tooltip-description": "Cambia entre ventanas de 30, 60 o 90 días y ordena por coincidencia o fecha reciente usando caché incremental por perfil."
+    "tooltip-description": "Cambia entre ventanas de 30, 60 o 90 días y ordena por coincidencia o fecha reciente usando caché incremental por perfil.",
+    "partial-scan-budget": "Escaneo parcial: {{covered}} de {{total}} seguidos cubiertos (límite de 25 solicitudes por ronda). Continuar reanuda desde la pausa.",
+    "partial-scan-low-quota": "Escaneo parcial: {{covered}} de {{total}} seguidos cubiertos (pausado por baja cuota de la API de GitHub). Continuar reanuda desde la pausa.",
+    "continue-scan": "Escanear siguiente lote"
   }
 }

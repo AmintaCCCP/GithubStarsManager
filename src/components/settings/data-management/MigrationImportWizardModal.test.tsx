@@ -1,5 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DialogProvider } from '../../../hooks/useDialog';
 import { MigrationImportWizardModal } from './MigrationImportWizardModal';
 import { buildMigrationDiffPlan } from '../../../features/migration/migrationDiffEngine';
 import { useAppStore } from '../../../store/useAppStore';
@@ -208,5 +210,142 @@ describe('MigrationImportWizardModal', () => {
 
     expect(screen.getByTestId('stat-new-repos-value')).toHaveTextContent('0');
     expect(applyBtn).toBeDisabled();
+  });
+
+  it('blocks closing via Escape, Cancel, and Close button while isParsing or isApplying is true', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const parsingMigration = makeHook({ isParsing: true });
+
+    const { rerender } = render(
+      <DialogProvider>
+        <MigrationImportWizardModal
+          open={true}
+          onOpenChange={onOpenChange}
+          t={t}
+          migration={parsingMigration}
+        />
+      </DialogProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: t('dataManagementPanel.close') })).toBeNull();
+    expect(screen.getByRole('button', { name: t('dataManagementPanel.cancel') })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(parsingMigration.resetPreview).not.toHaveBeenCalled();
+
+    const plan = buildMigrationDiffPlan([EXISTING_REPO], [], []);
+    const applyingMigration = makeHook({
+      isApplying: true,
+      preview: {
+        fileName: 'stars.csv',
+        provider: makeHook().importProviders[0],
+        result: {
+          sourceId: 'builtin-csv',
+          sourceName: 'CSV',
+          items: [],
+          warnings: [],
+          ignoredCount: 0,
+        },
+        plan,
+      },
+    });
+
+    rerender(
+      <DialogProvider>
+        <MigrationImportWizardModal
+          open={true}
+          onOpenChange={onOpenChange}
+          t={t}
+          migration={applyingMigration}
+        />
+      </DialogProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: t('dataManagementPanel.close') })).toBeNull();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(applyingMigration.resetPreview).not.toHaveBeenCalled();
+    const mergeCheckboxes = screen.getAllByRole('checkbox');
+    expect(mergeCheckboxes).toHaveLength(4);
+    for (const checkbox of mergeCheckboxes) {
+      expect(checkbox).toBeDisabled();
+    }
+  });
+
+  it('requires confirmation before closing and resetting preview in Step 2', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const plan = buildMigrationDiffPlan([EXISTING_REPO], [], []);
+    const migration = makeHook({
+      preview: {
+        fileName: 'stars.csv',
+        provider: makeHook().importProviders[0],
+        result: {
+          sourceId: 'builtin-csv',
+          sourceName: 'CSV',
+          items: [],
+          warnings: [],
+          ignoredCount: 0,
+        },
+        plan,
+      },
+    });
+
+    render(
+      <DialogProvider>
+        <MigrationImportWizardModal
+          open={true}
+          onOpenChange={onOpenChange}
+          t={t}
+          migration={migration}
+        />
+      </DialogProvider>,
+    );
+
+    // Escape in Step 2 prompts unsaved-changes confirmation; Keep editing does not resetPreview
+    await user.keyboard('{Escape}');
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(migration.resetPreview).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /继续编辑|Keep editing/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(migration.resetPreview).not.toHaveBeenCalled();
+
+    // Header close -> Discard changes resets preview and closes
+    await user.click(screen.getByRole('button', { name: t('dataManagementPanel.close') }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /放弃更改|Discard changes/i }));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(migration.resetPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it('selects source format via design-system Select and passes provider id to parseMigrationFile', async () => {
+    const user = userEvent.setup();
+    const parseMigrationFile = vi.fn().mockResolvedValue(true);
+    const migration = makeHook({ parseMigrationFile });
+
+    render(
+      <DialogProvider>
+        <MigrationImportWizardModal
+          open={true}
+          onOpenChange={vi.fn()}
+          t={t}
+          migration={migration}
+        />
+      </DialogProvider>,
+    );
+
+    const providerSelect = screen.getByLabelText(t('settings:migrationImport.source-format-label'));
+    await user.click(providerSelect);
+    await user.click(await screen.findByRole('option', { name: /CSV/i }));
+
+    const dropzone = screen.getByTestId('migration-file-dropzone');
+    const file = new File(['full_name\nvitejs/vite\n'], 'stars.csv', { type: 'text/csv' });
+    fireEvent.drop(dropzone, { dataTransfer: { files: [file] } });
+
+    expect(parseMigrationFile).toHaveBeenCalledWith(file, 'builtin-csv');
   });
 });

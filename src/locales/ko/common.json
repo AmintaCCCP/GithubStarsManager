@@ -122,7 +122,12 @@
     "just-now": "방금 전",
     "minutes-ago": "{{count}}분 전",
     "hours-ago": "{{count}}시간 전",
-    "days-ago": "{{count}}일 전"
+    "days-ago": "{{count}}일 전",
+    "inline-error": "작업 실패: {{message}}",
+    "dismiss-error": "오류 닫기",
+    "filtered-empty-title": "현재 필터 조건에 맞는 알림이 없습니다",
+    "filtered-empty-desc": "필터를 초기화하여 모든 알림을 확인할 수 있습니다.",
+    "reset-filters": "필터 초기화"
   },
   "landmarks": {
     "settings-nav": "설정 탐색",

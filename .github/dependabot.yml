@@ -4,8 +4,19 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "tuesday"
+      time: "02:00"
+      timezone: "UTC"
     open-pull-requests-limit: 5
     groups:
+      fontsource:
+        patterns:
+          - "@fontsource/*"
+          - "@fontsource-variable/*"
+        update-types:
+          - "major"
+          - "minor"
+          - "patch"
       minor-and-patch:
         update-types:
           - "minor"
@@ -15,24 +26,51 @@ updates:
     directory: "/server"
     schedule:
       interval: "weekly"
+      day: "wednesday"
+      time: "02:00"
+      timezone: "UTC"
     open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "npm"
     directory: "/cloudflare-worker"
     schedule:
       interval: "weekly"
+      day: "wednesday"
+      time: "08:00"
+      timezone: "UTC"
     open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "npm"
     directory: "/scripts/ui-preview"
     schedule:
       interval: "weekly"
+      day: "thursday"
+      time: "02:00"
+      timezone: "UTC"
     open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "thursday"
+      time: "08:00"
+      timezone: "UTC"
     groups:
       github-actions:
         update-types:

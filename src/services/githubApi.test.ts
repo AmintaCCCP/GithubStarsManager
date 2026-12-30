@@ -2779,15 +2779,19 @@ describe('GitHubApiService Link-header bounded concurrent pagination', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const service = new GitHubApiService('ghp_test');
-    const start = Date.now();
-    const repos = await service.getAllStarredRepositories();
-    const elapsed = Date.now() - start;
+    vi.useFakeTimers();
+    try {
+      const service = new GitHubApiService('ghp_test');
+      const start = Date.now();
+      // Under fake timers without advancing, completion proves zero inter-page sleep
+      const repos = await service.getAllStarredRepositories();
 
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-    expect(repos).toHaveLength(312);
-    // Previously 3 * 100ms = 300ms minimum fixed sleep; now completes well under 150ms
-    expect(elapsed).toBeLessThan(150);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(repos).toHaveLength(312);
+      expect(Date.now() - start).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('drops concurrency to 1 when X-RateLimit-Remaining is below 200', async () => {
@@ -3004,24 +3008,35 @@ describe('GitHubApiService Link-header bounded concurrent pagination', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const service = new GitHubApiService('ghp_test');
-    const startedAt = Date.now();
-    const repos = await service.getAllWatchedRepositories();
-    const elapsedMs = Date.now() - startedAt;
+    vi.useFakeTimers();
+    try {
+      const service = new GitHubApiService('ghp_test');
+      const startedAt = Date.now();
+      const pendingRepos = service.getAllWatchedRepositories();
+      // Page 1 (15ms) + 9 remaining pages at concurrency 4 = 3 waves (45ms) => 60ms total
+      for (let wave = 0; wave < 4; wave++) {
+        await vi.advanceTimersByTimeAsync(15);
+      }
+      const repos = await pendingRepos;
+      const elapsedMs = Date.now() - startedAt;
 
-    expect(requestedPages).toHaveLength(totalPages);
-    expect(peakInFlight).toBeGreaterThan(1);
-    expect(peakInFlight).toBeLessThanOrEqual(4);
-    expect(elapsedMs).toBeLessThan(800);
-    // 1000 items minus 1 duplicate across page boundary
-    expect(repos).toHaveLength(999);
-    expect(repos[0].license).toBe('other');
-    expect(repos[1].license).toBe('MIT');
+      expect(requestedPages).toHaveLength(totalPages);
+      expect(peakInFlight).toBeGreaterThan(1);
+      expect(peakInFlight).toBeLessThanOrEqual(4);
+      // Concurrent pagination completes in 4 virtual-clock waves (60ms) vs sequential 10 * 15ms (150ms)
+      expect(elapsedMs).toBeLessThan(totalPages * 15);
+      // 1000 items minus 1 duplicate across page boundary
+      expect(repos).toHaveLength(999);
+      expect(repos[0].license).toBe('other');
+      expect(repos[1].license).toBe('MIT');
 
-    // Also verify 204 empty response normalization
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    const emptyRepos = await service.getAllWatchedRepositories();
-    expect(emptyRepos).toEqual([]);
+      // Also verify 204 empty response normalization
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      const emptyRepos = await service.getAllWatchedRepositories();
+      expect(emptyRepos).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('getAllWatchedRepositories falls back to sequential pagination when Link header is absent and aborts in-flight pages on signal', async () => {

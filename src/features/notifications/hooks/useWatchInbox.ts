@@ -43,6 +43,7 @@ export interface WatchInboxState {
   setReasonFilter: (filter: WatchInboxReasonFilter) => void;
   setRepoFilter: (repo: string | null) => void;
   setHighlightedThreadId: (threadId: string | null) => void;
+  clearError: () => void;
   resetForSession: (sessionKey: string | null) => void;
 }
 
@@ -73,6 +74,7 @@ export const useWatchInboxStore = create<WatchInboxState>((set) => ({
   setReasonFilter: (reasonFilter) => set({ reasonFilter }),
   setRepoFilter: (repoFilter) => set({ repoFilter }),
   setHighlightedThreadId: (highlightedThreadId) => set({ highlightedThreadId }),
+  clearError: () => set({ error: null }),
   resetForSession: (sessionKey) =>
     set({
       ...initialWatchInboxData,
@@ -211,14 +213,19 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
 
           if (!isCurrentFetch()) return;
 
+          const latestSnapshot = useWatchInboxStore.getState();
+          const keepAllTabThreads = !includeRead && latestSnapshot.readFilter === 'all';
+
           useWatchInboxStore.setState({
-            threads: nextThreads,
-            unreadCount: countUnreadNotifications(nextThreads),
+            threads: keepAllTabThreads ? latestSnapshot.threads : nextThreads,
+            unreadCount: includeRead
+              ? latestSnapshot.unreadCount
+              : countUnreadNotifications(nextThreads),
             isLoading: false,
             isRefreshing: false,
             permissionMissing: false,
             error: null,
-            lastModified: result.lastModified,
+            lastModified: includeRead ? latestSnapshot.lastModified : result.lastModified,
             pollIntervalSeconds: result.pollIntervalSeconds,
             lastSyncedAt: new Date().toISOString(),
             notifiedThreadIds: nextNotifiedIds,
@@ -287,18 +294,42 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
           scheduleNext();
           return;
         }
-        void fetchNotifications({ force: false }).finally(scheduleNext);
+        void fetchNotifications({ force: false, includeRead: false }).finally(scheduleNext);
       }, intervalSec * 1000);
     };
 
-    void fetchNotifications({ force: false }).finally(scheduleNext);
+    void fetchNotifications({ force: false, includeRead: false }).finally(scheduleNext);
 
     const unsubscribeOpen = subscribeWatchInboxOpenThread((event) => {
+      if (cancelled) return;
+      const targetThreadId = event.threadId ?? null;
       useWatchInboxStore.setState({
         isOpen: true,
-        highlightedThreadId: event.threadId ?? null,
+        highlightedThreadId: targetThreadId,
+        reasonFilter: 'all',
+        repoFilter: null,
       });
-      void fetchNotifications({ force: true });
+      const currentReadFilter = useWatchInboxStore.getState().readFilter;
+      const fetchPromise = fetchNotifications({
+        force: true,
+        includeRead: currentReadFilter === 'all',
+      });
+      const expectedSeq = activeFetchSeq;
+      void fetchPromise.then(() => {
+        if (cancelled || activeFetchSeq !== expectedSeq || !targetThreadId) return;
+        const afterState = useWatchInboxStore.getState();
+        if (
+          afterState.sessionKey === sessionKey &&
+          !afterState.error &&
+          !afterState.permissionMissing &&
+          afterState.readFilter === 'unread' &&
+          afterState.highlightedThreadId === targetThreadId &&
+          !afterState.threads.some((t) => t.id === targetThreadId && t.unread)
+        ) {
+          useWatchInboxStore.setState({ readFilter: 'all' });
+          void fetchNotifications({ force: true, includeRead: true });
+        }
+      });
     });
 
     return () => {
@@ -309,17 +340,25 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
         clearPollTimer();
       }
     };
-  }, [enablePolling, githubToken, fetchNotifications]);
+  }, [enablePolling, githubToken, sessionKey, fetchNotifications]);
 
   const markThreadRead = useCallback(
     async (threadId: string) => {
       if (!githubToken) return;
-      const prevThreads = useWatchInboxStore.getState().threads;
+      const snapshot = useWatchInboxStore.getState();
+      const prevThreads = snapshot.threads;
+      const prevUnreadCount = snapshot.unreadCount;
+      const targetWasUnread = prevThreads.some((t) => t.id === threadId && t.unread);
       const nextThreads = prevThreads.map((t) => (t.id === threadId ? { ...t, unread: false } : t));
+      const nextUnreadCount =
+        snapshot.readFilter === 'all'
+          ? Math.max(0, prevUnreadCount - (targetWasUnread ? 1 : 0))
+          : countUnreadNotifications(nextThreads);
       useWatchInboxStore.setState({
         threads: nextThreads,
-        unreadCount: countUnreadNotifications(nextThreads),
+        unreadCount: nextUnreadCount,
         isMutating: true,
+        error: null,
       });
       try {
         const api = createGitHubApiService(githubToken);
@@ -327,7 +366,7 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
       } catch (err) {
         useWatchInboxStore.setState({
           threads: prevThreads,
-          unreadCount: countUnreadNotifications(prevThreads),
+          unreadCount: prevUnreadCount,
           error: err instanceof Error ? err.message : String(err),
         });
       } finally {
@@ -340,12 +379,20 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
   const markThreadDone = useCallback(
     async (threadId: string) => {
       if (!githubToken) return;
-      const prevThreads = useWatchInboxStore.getState().threads;
+      const snapshot = useWatchInboxStore.getState();
+      const prevThreads = snapshot.threads;
+      const prevUnreadCount = snapshot.unreadCount;
+      const targetWasUnread = prevThreads.some((t) => t.id === threadId && t.unread);
       const nextThreads = prevThreads.filter((t) => t.id !== threadId);
+      const nextUnreadCount =
+        snapshot.readFilter === 'all'
+          ? Math.max(0, prevUnreadCount - (targetWasUnread ? 1 : 0))
+          : countUnreadNotifications(nextThreads);
       useWatchInboxStore.setState({
         threads: nextThreads,
-        unreadCount: countUnreadNotifications(nextThreads),
+        unreadCount: nextUnreadCount,
         isMutating: true,
+        error: null,
       });
       try {
         const api = createGitHubApiService(githubToken);
@@ -353,7 +400,7 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
       } catch (err) {
         useWatchInboxStore.setState({
           threads: prevThreads,
-          unreadCount: countUnreadNotifications(prevThreads),
+          unreadCount: prevUnreadCount,
           error: err instanceof Error ? err.message : String(err),
         });
       } finally {
@@ -367,7 +414,9 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
     async (repoFullName: string) => {
       if (!githubToken) return;
       const normalized = repoFullName.toLowerCase();
-      const prevThreads = useWatchInboxStore.getState().threads;
+      const snapshot = useWatchInboxStore.getState();
+      const prevThreads = snapshot.threads;
+      const prevUnreadCount = snapshot.unreadCount;
       const targets = prevThreads.filter(
         (t) => t.unread && t.repository?.full_name?.toLowerCase() === normalized,
       );
@@ -377,10 +426,15 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
       const nextThreads = prevThreads.map((t) =>
         targetIds.has(t.id) ? { ...t, unread: false } : t,
       );
+      const nextUnreadCount =
+        snapshot.readFilter === 'all'
+          ? Math.max(0, prevUnreadCount - targets.length)
+          : countUnreadNotifications(nextThreads);
       useWatchInboxStore.setState({
         threads: nextThreads,
-        unreadCount: countUnreadNotifications(nextThreads),
+        unreadCount: nextUnreadCount,
         isMutating: true,
+        error: null,
       });
 
       try {
@@ -389,7 +443,7 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
       } catch (err) {
         useWatchInboxStore.setState({
           threads: prevThreads,
-          unreadCount: countUnreadNotifications(prevThreads),
+          unreadCount: prevUnreadCount,
           error: err instanceof Error ? err.message : String(err),
         });
       } finally {
@@ -401,12 +455,15 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
 
   const markAllRead = useCallback(async () => {
     if (!githubToken) return;
-    const prevThreads = useWatchInboxStore.getState().threads;
+    const snapshot = useWatchInboxStore.getState();
+    const prevThreads = snapshot.threads;
+    const prevUnreadCount = snapshot.unreadCount;
     const nextThreads = prevThreads.map((t) => ({ ...t, unread: false }));
     useWatchInboxStore.setState({
       threads: nextThreads,
       unreadCount: 0,
       isMutating: true,
+      error: null,
     });
     try {
       const api = createGitHubApiService(githubToken);
@@ -414,7 +471,7 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
     } catch (err) {
       useWatchInboxStore.setState({
         threads: prevThreads,
-        unreadCount: countUnreadNotifications(prevThreads),
+        unreadCount: prevUnreadCount,
         error: err instanceof Error ? err.message : String(err),
       });
     } finally {
