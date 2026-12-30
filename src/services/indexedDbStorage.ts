@@ -7,7 +7,7 @@ const DB_VERSION = 1;
 
 const pendingIdbWrites = new Set<Promise<unknown>>();
 
-const trackIdbWrite = <T>(promise: Promise<T>): Promise<T> => {
+export const trackIdbWrite = <T>(promise: Promise<T>): Promise<T> => {
   pendingIdbWrites.add(promise);
   promise.then(
     () => {
@@ -96,6 +96,8 @@ export const deleteProfileIndexedDbs = async (profileId: string): Promise<void> 
     deleteIndexedDbByName(scopedKey('github-stars-x-tweet', profileId)),
     deleteIndexedDbByName(scopedKey('github-stars-telegram', profileId)),
     deleteIndexedDbByName(scopedKey('github-stars-release-summary-cache', profileId)),
+    deleteIndexedDbByName(scopedKey('github-stars-local-snippets', profileId)),
+    deleteIndexedDbByName(scopedKey('github-stars-gist-folders', profileId)),
   ]);
 };
 

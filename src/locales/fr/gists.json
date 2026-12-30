@@ -18,7 +18,11 @@
     "copy-content": "Copier le contenu",
     "content-copied": "Contenu copié",
     "content-copy-failed": "Échec du chargement du contenu du fichier",
-    "no-file-to-copy": "Aucun fichier disponible à copier"
+    "no-file-to-copy": "Aucun fichier disponible à copier",
+    "local-only": "Local uniquement",
+    "publish-to-gist": "Publier sur GitHub Gist",
+    "publish-as-secret": "Publier en Gist secret",
+    "publish-as-public": "Publier en Gist public"
   },
   "gistDetailModal": {
     "loading-cancelled": "Chargement annulé",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "Échec du chargement du dernier contenu du Gist",
     "synced-latest-notice": "Synchronisé avec la dernière révision GitHub. Seuls les fichiers modifiés seront enregistrés.",
     "file-too-large-readonly": "Ce fichier ({{size}}) dépasse la limite de 2 Mo de l’éditeur et est verrouillé en lecture seule. Il restera inchangé lors de l’enregistrement.",
-    "file-load-failed-readonly": "Impossible de charger le contenu complet de ce fichier ({{size}}). Il est verrouillé en lecture seule afin que l’enregistrement ne l’écrase pas."
+    "file-load-failed-readonly": "Impossible de charger le contenu complet de ce fichier ({{size}}). Il est verrouillé en lecture seule afin que l’enregistrement ne l’écrase pas.",
+    "storage-location": "Emplacement de stockage",
+    "scope-local": "Local hors ligne",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "Enregistré uniquement dans le stockage local du navigateur pour un accès hors ligne. Publiable sur GitHub Gist à tout moment."
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "L'accès à Gist nécessite des autorisations essentielles",
@@ -106,7 +114,8 @@
     "create-new-gist": "Créer un nouveau Gist",
     "clear-all-filters": "Effacer tous les filtres",
     "ai-search-active": "Recherche IA appliquée",
-    "cancel-ai-search": "Annuler la recherche"
+    "cancel-ai-search": "Annuler la recherche",
+    "category-local": "Extraits locaux"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Jeton GitHub introuvable, veuillez vous reconnecter.",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "Échec de la suppression du gist{{permissionNote}}",
     "github-token-not-configured": "GitHub token non configuré, impossible de charger le contenu du fichier",
     "ai-analysis-stopped": "Analyse IA arrêtée : {{success}} réussis, {{failed}} échecs, {{remaining}} restants",
-    "ai-search-fallback-warning": "La recherche IA a échoué ; affichage des résultats par mots-clés."
+    "ai-search-fallback-warning": "La recherche IA a échoué ; affichage des résultats par mots-clés.",
+    "local-snippet-created": "Extrait local créé",
+    "local-snippet-updated": "Extrait local mis à jour",
+    "local-snippet-deleted": "Extrait local supprimé",
+    "delete-local-snippet": "Supprimer l’extrait local",
+    "delete-local-snippet-confirm": "Voulez-vous vraiment supprimer cet extrait local ? Cette action est irréversible.",
+    "published-to-gist-success": "Publié sur GitHub Gist"
   },
   "gistHistory": {
     "tab-files": "Fichiers",
@@ -242,5 +257,30 @@
     "svg-frame-title": "Aperçu SVG isolé pour {{filename}}",
     "mode-raw-source": "Source brute",
     "mode-filled": "Aperçu rempli"
+  },
+  "gistFolders": {
+    "sidebar-title": "Dossiers",
+    "all-folders": "Tous les dossiers",
+    "uncategorized": "Non classés",
+    "new-folder": "Nouveau dossier",
+    "new-subfolder": "Nouveau sous-dossier",
+    "rename-folder": "Renommer le dossier",
+    "delete-folder-title": "Supprimer le dossier",
+    "delete-folder-confirm": "Supprimer le dossier « {{name}} » ? Ses sous-dossiers et extraits seront déplacés en toute sécurité vers le dossier parent ou Non classés.",
+    "folder-name-placeholder": "Nom du dossier…",
+    "folder-name-required": "Le nom du dossier ne peut pas être vide",
+    "max-depth-exceeded": "L’imbrication des dossiers ne peut pas dépasser {{max}} niveaux",
+    "folder-created": "Dossier créé",
+    "folder-renamed": "Dossier renommé",
+    "folder-deleted": "Dossier supprimé",
+    "move-to-folder": "Déplacer vers un dossier",
+    "folder-label": "Dossier",
+    "breadcrumb-aria-label": "Chemin du dossier actuel",
+    "expand-folder": "Développer les sous-dossiers",
+    "collapse-folder": "Réduire les sous-dossiers",
+    "moved-to-folder-toast_one": "{{count}} extrait déplacé dans le dossier",
+    "moved-to-folder-toast_other": "{{count}} extraits déplacés dans le dossier",
+    "moved-to-uncategorized-toast_one": "{{count}} extrait déplacé vers Non classés",
+    "moved-to-uncategorized-toast_other": "{{count}} extraits déplacés vers Non classés"
   }
 }

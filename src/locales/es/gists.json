@@ -18,7 +18,11 @@
     "copy-content": "Copiar contenido",
     "content-copied": "Contenido copiado",
     "content-copy-failed": "No se pudo obtener el contenido del archivo",
-    "no-file-to-copy": "No hay archivos disponibles para copiar"
+    "no-file-to-copy": "No hay archivos disponibles para copiar",
+    "local-only": "Solo local",
+    "publish-to-gist": "Publicar en GitHub Gist",
+    "publish-as-secret": "Publicar como Gist secreto",
+    "publish-as-public": "Publicar como Gist público"
   },
   "gistDetailModal": {
     "loading-cancelled": "Carga cancelada",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "No se pudo cargar el contenido más reciente del Gist",
     "synced-latest-notice": "Sincronizado con la última revisión de GitHub. Solo se guardarán los archivos modificados.",
     "file-too-large-readonly": "Este archivo ({{size}}) supera el límite de 2 MB del editor y está bloqueado como solo lectura. Permanecerá sin cambios al guardar.",
-    "file-load-failed-readonly": "No se pudo cargar el contenido completo de este archivo ({{size}}). Está bloqueado como solo lectura para que no se sobrescriba al guardar."
+    "file-load-failed-readonly": "No se pudo cargar el contenido completo de este archivo ({{size}}). Está bloqueado como solo lectura para que no se sobrescriba al guardar.",
+    "storage-location": "Ubicación de almacenamiento",
+    "scope-local": "Local sin conexión",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "Se guarda únicamente en el almacenamiento local del navegador con acceso sin conexión. Puedes publicarlo en GitHub Gist cuando quieras."
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Acceder a Gist requiere permisos de Gist",
@@ -106,7 +114,8 @@
     "create-new-gist": "Crear nuevo Gist",
     "clear-all-filters": "Borrar todos los filtros",
     "ai-search-active": "Búsqueda IA aplicada",
-    "cancel-ai-search": "Cancelar búsqueda"
+    "cancel-ai-search": "Cancelar búsqueda",
+    "category-local": "Fragmentos locales"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "No se encontró el token de GitHub. Inicie sesión nuevamente.",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "No se pudo eliminar el gist{{permissionNote}}",
     "github-token-not-configured": "GitHub token no configurado; no se puede cargar el contenido del archivo",
     "ai-analysis-stopped": "Análisis de IA detenido: {{success}} correctos, {{failed}} fallidos, {{remaining}} restantes",
-    "ai-search-fallback-warning": "Error en la búsqueda con IA; se muestran resultados filtrados por palabras clave."
+    "ai-search-fallback-warning": "Error en la búsqueda con IA; se muestran resultados filtrados por palabras clave.",
+    "local-snippet-created": "Fragmento local creado",
+    "local-snippet-updated": "Fragmento local actualizado",
+    "local-snippet-deleted": "Fragmento local eliminado",
+    "delete-local-snippet": "Eliminar fragmento local",
+    "delete-local-snippet-confirm": "¿Seguro que deseas eliminar este fragmento local? Esta acción no se puede deshacer.",
+    "published-to-gist-success": "Publicado en GitHub Gist"
   },
   "gistHistory": {
     "tab-files": "Archivos",
@@ -242,5 +257,30 @@
     "svg-frame-title": "Vista previa SVG aislada de {{filename}}",
     "mode-raw-source": "Código original",
     "mode-filled": "Vista rellena"
+  },
+  "gistFolders": {
+    "sidebar-title": "Carpetas",
+    "all-folders": "Todas las carpetas",
+    "uncategorized": "Sin categoría",
+    "new-folder": "Nueva carpeta",
+    "new-subfolder": "Nueva subcarpeta",
+    "rename-folder": "Renombrar carpeta",
+    "delete-folder-title": "Eliminar carpeta",
+    "delete-folder-confirm": "¿Eliminar la carpeta «{{name}}»? Sus subcarpetas y fragmentos se moverán de forma segura a la carpeta superior o a Sin categoría.",
+    "folder-name-placeholder": "Nombre de la carpeta…",
+    "folder-name-required": "El nombre de la carpeta no puede estar vacío",
+    "max-depth-exceeded": "La profundidad de carpetas no puede superar {{max}} niveles",
+    "folder-created": "Carpeta creada",
+    "folder-renamed": "Carpeta renombrada",
+    "folder-deleted": "Carpeta eliminada",
+    "move-to-folder": "Mover a carpeta",
+    "folder-label": "Carpeta",
+    "breadcrumb-aria-label": "Ruta de carpeta actual",
+    "expand-folder": "Expandir subcarpetas",
+    "collapse-folder": "Contraer subcarpetas",
+    "moved-to-folder-toast_one": "{{count}} fragmento movido a la carpeta",
+    "moved-to-folder-toast_other": "{{count}} fragmentos movidos a la carpeta",
+    "moved-to-uncategorized-toast_one": "{{count}} fragmento movido a Sin categoría",
+    "moved-to-uncategorized-toast_other": "{{count}} fragmentos movidos a Sin categoría"
   }
 }

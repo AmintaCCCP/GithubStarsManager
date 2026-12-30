@@ -18,7 +18,11 @@
     "copy-content": "نسخ المحتوى",
     "content-copied": "تم نسخ المحتوى",
     "content-copy-failed": "تعذر جلب محتوى الملف",
-    "no-file-to-copy": "لا يوجد ملف متاح للنسخ"
+    "no-file-to-copy": "لا يوجد ملف متاح للنسخ",
+    "local-only": "محلي فقط",
+    "publish-to-gist": "نشر إلى GitHub Gist",
+    "publish-as-secret": "نشر كـ Gist خاص",
+    "publish-as-public": "نشر كـ Gist عام"
   },
   "gistDetailModal": {
     "loading-cancelled": "تم إلغاء التحميل",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "فشل تحميل أحدث محتوى لـ Gist",
     "synced-latest-notice": "تمت المزامنة مع أحدث نسخة على GitHub. سيتم حفظ الملفات المعدّلة فقط.",
     "file-too-large-readonly": "يتجاوز هذا الملف ({{size}}) حد المحرر البالغ 2 ميجابايت وهو مقفل للقراءة فقط. سيبقى دون تغيير عند الحفظ.",
-    "file-load-failed-readonly": "تعذر تحميل المحتوى الكامل لهذا الملف ({{size}}). تم قفله للقراءة فقط حتى لا يتم استبداله عند الحفظ."
+    "file-load-failed-readonly": "تعذر تحميل المحتوى الكامل لهذا الملف ({{size}}). تم قفله للقراءة فقط حتى لا يتم استبداله عند الحفظ.",
+    "storage-location": "موقع التخزين",
+    "scope-local": "محلي دون اتصال",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "يُحفظ محلياً في تخزين المتصفح فقط مع إمكانية الوصول دون اتصال، ويمكنك نشره إلى GitHub Gist في أي وقت."
   },
   "gistView": {
     "library-label": "مكتبة Gist",
@@ -106,7 +114,8 @@
     "create-new-gist": "إنشاء مقتطف Gist جديد",
     "clear-all-filters": "مسح جميع عوامل التصفية",
     "ai-search-active": "تم تطبيق بحث الذكاء الاصطناعي",
-    "cancel-ai-search": "إلغاء البحث"
+    "cancel-ai-search": "إلغاء البحث",
+    "category-local": "مقتطفات محلية"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "رمز الوصول GitHub غير موجود. يرجى تسجيل الدخول مرة أخرى.",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "تعذّر حذف Gist{{permissionNote}}",
     "github-token-not-configured": "رمز GitHub غير مُهيّأ، ولا يمكن تحميل محتوى الملف",
     "ai-analysis-stopped": "تم إيقاف تحليل الذكاء الاصطناعي: نجح {{success}}، فشل {{failed}}، متبقٍ {{remaining}}",
-    "ai-search-fallback-warning": "فشل البحث بالذكاء الاصطناعي؛ يتم عرض نتائج التصفية بالكلمات المفتاحية بدلاً من ذلك."
+    "ai-search-fallback-warning": "فشل البحث بالذكاء الاصطناعي؛ يتم عرض نتائج التصفية بالكلمات المفتاحية بدلاً من ذلك.",
+    "local-snippet-created": "تم إنشاء المقتطف المحلي",
+    "local-snippet-updated": "تم تحديث المقتطف المحلي",
+    "local-snippet-deleted": "تم حذف المقتطف المحلي",
+    "delete-local-snippet": "حذف المقتطف المحلي",
+    "delete-local-snippet-confirm": "هل أنت متأكد من حذف هذا المقتطف المحلي؟ لا يمكن التراجع عن هذا الإجراء.",
+    "published-to-gist-success": "تم النشر إلى GitHub Gist بنجاح"
   },
   "gistHistory": {
     "tab-files": "الملفات",
@@ -242,5 +257,30 @@
     "svg-frame-title": "معاينة SVG معزولة للملف {{filename}}",
     "mode-raw-source": "المصدر الأصلي",
     "mode-filled": "معاينة معبأة"
+  },
+  "gistFolders": {
+    "sidebar-title": "المجلدات",
+    "all-folders": "جميع المجلدات",
+    "uncategorized": "غير مصنّف",
+    "new-folder": "مجلد جديد",
+    "new-subfolder": "مجلد فرعي جديد",
+    "rename-folder": "إعادة تسمية المجلد",
+    "delete-folder-title": "حذف المجلد",
+    "delete-folder-confirm": "هل تريد حذف المجلد «{{name}}»؟ سيتم نقل المجلدات الفرعية والمقتطفات بأمان إلى المجلد الأب أو إلى غير مصنّف.",
+    "folder-name-placeholder": "أدخل اسم المجلد…",
+    "folder-name-required": "لا يمكن أن يكون اسم المجلد فارغاً",
+    "max-depth-exceeded": "لا يمكن أن يتجاوز عمق تداخل المجلدات {{max}} مستويات",
+    "folder-created": "تم إنشاء المجلد",
+    "folder-renamed": "تمت إعادة تسمية المجلد",
+    "folder-deleted": "تم حذف المجلد",
+    "move-to-folder": "نقل إلى مجلد",
+    "folder-label": "المجلد",
+    "breadcrumb-aria-label": "مسار المجلد الحالي",
+    "expand-folder": "توسيع المجلدات الفرعية",
+    "collapse-folder": "طي المجلدات الفرعية",
+    "moved-to-folder-toast_one": "تم نقل مقتطف واحد ({{count}}) إلى المجلد",
+    "moved-to-folder-toast_other": "تم نقل {{count}} مقتطفات إلى المجلد",
+    "moved-to-uncategorized-toast_one": "تم نقل مقتطف واحد ({{count}}) إلى غير مصنّف",
+    "moved-to-uncategorized-toast_other": "تم نقل {{count}} مقتطفات إلى غير مصنّف"
   }
 }

@@ -9,20 +9,37 @@ import {
   PenLine,
   ExternalLink,
   FileCode2,
+  Folder,
+  FolderInput,
+  HardDrive,
   LoaderCircle,
   Square,
   SquareCheckBig,
   StarOff,
   Trash2,
+  UploadCloud,
   User,
 } from 'lucide-react';
-import type { Gist } from '../types';
+import type { Gist, GistFolder } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
 import { safeWriteText } from '../utils/clipboardUtils';
-import { getGistFileCount, getGistPrimaryLanguage, getGistTitle } from '../utils/gistUtils';
+import {
+  getGistFileCount,
+  getGistPrimaryLanguage,
+  getGistTitle,
+  isLocalGist,
+} from '../utils/gistUtils';
+import { flattenFolderTreeOptions } from '../utils/gistFolderUtils';
 import { Button } from './ui/button';
 import { CardPrimaryTrigger } from './ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import type { AIConfigStatus } from '../utils/configGuards';
 
@@ -45,9 +62,17 @@ interface GistCardProps {
   onCopyContent?: (gist: Gist) => void | Promise<unknown>;
   onUnstar?: (gist: Gist, onUnstarred?: (gistId: string) => void) => void | Promise<void>;
   onDelete?: (gist: Gist, onDeleted?: (gistId: string) => void) => void | Promise<void>;
+  folderId?: string | null;
+  folderPath?: string | null;
+  folders?: GistFolder[];
+  onFolderClick?: (folderId: string) => void;
+  onMoveToFolder?: (gistId: string, folderId: string | null) => void | Promise<void>;
+  onPublishToGist?: (gist: Gist, isPublic: boolean) => void | Promise<void>;
+  hasGitHubToken?: boolean;
 }
 
 const EMPTY_TAGS: string[] = [];
+const EMPTY_FOLDERS: GistFolder[] = [];
 
 const GistCardComponent: React.FC<GistCardProps> = ({
   gist,
@@ -68,15 +93,25 @@ const GistCardComponent: React.FC<GistCardProps> = ({
   onCopyContent,
   onUnstar,
   onDelete,
+  folderId = null,
+  folderPath = null,
+  folders = EMPTY_FOLDERS,
+  onFolderClick,
+  onMoveToFolder,
+  onPublishToGist,
+  hasGitHubToken = true,
 }) => {
   const { toast } = useDialog();
   const language = useAppStore((state) => state.language);
   const t = useT('gists');
   const [isCopyingContent, setIsCopyingContent] = useState(false);
+  const local = isLocalGist(gist);
+  const canEditOrDelete = isMine || local;
   const title = getGistTitle(gist);
   const primaryLanguage = getGistPrimaryLanguage(gist);
   const fileCount = getGistFileCount(gist);
   const updatedDate = parseValidDate(gist.updated_at);
+  const folderOptions = useMemo(() => flattenFolderTreeOptions(folders), [folders]);
 
   const fileNames = useMemo(
     () =>
@@ -136,8 +171,17 @@ const GistCardComponent: React.FC<GistCardProps> = ({
     void onDelete?.(gist, onDeleted);
   };
 
+  const handleDragStart = (event: React.DragEvent<HTMLElement>) => {
+    if (selectionMode) return;
+    event.dataTransfer.setData('application/x-gsm-gist-id', gist.id);
+    event.dataTransfer.setData('text/plain', gist.id);
+    event.dataTransfer.effectAllowed = 'move';
+  };
+
   return (
     <article
+      draggable={!selectionMode}
+      onDragStart={handleDragStart}
       className={`app-list-row ui-card group relative ${
         selectionMode && isSelected ? 'border-accent-solid/50 bg-accent-tint/20' : ''
       }`}
@@ -196,9 +240,30 @@ const GistCardComponent: React.FC<GistCardProps> = ({
                   {primaryLanguage}
                 </span>
               )}
-              <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption text-tertiary">
-                {gist.public ? t('gistCard.public') : t('gistCard.secret')}
-              </span>
+              {local ? (
+                <span className="inline-flex items-center gap-1 rounded-xs border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-px text-caption font-medium text-emerald-700 dark:text-emerald-400">
+                  <HardDrive className="size-3 shrink-0" aria-hidden="true" />
+                  {t('gistCard.local-only')}
+                </span>
+              ) : (
+                <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption text-tertiary">
+                  {gist.public ? t('gistCard.public') : t('gistCard.secret')}
+                </span>
+              )}
+              {folderPath && (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (folderId) onFolderClick?.(folderId);
+                  }}
+                  className="relative z-10 inline-flex max-w-[240px] items-center gap-1 rounded-xs bg-fill-hover px-1.5 py-px text-caption text-secondary transition-colors hover:bg-accent-tint hover:text-accent-text"
+                  title={folderPath}
+                >
+                  <Folder className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{folderPath}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -252,41 +317,108 @@ const GistCardComponent: React.FC<GistCardProps> = ({
               )}
             </Button>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={handleCopyLink}
-            className="app-row-action"
-            title={t('gistCard.copy-link')}
-            aria-label={t('gistCard.copy-link')}
-          >
-            <Copy className="size-3.5" />
-          </Button>
-          <a
-            href={gist.html_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(event) => event.stopPropagation()}
-            className="app-row-action"
-            title={t('gistCard.open-link')}
-            aria-label={t('gistCard.open-link')}
-          >
-            <ExternalLink className="size-3.5" />
-          </a>
-          {gist.starred && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleUnstar}
-              disabled={isMutating}
-              className="app-row-action text-warning"
-              title={t('gistCard.unstar')}
-              aria-label={t('gistCard.unstar')}
-            >
-              <StarOff className="size-3.5" />
-            </Button>
+          {onMoveToFolder && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={(event) => event.stopPropagation()}
+                  disabled={isMutating}
+                  className="app-row-action"
+                  title={t('gistFolders.move-to-folder')}
+                  aria-label={t('gistFolders.move-to-folder')}
+                >
+                  <FolderInput className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+                <DropdownMenuItem
+                  onClick={() => void onMoveToFolder(gist.id, null)}
+                  className={folderId === null ? 'bg-fill-selected font-medium' : undefined}
+                >
+                  {t('gistFolders.uncategorized')}
+                </DropdownMenuItem>
+                {folderOptions.length > 0 && <DropdownMenuSeparator />}
+                {folderOptions.map((option) => (
+                  <DropdownMenuItem
+                    key={option.id}
+                    onClick={() => void onMoveToFolder(gist.id, option.id)}
+                    className={folderId === option.id ? 'bg-fill-selected font-medium' : undefined}
+                  >
+                    <span style={{ paddingLeft: `${option.depth * 12}px` }} className="truncate">
+                      {option.name}
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-          {isMine && (
+          {local ? (
+            onPublishToGist && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={(event) => event.stopPropagation()}
+                    disabled={isMutating || !hasGitHubToken}
+                    className="app-row-action text-accent-text"
+                    title={t('gistCard.publish-to-gist')}
+                    aria-label={t('gistCard.publish-to-gist')}
+                  >
+                    <UploadCloud className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+                  <DropdownMenuItem onClick={() => void onPublishToGist(gist, false)}>
+                    {t('gistCard.publish-as-secret')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void onPublishToGist(gist, true)}>
+                    {t('gistCard.publish-as-public')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleCopyLink}
+                className="app-row-action"
+                title={t('gistCard.copy-link')}
+                aria-label={t('gistCard.copy-link')}
+              >
+                <Copy className="size-3.5" />
+              </Button>
+              <a
+                href={gist.html_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => event.stopPropagation()}
+                className="app-row-action"
+                title={t('gistCard.open-link')}
+                aria-label={t('gistCard.open-link')}
+              >
+                <ExternalLink className="size-3.5" />
+              </a>
+              {gist.starred && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={handleUnstar}
+                  disabled={isMutating}
+                  className="app-row-action text-warning"
+                  title={t('gistCard.unstar')}
+                  aria-label={t('gistCard.unstar')}
+                >
+                  <StarOff className="size-3.5" />
+                </Button>
+              )}
+            </>
+          )}
+          {canEditOrDelete && (
             <>
               <Button
                 type="button"

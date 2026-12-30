@@ -413,6 +413,17 @@ export interface GistFile {
   content?: string;
 }
 
+export type GistStorageScope = 'local' | 'github';
+
+export interface GistFolder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Gist {
   id: string;
   description: string | null;
@@ -433,9 +444,12 @@ export interface Gist {
   analysis_failed?: boolean;
   analysis_error?: string;
   last_edited?: string;
+  storageScope?: GistStorageScope;
+  folderId?: string | null;
+  localUpdatedAt?: string;
 }
 
-export type GistCategoryId = 'all' | 'starred' | 'mine';
+export type GistCategoryId = 'all' | 'local' | 'starred' | 'mine';
 
 export interface GistSearchFilters {
   query: string;
@@ -757,6 +771,9 @@ export interface AppState {
   // Gists
   gists: Gist[];
   starredGists: Gist[];
+  localSnippets: Gist[];
+  gistFolders: GistFolder[];
+  snippetFolderMap: Record<string, string>;
   gistSearchFilters: GistSearchFilters;
   gistSearchResults: Gist[];
   selectedGistCategory: GistCategoryId;

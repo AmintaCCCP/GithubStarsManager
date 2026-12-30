@@ -410,6 +410,8 @@ describe('profileStorage', () => {
         '{"1":{"enrichment":{},"baseFetchedAt":1,"advisoriesFetchedAt":1}}',
       );
       sessionStorage.setItem('github-stars-manager-backend-secret', 'sec-default');
+      localStorage.setItem('gsm:local-snippets:v1', '[]');
+      localStorage.setItem('gsm:gist-folders:v1', '{"folders":[],"snippetFolderMap":{}}');
 
       // Second profile keys
       localStorage.setItem('github-stars-manager__p_222#meta', '{"format":1}');
@@ -426,6 +428,8 @@ describe('profileStorage', () => {
         '{"2":{"enrichment":{},"baseFetchedAt":2,"advisoriesFetchedAt":2}}',
       );
       sessionStorage.setItem('github-stars-manager-backend-secret__p_222', 'sec-bob');
+      localStorage.setItem('gsm:local-snippets:v1__p_222', '[]');
+      localStorage.setItem('gsm:gist-folders:v1__p_222', '{"folders":[],"snippetFolderMap":{}}');
 
       // Clear ONLY default profile
       clearProfileLocalStorage('default');
@@ -440,6 +444,8 @@ describe('profileStorage', () => {
       expect(localStorage.getItem('gsm_repository_license_history_v1')).toBeNull();
       expect(localStorage.getItem('gsm_repo_health_enrichment_cache_v1')).toBeNull();
       expect(sessionStorage.getItem('github-stars-manager-backend-secret')).toBeNull();
+      expect(localStorage.getItem('gsm:local-snippets:v1')).toBeNull();
+      expect(localStorage.getItem('gsm:gist-folders:v1')).toBeNull();
 
       // Global & registry keys untouched
       expect(readProfiles()).toHaveLength(2);
@@ -465,6 +471,10 @@ describe('profileStorage', () => {
         '{"2":{"enrichment":{},"baseFetchedAt":2,"advisoriesFetchedAt":2}}',
       );
       expect(sessionStorage.getItem('github-stars-manager-backend-secret__p_222')).toBe('sec-bob');
+      expect(localStorage.getItem('gsm:local-snippets:v1__p_222')).toBe('[]');
+      expect(localStorage.getItem('gsm:gist-folders:v1__p_222')).toBe(
+        '{"folders":[],"snippetFolderMap":{}}',
+      );
     });
   });
 });

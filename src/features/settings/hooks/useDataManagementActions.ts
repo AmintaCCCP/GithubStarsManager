@@ -21,6 +21,12 @@ import { weeklyIssuesStorage } from '../../../services/weeklyIssuesStorage';
 import { xTweetStorage } from '../../../services/xTweetStorage';
 import { telegramStorage } from '../../../services/telegramStorage';
 import { releaseSummaryCacheStorage } from '../../../services/releaseSummaryCacheStorage';
+import {
+  localSnippetStorage,
+  normalizeLocalSnippetsForImport,
+} from '../../../services/localSnippetStorage';
+import { gistFolderStorage } from '../../../services/gistFolderStorage';
+import { sanitizeFolders } from '../../../utils/gistFolderUtils';
 import { clearHealthEnrichmentCache } from '../../../services/repositoryHealthEnrichmentCache';
 import { abortXTweetSync } from '../../../services/xTweetService';
 import { abortTelegramSync } from '../../../services/telegramService';
@@ -581,6 +587,29 @@ export function useDataManagementActions(t: TranslateFn) {
           exportDataObj.data.defaultCategoryOverrides = store.defaultCategoryOverrides;
           exportDataObj.data.categoryOrder = store.categoryOrder;
         }
+        if (selectedTypes.includes('customCategories') || selectedTypes.includes('repositories')) {
+          const [persistedSnippets, persistedFolders] = await Promise.all([
+            localSnippetStorage.loadAll(),
+            gistFolderStorage.loadSnapshot(),
+          ]);
+          const snippetsToExport =
+            (store.localSnippets?.length ?? 0) > 0 ? store.localSnippets : persistedSnippets;
+          const foldersToExport =
+            (store.gistFolders?.length ?? 0) > 0 ? store.gistFolders : persistedFolders.folders;
+          const folderMapToExport =
+            Object.keys(store.snippetFolderMap ?? {}).length > 0
+              ? store.snippetFolderMap
+              : persistedFolders.snippetFolderMap;
+          if (snippetsToExport.length > 0) {
+            exportDataObj.data.localSnippets = snippetsToExport;
+          }
+          if (foldersToExport.length > 0) {
+            exportDataObj.data.gistFolders = foldersToExport;
+          }
+          if (Object.keys(folderMapToExport).length > 0) {
+            exportDataObj.data.snippetFolderMap = folderMapToExport;
+          }
+        }
         if (selectedTypes.includes('assetFilters')) {
           exportDataObj.data.assetFilters = store.assetFilters;
         }
@@ -922,6 +951,28 @@ export function useDataManagementActions(t: TranslateFn) {
           ) {
             setBackendApiSecret(importedData.backendApiSecret);
           }
+
+          if (Array.isArray(importedData.localSnippets)) {
+            const normalizedLocal = normalizeLocalSnippetsForImport(importedData.localSnippets);
+            await localSnippetStorage.replaceAll(normalizedLocal);
+            store.setLocalSnippets?.(normalizedLocal);
+          }
+          if (Array.isArray(importedData.gistFolders) || importedData.snippetFolderMap) {
+            const sanitizedFolders = sanitizeFolders(importedData.gistFolders ?? []);
+            const validIds = new Set(sanitizedFolders.map((f) => f.id));
+            const nextMap: Record<string, string> = {};
+            for (const [gistId, folderId] of Object.entries(importedData.snippetFolderMap ?? {})) {
+              if (validIds.has(folderId)) {
+                nextMap[gistId] = folderId;
+              }
+            }
+            await gistFolderStorage.saveSnapshot({
+              folders: sanitizedFolders,
+              snippetFolderMap: nextMap,
+            });
+            store.setGistFolders?.(sanitizedFolders);
+            store.setSnippetFolderMap?.(nextMap);
+          }
         } else {
           if (selectedTypes.includes('repositories') && importedData.repositories) {
             const existingIds = new Set(store.repositories.map((r) => r.id));
@@ -1195,6 +1246,40 @@ export function useDataManagementActions(t: TranslateFn) {
               setBackendApiSecret(importedUiSettings.backendApiSecret);
             }
           }
+
+          if (Array.isArray(importedData.localSnippets)) {
+            const existing = await localSnippetStorage.loadAll();
+            const existingIds = new Set(existing.map((item) => item.id));
+            const incoming = normalizeLocalSnippetsForImport(importedData.localSnippets).filter(
+              (item) => !existingIds.has(item.id),
+            );
+            const merged = [...existing, ...incoming];
+            if (incoming.length > 0) {
+              await localSnippetStorage.replaceAll(merged);
+              store.setLocalSnippets?.(merged);
+            }
+          }
+          if (Array.isArray(importedData.gistFolders) || importedData.snippetFolderMap) {
+            const existingSnapshot = await gistFolderStorage.loadSnapshot();
+            const existingFolderIds = new Set(existingSnapshot.folders.map((f) => f.id));
+            const mergedFolders = sanitizeFolders([
+              ...existingSnapshot.folders,
+              ...(importedData.gistFolders ?? []).filter((f) => !existingFolderIds.has(f.id)),
+            ]);
+            const validIds = new Set(mergedFolders.map((f) => f.id));
+            const mergedMap: Record<string, string> = { ...existingSnapshot.snippetFolderMap };
+            for (const [gistId, folderId] of Object.entries(importedData.snippetFolderMap ?? {})) {
+              if (!mergedMap[gistId] && validIds.has(folderId)) {
+                mergedMap[gistId] = folderId;
+              }
+            }
+            await gistFolderStorage.saveSnapshot({
+              folders: mergedFolders,
+              snippetFolderMap: mergedMap,
+            });
+            store.setGistFolders?.(mergedFolders);
+            store.setSnippetFolderMap?.(mergedMap);
+          }
         }
 
         if (skippedWebdavConflicts > 0) {
@@ -1367,6 +1452,12 @@ export function useDataManagementActions(t: TranslateFn) {
         pendingStorages.push(t('dataManagementPanel.release-summary-cache-storage'));
         throw e;
       }
+      try {
+        await localSnippetStorage.clearAll();
+        await gistFolderStorage.clearAll();
+      } catch {
+        // 忽略本地片段/目录缓存清理失败，不阻断整体重置
+      }
 
       // 清除 Electron 桌面端独立保存的加密凭据文件（x-auth.enc）
       try {
@@ -1413,6 +1504,11 @@ export function useDataManagementActions(t: TranslateFn) {
 
         // 资源过滤器
         assetFilters: [],
+
+        // 本地代码片段与文件夹
+        localSnippets: [],
+        gistFolders: [],
+        snippetFolderMap: {},
 
         // UI 设置
         selectedCategory: 'all',

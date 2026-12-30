@@ -101,4 +101,21 @@ describe('applyBatchGistDeletions', () => {
     };
     expect(applyBatchGistDeletions(state, new Set())).toEqual({});
   });
+
+  it('removes deleted ids from localSnippets as well when present', () => {
+    const l1 = makeGist('local-1', { storageScope: 'local', html_url: '' });
+    const l2 = makeGist('local-2', { storageScope: 'local', html_url: '' });
+    const state = {
+      gists: [],
+      starredGists: [],
+      localSnippets: [l1, l2],
+      gistSearchResults: [l1, l2],
+      analyzingGistIds: new Set(['local-1']),
+    };
+
+    const result = applyBatchGistDeletions(state, new Set(['local-1']));
+    expect(result.localSnippets).toEqual([l2]);
+    expect(result.gistSearchResults).toEqual([l2]);
+    expect(result.analyzingGistIds).toEqual(new Set());
+  });
 });

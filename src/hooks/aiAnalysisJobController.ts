@@ -19,7 +19,8 @@ import { forceSyncToBackend } from '../services/autoSync';
 import { discoveryAnalysisStorage } from '../services/discoveryAnalysisStorage';
 import { buildCategoryHints, resolveCategoryAssignment } from '../utils/categoryUtils';
 import { requireActiveAIConfig } from '../utils/configGuards';
-import { getGistTitle } from '../utils/gistUtils';
+import { getGistTitle, isLocalGist } from '../utils/gistUtils';
+import { localSnippetStorage } from '../services/localSnippetStorage';
 import { isValidGitHubRepositoryId } from '../utils/repositoryIdentity';
 import {
   applyAnalysisFailure,
@@ -933,7 +934,14 @@ async function runGistsJob(params: RunGistsJobParams): Promise<boolean> {
 
   if (snapshot.gists.isRunning) return false;
 
-  if (!githubToken) {
+  const targets = gists.filter((gist) => !gist.analyzed_at || gist.analysis_failed);
+  if (targets.length === 0) {
+    toast(tGists('useGistActions.no-gists-need-analysis-in-the-current-list'), 'info');
+    return false;
+  }
+
+  const hasRemoteTarget = targets.some((gist) => !isLocalGist(gist));
+  if (hasRemoteTarget && !githubToken) {
     toast(tGists('useGistActions.github-token-not-found-please-login-again'), 'error');
     return false;
   }
@@ -945,12 +953,6 @@ async function runGistsJob(params: RunGistsJobParams): Promise<boolean> {
     language,
   });
   if (!activeConfig) {
-    return false;
-  }
-
-  const targets = gists.filter((gist) => !gist.analyzed_at || gist.analysis_failed);
-  if (targets.length === 0) {
-    toast(tGists('useGistActions.no-gists-need-analysis-in-the-current-list'), 'info');
     return false;
   }
 
@@ -983,22 +985,30 @@ async function runGistsJob(params: RunGistsJobParams): Promise<boolean> {
   let completedCount = 0;
 
   try {
-    const githubApi = createGitHubApiService(githubToken);
+    const githubApi = githubToken ? createGitHubApiService(githubToken) : null;
     const aiService = new AIService(activeConfig, language);
+
+    const buildLocalContentPreview = (gist: Gist): string =>
+      Object.values(gist.files || {})
+        .slice(0, 5)
+        .map((file) => `// ${file.filename}\n${(file.content || '').slice(0, 3000)}`)
+        .join('\n\n')
+        .slice(0, 8000);
 
     await optimizer.runPool<Gist, GistBatchResult>(
       targets,
       async (gist) => {
         const outcome = await optimizer.executeWithRetry(async (signal) => {
-          const detail = await githubApi.getGistForAnalysis(gist.id, gist, signal);
+          const detail = isLocalGist(gist)
+            ? gist
+            : await githubApi!.getGistForAnalysis(gist.id, gist, signal);
           if (optimizer.isAborted() || signal.aborted) {
             throw new DOMException('Aborted', 'AbortError');
           }
-          const summary = await aiService.analyzeGist(
-            detail,
-            githubApi.getGistContentPreview(detail),
-            signal,
-          );
+          const preview = isLocalGist(detail)
+            ? buildLocalContentPreview(detail)
+            : githubApi!.getGistContentPreview(detail);
+          const summary = await aiService.analyzeGist(detail, preview, signal);
           return { detail, summary };
         });
 
@@ -1032,21 +1042,29 @@ async function runGistsJob(params: RunGistsJobParams): Promise<boolean> {
           if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
           const now = new Date().toISOString();
           if (result.success && result.detail && result.summary !== undefined) {
-            updateGist({
+            const updated: Gist = {
               ...result.detail,
               ai_summary: result.summary.trim(),
               analyzed_at: now,
               analysis_failed: false,
               analysis_error: undefined,
-            });
+            };
+            updateGist(updated);
+            if (isLocalGist(updated)) {
+              void localSnippetStorage.saveSnippet(updated);
+            }
             success += 1;
           } else {
-            updateGist({
+            const failedGist: Gist = {
               ...result.gist,
               analyzed_at: now,
               analysis_failed: true,
               analysis_error: result.error?.message || String(result.error || ''),
-            });
+            };
+            updateGist(failedGist);
+            if (isLocalGist(failedGist)) {
+              void localSnippetStorage.saveSnippet(failedGist);
+            }
             failed += 1;
           }
           completedCount += 1;

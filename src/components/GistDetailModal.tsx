@@ -27,6 +27,9 @@ import {
   Copy,
   ExternalLink,
   FileCode2,
+  Folder,
+  FolderInput,
+  HardDrive,
   History,
   LoaderCircle,
   PenLine,
@@ -37,17 +40,31 @@ import {
   StarOff,
   Tag,
   Trash2,
+  UploadCloud,
   X,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import { Modal } from './Modal';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import MarkdownRenderer from './MarkdownRenderer';
 import MermaidBlock from './MermaidBlock';
 import { SandboxedSvgPreview } from '../features/gists/components/SandboxedSvgPreview';
 import type { AIConfigStatus } from '../utils/configGuards';
-import type { Gist, GistFile } from '../types';
+import type { Gist, GistFile, GistFolder } from '../types';
 import type { GistRevisionSnapshot, GistRevisionSummary } from '../types/gistExtensions';
-import { extractDescriptionTags, getGistTitle, inferGistCodeLanguage } from '../utils/gistUtils';
+import {
+  extractDescriptionTags,
+  getGistTitle,
+  inferGistCodeLanguage,
+  isLocalGist,
+} from '../utils/gistUtils';
+import { flattenFolderTreeOptions } from '../utils/gistFolderUtils';
 import { computeLineDiff } from '../utils/gistDiff';
 import { safeWriteText } from '../utils/clipboardUtils';
 import { useAppStore } from '../store/useAppStore';
@@ -73,6 +90,13 @@ export interface GistDetailModalProps {
   onEdit?: (gist: Gist) => void;
   onUnstar?: (gist: Gist) => void | Promise<void>;
   onDelete?: (gist: Gist) => void | Promise<void>;
+  folderId?: string | null;
+  folderPath?: string | null;
+  folders?: GistFolder[];
+  onFolderClick?: (folderId: string) => void;
+  onMoveToFolder?: (gistId: string, folderId: string | null) => void | Promise<void>;
+  onPublishToGist?: (gist: Gist, isPublic: boolean) => void | Promise<void>;
+  hasGitHubToken?: boolean;
 }
 
 interface HighlightedCodeProps {
@@ -225,6 +249,13 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
   onEdit,
   onUnstar,
   onDelete,
+  folderId = null,
+  folderPath = null,
+  folders = [],
+  onFolderClick,
+  onMoveToFolder,
+  onPublishToGist,
+  hasGitHubToken = true,
 }) => {
   const updateGist = useAppStore((state) => state.updateGist);
   const language = useAppStore((state) => state.language);
@@ -504,7 +535,11 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
     );
   };
 
+  const folderOptions = useMemo(() => flattenFolderTreeOptions(folders), [folders]);
+
   if (!gist) return null;
+  const local = isLocalGist(gist);
+  const canEditOrDelete = isMine || local;
   const updatedAtDate = parseValidDate(gist.updated_at);
 
   return (
@@ -518,7 +553,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
     >
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 text-label-sm text-tertiary tabular-nums">
+          <div className="flex min-w-0 flex-wrap items-center gap-y-1 text-label-sm text-tertiary tabular-nums">
             <span>{gist.owner?.login || t('gistDetailModal.unknown-owner')}</span>
             {updatedAtDate && (
               <>
@@ -530,7 +565,33 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
               </>
             )}
             <span className="mx-2">·</span>
-            <span>{gist.public ? t('gistDetailModal.public') : t('gistDetailModal.secret')}</span>
+            {local ? (
+              <span className="inline-flex items-center gap-1 rounded-xs border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-px text-caption font-medium text-emerald-700 dark:text-emerald-400">
+                <HardDrive className="size-3 shrink-0" aria-hidden="true" />
+                {t('gistCard.local-only')}
+              </span>
+            ) : (
+              <span>{gist.public ? t('gistDetailModal.public') : t('gistDetailModal.secret')}</span>
+            )}
+            {folderPath && (
+              <>
+                <span className="mx-2">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (folderId) {
+                      onFolderClick?.(folderId);
+                      onClose();
+                    }
+                  }}
+                  className="inline-flex max-w-[260px] items-center gap-1 rounded-xs bg-fill-hover px-1.5 py-px text-caption text-secondary transition-colors hover:bg-accent-tint hover:text-accent-text"
+                  title={folderPath}
+                >
+                  <Folder className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{folderPath}</span>
+                </button>
+              </>
+            )}
           </div>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             {onAnalyze &&
@@ -562,7 +623,62 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                   {t('gistCard.ai-analyze')}
                 </Button>
               ))}
-            {isMine && onEdit && (
+            {onMoveToFolder && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" disabled={isMutating} className="gap-1.5">
+                    <FolderInput className="size-3.5" aria-hidden="true" />
+                    {t('gistFolders.move-to-folder')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onClick={() => void onMoveToFolder(gist.id, null)}
+                    className={folderId === null ? 'bg-fill-selected font-medium' : undefined}
+                  >
+                    {t('gistFolders.uncategorized')}
+                  </DropdownMenuItem>
+                  {folderOptions.length > 0 && <DropdownMenuSeparator />}
+                  {folderOptions.map((option) => (
+                    <DropdownMenuItem
+                      key={option.id}
+                      onClick={() => void onMoveToFolder(gist.id, option.id)}
+                      className={
+                        folderId === option.id ? 'bg-fill-selected font-medium' : undefined
+                      }
+                    >
+                      <span style={{ paddingLeft: `${option.depth * 12}px` }} className="truncate">
+                        {option.name}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {local && onPublishToGist && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isMutating || !hasGitHubToken}
+                    className="gap-1.5 border-accent-solid/30 text-accent-text hover:bg-accent-tint"
+                  >
+                    <UploadCloud className="size-3.5" aria-hidden="true" />
+                    {t('gistCard.publish-to-gist')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => void onPublishToGist(gist, false)}>
+                    {t('gistCard.publish-as-secret')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void onPublishToGist(gist, true)}>
+                    {t('gistCard.publish-as-public')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {canEditOrDelete && onEdit && (
               <Button
                 type="button"
                 variant="outline"
@@ -574,7 +690,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                 {t('gistCard.edit')}
               </Button>
             )}
-            {gist.starred && onUnstar && (
+            {!local && gist.starred && onUnstar && (
               <Button
                 type="button"
                 variant="outline"
@@ -586,7 +702,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                 {t('gistCard.unstar')}
               </Button>
             )}
-            {isMine && onDelete && (
+            {canEditOrDelete && onDelete && (
               <Button
                 type="button"
                 variant="outline"
@@ -598,21 +714,25 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                 {t('gistCard.delete')}
               </Button>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleCopy(gist.html_url, t('gistDetailModal.link-copied'))}
-              className="gap-1.5"
-            >
-              <Copy className="size-3.5" />
-              {t('gistDetailModal.copy-link')}
-            </Button>
-            <Button asChild variant="outline" className="gap-1.5">
-              <a href={gist.html_url} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="size-3.5" aria-hidden="true" />
-                {t('gistDetailModal.open')}
-              </a>
-            </Button>
+            {!local && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleCopy(gist.html_url, t('gistDetailModal.link-copied'))}
+                  className="gap-1.5"
+                >
+                  <Copy className="size-3.5" />
+                  {t('gistDetailModal.copy-link')}
+                </Button>
+                <Button asChild variant="outline" className="gap-1.5">
+                  <a href={gist.html_url} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                    {t('gistDetailModal.open')}
+                  </a>
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -702,26 +822,28 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
             <FileCode2 className="size-3.5" aria-hidden="true" />
             {t('gistHistory.tab-files')}
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-pressed={activeTab === 'history'}
-            onClick={() => setActiveTab('history')}
-            className={`gap-1.5 ${
-              activeTab === 'history'
-                ? 'bg-fill-selected text-foreground shadow-elev-0'
-                : 'text-secondary hover:text-foreground'
-            }`}
-          >
-            <History className="size-3.5" aria-hidden="true" />
-            {t('gistHistory.tab-history')}
-            {commits.length > 0 && (
-              <span className="rounded-xs bg-fill-hover px-1.5 text-caption tabular-nums">
-                {commits.length}
-              </span>
-            )}
-          </Button>
+          {!local && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-pressed={activeTab === 'history'}
+              onClick={() => setActiveTab('history')}
+              className={`gap-1.5 ${
+                activeTab === 'history'
+                  ? 'bg-fill-selected text-foreground shadow-elev-0'
+                  : 'text-secondary hover:text-foreground'
+              }`}
+            >
+              <History className="size-3.5" aria-hidden="true" />
+              {t('gistHistory.tab-history')}
+              {commits.length > 0 && (
+                <span className="rounded-xs bg-fill-hover px-1.5 text-caption tabular-nums">
+                  {commits.length}
+                </span>
+              )}
+            </Button>
+          )}
         </div>
 
         {activeTab === 'files' ? (

@@ -18,7 +18,11 @@
     "copy-content": "Copiar conteúdo",
     "content-copied": "Conteúdo copiado",
     "content-copy-failed": "Falha ao buscar conteúdo do arquivo",
-    "no-file-to-copy": "Nenhum arquivo disponível para copiar"
+    "no-file-to-copy": "Nenhum arquivo disponível para copiar",
+    "local-only": "Apenas local",
+    "publish-to-gist": "Publicar no GitHub Gist",
+    "publish-as-secret": "Publicar como Gist secreto",
+    "publish-as-public": "Publicar como Gist público"
   },
   "gistDetailModal": {
     "loading-cancelled": "Carregamento cancelado",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "Falha ao carregar o conteúdo mais recente do Gist",
     "synced-latest-notice": "Sincronizado com a revisão mais recente do GitHub. Apenas os arquivos alterados serão salvos.",
     "file-too-large-readonly": "Este arquivo ({{size}}) excede o limite de 2 MB do editor e está bloqueado como somente leitura. Ele permanecerá inalterado ao salvar.",
-    "file-load-failed-readonly": "Falha ao carregar o conteúdo completo deste arquivo ({{size}}). Ele está bloqueado como somente leitura para evitar sobrescrita ao salvar."
+    "file-load-failed-readonly": "Falha ao carregar o conteúdo completo deste arquivo ({{size}}). Ele está bloqueado como somente leitura para evitar sobrescrita ao salvar.",
+    "storage-location": "Local de armazenamento",
+    "scope-local": "Local offline",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "Salvo apenas no armazenamento local do navegador com acesso offline. Você pode publicá-lo no GitHub Gist quando quiser."
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Acessar Gist requer permissões Gist",
@@ -106,7 +114,8 @@
     "create-new-gist": "Criar novo Gist",
     "clear-all-filters": "Limpar todos os filtros",
     "ai-search-active": "Busca com IA aplicada",
-    "cancel-ai-search": "Cancelar busca"
+    "cancel-ai-search": "Cancelar busca",
+    "category-local": "Snippets locais"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Token GitHub não encontrado, faça login novamente.",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "Falha ao excluir o gist{{permissionNote}}",
     "github-token-not-configured": "GitHub token não configurado; não é possível carregar o conteúdo do arquivo",
     "ai-analysis-stopped": "Análise de IA interrompida: {{success}} concluídos, {{failed}} falhas, {{remaining}} restantes",
-    "ai-search-fallback-warning": "A busca com IA falhou; exibindo resultados filtrados por palavras-chave."
+    "ai-search-fallback-warning": "A busca com IA falhou; exibindo resultados filtrados por palavras-chave.",
+    "local-snippet-created": "Snippet local criado",
+    "local-snippet-updated": "Snippet local atualizado",
+    "local-snippet-deleted": "Snippet local excluído",
+    "delete-local-snippet": "Excluir snippet local",
+    "delete-local-snippet-confirm": "Tem certeza de que deseja excluir este snippet local? Esta ação não pode ser desfeita.",
+    "published-to-gist-success": "Publicado no GitHub Gist"
   },
   "gistHistory": {
     "tab-files": "Arquivos",
@@ -242,5 +257,30 @@
     "svg-frame-title": "Prévia SVG segura de {{filename}}",
     "mode-raw-source": "Código original",
     "mode-filled": "Prévia preenchida"
+  },
+  "gistFolders": {
+    "sidebar-title": "Pastas",
+    "all-folders": "Todas as pastas",
+    "uncategorized": "Sem pasta",
+    "new-folder": "Nova pasta",
+    "new-subfolder": "Nova subpasta",
+    "rename-folder": "Renomear pasta",
+    "delete-folder-title": "Excluir pasta",
+    "delete-folder-confirm": "Excluir a pasta \"{{name}}\"? Subpastas e snippets serão movidos com segurança para a pasta pai ou Sem pasta.",
+    "folder-name-placeholder": "Nome da pasta…",
+    "folder-name-required": "O nome da pasta não pode ficar vazio",
+    "max-depth-exceeded": "A profundidade de pastas não pode exceder {{max}} níveis",
+    "folder-created": "Pasta criada",
+    "folder-renamed": "Pasta renomeada",
+    "folder-deleted": "Pasta excluída",
+    "move-to-folder": "Mover para pasta",
+    "folder-label": "Pasta",
+    "breadcrumb-aria-label": "Caminho da pasta atual",
+    "expand-folder": "Expandir subpastas",
+    "collapse-folder": "Recolher subpastas",
+    "moved-to-folder-toast_one": "{{count}} snippet movido para a pasta",
+    "moved-to-folder-toast_other": "{{count}} snippets movidos para a pasta",
+    "moved-to-uncategorized-toast_one": "{{count}} snippet movido para Sem pasta",
+    "moved-to-uncategorized-toast_other": "{{count}} snippets movidos para Sem pasta"
   }
 }
