@@ -266,7 +266,149 @@ describe('followingRadarService', () => {
     const result = await syncPromise;
     expect(result.requestsUsed).toBe(3);
     expect(result.budgetExhausted).toBe(true);
+    expect(result.stopReason).toBe('request-budget');
+    expect(result.coveredCount).toBe(3);
     // (startCursor=3 + maxAdvancedOffset=3) % 5 === 1 (NOT 4 from u3 finishing last)
     expect(readFollowingRadarCache('cursor-profile').syncCursor).toBe(1);
+  });
+
+  it('throws when following list hits cache and all star fetches in the batch fail', async () => {
+    const followingUsers: GitHubFollowingUser[] = [
+      { id: 1, login: 'alice', avatar_url: 'https://a', html_url: 'https://github.com/alice' },
+      { id: 2, login: 'bob', avatar_url: 'https://b', html_url: 'https://github.com/bob' },
+    ];
+    const seedCache = createEmptyFollowingRadarCache();
+    seedCache.following = followingUsers;
+    seedCache.followingSyncedAt = new Date(NOW_MS).toISOString();
+    writeFollowingRadarCache(seedCache, 'all-fail-profile');
+
+    const mockApi = {
+      getUserFollowing: vi.fn(),
+      getUserStarredWithTimestamps: vi
+        .fn()
+        .mockRejectedValue(new Error('GitHub API rate limit exceeded (403)')),
+    } as unknown as GitHubApiService;
+
+    await expect(
+      syncFollowingRadarChannel(mockApi, {
+        windowDays: 30,
+        sortBy: 'resonance',
+        profileId: 'all-fail-profile',
+        nowMs: NOW_MS + 1000,
+      }),
+    ).rejects.toThrow('GitHub API rate limit exceeded (403)');
+    expect(mockApi.getUserFollowing).not.toHaveBeenCalled();
+  });
+
+  it('persists freshly fetched following list before throwing when all star fetches fail', async () => {
+    const followingUsers: GitHubFollowingUser[] = [
+      { id: 1, login: 'alice', avatar_url: 'https://a', html_url: 'https://github.com/alice' },
+      { id: 2, login: 'bob', avatar_url: 'https://b', html_url: 'https://github.com/bob' },
+    ];
+    const mockApi = {
+      getUserFollowing: vi.fn().mockResolvedValue(followingUsers),
+      getUserStarredWithTimestamps: vi
+        .fn()
+        .mockRejectedValue(new Error('GitHub API rate limit exceeded (403)')),
+    } as unknown as GitHubApiService;
+
+    await expect(
+      syncFollowingRadarChannel(mockApi, {
+        windowDays: 30,
+        sortBy: 'resonance',
+        profileId: 'cold-all-fail-profile',
+        nowMs: NOW_MS,
+      }),
+    ).rejects.toThrow('GitHub API rate limit exceeded (403)');
+
+    const persisted = readFollowingRadarCache('cold-all-fail-profile');
+    expect(persisted.following).toEqual(followingUsers);
+    expect(persisted.followingSyncedAt).toBe(new Date(NOW_MS).toISOString());
+    expect(persisted.syncCursor).toBe(0);
+    expect(persisted.lastFullSyncedAt).toBeNull();
+
+    // Retry within TTL reuses persisted following list instead of re-fetching
+    mockApi.getUserStarredWithTimestamps = vi.fn().mockResolvedValue({
+      items: [{ starred_at: '2026-12-27T00:00:00Z', repo: makeRepo(401, 'acme/retry', 100) }],
+      headers: { link: null, rateLimitRemaining: 4500, retryAfterSeconds: null },
+    });
+
+    await syncFollowingRadarChannel(mockApi, {
+      windowDays: 30,
+      sortBy: 'resonance',
+      profileId: 'cold-all-fail-profile',
+      nowMs: NOW_MS + 60_000,
+    });
+    expect(mockApi.getUserFollowing).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns aggregated results when some users fail but at least one user succeeds', async () => {
+    const followingUsers: GitHubFollowingUser[] = [
+      { id: 1, login: 'alice', avatar_url: 'https://a', html_url: 'https://github.com/alice' },
+      { id: 2, login: 'ghost', avatar_url: 'https://b', html_url: 'https://github.com/ghost' },
+    ];
+    const seedCache = createEmptyFollowingRadarCache();
+    seedCache.following = followingUsers;
+    seedCache.followingSyncedAt = new Date(NOW_MS).toISOString();
+    writeFollowingRadarCache(seedCache, 'partial-fail-profile');
+
+    const repo = makeRepo(300, 'acme/resilient', 900);
+    const mockApi = {
+      getUserFollowing: vi.fn(),
+      getUserStarredWithTimestamps: vi.fn().mockImplementation((login: string) => {
+        if (login === 'ghost') {
+          return Promise.reject(new Error('404 Not Found'));
+        }
+        return Promise.resolve({
+          items: [{ starred_at: '2026-12-27T00:00:00Z', repo }],
+          headers: { link: null, rateLimitRemaining: 4500, retryAfterSeconds: null },
+        });
+      }),
+    } as unknown as GitHubApiService;
+
+    const result = await syncFollowingRadarChannel(mockApi, {
+      windowDays: 30,
+      sortBy: 'resonance',
+      profileId: 'partial-fail-profile',
+      nowMs: NOW_MS + 1000,
+    });
+
+    expect(result.repos.map((r) => r.id)).toEqual([300]);
+    expect(result.coveredCount).toBe(1);
+    expect(result.budgetExhausted).toBe(false);
+    expect(result.stopReason).toBeNull();
+  });
+
+  it('reports low-quota stopReason and coveredCount when remaining quota drops below threshold', async () => {
+    const followingUsers: GitHubFollowingUser[] = [
+      { id: 1, login: 'alice', avatar_url: 'https://a', html_url: 'https://github.com/alice' },
+      { id: 2, login: 'bob', avatar_url: 'https://b', html_url: 'https://github.com/bob' },
+    ];
+    const seedCache = createEmptyFollowingRadarCache();
+    seedCache.following = followingUsers;
+    seedCache.followingSyncedAt = new Date(NOW_MS).toISOString();
+    writeFollowingRadarCache(seedCache, 'low-quota-profile');
+
+    const repo = makeRepo(301, 'acme/quota', 400);
+    const mockApi = {
+      getUserFollowing: vi.fn(),
+      getUserStarredWithTimestamps: vi.fn().mockResolvedValue({
+        items: [{ starred_at: '2026-12-27T00:00:00Z', repo }],
+        headers: { link: null, rateLimitRemaining: 120, retryAfterSeconds: null },
+      }),
+    } as unknown as GitHubApiService;
+
+    const result = await syncFollowingRadarChannel(mockApi, {
+      windowDays: 30,
+      sortBy: 'resonance',
+      profileId: 'low-quota-profile',
+      concurrency: 1,
+      nowMs: NOW_MS + 1000,
+    });
+
+    expect(result.budgetExhausted).toBe(true);
+    expect(result.stopReason).toBe('low-quota');
+    expect(result.coveredCount).toBe(1);
+    expect(result.followedCount).toBe(2);
   });
 });

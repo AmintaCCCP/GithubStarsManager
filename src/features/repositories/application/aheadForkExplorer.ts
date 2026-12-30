@@ -2,7 +2,7 @@ import type { Repository } from '../../../types';
 
 export type AheadForkExplorerPerspective = 'vs-upstream' | 'siblings';
 export type AheadForkSortBy = 'ahead' | 'pushed' | 'stars';
-export type AheadForkCompareStatus = 'pending' | 'loading' | 'ready' | 'error';
+export type AheadForkCompareStatus = 'pending' | 'loading' | 'ready' | 'paused' | 'error';
 
 export interface AheadForkRepoSummary {
   id: number;
@@ -240,12 +240,40 @@ export function filterAndSortAheadForks(
     ? items.filter((item) => item.compareStatus !== 'ready' || item.aheadBy > 0)
     : [...items];
 
+  const getStatusGroupRank = (status: AheadForkCompareStatus): number => {
+    switch (status) {
+      case 'ready':
+        return 0;
+      case 'loading':
+        return 1;
+      case 'pending':
+        return 2;
+      case 'paused':
+        return 3;
+      case 'error':
+        return 4;
+    }
+  };
+
+  const getTailRank = (status: AheadForkCompareStatus): number => {
+    if (status === 'paused') return 1;
+    if (status === 'error') return 2;
+    return 0;
+  };
+
   const sorted = [...filtered];
   sorted.sort((a, b) => {
-    // Keep ready items ahead of errored/pending when sorting by ahead count
+    // When onlyAhead is active, always keep paused/error items stably at the end
+    // so ready ahead forks remain easy to browse at the top.
+    if (options.onlyAhead) {
+      const tailDiff = getTailRank(a.compareStatus) - getTailRank(b.compareStatus);
+      if (tailDiff !== 0) return tailDiff;
+    }
+
+    // Keep ready items ahead of loading/pending/paused/error when sorting by ahead count
     if (options.sortBy === 'ahead') {
-      if (a.compareStatus === 'ready' && b.compareStatus !== 'ready') return -1;
-      if (a.compareStatus !== 'ready' && b.compareStatus === 'ready') return 1;
+      const statusDiff = getStatusGroupRank(a.compareStatus) - getStatusGroupRank(b.compareStatus);
+      if (statusDiff !== 0) return statusDiff;
       if (b.aheadBy !== a.aheadBy) return b.aheadBy - a.aheadBy;
       if (b.repo.stargazers_count !== a.repo.stargazers_count) {
         return b.repo.stargazers_count - a.repo.stargazers_count;

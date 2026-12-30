@@ -4,8 +4,10 @@ import {
   TriangleAlert,
   Archive,
   Ban,
+  CircleAlert,
   PackageOpen,
   RefreshCw,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   ExternalLink,
@@ -32,6 +34,7 @@ import { LiveStatusRegion } from './ui/live-status-region';
 import { formatNumber, getDateFnsLocale } from '../i18n/format';
 import { useT, type TranslateFn } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
+import type { UserFacingErrorDetail } from '../utils/userFacingError';
 import {
   deriveRepositoryHealthSnapshot,
   groupRepositoryHealthFacts,
@@ -57,8 +60,12 @@ export interface RepositoryHealthPanelProps {
   enrichment?: RepositoryHealthEnrichment;
   /** 补全请求加载状态。 */
   isEnrichmentLoading?: boolean;
+  /** 补全请求结构化错误详情（断网/鉴权失败/限流等）。 */
+  enrichmentError?: UserFacingErrorDetail | null;
   /** 手动刷新补全回调。 */
   onRefreshEnrichment?: () => void;
+  /** 跳转设置页（如令牌失效时）回调。 */
+  onOpenSettings?: () => void;
   /** 跨同步检测到的本地许可证变更记录。 */
   licenseChange?: RepositoryLicenseChange | null;
   /** 星标后的版本演进摘要（纯函数离线推导）。 */
@@ -221,7 +228,9 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
   language,
   enrichment,
   isEnrichmentLoading = false,
+  enrichmentError,
   onRefreshEnrichment,
+  onOpenSettings,
   licenseChange,
   versionEvolution,
   onAdoptionStatusChange,
@@ -267,11 +276,17 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
 
   const enrichmentStatusText = isEnrichmentLoading
     ? t('repositoryHealthPanel.enrichment-loading')
-    : enrichment?.fetchedAt
-      ? t('repositoryHealthPanel.enrichment-updated-at', {
-          time: formatAbsoluteDate(enrichment.fetchedAt),
-        })
-      : t('repositoryHealthPanel.enrichment-offline-hint');
+    : enrichmentError
+      ? enrichment?.fetchedAt
+        ? t('repositoryHealthPanel.enrichment-refresh-failed-with-time', {
+            time: formatAbsoluteDate(enrichment.fetchedAt),
+          })
+        : t('repositoryHealthPanel.enrichment-failed')
+      : enrichment?.fetchedAt
+        ? t('repositoryHealthPanel.enrichment-updated-at', {
+            time: formatAbsoluteDate(enrichment.fetchedAt),
+          })
+        : t('repositoryHealthPanel.enrichment-offline-hint');
 
   return (
     <section
@@ -299,7 +314,12 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
         </div>
         {onRefreshEnrichment && (
           <div className="flex shrink-0 items-center gap-2">
-            <span className="text-caption text-tertiary">{enrichmentStatusText}</span>
+            <span
+              className={`text-caption ${enrichmentError && !isEnrichmentLoading ? 'text-destructive' : 'text-tertiary'}`}
+              data-testid="health-panel-enrichment-status"
+            >
+              {enrichmentStatusText}
+            </span>
             <Button
               type="button"
               variant="ghost"
@@ -318,6 +338,47 @@ export const RepositoryHealthPanel: React.FC<RepositoryHealthPanelProps> = ({
           </div>
         )}
       </div>
+
+      {!isEnrichmentLoading && enrichmentError && (
+        <div
+          role="alert"
+          data-testid="health-panel-enrichment-error"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive-tint/60 px-2.5 py-2 text-caption text-destructive"
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-1.5">
+            <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span className="wrap-break-word">{enrichmentError.message}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {enrichmentError.recoveryAction === 'open-settings' && onOpenSettings && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onOpenSettings}
+                data-testid="health-panel-open-settings"
+                className="h-6 gap-1 border-destructive/30 bg-raised px-2 text-caption text-foreground hover:bg-fill-hover"
+              >
+                <Settings className="size-3" aria-hidden="true" />
+                <span>{t('repositoryHealthPanel.open-settings')}</span>
+              </Button>
+            )}
+            {onRefreshEnrichment && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRefreshEnrichment}
+                data-testid="health-panel-retry-enrichment"
+                className="h-6 gap-1 border-destructive/30 bg-raised px-2 text-caption text-foreground hover:bg-fill-hover"
+              >
+                <RefreshCw className="size-3" aria-hidden="true" />
+                <span>{t('repositoryHealthPanel.retry-enrichment')}</span>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Adoption status quick switch */}
       <div

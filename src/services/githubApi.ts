@@ -4929,12 +4929,13 @@ export class GitHubApiService {
 
   /**
    * Fetches published public security advisories (`GET /repos/{owner}/{repo}/security-advisories`).
-   * Returns `null` when unavailable (e.g. 404/403).
+   * Returns `null` when unavailable (e.g. 404/403), unless `options.throwOnError` is true.
    */
   async getRepositorySecurityAdvisories(
     owner: string,
     repo: string,
     signal?: AbortSignal,
+    options?: { throwOnError?: boolean },
   ): Promise<RepositorySecurityAdvisory[] | null> {
     try {
       const data = await this.makeRequest<
@@ -4972,9 +4973,46 @@ export class GitHubApiService {
               ? item.html_url
               : `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/security/advisories/${encodeURIComponent(item.ghsa_id!)}`,
         }));
-    } catch {
+    } catch (error) {
+      if (isAbortError(error)) throw error;
+      if (options?.throwOnError && !this.isSecurityAdvisoryUnavailableError(error)) {
+        throw error;
+      }
       return null;
     }
+  }
+
+  private isSecurityAdvisoryUnavailableError(error: unknown): boolean {
+    if (isAbortError(error) || isGitHubRateLimitError(error)) return false;
+    if (
+      error instanceof GitHubTokenPermissionError ||
+      error instanceof GitHubArchivedRepositoryError
+    ) {
+      return true;
+    }
+    const status =
+      typeof error === 'object' && error !== null && 'status' in error
+        ? Number((error as { status?: unknown }).status)
+        : undefined;
+    const msg = error instanceof Error ? error.message : String(error ?? '');
+    const githubMessage =
+      typeof error === 'object' && error !== null && 'githubMessage' in error
+        ? String((error as { githubMessage?: unknown }).githubMessage ?? '')
+        : '';
+    const combined = githubMessage ? `${msg} ${githubMessage}` : msg;
+    if (msg === GITHUB_TOKEN_INVALID_ERROR || msg === BACKEND_PROXY_UNAUTHORIZED_ERROR) {
+      return false;
+    }
+    if (status === 404) return true;
+    if (
+      status === 403 &&
+      !/rate limit|abuse|bad credentials|token.*(invalid|expired)|unauthorized|无效或已过期/i.test(
+        combined,
+      )
+    ) {
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -4986,6 +5024,7 @@ export class GitHubApiService {
     repo: string,
     signal?: AbortSignal,
     retryDelayMs = 1500,
+    options?: { throwOnError?: boolean },
   ): Promise<{ weeks: number[] | null; status: CommitActivity52wStatus }> {
     const endpoint = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stats/commit_activity`;
     const attempt = async (): Promise<{
@@ -5030,7 +5069,7 @@ export class GitHubApiService {
 
       return await attempt();
     } catch (error) {
-      if (isAbortError(error)) throw error;
+      if (isAbortError(error) || options?.throwOnError) throw error;
       return { weeks: null, status: 'unavailable' };
     }
   }
@@ -5039,6 +5078,8 @@ export class GitHubApiService {
    * On-demand enrichment orchestrator for RepositoryHealthPanel.
    * All sub-requests are best-effort and isolated via Promise.allSettled so partial failures
    * leave only those specific facts undefined ("Unknown").
+   * Throws when all attempted sub-requests fail or a global auth/rate-limit failure occurs
+   * with no valid data retrieved, avoiding fabricated `fetchedAt` timestamps.
    */
   async getRepositoryHealthEnrichment(
     owner: string,
@@ -5068,36 +5109,83 @@ export class GitHubApiService {
       return itemCount;
     };
 
-    const result: RepositoryHealthEnrichment = {
-      fetchedAt: new Date().toISOString(),
+    const isFatalGlobalError = (error: unknown): boolean => {
+      if (isGitHubRateLimitError(error)) return true;
+      const status =
+        typeof error === 'object' && error !== null && 'status' in error
+          ? Number((error as { status?: unknown }).status)
+          : undefined;
+      if (status === 401 || status === 429) return true;
+      const msg = error instanceof Error ? error.message : String(error ?? '');
+      const githubMessage =
+        typeof error === 'object' && error !== null && 'githubMessage' in error
+          ? String((error as { githubMessage?: unknown }).githubMessage ?? '')
+          : '';
+      const combined = githubMessage ? `${msg} ${githubMessage}` : msg;
+      if (msg === GITHUB_TOKEN_INVALID_ERROR || msg === BACKEND_PROXY_UNAUTHORIZED_ERROR) {
+        return true;
+      }
+      if (status === 403 && /rate limit|abuse|bad credentials/i.test(combined)) return true;
+      return /\b(401|429)\b|bad credentials|rate limit exceeded|secondary rate limit|token.*(invalid|expired)|unauthorized|无效或已过期/i.test(
+        combined,
+      );
+    };
+
+    const result: RepositoryHealthEnrichment = {};
+
+    let attemptedCount = 0;
+    let succeededCount = 0;
+    let hasMeaningfulData = false;
+    let firstError: unknown = null;
+    let fatalError: unknown = null;
+
+    const recordError = (error: unknown) => {
+      if (isAbortError(error)) return;
+      if (firstError === null) firstError = error;
+      if (fatalError === null && isFatalGlobalError(error)) {
+        fatalError = error;
+      }
     };
 
     const tasks: Promise<void>[] = [];
 
     if (includeBase) {
+      attemptedCount += 1;
       tasks.push(
         this.getRepositoryCommunityProfile(owner, repo, signal)
           .then((profile) => {
+            succeededCount += 1;
+            hasMeaningfulData = true;
             if (profile.hasReadme !== undefined) result.hasReadme = profile.hasReadme;
             if (profile.hasSecurityPolicy !== undefined) {
               result.hasSecurityPolicy = profile.hasSecurityPolicy;
             }
             if (profile.hasDocs !== undefined) result.hasDocs = profile.hasDocs;
           })
-          .catch(() => undefined),
+          .catch((error) => {
+            recordError(error);
+          }),
       );
 
+      attemptedCount += 1;
       tasks.push(
-        this.getRepositoryCommitActivity(owner, repo, signal, options?.commitActivityRetryDelayMs)
+        this.getRepositoryCommitActivity(owner, repo, signal, options?.commitActivityRetryDelayMs, {
+          throwOnError: true,
+        })
           .then(({ weeks, status }) => {
             result.commitActivity52w = weeks;
             result.commitActivityStatus = status;
+            if (status === 'ready') {
+              succeededCount += 1;
+              hasMeaningfulData = true;
+            }
             if (Array.isArray(weeks) && weeks.length > 0) {
               const last4 = weeks.slice(-4);
               result.recentCommitCount = last4.reduce((sum, n) => sum + n, 0);
             }
           })
-          .catch(() => {
+          .catch((error) => {
+            recordError(error);
             result.commitActivity52w = null;
             result.commitActivityStatus = 'unavailable';
           }),
@@ -5106,6 +5194,7 @@ export class GitHubApiService {
       const branchQuery = options?.defaultBranch
         ? `&sha=${encodeURIComponent(options.defaultBranch)}`
         : '';
+      attemptedCount += 1;
       tasks.push(
         this.makeRequest<
           Array<{ commit?: { committer?: { date?: string }; author?: { date?: string } } }>
@@ -5115,6 +5204,8 @@ export class GitHubApiService {
           signal,
         )
           .then((commits) => {
+            succeededCount += 1;
+            hasMeaningfulData = true;
             if (Array.isArray(commits) && commits.length > 0) {
               const latest = commits[0];
               result.latestCommitAt =
@@ -5123,9 +5214,12 @@ export class GitHubApiService {
               result.latestCommitAt = null;
             }
           })
-          .catch(() => undefined),
+          .catch((error) => {
+            recordError(error);
+          }),
       );
 
+      attemptedCount += 1;
       tasks.push(
         this.makeRequestWithHeaders<unknown[]>(
           `/repos/${encodedOwner}/${encodedRepo}/contributors?per_page=1&anon=1`,
@@ -5133,12 +5227,17 @@ export class GitHubApiService {
           signal,
         )
           .then(({ data, headers }) => {
+            succeededCount += 1;
+            hasMeaningfulData = true;
             const count = Array.isArray(data) ? data.length : 0;
             result.contributors = parseLastPageCount(headers.link, count);
           })
-          .catch(() => undefined),
+          .catch((error) => {
+            recordError(error);
+          }),
       );
 
+      attemptedCount += 1;
       tasks.push(
         this.makeRequest<{ total_count?: number }>(
           `/repos/${encodedOwner}/${encodedRepo}/actions/workflows?per_page=1`,
@@ -5146,13 +5245,18 @@ export class GitHubApiService {
           signal,
         )
           .then((workflows) => {
+            succeededCount += 1;
+            hasMeaningfulData = true;
             if (typeof workflows?.total_count === 'number') {
               result.hasCI = workflows.total_count > 0;
             }
           })
-          .catch(() => undefined),
+          .catch((error) => {
+            recordError(error);
+          }),
       );
 
+      attemptedCount += 1;
       tasks.push(
         this.makeRequest<{ total_count?: number }>(
           `/search/issues?q=${encodeURIComponent(`repo:${owner}/${repo} is:issue is:closed`)}&per_page=1`,
@@ -5160,27 +5264,51 @@ export class GitHubApiService {
           signal,
         )
           .then((searchData) => {
+            succeededCount += 1;
+            hasMeaningfulData = true;
             if (typeof searchData?.total_count === 'number') {
               result.closedIssues = searchData.total_count;
             }
           })
-          .catch(() => undefined),
+          .catch((error) => {
+            recordError(error);
+          }),
       );
     }
 
     if (includeAdvisories) {
+      attemptedCount += 1;
       tasks.push(
-        this.getRepositorySecurityAdvisories(owner, repo, signal)
+        this.getRepositorySecurityAdvisories(owner, repo, signal, { throwOnError: true })
           .then((advisories) => {
+            if (advisories !== null || !includeBase) {
+              succeededCount += 1;
+            }
+            if (advisories !== null) {
+              hasMeaningfulData = true;
+            }
             result.securityAdvisories = advisories;
           })
-          .catch(() => {
-            result.securityAdvisories = null;
+          .catch((error) => {
+            recordError(error);
           }),
       );
     }
 
     await Promise.allSettled(tasks);
+
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+
+    if (
+      attemptedCount > 0 &&
+      (succeededCount === 0 || (fatalError !== null && !hasMeaningfulData))
+    ) {
+      throw fatalError ?? firstError ?? new Error('Failed to fetch repository health enrichment');
+    }
+
+    result.fetchedAt = new Date().toISOString();
     return result;
   }
 

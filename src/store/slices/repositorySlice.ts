@@ -11,6 +11,7 @@ export interface StarSyncProgress {
   fetchedCount: number;
 }
 import { initialSearchFilters } from '../schema';
+import { cloneSearchFilters } from '../../features/repositories/application/smartViews';
 import { getAllCategories } from '../helpers/categoryHelpers';
 import {
   buildListsPushPlan,
@@ -186,6 +187,8 @@ export const createRepositorySlice: AppStoreSlice<
     | 'exitSimilarView'
     | 'restoreSimilarView'
     | 'setSearchFilters'
+    | 'replaceSearchFilters'
+    | 'applySmartView'
     | 'setSearchResults'
     | 'setSearchMatchReasons'
     | 'setShowSearchMatchReasons'
@@ -1021,18 +1024,32 @@ export const createRepositorySlice: AppStoreSlice<
 
       return { searchFilters: newFilters };
     }),
+  replaceSearchFilters: (filters) =>
+    set(() => {
+      const nextFilters = cloneSearchFilters(filters);
+      if (nextFilters.isAnalyzed !== undefined && nextFilters.analysisFailed !== undefined) {
+        nextFilters.analysisFailed = undefined;
+      }
+      return { searchFilters: nextFilters };
+    }),
+  applySmartView: (view, resolvedCategoryId) =>
+    set(() => {
+      const nextFilters = cloneSearchFilters(view.filters);
+      if (nextFilters.isAnalyzed !== undefined && nextFilters.analysisFailed !== undefined) {
+        nextFilters.analysisFailed = undefined;
+      }
+      return {
+        searchFilters: nextFilters,
+        selectedCategory: resolvedCategoryId || view.categoryId || 'all',
+        activeSmartViewId: view.id,
+      };
+    }),
   setSearchResults: (searchResults) => set({ searchResults }),
   setSearchMatchReasons: (searchMatchReasons) => set({ searchMatchReasons }),
   setShowSearchMatchReasons: (showSearchMatchReasons) => set({ showSearchMatchReasons }),
   resetSearchFiltersAndSmartView: () =>
     set((state) => ({
-      searchFilters: {
-        ...initialSearchFilters,
-        tags: [],
-        languages: [],
-        platforms: [],
-        licenses: [],
-      },
+      searchFilters: cloneSearchFilters(initialSearchFilters),
       activeSmartViewId: null,
       searchResults: state.repositories,
     })),

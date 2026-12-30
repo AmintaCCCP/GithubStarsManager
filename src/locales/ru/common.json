@@ -122,7 +122,12 @@
     "just-now": "Только что",
     "minutes-ago": "{{count}} мин назад",
     "hours-ago": "{{count}} ч назад",
-    "days-ago": "{{count}} дн назад"
+    "days-ago": "{{count}} дн назад",
+    "inline-error": "Ошибка операции: {{message}}",
+    "dismiss-error": "Закрыть уведомление",
+    "filtered-empty-title": "Нет уведомлений по текущим фильтрам",
+    "filtered-empty-desc": "Сбросьте фильтры, чтобы увидеть все загруженные уведомления.",
+    "reset-filters": "Сбросить фильтры"
   },
   "landmarks": {
     "settings-nav": "Навигация настроек",

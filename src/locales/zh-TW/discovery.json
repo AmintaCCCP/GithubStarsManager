@@ -258,6 +258,9 @@
     "stargazers-badge": "{{count}} 位關注者近期星標",
     "stargazers-tooltip": "近期星標的關注者：{{users}}",
     "tooltip-highlight": "彙整你追蹤的開發者近期星標動態",
-    "tooltip-description": "支援 30 / 60 / 90 天時間窗切換，並可依關注者共鳴人數或最近星標時間排序，優先命中依帳號隔離的本機增量快取。"
+    "tooltip-description": "支援 30 / 60 / 90 天時間窗切換，並可依關注者共鳴人數或最近星標時間排序，優先命中依帳號隔離的本機增量快取。",
+    "partial-scan-budget": "部分掃描：已掃描 {{covered}} / {{total}} 位追蹤者（已達單輪 25 次請求預算上限），繼續掃描將從斷點接續。",
+    "partial-scan-low-quota": "部分掃描：已掃描 {{covered}} / {{total}} 位追蹤者（GitHub API 剩餘配額偏低，已自動暫停），繼續掃描將從斷點接續。",
+    "continue-scan": "繼續掃描下一批"
   }
 }

@@ -141,6 +141,8 @@ export interface AppActions {
 
   // Search actions
   setSearchFilters: (filters: Partial<SearchFilters>) => void;
+  replaceSearchFilters: (filters: SearchFilters) => void;
+  applySmartView: (view: SmartView, resolvedCategoryId?: string) => void;
   setSearchResults: (results: Repository[]) => void;
   setSearchMatchReasons: (reasons: Record<number, string>) => void;
   setShowSearchMatchReasons: (show: boolean) => void;

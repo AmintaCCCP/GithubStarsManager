@@ -122,7 +122,12 @@
     "just-now": "الآن",
     "minutes-ago": "منذ {{count}} د",
     "hours-ago": "منذ {{count}} س",
-    "days-ago": "منذ {{count}} ي"
+    "days-ago": "منذ {{count}} ي",
+    "inline-error": "فشل الإجراء: {{message}}",
+    "dismiss-error": "إغلاق التنبيه",
+    "filtered-empty-title": "لا توجد إشعارات تطابق عوامل التصفية الحالية",
+    "filtered-empty-desc": "أعد تعيين عوامل التصفية لعرض جميع الإشعارات المحملة.",
+    "reset-filters": "إعادة تعيين عوامل التصفية"
   },
   "landmarks": {
     "settings-nav": "التنقل في الإعدادات",

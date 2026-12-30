@@ -122,7 +122,12 @@
     "just-now": "刚刚",
     "minutes-ago": "{{count}} 分钟前",
     "hours-ago": "{{count}} 小时前",
-    "days-ago": "{{count}} 天前"
+    "days-ago": "{{count}} 天前",
+    "inline-error": "操作失败：{{message}}",
+    "dismiss-error": "关闭提示",
+    "filtered-empty-title": "当前筛选条件下暂无通知",
+    "filtered-empty-desc": "可以重置筛选条件以查看全部通知。",
+    "reset-filters": "重置筛选"
   },
   "landmarks": {
     "settings-nav": "设置导航",

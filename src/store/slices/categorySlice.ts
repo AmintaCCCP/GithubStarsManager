@@ -231,11 +231,19 @@ export const createCategorySlice: AppStoreSlice<
     set((state) => {
       const targetCategory = state.customCategories.find((category) => category.id === id);
       const nextSelectedCategory = state.selectedCategory === id ? 'all' : state.selectedCategory;
+      const nowIso = new Date().toISOString();
+      const hasAffectedSmartViews = state.smartViews.some((view) => view.categoryId === id);
+      const nextSmartViews = hasAffectedSmartViews
+        ? state.smartViews.map((view) =>
+            view.categoryId === id ? { ...view, categoryId: 'all', updatedAt: nowIso } : view,
+          )
+        : state.smartViews;
 
       if (!targetCategory) {
         return {
           customCategories: state.customCategories.filter((category) => category.id !== id),
           selectedCategory: nextSelectedCategory,
+          ...(hasAffectedSmartViews ? { smartViews: nextSmartViews } : {}),
         };
       }
 
@@ -245,7 +253,7 @@ export const createCategorySlice: AppStoreSlice<
               ...repo,
               custom_category: undefined,
               category_locked: false,
-              last_edited: new Date().toISOString(),
+              last_edited: nowIso,
             }
           : repo,
       );
@@ -259,20 +267,31 @@ export const createCategorySlice: AppStoreSlice<
                 ...repo,
                 custom_category: undefined,
                 category_locked: false,
-                last_edited: new Date().toISOString(),
+                last_edited: nowIso,
               }
             : repo,
         ),
         selectedCategory: nextSelectedCategory,
+        ...(hasAffectedSmartViews ? { smartViews: nextSmartViews } : {}),
       };
     }),
   hideDefaultCategory: (id) =>
-    set((state) => ({
-      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds.includes(id)
-        ? state.hiddenDefaultCategoryIds
-        : [...state.hiddenDefaultCategoryIds, id],
-      selectedCategory: state.selectedCategory === id ? 'all' : state.selectedCategory,
-    })),
+    set((state) => {
+      const nowIso = new Date().toISOString();
+      const hasAffectedSmartViews = state.smartViews.some((view) => view.categoryId === id);
+      const nextSmartViews = hasAffectedSmartViews
+        ? state.smartViews.map((view) =>
+            view.categoryId === id ? { ...view, categoryId: 'all', updatedAt: nowIso } : view,
+          )
+        : state.smartViews;
+      return {
+        hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds.includes(id)
+          ? state.hiddenDefaultCategoryIds
+          : [...state.hiddenDefaultCategoryIds, id],
+        selectedCategory: state.selectedCategory === id ? 'all' : state.selectedCategory,
+        ...(hasAffectedSmartViews ? { smartViews: nextSmartViews } : {}),
+      };
+    }),
   showDefaultCategory: (id) =>
     set((state) => ({
       hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds.filter(

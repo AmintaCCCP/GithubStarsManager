@@ -122,7 +122,12 @@
     "just-now": "Just now",
     "minutes-ago": "{{count}}m ago",
     "hours-ago": "{{count}}h ago",
-    "days-ago": "{{count}}d ago"
+    "days-ago": "{{count}}d ago",
+    "inline-error": "Action failed: {{message}}",
+    "dismiss-error": "Dismiss error",
+    "filtered-empty-title": "No notifications match current filters",
+    "filtered-empty-desc": "Reset your filters to view all loaded notifications.",
+    "reset-filters": "Reset filters"
   },
   "landmarks": {
     "settings-nav": "Settings navigation",

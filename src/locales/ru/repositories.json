@@ -382,7 +382,11 @@
     "show-all-advisories_one": "Показать все {{count}} бюллетеней",
     "show-all-advisories_other": "Показать все {{count}} бюллетеней",
     "commit-week-tooltip_one": "Неделя {{date}}: {{count}} коммитов",
-    "commit-week-tooltip_other": "Неделя {{date}}: {{count}} коммитов"
+    "commit-week-tooltip_other": "Неделя {{date}}: {{count}} коммитов",
+    "enrichment-failed": "Не удалось обновить данные о состоянии",
+    "enrichment-refresh-failed-with-time": "Ошибка обновления · Показан кэш ({{time}})",
+    "open-settings": "Открыть настройки",
+    "retry-enrichment": "Повторить"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Все выбранные репозитории находятся в архиве, отмена звезды невозможна (ограничение GitHub)",
@@ -400,7 +404,10 @@
     "dismiss-notice": "Закрыть уведомление",
     "compare-selected": "Сравнить",
     "compare-selected-tooltip": "Сравнить выбранные репозитории по метрикам, заметкам и ИИ-выводу",
-    "compare-limit-tooltip": "Выберите от 2 до 5 репозиториев для сравнения"
+    "compare-limit-tooltip": "Выберите от 2 до 5 репозиториев для сравнения",
+    "confirm-unstar-irrevocable": "Это действие удалит звёзды на GitHub и его нельзя отменить.",
+    "confirm-unstar-skip-archived_one": "{{count}} архивный репозиторий будет пропущен автоматически (GitHub запрещает снимать звёзды с архивных репозиториев).",
+    "confirm-unstar-skip-archived_other": "{{count}} архивных репозиториев будут пропущены автоматически (GitHub запрещает снимать звёзды с архивных репозиториев)."
   },
   "deepLink": {
     "sign-in-required": "Сначала войдите в GitHub, чтобы обработать эту ссылку.",
@@ -565,7 +572,13 @@
     "icon-layers": "Значок слоёв",
     "icon-shield": "Значок щита",
     "icon-clock": "Значок часов",
-    "icon-tag": "Значок тега"
+    "icon-tag": "Значок тега",
+    "category-fallback-toast_one": "{{count}} умное представление ссылалось на эту категорию и сброшено на «Все репозитории».",
+    "category-fallback-toast_other": "{{count}} умных представлений ссылались на эту категорию и сброшены на «Все репозитории».",
+    "category-fallback-banner_one": "Категория этого умного представления больше не существует; показан {{count}} подходящий репозиторий из всех репозиториев.",
+    "category-fallback-banner_other": "Категория этого умного представления больше не существует; показано {{count}} подходящих репозиториев из всех репозиториев.",
+    "update-current-view": "Обновить текущее представление",
+    "fallback-updated-toast": "Умное представление «{{name}}» обновлено на «Все репозитории»."
   },
   "starAnalytics": {
     "header-button": "Обзор и очистка",
@@ -980,6 +993,21 @@
     "unknown-time": "Неизвестное время",
     "unknown-date": "Неизвестная дата",
     "rate-limit-paused": "Достигнут лимит запросов GitHub API. Оставшиеся сравнения приостановлены (выполнено {{done}} / {{total}}). Повторите попытку позже.",
-    "rate-limit-paused-with-reset": "Достигнут лимит запросов GitHub API. Оставшиеся сравнения приостановлены (выполнено {{done}} / {{total}}). Сброс лимита в {{resetTime}}."
+    "rate-limit-paused-with-reset": "Достигнут лимит запросов GitHub API. Оставшиеся сравнения приостановлены (выполнено {{done}} / {{total}}). Сброс лимита в {{resetTime}}.",
+    "sampling-label": "Выборка:",
+    "sampling-stargazers": "По звёздам",
+    "sampling-newest": "Новейшие",
+    "sampling-strategy-stargazers": "топ по звёздам",
+    "sampling-strategy-newest": "новейшие",
+    "sampled-range": "Выбрано {{sampled}} из {{total}} форков ({{strategy}})",
+    "pushed-stargazers-hint": "Сейчас выборка по звёздам; недавно активные форки с малым числом звёзд могут не попасть в список.",
+    "switch-to-newest-sampling": "Переключить на новейшие",
+    "empty-switch-to-newest": "Попробовать новейшие форки",
+    "empty-switch-to-stargazers": "Попробовать форки по звёздам",
+    "resume-remaining": "Продолжить оставшиеся ({{count}})",
+    "paused-badge": "Приостановлено",
+    "paused-detail-hint": "Сравнение приостановлено из-за лимита запросов GitHub API.",
+    "retry-compare": "Повторить сравнение",
+    "cancel-batch-ai": "Отменить сводку"
   }
 }

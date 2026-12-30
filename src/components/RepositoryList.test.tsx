@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepositoryList } from './RepositoryList';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import * as categoryUtils from '../utils/categoryUtils';
@@ -149,6 +149,9 @@ vi.mock('./BulkActionToolbar', () => ({
       </button>
       <button type="button" onClick={() => void onBulkAction?.('subscribe', repositories ?? [])}>
         Trigger bulk subscribe
+      </button>
+      <button type="button" onClick={() => void onBulkAction?.('unstar', repositories ?? [])}>
+        Trigger bulk unstar
       </button>
       <button type="button" onClick={onClose}>
         Close bulk toolbar
@@ -819,6 +822,14 @@ describe('RepositoryList empty-state full reset', () => {
 });
 
 describe('RepositoryList bulk toolbar bottom padding', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('adds bottom clearance padding when selection mode activates and removes it when BulkActionToolbar closes', async () => {
     const { container } = render(
       <RepositoryList repositories={[repository]} selectedCategory="all" />,
@@ -828,19 +839,26 @@ describe('RepositoryList bulk toolbar bottom padding', () => {
     expect(outerWrapper).not.toHaveClass('pb-24');
     expect(outerWrapper).not.toHaveClass('sm:pb-20');
 
-    // Selecting a repository activates showBulkToolbar
+    // Selecting a repository schedules rAF to activate showBulkToolbar and commit passive effects
     fireEvent.click(screen.getByTestId('repository-card-1'));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
 
-    expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('bulk-action-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('repository-card-1')).toHaveAttribute('data-selected', 'true');
     expect(outerWrapper).toHaveClass('pb-24');
     expect(outerWrapper).toHaveClass('sm:pb-20');
 
-    // Closing the toolbar removes the conditional bottom padding
+    // Closing the toolbar runs the 250ms exit timer + trailing rAF and removes bottom padding
     fireEvent.click(screen.getByRole('button', { name: 'Close bulk toolbar' }));
-
-    await waitFor(() => {
-      expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+      await vi.runAllTimersAsync();
     });
+
+    expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('repository-card-1')).toHaveAttribute('data-selected', 'false');
     expect(outerWrapper).not.toHaveClass('pb-24');
     expect(outerWrapper).not.toHaveClass('sm:pb-20');
   });
@@ -851,22 +869,36 @@ describe('RepositoryList bulk toolbar bottom padding', () => {
     );
 
     fireEvent.click(screen.getByTestId('repository-card-1'));
-    expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
-
-    // Pressing Escape exits selection mode immediately
-    fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => {
-      expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    await act(async () => {
+      await vi.runAllTimersAsync();
     });
+    expect(screen.getByTestId('bulk-action-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('repository-card-1')).toHaveAttribute('data-selected', 'true');
+
+    // Pressing Escape exits selection mode after the 250ms exit transition timer
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+      await vi.runAllTimersAsync();
+    });
+    expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('repository-card-1')).toHaveAttribute('data-selected', 'false');
 
     // Re-enter selection mode, then single-click on blank container area
     fireEvent.click(screen.getByTestId('repository-card-1'));
-    expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    expect(screen.getByTestId('bulk-action-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('repository-card-1')).toHaveAttribute('data-selected', 'true');
 
     fireEvent.click(container.querySelector('[data-virtual-blank-area="true"]') as HTMLElement);
-    await waitFor(() => {
-      expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+      await vi.runAllTimersAsync();
     });
+    expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('repository-card-1')).toHaveAttribute('data-selected', 'false');
   });
 });
 
@@ -1226,6 +1258,70 @@ describe('RepositoryList view-bound bulk selection and restore scope consistency
       });
     } finally {
       syncSpy.mockRestore();
+    }
+  });
+});
+
+describe('RepositoryList smart view category fallback banner', () => {
+  it('wraps text with a title attribute and uses semantic tokens instead of raw sky classes', () => {
+    vi.mocked(getAllCategories).mockReturnValue([
+      { id: 'all', name: 'All', icon: 'folder', keywords: [] },
+    ]);
+    const smartView = {
+      id: 'sv-deleted-cat',
+      name: 'Deleted Category View',
+      icon: 'filter',
+      categoryId: 'missing-cat-id',
+      filters: { ...searchFilters },
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    Object.assign(storeState, {
+      smartViews: [smartView],
+      activeSmartViewId: smartView.id,
+      updateSmartView: vi.fn(),
+    });
+
+    try {
+      render(<RepositoryList repositories={[repository]} selectedCategory="missing-cat-id" />);
+      const banner = screen.getByTestId('smart-view-category-fallback-banner');
+      expect(banner).toHaveAttribute('role', 'status');
+      expect(banner.className).toContain('flex-wrap');
+      expect(banner.className).toContain('bg-accent-tint/50');
+      expect(banner.className).not.toMatch(/sky-/);
+      const messageSpan = banner.querySelector('span[title]');
+      expect(messageSpan).not.toBeNull();
+      expect(messageSpan?.className).toContain('wrap-break-word');
+      expect(messageSpan?.className).not.toContain('truncate');
+    } finally {
+      delete (storeState as Record<string, unknown>).smartViews;
+      delete (storeState as Record<string, unknown>).activeSmartViewId;
+      delete (storeState as Record<string, unknown>).updateSmartView;
+    }
+  });
+
+  it('passes { skipConfirm: true } to bulkActions.unstar when triggered from BulkActionToolbar', async () => {
+    const bulkActionsModule =
+      await import('../features/repositories/hooks/useBulkRepositoryActions');
+    const unstarSpy = vi.fn().mockResolvedValue(true);
+    const hookSpy = vi.spyOn(bulkActionsModule, 'useBulkRepositoryActions').mockReturnValue({
+      unstar: unstarSpy,
+      categorize: vi.fn(),
+      restore: vi.fn(),
+      isBusy: false,
+    } as unknown as ReturnType<typeof bulkActionsModule.useBulkRepositoryActions>);
+
+    try {
+      render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+      fireEvent.click(screen.getByTestId('repository-card-1'));
+      expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Trigger bulk unstar' }));
+      await waitFor(() => {
+        expect(unstarSpy).toHaveBeenCalledWith([repository], { skipConfirm: true });
+      });
+    } finally {
+      hookSpy.mockRestore();
     }
   });
 });

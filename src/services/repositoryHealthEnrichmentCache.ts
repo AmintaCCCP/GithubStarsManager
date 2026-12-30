@@ -8,11 +8,14 @@ const MAX_ENTRIES = 300;
 export const BASE_ENRICHMENT_TTL_MS = 24 * 60 * 60 * 1000;
 /** 安全公告 TTL：6 小时 */
 export const SECURITY_ADVISORIES_TTL_MS = 6 * 60 * 60 * 1000;
+/** GitHub HTTP 202 后台计算提交统计时的短周期重查窗口：2 分钟 */
+export const COMMIT_ACTIVITY_COMPUTING_TTL_MS = 2 * 60 * 1000;
 
 export interface CachedHealthEnrichmentEntry {
   enrichment: RepositoryHealthEnrichment;
   baseFetchedAt: number;
   advisoriesFetchedAt: number;
+  commitActivityComputingAt?: number;
 }
 
 export interface EnrichmentCacheLookup {
@@ -97,8 +100,16 @@ export function getCachedHealthEnrichment(
   const entry = memoryCache.get(repoId);
   if (!entry) return null;
 
-  const baseExpired = now - entry.baseFetchedAt >= BASE_ENRICHMENT_TTL_MS;
-  const advisoriesExpired = now - entry.advisoriesFetchedAt >= SECURITY_ADVISORIES_TTL_MS;
+  const isCommitActivityComputingExpired =
+    entry.enrichment.commitActivityStatus === 'computing' &&
+    now - (entry.commitActivityComputingAt ?? entry.baseFetchedAt) >=
+      COMMIT_ACTIVITY_COMPUTING_TTL_MS;
+  const baseExpired =
+    entry.baseFetchedAt <= 0 ||
+    now - entry.baseFetchedAt >= BASE_ENRICHMENT_TTL_MS ||
+    isCommitActivityComputingExpired;
+  const advisoriesExpired =
+    entry.advisoriesFetchedAt <= 0 || now - entry.advisoriesFetchedAt >= SECURITY_ADVISORIES_TTL_MS;
 
   return {
     enrichment: entry.enrichment,
@@ -119,14 +130,27 @@ export function setCachedHealthEnrichment(
   const baseUpdated = options?.baseUpdated ?? true;
   const advisoriesUpdated = options?.advisoriesUpdated ?? true;
 
+  if (!baseUpdated && !advisoriesUpdated) {
+    return;
+  }
+
+  const mergedEnrichment: RepositoryHealthEnrichment = {
+    ...(existing?.enrichment ?? {}),
+    ...enrichment,
+    fetchedAt: enrichment.fetchedAt ?? new Date(now).toISOString(),
+  };
+
   const nextEntry: CachedHealthEnrichmentEntry = {
-    enrichment: {
-      ...(existing?.enrichment ?? {}),
-      ...enrichment,
-      fetchedAt: enrichment.fetchedAt ?? new Date(now).toISOString(),
-    },
-    baseFetchedAt: baseUpdated ? now : (existing?.baseFetchedAt ?? now),
-    advisoriesFetchedAt: advisoriesUpdated ? now : (existing?.advisoriesFetchedAt ?? now),
+    enrichment: mergedEnrichment,
+    baseFetchedAt: baseUpdated ? now : (existing?.baseFetchedAt ?? 0),
+    advisoriesFetchedAt: advisoriesUpdated ? now : (existing?.advisoriesFetchedAt ?? 0),
+    ...(mergedEnrichment.commitActivityStatus === 'computing'
+      ? {
+          commitActivityComputingAt: baseUpdated
+            ? now
+            : (existing?.commitActivityComputingAt ?? now),
+        }
+      : {}),
   };
 
   memoryCache.set(repoId, nextEntry);
