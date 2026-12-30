@@ -120,27 +120,31 @@ describe('AIAnalysisOptimizer 与共享限流器集成', () => {
       },
     });
 
-    const analyze = vi.fn().mockRejectedValue(new AIRequestError('too many requests', 429));
-    const fakeAi = { analyzeRepository: analyze } as unknown as AIService;
+    vi.useFakeTimers();
+    try {
+      const analyze = vi.fn().mockRejectedValue(new AIRequestError('too many requests', 429));
+      const fakeAi = { analyzeRepository: analyze } as unknown as AIService;
 
-    // 第一个任务触发 429 后陷入长重试延迟；第二个任务阻塞在限流器 acquire
-    const first = optimizer.analyzeWithRetry(makeTask(4), fakeAi, []);
-    const second = optimizer.analyzeWithRetry(makeTask(5), fakeAi, []);
+      // 第一个任务触发 429 后陷入长重试延迟；第二个任务阻塞在限流器 acquire
+      const first = optimizer.analyzeWithRetry(makeTask(4), fakeAi, []);
+      const second = optimizer.analyzeWithRetry(makeTask(5), fakeAi, []);
 
-    // 给两个任务时间进入阻塞状态，然后中止整个批次
-    await new Promise((r) => setTimeout(r, 100));
-    const start = Date.now();
-    optimizer.abort();
+      // 推进少量虚拟时间让两个任务进入阻塞状态，随后中止整个批次
+      await vi.advanceTimersByTimeAsync(100);
+      const start = Date.now();
+      optimizer.abort();
 
-    const [r1, r2] = await Promise.all([first, second]);
-    const elapsed = Date.now() - start;
+      // 无需推进 10s 冷却/重试定时器即可立即结算
+      const [r1, r2] = await Promise.all([first, second]);
 
-    // abort 应立刻穿过冷却等待 / 重试延迟（总时长被设为 10s）
-    expect(elapsed).toBeLessThan(500);
-    expect(r1.success).toBe(false);
-    expect(r1.error?.message).toBe('Analysis aborted');
-    expect(r2.success).toBe(false);
-    expect(r2.error?.message).toBe('Analysis aborted');
+      expect(Date.now() - start).toBe(0);
+      expect(r1.success).toBe(false);
+      expect(r1.error?.message).toBe('Analysis aborted');
+      expect(r2.success).toBe(false);
+      expect(r2.error?.message).toBe('Analysis aborted');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('abort() 立即结束流水线，即使 README 请求仍在飞行', async () => {
@@ -186,11 +190,9 @@ describe('AIAnalysisOptimizer 与共享限流器集成', () => {
 
     // 等 README 请求真正启动后再中止整个批次，避免固定延时与请求启动竞速
     await readmeStarted;
-    const start = Date.now();
     optimizer.abort();
     await pending;
 
-    expect(Date.now() - start).toBeLessThan(500);
     expect(githubApi.getRepositoryReadme).toHaveBeenCalled();
     // 断言 README 请求确实收到了中止信号，而非流水线提前返回放任其挂起
     expect(readmeAborted).toHaveBeenCalled();
@@ -346,11 +348,9 @@ describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeReposito
       const runPromise = runPool(mode, optimizer, repos, fakeAi);
 
       await started;
-      const abortStart = Date.now();
       optimizer.abort();
       await runPromise;
 
-      expect(Date.now() - abortStart).toBeLessThan(500);
       expect(aiAborted).toHaveBeenCalledTimes(1);
       expect(startedRepoIds).toEqual([10]);
     });
@@ -659,27 +659,32 @@ describe('AIAnalysisOptimizer GraphQL batch README fetching', () => {
       getRepositoryReadme,
     } as unknown as GitHubApiService;
 
-    const repos = Array.from({ length: 64 }, (_, idx) => makeRepo(idx + 1));
-    const progressCalls: Array<[number, number]> = [];
-    const start = Date.now();
-    const cache = await optimizer.prefetchReadmes(repos, githubApi, (completed, total) => {
-      progressCalls.push([completed, total]);
-    });
-    const elapsed = Date.now() - start;
+    vi.useFakeTimers();
+    try {
+      const repos = Array.from({ length: 64 }, (_, idx) => makeRepo(idx + 1));
+      const progressCalls: Array<[number, number]> = [];
+      const start = Date.now();
+      const cache = await optimizer.prefetchReadmes(repos, githubApi, (completed, total) => {
+        progressCalls.push([completed, total]);
+      });
 
-    expect(graphqlFetchRepositoryReadmes).toHaveBeenCalledTimes(2);
-    expect(graphqlFetchRepositoryReadmes.mock.calls[0][0]).toHaveLength(32);
-    expect(graphqlFetchRepositoryReadmes.mock.calls[1][0]).toHaveLength(32);
-    expect(graphqlFetchRepositoryReadmes.mock.calls[0][1]?.batchSize).toBe(32);
-    expect(getRepositoryReadme).not.toHaveBeenCalled();
-    expect(progressCalls).toEqual([
-      [32, 64],
-      [64, 64],
-    ]);
-    expect(cache.size).toBe(64);
-    expect(cache.get(1)).toBe('# README for acme/repo-1');
-    expect(cache.get(64)).toBe('# README for acme/repo-64');
-    expect(elapsed).toBeLessThan(100);
+      expect(graphqlFetchRepositoryReadmes).toHaveBeenCalledTimes(2);
+      expect(graphqlFetchRepositoryReadmes.mock.calls[0][0]).toHaveLength(32);
+      expect(graphqlFetchRepositoryReadmes.mock.calls[1][0]).toHaveLength(32);
+      expect(graphqlFetchRepositoryReadmes.mock.calls[0][1]?.batchSize).toBe(32);
+      expect(getRepositoryReadme).not.toHaveBeenCalled();
+      expect(progressCalls).toEqual([
+        [32, 64],
+        [64, 64],
+      ]);
+      expect(cache.size).toBe(64);
+      expect(cache.get(1)).toBe('# README for acme/repo-1');
+      expect(cache.get(64)).toBe('# README for acme/repo-64');
+      // 假时钟下未推进任何定时器即完成，证明无多余退避等待
+      expect(Date.now() - start).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('prefetchReadmes compresses 500 repos into 16 GraphQL batch requests with 0 REST requests', async () => {

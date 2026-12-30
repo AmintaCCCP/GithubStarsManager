@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogProvider } from '../../../hooks/useDialog';
 import { LocalWorkspaceConfigModal } from './LocalWorkspaceConfigModal';
@@ -131,5 +132,153 @@ describe('LocalWorkspaceConfigModal', () => {
     const describedBy = manualInput.getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
     expect(document.getElementById(describedBy!)).not.toBeNull();
+  });
+
+  it('preserves in-progress draft and preview results when localWorkspace.config refreshes while open', async () => {
+    mocks.previewScanWorkspace.mockResolvedValue({
+      success: true,
+      matches: [
+        {
+          repoFullName: 'acme/demo',
+          path: '/workspace-a/demo',
+          branch: 'main',
+          remoteUrl: 'https://github.com/acme/demo.git',
+          scannedAt: 1,
+        },
+      ],
+      rootStatuses: [],
+      invalidRoots: [],
+    });
+
+    const { rerender } = renderModal();
+
+    fireEvent.change(screen.getByTestId('local-workspace-manual-input'), {
+      target: { value: '~/draft-root' },
+    });
+    fireEvent.click(screen.getByTestId('local-workspace-preview-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('local-workspace-preview-summary').textContent).toContain('1');
+    });
+
+    // External config refresh arrives while modal stays open
+    mocks.localWorkspace = {
+      ...(mocks.localWorkspace as Record<string, unknown>),
+      config: {
+        dirs: ['/refreshed-root'],
+        defaultEditor: 'cursor',
+        customEditorCommand: '',
+        defaultTerminal: 'default',
+        cloneProtocol: 'https',
+      },
+    };
+    rerender(
+      <DialogProvider>
+        <LocalWorkspaceConfigModal />
+      </DialogProvider>,
+    );
+
+    expect(screen.getByTestId('local-workspace-manual-input')).toHaveValue('~/draft-root');
+    expect(screen.getByText('/workspace-a')).toBeInTheDocument();
+    expect(screen.queryByText('/refreshed-root')).not.toBeInTheDocument();
+    expect(screen.getByTestId('local-workspace-preview-summary').textContent).toContain('1');
+  });
+
+  it('hydrates a clean open draft when workspace config arrives after the modal opened', async () => {
+    mocks.localWorkspace = {
+      ...(mocks.localWorkspace as Record<string, unknown>),
+      config: {
+        dirs: [],
+        defaultEditor: 'auto',
+        customEditorCommand: '',
+        defaultTerminal: 'auto',
+        cloneProtocol: 'https',
+      },
+    };
+
+    const { rerender } = renderModal();
+    expect(screen.queryByText('/hydrated-workspace')).not.toBeInTheDocument();
+
+    mocks.localWorkspace = {
+      ...(mocks.localWorkspace as Record<string, unknown>),
+      config: {
+        dirs: ['/hydrated-workspace'],
+        defaultEditor: 'cursor',
+        customEditorCommand: '',
+        defaultTerminal: 'default',
+        cloneProtocol: 'https',
+      },
+    };
+    rerender(
+      <DialogProvider>
+        <LocalWorkspaceConfigModal />
+      </DialogProvider>,
+    );
+
+    expect(await screen.findByText('/hydrated-workspace')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('local-workspace-save-btn'));
+    await waitFor(() => {
+      expect(mocks.saveWorkspaceConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dirs: ['/hydrated-workspace'],
+          defaultEditor: 'cursor',
+        }),
+      );
+    });
+  });
+
+  it('guards dirty Cancel/Escape and locks dismissal while saving', async () => {
+    const user = userEvent.setup();
+    const pendingSave = deferred<unknown>();
+    mocks.saveWorkspaceConfig.mockReturnValue(pendingSave.promise);
+
+    renderModal();
+
+    // Change editor via design-system Select -> dirty
+    const editorSelect = screen.getByLabelText(/默认编辑器|Preferred editor/i);
+    await user.click(editorSelect);
+    await user.click(await screen.findByRole('option', { name: /Cursor/i }));
+
+    // Cancel triggers unsaved-changes confirm; Keep editing preserves selection
+    await user.click(screen.getByRole('button', { name: /取消|Cancel/i }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(mocks.setConfigModalOpen).not.toHaveBeenCalledWith(false);
+
+    await user.click(screen.getByRole('button', { name: /继续编辑|Keep editing/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+
+    fireEvent.change(screen.getByTestId('local-workspace-manual-input'), {
+      target: { value: '~/pending' },
+    });
+    expect(screen.getByRole('button', { name: /^添加$|^Add$/i })).toBeEnabled();
+
+    // Start saving -> Cancel disabled, Close button hidden, Escape blocked
+    await user.click(screen.getByTestId('local-workspace-save-btn'));
+    expect(screen.getByRole('button', { name: /取消|Cancel/i })).toBeDisabled();
+    expect(screen.getByTestId('local-workspace-manual-input')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^添加$|^Add$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /选择目录|Choose folder/i })).toBeDisabled();
+    const removeButtons = screen.getAllByRole('button', {
+      name: /移除目录|Remove folder/i,
+    });
+    expect(removeButtons.length).toBeGreaterThan(0);
+    for (const button of removeButtons) {
+      expect(button).toBeDisabled();
+    }
+    expect(screen.getByLabelText(/默认编辑器|Preferred editor/i)).toBeDisabled();
+    expect(screen.getByLabelText(/默认终端|Preferred terminal/i)).toBeDisabled();
+    expect(screen.getByTestId('local-workspace-preview-btn')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /关闭|Close/i })).not.toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(mocks.setConfigModalOpen).not.toHaveBeenCalledWith(false);
+
+    // Resolve save -> closes cleanly
+    await act(async () => {
+      pendingSave.resolve({ dirs: ['/workspace-a', '/workspace-b'] });
+      await Promise.resolve();
+    });
+    expect(mocks.setConfigModalOpen).toHaveBeenCalledWith(false);
   });
 });

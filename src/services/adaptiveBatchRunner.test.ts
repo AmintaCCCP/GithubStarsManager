@@ -38,6 +38,7 @@ describe('AdaptiveBatchRunner', () => {
   });
 
   it('aborts immediately when blocked in pause polling or retry backoff', async () => {
+    vi.useFakeTimers();
     const runner = new AdaptiveBatchRunner({
       maxRetries: 3,
       retryDelayBaseMs: 10000,
@@ -52,13 +53,15 @@ describe('AdaptiveBatchRunner', () => {
     const pending = runner.executeWithRetry(async () => 'never');
     setTimeout(() => runner.abort(), 30);
 
+    await vi.advanceTimersByTimeAsync(30);
     const outcome = await pending;
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) {
       expect(outcome.aborted).toBe(true);
     }
     expect(runner.isAborted()).toBe(true);
-    expect(Date.now() - start).toBeLessThan(1000);
+    // Resolves immediately upon abort without waiting for the 200ms pause poll or 10000ms backoff
+    expect(Date.now() - start).toBe(30);
   });
 
   it('pauses new work pickup and resumes remaining items after resume()', async () => {
@@ -300,6 +303,7 @@ describe('AdaptiveBatchRunner', () => {
   });
 
   it('stops scheduling new items immediately after abort and resolves promptly', async () => {
+    vi.useFakeTimers();
     const runner = new AdaptiveBatchRunner({
       initialConcurrency: 2,
       maxRetries: 0,
@@ -308,7 +312,6 @@ describe('AdaptiveBatchRunner', () => {
     });
 
     const started: number[] = [];
-    const startedAt = Date.now();
     const pendingResults = runner.runPool(
       Array.from({ length: 40 }, (_, i) => i),
       async (item) => {
@@ -320,12 +323,12 @@ describe('AdaptiveBatchRunner', () => {
       {},
     );
 
+    await vi.runAllTimersAsync();
     const results = await pendingResults;
-    const elapsed = Date.now() - startedAt;
 
     // abort 之后不得再取新条目
     expect(started.length).toBeLessThan(40);
+    expect(started.length).toBeLessThanOrEqual(4);
     expect(results.length).toBeLessThan(40);
-    expect(elapsed).toBeLessThan(2000);
   });
 });

@@ -807,55 +807,68 @@ describe('runToolLoopRepositoryChatTurn (native function-calling loop)', () => {
         : '## Answer\n\nDocumented across files. `/README.md - 1-4`',
     );
 
-    // Part 1: 3 independent read-only calls finish near 1 call duration instead of 3.
-    let batchStartedAt = 0;
-    let batchElapsedMs = 0;
-    mocks.generateWithTools
-      .mockResolvedValueOnce(
-        modelTurn([toolCall('c0', 'read_documentation', { path: 'README.md' })]),
-      )
-      .mockImplementationOnce(async () => {
-        maxInFlight = 0;
-        batchStartedAt = Date.now();
-        return modelTurn([
-          toolCall('c1', 'read_documentation', { path: 'docs/install.md' }),
-          toolCall('c2', 'read_documentation', { path: 'docs/config.md' }),
-          toolCall('c3', 'read_code', { path: 'src/engine.ts' }),
-        ]);
-      })
-      .mockImplementationOnce(async () => {
-        batchElapsedMs = Date.now() - batchStartedAt;
-        return modelTurn([toolCall('c4', 'ready_to_answer', { missing: [] })]);
-      });
+    vi.useFakeTimers();
+    try {
+      // Part 1: 3 independent read-only calls finish in 1 call duration instead of 3.
+      let batchStartedAt = 0;
+      let batchElapsedMs = 0;
+      mocks.generateWithTools
+        .mockResolvedValueOnce(
+          modelTurn([toolCall('c0', 'read_documentation', { path: 'README.md' })]),
+        )
+        .mockImplementationOnce(async () => {
+          maxInFlight = 0;
+          batchStartedAt = Date.now();
+          return modelTurn([
+            toolCall('c1', 'read_documentation', { path: 'docs/install.md' }),
+            toolCall('c2', 'read_documentation', { path: 'docs/config.md' }),
+            toolCall('c3', 'read_code', { path: 'src/engine.ts' }),
+          ]);
+        })
+        .mockImplementationOnce(async () => {
+          batchElapsedMs = Date.now() - batchStartedAt;
+          return modelTurn([toolCall('c4', 'ready_to_answer', { missing: [] })]);
+        });
 
-    await runToolLoopRepositoryChatTurn(turnInput('How do I install and configure the engine?'));
+      const part1Promise = runToolLoopRepositoryChatTurn(
+        turnInput('How do I install and configure the engine?'),
+      );
+      await vi.runAllTimersAsync();
+      await part1Promise;
 
-    expect(maxInFlight).toBe(3);
-    expect(batchElapsedMs).toBeLessThan(delayMs * 2.5);
+      expect(maxInFlight).toBe(3);
+      expect(batchElapsedMs).toBe(delayMs);
 
-    // Part 2: 5 independent read-only calls respect the concurrency cap of 3.
-    mocks.generateWithTools.mockReset();
-    inFlight = 0;
-    maxInFlight = 0;
-    mocks.generateWithTools
-      .mockResolvedValueOnce(
-        modelTurn([toolCall('d0', 'read_documentation', { path: 'README.md' })]),
-      )
-      .mockImplementationOnce(async () => {
-        maxInFlight = 0;
-        return modelTurn([
-          toolCall('d1', 'read_documentation', { path: 'docs/install.md' }),
-          toolCall('d2', 'read_documentation', { path: 'docs/config.md' }),
-          toolCall('d3', 'read_documentation', { path: 'docs/faq.md' }),
-          toolCall('d4', 'read_code', { path: 'src/engine.ts' }),
-          toolCall('d5', 'read_code', { path: 'src/proxy.ts' }),
-        ]);
-      })
-      .mockResolvedValueOnce(modelTurn([toolCall('d6', 'ready_to_answer', { missing: [] })]));
+      // Part 2: 5 independent read-only calls respect the concurrency cap of 3.
+      mocks.generateWithTools.mockReset();
+      inFlight = 0;
+      maxInFlight = 0;
+      mocks.generateWithTools
+        .mockResolvedValueOnce(
+          modelTurn([toolCall('d0', 'read_documentation', { path: 'README.md' })]),
+        )
+        .mockImplementationOnce(async () => {
+          maxInFlight = 0;
+          return modelTurn([
+            toolCall('d1', 'read_documentation', { path: 'docs/install.md' }),
+            toolCall('d2', 'read_documentation', { path: 'docs/config.md' }),
+            toolCall('d3', 'read_documentation', { path: 'docs/faq.md' }),
+            toolCall('d4', 'read_code', { path: 'src/engine.ts' }),
+            toolCall('d5', 'read_code', { path: 'src/proxy.ts' }),
+          ]);
+        })
+        .mockResolvedValueOnce(modelTurn([toolCall('d6', 'ready_to_answer', { missing: [] })]));
 
-    await runToolLoopRepositoryChatTurn(turnInput('Summarize all docs and code modules.'));
+      const part2Promise = runToolLoopRepositoryChatTurn(
+        turnInput('Summarize all docs and code modules.'),
+      );
+      await vi.runAllTimersAsync();
+      await part2Promise;
 
-    expect(maxInFlight).toBe(3);
+      expect(maxInFlight).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('deduplicates concurrent reads of different sections in the same uncached file without duplicate_action', async () => {
