@@ -216,11 +216,20 @@ default branch):
 gh workflow run ui-preview.yml -f pr=<number>
 ```
 
+For a non-UI PR, add the `ui-preview` label before running `workflow_dispatch`:
+`detect.mjs` otherwise returns `ui=false`, so `prepare.outputs.ready` is `false`
+and the manual build/shoot jobs are skipped. Create the label once with:
+
+```sh
+gh label create ui-preview --description "Force the UI preview workflow" --color 0e8a16
+```
+
 `ui-preview-build.yml` deliberately does not listen to `pull_request.labeled`
 events so routine metadata labels (such as Dependabot's `dependencies` or
-`javascript` labels) never trigger empty preview runs. If a PR carries the
-`ui-preview` label when `detect.mjs` runs (for example during a manual
-`workflow_dispatch` run), `detect.mjs` still expands non-UI diffs to all scenes.
+`javascript` labels) never trigger empty preview runs. The `ui-preview` label is
+only consulted by `detect.mjs` when a preview run is already executing (for
+example during a manual `workflow_dispatch`), where it expands non-UI diffs to
+all scenes.
 
 ## Run locally
 

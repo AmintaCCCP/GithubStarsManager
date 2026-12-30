@@ -49,6 +49,7 @@ const DEFAULT_WORKFLOW_FILE = 'build-desktop.yml';
 const DEFAULT_LOOKBACK_MS = 24 * 60 * 60 * 1000; // 24 hours
 const DEFAULT_MAX_RUNS = 20;
 const DEFAULT_REQUEST_TIMEOUT_MS = 5000;
+const JOB_FETCH_CONCURRENCY = 5;
 
 const CAPACITY_WAIT_THRESHOLD_MS = 3 * 60 * 1000; // 3 minutes
 const HIGH_QUEUE_LATENCY_SEC = 180; // 3 minutes
@@ -424,16 +425,21 @@ async function fetchRecentMacosJobs(options = {}) {
     return { jobs: [], degraded: false, reason: 'no recent runs' };
   }
 
-  const results = await Promise.allSettled(
-    candidateRuns.map((run) =>
-      githubApiGet(
-        `${apiBaseUrl}/repos/${repo}/actions/runs/${run.id}/jobs?per_page=30`,
-        token,
-        fetchImpl,
-        timeoutMs,
+  const results = [];
+  for (let index = 0; index < candidateRuns.length; index += JOB_FETCH_CONCURRENCY) {
+    const batch = candidateRuns.slice(index, index + JOB_FETCH_CONCURRENCY);
+    const batchResults = await Promise.allSettled(
+      batch.map((run) =>
+        githubApiGet(
+          `${apiBaseUrl}/repos/${repo}/actions/runs/${run.id}/jobs?per_page=30`,
+          token,
+          fetchImpl,
+          timeoutMs,
+        ),
       ),
-    ),
-  );
+    );
+    results.push(...batchResults);
+  }
 
   const jobs = [];
   let failedFetches = 0;

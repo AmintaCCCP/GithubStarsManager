@@ -207,11 +207,14 @@ jobs:
     needs: scope
     if: needs.scope.outputs.desktop == 'true'
     runs-on: ${{ needs.scope.outputs.macos_primary }}
-    # Single authoritative macOS build job (Intel-first via select-macos-runner.cjs)
-    # so platform cancellations never leave the overall workflow failed while a
-    # secondary fallback job and Desktop build gate pass.
-    continue-on-error: false
+    # Allow build-macos-fallback to run on an alternate macOS pool if the
+    # primary pool fails to acquire a runner or hits a pool-specific error.
+    # Real build regressions still fail the workflow via build-macos-fallback
+    # (which runs with continue-on-error: false).
+    continue-on-error: true
     timeout-minutes: 60
+    outputs:
+      succeeded: ${{ steps.status.outputs.succeeded }}
 
     steps:
       - name: Checkout code
@@ -228,9 +231,49 @@ jobs:
           csc-key-password: ${{ secrets.CSC_KEY_PASSWORD }}
           release-gh-token: ${{ github.ref_type == 'tag' && secrets.GITHUB_TOKEN || '' }}
 
+      - name: Mark macOS build succeeded
+        id: status
+        if: success()
+        shell: bash
+        run: echo "succeeded=true" >> "$GITHUB_OUTPUT"
+
+  build-macos-fallback:
+    name: Build macOS fallback (${{ needs.scope.outputs.macos_fallback }})
+    needs: [scope, web, build-macos]
+    # Run only when the primary macOS build did not complete and upload
+    # macos-app, the web bundle succeeded, and the workflow run itself was not
+    # cancelled (e.g. by PR concurrency). This guarantees a single macOS build
+    # in the common case and avoids launching parallel racing jobs against
+    # congested macOS pools or running a fallback after a web build failure.
+    if: >-
+      always()
+      && !cancelled()
+      && needs.scope.outputs.desktop == 'true'
+      && needs.web.result == 'success'
+      && needs.build-macos.outputs.succeeded != 'true'
+      && needs.scope.outputs.macos_fallback != ''
+    runs-on: ${{ needs.scope.outputs.macos_fallback }}
+    continue-on-error: false
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        timeout-minutes: 10
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and package macOS app (fallback pool)
+        timeout-minutes: 50
+        uses: ./.github/actions/build-desktop-app
+        with:
+          csc-link: ${{ secrets.CSC_LINK }}
+          csc-key-password: ${{ secrets.CSC_KEY_PASSWORD }}
+          release-gh-token: ${{ github.ref_type == 'tag' && secrets.GITHUB_TOKEN || '' }}
+
   desktop-status:
     name: Desktop build gate
-    needs: [scope, web, build, build-macos]
+    needs: [scope, web, build, build-macos, build-macos-fallback]
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -243,14 +286,17 @@ jobs:
           SCOPE_DESKTOP: ${{ needs.scope.outputs.desktop }}
           WEB_RESULT: ${{ needs.web.result }}
           BUILD_RESULT: ${{ needs.build.result }}
-          MACOS_RESULT: ${{ needs.build-macos.result }}
+          MACOS_PRIMARY_RESULT: ${{ needs.build-macos.result }}
+          MACOS_PRIMARY_SUCCEEDED: ${{ needs.build-macos.outputs.succeeded }}
+          MACOS_FALLBACK_RESULT: ${{ needs.build-macos-fallback.result }}
         run: |
           set -euo pipefail
           echo "Desktop build gate summary:"
           echo "  scope:                ${SCOPE_RESULT} (desktop=${SCOPE_DESKTOP:-<empty>})"
           echo "  web:                  ${WEB_RESULT}"
           echo "  build (linux/win):    ${BUILD_RESULT}"
-          echo "  build-macos:          ${MACOS_RESULT}"
+          echo "  build-macos:          ${MACOS_PRIMARY_RESULT} (succeeded=${MACOS_PRIMARY_SUCCEEDED:-false})"
+          echo "  build-macos-fallback: ${MACOS_FALLBACK_RESULT}"
 
           if [ "$SCOPE_RESULT" != "success" ]; then
             echo "::error::Desktop scope job did not succeed (${SCOPE_RESULT})."
@@ -264,7 +310,7 @@ jobs:
 
           if [ "$WEB_RESULT" = "success" ] \
             && [ "$BUILD_RESULT" = "success" ] \
-            && [ "$MACOS_RESULT" = "success" ]; then
+            && { [ "$MACOS_PRIMARY_SUCCEEDED" = "true" ] || [ "$MACOS_FALLBACK_RESULT" = "success" ]; }; then
             echo "All required desktop builds succeeded; gate passed."
             exit 0
           fi
@@ -273,7 +319,7 @@ jobs:
           exit 1
 
   release:
-    needs: [scope, web, build, build-macos, desktop-status]
+    needs: [scope, web, build, build-macos, build-macos-fallback, desktop-status]
     # Tag-only. A main push must not re-run this job: softprops then replaced
     # the already published release, wiping its installers. A manual dispatch
     # on a branch is refused too — softprops would publish that branch's

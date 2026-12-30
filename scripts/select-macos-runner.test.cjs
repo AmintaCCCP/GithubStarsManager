@@ -18,6 +18,7 @@ const {
   hasCompletedStep,
   isRunnerDisconnectFailure,
   rankMacosPools,
+  fetchRecentMacosJobs,
   selectMacosRunners,
 } = require('./select-macos-runner.cjs');
 
@@ -318,6 +319,66 @@ test('selectMacosRunners degrades safely when API returns 403 rate limit or fail
   assert.equal(selection.fallback, 'macos-15');
   assert.equal(selection.degraded, true);
   assert.equal(warnings.length, 1);
+});
+
+test('fetchRecentMacosJobs bounds concurrent job-detail calls while covering 20 recent runs', async () => {
+  const workflowRuns = [
+    { id: 999, created_at: iso(-1 * MIN) },
+    ...Array.from({ length: 24 }, (_, i) => ({
+      id: 2000 + i,
+      created_at: iso(-(i + 1) * MIN),
+    })),
+    { id: 1999, created_at: iso(-25 * 60 * MIN) },
+  ];
+  const jobUrls = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+
+  const fetchImpl = async (url) => {
+    if (url.includes('/actions/workflows/')) {
+      return { ok: true, json: async () => ({ workflow_runs: workflowRuns }) };
+    }
+    if (url.includes('/actions/runs/')) {
+      jobUrls.push(url);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      inFlight -= 1;
+      return {
+        ok: true,
+        json: async () => ({
+          jobs: [
+            {
+              labels: ['macos-15-intel'],
+              status: 'completed',
+              conclusion: 'success',
+              created_at: iso(-2 * MIN),
+              started_at: iso(-1 * MIN),
+              completed_at: iso(0),
+              steps: [{ name: 'Build', conclusion: 'success' }],
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const result = await fetchRecentMacosJobs({
+    repo: 'AmintaCCCP/GithubStarsManager',
+    token: 'test-token',
+    currentRunId: '999',
+    nowMs: NOW,
+    fetchImpl,
+    logger: { warn: () => {} },
+  });
+
+  assert.equal(jobUrls.length, 20, 'should fetch jobs for at most 20 recent runs');
+  assert.ok(maxInFlight <= 5, `expected at most 5 concurrent job fetches, got ${maxInFlight}`);
+  assert.equal(result.jobs.length, 20);
+  assert.equal(result.degraded, false);
+  assert.ok(!jobUrls.some((url) => url.includes('/runs/999/jobs')));
+  assert.ok(!jobUrls.some((url) => url.includes('/runs/1999/jobs')));
 });
 
 test('selectMacosRunners fetches runs, skips currentRunId, and picks best primary + fallback', async () => {
@@ -1018,26 +1079,32 @@ describe('build-desktop.yml workflow static regression checks', () => {
     );
   });
 
-  test('build-macos runs as a single non-continue-on-error job without build-macos-fallback', () => {
+  test('build-macos and build-macos-fallback retain primary/fallback recovery and 60m/50m timeouts', () => {
     const scopeBlock = extractJobBlock(workflowText, 'scope');
     const macosBlock = extractJobBlock(workflowText, 'build-macos');
+    const fallbackBlock = extractJobBlock(workflowText, 'build-macos-fallback');
     const statusBlock = extractJobBlock(workflowText, 'desktop-status');
     const releaseBlock = extractJobBlock(workflowText, 'release');
 
-    assert.doesNotMatch(
-      workflowText,
-      /^ {2}build-macos-fallback:\s*$/m,
-      'build-macos-fallback job must be removed to avoid primary cancelled workflow pollution',
-    );
     assert.match(
       scopeBlock,
       /echo "primary=macos-15-intel"/,
       'scope fallback defaults should prioritize Intel pool macos-15-intel',
     );
     assert.match(
+      scopeBlock,
+      /echo "fallback=macos-26-intel"/,
+      'scope fallback defaults should prioritize Intel fallback pool macos-26-intel',
+    );
+    assert.match(
       macosBlock,
-      /^\s{4}continue-on-error:\s*false$/m,
-      'build-macos must run with continue-on-error: false',
+      /^\s{4}continue-on-error:\s*true$/m,
+      'build-macos must run with continue-on-error: true',
+    );
+    assert.match(
+      macosBlock,
+      /^\s{4}outputs:\n\s+ succeeded:\s+\$\{\{\s*steps\.status\.outputs\.succeeded\s*\}\}$/m,
+      'build-macos must expose steps.status.outputs.succeeded',
     );
     assert.match(macosBlock, /^\s{4}timeout-minutes:\s*60$/m, 'build-macos timeout should be 60m');
     assert.match(
@@ -1050,15 +1117,73 @@ describe('build-desktop.yml workflow static regression checks', () => {
       /- name: Build and package macOS app\n\s+timeout-minutes:\s*50\n/,
       'build-macos build step should have 50m timeout',
     );
+    assert.match(
+      macosBlock,
+      /- name: Mark macOS build succeeded\n\s+id: status\n\s+if: success\(\)\n[\s\S]*?succeeded=true/,
+      'build-macos must mark succeeded=true only when the primary build succeeds',
+    );
+
+    assert.match(
+      fallbackBlock,
+      /^\s{4}needs:\s*\[scope,\s*web,\s*build-macos\]$/m,
+      'build-macos-fallback must wait for scope, web, and build-macos',
+    );
+    assert.match(
+      fallbackBlock,
+      /^\s{4}continue-on-error:\s*false$/m,
+      'build-macos-fallback must run with continue-on-error: false',
+    );
+    assert.match(
+      fallbackBlock,
+      /^\s{4}timeout-minutes:\s*60$/m,
+      'build-macos-fallback timeout should be 60m',
+    );
+    assert.match(
+      fallbackBlock,
+      /- name: Checkout code\n\s+timeout-minutes:\s*10\n/,
+      'build-macos-fallback Checkout code step should have 10m timeout',
+    );
+    assert.match(
+      fallbackBlock,
+      /- name: Build and package macOS app \(fallback pool\)\n\s+timeout-minutes:\s*50\n/,
+      'build-macos-fallback build step should have 50m timeout',
+    );
+    assert.match(
+      fallbackBlock,
+      /needs\.build-macos\.outputs\.succeeded != 'true'/,
+      'build-macos-fallback must only run when primary did not succeed',
+    );
 
     const statusNeedsMatch = statusBlock.match(/^\s{4}needs:\s*\[([^\]]+)\]/m);
     assert.ok(statusNeedsMatch, 'desktop-status must declare needs');
     const statusNeeds = statusNeedsMatch[1].split(',').map((s) => s.trim());
-    assert.deepEqual(statusNeeds, ['scope', 'web', 'build', 'build-macos']);
+    assert.deepEqual(statusNeeds, ['scope', 'web', 'build', 'build-macos', 'build-macos-fallback']);
+    assert.match(
+      statusBlock,
+      /MACOS_PRIMARY_SUCCEEDED:\s*\$\{\{\s*needs\.build-macos\.outputs\.succeeded\s*\}\}/,
+      'desktop-status must read build-macos.outputs.succeeded',
+    );
+    assert.match(
+      statusBlock,
+      /MACOS_FALLBACK_RESULT:\s*\$\{\{\s*needs\.build-macos-fallback\.result\s*\}\}/,
+      'desktop-status must read build-macos-fallback.result',
+    );
+    assert.match(
+      statusBlock,
+      /\[ "\$MACOS_PRIMARY_SUCCEEDED" = "true" \] \|\| \[ "\$MACOS_FALLBACK_RESULT" = "success" \]/,
+      'desktop-status must pass when primary succeeded OR fallback succeeded',
+    );
 
     const releaseNeedsMatch = releaseBlock.match(/^\s{4}needs:\s*\[([^\]]+)\]/m);
     assert.ok(releaseNeedsMatch, 'release must declare needs');
     const releaseNeeds = releaseNeedsMatch[1].split(',').map((s) => s.trim());
-    assert.deepEqual(releaseNeeds, ['scope', 'web', 'build', 'build-macos', 'desktop-status']);
+    assert.deepEqual(releaseNeeds, [
+      'scope',
+      'web',
+      'build',
+      'build-macos',
+      'build-macos-fallback',
+      'desktop-status',
+    ]);
   });
 });

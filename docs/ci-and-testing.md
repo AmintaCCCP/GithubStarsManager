@@ -20,7 +20,7 @@
 | `docker-publish.yml`           | `push` (`main`/`v*`)、`pull_request`（限定 `server/**`）、`workflow_dispatch`               | 验证并发布后端镜像至 GHCR（`github-stars-manager-backend` 及兼容别名 `github-stars-manager-server`）；启用 BuildKit 缓存、基础镜像摘要钉住、`actions/attest-build-provenance` 来源证明，以及基于 `scripts/check-docker-latest-eligibility.cjs` 的路径感知 fail-closed `latest` 晋升校验。           |
 | `docker-publish-frontend.yml`  | `push` (`main`/`v*`)、`pull_request`（限定前端/Dockerfile/Nginx 路径）、`workflow_dispatch` | 验证并发布前端 Nginx 镜像至 GHCR（`github-stars-manager-frontend`）；启用 BuildKit 缓存、基础镜像摘要钉住、构建来源证明，以及路径感知 fail-closed `latest` 晋升校验（`scripts/check-docker-latest-eligibility.cjs`）。                                                                              |
 | `docker-publish-fullstack.yml` | `push` (`main`/`v*`)、`pull_request`（限定全栈/前后端路径）、`workflow_dispatch`            | 验证并发布单容器全栈镜像至 GHCR（`github-stars-manager-fullstack`）；启用 BuildKit 缓存、基础镜像摘要钉住、构建来源证明，以及路径感知 fail-closed `latest` 晋升校验（`scripts/check-docker-latest-eligibility.cjs`）。                                                                              |
-| `ui-preview-build.yml`         | `pull_request` (`opened`/`synchronize`/`reopened`/`labeled`)                                | 无特权阶段：检测 PR 是否修改 UI 代码，若命中则构建静态产物并上传供预览截图。                                                                                                                                                                                                                        |
+| `ui-preview-build.yml`         | `pull_request` (`opened`/`synchronize`/`reopened`)                                          | 无特权阶段：检测 PR 是否修改 UI 代码，若命中则构建静态产物并上传供预览截图。                                                                                                                                                                                                                        |
 | `ui-preview.yml`               | `workflow_run`（`UI preview build` 完成）、`workflow_dispatch`                              | 特权阶段：校验元数据后使用 Playwright 生成 UI 预览截图并发布到 PR 评论。                                                                                                                                                                                                                            |
 
 ### 1.1 Docker `latest` 路径感知 fail-closed 晋升校验（PR #952）
@@ -73,13 +73,13 @@ flowchart LR
 
 在 `ci.yml` 的 `changes` 作业与 `build-desktop.yml` 的 `scope` 作业中，为避免纯文档或无关子项目 PR 消耗大量构建与打包配额，会先执行 `scripts/ci-scope.cjs` 输出 **5 个布尔维度**（`run`、`format`、`server`、`worker`、`desktop`）：
 
-| 输出维度  | 触发条件与路径分类                                                                                                                                                                                       | 消费工作流 / 作业                                          |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `run`     | 存在任意非纯文档路径（非 `README*.md`、`*.md` 或 `docs/**`）时为 `true`；仅含文档变更时为 `false` 并跳过重型主 CI 作业（`tests`、`node_tests`、`build`）。                                               | `ci.yml`（完整 `quality`、`tests`、`node_tests`、`build`） |
-| `format`  | `scripts/ci-scope.cjs` 对所有变更集（含纯文档 PR 与非 PR 事件）始终无条件输出 `true`（`ci.yml` 亦将空值兜底为 `'true'`），确保纯文档 PR（`run == false`）时 `quality` 仍以轻量 `format:check` 模式运行。 | `ci.yml`（`quality` 轻量 `format:check` 模式）             |
-| `server`  | 命中 `server/**` 或 `.github/workflows/ci.yml` 等工作流配置时为 `true`。                                                                                                                                 | `ci.yml`（`subprojects` 后端门禁/测试/构建步骤）           |
-| `worker`  | 命中 `cloudflare-worker/**` 或 `.github/workflows/ci.yml` 等工作流配置时为 `true`。                                                                                                                      | `ci.yml`（`subprojects` Worker 类型检查步骤）              |
-| `desktop` | 命中前端、Electron、构建打包配置或桌面工作流相关路径时为 `true`；仅改文档或纯后端/Worker 时为 `false` 以跳过桌面打包矩阵。                                                                               | `build-desktop.yml`（`web`、`build`、`build-macos`）       |
+| 输出维度  | 触发条件与路径分类                                                                                                                                                                                       | 消费工作流 / 作业                                                            |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `run`     | 存在任意非纯文档路径（非 `README*.md`、`*.md` 或 `docs/**`）时为 `true`；仅含文档变更时为 `false` 并跳过重型主 CI 作业（`tests`、`node_tests`、`build`）。                                               | `ci.yml`（完整 `quality`、`tests`、`node_tests`、`build`）                   |
+| `format`  | `scripts/ci-scope.cjs` 对所有变更集（含纯文档 PR 与非 PR 事件）始终无条件输出 `true`（`ci.yml` 亦将空值兜底为 `'true'`），确保纯文档 PR（`run == false`）时 `quality` 仍以轻量 `format:check` 模式运行。 | `ci.yml`（`quality` 轻量 `format:check` 模式）                               |
+| `server`  | 命中 `server/**` 或 `.github/workflows/ci.yml` 等工作流配置时为 `true`。                                                                                                                                 | `ci.yml`（`subprojects` 后端门禁/测试/构建步骤）                             |
+| `worker`  | 命中 `cloudflare-worker/**` 或 `.github/workflows/ci.yml` 等工作流配置时为 `true`。                                                                                                                      | `ci.yml`（`subprojects` Worker 类型检查步骤）                                |
+| `desktop` | 命中前端、Electron、构建打包配置或桌面工作流相关路径时为 `true`；仅改文档或纯后端/Worker 时为 `false` 以跳过桌面打包矩阵。                                                                               | `build-desktop.yml`（`web`、`build`、`build-macos`、`build-macos-fallback`） |
 
 - **可信基线执行**：对于 `pull_request` 事件，工作流通过 `git cat-file blob "${PR_BASE_SHA}:scripts/ci-scope.cjs"` 从基线分支读取脚本执行，防止不可信 PR 篡改范围判断逻辑；若读取失败或缺少 `PR_BASE_SHA`，安全降级为全部输出 `true`（全量运行）。
 - **非 PR 事件全量运行**：`push`（如 `main` 分支与版本标签）及手动触发永远输出全部维度为 `true`。
@@ -150,8 +150,8 @@ flowchart LR
   BuildLW["build<br/>Linux (ubuntu-24.04 AppImage)<br/>Windows (x64 &amp; arm64 双原生 NSIS)"]
   MacPrimary["build-macos<br/>macos_primary · continue-on-error: true"]
   MacFallback["build-macos-fallback<br/>仅主池失败时触发 · continue-on-error: false"]
-  Gate["desktop-status<br/>Desktop build gate 全平台汇总门禁"]
-  Release["release (仅 v* 标签)<br/>严格依赖 desktop-status<br/>校验分平台四安装包完整性与 Draft Release<br/>生成校验 SHA256SUMS.txt + attest-build-provenance"]
+  Gate["desktop-status<br/>needs scope/web/build/主备 macOS<br/>primary succeeded OR fallback succeeded"]
+  Release["release (仅 v* 标签)<br/>needs scope/web/build/主备 macOS/desktop-status<br/>严格依赖 desktop-status<br/>校验分平台四安装包完整性与 Draft Release<br/>生成校验 SHA256SUMS.txt + attest-build-provenance"]
 
   Scope -->|"desktop == true"| Web
   Scope -->|"desktop == true"| BuildLW
@@ -172,17 +172,17 @@ flowchart LR
 - **Windows 双原生 NSIS 安装包**：`electron-builder.yml` 为 Windows `nsis` 配置了 `x64` 与 `arm64` 双原生架构独立安装包，且显式设置 `buildUniversalInstaller: false`。
 - **复合动作加固（`.github/actions/build-desktop-app/action.yml`）**：
   - 按平台与架构分键缓存 Electron 与 `electron-builder` 依赖，避免跨架构缓存污染。
-  - 在 `build` / `build-macos` 侧通过 `web-dist` 快速失败轮询等待前端产物就绪（若 `web` 作业已失败则立即中止等待）。
+  - 在 `build` / `build-macos` / `build-macos-fallback` 侧通过 `web-dist` 快速失败轮询等待前端产物就绪（若 `web` 作业已失败则立即中止等待）。
   - 在 Linux 打包后通过 `xvfb-run` 执行 10 秒桌面端启动冒烟测试，提前拦截原生依赖或启动崩溃问题。
 
 ### 5.2 候选池优先级与别名映射
 
-- **默认优先级（`DEFAULT_MACOS_POOLS`）**：`['macos-15', 'macos-15-intel', 'macos-26', 'macos-26-intel', 'xcode-27']`。前四项采用 arm64 与 x64 交替排列以提供跨架构冗余；专用镜像 `xcode-27` 平分时排在末尾，在常规池拥堵时自动晋升。
+- **默认优先级（`DEFAULT_MACOS_POOLS`）**：`['macos-15-intel', 'macos-26-intel', 'macos-15', 'macos-26', 'xcode-27']`。优先使用高可用 Intel（x64）GA 池，随后是 arm64 GA 池；专用镜像 `xcode-27` 平分时排在末尾，在常规池拥堵时自动晋升。
 - **标签别名（`LABEL_ALIASES`）**：`macos-latest` 映射至 `macos-26`，使历史上运行在 `macos-latest` 的容量取消记录能立即计入 `macos-26` 的惩罚分。
 
 ### 5.3 遥测评分算法（`rankMacosPools`）
 
-`scope` 作业（拥有 `actions: read` 权限，且在 PR 场景下同样通过 `git cat-file blob "${PR_BASE_SHA}:scripts/select-macos-runner.cjs"` 从基线分支读取执行）查询过去 **6 小时**（`DEFAULT_LOOKBACK_MS`）内最多 **8 次** `build-desktop.yml` 运行的作业记录（单次 API 请求超时 `5s`），按时间衰减权重（`[0.25, 1.0]`）计算每个池的综合得分：
+`scope` 作业（拥有 `actions: read` 权限，且在 PR 场景下同样通过 `git cat-file blob "${PR_BASE_SHA}:scripts/select-macos-runner.cjs"` 从基线分支读取执行）查询过去 **24 小时**（`DEFAULT_LOOKBACK_MS`）内最多 **20 次** `build-desktop.yml` 运行的作业记录（单次 API 请求超时 `5s`；作业明细请求按每批最多 5 个并发分批拉取），按时间衰减权重（`[0.25, 1.0]`）计算每个池的综合得分：
 
 `score = successBonus - queuedPenalty - capacityPenalty - latencyPenalty - archCongestionPenalty`
 
@@ -192,17 +192,17 @@ flowchart LR
 - **同架构拥堵惩罚（`archCongestionPenalty`）**：根据同一 CPU 架构（arm64 或 x64）下其他候选池的排队与容量惩罚按系数 `0.25` 传导扣分（上限 `25`），促使主备选池在同架构整体拥堵时跨架构分散。
 - **健康成功加分（`successBonus`）**：排队 <180 秒且 `success` 的作业加 `20 * weight`（上限 `30`）。
 
-脚本最终输出得分最高且互不相同的 `primary` 与 `fallback` 两个池名；若 GitHub API 失败、限流或超时，安全降级为默认 `primary=macos-15`、`fallback=macos-15-intel` 并始终以退出码 `0` 结束。同时工作流对 macOS 打包作业收紧了 `timeout-minutes` 超时上限（`build-macos` 作业 45 分钟，其中 Checkout 10 分钟 / Build 35 分钟；`build-macos-fallback` 作业 60 分钟，其中 Checkout 10 分钟 / Build 50 分钟），避免异常卡死或失联的 Runner 长时间占用构建窗口并尽快触发备池回退。
+脚本最终输出得分最高且互不相同的 `primary` 与 `fallback` 两个池名（优先跨架构选择备池）；若 GitHub API 失败、限流或超时，脚本按默认池序安全降级（`primary=macos-15-intel`、`fallback=macos-15`）并始终以退出码 `0` 结束，工作流脚本不可用或异常退出时则由 `write_defaults` 兜底为 `primary=macos-15-intel`、`fallback=macos-26-intel`。同时工作流对两个 macOS 打包作业统一收紧 `timeout-minutes` 超时上限（`build-macos` 与 `build-macos-fallback` 均为 60 分钟，其中 Checkout 10 分钟 / Build 50 分钟），避免异常卡死或失联的 Runner 长时间占用构建窗口并尽快触发备池回退。
 
 ### 5.4 主备执行、`desktop-status` 门禁与发布护栏
 
 1. **主备串行回退（不并发竞速）**：
-   - `build-macos` 运行在 `needs.scope.outputs.macos_primary`，配置 `continue-on-error: true` 与 45 分钟作业超时（Checkout 10 分钟 / Build 35 分钟），成功时输出 `succeeded=true`。
+   - `build-macos` 运行在 `needs.scope.outputs.macos_primary`，配置 `continue-on-error: true` 与 60 分钟作业超时（Checkout 10 分钟 / Build 50 分钟），成功时输出 `succeeded=true`。
    - `build-macos-fallback` 运行在 `needs.scope.outputs.macos_fallback`，配置 `continue-on-error: false` 与 60 分钟作业超时（Checkout 10 分钟 / Build 50 分钟），仅在工作流未被取消且 `needs.build-macos.outputs.succeeded != 'true'` 时触发。正常情况下仅消耗一台 macOS Runner；若主池遇到容量故障、断连或超时则自动切换备池，而真实代码回归仍会在备池失败并阻断流水线。
 2. **汇总门禁（`desktop-status` / `Desktop build gate`）**：
-   - 汇聚 `scope`、`web`、`build`、`build-macos` 与 `build-macos-fallback` 的最终结果：当 `desktop=false` 时直接放行跳过；当触发桌面构建时校验所有必选平台（Linux、Windows `x64`/`arm64` 及至少一个 macOS 主/备池）均成功，为分支保护与下游 `release` 作业提供单一稳定的状态检查入口。
+   - `needs` 包含 `scope`、`web`、`build`、`build-macos` 与 `build-macos-fallback`：当 `desktop=false` 时直接放行跳过；当触发桌面构建时校验所有必选平台（Linux、Windows `x64`/`arm64` 及至少一个 macOS 主/备池）均成功，其中 macOS 以 `needs.build-macos.outputs.succeeded == 'true'` 或 `needs.build-macos-fallback.result == 'success'` 判定，为分支保护与下游 `release` 作业提供单一稳定的状态检查入口。
 3. **标签原子发布护栏（`release` 作业）**：
-   - 仅在 `refs/tags/v*` 且 **`desktop-status` 全平台门禁通过**（同时 `scope` 与 `web` 的版本号一致性校验 `scripts/check-release-version.cjs` 及相对资源路径断言均成功）后才运行，杜绝任一平台构建失败时发布残缺版本。
+   - `needs` 包含 `scope`、`web`、`build`、`build-macos`、`build-macos-fallback` 与 `desktop-status`，仅在 `refs/tags/v*` 且 **`desktop-status` 全平台门禁通过**（同时 `scope` 与 `web` 的版本号一致性校验 `scripts/check-release-version.cjs` 及相对资源路径断言均成功）后才运行，杜绝任一平台构建失败时发布残缺版本。
    - 通过 `gh api --paginate` 分页查询仓库 Release 列表，强制校验该 Tag 已预先手动创建了**带非空正文的手写 Draft Release**，并对下载的构建产物执行**分平台四安装包完整性校验**（必须齐备 Linux `.AppImage`、Windows `x64` NSIS 安装包、Windows `arm64` NSIS 安装包与 macOS `.dmg` 四类安装包），缺失任一平台产物均直接拒绝发布。
    - 上传前为全部发布产物生成并校验 `SHA256SUMS.txt`，并通过 `actions/attest-build-provenance` 生成构建来源证明，随后附加安装包与校验和并将 Draft Release 转为正式发布（不覆盖手写 Release Notes）。
    - **部分失败保护与恢复**：若任一平台打包失败或 `release` 校验/上传中途失败，Release 始终保持 **Draft** 状态不会对外暴露残缺资产；维护者可在修复瞬态故障后直接在 GitHub Actions 点击 **Re-run failed jobs** 恢复构建并重新完成原子发布。

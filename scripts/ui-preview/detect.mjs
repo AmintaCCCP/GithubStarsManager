@@ -1358,7 +1358,7 @@ function requireEnv(name) {
  * - When action is 'synchronize', inspects the commit/push range (BEFORE_SHA...HEAD_SHA).
  *   If the range diverged or is truncated, conservatively returns ['*'] for all scenes.
  *   If the compare query fails, falls back directly to PR changed files.
- * - Otherwise (opened, reopened, labeled, dispatch), inspects all changed files of the pull request.
+ * - Otherwise (opened, reopened, dispatch), inspects all changed files of the pull request.
  * @param {object} params
  * @param {string} params.repo - Repository in "owner/repo" format.
  * @param {number} params.pr - Pull request number.
