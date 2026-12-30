@@ -38,7 +38,7 @@ import { useForkTimelineActions } from '../features/forks/hooks/useForkTimelineA
 import { useForkMonitor } from '../features/forks/hooks/useForkMonitor';
 import {
   enrichForkSyncResult,
-  getForkSidebarBucket,
+  getForkEffectiveSidebarBucket,
   isParentArchivedFork,
   isStaleUnmodifiedFork,
   partitionForksForHygieneCleanup,
@@ -196,7 +196,7 @@ export const ForkTimeline: React.FC = () => {
     return withTimestamps.map((entry) => entry.fork);
   }, [ownerForks]);
 
-  // Single-pass sidebar status counts
+  // Single-pass sidebar status counts (unified across default + pinned branches)
   const forkSyncCounts = useMemo(() => {
     const counts: Record<ForkSidebarBucket, number> = {
       update: 0,
@@ -207,11 +207,11 @@ export const ForkTimeline: React.FC = () => {
       unchecked: 0,
     };
     for (const fork of ownerForks) {
-      const bucket = getForkSidebarBucket(forkSyncMap[fork.id]);
+      const bucket = getForkEffectiveSidebarBucket(fork, forkSyncMap, forkBranchSyncMap);
       counts[bucket] += 1;
     }
     return counts;
-  }, [ownerForks, forkSyncMap]);
+  }, [ownerForks, forkSyncMap, forkBranchSyncMap]);
 
   const upstreamPrForkCount = useMemo(
     () => ownerForks.filter((fork) => (upstreamPrsMap[fork.id]?.length ?? 0) > 0).length,
@@ -288,7 +288,8 @@ export const ForkTimeline: React.FC = () => {
       );
     } else if (forkSyncFilter !== 'all') {
       filtered = filtered.filter(
-        (fork) => getForkSidebarBucket(forkSyncMap[fork.id]) === forkSyncFilter,
+        (fork) =>
+          getForkEffectiveSidebarBucket(fork, forkSyncMap, forkBranchSyncMap) === forkSyncFilter,
       );
     }
 
@@ -306,7 +307,15 @@ export const ForkTimeline: React.FC = () => {
     }
 
     return filtered;
-  }, [sortedOwnerForks, forkSyncMap, workflowsMap, upstreamPrsMap, forkSyncFilter, searchQuery]);
+  }, [
+    sortedOwnerForks,
+    forkSyncMap,
+    forkBranchSyncMap,
+    workflowsMap,
+    upstreamPrsMap,
+    forkSyncFilter,
+    searchQuery,
+  ]);
 
   // Pagination
   const totalPages = Math.ceil(filteredForks.length / itemsPerPage);
@@ -935,6 +944,8 @@ export const ForkTimeline: React.FC = () => {
                       upstreamPrs={upstreamPrsMap[fork.id]}
                       cleaningPrBranches={cleaningPrBranches}
                       onSyncBranch={(branch) => void handleSyncUpstream(fork, branch)}
+                      onManageBranches={() => void handleSyncUpstream(fork)}
+                      onUnpinBranch={(branch) => toggleTrackedBranch(fork.id, branch)}
                       onCleanPrBranch={(pr) => void cleanMergedPrBranch(fork, pr)}
                       language={language}
                     />

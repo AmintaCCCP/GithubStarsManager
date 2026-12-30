@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
+  ChevronDown,
+  ChevronUp,
   CircleAlert,
   CircleCheck,
   Clock,
   Plus,
   RefreshCw,
   Send,
+  Sparkles,
   Trash2,
+  TriangleAlert,
   Webhook,
   X,
 } from 'lucide-react';
@@ -21,12 +25,25 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
 import { useDialog } from '../hooks/useDialog';
 import { redactSensitiveUrl } from '../services/releaseMonitorStorage';
 import { WEBHOOK_TEMPLATE_OPTIONS } from '../services/releaseWebhookService';
-import type {
-  QuietHoursWebhookPolicy,
-  ReleaseMonitorConfig,
-  WebhookChannelConfig,
-  WebhookDeliveryFailure,
-  WebhookTemplateType,
+import {
+  classifyWebhookError,
+  getWebhookErrorSummaryKey,
+  getWebhookValidationErrorKey,
+  hasWebhookChannelErrors,
+  validateWebhookChannelConfig,
+  validateWebhookChannels,
+  type WebhookChannelValidationErrors,
+} from '../features/releases/application/releaseWebhookValidation';
+import { sanitizePeriodicDigestConfig } from '../features/releases/application/periodicReleaseDigest';
+import {
+  DEFAULT_PERIODIC_DIGEST_CONFIG,
+  type PeriodicDigestCadence,
+  type PeriodicDigestConfig,
+  type QuietHoursWebhookPolicy,
+  type ReleaseMonitorConfig,
+  type WebhookChannelConfig,
+  type WebhookDeliveryFailure,
+  type WebhookTemplateType,
 } from '../types/releaseMonitor';
 
 interface WebhookTestFeedback {
@@ -45,10 +62,13 @@ export interface ReleaseMonitorDrawerProps {
   onResendFailedWebhook: (failure: WebhookDeliveryFailure) => Promise<boolean>;
   onDismissFailedWebhook: (failureId: string) => void;
   onRunNow: () => Promise<void>;
+  onGenerateDigestNow?: (periodicDigest: PeriodicDigestConfig) => Promise<void>;
+  isGeneratingDigest?: boolean;
   isRefreshing: boolean;
 }
 
 const INTERVAL_OPTIONS = [15, 30, 60, 180] as const;
+const WEEKDAY_OPTIONS = [1, 2, 3, 4, 5, 6, 0] as const;
 
 const createEmptyWebhook = (): WebhookChannelConfig => ({
   id: `wh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -82,6 +102,43 @@ const parseHeadersText = (raw: string): Record<string, string> => {
   return result;
 };
 
+const formatFailureTime = (iso: string): string => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+};
+
+const buildMonitorConfigSnapshot = (
+  cfg: ReleaseMonitorConfig,
+  headersMap: Record<string, string>,
+): string =>
+  JSON.stringify({
+    enabled: cfg.enabled,
+    intervalMinutes: cfg.intervalMinutes,
+    desktopNotificationEnabled: cfg.desktopNotificationEnabled,
+    aggregateSummary: cfg.aggregateSummary,
+    quietHours: cfg.quietHours,
+    periodicDigest: sanitizePeriodicDigestConfig(
+      cfg.periodicDigest ?? DEFAULT_PERIODIC_DIGEST_CONFIG,
+    ),
+    webhooks: cfg.webhooks.map((ch) => ({
+      id: ch.id,
+      name: ch.name,
+      enabled: ch.enabled,
+      template: ch.template,
+      url: ch.url,
+      method: ch.method,
+      chatId: ch.chatId,
+      bodyTemplate: ch.bodyTemplate,
+      headersText: headersMap[ch.id] ?? serializeHeaders(ch.headers),
+    })),
+  });
+
 export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
   isOpen,
   onClose,
@@ -92,6 +149,8 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
   onResendFailedWebhook,
   onDismissFailedWebhook,
   onRunNow,
+  onGenerateDigestNow,
+  isGeneratingDigest = false,
   isRefreshing,
 }) => {
   const t = useT('releases');
@@ -99,30 +158,24 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
   const [draft, setDraft] = useState<ReleaseMonitorConfig>(config);
   const [editingChannelId, setEditingChannelId] = useState<string | null>(null);
   const [headersDraftMap, setHeadersDraftMap] = useState<Record<string, string>>({});
+  const [validationErrors, setValidationErrors] = useState<
+    Record<string, WebhookChannelValidationErrors>
+  >({});
+  const [expandedTestDetails, setExpandedTestDetails] = useState<Record<string, boolean>>({});
+  const [expandedFailureDetails, setExpandedFailureDetails] = useState<Record<string, boolean>>({});
   const [testingChannelId, setTestingChannelId] = useState<string | null>(null);
   const [resendingId, setResendingId] = useState<string | null>(null);
+  const [pendingFocusTarget, setPendingFocusTarget] = useState<{
+    channelId: string;
+    field: 'url' | 'chatId';
+  } | null>(null);
+  const urlInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const chatIdInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const wasOpenRef = useRef(false);
   const baselineSnapshotRef = useRef('');
 
-  const buildSnapshot = (cfg: ReleaseMonitorConfig, headersMap: Record<string, string>) =>
-    JSON.stringify({
-      enabled: cfg.enabled,
-      intervalMinutes: cfg.intervalMinutes,
-      desktopNotificationEnabled: cfg.desktopNotificationEnabled,
-      aggregateSummary: cfg.aggregateSummary,
-      quietHours: cfg.quietHours,
-      webhooks: cfg.webhooks.map((ch) => ({
-        id: ch.id,
-        name: ch.name,
-        enabled: ch.enabled,
-        template: ch.template,
-        url: ch.url,
-        method: ch.method,
-        chatId: ch.chatId,
-        bodyTemplate: ch.bodyTemplate,
-        headersText: headersMap[ch.id] ?? serializeHeaders(ch.headers),
-      })),
-    });
+  const getPeriodicDigest = (cfg: ReleaseMonitorConfig): PeriodicDigestConfig =>
+    sanitizePeriodicDigestConfig(cfg.periodicDigest ?? DEFAULT_PERIODIC_DIGEST_CONFIG);
 
   useEffect(() => {
     if (!isOpen) {
@@ -134,6 +187,7 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
     const nextDraft: ReleaseMonitorConfig = {
       ...config,
       quietHours: { ...config.quietHours },
+      periodicDigest: sanitizePeriodicDigestConfig(config.periodicDigest),
       webhooks: config.webhooks.map((ch) => ({ ...ch, headers: { ...(ch.headers ?? {}) } })),
     };
     const nextHeaders: Record<string, string> = {};
@@ -143,11 +197,40 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
     setDraft(nextDraft);
     setHeadersDraftMap(nextHeaders);
     setEditingChannelId(null);
-    baselineSnapshotRef.current = buildSnapshot(nextDraft, nextHeaders);
+    setValidationErrors({});
+    setExpandedTestDetails({});
+    setExpandedFailureDetails({});
+    setPendingFocusTarget(null);
+    baselineSnapshotRef.current = buildMonitorConfigSnapshot(nextDraft, nextHeaders);
   }, [isOpen, config]);
 
+  useEffect(() => {
+    if (!pendingFocusTarget) return;
+    if (editingChannelId !== pendingFocusTarget.channelId) return;
+    const targetInput =
+      pendingFocusTarget.field === 'url'
+        ? urlInputRefs.current[pendingFocusTarget.channelId]
+        : chatIdInputRefs.current[pendingFocusTarget.channelId];
+    if (targetInput) {
+      targetInput.focus();
+      setPendingFocusTarget(null);
+    }
+  }, [editingChannelId, pendingFocusTarget]);
+
   const isBusy = Boolean(testingChannelId || resendingId);
-  const isDirty = buildSnapshot(draft, headersDraftMap) !== baselineSnapshotRef.current;
+  const isDirty =
+    buildMonitorConfigSnapshot(draft, headersDraftMap) !== baselineSnapshotRef.current;
+  const periodicDigest = getPeriodicDigest(draft);
+
+  const updatePeriodicDigest = (patch: Partial<PeriodicDigestConfig>) => {
+    setDraft((prev) => ({
+      ...prev,
+      periodicDigest: {
+        ...getPeriodicDigest(prev),
+        ...patch,
+      },
+    }));
+  };
 
   const handleRequestClose = async () => {
     if (isBusy) return;
@@ -165,6 +248,34 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
     onClose();
   };
 
+  const clearChannelFieldError = (channelId: string, field?: 'url' | 'chatId') => {
+    setValidationErrors((prev) => {
+      const existing = prev[channelId];
+      if (!existing) return prev;
+      if (!field) {
+        const next = { ...prev };
+        delete next[channelId];
+        return next;
+      }
+      if (!existing[field]) return prev;
+      const updated: WebhookChannelValidationErrors = { ...existing };
+      delete updated[field];
+      const next = { ...prev };
+      if (hasWebhookChannelErrors(updated)) {
+        next[channelId] = updated;
+      } else {
+        delete next[channelId];
+      }
+      return next;
+    });
+  };
+
+  const focusFirstInvalidField = (channelId: string, errors: WebhookChannelValidationErrors) => {
+    const field: 'url' | 'chatId' = errors.url ? 'url' : 'chatId';
+    setEditingChannelId(channelId);
+    setPendingFocusTarget({ channelId, field });
+  };
+
   const handleAddWebhook = () => {
     const nextChannel = createEmptyWebhook();
     setDraft((prev) => ({
@@ -180,6 +291,18 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
       ...prev,
       webhooks: prev.webhooks.map((ch) => (ch.id === channelId ? { ...ch, ...patch } : ch)),
     }));
+    if ('url' in patch) {
+      clearChannelFieldError(channelId, 'url');
+    }
+    if ('chatId' in patch) {
+      clearChannelFieldError(channelId, 'chatId');
+    }
+    if ('template' in patch && patch.template !== 'telegram') {
+      clearChannelFieldError(channelId, 'chatId');
+    }
+    if ('enabled' in patch && patch.enabled === false) {
+      clearChannelFieldError(channelId);
+    }
   };
 
   const handleDeleteChannel = (channelId: string) => {
@@ -187,16 +310,27 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
       ...prev,
       webhooks: prev.webhooks.filter((ch) => ch.id !== channelId),
     }));
+    clearChannelFieldError(channelId);
     if (editingChannelId === channelId) {
       setEditingChannelId(null);
     }
   };
 
   const handleTestChannel = async (channel: WebhookChannelConfig) => {
+    const channelErrors = validateWebhookChannelConfig(channel, { requireEnabled: false });
+    if (hasWebhookChannelErrors(channelErrors)) {
+      setValidationErrors((prev) => ({ ...prev, [channel.id]: channelErrors }));
+      focusFirstInvalidField(channel.id, channelErrors);
+      return;
+    }
+    clearChannelFieldError(channel.id);
+
     setTestingChannelId(channel.id);
     try {
       const prepared: WebhookChannelConfig = {
         ...channel,
+        url: channel.url.trim(),
+        chatId: channel.chatId?.trim(),
         headers: parseHeadersText(headersDraftMap[channel.id] ?? serializeHeaders(channel.headers)),
       };
       const result = await onTestWebhook(prepared);
@@ -212,14 +346,25 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
   };
 
   const handleSave = () => {
+    const errorMap = validateWebhookChannels(draft.webhooks);
+    const firstInvalidChannel = draft.webhooks.find((ch) => errorMap[ch.id]);
+    if (firstInvalidChannel) {
+      setValidationErrors(errorMap);
+      focusFirstInvalidField(firstInvalidChannel.id, errorMap[firstInvalidChannel.id]);
+      return;
+    }
+
+    setValidationErrors({});
     const normalizedWebhooks = draft.webhooks.map((ch) => ({
       ...ch,
       name: ch.name.trim() || ch.template,
       url: ch.url.trim(),
+      chatId: ch.chatId?.trim(),
       headers: parseHeadersText(headersDraftMap[ch.id] ?? serializeHeaders(ch.headers)),
     }));
     onSaveConfig({
       ...draft,
+      periodicDigest: getPeriodicDigest(draft),
       webhooks: normalizedWebhooks,
     });
     onClose();
@@ -232,6 +377,16 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
     } finally {
       setResendingId(null);
     }
+  };
+
+  const formatWebhookErrorSummary = (message?: string, statusCode?: number) => {
+    const classified = classifyWebhookError({ message, statusCode });
+    return {
+      summary: t(getWebhookErrorSummaryKey(classified.code), {
+        statusCode: classified.statusCode ?? '',
+      }),
+      detail: classified.detail,
+    };
   };
 
   return (
@@ -440,6 +595,145 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
             </div>
           </section>
 
+          {/* Section 2.5: Periodic AI Digest */}
+          <section className="space-y-3 rounded-lg border border-subtle bg-raised p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="size-4 text-accent-text" aria-hidden="true" />
+                <h3 className="text-label font-semibold text-foreground">
+                  {t('periodicDigest.settings-section')}
+                </h3>
+              </div>
+              <Switch
+                checked={periodicDigest.enabled}
+                onCheckedChange={(checked) => updatePeriodicDigest({ enabled: checked })}
+                aria-label={t('periodicDigest.enable-schedule')}
+              />
+            </div>
+            <p className="text-caption text-tertiary">{t('periodicDigest.settings-hint')}</p>
+
+            <div className="space-y-2.5 border-t border-subtle pt-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-label-sm text-secondary">
+                  {t('periodicDigest.cadence-label')}
+                </span>
+                <Select
+                  value={periodicDigest.cadence}
+                  onValueChange={(value) =>
+                    updatePeriodicDigest({ cadence: value as PeriodicDigestCadence })
+                  }
+                >
+                  <SelectTrigger
+                    aria-label={t('periodicDigest.cadence-label')}
+                    className="h-control w-36 text-label-sm"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="daily">{t('periodicDigest.cadence-daily')}</SelectItem>
+                    <SelectItem value="weekly">{t('periodicDigest.cadence-weekly')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {periodicDigest.cadence === 'weekly' && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-label-sm text-secondary">
+                    {t('periodicDigest.weekday-label')}
+                  </span>
+                  <Select
+                    value={String(periodicDigest.weekday)}
+                    onValueChange={(value) => updatePeriodicDigest({ weekday: Number(value) })}
+                  >
+                    <SelectTrigger
+                      aria-label={t('periodicDigest.weekday-label')}
+                      className="h-control w-36 text-label-sm"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {WEEKDAY_OPTIONS.map((day) => (
+                        <SelectItem key={day} value={String(day)}>
+                          {t(`periodicDigest.weekday-${day}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-label-sm text-secondary">
+                  {t('periodicDigest.time-label')}
+                </span>
+                <Input
+                  type="time"
+                  value={periodicDigest.time}
+                  onChange={(e) => updatePeriodicDigest({ time: e.target.value })}
+                  aria-label={t('periodicDigest.time-label')}
+                  className="h-control w-36 text-label-sm tabular-nums"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-label-sm text-secondary">
+                  {t('periodicDigest.unread-only-label')}
+                </span>
+                <Switch
+                  checked={periodicDigest.includeUnreadOnly}
+                  onCheckedChange={(checked) =>
+                    updatePeriodicDigest({ includeUnreadOnly: checked })
+                  }
+                  aria-label={t('periodicDigest.unread-only-label')}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-label-sm text-secondary">
+                  {t('periodicDigest.deliver-webhooks-label')}
+                </span>
+                <Switch
+                  checked={periodicDigest.deliverToWebhooks}
+                  onCheckedChange={(checked) =>
+                    updatePeriodicDigest({ deliverToWebhooks: checked })
+                  }
+                  aria-label={t('periodicDigest.deliver-webhooks-label')}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-label-sm text-secondary">
+                  {t('periodicDigest.deliver-desktop-label')}
+                </span>
+                <Switch
+                  checked={periodicDigest.deliverDesktopNotification}
+                  onCheckedChange={(checked) =>
+                    updatePeriodicDigest({ deliverDesktopNotification: checked })
+                  }
+                  aria-label={t('periodicDigest.deliver-desktop-label')}
+                />
+              </div>
+
+              {onGenerateDigestNow && (
+                <div className="flex items-center justify-end pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isGeneratingDigest}
+                    onClick={() => void onGenerateDigestNow(periodicDigest)}
+                    className="gap-1.5"
+                  >
+                    <Sparkles className={`size-3.5 ${isGeneratingDigest ? 'animate-pulse' : ''}`} />
+                    {isGeneratingDigest
+                      ? t('periodicDigest.generating')
+                      : t('periodicDigest.generate-now')}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </section>
+
           {/* Section 3: Webhook Channels */}
           <section className="space-y-3 rounded-lg border border-subtle bg-raised p-4">
             <div className="flex items-center justify-between gap-2">
@@ -472,9 +766,16 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
               <div className="space-y-2.5">
                 {draft.webhooks.map((channel) => {
                   const isEditing = editingChannelId === channel.id;
+                  const channelErrors = validationErrors[channel.id];
                   const templateMeta =
                     WEBHOOK_TEMPLATE_OPTIONS.find((item) => item.type === channel.template) ??
                     WEBHOOK_TEMPLATE_OPTIONS[0];
+                  const testErrorInfo =
+                    channel.lastTestStatus === 'error'
+                      ? formatWebhookErrorSummary(channel.lastTestMessage, channel.lastTestCode)
+                      : null;
+                  const isTestDetailExpanded = Boolean(expandedTestDetails[channel.id]);
+
                   return (
                     <div
                       key={channel.id}
@@ -496,15 +797,6 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
                               >
                                 <CircleCheck className="size-3" />
                                 {channel.lastTestCode ?? 'OK'}
-                              </span>
-                            )}
-                            {channel.lastTestStatus === 'error' && (
-                              <span
-                                className="inline-flex items-center gap-0.5 text-caption text-destructive"
-                                title={channel.lastTestMessage}
-                              >
-                                <CircleAlert className="size-3" />
-                                {channel.lastTestCode ?? 'ERR'}
                               </span>
                             )}
                           </div>
@@ -536,7 +828,7 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            disabled={testingChannelId === channel.id || !channel.url.trim()}
+                            disabled={testingChannelId === channel.id}
                             onClick={() => void handleTestChannel(channel)}
                             title={t('releaseMonitor.test-webhook')}
                             aria-label={t('releaseMonitor.test-webhook')}
@@ -560,6 +852,53 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
                           </Button>
                         </div>
                       </div>
+
+                      {/* Inline Test Error Banner (visible without hover, keyboard expandable) */}
+                      {testErrorInfo && (
+                        <div className="space-y-1.5">
+                          <div
+                            role="alert"
+                            className="flex items-start justify-between gap-2 rounded-md border border-destructive/35 bg-destructive-tint/50 px-2.5 py-2 text-caption text-destructive"
+                          >
+                            <div className="flex min-w-0 items-start gap-1.5">
+                              <CircleAlert
+                                className="mt-0.5 size-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span className="leading-snug">{testErrorInfo.summary}</span>
+                            </div>
+                            {testErrorInfo.detail && (
+                              <button
+                                type="button"
+                                aria-expanded={isTestDetailExpanded}
+                                onClick={() =>
+                                  setExpandedTestDetails((prev) => ({
+                                    ...prev,
+                                    [channel.id]: !prev[channel.id],
+                                  }))
+                                }
+                                className="inline-flex shrink-0 items-center gap-0.5 rounded-xs font-medium text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                <span>
+                                  {isTestDetailExpanded
+                                    ? t('releaseMonitor.hide-error-details')
+                                    : t('releaseMonitor.show-error-details')}
+                                </span>
+                                {isTestDetailExpanded ? (
+                                  <ChevronUp className="size-3" aria-hidden="true" />
+                                ) : (
+                                  <ChevronDown className="size-3" aria-hidden="true" />
+                                )}
+                              </button>
+                            )}
+                          </div>
+                          {isTestDetailExpanded && testErrorInfo.detail && (
+                            <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-destructive/25 bg-paper px-2.5 py-2 font-mono text-caption text-destructive">
+                              {testErrorInfo.detail}
+                            </pre>
+                          )}
+                        </div>
+                      )}
 
                       {isEditing && (
                         <div className="space-y-2.5 border-t border-subtle pt-2.5">
@@ -612,14 +951,31 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
                               {t('releaseMonitor.webhook-url')}
                             </label>
                             <Input
+                              ref={(el) => {
+                                urlInputRefs.current[channel.id] = el;
+                              }}
                               value={channel.url}
                               aria-label={t('releaseMonitor.webhook-url')}
+                              aria-invalid={Boolean(channelErrors?.url)}
                               onChange={(e) =>
                                 handleUpdateChannel(channel.id, { url: e.target.value })
                               }
                               placeholder={templateMeta.placeholderUrl}
-                              className="h-control font-mono text-label-sm"
+                              className={`h-control font-mono text-label-sm ${
+                                channelErrors?.url
+                                  ? 'border-destructive bg-destructive-tint/20 focus-visible:ring-destructive/30'
+                                  : ''
+                              }`}
                             />
+                            {channelErrors?.url && (
+                              <p
+                                role="alert"
+                                className="flex items-center gap-1 text-caption text-destructive"
+                              >
+                                <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
+                                <span>{t(getWebhookValidationErrorKey(channelErrors.url))}</span>
+                              </p>
+                            )}
                           </div>
 
                           {channel.template === 'telegram' && (
@@ -628,14 +984,33 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
                                 {t('releaseMonitor.telegram-chat-id')}
                               </label>
                               <Input
+                                ref={(el) => {
+                                  chatIdInputRefs.current[channel.id] = el;
+                                }}
                                 value={channel.chatId ?? ''}
                                 aria-label={t('releaseMonitor.telegram-chat-id')}
+                                aria-invalid={Boolean(channelErrors?.chatId)}
                                 onChange={(e) =>
                                   handleUpdateChannel(channel.id, { chatId: e.target.value })
                                 }
                                 placeholder="-1001234567890"
-                                className="h-control font-mono text-label-sm"
+                                className={`h-control font-mono text-label-sm ${
+                                  channelErrors?.chatId
+                                    ? 'border-destructive bg-destructive-tint/20 focus-visible:ring-destructive/30'
+                                    : ''
+                                }`}
                               />
+                              {channelErrors?.chatId && (
+                                <p
+                                  role="alert"
+                                  className="flex items-center gap-1 text-caption text-destructive"
+                                >
+                                  <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
+                                  <span>
+                                    {t(getWebhookValidationErrorKey(channelErrors.chatId))}
+                                  </span>
+                                </p>
+                              )}
                             </div>
                           )}
 
@@ -690,46 +1065,102 @@ export const ReleaseMonitorDrawer: React.FC<ReleaseMonitorDrawerProps> = ({
           {/* Section 4: Failed Deliveries */}
           {failedDeliveries.length > 0 && (
             <section className="space-y-2.5 rounded-lg border border-destructive/30 bg-destructive-tint/30 p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-label font-semibold text-destructive">
-                  {t('releaseMonitor.failed-deliveries', { count: failedDeliveries.length })}
-                </h3>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <CircleAlert className="size-4 text-destructive" aria-hidden="true" />
+                  <h3 className="text-label font-semibold text-destructive">
+                    {t('releaseMonitor.failed-deliveries', { count: failedDeliveries.length })}
+                  </h3>
+                </div>
+                <span className="rounded-xs bg-destructive-tint px-1.5 py-0.5 text-caption font-medium text-destructive">
+                  {t('releaseMonitor.action-required')}
+                </span>
               </div>
               <div className="space-y-2">
-                {failedDeliveries.slice(0, 10).map((failure) => (
-                  <div
-                    key={failure.id}
-                    className="flex items-start justify-between gap-2 rounded-md border border-subtle bg-paper p-2.5"
-                  >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="truncate text-label-sm font-medium text-foreground">
-                        {failure.channelName} · {failure.repoFullName} {failure.tagName}
+                {failedDeliveries.slice(0, 10).map((failure) => {
+                  const errorInfo = formatWebhookErrorSummary(failure.error, failure.statusCode);
+                  const isDetailOpen = Boolean(expandedFailureDetails[failure.id]);
+                  const timeText = formatFailureTime(failure.failedAt);
+
+                  return (
+                    <div
+                      key={failure.id}
+                      className="space-y-2 rounded-md border border-subtle bg-paper p-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="truncate text-label-sm font-medium text-foreground">
+                            {failure.channelName} · {failure.repoFullName} {failure.tagName}
+                          </div>
+                          <div className="text-caption leading-snug text-destructive">
+                            {errorInfo.summary}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={resendingId === failure.id}
+                            onClick={() => void handleResend(failure)}
+                            className="h-7 px-2 text-caption"
+                          >
+                            {t('releaseMonitor.resend')}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => onDismissFailedWebhook(failure.id)}
+                            aria-label={t('releaseMonitor.dismiss')}
+                          >
+                            <X className="size-3.5" />
+                          </Button>
+                        </div>
                       </div>
-                      <div className="truncate text-caption text-destructive">{failure.error}</div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        {errorInfo.detail ? (
+                          <button
+                            type="button"
+                            aria-expanded={isDetailOpen}
+                            onClick={() =>
+                              setExpandedFailureDetails((prev) => ({
+                                ...prev,
+                                [failure.id]: !prev[failure.id],
+                              }))
+                            }
+                            className="inline-flex items-center gap-0.5 rounded-xs text-caption text-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <span>
+                              {isDetailOpen
+                                ? t('releaseMonitor.hide-error-details')
+                                : t('releaseMonitor.show-error-details')}
+                            </span>
+                            {isDetailOpen ? (
+                              <ChevronUp className="size-3" aria-hidden="true" />
+                            ) : (
+                              <ChevronDown className="size-3" aria-hidden="true" />
+                            )}
+                          </button>
+                        ) : (
+                          <span />
+                        )}
+                        {timeText && (
+                          <span className="font-mono text-caption text-tertiary tabular-nums">
+                            {timeText}
+                          </span>
+                        )}
+                      </div>
+
+                      {isDetailOpen && errorInfo.detail && (
+                        <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-subtle bg-sunken px-2.5 py-2 font-mono text-caption text-secondary">
+                          {errorInfo.detail}
+                        </pre>
+                      )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={resendingId === failure.id}
-                        onClick={() => void handleResend(failure)}
-                        className="h-7 px-2 text-caption"
-                      >
-                        {t('releaseMonitor.resend')}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => onDismissFailedWebhook(failure.id)}
-                        aria-label={t('releaseMonitor.dismiss')}
-                      >
-                        <X className="size-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           )}

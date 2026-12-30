@@ -22,6 +22,7 @@ import {
   Clock,
   Trash2,
   Pin,
+  PinOff,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -67,6 +68,8 @@ interface ForkCardProps {
   upstreamPrs?: UpstreamContributionPr[];
   cleaningPrBranches?: ReadonlySet<string>;
   onSyncBranch?: (branch: string) => void;
+  onManageBranches?: () => void;
+  onUnpinBranch?: (branch: string) => void;
   onCleanPrBranch?: (pr: UpstreamContributionPr) => void;
   language: AppLanguage;
 }
@@ -97,6 +100,8 @@ const ForkCard: React.FC<ForkCardProps> = memo(
     upstreamPrs = [],
     cleaningPrBranches,
     onSyncBranch,
+    onManageBranches,
+    onUnpinBranch,
     onCleanPrBranch,
     language,
   }) => {
@@ -489,6 +494,34 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   )}
                 </Button>
 
+                {/* Standalone Manage Branches button — always enabled when not archived or syncing */}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onManageBranches) {
+                      onManageBranches();
+                    } else {
+                      onSyncUpstream();
+                    }
+                    onMarkAsRead();
+                  }}
+                  disabled={isSyncing || isArchived}
+                  className="app-row-action app-row-action--label disabled:cursor-not-allowed"
+                  title={
+                    isArchived
+                      ? fork.archived
+                        ? t('forkHygiene.badge-fork-archived')
+                        : t('forkHygiene.badge-parent-archived')
+                      : t('forkCard.manage-branches')
+                  }
+                  aria-label={t('forkCard.manage-branches')}
+                >
+                  <GitBranch className="size-3.5" aria-hidden="true" />
+                  <span className="text-label-sm font-medium">{t('forkCard.manage-branches')}</span>
+                </Button>
+
                 {/* Sync Upstream / Create Sync PR button */}
                 <Button
                   variant={canSync && isDiverged ? 'secondary' : 'ghost'}
@@ -602,13 +635,34 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                           type="button"
                           variant={rowCanSync ? 'secondary' : 'ghost'}
                           size="sm"
-                          disabled={isSyncing || isArchived || rowStatus === 'upstream_missing'}
+                          disabled={isSyncing || !rowCanSync}
                           onClick={(e) => {
                             e.stopPropagation();
                             onSyncBranch(branchName);
                             onMarkAsRead();
                           }}
-                          className="h-6 px-2 text-caption gap-1"
+                          title={
+                            rowCanSync
+                              ? rowStatus === 'diverged'
+                                ? t('forkSyncPr.create-sync-pr')
+                                : t('forkCard.update-branch')
+                              : isArchived
+                                ? fork.archived
+                                  ? t('forkHygiene.badge-fork-archived')
+                                  : t('forkHygiene.badge-parent-archived')
+                                : rowStatus === 'identical' || rowStatus === 'ahead'
+                                  ? t('forkCard.already-up-to-date')
+                                  : rowStatus === 'upstream_missing'
+                                    ? t('forkCard.status-upstream-missing')
+                                    : rowStatus === 'detached'
+                                      ? t('forkCard.status-detached')
+                                      : rowStatus === 'check_failed'
+                                        ? t('forkCard.status-check-failed')
+                                        : t('forkTimeline.check-pending')
+                          }
+                          className={`h-6 px-2 text-caption gap-1 disabled:cursor-not-allowed ${
+                            rowCanSync ? '' : 'opacity-45'
+                          }`}
                         >
                           <RefreshCw className="size-3" aria-hidden="true" />
                           <span>
@@ -616,6 +670,22 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                               ? t('forkSyncPr.create-sync-pr')
                               : t('forkCard.update-branch')}
                           </span>
+                        </Button>
+                      )}
+                      {!isDefaultBranchRow && onUnpinBranch && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onUnpinBranch(branchName);
+                          }}
+                          title={t('forkPinnedBranches.unpin-branch', { branch: branchName })}
+                          aria-label={t('forkPinnedBranches.unpin-branch', { branch: branchName })}
+                          className="size-6 text-tertiary hover:text-destructive"
+                        >
+                          <PinOff className="size-3" aria-hidden="true" />
                         </Button>
                       )}
                     </div>

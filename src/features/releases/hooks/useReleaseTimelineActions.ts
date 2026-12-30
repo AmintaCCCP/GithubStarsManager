@@ -56,17 +56,25 @@ import {
   updateRepoMonitorHealthBatch,
 } from '../../../services/releaseMonitorStorage';
 import {
+  classifyWebhookError,
   dispatchReleaseWebhooks,
+  getWebhookErrorSummaryKey,
   isInQuietHours,
   sendWebhookPayload,
   sendWebhookTest,
+  type ReleaseNotificationPayload,
   type WebhookSendResult,
 } from '../../../services/releaseWebhookService';
+import { loadPeriodicDigestConfig, savePeriodicDigestConfig } from './usePeriodicReleaseDigest';
 
 interface ElectronReleaseMonitorBridge {
   updateConfig?: (payload: Record<string, unknown>) => Promise<unknown>;
   runNow?: () => Promise<unknown>;
   testWebhook?: (channel: WebhookChannelConfig) => Promise<WebhookSendResult>;
+  resendWebhook?: (
+    channel: WebhookChannelConfig,
+    payload: ReleaseNotificationPayload,
+  ) => Promise<WebhookSendResult>;
   onNewReleases?: (
     listener: (payload: {
       releases?: Release[];
@@ -491,16 +499,33 @@ export const useReleaseTimelineActions = ({
   const authSessionIdentity = useAppStore(
     (storeState) => `${storeState.githubToken ?? ''}\u0000${accountIdKey(storeState.user) ?? ''}`,
   );
-  const [monitorSnapshot, setMonitorSnapshot] = useState(() =>
-    loadReleaseMonitorSnapshot(accountIdKey(useAppStore.getState().user)),
-  );
+  const [monitorSnapshot, setMonitorSnapshot] = useState<
+    ReturnType<typeof loadReleaseMonitorSnapshot>
+  >(() => {
+    const scope = accountIdKey(useAppStore.getState().user);
+    const snap = loadReleaseMonitorSnapshot(scope);
+    return {
+      ...snap,
+      config: {
+        ...snap.config,
+        periodicDigest: loadPeriodicDigestConfig(scope),
+      },
+    };
+  });
 
   const lastMonitorAccountIdRef = useRef(currentAccountId);
 
   useEffect(() => {
     if (lastMonitorAccountIdRef.current === currentAccountId) return;
     lastMonitorAccountIdRef.current = currentAccountId;
-    setMonitorSnapshot(loadReleaseMonitorSnapshot(currentAccountId));
+    const snap = loadReleaseMonitorSnapshot(currentAccountId);
+    setMonitorSnapshot({
+      ...snap,
+      config: {
+        ...snap.config,
+        periodicDigest: loadPeriodicDigestConfig(currentAccountId),
+      },
+    });
   }, [currentAccountId]);
 
   useEffect(() => {
@@ -1225,7 +1250,17 @@ export const useReleaseTimelineActions = ({
 
   const saveMonitorConfig = useCallback(
     (nextConfig: ReleaseMonitorConfig) => {
-      const nextSnap = persistReleaseMonitorConfig(currentAccountId, nextConfig);
+      const savedPeriodicDigest = nextConfig.periodicDigest
+        ? savePeriodicDigestConfig(currentAccountId, nextConfig.periodicDigest)
+        : loadPeriodicDigestConfig(currentAccountId);
+      const persistedSnap = persistReleaseMonitorConfig(currentAccountId, nextConfig);
+      const nextSnap = {
+        ...persistedSnap,
+        config: {
+          ...persistedSnap.config,
+          periodicDigest: savedPeriodicDigest,
+        },
+      };
       setMonitorSnapshot(nextSnap);
       syncMonitorToRuntime(nextSnap.config, nextSnap.repoRules);
       toast(t('releaseMonitor.config-saved'), 'success');
@@ -1243,6 +1278,16 @@ export const useReleaseTimelineActions = ({
     [currentAccountId, syncMonitorToRuntime, toast, t],
   );
 
+  const formatLocalizedWebhookError = useCallback(
+    (message: string, statusCode?: number) => {
+      const classified = classifyWebhookError({ message, statusCode });
+      return t(getWebhookErrorSummaryKey(classified.code), {
+        statusCode: classified.statusCode ?? '',
+      });
+    },
+    [t],
+  );
+
   const testWebhookChannel = useCallback(
     async (channel: WebhookChannelConfig): Promise<WebhookSendResult> => {
       const electronBridge = getElectronReleaseMonitor();
@@ -1252,11 +1297,12 @@ export const useReleaseTimelineActions = ({
       if (result.ok) {
         toast(t('releaseMonitor.webhook-test-success', { detail: result.message }), 'success');
       } else {
-        toast(t('releaseMonitor.webhook-test-failed', { detail: result.message }), 'error');
+        const localized = formatLocalizedWebhookError(result.message, result.statusCode);
+        toast(t('releaseMonitor.webhook-test-failed', { detail: localized }), 'error');
       }
       return result;
     },
-    [toast, t],
+    [formatLocalizedWebhookError, toast, t],
   );
 
   const resendFailedWebhook = useCallback(
@@ -1267,27 +1313,51 @@ export const useReleaseTimelineActions = ({
         toast(t('releaseMonitor.webhook-channel-missing'), 'error');
         return false;
       }
-      const result = await sendWebhookPayload(channel, {
+      const payload: ReleaseNotificationPayload = {
         repo: failure.repoFullName,
         tag: failure.tagName,
         name: failure.releaseName,
         url: failure.releaseUrl,
         published_at: failure.publishedAt,
         summary: failure.summary,
-      });
+      };
+      const electronBridge = getElectronReleaseMonitor();
+      const result = electronBridge?.resendWebhook
+        ? await electronBridge.resendWebhook(channel, payload)
+        : await sendWebhookPayload(channel, payload);
       if (accountIdKey(useAppStore.getState().user) !== originAccountId) {
         return result.ok;
       }
       if (result.ok) {
         const nextSnap = removeFailedWebhookDelivery(originAccountId, failure.id);
-        setMonitorSnapshot(nextSnap);
+        setMonitorSnapshot((prev) => ({
+          ...nextSnap,
+          config: {
+            ...nextSnap.config,
+            periodicDigest: prev.config.periodicDigest ?? loadPeriodicDigestConfig(originAccountId),
+          },
+        }));
         toast(t('releaseMonitor.webhook-resend-success'), 'success');
         return true;
       }
-      toast(t('releaseMonitor.webhook-test-failed', { detail: result.message }), 'error');
+      setMonitorSnapshot((prev) => ({
+        ...prev,
+        failedDeliveries: prev.failedDeliveries.map((item) =>
+          item.id === failure.id
+            ? {
+                ...item,
+                error: result.message,
+                statusCode: result.statusCode,
+                failedAt: new Date().toISOString(),
+              }
+            : item,
+        ),
+      }));
+      const localized = formatLocalizedWebhookError(result.message, result.statusCode);
+      toast(t('releaseMonitor.webhook-test-failed', { detail: localized }), 'error');
       return false;
     },
-    [currentAccountId, monitorSnapshot.config.webhooks, toast, t],
+    [currentAccountId, formatLocalizedWebhookError, monitorSnapshot.config.webhooks, toast, t],
   );
 
   const dismissFailedWebhook = useCallback(

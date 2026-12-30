@@ -67,6 +67,31 @@ export interface QuietHoursConfig {
   webhookPolicy: QuietHoursWebhookPolicy;
 }
 
+export type PeriodicDigestCadence = 'daily' | 'weekly';
+
+export interface PeriodicDigestConfig {
+  enabled: boolean;
+  cadence: PeriodicDigestCadence;
+  /** HH:mm 24-hour format, e.g. "09:00" */
+  time: string;
+  /** 0 (Sunday) - 6 (Saturday), used when cadence === 'weekly' */
+  weekday: number;
+  includeUnreadOnly: boolean;
+  deliverToWebhooks: boolean;
+  deliverDesktopNotification: boolean;
+  lastGeneratedAt?: string;
+}
+
+export const DEFAULT_PERIODIC_DIGEST_CONFIG: PeriodicDigestConfig = {
+  enabled: false,
+  cadence: 'daily',
+  time: '09:00',
+  weekday: 1,
+  includeUnreadOnly: false,
+  deliverToWebhooks: true,
+  deliverDesktopNotification: true,
+};
+
 export interface ReleaseMonitorConfig {
   enabled: boolean;
   /** Polling interval in minutes (15 | 30 | 60 | 180) */
@@ -75,6 +100,7 @@ export interface ReleaseMonitorConfig {
   aggregateSummary: boolean;
   quietHours: QuietHoursConfig;
   webhooks: WebhookChannelConfig[];
+  periodicDigest?: PeriodicDigestConfig;
 }
 
 export const DEFAULT_RELEASE_MONITOR_CONFIG: ReleaseMonitorConfig = {
@@ -89,6 +115,7 @@ export const DEFAULT_RELEASE_MONITOR_CONFIG: ReleaseMonitorConfig = {
     webhookPolicy: 'skip',
   },
   webhooks: [],
+  periodicDigest: { ...DEFAULT_PERIODIC_DIGEST_CONFIG },
 };
 
 export interface ReleaseMonitorStorageSnapshot {

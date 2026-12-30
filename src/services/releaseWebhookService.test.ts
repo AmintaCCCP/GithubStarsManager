@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   WEBHOOK_TEMPLATE_OPTIONS,
+  buildPeriodicDigestPayload,
   buildWebhookRequest,
   isInQuietHours,
   renderTemplatePlaceholders,
@@ -105,5 +106,33 @@ describe('releaseWebhookService', () => {
       expect(option.labelKey).toMatch(/^releaseMonitor\.template-/);
       expect(option.placeholderUrl).toMatch(/^https?:\/\//);
     }
+  });
+
+  it('builds periodic digest webhook payload with title, markdown body, and cadence tag', () => {
+    const payload = buildPeriodicDigestPayload({
+      cadence: 'weekly',
+      generatedAt: '2026-06-10T09:00:00.000Z',
+      stats: {
+        totalReleases: 3,
+        repoCount: 2,
+        securityFixCount: 1,
+        breakingChangeCount: 1,
+      },
+      markdown: '## Security\n- acme/demo v2.0.0 (CVE-2026-12345)',
+      entries: [
+        {
+          repoFullName: 'acme/demo',
+          tagName: 'v2.0.0',
+          htmlUrl: 'https://github.com/acme/demo/releases/tag/v2.0.0',
+          hasSecurityFix: true,
+          hasBreakingChange: true,
+          securityIdentifiers: ['CVE-2026-12345'],
+        },
+      ],
+    });
+
+    expect(payload.tag).toBe('3 releases');
+    expect(payload.summary).toContain('CVE-2026-12345');
+    expect(payload.url).toBe('https://github.com/acme/demo/releases/tag/v2.0.0');
   });
 });

@@ -2667,4 +2667,48 @@ describe('ForkTimeline pinned multi-branch monitoring and upstream PR tracking',
       { timeout: 1000 },
     );
   });
+
+  it('aggregates pinned branch behind status into unified sidebar update count when default branch is identical', async () => {
+    const user = userEvent.setup();
+    const forkWithPinnedBehind = {
+      ...createFork(310, 'tamina', 'pinned-behind-fork'),
+      trackedBranches: ['dev'],
+    };
+
+    const checkForkSyncNeeded = vi
+      .fn()
+      .mockImplementation((_owner: string, _repo: string, branch?: string) => {
+        if (branch === 'dev') {
+          return Promise.resolve(makeSyncResult('behind', { behindBy: 4 }));
+        }
+        return Promise.resolve(makeSyncResult('identical'));
+      });
+
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([forkWithPinnedBehind]),
+        checkForkSyncNeeded,
+      } as unknown as GitHubApiService;
+    });
+
+    storeState = createStoreState({ forks: [forkWithPinnedBehind] });
+    render(<ForkTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '刷新' }));
+
+    await waitFor(() => {
+      expect(
+        checkForkSyncNeeded.mock.calls.some(
+          (call) => call[0] === 'tamina' && call[1] === 'pinned-behind-fork' && call[2] === 'dev',
+        ),
+      ).toBe(true);
+    });
+
+    // Sidebar "有更新" filter should include this fork even though default branch is identical
+    const updateFilterBtn = screen.getByRole('button', { name: /有更新/ });
+    expect(updateFilterBtn.textContent).toContain('1');
+    await user.click(updateFilterBtn);
+    expect(screen.getByText('tamina/pinned-behind-fork')).toBeInTheDocument();
+  });
 });
