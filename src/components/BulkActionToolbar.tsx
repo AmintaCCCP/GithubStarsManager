@@ -268,9 +268,14 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   const compareTooltip = isCompareEnabled
     ? t('repositories:bulkActionToolbar.compare-selected-tooltip')
     : t('repositories:bulkActionToolbar.compare-limit-tooltip');
+  const archivedCount =
+    repositories.length > 0
+      ? repositories.filter((repo) => isArchivedRepository(repo) === true).length
+      : 0;
+  const unstarTargetCount =
+    repositories.length > 0 ? Math.max(0, repositories.length - archivedCount) : selectedCount;
   const isUnstarDisabledByArchive =
-    allSelectedArchived ??
-    (repositories.length > 0 && repositories.every((repo) => isArchivedRepository(repo) === true));
+    allSelectedArchived ?? (repositories.length > 0 && unstarTargetCount === 0);
   const unstarLabel = isUnstarDisabledByArchive
     ? t('repositories:bulkActionToolbar.all-selected-archived-unstar-disabled')
     : t('bulkActionToolbar.unstar-selected-repositories');
@@ -532,12 +537,25 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                       <span>{t('repositories:bulkActionToolbar.unstar')}</span>
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent side="top" align="end" className="w-72 p-3">
+                  <PopoverContent side="top" align="end" className="w-80 p-3">
                     <p className="text-label font-medium text-foreground">
                       {t('repositories:bulkActionToolbar.confirm-unstar-title', {
-                        count: selectedCount,
+                        count: unstarTargetCount,
                       })}
                     </p>
+                    <p className="mt-1 text-caption text-secondary">
+                      {t('repositories:bulkActionToolbar.confirm-unstar-irrevocable')}
+                    </p>
+                    {archivedCount > 0 && (
+                      <p
+                        className="mt-1 text-caption text-tertiary"
+                        data-testid="bulk-unstar-archived-skip-notice"
+                      >
+                        {t('repositories:bulkActionToolbar.confirm-unstar-skip-archived', {
+                          count: archivedCount,
+                        })}
+                      </p>
+                    )}
                     <div className="mt-3 flex items-center justify-end gap-2">
                       <Button
                         type="button"

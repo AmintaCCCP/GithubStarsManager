@@ -37,7 +37,7 @@ interface UseBulkRepositoryActionsOptions {
 }
 
 export interface BulkRepositoryActions {
-  unstar: (repositories: Repository[]) => Promise<boolean>;
+  unstar: (repositories: Repository[], options?: { skipConfirm?: boolean }) => Promise<boolean>;
   isUnstarring: boolean;
   unstarProgress: BatchJobProgress;
   requestStopUnstar: () => void;
@@ -97,7 +97,7 @@ export const useBulkRepositoryActions = ({
   const t = useT('repositories');
 
   const unstar = useCallback(
-    async (repositories: Repository[]) => {
+    async (repositories: Repository[], options?: { skipConfirm?: boolean }) => {
       if (unstarJob.isRunning) return false;
 
       if (!githubToken) {
@@ -114,14 +114,16 @@ export const useBulkRepositoryActions = ({
         return false;
       }
 
-      const confirmed = await confirm(
-        t('useBulkRepositoryActions.unstar-confirmation'),
-        t('useBulkRepositoryActions.are-you-sure-you-want-to-unstar-v1-repositories', {
-          v1: unstarTargets.length,
-        }),
-        { type: 'danger', confirmText: t('useBulkRepositoryActions.unstar') },
-      );
-      if (!confirmed) return false;
+      if (!options?.skipConfirm) {
+        const confirmed = await confirm(
+          t('useBulkRepositoryActions.unstar-confirmation'),
+          t('useBulkRepositoryActions.are-you-sure-you-want-to-unstar-v1-repositories', {
+            v1: unstarTargets.length,
+          }),
+          { type: 'danger', confirmText: t('useBulkRepositoryActions.unstar') },
+        );
+        if (!confirmed) return false;
+      }
 
       const githubApi = createGitHubApiService(githubToken);
       const successIds: number[] = [];

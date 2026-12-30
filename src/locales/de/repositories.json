@@ -382,7 +382,11 @@
     "show-all-advisories_one": "{{count}} Hinweis anzeigen",
     "show-all-advisories_other": "Alle {{count}} Hinweise anzeigen",
     "commit-week-tooltip_one": "Woche ab {{date}}: {{count}} Commit",
-    "commit-week-tooltip_other": "Woche ab {{date}}: {{count}} Commits"
+    "commit-week-tooltip_other": "Woche ab {{date}}: {{count}} Commits",
+    "enrichment-failed": "Aktuelle Zustandsdaten konnten nicht geladen werden",
+    "enrichment-refresh-failed-with-time": "Aktualisierung fehlgeschlagen · Zwischengespeicherter Stand ({{time}})",
+    "open-settings": "Einstellungen öffnen",
+    "retry-enrichment": "Erneut versuchen"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Alle ausgewählten Repositories sind archiviert; Star kann nicht entfernt werden (GitHub-Einschränkung)",
@@ -400,7 +404,10 @@
     "dismiss-notice": "Hinweis schließen",
     "compare-selected": "Vergleichen",
     "compare-selected-tooltip": "Ausgewählte Repositories nebeneinander mit Metriken, Notizen und KI-Empfehlung vergleichen",
-    "compare-limit-tooltip": "Wähle zwischen 2 und 5 Repositories zum Vergleichen aus"
+    "compare-limit-tooltip": "Wähle zwischen 2 und 5 Repositories zum Vergleichen aus",
+    "confirm-unstar-irrevocable": "Diese Aktion entfernt die Sterne auf GitHub unwiderruflich.",
+    "confirm-unstar-skip-archived_one": "{{count}} archiviertes Repository wird automatisch übersprungen (GitHub erlaubt kein Entfernen von Sternen bei archivierten Repositories).",
+    "confirm-unstar-skip-archived_other": "{{count}} archivierte Repositories werden automatisch übersprungen (GitHub erlaubt kein Entfernen von Sternen bei archivierten Repositories)."
   },
   "deepLink": {
     "sign-in-required": "Bitte melden Sie sich zuerst bei GitHub an, um diesen Link zu verarbeiten.",
@@ -565,7 +572,13 @@
     "icon-layers": "Ebenen-Symbol",
     "icon-shield": "Schild-Symbol",
     "icon-clock": "Uhr-Symbol",
-    "icon-tag": "Tag-Symbol"
+    "icon-tag": "Tag-Symbol",
+    "category-fallback-toast_one": "{{count}} intelligente Ansicht verwies auf diese Kategorie und wurde auf „Alle Repositories“ zurückgesetzt.",
+    "category-fallback-toast_other": "{{count}} intelligente Ansichten verwiesen auf diese Kategorie und wurden auf „Alle Repositories“ zurückgesetzt.",
+    "category-fallback-banner_one": "Die mit dieser intelligenten Ansicht verknüpfte Kategorie existiert nicht mehr; es wird {{count}} passendes Repository aus allen Repositories angezeigt.",
+    "category-fallback-banner_other": "Die mit dieser intelligenten Ansicht verknüpfte Kategorie existiert nicht mehr; es werden {{count}} passende Repositories aus allen Repositories angezeigt.",
+    "update-current-view": "Aktuelle Ansicht aktualisieren",
+    "fallback-updated-toast": "Intelligente Ansicht „{{name}}“ auf „Alle Repositories“ aktualisiert."
   },
   "starAnalytics": {
     "header-button": "Übersicht & Pflege",
@@ -980,6 +993,21 @@
     "unknown-time": "Unbekannte Zeit",
     "unknown-date": "Unbekanntes Datum",
     "rate-limit-paused": "GitHub-API-Ratenlimit erreicht. Verbleibende Vergleiche pausiert ({{done}} / {{total}} abgeschlossen). Bitte später erneut versuchen.",
-    "rate-limit-paused-with-reset": "GitHub-API-Ratenlimit erreicht. Verbleibende Vergleiche pausiert ({{done}} / {{total}} abgeschlossen). Zurücksetzung um {{resetTime}}."
+    "rate-limit-paused-with-reset": "GitHub-API-Ratenlimit erreicht. Verbleibende Vergleiche pausiert ({{done}} / {{total}} abgeschlossen). Zurücksetzung um {{resetTime}}.",
+    "sampling-label": "Auswahl:",
+    "sampling-stargazers": "Meiste Sterne",
+    "sampling-newest": "Neueste",
+    "sampling-strategy-stargazers": "Top-Sterne",
+    "sampling-strategy-newest": "neueste",
+    "sampled-range": "{{sampled}} von {{total}} Forks ({{strategy}}) geladen",
+    "pushed-stargazers-hint": "Aktuell nach Sternen ausgewählt; neuere aktive Forks mit wenigen Sternen fehlen möglicherweise.",
+    "switch-to-newest-sampling": "Zu Neueste wechseln",
+    "empty-switch-to-newest": "Stattdessen Neueste laden",
+    "empty-switch-to-stargazers": "Stattdessen Meiste Sterne laden",
+    "resume-remaining": "Verbleibende fortsetzen ({{count}})",
+    "paused-badge": "Pausiert",
+    "paused-detail-hint": "Vergleich wegen GitHub-API-Ratenlimit pausiert.",
+    "retry-compare": "Vergleich wiederholen",
+    "cancel-batch-ai": "Zusammenfassung abbrechen"
   }
 }

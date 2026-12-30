@@ -45,6 +45,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { ReleasePluginRecommendations } from './ReleasePluginRecommendations';
 import { RepositoryHealthPanel } from './RepositoryHealthPanel';
 import { useRepositoryHealthEnrichment } from '../features/repositories/hooks/useRepositoryHealthEnrichment';
+import { navigateToSettingsTab } from '../utils/settingsNavigation';
 import { deriveVersionEvolutionSinceStar } from '../utils/repositoryHealth';
 import { InstallableAssetRecommendation } from './InstallableAssetRecommendation';
 import {
@@ -620,8 +621,14 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
     enrichment: healthEnrichment,
     licenseChange,
     isLoading: isHealthEnrichmentLoading,
+    errorDetail: healthEnrichmentError,
     refresh: refreshHealthEnrichment,
   } = useRepositoryHealthEnrichment(repository, isOpen && activeSheetTab === 'overview');
+
+  const handleOpenSettingsFromHealthPanel = () => {
+    onClose();
+    navigateToSettingsTab('general');
+  };
 
   const versionEvolution = useMemo(
     () => deriveVersionEvolutionSinceStar(repository, isLoading || error ? undefined : releases),
@@ -700,7 +707,9 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
               language={language}
               enrichment={healthEnrichment}
               isEnrichmentLoading={isHealthEnrichmentLoading}
+              enrichmentError={healthEnrichmentError}
               onRefreshEnrichment={refreshHealthEnrichment}
+              onOpenSettings={handleOpenSettingsFromHealthPanel}
               licenseChange={licenseChange}
               versionEvolution={versionEvolution}
               onAdoptionStatusChange={onAdoptionStatusChange}

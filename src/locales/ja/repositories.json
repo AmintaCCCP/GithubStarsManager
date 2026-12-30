@@ -382,7 +382,11 @@
     "show-all-advisories_one": "全 {{count}} 件のアドバイザリを表示",
     "show-all-advisories_other": "全 {{count}} 件のアドバイザリを表示",
     "commit-week-tooltip_one": "{{date}} の週：{{count}} コミット",
-    "commit-week-tooltip_other": "{{date}} の週：{{count}} コミット"
+    "commit-week-tooltip_other": "{{date}} の週：{{count}} コミット",
+    "enrichment-failed": "最新のヘルス情報の取得に失敗しました",
+    "enrichment-refresh-failed-with-time": "更新に失敗しました · キャッシュを表示中（{{time}}）",
+    "open-settings": "設定を開く",
+    "retry-enrichment": "再試行"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "選択されたリポジトリはすべてアーカイブ済みのため、スターを解除できません（GitHub の制限）",
@@ -400,7 +404,10 @@
     "dismiss-notice": "通知を閉じる",
     "compare-selected": "比較",
     "compare-selected-tooltip": "選択したリポジトリの指標・メモ・AI 選定結論を並べて比較",
-    "compare-limit-tooltip": "並べて比較するには 2〜5 件のリポジトリを選択してください"
+    "compare-limit-tooltip": "並べて比較するには 2〜5 件のリポジトリを選択してください",
+    "confirm-unstar-irrevocable": "この操作は GitHub からスターを解除し、元に戻せません。",
+    "confirm-unstar-skip-archived_one": "アーカイブ済みの {{count}} 件のリポジトリは自動的に除外されます（GitHub の制限により解除不可）。",
+    "confirm-unstar-skip-archived_other": "アーカイブ済みの {{count}} 件のリポジトリは自動的に除外されます（GitHub の制限により解除不可）。"
   },
   "deepLink": {
     "sign-in-required": "このリンクを処理するには、先に GitHub にサインインしてください。",
@@ -565,7 +572,13 @@
     "icon-layers": "レイヤーアイコン",
     "icon-shield": "シールドアイコン",
     "icon-clock": "時計アイコン",
-    "icon-tag": "タグアイコン"
+    "icon-tag": "タグアイコン",
+    "category-fallback-toast_one": "このカテゴリを参照していた {{count}} 件のスマートビューを「すべてのリポジトリ」にリセットしました。",
+    "category-fallback-toast_other": "このカテゴリを参照していた {{count}} 件のスマートビューを「すべてのリポジトリ」にリセットしました。",
+    "category-fallback-banner_one": "このスマートビューに紐づくカテゴリは存在しません。「すべてのリポジトリ」にフォールバックし、一致する {{count}} 件を表示しています。",
+    "category-fallback-banner_other": "このスマートビューに紐づくカテゴリは存在しません。「すべてのリポジトリ」にフォールバックし、一致する {{count}} 件を表示しています。",
+    "update-current-view": "現在のビューを更新",
+    "fallback-updated-toast": "スマートビュー「{{name}}」を「すべてのリポジトリ」に更新しました。"
   },
   "starAnalytics": {
     "header-button": "スター概要と整理",
@@ -980,6 +993,21 @@
     "unknown-time": "不明な時刻",
     "unknown-date": "不明な日付",
     "rate-limit-paused": "GitHub API のレート制限に達したため、残りの比較を一時停止しました（{{done}} / {{total}} 件完了）。しばらくしてから再試行してください。",
-    "rate-limit-paused-with-reset": "GitHub API のレート制限に達したため、残りの比較を一時停止しました（{{done}} / {{total}} 件完了）。{{resetTime}} 頃にリセットされます。"
+    "rate-limit-paused-with-reset": "GitHub API のレート制限に達したため、残りの比較を一時停止しました（{{done}} / {{total}} 件完了）。{{resetTime}} 頃にリセットされます。",
+    "sampling-label": "サンプリング:",
+    "sampling-stargazers": "スター順",
+    "sampling-newest": "最新作成順",
+    "sampling-strategy-stargazers": "スター上位",
+    "sampling-strategy-newest": "最新作成",
+    "sampled-range": "{{strategy}} {{sampled}} / {{total}} 件の Fork を取得済み",
+    "pushed-stargazers-hint": "現在はスター順でサンプリングしているため、スターが少なく最近活発な Fork が含まれない場合があります。",
+    "switch-to-newest-sampling": "最新作成順に切替",
+    "empty-switch-to-newest": "「最新作成順」で再サンプリング",
+    "empty-switch-to-stargazers": "「スター順」で再サンプリング",
+    "resume-remaining": "残りを再開 ({{count}})",
+    "paused-badge": "一時停止",
+    "paused-detail-hint": "GitHub API のレート制限により比較が一時停止されました。",
+    "retry-compare": "この比較を再試行",
+    "cancel-batch-ai": "要約をキャンセル"
   }
 }

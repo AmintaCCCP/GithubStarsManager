@@ -378,6 +378,7 @@ describe('RepositoryList repository workflow contracts', () => {
     await user.click(screen.getByRole('button', { name: 'contract-run-unstar' }));
 
     await waitFor(() => expect(mocks.unstarRepository).toHaveBeenCalledTimes(2));
+    expect(mocks.confirm).not.toHaveBeenCalled();
     expect(storeState.deleteRepositories).toHaveBeenCalledTimes(1);
     expect(storeState.deleteRepositories).toHaveBeenCalledWith([first.id]);
   });
