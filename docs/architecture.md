@@ -71,7 +71,7 @@ flowchart TD
 
 关键约束要点：
 
-- **禁止横向穿透**：一个 Feature 的 `hooks/**` 不得直接导入另一 Feature 的 `hooks/**`，跨 Feature 协作应通过 `src/store/selectors.ts` 或 `src/hooks/**` 共享 Hook 完成（例如全局命令面板模块位于 `src/features/command-palette/`，仓库卡片 9 项内置快捷操作在 `src/types/repositoryCardActions.ts` 中统一声明，含新增的 `copyLink` 与 `findSimilar`）。
+- **禁止横向穿透**：一个 Feature 的 `hooks/**` 不得直接导入另一 Feature 的 `hooks/**`，跨 Feature 协作应通过 `src/store/selectors.ts` 或 `src/hooks/**` 共享 Hook 完成（例如全局命令面板模块位于 `src/features/command-palette/`，仓库卡片 10 项内置快捷操作在 `src/types/repositoryCardActions.ts` 中统一声明，含 `copyLink`、`findSimilar` 与 `exploreForks`）。
 - **基础设施例外**：无远程调用且不直接变更 Store 的纯工具/本地存储模块（如 `logger`、`electronProxy`、`indexedDbStorage`、`mcpElectronBridge`、`aiRequestLimiter`、`discoveryAnalysisStorage`、`gistTagStorage`、`releaseMonitorStorage`、`forkMonitorStorage` 及各 `src/services/*Storage.ts`）允许在任意层导入；业务服务（包括 `updateService`、`translateService`、`githubApi`、`backendAdapter`、`releaseWebhookService` 等）则禁止在 View 层直接导入。
 - **页面级 ViewModel Selector**：`src/store/selectors.ts` 中的整页聚合 Selector 仅限对应页面的编排 Hook 订阅，局部组件应使用窄 Selector 以避免多余重渲染。
 

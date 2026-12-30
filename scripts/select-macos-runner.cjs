@@ -18,14 +18,14 @@
 const fs = require('node:fs');
 
 // Free standard GitHub-hosted macOS pools in default priority order.
-// Alternates arm64 and x64 GA pools so consecutive unpenalized pools provide
-// cross-architecture resilience, with `xcode-27` last on ties as a specialized
-// Xcode image that automatically promotes when GA pools are queued or degraded.
+// Prioritizes high-availability Intel (x64) GA pools first to avoid arm64
+// queueing cancellations (electron-builder cross-packages both x64 and arm64
+// DMGs on any macOS runner), followed by arm64 GA pools and `xcode-27` last.
 const DEFAULT_MACOS_POOLS = Object.freeze([
-  'macos-15',
   'macos-15-intel',
-  'macos-26',
   'macos-26-intel',
+  'macos-15',
+  'macos-26',
   'xcode-27',
 ]);
 
@@ -46,9 +46,10 @@ const LABEL_ALIASES = Object.freeze({
 });
 
 const DEFAULT_WORKFLOW_FILE = 'build-desktop.yml';
-const DEFAULT_LOOKBACK_MS = 6 * 60 * 60 * 1000; // 6 hours
-const DEFAULT_MAX_RUNS = 8;
+const DEFAULT_LOOKBACK_MS = 24 * 60 * 60 * 1000; // 24 hours
+const DEFAULT_MAX_RUNS = 20;
 const DEFAULT_REQUEST_TIMEOUT_MS = 5000;
+const JOB_FETCH_CONCURRENCY = 5;
 
 const CAPACITY_WAIT_THRESHOLD_MS = 3 * 60 * 1000; // 3 minutes
 const HIGH_QUEUE_LATENCY_SEC = 180; // 3 minutes
@@ -210,7 +211,16 @@ function rankMacosPools(jobs, options = {}) {
       stats.queuedCount += 1;
       const queuedForMs = createdMs !== null ? Math.max(0, nowMs - createdMs) : 0;
       const extraPenalty = Math.floor(queuedForMs / (2 * 60 * 1000)) * 10;
-      stats.queuedPenalty += Math.min(80, 40 + extraPenalty);
+      const penalty = Math.min(80, 40 + extraPenalty);
+      stats.queuedPenalty += penalty;
+      // Propagate active queueing as a bounded same-architecture congestion
+      // signal so concurrent PR bursts do not cascade into sibling pools of
+      // the same congested architecture.
+      archCapacityEvents.get(stats.arch).push({
+        pool,
+        eventMs: nowMs,
+        penalty,
+      });
       continue;
     }
 
@@ -297,7 +307,8 @@ function rankMacosPools(jobs, options = {}) {
     stats.capacityPenalty = capacityPenalty;
 
     // Apply a bounded architecture-level congestion soft penalty when sibling
-    // pools of the same architecture experienced recent capacity cancellations.
+    // pools of the same architecture are actively queued or experienced recent
+    // capacity cancellations.
     let rawArchPenalty = 0;
     for (const ev of archCapacityEvents.get(stats.arch) || []) {
       if (ev.pool === pool) continue;
@@ -389,7 +400,8 @@ async function fetchRecentMacosJobs(options = {}) {
     return { jobs: [], degraded: true, reason: 'missing repository or token' };
   }
 
-  const runsUrl = `${apiBaseUrl}/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFile)}/runs?per_page=12`;
+  const perPage = Math.min(100, Math.max(25, maxRuns + 5));
+  const runsUrl = `${apiBaseUrl}/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFile)}/runs?per_page=${perPage}`;
   let runsPayload;
   try {
     runsPayload = await githubApiGet(runsUrl, token, fetchImpl, timeoutMs);
@@ -413,16 +425,21 @@ async function fetchRecentMacosJobs(options = {}) {
     return { jobs: [], degraded: false, reason: 'no recent runs' };
   }
 
-  const results = await Promise.allSettled(
-    candidateRuns.map((run) =>
-      githubApiGet(
-        `${apiBaseUrl}/repos/${repo}/actions/runs/${run.id}/jobs?per_page=30`,
-        token,
-        fetchImpl,
-        timeoutMs,
+  const results = [];
+  for (let index = 0; index < candidateRuns.length; index += JOB_FETCH_CONCURRENCY) {
+    const batch = candidateRuns.slice(index, index + JOB_FETCH_CONCURRENCY);
+    const batchResults = await Promise.allSettled(
+      batch.map((run) =>
+        githubApiGet(
+          `${apiBaseUrl}/repos/${repo}/actions/runs/${run.id}/jobs?per_page=30`,
+          token,
+          fetchImpl,
+          timeoutMs,
+        ),
       ),
-    ),
-  );
+    );
+    results.push(...batchResults);
+  }
 
   const jobs = [];
   let failedFetches = 0;
@@ -528,6 +545,8 @@ if (require.main === module) {
 
 module.exports = {
   DEFAULT_MACOS_POOLS,
+  DEFAULT_LOOKBACK_MS,
+  DEFAULT_MAX_RUNS,
   POOL_ARCHITECTURES,
   LABEL_ALIASES,
   getPoolArchitecture,

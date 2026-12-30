@@ -96,8 +96,8 @@ jobs:
           set -euo pipefail
           write_defaults() {
             {
-              echo "primary=macos-15"
-              echo "fallback=macos-15-intel"
+              echo "primary=macos-15-intel"
+              echo "fallback=macos-26-intel"
             } >> "$GITHUB_OUTPUT"
           }
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
@@ -212,7 +212,7 @@ jobs:
     # Real build regressions still fail the workflow via build-macos-fallback
     # (which runs with continue-on-error: false).
     continue-on-error: true
-    timeout-minutes: 45
+    timeout-minutes: 60
     outputs:
       succeeded: ${{ steps.status.outputs.succeeded }}
 
@@ -224,7 +224,7 @@ jobs:
           persist-credentials: false
 
       - name: Build and package macOS app
-        timeout-minutes: 35
+        timeout-minutes: 50
         uses: ./.github/actions/build-desktop-app
         with:
           csc-link: ${{ secrets.CSC_LINK }}

@@ -1,7 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AIRateLimiter } from './aiRequestLimiter';
 
 describe('AIRateLimiter', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   describe('acquire/release 并发槽', () => {
     it('允许多个并发请求，release 后归还信号', async () => {
       const limiter = new AIRateLimiter({ maxConcurrency: 3 });
@@ -18,12 +28,16 @@ describe('AIRateLimiter', () => {
       const limiter = new AIRateLimiter({ maxConcurrency: 1 });
       const release = await limiter.acquire();
       let acquired = false;
-      const pending = limiter.acquire().then(() => {
+      const pending = limiter.acquire().then((releaseNext) => {
         acquired = true;
+        releaseNext();
       });
-      await new Promise((r) => setTimeout(r, 50));
+
+      await vi.advanceTimersByTimeAsync(250);
       expect(acquired).toBe(false);
+
       release();
+      await vi.advanceTimersByTimeAsync(100);
       await pending;
       expect(acquired).toBe(true);
     });
@@ -38,9 +52,19 @@ describe('AIRateLimiter', () => {
       r2();
 
       const startedAt = Date.now();
-      await limiter.acquire();
-      const waited = Date.now() - startedAt;
-      expect(waited).toBeGreaterThanOrEqual(200); // 最早请求约 200ms 后出窗
+      let acquired = false;
+      const pending = limiter.acquire().then((release) => {
+        acquired = true;
+        release();
+      });
+
+      await vi.advanceTimersByTimeAsync(299);
+      expect(acquired).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(acquired).toBe(true);
+      expect(Date.now() - startedAt).toBe(300);
     });
   });
 
@@ -57,7 +81,9 @@ describe('AIRateLimiter', () => {
         completed++;
       });
 
-      await Promise.all(tasks);
+      const allDone = Promise.all(tasks);
+      await vi.runAllTimersAsync();
+      await allDone;
       expect(completed).toBe(6);
       // 任意时刻同时占用的槽位不得超过 maxConcurrency
       expect(peak).toBeLessThanOrEqual(2);
@@ -65,8 +91,6 @@ describe('AIRateLimiter', () => {
     });
 
     it('requestsPerMinute 下并发 acquire 不超发', async () => {
-      // 窗口取 2s、探测取 200ms：真实计时器下若 CI 事件循环短暂卡顿，
-      // 探测窗仍远小于限流窗口，避免过期定时器晚触发导致的偶发超发。
       const limiter = new AIRateLimiter({ requestsPerMinute: 2, rpmWindowMs: 2000 });
       let acquired = 0;
       const pending = Array.from({ length: 4 }, async () => {
@@ -75,10 +99,11 @@ describe('AIRateLimiter', () => {
         release();
       });
 
-      // 前两个请求已占满 RPM 窗口，其余请求必须等待出窗，而非并发穿透
-      await new Promise((r) => setTimeout(r, 200));
+      // 前两个请求已占满 RPM 窗口，在窗口到期前其余请求必须阻塞，而非并发穿透
+      await vi.advanceTimersByTimeAsync(1999);
       expect(acquired).toBe(2);
 
+      await vi.advanceTimersByTimeAsync(1);
       await Promise.all(pending);
       expect(acquired).toBe(4);
     });
@@ -109,13 +134,14 @@ describe('AIRateLimiter', () => {
       const limiter = new AIRateLimiter({ maxRetryAfterMs: 60000 });
       limiter.notifyRateLimit(5000);
       // 等待必须以完整 Retry-After（5000ms）为底，绝不低于它
-      expect(limiter.getStatus().cooldownRemainingMs).toBeGreaterThanOrEqual(4900);
+      expect(limiter.getStatus().cooldownRemainingMs).toBeGreaterThanOrEqual(5000);
       // 且受 backoffCap 约束
       limiter.notifyRateLimit(999999);
       expect(limiter.getStatus().cooldownRemainingMs).toBeLessThanOrEqual(60000);
     });
 
     it('冷却期间 acquire 阻塞，冷却过后放行', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
       const limiter = new AIRateLimiter({
         backoffBaseMs: 100,
         backoffCapMs: 1000,
@@ -123,11 +149,20 @@ describe('AIRateLimiter', () => {
       });
       limiter.notifyRateLimit();
       const before = Date.now();
-      const release = await limiter.acquire();
-      const waited = Date.now() - before;
-      release();
-      // 退避 100ms * (0.75~1.25) = 75~125ms；放宽断言
-      expect(waited).toBeGreaterThanOrEqual(50);
+      let acquired = false;
+      const pending = limiter.acquire().then((release) => {
+        acquired = true;
+        release();
+      });
+
+      // Math.random() = 0 => 退避精确为 Math.round(100 * 0.75) = 75ms
+      await vi.advanceTimersByTimeAsync(74);
+      expect(acquired).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(acquired).toBe(true);
+      expect(Date.now() - before).toBe(75);
     });
   });
 
@@ -145,19 +180,38 @@ describe('AIRateLimiter', () => {
 
   describe('RPM 与冷却叠加', () => {
     it('取二者中更长的等待', async () => {
-      // RPM 窗口 500ms、冷却 400ms -> 最终等待 >= 400ms
+      // 先占用一次 RPM 槽位以填满 500ms 滑动窗口；固定随机抖动为下界 300ms
+      vi.spyOn(Math, 'random').mockReturnValue(0);
       const limiter = new AIRateLimiter({
         requestsPerMinute: 1,
         rpmWindowMs: 500,
         backoffBaseMs: 400,
         cooldownThreshold: 1,
       });
+      const initialRelease = await limiter.acquire();
+      initialRelease();
+
       limiter.notifyRateLimit();
       const start = Date.now();
-      const release = await limiter.acquire();
-      const waited = Date.now() - start;
-      release();
-      expect(waited).toBeGreaterThanOrEqual(300);
+      let acquired = false;
+      const pending = limiter.acquire().then((release) => {
+        acquired = true;
+        release();
+      });
+
+      // 冷却 300ms 结束时仍应被 500ms 的 RPM 滑动窗口阻塞
+      await vi.advanceTimersByTimeAsync(300);
+      expect(limiter.getStatus().cooldownRemainingMs).toBe(0);
+      expect(acquired).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(199);
+      expect(acquired).toBe(false);
+
+      // 500ms 时 RPM 窗口释放，精确放行
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(acquired).toBe(true);
+      expect(Date.now() - start).toBe(500);
     });
   });
 
