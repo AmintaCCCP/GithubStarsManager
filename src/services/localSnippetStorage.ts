@@ -58,6 +58,34 @@ const normalizeLocalSnippet = (snippet: Gist): Gist => ({
   localUpdatedAt: snippet.localUpdatedAt ?? snippet.updated_at,
 });
 
+export const normalizeLocalSnippetsForImport = (raw: unknown): Gist[] => {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const snippets: Gist[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const candidate = item as Partial<Gist>;
+    if (typeof candidate.id !== 'string' || !candidate.id.trim()) continue;
+    if (
+      typeof candidate.files !== 'object' ||
+      candidate.files === null ||
+      Array.isArray(candidate.files)
+    ) {
+      continue;
+    }
+    if (seen.has(candidate.id)) continue;
+    seen.add(candidate.id);
+    snippets.push({
+      ...normalizeLocalSnippet(candidate as Gist),
+      created_at:
+        typeof candidate.created_at === 'string' ? candidate.created_at : new Date(0).toISOString(),
+      updated_at:
+        typeof candidate.updated_at === 'string' ? candidate.updated_at : new Date(0).toISOString(),
+    });
+  }
+  return snippets;
+};
+
 export const localSnippetStorage = {
   async loadAll(): Promise<Gist[]> {
     if (!canUseIndexedDB()) {

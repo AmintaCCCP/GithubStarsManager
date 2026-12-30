@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Gist } from '../types';
-import { localSnippetStorage } from './localSnippetStorage';
+import { localSnippetStorage, normalizeLocalSnippetsForImport } from './localSnippetStorage';
 
 const makeLocalSnippet = (id: string, description: string): Gist => ({
   id,
@@ -52,5 +52,23 @@ describe('localSnippetStorage', () => {
     await localSnippetStorage.replaceAll([s2]);
     const afterReplace = await localSnippetStorage.loadAll();
     expect(afterReplace.map((item) => item.id)).toEqual(['local-2']);
+  });
+
+  it('sanitizes imported snippet arrays and rejects malformed entries', () => {
+    const valid = makeLocalSnippet('local-1', 'Valid');
+    const sanitized = normalizeLocalSnippetsForImport([
+      valid,
+      valid,
+      null,
+      'nope',
+      { id: '' },
+      { id: 'bad-files', files: [] },
+      { id: 'local-2', files: valid.files },
+    ]);
+    expect(sanitized.map((item) => item.id)).toEqual(['local-1', 'local-2']);
+    expect(sanitized.every((item) => item.storageScope === 'local' && item.public === false)).toBe(
+      true,
+    );
+    expect(sanitized[1].created_at).toBe(new Date(0).toISOString());
   });
 });

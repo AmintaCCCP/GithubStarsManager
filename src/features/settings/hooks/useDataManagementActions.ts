@@ -21,7 +21,10 @@ import { weeklyIssuesStorage } from '../../../services/weeklyIssuesStorage';
 import { xTweetStorage } from '../../../services/xTweetStorage';
 import { telegramStorage } from '../../../services/telegramStorage';
 import { releaseSummaryCacheStorage } from '../../../services/releaseSummaryCacheStorage';
-import { localSnippetStorage } from '../../../services/localSnippetStorage';
+import {
+  localSnippetStorage,
+  normalizeLocalSnippetsForImport,
+} from '../../../services/localSnippetStorage';
 import { gistFolderStorage } from '../../../services/gistFolderStorage';
 import { sanitizeFolders } from '../../../utils/gistFolderUtils';
 import { clearHealthEnrichmentCache } from '../../../services/repositoryHealthEnrichmentCache';
@@ -950,10 +953,7 @@ export function useDataManagementActions(t: TranslateFn) {
           }
 
           if (Array.isArray(importedData.localSnippets)) {
-            const normalizedLocal = importedData.localSnippets.map((item) => ({
-              ...item,
-              storageScope: 'local' as const,
-            }));
+            const normalizedLocal = normalizeLocalSnippetsForImport(importedData.localSnippets);
             await localSnippetStorage.replaceAll(normalizedLocal);
             store.setLocalSnippets?.(normalizedLocal);
           }
@@ -1250,12 +1250,14 @@ export function useDataManagementActions(t: TranslateFn) {
           if (Array.isArray(importedData.localSnippets)) {
             const existing = await localSnippetStorage.loadAll();
             const existingIds = new Set(existing.map((item) => item.id));
-            const incoming = importedData.localSnippets
-              .filter((item) => !existingIds.has(item.id))
-              .map((item) => ({ ...item, storageScope: 'local' as const }));
+            const incoming = normalizeLocalSnippetsForImport(importedData.localSnippets).filter(
+              (item) => !existingIds.has(item.id),
+            );
             const merged = [...existing, ...incoming];
-            await localSnippetStorage.replaceAll(merged);
-            store.setLocalSnippets?.(merged);
+            if (incoming.length > 0) {
+              await localSnippetStorage.replaceAll(merged);
+              store.setLocalSnippets?.(merged);
+            }
           }
           if (Array.isArray(importedData.gistFolders) || importedData.snippetFolderMap) {
             const existingSnapshot = await gistFolderStorage.loadSnapshot();
