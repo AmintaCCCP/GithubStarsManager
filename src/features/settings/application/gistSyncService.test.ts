@@ -336,6 +336,24 @@ describe('gistSyncService', () => {
     });
   });
 
+  it('blocks silent encryption downgrade unless explicitly confirmed', async () => {
+    const { client } = createInMemoryGistClient('AmintaCCCP');
+    const state = makeState({ repositories: [makeRepo(1, { custom_category: 'ai' })] });
+    const config = await bootstrapGistSync(client, state, 'AmintaCCCP', {
+      passphrase: 'secret-passphrase',
+    });
+
+    await expect(pushGistSync(client, state, config, 'AmintaCCCP')).rejects.toMatchObject({
+      code: 'passphrase_required',
+    });
+
+    await expect(
+      pushGistSync(client, state, config, 'AmintaCCCP', {
+        allowEncryptionDowngrade: true,
+      }),
+    ).resolves.toMatchObject({ config: { encryptionEnabled: false } });
+  });
+
   it('falls back to getGistFileRaw when remote Gist file is truncated (>1MB)', async () => {
     const { client, store } = createInMemoryGistClient('AmintaCCCP');
     const state = makeState({

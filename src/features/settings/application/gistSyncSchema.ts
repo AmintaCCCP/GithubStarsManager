@@ -10,6 +10,7 @@ import type {
   RpcDownloadConfig,
   WebDAVConfig,
 } from '../../../types';
+import { isAppLanguage } from '../../../i18n/languages';
 
 export const GIST_SYNC_SCHEMA_VERSION = '1.0';
 export const GIST_SYNC_DESCRIPTION_PREFIX = '[GitHub Stars Manager · Sync]';
@@ -190,6 +191,7 @@ export interface EncodeModuleOptions {
   compress?: boolean;
   maxShardBytes?: number;
   compressThresholdBytes?: number;
+  allowEncryptionDowngrade?: boolean;
 }
 
 export type GistSyncCodecErrorCode =
@@ -330,11 +332,11 @@ export function extractAnnotationsModulePayload(
       record.category_locked = true;
       hasData = true;
     }
-    if (repo.custom_notes !== undefined && repo.custom_notes !== '') {
+    if (repo.custom_notes !== undefined) {
       record.custom_notes = repo.custom_notes;
       hasData = true;
     }
-    if (repo.custom_alias !== undefined && repo.custom_alias !== '') {
+    if (repo.custom_alias !== undefined) {
       record.custom_alias = repo.custom_alias;
       hasData = true;
     }
@@ -342,7 +344,7 @@ export function extractAnnotationsModulePayload(
       record.custom_description = repo.custom_description;
       hasData = true;
     }
-    if (Array.isArray(repo.custom_tags) && repo.custom_tags.length > 0) {
+    if (Array.isArray(repo.custom_tags)) {
       record.custom_tags = [...repo.custom_tags];
       hasData = true;
     }
@@ -1040,7 +1042,29 @@ export function validateModulePayload<K extends GistSyncModuleKey>(
       !Array.isArray(raw.readReleases) ||
       !Array.isArray(raw.customCategories) ||
       !Array.isArray(raw.aiConfigs) ||
-      !Array.isArray(raw.webdavConfigs)
+      !Array.isArray(raw.webdavConfigs) ||
+      !Array.isArray(raw.hiddenDefaultCategoryIds) ||
+      !Array.isArray(raw.categoryOrder) ||
+      !Array.isArray(raw.assetFilters) ||
+      !Array.isArray(raw.subscriptionChannels) ||
+      !isRecord(raw.releaseSourceSettings) ||
+      !isRecord(raw.defaultCategoryOverrides) ||
+      !isRecord(raw.searchFilters) ||
+      !isRecord(raw.aiCacheSettings) ||
+      !isRecord(raw.proxyConfig) ||
+      !isRecord(raw.rpcDownloadConfig) ||
+      !isRecord(raw.pluginCustomIcons) ||
+      typeof raw.includeKeysInBackup !== 'boolean'
+    ) {
+      return null;
+    }
+    if (
+      typeof raw.language !== 'string' ||
+      !isAppLanguage(raw.language) ||
+      typeof raw.isSidebarCollapsed !== 'boolean' ||
+      typeof raw.releaseSearchQuery !== 'string' ||
+      !Array.isArray(raw.releaseSelectedFilters) ||
+      !Array.isArray(raw.releaseExpandedRepositories)
     ) {
       return null;
     }
@@ -1116,6 +1140,23 @@ function createPlaceholderRepository(id: number, fullName: string): Repository {
 
 function applyAnnotationToRepo(repo: Repository, item: RepoAnnotationRecord): Repository {
   const next: Repository = { ...repo };
+  delete next.custom_category;
+  delete next.custom_notes;
+  delete next.custom_alias;
+  delete next.custom_description;
+  delete next.custom_tags;
+  next.category_locked = undefined;
+  next.description_display = undefined;
+  next.tags_display = undefined;
+  next.subscribed_to_releases = undefined;
+  next.adoption_status = undefined;
+  next.adoption_updated_at = undefined;
+  next.starred_version = undefined;
+  next.adoption_note_version = undefined;
+  next.star_status = undefined;
+  next.tombstoned_at = undefined;
+  next.tombstone_reason = undefined;
+  next.last_edited = undefined;
   if (item.custom_category !== undefined) next.custom_category = item.custom_category;
   if (item.category_locked !== undefined) next.category_locked = item.category_locked;
   if (item.custom_notes !== undefined) next.custom_notes = item.custom_notes;
@@ -1142,6 +1183,12 @@ function applyAnnotationToRepo(repo: Repository, item: RepoAnnotationRecord): Re
 
 function applyAiAnalysisToRepo(repo: Repository, item: RepoAiAnalysisRecord): Repository {
   const next: Repository = { ...repo };
+  delete next.ai_summary;
+  delete next.ai_tags;
+  delete next.ai_platforms;
+  delete next.analyzed_at;
+  delete next.analysis_failed;
+  delete next.analysis_error;
   if (item.ai_summary !== undefined) next.ai_summary = item.ai_summary;
   if (item.ai_tags !== undefined) next.ai_tags = [...item.ai_tags];
   if (item.ai_platforms !== undefined) next.ai_platforms = [...item.ai_platforms];
@@ -1189,9 +1236,7 @@ export function buildGistSyncRestorePatch(
       (id): id is string => typeof id === 'string',
     );
   }
-  if (isRecord(settings.defaultCategoryOverrides)) {
-    patch.defaultCategoryOverrides = settings.defaultCategoryOverrides;
-  }
+  patch.defaultCategoryOverrides = settings.defaultCategoryOverrides;
   if (Array.isArray(settings.categoryOrder)) {
     patch.categoryOrder = settings.categoryOrder.filter(
       (id): id is string => typeof id === 'string',
@@ -1235,12 +1280,10 @@ export function buildGistSyncRestorePatch(
     patch.activeAIConfig = desiredActiveAiId;
   }
 
-  if (isRecord(settings.aiCacheSettings)) {
-    patch.aiCacheSettings = {
-      ...currentState.aiCacheSettings,
-      ...settings.aiCacheSettings,
-    };
-  }
+  patch.aiCacheSettings = {
+    ...currentState.aiCacheSettings,
+    ...settings.aiCacheSettings,
+  };
 
   // WebDAV Configs
   if (Array.isArray(settings.webdavConfigs)) {
@@ -1287,26 +1330,22 @@ export function buildGistSyncRestorePatch(
   }
 
   // Proxy, RPC, Route mode, Backend secret
-  if (isRecord(settings.proxyConfig)) {
-    patch.proxyConfig = {
-      ...currentState.proxyConfig,
-      ...settings.proxyConfig,
-      password:
-        backupIncludedKeys && isRealSecret(settings.proxyConfig.password)
-          ? settings.proxyConfig.password
-          : currentState.proxyConfig.password,
-    };
-  }
-  if (isRecord(settings.rpcDownloadConfig)) {
-    patch.rpcDownloadConfig = {
-      ...currentState.rpcDownloadConfig,
-      ...settings.rpcDownloadConfig,
-      secret:
-        backupIncludedKeys && isRealSecret(settings.rpcDownloadConfig.secret)
-          ? settings.rpcDownloadConfig.secret
-          : currentState.rpcDownloadConfig.secret,
-    };
-  }
+  patch.proxyConfig = {
+    ...currentState.proxyConfig,
+    ...settings.proxyConfig,
+    password:
+      backupIncludedKeys && isRealSecret(settings.proxyConfig.password)
+        ? settings.proxyConfig.password
+        : currentState.proxyConfig.password,
+  };
+  patch.rpcDownloadConfig = {
+    ...currentState.rpcDownloadConfig,
+    ...settings.rpcDownloadConfig,
+    secret:
+      backupIncludedKeys && isRealSecret(settings.rpcDownloadConfig.secret)
+        ? settings.rpcDownloadConfig.secret
+        : currentState.rpcDownloadConfig.secret,
+  };
   if (
     settings.routeMode === 'backend' ||
     settings.routeMode === 'browser' ||
@@ -1314,11 +1353,7 @@ export function buildGistSyncRestorePatch(
   ) {
     patch.routeMode = settings.routeMode;
   }
-  if (
-    backupIncludedKeys &&
-    settings.backendApiSecret !== undefined &&
-    settings.backendApiSecret !== MASKED_SECRET
-  ) {
+  if (backupIncludedKeys && settings.backendApiSecret !== MASKED_SECRET) {
     patch.backendApiSecret =
       typeof settings.backendApiSecret === 'string' ? settings.backendApiSecret : null;
   }
@@ -1337,7 +1372,7 @@ export function buildGistSyncRestorePatch(
   if (typeof settings.themePresetDark === 'string') {
     patch.themePresetDark = settings.themePresetDark;
   }
-  if (typeof settings.language === 'string') {
+  if (isAppLanguage(settings.language)) {
     patch.language = settings.language;
   }
   if (Array.isArray(settings.headerMenuConfig)) {
@@ -1352,19 +1387,13 @@ export function buildGistSyncRestorePatch(
   if (settings.releaseViewMode === 'timeline' || settings.releaseViewMode === 'repository') {
     patch.releaseViewMode = settings.releaseViewMode;
   }
-  if (Array.isArray(settings.releaseSelectedFilters)) {
-    patch.releaseSelectedFilters = settings.releaseSelectedFilters.filter(
-      (item): item is string => typeof item === 'string',
-    );
-  }
-  if (typeof settings.releaseSearchQuery === 'string') {
-    patch.releaseSearchQuery = settings.releaseSearchQuery;
-  }
-  if (Array.isArray(settings.releaseExpandedRepositories)) {
-    patch.releaseExpandedRepositories = new Set(
-      settings.releaseExpandedRepositories.filter((id): id is number => typeof id === 'number'),
-    );
-  }
+  patch.releaseSelectedFilters = settings.releaseSelectedFilters.filter(
+    (item): item is string => typeof item === 'string',
+  );
+  patch.releaseSearchQuery = settings.releaseSearchQuery;
+  patch.releaseExpandedRepositories = new Set(
+    settings.releaseExpandedRepositories.filter((id): id is number => typeof id === 'number'),
+  );
 
   // 2. Merge Annotations & AI Analysis into repositories (preserve native metadata; create placeholders for unknown repos)
   const mergedRepos = currentState.repositories.map((repo) => ({ ...repo }));
@@ -1393,10 +1422,34 @@ export function buildGistSyncRestorePatch(
     const idx = resolveOrCreateIndex(annotation.id, annotation.full_name);
     mergedRepos[idx] = applyAnnotationToRepo(mergedRepos[idx], annotation);
   }
+  const annotationIds = new Set(
+    bundle.annotations.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+  );
+  for (let idx = 0; idx < mergedRepos.length; idx++) {
+    const repo = mergedRepos[idx];
+    if (!annotationIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
+      mergedRepos[idx] = applyAnnotationToRepo(repo, {
+        id: repo.id,
+        full_name: repo.full_name,
+      });
+    }
+  }
 
   for (const aiItem of bundle.aiAnalysis.items) {
     const idx = resolveOrCreateIndex(aiItem.id, aiItem.full_name);
     mergedRepos[idx] = applyAiAnalysisToRepo(mergedRepos[idx], aiItem);
+  }
+  const aiIds = new Set(
+    bundle.aiAnalysis.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+  );
+  for (let idx = 0; idx < mergedRepos.length; idx++) {
+    const repo = mergedRepos[idx];
+    if (!aiIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
+      mergedRepos[idx] = applyAiAnalysisToRepo(repo, {
+        id: repo.id,
+        full_name: repo.full_name,
+      });
+    }
   }
 
   patch.repositories = mergedRepos;

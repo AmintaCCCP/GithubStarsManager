@@ -15,6 +15,7 @@ import {
   GistSyncCodecError,
   summarizeGistSyncBundle,
   validateManifestPayload,
+  validateModulePayload,
 } from './gistSyncSchema';
 
 function makeRepo(overrides: Partial<Repository> = {}): Repository {
@@ -365,6 +366,46 @@ describe('gistSyncSchema', () => {
     expect(restoredPlaceholder?.custom_category).toBe('devtools');
     expect(restoredPlaceholder?.custom_notes).toBe('Placeholder note');
     expect(restoredPlaceholder?.ai_tags).toEqual(['cli']);
+  });
+
+  it('clears locally stale annotations and AI fields when the remote bundle has no data for that repo', () => {
+    const currentState = makeTestState({
+      repositories: [
+        makeRepo({
+          id: 1,
+          full_name: 'octocat/stale',
+          custom_notes: 'LOCAL STALE NOTE',
+          custom_tags: ['stale'],
+          ai_summary: 'LOCAL STALE AI',
+          ai_tags: ['stale-ai'],
+        }),
+      ],
+    });
+    const emptyBundle = buildGistSyncBundle(makeTestState(), '2026-12-29T00:00:00Z');
+
+    const patch = buildGistSyncRestorePatch(currentState, emptyBundle);
+    const restored = patch.repositories?.find((repo) => repo.id === 1);
+
+    expect(restored?.custom_notes).toBeUndefined();
+    expect(restored?.custom_tags).toBeUndefined();
+    expect(restored?.ai_summary).toBeUndefined();
+    expect(restored?.ai_tags).toBeUndefined();
+  });
+
+  it('rejects malformed nested settings and unsupported language values', () => {
+    const raw = extractSettingsModulePayload(makeTestState());
+    expect(
+      validateModulePayload('settings', {
+        ...raw,
+        releaseSourceSettings: 'NOT_OBJECT',
+      }),
+    ).toBeNull();
+    expect(
+      validateModulePayload('settings', {
+        ...raw,
+        language: 'not-a-language',
+      }),
+    ).toBeNull();
   });
 
   it('validates manifest structure and generates README documentation', () => {

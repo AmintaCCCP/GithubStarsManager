@@ -157,13 +157,17 @@ export function classifyGistApiError(error: unknown): GistSyncError {
 
 function assertSecretOwnedGist(gist: Gist, expectedOwnerLogin: string, label: string): void {
   const actualOwner = gist.owner?.login?.trim() ?? '';
-  if (!actualOwner || actualOwner.toLowerCase() !== expectedOwnerLogin.trim().toLowerCase()) {
+  const expectedOwner = expectedOwnerLogin.trim();
+  if (!expectedOwner) {
+    throw new GistSyncError('not_owner', `${label} has no authenticated owner`);
+  }
+  if (!actualOwner || actualOwner.toLowerCase() !== expectedOwner.toLowerCase()) {
     throw new GistSyncError(
       'not_owner',
       `${label} belongs to "@${actualOwner || 'unknown'}", expected "@${expectedOwnerLogin}"`,
     );
   }
-  if (gist.public) {
+  if (gist.public !== false) {
     throw new GistSyncError(
       'not_secret',
       `${label} (${gist.id}) is public. Only private Secret Gists are allowed for cloud sync.`,
@@ -433,6 +437,12 @@ export async function pushGistSync(
   const nowIso = options.nowIso ?? new Date().toISOString();
   const passphrase = options.passphrase?.trim() ?? '';
   const wantEncrypted = Boolean(passphrase);
+  if (config.encryptionEnabled && !wantEncrypted && !options.allowEncryptionDowngrade) {
+    throw new GistSyncError(
+      'passphrase_required',
+      'Encrypted sync cannot downgrade to plaintext without explicit confirmation',
+    );
+  }
 
   try {
     const remoteManifestGist = await client.getGist(config.manifestGistId);
