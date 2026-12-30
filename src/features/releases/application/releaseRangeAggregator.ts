@@ -6,6 +6,23 @@ export interface ReleaseBreakingChangeItem {
   text: string;
 }
 
+export interface ReleaseSecuritySignalItem {
+  releaseId: number;
+  tagName: string;
+  identifiers: string[];
+  text: string;
+}
+
+export interface ReleaseRiskSignals {
+  hasSecurityFix: boolean;
+  hasBreakingChange: boolean;
+  cveIds: string[];
+  ghsaIds: string[];
+  securityIdentifiers: string[];
+  securityItems: ReleaseSecuritySignalItem[];
+  breakingChanges: ReleaseBreakingChangeItem[];
+}
+
 export interface AggregatedReleaseRange {
   fromRelease: Release;
   toRelease: Release;
@@ -20,9 +37,25 @@ export interface AggregatedReleaseRange {
 
 const BREAKING_HEADING_RE =
   /^#{1,6}\s+.*(?:(?<![a-z-])breaking\s+changes?(?![a-z])|破坏性变更|不兼容变更|重大变更|(?<![a-z-])major\s+changes?(?![a-z]))/i;
+const SECURITY_HEADING_RE =
+  /^#{1,6}\s+.*(?:(?<![a-z-])security(?:\s+(?:fixes?|updates?|advisories?|patches?))?(?![a-z])|(?<![a-z-])vulnerabilit(?:y|ies)(?![a-z])|安全修复|安全更新|安全补丁|漏洞修复)/i;
 const ANY_HEADING_RE = /^#{1,6}\s+/;
 const BREAKING_LINE_RE =
   /(?:(?<![a-z-])BREAKING[\s_-]*CHANGE\b|(?<![a-z-])breaking\s*:|⚠️|破坏性变更|不兼容变更|\[breaking\]|\*\*breaking\*\*|^(?:[-*+]\s+)?[a-z]+(?:\([^)]+\))?!:)/i;
+const CVE_RE = /\bCVE-\d{4}-\d{4,}\b/gi;
+const GHSA_RE = /\bGHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\b/gi;
+const SECURITY_LINE_RE =
+  /(?:\bCVE-\d{4}-\d{4,}\b|\bGHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\b|(?<![a-z-])security\s+(?:fix|patch|advisory|vulnerability)(?![a-z])|(?<![a-z-])vulnerability\s+fix(?![a-z])|\[security\]|\*\*security\*\*|安全修复|安全漏洞|漏洞修复)/i;
+
+const RISK_SIGNAL_CACHE_MAX = 2000;
+const riskSignalCache = new Map<string, ReleaseRiskSignals>();
+
+function buildRiskSignalCacheKey(release: Release): string {
+  const body = release.body ?? '';
+  const bodyLen = body.length;
+  const sample = bodyLen > 64 ? `${body.slice(0, 32)}:${body.slice(-32)}` : body;
+  return `${release.id}:${release.published_at}:${bodyLen}:${sample}`;
+}
 
 function getPublishedTimestamp(release: Release): number {
   const ts = Date.parse(release.published_at);
@@ -37,72 +70,164 @@ function cleanBulletText(line: string): string {
     .trim();
 }
 
+function extractLineSecurityIdentifiers(text: string): { cves: string[]; ghsas: string[] } {
+  const cves: string[] = [];
+  const ghsas: string[] = [];
+  const cveMatches = text.match(CVE_RE);
+  if (cveMatches) {
+    for (const match of cveMatches) {
+      const normalized = match.toUpperCase();
+      if (!cves.includes(normalized)) cves.push(normalized);
+    }
+  }
+  const ghsaMatches = text.match(GHSA_RE);
+  if (ghsaMatches) {
+    for (const match of ghsaMatches) {
+      const normalized = `GHSA-${match.slice(5).toLowerCase()}`;
+      if (!ghsas.includes(normalized)) ghsas.push(normalized);
+    }
+  }
+  return { cves, ghsas };
+}
+
 /**
- * 从单个 Release 的正文提取破坏性变更（Breaking Changes）条目。
+ * 从单个 Release 正文与标题提取安全修复（CVE / GHSA / 安全修复章节与条目）及破坏性变更信号。
+ * 纯同步本地解析，跳过 Markdown 代码块并对解析结果做内存缓存。
  */
-export function extractBreakingChangesFromRelease(release: Release): ReleaseBreakingChangeItem[] {
-  const body = release.body?.trim();
-  if (!body) return [];
+export function extractReleaseRiskSignals(release: Release): ReleaseRiskSignals {
+  const cacheKey = buildRiskSignalCacheKey(release);
+  const cached = riskSignalCache.get(cacheKey);
+  if (cached) return cached;
 
-  const items: ReleaseBreakingChangeItem[] = [];
-  const seen = new Set<string>();
-  const lines = body.split(/\r?\n/);
+  const body = release.body?.trim() ?? '';
+  const title = release.name?.trim() ?? '';
 
-  let inBreakingSection = false;
-  let codeFence: { char: string; length: number } | null = null;
+  const cveSet = new Set<string>();
+  const ghsaSet = new Set<string>();
+  const securityItems: ReleaseSecuritySignalItem[] = [];
+  const seenSecurity = new Set<string>();
+  const breakingChanges: ReleaseBreakingChangeItem[] = [];
+  const seenBreaking = new Set<string>();
 
-  const pushItem = (rawText: string) => {
+  const pushBreaking = (rawText: string) => {
     const cleaned = cleanBulletText(rawText);
     if (!cleaned || cleaned.length < 3) return;
     const dedupeKey = cleaned.toLowerCase();
-    if (seen.has(dedupeKey)) return;
-    seen.add(dedupeKey);
-    items.push({
+    if (seenBreaking.has(dedupeKey)) return;
+    seenBreaking.add(dedupeKey);
+    breakingChanges.push({
       releaseId: release.id,
       tagName: release.tag_name,
       text: cleaned,
     });
   };
 
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
-    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})(.*)$/);
-    if (fenceMatch) {
-      const fenceToken = fenceMatch[1];
-      const trailing = fenceMatch[2];
-      if (!codeFence) {
-        codeFence = { char: fenceToken[0], length: fenceToken.length };
-      } else if (
-        fenceToken[0] === codeFence.char &&
-        fenceToken.length >= codeFence.length &&
-        trailing.trim() === ''
-      ) {
-        codeFence = null;
-      }
-      continue;
-    }
-    if (codeFence) continue;
+  const pushSecurity = (rawText: string) => {
+    const cleaned = cleanBulletText(rawText);
+    if (!cleaned || cleaned.length < 3) return;
+    const { cves, ghsas } = extractLineSecurityIdentifiers(cleaned);
+    for (const id of cves) cveSet.add(id);
+    for (const id of ghsas) ghsaSet.add(id);
+    const dedupeKey = cleaned.toLowerCase();
+    if (seenSecurity.has(dedupeKey)) return;
+    seenSecurity.add(dedupeKey);
+    securityItems.push({
+      releaseId: release.id,
+      tagName: release.tag_name,
+      identifiers: [...cves, ...ghsas],
+      text: cleaned,
+    });
+  };
 
-    if (ANY_HEADING_RE.test(trimmed)) {
-      inBreakingSection = BREAKING_HEADING_RE.test(trimmed);
-      continue;
-    }
-
-    if (!trimmed) continue;
-
-    if (inBreakingSection) {
-      if (/^[-*+]\s+/.test(trimmed) || /^\d+\.\s+/.test(trimmed) || trimmed.length > 8) {
-        pushItem(trimmed);
-      }
-      continue;
-    }
-
-    if (BREAKING_LINE_RE.test(trimmed)) {
-      pushItem(trimmed);
+  if (title) {
+    const titleIds = extractLineSecurityIdentifiers(title);
+    if (titleIds.cves.length > 0 || titleIds.ghsas.length > 0 || SECURITY_LINE_RE.test(title)) {
+      pushSecurity(title);
     }
   }
 
-  return items;
+  if (body) {
+    const lines = body.split(/\r?\n/);
+    let inBreakingSection = false;
+    let inSecuritySection = false;
+    let codeFence: { char: string; length: number } | null = null;
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      const fenceMatch = trimmed.match(/^(`{3,}|~{3,})(.*)$/);
+      if (fenceMatch) {
+        const fenceToken = fenceMatch[1];
+        const trailing = fenceMatch[2];
+        if (!codeFence) {
+          codeFence = { char: fenceToken[0], length: fenceToken.length };
+        } else if (
+          fenceToken[0] === codeFence.char &&
+          fenceToken.length >= codeFence.length &&
+          trailing.trim() === ''
+        ) {
+          codeFence = null;
+        }
+        continue;
+      }
+      if (codeFence) continue;
+
+      if (ANY_HEADING_RE.test(trimmed)) {
+        inBreakingSection = BREAKING_HEADING_RE.test(trimmed);
+        inSecuritySection = SECURITY_HEADING_RE.test(trimmed);
+        const headingIds = extractLineSecurityIdentifiers(trimmed);
+        if (headingIds.cves.length > 0 || headingIds.ghsas.length > 0) {
+          pushSecurity(trimmed.replace(/^#{1,6}\s+/, ''));
+        }
+        continue;
+      }
+
+      if (!trimmed) continue;
+
+      const isSubstantiveLine =
+        /^[-*+]\s+/.test(trimmed) || /^\d+\.\s+/.test(trimmed) || trimmed.length > 8;
+
+      if (inBreakingSection && isSubstantiveLine) {
+        pushBreaking(trimmed);
+      } else if (!inBreakingSection && BREAKING_LINE_RE.test(trimmed)) {
+        pushBreaking(trimmed);
+      }
+
+      if (inSecuritySection && isSubstantiveLine) {
+        pushSecurity(trimmed);
+      } else if (!inSecuritySection && SECURITY_LINE_RE.test(trimmed)) {
+        pushSecurity(trimmed);
+      }
+    }
+  }
+
+  const cveIds = Array.from(cveSet);
+  const ghsaIds = Array.from(ghsaSet);
+  const securityIdentifiers = [...cveIds, ...ghsaIds];
+  const result: ReleaseRiskSignals = {
+    hasSecurityFix: securityIdentifiers.length > 0 || securityItems.length > 0,
+    hasBreakingChange: breakingChanges.length > 0,
+    cveIds,
+    ghsaIds,
+    securityIdentifiers,
+    securityItems,
+    breakingChanges,
+  };
+
+  if (riskSignalCache.size >= RISK_SIGNAL_CACHE_MAX) {
+    const oldestKey = riskSignalCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      riskSignalCache.delete(oldestKey);
+    }
+  }
+  riskSignalCache.set(cacheKey, result);
+  return result;
+}
+
+/**
+ * 从单个 Release 的正文提取破坏性变更（Breaking Changes）条目。
+ */
+export function extractBreakingChangesFromRelease(release: Release): ReleaseBreakingChangeItem[] {
+  return extractReleaseRiskSignals(release).breakingChanges;
 }
 
 /**

@@ -855,4 +855,35 @@ describe('ReleaseCard asset updated indicator', () => {
       }
     });
   });
+
+  describe('security and breaking change risk badges', () => {
+    it('renders security fix and breaking change badges when detected in release body', () => {
+      renderCard({
+        release: makeRelease(7771, {
+          body: '## Security\n- Patched CVE-2026-12345\n\nBREAKING CHANGE: removed legacy flag',
+        }),
+      });
+
+      expect(screen.getByText(/CVE-2026-12345/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /安全修复|Security Fix/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /破坏性变更|Breaking Change/i }),
+      ).toBeInTheDocument();
+    });
+
+    it('does not render risk badges when CVE or breaking text only appears inside fenced code blocks', () => {
+      renderCard({
+        release: makeRelease(7772, {
+          body: '```bash\necho "CVE-2026-12345"\necho "BREAKING CHANGE: nope"\n```',
+        }),
+      });
+
+      expect(
+        screen.queryByRole('button', { name: /安全修复|Security Fix/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /破坏性变更|Breaking Change/i }),
+      ).not.toBeInTheDocument();
+    });
+  });
 });

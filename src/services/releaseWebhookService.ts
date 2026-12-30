@@ -1,5 +1,6 @@
 import type { Release } from '../types';
 import type {
+  PeriodicDigestCadence,
   QuietHoursConfig,
   WebhookChannelConfig,
   WebhookDeliveryFailure,
@@ -7,6 +8,39 @@ import type {
 } from '../types/releaseMonitor';
 import { logger } from './logger';
 import { redactSensitiveUrl } from './releaseMonitorStorage';
+
+export {
+  classifyWebhookError,
+  getWebhookErrorSummaryKey,
+  getWebhookValidationErrorKey,
+  hasWebhookChannelErrors,
+  validateWebhookChannelConfig,
+  validateWebhookChannels,
+  type ClassifiedWebhookError,
+  type WebhookChannelValidationErrors,
+  type WebhookErrorCode,
+  type WebhookValidationErrorCode,
+} from '../features/releases/application/releaseWebhookValidation';
+
+export interface PeriodicDigestWebhookInput {
+  cadence: PeriodicDigestCadence;
+  generatedAt: string;
+  markdown: string;
+  stats: {
+    totalReleases: number;
+    repoCount: number;
+    securityFixCount: number;
+    breakingChangeCount: number;
+  };
+  entries: Array<{
+    repoFullName: string;
+    tagName: string;
+    htmlUrl: string;
+    hasSecurityFix: boolean;
+    hasBreakingChange: boolean;
+    securityIdentifiers: string[];
+  }>;
+}
 
 export interface ReleaseNotificationPayload {
   repo: string;
@@ -127,6 +161,31 @@ export function buildAggregatedPayload(releases: Release[]): ReleaseNotification
     url: first.html_url,
     published_at: first.published_at,
     summary: `${lines}${suffix}`,
+  };
+}
+
+export function buildPeriodicDigestPayload(
+  digest: PeriodicDigestWebhookInput,
+): ReleaseNotificationPayload {
+  const cadenceLabel = digest.cadence === 'weekly' ? 'Weekly' : 'Daily';
+  const firstEntry = digest.entries[0];
+  const overview = [
+    `${digest.stats.totalReleases} releases · ${digest.stats.repoCount} repos`,
+    `Security fixes: ${digest.stats.securityFixCount}`,
+    `Breaking changes: ${digest.stats.breakingChangeCount}`,
+  ].join(' | ');
+
+  const trimmedMarkdown = digest.markdown.trim();
+  const bodyContent =
+    trimmedMarkdown.length > 1400 ? `${trimmedMarkdown.slice(0, 1397)}...` : trimmedMarkdown;
+
+  return {
+    repo: `Release Digest (${cadenceLabel})`,
+    tag: `${digest.stats.totalReleases} releases`,
+    name: `${cadenceLabel} Release Digest (${digest.stats.securityFixCount} security, ${digest.stats.breakingChangeCount} breaking)`,
+    url: firstEntry?.htmlUrl || 'https://github.com',
+    published_at: digest.generatedAt,
+    summary: bodyContent ? `${overview}\n\n${bodyContent}` : overview,
   };
 }
 

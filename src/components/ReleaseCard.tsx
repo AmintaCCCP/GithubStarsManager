@@ -20,6 +20,8 @@ import {
   CircleCheck,
   Sparkles,
   RefreshCw,
+  ShieldAlert,
+  AlertTriangle,
 } from 'lucide-react';
 import { Release } from '../types';
 import { formatDistanceToNow } from 'date-fns';
@@ -48,7 +50,12 @@ import { effectiveReleaseTime, shouldShowAssetsUpdatedIndicator } from '../utils
 import { Button } from './ui/button';
 import { CardPrimaryTrigger } from './ui/card';
 import { Badge } from './ui/badge';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { ReleasePluginRecommendations } from './ReleasePluginRecommendations';
+import {
+  extractReleaseRiskSignals,
+  type ReleaseRiskSignals,
+} from '../features/releases/application/releaseRangeAggregator';
 import type { InstallablePlatform } from '../types/installableAsset';
 
 interface DownloadLink {
@@ -106,6 +113,7 @@ interface ReleaseCardProps {
   onMarkAssetAsRead: (assetId: number) => void;
   language: AppLanguage;
   formatFileSize: (bytes: number) => string;
+  riskSignals?: ReleaseRiskSignals;
 }
 
 const AssetCompatibilityBadge: React.FC<{
@@ -176,6 +184,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
     onMarkAssetAsRead,
     language,
     formatFileSize,
+    riskSignals: riskSignalsProp,
   }) => {
     const t = useT('releases');
 
@@ -286,9 +295,27 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
     );
 
     const HeadingTag = headingLevel;
+    const riskSignals = useMemo(
+      () => riskSignalsProp ?? extractReleaseRiskSignals(release),
+      [riskSignalsProp, release],
+    );
+
+    const securityBadgeText = useMemo(() => {
+      if (!riskSignals.hasSecurityFix) return null;
+      if (riskSignals.securityIdentifiers.length === 1) {
+        return `${t('releaseRisk.security-fix')} · ${riskSignals.securityIdentifiers[0]}`;
+      }
+      if (riskSignals.securityIdentifiers.length > 1) {
+        return t('releaseRisk.security-fix-count', {
+          count: riskSignals.securityIdentifiers.length,
+        });
+      }
+      return t('releaseRisk.security-fix');
+    }, [riskSignals, t]);
 
     return (
       <div
+        data-release-card-id={release.id}
         className={`release-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
           isAnyExpanded ? 'is-expanded bg-raised! hover:bg-raised!' : ''
         }`}
@@ -355,6 +382,94 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                     <span className="text-label-sm text-secondary truncate max-w-[200px]">
                       {release.name}
                     </span>
+                  )}
+                  {riskSignals.hasSecurityFix && securityBadgeText && (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={(e) => e.stopPropagation()}
+                          className="relative z-10 inline-flex max-w-[220px] shrink-0 cursor-pointer items-center gap-1 rounded-xs border border-destructive/35 bg-destructive-tint/60 px-1.5 py-0.5 text-caption font-medium text-destructive transition-colors hover:bg-destructive-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          title={securityBadgeText}
+                          aria-label={t('releaseRisk.security-badge-aria', {
+                            label: securityBadgeText,
+                          })}
+                        >
+                          <ShieldAlert className="size-3 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{securityBadgeText}</span>
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="start"
+                        className="w-80 space-y-2 p-3"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center gap-1.5 text-label-sm font-semibold text-destructive">
+                          <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t('releaseRisk.security-popover-title')}</span>
+                        </div>
+                        {riskSignals.securityIdentifiers.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {riskSignals.securityIdentifiers.map((id) => (
+                              <span
+                                key={id}
+                                className="rounded-xs bg-destructive-tint px-1.5 py-0.5 font-mono text-caption text-destructive"
+                              >
+                                {id}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <ul className="space-y-1 text-caption text-secondary">
+                          {riskSignals.securityItems.slice(0, 5).map((item, idx) => (
+                            <li key={`${item.releaseId}-sec-${idx}`} className="leading-snug">
+                              • {item.text}
+                            </li>
+                          ))}
+                        </ul>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                  {riskSignals.hasBreakingChange && (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={(e) => e.stopPropagation()}
+                          className="relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xs border border-warning/40 bg-warning-tint/60 px-1.5 py-0.5 text-caption font-medium text-warning-text transition-colors hover:bg-warning-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          title={t('releaseRisk.breaking-change')}
+                          aria-label={t('releaseRisk.breaking-badge-aria', {
+                            count: riskSignals.breakingChanges.length,
+                          })}
+                        >
+                          <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+                          <span>
+                            {riskSignals.breakingChanges.length > 1
+                              ? t('releaseRisk.breaking-change-count', {
+                                  count: riskSignals.breakingChanges.length,
+                                })
+                              : t('releaseRisk.breaking-change')}
+                          </span>
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="start"
+                        className="w-80 space-y-2 p-3"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center gap-1.5 text-label-sm font-semibold text-warning-text">
+                          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t('releaseRisk.breaking-popover-title')}</span>
+                        </div>
+                        <ul className="space-y-1 text-caption text-secondary">
+                          {riskSignals.breakingChanges.slice(0, 5).map((item, idx) => (
+                            <li key={`${item.releaseId}-brk-${idx}`} className="leading-snug">
+                              • {item.text}
+                            </li>
+                          ))}
+                        </ul>
+                      </PopoverContent>
+                    </Popover>
                   )}
                 </div>
                 <p className="text-label-sm text-tertiary font-mono truncate mt-0.5">

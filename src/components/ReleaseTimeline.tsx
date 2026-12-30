@@ -47,14 +47,19 @@ import {
   Funnel,
   Download,
   FolderOpen,
+  ShieldAlert,
+  Sparkles,
 } from 'lucide-react';
 import { AssetFilter, Release, ReleaseSourceId } from '../types';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
+import { usePeriodicReleaseDigest } from '../features/releases/hooks/usePeriodicReleaseDigest';
+import { extractReleaseRiskSignals } from '../features/releases/application/releaseRangeAggregator';
 import {
   hasCustomRepoRule,
   shouldIncludeRelease,
 } from '../features/releases/application/releaseRuleEngine';
 import { ReleaseMonitorDrawer } from './ReleaseMonitorDrawer';
+import { ReleasePeriodicDigestDrawer } from './ReleasePeriodicDigestDrawer';
 import { RepoReleaseRuleModal } from './RepoReleaseRuleModal';
 import { useAppStore } from '../store/useAppStore';
 import type { ReleaseTimelineRepository } from '../store/selectors';
@@ -409,6 +414,9 @@ export const ReleaseTimeline: React.FC = () => {
   const [fullContentReleases, setFullContentReleases] = useState<Set<number>>(new Set());
   const [isReleaseSourceSettingsOpen, setIsReleaseSourceSettingsOpen] = useState(false);
   const [isMonitorDrawerOpen, setIsMonitorDrawerOpen] = useState(false);
+  const [isPeriodicDigestDrawerOpen, setIsPeriodicDigestDrawerOpen] = useState(false);
+  const [filterSecurityFix, setFilterSecurityFix] = useState(false);
+  const [filterBreakingChange, setFilterBreakingChange] = useState(false);
   const [isDownloadsPopoverOpen, setIsDownloadsPopoverOpen] = useState(false);
   const [downloadDirInfo, setDownloadDirInfo] = useState<DesktopDownloadDirInfo | null>(null);
   const [ruleModalRepo, setRuleModalRepo] = useState<string | null>(null);
@@ -792,10 +800,12 @@ export const ReleaseTimeline: React.FC = () => {
           if (link) assetBadges.set(link.url, badge);
         });
       }
+      const riskSignals = extractReleaseRiskSignals(release);
       return {
         release,
         allLinks,
         assetBadges,
+        riskSignals,
         lowerRepoKey,
         publishedTimestamp,
         // 无已启用过滤器时不做资产级裁剪，并复用同一数组引用，
@@ -814,6 +824,16 @@ export const ReleaseTimeline: React.FC = () => {
     systemEvaluations,
     currentSystemActive,
   ]);
+
+  const riskSignalCounts = useMemo(() => {
+    let security = 0;
+    let breaking = 0;
+    for (const item of releasesWithLinks) {
+      if (item.riskSignals.hasSecurityFix) security += 1;
+      if (item.riskSignals.hasBreakingChange) breaking += 1;
+    }
+    return { security, breaking };
+  }, [releasesWithLinks]);
 
   const preUnreadFilteredReleases = useMemo(() => {
     let filtered = releasesWithLinks;
@@ -847,16 +867,33 @@ export const ReleaseTimeline: React.FC = () => {
       isCloned = true;
     }
 
+    if (filterSecurityFix || filterBreakingChange) {
+      filtered = filtered.filter(
+        ({ riskSignals }) =>
+          (filterSecurityFix && riskSignals.hasSecurityFix) ||
+          (filterBreakingChange && riskSignals.hasBreakingChange),
+      );
+      isCloned = true;
+    }
+
     const sorted = isCloned ? filtered : [...filtered];
     return sorted
       .sort((a, b) => b.publishedTimestamp - a.publishedTimestamp)
-      .map(({ release, allLinks, matchedLinks, assetBadges }) => ({
+      .map(({ release, allLinks, matchedLinks, assetBadges, riskSignals }) => ({
         release,
         displayLinks: matchedLinks,
         allLinks,
         assetBadges,
+        riskSignals,
       }));
-  }, [releasesWithLinks, releaseSourceRepoFilter, searchQuery, effectiveFilterIds]);
+  }, [
+    releasesWithLinks,
+    releaseSourceRepoFilter,
+    searchQuery,
+    effectiveFilterIds,
+    filterSecurityFix,
+    filterBreakingChange,
+  ]);
 
   // 仅最新模式过滤：每个仓库只保留最新的 release
   const latestModeReleases = useMemo(() => {
@@ -897,7 +934,49 @@ export const ReleaseTimeline: React.FC = () => {
     releaseSourceRepoFilter ||
     searchQuery.trim() ||
     effectiveFilterIds.length > 0 ||
-    releaseLatestMode === 'latest',
+    releaseLatestMode === 'latest' ||
+    filterSecurityFix ||
+    filterBreakingChange,
+  );
+
+  const periodicDigestState = usePeriodicReleaseDigest({
+    releases: subscribedReleases,
+    readReleases,
+    monitorConfig,
+    onSaveMonitorConfig: saveMonitorConfig,
+  });
+
+  const handleJumpToRelease = useCallback(
+    (releaseId: number) => {
+      setIsPeriodicDigestDrawerOpen(false);
+      setReleaseViewMode('timeline');
+      const idx = filteredReleases.findIndex((item) => item.release.id === releaseId);
+      if (idx >= 0) {
+        setCurrentPage(Math.floor(idx / itemsPerPage) + 1);
+      } else {
+        setReleaseSourceRepoFilter(null);
+        setReleaseSearchQuery('');
+        setFilterSecurityFix(false);
+        setFilterBreakingChange(false);
+        setReleaseShowMode('all');
+        setReleaseLatestMode('all');
+        setCurrentPage(1);
+      }
+      window.setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(`[data-release-card-id="${releaseId}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 80);
+    },
+    [
+      filteredReleases,
+      itemsPerPage,
+      setReleaseLatestMode,
+      setReleaseSearchQuery,
+      setReleaseShowMode,
+      setReleaseViewMode,
+    ],
   );
 
   const filteredUnreadReleaseIds = useMemo(() => {
@@ -922,7 +1001,7 @@ export const ReleaseTimeline: React.FC = () => {
       }
     >();
 
-    filteredReleases.forEach(({ release, displayLinks, allLinks, assetBadges }) => {
+    filteredReleases.forEach(({ release, displayLinks, allLinks, assetBadges, riskSignals }) => {
       const repoId = release.repository.id;
       const publishedTimestamp = getDerivedReleaseData(release).publishedTimestamp;
       if (!groups.has(repoId)) {
@@ -934,7 +1013,7 @@ export const ReleaseTimeline: React.FC = () => {
         });
       }
       const group = groups.get(repoId)!;
-      group.releases.push({ release, displayLinks, allLinks, assetBadges });
+      group.releases.push({ release, displayLinks, allLinks, assetBadges, riskSignals });
       // 更新最新发布
       if (publishedTimestamp > group.latestPublishedTimestamp) {
         group.latestRelease = release;
@@ -1384,6 +1463,22 @@ export const ReleaseTimeline: React.FC = () => {
       <Button
         type="button"
         variant="outline"
+        onClick={() => setIsPeriodicDigestDrawerOpen(true)}
+        className="gap-1.5"
+        title={t('periodicDigest.drawer-title')}
+      >
+        <Sparkles className="size-3.5 text-accent-text" aria-hidden="true" />
+        <span>{t('periodicDigest.toolbar-button')}</span>
+        {periodicDigestState.latestDigest &&
+          periodicDigestState.latestDigest.stats.securityFixCount > 0 && (
+            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium text-on-destructive tabular-nums">
+              {periodicDigestState.latestDigest.stats.securityFixCount}
+            </span>
+          )}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
         onClick={() => setIsMonitorDrawerOpen(true)}
         className="gap-1.5"
         title={t('releaseMonitor.drawer-title')}
@@ -1709,6 +1804,44 @@ export const ReleaseTimeline: React.FC = () => {
               <span>{t('releaseTimeline.latest-version-only')}</span>
             </span>
             <span className="app-side-count">{latestOnlyRepoCount}</span>
+          </Button>
+        </div>
+      </section>
+
+      <section className="app-side-section" aria-label={t('releaseRisk.sidebar-section')}>
+        <p className="app-section-label app-side-group-label">{t('releaseRisk.sidebar-section')}</p>
+        <div className="app-side-list">
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFilterSecurityFix((prev) => !prev);
+              setCurrentPage(1);
+            }}
+            disabled={activeReleaseRepoCount === 0}
+            aria-pressed={filterSecurityFix}
+            className="app-side-item justify-between"
+          >
+            <span className="app-side-item-label">
+              <ShieldAlert className="h-4 w-4 text-destructive" aria-hidden="true" />
+              <span>{t('releaseRisk.security-fix')}</span>
+            </span>
+            <span className="app-side-count">{riskSignalCounts.security}</span>
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFilterBreakingChange((prev) => !prev);
+              setCurrentPage(1);
+            }}
+            disabled={activeReleaseRepoCount === 0}
+            aria-pressed={filterBreakingChange}
+            className="app-side-item justify-between"
+          >
+            <span className="app-side-item-label">
+              <TriangleAlert className="h-4 w-4 text-warning-text" aria-hidden="true" />
+              <span>{t('releaseRisk.breaking-change')}</span>
+            </span>
+            <span className="app-side-count">{riskSignalCounts.breaking}</span>
           </Button>
         </div>
       </section>
@@ -2057,7 +2190,33 @@ export const ReleaseTimeline: React.FC = () => {
         onResendFailedWebhook={resendFailedWebhook}
         onDismissFailedWebhook={dismissFailedWebhook}
         onRunNow={runMonitorNow}
+        onGenerateDigestNow={async (periodicDigest) => {
+          const generated = await periodicDigestState.generateDigest({
+            configOverride: periodicDigest,
+            deliverNotifications: false,
+          });
+          if (generated) {
+            setIsMonitorDrawerOpen(false);
+            setIsPeriodicDigestDrawerOpen(true);
+          }
+        }}
+        isGeneratingDigest={periodicDigestState.isGenerating}
         isRefreshing={releaseIsRefreshing}
+      />
+      <ReleasePeriodicDigestDrawer
+        isOpen={isPeriodicDigestDrawerOpen}
+        onClose={() => setIsPeriodicDigestDrawerOpen(false)}
+        digest={periodicDigestState.latestDigest}
+        isGenerating={periodicDigestState.isGenerating}
+        isSendingWebhook={periodicDigestState.isSendingWebhook}
+        hasEnabledWebhooks={monitorConfig.webhooks.some((ch) => ch.enabled && ch.url.trim())}
+        onRegenerate={async () => {
+          await periodicDigestState.generateDigest({ deliverNotifications: false });
+        }}
+        onSendWebhook={async (digest) => {
+          await periodicDigestState.dispatchDigestToWebhooks(digest);
+        }}
+        onJumpToRelease={handleJumpToRelease}
       />
       <RepoReleaseRuleModal
         isOpen={ruleModalRepo !== null}
@@ -2302,7 +2461,13 @@ export const ReleaseTimeline: React.FC = () => {
   }
 
   const renderReleaseCard = (
-    { release, displayLinks, allLinks, assetBadges }: (typeof filteredReleases)[number],
+    {
+      release,
+      displayLinks,
+      allLinks,
+      assetBadges,
+      riskSignals,
+    }: (typeof filteredReleases)[number],
     headingLevel: 'h2' | 'h3' = 'h2',
   ) => {
     const isUnread = isReleaseUnread(release.id);
@@ -2318,6 +2483,7 @@ export const ReleaseTimeline: React.FC = () => {
         downloadLinks={displayLinks}
         allDownloadLinks={allLinks}
         assetBadges={assetBadges}
+        riskSignals={riskSignals}
         currentPlatform={device.platform ?? undefined}
         headingLevel={headingLevel}
         isUnread={isUnread}

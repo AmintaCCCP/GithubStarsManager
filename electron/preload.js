@@ -94,6 +94,8 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
       updateConfig: (payload) => ipcRenderer.invoke('releaseMonitor:updateConfig', payload),
       runNow: () => ipcRenderer.invoke('releaseMonitor:runNow'),
       testWebhook: (channel) => ipcRenderer.invoke('releaseMonitor:testWebhook', channel),
+      resendWebhook: (channel, payload) =>
+        ipcRenderer.invoke('releaseMonitor:resendWebhook', { channel, payload }),
       onNewReleases: (listener) => {
         if (typeof listener !== 'function') return () => {};
         const handler = (_event, payload) => listener(payload);
