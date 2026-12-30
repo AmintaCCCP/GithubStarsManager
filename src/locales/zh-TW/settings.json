@@ -270,8 +270,8 @@
     "module-settings-title": "01 · 核心設定與訂閱",
     "module-annotations-title": "02 · 分類與個人標註",
     "module-ai-title": "03 · AI 分析結果",
-    "module-not-synced": "待首次拉取",
-    "badge-encrypted": "加密",
+    "module-not-synced": "等待首次拉取",
+    "badge-encrypted": "已加密",
     "badge-compressed": "壓縮",
     "encryption-title": "同步口令加密（選用）",
     "encryption-desc": "推送前在本機使用 AES-GCM 口令加密備份資料（口令僅存於記憶體）",
@@ -284,11 +284,13 @@
     "push-desc": "依模組比對內容雜湊，僅原地更新有變更的子 Gist 與主清單",
     "push-button": "推送至雲端",
     "push-button-locked": "推送至雲端（需先拉取）",
-    "pushing": "正在推送…",
+    "pushing": "推送中…",
     "scope-included-title": "同步包含（僅不可再生資料）",
     "scope-included-settings": "核心設定與 Release 訂閱關係（{{categories}} 個自訂分類、{{subscriptions}} 筆訂閱）",
-    "scope-included-annotations": "儲存庫分類、鎖定、筆記與採用標註（{{count}} 個儲存庫）",
-    "scope-included-ai": "AI 摘要、AI 標籤與平台分析結果（{{count}} 個儲存庫）",
+    "scope-included-annotations_one": "儲存庫分類、鎖定、筆記與採用標註（{{count}} 個儲存庫）",
+    "scope-included-annotations_other": "儲存庫分類、鎖定、筆記與採用標註（{{count}} 個儲存庫）",
+    "scope-included-ai_one": "AI 摘要、AI 標籤與平台分析結果（{{count}} 個儲存庫）",
+    "scope-included-ai_other": "AI 摘要、AI 標籤與平台分析結果（{{count}} 個儲存庫）",
     "scope-excluded-title": "不包含（可從 GitHub 重新拉取）",
     "scope-excluded-releases": "Release 更新日誌內文與附件資產清單",
     "scope-excluded-caches": "探索頻道與訂閱頻道快取資料",
@@ -329,6 +331,6 @@
     "error-crypto-unavailable": "目前環境不支援 Web Crypto 加密，請關閉口令加密或使用桌面版/HTTPS。",
     "error-pull-required": "新綁定裝置完成首次有效拉取還原前禁止推送。",
     "error-conflict": "遠端主清單已有更新，已攔截覆蓋，請先執行拉取還原。",
-    "cancel": "取消"
+    "cancel": "中止"
   }
 }
