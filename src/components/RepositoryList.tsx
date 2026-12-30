@@ -635,19 +635,20 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     toast(t('smartViews.fallback-updated-toast', { name: activeSmartView.name }), 'success');
   }, [activeSmartView, setSelectedCategory, t, toast, updateSmartView]);
 
+  const fallbackBannerText = t('smartViews.category-fallback-banner', {
+    count: filteredRepositories.length,
+  });
   const smartViewFallbackBanner =
     showSmartViewCategoryFallbackBanner && activeSmartView ? (
       <div
         role="status"
         data-testid="smart-view-category-fallback-banner"
-        className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-sky-200/80 bg-sky-50/80 px-3.5 py-2 text-label-sm text-sky-900 dark:border-sky-500/30 dark:bg-sky-950/40 dark:text-sky-200"
+        className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent-solid/20 bg-accent-tint/50 px-3.5 py-2 text-label-sm text-accent-text"
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <Info className="size-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-          <span className="truncate">
-            {t('smartViews.category-fallback-banner', {
-              count: filteredRepositories.length,
-            })}
+        <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
+          <Info className="mt-0.5 size-4 shrink-0 sm:mt-0" aria-hidden="true" />
+          <span className="min-w-0 wrap-break-word" title={fallbackBannerText}>
+            {fallbackBannerText}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -657,7 +658,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
             size="sm"
             onClick={handlePersistSmartViewCategoryFallback}
             data-testid="smart-view-fallback-update-btn"
-            className="h-7 border-sky-300/80 bg-raised px-2.5 text-caption font-medium text-foreground hover:bg-fill-hover dark:border-sky-500/40"
+            className="h-7 border-accent-solid/30 bg-raised px-2.5 text-caption font-medium text-accent-text hover:bg-fill-hover"
           >
             {t('smartViews.update-current-view')}
           </Button>
@@ -668,7 +669,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
             onClick={() => setDismissedFallbackSmartViewId(activeSmartView.id)}
             aria-label={t('bulkActionToolbar.dismiss-notice')}
             data-testid="smart-view-fallback-dismiss-btn"
-            className="size-7 text-sky-700 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-300 dark:hover:bg-sky-900/50"
+            className="size-7 text-accent-text hover:bg-accent-tint hover:text-foreground"
           >
             <X className="size-3.5" aria-hidden="true" />
           </Button>

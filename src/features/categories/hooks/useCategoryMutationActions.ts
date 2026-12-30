@@ -4,9 +4,34 @@ import { useT } from '../../../i18n/useT';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { useCategorySyncActions } from '../../repositories/hooks/useCategorySyncActions';
-import type { Category } from '../../../types';
+import type { Category, SmartView } from '../../../types';
 
 export const createCustomCategoryId = (): string => `custom-${Date.now()}`;
+
+function restoreAffectedSmartViews(
+  currentViews: SmartView[],
+  affectedSmartViewById: Map<string, SmartView>,
+  rewrittenUpdatedAtById: Map<string, string>,
+): SmartView[] {
+  if (affectedSmartViewById.size === 0) return currentViews;
+  let changed = false;
+  const nextViews = currentViews.map((view) => {
+    const snapshot = affectedSmartViewById.get(view.id);
+    if (!snapshot || view.categoryId !== 'all') {
+      return view;
+    }
+    changed = true;
+    const rewrittenUpdatedAt = rewrittenUpdatedAtById.get(view.id);
+    return {
+      ...view,
+      categoryId: snapshot.categoryId,
+      ...(rewrittenUpdatedAt && view.updatedAt === rewrittenUpdatedAt
+        ? { updatedAt: snapshot.updatedAt }
+        : {}),
+    };
+  });
+  return changed ? nextViews : currentViews;
+}
 
 export const useCategoryMutationActions = () => {
   const { deleteCustomCategory, hideDefaultCategory, showDefaultCategory } = useAppStore(
@@ -69,11 +94,22 @@ export const useCategoryMutationActions = () => {
       );
       const prevSelectedCategory = prevState.selectedCategory;
       const prevSmartViews = prevState.smartViews ?? [];
-      const affectedSmartViewCount = prevSmartViews.filter(
-        (view) => view.categoryId === category.id,
-      ).length;
+      const affectedSmartViewById = new Map(
+        prevSmartViews
+          .filter((view) => view.categoryId === category.id)
+          .map((view) => [view.id, view]),
+      );
+      const affectedSmartViewCount = affectedSmartViewById.size;
 
       deleteCustomCategory(category.id);
+      const rewrittenUpdatedAtById = new Map<string, string>();
+      if (affectedSmartViewCount > 0) {
+        for (const view of useAppStore.getState().smartViews ?? []) {
+          if (affectedSmartViewById.has(view.id) && view.categoryId === 'all') {
+            rewrittenUpdatedAtById.set(view.id, view.updatedAt);
+          }
+        }
+      }
       try {
         await syncCategories();
         if (affectedSmartViewCount > 0) {
@@ -124,6 +160,13 @@ export const useCategoryMutationActions = () => {
             };
           };
 
+          const currentSmartViews = state.smartViews ?? [];
+          const nextSmartViews = restoreAffectedSmartViews(
+            currentSmartViews,
+            affectedSmartViewById,
+            rewrittenUpdatedAtById,
+          );
+
           return {
             customCategories: nextCustomCategories,
             repositories:
@@ -138,7 +181,7 @@ export const useCategoryMutationActions = () => {
               prevSelectedCategory === category.id && state.selectedCategory === 'all'
                 ? prevSelectedCategory
                 : state.selectedCategory,
-            ...(affectedSmartViewCount > 0 ? { smartViews: prevSmartViews } : {}),
+            ...(nextSmartViews !== currentSmartViews ? { smartViews: nextSmartViews } : {}),
           };
         });
         toast(t('categorySidebar.failed-to-delete-category-please-check-backend-c'), 'error');
@@ -164,11 +207,22 @@ export const useCategoryMutationActions = () => {
       const wasHidden = prevState.hiddenDefaultCategoryIds.includes(category.id);
       const prevSelectedCategory = prevState.selectedCategory;
       const prevSmartViews = prevState.smartViews ?? [];
-      const affectedSmartViewCount = prevSmartViews.filter(
-        (view) => view.categoryId === category.id,
-      ).length;
+      const affectedSmartViewById = new Map(
+        prevSmartViews
+          .filter((view) => view.categoryId === category.id)
+          .map((view) => [view.id, view]),
+      );
+      const affectedSmartViewCount = affectedSmartViewById.size;
 
       hideDefaultCategory(category.id);
+      const rewrittenUpdatedAtById = new Map<string, string>();
+      if (affectedSmartViewCount > 0) {
+        for (const view of useAppStore.getState().smartViews ?? []) {
+          if (affectedSmartViewById.has(view.id) && view.categoryId === 'all') {
+            rewrittenUpdatedAtById.set(view.id, view.updatedAt);
+          }
+        }
+      }
       try {
         await syncCategories();
         if (affectedSmartViewCount > 0) {
@@ -181,16 +235,24 @@ export const useCategoryMutationActions = () => {
         }
         return true;
       } catch {
-        useAppStore.setState((state) => ({
-          hiddenDefaultCategoryIds: wasHidden
-            ? state.hiddenDefaultCategoryIds
-            : state.hiddenDefaultCategoryIds.filter((id) => id !== category.id),
-          selectedCategory:
-            prevSelectedCategory === category.id && state.selectedCategory === 'all'
-              ? prevSelectedCategory
-              : state.selectedCategory,
-          ...(affectedSmartViewCount > 0 ? { smartViews: prevSmartViews } : {}),
-        }));
+        useAppStore.setState((state) => {
+          const currentSmartViews = state.smartViews ?? [];
+          const nextSmartViews = restoreAffectedSmartViews(
+            currentSmartViews,
+            affectedSmartViewById,
+            rewrittenUpdatedAtById,
+          );
+          return {
+            hiddenDefaultCategoryIds: wasHidden
+              ? state.hiddenDefaultCategoryIds
+              : state.hiddenDefaultCategoryIds.filter((id) => id !== category.id),
+            selectedCategory:
+              prevSelectedCategory === category.id && state.selectedCategory === 'all'
+                ? prevSelectedCategory
+                : state.selectedCategory,
+            ...(nextSmartViews !== currentSmartViews ? { smartViews: nextSmartViews } : {}),
+          };
+        });
         toast(t('categorySidebar.failed-to-hide-category-please-check-backend-con'), 'error');
         return false;
       }

@@ -123,4 +123,100 @@ describe('useRepositoryHealthEnrichment error classification, conditional cache 
     );
     expect(afterExpiry?.baseExpired).toBe(true);
   });
+
+  it('caches securityAdvisories=null from initial 404 so subsequent includeBase:false pass does not refetch or error', async () => {
+    const repo = makeRepo({ id: 503 });
+    getRepositoryHealthEnrichmentMock.mockResolvedValueOnce({
+      hasReadme: true,
+      commitActivityStatus: 'computing',
+      securityAdvisories: null,
+      fetchedAt: new Date().toISOString(),
+    });
+
+    const { result, unmount } = renderHook(() => useRepositoryHealthEnrichment(repo, true));
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.errorDetail).toBeNull();
+    expect(getRepositoryHealthEnrichmentMock).toHaveBeenCalledTimes(1);
+    const cachedAfterPass1 = getCachedHealthEnrichment(repo.id);
+    expect(cachedAfterPass1?.enrichment.securityAdvisories).toBeNull();
+    expect(cachedAfterPass1?.advisoriesExpired).toBe(false);
+
+    unmount();
+
+    // Second pass within TTL does not refetch advisories or error
+    const { result: result2 } = renderHook(() => useRepositoryHealthEnrichment(repo, true));
+    await waitFor(() => {
+      expect(result2.current.isLoading).toBe(false);
+    });
+    expect(getRepositoryHealthEnrichmentMock).toHaveBeenCalledTimes(1);
+    expect(result2.current.errorDetail).toBeNull();
+  });
+
+  it('caches advisories null on includeBase:false, includeAdvisories:true pass and stops refetching', async () => {
+    const repo = makeRepo({ id: 504 });
+    // Seed base-only cache with advisories un-fetched (advisoriesFetchedAt = 0)
+    setCachedHealthEnrichment(
+      repo.id,
+      {
+        hasReadme: true,
+        commitActivityStatus: 'ready',
+        commitActivity52w: Array.from({ length: 52 }, () => 1),
+      },
+      Date.now(),
+      { baseUpdated: true, advisoriesUpdated: false },
+    );
+
+    getRepositoryHealthEnrichmentMock.mockResolvedValueOnce({
+      securityAdvisories: null,
+      fetchedAt: new Date().toISOString(),
+    });
+
+    const { result, unmount } = renderHook(() => useRepositoryHealthEnrichment(repo, true));
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(getRepositoryHealthEnrichmentMock).toHaveBeenCalledWith(
+      'octo',
+      'health-repo',
+      expect.objectContaining({
+        includeBase: false,
+        includeAdvisories: true,
+      }),
+    );
+    expect(getCachedHealthEnrichment(repo.id)?.advisoriesExpired).toBe(false);
+    expect(getCachedHealthEnrichment(repo.id)?.enrichment.securityAdvisories).toBeNull();
+    expect(result.current.errorDetail).toBeNull();
+
+    unmount();
+
+    const { result: result2 } = renderHook(() => useRepositoryHealthEnrichment(repo, true));
+    await waitFor(() => {
+      expect(result2.current.isLoading).toBe(false);
+    });
+    expect(getRepositoryHealthEnrichmentMock).toHaveBeenCalledTimes(1);
+    expect(result2.current.errorDetail).toBeNull();
+  });
+
+  it('does not cache an empty base snapshot when only commitActivityStatus=computing is returned', async () => {
+    const repo = makeRepo({ id: 505 });
+    getRepositoryHealthEnrichmentMock.mockResolvedValueOnce({
+      commitActivity52w: null,
+      commitActivityStatus: 'computing',
+      fetchedAt: new Date().toISOString(),
+    });
+
+    const { result } = renderHook(() => useRepositoryHealthEnrichment(repo, true));
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(getCachedHealthEnrichment(repo.id)).toBeNull();
+  });
 });

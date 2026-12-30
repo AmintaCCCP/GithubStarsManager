@@ -191,4 +191,204 @@ describe('useCategoryMutationActions', () => {
     expect(useAppStore.getState().hiddenDefaultCategoryIds).toEqual(['ai']);
     expect(mocks.toast).toHaveBeenCalledWith(expect.any(String), 'error');
   });
+
+  it('preserves concurrent smartViews mutations when rolling back a failed custom category delete', async () => {
+    const baseFilters = {
+      query: '',
+      tags: [],
+      languages: [],
+      platforms: [],
+      licenses: [],
+      sortBy: 'stars' as const,
+      sortOrder: 'desc' as const,
+    };
+    const affectedStillAll = {
+      id: 'sv-affected-1',
+      name: 'Affected 1',
+      icon: 'filter',
+      categoryId: customCategory.id,
+      filters: baseFilters,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const affectedRetargeted = {
+      id: 'sv-affected-2',
+      name: 'Affected 2',
+      icon: 'filter',
+      categoryId: customCategory.id,
+      filters: baseFilters,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const unrelatedKeep = {
+      id: 'sv-unrelated-1',
+      name: 'Unrelated Old Name',
+      icon: 'filter',
+      categoryId: 'ai',
+      filters: baseFilters,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const unrelatedDelete = {
+      id: 'sv-unrelated-2',
+      name: 'To Delete',
+      icon: 'filter',
+      categoryId: 'backend',
+      filters: baseFilters,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const concurrentCreated = {
+      id: 'sv-new',
+      name: 'Created While Syncing',
+      icon: 'filter',
+      categoryId: 'ai',
+      filters: baseFilters,
+      createdAt: '2026-01-02T00:00:00Z',
+      updatedAt: '2026-01-02T00:00:00Z',
+    };
+
+    useAppStore.setState({
+      smartViews: [affectedStillAll, affectedRetargeted, unrelatedKeep, unrelatedDelete],
+    });
+
+    let rejectSync!: (err: Error) => void;
+    mocks.forceSyncToBackend.mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        rejectSync = reject;
+      }),
+    );
+
+    const { result } = renderHook(() => useCategoryMutationActions());
+
+    let deletePromise!: Promise<boolean>;
+    act(() => {
+      deletePromise = result.current.deleteCustomCategoryWithConfirm(customCategory);
+    });
+
+    // Wait until optimistic delete has applied and syncCategories is pending
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Concurrent smart view mutations while syncCategories is pending
+    act(() => {
+      useAppStore.setState((state) => ({
+        smartViews: [
+          ...state.smartViews
+            .filter((v) => v.id !== unrelatedDelete.id)
+            .map((v) => {
+              if (v.id === unrelatedKeep.id) {
+                return { ...v, name: 'Unrelated Renamed', updatedAt: '2026-01-02T01:00:00Z' };
+              }
+              if (v.id === affectedStillAll.id) {
+                return { ...v, name: 'Affected 1 Renamed', updatedAt: '2026-01-02T01:00:00Z' };
+              }
+              if (v.id === affectedRetargeted.id) {
+                return { ...v, categoryId: 'ai', updatedAt: '2026-01-02T01:00:00Z' };
+              }
+              return v;
+            }),
+          concurrentCreated,
+        ],
+      }));
+    });
+
+    let deleted = true;
+    await act(async () => {
+      rejectSync(new Error('sync failed'));
+      deleted = await deletePromise;
+    });
+
+    expect(deleted).toBe(false);
+    const finalViews = useAppStore.getState().smartViews;
+    // Affected view still at 'all' restores categoryId while preserving concurrent rename/updatedAt
+    expect(finalViews.find((v) => v.id === affectedStillAll.id)).toMatchObject({
+      name: 'Affected 1 Renamed',
+      categoryId: customCategory.id,
+      updatedAt: '2026-01-02T01:00:00Z',
+    });
+    // Affected view concurrently moved to another category keeps its new categoryId
+    expect(finalViews.find((v) => v.id === affectedRetargeted.id)).toMatchObject({
+      categoryId: 'ai',
+    });
+    // Unrelated rename, create, and delete are preserved
+    expect(finalViews.find((v) => v.id === unrelatedKeep.id)?.name).toBe('Unrelated Renamed');
+    expect(finalViews.find((v) => v.id === unrelatedDelete.id)).toBeUndefined();
+    expect(finalViews.find((v) => v.id === concurrentCreated.id)).toEqual(concurrentCreated);
+  });
+
+  it('preserves concurrent smartViews mutations when rolling back a failed default category hide', async () => {
+    const baseFilters = {
+      query: '',
+      tags: [],
+      languages: [],
+      platforms: [],
+      licenses: [],
+      sortBy: 'stars' as const,
+      sortOrder: 'desc' as const,
+    };
+    const affectedView = {
+      id: 'sv-ai',
+      name: 'AI View',
+      icon: 'filter',
+      categoryId: 'ai',
+      filters: baseFilters,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const createdView = {
+      id: 'sv-created',
+      name: 'Created View',
+      icon: 'filter',
+      categoryId: 'all',
+      filters: baseFilters,
+      createdAt: '2026-01-02T00:00:00Z',
+      updatedAt: '2026-01-02T00:00:00Z',
+    };
+
+    useAppStore.setState({ smartViews: [affectedView] });
+
+    let rejectSync!: (err: Error) => void;
+    mocks.forceSyncToBackend.mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        rejectSync = reject;
+      }),
+    );
+
+    const { result } = renderHook(() => useCategoryMutationActions());
+    let hidePromise!: Promise<boolean>;
+    act(() => {
+      hidePromise = result.current.hideDefaultCategoryWithConfirm({
+        id: 'ai',
+        name: 'AI & ML',
+        icon: 'lucide:cpu',
+        keywords: [],
+      });
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      useAppStore.setState((state) => ({
+        smartViews: [...state.smartViews, createdView],
+      }));
+    });
+
+    let hidden = true;
+    await act(async () => {
+      rejectSync(new Error('sync failed'));
+      hidden = await hidePromise;
+    });
+
+    expect(hidden).toBe(false);
+    const finalViews = useAppStore.getState().smartViews;
+    expect(finalViews.find((v) => v.id === affectedView.id)).toMatchObject({
+      categoryId: 'ai',
+      updatedAt: '2026-01-01T00:00:00Z',
+    });
+    expect(finalViews.find((v) => v.id === createdView.id)).toEqual(createdView);
+  });
 });

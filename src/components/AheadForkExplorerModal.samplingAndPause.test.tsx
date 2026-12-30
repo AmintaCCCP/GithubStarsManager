@@ -265,4 +265,38 @@ describe('AheadForkExplorerModal sampling strategy & pause/resume/cancel UX', ()
 
     expect(filtered.map((item) => item.id)).toEqual([1, 3, 4]);
   });
+
+  it('renders retry button for pending items when not scanning and invokes retryCompareFork', () => {
+    const retryCompareFork = vi.fn().mockResolvedValue(undefined);
+    const pendingItem = makeItem({ id: 203, compareStatus: 'pending', aheadBy: 0 });
+
+    useAheadForkExplorerMock.mockReturnValue(
+      makeExplorerState({
+        items: [pendingItem],
+        allItemsCount: 1,
+        pausedCount: 0,
+        selectedForkId: pendingItem.id,
+        selectedItem: pendingItem,
+        scanStats: {
+          stage: 'done',
+          rawForkCount: 1,
+          filteredEmptyCount: 0,
+          candidateCount: 1,
+          comparedCount: 0,
+          errorMessage: null,
+        },
+        retryCompareFork,
+      }),
+    );
+
+    render(
+      <TooltipProvider>
+        <AheadForkExplorerModal isOpen repository={baseRepository} onClose={vi.fn()} />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByTestId('ahead-fork-paused-badge-203')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('ahead-fork-retry-compare-btn'));
+    expect(retryCompareFork).toHaveBeenCalledWith(pendingItem);
+  });
 });

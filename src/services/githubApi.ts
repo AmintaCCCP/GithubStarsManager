@@ -4974,9 +4974,45 @@ export class GitHubApiService {
               : `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/security/advisories/${encodeURIComponent(item.ghsa_id!)}`,
         }));
     } catch (error) {
-      if (isAbortError(error) || options?.throwOnError) throw error;
+      if (isAbortError(error)) throw error;
+      if (options?.throwOnError && !this.isSecurityAdvisoryUnavailableError(error)) {
+        throw error;
+      }
       return null;
     }
+  }
+
+  private isSecurityAdvisoryUnavailableError(error: unknown): boolean {
+    if (isAbortError(error) || isGitHubRateLimitError(error)) return false;
+    if (
+      error instanceof GitHubTokenPermissionError ||
+      error instanceof GitHubArchivedRepositoryError
+    ) {
+      return true;
+    }
+    const status =
+      typeof error === 'object' && error !== null && 'status' in error
+        ? Number((error as { status?: unknown }).status)
+        : undefined;
+    const msg = error instanceof Error ? error.message : String(error ?? '');
+    const githubMessage =
+      typeof error === 'object' && error !== null && 'githubMessage' in error
+        ? String((error as { githubMessage?: unknown }).githubMessage ?? '')
+        : '';
+    const combined = githubMessage ? `${msg} ${githubMessage}` : msg;
+    if (msg === GITHUB_TOKEN_INVALID_ERROR || msg === BACKEND_PROXY_UNAUTHORIZED_ERROR) {
+      return false;
+    }
+    if (status === 404) return true;
+    if (
+      status === 403 &&
+      !/rate limit|abuse|bad credentials|token.*(invalid|expired)|unauthorized|无效或已过期/i.test(
+        combined,
+      )
+    ) {
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -5081,12 +5117,17 @@ export class GitHubApiService {
           : undefined;
       if (status === 401 || status === 429) return true;
       const msg = error instanceof Error ? error.message : String(error ?? '');
+      const githubMessage =
+        typeof error === 'object' && error !== null && 'githubMessage' in error
+          ? String((error as { githubMessage?: unknown }).githubMessage ?? '')
+          : '';
+      const combined = githubMessage ? `${msg} ${githubMessage}` : msg;
       if (msg === GITHUB_TOKEN_INVALID_ERROR || msg === BACKEND_PROXY_UNAUTHORIZED_ERROR) {
         return true;
       }
-      if (status === 403 && /rate limit|abuse|bad credentials/i.test(msg)) return true;
-      return /\b(401|429)\b|bad credentials|rate limit exceeded|token.*(invalid|expired)|unauthorized|无效或已过期/i.test(
-        msg,
+      if (status === 403 && /rate limit|abuse|bad credentials/i.test(combined)) return true;
+      return /\b(401|429)\b|bad credentials|rate limit exceeded|secondary rate limit|token.*(invalid|expired)|unauthorized|无效或已过期/i.test(
+        combined,
       );
     };
 
@@ -5132,10 +5173,10 @@ export class GitHubApiService {
           throwOnError: true,
         })
           .then(({ weeks, status }) => {
-            succeededCount += 1;
             result.commitActivity52w = weeks;
             result.commitActivityStatus = status;
             if (status === 'ready') {
+              succeededCount += 1;
               hasMeaningfulData = true;
             }
             if (Array.isArray(weeks) && weeks.length > 0) {
@@ -5240,8 +5281,12 @@ export class GitHubApiService {
       tasks.push(
         this.getRepositorySecurityAdvisories(owner, repo, signal, { throwOnError: true })
           .then((advisories) => {
-            succeededCount += 1;
-            hasMeaningfulData = true;
+            if (advisories !== null || !includeBase) {
+              succeededCount += 1;
+            }
+            if (advisories !== null) {
+              hasMeaningfulData = true;
+            }
             result.securityAdvisories = advisories;
           })
           .catch((error) => {

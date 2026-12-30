@@ -150,6 +150,9 @@ vi.mock('./BulkActionToolbar', () => ({
       <button type="button" onClick={() => void onBulkAction?.('subscribe', repositories ?? [])}>
         Trigger bulk subscribe
       </button>
+      <button type="button" onClick={() => void onBulkAction?.('unstar', repositories ?? [])}>
+        Trigger bulk unstar
+      </button>
       <button type="button" onClick={onClose}>
         Close bulk toolbar
       </button>
@@ -1255,6 +1258,70 @@ describe('RepositoryList view-bound bulk selection and restore scope consistency
       });
     } finally {
       syncSpy.mockRestore();
+    }
+  });
+});
+
+describe('RepositoryList smart view category fallback banner', () => {
+  it('wraps text with a title attribute and uses semantic tokens instead of raw sky classes', () => {
+    vi.mocked(getAllCategories).mockReturnValue([
+      { id: 'all', name: 'All', icon: 'folder', keywords: [] },
+    ]);
+    const smartView = {
+      id: 'sv-deleted-cat',
+      name: 'Deleted Category View',
+      icon: 'filter',
+      categoryId: 'missing-cat-id',
+      filters: { ...searchFilters },
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    Object.assign(storeState, {
+      smartViews: [smartView],
+      activeSmartViewId: smartView.id,
+      updateSmartView: vi.fn(),
+    });
+
+    try {
+      render(<RepositoryList repositories={[repository]} selectedCategory="missing-cat-id" />);
+      const banner = screen.getByTestId('smart-view-category-fallback-banner');
+      expect(banner).toHaveAttribute('role', 'status');
+      expect(banner.className).toContain('flex-wrap');
+      expect(banner.className).toContain('bg-accent-tint/50');
+      expect(banner.className).not.toMatch(/sky-/);
+      const messageSpan = banner.querySelector('span[title]');
+      expect(messageSpan).not.toBeNull();
+      expect(messageSpan?.className).toContain('wrap-break-word');
+      expect(messageSpan?.className).not.toContain('truncate');
+    } finally {
+      delete (storeState as Record<string, unknown>).smartViews;
+      delete (storeState as Record<string, unknown>).activeSmartViewId;
+      delete (storeState as Record<string, unknown>).updateSmartView;
+    }
+  });
+
+  it('passes { skipConfirm: true } to bulkActions.unstar when triggered from BulkActionToolbar', async () => {
+    const bulkActionsModule =
+      await import('../features/repositories/hooks/useBulkRepositoryActions');
+    const unstarSpy = vi.fn().mockResolvedValue(true);
+    const hookSpy = vi.spyOn(bulkActionsModule, 'useBulkRepositoryActions').mockReturnValue({
+      unstar: unstarSpy,
+      categorize: vi.fn(),
+      restore: vi.fn(),
+      isBusy: false,
+    } as unknown as ReturnType<typeof bulkActionsModule.useBulkRepositoryActions>);
+
+    try {
+      render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+      fireEvent.click(screen.getByTestId('repository-card-1'));
+      expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Trigger bulk unstar' }));
+      await waitFor(() => {
+        expect(unstarSpy).toHaveBeenCalledWith([repository], { skipConfirm: true });
+      });
+    } finally {
+      hookSpy.mockRestore();
     }
   });
 });

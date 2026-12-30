@@ -34,8 +34,7 @@ function hasBaseEnrichmentData(enrichment: RepositoryHealthEnrichment): boolean 
     enrichment.contributors !== undefined ||
     enrichment.hasCI !== undefined ||
     enrichment.closedIssues !== undefined ||
-    enrichment.commitActivityStatus === 'ready' ||
-    enrichment.commitActivityStatus === 'computing'
+    enrichment.commitActivityStatus === 'ready'
   );
 }
 

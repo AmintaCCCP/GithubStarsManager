@@ -177,21 +177,30 @@ export function useAheadForkExplorer({
     })),
   );
 
+  const repositoryId = repository?.id ?? null;
   const [upstreamContext, setUpstreamContext] = useState<AheadForkUpstreamContext | null>(null);
   const [perspectiveState, setPerspectiveState] = useState<{
     repoId: number | null;
     value: AheadForkExplorerPerspective;
   }>(() => ({
-    repoId: repository?.id ?? null,
+    repoId: repositoryId,
     value: getDefaultPerspectiveForRepo(repository),
   }));
   const perspective: AheadForkExplorerPerspective =
-    perspectiveState.repoId === (repository?.id ?? null)
+    perspectiveState.repoId === repositoryId
       ? perspectiveState.value
       : getDefaultPerspectiveForRepo(repository);
   const [onlyAhead, setOnlyAhead] = useState<boolean>(true);
   const [sortBy, setSortBy] = useState<AheadForkSortBy>('ahead');
-  const [forkFetchSort, setForkFetchSort] = useState<'stargazers' | 'newest'>('stargazers');
+  const [forkFetchSortState, setForkFetchSortState] = useState<{
+    repoId: number | null;
+    value: 'stargazers' | 'newest';
+  }>(() => ({
+    repoId: repositoryId,
+    value: 'stargazers',
+  }));
+  const forkFetchSort: 'stargazers' | 'newest' =
+    forkFetchSortState.repoId === repositoryId ? forkFetchSortState.value : 'stargazers';
   const [rawItems, setRawItems] = useState<AheadForkItem[]>([]);
   const [selectedForkId, setSelectedForkId] = useState<number | null>(null);
   const [scanStats, setScanStats] = useState<AheadForkScanStats>({
@@ -226,6 +235,11 @@ export function useAheadForkExplorer({
   const summaryLanguageRef = useRef(language);
   const rawItemsRef = useRef<AheadForkItem[]>(rawItems);
   rawItemsRef.current = rawItems;
+  const isScanningRef = useRef(false);
+  isScanningRef.current =
+    scanStats.stage === 'loading-context' ||
+    scanStats.stage === 'loading-forks' ||
+    scanStats.stage === 'comparing';
   const scanContextRef = useRef<{
     effectiveBase: AheadForkRepoSummary;
     baseOwner: string;
@@ -260,8 +274,6 @@ export function useAheadForkExplorer({
     };
   }, [abortActiveWork]);
 
-  const repositoryId = repository?.id ?? null;
-
   // Reset per-repository transient state when switching to a different repository
   useEffect(() => {
     if (repositoryId === null) return;
@@ -270,7 +282,6 @@ export function useAheadForkExplorer({
     setSummaryErrorsByForkId({});
     setRawItems([]);
     setUpstreamContext(null);
-    setForkFetchSort('stargazers');
     scanContextRef.current = null;
   }, [repositoryId]);
 
@@ -612,6 +623,7 @@ export function useAheadForkExplorer({
               ),
             );
 
+            let didComplete = false;
             try {
               const compare = await api.compareRepositoryRefs(
                 baseOwner,
@@ -646,6 +658,7 @@ export function useAheadForkExplorer({
                 commitsTruncated: compare.commitsTruncated,
               });
 
+              didComplete = true;
               setRawItems((prev) =>
                 prev.map((entry) =>
                   entry.id === target.id
@@ -678,7 +691,7 @@ export function useAheadForkExplorer({
                 rateLimitResetAt = snapshot?.resetAt ?? rateLimitResetAt;
                 setRawItems((prev) =>
                   prev.map((entry) =>
-                    entry.id === target.id ? { ...entry, compareStatus: 'error' } : entry,
+                    entry.id === target.id ? { ...entry, compareStatus: 'paused' } : entry,
                   ),
                 );
                 return;
@@ -688,8 +701,18 @@ export function useAheadForkExplorer({
                 if (snapshot?.resetAt) {
                   rateLimitResetAt = snapshot.resetAt;
                 }
+                const message = error instanceof Error ? error.message : String(error);
+                setRawItems((prev) =>
+                  prev.map((entry) =>
+                    entry.id === target.id
+                      ? { ...entry, compareStatus: 'paused', compareError: message }
+                      : entry,
+                  ),
+                );
+                return;
               }
               const message = error instanceof Error ? error.message : String(error);
+              didComplete = true;
               setRawItems((prev) =>
                 prev.map((entry) =>
                   entry.id === target.id
@@ -698,7 +721,7 @@ export function useAheadForkExplorer({
                 ),
               );
             } finally {
-              if (isCurrent()) {
+              if (didComplete && isCurrent()) {
                 completed += 1;
                 setScanStats((prev) => ({
                   ...prev,
@@ -724,8 +747,8 @@ export function useAheadForkExplorer({
           ...prev,
           stage: 'done',
           comparedCount: rateLimited ? completed : candidates.length,
-          rateLimited,
-          rateLimitResetAt,
+          rateLimited: Boolean(prev.rateLimited || rateLimited),
+          rateLimitResetAt: rateLimitResetAt ?? prev.rateLimitResetAt ?? null,
         }));
       } catch (error) {
         if (isAbortError(error) || !isCurrent()) return;
@@ -782,11 +805,21 @@ export function useAheadForkExplorer({
   const setPerspective = useCallback(
     (next: AheadForkExplorerPerspective) => {
       setPerspectiveState({
-        repoId: repository?.id ?? null,
+        repoId: repositoryId,
         value: next,
       });
     },
-    [repository?.id],
+    [repositoryId],
+  );
+
+  const setForkFetchSort = useCallback(
+    (next: 'stargazers' | 'newest') => {
+      setForkFetchSortState({
+        repoId: repositoryId,
+        value: next,
+      });
+    },
+    [repositoryId],
   );
 
   const refresh = useCallback(() => {
@@ -1092,6 +1125,7 @@ export function useAheadForkExplorer({
           ),
         );
 
+        let didComplete = false;
         try {
           const compare = await api.compareRepositoryRefs(
             ctx.baseOwner,
@@ -1126,6 +1160,7 @@ export function useAheadForkExplorer({
             commitsTruncated: compare.commitsTruncated,
           });
 
+          didComplete = true;
           setRawItems((prev) =>
             prev.map((entry) =>
               entry.id === target.id
@@ -1168,8 +1203,18 @@ export function useAheadForkExplorer({
             if (snapshot?.resetAt) {
               rateLimitResetAt = snapshot.resetAt;
             }
+            const message = error instanceof Error ? error.message : String(error);
+            setRawItems((prev) =>
+              prev.map((entry) =>
+                entry.id === target.id
+                  ? { ...entry, compareStatus: 'paused', compareError: message }
+                  : entry,
+              ),
+            );
+            return;
           }
           const message = error instanceof Error ? error.message : String(error);
+          didComplete = true;
           setRawItems((prev) =>
             prev.map((entry) =>
               entry.id === target.id
@@ -1178,7 +1223,7 @@ export function useAheadForkExplorer({
             ),
           );
         } finally {
-          if (isCurrent()) {
+          if (didComplete && isCurrent()) {
             setScanStats((prev) => ({
               ...prev,
               comparedCount: Math.min(prev.candidateCount, prev.comparedCount + 1),
@@ -1202,18 +1247,22 @@ export function useAheadForkExplorer({
     setScanStats((prev) => ({
       ...prev,
       stage: 'done',
-      rateLimited,
-      rateLimitResetAt,
+      rateLimited: Boolean(prev.rateLimited || rateLimited),
+      rateLimitResetAt: rateLimitResetAt ?? prev.rateLimitResetAt ?? null,
     }));
   }, [githubToken]);
 
   const retryCompareFork = useCallback(
     async (item: AheadForkItem) => {
-      if (item.compareStatus !== 'paused' && item.compareStatus !== 'error') return;
+      const canRetryPending = item.compareStatus === 'pending' && !isScanningRef.current;
+      if (item.compareStatus !== 'paused' && item.compareStatus !== 'error' && !canRetryPending) {
+        return;
+      }
       const ctx = scanContextRef.current;
       if (!ctx || !githubToken) return;
 
-      const wasPaused = item.compareStatus === 'paused';
+      const wasError = item.compareStatus === 'error';
+      const wasUncompared = item.compareStatus === 'paused' || item.compareStatus === 'pending';
       const generation = requestGenRef.current;
       const controller = new AbortController();
       retryControllersRef.current.add(controller);
@@ -1282,7 +1331,7 @@ export function useAheadForkExplorer({
         const hitZeroRemaining = compare.rateLimit.remaining === 0;
         setScanStats((prev) => ({
           ...prev,
-          comparedCount: wasPaused
+          comparedCount: wasUncompared
             ? Math.min(prev.candidateCount, prev.comparedCount + 1)
             : prev.comparedCount,
           ...(hitZeroRemaining
@@ -1299,6 +1348,7 @@ export function useAheadForkExplorer({
         if (isAbortError(error) || isCompareRateLimitError(error, snapshot)) {
           setScanStats((prev) => ({
             ...prev,
+            comparedCount: wasError ? Math.max(0, prev.comparedCount - 1) : prev.comparedCount,
             rateLimited: true,
             rateLimitResetAt: snapshot?.resetAt ?? prev.rateLimitResetAt,
           }));
@@ -1307,7 +1357,7 @@ export function useAheadForkExplorer({
               entry.id === item.id
                 ? {
                     ...entry,
-                    compareStatus: wasPaused ? 'paused' : 'error',
+                    compareStatus: 'paused',
                     compareError: error instanceof Error ? error.message : String(error),
                   }
                 : entry,
@@ -1323,7 +1373,7 @@ export function useAheadForkExplorer({
               : entry,
           ),
         );
-        if (wasPaused) {
+        if (wasUncompared) {
           setScanStats((prev) => ({
             ...prev,
             comparedCount: Math.min(prev.candidateCount, prev.comparedCount + 1),

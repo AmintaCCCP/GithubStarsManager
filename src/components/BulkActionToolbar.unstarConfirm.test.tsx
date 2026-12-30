@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../types';
 import { DialogProvider } from '../hooks/useDialog';
@@ -50,8 +50,8 @@ describe('BulkActionToolbar single accurate bulk unstar confirmation', () => {
     vi.clearAllMocks();
   });
 
-  it('shows exact active unstar count, irrevocable warning, and archived skip notice for mixed selection', () => {
-    const onBulkAction = vi.fn();
+  it('shows exact active unstar count, irrevocable warning, and archived skip notice for mixed selection', async () => {
+    const onBulkAction = vi.fn().mockResolvedValue(undefined);
     const repos = [
       makeRepo({ id: 1, name: 'active-1', archived: false }),
       makeRepo({ id: 2, name: 'active-2', archived: false }),
@@ -86,7 +86,9 @@ describe('BulkActionToolbar single accurate bulk unstar confirmation', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Confirm unstar|确认取消星标/i }));
-    expect(onBulkAction).toHaveBeenCalledWith('unstar', repos);
+    await waitFor(() => {
+      expect(onBulkAction).toHaveBeenCalledWith('unstar', repos);
+    });
   });
 
   it('omits archived skip notice when all selected repositories are active', () => {
