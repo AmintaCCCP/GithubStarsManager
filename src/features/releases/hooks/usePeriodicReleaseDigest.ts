@@ -10,10 +10,10 @@ import {
   isInQuietHours,
   sendWebhookPayload,
 } from '../../../services/releaseWebhookService';
+import { appendFailedWebhookDeliveries } from '../../../services/releaseMonitorStorage';
 import { logger } from '../../../services/logger';
 import type { Release } from '../../../types';
 import {
-  DEFAULT_PERIODIC_DIGEST_CONFIG,
   type PeriodicDigestConfig,
   type ReleaseMonitorConfig,
 } from '../../../types/releaseMonitor';
@@ -21,83 +21,15 @@ import {
   buildLocalPeriodicDigestMarkdown,
   buildPeriodicDigestEntries,
   isPeriodicDigestDue,
+  loadLatestPeriodicDigest,
+  loadPeriodicDigestConfig,
   sanitizePeriodicDigestConfig,
+  saveLatestPeriodicDigest,
+  savePeriodicDigestConfig,
   type PeriodicReleaseDigest,
 } from '../application/periodicReleaseDigest';
 
-const DIGEST_CONFIG_STORAGE_PREFIX = 'gsm:release-periodic-digest-config:v1:';
-const DIGEST_LATEST_STORAGE_PREFIX = 'gsm:release-periodic-digest-latest:v1:';
-
-function normalizeScope(accountKey: string | null | undefined): string {
-  const trimmed = typeof accountKey === 'string' ? accountKey.trim() : '';
-  return trimmed || 'default';
-}
-
-export function loadPeriodicDigestConfig(
-  accountKey: string | null | undefined,
-): PeriodicDigestConfig {
-  try {
-    if (typeof localStorage === 'undefined') return { ...DEFAULT_PERIODIC_DIGEST_CONFIG };
-    const raw = localStorage.getItem(
-      `${DIGEST_CONFIG_STORAGE_PREFIX}${normalizeScope(accountKey)}`,
-    );
-    if (!raw) return { ...DEFAULT_PERIODIC_DIGEST_CONFIG };
-    return sanitizePeriodicDigestConfig(JSON.parse(raw));
-  } catch {
-    return { ...DEFAULT_PERIODIC_DIGEST_CONFIG };
-  }
-}
-
-export function savePeriodicDigestConfig(
-  accountKey: string | null | undefined,
-  config: PeriodicDigestConfig,
-): PeriodicDigestConfig {
-  const sanitized = sanitizePeriodicDigestConfig(config);
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(
-        `${DIGEST_CONFIG_STORAGE_PREFIX}${normalizeScope(accountKey)}`,
-        JSON.stringify(sanitized),
-      );
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
-  return sanitized;
-}
-
-function loadLatestPeriodicDigest(
-  accountKey: string | null | undefined,
-): PeriodicReleaseDigest | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(
-      `${DIGEST_LATEST_STORAGE_PREFIX}${normalizeScope(accountKey)}`,
-    );
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PeriodicReleaseDigest>;
-    if (!parsed || typeof parsed.markdown !== 'string' || !parsed.stats) return null;
-    return parsed as PeriodicReleaseDigest;
-  } catch {
-    return null;
-  }
-}
-
-function saveLatestPeriodicDigest(
-  accountKey: string | null | undefined,
-  digest: PeriodicReleaseDigest,
-): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(
-        `${DIGEST_LATEST_STORAGE_PREFIX}${normalizeScope(accountKey)}`,
-        JSON.stringify(digest),
-      );
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
-}
+export { loadPeriodicDigestConfig, savePeriodicDigestConfig };
 
 interface UsePeriodicReleaseDigestParams {
   releases: Release[];
@@ -173,19 +105,26 @@ export function usePeriodicReleaseDigest({
                 resendWebhook?: (
                   channel: ReleaseMonitorConfig['webhooks'][number],
                   p: typeof payload,
-                ) => Promise<{ ok: boolean; message: string }>;
+                ) => Promise<{ ok: boolean; message: string; statusCode?: number }>;
               };
             };
           }
         ).electronAPI?.releaseMonitor;
 
         let sentCount = 0;
+        const failures: Array<{
+          channel: (typeof enabledChannels)[number];
+          message: string;
+          statusCode?: number;
+        }> = [];
         for (const channel of enabledChannels) {
           const result = electronBridge?.resendWebhook
             ? await electronBridge.resendWebhook(channel, payload)
             : await sendWebhookPayload(channel, payload);
           if (result.ok) {
             sentCount += 1;
+          } else {
+            failures.push({ channel, message: result.message, statusCode: result.statusCode });
           }
         }
 
@@ -197,10 +136,51 @@ export function usePeriodicReleaseDigest({
           };
           setLatestDigest(updated);
           saveLatestPeriodicDigest(currentAccountId, updated);
+          if (failures.length > 0) {
+            appendFailedWebhookDeliveries(
+              currentAccountId,
+              failures.map(({ channel, message, statusCode }) => ({
+                id: `${channel.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+                channelId: channel.id,
+                channelName: channel.name || channel.template,
+                repoFullName: payload.repo,
+                tagName: payload.tag,
+                releaseName: payload.name,
+                releaseUrl: payload.url,
+                publishedAt: payload.published_at,
+                summary: payload.summary,
+                error: message,
+                statusCode,
+                failedAt: deliveredAt,
+              })),
+            );
+          }
           if (!options?.silent) {
-            toast(t('periodicDigest.webhook-sent', { count: sentCount }), 'success');
+            toast(
+              t('periodicDigest.webhook-sent', { count: sentCount }),
+              failures.length > 0 ? 'warning' : 'success',
+            );
           }
           return true;
+        }
+        if (failures.length > 0) {
+          appendFailedWebhookDeliveries(
+            currentAccountId,
+            failures.map(({ channel, message, statusCode }) => ({
+              id: `${channel.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+              channelId: channel.id,
+              channelName: channel.name || channel.template,
+              repoFullName: payload.repo,
+              tagName: payload.tag,
+              releaseName: payload.name,
+              releaseUrl: payload.url,
+              publishedAt: payload.published_at,
+              summary: payload.summary,
+              error: message,
+              statusCode,
+              failedAt: new Date().toISOString(),
+            })),
+          );
         }
         if (!options?.silent) {
           toast(t('periodicDigest.webhook-failed'), 'error');
@@ -307,7 +287,6 @@ export function usePeriodicReleaseDigest({
           ...effectiveConfig,
           lastGeneratedAt: generatedAt,
         };
-        savePeriodicDigestConfig(currentAccountId, nextDigestConfig);
         if (options?.deliverNotifications) {
           onSaveMonitorConfig({
             ...monitorConfig,

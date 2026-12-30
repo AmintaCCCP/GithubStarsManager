@@ -52,6 +52,94 @@ export interface LocalDigestLabels {
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const DIGEST_CONFIG_STORAGE_PREFIX = 'gsm:release-periodic-digest-config:v1:';
+const DIGEST_LATEST_STORAGE_PREFIX = 'gsm:release-periodic-digest-latest:v1:';
+
+function normalizeDigestScope(accountKey: string | null | undefined): string {
+  const trimmed = typeof accountKey === 'string' ? accountKey.trim() : '';
+  return trimmed || 'default';
+}
+
+export function loadPeriodicDigestConfig(
+  accountKey: string | null | undefined,
+): PeriodicDigestConfig {
+  try {
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_PERIODIC_DIGEST_CONFIG };
+    const raw = localStorage.getItem(
+      `${DIGEST_CONFIG_STORAGE_PREFIX}${normalizeDigestScope(accountKey)}`,
+    );
+    if (!raw) return { ...DEFAULT_PERIODIC_DIGEST_CONFIG };
+    return sanitizePeriodicDigestConfig(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_PERIODIC_DIGEST_CONFIG };
+  }
+}
+
+export function savePeriodicDigestConfig(
+  accountKey: string | null | undefined,
+  config: PeriodicDigestConfig,
+): PeriodicDigestConfig {
+  const sanitized = sanitizePeriodicDigestConfig(config);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(
+        `${DIGEST_CONFIG_STORAGE_PREFIX}${normalizeDigestScope(accountKey)}`,
+        JSON.stringify(sanitized),
+      );
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+  return sanitized;
+}
+
+export function loadLatestPeriodicDigest(
+  accountKey: string | null | undefined,
+): PeriodicReleaseDigest | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(
+      `${DIGEST_LATEST_STORAGE_PREFIX}${normalizeDigestScope(accountKey)}`,
+    );
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PeriodicReleaseDigest>;
+    if (
+      !parsed ||
+      typeof parsed.id !== 'string' ||
+      (parsed.cadence !== 'daily' && parsed.cadence !== 'weekly') ||
+      typeof parsed.generatedAt !== 'string' ||
+      typeof parsed.markdown !== 'string' ||
+      !Array.isArray(parsed.entries) ||
+      !parsed.stats ||
+      typeof parsed.stats !== 'object' ||
+      typeof parsed.stats.totalReleases !== 'number' ||
+      typeof parsed.stats.repoCount !== 'number' ||
+      typeof parsed.stats.securityFixCount !== 'number' ||
+      typeof parsed.stats.breakingChangeCount !== 'number'
+    ) {
+      return null;
+    }
+    return parsed as PeriodicReleaseDigest;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLatestPeriodicDigest(
+  accountKey: string | null | undefined,
+  digest: PeriodicReleaseDigest,
+): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(
+        `${DIGEST_LATEST_STORAGE_PREFIX}${normalizeDigestScope(accountKey)}`,
+        JSON.stringify(digest),
+      );
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export function sanitizePeriodicDigestConfig(raw: unknown): PeriodicDigestConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {

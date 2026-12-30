@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Release } from '../../../types';
 import {
   buildLocalPeriodicDigestMarkdown,
   buildPeriodicDigestEntries,
   isPeriodicDigestDue,
+  loadLatestPeriodicDigest,
+  loadPeriodicDigestConfig,
+  saveLatestPeriodicDigest,
+  savePeriodicDigestConfig,
   sanitizePeriodicDigestConfig,
 } from './periodicReleaseDigest';
 
@@ -152,5 +156,73 @@ describe('periodicReleaseDigest', () => {
     const tuesdayMorning = new Date(2026, 5, 9, 10, 5, 0);
     expect(isPeriodicDigestDue(weeklyCfg, mondayMorning)).toBe(true);
     expect(isPeriodicDigestDue(weeklyCfg, tuesdayMorning)).toBe(false);
+  });
+
+  it('drops malformed cached digests instead of rendering corrupt data', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+    });
+    try {
+      savePeriodicDigestConfig('acct-1', {
+        enabled: true,
+        cadence: 'weekly',
+        time: '10:00',
+        weekday: 1,
+        includeUnreadOnly: true,
+        deliverToWebhooks: false,
+        deliverDesktopNotification: false,
+      });
+      const config = loadPeriodicDigestConfig('acct-1');
+      expect(config.cadence).toBe('weekly');
+      expect(config.includeUnreadOnly).toBe(true);
+
+      storage.set('gsm:release-periodic-digest-latest:v1:acct-1', JSON.stringify({ markdown: 42 }));
+      expect(loadLatestPeriodicDigest('acct-1')).toBeNull();
+
+      storage.set(
+        'gsm:release-periodic-digest-latest:v1:acct-1',
+        JSON.stringify({
+          id: 'digest_1',
+          cadence: 'daily',
+          generatedAt: '2026-06-10T10:00:00.000Z',
+          periodStart: '2026-06-09T10:00:00.000Z',
+          periodEnd: '2026-06-10T10:00:00.000Z',
+          source: 'local_fallback',
+          markdown: 'ok',
+          stats: {
+            totalReleases: 0,
+            repoCount: 0,
+            securityFixCount: 0,
+            breakingChangeCount: 0,
+          },
+          entries: [],
+        }),
+      );
+      expect(loadLatestPeriodicDigest('acct-1')?.id).toBe('digest_1');
+
+      saveLatestPeriodicDigest('acct-1', {
+        id: 'digest_2',
+        cadence: 'daily',
+        generatedAt: '2026-06-10T11:00:00.000Z',
+        periodStart: '2026-06-09T11:00:00.000Z',
+        periodEnd: '2026-06-10T11:00:00.000Z',
+        source: 'local_fallback',
+        markdown: 'next',
+        stats: {
+          totalReleases: 0,
+          repoCount: 0,
+          securityFixCount: 0,
+          breakingChangeCount: 0,
+        },
+        entries: [],
+      });
+      expect(loadLatestPeriodicDigest('acct-1')?.id).toBe('digest_2');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

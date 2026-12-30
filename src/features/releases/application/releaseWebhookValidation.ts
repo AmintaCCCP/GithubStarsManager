@@ -1,7 +1,11 @@
 import type { WebhookChannelConfig } from '../../../types/releaseMonitor';
 
 export type WebhookValidationErrorCode =
-  'url_empty' | 'url_invalid_protocol' | 'url_invalid_syntax' | 'telegram_chat_id_required';
+  | 'url_empty'
+  | 'url_invalid_protocol'
+  | 'url_invalid_syntax'
+  | 'url_invalid_credentials'
+  | 'telegram_chat_id_required';
 
 export interface WebhookChannelValidationErrors {
   url?: WebhookValidationErrorCode;
@@ -54,6 +58,8 @@ export function validateWebhookChannelConfig(
       const parsed = new URL(trimmedUrl);
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
         errors.url = 'url_invalid_protocol';
+      } else if (parsed.username || parsed.password) {
+        errors.url = 'url_invalid_credentials';
       }
     } catch {
       errors.url = 'url_invalid_syntax';
@@ -92,6 +98,8 @@ export function getWebhookValidationErrorKey(code: WebhookValidationErrorCode): 
       return 'releaseMonitor.validation-url-protocol';
     case 'url_invalid_syntax':
       return 'releaseMonitor.validation-url-invalid';
+    case 'url_invalid_credentials':
+      return 'releaseMonitor.error-url-credentials';
     case 'telegram_chat_id_required':
       return 'releaseMonitor.validation-telegram-chat-id';
   }

@@ -206,7 +206,7 @@ const DEFAULT_SERVER_PERIODIC_DIGEST_CONFIG: ServerPeriodicDigestConfig = {
 const SERVER_CVE_RE = /\bCVE-\d{4}-\d{4,}\b/gi;
 const SERVER_GHSA_RE = /\bGHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\b/gi;
 const SERVER_SECURITY_RE =
-  /(?:\bCVE-\d{4}-\d{4,}\b|\bGHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\b|(?<![a-z-])security\s+(?:fix|patch|advisory|vulnerability)(?![a-z])|安全修复|漏洞修复)/i;
+  /(?:(?<![a-z-])security\s+(?:fix|patch|advisory|vulnerability)(?![a-z])|(?<![a-z-])security\s*:|(?:^|\n)#{1,6}\s+security(?:\s|$)|安全修复|漏洞修复)/i;
 const SERVER_BREAKING_RE =
   /(?:(?<![a-z-])breaking\s+changes?(?![a-z])|(?<![a-z-])BREAKING[\s_-]*CHANGE\b|破坏性变更|不兼容变更)/i;
 
@@ -234,6 +234,17 @@ function stripFencedCodeBlocks(body: string): string {
     if (!fence) out.push(line);
   }
   return out.join('\n');
+}
+
+function includesDigestSignals(combined: string, signal: 'security' | 'breaking'): boolean {
+  if (signal === 'security') {
+    return (
+      SERVER_CVE_RE.test(combined) ||
+      SERVER_GHSA_RE.test(combined) ||
+      SERVER_SECURITY_RE.test(combined)
+    );
+  }
+  return SERVER_BREAKING_RE.test(combined);
 }
 
 export function buildServerPeriodicDigestPayload(
@@ -264,8 +275,8 @@ export function buildServerPeriodicDigestPayload(
       ),
     );
     const ids = [...cves, ...ghsas];
-    const hasSecurity = ids.length > 0 || SERVER_SECURITY_RE.test(combined);
-    const hasBreaking = SERVER_BREAKING_RE.test(combined);
+    const hasSecurity = ids.length > 0 || includesDigestSignals(combined, 'security');
+    const hasBreaking = includesDigestSignals(combined, 'breaking');
 
     if (hasSecurity) {
       const idText = ids.length > 0 ? ` (${ids.slice(0, 3).join(', ')})` : '';
@@ -301,6 +312,31 @@ export function buildServerPeriodicDigestPayload(
     url: String(releases[0]?.html_url || 'https://github.com'),
     published_at: nowIso,
     summary: sections.join('\n\n'),
+  };
+}
+
+export function buildServerAggregateSummaryPayload(
+  releases: Array<Record<string, unknown>>,
+  nowIso: string = new Date().toISOString(),
+): ServerReleasePayload {
+  const first = releases[0];
+  const firstRepo = (first?.repository as { full_name?: string } | undefined)?.full_name;
+  const lines = releases
+    .slice(0, 10)
+    .map((item) => {
+      const repoObj = item.repository as { full_name?: string } | undefined;
+      const repoName = String(repoObj?.full_name || item.repo_full_name || 'unknown/repo');
+      return `- ${repoName} ${String(item.tag_name || '')}`;
+    })
+    .join('\n');
+  const extra = releases.length > 10 ? `\n... +${releases.length - 10}` : '';
+  return {
+    repo: `${String(firstRepo || first?.repo_full_name || 'unknown/repo')} (+${releases.length - 1})`,
+    tag: `${releases.length} releases`,
+    name: `${releases.length} new GitHub releases`,
+    url: String(first?.html_url || 'https://github.com'),
+    published_at: String(first?.published_at || nowIso),
+    summary: `${lines}${extra}`,
   };
 }
 
@@ -1124,13 +1160,7 @@ class ReleaseMonitorScheduler {
             const enabledChannels = cfg.webhooks.filter((ch) => ch.enabled && ch.url.trim());
             const payloads: ServerReleasePayload[] =
               cfg.aggregateSummary && discovered.length > 1
-                ? [
-                    buildServerPeriodicDigestPayload(
-                      discovered,
-                      cfg.periodicDigest?.cadence ?? 'daily',
-                      nowIso,
-                    ),
-                  ]
+                ? [buildServerAggregateSummaryPayload(discovered, nowIso)]
                 : discovered.map((item) => ({
                     repo: (item.repository as { full_name: string }).full_name,
                     tag: String(item.tag_name || ''),
@@ -1170,33 +1200,62 @@ class ReleaseMonitorScheduler {
         if (enabledChannels.length > 0) {
           const windowDays = cfg.periodicDigest.cadence === 'weekly' ? 7 : 1;
           const cutoffIso = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString();
-          const recentRows = db
-            .prepare(
-              `SELECT id, tag_name, name, body, published_at, html_url, repo_full_name
-               FROM releases
-               WHERE published_at >= ?
-               ORDER BY published_at DESC
-               LIMIT 60`,
-            )
-            .all(cutoffIso) as Array<Record<string, unknown>>;
+          const enabledRepoKeys = new Set(cfg.repos.map((repo) => repo.full_name.toLowerCase()));
+          const placeholders = cfg.repos.map(() => '?').join(', ');
+          const recentRows =
+            cfg.repos.length > 0
+              ? (db
+                  .prepare(
+                    `SELECT id, tag_name, name, body, published_at, html_url, repo_full_name, prerelease, draft, is_read
+                     FROM releases
+                     WHERE published_at >= ?
+                       AND draft = 0
+                       AND LOWER(repo_full_name) IN (${placeholders})
+                       ${cfg.periodicDigest.includeUnreadOnly ? 'AND is_read = 0' : ''}
+                     ORDER BY published_at DESC
+                     LIMIT 60`,
+                  )
+                  .all(cutoffIso, ...cfg.repos.map((repo) => repo.full_name)) as Array<
+                  Record<string, unknown>
+                >)
+              : [];
 
-          if (recentRows.length > 0) {
+          const filteredRows = recentRows.filter((item) => {
+            const repoName = String(item.repo_full_name || '').toLowerCase();
+            if (!enabledRepoKeys.has(repoName)) return false;
+            const rule = cfg.repoRules[repoName];
+            return matchesServerRepoRule(
+              {
+                tag_name: String(item.tag_name || ''),
+                name: String(item.name || ''),
+                prerelease: item.prerelease === 1 || item.prerelease === true,
+              },
+              cfg.includePreRelease,
+              rule,
+            );
+          });
+
+          if (filteredRows.length > 0) {
             const digestPayload = buildServerPeriodicDigestPayload(
-              recentRows,
+              filteredRows,
               cfg.periodicDigest.cadence,
               nowIso,
             );
+            let delivered = false;
             for (const channel of enabledChannels) {
               if (this.stopped) break;
-              await sendServerWebhook(channel, digestPayload);
+              const result = await sendServerWebhook(channel, digestPayload);
+              delivered = delivered || result.ok;
+            }
+            if (delivered) {
+              saveServerMonitorConfig({
+                periodicDigest: {
+                  ...cfg.periodicDigest,
+                  lastGeneratedAt: nowIso,
+                },
+              });
             }
           }
-          saveServerMonitorConfig({
-            periodicDigest: {
-              ...cfg.periodicDigest,
-              lastGeneratedAt: nowIso,
-            },
-          });
         }
       }
     } catch (err) {
