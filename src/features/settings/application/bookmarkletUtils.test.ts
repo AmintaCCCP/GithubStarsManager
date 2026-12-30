@@ -5,7 +5,7 @@ describe('bookmarkletUtils', () => {
   it('generates valid javascript: bookmarklets for all 4 presets', () => {
     expect(BOOKMARKLET_PRESETS).toHaveLength(4);
     for (const preset of BOOKMARKLET_PRESETS) {
-      expect(preset.script.startsWith('javascript:')).toBe(true);
+      expect(preset.script).toMatch(/^javascript:\(function\(\)\{.*\}\)\(\);$/);
       expect(preset.script).toContain('github-stars-manager://');
       expect(preset.script).not.toContain('\n');
     }
