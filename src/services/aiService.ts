@@ -2080,6 +2080,140 @@ ${body}
   }
 
   /**
+   * 跨仓库周期 AI 升级简报：接收周期内已预标注安全修复与破坏性变更信号的 Release 列表，
+   * 输出按「安全修复」「破坏性变更」「重要新特性与常规更新」分区的 Markdown 简报。
+   */
+  async analyzePeriodicReleaseDigest(
+    entries: Array<{
+      repoFullName: string;
+      tagName: string;
+      releaseName?: string;
+      publishedAt: string;
+      htmlUrl: string;
+      hasSecurityFix: boolean;
+      hasBreakingChange: boolean;
+      securityIdentifiers: string[];
+      securityHighlights: string[];
+      breakingHighlights: string[];
+      bodyExcerpt: string;
+    }>,
+    meta: {
+      cadence: 'daily' | 'weekly';
+      periodStart: string;
+      periodEnd: string;
+      totalReleases: number;
+      repoCount: number;
+      securityFixCount: number;
+      breakingChangeCount: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<string> {
+    if (entries.length === 0) {
+      const t = makeT(this.language, 'releases');
+      return t('periodicDigest.empty-period');
+    }
+
+    const promptTemplate = resolvePromptTemplateLang(this.language);
+    const outputLanguageDirective = getOutputLanguageDirective(this.language);
+    const system =
+      promptTemplate === 'zh'
+        ? '你是一个专业的跨仓库 GitHub Release 升级简报助手。请用简体中文输出高信噪比、结构清晰的 Markdown 周期简报。严格按「## 安全修复」「## 破坏性变更」「## 重要新特性与常规更新」三个二级标题归类（无对应内容可省略该分类）。直接输出 Markdown，不要输出代码块围栏或任何开场白。'
+        : outputLanguageDirective
+          ? 'You are a cross-repository GitHub Release briefing assistant. Produce a high-signal Markdown periodic digest organized under three headings: Security Fixes, Breaking Changes, and Notable Features & General Updates (omit empty sections). Output Markdown directly without code fences or preamble.' +
+            `\n\n${outputLanguageDirective}`
+          : 'You are a cross-repository GitHub Release briefing assistant. Produce a high-signal Markdown periodic digest in English organized under three headings: "## Security Fixes", "## Breaking Changes", and "## Notable Features & General Updates" (omit empty sections). Output Markdown directly without code fences or preamble.';
+
+    const formattedEntries = entries
+      .slice(0, 40)
+      .map((entry, idx) => {
+        const repo = this.sanitizeForPrompt(entry.repoFullName);
+        const tag = this.sanitizeForPrompt(entry.tagName);
+        const name = entry.releaseName ? this.sanitizeForPrompt(entry.releaseName) : tag;
+        const flags: string[] = [];
+        if (entry.hasSecurityFix) {
+          flags.push(
+            entry.securityIdentifiers.length > 0
+              ? `SECURITY(${entry.securityIdentifiers.join(', ')})`
+              : 'SECURITY',
+          );
+        }
+        if (entry.hasBreakingChange) {
+          flags.push('BREAKING');
+        }
+        const secLines = entry.securityHighlights
+          .slice(0, 3)
+          .map((item) => `  - [Security] ${this.sanitizeForPrompt(item)}`)
+          .join('\n');
+        const brkLines = entry.breakingHighlights
+          .slice(0, 3)
+          .map((item) => `  - [Breaking] ${this.sanitizeForPrompt(item)}`)
+          .join('\n');
+        const excerpt = this.sanitizeForPrompt(entry.bodyExcerpt).slice(0, 360);
+        return [
+          `${idx + 1}. ${repo} ${tag}${name !== tag ? ` (${name})` : ''}${flags.length > 0 ? ` [${flags.join(' | ')}]` : ''}`,
+          secLines,
+          brkLines,
+          excerpt ? `  Excerpt: ${excerpt}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
+      })
+      .join('\n\n')
+      .slice(0, 16000);
+
+    const cadenceLabel =
+      promptTemplate === 'zh'
+        ? meta.cadence === 'weekly'
+          ? '每周'
+          : '每日'
+        : meta.cadence === 'weekly'
+          ? 'Weekly'
+          : 'Daily';
+
+    const user =
+      promptTemplate === 'zh'
+        ? `
+请生成一份${cadenceLabel}跨仓库 Release 升级简报。
+统计概览：共 ${meta.totalReleases} 个版本，涉及 ${meta.repoCount} 个仓库，含安全修复 ${meta.securityFixCount} 个，含破坏性变更 ${meta.breakingChangeCount} 个。
+
+要求：
+1. 「## 安全修复」优先列出所有包含 CVE/GHSA 或安全补丁的版本，明确标注仓库名、版本号、CVE/GHSA 编号与影响点。
+2. 「## 破坏性变更」列出存在不兼容变更的版本与迁移注意事项。
+3. 「## 重要新特性与常规更新」提炼其余有价值的更新，避免流水账。
+4. 只输出 Markdown 正文，不要使用代码块围栏。
+
+周期 Release 列表：
+${formattedEntries}
+        `.trim()
+        : `
+Generate a ${cadenceLabel} cross-repository GitHub Release digest.
+Summary stats: ${meta.totalReleases} releases across ${meta.repoCount} repositories (${meta.securityFixCount} security fixes, ${meta.breakingChangeCount} breaking changes).
+
+Requirements:
+1. Under "## Security Fixes", prioritize releases with CVE/GHSA identifiers or security patches, citing repo, tag, IDs, and impact.
+2. Under "## Breaking Changes", highlight incompatible changes and migration notes.
+3. Under "## Notable Features & General Updates", concisely summarize other notable updates.
+4. Output Markdown only without code fences.
+
+Releases in period:
+${formattedEntries}
+        `.trim();
+
+    const response = await this.requestText({
+      system,
+      user,
+      temperature: 0.3,
+      maxTokens: 4096,
+      signal,
+    });
+
+    return response
+      .replace(/^```(?:markdown)?[ \t]*\n?/i, '')
+      .replace(/\n?[ \t]*```\s*$/i, '')
+      .trim();
+  }
+
+  /**
    * 分析跨多个版本的 Release 更新日志，生成单次升级简报（核心亮点、破坏性变更与升级建议）。
    */
   async analyzeReleaseRangeSummary(

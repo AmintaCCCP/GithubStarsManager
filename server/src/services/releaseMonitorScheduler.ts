@@ -38,12 +38,24 @@ export interface ServerRepoMonitorHealth {
   last_error_message?: string;
 }
 
+export interface ServerPeriodicDigestConfig {
+  enabled: boolean;
+  cadence: 'daily' | 'weekly';
+  time: string;
+  weekday: number;
+  includeUnreadOnly: boolean;
+  deliverToWebhooks: boolean;
+  deliverDesktopNotification: boolean;
+  lastGeneratedAt?: string;
+}
+
 export interface ServerReleaseMonitorConfig {
   enabled: boolean;
   intervalMinutes: number;
   includePreRelease: boolean;
   aggregateSummary: boolean;
   quietHours: ServerQuietHoursConfig;
+  periodicDigest?: ServerPeriodicDigestConfig;
   webhooks: ServerWebhookChannel[];
   repos: Array<{ id: number; full_name: string }>;
   repoRules: Record<string, ServerRepoReleaseRule>;
@@ -180,6 +192,180 @@ export const DEFAULT_SERVER_MONITOR_CONFIG: ServerReleaseMonitorConfig = {
   repos: [],
   repoRules: {},
 };
+
+const DEFAULT_SERVER_PERIODIC_DIGEST_CONFIG: ServerPeriodicDigestConfig = {
+  enabled: false,
+  cadence: 'daily',
+  time: '09:00',
+  weekday: 1,
+  includeUnreadOnly: false,
+  deliverToWebhooks: true,
+  deliverDesktopNotification: true,
+};
+
+const SERVER_CVE_RE = /\bCVE-\d{4}-\d{4,}\b/gi;
+const SERVER_GHSA_RE = /\bGHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\b/gi;
+const SERVER_SECURITY_RE =
+  /(?:(?<![a-z-])security\s+(?:fix|patch|advisory|vulnerability)(?![a-z])|(?<![a-z-])security\s*:|(?:^|\n)#{1,6}\s+security(?:\s|$)|安全修复|漏洞修复)/i;
+const SERVER_BREAKING_RE =
+  /(?:(?<![a-z-])breaking\s+changes?(?![a-z])|(?<![a-z-])BREAKING[\s_-]*CHANGE\b|破坏性变更|不兼容变更)/i;
+
+function stripFencedCodeBlocks(body: string): string {
+  const lines = body.split(/\r?\n/);
+  const out: string[] = [];
+  let fence: { char: string; length: number } | null = null;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const match = trimmed.match(/^(`{3,}|~{3,})(.*)$/);
+    if (match) {
+      const token = match[1];
+      const trailing = match[2];
+      if (!fence) {
+        fence = { char: token[0], length: token.length };
+      } else if (
+        token[0] === fence.char &&
+        token.length >= fence.length &&
+        trailing.trim() === ''
+      ) {
+        fence = null;
+      }
+      continue;
+    }
+    if (!fence) out.push(line);
+  }
+  return out.join('\n');
+}
+
+function includesDigestSignals(combined: string, signal: 'security' | 'breaking'): boolean {
+  if (signal === 'security') {
+    return (
+      SERVER_CVE_RE.test(combined) ||
+      SERVER_GHSA_RE.test(combined) ||
+      SERVER_SECURITY_RE.test(combined)
+    );
+  }
+  return SERVER_BREAKING_RE.test(combined);
+}
+
+export function buildServerPeriodicDigestPayload(
+  releases: Array<Record<string, unknown>>,
+  cadence: 'daily' | 'weekly',
+  nowIso: string = new Date().toISOString(),
+): ServerReleasePayload {
+  const securityLines: string[] = [];
+  const breakingLines: string[] = [];
+  const generalLines: string[] = [];
+  const repoSet = new Set<string>();
+
+  for (const item of releases) {
+    const repoObj = item.repository as { full_name?: string } | undefined;
+    const repoName = String(repoObj?.full_name || item.repo_full_name || 'unknown/repo');
+    const tag = String(item.tag_name || '');
+    const cleanedBody = stripFencedCodeBlocks(String(item.body || ''));
+    const title = String(item.name || '');
+    const combined = `${title}\n${cleanedBody}`;
+    repoSet.add(repoName.toLowerCase());
+
+    const cves = Array.from(
+      new Set((combined.match(SERVER_CVE_RE) ?? []).map((id) => id.toUpperCase())),
+    );
+    const ghsas = Array.from(
+      new Set(
+        (combined.match(SERVER_GHSA_RE) ?? []).map((id) => `GHSA-${id.slice(5).toLowerCase()}`),
+      ),
+    );
+    const ids = [...cves, ...ghsas];
+    const hasSecurity = ids.length > 0 || includesDigestSignals(combined, 'security');
+    const hasBreaking = includesDigestSignals(combined, 'breaking');
+
+    if (hasSecurity) {
+      const idText = ids.length > 0 ? ` (${ids.slice(0, 3).join(', ')})` : '';
+      securityLines.push(`- ${repoName} ${tag}${idText}`);
+    }
+    if (hasBreaking) {
+      breakingLines.push(`- ${repoName} ${tag}`);
+    }
+    if (!hasSecurity && !hasBreaking) {
+      generalLines.push(`- ${repoName} ${tag}`);
+    }
+  }
+
+  const cadenceLabel = cadence === 'weekly' ? 'Weekly' : 'Daily';
+  const sections: string[] = [
+    `${releases.length} releases · ${repoSet.size} repos | Security fixes: ${securityLines.length} | Breaking changes: ${breakingLines.length}`,
+  ];
+  if (securityLines.length > 0) {
+    sections.push(`## Security Fixes\n${securityLines.slice(0, 10).join('\n')}`);
+  }
+  if (breakingLines.length > 0) {
+    sections.push(`## Breaking Changes\n${breakingLines.slice(0, 10).join('\n')}`);
+  }
+  if (generalLines.length > 0) {
+    const extra = generalLines.length > 10 ? `\n... +${generalLines.length - 10}` : '';
+    sections.push(`## General Updates\n${generalLines.slice(0, 10).join('\n')}${extra}`);
+  }
+
+  return {
+    repo: `Release Digest (${cadenceLabel})`,
+    tag: `${releases.length} releases`,
+    name: `${cadenceLabel} Release Digest (${securityLines.length} security, ${breakingLines.length} breaking)`,
+    url: String(releases[0]?.html_url || 'https://github.com'),
+    published_at: nowIso,
+    summary: sections.join('\n\n'),
+  };
+}
+
+export function buildServerAggregateSummaryPayload(
+  releases: Array<Record<string, unknown>>,
+  nowIso: string = new Date().toISOString(),
+): ServerReleasePayload {
+  const first = releases[0];
+  const firstRepo = (first?.repository as { full_name?: string } | undefined)?.full_name;
+  const lines = releases
+    .slice(0, 10)
+    .map((item) => {
+      const repoObj = item.repository as { full_name?: string } | undefined;
+      const repoName = String(repoObj?.full_name || item.repo_full_name || 'unknown/repo');
+      return `- ${repoName} ${String(item.tag_name || '')}`;
+    })
+    .join('\n');
+  const extra = releases.length > 10 ? `\n... +${releases.length - 10}` : '';
+  return {
+    repo: `${String(firstRepo || first?.repo_full_name || 'unknown/repo')} (+${releases.length - 1})`,
+    tag: `${releases.length} releases`,
+    name: `${releases.length} new GitHub releases`,
+    url: String(first?.html_url || 'https://github.com'),
+    published_at: String(first?.published_at || nowIso),
+    summary: `${lines}${extra}`,
+  };
+}
+
+function isServerPeriodicDigestDue(
+  digest: ServerPeriodicDigestConfig | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!digest?.enabled || !digest.deliverToWebhooks) return false;
+  const match = /^(\d{1,2}):(\d{2})$/.exec((digest.time || '').trim());
+  if (!match) return false;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return false;
+  if (digest.cadence === 'weekly' && now.getDay() !== digest.weekday) return false;
+  if (now.getHours() * 60 + now.getMinutes() < hours * 60 + minutes) return false;
+  if (!digest.lastGeneratedAt) return true;
+  const lastMs = Date.parse(digest.lastGeneratedAt);
+  if (Number.isNaN(lastMs)) return true;
+  const slotStart = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hours,
+    minutes,
+    0,
+    0,
+  );
+  return lastMs < slotStart.getTime();
+}
 
 export function isValidRepoSegment(segment: string): boolean {
   if (!segment || segment === '.' || segment === '..') return false;
@@ -551,6 +737,10 @@ export function loadServerMonitorConfig(): ServerReleaseMonitorConfig {
         ...DEFAULT_SERVER_MONITOR_CONFIG.quietHours,
         ...(parsed.quietHours || {}),
       },
+      periodicDigest: {
+        ...DEFAULT_SERVER_PERIODIC_DIGEST_CONFIG,
+        ...(parsed.periodicDigest || {}),
+      },
       webhooks,
       repos: Array.isArray(parsed.repos)
         ? parsed.repos.filter(
@@ -642,6 +832,11 @@ export function saveServerMonitorConfig(
     quietHours: {
       ...current.quietHours,
       ...(nextConfig.quietHours || {}),
+    },
+    periodicDigest: {
+      ...DEFAULT_SERVER_PERIODIC_DIGEST_CONFIG,
+      ...(current.periodicDigest || {}),
+      ...(nextConfig.periodicDigest || {}),
     },
     webhooks: nextWebhooks,
     repos: Array.isArray(nextConfig.repos)
@@ -965,22 +1160,7 @@ class ReleaseMonitorScheduler {
             const enabledChannels = cfg.webhooks.filter((ch) => ch.enabled && ch.url.trim());
             const payloads: ServerReleasePayload[] =
               cfg.aggregateSummary && discovered.length > 1
-                ? [
-                    {
-                      repo: `${(discovered[0].repository as { full_name: string }).full_name} (+${discovered.length - 1})`,
-                      tag: `${discovered.length} releases`,
-                      name: `${discovered.length} new GitHub releases`,
-                      url: String(discovered[0].html_url || ''),
-                      published_at: String(discovered[0].published_at || nowIso),
-                      summary: discovered
-                        .slice(0, 10)
-                        .map(
-                          (item) =>
-                            `- ${(item.repository as { full_name: string }).full_name} ${String(item.tag_name)}`,
-                        )
-                        .join('\n'),
-                    },
-                  ]
+                ? [buildServerAggregateSummaryPayload(discovered, nowIso)]
                 : discovered.map((item) => ({
                     repo: (item.repository as { full_name: string }).full_name,
                     tag: String(item.tag_name || ''),
@@ -1005,6 +1185,76 @@ class ReleaseMonitorScheduler {
               },
             );
             await Promise.all(webhookWorkers);
+          }
+        }
+      }
+
+      // Scheduled periodic digest delivery
+      if (
+        !this.stopped &&
+        cfg.periodicDigest &&
+        isServerPeriodicDigestDue(cfg.periodicDigest) &&
+        !isServerInQuietHours(cfg.quietHours)
+      ) {
+        const enabledChannels = cfg.webhooks.filter((ch) => ch.enabled && ch.url.trim());
+        if (enabledChannels.length > 0) {
+          const windowDays = cfg.periodicDigest.cadence === 'weekly' ? 7 : 1;
+          const cutoffIso = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString();
+          const enabledRepoKeys = new Set(cfg.repos.map((repo) => repo.full_name.toLowerCase()));
+          const placeholders = cfg.repos.map(() => '?').join(', ');
+          const recentRows =
+            cfg.repos.length > 0
+              ? (db
+                  .prepare(
+                    `SELECT id, tag_name, name, body, published_at, html_url, repo_full_name, prerelease, draft, is_read
+                     FROM releases
+                     WHERE published_at >= ?
+                       AND draft = 0
+                       AND LOWER(repo_full_name) IN (${placeholders})
+                       ${cfg.periodicDigest.includeUnreadOnly ? 'AND is_read = 0' : ''}
+                     ORDER BY published_at DESC
+                     LIMIT 60`,
+                  )
+                  .all(cutoffIso, ...cfg.repos.map((repo) => repo.full_name)) as Array<
+                  Record<string, unknown>
+                >)
+              : [];
+
+          const filteredRows = recentRows.filter((item) => {
+            const repoName = String(item.repo_full_name || '').toLowerCase();
+            if (!enabledRepoKeys.has(repoName)) return false;
+            const rule = cfg.repoRules[repoName];
+            return matchesServerRepoRule(
+              {
+                tag_name: String(item.tag_name || ''),
+                name: String(item.name || ''),
+                prerelease: item.prerelease === 1 || item.prerelease === true,
+              },
+              cfg.includePreRelease,
+              rule,
+            );
+          });
+
+          if (filteredRows.length > 0) {
+            const digestPayload = buildServerPeriodicDigestPayload(
+              filteredRows,
+              cfg.periodicDigest.cadence,
+              nowIso,
+            );
+            let delivered = false;
+            for (const channel of enabledChannels) {
+              if (this.stopped) break;
+              const result = await sendServerWebhook(channel, digestPayload);
+              delivered = delivered || result.ok;
+            }
+            if (delivered) {
+              saveServerMonitorConfig({
+                periodicDigest: {
+                  ...cfg.periodicDigest,
+                  lastGeneratedAt: nowIso,
+                },
+              });
+            }
           }
         }
       }

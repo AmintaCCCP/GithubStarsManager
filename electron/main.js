@@ -2677,6 +2677,25 @@ handleTrustedIpc('releaseMonitor:testWebhook', async (_event, channel) =>
   }),
 );
 
+handleTrustedIpc('releaseMonitor:resendWebhook', async (_event, request) => {
+  if (!request || typeof request !== 'object') {
+    return { ok: false, message: 'Invalid webhook resend payload' };
+  }
+  const channel = request.channel;
+  const payload = request.payload;
+  if (!channel || typeof channel !== 'object' || !payload || typeof payload !== 'object') {
+    return { ok: false, message: 'Invalid webhook resend payload' };
+  }
+  return sendElectronWebhook(channel, {
+    repo: String(payload.repo ?? ''),
+    tag: String(payload.tag ?? ''),
+    name: String(payload.name ?? ''),
+    url: String(payload.url ?? ''),
+    published_at: String(payload.published_at ?? ''),
+    summary: String(payload.summary ?? ''),
+  });
+});
+
 // ── Watch Inbox native desktop notifications ──
 handleTrustedIpc('watchInbox:notify', (_event, payload) => {
   if (!payload || typeof payload !== 'object') {

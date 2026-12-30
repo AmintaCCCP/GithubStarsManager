@@ -36,6 +36,8 @@ const {
   saveServerMonitorConfig,
   sendServerWebhook,
   matchesServerRepoRule,
+  buildServerPeriodicDigestPayload,
+  buildServerAggregateSummaryPayload,
 } = await import('../../src/services/releaseMonitorScheduler.js');
 
 const samplePayload = {
@@ -473,5 +475,183 @@ describe('releaseMonitorScheduler concurrency, dedupe, and circuit breaker', () 
     expect(matchesCompiledServerRepoRule({ tag_name: 'v2.0.0', prerelease: true }, compiled)).toBe(
       false,
     );
+  });
+});
+
+describe('releaseMonitorScheduler periodic digest behavior', () => {
+  it('keeps immediate aggregate summaries distinct from periodic digests', () => {
+    const payload = buildServerAggregateSummaryPayload(
+      [
+        {
+          repo_full_name: 'acme/demo',
+          tag_name: 'v2.0.0',
+          html_url: 'https://github.com/acme/demo/releases/tag/v2.0.0',
+          published_at: '2026-06-10T09:00:00Z',
+        },
+        {
+          repo_full_name: 'acme/other',
+          tag_name: 'v1.0.0',
+          html_url: 'https://github.com/acme/other/releases/tag/v1.0.0',
+          published_at: '2026-06-10T08:00:00Z',
+        },
+      ],
+      '2026-06-10T10:00:00Z',
+    );
+    expect(payload.name).toBe('2 new GitHub releases');
+    expect(payload.repo).toBe('acme/demo (+1)');
+    expect(payload.summary).toContain('acme/other v1.0.0');
+    expect(payload.summary).not.toContain('Release Digest');
+  });
+
+  it('filters periodic digest rows by monitored repos, rules, and lastGeneratedAt only advances on success', async () => {
+    const releaseQueries: Array<{ sql: string; args: unknown[] }> = [];
+    const rows = new Map<string, string>();
+    let releaseSelects = 0;
+    const db = {
+      prepare: (sql: string) => ({
+        get: (key: string) => (rows.has(key) ? { value: rows.get(key) } : undefined),
+        run: (key: string, value: string) => {
+          if (sql.includes('INTO settings')) {
+            rows.set(key, value);
+          }
+          return { changes: 1 };
+        },
+        all: (...args: unknown[]) => {
+          if (sql.includes('FROM releases')) {
+            releaseQueries.push({ sql, args });
+            if (sql.includes('SELECT id FROM releases')) {
+              return [];
+            }
+            if (sql.includes('LIMIT 60')) {
+              releaseSelects += 1;
+              if (releaseSelects === 1) {
+                return [];
+              }
+              return [
+                {
+                  id: 1,
+                  tag_name: 'v2.0.0',
+                  name: 'v2.0.0',
+                  body: 'Security fix',
+                  published_at: '2026-06-10T09:00:00Z',
+                  html_url: 'https://github.com/acme/demo/releases/tag/v2.0.0',
+                  repo_full_name: 'acme/demo',
+                  prerelease: 0,
+                  draft: 0,
+                  is_read: 0,
+                },
+                {
+                  id: 2,
+                  tag_name: 'v2.0.0-beta.1',
+                  name: 'Prerelease',
+                  body: '',
+                  published_at: '2026-06-10T09:00:00Z',
+                  html_url: 'https://github.com/acme/demo/releases/tag/v2.0.0-beta.1',
+                  repo_full_name: 'acme/demo',
+                  prerelease: 1,
+                  draft: 0,
+                  is_read: 0,
+                },
+                {
+                  id: 3,
+                  tag_name: 'v1.0.0',
+                  name: 'Other repo',
+                  body: '',
+                  published_at: '2026-06-10T09:00:00Z',
+                  html_url: 'https://github.com/other/repo/releases/tag/v1.0.0',
+                  repo_full_name: 'other/repo',
+                  prerelease: 0,
+                  draft: 0,
+                  is_read: 0,
+                },
+              ];
+            }
+            return [];
+          }
+          return [];
+        },
+      }),
+      transaction: <T>(fn: () => T) => fn,
+    };
+    getDbMock.mockReturnValue(db);
+
+    const before = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    saveServerMonitorConfig({
+      enabled: true,
+      repos: [{ id: 1, full_name: 'acme/demo' }],
+      quietHours: { enabled: false, start: '23:00', end: '07:00', webhookPolicy: 'skip' },
+      periodicDigest: {
+        enabled: true,
+        cadence: 'daily',
+        time: '00:00',
+        weekday: 1,
+        includeUnreadOnly: true,
+        deliverToWebhooks: true,
+        deliverDesktopNotification: false,
+        lastGeneratedAt: before,
+      },
+      webhooks: [
+        {
+          id: 'ch-fail',
+          name: 'Fail',
+          enabled: true,
+          template: 'generic',
+          url: 'https://fail.example.com/hook',
+        },
+      ],
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify([
+          {
+            id: 201,
+            tag_name: 'v2.0.0',
+            name: 'v2.0.0',
+            html_url: 'https://github.com/acme/demo/releases/tag/v2.0.0',
+            published_at: '2026-06-10T09:00:00Z',
+          },
+        ]),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    proxyRequestMock.mockResolvedValue({ status: 500, headers: {}, data: 'down' });
+
+    try {
+      await releaseMonitorScheduler.runOnce();
+      const digestQuery = releaseQueries.find((item) => item.sql.includes('LIMIT 60'));
+      expect(digestQuery?.sql).toContain('draft = 0');
+      expect(digestQuery?.sql).toContain('is_read = 0');
+      expect(digestQuery?.sql).toContain('LOWER(repo_full_name) IN (?)');
+      const persisted = loadServerMonitorConfig();
+      expect(persisted.periodicDigest?.lastGeneratedAt).toBe(before);
+
+      proxyRequestMock.mockResolvedValue({ status: 200, headers: {}, data: 'ok' });
+      await releaseMonitorScheduler.runOnce();
+      expect(loadServerMonitorConfig().periodicDigest?.lastGeneratedAt).not.toBe(before);
+      const calls = proxyRequestMock.mock.calls.map((call) => call[0] as { url: string });
+      expect(calls.some((call) => call.url === 'https://fail.example.com/hook')).toBe(true);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('recognizes security headings without treating CVE IDs in code fences as fixes', () => {
+    const payload = buildServerPeriodicDigestPayload(
+      [
+        {
+          repo_full_name: 'acme/demo',
+          tag_name: 'v1.0.1',
+          name: 'v1.0.1',
+          body: '## Security\n- updated dependency\n```\nCVE-2026-12345\n```',
+          html_url: 'https://github.com/acme/demo/releases/tag/v1.0.1',
+        },
+      ],
+      'daily',
+      '2026-06-10T10:00:00Z',
+    );
+    expect(payload.summary).toContain('Security fixes: 1');
+    expect(payload.summary).toContain('acme/demo v1.0.1');
+    expect(payload.summary).not.toContain('CVE-2026-12345');
   });
 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Release } from '../../../types';
-import { aggregateReleaseRange, extractBreakingChangesFromRelease } from './releaseRangeAggregator';
+import {
+  aggregateReleaseRange,
+  extractBreakingChangesFromRelease,
+  extractReleaseRiskSignals,
+} from './releaseRangeAggregator';
 
 function makeRelease(id: number, tag: string, publishedAt: string, body: string): Release {
   return {
@@ -112,5 +116,54 @@ describe('releaseRangeAggregator', () => {
     const summary = aggregateReleaseRange([r12, r11, r10], 'v1.2.0', 'v1.2.0');
     expect(summary?.versionCount).toBe(1);
     expect(summary?.releasesDesc.map((r) => r.tag_name)).toEqual(['v1.2.0']);
+  });
+});
+
+describe('extractReleaseRiskSignals', () => {
+  it('detects CVE, GHSA, security fix lines, and breaking changes while ignoring fenced code blocks', () => {
+    const release = makeRelease(
+      901,
+      'v3.0.0',
+      '2026-06-01T00:00:00Z',
+      [
+        '## Security',
+        '- Fixed auth bypass (CVE-2026-12345 and GHSA-abcd-1234-ef56)',
+        '```ts',
+        '// CVE-2026-99999 inside code fence must be ignored',
+        'BREAKING CHANGE: code fence example must be ignored',
+        '```',
+        'BREAKING CHANGE: Dropped legacy v1 token format',
+      ].join('\n'),
+    );
+
+    const signals = extractReleaseRiskSignals(release);
+    expect(signals.hasSecurityFix).toBe(true);
+    expect(signals.hasBreakingChange).toBe(true);
+    expect(signals.securityIdentifiers).toEqual(['CVE-2026-12345', 'GHSA-abcd-1234-ef56']);
+    expect(signals.breakingChanges).toHaveLength(1);
+    expect(signals.breakingChanges[0].text).toContain('Dropped legacy v1 token format');
+    // Cached reference identity on repeated call
+    expect(extractReleaseRiskSignals(release)).toBe(signals);
+  });
+
+  it('does not trigger false positives when security or breaking keywords appear only inside code blocks', () => {
+    const release = makeRelease(
+      902,
+      'v3.0.1',
+      '2026-06-02T00:00:00Z',
+      [
+        'Routine documentation update.',
+        '```bash',
+        'echo "CVE-2026-54321"',
+        'echo "BREAKING CHANGE: none"',
+        '```',
+      ].join('\n'),
+    );
+
+    const signals = extractReleaseRiskSignals(release);
+    expect(signals.hasSecurityFix).toBe(false);
+    expect(signals.hasBreakingChange).toBe(false);
+    expect(signals.securityIdentifiers).toEqual([]);
+    expect(signals.breakingChanges).toEqual([]);
   });
 });
