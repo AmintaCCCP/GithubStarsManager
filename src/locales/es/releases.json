@@ -680,7 +680,8 @@
     "security-popover-title": "Señales de seguridad",
     "breaking-change": "Cambio incompatible",
     "breaking-change-count": "Cambios incompatibles ({{count}})",
-    "breaking-badge-aria": "Ver {{count}} cambios incompatibles",
+    "breaking-badge-aria_one": "Ver {{count}} cambio incompatible",
+    "breaking-badge-aria_other": "Ver {{count}} cambios incompatibles",
     "breaking-popover-title": "Señales de cambios incompatibles"
   },
   "periodicDigest": {
@@ -729,7 +730,8 @@
     "generated-local": "Resumen periódico local generado",
     "no-enabled-webhooks": "No hay canales webhook activos",
     "skipped-quiet-hours": "Horario silencioso activo: envío por webhook omitido",
-    "webhook-sent": "Resumen enviado a {{count}} canal(es) webhook",
+    "webhook-sent_one": "Resumen enviado a {{count}} canal webhook",
+    "webhook-sent_other": "Resumen enviado a {{count}} canales webhook",
     "webhook-failed": "Error al enviar el resumen a los webhooks",
     "desktop-notification-title": "Resumen periódico de lanzamientos listo",
     "desktop-notification-body": "{{total}} lanzamientos: {{security}} de seguridad, {{breaking}} incompatibles"

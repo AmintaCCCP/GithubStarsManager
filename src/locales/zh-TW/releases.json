@@ -31,7 +31,7 @@
     "retry-check": "重新檢查",
     "workflows-load-failed": "工作流程載入失敗",
     "retry-workflows": "重試",
-    "manage-branches": "管理分支"
+    "manage-branches": "分支管理"
   },
   "forkTimeline": {
     "personal-account": "個人帳號",
@@ -680,7 +680,8 @@
     "security-popover-title": "安全性修復訊號",
     "breaking-change": "破壞性變更",
     "breaking-change-count": "破壞性變更 ({{count}})",
-    "breaking-badge-aria": "查看 {{count}} 筆破壞性變更",
+    "breaking-badge-aria_one": "查看 {{count}} 筆破壞性變更",
+    "breaking-badge-aria_other": "查看 {{count}} 筆破壞性變更",
     "breaking-popover-title": "破壞性變更訊號"
   },
   "periodicDigest": {
@@ -703,7 +704,7 @@
     "fallback-description": "已依安全性修復、破壞性變更與一般更新完成本機分組彙整。",
     "open-ai-settings": "設定 AI",
     "quick-jump-title": "高風險版本快速定位",
-    "locate-card": "定位卡片",
+    "locate-card": "定位至卡片",
     "section-security": "安全性修復",
     "section-breaking": "破壞性變更",
     "section-general": "重要新特性與一般更新",
@@ -729,7 +730,8 @@
     "generated-local": "已產生本機風險週期簡報",
     "no-enabled-webhooks": "暫無已啟用的 Webhook 通道",
     "skipped-quiet-hours": "目前處於靜默時段，已略過 Webhook 推送",
-    "webhook-sent": "已向 {{count}} 個 Webhook 通道推送週期簡報",
+    "webhook-sent_one": "已向 {{count}} 個 Webhook 通道推送週期簡報",
+    "webhook-sent_other": "已向 {{count}} 個 Webhook 通道推送週期簡報",
     "webhook-failed": "週期簡報 Webhook 推送失敗，請檢查通道設定",
     "desktop-notification-title": "Release 週期簡報已產生",
     "desktop-notification-body": "共 {{total}} 個版本：{{security}} 個安全性修復，{{breaking}} 個破壞性變更"

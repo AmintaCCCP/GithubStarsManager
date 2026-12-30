@@ -2109,9 +2109,8 @@ ${body}
     signal?: AbortSignal,
   ): Promise<string> {
     if (entries.length === 0) {
-      return this.language === 'zh'
-        ? '本周期内暂无新增 Release。'
-        : 'No new releases in this period.';
+      const t = makeT(this.language, 'releases');
+      return t('periodicDigest.empty-period');
     }
 
     const promptTemplate = resolvePromptTemplateLang(this.language);

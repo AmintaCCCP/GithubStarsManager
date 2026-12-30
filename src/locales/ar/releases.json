@@ -680,7 +680,8 @@
     "security-popover-title": "إشارات الإصلاح الأمني",
     "breaking-change": "تغيير جذري",
     "breaking-change-count": "تغييرات جذرية ({{count}})",
-    "breaking-badge-aria": "عرض {{count}} تغييرات جذرية",
+    "breaking-badge-aria_one": "عرض تغيير جذري واحد ({{count}})",
+    "breaking-badge-aria_other": "عرض {{count}} تغييرات جذرية",
     "breaking-popover-title": "إشارات التغييرات الجذرية"
   },
   "periodicDigest": {
@@ -729,7 +730,8 @@
     "generated-local": "تم إنشاء ملخص المخاطر المحلي",
     "no-enabled-webhooks": "لا توجد قنوات Webhook مفعّلة",
     "skipped-quiet-hours": "ساعات الهدوء نشطة — تم تخطي إرسال Webhook",
-    "webhook-sent": "تم إرسال الملخص إلى {{count}} قناة Webhook",
+    "webhook-sent_one": "تم إرسال الملخص إلى قناة Webhook واحدة ({{count}})",
+    "webhook-sent_other": "تم إرسال الملخص إلى {{count}} قنوات Webhook",
     "webhook-failed": "فشل إرسال الملخص الدوري إلى Webhooks",
     "desktop-notification-title": "الملخص الدوري للإصدارات جاهز",
     "desktop-notification-body": "{{total}} إصدارات: {{security}} أمنية، {{breaking}} تغييرات جذرية"

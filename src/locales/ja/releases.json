@@ -680,7 +680,8 @@
     "security-popover-title": "セキュリティ修正シグナル",
     "breaking-change": "破壊的変更",
     "breaking-change-count": "破壊的変更 ({{count}})",
-    "breaking-badge-aria": "{{count}} 件の破壊的変更を表示",
+    "breaking-badge-aria_one": "{{count}} 件の破壊的変更を表示",
+    "breaking-badge-aria_other": "{{count}} 件の破壊的変更を表示",
     "breaking-popover-title": "破壊的変更シグナル"
   },
   "periodicDigest": {
@@ -729,7 +730,8 @@
     "generated-local": "ローカル定期リスクダイジェストを生成しました",
     "no-enabled-webhooks": "有効な Webhook チャンネルがありません",
     "skipped-quiet-hours": "サイレント時間帯のため Webhook 配信をスキップしました",
-    "webhook-sent": "{{count}} 件の Webhook チャンネルにダイジェストを送信しました",
+    "webhook-sent_one": "{{count}} 件の Webhook チャンネルにダイジェストを送信しました",
+    "webhook-sent_other": "{{count}} 件の Webhook チャンネルにダイジェストを送信しました",
     "webhook-failed": "定期ダイジェストの Webhook 送信に失敗しました",
     "desktop-notification-title": "リリース定期ダイジェストが完了しました",
     "desktop-notification-body": "全 {{total}} 件: セキュリティ修正 {{security}} 件、破壊的変更 {{breaking}} 件"

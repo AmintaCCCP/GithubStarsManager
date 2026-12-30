@@ -680,7 +680,8 @@
     "security-popover-title": "Сигналы безопасности",
     "breaking-change": "Критическое изменение",
     "breaking-change-count": "Критические изменения ({{count}})",
-    "breaking-badge-aria": "Показать {{count}} критических изменений",
+    "breaking-badge-aria_one": "Показать {{count}} критическое изменение",
+    "breaking-badge-aria_other": "Показать {{count}} критических изменений",
     "breaking-popover-title": "Сигналы критических изменений"
   },
   "periodicDigest": {
@@ -729,7 +730,8 @@
     "generated-local": "Локальный дайджест рисков сформирован",
     "no-enabled-webhooks": "Нет активных каналов webhook",
     "skipped-quiet-hours": "Тихие часы активны — отправка вебхука пропущена",
-    "webhook-sent": "Дайджест отправлен в {{count}} канал(ов) webhook",
+    "webhook-sent_one": "Дайджест отправлен в {{count}} канал webhook",
+    "webhook-sent_other": "Дайджест отправлен в {{count}} каналов webhook",
     "webhook-failed": "Не удалось отправить дайджест в вебхуки",
     "desktop-notification-title": "Периодический дайджест релизов готов",
     "desktop-notification-body": "Всего {{total}} релизов: {{security}} безопасность, {{breaking}} критические"

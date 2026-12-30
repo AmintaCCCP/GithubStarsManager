@@ -680,7 +680,8 @@
     "security-popover-title": "Security Fix Signals",
     "breaking-change": "Breaking Change",
     "breaking-change-count": "Breaking Changes ({{count}})",
-    "breaking-badge-aria": "Inspect {{count}} breaking changes",
+    "breaking-badge-aria_one": "Inspect {{count}} breaking change",
+    "breaking-badge-aria_other": "Inspect {{count}} breaking changes",
     "breaking-popover-title": "Breaking Change Signals"
   },
   "periodicDigest": {
@@ -729,7 +730,8 @@
     "generated-local": "Local periodic risk digest generated",
     "no-enabled-webhooks": "No enabled webhook channels",
     "skipped-quiet-hours": "Quiet hours active — webhook delivery skipped",
-    "webhook-sent": "Periodic digest sent to {{count}} webhook channel(s)",
+    "webhook-sent_one": "Periodic digest sent to {{count}} webhook channel",
+    "webhook-sent_other": "Periodic digest sent to {{count}} webhook channels",
     "webhook-failed": "Failed to deliver periodic digest to webhooks",
     "desktop-notification-title": "Periodic Release Digest Ready",
     "desktop-notification-body": "{{total}} releases: {{security}} security fixes, {{breaking}} breaking changes"

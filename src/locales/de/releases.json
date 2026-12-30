@@ -679,8 +679,9 @@
     "security-badge-aria": "Sicherheitsfix-Details anzeigen: {{label}}",
     "security-popover-title": "Sicherheitsfix-Signale",
     "breaking-change": "Breaking Change",
-    "breaking-change-count": "Breaking Changes ({{count}})",
-    "breaking-badge-aria": "{{count}} Breaking Changes anzeigen",
+    "breaking-change-count": "Inkompatible Änderungen ({{count}})",
+    "breaking-badge-aria_one": "{{count}} inkompatible Änderung anzeigen",
+    "breaking-badge-aria_other": "{{count}} inkompatible Änderungen anzeigen",
     "breaking-popover-title": "Breaking-Change-Signale"
   },
   "periodicDigest": {
@@ -729,7 +730,8 @@
     "generated-local": "Lokaler Risiko-Bericht erstellt",
     "no-enabled-webhooks": "Keine aktiven Webhook-Kanäle",
     "skipped-quiet-hours": "Ruhezeit aktiv — Webhook-Versand übersprungen",
-    "webhook-sent": "Bericht an {{count}} Webhook-Kanal/Kanäle gesendet",
+    "webhook-sent_one": "Bericht an {{count}} Webhook-Kanal gesendet",
+    "webhook-sent_other": "Bericht an {{count}} Webhook-Kanäle gesendet",
     "webhook-failed": "Webhook-Versand des Berichts fehlgeschlagen",
     "desktop-notification-title": "Periodischer Release-Bericht bereit",
     "desktop-notification-body": "{{total}} Releases: {{security}} Sicherheit, {{breaking}} Breaking Changes"

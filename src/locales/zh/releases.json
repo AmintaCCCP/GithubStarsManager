@@ -680,7 +680,8 @@
     "security-popover-title": "安全修复信号",
     "breaking-change": "破坏性变更",
     "breaking-change-count": "破坏性变更 ({{count}})",
-    "breaking-badge-aria": "查看 {{count}} 条破坏性变更",
+    "breaking-badge-aria_one": "查看 {{count}} 条破坏性变更",
+    "breaking-badge-aria_other": "查看 {{count}} 条破坏性变更",
     "breaking-popover-title": "破坏性变更信号"
   },
   "periodicDigest": {
@@ -729,7 +730,8 @@
     "generated-local": "已生成本地风险周期简报",
     "no-enabled-webhooks": "暂无已启用的 Webhook 通道",
     "skipped-quiet-hours": "当前处于静默时段，已跳过 Webhook 推送",
-    "webhook-sent": "已向 {{count}} 个 Webhook 通道推送周期简报",
+    "webhook-sent_one": "已向 {{count}} 个 Webhook 通道推送周期简报",
+    "webhook-sent_other": "已向 {{count}} 个 Webhook 通道推送周期简报",
     "webhook-failed": "周期简报 Webhook 推送失败，请检查通道配置",
     "desktop-notification-title": "Release 周期简报已生成",
     "desktop-notification-body": "共 {{total}} 个版本：{{security}} 个安全修复，{{breaking}} 个破坏性变更"

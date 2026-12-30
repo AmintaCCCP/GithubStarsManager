@@ -680,7 +680,8 @@
     "security-popover-title": "Signaux de sécurité",
     "breaking-change": "Rupture majeure",
     "breaking-change-count": "Ruptures majeures ({{count}})",
-    "breaking-badge-aria": "Voir {{count}} changements incompatibles",
+    "breaking-badge-aria_one": "Voir {{count}} changement incompatible",
+    "breaking-badge-aria_other": "Voir {{count}} changements incompatibles",
     "breaking-popover-title": "Signaux de rupture majeure"
   },
   "periodicDigest": {
@@ -729,7 +730,8 @@
     "generated-local": "Synthèse locale des risques générée",
     "no-enabled-webhooks": "Aucun canal webhook actif",
     "skipped-quiet-hours": "Heures silencieuses actives — envoi webhook ignoré",
-    "webhook-sent": "Synthèse envoyée à {{count}} canal(aux) webhook",
+    "webhook-sent_one": "Synthèse envoyée à {{count}} canal webhook",
+    "webhook-sent_other": "Synthèse envoyée à {{count}} canaux webhook",
     "webhook-failed": "Échec de l’envoi de la synthèse aux webhooks",
     "desktop-notification-title": "Synthèse périodique prête",
     "desktop-notification-body": "{{total}} versions : {{security}} sécurité, {{breaking}} ruptures"

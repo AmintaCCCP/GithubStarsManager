@@ -680,7 +680,8 @@
     "security-popover-title": "보안 수정 신호",
     "breaking-change": "호환성 깨짐",
     "breaking-change-count": "호환성 깨짐 ({{count}})",
-    "breaking-badge-aria": "{{count}}개의 호환성 깨짐 항목 보기",
+    "breaking-badge-aria_one": "{{count}}개의 호환성 깨짐 항목 보기",
+    "breaking-badge-aria_other": "{{count}}개의 호환성 깨짐 항목 보기",
     "breaking-popover-title": "호환성 깨짐 신호"
   },
   "periodicDigest": {
@@ -729,7 +730,8 @@
     "generated-local": "로컬 정기 위험 다이제스트가 생성되었습니다",
     "no-enabled-webhooks": "활성화된 Webhook 채널이 없습니다",
     "skipped-quiet-hours": "방해 금지 시간 중이라 Webhook 발송을 건너뛰었습니다",
-    "webhook-sent": "{{count}}개 Webhook 채널로 다이제스트를 전송했습니다",
+    "webhook-sent_one": "{{count}}개 Webhook 채널로 다이제스트를 전송했습니다",
+    "webhook-sent_other": "{{count}}개 Webhook 채널로 다이제스트를 전송했습니다",
     "webhook-failed": "정기 다이제스트 Webhook 전송에 실패했습니다",
     "desktop-notification-title": "정기 릴리스 다이제스트 완료",
     "desktop-notification-body": "총 {{total}}개 릴리스: 보안 수정 {{security}}개, 호환성 깨짐 {{breaking}}개"
