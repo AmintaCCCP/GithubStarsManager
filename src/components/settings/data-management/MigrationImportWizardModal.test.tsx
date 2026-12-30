@@ -267,6 +267,11 @@ describe('MigrationImportWizardModal', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(applyingMigration.resetPreview).not.toHaveBeenCalled();
+    const mergeCheckboxes = screen.getAllByRole('checkbox');
+    expect(mergeCheckboxes).toHaveLength(4);
+    for (const checkbox of mergeCheckboxes) {
+      expect(checkbox).toBeDisabled();
+    }
   });
 
   it('requires confirmation before closing and resetting preview in Step 2', async () => {

@@ -175,6 +175,13 @@ function validateRuleDraft(rule: LocalAutoRule): RuleValidationResult {
 
 const NONE_SELECT_VALUE = '__none__';
 
+function parseTagsInput(tagsInput: string): string[] {
+  return tagsInput
+    .split(/[,，]/)
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+}
+
 function serializeRuleSnapshot(rule: LocalAutoRule, tagsInput: string): string {
   return JSON.stringify({
     name: rule.name,
@@ -187,11 +194,11 @@ function serializeRuleSnapshot(rule: LocalAutoRule, tagsInput: string): string {
       secondaryValue: cond.secondaryValue ?? '',
     })),
     actions: {
-      assignCategory: rule.actions.assignCategory ?? null,
-      addTags: rule.actions.addTags ?? [],
+      assignCategory: rule.actions.assignCategory || null,
+      addTags: parseTagsInput(tagsInput),
       lockCategory: Boolean(rule.actions.lockCategory),
       subscribeRelease: Boolean(rule.actions.subscribeRelease),
-      setAdoptionStatus: rule.actions.setAdoptionStatus ?? null,
+      setAdoptionStatus: rule.actions.setAdoptionStatus || null,
     },
     stopOnMatch: rule.stopOnMatch,
     tagsInput,
@@ -230,14 +237,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
     setSubmitAttempted(false);
   }, [initialRule, isOpen]);
 
-  const parsedTags = useMemo(
-    () =>
-      tagsInput
-        .split(/[,，]/)
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    [tagsInput],
-  );
+  const parsedTags = useMemo(() => parseTagsInput(tagsInput), [tagsInput]);
 
   const ruleToValidate = useMemo<LocalAutoRule>(
     () => ({
@@ -619,7 +619,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
             >
               {(controlProps) => (
                 <Select
-                  value={draft.actions.assignCategory ?? NONE_SELECT_VALUE}
+                  value={draft.actions.assignCategory || NONE_SELECT_VALUE}
                   onValueChange={(value) =>
                     setDraft((prev) => ({
                       ...prev,
@@ -674,7 +674,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
             >
               {(controlProps) => (
                 <Select
-                  value={draft.actions.setAdoptionStatus ?? NONE_SELECT_VALUE}
+                  value={draft.actions.setAdoptionStatus || NONE_SELECT_VALUE}
                   onValueChange={(value) =>
                     setDraft((prev) => ({
                       ...prev,

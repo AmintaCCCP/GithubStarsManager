@@ -65,8 +65,8 @@ describe('RepoReleaseRuleModal unsaved-changes guard', () => {
     await user.click(screen.getByRole('button', { name: /继续编辑|Keep editing/i }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 
-    // Cancel -> Discard changes closes modal
-    await user.click(screen.getByRole('button', { name: /取消|Cancel/i }));
+    // Header Close -> Discard changes closes modal
+    await user.click(screen.getByRole('button', { name: /关闭|Close/i }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /放弃更改|Discard changes/i }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));

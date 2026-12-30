@@ -181,4 +181,41 @@ describe('LocalRuleEditorModal', () => {
       }),
     );
   });
+
+  it('treats legacy empty action values as none and ignores legacy tag whitespace', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const legacyRule = {
+      ...sampleRule,
+      actions: {
+        ...sampleRule.actions,
+        assignCategory: '',
+        addTags: [' ai ', '  '],
+        setAdoptionStatus: '',
+      },
+    } as unknown as LocalAutoRule;
+
+    render(
+      <DialogProvider>
+        <LocalRuleEditorModal
+          isOpen
+          onClose={onClose}
+          initialRule={legacyRule}
+          categories={categories}
+          onSave={vi.fn()}
+        />
+      </DialogProvider>,
+    );
+
+    expect(screen.getByTestId('local-rule-action-category')).toHaveTextContent(
+      /不修改分类|Do not change category/i,
+    );
+    expect(screen.getByTestId('local-rule-action-adoption-status')).toHaveTextContent(
+      /不更改采用状态|Do not change adoption status/i,
+    );
+
+    await user.click(screen.getByRole('button', { name: /取消|Cancel/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
 });

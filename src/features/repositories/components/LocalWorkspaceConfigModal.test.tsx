@@ -183,6 +183,50 @@ describe('LocalWorkspaceConfigModal', () => {
     expect(screen.getByTestId('local-workspace-preview-summary').textContent).toContain('1');
   });
 
+  it('hydrates a clean open draft when workspace config arrives after the modal opened', async () => {
+    mocks.localWorkspace = {
+      ...(mocks.localWorkspace as Record<string, unknown>),
+      config: {
+        dirs: [],
+        defaultEditor: 'auto',
+        customEditorCommand: '',
+        defaultTerminal: 'auto',
+        cloneProtocol: 'https',
+      },
+    };
+
+    const { rerender } = renderModal();
+    expect(screen.queryByText('/hydrated-workspace')).not.toBeInTheDocument();
+
+    mocks.localWorkspace = {
+      ...(mocks.localWorkspace as Record<string, unknown>),
+      config: {
+        dirs: ['/hydrated-workspace'],
+        defaultEditor: 'cursor',
+        customEditorCommand: '',
+        defaultTerminal: 'default',
+        cloneProtocol: 'https',
+      },
+    };
+    rerender(
+      <DialogProvider>
+        <LocalWorkspaceConfigModal />
+      </DialogProvider>,
+    );
+
+    expect(await screen.findByText('/hydrated-workspace')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('local-workspace-save-btn'));
+    await waitFor(() => {
+      expect(mocks.saveWorkspaceConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dirs: ['/hydrated-workspace'],
+          defaultEditor: 'cursor',
+        }),
+      );
+    });
+  });
+
   it('guards dirty Cancel/Escape and locks dismissal while saving', async () => {
     const user = userEvent.setup();
     const pendingSave = deferred<unknown>();
@@ -203,9 +247,27 @@ describe('LocalWorkspaceConfigModal', () => {
     await user.click(screen.getByRole('button', { name: /继续编辑|Keep editing/i }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 
+    fireEvent.change(screen.getByTestId('local-workspace-manual-input'), {
+      target: { value: '~/pending' },
+    });
+    expect(screen.getByRole('button', { name: /^添加$|^Add$/i })).toBeEnabled();
+
     // Start saving -> Cancel disabled, Close button hidden, Escape blocked
     await user.click(screen.getByTestId('local-workspace-save-btn'));
     expect(screen.getByRole('button', { name: /取消|Cancel/i })).toBeDisabled();
+    expect(screen.getByTestId('local-workspace-manual-input')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^添加$|^Add$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /选择目录|Choose folder/i })).toBeDisabled();
+    const removeButtons = screen.getAllByRole('button', {
+      name: /移除目录|Remove folder/i,
+    });
+    expect(removeButtons.length).toBeGreaterThan(0);
+    for (const button of removeButtons) {
+      expect(button).toBeDisabled();
+    }
+    expect(screen.getByLabelText(/默认编辑器|Preferred editor/i)).toBeDisabled();
+    expect(screen.getByLabelText(/默认终端|Preferred terminal/i)).toBeDisabled();
+    expect(screen.getByTestId('local-workspace-preview-btn')).toBeDisabled();
     expect(screen.queryByRole('button', { name: /关闭|Close/i })).not.toBeInTheDocument();
 
     await user.keyboard('{Escape}');

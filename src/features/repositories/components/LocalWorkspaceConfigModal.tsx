@@ -52,6 +52,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   const latestConfigRef = useRef(localWorkspace.config);
   latestConfigRef.current = localWorkspace.config;
   const prevOpenRef = useRef(localWorkspace.configModalOpen);
+  const appliedConfigRef = useRef(localWorkspace.config);
   const manualPathHintId = useId();
 
   useEffect(() => {
@@ -62,6 +63,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
       previewRequestIdRef.current += 1;
       setPreviewScanning(false);
       const snapshot = structuredClone(latestConfigRef.current);
+      appliedConfigRef.current = latestConfigRef.current;
       setDraft(snapshot);
       setBaselineConfig(snapshot);
       setManualRootInput('');
@@ -92,6 +94,20 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
     );
   }, [baselineConfig, draft, manualRootInput]);
 
+  useEffect(() => {
+    if (!localWorkspace.configModalOpen) return;
+    if (appliedConfigRef.current === localWorkspace.config) return;
+    if (hasUnsavedChanges) return;
+
+    const snapshot = structuredClone(localWorkspace.config);
+    appliedConfigRef.current = localWorkspace.config;
+    previewRequestIdRef.current += 1;
+    setPreviewScanning(false);
+    setDraft(snapshot);
+    setBaselineConfig(snapshot);
+    setPreviewResult(null);
+  }, [hasUnsavedChanges, localWorkspace.config, localWorkspace.configModalOpen]);
+
   const invalidatePreviewScan = () => {
     previewRequestIdRef.current += 1;
     setPreviewScanning(false);
@@ -109,8 +125,9 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   }, [previewResult]);
 
   const handleBrowseAndAddRoot = async () => {
+    if (saving) return;
     const selected = await selectDirectory();
-    if (!selected) return;
+    if (!selected || saving) return;
     invalidatePreviewScan();
     setInlineError(null);
     setPreviewResult(null);
@@ -121,6 +138,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   };
 
   const handleAddManualRoot = () => {
+    if (saving) return;
     const trimmed = manualRootInput.trim();
     if (!trimmed) return;
     invalidatePreviewScan();
@@ -134,6 +152,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   };
 
   const handleRemoveRoot = (rootToRemove: string) => {
+    if (saving) return;
     invalidatePreviewScan();
     setInlineError(null);
     setPreviewResult(null);
@@ -144,6 +163,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   };
 
   const handlePreviewScan = async () => {
+    if (saving) return;
     const dirsToScan = mergeDirsWithManualInput(draft.dirs, manualRootInput);
     if (dirsToScan.length === 0) return;
     const requestId = previewRequestIdRef.current + 1;
@@ -166,6 +186,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   };
 
   const handleSave = async () => {
+    if (saving) return;
     const mergedDirs = mergeDirsWithManualInput(draft.dirs, manualRootInput);
     const nextDraft: LocalWorkspaceConfig = {
       ...draft,
@@ -278,6 +299,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
               variant="outline"
               size="sm"
               className="h-7 gap-1.5 text-caption"
+              disabled={saving}
               onClick={() => void handleBrowseAndAddRoot()}
             >
               <FolderPlus className="size-3.5" aria-hidden="true" />
@@ -289,6 +311,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
             <Input
               value={manualRootInput}
               onChange={(event) => {
+                if (saving) return;
                 setManualRootInput(event.target.value);
                 if (inlineError) setInlineError(null);
               }}
@@ -298,6 +321,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                   handleAddManualRoot();
                 }
               }}
+              disabled={saving}
               placeholder={t('localWorkspace.manual-path-placeholder')}
               aria-label={t('localWorkspace.manual-path-label')}
               aria-describedby={manualPathHintId}
@@ -309,7 +333,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
               variant="secondary"
               size="sm"
               className="h-8 text-caption"
-              disabled={!manualRootInput.trim()}
+              disabled={saving || !manualRootInput.trim()}
               onClick={handleAddManualRoot}
             >
               {t('localWorkspace.add-path-btn')}
@@ -360,6 +384,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                         type="button"
                         variant="ghost"
                         size="icon-sm"
+                        disabled={saving}
                         onClick={() => handleRemoveRoot(dir)}
                         aria-label={t('localWorkspace.remove-folder')}
                       >
@@ -383,7 +408,11 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
             {(controlProps) => (
               <Select
                 value={draft.defaultEditor}
-                onValueChange={(value) => setDraft((prev) => ({ ...prev, defaultEditor: value }))}
+                onValueChange={(value) => {
+                  if (saving) return;
+                  setDraft((prev) => ({ ...prev, defaultEditor: value }));
+                }}
+                disabled={saving}
               >
                 <SelectTrigger {...controlProps} className="h-control bg-paper">
                   <SelectValue />
@@ -408,7 +437,11 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
             {(controlProps) => (
               <Select
                 value={draft.defaultTerminal}
-                onValueChange={(value) => setDraft((prev) => ({ ...prev, defaultTerminal: value }))}
+                onValueChange={(value) => {
+                  if (saving) return;
+                  setDraft((prev) => ({ ...prev, defaultTerminal: value }));
+                }}
+                disabled={saving}
               >
                 <SelectTrigger {...controlProps} className="h-control bg-paper">
                   <SelectValue />
@@ -444,7 +477,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
             variant="outline"
             size="sm"
             className="h-7 shrink-0 gap-1.5 text-caption"
-            disabled={previewScanning || effectiveDirCount === 0}
+            disabled={saving || previewScanning || effectiveDirCount === 0}
             onClick={() => void handlePreviewScan()}
             data-testid="local-workspace-preview-btn"
           >

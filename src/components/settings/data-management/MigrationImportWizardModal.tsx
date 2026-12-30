@@ -319,6 +319,7 @@ export const MigrationImportWizardModal: React.FC<MigrationImportWizardModalProp
                   <Checkbox
                     checked={addNewRepositories}
                     onCheckedChange={(checked) => setAddNewRepositories(checked === true)}
+                    disabled={migration.isApplying}
                   />
                   <span>{t('settings:migrationImport.option-add-new-repos')}</span>
                 </label>
@@ -326,6 +327,7 @@ export const MigrationImportWizardModal: React.FC<MigrationImportWizardModalProp
                   <Checkbox
                     checked={mergeTags}
                     onCheckedChange={(checked) => setMergeTags(checked === true)}
+                    disabled={migration.isApplying}
                   />
                   <span>{t('settings:migrationImport.option-merge-tags')}</span>
                 </label>
@@ -333,6 +335,7 @@ export const MigrationImportWizardModal: React.FC<MigrationImportWizardModalProp
                   <Checkbox
                     checked={mergeCategories}
                     onCheckedChange={(checked) => setMergeCategories(checked === true)}
+                    disabled={migration.isApplying}
                   />
                   <span>{t('settings:migrationImport.option-merge-categories')}</span>
                 </label>
@@ -340,6 +343,7 @@ export const MigrationImportWizardModal: React.FC<MigrationImportWizardModalProp
                   <Checkbox
                     checked={mergeNotes}
                     onCheckedChange={(checked) => setMergeNotes(checked === true)}
+                    disabled={migration.isApplying}
                   />
                   <span>{t('settings:migrationImport.option-append-notes')}</span>
                 </label>
