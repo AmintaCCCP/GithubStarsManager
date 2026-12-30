@@ -424,6 +424,23 @@ export const GistView: React.FC = () => {
     setSelectedTag((prev) => (prev === tag ? null : tag));
   }, []);
 
+  const handleFolderClick = useCallback((folderId: string) => {
+    setSelectedFolderId(folderId);
+  }, []);
+
+  const handleMoveSingleGistToFolder = useCallback(
+    (gistId: string, targetFolderId: string | null) =>
+      moveGistsToFolder?.([gistId], targetFolderId),
+    [moveGistsToFolder],
+  );
+
+  const handlePublishLocalSnippet = useCallback(
+    async (snippet: Gist, isPublic: boolean) => {
+      await publishLocalSnippetToGist(snippet, isPublic);
+    },
+    [publishLocalSnippetToGist],
+  );
+
   // Sync external updates to gistSearchFilters.query (e.g., Global Command Palette)
   // without overwriting active local typing or IME composition.
   useEffect(() => {
@@ -1628,15 +1645,9 @@ export const GistView: React.FC = () => {
                       folderId={folderPathsByGistId.get(gist.id)?.folderId ?? null}
                       folderPath={folderPathsByGistId.get(gist.id)?.path ?? null}
                       folders={gistFolders}
-                      onFolderClick={(fId) => setSelectedFolderId(fId)}
-                      onMoveToFolder={
-                        moveGistsToFolder
-                          ? (gistId, targetFolderId) => moveGistsToFolder([gistId], targetFolderId)
-                          : undefined
-                      }
-                      onPublishToGist={async (snippet, isPublic) => {
-                        await publishLocalSnippetToGist(snippet, isPublic);
-                      }}
+                      onFolderClick={handleFolderClick}
+                      onMoveToFolder={handleMoveSingleGistToFolder}
+                      onPublishToGist={handlePublishLocalSnippet}
                       hasGitHubToken={hasGitHubToken}
                     />
                   </div>
