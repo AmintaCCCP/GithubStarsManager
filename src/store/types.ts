@@ -5,6 +5,7 @@ import type {
   Gist,
   GistCategoryId,
   GistSearchFilters,
+  GistSyncConfig,
   ThemeMode,
   Repository,
   Release,
@@ -111,6 +112,10 @@ export interface AppActions {
   setActiveWebDAVConfig: (id: string | null) => void;
   setWebDAVConfigs: (configs: WebDAVConfig[]) => void;
   setLastBackup: (timestamp: string) => void;
+
+  // Secret Gist Cloud Sync actions
+  setGistSyncConfig: (patch: Partial<GistSyncConfig>) => void;
+  resetGistSyncConfig: () => void;
 
   // Embedding actions
   addEmbeddingConfig: (config: EmbeddingConfig) => void;

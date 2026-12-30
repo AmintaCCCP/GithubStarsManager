@@ -66,6 +66,7 @@ export const PERSISTENCE_SHARD_FIELDS: Record<PersistenceShardName, readonly str
     'webdavConfigs',
     'activeWebDAVConfig',
     'lastBackup',
+    'gistSyncConfig',
     'releaseSubscriptions',
     'releaseSourceSettings',
     'readReleases',
